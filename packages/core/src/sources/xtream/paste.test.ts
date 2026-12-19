@@ -455,8 +455,65 @@ describe('parseXtreamPaste: several fields on one line (US-03b)', () => {
       `User: USER ${SERVER} Pass: PASS`,
       gives(undefined, { password: 'PASS' }),
     ],
+    // Without the unsure Host the M3U link names the server, so the two readings give two
+    // servers, and the link's credentials belong to only one of them.
+    [
+      'an unsure Host and an M3U link to another host',
+      `Host: http://other.example:80 M3U link: ${GET_PHP}`,
+      null,
+    ],
   ])('never guesses: %s', (_name, text, expected) => {
     expect(parseXtreamPaste(text)).toStrictEqual(expected);
+  });
+
+  // A part whose value may run on (more than one word before the next separator, no break) holds
+  // its first token or no value: a field keeps only what both readings give, so the line gives
+  // what the same fields one per line give.
+  it.each<readonly [string, readonly string[], Expected]>([
+    [
+      'an unsure password and another one',
+      ['Username: USER', 'Password: PASS', 'Old password: OTHER', `Host: ${SERVER}`],
+      gives(SERVER, { username: 'USER' }),
+    ],
+    [
+      'an unsure Port and an RTMP port',
+      ['Host: provider.example', 'Port: 8080', 'RTMP port: 25462', 'User: USER', 'Pass: PASS'],
+      gives(undefined, { username: 'USER', password: 'PASS' }),
+    ],
+    [
+      'an unsure Port and an HTTPS port',
+      ['Host: provider.example', 'Port: 8080', 'HTTPS port: 8443', 'User: USER', 'Pass: PASS'],
+      gives(undefined, { username: 'USER', password: 'PASS' }),
+    ],
+    [
+      'an unsure server and a backup server',
+      ['Server: http://other.example:80', `Backup server: ${SERVER}`, 'User: USER', 'Pass: PASS'],
+      gives(undefined, { username: 'USER', password: 'PASS' }),
+    ],
+    // When both readings agree, the value stays.
+    [
+      'an unsure Port that the address agrees with',
+      [`Host: ${SERVER}`, 'Port: 8080', 'Max connections: 1', 'User: USER', 'Pass: PASS'],
+      ALL,
+    ],
+    [
+      'an unsure password given again',
+      ['Username: USER', 'Password: PASS', 'Old password: PASS', `Host: ${SERVER}`],
+      ALL,
+    ],
+    [
+      'an unsure link to the server of an M3U link',
+      [`URL: ${SERVER}`, `M3U link: ${GET_PHP}`],
+      ALL,
+    ],
+    [
+      'an unsure Host that an M3U link agrees with',
+      [`Host: ${SERVER}`, `M3U link: ${GET_PHP}`],
+      ALL,
+    ],
+  ])('never guesses, as on separate lines: %s', (_name, fields, expected) => {
+    expect(parseXtreamPaste(fields.join(' '))).toStrictEqual(expected);
+    expect(parseXtreamPaste(lines(...fields))).toStrictEqual(expected);
   });
 });
 

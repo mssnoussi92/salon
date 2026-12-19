@@ -9,7 +9,9 @@
 //   - a bare `username=…&password=…` query, or a server address pasted on its own.
 // It never guesses: a field that two parts of the text give different values is left out, and so
 // is any value that isn't one token, and a credential that the punctuation ending a sentence would
-// change. Two servers named at the same level: no server. Nothing recognised: null (US-03 AC4).
+// change. Two servers named at the same level: no server. A field whose value may or may not be
+// an unsure part's (one line, `splitFields`) keeps only what both give. Nothing recognised: null
+// (US-03 AC4).
 import type { SourceSecrets } from '../../domain/index.ts';
 import type { PasteResult } from '../../ports/index.ts';
 import type { XtreamConfig } from './config.ts';
@@ -342,17 +344,25 @@ function breakBefore(tokens: readonly Token[], t: number): boolean {
   );
 }
 
+/** A part of a line, read as a line; `sure` is false when where its value ends is unknown. */
+interface Part {
+  readonly text: string;
+  readonly sure: boolean;
+}
+
 /**
  * A line cut where each label starts, so that `User: USER Pass: PASS Host: …` reads as three
  * labelled lines (US-03b). The rule: a value is the one token after its label's separator, even a
  * label word (`Pass: pass:1`) or an address (`http://host.example:8080`), but not a label that ends
  * with its separator (`User:`); the next part starts right after the value, and its label is read
- * as on a line of its own. A value is kept when a break follows it (an emoji, `|`, `-`, `•`, a
+ * as on a line of its own. A value is sure when a break follows it (an emoji, `|`, `-`, `•`, a
  * comma, a tab or several spaces), or when one word comes before the next separator. Otherwise
- * which words are the value's is unknown (in `Pass: PA SS Host: …` the `SS` may be the
- * password's), so that part is left out: never guess. A comma that ends a part is the list's.
+ * which words are the value's is unknown (in `Pass: PASS Old password: …` the `Old` may be the
+ * password's), so the part is unsure: its field holds its first token or no value, and only what
+ * both readings give is kept (`parseXtreamPaste`): never guess. A comma that ends a part is the
+ * list's.
  */
-function splitFields(line: string): string[] {
+function splitFields(line: string): Part[] {
   const tokens = tokensOf(line);
   const parts: { readonly start: number; sure: boolean }[] = [];
   let used = -1; // the tokens up to here are a value or hold a separator: no label starts there
@@ -385,14 +395,16 @@ function splitFields(line: string): string[] {
     t = value;
   }
   const [first] = parts;
-  if (first === undefined || (parts.length === 1 && first.start === 0)) return [line];
+  if (first === undefined || (parts.length === 1 && first.start === 0)) {
+    return [{ text: line, sure: true }];
+  }
   // The words before the first label are read on their own, as a line would be.
   if (first.start > 0) parts.unshift({ start: 0, sure: true });
-  return parts.flatMap(({ start, sure }, k) => {
+  return parts.map(({ start, sure }, k) => {
     const end = parts[k + 1]?.start ?? tokens.length;
     const words = tokens.slice(start, end).map((token) => token.text);
     if (end < tokens.length) words.push((words.pop() ?? '').replace(LIST_COMMA, ''));
-    return sure ? [words.join(' ')] : [];
+    return { text: words.join(' '), sure };
   });
 }
 
@@ -402,8 +414,11 @@ function single<T>(values: ReadonlySet<T>): T | undefined {
   return values.size === 1 ? value : undefined;
 }
 
+/** What the `Port:` fields give: no port, one port, or two different ones. */
+type Port = number | 'conflict' | undefined;
+
 /** Applies an agreed `Port:` line to a labelled server typed without a port. */
-function withPort(server: CleanServerUrl, port: number | 'conflict' | undefined) {
+function withPort(server: CleanServerUrl, port: Port) {
   if (port === undefined) return server;
   if (server.explicitPort) return port === server.origin.port ? server : undefined;
   if (port === 'conflict') return undefined;
@@ -411,20 +426,33 @@ function withPort(server: CleanServerUrl, port: number | 'conflict' | undefined)
   return clean.ok ? clean.value : undefined;
 }
 
-interface Found {
-  readonly server: { strong: CleanServerUrl[]; weak: CleanServerUrl[] };
+/** What labelled values give, field by field. */
+interface Values {
+  readonly server: { readonly strong: CleanServerUrl[]; readonly weak: CleanServerUrl[] };
   readonly ports: Set<number>;
   readonly usernames: Set<string>;
   readonly passwords: Set<string>;
 }
 
+const noValues = (): Values => ({
+  server: { strong: [], weak: [] },
+  ports: new Set(),
+  usernames: new Set(),
+  passwords: new Set(),
+});
+
+/**
+ * `sure`: what the text gives. `unsure`: what the unsure parts give if their value is their first
+ * token (`Pass: PASS Old password: OTHER`: `PASS`, or `PASS Old`, which is no value). An unsure
+ * value may be its field's or not, so a field keeps only what every reading gives.
+ */
+interface Found {
+  readonly sure: Values;
+  readonly unsure: Values;
+}
+
 function readLines(lines: readonly string[]): Found {
-  const found: Found = {
-    server: { strong: [], weak: [] },
-    ports: new Set(),
-    usernames: new Set(),
-    passwords: new Set(),
-  };
+  const found: Found = { sure: noValues(), unsure: noValues() };
   for (let i = 0; i < lines.length; i += 1) {
     const line = (lines[i] ?? '').trim();
     if (QUERY_LINE.test(line)) {
@@ -436,13 +464,14 @@ function readLines(lines: readonly string[]): Found {
           if (token !== undefined) set.add(token);
         }
       };
-      addAll(found.usernames, query.getAll('username'));
-      addAll(found.passwords, query.getAll('password'));
+      addAll(found.sure.usernames, query.getAll('username'));
+      addAll(found.sure.passwords, query.getAll('password'));
       continue;
     }
     const parts = splitFields(line);
     for (let k = 0; k < parts.length; k += 1) {
-      const label = readLabel(parts[k] ?? '');
+      const part = parts[k] ?? { text: '', sure: true };
+      const label = readLabel(part.text);
       if (label === null) continue;
       let value = label.value;
       if (value.trim() === '' && k === parts.length - 1) {
@@ -454,27 +483,115 @@ function readLines(lines: readonly string[]): Found {
         value = candidate;
         i = next;
       }
-      addValue(found, label.field, value);
+      addValue(part.sure ? found.sure : found.unsure, label.field, value);
     }
   }
   return found;
 }
 
 /** A labelled value, if it is one token: a server, a port, a username or a password. */
-function addValue(found: Found, field: Field, value: string): void {
+function addValue(values: Values, field: Field, value: string): void {
   const token = oneToken(value);
   if (token === undefined) return;
-  if (field === 'username') found.usernames.add(token);
-  else if (field === 'password') found.passwords.add(token);
+  if (field === 'username') values.usernames.add(token);
+  else if (field === 'password') values.passwords.add(token);
   else if (field === 'port') {
     const port = asciiDigits(token);
     if (/^\d{1,5}$/.test(port) && Number(port) >= 1 && Number(port) <= 65535) {
-      found.ports.add(Number(port));
+      values.ports.add(Number(port));
     }
   } else {
     const server = cleanServer(token);
-    if (server !== undefined) found.server[field === 'server' ? 'strong' : 'weak'].push(server);
+    if (server !== undefined) values.server[field === 'server' ? 'strong' : 'weak'].push(server);
   }
+}
+
+/**
+ * A field's value when it holds the sure values and may hold each unsure one: the one value every
+ * reading gives. With no sure value, one reading gives none.
+ */
+function agreed<T>(sure: ReadonlySet<T>, unsure: ReadonlySet<T>): T | undefined {
+  return sure.size === 0 ? undefined : single(new Set([...sure, ...unsure]));
+}
+
+const portOf = (ports: ReadonlySet<number>): Port =>
+  ports.size === 0 ? undefined : (single(ports) ?? 'conflict');
+
+/** What the `Port:` fields give with none, one or all of the unsure ports: every outcome. */
+function portReadings(found: Found): Port[] {
+  const { ports } = found.sure;
+  const readings = [portOf(ports), portOf(new Set([...ports, ...found.unsure.ports]))];
+  for (const port of found.unsure.ports) readings.push(portOf(new Set([...ports, port])));
+  return [...new Set(readings)];
+}
+
+/** Servers named at one level: labelled `server`, labelled `link`, links in text, an address. */
+interface Tier {
+  readonly sure: readonly CleanServerUrl[];
+  readonly unsure: readonly CleanServerUrl[];
+}
+
+/**
+ * The first tier that names a server decides; two servers in it: none (never guess). The server
+ * is the one every reading gives: without its unsure servers a tier may name none, and then a
+ * lower tier decides, which must agree.
+ */
+function serverOf(tiers: readonly Tier[]): string | undefined {
+  const [tier, ...lower] = tiers;
+  if (tier === undefined) return undefined;
+  const servers = [...tier.sure, ...tier.unsure];
+  if (servers.length === 0) return serverOf(lower);
+  const baseUrl = single(new Set(servers.map((server) => server.baseUrl)));
+  return tier.sure.length > 0 || serverOf(lower) === baseUrl ? baseUrl : undefined;
+}
+
+/** What labels give, and the credentials of the servers at `baseUrl`. */
+function credentialsOf(
+  values: Values,
+  servers: readonly CleanServerUrl[],
+  baseUrl: string | undefined,
+) {
+  const usernames = new Set(values.usernames);
+  const passwords = new Set(values.passwords);
+  for (const server of servers) {
+    if (server.baseUrl !== baseUrl) continue; // a link to another host is another account
+    if (server.credentials.username !== undefined) usernames.add(server.credentials.username);
+    if (server.credentials.password !== undefined) passwords.add(server.credentials.password);
+  }
+  return { usernames, passwords };
+}
+
+interface Reading {
+  readonly baseUrl: string | undefined;
+  readonly username: string | undefined;
+  readonly password: string | undefined;
+}
+
+/** What the text gives with one outcome of its `Port:` fields; `unlabelled`: the lower tiers. */
+function readWith(found: Found, port: Port, unlabelled: readonly CleanServerUrl[][]): Reading {
+  const labelled = (servers: readonly CleanServerUrl[]): CleanServerUrl[] =>
+    servers.flatMap((server) => withPort(server, port) ?? []);
+  const tiers: Tier[] = [
+    { sure: labelled(found.sure.server.strong), unsure: labelled(found.unsure.server.strong) },
+    { sure: labelled(found.sure.server.weak), unsure: labelled(found.unsure.server.weak) },
+    ...unlabelled.map((servers) => ({ sure: servers, unsure: [] })),
+  ];
+  const baseUrl = serverOf(tiers);
+  const sure = credentialsOf(
+    found.sure,
+    tiers.flatMap((tier) => tier.sure),
+    baseUrl,
+  );
+  const unsure = credentialsOf(
+    found.unsure,
+    tiers.flatMap((tier) => tier.unsure),
+    baseUrl,
+  );
+  return {
+    baseUrl,
+    username: agreed(sure.usernames, unsure.usernames),
+    password: agreed(sure.passwords, unsure.passwords),
+  };
 }
 
 /**
@@ -487,9 +604,6 @@ export function parseXtreamPaste(text: string): PasteResult<XtreamConfig> | null
   if (clean === '') return null;
   const found = readLines(clean.split(/\r\n|\r|\n/));
 
-  const port = found.ports.size === 0 ? undefined : (single(found.ports) ?? ('conflict' as const));
-  const labelled = (servers: readonly CleanServerUrl[]): CleanServerUrl[] =>
-    servers.flatMap((server) => withPort(server, port) ?? []);
   // Links that carry credentials (US-03 AC1), anywhere in the text.
   const links = linksIn(clean).flatMap((url) => {
     const server = cleanServer(url);
@@ -497,27 +611,14 @@ export function parseXtreamPaste(text: string): PasteResult<XtreamConfig> | null
   });
   // A server address pasted on its own, with or without credentials.
   const alone = /\s/.test(clean) ? undefined : cleanServer(unwrap(clean));
-  const tiers = [
-    labelled(found.server.strong),
-    labelled(found.server.weak),
-    links,
-    alone === undefined ? [] : [alone],
-  ];
-  // The first tier that names a server decides; two servers in it: none (never guess).
-  const named = tiers.find((tier) => tier.length > 0) ?? [];
-  const baseUrl = single(new Set(named.map((server) => server.baseUrl)));
-
-  if (baseUrl !== undefined) {
-    for (const server of tiers.flat()) {
-      if (server.baseUrl !== baseUrl) continue; // a link to another host is another account
-      if (server.credentials.username !== undefined)
-        found.usernames.add(server.credentials.username);
-      if (server.credentials.password !== undefined)
-        found.passwords.add(server.credentials.password);
-    }
-  }
-  const username = single(found.usernames);
-  const password = single(found.passwords);
+  const readings = portReadings(found).map((port) =>
+    readWith(found, port, [links, alone === undefined ? [] : [alone]]),
+  );
+  // A field keeps only what every reading gives (never guess).
+  const all = (key: keyof Reading) => single(new Set(readings.map((reading) => reading[key])));
+  const baseUrl = all('baseUrl');
+  const username = all('username');
+  const password = all('password');
   if (baseUrl === undefined && username === undefined && password === undefined) return null;
   const secrets: SourceSecrets = {
     ...(username === undefined ? {} : { username }),
