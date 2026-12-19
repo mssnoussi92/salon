@@ -8,7 +8,7 @@
 | Reviewer | A different agent (BE-2, or FE-2 for the onboarding test) |
 | Design PR first? | no: a parser rule behind the frozen `PasteResult`; no contract change |
 | Brief written by, date | BE-1 for the orchestrator, 2026-12-19, from the owner's request, PRD US-03, CORE-04a's brief; review: PO |
-| Status | In review (PR #n) |
+| Status | In review (PR #1) |
 
 ## 1. Goal
 The owner's providers send the account on **one line** with emoji labels: `👩 User: USER 🔑 Pass: PASS 📡 Host: http://provider.example:8080` (placeholders; the first emoji carries a zero-width joiner). `parseXtreamPaste` reads one label per line, so the first label swallows the rest of the line, its value is no longer one token, and the paste fills nothing. This item cuts a line where each label starts and reads each part as the line it would have been, so the US-03 paste box fills Server, Username and Password for confirmation. Nothing else in the flow changes.
