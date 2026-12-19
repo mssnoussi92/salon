@@ -7,24 +7,21 @@
 //
 // One stream per screen, as everywhere (AGENTS.md rule 4): every try is `PlaybackController.play`,
 // through the one lease, so the failed or playing stream is detached before a copy's first request.
-// Nothing here opens a stream to test a copy. Logs carry tries, states and codes only: never a
-// nickname, a host, a title, an AccountId or a URL.
-import type { AccountId, ErrorCode } from '../../domain/index.ts';
+// Nothing here opens a stream to test a copy. The copy's session is held by `PlayHolds`
+// (core/app/sources), around the controller's resolver: the policy takes no hold of its own. Logs
+// carry tries, states and codes only: never a nickname, a host, a title, an AccountId or a URL.
+import type { AccountId, AppError, ErrorCode } from '../../domain/index.ts';
 import type {
   Clock,
   Db,
   Logger,
   PlaybackController,
+  PlaybackState,
   PlayContext,
   ReadableStore,
 } from '../../ports/index.ts';
 import type { AccountView } from '../accounts/types.ts';
-import type {
-  FindRun,
-  SourceCandidate,
-  SourceFinder,
-  SourceSessionPool,
-} from '../sources/types.ts';
+import type { FindRun, SourceCandidate, SourceFinder } from '../sources/types.ts';
 
 /**
  * "When a stream fails" (ADR-0020 §3.1; Settings → Playback, shown with two or more saved
@@ -62,7 +59,9 @@ export const FALLBACK_TRIGGERS: readonly ErrorCode[] = [
 
 /**
  * Failures of the whole account, not of one stream (ADR-0020 §3.3 item 8): in `auto` mode the
- * account is "out" for `accountOutMs`, or until a check answers Active.
+ * account is "out" for `accountOutMs`, or until a check answers Active or the person asks for it
+ * (Try again, a choice in the list). An out account is left out of the tries, and `refuse` fails a
+ * later start from it at once.
  */
 export const ACCOUNT_WIDE_FAILURES: readonly ErrorCode[] = [
   'ACCOUNT_EXPIRED',
@@ -98,21 +97,52 @@ export const OTHER_SOURCES_LIMITS: OtherSourcesLimits = {
 };
 
 /**
+ * The `failed` state a run started from (ADR-0020 §3.3 item 6): the origin's own failure, or that
+ * of a copy that played and failed later (its origin is then `ctx.origin`). Recorded when the run
+ * starts and kept in every state but `idle`: each try is a `PlaybackController.play`, so by the end
+ * the controller's `failed` state holds the last copy's (account C's ACCOUNT_BUSY, say). While a
+ * run lasts the failure panel words this one, with its external kinds, and Try again plays its
+ * origin (`ctx.origin`, else `ctx`).
+ */
+export type FailedPlay = Omit<Extract<PlaybackState, { readonly s: 'failed' }>, 's'>;
+
+/**
  * The failure panel's part (OD-14 item 3's panel, above the player's bottom bar): what the policy
- * is doing about the failure.
+ * is doing about a failure. Every state but `idle` carries the run's `failure`, which the panel
+ * words instead of the controller's `failed` state.
  * - `idle`: nothing failed, the mode is `off`, or the failure isn't a trigger;
  * - `looking`: "Looking in your other accounts…";
  * - `trying` (`auto`): "Trying ‹nickname›…", the try's number of at most `maxTries`;
- * - `offers` (`ask`): the Play-from buttons, best level first, at most `maxOffers`;
+ * - `offers` (`ask`): the Play-from buttons, best level first, at most `maxOffers`; a chosen offer
+ *   that fails comes back without it;
  * - `none`: nothing found or nothing played: "Not in your other accounts", or, after tries,
- *   "Also tried: ‹nickname›, ‹nickname›".
+ *   "Also tried: ‹nickname›, ‹nickname›", under the run's failure.
  */
 export type OtherSourcesState =
   | { readonly s: 'idle' }
-  | { readonly s: 'looking' }
-  | { readonly s: 'trying'; readonly accountId: AccountId; readonly attempt: number }
-  | { readonly s: 'offers'; readonly offers: readonly SourceCandidate[] }
-  | { readonly s: 'none'; readonly tried: readonly AccountId[] };
+  | { readonly s: 'looking'; readonly failure: FailedPlay }
+  | {
+      readonly s: 'trying';
+      readonly failure: FailedPlay;
+      readonly accountId: AccountId;
+      readonly attempt: number;
+    }
+  | {
+      readonly s: 'offers';
+      readonly failure: FailedPlay;
+      readonly offers: readonly SourceCandidate[];
+    }
+  | { readonly s: 'none'; readonly failure: FailedPlay; readonly tried: readonly AccountId[] };
+
+/**
+ * What the controller asks before each start (ADR-0020 §3.3 item 8): `play()`, a settled zap,
+ * previous channel; never a recovery try, a reopen or the busy retry. An error: the start fails at
+ * once with it, as a resolve failure does (no resolve, no lease, no request, no busy retry), and the
+ * policy's run starts on that `failed` state. `PLY-28` adds `refuse?: RefuseStart` to
+ * `PlaybackControllerDeps` (L7's own types, not a contract); the root binds it to
+ * `OtherSources.refuse` once the policy exists (the policy is made after the controller).
+ */
+export type RefuseStart = (ctx: PlayContext) => AppError | null;
 
 /** One per app, made by the composition root next to the PlaybackController. */
 export interface OtherSources {
@@ -126,22 +156,37 @@ export interface OtherSources {
   readonly busy: ReadableStore<readonly AccountId[]>;
   /**
    * The manual list (ADR-0020 §3.7), for the item playing or failed: a find over every other
-   * account (`all` mode), aborted by `signal` (the sheet closed). Null when nothing plays or failed.
+   * account (`all` mode), aborted by `signal` (the sheet closed). On a grouped Live TV row, the
+   * row's sources (`sourcesOf`) as `found` rows, with no find. Null when nothing plays or failed.
    */
   list(signal: AbortSignal): FindRun | null;
-  /** Plays a list row or an offer like an automatic try: the lease, `origin`, the film's position. */
+  /**
+   * The controller's `refuse` hook: in `auto` mode, while `ctx.accountId` is out (an account-wide
+   * failure within `accountOutMs`, and since then no check answering Active, no Try again, no
+   * choice of it), that failure again (code and op `play`); else null. Never in `ask` or `off`.
+   */
+  readonly refuse: RefuseStart;
+  /**
+   * Plays a list row or an offer like an automatic try: the lease, `origin`, the film's position.
+   * Ends its account's out mark first: the person asked for it.
+   */
   choose(candidate: SourceCandidate): Promise<void>;
-  /** Try again: the origin itself, from its own account, without an origin. */
+  /**
+   * Try again: the run's origin itself, from its own account, without an origin; ends that
+   * account's out mark first. If it fails again, a new run starts, as for any failure.
+   */
   retryOrigin(): Promise<void>;
   /** Stops listening and cancels a run (the root's stop, tests). */
   dispose(): void;
 }
 
 export interface OtherSourcesDeps {
+  /**
+   * Every try is `play()`. No pool: `PlayHolds`, around the controller's resolver, holds a copy's
+   * session at each resolve (ADR-0020 §1.1).
+   */
   readonly playback: Pick<PlaybackController, 'state' | 'position' | 'play'>;
   readonly finder: Pick<SourceFinder, 'find'>;
-  /** A `play` hold keeps a copy's session open while it plays (ADR-0020 §1.1). */
-  readonly pool: Pick<SourceSessionPool, 'hold'>;
   /** SessionService.accounts: the order, the last status, the countdown. */
   readonly accounts: ReadableStore<readonly AccountView[]>;
   /**

@@ -4,8 +4,13 @@
 // (testing/spec.ts: a fake engine, a fake clock, `maxOpen ≤ 1` after every spec), a fake finder
 // and a fake pool. Placeholders only (AGENTS.md rule 2).
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { ERROR_CODES, type AccountId } from '../../domain/index.ts';
-import type { PlaybackController, ReadableStore } from '../../ports/index.ts';
+import { ERROR_CODES, type AccountId, type AppError } from '../../domain/index.ts';
+import type {
+  ExternalKind,
+  PlaybackController,
+  PlayContext,
+  ReadableStore,
+} from '../../ports/index.ts';
 import {
   ACCOUNT_WIDE_FAILURES,
   DEFAULT_OTHER_SOURCES_MODE,
@@ -13,9 +18,11 @@ import {
   OTHER_SOURCES_LIMITS,
   OTHER_SOURCES_MODES,
   OTHER_SOURCES_SETTING,
+  type FailedPlay,
   type OtherSources,
   type OtherSourcesDeps,
   type OtherSourcesState,
+  type RefuseStart,
 } from './other-sources.ts';
 
 describe('the setting (ADR-0020 §3.1)', () => {
@@ -93,12 +100,42 @@ describe('the shapes PLY-28 writes to (ADR-0020 §3)', () => {
     expect(true).toBe(true);
   });
 
-  it('every try goes through PlaybackController.play: no engine, no secrets, no Data API', () => {
+  it('every try goes through PlaybackController.play: no engine, no secrets, no Data API, no pool', () => {
     expectTypeOf<OtherSourcesDeps['playback']>().toEqualTypeOf<
       Pick<PlaybackController, 'state' | 'position' | 'play'>
     >();
     expectTypeOf<OtherSourcesDeps>().not.toHaveProperty('secrets');
     expectTypeOf<OtherSourcesDeps>().not.toHaveProperty('data');
+    // The copy's session is PlayHolds' (ADR-0020 §1.1), around the controller's resolver.
+    expectTypeOf<OtherSourcesDeps>().not.toHaveProperty('pool');
+    expect(true).toBe(true);
+  });
+
+  it("every state but idle carries the run's failure: the failed state it started from (§3.3 item 6)", () => {
+    expectTypeOf<FailedPlay['ctx']>().toEqualTypeOf<PlayContext>();
+    expectTypeOf<FailedPlay['error']>().toEqualTypeOf<AppError>();
+    expectTypeOf<FailedPlay['external']>().toEqualTypeOf<readonly ExternalKind[]>();
+    expectTypeOf<FailedPlay>().not.toHaveProperty('s');
+    expectTypeOf<
+      Extract<OtherSourcesState, { s: 'looking' }>['failure']
+    >().toEqualTypeOf<FailedPlay>();
+    expectTypeOf<
+      Extract<OtherSourcesState, { s: 'trying' }>['failure']
+    >().toEqualTypeOf<FailedPlay>();
+    expectTypeOf<
+      Extract<OtherSourcesState, { s: 'offers' }>['failure']
+    >().toEqualTypeOf<FailedPlay>();
+    expectTypeOf<
+      Extract<OtherSourcesState, { s: 'none' }>['failure']
+    >().toEqualTypeOf<FailedPlay>();
+    expectTypeOf<Extract<OtherSourcesState, { s: 'idle' }>>().not.toHaveProperty('failure');
+    expect(true).toBe(true);
+  });
+
+  it('the controller asks refuse before a start: an error or null, synchronously (§3.3 item 8)', () => {
+    expectTypeOf<OtherSources['refuse']>().toEqualTypeOf<RefuseStart>();
+    expectTypeOf<RefuseStart>().parameter(0).toEqualTypeOf<PlayContext>();
+    expectTypeOf<RefuseStart>().returns.toEqualTypeOf<AppError | null>();
     expect(true).toBe(true);
   });
 });
@@ -108,7 +145,7 @@ describe('Switch automatically (ADR-0020 §3.3; PLY-28)', () => {
     "A1: a live channel fails after US-24's three tries (STREAM_FAILED): looking, then trying the first exact copy of the next account in saved order; it plays: the notice names that account for 4 s, state idle",
   );
   it.todo(
-    "A2: the try is PlaybackController.play with origin = the chosen item, accountId/item/itemKey = the copy's, langHint = the copy's category tags",
+    "A2: the try is PlaybackController.play: accountId, item, itemKey, seriesId and langHint are the candidate's (the copy's series in its own account, the copy's category tags); zapList is the origin's (same entries and index); origin = the chosen item's accountId, itemKey, item, seriesId and langHint",
   );
   it.todo(
     "A3: a film fails at 42:10: the copy starts at 42:10 (startAtSec), the origin's resume point is saved first",
@@ -117,7 +154,10 @@ describe('Switch automatically (ADR-0020 §3.3; PLY-28)', () => {
     'A4: the copy answers ACCOUNT_BUSY: no busy retry (the context has an origin), the next candidate at once; that account is in `busy` for 5 min and left out of automatic tries',
   );
   it.todo(
-    "A5: at most 2 tries per account and 3 per failure; then state none with the tried accounts, and the failed state stays the origin's",
+    "A5: at most 2 tries per account and 3 per failure; then state none with the tried accounts and `failure` = the origin's failed state (ctx, error, external) recorded when the run started, while the controller's failed state holds the last copy's (account C's ACCOUNT_BUSY)",
+  );
+  it.todo(
+    "A5b: looking, trying and offers carry the same `failure` from the run's start to its end; a copy's failure during the run never replaces it",
   );
   it.todo('A6: only exact candidates are tried; likely and differs are left to the list');
   it.todo(
@@ -127,8 +167,12 @@ describe('Switch automatically (ADR-0020 §3.3; PLY-28)', () => {
     'A8: a zap, Back, a newer play or stop during looking or a try cancels the run: no request and no play follow, state idle',
   );
   it.todo(
-    'A9: ACCOUNT_EXPIRED on the origin marks it out for 10 min: the next zap from it goes to the other sources at once, without a failed start first; a check answering Active ends it',
+    "A9: ACCOUNT_EXPIRED on the origin marks its account out for 10 min: refuse(ctx) of that account answers ACCOUNT_EXPIRED, so the next zap from it requests nothing from its provider (E6) and the run starts on that failed state at once; an out account is left out of other runs' tries",
   );
+  it.todo(
+    'A9b: the out mark ends after 10 min, when a check answers Active, on retryOrigin() for that account, or on choose() of one of its candidates; refuse then answers null',
+  );
+  it.todo('A9c: ask and off modes mark nothing out: refuse always answers null');
   it.todo(
     'A10: DEVICE_OFFLINE, UNKNOWN or a failure of another app (VLC, Copy link) start nothing',
   );
@@ -139,6 +183,9 @@ describe('Switch automatically (ADR-0020 §3.3; PLY-28)', () => {
     "A12: a grouped Live TV row: its other sources (sourcesOf) are tried at once, in the row's order, with no lookup",
   );
   it.todo('A13: one account saved: the policy does nothing, whatever the mode');
+  it.todo(
+    'A14: Try again (retryOrigin) after state none plays the origin (failure.ctx.origin, else failure.ctx) from its own account without an origin; if it fails again, a new run starts as for any failure',
+  );
 });
 
 describe('Ask me and Do nothing (ADR-0020 §3.4, §3.5)', () => {
@@ -152,6 +199,9 @@ describe('Ask me and Do nothing (ADR-0020 §3.4, §3.5)', () => {
     'B5: setMode applies at once and stores the Setting; a failed write restores and rejects',
   );
   it.todo("B6: a stored value that isn't a mode is ignored: Ask me");
+  it.todo(
+    "B7: ask: a chosen offer that fails brings state offers back without it, with the run's `failure` unchanged; no new find starts",
+  );
 });
 
 describe('the manual list (ADR-0020 §3.7)', () => {
@@ -160,9 +210,12 @@ describe('the manual list (ADR-0020 §3.7)', () => {
   );
   it.todo('C2: list() is null while nothing plays or failed');
   it.todo(
-    "C3: choose(row) plays the copy from where the film is; choosing the origin's own account is retryOrigin(): the origin without an origin",
+    "C3: choose(row) plays the copy from where the film is and ends its account's out mark; choosing the origin's own account is retryOrigin(): the origin without an origin",
   );
   it.todo('C4: a busy account is still offered (try first); its row says In use elsewhere');
+  it.todo(
+    "C5: list() on a grouped Live TV row gives the row's sources (sourcesOf) as found rows, with no find",
+  );
 });
 
 describe('one stream and the library (ADR-0020 §3.8, §3.9)', () => {
@@ -170,7 +223,7 @@ describe('one stream and the library (ADR-0020 §3.8, §3.9)', () => {
     "D1: after every scenario maxOpen ≤ 1: the failed or playing stream is detached before the copy's first request (G1)",
   );
   it.todo(
-    "D2: a copy playing holds its account's session with a `play` hold, released when it stops or another source plays",
+    "D2: the policy takes no hold: a copy's session is held by PlayHolds at each resolve (sources.test.ts H1-H4), released when playback leaves that account",
   );
   it.todo(
     "D3: the classifier checks the copy's account (ctx.accountId) through SessionService.refreshStatus(id, 'play-refused')",
@@ -183,15 +236,24 @@ describe('one stream and the library (ADR-0020 §3.8, §3.9)', () => {
 describe('the controller with an origin (ADR-0020 §6; PLY-28, after CORE-01b)', () => {
   it.todo('E1: a start whose context has an origin gets no busy retry (DESIGN.md §6.5)');
   it.todo(
-    "E2: the resume saver writes under origin.itemKey with the origin's snapshot while a copy plays",
+    "E2: while a copy plays the resume saver writes under origin.itemKey (its libraryKey, origin.item.kind), seriesId = origin.seriesId, snapshot of origin.item with origin.langHint and origin.seriesId; never the copy's series ID or tags",
   );
   it.todo(
-    "E3: the next episode of a copy comes from the origin's series and account; its own failure goes through the policy again",
+    "E3: the next episode of a copy is read from origin.seriesId through CatalogueService (an episode's origin is the account in use's) and plays from the origin's account with origin.langHint and no origin; an origin of another account gives no next episode; its own failure goes through the policy again",
   );
   it.todo(
     "E4: a zap from a copy builds the next context from the zap list with no origin, from entry.accountId ?? the list's account (ctx.origin?.accountId ?? ctx.accountId)",
   );
   it.todo(
-    'E5: a grouped zap list whose entries name other accounts plays each from its own account; previous channel crosses accounts',
+    'E5: a grouped zap list whose entries name other accounts plays each from its own account, each resolve through PlayHolds: a CH+ to a row of account B 15 min after the list was read resolves (H2); previous channel crosses accounts',
+  );
+  it.todo(
+    'E6: refuse(ctx) answering an error makes a start (play(), a settled zap, previous channel) request nothing (no resolve, no lease, no engine): failed with that error as a resolve failure (T2, T17 or T19), no busy retry; recovery tries, reopens and the busy retry never ask refuse',
+  );
+  it.todo(
+    "E7: a copy that starts takes its origin's place in the previous-channel history (it compares origin?.itemKey ?? itemKey): previous channel goes to the channel before the failed one, not back to it",
+  );
+  it.todo(
+    "E8: the banner's now/next for an entry of another account is asked with that account (NowNextLookup gets the account; GroupedLive.nowNext), never from the account in use's catalogue",
   );
 });

@@ -5,6 +5,7 @@
 // (`QA-02b`). Placeholders only: provider.example, USER, PASS (AGENTS.md rule 2).
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { DataClient } from '../../data/index.ts';
+import type { PlaybackState, ReadableStore, Unsubscribe } from '../../ports/index.ts';
 import {
   DEFAULT_GROUPED_LIVE,
   FINDER_LIMITS,
@@ -26,6 +27,8 @@ import {
   type HoldPurpose,
   type LiveGroup,
   type LiveGroupMember,
+  type PlayHolds,
+  type PlayHoldsDeps,
   type SessionHold,
   type SourceCandidate,
   type SourceFinder,
@@ -81,6 +84,15 @@ describe('the shapes hold no secret, URL, host or nickname (ADR-0020 §1.3)', ()
     >();
     expectTypeOf<SourceFinderDeps['data']>().toEqualTypeOf<Pick<DataClient, 'catalogue'>>();
     expectTypeOf<SourceFinderDeps>().not.toHaveProperty('secrets');
+    expect(true).toBe(true);
+  });
+
+  it("play holds wrap the controller's resolver only, follow its state and read no secret", () => {
+    expectTypeOf<PlayHolds['resolver']>().toEqualTypeOf<Pick<DataClient, 'resolvePlayback'>>();
+    expectTypeOf<PlayHoldsDeps['data']>().toEqualTypeOf<Pick<DataClient, 'resolvePlayback'>>();
+    expectTypeOf<PlayHolds['follow']>().parameter(0).toEqualTypeOf<ReadableStore<PlaybackState>>();
+    expectTypeOf<PlayHolds['follow']>().returns.toEqualTypeOf<Unsubscribe>();
+    expectTypeOf<PlayHoldsDeps>().not.toHaveProperty('secrets');
     expect(true).toBe(true);
   });
 });
@@ -145,6 +157,29 @@ describe('SourceSessionPool (ADR-0020 §1; CORE-19a)', () => {
     'P10: logs carry the purpose and a code only: never a nickname, a host, an AccountId, USER or PASS',
   );
   it.todo('P11: dispose stops the idle timers and leaves open sessions as they are');
+});
+
+describe('PlayHolds (ADR-0020 §1.1; CORE-19a)', () => {
+  it.todo(
+    'H1: a resolve for an account that is not the active one takes a `play` hold on it before resolvePlayback (the session opened first when closed); a resolve for the active account takes none',
+  );
+  it.todo(
+    "H2: a CH+ to a grouped Live TV row of account B, 15 min after the list was read (B's lookup session closed by the idle delay, or at once by the limit): the hold opens B's session again and the resolve succeeds, never UNKNOWN",
+  );
+  it.todo(
+    "H3: one `play` hold at a time: more resolves of the account playing (US-24's tries, a reopen, the busy retry, Try again) share it; a resolve for another account takes that account's hold, and the old one goes",
+  );
+  it.todo(
+    "H4: the hold goes when playback leaves its account (state idle, or a context of another account); failed on that account keeps it; the pool's idle delay counts from then",
+  );
+  it.todo('H5: while the hold lasts the limit never closes that session (P5)');
+  it.todo(
+    'H6: a hold that fails (STORAGE_LOST, UNKNOWN for a removed account, a failed open) rejects the resolve with that AppFailure, op `play`: the controller takes its resolve failure path',
+  );
+  it.todo(
+    "H7: the hold's `ended` (the account removed or replaced while it plays): forgotten; the next resolve holds again",
+  );
+  it.todo('H8: dispose releases the hold and stops following the state');
 });
 
 describe('SourceFinder (ADR-0020 §2.4, §2.5; CORE-19c)', () => {
@@ -227,5 +262,8 @@ describe('GroupedLive (ADR-0020 §4; CORE-19d)', () => {
   );
   it.todo(
     'G14: its holds are `lookup`; on the account in use a hold shares the open session, so nothing opens twice',
+  );
+  it.todo(
+    "G15: nowNext(accountId, channels) reads that account's now/next (another account's under a `lookup` hold); a row's line and the zap banner of a row of account B come from B, never from the account in use's catalogue",
   );
 });

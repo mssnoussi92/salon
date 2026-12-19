@@ -18,6 +18,7 @@ import type {
   LangTag,
   LibraryKey,
   OperationId,
+  Programme,
 } from '../../domain/index.ts';
 import type { MatchingRules, MatchLevel } from '../../domain/matching/types.ts';
 import type { DataClient, LibraryRepository, LoadOpts } from '../../data/index.ts';
@@ -25,6 +26,7 @@ import type {
   Clock,
   Db,
   Logger,
+  PlaybackState,
   ReadableStore,
   RequestPriority,
   SecretStore,
@@ -41,7 +43,8 @@ import type { AccountView } from '../accounts/types.ts';
  * Why a session is held (ADR-0020 §1.1):
  * - `active`: the account in use (SessionService); released at a switch, and then it closes at
  *   once unless another hold remains;
- * - `play`: another account's copy plays (the other-sources policy); never closed for a limit;
+ * - `play`: another account than the active one plays (a copy, a grouped Live TV row, a zap across
+ *   accounts); taken by `PlayHolds` alone, before each resolve; never closed for a limit;
  * - `lookup`: the finder and grouped Live TV read it; closes 10 min after its last use;
  * - `maintenance`: a short job (AccountService's clear cache); closes at once after it.
  */
@@ -64,9 +67,10 @@ export interface SessionHold {
 }
 
 /**
- * The one owner of the data sessions (ADR-0020 §1.1): the only caller of `DataClient.openSession`
- * and `closeSession`. SessionService, AccountService, the finder, grouped Live TV and the
- * other-sources policy take holds instead.
+ * The one owner of the saved accounts' data sessions (ADR-0020 §1.1): the only caller of
+ * `DataClient.openSession` and `closeSession` for them (the page session, with no saved account,
+ * keeps its own). SessionService, AccountService, the finder, grouped Live TV and `PlayHolds` take
+ * holds instead.
  */
 export interface SourceSessionPool {
   /**
@@ -103,6 +107,41 @@ export interface SourceSessionPoolDeps {
   readonly log: Logger;
   /** Tests pass smaller ones; default `POOL_LIMITS`. */
   readonly limits?: Partial<PoolLimits>;
+}
+
+/**
+ * The one owner of `play` holds (ADR-0020 §1.1; CORE-19a): the composition root passes `resolver`
+ * to the PlaybackController as its `resolver` dep (L7's `PlaybackResolver`, the same Pick). Before
+ * every `resolvePlayback` for an account that isn't the active one, whatever started it (a copy, a
+ * grouped Live TV row, a zap or previous channel across accounts, US-24's tries, a reopen, the busy
+ * retry, Try again, an external player), it takes a `play` hold on that account, so a session the
+ * idle delay or the limit closed opens again first: the worker answers a call for a closed session
+ * with UNKNOWN. One hold at a time, for the account playing; the other-sources policy and grouped
+ * Live TV take no `play` hold of their own.
+ */
+export interface PlayHolds {
+  /**
+   * Holds, then resolves. A hold that fails (STORAGE_LOST, UNKNOWN for a removed account, the
+   * open's failure) rejects the resolve with that AppFailure, op `play`: the controller's resolve
+   * failure path.
+   */
+  readonly resolver: Pick<DataClient, 'resolvePlayback'>;
+  /**
+   * Lets the hold go when playback leaves its account: the state `idle`, or a context of another
+   * account; `failed` on that account keeps it (Try again). The root calls it once, with the
+   * controller's state (the controller is made after this).
+   */
+  follow(state: ReadableStore<PlaybackState>): Unsubscribe;
+  /** Releases the hold and stops following (the root's stop, tests). */
+  dispose(): void;
+}
+
+export interface PlayHoldsDeps {
+  readonly pool: Pick<SourceSessionPool, 'hold'>;
+  readonly data: Pick<DataClient, 'resolvePlayback'>;
+  /** The account in use: its `active` hold keeps its session already. */
+  readonly activeId: ReadableStore<AccountId | null>;
+  readonly log: Logger;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -290,6 +329,17 @@ export interface GroupedLive {
   setFavourite(row: GroupedChannel, on: boolean): Promise<void>;
   /** Hide: a `hide` override for every visible member, each in its own library (ADR-0020 §4.4). */
   hide(group: LiveGroup): Promise<void>;
+  /**
+   * Now/next of channels of one account (ADR-0020 §4.8), as `CatalogueRepository.nowNext` answers:
+   * the account in use's through its open session, another's under a `lookup` hold. For the rows'
+   * lines and the zap banner (the controller passes the banner's account to its lookup, PLY-28);
+   * never the account in use's catalogue with another provider's channel ID.
+   */
+  nowNext(
+    accountId: AccountId,
+    channels: readonly ItemSummary[],
+    o?: { readonly signal?: AbortSignal },
+  ): Promise<ReadonlyMap<string, readonly Programme[]>>;
   /** A list, the rail or the favourites changed (a revalidation, a setting, an account). */
   onChanged(listener: () => void): Unsubscribe;
   dispose(): void;

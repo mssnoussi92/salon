@@ -21,9 +21,9 @@ Decide how Salon uses the household's other saved accounts while one is in use: 
 
 ## 3. Contracts and types
 - **Frozen, consumed, unchanged:** `DataClient`, `CatalogueRepository`, `LibraryRepository`, `LoadOpts` (Data API); `CatalogueService`; `PlaybackController`, `PlayContext`, `ZapEntry`, `StreamLease` (ports/playback.ts); `SecretStore`; the domain types, ids and error codes.
-- **Contract change needed** (not made here; round 13's `CORE-01b`): `PlayOrigin` and `PlayContext.origin?`, `ZapEntry.accountId?` in `core/ports/playback.ts`, exact TypeScript in ADR-0020 §6.
-- **New, L3's own:** `core/domain/matching/types.ts` (`MatchLevel`, `MatchRules`, `CategoryKeyOf`, `ItemFactsOf`, `CompareItems`, …), `rules.ts` (`MATCH_RULES` v1, data); `core/app/sources/types.ts` (`SourceSessionPool`, `SessionHold`, `SourceFinder`, `FindRun`, `AccountSearch`, `SourceCandidate`, `GroupedLive`, …), `limits.ts` (`POOL_LIMITS`, `FINDER_LIMITS`, `live.allAccounts`).
-- **New, L7's own:** `core/app/playback/other-sources.ts` (`OtherSources`, `OtherSourcesState`, `playback.otherSources` with default `ask`, `FALLBACK_TRIGGERS`, `ACCOUNT_WIDE_FAILURES`, `OTHER_SOURCES_LIMITS`).
+- **Contract change needed** (not made here; round 13's `CORE-01b`): `PlayOrigin` (the origin's account, key, summary, series and tags) and `PlayContext.origin?`, `ZapEntry.accountId?` in `core/ports/playback.ts`, exact TypeScript in ADR-0020 §6.
+- **New, L3's own:** `core/domain/matching/types.ts` (`MatchLevel`, `MatchRules`, `CategoryKeyOf`, `ItemFactsOf`, `CompareItems`, …), `rules.ts` (`MATCH_RULES` v1, data); `core/app/sources/types.ts` (`SourceSessionPool`, `SessionHold`, `PlayHolds`, `SourceFinder`, `FindRun`, `AccountSearch`, `SourceCandidate`, `GroupedLive`, …), `limits.ts` (`POOL_LIMITS`, `FINDER_LIMITS`, `live.allAccounts`).
+- **New, L7's own:** `core/app/playback/other-sources.ts` (`OtherSources`, `OtherSourcesState` with the run's `FailedPlay`, `RefuseStart` for the controller's hook, `playback.otherSources` with default `ask`, `FALLBACK_TRIGGERS`, `ACCOUNT_WIDE_FAILURES`, `OTHER_SOURCES_LIMITS`).
 - Nothing is exported from the package indexes yet: the implementation items do it.
 
 ## 4. Doc sections that apply
@@ -41,7 +41,7 @@ CORE-07c (sessions per account in the runtime), CORE-11a (SessionService), CORE-
 
 ## 7. Test plan
 - **Now (Node, `core`):** the data and limits (`MATCH_RULES` folded and without language words; the setting's default `ask`; the trigger tables are known codes and leave out `DEVICE_OFFLINE`; the limits); the case tables' inputs against CORE-18a's classifier today; the shapes hold no URL, secret, host or nickname (type level).
-- **Round 13:** each `it.todo` (category keys, item facts and levels, episodes and ties; pool P1–P11; finder F1–F15; grouped G1–G14; switching A1–A13, Ask me and Do nothing B1–B6, the list C1–C4, one stream and the library D1–D4, the controller with an origin E1–E5) becomes a test; the controller's spec harness keeps `maxOpen ≤ 1`; the several-accounts mock (`QA-02b`).
+- **Round 13:** each `it.todo` (category keys, item facts and levels, episodes and ties; pool P1–P11, play holds H1–H8; finder F1–F15; grouped G1–G15; switching A1–A14, Ask me and Do nothing B1–B7, the list C1–C5, one stream and the library D1–D4, the controller with an origin E1–E8) becomes a test; the controller's spec harness keeps `maxOpen ≤ 1`; the several-accounts mock (`QA-02b`).
 - **Device checks** (owner, Fold 4, after round 13): two saved accounts, a channel that fails on one; Ask me offers the other; Switch automatically plays it with "Now playing from"; grouped Live TV shows one Sports entry.
 
 ## 8. Budgets
@@ -55,5 +55,5 @@ Any implementation; the contract change itself; the dashboard, merged film and s
 
 ## 11. Open points
 - Owner: ADR-0020's four open questions (accounts that take part, the default "Ask me", Home rows from every account, grouped Live TV on by default).
-- UNVERIFIED: matching cost on the TVs (main thread); how real panels answer a second account's stream while another screen uses it; that two providers' copies of a film share a timeline.
+- UNVERIFIED: matching cost on the TVs (main thread); how real panels answer a second account's stream while another screen uses it; that two providers' copies of a film share a timeline; whether an html5 start failure read as `ACCOUNT_BUSY` (no status) should mark a copy's account busy (ADR-0020 §3.8).
 - Plan note for the DL: round 13's items and order are in ADR-0020 §8; PRD rows (`ACC-05` into v0.1, US-65 to US-68) are the PO's.

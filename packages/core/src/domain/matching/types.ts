@@ -13,7 +13,8 @@ import type { ContentLanguageRules } from '../language/types.ts';
  * How sure a candidate is (ADR-0020 §2.3), best first:
  * - `exact`: same title key, the years equal or both unknown, the language facts not in conflict;
  * - `likely`: same title key, one year unknown or one side's language facts empty;
- * - `differs`: same title key, language facts in conflict (`VOSTFR` against `VF`).
+ * - `differs`: same title key, language facts in conflict (`VOSTFR` against a copy in a category
+ *   tagged `fr`, `FR:` against `DE:`; `VF` is a version word and gives no fact).
  * No level at all (null) means "not this item": another key, two known years that differ, or an
  * episode with another season or number. Automatic switching takes `exact` only (ADR-0020 §3.3).
  */
