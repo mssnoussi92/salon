@@ -1,6 +1,8 @@
 // The player's touch gestures (US-42c; OD-14 item 2) as a framework-free unit on fake timers: tap
 // against double-tap against swipe, the windows, the thresholds, the edges, repeated taps adding
-// up, and what a second finger, a held press or a cancelled pointer do.
+// up, and what a second finger, a held press or a cancelled pointer do. A tap never acts at the
+// finger's lift: Chrome picks the click's target after the lift, so a tap that answers at once is
+// the click's (the screen's), and a first tap a later press doesn't double runs inside its click.
 import type { Clock } from '@salon/core/ports';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -66,11 +68,20 @@ function press(x: number, y = 450) {
   };
 }
 
-/** A quick tap at x: pressed, then lifted 80 ms later where it was. */
-function tap(x: number): void {
+/**
+ * The browser's click on the picture, as the screen takes it: a tap of its own (said as 'tap', the
+ * model's tap) unless the recognizer took it.
+ */
+function click(pointerType?: string): void {
+  if (!gestures.takeClick(pointerType)) said.push('tap');
+}
+
+/** A quick tap at x: pressed, lifted 80 ms later where it was, then the click Chrome sends. */
+function tap(x: number, clicked = true): void {
   const finger = press(x);
   vi.advanceTimersByTime(80);
   finger.up();
+  if (clicked) click();
 }
 
 /** A swipe from (x, y) by (dx, dy), in steps, lifted at its end. */
@@ -84,7 +95,7 @@ function swipe(x: number, y: number, dx: number, dy: number): void {
 }
 
 describe('a tap', () => {
-  it('in the middle third, or on live, or muted: at once', () => {
+  it('in the middle third, or on live, or muted: the click right after the lift', () => {
     tap(MIDDLE);
     expect(said).toEqual(['tap']);
     offers = LIVE;
@@ -102,26 +113,112 @@ describe('a tap', () => {
     expect(said).toEqual(['tap']);
   });
 
-  it('a slight wobble is still a tap; a press held long is none', () => {
+  it('nothing at the lift where it answers at once: the click after it is the tap', () => {
+    // Chrome picks the click's target after the lift: a control shown under the finger at the lift
+    // would take the click (a tap that shows the controls would also pause or zap).
+    for (const [x, now] of [
+      [MIDDLE, FILM],
+      [RIGHT, LIVE],
+      [LEFT, { ...FILM, seek: false }],
+    ] as const) {
+      offers = now;
+      tap(x, false);
+      expect(said).toEqual([]);
+      expect(gestures.takeClick('touch')).toBe(false);
+      // Nothing runs later either: the click made the tap (the screen's).
+      vi.advanceTimersByTime(1_000);
+      expect(said).toEqual([]);
+    }
+  });
+
+  it('a slight wobble is still a tap; a press held long is none, nor its click', () => {
     const finger = press(MIDDLE);
     finger.move(6, -7);
     finger.up(8, -9);
+    click();
     expect(said).toEqual(['tap']);
     const held = press(MIDDLE);
     vi.advanceTimersByTime(HOLD_MS + 1);
     held.up();
+    click();
     vi.advanceTimersByTime(1_000);
     expect(said).toEqual(['tap']);
   });
 
-  it('the browser’s click after a finger’s lift is taken once; a mouse’s click is not', () => {
+  it('the click after a lift it read is taken once; a mouse’s, a pen’s or a late one is not', () => {
     expect(gestures.takeClick()).toBe(false);
-    tap(MIDDLE);
+    tap(RIGHT, false);
+    expect(gestures.takeClick('mouse')).toBe(false);
+    expect(gestures.takeClick('pen')).toBe(false);
     expect(gestures.takeClick()).toBe(true);
     expect(gestures.takeClick()).toBe(false);
-    tap(MIDDLE);
+    vi.advanceTimersByTime(1_000);
+    tap(RIGHT, false);
     vi.advanceTimersByTime(1_000);
     expect(gestures.takeClick()).toBe(false);
+  });
+
+  it('a click that says it is a finger’s (Chrome 92 on) is the lift’s, however late', () => {
+    tap(RIGHT, false);
+    vi.advanceTimersByTime(DOUBLE_TAP_MS);
+    expect(said).toEqual(['tap']);
+    vi.advanceTimersByTime(1_000);
+    expect(gestures.takeClick('touch')).toBe(true);
+    expect(said).toEqual(['tap']);
+    tap(MIDDLE, false);
+    vi.advanceTimersByTime(1_000);
+    expect(gestures.takeClick('touch')).toBe(false);
+  });
+});
+
+describe('a first tap that turned out single', () => {
+  it('runs inside the click of the press that didn’t double it, never at its lift', () => {
+    tap(RIGHT);
+    vi.advanceTimersByTime(100);
+    tap(MIDDLE, false);
+    expect(said).toEqual([]);
+    expect(gestures.takeClick()).toBe(false);
+    expect(said).toEqual(['tap']);
+    // The middle tap's own click is the screen's: two taps in all.
+    said.push('tap');
+    vi.advanceTimersByTime(1_000);
+    expect(said).toEqual(['tap', 'tap']);
+  });
+
+  it('with no click after that press (a long press sends none), a moment after its lift', () => {
+    tap(RIGHT);
+    vi.advanceTimersByTime(100);
+    const held = press(LEFT);
+    vi.advanceTimersByTime(HOLD_MS + 1);
+    held.up();
+    expect(said).toEqual([]);
+    vi.advanceTimersByTime(399);
+    expect(said).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(said).toEqual(['tap']);
+    // A finger's click after all: the held press was no tap, and the owed one ran once.
+    expect(gestures.takeClick('touch')).toBe(true);
+    expect(said).toEqual(['tap']);
+  });
+
+  it('goes with the next press’s click if a new press comes first', () => {
+    tap(RIGHT);
+    vi.advanceTimersByTime(100);
+    tap(LEFT, false);
+    vi.advanceTimersByTime(50);
+    tap(MIDDLE, false);
+    expect(said).toEqual([]);
+    click();
+    // The right tap, the left one (single too), then the middle one's own.
+    expect(said).toEqual(['tap', 'tap', 'tap']);
+  });
+
+  it('is dropped with the recognizer', () => {
+    tap(RIGHT);
+    tap(MIDDLE, false);
+    gestures.dispose();
+    vi.advanceTimersByTime(1_000);
+    expect(said).toEqual([]);
   });
 });
 

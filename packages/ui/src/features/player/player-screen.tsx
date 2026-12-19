@@ -14,9 +14,12 @@
 // Where the device has a file picker (PLY-07a), a film's Subtitles menu loads a subtitle file: the
 // screen holds the hidden `<input type="file">`, which the menu's row opens within its press.
 // In touch mode the picture also reads the finger's gestures (US-42c, ./touch.ts): its touch
-// pointers go to the model's recognizer, which taps, seeks, sets the volume or zaps, and the click
-// the browser sends after a tap it read is not a second tap. The double-tap's "+10 s" on its side
-// and the volume bar in the middle fade in and out over the picture, as the controls do.
+// pointers go to the model's recognizer, which seeks, sets the volume or zaps. A tap still shows the
+// controls inside the browser's click, never at the finger's lift: Chrome picks the click's target
+// after the lift, and a control shown under the finger would take it. The click after a lift the
+// recognizer read itself (a side tap that waits, a double-tap) is not a second tap. The double-tap's
+// "+10 s" on its side and the volume bar in the middle fade in and out over the picture, as the
+// controls do.
 import { writable, type ReadableStore } from '@salon/core/ports';
 import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -342,6 +345,10 @@ function openLink(model: PlayerModel, { overlays, clock }: AppContext): void {
 
 type PointerHandler = JSX.PointerEventHandler<HTMLButtonElement>;
 
+/** A click's `pointerType` where it has one: Chrome 92 and later send clicks as pointer events. */
+const pointerTypeOf = (event: MouseEvent): string | undefined =>
+  'pointerType' in event && typeof event.pointerType === 'string' ? event.pointerType : undefined;
+
 const pointOf = (event: PointerEvent): GesturePoint => ({
   id: event.pointerId,
   x: event.clientX,
@@ -526,9 +533,10 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
           tabIndex={-1}
           class={styles.picture}
           aria-label={t(pictureLabel(view, shown, guideOpen))}
-          onClick={() => {
-            // A finger's tap reached the model through its gestures already (US-42c).
-            if (touch?.gestures.takeClick() !== true) model.tap();
+          onClick={(event) => {
+            // After a finger's lift, the recognizer runs the taps it owes and says whether this
+            // click is a tap of its own (US-42c).
+            if (touch?.gestures.takeClick(pointerTypeOf(event)) !== true) model.tap();
           }}
           {...touchHandlers(touch)}
         />

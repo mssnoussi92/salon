@@ -2,8 +2,13 @@
 // Later and outranks 05 §5.8): what a finger did, from its pointer events, in a framework-free unit
 // on the app's Clock (tests move a manual one). Touch mode only: the screen feeds it the picture's
 // `touch` pointers; a mouse or a pen clicks as before.
-// - A tap: at once where no second tap could make it a double-tap; on a side third where one could
-//   (a film playing), DOUBLE_TAP_MS after the lift, so a tap still shows or hides the controls.
+// - A tap: where no second tap could make it a double-tap (the middle third, live, a muted start),
+//   the browser's click after the lift is the tap, as it was before the gestures. Chrome picks that
+//   click's target after the lift's handlers ran, so nothing may change under the finger before it:
+//   a control shown at the lift would take the click (a tap that shows the controls would also
+//   pause the film or change the channel). On a side third where a second tap could follow (a film
+//   playing), the tap waits DOUBLE_TAP_MS after the lift and its click is taken here; a first tap
+//   that a later press turns out not to double runs inside that press's click.
 // - A double-tap on the left third: −10 s; on the right third: +10 s. Each further tap within
 //   SEEK_RUN_MS of the last seeks 10 s more on its side, as YouTube's do; a tap in the middle third
 //   ends the run and is a tap again.
@@ -30,7 +35,11 @@ export const EDGE_PX = 24;
 export const SWIPE_MIN_PX = 48;
 /** The share of the picture's height a swipe goes for the volume's whole range. */
 const VOLUME_SPAN = 0.5;
-/** The click a lifted finger sends comes at once (no double-tap zoom to wait for). */
+/**
+ * The click a lifted finger sends comes at once (no double-tap zoom to wait for): where the click
+ * doesn't say it was a finger's (Chromium before 92), one this soon after a lift is; and a tap owed
+ * to a click that doesn't come (a long press sends none) runs this soon after the lift.
+ */
 const LIFT_CLICK_MS = 400;
 
 /** What the picture offers now, read when a finger presses it. */
@@ -46,7 +55,10 @@ export interface GestureOffers {
 /** What the recognizer tells. */
 export interface GestureSink {
   offers(): GestureOffers;
-  /** A single tap. */
+  /**
+   * A single tap the recognizer read itself: a side tap whose double-tap didn't come, never at a
+   * finger's lift (a tap that answers at once is the browser's click, the screen's).
+   */
   tap(): void;
   /** A double-tap, or a further tap of its run: −1 the left third, 1 the right one. */
   seek(direction: 1 | -1): void;
@@ -77,10 +89,13 @@ export interface GestureRecognizer {
   up(point: GesturePoint): void;
   cancel(point: GesturePoint): void;
   /**
-   * The browser's click after a finger lifted, which the recognizer already read: true once, soon
-   * after the lift. A click with no finger before it (a mouse, a key) is false.
+   * The browser's click on the picture, with its `pointerType` where the click has one (Chrome 92
+   * and later; undefined before). After a finger's lift, it first runs the taps that lift owes. True
+   * when the recognizer read that lift itself (a side tap that waits, a double-tap or its run, a
+   * swipe, a long press): the click is done. False when the click is a tap of its own, which the
+   * screen makes: a finger's tap that answers at once, a mouse's click, a key.
    */
-  takeClick(): boolean;
+  takeClick(pointerType?: string): boolean;
   dispose(): void;
 }
 
@@ -103,6 +118,14 @@ interface PendingTap {
   /** The lift, monotonic ms. */
   readonly at: number;
   cancel: Unsubscribe | undefined;
+}
+
+/** A finger's lift, until the browser's click after it. */
+interface Lift {
+  /** Monotonic ms. */
+  readonly at: number;
+  /** The click is the tap (one that answers at once): the screen makes it, as a mouse's. */
+  readonly tap: boolean;
 }
 
 const clamp01 = (n: number): number => Math.min(1, Math.max(0, n));
@@ -135,44 +158,34 @@ export function createGestureRecognizer(clock: Clock, sink: GestureSink): Gestur
   let pending: PendingTap | null = null;
   /** The lift of the last tap that seeked, while its run may go on. */
   let run: number | null = null;
-  let liftClickUntil = -Infinity;
+  let lift: Lift | null = null;
+  /** First taps that a later press turned out not to double: they run inside that press's click. */
+  let owed = 0;
+  /** No click came after the lift that owes them: the owed taps run anyway. */
+  let owedTimer: Unsubscribe | undefined;
 
-  /** The first tap of a double-tap that didn't come: a tap of its own, now. */
-  const flushTap = (): void => {
+  const payOwed = (): void => {
+    owedTimer?.();
+    owedTimer = undefined;
+    const count = owed;
+    owed = 0;
+    for (let i = 0; i < count; i += 1) sink.tap();
+  };
+
+  /**
+   * The taps that waited, now, where no click follows (a swipe began, a second finger, the browser
+   * took the pointer): the owed ones, then a first tap whose double-tap didn't come.
+   */
+  const flushTaps = (): void => {
+    payOwed();
     if (pending === null) return;
     pending.cancel?.();
     pending = null;
     sink.tap();
   };
 
-  const tapped = (done: Press, liftedAt: number): void => {
-    if (liftedAt - done.at > HOLD_MS) {
-      flushTap();
-      run = null;
-      return;
-    }
-    const third = thirdOf(done);
-    const side = third !== 0 && done.offers.seek;
-    if (side && run !== null && done.at - run <= SEEK_RUN_MS) {
-      run = liftedAt;
-      sink.seek(third);
-      return;
-    }
-    run = null;
-    if (pending !== null) {
-      const first = pending;
-      pending = null;
-      if (side && first.third === third && done.at - first.at <= DOUBLE_TAP_MS) {
-        run = liftedAt;
-        sink.seek(third);
-        return;
-      }
-      sink.tap();
-    }
-    if (!side) {
-      sink.tap();
-      return;
-    }
+  /** A side tap waits for a second one; with none, it is a tap of its own. */
+  const wait = (third: Third, liftedAt: number): void => {
     const waiting: PendingTap = { third, at: liftedAt, cancel: undefined };
     waiting.cancel = clock.after(DOUBLE_TAP_MS, () => {
       if (pending !== waiting) return;
@@ -182,13 +195,36 @@ export function createGestureRecognizer(clock: Clock, sink: GestureSink): Gestur
     pending = waiting;
   };
 
+  /** A press lifted where it was: true when the click after it is the tap. */
+  const tapped = (done: Press, liftedAt: number): boolean => {
+    const first = pending;
+    pending = null;
+    const held = liftedAt - done.at > HOLD_MS;
+    const third = thirdOf(done);
+    const side = !held && third !== 0 && done.offers.seek;
+    const double =
+      side && first !== null && first.third === third && done.at - first.at <= DOUBLE_TAP_MS;
+    // A first tap this press doesn't double was single: it runs inside this lift's click, first.
+    if (first !== null && !double) owed += 1;
+    if (side && (double || (run !== null && done.at - run <= SEEK_RUN_MS))) {
+      run = liftedAt;
+      sink.seek(third);
+      return false;
+    }
+    run = null;
+    // A press held long is no tap; where no second tap can follow, the click is the tap.
+    if (!side) return !held;
+    wait(third, liftedAt);
+    return false;
+  };
+
   const follow = (now: Press, point: GesturePoint): void => {
     const dx = point.x - now.x;
     const dy = point.y - now.y;
     if (now.mode === 'press') {
       if (Math.max(Math.abs(dx), Math.abs(dy)) <= TAP_SLOP_PX) return;
       now.mode = swipeOf(now, dx, dy);
-      flushTap();
+      flushTaps();
       run = null;
       if (now.mode !== 'volume') return;
       now.level = levelOf(now, dy);
@@ -205,7 +241,7 @@ export function createGestureRecognizer(clock: Clock, sink: GestureSink): Gestur
   const end = (now: Press): void => {
     press = null;
     if (now.mode === 'volume') sink.volume(now.level, 'end');
-    else flushTap();
+    else flushTaps();
   };
 
   return {
@@ -214,9 +250,13 @@ export function createGestureRecognizer(clock: Clock, sink: GestureSink): Gestur
         end(press);
         return;
       }
-      // The first tap of a double-tap waits for this press to say what it is.
+      // The first tap of a double-tap waits for this press to say what it is; taps owed to a click
+      // that didn't come go with this press's lift; the last lift's click is not coming now.
       pending?.cancel?.();
       if (pending !== null) pending.cancel = undefined;
+      owedTimer?.();
+      owedTimer = undefined;
+      lift = null;
       press = {
         id: point.id,
         x: point.x,
@@ -237,8 +277,8 @@ export function createGestureRecognizer(clock: Clock, sink: GestureSink): Gestur
       follow(done, point);
       press = null;
       const now = clock.monotonic();
-      liftClickUntil = now + LIFT_CLICK_MS;
-      if (done.mode === 'press') tapped(done, now);
+      let tap = false;
+      if (done.mode === 'press') tap = tapped(done, now);
       else if (done.mode === 'volume') sink.volume(done.level, 'end');
       else if (done.mode === 'zap') {
         const dx = point.x - done.x;
@@ -246,20 +286,33 @@ export function createGestureRecognizer(clock: Clock, sink: GestureSink): Gestur
           sink.zap(dx < 0 ? 1 : -1);
         }
       }
+      lift = { at: now, tap };
+      // Nothing changes under the finger before its click: the owed taps run inside it, or a
+      // moment later if it doesn't come.
+      if (owed > 0) owedTimer = clock.after(LIFT_CLICK_MS, payOwed);
     },
     cancel(point) {
       if (press !== null && press.id === point.id) end(press);
     },
-    takeClick() {
-      if (clock.monotonic() > liftClickUntil) return false;
-      liftClickUntil = -Infinity;
-      return true;
+    takeClick(pointerType) {
+      const last = lift;
+      // A mouse's or a pen's click is never a finger's. Where the click doesn't say (Chromium
+      // before 92, a key), one soon after the lift is.
+      if (last === null || pointerType === 'mouse' || pointerType === 'pen') return false;
+      if (pointerType !== 'touch' && clock.monotonic() - last.at > LIFT_CLICK_MS) return false;
+      lift = null;
+      payOwed();
+      return !last.tap;
     },
     dispose() {
       pending?.cancel?.();
       pending = null;
+      owedTimer?.();
+      owedTimer = undefined;
+      owed = 0;
       press = null;
       run = null;
+      lift = null;
     },
   };
 }

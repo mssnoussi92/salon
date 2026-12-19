@@ -1,7 +1,8 @@
 // The player's touch gestures (US-42c; OD-14 item 2) in the real shell and focus engine, with a
 // stand-in controller and a manual Clock: in touch mode a double-tap on a side of a film seeks ±10 s
 // through the skip buttons' 500-ms commit with "+10 s" on that side, further taps add up, a single
-// tap still shows or hides the controls; a vertical swipe on the right half sets the volume with its
+// tap still shows or hides the controls, inside the browser's click and never at the finger's lift
+// (a control shown under the finger would take that click); a vertical swipe on the right half sets the volume with its
 // bar, turns a muted start's sound on at the lift, does nothing where the volume is read-only, and
 // the level comes back on the next screen; a sideways swipe on live zaps with the banner. TV and the
 // desktop ignore the same touch events. Placeholders only.
@@ -95,12 +96,25 @@ function finger(p: Player, x: number, y = 450) {
   };
 }
 
+/** The click on the picture, with the `pointerType` Chrome 92 and later give it. */
+function click(p: Player, pointerType?: string): void {
+  p.act(() => {
+    p.picture().dispatchEvent(
+      new PointerEvent('click', {
+        bubbles: true,
+        cancelable: true,
+        ...(pointerType === undefined ? {} : { pointerType }),
+      }),
+    );
+  });
+}
+
 /** A tap at x: pressed, lifted 80 ms later, then the click the browser sends after it. */
 function tap(p: Player, x: number): void {
   const one = finger(p, x);
   p.clock.advance(80);
   one.up();
-  p.act(() => p.picture().click());
+  click(p);
 }
 
 /** A swipe from (x, y) by (dx, dy), in four moves, lifted at its end (no click follows). */
@@ -192,10 +206,63 @@ describe('a double-tap on a film (touch)', () => {
     expect(p.shown()).toBe(false);
   });
 
+  it('a tap changes nothing at the finger’s lift: the click after it shows the controls', async () => {
+    // Chrome picks the click's target after the lift: controls shown at the lift would take the
+    // click, and a tap meant to show them would press Pause (or Channel up on live).
+    const p = await film();
+    tap(p, MIDDLE);
+    expect(p.shown()).toBe(false);
+    const one = finger(p, MIDDLE);
+    p.clock.advance(80);
+    one.up();
+    expect(p.shown()).toBe(false);
+    click(p, 'touch');
+    expect(p.shown()).toBe(true);
+    expect(p.playback.togglePause).not.toHaveBeenCalled();
+  });
+
+  it('a side tap a middle one didn’t double: both inside the middle one’s click', async () => {
+    const p = await film();
+    tap(p, MIDDLE);
+    expect(p.shown()).toBe(false);
+    tap(p, RIGHT);
+    p.clock.advance(100);
+    const one = finger(p, MIDDLE);
+    p.clock.advance(80);
+    one.up();
+    expect(p.shown()).toBe(false);
+    // With no click after it, the side tap alone runs a moment later.
+    p.clock.advance(400);
+    expect(p.shown()).toBe(true);
+    // A click that says it is the finger's is still that lift's, however late: the middle tap's
+    // own, two taps in all.
+    click(p, 'touch');
+    expect(p.shown()).toBe(false);
+    p.clock.advance(1_000);
+    expect(p.shown()).toBe(false);
+  });
+
+  it('a mouse’s click right after a finger’s tap is a tap of its own', async () => {
+    const p = await film();
+    const one = finger(p, RIGHT);
+    p.clock.advance(80);
+    one.up();
+    click(p, 'mouse');
+    expect(p.shown()).toBe(false);
+    click(p, 'touch');
+    p.clock.advance(DOUBLE_TAP_MS);
+    expect(p.shown()).toBe(true);
+  });
+
   it('muted: a tap turns the sound on at once, no double-tap to wait for', async () => {
     const p = await film();
     p.act(() => p.playback.playing({ muted: true }));
-    tap(p, RIGHT);
+    const one = finger(p, RIGHT);
+    p.clock.advance(80);
+    one.up();
+    // Inside the click, a user activation too.
+    expect(p.playback.unmute).not.toHaveBeenCalled();
+    click(p);
     expect(p.playback.unmute).toHaveBeenCalledOnce();
   });
 
@@ -305,6 +372,19 @@ describe('zapping (a sideways swipe on live, touch)', () => {
     expect(p.banner()).toContain('Channel 11');
     p.clock.advance(400);
     expect(p.playback.tuned.map((ctx) => ctx.item.title)).toEqual(['Channel 11']);
+  });
+
+  it('a tap zaps nothing at the lift: the click after it shows the controls', async () => {
+    const p = await live();
+    const before = p.shown();
+    const one = finger(p, 40, 880);
+    p.clock.advance(80);
+    one.up();
+    expect(p.shown()).toBe(before);
+    click(p);
+    expect(p.shown()).toBe(!before);
+    p.clock.advance(1_000);
+    expect(p.playback.zap).not.toHaveBeenCalled();
   });
 
   it('a double-tap does not seek; each tap shows or hides the controls at once', async () => {

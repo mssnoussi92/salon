@@ -49,7 +49,10 @@ export interface TouchHost {
   readonly clock: Clock;
   /** What the picture offers now: a film to seek, a volume to set, a list to zap through. */
   offers(): GestureOffers;
-  /** A tap on the picture, as a click is (show or hide the controls, the sound, the list). */
+  /**
+   * A tap on the picture, as a click is (show or hide the controls, the sound, the list): one the
+   * recognizer read itself, a side tap that waited for a double-tap.
+   */
   tap(): void;
   /**
    * The head moves `deltaSec` through −10 s and +10 s's path (the seek 500 ms after the last tap),
