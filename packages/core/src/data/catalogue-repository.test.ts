@@ -711,6 +711,8 @@ describe('quota (ADR-0007 §4, 03 §6.5)', () => {
     expect(storage.rows('salon-cache', CACHE_STORES.categories)).toHaveLength(1);
   });
 
+  // Four bulky lists, about 18 MB in all: 1.7 to 3.1 s in ten full runs at a load average of 7 to
+  // 10, near Vitest's 5 s default (CHORE-FLAKE-9). Same data, more time allowed.
   it('keeps at most 8 MB in memory, dropping the oldest entry', async () => {
     const { storage, source, repo } = await setup();
     storage.quotaBytes = 0;
@@ -728,7 +730,7 @@ describe('quota (ADR-0007 §4, 03 §6.5)', () => {
     expect(source.count('listItems', 'huge')).toBe(2);
     await repo.items('movie', '1');
     expect(source.count('listItems', '1')).toBe(2);
-  });
+  }, 30_000);
 
   it('treats a failed cache read as a miss and logs it', async () => {
     const { storage, source, repo, log } = await setup();

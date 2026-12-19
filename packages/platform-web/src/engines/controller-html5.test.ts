@@ -362,6 +362,27 @@ const TOKEN_GONE_MS = 6_000;
  */
 const SEEK_WAIT = { timeout: 20_000, interval: 50 };
 
+/**
+ * How long the film's media answers wait before the mock counts them, in the test whose provider
+ * counts every request. A load at a place sends the index (from byte 0), then the range there, and
+ * Chromium closes the first as it opens the second. The mock shares Vitest's main process: with the
+ * whole suite running, its event loop got to that close only after the range had arrived, on every
+ * try, so each range was refused and recovery ended `failed` (CI, 2026-12-18: `302 206 403` four
+ * times; CHORE-FLAKE-9). The wait lets the mock see a close the page already made, as a provider
+ * would; a range sent while the index is still open is still refused.
+ */
+const CLOSE_SEEN_MS = 500;
+
+/** The film's `/play/` answers start CLOSE_SEEN_MS after they arrive (its 302 at once). */
+async function closesSeen(ctx: PlayContext): Promise<PlayContext> {
+  const file = `${ctx.item.id}.${ctx.item.container ?? 'mp4'}`;
+  await mock.use({
+    scenario: 'ok',
+    options: { route: 'stream', params: { file }, latencyMs: CLOSE_SEEN_MS },
+  });
+  return ctx;
+}
+
 /** Every state the controller writes from now, by name, each change once. */
 function trace(): string[] {
   const seen: string[] = [pc.state.get().s];
@@ -423,7 +444,7 @@ describe('a far seek (BUG-SEEK-1; DESIGN.md §7.3): a fresh 302 at the place, on
 
   it('a provider that counts every request: never two connections; a refused range at the place is recovery’s, then playing', async () => {
     await mock.configure({ ...SHORT_TOKENS, connectionsPer: 'request' });
-    await pc.play(film());
+    await pc.play(await closesSeen(film()));
     const seen = trace();
     await quietFor(TOKEN_GONE_MS);
     pc.seekTo(45);

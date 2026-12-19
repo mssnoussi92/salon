@@ -1,0 +1,52 @@
+// What the shell's and the features' tests share about lazy screens (CHORE-FLAKE-9): the one
+// `settle()`, and the warm-up that loads a file's screen chunks before its tests. Imported by tests
+// only.
+//
+// A screen's chunk loads on its route's first `import()` (03 §3.4.9). The first import in a test
+// file is cold: Vitest fetches, transforms and runs the chunk and everything it imports. Under the
+// coverage run on a loaded machine that took over a second, longer than `settle()` waited (Vitest's
+// default 1 s), and the file's first test failed with "Error: loading" (CHORE-FLAKE-8, -9). Now the
+// cold imports run before the tests, in a hook with a limit of its own, and every route's import
+// in the tests answers from the module cache. The tests still open each screen through its route.
+import { act } from 'preact/test-utils';
+import { beforeAll, vi } from 'vitest';
+
+const tick = (): Promise<void> => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+
+/**
+ * How long `settle()` waits for a screen still loading. A warm chunk takes a few milliseconds; this
+ * is the margin for a machine running the whole suite, kept under the 5 s test limit, so a screen
+ * that never loads still fails with "loading".
+ */
+const SCREEN_WAIT = { timeout: 4_000, interval: 20 };
+
+/**
+ * Lets promises settle and Preact render, and waits for a screen whose lazy chunk is still loading
+ * (`aria-busy` on the shell's `<main>`).
+ */
+export async function settle(): Promise<void> {
+  await tick();
+  await vi.waitFor(() => {
+    if (document.querySelector('main[aria-busy="true"]') !== null) throw new Error('loading');
+  }, SCREEN_WAIT);
+  await tick();
+}
+
+/**
+ * The warm-up's limit: every chunk named, cold, with the whole suite running beside it (in a real
+ * Chromium too, where each module is a request to Vite). The work is legitimately slow, so it has
+ * the `tools` project's 30 s.
+ */
+const WARM_UP_MS = 30_000;
+
+/**
+ * Registers a `beforeAll` in the test file being collected that loads `chunks` (and the English
+ * catalogue, which every shell's `createI18n` loads) once, before the file's tests. A feature's
+ * test support calls it at its top level with the chunks its tests open, so every test file that
+ * imports the support gets the warm-up; a second registration in the same file loads from cache.
+ */
+export function warmUp(...chunks: readonly (() => Promise<unknown>)[]): void {
+  beforeAll(async () => {
+    await Promise.all([import('../i18n/en.ts'), ...chunks.map((load) => load())]);
+  }, WARM_UP_MS);
+}

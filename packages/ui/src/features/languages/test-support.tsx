@@ -26,6 +26,7 @@ import { createI18n } from '../../i18n/create-i18n.ts';
 import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
 import { defineScreen } from '../../shell/screen.ts';
+import { warmUp } from '../../shell/test-support.tsx';
 import type { FeatureModule, ScreenModule } from '../../shell/types.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
 import { cached, fakeCatalogue, type FakeCatalogue } from '../browse/test-support.tsx';
@@ -33,6 +34,9 @@ import { manualClock, settle, type ManualClock } from '../player/test-support.ts
 import { LANGUAGES_PATH, languagesFeature, languagesSettingsPage } from './index.ts';
 
 export { cached, fakeCatalogue, settle, type FakeCatalogue };
+
+// The step's chunk (also Settings → Content languages), before the tests (CHORE-FLAKE-9).
+warmUp(() => import('./languages-screen.tsx'));
 
 /** Runs `fn` and flushes Preact's renders and effects. */
 export const sync = (fn: () => void): void => void act(fn);

@@ -23,6 +23,7 @@ import { createShell, type Shell, type ShellOptions } from '../../shell/create-s
 import { FocusZone } from '../../shell/focus/index.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
 import { defineScreen } from '../../shell/screen.ts';
+import { settle, warmUp } from '../../shell/test-support.tsx';
 import type { FeatureModule, HeaderAccountView, ScreenModule } from '../../shell/types.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
 import type { AccountKeeping } from '../onboarding/types.ts';
@@ -35,19 +36,16 @@ import type {
   SavedAccounts,
 } from './types.ts';
 
+export { settle };
+
+// The manager's and the switcher's chunks, before the tests (CHORE-FLAKE-9).
+warmUp(
+  () => import('./accounts-screen.tsx'),
+  () => import('./switcher.tsx'),
+);
+
 /** Runs `fn` and flushes Preact's renders and effects. */
 export const sync = (fn: () => void): void => void act(fn);
-
-const tick = (): Promise<void> => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
-
-/** Lets promises settle and waits for a screen whose lazy chunk is still loading. */
-export async function settle(): Promise<void> {
-  await tick();
-  await vi.waitFor(() => {
-    if (document.querySelector('main[aria-busy="true"]') !== null) throw new Error('loading');
-  });
-  await tick();
-}
 
 /** 2026-12-10, noon UTC: the fake clock's now. */
 export const NOW = Date.UTC(2026, 11, 10, 12);

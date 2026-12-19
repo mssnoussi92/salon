@@ -2,7 +2,9 @@
 // mouse and touch in the three UI modes. happy-dom, the real shell, focus engine, kit and UI mode
 // (US-15); a stand-in Accounts manager, fakes for the Settings record, `/version.json` and the
 // pages other items build.
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+// The support loads Settings' lazy chunk before the tests (CHORE-FLAKE-8, -9): the tests still open
+// Settings through its route's import(), which answers from the module cache.
 import {
   fakeAdult,
   settle,
@@ -12,14 +14,6 @@ import {
   sync,
   VERSION_BODY,
 } from './test-support.tsx';
-
-// Settings' lazy chunk, loaded once before the tests. The first test used to load it cold: under a
-// full coverage run that took longer than settle()'s wait (vi.waitFor's 1 s) and failed the test
-// (CHORE-FLAKE-8). The tests still open Settings through its route's import(), which then answers
-// from the module cache.
-beforeAll(async () => {
-  await import('./settings-screen.tsx');
-});
 
 afterEach(stopSettings);
 

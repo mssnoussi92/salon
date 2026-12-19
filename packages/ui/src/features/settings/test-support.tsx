@@ -14,25 +14,21 @@ import type { I18n } from '../../i18n/types.ts';
 import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
 import { defineScreen } from '../../shell/screen.ts';
+import { settle, warmUp } from '../../shell/test-support.tsx';
 import type { AppServices, FeatureModule, ScreenModule, UiModeChoice } from '../../shell/types.ts';
 import { createUiMode, type UiModeHandle } from '../../shell/ui-mode.ts';
 import { account, fakeAccounts, type FakeAccounts } from '../accounts/test-support.tsx';
 import { settingsFeature } from './index.ts';
 import type { SettingsAdult, SettingsData, SettingsPages } from './types.ts';
 
+export { settle };
+
+// Settings' chunk, loaded before the tests of every file that imports this support. The first test
+// used to load it cold, longer than settle() waited under a full coverage run (CHORE-FLAKE-8, -9).
+warmUp(() => import('./settings-screen.tsx'));
+
 /** Runs `fn` and flushes Preact's renders and effects. */
 export const sync = (fn: () => void): void => void act(fn);
-
-const tick = (): Promise<void> => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
-
-/** Lets promises settle and waits for a screen whose lazy chunk is still loading. */
-export async function settle(): Promise<void> {
-  await tick();
-  await vi.waitFor(() => {
-    if (document.querySelector('main[aria-busy="true"]') !== null) throw new Error('loading');
-  });
-  await tick();
-}
 
 /** A page with a heading: Home, the login, a page another item builds. */
 function page(title: string): ScreenModule {

@@ -45,23 +45,18 @@ import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
 import { defineScreen } from '../../shell/screen.ts';
+import { settle, warmUp } from '../../shell/test-support.tsx';
 import type { AppServices, FeatureModule } from '../../shell/types.ts';
 import { playerFeature, type PlayerFeature } from './index.ts';
 import styles from './player.module.css';
 
+export { settle };
+
+// The player's chunk, before the tests of every file that imports this support (CHORE-FLAKE-9).
+warmUp(() => import('./player-screen.tsx'));
+
 /** Runs `fn` and flushes Preact's renders and effects. */
 const sync = (fn: () => void): void => void act(fn);
-
-const tick = (): Promise<void> => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
-
-/** Lets promises settle and Preact render, and waits for a lazy screen still loading. */
-export async function settle(): Promise<void> {
-  await tick();
-  await vi.waitFor(() => {
-    if (document.querySelector('main[aria-busy="true"]') !== null) throw new Error('loading');
-  });
-  await tick();
-}
 
 /** A Clock whose timers run only when the test moves it on, in time order. */
 export interface ManualClock extends Clock {

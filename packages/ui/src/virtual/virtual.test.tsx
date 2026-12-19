@@ -669,6 +669,12 @@ describe('§5 anchored scrolling', () => {
 });
 
 describe('§6 the render window', () => {
+  // The three walks below have 30 s. 300 or 333 presses, each a render of the window in happy-dom
+  // and a check of the tiles: about 1 s on an idle laptop under coverage, up to 4.9 s with the
+  // laptop loaded (load average 9 to 12 on 4 cores), past Vitest's 5 s in a busier run
+  // (CHORE-FLAKE-9). The work is the test, so it gets the time virtual-pool.test.tsx's 2,000-poster
+  // walk has (CHORE-FLAKE-8).
+
   /** Walks Down from index 0 to the end of a 2,000-poster grid, calling `check` after each press. */
   function walk(check: (host: HTMLElement, h: Harness) => void): void {
     const h = harness();
@@ -694,7 +700,7 @@ describe('§6 the render window', () => {
       expect(last + 1).toBeGreaterThanOrEqual(Math.min(lines, visible.end + half));
       expect(rendered.size * G.columns).toBeLessThanOrEqual(poolCapacity(G) - 1);
     });
-  });
+  }, 30_000);
 
   it('keeps the window while it covers half a screen beyond each visible edge; past that, renders once after the focus moved', () => {
     const h = harness();
@@ -725,7 +731,7 @@ describe('§6 the render window', () => {
       });
       expect(seen).toBe(h.engine.focused.get()?.index);
     }
-  });
+  }, 30_000);
 
   it('a jump (Back to the start, a restore far away) renders the new window and calls rendered(), and the engine then rings the tile', () => {
     const h = harness();
@@ -779,7 +785,7 @@ describe('§6 the render window', () => {
       expect(moved).toEqual([]);
       before = now;
     });
-  });
+  }, 30_000);
 
   it('loading with no items: one screen of Placeholder tiles, aria-hidden, not focusable; the node has count 0 and is skipped', () => {
     const h = harness();

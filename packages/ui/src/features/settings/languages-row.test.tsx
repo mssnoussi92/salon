@@ -4,7 +4,7 @@
 // TV, desktop and the phone, in English and French. Placeholders only.
 import { createContentLanguageService, type ContentLanguageService } from '@salon/core/app';
 import { writable } from '@salon/core/ports';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { manualClock } from '../player/test-support.tsx';
 import {
   LIBRARY,
@@ -16,11 +16,8 @@ import {
 } from '../languages/test-support.tsx';
 import type { AppContext } from '../../shell/types.ts';
 import { createLanguagesSummary } from './languages-summary.ts';
+// The support loads Settings' lazy chunk before the tests (CHORE-FLAKE-8, -9).
 import { settle, startSettings, stopSettings, stubPage, sync } from './test-support.tsx';
-
-beforeAll(async () => {
-  await import('./settings-screen.tsx');
-});
 
 afterEach(stopSettings);
 

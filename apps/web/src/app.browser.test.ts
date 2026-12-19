@@ -23,6 +23,7 @@ import type { DbName, StorageFactory } from '@salon/core/ports';
 import { createIdbStorage, createWebClock } from '@salon/platform-web';
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { startApp, type App } from './app.ts';
+import { warmUpScreens } from './screens.test-support.ts';
 
 declare module 'vitest' {
   export interface ProvidedContext {
@@ -200,6 +201,11 @@ async function libraryRows(): Promise<Record<string, unknown[]>> {
     db.close();
   }
 }
+
+// Every lazy chunk of the UI, loaded before the app starts: the walking skeleton opens about ten
+// screens, each a first import over Vite's dev server, within one test's limit (CHORE-FLAKE-9). The
+// hls.js chunk is not one of them: the live test loads it through the engine, as the build does.
+warmUpScreens();
 
 beforeAll(async () => {
   await fetch(`${mockUrl()}/__mock/reset`, { method: 'POST', body: '{}' });

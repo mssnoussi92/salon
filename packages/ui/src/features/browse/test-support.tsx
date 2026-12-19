@@ -42,6 +42,7 @@ import { createI18n } from '../../i18n/create-i18n.ts';
 import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
 import { defineScreen } from '../../shell/screen.ts';
+import { warmUp } from '../../shell/test-support.tsx';
 import type { FeatureModule } from '../../shell/types.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
 import { playerFeature } from '../player/index.ts';
@@ -56,6 +57,10 @@ import { browseFeature, MOVIES } from './index.ts';
 import type { BrowseAccount, BrowseSection, ItemOpener, SourcePrefsStore } from './types.ts';
 
 export { settle };
+
+// The grid's chunk (Movies and Series), with the player's (registered by its support), before the
+// tests of every file that imports this support (CHORE-FLAKE-9).
+warmUp(() => import('./browse-screen.tsx'));
 
 /** Runs `fn` and flushes Preact's renders and effects. */
 export const sync = (fn: () => void): void => void act(fn);

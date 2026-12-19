@@ -22,6 +22,7 @@ import type { I18n } from '../../i18n/types.ts';
 import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
 import { defineScreen } from '../../shell/screen.ts';
+import { warmUp } from '../../shell/test-support.tsx';
 import type { FeatureModule } from '../../shell/types.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
 import { settingsFeature } from '../settings/index.ts';
@@ -29,6 +30,9 @@ import { settle, sync, VERSION_BODY } from '../settings/test-support.tsx';
 import { diagnosticsPage } from './index.ts';
 
 export { settle };
+
+// The page's chunk, with Settings' (registered by its support), before the tests (CHORE-FLAKE-9).
+warmUp(() => import('./diagnostics-screen.tsx'));
 
 /** Saturday 12 December 2026, 21:40:00, in the test's own time zone. */
 const BASE = new Date(2026, 11, 12, 21, 40, 0).getTime();

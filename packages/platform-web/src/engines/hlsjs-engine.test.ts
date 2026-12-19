@@ -81,6 +81,32 @@ const played = (requests: readonly MockRequest[]): MockRequest[] =>
 const last = <T>(list: readonly T[]): T | undefined => list[list.length - 1];
 
 /**
+ * An audio switch, to hls.js's AUDIO_TRACK_SWITCHED: paced by its playback tick, which may first
+ * wait out a stall on the flushed audio (see the selectAudio test). Its test has 20 s, for this and
+ * the load before it.
+ */
+const SWITCH_WAIT = { timeout: 12_000, interval: 20 };
+
+/** For a failure: the element's time, state and buffer, each `tracks` event, the files played. */
+async function whereItWas(lists: readonly EngineEvents['tracks'][]): Promise<string> {
+  const v = t.video;
+  const ranges = Array.from(
+    { length: v.buffered.length },
+    (_, i) => `${v.buffered.start(i).toFixed(2)}-${v.buffered.end(i).toFixed(2)}`,
+  );
+  const { requests } = await mock.state();
+  return JSON.stringify({
+    time: v.currentTime,
+    readyState: v.readyState,
+    paused: v.paused,
+    seeking: v.seeking,
+    buffered: ranges,
+    events: lists.map((list) => list.audio.map((a) => a.isDefault)),
+    played: played(requests).map((r) => `${r.params['file'] ?? ''} ${String(r.status)}`),
+  });
+}
+
+/**
  * A channel whose master playlist answer sends its headers, then waits 10 s for the body: a
  * connection held open while the test runs. The 302 answers at once.
  */
@@ -781,21 +807,29 @@ describe('tracks: hls.js’s renditions and subtitles (US-44, ADR-0019 §6, GA-1
     // The event comes with hls.js's AUDIO_TRACK_SWITCHED, which its playback tick fires once the
     // audio under the playhead is no longer the old rendition's (flushed). On a loaded page that
     // can be after the Arabic requests reached the mock, so the event is waited for like the rest
-    // (CHORE-FLAKE-8).
-    await vi.waitFor(async () => {
-      const files = played((await mock.state()).requests).map((r) => r.params['file']);
-      expect(files).toContain('hls/audio-ar.m3u8');
-      expect(files.some((f) => f?.startsWith('hls/audio-ar-'))).toBe(true);
-      expect(engine.tracks().audio.map((a) => a.isDefault)).toEqual([false, true]);
-      expect(last(lists)?.audio.map((a) => a.isDefault)).toEqual([false, true]);
-    }, WAIT);
+    // (CHORE-FLAKE-8). It comes 30 to 140 ms after the switch with the laptop loaded (load 9),
+    // sometimes after hls.js jumps the playhead across the flushed audio at the live window's
+    // start; once in CI it didn't come within WAIT (CHORE-FLAKE-9, not seen here in 30 runs). A
+    // playhead that stalls on that gap waits for hls.js's own stall detection, so the switch gets
+    // SWITCH_WAIT, and a timeout says where the element and the mock were.
+    try {
+      await vi.waitFor(async () => {
+        const files = played((await mock.state()).requests).map((r) => r.params['file']);
+        expect(files).toContain('hls/audio-ar.m3u8');
+        expect(files.some((f) => f?.startsWith('hls/audio-ar-'))).toBe(true);
+        expect(engine.tracks().audio.map((a) => a.isDefault)).toEqual([false, true]);
+        expect(last(lists)?.audio.map((a) => a.isDefault)).toEqual([false, true]);
+      }, SWITCH_WAIT);
+    } catch (caught) {
+      throw new Error(`no switch: ${await whereItWas(lists)}; ${String(caught)}`);
+    }
     engine.selectAudio('no such track');
     engine.selectAudio('audio-9');
     expect(engine.tracks().audio.map((a) => a.isDefault)).toEqual([false, true]);
     const { counters, streams } = await mock.state();
     expect(counters).toMatchObject({ streamStarts: 1, maxActiveStreams: 1, badTokens: 0 });
     expect(streams).toHaveLength(1);
-  });
+  }, 20_000);
 
   it('selectText shows the Arabic subtitles from the same token; null hides them', async () => {
     await engine.load(channel(), { muted: true, signal: live() });

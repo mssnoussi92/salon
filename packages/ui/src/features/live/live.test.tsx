@@ -596,6 +596,9 @@ describe('mouse and touch', () => {
     expect(box()?.style.blockSize).toBe('340px');
   });
 
+  // 89 presses through a 150-row sheet and six filter changes, each rendered in happy-dom: up to
+  // 4.5 s with the laptop loaded (load average 10 to 12), near Vitest's 5 s (CHORE-FLAKE-9). Same
+  // steps, more time allowed.
   it('touch: clearing the filter brings the full list back on the selected category; a new filter starts at the top', async () => {
     const l = await startLive({
       uiMode: 'touch',
@@ -660,7 +663,7 @@ describe('mouse and touch', () => {
     expect(l.focused()).toBe('live-categories.list');
     expect(l.index()).toBe(144);
     expect(rendered()).toContain(144);
-  });
+  }, 30_000);
 
   it('touch: a tap on a row plays it', async () => {
     const l = await startLive({ uiMode: 'touch', setup: standard });
