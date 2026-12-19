@@ -8,7 +8,7 @@
 | Reviewer | A different agent (BE-2) |
 | Design PR first? | no: a parser rule behind the frozen `PasteResult`; no contract change |
 | Brief written by, date | BE-1 for the orchestrator, 2026-12-19, from the orchestrator's task and `docs/briefs/US-03b.md` §11.1; review: PO |
-| Status | In review (PR #?) |
+| Status | In review (PR #14) |
 
 ## 1. Goal
 Providers' messages often add `HTTPS port: 8443`, `RTMP port: 1935` or `SSL port: 443`, on their own line or on the one-line format (`👩 User: USER 🔑 Pass: PASS 📡 Host: http://provider.example:8080 🔒 HTTPS port: 8443`, placeholders). Today such a label counts as `port`: it disagrees with the plain `Port:` or with the port typed in the Host, so the paste fills no server, on one line and on separate lines. This item reads those labels as another protocol's and ignores them, as EPG lines are, so the Host and a plain `Port:` fill the server again.
