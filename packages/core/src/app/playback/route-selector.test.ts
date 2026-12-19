@@ -165,6 +165,8 @@ function tableRoutes(device: DeviceKey, source: PlaybackSource): readonly Playba
 
 describe('the owner’s paths keep the table’s routes (no regression: Fold 4, desktop Chrome, Firefox)', () => {
   it.each([
+    // The Fold 4 is `android-browser` since OD-13; a TV's Android browser keeps the same rules.
+    ['android-browser', CHROMIUM],
     ['android-tv-browser', CHROMIUM],
     ['desktop-chromium', CHROMIUM],
     ['desktop-firefox', NO_HLS_NO_MKV],
@@ -183,7 +185,7 @@ describe('the owner’s paths keep the table’s routes (no regression: Fold 4, 
   );
 
   it('the Fold 4 (an Android browser): hls.js, then another app; MP4 html5, then another app', () => {
-    const { selector, profile } = make('android-tv-browser');
+    const { selector, profile } = make('android-browser');
     expect(selector.routes(live(), profile, null)).toEqual([
       hlsjs('unknown'),
       external('android-intent', 'unknown'),

@@ -1,17 +1,19 @@
-// The key-map profiles, v1 (PLT-03; 03 §3.4.6; ADR-0006 §1, §4; 05 §6.1). DATA, typed by the frozen
-// `KeyMapTable` (ports/input.ts). The input normaliser (US-11b) turns raw keys into `InputAction`s
-// through the profile `keyMapFor(device)` picks; a device result changes this file only, with a
-// `dataVersion` bump and the evidence in the PR (07 §8.2).
+// The key-map profiles, v2 (PLT-03, PLT-03b; 03 §3.4.6; ADR-0006 §1, §4; 05 §6.1). DATA, typed by
+// the frozen `KeyMapTable` (ports/input.ts). The input normaliser (US-11b) turns raw keys into
+// `InputAction`s through the profile `keyMapFor(device)` picks; a device result changes this file
+// only, with a `dataVersion` bump and the evidence in the PR (07 §8.2).
 //
 // Lookup (actionForKey): by `KeyboardEvent.key`; if that misses, by `kc:<keyCode>`. `''` and
 // `'Unidentified'` are never keys of a map (webOS often reports them; GT-4 saw `''` for 461), so the
 // TV rows also list the codes of 05 §6.1. A key mapped to `back` counts only where the profile's
 // `backDelivery` lists `keydown` (ports/input.ts, BackDeliveries).
 //
-// v1 holds OD-08's starting values (decisions-log OD-08): no G0a device session ran, so every row is
+// v1 held OD-08's starting values (decisions-log OD-08): no G0a device session ran, so every row is
 // "OD-08 default; revisit after the owner's device test". The key codes are those of 05 §6.1 (LG
 // documentation and research §3.1); the CHiQ's `event.key` names are UNVERIFIED (G0-2). Keys 05 §6.1
 // lists without an `InputAction` (Info, next and previous track) are left out (PR open question).
+// v2 (OD-13) adds the `android-browser` family (an Android phone or tablet) with the keys and the
+// Back delivery it had as `android-tv-browser`: nothing changes for it but the profile's name.
 import type { DeviceFamily } from '../ports/device.ts';
 import {
   START_BACK_DELIVERY,
@@ -145,12 +147,12 @@ const keyMap = (
 });
 
 /**
- * v1: one profile per device family, so every family finds one (keyMapFor). `START_BACK_DELIVERY` is
+ * v2: one profile per device family, so every family finds one (keyMapFor). `START_BACK_DELIVERY` is
  * `['popstate', 'keydown']`: the history trap plus the keys mapped to `back` (OD-08). Every value is
  * an OD-08 default; revisit after the owner's device test.
  */
 export const KEY_MAP_TABLE: KeyMapTable = {
-  dataVersion: 1,
+  dataVersion: 2,
   profiles: [
     // The LG browser: popstate plus kc:461, from the Chromium 79 floor (D-7). A webOS version that
     // behaves differently gets its own row above this one (WOS-01).
@@ -162,6 +164,8 @@ export const KEY_MAP_TABLE: KeyMapTable = {
     keyMap('android-tv-browser', ANDROID_TV_KEYS, START_BACK_DELIVERY),
     // The Capacitor APK is Later (DIST-01): a placeholder until it has its own key bridge.
     keyMap('android-apk', ANDROID_TV_KEYS, START_BACK_DELIVERY),
+    // An Android phone or tablet (OD-13): what it had as `android-tv-browser`.
+    keyMap('android-browser', ANDROID_TV_KEYS, START_BACK_DELIVERY),
     keyMap('ios-safari', NO_KEYS, START_BACK_DELIVERY),
     keyMap('ios-standalone', NO_KEYS, START_BACK_DELIVERY),
     keyMap('desktop-chromium', DESKTOP_KEYS, START_BACK_DELIVERY),

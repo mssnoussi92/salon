@@ -9,8 +9,14 @@ import {
   type ContentLanguageRules,
   type ItemSummary,
 } from '../domain/index.ts';
+import { MB } from '../ports/index.ts';
 import type { Revalidated } from './api.ts';
-import { CACHE_STORES, openCatalogueCache, type UsageRecord } from './catalogue-cache.ts';
+import {
+  CACHE_STORES,
+  openCatalogueCache,
+  type OversizeRecord,
+  type UsageRecord,
+} from './catalogue-cache.ts';
 import {
   CATALOGUE_TTL_MS,
   createCatalogueRepository,
@@ -35,6 +41,10 @@ import {
 import { createMemoryStorage, type MemoryStorage } from './memory-storage.test-support.ts';
 
 const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+/** The TV profile's byte guard before OD-13, and after it (PLT-03b). */
+const TV_LIMIT = 4 * MB;
+const RAISED_LIMIT = 12 * MB;
 const THIRD_ACCOUNT = parseAccountId('00000000000000000000000000000003') as AccountId;
 
 /** `count` films whose name and title are `size` characters each. */
@@ -48,6 +58,8 @@ interface Options {
   readonly accountId?: AccountId;
   readonly budgetBytes?: number;
   readonly languageRules?: ContentLanguageRules;
+  /** The byte guard in force; default {@link TV_LIMIT}. `null`: none known. */
+  readonly maxCategoryBytes?: number | null;
 }
 
 async function setup(o: Options = {}) {
@@ -57,6 +69,7 @@ async function setup(o: Options = {}) {
   const db = await openCatalogueCache({ storage, log });
   const fake = o.source instanceof FakeSource ? o.source : new FakeSource();
   const source = o.source ?? fake;
+  const limit = o.maxCategoryBytes === undefined ? TV_LIMIT : o.maxCategoryBytes;
   const repo: SessionCatalogue = createCatalogueRepository({
     accountId: o.accountId ?? ACCOUNT,
     source,
@@ -65,6 +78,7 @@ async function setup(o: Options = {}) {
     log,
     ...(o.budgetBytes === undefined ? {} : { budgetBytes: o.budgetBytes }),
     ...(o.languageRules === undefined ? {} : { languageRules: o.languageRules }),
+    ...(limit === null ? {} : { maxCategoryBytes: limit }),
   });
   const events: Revalidated[] = [];
   repo.onRevalidated((event) => events.push(event));
@@ -73,6 +87,8 @@ async function setup(o: Options = {}) {
 
 const usageRows = (storage: MemoryStorage): UsageRecord[] =>
   storage.rows('salon-cache', CACHE_STORES.usage) as UsageRecord[];
+const oversizeRows = (storage: MemoryStorage): OversizeRecord[] =>
+  storage.rows('salon-cache', CACHE_STORES.oversize) as OversizeRecord[];
 const ids = (storage: MemoryStorage, store: string): string[] =>
   (storage.rows('salon-cache', store) as { id: string }[]).map((row) => row.id);
 
@@ -420,13 +436,20 @@ describe('in-flight deduplication and aborts', () => {
 describe('oversize markers (ADR-0004 §7)', () => {
   const tooLarge = fail('CATEGORY_TOO_LARGE', 'load-category', { approxBytes: 5_000_000 });
 
-  it('remembers a too-large category for 6 h, so the next visit downloads nothing', async () => {
+  it('remembers a too-large category for 6 h with the limit that refused it, so the next visit downloads nothing', async () => {
     const { clock, storage, source, repo } = await setup();
     source.failures.set('listItems:20', tooLarge);
     expect(await failureOf(repo.items('movie', '20'))).toEqual(tooLarge.error);
     await flush();
-    expect(storage.rows('salon-cache', CACHE_STORES.oversize)).toEqual([
-      { accountId: ACCOUNT, kind: 'movie', id: '20', seenAt: NOW, approxBytes: 5_000_000 },
+    expect(oversizeRows(storage)).toEqual([
+      {
+        accountId: ACCOUNT,
+        kind: 'movie',
+        id: '20',
+        seenAt: NOW,
+        approxBytes: 5_000_000,
+        limitBytes: TV_LIMIT,
+      },
     ]);
     clock.advance(CATALOGUE_TTL_MS.oversize);
     expect(await failureOf(repo.items('movie', '20'))).toEqual({
@@ -527,6 +550,199 @@ describe('oversize markers (ADR-0004 §7)', () => {
     expect(log.find('oversize marker not stored')).toHaveLength(1);
     expect(await failureOf(repo.items('live', '40'))).toMatchObject({ code: 'CATEGORY_TOO_LARGE' });
     expect(source.count('listItems')).toBe(1);
+  });
+
+  describe('under the device’s current limit (OD-13 item 3, BUG-OVERSIZE-1)', () => {
+    /** The transport's streamed count stops just past the limit (CORE-04d). */
+    const streamAbort = (limit: number) =>
+      fail('CATEGORY_TOO_LARGE', 'load-category', { approxBytes: limit + 65_536 });
+
+    /** A session at `limit` that refused film category `id` with a streamed count. */
+    async function refusedUnder(limit: number, id: string, o: Options = {}) {
+      const session = await setup({ ...o, maxCategoryBytes: limit });
+      session.source.failures.set(`listItems:${id}`, streamAbort(limit));
+      expect(await failureOf(session.repo.items('movie', id))).toEqual(streamAbort(limit).error);
+      await flush();
+      return session;
+    }
+
+    it('lets a category refused under 4 MB download at once under 12 MB, and drops its marker', async () => {
+      const storage = createMemoryStorage();
+      const clock = testClock();
+      await refusedUnder(TV_LIMIT, '20', { storage, clock });
+      expect(oversizeRows(storage)).toMatchObject([{ id: '20', limitBytes: TV_LIMIT }]);
+      clock.advance(HOUR);
+      // The same limit in a later session: refused at once, as before.
+      const same = await setup({ storage, clock });
+      expect(await failureOf(same.repo.items('movie', '20'))).toEqual(streamAbort(TV_LIMIT).error);
+      expect(same.source.count('listItems')).toBe(0);
+      // A raised limit, well within the 6 h: asked again, and the category fits now.
+      const raised = await setup({ storage, clock, maxCategoryBytes: RAISED_LIMIT });
+      raised.source.items.set('20', films(3));
+      expect(await raised.repo.items('movie', '20')).toMatchObject({
+        origin: 'network',
+        data: films(3),
+      });
+      await flush();
+      expect(oversizeRows(storage)).toEqual([]);
+      expect(await raised.repo.items('movie', '20')).toMatchObject({ origin: 'cache' });
+      expect(raised.source.count('listItems')).toBe(1);
+    });
+
+    it('marks a category again under the new limit when it still does not fit, and that marker blocks', async () => {
+      const storage = createMemoryStorage();
+      const clock = testClock();
+      await refusedUnder(TV_LIMIT, '20', { storage, clock });
+      clock.advance(HOUR);
+      const raised = await refusedUnder(RAISED_LIMIT, '20', { storage, clock });
+      expect(oversizeRows(storage)).toEqual([
+        {
+          accountId: ACCOUNT,
+          kind: 'movie',
+          id: '20',
+          seenAt: NOW + HOUR,
+          approxBytes: RAISED_LIMIT + 65_536,
+          limitBytes: RAISED_LIMIT,
+        },
+      ]);
+      // Refused at once from now on, in this session and the next one at that limit.
+      expect(await failureOf(raised.repo.items('movie', '20'))).toEqual(
+        streamAbort(RAISED_LIMIT).error,
+      );
+      const next = await setup({ storage, clock, maxCategoryBytes: RAISED_LIMIT });
+      expect(await failureOf(next.repo.items('movie', '20'))).toEqual(
+        streamAbort(RAISED_LIMIT).error,
+      );
+      expect(raised.source.count('listItems')).toBe(1);
+      expect(next.source.count('listItems')).toBe(0);
+    });
+
+    it('keeps blocking once the limit comes down below the one that refused the category', async () => {
+      const storage = createMemoryStorage();
+      const refusal = fail('CATEGORY_TOO_LARGE', 'load-category', { approxBytes: 40 * MB });
+      const larger = await setup({ storage, maxCategoryBytes: 32 * MB });
+      larger.source.failures.set('listItems:20', refusal);
+      await failureOf(larger.repo.items('movie', '20'));
+      await flush();
+      const smaller = await setup({ storage, maxCategoryBytes: RAISED_LIMIT });
+      expect(await failureOf(smaller.repo.items('movie', '20'))).toEqual(refusal.error);
+      expect(smaller.source.count('listItems')).toBe(0);
+    });
+
+    it('does not let a marker written before (without its limit) block once the limit is known', async () => {
+      const storage = createMemoryStorage();
+      const clock = testClock();
+      const { db } = await setup({ storage, clock });
+      for (const id of ['20', '21']) {
+        await db.put<OversizeRecord>(CACHE_STORES.oversize, {
+          accountId: ACCOUNT,
+          kind: 'movie',
+          id,
+          seenAt: NOW,
+          approxBytes: TV_LIMIT + 65_536,
+        });
+      }
+      clock.advance(HOUR);
+      // A raised limit: asked again, and it fits.
+      const raised = await setup({ storage, clock, maxCategoryBytes: RAISED_LIMIT });
+      raised.source.items.set('20', films(2));
+      expect(await raised.repo.items('movie', '20')).toMatchObject({ origin: 'network' });
+      // The same limit: the marker can't tell, so the category is asked once more, and the guard
+      // marks it again, with its limit.
+      const same = await refusedUnder(TV_LIMIT, '21', { storage, clock });
+      expect(same.source.count('listItems')).toBe(1);
+      expect(oversizeRows(storage)).toEqual([
+        {
+          accountId: ACCOUNT,
+          kind: 'movie',
+          id: '21',
+          seenAt: NOW + HOUR,
+          approxBytes: TV_LIMIT + 65_536,
+          limitBytes: TV_LIMIT,
+        },
+      ]);
+    });
+
+    it('blocks with every fresh marker, as before, when no limit is known', async () => {
+      const storage = createMemoryStorage();
+      const { db } = await setup({ storage });
+      await db.put<OversizeRecord>(CACHE_STORES.oversize, {
+        accountId: ACCOUNT,
+        kind: 'movie',
+        id: '20',
+        seenAt: NOW,
+      });
+      const unknown = await setup({ storage, maxCategoryBytes: null });
+      expect(await failureOf(unknown.repo.items('movie', '20'))).toEqual({
+        code: 'CATEGORY_TOO_LARGE',
+        op: 'load-category',
+      });
+      expect(unknown.source.count('listItems')).toBe(0);
+      unknown.source.failures.set('listItems:21', streamAbort(TV_LIMIT));
+      await failureOf(unknown.repo.items('movie', '21'));
+      await flush();
+      expect(oversizeRows(storage).find((r) => r.id === '21')).toEqual({
+        accountId: ACCOUNT,
+        kind: 'movie',
+        id: '21',
+        seenAt: NOW,
+        approxBytes: TV_LIMIT + 65_536,
+      });
+    });
+
+    it('refreshes a stale list behind once the marker that held it back no longer holds', async () => {
+      const storage = createMemoryStorage();
+      const clock = testClock();
+      const tv = await setup({ storage, clock });
+      tv.source.items.set('30', films(2));
+      await tv.repo.items('movie', '30');
+      clock.advance(CATALOGUE_TTL_MS.items + 1);
+      tv.source.failures.set('listItems:30', streamAbort(TV_LIMIT));
+      await tv.repo.items('movie', '30');
+      await flush();
+      expect(oversizeRows(storage)).toMatchObject([{ id: '30', limitBytes: TV_LIMIT }]);
+      const raised = await setup({ storage, clock, maxCategoryBytes: RAISED_LIMIT });
+      raised.source.items.set('30', films(4));
+      expect(await raised.repo.items('movie', '30')).toMatchObject({
+        origin: 'cache',
+        stale: true,
+        data: films(2),
+      });
+      await flush();
+      expect(raised.source.count('listItems')).toBe(1);
+      expect(raised.events).toEqual([
+        { ref: { store: 'items', kind: 'movie', categoryId: '30' }, changed: true },
+      ]);
+      expect(oversizeRows(storage)).toEqual([]);
+      expect(await raised.repo.items('movie', '30')).toMatchObject({
+        origin: 'cache',
+        stale: false,
+        data: films(4),
+      });
+    });
+
+    it('holds this session’s own marker by the same rule: by its limit, for 6 h', async () => {
+      const { clock, storage, source, repo, log } = await setup({ maxCategoryBytes: RAISED_LIMIT });
+      storage.quotaBytes = 0;
+      // A refusal without a size: the marker holds by the limit it records.
+      source.failures.set('listItems:40', fail('CATEGORY_TOO_LARGE', 'load-category'));
+      await failureOf(repo.items('live', '40'));
+      await flush();
+      expect(log.find('oversize marker not stored')).toHaveLength(1);
+      expect(oversizeRows(storage)).toEqual([]);
+      clock.advance(CATALOGUE_TTL_MS.oversize);
+      expect(await failureOf(repo.items('live', '40'))).toEqual({
+        code: 'CATEGORY_TOO_LARGE',
+        op: 'load-category',
+      });
+      expect(source.count('listItems')).toBe(1);
+      // Expired: asked again.
+      clock.advance(1);
+      source.failures.clear();
+      source.items.set('40', [item('live', '1', 'Example Channel')]);
+      expect(await repo.items('live', '40')).toMatchObject({ origin: 'network' });
+      expect(source.count('listItems')).toBe(2);
+    });
   });
 });
 
@@ -767,6 +983,33 @@ describe('clear', () => {
     await mine.repo.nowNext([item('live', '5')]);
     expect(mine.source.count('listItems', '2')).toBe(2);
     expect(mine.source.count('getNowNext')).toBe(2);
+  });
+
+  it('“all” removes every oversize marker, stored or only in this session (US-53 Clear catalogue cache)', async () => {
+    const storage = createMemoryStorage();
+    const mine = await setup({ storage });
+    const theirs = await setup({ storage, accountId: OTHER_ACCOUNT });
+    const tooLarge = fail('CATEGORY_TOO_LARGE', 'load-category');
+    theirs.source.failures.set('listItems', tooLarge);
+    await failureOf(theirs.repo.items('movie', '3'));
+    mine.source.failures.set('listItems', tooLarge);
+    await failureOf(mine.repo.items('movie', '2'));
+    await flush();
+    expect(oversizeRows(storage)).toHaveLength(2);
+    // Storage refuses this one: the marker stays in this session only.
+    storage.quotaBytes = 0;
+    await failureOf(mine.repo.items('series', '4'));
+    await flush();
+    storage.quotaBytes = undefined;
+    expect(oversizeRows(storage)).toHaveLength(2);
+    await mine.repo.clear('all');
+    expect(oversizeRows(storage)).toEqual([]);
+    mine.source.failures.clear();
+    expect(await mine.repo.items('movie', '2')).toMatchObject({ origin: 'network' });
+    expect(await mine.repo.items('series', '4')).toMatchObject({ origin: 'network' });
+    // The other account's marker went too: its next session asks again.
+    const later = await setup({ storage, accountId: OTHER_ACCOUNT });
+    expect(await later.repo.items('movie', '3')).toMatchObject({ origin: 'network' });
   });
 
   it('“all” empties every store', async () => {

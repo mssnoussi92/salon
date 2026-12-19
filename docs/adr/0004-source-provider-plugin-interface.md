@@ -62,3 +62,4 @@
 | Date | Change | Reference |
 |---|---|---|
 | 2026-12-07 | Status set to Accepted. Release names (v0.1, v0.2, Later). Circuit breakers removed from the scheduler; concurrency limit, timeouts and backoff stay. New decision 7: device guard for huge categories (`maxCategoryBytes`, `CATEGORY_TOO_LARGE`, paged companion endpoint in v0.2). Lint rule renamed `salon/…`. Transport list mentions the HTTPS-mode proxy. | OD-03, OD-04, CTO M-4, m-11, ADR-0018 |
+| 2026-12-19 | Decision 7's starting values revised as data (capability table v2), the text above unchanged: TV profiles 12 MB (from 4 MB), Android phones and tablets 32 MB in a family of their own (`android-browser`; before, they took the TV's limit); iPhone 12 MB and desktop 32 MB as before. `START_MAX_CATEGORY_BYTES` keeps the starting values: its TV value (4 MB) is the guard's fallback where no profile is known. UNVERIFIED on the devices until the owner's test. | OD-13, PLT-03b |

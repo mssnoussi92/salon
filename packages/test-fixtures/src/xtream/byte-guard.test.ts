@@ -24,15 +24,15 @@ const setup = (options: ProviderSetupOptions) =>
 const limitOf = (family: DeviceInfo['family'], name: DeviceInfo['engine']['name'], major: number) =>
   capabilityProfileFor({ family, engine: { name, major } }).limits.maxCategoryBytes;
 
-describe('the profiles’ limits (PLT-03)', () => {
-  it('are the starting values, each below the huge category', () => {
-    expect(limitOf('lg-webos-browser', 'chromium', 79)).toBe(START_MAX_CATEGORY_BYTES.tv);
-    expect(limitOf('android-launcher', 'chromium', 87)).toBe(START_MAX_CATEGORY_BYTES.tv);
+describe('the profiles’ limits (PLT-03, PLT-03b)', () => {
+  it('are OD-13’s values (capability table v2), each below the huge category', () => {
+    // OD-13: the TVs from OD-08's starting 4 MB to 12 MB; a phone or a tablet takes the desktop's.
+    expect(limitOf('lg-webos-browser', 'chromium', 79)).toBe(12 * MB);
+    expect(limitOf('android-launcher', 'chromium', 87)).toBe(12 * MB);
     expect(limitOf('ios-standalone', 'webkit', 16)).toBe(START_MAX_CATEGORY_BYTES.iphone);
+    expect(limitOf('android-browser', 'chromium', 131)).toBe(START_MAX_CATEGORY_BYTES.desktop);
     expect(limitOf('desktop-chromium', 'chromium', 140)).toBe(START_MAX_CATEGORY_BYTES.desktop);
-    expect([...LIMITS].sort((a, b) => a - b)).toEqual(
-      Object.values(START_MAX_CATEGORY_BYTES).sort((a, b) => a - b),
-    );
+    expect([...LIMITS].sort((a, b) => a - b)).toEqual([12 * MB, 32 * MB]);
     for (const limit of LIMITS) expect(limit).toBeLessThan(HUGE_CATEGORY.minBytes);
   });
 });

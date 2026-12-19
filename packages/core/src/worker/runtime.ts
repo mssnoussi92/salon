@@ -10,7 +10,9 @@
 //   newer openSession, of the same account while an open still waits for the cache makes that open
 //   reject (UNKNOWN, `start`) and keep nothing.
 // - A device runtime (ADR-0004 §5, §7): every provider gets `role: 'device'` and the profile's
-//   `maxCategoryBytes`; every repository gets its `cacheBudgetBytes`.
+//   `maxCategoryBytes`; every repository gets its `cacheBudgetBytes`, and the same
+//   `maxCategoryBytes`, so an oversize marker recorded under a smaller limit no longer blocks
+//   (OD-13 item 3).
 // - A call for an account with no open session rejects with UNKNOWN and the call's op.
 // - The account check goes in its 03 §6.2 row's lane (`user`): DataClient.checkAccount carries no
 //   priority, and the check the refusal classifier asks for must not wait behind lists.
@@ -198,6 +200,7 @@ export function createDataRuntime(deps: DataRuntimeDeps): DataClient {
         db,
         clock,
         log,
+        maxCategoryBytes: limits.maxCategoryBytes,
         ...budget,
       });
       sessions.set(accountId, { provider, catalogue, secrets: provider.secretsForRedaction() });

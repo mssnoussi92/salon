@@ -1,14 +1,16 @@
-// The user-agent table, v1 (PLT-03; ADR-0009 decision 1; 03 §3.2 "UA → platform table"; PRD US-15
-// AC1). DATA: the user agent decides the device family, the engine and its major version, and the
-// UI-mode hint; the family then picks the capability and key-map profiles (select.ts). Features
-// never test the user agent themselves (ADR-0005: no `if (isIOS)`).
+// The user-agent table, v2 (PLT-03, PLT-03b; ADR-0009 decision 1; 03 §3.2 "UA → platform table";
+// PRD US-15 AC1). DATA: the user agent decides the device family, the engine and its major
+// version, and the UI-mode hint; the family then picks the capability and key-map profiles
+// (select.ts). Features never test the user agent themselves (ADR-0005: no `if (isIOS)`).
 //
-// v1 holds OD-08's starting values: no TV user agent has been seen (docs/09 §4, "No TV user agent
+// v1 held OD-08's starting values: no TV user agent has been seen (docs/09 §4, "No TV user agent
 // seen"), so the TV rows are written from public documentation and are UNVERIFIED. Every row is
 // "OD-08 default; revisit after the owner's device test"; a correction is a row change with a
-// `dataVersion` bump (07 §8.2). The platform (platform-web, PLT) adds what a user agent can't say:
-// the screen, the secure context, `canPlayType`, whether the page runs as a Home Screen app
-// (`navigator.standalone`) and whether the main pointer is a finger (US-15 AC1).
+// `dataVersion` bump (07 §8.2). v2 (OD-13): an Android phone or tablet is `android-browser`, no
+// longer `android-tv-browser`, so it takes a profile of its own. The platform (platform-web, PLT)
+// adds what a user agent can't say: the screen, the secure context, `canPlayType`, whether the
+// page runs as a Home Screen app (`navigator.standalone`) and whether the main pointer is a
+// finger (US-15 AC1).
 import type { DeviceFamily, DeviceInfo, EngineName, UiMode } from '../ports/device.ts';
 import { LAUNCHER_UA_TOKEN } from '../ports/launcher.ts';
 
@@ -61,9 +63,9 @@ const CHROMIUM_VERSION: readonly RegExp[] = [/Chrom(?:e|ium)\/(\d+)/];
  */
 const IOS_VERSION: readonly RegExp[] = [/\bVersion\/(\d+)/, /\bOS (\d+)_/];
 
-/** v1. OD-08 default; revisit after the owner's device test. */
+/** v2 (OD-13). OD-08 default; revisit after the owner's device test. */
 export const USER_AGENT_TABLE: UserAgentTable = {
-  dataVersion: 1,
+  dataVersion: 2,
   rules: [
     {
       // The CHiQ through the DIST-07 launcher, which appends its token (04 §4.2). Before every
@@ -105,11 +107,12 @@ export const USER_AGENT_TABLE: UserAgentTable = {
       uiModeHint: 'tv',
     },
     {
-      // Any other Android browser (a phone or tablet, not a target device): there is no phone
-      // family, and Chromium on Android has the Android browser's capabilities; touch layout.
+      // Any other Android browser: a phone or a tablet (Chrome's reduced user agent, with or
+      // without `Mobile`), with its own family since OD-13 (v2); before, `android-tv-browser`.
+      // Same engine and touch layout as before; only the profile it picks changed.
       id: 'android-other',
       patterns: [/\bAndroid\b/],
-      family: 'android-tv-browser',
+      family: 'android-browser',
       engine: 'chromium',
       version: CHROMIUM_VERSION,
       uiModeHint: 'touch',

@@ -12,8 +12,11 @@
 //   (shared-flights.ts), aborted only when all of them left.
 // - One category at a time (US-55 AC1, ADR-0004 §5): `items` reads one category, never
 //   `listAllItems`, and refuses an empty ID.
-// - CATEGORY_TOO_LARGE leaves an oversize marker for 6 h: the next visit rejects at once. A
-//   download of that category that succeeds (a forced refresh) removes it, stored or not.
+// - CATEGORY_TOO_LARGE leaves an oversize marker for 6 h, with the byte limit that refused it: the
+//   next visit rejects at once while the device's limit is no larger. A raised limit applies at
+//   once (OD-13 item 3): the category is asked again, and the guard marks it again if it still
+//   doesn't fit. A download of that category that succeeds (a forced refresh) removes the marker,
+//   stored or not.
 // - 50 MB per sourceKey: each write walks that source's entries least recently used first and
 //   evicts until the total fits (US-55 AC5). STORAGE_FULL: 25 % of the whole cache is evicted, least
 //   recently used first, and the write retried once; then the entry stays in memory for the session
@@ -97,6 +100,12 @@ export interface CatalogueRepositoryDeps {
   readonly log: Logger;
   /** The profile's `limits.cacheBudgetBytes`; default {@link DEFAULT_CACHE_BUDGET_BYTES}. */
   readonly budgetBytes?: number;
+  /**
+   * The byte guard the source applies: the profile's `limits.maxCategoryBytes` (ADR-0004 §7). An
+   * oversize marker blocks only while it was recorded under a limit no smaller (OD-13 item 3).
+   * Absent (a test, a server without a guard): no limit is known, and every fresh marker blocks.
+   */
+  readonly maxCategoryBytes?: number;
   /** Default `CONTENT_LANGUAGE_RULES`. */
   readonly languageRules?: ContentLanguageRules;
 }
@@ -220,6 +229,7 @@ async function removeEntry(t: DbTx, r: UsageRecord): Promise<void> {
 export function createCatalogueRepository(deps: CatalogueRepositoryDeps): SessionCatalogue {
   const { accountId, source, db, clock, log } = deps;
   const budgetBytes = deps.budgetBytes ?? DEFAULT_CACHE_BUDGET_BYTES;
+  const limitBytes = deps.maxCategoryBytes;
   const rules = deps.languageRules ?? CONTENT_LANGUAGE_RULES;
   const flights = {
     categories: new SharedFlights<Fetched<Category[]>>(),
@@ -275,9 +285,20 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
     memoryBytes -= entry.bytes;
   }
 
-  function freshMarker(marker: OversizeRecord | undefined): OversizeRecord | undefined {
+  /**
+   * The marker, while it still holds (OD-13 item 3): fresh (6 h) and, when the limit is known,
+   * recorded under a limit no smaller than this one. A marker without its limit (written before
+   * BUG-OVERSIZE-1) can't tell which limit refused it, nor can its `approxBytes` (just past that
+   * limit after a streamed count, the whole size after a Content-Length refusal), so it doesn't
+   * block. A stored marker and this session's own follow the same rule; the session's own holds
+   * for its 6 h, as the limit is fixed for the worker's life (the boot message).
+   */
+  function blockingMarker(marker: OversizeRecord | undefined): OversizeRecord | undefined {
     if (marker === undefined) return undefined;
-    return isOlder(marker.seenAt, clock.now(), CATALOGUE_TTL_MS.oversize) ? undefined : marker;
+    if (isOlder(marker.seenAt, clock.now(), CATALOGUE_TTL_MS.oversize)) return undefined;
+    if (limitBytes === undefined) return marker;
+    const refusedUnder = marker.limitBytes;
+    return isTime(refusedUnder) && refusedUnder >= limitBytes ? marker : undefined;
   }
 
   function storedOf<T>(
@@ -335,9 +356,10 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
     ) {
       entry = retag(spec, spec.rules, entry);
     }
-    const fresh = freshMarker(marker);
-    if (fresh === undefined) return entry === undefined ? {} : { entry };
-    const oversize = fresh.approxBytes === undefined ? {} : { approxBytes: fresh.approxBytes };
+    const blocking = blockingMarker(marker);
+    if (blocking === undefined) return entry === undefined ? {} : { entry };
+    const oversize =
+      blocking.approxBytes === undefined ? {} : { approxBytes: blocking.approxBytes };
     return entry === undefined ? { oversize } : { entry, oversize };
   }
 
@@ -519,6 +541,7 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
       id: spec.id,
       seenAt: clock.now(),
       ...(approxBytes === undefined ? {} : { approxBytes }),
+      ...(limitBytes === undefined ? {} : { limitBytes }),
     };
     markers.set(entryKey(spec), marker);
     try {

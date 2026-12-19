@@ -17,7 +17,11 @@ import { AppFailure, toAppError } from '../domain/index.ts';
 import type { AccountId, CatalogueKind, SourceKey } from '../domain/index.ts';
 import type { Db, DbName, Logger, StorageFactory, UpgradeFn } from '../ports/index.ts';
 
-/** Bump it to change a store or an index: the cache is dropped and rebuilt (03 §5.7). */
+/**
+ * Bump it to change a store or an index: the cache is dropped and rebuilt (03 §5.7). A new optional
+ * field in a record needs no bump when older records still read: `OversizeRecord.limitBytes`
+ * (BUG-OVERSIZE-1) kept version 1.
+ */
 export const SALON_CACHE_VERSION = 1;
 
 export const CACHE_STORES = {
@@ -73,7 +77,14 @@ export interface OversizeRecord {
   readonly accountId: AccountId;
   readonly kind: CatalogueKind;
   readonly id: string;
+  /** Where the guard stopped: just past the limit (a streamed count) or the whole size. */
   readonly approxBytes?: number;
+  /**
+   * The byte limit that refused the category (`limits.maxCategoryBytes`). The marker blocks only
+   * while the device's limit is no larger (OD-13 item 3). Absent in a marker written before
+   * BUG-OVERSIZE-1, or by a repository that knew no limit.
+   */
+  readonly limitBytes?: number;
   /** Epoch ms. The marker lasts as long as a category list (6 h). */
   readonly seenAt: number;
 }

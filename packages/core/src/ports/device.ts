@@ -3,10 +3,10 @@
 // PLT-03), never by `if (isIOS)` in features (ADR-0005).
 
 /**
- * Device families. All ten stay: OD-08 default; revisit after the owner's device test (G0-1,
+ * Device families. OD-08's ten stay: OD-08 default; revisit after the owner's device test (G0-1,
  * G0-2, D-7, D-9). `android-launcher` is the CHiQ route and `lg-webos-browser` the LG route;
  * `android-tv-browser` and `lg-webos-app` stay as the fallbacks if the owner's test shows a TV
- * failing its go criteria (OD-08's accepted risk; D-9 for the LG).
+ * failing its go criteria (OD-08's accepted risk; D-9 for the LG). OD-13 adds `android-browser`.
  */
 export const DEVICE_FAMILIES = [
   'lg-webos-browser',
@@ -14,6 +14,11 @@ export const DEVICE_FAMILIES = [
   'android-tv-browser',
   'android-launcher',
   'android-apk',
+  /**
+   * A browser on an Android phone or tablet, not a TV (OD-13): its own capability profile, so it
+   * no longer takes a TV's limits; touch layout.
+   */
+  'android-browser',
   'ios-safari',
   'ios-standalone',
   'desktop-chromium',
