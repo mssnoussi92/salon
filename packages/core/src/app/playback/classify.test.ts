@@ -104,6 +104,36 @@ describe('the account check (03 §6.3; bypasses the 30 s pacing once, through th
     );
   });
 
+  it('after recovery’s three tries: busy only on a refusal’s status; anything else is STREAM_FAILED (US-24 AC2)', async () => {
+    const { asked, check } = checker('active');
+    // The channel stopped and didn't come back: "This channel isn’t playing", Next channel.
+    const stopped: [StartFailure, AppError][] = [
+      [
+        { phase: 'playing', engine: { kind: 'network', mediaErrorCode: 2 } },
+        appError('STREAM_FAILED', 'play'),
+      ],
+      [{ phase: 'playing', engine: { kind: 'cors' } }, appError('STREAM_FAILED', 'play')],
+      [{ phase: 'playing', engine: { kind: 'timeout' } }, appError('STREAM_FAILED', 'play')],
+      [
+        { phase: 'playing', engine: { kind: 'http', httpStatus: 410 } },
+        appError('STREAM_FAILED', 'play', { httpStatus: 410 }),
+      ],
+      [{ phase: 'playing', timedOut: true }, appError('STREAM_FAILED', 'play')],
+    ];
+    for (const [failure, expected] of stopped) {
+      expect(await classify(failure, check)).toEqual(expected);
+    }
+    // The provider refused the tries (its slot taken): "Account in use".
+    expect(
+      await classify({ phase: 'playing', engine: { kind: 'http', httpStatus: 403 } }, check),
+    ).toEqual(appError('ACCOUNT_BUSY', 'play', { httpStatus: 403 }));
+    // The account check still runs: an account that expired mid-programme says so.
+    expect(await classify({ phase: 'playing', timedOut: true }, checker('expired').check)).toEqual(
+      appError('ACCOUNT_EXPIRED', 'play'),
+    );
+    expect(asked).toHaveLength(6);
+  });
+
   it('without a check, nothing is blamed on the account (PLY-01a’s minimal classifier)', async () => {
     expect(await classify(NETWORK)).toEqual(appError('STREAM_FAILED', 'play'));
     expect(await classify({ phase: 'start', timedOut: true })).toEqual(
@@ -136,6 +166,7 @@ describe('the rules are data (one set per provider after G0-5, GA-7)', () => {
       ],
       formatKinds: ['format', 'decode'],
       refused: 'ACCOUNT_BUSY',
+      refusedAfterPlay: [403],
     });
   });
 

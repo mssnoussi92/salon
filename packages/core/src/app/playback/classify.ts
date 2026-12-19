@@ -2,7 +2,8 @@
 // its thresholds as data (`FailureRules`, one set per provider once G0-5 and GA-7 have run). It runs
 // only once the lease is free ("never diagnose while a stream is open") and never sends a request
 // to a stream URL: the one request it may make is the account check, through the session, which
-// bypasses the 30 s pacing once (`refreshStatus(id, 'play-refused')`, 03 §2.3).
+// bypasses the 30 s pacing once (`refreshStatus(id, 'play-refused')`, 03 §2.3). After recovery's
+// three tries (US-24) an Active account reads as busy only on a refusal's status (US-24 AC2).
 import type { AccountId, AccountState, AppError, ErrorCode } from '../../domain/index.ts';
 import { appError, toAppError } from '../../domain/index.ts';
 import type { EngineError, ReadableStore } from '../../ports/index.ts';
@@ -25,6 +26,16 @@ export interface FailureRules {
    */
   readonly formatKinds: readonly EngineError['kind'][];
   readonly refused: ErrorCode;
+  /**
+   * After recovery's three tries (`phase: 'playing'`, US-24, US-46) the account was streaming a
+   * moment before, so "refused (likely)" is no longer the likely cause: the last branch is
+   * `refused` only when the last try's HTTP status is one of these (the provider said no, as a
+   * panel answers a stream past the account's connections). Anything else is STREAM_FAILED, whose
+   * words say the channel or the video stopped, with Try again, Next channel and Back (PRD US-24
+   * AC2; 05 §4.14.2 "Live channel failed after 3 tries"). Only hls.js sees a status (03 §6.3), so
+   * on html5 it is always STREAM_FAILED: Try again is a start, which the busy branch reads again.
+   */
+  readonly refusedAfterPlay: readonly number[];
 }
 
 /** The PRD's defaults (03 §6.1, §6.3); UNVERIFIED against a real panel (G0-5, GA-7 not run, OD-08). */
@@ -48,6 +59,8 @@ export const FAILURE_RULES: FailureRules = {
   ],
   formatKinds: ['format', 'decode'],
   refused: 'ACCOUNT_BUSY',
+  // The mock's refusal (QA-02 `secondStream: 'refuse-403'`); what a real panel answers is GA-7's.
+  refusedAfterPlay: [403],
 };
 
 /** The account check of `deps.check`: an AccountStatus, or a rejection with an AppFailure. */
@@ -92,13 +105,23 @@ function beforeCheck(failure: StartFailure, online: boolean, rules: FailureRules
   return null;
 }
 
+/**
+ * Whether an Active account's failure reads as `refused`: any start's (03 §6.3), but after
+ * recovery's tries only one the provider refused by its status (`refusedAfterPlay`).
+ */
+function refusedNow(failure: StartFailure, rules: FailureRules): boolean {
+  if (failure.phase !== 'playing') return true;
+  const status = failure.engine?.httpStatus;
+  return status !== undefined && rules.refusedAfterPlay.includes(status);
+}
+
 /** The last two branches, once the account is Active (or unchecked: then no `refused`). */
 function lastBranches(failure: StartFailure, rules: FailureRules, checked: boolean): AppError {
   const kind = failure.engine?.kind;
   if (kind !== undefined && rules.formatKinds.includes(kind)) {
     return coded('FORMAT_UNSUPPORTED', failure);
   }
-  return coded(checked ? rules.refused : 'STREAM_FAILED', failure);
+  return coded(checked && refusedNow(failure, rules) ? rules.refused : 'STREAM_FAILED', failure);
 }
 
 /** 03 §6.3 without the account check (no `check`): never blames the account. */
