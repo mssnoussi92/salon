@@ -88,7 +88,7 @@ function setup(options: Parameters<typeof createFixtureTransport>[0] = {}): {
   clock: FakeClock;
 } {
   const clock = new FakeClock();
-  // 5 MB: above the TV profile's 4 MB, and fast to build. The 40 MiB default has its own test.
+  // 5 MB: above OD-08's starting TV 4 MB, and fast to build. The 40 MiB default has its own test.
   const http = createFixtureTransport({ clock, hugeMinBytes: 5_000_000, ...options });
   return { http, clock };
 }

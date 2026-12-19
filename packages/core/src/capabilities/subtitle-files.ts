@@ -4,12 +4,14 @@
 // in the desktop layout still has none. The frozen CapabilityProfile has no field for it, so it is
 // keyed by the profile's ID here (the PR proposes `CapabilityProfile.subtitleFiles`).
 //
-// - `yes`: desktop browsers and the iPhone (the Files app).
+// - `yes`: desktop browsers, the iPhone (the Files app), and an Android phone or tablet
+//   (`android-browser`, OD-13).
 // - `no`: the TVs. The LG's browser and the CHiQ's launcher have no file picker worth offering, and
 //   a TV has no subtitle files on it; the Android APK (D-9 only) has none either.
-// - `touch`: `android-tv-browser` is both a TV's browser and any other Android browser (the phone,
-//   the Fold 4): the picker is offered when the user agent said a phone or a tablet (the device's
-//   `uiModeHint` is `touch`), never on a TV's.
+// - `touch`: `android-tv-browser`, offered only when the user agent said a phone or a tablet (the
+//   device's `uiModeHint` is `touch`), never on a TV's. It was written for phones, which shared
+//   that family; since OD-13 they are `android-browser` (`yes`, the same answer they had), and no
+//   user-agent row gives `android-tv-browser` a touch hint, so it is offered on no device today.
 // OD-08 default; revisit after the owner's device test. UNVERIFIED on the Fold 4 and the iPhone.
 import type { DeviceInfo } from '../ports/index.ts';
 
@@ -22,6 +24,7 @@ export const SUBTITLE_FILE_TABLE: Readonly<Record<string, Offer>> = {
   'android-launcher': 'no',
   'android-tv-browser': 'touch',
   'android-apk': 'no',
+  'android-browser': 'yes',
   'ios-safari': 'yes',
   'ios-standalone': 'yes',
   'desktop-chromium': 'yes',

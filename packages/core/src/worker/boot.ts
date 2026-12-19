@@ -9,8 +9,9 @@ import type { CapabilityLimits } from '../ports/index.ts';
 const BOOT_TAG = 'salonDataBoot';
 
 /**
- * The limits a malformed boot message falls back to: the TV profile's, the smallest, so the byte
- * guard stays on (AGENTS.md rule 5).
+ * The limits a malformed boot message falls back to: OD-08's starting TV limit (4 MB), below every
+ * profile's since OD-13 raised the TVs to 12 MB, so the byte guard stays on and on the safe side
+ * (AGENTS.md rule 5).
  */
 export const FALLBACK_LIMITS: CapabilityLimits = { maxCategoryBytes: START_MAX_CATEGORY_BYTES.tv };
 

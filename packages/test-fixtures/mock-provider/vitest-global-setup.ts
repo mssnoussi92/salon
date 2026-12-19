@@ -31,9 +31,9 @@ export const MOCK_SUITES = [
 type MockSuite = (typeof MOCK_SUITES)[number];
 
 /**
- * A suite's start options. `fetch`, `data-worker` and `web-app`: a 6 MB huge category, above the
- * TV profile's 4 MB byte guard (ADR-0004 §7) and quicker to build than the default 40 MiB (built
- * once for all three).
+ * A suite's start options. `fetch`, `data-worker` and `web-app`: a 6 MB huge category, above
+ * OD-08's starting TV byte guard of 4 MB (ADR-0004 §7) and quicker to build than the default 40 MiB
+ * (built once for all three).
  */
 const HUGE_6MB: MockProviderOptions = { hugeMinBytes: 6_000_000 };
 const SUITE_OPTIONS: Readonly<Partial<Record<MockSuite, MockProviderOptions>>> = {

@@ -89,7 +89,7 @@ export interface ProviderSetupOptions {
   readonly maxCategoryBytes?: number;
   /** How FixtureTransport enforces `maxBytes`: `stream` (default) or `content-length`. */
   readonly byteGuard?: 'stream' | 'content-length';
-  /** The huge category's size; default 5 MB, quick to build, above the TV's 4 MB only. */
+  /** The huge category's size; default 5 MB, quick to build, above OD-08's starting TV 4 MB only. */
   readonly hugeMinBytes?: number;
 }
 

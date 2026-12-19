@@ -39,6 +39,7 @@ describe('createWebExternalPlayer (US-45a)', () => {
       'android-launcher',
       'android-tv-browser',
       'android-apk',
+      'android-browser',
       'lg-webos-browser',
       'lg-webos-app',
     ];

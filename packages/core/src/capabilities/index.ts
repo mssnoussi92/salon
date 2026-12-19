@@ -1,8 +1,9 @@
 // @salon/core/capabilities: the capability table, the user-agent table and the key-map profiles as
 // DATA (PLT-03; 03 §3.2, §3.7; ADR-0005 §4, ADR-0006 §1, ADR-0009), with the pure first-match
 // functions that pick from them. L7 (PLT) owns this folder; the shapes are the frozen contracts in
-// core/ports. v1 holds OD-08's starting values: each is an "OD-08 default; revisit after the owner's
-// device test", changed as data with a `dataVersion` bump and the evidence (07 §8.2).
+// core/ports. v1 held OD-08's starting values: each is an "OD-08 default; revisit after the owner's
+// device test", changed as data with a `dataVersion` bump and the evidence (07 §8.2). v2 is OD-13
+// (PLT-03b): the `android-browser` family and the TVs' 12 MB category limit.
 export { CAPABILITY_TABLE } from './capability-table.ts';
 // The container → MIME type `canPlayType` is asked about (US-43: the RouteSelector and the html5
 // engine's error mapping read the same row).
