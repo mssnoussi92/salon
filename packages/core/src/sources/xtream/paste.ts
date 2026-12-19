@@ -4,6 +4,8 @@
 //     `/live|movie|series/USER/PASS/1234.ts` (US-03 AC1);
 //   - a message with labelled lines, in English, French or Arabic wording (US-03 AC2), the value
 //     after `:` `=` or a full-width colon, or alone on the next line;
+//   - several labelled fields on one line, `👩 User: USER 🔑 Pass: PASS 📡 Host: …` (US-03b): the
+//     line is cut where each label starts (`splitFields`), then each part is read as a line;
 //   - a bare `username=…&password=…` query, or a server address pasted on its own.
 // It never guesses: a field that two parts of the text give different values is left out, and so
 // is any value that isn't one token, and a credential that the punctuation ending a sentence would
@@ -80,6 +82,13 @@ const URL_IN_TEXT = /https?:\/\/[^\s<>"'`]+/gi;
 const TRAILING_PUNCTUATION = /[.,;:!?]+$/;
 /** A letter or digit in any script: a token without one is decoration (emoji, a bullet, `|`). */
 const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
+const LETTER = /\p{L}/u;
+/** A list number (`2.`, `2)`) or a keycap emoji (a digit, U+FE0F, U+20E3): decoration too. */
+const LIST_MARK = /^(?:\d{1,2}[.)]|\d\uFE0F?\u20E3)$/u;
+/** A token that starts with an emoji, a bullet or `*`, not a letter, a digit, a quote or a bracket. */
+const DECORATION_FIRST = /^[^\p{L}\p{N}'"`‘’“”«»<>()[\]{}]/u;
+/** A comma or semicolon that ends a token: it separates two fields (`User: USER, Pass: PASS`). */
+const LIST_COMMA = /[,;]$/;
 /** `user.example`, `get.php`: a host or file name, never a label (`1. Server` still is one). */
 const DOTTED_NAME = /[\p{L}\p{N}]\.[\p{L}\p{N}]/u;
 const QUERY_LINE = /^\??[a-z_][\w.]*=[^\s&]*(?:&(?:amp;)?[a-z_][\w.]*=[^\s&]*)+$/i;
@@ -238,27 +247,153 @@ function isAddressLine(line: string): boolean {
   return clean.ok && /[.[]/.test(clean.value.origin.host);
 }
 
+/** Where the first separator is in a text, or -1. */
+function separatorIndex(text: string): number {
+  const at = Math.min(
+    ...SEPARATORS.map((separator) => text.indexOf(separator)).filter((index) => index !== -1),
+  );
+  return Number.isFinite(at) ? at : -1;
+}
+
 /**
- * The field a line's label names, and the text after its separator; null for any other line. A
- * label is a few words: no dotted name (`user.example`) or `@` before the separator.
+ * The words of a label, or null when the text is none: a label is a few words, with no dotted
+ * name (`user.example`) or `@` in it.
+ */
+function labelOf(label: string): string[] | null {
+  if (label.includes('@') || DOTTED_NAME.test(label)) return null;
+  const words = labelWords(label);
+  return words.length === 0 || words.length > MAX_LABEL_WORDS ? null : words;
+}
+
+/**
+ * The field a line's label names, and the text after its separator; null for any other line.
  */
 function readLabel(line: string): { readonly field: Field; readonly value: string } | null {
   if (isAddressLine(line.trim())) return null;
-  const at = Math.min(
-    ...SEPARATORS.map((separator) => line.indexOf(separator)).filter((index) => index !== -1),
-  );
-  if (!Number.isFinite(at)) return null;
-  const label = line.slice(0, at);
-  if (label.includes('@') || DOTTED_NAME.test(label)) return null;
-  const words = labelWords(label);
-  if (words.length === 0 || words.length > MAX_LABEL_WORDS) return null;
-  if (words.some((word) => IGNORED_WORDS.includes(word))) return null;
+  const at = separatorIndex(line);
+  if (at === -1) return null;
+  const words = labelOf(line.slice(0, at));
+  if (words === null || words.some((word) => IGNORED_WORDS.includes(word))) return null;
   const named = new Set(
     FIELDS.filter((field) => words.some((w) => LABEL_WORDS[field].includes(w))),
   );
   if (named.has('server')) named.delete('link');
   const [field] = [...named];
   return named.size === 1 && field !== undefined ? { field, value: line.slice(at + 1) } : null;
+}
+
+/** A word of a line, and whether a tab or several spaces come before it. */
+interface Token {
+  readonly text: string;
+  readonly wide: boolean;
+}
+
+function tokensOf(line: string): Token[] {
+  const tokens: Token[] = [];
+  const pattern = /\S+/g;
+  let end = 0;
+  for (let match = pattern.exec(line); match !== null; match = pattern.exec(line)) {
+    const space = line.slice(end, match.index);
+    tokens.push({ text: match[0], wide: space.includes('\t') || space.length > 1 });
+    end = match.index + match[0].length;
+  }
+  return tokens;
+}
+
+/**
+ * The index of the token with the last word of a label that ends in token `t`, or -1. The token
+ * holds a separator that isn't a scheme's (`http://`) or a query's; before it comes a label word
+ * (no `@`, no dotted name), or nothing after a word of its own (`Serveur : …`). `from` is the first
+ * token a label may use.
+ */
+function labelEnd(tokens: readonly Token[], t: number, from: number): number {
+  const text = tokens[t]?.text ?? '';
+  const at = separatorIndex(text);
+  if (at === -1 || text.startsWith('//', at + 1) || QUERY_LINE.test(text)) return -1;
+  const before = text.slice(0, at);
+  if (LETTER.test(before)) return labelOf(before) === null ? -1 : t;
+  if (LETTER_OR_DIGIT.test(before) || t - 1 < from) return -1;
+  const word = tokens[t - 1]?.text ?? '';
+  return LETTER.test(word) && separatorIndex(word) === -1 ? t - 1 : -1;
+}
+
+/** Token `t` is a label with nothing after its separator (`User:`, `User :`). */
+function isBareLabel(tokens: readonly Token[], t: number): boolean {
+  let end = -1;
+  if (labelEnd(tokens, t, t) === t) end = t;
+  else if (labelEnd(tokens, t + 1, t) === t) end = t + 1;
+  const text = tokens[end]?.text ?? '';
+  return end !== -1 && !LETTER_OR_DIGIT.test(text.slice(separatorIndex(text) + 1));
+}
+
+/** A word, not decoration: a letter or a digit, and not a list number. */
+const isWord = (token: Token): boolean =>
+  LETTER_OR_DIGIT.test(token.text) && !LIST_MARK.test(token.text);
+
+/** Decoration, a comma, a tab or several spaces before token `t`: it ends the value before. */
+function breakBefore(tokens: readonly Token[], t: number): boolean {
+  const token = tokens[t];
+  if (token === undefined) return true;
+  return (
+    token.wide ||
+    !isWord(token) ||
+    DECORATION_FIRST.test(token.text) ||
+    LIST_COMMA.test(tokens[t - 1]?.text ?? '')
+  );
+}
+
+/**
+ * A line cut where each label starts, so that `User: USER Pass: PASS Host: …` reads as three
+ * labelled lines (US-03b). The rule: a value is the one token after its label's separator, even a
+ * label word (`Pass: pass:1`) or an address (`http://host.example:8080`), but not a label that ends
+ * with its separator (`User:`); the next part starts right after the value, and its label is read
+ * as on a line of its own. A value is kept when a break follows it (an emoji, `|`, `-`, `•`, a
+ * comma, a tab or several spaces), or when one word comes before the next separator. Otherwise
+ * which words are the value's is unknown (in `Pass: PA SS Host: …` the `SS` may be the
+ * password's), so that part is left out: never guess. A comma that ends a part is the list's.
+ */
+function splitFields(line: string): string[] {
+  const tokens = tokensOf(line);
+  const parts: { readonly start: number; sure: boolean }[] = [];
+  let used = -1; // the tokens up to here are a value or hold a separator: no label starts there
+  for (let t = 0; t < tokens.length; t += 1) {
+    const text = tokens[t]?.text ?? '';
+    const last = labelEnd(tokens, t, used + 1);
+    if (last === -1) {
+      if (separatorIndex(text) !== -1) used = t;
+      continue;
+    }
+    const start = used + 1;
+    const previous = parts[parts.length - 1];
+    const gap = tokens.slice(start, last + 1).filter(isWord).length;
+    if (previous !== undefined && gap > 1 && !breakBefore(tokens, start)) previous.sure = false;
+    parts.push({ start, sure: true });
+    used = t;
+    const at = separatorIndex(text);
+    const label = [...tokens.slice(start, t).map((token) => token.text), text.slice(0, at)];
+    const words = labelOf(label.join(' '));
+    // A sentence, not a label: what follows its separator may start a label.
+    if (words === null) continue;
+    // The value: the rest of this token, or the next token with a letter or a digit, unless that
+    // is a label with nothing after its separator (`Your details: User: USER`), as a label on the
+    // next line is never the value either.
+    if (LETTER_OR_DIGIT.test(text.slice(at + 1))) continue;
+    let value = t + 1;
+    while (value < tokens.length && !LETTER_OR_DIGIT.test(tokens[value]?.text ?? '')) value += 1;
+    if (isBareLabel(tokens, value)) continue;
+    used = value;
+    t = value;
+  }
+  const [first] = parts;
+  if (first === undefined || (parts.length === 1 && first.start === 0)) return [line];
+  // The words before the first label are read on their own, as a line would be.
+  if (first.start > 0) parts.unshift({ start: 0, sure: true });
+  return parts.flatMap(({ start, sure }, k) => {
+    const end = parts[k + 1]?.start ?? tokens.length;
+    const words = tokens.slice(start, end).map((token) => token.text);
+    if (end < tokens.length) words.push((words.pop() ?? '').replace(LIST_COMMA, ''));
+    return sure ? [words.join(' ')] : [];
+  });
 }
 
 /** The one value of a set, or undefined when it has none or several (never guess). */
@@ -305,34 +440,41 @@ function readLines(lines: readonly string[]): Found {
       addAll(found.passwords, query.getAll('password'));
       continue;
     }
-    const label = readLabel(line);
-    if (label === null) continue;
-    let value = label.value;
-    if (value.trim() === '') {
-      // The value alone on the next non-empty line, if that line isn't a label itself.
-      let next = i + 1;
-      while (next < lines.length && (lines[next] ?? '').trim() === '') next += 1;
-      const candidate = lines[next] ?? '';
-      if (readLabel(candidate) !== null || QUERY_LINE.test(candidate.trim())) continue;
-      value = candidate;
-      i = next;
-    }
-    const token = oneToken(value);
-    if (token === undefined) continue;
-    if (label.field === 'username') found.usernames.add(token);
-    else if (label.field === 'password') found.passwords.add(token);
-    else if (label.field === 'port') {
-      const port = asciiDigits(token);
-      if (/^\d{1,5}$/.test(port) && Number(port) >= 1 && Number(port) <= 65535) {
-        found.ports.add(Number(port));
+    const parts = splitFields(line);
+    for (let k = 0; k < parts.length; k += 1) {
+      const label = readLabel(parts[k] ?? '');
+      if (label === null) continue;
+      let value = label.value;
+      if (value.trim() === '' && k === parts.length - 1) {
+        // The value alone on the next non-empty line, if that line isn't a label itself.
+        let next = i + 1;
+        while (next < lines.length && (lines[next] ?? '').trim() === '') next += 1;
+        const candidate = lines[next] ?? '';
+        if (readLabel(candidate) !== null || QUERY_LINE.test(candidate.trim())) continue;
+        value = candidate;
+        i = next;
       }
-    } else {
-      const server = cleanServer(token);
-      if (server !== undefined)
-        found.server[label.field === 'server' ? 'strong' : 'weak'].push(server);
+      addValue(found, label.field, value);
     }
   }
   return found;
+}
+
+/** A labelled value, if it is one token: a server, a port, a username or a password. */
+function addValue(found: Found, field: Field, value: string): void {
+  const token = oneToken(value);
+  if (token === undefined) return;
+  if (field === 'username') found.usernames.add(token);
+  else if (field === 'password') found.passwords.add(token);
+  else if (field === 'port') {
+    const port = asciiDigits(token);
+    if (/^\d{1,5}$/.test(port) && Number(port) >= 1 && Number(port) <= 65535) {
+      found.ports.add(Number(port));
+    }
+  } else {
+    const server = cleanServer(token);
+    if (server !== undefined) found.server[field === 'server' ? 'strong' : 'weak'].push(server);
+  }
 }
 
 /**
