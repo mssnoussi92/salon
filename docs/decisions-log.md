@@ -4,6 +4,22 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 
 ---
 
+## OD-13 · Bigger category limits after the owner's first device report; phones and tablets get their own profile (2026-12-19)
+Owner decision, given in chat on 2026-12-19, after testing round 10 on staging. On the Samsung Fold 4 (Chrome, French interface) the Films tab showed "Cette catégorie est trop volumineuse pour cet appareil" (`CATEGORY_TOO_LARGE`). Recorded by the orchestrator.
+
+**Facts.**
+- The byte guard's limits are OD-08's starting values (ADR-0004 §7): TV profiles 4 MB, iPhone 12 MB, desktop 32 MB. When they were set, no category on the five accounts measured was over 4 MB (`docs/09` m-11). The QA account's film category on staging now is.
+- There is no device family for an Android phone or tablet: a browser on one maps to `android-tv-browser` (`core/capabilities/user-agents.ts`), so the Fold 4 gets the TV's 4 MB.
+- A category refused once is remembered for 6 h on that device (`CatalogueRepository`'s oversize marker), so a raised limit only helps after the marker expires.
+
+**Decision:**
+1. **Android phones and tablets get their own device family and capability profile**, with the desktop's limit (32 MB) and the Android browser's playback rules. This changes `DeviceFamily` (a contract PR by the tech lead) and the capability table (`dataVersion` bump; this entry is the evidence). UNVERIFIED on the Fold 4 until the owner tries it.
+2. **TV profiles go to 12 MB**, so the owner can try the large category on the LG and the CHiQ. If a TV freezes or reloads the page, the limit comes down again. Production is not live yet (GZ-09), so only staging is affected.
+3. **A raised limit applies at once:** an oversize marker recorded under a smaller limit than the device's current one no longer blocks the category.
+4. **Later (to design after the owner's TV test):** for a category too big even then, show its first part instead of a dead end, or let the v0.2 companion serve it in pages.
+
+---
+
 ## OD-12 · The repository becomes public, as a fresh repository; the private one stays as an archive (2026-12-18)
 Owner decision, given in chat on 2026-12-18. The GitHub account is back on the free plan after a one-month Enterprise trial ended. The free plan gives private repositories about 2,000 Actions minutes a month; the team used about 2,100 in ten days, so GitHub now refuses every CI job ("recent account payments have failed or your spending limit needs to be increased"). GitHub's standard runners cost no minutes on public repositories. After an audit, the owner chose to make the code public through a fresh repository (option B), not by making the existing one public.
 
