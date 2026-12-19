@@ -505,6 +505,8 @@ describe('the focus map (05 §4.9, §5.4)', () => {
 });
 
 describe('a long season (AC4)', () => {
+  // 250 presses down a 250-row list, each rendered in happy-dom: up to 3.1 s with the laptop loaded
+  // (load average 10 to 12), past half of Vitest's 5 s (CHORE-FLAKE-9). Same steps, more time.
   it('TV: 250 episodes render a window of rows, and the last one is reached', async () => {
     const s = await startShow({
       uiMode: 'tv',
@@ -518,7 +520,7 @@ describe('a long season (AC4)', () => {
     expect(s.index()).toBe(249);
     expect(rows(s, 'episodes-1').length).toBeLessThan(40);
     expect(plain(s.text())).toContain('250 · Episode Title 1.250');
-  });
+  }, 30_000);
 
   it('desktop: a short season is as tall as its rows, a long one scrolls in a box of its own', async () => {
     const short = await startShow({ catalogue: answering(showDetail('42', season(1, 4))) });

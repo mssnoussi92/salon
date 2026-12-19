@@ -42,6 +42,7 @@ import { createI18n } from '../../i18n/create-i18n.ts';
 import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
 import { defineScreen } from '../../shell/screen.ts';
+import { settle, warmUp } from '../../shell/test-support.tsx';
 import type { FeatureModule, HeaderAccountView, Navigation } from '../../shell/types.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
@@ -50,19 +51,15 @@ import styles from './home.module.css';
 import { homeFeature } from './index.ts';
 import type { HomeAccount } from './types.ts';
 
+// Home's chunk, and the header's stand-in for the sections these tests don't register, before the
+// tests (CHORE-FLAKE-9). Its first test loaded Home cold, past settle()'s wait under load.
+warmUp(
+  () => import('./home-screen.tsx'),
+  () => import('../../shell/header/coming-soon.tsx'),
+);
+
 /** Runs `fn` and flushes Preact's renders and effects. */
 export const sync = (fn: () => void): void => void act(fn);
-
-const tick = (): Promise<void> => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
-
-/** Lets promises settle and waits for a screen whose lazy chunk is still loading. */
-async function settle(): Promise<void> {
-  await tick();
-  await vi.waitFor(() => {
-    if (document.querySelector('main[aria-busy="true"]') !== null) throw new Error('loading');
-  });
-  await tick();
-}
 
 export const LIBRARY_KEY = libraryKeyOf(
   sourceKeyOf('xtream', { scheme: 'http', host: 'provider.example', port: 8080 }),

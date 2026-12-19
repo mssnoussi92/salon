@@ -29,6 +29,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ACTIVE, createMemoryStorage } from './accounts.test-support.ts';
 import type { CreateAccountServices } from './accounts.ts';
 import { startApp, type App, type AppParts, type Browser } from './app.ts';
+import { warmUpScreens } from './screens.test-support.ts';
 import type { WebSession } from './session.ts';
 
 let app: App | undefined;
@@ -229,9 +230,14 @@ function type(label: string, value: string): void {
   input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
+// Every lazy chunk of the UI, loaded before the tests: a screen's first import in this file took
+// longer than Vitest's 1 s wait under the coverage run on a loaded laptop (CHORE-FLAKE-8, -9).
+warmUpScreens();
+
 /**
- * A screen's lazy chunk, imported for the first time in this file: more than Vitest's 1 s wait under
- * the coverage run on a loaded laptop (CHORE-FLAKE-8), within the test's 5 s.
+ * A screen change that does more than render (the check, a save, a session opening), with the
+ * suite running beside it: more than Vitest's 1 s wait, within the test's 5 s. Named for the cold
+ * first import it was added for (CHORE-FLAKE-8); the warm-up above has taken that part.
  */
 const FIRST_CHUNK = { timeout: 3_000 };
 

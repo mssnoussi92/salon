@@ -11,6 +11,7 @@ import { createI18n } from '../../i18n/create-i18n.ts';
 import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
 import { defineScreen } from '../../shell/screen.ts';
+import { warmUp } from '../../shell/test-support.tsx';
 import type { FeatureModule } from '../../shell/types.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
 import { settingsFeature } from '../settings/index.ts';
@@ -18,6 +19,9 @@ import { settle, sync } from '../settings/test-support.tsx';
 import { trackSettingsPage } from './index.ts';
 
 export { settle };
+
+// The page's chunk, with Settings' (registered by its support), before the tests (CHORE-FLAKE-9).
+warmUp(() => import('./page-screen.tsx'));
 
 /** A TrackService as the root's: the store changes at once; the write fails when told to. */
 export interface FakeTrackService extends TrackService {

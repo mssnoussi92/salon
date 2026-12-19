@@ -207,24 +207,30 @@ describe('timeouts: the whole exchange, body included (03 §6.2)', () => {
     expect(took).toBeLessThan(2_000);
   });
 
+  // The headers come at once and the body 3 s later: the timeout falls between them. The mock
+  // answers from Vitest’s main process, and with the whole suite running its headers once took
+  // longer than the second test’s 100 ms (`PROVIDER_UNREACHABLE` from `send()`; CHORE-FLAKE-9). A
+  // second for the headers (the whole answer in the third test), and still 1.5 s before the body.
+  const HEADERS_IN_TIME = { timeoutMs: 1_000 };
+
   it('a body still coming at the timeout fails while it is read', async () => {
     await mock.use({ scenario: 'ok', options: { bodyLatencyMs: 3_000 } });
-    const response = await transport.send(request(FILMS, { timeoutMs: 300 }));
+    const response = await transport.send(request(FILMS, HEADERS_IN_TIME));
     expect(response.status).toBe(200);
     expect(await failed(response.text())).toStrictEqual(TIMEOUT);
   });
 
   it('a body never read is let go at the timeout', async () => {
     await mock.use({ scenario: 'ok', options: { bodyLatencyMs: 3_000 } });
-    const response = await transport.send(request(FILMS, { timeoutMs: 100 }));
-    await pause(200);
+    const response = await transport.send(request(FILMS, HEADERS_IN_TIME));
+    await pause(HEADERS_IN_TIME.timeoutMs + 500);
     expect(await failed(response.text())).toStrictEqual(TIMEOUT);
   });
 
   it('a body read in time stops the timer', async () => {
-    const response = await transport.send(request(FILMS, { timeoutMs: 300 }));
+    const response = await transport.send(request(FILMS, HEADERS_IN_TIME));
     const text = await response.text();
-    await pause(400);
+    await pause(HEADERS_IN_TIME.timeoutMs + 100);
     expect(await response.text()).toBe(text);
   });
 });

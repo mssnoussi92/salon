@@ -31,6 +31,7 @@ import { vi, type Mock } from 'vitest';
 import { createI18n } from '../../i18n/create-i18n.ts';
 import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
+import { warmUp } from '../../shell/test-support.tsx';
 import { createUiMode } from '../../shell/ui-mode.ts';
 import { moviesFeature } from '../browse/index.ts';
 import {
@@ -47,6 +48,10 @@ import type { DetailAccount } from './types.ts';
 
 export { ACCOUNT, cached, categories, deferred, films } from '../browse/test-support.tsx';
 export { settle, sync };
+
+// The film page's chunk, with the grid's and the player's (registered by their supports), before
+// the tests (CHORE-FLAKE-9).
+warmUp(() => import('./movie-detail-screen.tsx'));
 
 export interface DetailCatalogue extends FakeCatalogue {
   readonly movieDetail: Mock<CatalogueService['movieDetail']>;
