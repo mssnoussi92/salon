@@ -19,6 +19,7 @@ export const playerFr = {
   'player.forward10': 'Avancer de 10 secondes',
   'player.fullscreen': 'Plein écran',
   'player.fullscreen.exit': 'Quitter le plein écran',
+  'player.more': 'Plus d’actions',
   'player.channel.up': 'Chaîne suivante',
   'player.channel.down': 'Chaîne précédente',
   'player.channel.last': 'Dernière chaîne',

@@ -25,6 +25,8 @@ export const playerEn = {
   'player.forward10': 'Forward 10 seconds',
   'player.fullscreen': 'Full screen',
   'player.fullscreen.exit': 'Exit full screen',
+  /** ⋯ More (US-45d; 05 §4.11.1): Open in another app, Copy stream link. */
+  'player.more': 'More actions',
   /** ▲ ▼ on a live channel (US-20; 05 §4.11.4). */
   'player.channel.up': 'Channel up',
   'player.channel.down': 'Channel down',

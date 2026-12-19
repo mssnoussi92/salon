@@ -15,15 +15,15 @@
 // Continue watching" (AC4). The playability badge (US-28) ends the tags line ("MKV · May not play on
 // this device"), and where the route says the film won't play here the first action reads **Try here
 // anyway**, which still plays it in the app. On the desktop (US-45a) ⋯ More offers **Copy stream
-// link**, and where the route puts it first (AVI, a format that failed here) it leads the row
-// instead, Try here anyway after ☆ Favourite. The tags line starts with every language chip (US-29a,
-// 05 §4.18: "[ FR ] [ Sub ]    MULTI   4K"), and a subtitled film whose container's subtitles this
-// device can't show says so under the actions (US-44 AC9). The places the later items fill, in
-// 05 §4.8's order, are marked where they go: "Open in VLC" first and "Open in another app" (US-45b,
-// US-45c).
+// link**, on an Android phone or tablet (US-45d) **Open in another app**, and where the route puts
+// it first (AVI, raw TS, DTS, a format that failed here) it leads the row instead, Try here anyway
+// after ☆ Favourite. The tags line starts with every language chip (US-29a, 05 §4.18:
+// "[ FR ] [ Sub ]    MULTI   4K"), and a subtitled film whose container's subtitles this device
+// can't show says so under the actions (US-44 AC9). "Open in VLC" (US-45c) and the CHiQ's bridge
+// (US-45b) take the same places.
 // Focus (05 §5.4): ‹ Back · actions · More (or the panel); Play, Resume or Try here anyway first.
 import type { ItemSummary, LanguageChip } from '@salon/core/domain';
-import type { UiMode } from '@salon/core/ports';
+import type { ExternalKind, UiMode } from '@salon/core/ports';
 import type { VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Artwork } from '../../components/artwork.tsx';
@@ -43,6 +43,8 @@ import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
 import { AppErrorPanel } from '../errors/index.ts';
 import { clockOf } from '../player/time.ts';
+import { appKindOf, opensApp } from '../stream-link/kinds.ts';
+import { openInApp } from '../stream-link/open-in-app.tsx';
 import { openStreamLink } from '../stream-link/stream-link.tsx';
 import { SubtitleNotice } from '../tracks/notice.tsx';
 import { FavouriteButton } from './favourite-button.tsx';
@@ -95,35 +97,54 @@ function TopLine(props: { readonly model: MovieDetailModel; readonly end?: VNode
 }
 
 /**
- * "Copy stream link" where this device offers it for the film (US-45a, the desktop): the warning
- * while it is due, then the link, asked for at the press. Undefined where it isn't offered.
+ * What this device offers for the film besides playing it here, each opened at the press with
+ * the warning while it is due: "Copy stream link" (US-45a, the desktop: the link, asked for then)
+ * and "Open in another app" (US-45d, an Android phone or tablet: the film handed over then).
  */
-function useCopyLink(
+interface ExternalActions {
+  readonly copyLink?: () => void;
+  readonly openApp?: () => void;
+}
+
+function useExternal(
   model: MovieDetailModel,
   item: ItemSummary | null,
   playable: Playable | null,
-): (() => void) | undefined {
+): ExternalActions {
   const { overlays, clock } = useApp();
-  if (item === null || playable?.external.includes('copy-link') !== true) return undefined;
-  return () =>
-    openStreamLink(overlays, {
-      title: item.title,
-      warning: model.linkWarning,
-      now: () => clock.now(),
-      resolve: () => model.resolveLink(),
-    });
+  if (item === null || playable === null) return {};
+  const warned = { title: item.title, warning: model.linkWarning, now: () => clock.now() };
+  const app = appKindOf(playable.external);
+  const copy = playable.external.includes('copy-link');
+  return {
+    ...(copy
+      ? {
+          copyLink: () =>
+            openStreamLink(overlays, { ...warned, resolve: () => model.resolveLink() }),
+        }
+      : {}),
+    ...(app === undefined
+      ? {}
+      : { openApp: () => openInApp(overlays, { ...warned, open: () => model.openApp(app) }) }),
+  };
 }
 
-/** The first action's focus ID: the other app the route puts first (US-45a), else Play. */
+/** The other app the route puts first, where a screen draws it (US-45a, US-45d); else null. */
+function leadKind(playable: Playable | null): ExternalKind | null {
+  const lead = playable?.lead ?? null;
+  return lead === 'copy-link' || opensApp(lead) ? lead : null;
+}
+
+/** The first action's focus ID: the other app the route puts first (US-45a, US-45d), else Play. */
 const firstAction = (playable: Playable | null): string =>
-  playable?.lead === 'copy-link' ? 'external' : 'play';
+  leadKind(playable) === null ? 'play' : 'external';
 
 /**
- * ⋯ More (05 §4.8): "Copy stream link" where the device offers it and it isn't the first action
- * already (US-45a), and "Remove from Continue watching" while the film has a resume point, which
- * turns Resume back into Play (US-40 AC4). Last in the action row; on the phone layout at the end
- * of ‹ Back's line (`ghost`), where 05 puts it and where the row under Resume has no room for it.
- * Absent when it would hold nothing.
+ * ⋯ More (05 §4.8): "Open in another app" (US-45d) or "Copy stream link" (US-45a) where the device
+ * offers it and it isn't the first action already, and "Remove from Continue watching" while the
+ * film has a resume point, which turns Resume back into Play (US-40 AC4). Last in the action row;
+ * on the phone layout at the end of ‹ Back's line (`ghost`), where 05 puts it and where the row
+ * under Resume has no room for it. Absent when it would hold nothing.
  */
 function FilmMore(props: {
   readonly model: MovieDetailModel;
@@ -133,14 +154,17 @@ function FilmMore(props: {
   const { model, item } = props;
   const point = useStore(model.resume);
   const playable = useStore(model.playable);
-  const link = useCopyLink(model, item, playable);
-  const copyLink = playable?.lead === 'copy-link' ? undefined : link;
-  if (point === null && copyLink === undefined) return null;
+  const external = useExternal(model, item, playable);
+  const lead = leadKind(playable);
+  const copyLink = lead === 'copy-link' ? undefined : external.copyLink;
+  const openApp = opensApp(lead) ? undefined : external.openApp;
+  if (point === null && copyLink === undefined && openApp === undefined) return null;
   return (
     <MoreButton
       menu="movie-more"
       title={item?.title ?? ''}
       first={firstAction(playable)}
+      {...(openApp === undefined ? {} : { openApp })}
       {...(copyLink === undefined ? {} : { copyLink })}
       {...(point === null ? {} : { remove: () => model.removeFromContinue() })}
       ghost={props.ghost}
@@ -365,7 +389,8 @@ function useFirstLabel(point: ResumePoint | null, playable: Playable | null): st
  * reads ▶ Try here anyway (US-28), from the resume point when there is one. Where the route puts
  * another app first and the device offers it, that app's action leads instead and Try here anyway
  * follows ☆ Favourite (05 §4.8 "Container won't play here", per device): Copy stream link on the
- * desktop (US-45a); US-45c's "Open in VLC" on the iPhone. On the phone the first action spans the
+ * desktop (US-45a), Open in another app on an Android phone or tablet (US-45d); US-45c's "Open in
+ * VLC" on the iPhone. On the phone the first action spans the
  * page and the others take the line under it, ⋯ More going up to ‹ Back's line (05 §4.8 phone).
  */
 function Actions(props: {
@@ -378,8 +403,10 @@ function Actions(props: {
   const { t } = useTranslator();
   const { model, item, point, playable, compact } = props;
   const label = useFirstLabel(point, playable);
-  const link = useCopyLink(model, item, playable);
-  const lead = playable?.lead === 'copy-link' ? link : undefined;
+  const external = useExternal(model, item, playable);
+  const kind = leadKind(playable);
+  const app = opensApp(kind);
+  const lead = kind === 'copy-link' ? external.copyLink : app ? external.openApp : undefined;
   const wide = cx(styles.action, compact && styles.actionWide);
   const play = (
     <Button
@@ -406,8 +433,8 @@ function Actions(props: {
       ) : (
         <Button
           id="external"
-          label={t('link.copy')}
-          icon="copy"
+          label={t(app ? 'link.app' : 'link.copy')}
+          icon={app ? 'external-app' : 'copy'}
           variant="primary"
           haspopup="dialog"
           onPress={lead}

@@ -17,7 +17,8 @@
 //   codecs the details fill, read again when a failure is learned or forgotten (playability.ts).
 // - "Copy stream link" where the device offers it (US-45a, the desktop): the link is asked for at
 //   each press through `openExternally`, which lets any stream go first (PLY-13); the dialog holds
-//   it while it is open (../stream-link).
+//   it while it is open (../stream-link). "Open in another app" the same way where the device
+//   offers it (US-45d, an Android phone or tablet).
 // - Its language chips (US-29a; 05 §4.18), all of them, from the section's categories read once in
 //   the background (categories.ts); with a Sub chip and a container whose subtitles this device
 //   can't show, "Subtitles may not show on this device" (US-44 AC9, TrackService's rule).
@@ -34,6 +35,7 @@ import {
 import {
   derived,
   writable,
+  type ExternalKind,
   type ExternalOutcome,
   type PlayContext,
   type ReadableStore,
@@ -93,6 +95,12 @@ export interface MovieDetailModel extends ScreenModel {
    * here: the dialog holds it while it is open). `failed` with no film, account or controller.
    */
   resolveLink(): Promise<ExternalOutcome>;
+  /**
+   * "Open in another app" (US-45d, an Android phone or tablet): hands the film to that app now
+   * through the controller, which lets any stream go first (PLY-13). `failed` with no film,
+   * account or controller.
+   */
+  openApp(kind: ExternalKind): Promise<ExternalOutcome>;
   /** Loads the details again after a failure. */
   retry(): void;
   /** ‹ Back and the panels' Back: the shell's Back (05 §5.2 row 8). */
@@ -208,6 +216,14 @@ export function createMovieDetailModel(
     return film !== null && deps.player.play(ctx.navigation, film);
   }
 
+  /** Copy stream link or another app (US-45a, US-45d): the controller lets any stream go first. */
+  function handOver(kind: ExternalKind): Promise<ExternalOutcome> {
+    const film = contextOf();
+    const { playback } = ctx.services;
+    if (film === null || playback === undefined) return Promise.resolve({ result: 'failed' });
+    return playback.openExternally(kind, film);
+  }
+
   const read = readCategories(catalogue, 'movie');
   const languages = itemLanguages(read.categories, item);
   const { tracks } = ctx.services;
@@ -255,10 +271,11 @@ export function createMovieDetailModel(
     linkWarning: deps.links ?? createLinkWarning(),
 
     resolveLink() {
-      const film = contextOf();
-      const { playback } = ctx.services;
-      if (film === null || playback === undefined) return Promise.resolve({ result: 'failed' });
-      return playback.openExternally('copy-link', film);
+      return handOver('copy-link');
+    },
+
+    openApp(kind) {
+      return handOver(kind);
     },
 
     retry() {
