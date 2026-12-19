@@ -1,10 +1,18 @@
 // Which sections and rows Settings shows (UI-08; 05 §4.12, P6). Pure: the deps say what is built.
 // A row whose feature isn't built yet is hidden, never shown greyed out with nothing behind it,
 // and a section left with no row is hidden too (05 P6: "Empty menus are never shown"). About always
-// shows. Accounts opens the Accounts manager (US-06). Rows still to come, with the item that adds
-// them: Autoplay next episode (US-35), Adult keywords (US-49's open point: the keyword editor), the
-// Data and privacy rows (US-53).
-import type { RowId, Section, SectionId, SettingsDeps } from './types.ts';
+// shows. Accounts opens the Accounts manager (US-06); Data and privacy holds US-53's four actions.
+// Rows still to come, with the item that adds them: Autoplay next episode (US-35), Adult keywords
+// (US-49's open point: the keyword editor), Export and Import library (LIB-08, v0.2).
+import type { DataRowId, RowId, Section, SectionId, SettingsDeps } from './types.ts';
+
+/** Data and privacy's rows (US-53), in 05 §4.12's order. */
+const DATA_ROWS: readonly DataRowId[] = [
+  'clear-cache',
+  'clear-progress',
+  'remove-accounts',
+  'reset-app',
+];
 
 /** 05 §4.12's order. */
 const ORDER: readonly SectionId[] = [
@@ -35,7 +43,7 @@ function rowsOf(id: SectionId, deps: SettingsDeps): RowId[] {
       // interface mode is US-15's, through `AppContext.ui`.
       return ['interface-language', 'interface-mode'];
     case 'data':
-      return [];
+      return deps.data === undefined ? [] : [...DATA_ROWS];
     case 'diagnostics':
       return pages.diagnostics === undefined ? [] : ['diagnostics'];
     case 'about':

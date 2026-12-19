@@ -208,3 +208,13 @@
   margin-block-end: 0;
   color: var(--color-text-secondary);
 }
+
+/* ---- Data and privacy's confirmations (US-53): what goes, then what stays ---- */
+.dialogText {
+  margin-block-start: 0;
+  margin-block-end: 0;
+}
+
+.dialogText + .dialogText {
+  margin-block-start: var(--space-3);
+}

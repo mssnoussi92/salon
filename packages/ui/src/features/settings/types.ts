@@ -1,7 +1,9 @@
 // What the Settings feature takes and shares (UI-08; 05 §4.12). In their own file so the feature's
 // entry (index.ts, in the first download) and its lazy screens share them without an import cycle.
+import type { AppError } from '@salon/core/domain';
 import type { ReadableStore } from '@salon/core/ports';
 import type { ScreenModule } from '../../shell/types.ts';
+import type { SavedAccounts } from '../accounts/types.ts';
 
 /**
  * The pages other items build behind a Settings row (05 §4.12), each a lazy screen chunk. Given,
@@ -30,6 +32,42 @@ export interface SettingsAdult {
   setShowAdult(on: boolean): Promise<void>;
 }
 
+/**
+ * Data and privacy (US-53, SET-04; 05 §4.12): what the root does for each row. Each action stops
+ * playback first, so nothing is left playing and no stream is held (AGENTS.md rule 4), and
+ * resolves with null once done, or with its AppError (nothing logged here: the root logs codes).
+ * Remove all accounts is US-10's, through `accounts.removeAll`.
+ */
+export interface SettingsData {
+  /**
+   * Every saved account (OD-11), as the Accounts manager has them: the rows say which ones an
+   * action applies to (the one in use, or all of them), and Remove all accounts removes them.
+   */
+  readonly accounts: Pick<SavedAccounts, 'list' | 'removeAll'>;
+  /** Welcome (S01): where Remove all accounts lands (05 §4.15.2). */
+  readonly welcome: string;
+  /**
+   * Clear catalogue cache: the lists every saved account keeps on this device (salon-cache) go;
+   * accounts, library and settings stay (ADR-0007; 05 §4.12: the content languages and the track
+   * preferences are settings, not cache). Op `clear-cache`.
+   */
+  clearCache(): Promise<AppError | null>;
+  /**
+   * Clear watch progress: the resume points and Watched marks of the account in use's server (the
+   * library belongs to the server, LIB-05); favourites and other servers' progress stay. Op
+   * `clear-progress`.
+   */
+  clearProgress(): Promise<AppError | null>;
+  /**
+   * Reset app (US-53 AC2): everything Salon keeps on this device goes (accounts and their logins,
+   * library, settings, caches), then the page starts again at Welcome, as at the first launch: null
+   * once the reload is under way. A failure resolves with its AppError (op `reset-app`); the page
+   * then needs `reload()`, since its storage may be closed.
+   */
+  reset(): Promise<AppError | null>;
+  reload(): void;
+}
+
 /** What `settingsFeature` takes from the composition root. */
 export interface SettingsDeps {
   /**
@@ -45,6 +83,8 @@ export interface SettingsDeps {
    */
   readonly version?: () => Promise<unknown>;
   readonly pages?: SettingsPages;
+  /** Data and privacy's actions (US-53). Absent: the section is hidden (05 P6). */
+  readonly data?: SettingsData;
 }
 
 /** The sections of 05 §4.12, in its order. */
@@ -59,8 +99,12 @@ export type RowId =
   | 'adult'
   | 'interface-language'
   | 'interface-mode'
+  | DataRowId
   | 'diagnostics'
   | 'about';
+
+/** Data and privacy's rows (US-53; 05 §4.12), in its order. */
+export type DataRowId = 'clear-cache' | 'clear-progress' | 'remove-accounts' | 'reset-app';
 
 export interface Section {
   readonly id: SectionId;
