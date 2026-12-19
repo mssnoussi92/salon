@@ -24,7 +24,9 @@
 // Masking (US-10): every nickname is CORE-11a's view of it, the account's own host partly hidden
 // and its own credentials masked (core's `maskNickname`, which the page session applies too);
 // `hosts()` names the hosts this page has known, which Diagnostics masks. Remove all accounts
-// (US-10; the manager's, and US-53's Data and privacy) is CORE-11a's `removeAll`.
+// (US-10; the manager's, and US-53's Data and privacy) is CORE-11a's `removeAll`. An account's
+// Status (US-50) gets its user name from here, read from the SecretStore and masked (`US•••`):
+// the whole name never reaches a screen.
 import {
   countdownOf,
   LIBRARY_STORES,
@@ -90,6 +92,7 @@ import type {
   SignedInAccount,
   WelcomeProblem,
 } from '@salon/ui';
+import { maskUser } from '@salon/ui';
 import type { SettingRecord } from './device-settings.ts';
 
 /**
@@ -357,8 +360,8 @@ function knownHostsOf(
  * The Accounts manager's saved accounts over CORE-11a (US-06): the list in the user's order, the
  * paced check, the switch (playback stops first; when the account doesn't open, the one in use
  * before opens again), rename, and delete (the one in use: the first account left opens in its
- * place); and the account in use before, for the switcher (US-07). Failures are logged with their
- * code only.
+ * place); and the account in use before, for the switcher (US-07); the user name a Status shows,
+ * masked (US-50). Failures are logged with their code only.
  */
 function savedAccountsOf(
   session: SavedSessionDeps['session'],
@@ -366,6 +369,7 @@ function savedAccountsOf(
   log: SavedSessionDeps['log'],
   previous: ReturnType<typeof previousAccountOf>,
   cleared: () => void,
+  maskedUser: SavedAccounts['maskedUser'],
 ): SavedAccounts {
   const failed = (
     caught: unknown,
@@ -388,6 +392,7 @@ function savedAccountsOf(
     previous: previous.store,
     keeping: 'device',
     refresh: (id) => session.refreshStatus(id, 'user').then(noop, noop),
+    maskedUser,
     async activate(id) {
       const before = session.active.get()?.id;
       const result = await switchTo(id);
@@ -555,6 +560,16 @@ export function createSavedSession(deps: SavedSessionDeps): WebSession {
     return undefined;
   };
 
+  /**
+   * An account's user name partly hidden (US-50 AC2: `US•••`), from the SecretStore; null with
+   * none stored or no store. Never the whole name, never logged.
+   */
+  const maskedUser = async (id: AccountId): Promise<string | null> => {
+    const stored = await deps.details?.secrets.get(id).catch(() => undefined);
+    const user = stored?.username?.trim() ?? '';
+    return user === '' ? null : maskUser(user);
+  };
+
   /** The record's credential-free server (05 §5.4: the replace form fills it in); '' unknown. */
   const serverOf = async (id: AccountId): Promise<string> => {
     const record = await deps.details?.db
@@ -575,6 +590,7 @@ export function createSavedSession(deps: SavedSessionDeps): WebSession {
       previousAccountOf(session, deps.settings, () => clock.now()),
       // Nothing left of what the browser deleted either: Welcome's notice about it goes.
       () => problem.set(null),
+      maskedUser,
     ),
     hosts: knownHostsOf(session, deps.details?.db),
     keeping: 'device',
@@ -647,6 +663,8 @@ export function createPageSession(deps: PageSessionDeps): WebSession {
   let masked = (nickname: string): string => nickname;
   /** The hosts this page's accounts were on, for Diagnostics (US-10). */
   const hosts = new Set<string>();
+  /** The page's account's user name, for its Status (US-50), shown only masked; '' with none. */
+  let user = '';
 
   const close = async (): Promise<void> => {
     const previous = active.get();
@@ -683,6 +701,9 @@ export function createPageSession(deps: PageSessionDeps): WebSession {
     previous: writable<AccountId | null>(null),
     keeping: 'page',
     refresh: () => Promise.resolve(),
+    // The page's account's user name, masked (US-50 AC2); none for another ID.
+    maskedUser: (id) =>
+      Promise.resolve(active.get()?.id === id && user !== '' ? maskUser(user) : null),
     activate: () => Promise.resolve({ kind: 'done' }),
     rename(id, nickname) {
       const shown = view.get();
@@ -739,6 +760,7 @@ export function createPageSession(deps: PageSessionDeps): WebSession {
       };
     }
     server = config.baseUrl;
+    user = account.username.trim();
     const host = hostOf(sourceKey);
     if (host !== undefined) hosts.add(host);
     const secrets = [account.username, account.password];

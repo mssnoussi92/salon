@@ -76,6 +76,11 @@ export interface ShellOptions {
    * through `AppContext.replaceActive`. Absent: no Replace details (a test's shell).
    */
   readonly replaceActive?: ReadableStore<string | null>;
+  /**
+   * The Status of the account in use (US-50): an error about it offers Check account through
+   * `AppContext.statusActive`. Absent: no Check account (a test's shell).
+   */
+  readonly statusActive?: ReadableStore<string | null>;
   /** The image pipeline (US-30): `createImagePipeline` over the page's screen, with the Clock. */
   readonly images?: ImagePipeline;
   /**
@@ -166,6 +171,7 @@ export function createShell(options: ShellOptions): Shell {
     ...(header === undefined ? {} : { header }),
     ...(options.switcher === undefined ? {} : { switcher: options.switcher }),
     ...(options.replaceActive === undefined ? {} : { replaceActive: options.replaceActive }),
+    ...(options.statusActive === undefined ? {} : { statusActive: options.statusActive }),
     ...(options.images === undefined ? {} : { images: options.images }),
   };
 

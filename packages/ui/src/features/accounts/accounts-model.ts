@@ -9,7 +9,7 @@
 //   account left in its place, and once none is left the app starts again at Welcome (§4.15.2);
 // - Add account: the account form (US-02, US-04's check card), whose save makes the new account the
 //   one in use; Replace details…: the same form for the row's account (US-08), which keeps its
-//   nickname, place and whether it is in use;
+//   nickname, place and whether it is in use; Status: the row's account's Status (US-50, S08);
 // - Remove all accounts (US-10, asked by the view first, remove-all.tsx): every saved login, each
 //   account's cache and its session go; Welcome (05 §4.15.2).
 // An action that fails resolves with its AppError and the view shows it; nothing is logged here
@@ -19,6 +19,7 @@ import { writable, type ReadableStore } from '@salon/core/ports';
 import { isolate } from '../../i18n/bidi.ts';
 import type { AppContext, ScreenModel } from '../../shell/types.ts';
 import type { AccountKeeping } from '../onboarding/types.ts';
+import { accountStatusPath } from './status-path.ts';
 import type { AccountsDeps, ManagedAccount, SavedAccounts } from './types.ts';
 
 /**
@@ -56,6 +57,8 @@ export interface AccountsModel extends ScreenModel {
   add(): void;
   /** Replace details… (US-08): the form's replace mode for the account; the row stays its own. */
   replace(id: AccountId): void;
+  /** Status (US-50): the account's Status screen (S08), on top; Back comes back to the row. */
+  status(id: AccountId): void;
   /** ‹ Back (05 P4): the previous screen. */
   back(): void;
 }
@@ -192,6 +195,11 @@ export function createAccountsModel(ctx: AppContext, deps: AccountsDeps): Accoun
     replace(id) {
       if (find(id) === undefined || working.get() !== null) return;
       ctx.navigation.navigate(deps.replace(id));
+    },
+
+    status(id) {
+      if (find(id) === undefined || working.get() !== null) return;
+      ctx.navigation.navigate(accountStatusPath(id));
     },
 
     back() {

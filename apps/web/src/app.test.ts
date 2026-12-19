@@ -661,6 +661,8 @@ describe('the expiry chip and banner (US-09)', () => {
     expect(text(document.querySelector('#app header'))).toContain('Expires in 5 h 12 min');
     const active = started.session.active.get();
     if (active === null) throw new Error('no account in use');
+    // An error about the account in use offers its Status (US-50's Check account).
+    expect(started.shell.context.statusActive?.get()).toBe(`/accounts/${active.id}`);
     button('Replace').click();
     await vi.waitFor(() => expect(heading()).toMatch(/^Replace details/), FIRST_CHUNK);
     expect(started.shell.context.navigation.path.get()).toBe(`/accounts/${active.id}/replace`);
@@ -756,6 +758,27 @@ describe('credential masking and Remove all accounts (US-10)', () => {
     await vi.waitFor(() => expect(dialog()?.textContent).toContain('from this device?'));
     expect(shown()).not.toMatch(SECRET);
     within('Cancel').click();
+
+    // Rename opens with the nickname masked: saved as it opened, the stored one stays as typed.
+    document.querySelector<HTMLButtonElement>('#app main button[aria-current="true"]')?.click();
+    await vi.waitFor(() => within('Rename').click());
+    await vi.waitFor(() => expect(dialog()?.querySelector('input')?.value).toBe('pro••• ••• •••'));
+    within('Save').click();
+    await vi.waitFor(() => expect(dialog()).toBeNull());
+    expect(memory.rows('salon-library', 'accounts')).toMatchObject([
+      { nickname: 'provider.example USER PASS' },
+    ]);
+
+    // The account's Status (US-50): its server and its user name partly hidden.
+    document.querySelector<HTMLButtonElement>('#app main button[aria-current="true"]')?.click();
+    await vi.waitFor(() => within('Status').click());
+    await vi.waitFor(() => expect(heading()).toContain('· Status'), FIRST_CHUNK);
+    const status = () => document.querySelector('#app main')?.textContent ?? '';
+    await vi.waitFor(() => expect(status()).toContain('US•••'));
+    expect(status()).toContain('http://pro•••:8080');
+    expect(shown()).not.toMatch(SECRET);
+    started.shell.context.navigation.back();
+    await vi.waitFor(() => expect(heading()).toBe('Accounts'));
 
     // A second account: the check card shows the server and the user partly hidden (05 P8).
     button('Add account').click();
