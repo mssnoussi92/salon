@@ -1,0 +1,157 @@
+// Other sources in the player (ADR-0020 §3; OD-14 item 4 step 1, OD-10 "try first"): what happens
+// when a stream fails and another saved account has the same title, and the manual source change
+// from the player's menu. L7's own shapes (core/app/playback, not contracts). DESIGN PR
+// (ADR-0020-SOURCES): the setting, the tables and limits as data, the interface and its
+// specifications (other-sources.test.ts). The policy is round 13's `PLY-28`, after the contract PR
+// `CORE-01b` adds `PlayContext.origin` and `ZapEntry.accountId` (ADR-0020 §6).
+//
+// One stream per screen, as everywhere (AGENTS.md rule 4): every try is `PlaybackController.play`,
+// through the one lease, so the failed or playing stream is detached before a copy's first request.
+// Nothing here opens a stream to test a copy. Logs carry tries, states and codes only: never a
+// nickname, a host, a title, an AccountId or a URL.
+import type { AccountId, ErrorCode } from '../../domain/index.ts';
+import type {
+  Clock,
+  Db,
+  Logger,
+  PlaybackController,
+  PlayContext,
+  ReadableStore,
+} from '../../ports/index.ts';
+import type { AccountView } from '../accounts/types.ts';
+import type {
+  FindRun,
+  SourceCandidate,
+  SourceFinder,
+  SourceSessionPool,
+} from '../sources/types.ts';
+
+/**
+ * "When a stream fails" (ADR-0020 §3.1; Settings → Playback, shown with two or more saved
+ * accounts): `auto` "Switch automatically", `ask` "Ask me", `off` "Do nothing".
+ */
+export const OTHER_SOURCES_MODES = ['auto', 'ask', 'off'] as const;
+export type OtherSourcesMode = (typeof OTHER_SOURCES_MODES)[number];
+
+/** The device `Setting` record (03 §5.2), next to `playback.trackPrefs`. */
+export const OTHER_SOURCES_SETTING = 'playback.otherSources';
+
+/**
+ * "Ask me" (ADR-0020 §3.1): switching by itself would open a stream on an account another screen
+ * may be using, which v0.1 can't see (heartbeats are v0.2), and matching by name can't be perfect.
+ * Revisited with the companion's heartbeats.
+ */
+export const DEFAULT_OTHER_SOURCES_MODE: OtherSourcesMode = 'ask';
+
+/**
+ * The failures another account may cure (ADR-0020 §3.2), read on the `failed` state after the
+ * same-source recovery (US-24, US-46). Not `DEVICE_OFFLINE` (no account helps), `UNKNOWN`, a
+ * storage code, or anything outside playback.
+ */
+export const FALLBACK_TRIGGERS: readonly ErrorCode[] = [
+  'STREAM_FAILED',
+  'TITLE_REMOVED',
+  'ACCOUNT_BUSY',
+  'ACCOUNT_EXPIRED',
+  'ACCOUNT_DISABLED',
+  'AUTH_REFUSED',
+  'PROVIDER_DOWN',
+  'PROVIDER_UNREACHABLE',
+  'FORMAT_UNSUPPORTED',
+];
+
+/**
+ * Failures of the whole account, not of one stream (ADR-0020 §3.3 item 8): in `auto` mode the
+ * account is "out" for `accountOutMs`, or until a check answers Active.
+ */
+export const ACCOUNT_WIDE_FAILURES: readonly ErrorCode[] = [
+  'ACCOUNT_EXPIRED',
+  'ACCOUNT_DISABLED',
+  'AUTH_REFUSED',
+  'PROVIDER_DOWN',
+  'PROVIDER_UNREACHABLE',
+];
+
+/** ADR-0020 §3.3, §3.4. */
+export interface OtherSourcesLimits {
+  /** Copies tried per failure, in all. */
+  readonly maxTries: number;
+  /** Copies tried per account and failure. */
+  readonly maxTriesPerAccount: number;
+  /** An account that answered ACCOUNT_BUSY is left out of automatic tries this long. */
+  readonly busySkipMs: number;
+  /** An account-wide failure keeps the account "out" this long (`auto` only). */
+  readonly accountOutMs: number;
+  /** "Now playing from ‹nickname›" stays this long. */
+  readonly noticeMs: number;
+  /** Play-from buttons in the failure panel (`ask`). */
+  readonly maxOffers: number;
+}
+
+export const OTHER_SOURCES_LIMITS: OtherSourcesLimits = {
+  maxTries: 3,
+  maxTriesPerAccount: 2,
+  busySkipMs: 5 * 60_000,
+  accountOutMs: 10 * 60_000,
+  noticeMs: 4_000,
+  maxOffers: 3,
+};
+
+/**
+ * The failure panel's part (OD-14 item 3's panel, above the player's bottom bar): what the policy
+ * is doing about the failure.
+ * - `idle`: nothing failed, the mode is `off`, or the failure isn't a trigger;
+ * - `looking`: "Looking in your other accounts…";
+ * - `trying` (`auto`): "Trying ‹nickname›…", the try's number of at most `maxTries`;
+ * - `offers` (`ask`): the Play-from buttons, best level first, at most `maxOffers`;
+ * - `none`: nothing found or nothing played: "Not in your other accounts", or, after tries,
+ *   "Also tried: ‹nickname›, ‹nickname›".
+ */
+export type OtherSourcesState =
+  | { readonly s: 'idle' }
+  | { readonly s: 'looking' }
+  | { readonly s: 'trying'; readonly accountId: AccountId; readonly attempt: number }
+  | { readonly s: 'offers'; readonly offers: readonly SourceCandidate[] }
+  | { readonly s: 'none'; readonly tried: readonly AccountId[] };
+
+/** One per app, made by the composition root next to the PlaybackController. */
+export interface OtherSources {
+  readonly mode: ReadableStore<OtherSourcesMode>;
+  /** Applies at once, then stores it; a failed write puts the old value back and rejects. */
+  setMode(mode: OtherSourcesMode): Promise<void>;
+  readonly state: ReadableStore<OtherSourcesState>;
+  /** The account a switch went to, for `noticeMs`: "Now playing from ‹nickname›". */
+  readonly notice: ReadableStore<AccountId | null>;
+  /** Accounts that answered ACCOUNT_BUSY within `busySkipMs`: "In use elsewhere" in the list. */
+  readonly busy: ReadableStore<readonly AccountId[]>;
+  /**
+   * The manual list (ADR-0020 §3.7), for the item playing or failed: a find over every other
+   * account (`all` mode), aborted by `signal` (the sheet closed). Null when nothing plays or failed.
+   */
+  list(signal: AbortSignal): FindRun | null;
+  /** Plays a list row or an offer like an automatic try: the lease, `origin`, the film's position. */
+  choose(candidate: SourceCandidate): Promise<void>;
+  /** Try again: the origin itself, from its own account, without an origin. */
+  retryOrigin(): Promise<void>;
+  /** Stops listening and cancels a run (the root's stop, tests). */
+  dispose(): void;
+}
+
+export interface OtherSourcesDeps {
+  readonly playback: Pick<PlaybackController, 'state' | 'position' | 'play'>;
+  readonly finder: Pick<SourceFinder, 'find'>;
+  /** A `play` hold keeps a copy's session open while it plays (ADR-0020 §1.1). */
+  readonly pool: Pick<SourceSessionPool, 'hold'>;
+  /** SessionService.accounts: the order, the last status, the countdown. */
+  readonly accounts: ReadableStore<readonly AccountView[]>;
+  /**
+   * Grouped Live TV's sources of the row playing (ADR-0020 §4.9): its other sources are the
+   * candidates at once, with no lookup. Null: ask the finder.
+   */
+  readonly sourcesOf?: (ctx: PlayContext) => readonly SourceCandidate[] | null;
+  /** `salon-library`, for the setting record. */
+  readonly db: Db;
+  readonly clock: Clock;
+  readonly log: Logger;
+  readonly limits?: Partial<OtherSourcesLimits>;
+}
