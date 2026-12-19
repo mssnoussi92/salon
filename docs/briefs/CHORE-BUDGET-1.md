@@ -8,7 +8,7 @@
 | Reviewer | A different agent; **the tech lead accepts the numbers** |
 | Design PR first? | no |
 | Brief written by, date | OPS for the orchestrator, 2026-12-19 |
-| Status | In review (PR #15) |
+| Status | In review (PR #17) |
 
 ## 1. Goal
 The "CSS, all files ≤ 30 KB" budget stands at 29.9 KB, so the next screen breaks it, and the Fold 4 layouts (UI-06b) and the player work need room. Measure where the CSS goes, remove duplication where it is cheap and safe, and split the budget: the entry CSS (it blocks the first paint) keeps a tight limit, the total over lazy screens gets headroom. Report the first-download JS and what could leave it. No product change.
