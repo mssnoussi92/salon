@@ -7,6 +7,8 @@
 //   - several labelled fields on one line, `👩 User: USER 🔑 Pass: PASS 📡 Host: …` (US-03b): the
 //     line is cut where each label starts (`splitFields`), then each part is read as a line;
 //   - a bare `username=…&password=…` query, or a server address pasted on its own.
+// A label for the guide (`EPG URL`), or for a port or an address of another protocol than plain
+// HTTP (`HTTPS port`, `rtmp_port`, `SSL URL`: US-03c), is read and ignored.
 // It never guesses: a field that two parts of the text give different values is left out, and so
 // is any value that isn't one token, and a credential that the punctuation ending a sentence would
 // change. Two servers named at the same level: no server. A field whose value may or may not be
@@ -75,6 +77,13 @@ const LABEL_WORDS: Readonly<Record<Field, readonly string[]>> = {
 const FIELDS = Object.keys(LABEL_WORDS) as Field[];
 /** A label with one of these words names another address (the guide), never the server. */
 const IGNORED_WORDS = ['epg', 'xmltv'];
+/**
+ * A port or address label with one of these words names another protocol's (`HTTPS port`, `Port
+ * (SSL)`, `rtmp_port`, `SSL URL`), never the plain-HTTP address Salon uses (ADR-0013): ignored, as
+ * an EPG line is, even when it names the only server (US-03c). `HTTP port` is the plain one.
+ */
+const OTHER_PROTOCOL_WORDS = ['https', 'ssl', 'tls', 'rtmp'];
+const PROTOCOL_FIELDS: readonly Field[] = ['server', 'link', 'port'];
 /** A label is at most this many words; a longer one is a sentence. */
 const MAX_LABEL_WORDS = 4;
 
@@ -269,19 +278,28 @@ function labelOf(label: string): string[] | null {
 
 /**
  * The field a line's label names, and the text after its separator; null for any other line.
+ * `ignored`: a label whose value is never used (the guide, another protocol's port or address).
+ * It stays a label, so the line is never the value of a bare label on the line before.
  */
-function readLabel(line: string): { readonly field: Field; readonly value: string } | null {
+function readLabel(
+  line: string,
+): { readonly field: Field | 'ignored'; readonly value: string } | null {
   if (isAddressLine(line.trim())) return null;
   const at = separatorIndex(line);
   if (at === -1) return null;
   const words = labelOf(line.slice(0, at));
-  if (words === null || words.some((word) => IGNORED_WORDS.includes(word))) return null;
+  if (words === null) return null;
+  const value = line.slice(at + 1);
+  if (words.some((word) => IGNORED_WORDS.includes(word))) return { field: 'ignored', value };
   const named = new Set(
     FIELDS.filter((field) => words.some((w) => LABEL_WORDS[field].includes(w))),
   );
   if (named.has('server')) named.delete('link');
   const [field] = [...named];
-  return named.size === 1 && field !== undefined ? { field, value: line.slice(at + 1) } : null;
+  if (named.size !== 1 || field === undefined) return null;
+  const otherProtocol =
+    PROTOCOL_FIELDS.includes(field) && words.some((word) => OTHER_PROTOCOL_WORDS.includes(word));
+  return { field: otherProtocol ? 'ignored' : field, value };
 }
 
 /** A word of a line, and whether a tab or several spaces come before it. */
@@ -483,6 +501,7 @@ function readLines(lines: readonly string[]): Found {
         value = candidate;
         i = next;
       }
+      if (label.field === 'ignored') continue; // its value, even on the next line, is set aside
       addValue(part.sure ? found.sure : found.unsure, label.field, value);
     }
   }

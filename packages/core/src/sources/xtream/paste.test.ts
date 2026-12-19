@@ -475,14 +475,10 @@ describe('parseXtreamPaste: several fields on one line (US-03b)', () => {
       ['Username: USER', 'Password: PASS', 'Old password: OTHER', `Host: ${SERVER}`],
       gives(SERVER, { username: 'USER' }),
     ],
+    // US-03c: `RTMP port` and `HTTPS port` are ignored now; those two rows moved to its table.
     [
-      'an unsure Port and an RTMP port',
-      ['Host: provider.example', 'Port: 8080', 'RTMP port: 25462', 'User: USER', 'Pass: PASS'],
-      gives(undefined, { username: 'USER', password: 'PASS' }),
-    ],
-    [
-      'an unsure Port and an HTTPS port',
-      ['Host: provider.example', 'Port: 8080', 'HTTPS port: 8443', 'User: USER', 'Pass: PASS'],
+      'an unsure Port and an old port',
+      ['Host: provider.example', 'Port: 8080', 'Old port: 25462', 'User: USER', 'Pass: PASS'],
       gives(undefined, { username: 'USER', password: 'PASS' }),
     ],
     [
@@ -514,6 +510,200 @@ describe('parseXtreamPaste: several fields on one line (US-03b)', () => {
   ])('never guesses, as on separate lines: %s', (_name, fields, expected) => {
     expect(parseXtreamPaste(fields.join(' '))).toStrictEqual(expected);
     expect(parseXtreamPaste(lines(...fields))).toStrictEqual(expected);
+  });
+});
+
+/** US-03c: port labels for another protocol, in every spelling the brief lists. */
+const OTHER_PORTS: readonly (readonly [string, string])[] = [
+  ['HTTPS port:', '8443'],
+  ['https Port:', '8443'],
+  ['Port HTTPS:', '8443'],
+  ['SSL port:', '443'],
+  ['port (ssl):', '443'],
+  ['Port [SSL]:', '443'],
+  ['TLS port:', '8443'],
+  ['RTMP port:', '1935'],
+  ['rtmp_port:', '1935'],
+  ['HTTPS_PORT=', '8443'],
+  ['SSL-Port:', '443'],
+  // French: the qualifier after `Port`, a space before the colon.
+  ['Port HTTPS :', '8443'],
+  ['Port (SSL) :', '443'],
+  ['Port RTMP :', '1935'],
+  // Arabic port words with the qualifier.
+  ['منفذ HTTPS:', '8443'],
+  ['بورت RTMP:', '1935'],
+];
+const CREDENTIALS = ['User: USER', 'Pass: PASS'];
+const NO_SERVER = gives(undefined, { username: 'USER', password: 'PASS' });
+
+describe('parseXtreamPaste: ports and addresses of another protocol (US-03c)', () => {
+  // The qualified port is ignored, as an EPG line is: the Host and a plain Port read as without it.
+  const scenarios: readonly (readonly [string, readonly string[], Expected])[] = [
+    ['a Host without its port and a Port line', ['Host: provider.example', 'Port: 8080'], ALL],
+    ['a Host with its port', [`Host: ${SERVER}`], ALL],
+    ['a Host with its port and a Port line', [`Host: ${SERVER}`, 'Port: 8080'], ALL],
+    [
+      'a Host without its port, no Port line',
+      ['Host: provider.example'],
+      gives('http://provider.example', { username: 'USER', password: 'PASS' }),
+    ],
+  ];
+  describe.each(OTHER_PORTS)('%s %s', (label, port) => {
+    it.each(scenarios)('%s', (_name, server, expected) => {
+      const other = `${label} ${port}`;
+      const fields = [...server, other, ...CREDENTIALS];
+      expect(parseXtreamPaste(lines(...fields))).toStrictEqual(expected);
+      // One line: with breaks between the fields (`|`, emoji), and with the label first, where
+      // each value has a label of one word after it, so no value is unsure.
+      expect(parseXtreamPaste(fields.join(' | '))).toStrictEqual(expected);
+      expect(parseXtreamPaste(fields.map((field) => `🔹 ${field}`).join(' '))).toStrictEqual(
+        expected,
+      );
+      expect(parseXtreamPaste([other, ...server, ...CREDENTIALS].join(' '))).toStrictEqual(
+        expected,
+      );
+    });
+  });
+
+  it.each<readonly [string, string, Expected]>([
+    // The owner's one-line format with the extra ports (placeholders).
+    ['the one-line message with an HTTPS port', `${ONE_LINE} 🔒 HTTPS port: 8443`, ALL],
+    [
+      'the one-line message with a Port and two other ports',
+      `👩${ZWJ} User: USER 🔑 Pass: PASS 📡 Host: provider.example 🔌 Port: 8080 🔒 HTTPS port: 8443 📺 RTMP port: 1935`,
+      ALL,
+    ],
+    [
+      'the one-line message, a Host without its port and an HTTPS port only',
+      `📡 Host: provider.example 🔒 HTTPS port: 8443 👩 User: USER 🔑 Pass: PASS`,
+      gives('http://provider.example', { username: 'USER', password: 'PASS' }),
+    ],
+    // A label of one token after a value leaves it sure, without a break.
+    ['rtmp_port after the Host', `User: USER Pass: PASS Host: ${SERVER} rtmp_port: 1935`, ALL],
+    [
+      'HTTPS_PORT after a Port',
+      'Host: provider.example Port: 8080 HTTPS_PORT: 8443 User: USER Pass: PASS',
+      ALL,
+    ],
+    // A plain Port keeps working beside them, whatever its spelling.
+    [
+      'an HTTP port and an HTTPS port',
+      lines('Host: provider.example', 'HTTP port: 8080', 'HTTPS port: 8443', ...CREDENTIALS),
+      ALL,
+    ],
+    [
+      'a value on the next line',
+      lines('Host: provider.example', 'HTTPS port:', '8443', 'Port:', '8080'),
+      gives(SERVER),
+    ],
+    // A bare label never takes an ignored line as its value: that line is a label.
+    [
+      'a bare password label before an RTMP port line',
+      lines(`Host: ${SERVER}`, 'Password:', 'rtmp_port:1935', 'User: USER'),
+      gives(SERVER, { username: 'USER' }),
+    ],
+    [
+      'a bare username label before an EPG line',
+      lines(`Host: ${SERVER}`, 'Username:', 'EPG:http://epg.example:8080'),
+      gives(SERVER),
+    ],
+  ])('%s', (_name, text, expected) => {
+    expect(parseXtreamPaste(text)).toStrictEqual(expected);
+  });
+
+  it.each<readonly [string, string, Expected]>([
+    // Two plain ports, or a plain port against the typed one, still disagree.
+    [
+      'two Port lines and an HTTPS port',
+      lines('Host: provider.example', 'Port: 8080', 'Port: 8081', 'HTTPS port: 8443'),
+      null,
+    ],
+    [
+      'a Port line against the typed port, and an RTMP port',
+      lines(`Host: ${SERVER}`, 'Port: 25461', 'RTMP port: 1935', 'User: USER'),
+      gives(undefined, { username: 'USER' }),
+    ],
+    // A label of two words after a value and one space: the value before may run on (US-03b).
+    [
+      'a Port before an HTTPS port, one space',
+      'Host: provider.example Port: 8080 HTTPS port: 8443 User: USER Pass: PASS',
+      NO_SERVER,
+    ],
+    [
+      'a Host with its port before an HTTPS port, one space',
+      `User: USER Pass: PASS Host: ${SERVER} HTTPS port: 8443`,
+      NO_SERVER,
+    ],
+    // Both readings agree: the address holds the port.
+    [
+      'a Host with its port, a Port and an HTTPS port, one space',
+      `Host: ${SERVER} Port: 8080 HTTPS port: 8443 User: USER Pass: PASS`,
+      ALL,
+    ],
+  ])('never guesses: %s', (_name, text, expected) => {
+    expect(parseXtreamPaste(text)).toStrictEqual(expected);
+  });
+
+  // The two rows US-03b checked one line against separate lines: on separate lines the Port
+  // now stands; on one line, with one space before the label of two words, it is still unsure.
+  it.each<readonly [string, readonly string[]]>([
+    [
+      'an RTMP port',
+      ['Host: provider.example', 'Port: 8080', 'RTMP port: 25462', 'User: USER', 'Pass: PASS'],
+    ],
+    [
+      'an HTTPS port',
+      ['Host: provider.example', 'Port: 8080', 'HTTPS port: 8443', 'User: USER', 'Pass: PASS'],
+    ],
+  ])('a Port and %s: kept on separate lines, unsure on one line', (_name, fields) => {
+    expect(parseXtreamPaste(lines(...fields))).toStrictEqual(ALL);
+    expect(parseXtreamPaste(fields.join(' '))).toStrictEqual(NO_SERVER);
+  });
+
+  // An address labelled for another protocol is ignored too, even when it is the only server:
+  // Salon uses the plain-HTTP address (ADR-0013), and that one is not derived from it.
+  it.each<readonly [string, string]>([
+    ['HTTPS URL:', 'https://provider.example:8443'],
+    ['URL (SSL):', 'https://provider.example:8443'],
+    ['SSL host:', 'provider.example:8443'],
+    ['Host_HTTPS=', 'https://provider.example'],
+    ['TLS server:', 'https://provider.example:8443'],
+    ['RTMP server:', 'provider.example:1935'],
+    ['RTMP URL:', 'rtmp://provider.example:1935/live'],
+    ['Serveur HTTPS :', 'https://provider.example:8443'],
+    ['Lien SSL :', 'https://provider.example:8443'],
+    ['رابط HTTPS:', 'https://provider.example:8443'],
+  ])('%s %s', (label, address) => {
+    const other = `${label} ${address}`;
+    for (const plain of [`Host: ${SERVER}`, `URL: ${SERVER}`]) {
+      expect(parseXtreamPaste(lines(plain, other, ...CREDENTIALS))).toStrictEqual(ALL);
+      expect(parseXtreamPaste(lines(other, plain, ...CREDENTIALS))).toStrictEqual(ALL);
+      expect(parseXtreamPaste([plain, other, ...CREDENTIALS].join(' | '))).toStrictEqual(ALL);
+    }
+    expect(parseXtreamPaste(`${ONE_LINE} 🔒 ${other}`)).toStrictEqual(ALL);
+    expect(parseXtreamPaste(lines(other, ...CREDENTIALS))).toStrictEqual(NO_SERVER);
+    expect(parseXtreamPaste(lines(other, 'Port: 8080'))).toBeNull();
+    expect(parseXtreamPaste(other)).toBeNull();
+  });
+
+  // A link that carries credentials is still read wherever it is (US-03 AC1), as an EPG link is.
+  it.each<readonly [string, string, Expected]>([
+    [
+      'an https link with credentials alone',
+      'HTTPS M3U: https://provider.example:8443/get.php?username=USER&password=PASS',
+      gives('https://provider.example:8443', { username: 'USER', password: 'PASS' }),
+    ],
+    [
+      'an https link with credentials beside the Host',
+      lines(
+        `Host: ${SERVER}`,
+        'HTTPS M3U: https://provider.example:8443/get.php?username=USER&password=PASS',
+      ),
+      gives(SERVER),
+    ],
+  ])('%s', (_name, text, expected) => {
+    expect(parseXtreamPaste(text)).toStrictEqual(expected);
   });
 });
 
