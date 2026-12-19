@@ -1,8 +1,8 @@
 // What the Settings screens share (UI-08; 05 §4.12): the page's top line with ‹ Back, the About
-// content (S19; US-54 AC1), the rows of each section (Data and privacy's in data-rows.tsx, US-53),
-// and the dialogs and menus they open. Dumb: they read the model's stores and call its methods;
-// dialogs and menus go through the shell's overlay layer (`useApp().overlays`), with the kit's
-// OptionsMenu inside.
+// content (S19; US-54 AC1) with its Open-source licences row, the rows of each section (Data and
+// privacy's in data-rows.tsx, US-53), and the dialogs and menus they open. Dumb: they read the
+// model's stores and call its methods; dialogs and menus go through the shell's overlay layer
+// (`useApp().overlays`), with the kit's OptionsMenu inside.
 import type { ReadableStore, UiMode } from '@salon/core/ports';
 import { useEffect } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
@@ -43,9 +43,13 @@ export const SECTION_TITLE = {
 /** The focus ID of a row: the same in both layouts, so a mode switch finds it again. */
 export const rowFocusId = (row: RowId): string => `row.${row}`;
 
+/** About's own controls: Try again (the version), Open-source licences (US-54). */
+export const ABOUT_RETRY = 'about.retry';
+export const ABOUT_LICENCES = 'about.licences';
+
 /** The page's first line: ‹ Back where there's a pointer or a finger (05 P4, §5.6), the title. */
 export function PageTop(props: {
-  readonly model: SettingsBaseModel;
+  readonly model: Pick<SettingsBaseModel, 'back'>;
   readonly mode: UiMode;
   readonly title: string;
   readonly titleId?: string;
@@ -359,10 +363,11 @@ function Fact(props: {
 }
 
 /**
- * About (S19; US-54 AC1): the name, the version and build date from `/version.json`, the build ID,
- * the disclaimer (PRD L6) and the privacy sentence. The open-source licences join with US-54.
- * While the version loads, its values are text bars; if it can't be read, a notice says so and
- * **Try again** reads it again (05 P6).
+ * About (S19; US-54 AC1): the name, what Salon is for (the household's own account), the version
+ * and build date from `/version.json`, the build ID, the disclaimer (PRD L6), the privacy sentence,
+ * then **Open-source licences ›** (the build's list, US-54) when the root gives it: About's first
+ * row, so the focus starts there (05 §5.4). While the version loads, its values are text bars; if
+ * it can't be read, a notice says so and **Try again** reads it again (05 P6).
  */
 export function AboutContent({ model }: { readonly model: SettingsBaseModel }) {
   const { t, format } = useTranslator();
@@ -372,12 +377,13 @@ export function AboutContent({ model }: { readonly model: SettingsBaseModel }) {
   return (
     <div class={styles.about}>
       <p class={styles.wordmark}>{t('shell.app.name')}</p>
+      <p class={styles.lead}>{t('settings.about.lead')}</p>
       {state.s === 'unavailable' ? (
         <div class={styles.unavailable}>
           <Notice text={t('settings.about.unavailable')} />
           <div class={styles.retry}>
             <Button
-              id="about.retry"
+              id={ABOUT_RETRY}
               icon="refresh"
               label={t('settings.about.retry')}
               loading={state.retrying}
@@ -410,6 +416,16 @@ export function AboutContent({ model }: { readonly model: SettingsBaseModel }) {
       )}
       <p class={styles.paragraph}>{t('settings.about.disclaimer')}</p>
       <p class={styles.paragraph}>{t('settings.about.privacy')}</p>
+      {model.licences && (
+        <div class={styles.licencesRow}>
+          <SettingsRow
+            id={ABOUT_LICENCES}
+            label={t('settings.licences')}
+            onSelect={() => model.openLicences()}
+          />
+          <Hint text={t('settings.licences.hint')} />
+        </div>
+      )}
     </div>
   );
 }

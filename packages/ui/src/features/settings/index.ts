@@ -1,10 +1,11 @@
 // Settings (UI-08; 05 §4.12, screens S17 and S19): one FeatureModule with Settings at `/settings`, a
 // top-level section (the header's Settings tab, UI-07; Home's tile, US-16), About at `/about` (03
-// §3.6; Welcome links it with US-54), and the routes of the pages other items build behind its
+// §3.6; Welcome links it, US-01), About's Open-source licences at `/about/licences` when the root
+// gives the build's list (US-54), and the routes of the pages other items build behind its
 // rows, each registered only when the root hands that page in (`SettingsDeps.pages`). The screens
 // are lazy chunks (04 B7): this entry stays in the first download, so it holds the route table.
 import type { FeatureModule, RouteDef } from '../../shell/types.ts';
-import { ABOUT_PATH, PAGE_PATHS, SETTINGS_PATH } from './sections.ts';
+import { ABOUT_PATH, LICENCES_PATH, PAGE_PATHS, SETTINGS_PATH } from './sections.ts';
 import type { SettingsDeps, SettingsPages, SettingsShared } from './types.ts';
 import { fetchVersionJson } from './version.ts';
 
@@ -16,12 +17,20 @@ export function settingsFeature(deps: SettingsDeps): FeatureModule {
     ...deps,
     version: deps.version ?? fetchVersionJson,
     known: null,
+    knownLicences: null,
   };
   const pages: SettingsPages = deps.pages ?? {};
   const contributed: RouteDef[] = [];
   for (const id of ['tracks', 'languages', 'diagnostics'] as const) {
     const load = pages[id];
     if (load !== undefined) contributed.push({ pattern: PAGE_PATHS[id], load });
+  }
+  if (deps.licences !== undefined) {
+    // In Settings' chunk: About opens it, and its list is a file of the build read when it opens.
+    contributed.push({
+      pattern: LICENCES_PATH,
+      load: () => import('./settings-screen.tsx').then((m) => m.licencesScreen(shared)),
+    });
   }
   return {
     id: 'settings',

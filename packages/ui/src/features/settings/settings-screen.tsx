@@ -7,7 +7,11 @@
 //   grouped list, one group per section under its name; ‹ Back at the top-start; About opens on its
 //   own screen. The section of the focused or used row stays selected, so the panes open on it.
 // Rows that open another item's page navigate to it; Back brings Settings back on the same section
-// and row (the snapshot and the focus memory).
+// and row (the snapshot and the focus memory). About's Open-source licences page (US-54) is in this
+// chunk too (licences-screen.tsx).
+// The focused row stays in view (05 §5.3 rule 4) in a window shorter than the page (05 §3.2: a TV
+// browser's toolbar, a laptop window): on TV the header slides away and the page moves up, by one
+// transform past the header's room; with keys on the desktop the window scrolls (page-scroll.ts).
 import type { UiMode } from '@salon/core/ports';
 import type { FocusId } from '@salon/focus';
 import { useLayoutEffect, useRef } from 'preact/hooks';
@@ -20,7 +24,16 @@ import { defineScreen } from '../../shell/screen.ts';
 import { useMediaQuery } from '../../shell/touch-layout.ts';
 import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
-import { AboutContent, PageTop, RowView, rowFocusId, SECTION_TITLE } from './parts.tsx';
+import { usePageReveal } from '../tracks/page-scroll.ts';
+import {
+  ABOUT_LICENCES,
+  ABOUT_RETRY,
+  AboutContent,
+  PageTop,
+  RowView,
+  rowFocusId,
+  SECTION_TITLE,
+} from './parts.tsx';
 import {
   createAboutModel,
   createSettingsModel,
@@ -169,9 +182,12 @@ function Pane({ model }: { readonly model: SettingsModel }) {
 
 function PanedSettings({ model, mode }: { readonly model: SettingsModel; readonly mode: UiMode }) {
   const { t } = useTranslator();
+  // Another section's pane is another page to measure.
+  useStore(model.selected);
+  const { page, reveal } = usePageReveal(mode, { underHeader: true });
   return (
-    <div class={styles.page}>
-      <FocusZone id="page" layout="column" defaultChild="panes">
+    <div class={styles.page} ref={page}>
+      <FocusZone id="page" layout="column" defaultChild="panes" reveal={reveal}>
         <PageTop model={model} mode={mode} title={t('settings.title')} />
         <FocusZone id="panes" layout="row" defaultChild="sections" class={styles.panes}>
           <SectionList model={model} />
@@ -215,10 +231,11 @@ function GroupedSettings(props: { readonly model: SettingsModel; readonly mode: 
   const { t } = useTranslator();
   const selected = useStore(model.selected);
   useSelectOnFocus(model, rowFocusIds);
+  const { page, reveal } = usePageReveal(props.mode);
   return (
-    <div class={styles.page}>
+    <div class={styles.page} ref={page}>
       {/* A switch from two panes whose focused section is gone lands on that section's group. */}
-      <FocusZone id="page" layout="column" defaultChild={`group.${selected}`}>
+      <FocusZone id="page" layout="column" defaultChild={`group.${selected}`} reveal={reveal}>
         <PageTop model={model} mode={props.mode} title={t('settings.title')} />
         <div class={styles.groups}>
           {model.sections.map((section) => (
@@ -232,9 +249,10 @@ function GroupedSettings(props: { readonly model: SettingsModel; readonly mode: 
 
 /**
  * Where the focus goes in the other layout. The grouped list: a row stays on its row, a section of
- * the list goes to its group. Two panes: a row of the selected section (the focused or used row's)
- * stays on its row, any other row goes to the selected section, and About's row to its section.
- * ‹ Back stays on ‹ Back where there is one (not on TV).
+ * the list goes to its group, and a control of the About pane to About's row. Two panes: a row of
+ * the selected section (the focused or used row's) stays on its row, any other row goes to the
+ * selected section, and About's row to its section. ‹ Back stays on ‹ Back where there is one (not
+ * on TV).
  */
 function landingIn(
   model: SettingsModel,
@@ -244,6 +262,10 @@ function landingIn(
   const selected = model.selected.get();
   const to = new Map<FocusId, string>();
   if (layout.back) to.set(scoped('back'), 'back');
+  // About's controls show in its pane only; the grouped list has About's row instead.
+  for (const id of [ABOUT_RETRY, ABOUT_LICENCES]) {
+    to.set(scoped(id), layout.grouped ? rowFocusId('about') : id);
+  }
   for (const section of model.sections) {
     const list = sectionFocusId(section.id);
     to.set(scoped(list), layout.grouped ? `group.${section.id}` : list);
@@ -300,9 +322,10 @@ function SettingsView({ model }: ScreenProps<SettingsModel>) {
 function AboutView({ model }: ScreenProps<SettingsBaseModel>) {
   const { t } = useTranslator();
   const mode = useUiMode();
+  const { page, reveal } = usePageReveal(mode);
   return (
-    <div class={styles.page}>
-      <FocusZone id="page" layout="column">
+    <div class={styles.page} ref={page}>
+      <FocusZone id="page" layout="column" reveal={reveal}>
         <PageTop model={model} mode={mode} title={t('settings.section.about')} />
         <div class={styles.aboutPage}>
           <AboutContent model={model} />
@@ -324,3 +347,5 @@ export function settingsScreen(shared: SettingsShared): ScreenModule {
 export function aboutScreen(shared: SettingsShared): ScreenModule {
   return defineScreen({ createModel: (ctx) => createAboutModel(ctx, shared), View: AboutView });
 }
+
+export { licencesScreen } from './licences-screen.tsx';

@@ -169,6 +169,7 @@ import {
   type WebSession,
 } from './session.ts';
 import { bootLanguage, connectLanguageSetting } from './interface-language.ts';
+import { fetchLicences } from './licences.ts';
 import { isStagingOrigin } from './staging.ts';
 import { showStartFailure } from './start-failure.tsx';
 import { connectUiModeSetting, startUiMode } from './ui-mode.ts';
@@ -621,6 +622,8 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       settingsFeature({
         accounts: ACCOUNTS_PATH,
         adult: library,
+        // About → Open-source licences (US-54): the build's own list, read when the page opens.
+        licences: fetchLicences,
         pages: {
           tracks: trackSettingsPage,
           // Content languages (US-63b): the step's screen in its Settings variant.

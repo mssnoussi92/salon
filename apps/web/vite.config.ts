@@ -2,12 +2,13 @@
 //   pnpm build        production mode → dist/web, then gzip siblings (tools/precompress.ts)
 //   pnpm build:test   test mode: staging only, production refuses it (ADR-0009 §4)
 //   pnpm build:check  the build gates (FND-08)
-// dist/web holds index.html and version.json at its root and every asset under assets/, referenced
-// as /r/<buildId>/assets/…: Caddy serves /r/<buildId>/… from releases/<buildId>/…, and index.html
-// and /version.json from the channel's link (docs/06 §3.4). The same bytes serve both channels;
-// the Staging badge is decided at run time from the page's port.
+// dist/web holds index.html and version.json at its root and every asset under assets/ (About's
+// licence list among them, US-54), referenced as /r/<buildId>/assets/…: Caddy serves /r/<buildId>/…
+// from releases/<buildId>/…, and index.html and /version.json from the channel's link (06 §3.4).
+// The same bytes serve both channels; the Staging badge is decided at run time from the page's port.
 import { preact } from '@preact/preset-vite';
 import { gitShortSha } from '@salon/tools/build-id';
+import { licences } from '@salon/tools/licences';
 import { strictBuild } from '@salon/tools/strict-build';
 import { viteTargets } from '@salon/tools/targets';
 import { buildStamp, versionJson } from '@salon/tools/version-json';
@@ -34,6 +35,8 @@ export default defineConfig(({ command }) => {
       : undefined;
   // G8: any warning fails the build, top-level await included (04 §1.6 layer 3, §7.6).
   const strict = strictBuild();
+  // US-54: the npm packages the app's and the data worker's bundles hold, with their licences.
+  const listed = licences();
 
   return {
     root: appRoot,
@@ -42,7 +45,7 @@ export default defineConfig(({ command }) => {
     // No react → preact/compat aliases: the app uses Preact itself (04 §2.1).
     plugins: [
       preact({ reactAliasesEnabled: false }),
-      ...(stamp === undefined ? [] : [versionJson(stamp), strict.plugin]),
+      ...(stamp === undefined ? [] : [versionJson(stamp), listed.plugin, strict.plugin]),
     ],
     css: { transformer: 'lightningcss' },
     build: {
@@ -66,6 +69,6 @@ export default defineConfig(({ command }) => {
       chunkSizeWarningLimit: 650,
     },
     // B3: the data worker is a classic worker, one IIFE file (module workers need Chrome 80).
-    worker: { format: 'iife' },
+    worker: { format: 'iife', plugins: () => (stamp === undefined ? [] : [listed.worker()]) },
   };
 });

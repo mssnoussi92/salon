@@ -82,6 +82,12 @@ export interface SettingsDeps {
    * Default: `fetchVersionJson`, the page's own server. Tests give their own.
    */
   readonly version?: () => Promise<unknown>;
+  /**
+   * The build's licence list (US-54; tools/licences.ts writes it at build time), parsed as JSON:
+   * About → Open-source licences reads it when it opens, and checks it field by field. The root
+   * reads it from the build's own assets (no new host). Absent: the row and its page are hidden.
+   */
+  readonly licences?: () => Promise<unknown>;
   readonly pages?: SettingsPages;
   /** Data and privacy's actions (US-53). Absent: the section is hidden (05 P6). */
   readonly data?: SettingsData;
@@ -130,9 +136,29 @@ export type VersionState =
   /** `retrying`: Try again is reading it; the button stays, busy, and keeps the focus. */
   | { readonly s: 'unavailable'; readonly retrying: boolean };
 
+/** An open-source package of the build, as the licence list has it (US-54; tools/licences.ts). */
+export interface LicenceEntry {
+  /** The npm package's name: `preact`, `hls.js`. */
+  readonly name: string;
+  readonly version: string;
+  /** Its SPDX licence id or expression: `MIT`, `Apache-2.0`. */
+  readonly license: string;
+  /** Its licence files' copyright lines. */
+  readonly copyright: readonly string[];
+}
+
+/** The Open-source licences page's list (US-54). */
+export type LicencesState =
+  | { readonly s: 'loading' }
+  | { readonly s: 'ready'; readonly packages: readonly LicenceEntry[] }
+  /** `retrying`: Try again is reading it; the button stays, busy, and keeps the focus. */
+  | { readonly s: 'unavailable'; readonly retrying: boolean };
+
 /** Shared by the screens of one feature instance. */
 export interface SettingsShared extends SettingsDeps {
   readonly version: () => Promise<unknown>;
   /** `/version.json` once read, so the About pane doesn't ask again each time it shows. */
   known: VersionInfo | null;
+  /** The licence list once read: the build's, so it never changes while the page lives. */
+  knownLicences: readonly LicenceEntry[] | null;
 }

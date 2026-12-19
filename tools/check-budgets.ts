@@ -6,12 +6,14 @@
 //   - CSS, all files                                                                   ≤ 30 KB
 //   - the app's own images, all files                                                  ≤ 50 KB
 //   - first load: index.html, the first-download JS, the entry CSS and the images      ≤ 400 KB
+//   - About's licence list (tools/licences.ts, US-54), loaded when it opens            ≤ 5 KB
 // KB = 1,000 bytes, the stricter reading. Playback engines (hls.js) are only kept out of the first
 // download (PRD §5.1, US-43 AC2); their lazy chunks have no size limit.
 //
 //   node tools/check-budgets.ts [dir]      dir defaults to dist/web
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { LICENCES_FILE } from './licences.ts';
 import { DEFAULT_DIR, transferSize } from './precompress.ts';
 
 const KB = 1000;
@@ -21,6 +23,7 @@ export const BUDGETS = {
   css: 30 * KB,
   images: 50 * KB,
   firstLoad: 400 * KB,
+  licences: 5 * KB,
 } as const;
 
 /** Playback engine sources: never in the first download, no limit when lazy. */
@@ -103,6 +106,10 @@ export function measureBudgets(dir: string, manifest: Manifest): BudgetReport {
       bytes: sum([...indexHtml, ...firstJs, ...firstCss, ...images]),
       budget: BUDGETS.firstLoad,
     },
+    // Its presence is tools/check-web-build.ts's to check; this is its size.
+    ...(existsSync(join(dir, LICENCES_FILE))
+      ? [{ label: 'licence list', bytes: size(LICENCES_FILE), budget: BUDGETS.licences }]
+      : []),
   ];
   for (const key of keys.filter((k) => manifest[k]?.isDynamicEntry === true).sort()) {
     const added = [...staticClosure(manifest, [key])].filter((k) => !first.has(k));
