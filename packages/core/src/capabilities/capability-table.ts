@@ -1,11 +1,14 @@
-// The capability table, v1 (PLT-03; 03 §3.7; ADR-0005 §4, ADR-0004 §7, ADR-0008 §5). DATA, typed by
-// the frozen `CapabilityTable` (ports/capabilities.ts): a device result changes this file only, with
-// a `dataVersion` bump and the evidence in the PR (07 §8.2).
+// The capability table, v2 (PLT-03, PLT-03b; 03 §3.7; ADR-0005 §4, ADR-0004 §7, ADR-0008 §5). DATA,
+// typed by the frozen `CapabilityTable` (ports/capabilities.ts): a device result changes this file
+// only, with a `dataVersion` bump and the evidence in the PR (07 §8.2).
 //
-// v1 holds OD-08's starting values (decisions-log OD-08; docs/09-gate0-results.md §4): no G0a device
+// v1 held OD-08's starting values (decisions-log OD-08; docs/09-gate0-results.md §4): no G0a device
 // session ran, so every value below is "OD-08 default; revisit after the owner's device test", and
 // every route on a device is `expected` or `unknown`. Only `copy-link` is `verified`: it is the app's
 // own field with the link, not something a device has to play (03 §3.7).
+// v2 is OD-13, the owner's first device report (decisions-log OD-13): an Android phone or tablet has
+// its own profile (`android-browser`: the desktop's limit, the Android browser's rules), and the TV
+// profiles' category limit goes from 4 MB to 12 MB. Nothing else changed.
 //
 // Each profile is read top to bottom and the first matching rule wins (selectRule):
 //   1. live, first, so a live stream never reaches a codec or container rule;
@@ -19,6 +22,7 @@
 // §2.6: h264, hevc, aac, ac3, eac3, dts); `selectRule` lower-cases what it is given.
 // The relay is Later: its routes join this table when a server offers it, with a dataVersion bump.
 import {
+  MB,
   START_DATA_RUNTIME,
   START_MAX_CATEGORY_BYTES,
   type CapabilityProfile,
@@ -48,9 +52,16 @@ const external = (kind: ExternalKind, confidence: RouteConfidence): PlaybackRout
 /** The desktop's external route (US-45 AC3): the link in a field to select, never the Clipboard API. */
 const COPY_LINK = external('copy-link', 'verified');
 
-/** OD-08 default; revisit after the owner's device test (GA-9, GA-1, GA-5, GA-12). */
+/**
+ * The limit is OD-13's (v2): TV profiles open a category up to 12 MB, not OD-08's 4 MB, so the
+ * owner can try the large category on the LG and the CHiQ; if a TV freezes or reloads the page,
+ * it comes down again (GA-9: the TV heap is UNVERIFIED). Revised here, as data: the port's
+ * `START_MAX_CATEGORY_BYTES.tv` keeps OD-08's 4 MB, the guard's fallback where no profile is known
+ * (the worker's malformed boot, a provider composed without a limit). The rest are OD-08
+ * defaults; revisit after the owner's device test (GA-1, GA-5, GA-12).
+ */
 const TV = {
-  limits: { maxCategoryBytes: START_MAX_CATEGORY_BYTES.tv },
+  limits: { maxCategoryBytes: 12 * MB },
   dataRuntime: START_DATA_RUNTIME,
 };
 /** OD-08 default; revisit after the owner's device test (GA-9, GA-1, GA-5, GA-12). */
@@ -60,6 +71,14 @@ const IPHONE = {
 };
 /** OD-08 default; revisit after the owner's device test (GA-9, GA-1). */
 const DESKTOP = {
+  limits: { maxCategoryBytes: START_MAX_CATEGORY_BYTES.desktop },
+  dataRuntime: START_DATA_RUNTIME,
+};
+/**
+ * An Android phone or tablet (OD-13): the desktop's limit, 32 MB (UNVERIFIED on the owner's phone
+ * until the owner tries it); the worker, as every profile (OD-08, GA-1).
+ */
+const ANDROID_PHONE = {
   limits: { maxCategoryBytes: START_MAX_CATEGORY_BYTES.desktop },
   dataRuntime: START_DATA_RUNTIME,
 };
@@ -176,11 +195,12 @@ const profile = (
 });
 
 /**
- * v1: one profile per device family, so every family finds one (capabilityProfileFor). Every value
- * is an OD-08 default; revisit after the owner's device test.
+ * v2: one profile per device family, so every family finds one (capabilityProfileFor). Every value
+ * is an OD-08 default, except OD-13's (the TV limit, `android-browser`); revisit after the owner's
+ * device test.
  */
 export const CAPABILITY_TABLE: CapabilityTable = {
-  dataVersion: 1,
+  dataVersion: 2,
   profiles: [
     // The LG browser route (v0.1). Chromium 79 is the engine floor (D-7): a later webOS version gets
     // its own row above this one when a device shows a difference (WOS-01).
@@ -193,6 +213,9 @@ export const CAPABILITY_TABLE: CapabilityTable = {
     profile('android-tv-browser', TV, androidRules('android-intent')),
     // The Capacitor APK is Later (DIST-01): a placeholder until it has its own Media3 rows.
     profile('android-apk', TV, androidRules('android-intent')),
+    // A browser on an Android phone or tablet (OD-13): the rules it had as `android-tv-browser`,
+    // so its playback is unchanged; only the limit is its own.
+    profile('android-browser', ANDROID_PHONE, androidRules('android-intent')),
     profile('ios-safari', IPHONE, IOS_RULES),
     profile('ios-standalone', IPHONE, IOS_RULES),
     profile('desktop-chromium', DESKTOP, DESKTOP_MSE_RULES),

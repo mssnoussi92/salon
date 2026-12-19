@@ -1,6 +1,7 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
   MB,
+  START_MAX_CATEGORY_BYTES,
   type CapabilityProfile,
   type CapabilityRule,
   type PlaybackRoute,
@@ -20,6 +21,8 @@ const TV: readonly DeviceFamily[] = [
 ];
 const IPHONE: readonly DeviceFamily[] = ['ios-safari', 'ios-standalone'];
 const DESKTOP: readonly DeviceFamily[] = ['desktop-chromium', 'desktop-firefox', 'desktop-safari'];
+/** An Android phone or tablet (OD-13). */
+const PHONE: readonly DeviceFamily[] = ['android-browser'];
 
 const profileOf = (family: DeviceFamily): CapabilityProfile =>
   capabilityProfileFor({ family, engine: { name: 'chromium', major: 120 } });
@@ -39,10 +42,10 @@ const names = (when: CapabilityRule['when']): readonly string[] => [
 const isCodecRule = (rule: CapabilityRule): boolean =>
   rule.when.video !== undefined || rule.when.audio !== undefined;
 
-describe('the capability table v1 (PLT-03, OD-08 defaults)', () => {
-  it('type-checks against the frozen CapabilityTable and is dataVersion 1', () => {
+describe('the capability table v2 (PLT-03, OD-08 defaults; PLT-03b, OD-13)', () => {
+  it('type-checks against the frozen CapabilityTable and is dataVersion 2 (OD-13)', () => {
     expectTypeOf(CAPABILITY_TABLE.profiles).toEqualTypeOf<readonly CapabilityProfile[]>();
-    expect(CAPABILITY_TABLE.dataVersion).toBe(1);
+    expect(CAPABILITY_TABLE.dataVersion).toBe(2);
   });
 
   it('has exactly one profile per device family, named after it', () => {
@@ -52,8 +55,10 @@ describe('the capability table v1 (PLT-03, OD-08 defaults)', () => {
   });
 
   it.each([
-    ...TV.map((family) => [family, 4 * MB] as const),
+    // OD-13: the TVs from OD-08's 4 MB to 12 MB; a phone or a tablet takes the desktop's 32 MB.
+    ...TV.map((family) => [family, 12 * MB] as const),
     ...IPHONE.map((family) => [family, 12 * MB] as const),
+    ...PHONE.map((family) => [family, 32 * MB] as const),
     ...DESKTOP.map((family) => [family, 32 * MB] as const),
   ])(
     '%s: maxCategoryBytes %i (GA-9), the worker, no cache budget or muted start',
@@ -66,6 +71,22 @@ describe('the capability table v1 (PLT-03, OD-08 defaults)', () => {
       expect(p.startsMuted).toBeUndefined();
     },
   );
+
+  it('lists every family above by its limit, so a new family needs a limit here', () => {
+    expect([...TV, ...IPHONE, ...PHONE, ...DESKTOP].sort()).toEqual([...DEVICE_FAMILIES].sort());
+  });
+
+  it('never goes below the guard’s fallback (OD-08’s starting TV limit) on any profile', () => {
+    // The worker's malformed boot and a provider composed without a limit take
+    // START_MAX_CATEGORY_BYTES.tv: it must stay the most careful value.
+    for (const p of CAPABILITY_TABLE.profiles) {
+      expect(p.limits.maxCategoryBytes, p.id).toBeGreaterThanOrEqual(START_MAX_CATEGORY_BYTES.tv);
+    }
+  });
+
+  it('gives an Android phone or tablet exactly the rules a TV’s Android browser has (OD-13)', () => {
+    expect(profileOf('android-browser').rules).toEqual(profileOf('android-tv-browser').rules);
+  });
 
   it('matches the LG rows from the Chromium 79 floor, every other row on its family alone', () => {
     for (const p of CAPABILITY_TABLE.profiles) {
@@ -119,6 +140,7 @@ describe('the capability table v1 (PLT-03, OD-08 defaults)', () => {
     ['android-launcher', ['launcher-bridge']],
     ['android-tv-browser', ['android-intent']],
     ['android-apk', ['android-intent']],
+    ['android-browser', ['android-intent']],
     ['ios-safari', ['vlc-ios']],
     ['ios-standalone', ['vlc-ios']],
     ['desktop-chromium', ['copy-link']],
@@ -197,6 +219,24 @@ describe('selectRule on the v1 data: the first matching rule wins (03 §3.7)', (
       'android-tv-browser',
       vod('ts'),
       120,
+      ['android-intent:unknown', 'html5:unknown'],
+      'plays-in-external',
+    ],
+    // An Android phone or tablet (OD-13): the same routes as a TV's Android browser.
+    ['android-browser', live(), 131, ['hlsjs:unknown', 'android-intent:unknown'], undefined],
+    ['android-browser', vod('mp4'), 131, ['html5:expected', 'android-intent:unknown'], undefined],
+    ['android-browser', vod('mkv'), 131, ['html5:unknown', 'android-intent:unknown'], undefined],
+    [
+      'android-browser',
+      vod('avi'),
+      131,
+      ['android-intent:unknown', 'html5:unknown'],
+      'plays-in-external',
+    ],
+    [
+      'android-browser',
+      vod('mp4', 'h264', 'dts'),
+      131,
       ['android-intent:unknown', 'html5:unknown'],
       'plays-in-external',
     ],

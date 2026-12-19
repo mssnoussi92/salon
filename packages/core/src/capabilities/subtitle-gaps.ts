@@ -21,6 +21,7 @@ export const SUBTITLE_GAP_TABLE: Readonly<Record<string, readonly string[]>> = {
   'android-launcher': MKV_ONLY,
   'android-tv-browser': MKV_ONLY,
   'android-apk': MKV_ONLY,
+  'android-browser': MKV_ONLY,
   'ios-safari': MKV_ONLY,
   'ios-standalone': MKV_ONLY,
   'desktop-chromium': MKV_ONLY,

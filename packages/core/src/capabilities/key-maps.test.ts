@@ -13,10 +13,17 @@ import { actionForKey, keyMapFor, type KeyFacts } from './select.ts';
 const mapOf = (family: DeviceFamily, major = 120): KeyMapProfile =>
   keyMapFor({ family, engine: { name: 'chromium', major } });
 
-describe('the key-map profiles v1 (PLT-03, OD-08 defaults)', () => {
-  it('type-checks against the frozen KeyMapTable and is dataVersion 1', () => {
+describe('the key-map profiles v2 (PLT-03, OD-08 defaults; PLT-03b, OD-13)', () => {
+  it('type-checks against the frozen KeyMapTable and is dataVersion 2 (OD-13)', () => {
     expectTypeOf(KEY_MAP_TABLE.profiles).toEqualTypeOf<readonly KeyMapProfile[]>();
-    expect(KEY_MAP_TABLE.dataVersion).toBe(1);
+    expect(KEY_MAP_TABLE.dataVersion).toBe(2);
+  });
+
+  it('gives an Android phone or tablet the keys and Back a TV’s Android browser has (OD-13)', () => {
+    const phone = mapOf('android-browser');
+    const tv = mapOf('android-tv-browser');
+    expect(phone.keys).toEqual(tv.keys);
+    expect(phone.backDelivery).toEqual(tv.backDelivery);
   });
 
   it('has exactly one profile per device family, named after it', () => {
@@ -111,6 +118,8 @@ describe('actionForKey on the v1 data: by key, then kc:<keyCode> (05 §6.1)', ()
     ['android-launcher', k('', 461), undefined],
     ['android-launcher', k('GoBack', 4), undefined],
     ['android-tv-browser', k('MediaFastForward', 228), 'fastForward'],
+    ['android-browser', k('MediaFastForward', 228), 'fastForward'],
+    ['android-browser', k('Escape', 27), undefined],
     // Desktop (05 §5.7).
     ['desktop-chromium', k('Escape', 27), 'back'],
     ['desktop-firefox', k('Backspace', 8), 'back'],

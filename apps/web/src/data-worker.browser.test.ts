@@ -29,7 +29,7 @@ const LIBRARY = libraryKeyOf(
   sourceKeyOf('xtream', { scheme: 'http', host: 'provider.example', port: 8080 }),
 );
 const LIMITS = { maxCategoryBytes: 32 * MB };
-/** The TV profile's limit (START_MAX_CATEGORY_BYTES.tv), below the mock's 6 MB huge category. */
+/** OD-08's starting TV limit (START_MAX_CATEGORY_BYTES.tv), below the mock's 6 MB huge category. */
 const TV_LIMITS = { maxCategoryBytes: 4 * MB };
 const LIVE_CATEGORY = '9101';
 /** QA-04's `HUGE_CATEGORY_ID` (`XTREAM_IDS.hugeVodCategory`): above every profile's limit. */

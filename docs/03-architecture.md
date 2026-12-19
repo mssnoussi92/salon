@@ -5,7 +5,7 @@
 | **Stage** | Architecture (planning only, no code) |
 | **Role** | Software Architect |
 | **Date** | 2026-12-07 |
-| **Status** | v2, accepted 2026-12-07 (OD-02 D-11). Amended in place after the owner's decisions ([`decisions-log.md`](decisions-log.md) OD-01 to OD-05) and the CTO review ([`08-cto-review.md`](08-cto-review.md)). §3.4, §3.7 and §6.1 aligned with the `CORE-01` contracts on 2026-12-08 (see §3.4). §3.1, §3.2, §3.4.1 and §4.4 place the Arabic-aware normaliser in `core/domain/text` (ADR-0019, AM-21, 2026-12-08). When documents disagree, the precedence rule in [`adr/README.md`](adr/README.md) applies. |
+| **Status** | v2, accepted 2026-12-07 (OD-02 D-11). Amended in place after the owner's decisions ([`decisions-log.md`](decisions-log.md) OD-01 to OD-05) and the CTO review ([`08-cto-review.md`](08-cto-review.md)). §3.4, §3.7 and §6.1 aligned with the `CORE-01` contracts on 2026-12-08 (see §3.4). §3.1, §3.2, §3.4.1 and §4.4 place the Arabic-aware normaliser in `core/domain/text` (ADR-0019, AM-21, 2026-12-08). §3.4.7 and §3.7 add the `android-browser` family and OD-13's category limits (PLT-03b, 2026-12-19). When documents disagree, the precedence rule in [`adr/README.md`](adr/README.md) applies. |
 | **Inputs** | [`00-context.md`](00-context.md) and [`decisions-log.md`](decisions-log.md) (owner decisions), [`02-prd.md`](02-prd.md), [`01-discovery/feature-brainstorm.md`](01-discovery/feature-brainstorm.md), [`01-discovery/market-and-api-research.md`](01-discovery/market-and-api-research.md) |
 | **Decisions** | [`adr/`](adr/README.md): ADR-0001 to ADR-0019 |
 | **Feeds** | Tech lead ([`04-tech-stack.md`](04-tech-stack.md)), UX/UI designer, QA, infrastructure ([`06-infrastructure.md`](06-infrastructure.md)), implementation plan |
@@ -983,7 +983,8 @@ interface Platform {                          // assembled by each composition r
 
 interface DeviceInfo {
   family: 'lg-webos-browser' | 'lg-webos-app' | 'android-tv-browser' | 'android-launcher'
-        | 'android-apk' | 'ios-safari' | 'ios-standalone' | 'desktop-chromium' | 'desktop-firefox' | 'desktop-safari';
+        | 'android-apk' | 'android-browser'                 // an Android phone or tablet (OD-13)
+        | 'ios-safari' | 'ios-standalone' | 'desktop-chromium' | 'desktop-firefox' | 'desktop-safari';
   engine: { name: 'chromium' | 'webkit' | 'gecko'; major: number };
   uiModeHint: 'tv' | 'touch' | 'desktop';     // NAV-13; overridden by ?ui= and Settings
   screen: { w: number; h: number; dpr: number };
@@ -1191,7 +1192,8 @@ interface CapabilityProfile {
   id: string;
   match: { family: DeviceInfo['family']; minEngine?: number; maxEngine?: number };
   limits: {
-    maxCategoryBytes: number;                    // byte guard (ADR-0004 §7); OD-08 default TV 4 MB, iPhone 12 MB, desktop 32 MB (GA-9)
+    maxCategoryBytes: number;                    // byte guard (ADR-0004 §7); OD-13 (data v2): TV 12 MB, iPhone 12 MB,
+                                                 // Android phone or tablet and desktop 32 MB (OD-08 started the TVs at 4 MB; GA-9)
     cacheBudgetBytes?: number;                   // catalogue cache per sourceKey; absent = 50 MB (US-55 AC5; GA-5)
   };
   dataRuntime: 'worker' | 'main';                // ADR-0008 §5; OD-08 default 'worker' on every profile (GA-1)
@@ -1217,7 +1219,7 @@ Excerpt (illustrative, UNVERIFIED values; every LG rule stays `expected` or `unk
 ```ts
 export const profiles: CapabilityProfile[] = [
   { id: 'lg-webos-browser', match: { family: 'lg-webos-browser', minEngine: 79 },
-    limits: { maxCategoryBytes: 4 * MB }, dataRuntime: 'worker', rules: [
+    limits: { maxCategoryBytes: 12 * MB }, dataRuntime: 'worker', rules: [                  // OD-13 (OD-08: 4 MB)
     { when: { mode: 'live' }, routes: [{ via: 'direct', engine: 'html5', confidence: 'expected' }] },
     { when: { audio: ['dts'], maxEngine: 87 }, routes: [], badge: 'format-unsupported' },   // webOS ≤ 22; codec rules
     { when: { container: ['mp4', 'mkv', 'ts', 'avi'] }, routes: [{ via: 'direct', engine: 'html5', confidence: 'expected' }] },
@@ -1241,6 +1243,7 @@ export const profiles: CapabilityProfile[] = [
         { via: 'external', external: 'copy-link', confidence: 'verified' } ] },
   ]},
   // android-launcher (the CHiQ, v0.1) and the other families have the same shape; PLT-03 fills them in with OD-08's defaults.
+  // PLT-03b (OD-13, data v2): android-browser, an Android phone or tablet, has android-tv-browser's rules and 32 MB.
 ];
 ```
 

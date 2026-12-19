@@ -25,8 +25,12 @@ const UA = {
     'Mozilla/5.0 (Linux; Android 12; Chromecast Build/STTE.230319.008) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/117.0.0.0 Safari/537.36',
   fireTv:
     'Mozilla/5.0 (Linux; Android 9; AFTKA) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.6099.230 Safari/537.36',
+  // Chrome's reduced user agent on an Android phone, and on a tablet (or an unfolded phone): no
+  // `Mobile`. The model is always `K`, so no real device is named.
   androidPhone:
     'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+  androidTablet:
+    'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
   iphone16:
     'Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1',
   iphone17HomeScreen:
@@ -59,9 +63,9 @@ type Case = readonly [
   uiModeHint: UiMode,
 ];
 
-describe('the user-agent table v1 (PLT-03, OD-08 defaults)', () => {
-  it('is dataVersion 1, with unique row names', () => {
-    expect(USER_AGENT_TABLE.dataVersion).toBe(1);
+describe('the user-agent table v2 (PLT-03, OD-08 defaults; PLT-03b, OD-13)', () => {
+  it('is dataVersion 2 (OD-13), with unique row names', () => {
+    expect(USER_AGENT_TABLE.dataVersion).toBe(2);
     const ids = USER_AGENT_TABLE.rules.map((r) => r.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
@@ -84,7 +88,9 @@ describe('the user-agent table v1 (PLT-03, OD-08 defaults)', () => {
     ['launcherFutureToken', false, 'android-tv-browser', 'chromium', 120, 'tv'],
     ['googleTv', false, 'android-tv-browser', 'chromium', 117, 'tv'],
     ['fireTv', false, 'android-tv-browser', 'chromium', 120, 'tv'],
-    ['androidPhone', false, 'android-tv-browser', 'chromium', 131, 'touch'],
+    // OD-13: a phone or a tablet is no longer read as a TV's browser; still touch, still Chromium.
+    ['androidPhone', false, 'android-browser', 'chromium', 131, 'touch'],
+    ['androidTablet', false, 'android-browser', 'chromium', 131, 'touch'],
     ['iphone16', false, 'ios-safari', 'webkit', 16, 'touch'],
     ['iphone16', true, 'ios-standalone', 'webkit', 16, 'touch'],
     ['iphone17HomeScreen', true, 'ios-standalone', 'webkit', 17, 'touch'],
@@ -137,7 +143,21 @@ describe('the user-agent table v1 (PLT-03, OD-08 defaults)', () => {
   it('an LG below the Chromium 79 floor keeps the LG keys and limits (the family’s row)', () => {
     const device = detectDevice({ userAgent: UA.lgWebOs5 });
     expect(keyMapFor(device).keys['kc:461']).toBe('back');
-    expect(capabilityProfileFor(device).limits.maxCategoryBytes).toBe(4_000_000);
+    expect(capabilityProfileFor(device).limits.maxCategoryBytes).toBe(12_000_000);
+  });
+
+  it('OD-13: a phone or a tablet opens a category up to 32 MB; the TVs and the launcher 12 MB', () => {
+    const limit = (name: keyof typeof UA): number =>
+      capabilityProfileFor(detectDevice({ userAgent: UA[name] })).limits.maxCategoryBytes;
+    expect([limit('androidPhone'), limit('androidTablet')]).toEqual([32_000_000, 32_000_000]);
+    for (const name of [
+      'chiqLauncher',
+      'chiqWebViewWithoutToken',
+      'googleTv',
+      'lgWebOs6',
+    ] as const) {
+      expect(limit(name), name).toBe(12_000_000);
+    }
   });
 
   it('reads a table row by row: tokens and patterns must all match, first row wins', () => {

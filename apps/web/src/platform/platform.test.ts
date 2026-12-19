@@ -98,13 +98,21 @@ describe('the input source with PLT-03’s key maps (US-11b; 05 §5.7, §6.1)', 
     input.dispose();
   });
 
-  it('the default TV (an Android TV browser; Android phones use it too): the same keys, Back through the history (US-12)', () => {
-    const { input, press } = inputFor('android-tv-browser');
-    const names = ['ArrowDown', 'Enter', 'ChannelDown', 'MediaFastForward'];
-    expect(names.map((name) => press(name))).toEqual(['down', 'ok', 'channelDown', 'fastForward']);
-    expect(press('Escape')).toBeUndefined();
-    input.dispose();
-  });
+  it.each(['android-tv-browser', 'android-browser'] as const)(
+    'the default TV and an Android phone or tablet (%s, OD-13): the same keys, Back through the history (US-12)',
+    (family) => {
+      const { input, press } = inputFor(family);
+      const names = ['ArrowDown', 'Enter', 'ChannelDown', 'MediaFastForward'];
+      expect(names.map((name) => press(name))).toEqual([
+        'down',
+        'ok',
+        'channelDown',
+        'fastForward',
+      ]);
+      expect(press('Escape')).toBeUndefined();
+      input.dispose();
+    },
+  );
 
   it('the iPhone has no keys', () => {
     const { input, press } = inputFor('ios-safari');
