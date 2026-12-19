@@ -3,7 +3,7 @@
 // code, the operation and the time as selectable, left-to-right text; never a URL or a credential.
 // US-51b: the active account's facts in its words, and an offline panel's own Try again once the
 // device is back online (never on the account check). US-08: Replace details opens the account in
-// use's replace form.
+// use's replace form; US-50: Check account opens its Status.
 import { appError, type AppError } from '@salon/core/domain';
 import { render } from 'preact';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -161,6 +161,52 @@ describe('AppErrorPanel', () => {
     p.press('ok');
     expect(own).toHaveBeenCalledOnce();
     expect(p.opened).toHaveLength(1);
+  });
+
+  it('Check account opens the account in use’s Status; never on the check card (US-50)', () => {
+    const p = page();
+    // No account in use: no Status to open, so not offered.
+    p.show({ error: appError('ACCOUNT_DISABLED', 'play'), on: { back: vi.fn() } });
+    expect(p.buttons()).not.toContain(labelFor('check-account'));
+    sync(() => p.statusActive.set('/accounts/x'));
+    p.show({ error: appError('ACCOUNT_DISABLED', 'play'), on: { back: vi.fn() } });
+    // In the table's order: Replace details and Switch account, when offered, come first.
+    expect(p.buttons()[0]).toBe(labelFor('check-account'));
+    p.focus('panel');
+    expect(p.focused()).toBe('check-account');
+    p.press('ok');
+    expect(p.opened).toEqual(['/accounts/x']);
+    sync(() => p.replaceActive.set('/accounts/x/replace'));
+    p.show({ error: appError('AUTH_REFUSED', 'load-categories'), on: { retry: vi.fn() } });
+    expect(p.buttons().slice(0, 3)).toEqual([
+      labelFor('replace'),
+      labelFor('check-account'),
+      labelFor('retry'),
+    ]);
+    p.show({ error: appError('ACCOUNT_EXPIRED', 'play'), on: {} });
+    expect(p.buttons()).toContain(labelFor('check-account'));
+    // Not for an error the account's Status can't explain.
+    p.show({ error: appError('STREAM_FAILED', 'play'), on: { retry: vi.fn() } });
+    expect(p.buttons()).not.toContain(labelFor('check-account'));
+    // The account check's card (US-04) and the Status screen's own check: no Check account.
+    p.show({
+      error: appError('ACCOUNT_DISABLED', 'check-account'),
+      on: { 'edit-details': vi.fn() },
+    });
+    expect(p.buttons()).not.toContain(labelFor('check-account'));
+    // A screen's own Check account wins.
+    const own = vi.fn();
+    p.show({ error: appError('ACCOUNT_DISABLED', 'play'), on: { 'check-account': own } });
+    p.focus('panel');
+    p.press('right');
+    p.press('ok');
+    expect(own).toHaveBeenCalledOnce();
+    expect(p.opened).toEqual(['/accounts/x']);
+    // French.
+    const fr = page('desktop', 'fr');
+    sync(() => fr.statusActive.set('/accounts/x'));
+    fr.show({ error: appError('ACCOUNT_EXPIRED', 'play'), on: {} });
+    expect(fr.buttons()).toContain('Vérifier le compte');
   });
 
   it('tries again by itself once the device is back online, once per return (03 §6.1)', () => {

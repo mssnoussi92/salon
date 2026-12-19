@@ -53,6 +53,12 @@ export interface SavedAccounts {
    */
   refresh(id: AccountId): Promise<void>;
   /**
+   * The account's user name partly hidden, `US•••` (05 P8; US-50 AC2), for its Status (S08): the
+   * root reads its stored login and masks it, so the whole name never reaches a screen. Null when
+   * none is stored (or it can't be read). Never rejects.
+   */
+  maskedUser(id: AccountId): Promise<string | null>;
+  /**
    * Use this account (US-07 AC2–AC3): playback stops and its connection is released first, then
    * the account's session opens; an expired or unreachable account still becomes the one in use.
    * When it can't open, the account in use before opens again where it can.

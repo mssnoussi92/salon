@@ -7,10 +7,10 @@ export const accountsEn = {
   /** 05 §4.4: "Top action: Add account". */
   'accounts.add': 'Add account',
   'accounts.intro':
-    'The accounts saved on this device. Choose one to use it, replace its details, rename it or delete it.',
+    'The accounts saved on this device. Choose one to use it, replace its details, see its status, rename it or delete it.',
   /** TV: OK on a row opens its menu (05 §4.4 TV wireframe's line under the list). */
   'accounts.intro.tv':
-    'The accounts saved on this device. Press OK on one to use it, replace its details, rename it or delete it.',
+    'The accounts saved on this device. Press OK on one to use it, replace its details, see its status, rename it or delete it.',
   /** The list's accessible name (05 §7.3). */
   'accounts.list': 'Saved accounts',
   /** The browser keeps no data for Salon (03 §6.4): the account lives for the page's life. */
@@ -32,12 +32,58 @@ export const accountsEn = {
   'accounts.switching': 'Switching…',
   'accounts.deleting': 'Deleting…',
 
-  /** The account menu (05 §4.4); Status comes with US-50. */
+  /** The account menu (05 §4.4). */
   'accounts.menu.use': 'Use this account',
   /** US-08: the account form's replace mode (05 §4.4 "Replace details…"). */
   'accounts.menu.replace': 'Replace details…',
+  /** US-50: the account's Status (S08). */
+  'accounts.menu.status': 'Status',
   'accounts.menu.rename': 'Rename',
   'accounts.menu.delete': 'Delete',
+
+  /**
+   * An account's Status (S08; US-50 AC1, AC2; 05 §4.13 wireframe, §7.6): the rows, Check now and
+   * its answer. The title names the account: "Backup · Status".
+   */
+  'accounts.status.title': (name: string) => `${name} · Status`,
+  'accounts.status.title.plain': 'Account status',
+  /** The rows' accessible name (05 §7.3). */
+  'accounts.status.facts': 'What the provider says about this account',
+  'accounts.status.status': 'Status',
+  'accounts.status.trial': 'Trial',
+  'accounts.status.expires': 'Expires',
+  /** "Tue 8 Dec 2026, 21:40". */
+  'accounts.status.at': (date: string, time: string) => `${date}, ${time}`,
+  /** More than 7 days left (within 7 days, the header's countdown chip). */
+  'accounts.status.expires.in': (left: string) => `in ${left}`,
+  /** OD-10: what the account reports is a hint, not a limit (the check card's words). */
+  'accounts.status.screens': 'Screens',
+  'accounts.status.screens.value': (count: string) => `${count} at a time, as the account reports`,
+  /** `active_cons`, only when the provider gives it, for information (OD-08, G0-13). */
+  'accounts.status.screens.active': (count: string) => `The provider says ${count} in use now`,
+  'accounts.status.formats': 'Formats',
+  'accounts.status.created': 'Created',
+  'accounts.status.time': 'Server time',
+  /** "Europe/Paris · 21:40": the server's zone, and its time now. */
+  'accounts.status.time.value': (zone: string, time: string) => `${zone} · ${time}`,
+  'accounts.status.server': 'Server',
+  'accounts.status.user': 'User',
+  'accounts.status.checked': 'Last checked',
+  'accounts.status.checked.now': 'Just now',
+  /** Saved with Save anyway (US-04 AC4), and not checked since. */
+  'accounts.status.checked.never': 'Not checked yet',
+  /** 05 §4.13: "Check now works at most once every 30 s and says when it's available again." */
+  'accounts.status.check.intro':
+    'Ask the provider again what it says about this account. Salon asks at most once every 30 seconds.',
+  'accounts.status.check': 'Check now',
+  'accounts.status.checking': 'Checking the account…',
+  /** "Available again in 24 s" (05 §4.13 wireframe). */
+  'accounts.status.wait': (left: string) => `Available again in ${left}`,
+  /** Check now answered (the rows show the answer): "Checked at 21:40." */
+  'accounts.status.done': (time: string) => `Checked at ${time}.`,
+  /** 05 §4.15.2: why, then the way out. */
+  'accounts.status.missing': 'This account isn’t saved on this device any more.',
+  'accounts.status.back': 'Back',
 
   'accounts.rename.title': 'Rename account',
   'accounts.rename.field': 'Nickname',

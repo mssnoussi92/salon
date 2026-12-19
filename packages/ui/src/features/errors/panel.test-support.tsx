@@ -1,7 +1,7 @@
 // The AppErrorPanel on a page of its own for the error tests (US-51a, US-51b): the real kit, focus
 // engine and words, a stand-in AppContext with a fixed clock, and the two stores the root passes
-// (`Lifecycle.online`, the active account's status), and the account in use's replace form (US-08).
-// Imported by tests only.
+// (`Lifecycle.online`, the active account's status), and the account in use's replace form (US-08)
+// and Status (US-50). Imported by tests only.
 import type { AccountStatus } from '@salon/core/domain';
 import { writable, type UiMode } from '@salon/core/ports';
 import { createFocusEngine } from '@salon/focus';
@@ -32,6 +32,8 @@ export interface PanelPage {
   status: ReturnType<typeof writable<AccountStatus | null>>;
   /** The account in use's replace form, as the root passes it (US-08); none at first. */
   replaceActive: ReturnType<typeof writable<string | null>>;
+  /** The account in use's Status, as the root passes it (US-50); none at first. */
+  statusActive: ReturnType<typeof writable<string | null>>;
   /** Every path the panel opened. */
   opened: string[];
 }
@@ -52,6 +54,7 @@ export function panelPage(mode: UiMode = 'desktop', language: 'en' | 'fr' = 'en'
   const online = writable(true);
   const status = writable<AccountStatus | null>(null);
   const replaceActive = writable<string | null>(null);
+  const statusActive = writable<string | null>(null);
   const opened: string[] = [];
   const app = {
     clock,
@@ -60,6 +63,7 @@ export function panelPage(mode: UiMode = 'desktop', language: 'en' | 'fr' = 'en'
     services: { online, accountStatus: status },
     navigation: { navigate: (path: string) => void opened.push(path) },
     replaceActive,
+    statusActive,
   } as unknown as AppContext;
   const host = document.createElement('div');
   document.body.append(host);
@@ -73,6 +77,7 @@ export function panelPage(mode: UiMode = 'desktop', language: 'en' | 'fr' = 'en'
     online,
     status,
     replaceActive,
+    statusActive,
     opened,
     show(props) {
       sync(() =>

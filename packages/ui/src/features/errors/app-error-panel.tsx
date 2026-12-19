@@ -5,9 +5,10 @@
 // The table's automatic parts and the account's facts (US-51b), in one place for every screen: an
 // offline panel presses its own Try again once the device is back online (03 §6.1), and an error
 // about the active account takes its expiry and the screens it reports from its last status (the
-// account check's own card passes its facts itself). Replace details (US-08) is the panel's own too:
-// an error about the account in use (refused, expired, disabled; not the account check's) opens
-// that account's replace form (`AppContext.replaceActive`), unless the screen handles it itself.
+// account check's own card passes its facts itself). Replace details (US-08) and Check account (US-50)
+// are the panel's own too: an error about the account in use (refused, expired, disabled; not the
+// account check's) opens that account's replace form (`AppContext.replaceActive`) or its Status
+// (`AppContext.statusActive`), unless the screen handles them itself.
 import { describeError, placeOf, type ErrorAction, type ErrorContext } from '@salon/core/app';
 import type { AccountStatus, AppError } from '@salon/core/domain';
 import { writable, type ReadableStore } from '@salon/core/ports';
@@ -49,8 +50,8 @@ function clockTime(at: number): string {
 /** No status known: a test's shell, or the root before an account opened. */
 const NO_STATUS: ReadableStore<AccountStatus | null> = writable(null);
 
-/** No replace form: a test's shell, or no account in use. */
-const NO_REPLACE: ReadableStore<string | null> = writable(null);
+/** No replace form or Status: a test's shell, or no account in use. */
+const NO_PATH: ReadableStore<string | null> = writable(null);
 
 /** The active account's facts an error's words use (US-51b): its expiry, the screens it reports. */
 function accountFacts(status: AccountStatus | null): ErrorContext {
@@ -85,23 +86,27 @@ function useRetryWhenOnline(
 export function AppErrorPanel(props: AppErrorPanelProps) {
   const translator = useTranslator();
   const tv = useUiMode() === 'tv';
-  const { clock, services, navigation, replaceActive } = useApp();
+  const { clock, services, navigation, replaceActive, statusActive } = useApp();
   const { error, prefix = '' } = props;
   // The time the error reached the screen: a new error gets its own.
   const at = useMemo(() => clock.now(), [clock, error]);
   const status = useStore(services.accountStatus ?? NO_STATUS);
-  const replacePath = useStore(replaceActive ?? NO_REPLACE);
+  const replacePath = useStore(replaceActive ?? NO_PATH);
+  const statusPath = useStore(statusActive ?? NO_PATH);
   // The account check's card is about the account being checked, not the active one (US-04).
   const inUse = placeOf(error.op) !== 'check';
   const account = inUse ? accountFacts(status) : {};
   const description = describeError(error, { tv, ...account, ...props.context });
   const words = errorWords(description, translator, props.title);
   useRetryWhenOnline(description.whenOnline, services.online, props.on.retry);
-  // US-08: the account in use's new details, where the table offers Replace details.
-  const on: ErrorHandlers =
-    inUse && replacePath !== null && props.on.replace === undefined
-      ? { ...props.on, replace: () => void navigation.navigate(replacePath) }
-      : props.on;
+  // US-08: the account in use's new details, where the table offers Replace details; US-50: its
+  // Status, where the table offers Check account. A screen's own handler wins.
+  const own: { -readonly [A in ErrorAction]?: () => void } = {};
+  if (inUse && replacePath !== null) own.replace = () => void navigation.navigate(replacePath);
+  if (inUse && statusPath !== null) {
+    own['check-account'] = () => void navigation.navigate(statusPath);
+  }
+  const on: ErrorHandlers = { ...own, ...props.on };
   const actions: PanelAction[] = [];
   for (const action of description.actions) {
     const onPress = on[action];
