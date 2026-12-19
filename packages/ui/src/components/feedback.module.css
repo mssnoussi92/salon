@@ -145,7 +145,12 @@
 
 /* On the phone the actions take their own line under the words and ✕ sits at its end (05 §4.5,
    Phone · Home). The first button lines up with the icon and the buttons are narrower, so two
-   French actions and ✕ keep one line on a 375 px screen. */
+   French actions and ✕ keep one line on a 375 px screen. The words start from no width, so a long
+   sentence wraps beside the icon instead of dropping whole under it. */
+:root[data-ui='touch'] .bannerText {
+  flex-basis: 0;
+}
+
 :root[data-ui='touch'] .bannerActions {
   flex-basis: 100%;
 }
@@ -162,4 +167,15 @@
 :root[data-ui='touch'] .bannerActions .bannerClose {
   margin-inline-start: auto;
   margin-inline-end: 0;
+}
+
+/* Below 360 px (a folded phone's cover screen, 344 px) the buttons give up a little more room, so
+   "Remplacer · Changer · ✕" still keep one line. */
+/* stylelint-disable-next-line media-feature-range-notation -- the Media Queries 3 form on purpose (Chromium 79) */
+@media not all and (min-width: 360px) {
+  :root[data-ui='touch'] .bannerButton {
+    margin-inline-end: 0;
+    padding-inline-start: var(--space-3);
+    padding-inline-end: var(--space-3);
+  }
 }
