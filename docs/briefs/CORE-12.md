@@ -8,7 +8,7 @@
 | Reviewer | A different agent (FE-1, who reads the store for `requires.server` later, or PLT); the TL (privacy: what goes to the companion) |
 | Design PR first? | no: it implements the frozen `CompanionClient` port on the frozen `HttpTransport` and `ServerCapabilitiesSchema` |
 | Brief written by, date | BE-2 for the orchestrator, 2026-12-19, from 07 §4.2 row 34, ADR-0003, ADR-0010, 03 §3.4.8, §4.1, §6.2 and the round's task; review: TL |
-| Status | In review (PR #6) |
+| Status | In review (PR #7) |
 
 ## 1. Goal
 v0.1 has no companion: Caddy answers 404 for every `/api/*` path. The app still asks
