@@ -18,7 +18,7 @@ Lane: <!-- L1–L9 or Contracts (docs/lanes.md) -->
 ## Checklist (docs/07 §8.2)
 - [ ] `pnpm verify` is green (and `pnpm build && pnpm build:check` if the build, the app or a gate changed).
 - [ ] I stayed inside my lane's folders, or the cross-lane change is announced (docs/07 §7.2).
-- [ ] **Budgets:** size within 150 KB first JS · 60 KB per screen · 30 KB CSS · 400 KB first load (gzip, `check-budgets`), or not affected. Numbers: <!-- before → after, or "n/a" -->
+- [ ] **Budgets:** size within 150 KB first JS · 60 KB per screen · 15 KB entry CSS · 45 KB all CSS · 400 KB first load (gzip, `check-budgets`), or not affected. Numbers: <!-- before → after, or "n/a" -->
 - [ ] **SEC-08:** no content, real host, credential or stream URL in code, fixtures, logs or the build (`pnpm build:check` and `sec08:fixtures` clean).
 - [ ] **ADR needed?** No / Yes: <!-- ADR number, or why a decision changed -->
 - [ ] **Port or contract changed?** No / Yes: <!-- core/ports, core/domain/ids, Data API, error codes, core/schemas, SalonHost: contract PR, TL + one agent per consuming lane; a port change also needs an ADR -->
