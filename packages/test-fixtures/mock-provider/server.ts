@@ -19,7 +19,8 @@
 //   as `secondStream` says (403, 503, a hung request, or let through), at the 302 and at `/play/`.
 //   With `connectionsPer: 'request'` each open `/play/` answer takes one, a stream's own byte
 //   ranges included; `tokenLifeMs` ends a token's life after its 302; `mediaBytesPerSec` paces the
-//   media and `longFilm` serves a 60-s film, so a far seek needs a range of its own (BUG-SEEK-1).
+//   media and `longFilm` serves a 60-s film, so a far seek needs a range of its own (BUG-SEEK-1);
+//   `stallStreams` stalls the streams given out so far, mid-body, while a fresh 302 plays (US-46).
 // - The control API (`/__mock/state`, `/__mock/use`, `/__mock/config`, `/__mock/reset`) lets a
 //   browser test or another process do what `use()`, `configure()` and `counters()` do.
 // It keeps no URL: the request log holds the call and its query without `username`/`password`.
@@ -124,12 +125,14 @@ interface Exchange {
 /**
  * How a body is written: after a pause, or cut halfway (`reset`). A cut body pauses after its half
  * instead, so the client holds those bytes on an open connection until the cut. `bytesPerSec`
- * paces it (media only, `mediaBytesPerSec`).
+ * paces it (media only, `mediaBytesPerSec`); while `stalled()` says so, no more of it goes out
+ * (media only, `stallStreams`).
  */
 interface BodyOptions {
   readonly bodyLatencyMs: number;
   readonly cut: boolean;
   readonly bytesPerSec?: number;
+  readonly stalled?: () => boolean;
 }
 
 const LOG_LIMIT = 5_000;
@@ -142,6 +145,8 @@ const LIVE_PLAYLIST = /^hls\/[a-z0-9-]+\.m3u8$/;
 const NO_BODY: BodyOptions = { bodyLatencyMs: 0, cut: false };
 /** A paced body goes out in this many pieces a second. */
 const PACE_TICKS_PER_SEC = 10;
+/** How often a stalled body looks whether it may go on (`stallStreams`). */
+const STALL_POLL_MS = 50;
 
 /** Resolves true after `ms`, or false as soon as the client goes away. */
 function pause(ms: number, res: ServerResponse): Promise<boolean> {
@@ -161,6 +166,14 @@ function pause(ms: number, res: ServerResponse): Promise<boolean> {
     }, ms);
     res.once('close', onClose);
   });
+}
+
+/** Resolves true once `stalled()` says no more, false as soon as the client goes away (US-46). */
+async function unstalled(stalled: () => boolean, res: ServerResponse): Promise<boolean> {
+  while (stalled()) {
+    if (!(await pause(STALL_POLL_MS, res))) return false;
+  }
+  return true;
 }
 
 /** Resolves true once the response can take more, false if the client went away first. */
@@ -223,6 +236,8 @@ export class MockProvider {
   private readonly startConfig: MockConfig;
   private readonly startScenario: FixtureScenario | undefined;
   private settings: MockConfig;
+  /** The tokens `stallStreams` stalled: their media answers send nothing more (US-46). */
+  private stalled = new Set<string>();
   private log: MutableRecord[] = [];
   private seq = 0;
   private apiCounts = { apiRequests: 0, unfilteredLists: 0, preflights: 0 };
@@ -292,7 +307,11 @@ export class MockProvider {
   }
 
   configure(patch: Partial<MockConfig>): this {
-    this.settings = { ...this.settings, ...parseConfigPatch(patch) };
+    const parsed = parseConfigPatch(patch);
+    this.settings = { ...this.settings, ...parsed };
+    // `stallStreams` (US-46): the streams given out by now stall; false lets them all go on.
+    if (parsed.stallStreams === true) this.stalled = new Set(this.ledger.givenOut());
+    else if (parsed.stallStreams === false) this.stalled = new Set();
     return this;
   }
 
@@ -329,6 +348,7 @@ export class MockProvider {
     this.rules.clear();
     if (this.startScenario !== undefined) this.rules.add(this.startScenario);
     this.settings = this.startConfig;
+    this.stalled = new Set();
     this.ledger.reset();
     this.log = [];
     this.seq = 0;
@@ -613,7 +633,11 @@ export class MockProvider {
       'Content-Type': MEDIA_TYPES[ext] ?? 'application/octet-stream',
       'Accept-Ranges': 'bytes',
     };
-    const paced: BodyOptions = { ...body, bytesPerSec: this.settings.mediaBytesPerSec };
+    const paced: BodyOptions = {
+      ...body,
+      bytesPerSec: this.settings.mediaBytesPerSec,
+      stalled: () => this.stalled.has(session.token),
+    };
     const range = parseRange(exchange.req.headers.range, bytes.length);
     if (range === 'unsatisfiable') {
       headers['Content-Range'] = `bytes */${bytes.length}`;
@@ -676,7 +700,8 @@ export class MockProvider {
    * the body bytes written. `cut` sends the headers and half the body, then drops the connection
    * (the `reset` scenario); with `bodyLatencyMs` it holds the connection open that long between the
    * half and the cut (`reset()` cuts it at once), so a client has taken the half before the cut.
-   * With `bytesPerSec` the body goes out in PACE_TICKS_PER_SEC pieces a second.
+   * With `bytesPerSec` the body goes out in PACE_TICKS_PER_SEC pieces a second; while `stalled()`
+   * says so, the next piece waits and the connection stays open.
    */
   private async send(
     exchange: Exchange,
@@ -712,6 +737,9 @@ export class MockProvider {
       if (written >= limit) break;
       const part = written + chunk.length > limit ? chunk.subarray(0, limit - written) : chunk;
       for (let at = 0; at < part.length; at += step) {
+        if (options.stalled !== undefined && !(await unstalled(options.stalled, res))) {
+          return written;
+        }
         const piece = step === Infinity ? part : part.subarray(at, at + step);
         written += piece.length;
         if (!res.write(piece) && !(await drained(res))) return written;

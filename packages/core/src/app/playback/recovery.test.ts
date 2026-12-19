@@ -386,6 +386,8 @@ describe('the long pause (T10; US-46 AC2)', () => {
     await spec.h.time.run(LONG_PAUSE_MS + 1);
     const seen = trace(spec);
     spec.pc.togglePause();
+    // At once (US-46): the reload under way, the old stream no longer heard.
+    expect(spec.pc.state.get()).toMatchObject({ s: 'starting' });
     await flush();
     expect(spec.h.provider.calls).toHaveLength(2);
     expect(loads(engine)).toEqual([
@@ -396,7 +398,7 @@ describe('the long pause (T10; US-46 AC2)', () => {
     expect(spec.pc.position.get()).toEqual({ current: 1_800, duration: 5_400 });
     engine.firstFrame();
     await flush();
-    expect(seen).toEqual(['starting', 'playing']);
+    expect(seen.filter((st) => st !== 'starting')).toEqual(['playing']);
     expect(spec.pc.state.get()).toMatchObject({ s: 'playing', paused: false });
     expect(spec.observed.started).toHaveLength(1);
     expect(spec.observed.releasing).toEqual([]);

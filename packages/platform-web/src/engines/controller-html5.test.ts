@@ -6,9 +6,11 @@
 // the long-pause reload (a fresh 302 at the paused position) and the one retry of a start the
 // provider refused while the last film's slot was still held, and (BUG-SEEK-1) the far seek: a
 // fresh 302 at the place, under the lease, on a provider whose tokens are short-lived or that counts
-// every request as a connection, and (PLY-07a) subtitles from outside the stream: their cues active
-// at their time on the element, the offset applied, back on a reload of the same film. Every film
-// plays in html5 here (the desktop table sends a raw .ts film to copy-link first).
+// every request as a connection, (US-46) a film whose line stalls recovering at its place with a
+// fresh token, and Back during a recovery asking nothing more, and (PLY-07a) subtitles from outside
+// the stream: their cues active at their time on the element, the offset applied, back on a reload
+// of the same film. Every film plays in html5 here (the desktop table sends a raw .ts film to
+// copy-link first).
 import {
   OUTSIDE_TEXT_ID,
   createFailureClassifier,
@@ -513,7 +515,8 @@ describe('the long pause and the busy retry (PLY-01b; US-46 AC2, 03 §6.1)', () 
     const pausedAt = t.video.currentTime;
     await quietFor(500);
     pc.togglePause();
-    expect(pc.state.get()).toMatchObject({ s: 'playing', paused: true });
+    // At once (US-46): the reload under way at the paused place, the old stream no longer heard.
+    expect(pc.state.get()).toMatchObject({ s: 'starting' });
     await vi.waitFor(() => {
       expect(logged.map((l) => l.message)).toContain('playback: playing');
       expect(logged.filter((l) => l.message === 'playback: playing')).toHaveLength(2);
@@ -551,6 +554,80 @@ describe('the long pause and the busy retry (PLY-01b; US-46 AC2, 03 §6.1)', () 
     expect(redirects(requests)).toHaveLength(3);
     expect(counters).toMatchObject({ streamStarts: 2, streamRefusals: 1, maxActiveStreams: 1 });
   }, 15_000);
+});
+
+describe('film recovery (US-46; DESIGN.md §7.1, §7.3): a line that stalls, a pause past the token’s life', () => {
+  it('a film whose line stalls: "Reconnecting", then a fresh 302 plays it where it stopped (±2 s), one stream at a time; Back during the next stall’s recovery asks nothing more', async () => {
+    // BUG-SEEK-1's slow line and short-lived tokens: the try needs a fresh token. The PRD's 10-s
+    // stall is 2 s here (the core specs hold the 10 s to the millisecond).
+    await mock.configure(SHORT_TOKENS);
+    pc.dispose();
+    pc = controller({ timings: { stallVodMs: 2_000 } });
+    await pc.play(film());
+    const seen = trace();
+    await vi.waitFor(() => {
+      expect(t.video.currentTime).toBeGreaterThanOrEqual(1);
+    }, SEEK_WAIT);
+    // The line stalls: the film plays what it holds, waits, and after 2 s recovery starts.
+    await mock.configure({ stallStreams: true });
+    await vi.waitFor(() => {
+      expect(pc.state.get()).toMatchObject({ s: 'recovering', attempt: 1 });
+    }, SEEK_WAIT);
+    // Where it stopped: the seek bar keeps it while the try loads.
+    const stoppedAt = pc.position.get().current;
+    expect(stoppedAt).toBeGreaterThan(1);
+    await playingAt(stoppedAt, seen);
+    expect(seen).toEqual(['playing', 'recovering', 'playing']);
+    expect(logged.find((l) => l.message === 'playback: recovering')?.fields).toMatchObject({
+      cause: 'stall',
+    });
+    const { requests, streams } = await mock.state();
+    expect(redirects(requests)).toHaveLength(2);
+    expect(streams[1]?.token).not.toBe(streams[0]?.token);
+    await oneStreamAtATime();
+
+    // It stalls again; the person leaves the player while it recovers.
+    await mock.configure({ stallStreams: true });
+    await vi.waitFor(() => {
+      expect(pc.state.get()).toMatchObject({ s: 'recovering', attempt: 1 });
+    }, SEEK_WAIT);
+    await pc.stop('back');
+    expect(pc.state.get()).toEqual({ s: 'idle' });
+    expect(lease.holder.get()).toBeNull();
+    await connectionsClosed(mock, WAIT);
+    const asked = (await mock.state()).requests.length;
+    // Longer than the wait before a try: nothing is asked.
+    await quietFor(2_000);
+    expect((await mock.state()).requests).toHaveLength(asked);
+    expect(await mock.counters()).toMatchObject({ streamStarts: 2, streamRefusals: 0 });
+  }, 90_000);
+
+  it('Play after a pause past longPauseMs and the token’s life: at once a fresh 302, playing at the paused place (±2 s), nothing asked on the old token', async () => {
+    await mock.configure(SHORT_TOKENS);
+    pc.dispose();
+    pc = controller({ timings: { longPauseMs: 3_000 } });
+    await pc.play(film());
+    await vi.waitFor(() => {
+      expect(t.video.currentTime).toBeGreaterThanOrEqual(2);
+    }, SEEK_WAIT);
+    pc.togglePause();
+    await vi.waitFor(() => {
+      expect(pc.state.get()).toMatchObject({ s: 'playing', paused: true });
+    }, WAIT);
+    const pausedAt = t.video.currentTime;
+    const seen = trace();
+    await quietFor(TOKEN_GONE_MS);
+    pc.togglePause();
+    expect(pc.state.get()).toMatchObject({ s: 'starting' });
+    expect(Math.abs(pc.position.get().current - pausedAt)).toBeLessThanOrEqual(0.5);
+    await playingAt(pausedAt, seen);
+    expect(seen).toEqual(['playing', 'starting', 'playing']);
+    expect(pc.state.get()).toMatchObject({ s: 'playing', paused: false });
+    const { counters, requests, streams } = await mock.state();
+    expect(redirects(requests)).toHaveLength(2);
+    expect(streams[1]?.token).not.toBe(streams[0]?.token);
+    expect(counters).toMatchObject({ streamRefusals: 0, badTokens: 0, maxActiveStreams: 1 });
+  }, 45_000);
 });
 
 describe('subtitles from outside the stream (PLY-07a; DESIGN.md §10.2)', () => {

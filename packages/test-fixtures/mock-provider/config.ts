@@ -67,6 +67,16 @@ export interface MockConfig {
    */
   readonly longFilm: boolean;
   /**
+   * A line that stalls (US-46): while true, the streams given out before it was turned on get no
+   * more media bytes. Their answers open now stop where they are and keep their connections (and
+   * the account's slot) until the client goes away; a new request on their tokens gets nothing.
+   * A stream given out after it (a fresh 302) plays as usual. Turned on again, it stalls the
+   * streams given out by then too; false lets every stalled answer go on. Media answers only (a
+   * film, its byte ranges, HLS segments), so pace them (`mediaBytesPerSec`) to stall one mid-body.
+   * Off by default.
+   */
+  readonly stallStreams: boolean;
+  /**
    * The host name in the 302: the panel's own (`same`, default) or the other loopback name
    * (`127.0.0.1` ↔ `localhost`), so the stream is on another origin as on every panel measured
    * (docs/09 §2.3). `other` needs `localhost` to reach the address the mock listens on.
@@ -93,6 +103,7 @@ export const DEFAULT_CONFIG: MockConfig = {
   connectionsPer: 'stream',
   mediaBytesPerSec: 0,
   longFilm: false,
+  stallStreams: false,
   redirectHost: 'same',
   liveWindow: 3,
   chunkedApi: false,
@@ -141,7 +152,7 @@ export function parseConfigPatch(value: unknown): Partial<MockConfig> {
   onlyKeys(value, Object.keys(DEFAULT_CONFIG), 'config');
   const patch: Partial<Mutable<MockConfig>> = {};
   if (value['cors'] !== undefined) patch.cors = oneOf(CORS_MODES, value['cors'], 'cors');
-  for (const key of ['exposeRetryAfter', 'chunkedApi', 'longFilm'] as const) {
+  for (const key of ['exposeRetryAfter', 'chunkedApi', 'longFilm', 'stallStreams'] as const) {
     if (value[key] === undefined) continue;
     if (typeof value[key] !== 'boolean') throw new TypeError(`${key} must be a boolean`);
     patch[key] = value[key];
