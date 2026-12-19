@@ -148,10 +148,11 @@ interface Run extends Attempt {
   /** ACCOUNT_BUSY's one automatic retry is used (03 §6.1). */
   busyRetried: boolean;
   /**
-   * A seek's reopen is under way (BUG-SEEK-1): if it gives no first frame, recovery's tries go on
-   * at the seek's place (T21) rather than the start's failure path.
+   * Why a reopen is under way, a far seek's (BUG-SEEK-1) or the long pause's (US-46), until its
+   * first frame: if it gives none, recovery's tries go on at its place (T21) rather than the
+   * start's failure path. Null otherwise.
    */
-  seekReopen: boolean;
+  reopening: ReopenWhy | null;
 }
 
 /** A grant of the lease to one try of one attempt, and the engine it lets load. */
@@ -211,7 +212,7 @@ function createRun(gen: number, ctx: PlayContext, marks: InputMarks, muted: bool
     keepPaused: false,
     lastAt: null,
     busyRetried: false,
-    seekReopen: false,
+    reopening: null,
     settle: () => {
       resolveDone();
     },
@@ -603,14 +604,14 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
   }
 
   /**
-   * Opens the item of `hold` again at `atSec` (DESIGN.md §7.3): the original URL resolved again (a
-   * fresh token), the lease re-acquired (the old stream released before the request, no
-   * `releasing` state), loaded at `atSec` with the sound as it is, and paused again if `paused`.
-   * T10 when the grant comes, then T5. The long pause uses it (US-46 AC2).
-   *
-   * A seek's reopen (BUG-SEEK-1) lets the old stream go at once: `starting` now (T10), its events
-   * heard no more, the engine paused, the head kept at `atSec`; if it gives no first frame,
-   * recovery's tries go on at `atSec` (T21), not the start's failure path.
+   * Opens the item of `hold` again at `atSec` (DESIGN.md §7.3): a far seek (BUG-SEEK-1) and Play
+   * after a long pause (US-46 AC2). The old stream goes at once: `starting` now (T10), its events
+   * heard no more, the engine paused, the head kept at `atSec`, so a Play/Pause or a seek pressed
+   * meanwhile belongs to the reopen, never to the old stream. Then the original URL resolved again
+   * (a fresh token), the lease re-acquired (the old stream detached before the request, no
+   * `releasing` state), loaded at `atSec` with the sound as it is, paused again if `paused` (T5).
+   * If it gives no first frame, recovery's tries go on at `atSec` (T21), not the start's failure
+   * path.
    */
   function reopen(hold: Hold, atSec: number, paused: boolean, why: ReopenWhy): void {
     const { run } = hold;
@@ -622,33 +623,30 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
     run.startAt = atSec;
     run.muted = st.muted;
     run.keepPaused = paused;
+    run.reopening = why;
     log.info('playback: reopen', { ...about(run.ctx), engine: hold.route.engine, why });
-    if (why !== 'long-pause') {
-      run.seekReopen = true;
-      hold.letGo = true;
-      for (const off of hold.listeners.splice(0)) off();
-      stopStall(hold);
-      hold.seekWatch = null;
-      hold.engine.pause();
-      setState(
-        { s: 'starting', ctx: run.ctx, route: hold.route, since: clock.monotonic() },
-        run.gen,
-      );
-      position.show(run.lastAt);
-    }
+    hold.letGo = true;
+    for (const off of hold.listeners.splice(0)) off();
+    stopStall(hold);
+    hold.seekWatch = null;
+    hold.engine.pause();
+    setState({ s: 'starting', ctx: run.ctx, route: hold.route, since: clock.monotonic() }, run.gen);
+    position.show(run.lastAt);
     void execute(run);
   }
 
   /**
-   * A seek's reopen gave no first frame (T21): recovery's tries go on at the seek's place, after
-   * 1, 2 and 4 s, as for a stream that broke (§7.1), so the provider has the wait to free its slot.
+   * A reopen gave no first frame (T21): recovery's tries go on at its place, after 1, 2 and 4 s,
+   * as for a stream that broke (§7.1), so the provider has the wait to free its slot. The item was
+   * playing a moment ago: a refusal now is no start's (US-46 AC1).
    */
-  async function seekFailed(run: Run, failure: StartFailure): Promise<void> {
+  async function reopenFailed(run: Run, failure: StartFailure): Promise<void> {
     if (!isCurrent(run)) return;
-    run.seekReopen = false;
+    const why = run.reopening;
+    run.reopening = null;
     log.warn('playback: recovering', {
       ...about(run.ctx),
-      cause: 'seek',
+      cause: why === 'long-pause' ? 'long-pause' : 'seek',
       error: failure.engine?.kind ?? failure.error?.code,
       httpStatus: failure.engine?.httpStatus,
     });
@@ -656,9 +654,9 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
     await retry(run, 1);
   }
 
-  /** A start that failed before its first frame: the failure path, or a seek's reopen's T21. */
+  /** A start that failed before its first frame: the failure path, or a reopen's T21. */
   function startFailed(run: Run, failure: StartFailure): Promise<void> {
-    return run.seekReopen ? seekFailed(run, failure) : fail(run, failure);
+    return run.reopening === null ? fail(run, failure) : reopenFailed(run, failure);
   }
 
   /**
@@ -944,12 +942,12 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
       hold.pausedAt = firstFrame;
       engine.pause();
     }
-    // A seek made while a seek's reopen loaded (BUG-SEEK-1) moved its place after the load began.
-    const movedTo = run.seekReopen && run.startAt !== startAtSec ? run.startAt : undefined;
+    // A seek made while a reopen loaded (BUG-SEEK-1, US-46) moved its place after the load began.
+    const movedTo = run.reopening !== null && run.startAt !== startAtSec ? run.startAt : undefined;
     run.keepPaused = false;
     run.startAt = undefined;
     run.lastAt = null;
-    run.seekReopen = false;
+    run.reopening = null;
     setState(
       { s: 'playing', ctx: run.ctx, route, paused: engine.paused(), muted: startedMuted },
       run.gen,
@@ -1163,14 +1161,14 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
   }
 
   /**
-   * A seek while a seek's reopen waits for its first frame (BUG-SEEK-1): it moves the place the
-   * reopen loads at, or, once the load is asked, the place it seeks to at its first frame. Any other
-   * state that isn't playing ignores seeks, as before.
+   * A seek while a reopen (a far seek's, the long pause's) waits for its first frame (BUG-SEEK-1,
+   * US-46): it moves the place the reopen loads at, or, once the load is asked, the place it seeks
+   * to at its first frame. Any other state that isn't playing ignores seeks, as before.
    */
   function seekReopening(to: (fromSec: number) => number): void {
     const run = attempt;
     const st = cell.store.get();
-    if (run === null || !isCurrent(run) || !run.seekReopen || st.s !== 'starting') return;
+    if (run === null || !isCurrent(run) || run.reopening === null || st.s !== 'starting') return;
     const at = run.lastAt;
     if (at === null) return;
     const target = clamp(to(at.current), at.duration);
