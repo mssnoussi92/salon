@@ -23,6 +23,7 @@ import type {
   FeatureModule,
   FocusKeeper,
   HeaderOptions,
+  HomeBanner,
   ShellUpdates,
   UiModeControl,
   VideoSlot,
@@ -82,6 +83,11 @@ export interface ShellOptions {
    * whose chunk didn't load after a deploy. Absent: neither (a test's shell).
    */
   readonly updates?: ShellUpdates;
+  /**
+   * The account in use's banner at the top of Home (US-09: expiring, expired), above "Update
+   * available". Absent: none (a test's shell).
+   */
+  readonly banner?: HomeBanner;
   /** A screen's chunk or model failed (the Logger arrives with CORE-03). */
   readonly onError?: (error: unknown) => void;
 }
@@ -197,6 +203,7 @@ export function createShell(options: ShellOptions): Shell {
           overlays,
           ...(header === undefined ? {} : { header }),
           ...(updates === undefined ? {} : { updates }),
+          ...(options.banner === undefined ? {} : { banner: options.banner }),
         }),
         element,
       );

@@ -289,6 +289,20 @@ export interface AccountSwitcher {
  */
 export type ShellUpdates = Pick<UpdateService, 'banner' | 'chunkFailed' | 'dismiss' | 'reload'>;
 
+/**
+ * A banner a feature puts at the top of Home (05 §4.5 item 1, §4.14.1 "Banner", §8.2 `Banner`):
+ * the account in use's expiry (US-09 AC4, US-07 AC3; the accounts feature's `expiryBanner`). The
+ * shell draws it above "Update available", most urgent first, so two at most; in the banner scope
+ * between the header and the screen, while Home is the top screen. The feature decides whether it
+ * has anything to say; the banner never takes the focus (Up from Home's first row reaches it).
+ */
+export interface HomeBanner {
+  /** Something to say now: the view is drawn while it's true and Home is open. */
+  readonly shown: ReadableStore<boolean>;
+  /** The kit's `Banner`, with a focus ID of its own inside the banner scope. */
+  readonly View: ComponentType;
+}
+
 /** The header (UI-07), when the root gives one; tests' shells may have none. */
 export interface HeaderOptions {
   readonly account: HeaderAccount;

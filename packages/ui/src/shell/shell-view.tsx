@@ -20,8 +20,8 @@ import { screenScope, type NavigationController } from './navigation.ts';
 import type { DialogEntry, OverlayController } from './overlays.ts';
 import styles from './shell.module.css';
 import { useHeaderLayout, type HeaderLayout } from './touch-layout.ts';
-import type { AppContext, ShellUpdates } from './types.ts';
-import { UpdateBanner } from './update-banner.tsx';
+import type { AppContext, HomeBanner, ShellUpdates } from './types.ts';
+import { BannerHost, UpdateBanner } from './update-banner.tsx';
 import { useStore } from './use-store.ts';
 
 export interface ShellViewProps {
@@ -33,10 +33,12 @@ export interface ShellViewProps {
   readonly header?: HeaderModel;
   /** The UpdateService (CORE-13): the banner at the top of Home, Reload now on a failed screen. */
   readonly updates?: ShellUpdates;
+  /** The account in use's banner at the top of Home (US-09), above "Update available". */
+  readonly banner?: HomeBanner;
 }
 
 export function ShellView(props: ShellViewProps) {
-  const { context, engine, navigation, overlays, header, updates } = props;
+  const { context, engine, navigation, overlays, header, updates, banner } = props;
   const screen = <ScreenHost navigation={navigation} overlays={overlays} updates={updates} />;
   return (
     <AppContextProvider value={context}>
@@ -52,6 +54,7 @@ export function ShellView(props: ShellViewProps) {
             header={header}
             staging={context.env.staging}
             updates={updates}
+            banner={banner}
             covered={overlays.dialogOpen}
           >
             {screen}
@@ -65,6 +68,9 @@ export function ShellView(props: ShellViewProps) {
 
 /** No UpdateService (a test's shell): never an offer. */
 const NO_OFFER: ReadableStore<null> = { get: () => null, subscribe: () => () => undefined };
+
+/** No account banner (a test's shell): nothing to say. */
+const NOTHING: ReadableStore<boolean> = { get: () => false, subscribe: () => () => undefined };
 
 /** The room each header layout takes besides its top lines (UI-06a): a bottom bar or a side rail. */
 const LAYOUT_CLASS: Readonly<Record<HeaderLayout, string | undefined>> = {
@@ -82,24 +88,30 @@ const LAYOUT_CLASS: Readonly<Record<HeaderLayout, string | undefined>> = {
  * the inline start (a side rail, `--nav-inline-start-size`), and in TV mode the screen slid up with
  * it while it is collapsed. The Staging badge goes into the header while it shows (it would sit on
  * the header's tabs); otherwise it hangs from the top edge, above every screen's first control.
- * "Update available" (CORE-13), when the UpdateService offers it (on Home only), sits between the
- * header and the screen, in the page's flow, and slides away with the header in TV mode.
+ * The banners at the top of Home sit between the header and the screen, in the page's flow, and
+ * slide away with the header in TV mode: the account's (US-09) while it has something to say and
+ * Home is the top screen, then "Update available" (CORE-13) when the UpdateService offers it (on
+ * Home only); most urgent first, two at most (05 §4.5).
  */
 function HeaderFrame(props: {
   readonly header: HeaderModel;
   readonly staging: boolean;
   readonly updates: ShellUpdates | undefined;
+  readonly banner: HomeBanner | undefined;
   readonly covered: ReadableStore<boolean>;
   readonly children: ComponentChildren;
 }) {
   const section = useStore(props.header.section);
   const collapsed = useStore(props.header.collapsed);
   const offer = useStore(props.updates?.banner ?? NO_OFFER);
+  const said = useStore(props.banner?.shown ?? NOTHING);
   const covered = useStore(props.covered);
   const frame = useRef<HTMLDivElement>(null);
   const layout = useHeaderLayout(useUiMode(), frame);
   const shown = headerShows(section, layout);
-  const banner = shown && offer !== null ? props.updates : undefined;
+  const account = shown && section === 'home' && said ? props.banner : undefined;
+  const update = shown && offer !== null ? props.updates : undefined;
+  const banners = (account === undefined ? 0 : 1) + (update === undefined ? 0 : 1);
   return (
     <div
       ref={frame}
@@ -108,11 +120,17 @@ function HeaderFrame(props: {
         shown && styles.withHeader,
         shown && LAYOUT_CLASS[layout],
         shown && collapsed && styles.collapsed,
-        banner !== undefined && styles.withBanner,
+        banners > 0 && styles.withBanner,
+        banners > 1 && styles.twoBanners,
       )}
     >
       <Header model={props.header} layout={layout} />
-      {banner !== undefined && <UpdateBanner updates={banner} hidden={covered} />}
+      {banners > 0 && (
+        <BannerHost hidden={covered}>
+          {account !== undefined && <account.View />}
+          {update !== undefined && <UpdateBanner updates={update} />}
+        </BannerHost>
+      )}
       {props.children}
       {props.staging && !shown && <StagingBadge />}
     </div>

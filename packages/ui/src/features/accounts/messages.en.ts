@@ -71,6 +71,21 @@ export const accountsEn = {
   /** The account switcher's last entry (S06, 05 §4.4): the Accounts manager. */
   'accounts.switcher.manage': 'Manage accounts…',
 
+  /**
+   * The expiry banner at the top of Home (US-09 AC4, US-07 AC3; 05 §4.5 wireframes, §4.14.2
+   * "Expired"): the countdown in the header chip's words, "5 h 12 min"; the phone's is shorter.
+   */
+  'accounts.banner.expiring': (left: string) => `This account expires in ${left}.`,
+  'accounts.banner.expiring.short': (left: string) => `Expires in ${left}.`,
+  /** "Mon 7 Dec, 21:40" (05 §7.6). */
+  'accounts.banner.expired': (when: string) => `This account expired on ${when}.`,
+  /** The provider said Expired and gave no date. */
+  'accounts.banner.expired.unknown': 'The provider says this account has expired.',
+  'accounts.banner.replace': 'Replace',
+  'accounts.banner.switch': 'Switch account',
+  /** The phone's (05 §4.5 phone wireframe: "[ Replace ] [ Switch ]"). */
+  'accounts.banner.switch.short': 'Switch',
+
   /** An action that failed: the error table's words in a dialog, closed with this. */
   'accounts.error.ok': 'OK',
 

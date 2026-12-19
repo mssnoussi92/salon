@@ -148,6 +148,9 @@ export interface XtreamFixture {
 const S = 1000;
 const EXPIRES = 1_799_366_400 * S; // 2027-01-08
 const EXPIRED = 1_796_083_200 * S; // 2026-12-01, before timestamp_now 2026-12-08
+/** timestamp_now (2026-12-08 01:00 UTC): the expiring accounts count down from it (US-09). */
+const SERVER_NOW = 1_796_688_000 * S;
+const MINUTE = 60 * S;
 const CREATED = 1_764_547_200 * S;
 const NOT_XTREAM: NotXtreamExpectation = { kind: 'not-xtream', code: 'NOT_XTREAM' };
 
@@ -206,6 +209,40 @@ export const XTREAM_FIXTURES: readonly XtreamFixture[] = [
         'serverTimezone',
         'message',
       ],
+    },
+  },
+  // The expiry chip's and banner's thresholds (US-09 AC1, AC4; 05 §2.3), counted from the server's
+  // own time: within 7 days (3 d 4 h, the neutral chip), under 6 h (5 h 12 min, the warning chip
+  // and the banner), under 1 h (41 min, the danger chip). Trials, as most expiring accounts are.
+  {
+    path: 'account/expires-in-days.json',
+    call: 'account',
+    quirks: ['numbers-as-strings'],
+    expect: {
+      kind: 'account',
+      status: {
+        state: 'active',
+        expiresAt: SERVER_NOW + (3 * 1440 + 4 * 60) * MINUTE,
+        isTrial: true,
+      },
+    },
+  },
+  {
+    path: 'account/expires-soon.json',
+    call: 'account',
+    quirks: ['numbers-as-strings'],
+    expect: {
+      kind: 'account',
+      status: { state: 'active', expiresAt: SERVER_NOW + (5 * 60 + 12) * MINUTE, isTrial: true },
+    },
+  },
+  {
+    path: 'account/expires-within-hour.json',
+    call: 'account',
+    quirks: ['numbers-as-strings'],
+    expect: {
+      kind: 'account',
+      status: { state: 'active', expiresAt: SERVER_NOW + 41 * MINUTE, isTrial: true },
     },
   },
   {

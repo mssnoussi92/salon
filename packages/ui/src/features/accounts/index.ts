@@ -5,12 +5,15 @@
 // Manage accounts…. Both views are lazy chunks (04 B7): this entry stays in the first download and
 // holds the route and the switcher's opener. Settings → Accounts (05 §4.12) opens the manager too.
 // Seams for the items after them, which add to the row's menu (05 §4.4) without changing the list:
-// US-08 "Replace details…" (`/accounts/:id/replace`), US-50 "Status" (S08); US-09's expiry banner
-// and US-51b's panels would offer Switch account through `AppContext.switcher`. OD-11 item 2's
-// dashboard over every account would read the same saved accounts: nothing here assumes one.
+// US-08 "Replace details…" (`/accounts/:id/replace`), US-50 "Status" (S08); US-51b's panels would
+// offer Switch account through `AppContext.switcher`. The expiry banner at the top of Home
+// (US-09) reads the same saved accounts, about the one in use, and stays in the first download.
+// OD-11 item 2's dashboard over every account would read them too: nothing here assumes one.
 import { derived } from '@salon/core/ports';
-import type { AccountSwitcher, FeatureModule } from '../../shell/types.ts';
-import type { AccountsDeps, ManagedAccount } from './types.ts';
+import type { AccountSwitcher, FeatureModule, HomeBanner } from '../../shell/types.ts';
+import { expiryBannerOf } from './expiry-banner.tsx';
+import { usable } from './expiry-banner-model.ts';
+import type { AccountsDeps } from './types.ts';
 
 export type {
   AccountChange,
@@ -35,13 +38,13 @@ export function accountsFeature(deps: AccountsDeps): FeatureModule {
   };
 }
 
-/** An account a switch would open on something to watch: Active, and not refused in this page. */
-function usable(account: ManagedAccount): boolean {
-  return (
-    account.status.state === 'active' &&
-    account.countdown.band !== 'expired' &&
-    account.checkError?.code !== 'AUTH_REFUSED'
-  );
+/**
+ * The expiry banner (US-09 AC4, US-07 AC3) about the account in use, for the top of Home; the
+ * root hands it to the shell (`ShellOptions.banner`). Switch account opens the switcher, or this
+ * manager where the shell has none.
+ */
+export function expiryBanner(deps: AccountsDeps): HomeBanner {
+  return expiryBannerOf(deps, ACCOUNTS_PATH);
 }
 
 type SwitcherView = typeof import('./switcher.tsx');
