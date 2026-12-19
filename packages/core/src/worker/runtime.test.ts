@@ -11,8 +11,15 @@ import {
   RecordingLogger,
   testClock,
 } from '../data/catalogue.test-support.ts';
-import type { ItemSummary } from '../domain/index.ts';
-import { MB, type CapabilityLimits, type SourceDeps, type SourceFactory } from '../ports/index.ts';
+import { fail, type ItemSummary } from '../domain/index.ts';
+import {
+  MB,
+  type CapabilityLimits,
+  type HttpRequest,
+  type HttpResponse,
+  type SourceDeps,
+  type SourceFactory,
+} from '../ports/index.ts';
 import { xtreamFactory, type XtreamConfig } from '../sources/xtream/index.ts';
 import { createDataRuntime } from './runtime.ts';
 import {
@@ -42,14 +49,17 @@ const TV_LIMITS: CapabilityLimits = { maxCategoryBytes: 4 * MB };
 
 interface ComposeOptions {
   readonly limits?: CapabilityLimits;
+  /** Shared by several runtimes: a reload of the page, with the same or another profile. */
+  readonly storage?: GatedStorage;
+  readonly transport?: PanelTransport;
   /** `salon-cache` opens only when the test releases the storage. */
   readonly holdCache?: boolean;
   readonly sources?: readonly SourceFactory<unknown>[];
 }
 
 function compose(options: ComposeOptions = {}): Setup {
-  const transport = new PanelTransport();
-  const storage = gatedStorage();
+  const transport = options.transport ?? new PanelTransport();
+  const storage = options.storage ?? gatedStorage();
   storage.held = options.holdCache ?? false;
   const log = new RecordingLogger();
   const published: (readonly string[])[] = [];
@@ -71,6 +81,24 @@ function compose(options: ComposeOptions = {}): Setup {
     published,
     held: () => published[published.length - 1] ?? [],
   };
+}
+
+/**
+ * Film category 1 is `bytes` long: past a request's `maxBytes` the byte guard refuses it after a
+ * streamed count, just past the limit, as the raw transport does (CORE-04d).
+ */
+class GuardedTransport extends PanelTransport {
+  bytes = 6 * MB;
+
+  override send(request: HttpRequest): Promise<HttpResponse> {
+    if (request.maxBytes === undefined || this.bytes <= request.maxBytes) {
+      return super.send(request);
+    }
+    this.requests.push(request);
+    return Promise.reject(
+      fail('CATEGORY_TOO_LARGE', request.op, { approxBytes: request.maxBytes + 65_536 }),
+    );
+  }
 }
 
 /** Every record in `salon-cache`, as text. */
@@ -136,6 +164,34 @@ describe('the data runtime', () => {
     // The cache budget: the second entry pushed the first out.
     await flush();
     expect(log.find('over budget')[0]?.fields).toMatchObject({ budgetBytes: 1, evicted: 1 });
+  });
+
+  it('lets a category refused under a smaller limit download under a larger one (OD-13 item 3)', async () => {
+    const storage = gatedStorage();
+    const transport = new GuardedTransport();
+    const lists = (): number => transport.actions().filter((a) => a === 'get_vod_streams').length;
+    const tv = compose({ storage, transport });
+    await tv.runtime.openSession(sessionRequest(A));
+    const refused = {
+      code: 'CATEGORY_TOO_LARGE',
+      op: 'load-category',
+      approxBytes: 4 * MB + 65_536,
+    };
+    expect(await failureOf(tv.runtime.catalogue(A).items('movie', '1'))).toEqual(refused);
+    await flush();
+    // A reload with the same profile: refused from the marker, without a request.
+    const reloaded = compose({ storage, transport });
+    await reloaded.runtime.openSession(sessionRequest(A));
+    expect(await failureOf(reloaded.runtime.catalogue(A).items('movie', '1'))).toEqual(refused);
+    expect(lists()).toBe(1);
+    // A build whose profile allows 12 MB: asked again at once, and the category fits.
+    const raised = compose({ storage, transport, limits: { maxCategoryBytes: 12 * MB } });
+    await raised.runtime.openSession(sessionRequest(A));
+    const films = await raised.runtime.catalogue(A).items('movie', '1');
+    expect(films).toMatchObject({ origin: 'network' });
+    expect(films.data.map((f) => f.id)).toEqual(['101']);
+    expect(lists()).toBe(2);
+    expect(transport.requests.map((r) => r.maxBytes).filter(Boolean)).toEqual([4 * MB, 12 * MB]);
   });
 
   it('builds a stream URL without any request', async () => {
