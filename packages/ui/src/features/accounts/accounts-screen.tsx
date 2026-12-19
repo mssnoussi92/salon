@@ -10,8 +10,8 @@
 // - Keys (05 §5.4): zones top actions · rows · foot (US-10); the focus starts on the account in use
 //   (else the first), Up from the first row reaches Add account, Back is the previous screen's. OK on a row
 //   opens its menu: **Use this account** (not on the one in use) · **Replace details…** (US-08:
-//   the account form's replace mode) · **Rename** · **Delete**; a panel on TV and desktop, the
-//   kit's Sheet on the phone (05 §8.2).
+//   the account form's replace mode) · **Status** (US-50: the account's Status, S08) ·
+//   **Rename** · **Delete**; a panel on TV and desktop, the kit's Sheet on the phone (05 §8.2).
 // - Mouse and touch: a click or a tap on a row opens the same menu (05 §5.8: the ⋯ is visible).
 // - Rename asks in a dialog whose field takes the focus (05 §4.14.1: an empty name is a field
 //   message); Delete asks first with **Cancel** focused (05 §4.16), saying what follows when it is
@@ -147,7 +147,9 @@ function AccountTile({ item, control }: TileProps<ManagedAccount>) {
 
 /**
  * Rename (US-06 AC3): the nickname in a field that takes the focus, then Save. Empty, the field
- * says so and keeps the focus (05 §4.14.1); a rename that failed says why under the field.
+ * says so and keeps the focus (05 §4.14.1); a rename that failed says why under the field. The
+ * field opens with the nickname as every screen shows it, its host and credentials masked (US-10),
+ * so a Save with the text it opened with renames nothing: the stored nickname stays as typed.
  */
 function RenameDialog(props: {
   readonly model: AccountsModel;
@@ -158,7 +160,8 @@ function RenameDialog(props: {
   const { t } = translator;
   const tv = useUiMode() === 'tv';
   const { engine, scoped } = useFocusEngine();
-  const [value, setValue] = useState(props.account.nickname);
+  const opened = props.account.nickname;
+  const [value, setValue] = useState(opened);
   const [error, setError] = useState<string | undefined>(undefined);
   const busy = useRef(false);
   const save = async (): Promise<void> => {
@@ -167,6 +170,11 @@ function RenameDialog(props: {
     if (name === '') {
       setError(t('accounts.rename.missing'));
       engine.focus(scoped(RENAME_FIELD));
+      return;
+    }
+    // Unchanged: storing the masked text would replace the nickname as it was typed (US-10).
+    if (name === opened.trim()) {
+      props.close();
       return;
     }
     busy.current = true;
@@ -298,6 +306,12 @@ function useRowMenu(model: AccountsModel): (account: ManagedAccount) => void {
         label: t('accounts.menu.replace'),
         icon: 'refresh' as const,
         onPress: () => model.replace(account.id),
+      },
+      {
+        key: 'status',
+        label: t('accounts.menu.status'),
+        icon: 'info' as const,
+        onPress: () => model.status(account.id),
       },
       {
         key: 'rename',

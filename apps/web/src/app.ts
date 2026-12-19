@@ -111,6 +111,7 @@ import {
   accountForm,
   ACCOUNTS_PATH,
   accountsFeature,
+  accountStatusPath,
   accountSwitcher,
   bindDocumentLanguage,
   bindUiModeRoot,
@@ -646,9 +647,12 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     switcher: accountSwitcher(accountsDeps),
     // The account in use's expiry banner at the top of Home (US-09): Replace, Switch account, ✕.
     banner: expiryBanner(accountsDeps),
-    // An error about the account in use offers its replace form (US-08).
+    // An error about the account in use offers its replace form (US-08) and its Status (US-50).
     replaceActive: derived([session.active], ([active]) =>
       active === null ? null : replaceAccountPath(active.id),
+    ),
+    statusActive: derived([session.active], ([active]) =>
+      active === null ? null : accountStatusPath(active.id),
     ),
     address: writeOnly(browserAddressBar(browser)),
     engine,

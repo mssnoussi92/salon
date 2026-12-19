@@ -1,8 +1,9 @@
-// Test support for the Accounts manager's (US-06) and the account switcher's (US-07) tests: the
-// real shell, focus engine, kit and UI mode (US-15); the manager on top of a stand-in Home, or the
-// header and the switcher over a Home with a row; stand-ins for Welcome, Settings and the account
-// form; and a fake of the root's saved accounts that keeps its list in a store. Placeholders only:
-// `pro•••`-style hosts, made-up nicknames. Imported by tests only.
+// Test support for the Accounts manager's (US-06), the account switcher's (US-07) and an account's
+// Status (US-50) tests: the real shell, focus engine, kit and UI mode (US-15); the manager (or a
+// Status) on top of a stand-in Home, or the header and the switcher over a Home with a row;
+// stand-ins for Welcome, Settings and the account form; and a fake of the root's saved accounts
+// that keeps its list in a store. Placeholders only: `pro•••`-style hosts, `US•••`, made-up
+// nicknames. Imported by tests only.
 import type { AccountId, AccountStatus, AppError } from '@salon/core/domain';
 import { accountIdFromBytes, appError } from '@salon/core/domain';
 import {
@@ -27,7 +28,13 @@ import { settle, warmUp } from '../../shell/test-support.tsx';
 import type { FeatureModule, HeaderAccountView, ScreenModule } from '../../shell/types.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
 import type { AccountKeeping } from '../onboarding/types.ts';
-import { ACCOUNTS_PATH, accountsFeature, accountSwitcher, expiryBanner } from './index.ts';
+import {
+  ACCOUNTS_PATH,
+  accountsFeature,
+  accountStatusPath,
+  accountSwitcher,
+  expiryBanner,
+} from './index.ts';
 import type {
   AccountChange,
   AccountRemoval,
@@ -41,6 +48,7 @@ export { settle };
 // The manager's and the switcher's chunks, before the tests (CHORE-FLAKE-9).
 warmUp(
   () => import('./accounts-screen.tsx'),
+  () => import('./status-screen.tsx'),
   () => import('./switcher.tsx'),
 );
 
@@ -76,6 +84,7 @@ export interface FakeAccounts extends SavedAccounts {
   readonly list: WritableStore<readonly ManagedAccount[]>;
   readonly previous: WritableStore<AccountId | null>;
   readonly refresh: Mock<(id: AccountId) => Promise<void>>;
+  readonly maskedUser: Mock<(id: AccountId) => Promise<string | null>>;
   readonly activate: Mock<(id: AccountId) => Promise<AccountChange>>;
   readonly rename: Mock<(id: AccountId, nickname: string) => Promise<AccountChange>>;
   readonly remove: Mock<(id: AccountId) => Promise<AccountRemoval>>;
@@ -101,6 +110,8 @@ export function fakeAccounts(
     previous,
     keeping,
     refresh: vi.fn(() => Promise.resolve()),
+    // As the root gives it: masked (`US•••`), never the whole name.
+    maskedUser: vi.fn(() => Promise.resolve<string | null>('US•••')),
     activate: vi.fn((id: AccountId) => {
       const was = list.get().find((each) => each.isActive)?.id;
       if (was !== undefined && was !== id) previous.set(was);
@@ -165,6 +176,10 @@ export interface AccountsOptions {
   /** The window's width in CSS px. Default happy-dom's 1024. */
   readonly width?: number;
   readonly locale?: 'en-GB' | 'fr-FR';
+  /** The shell's clock (default: `NOW`, its timers never firing). */
+  readonly clock?: ShellOptions['clock'];
+  /** The account switcher the root makes over the same deps (default: none). */
+  readonly switcher?: boolean;
 }
 
 export interface AccountsHarness {
@@ -228,7 +243,7 @@ async function mountShell(
   document.body.append(host);
   const shell = createShell({
     env: { staging: false },
-    clock: { now: () => NOW, monotonic: () => 0, after: () => () => undefined },
+    clock: options.clock ?? { now: () => NOW, monotonic: () => 0, after: () => () => undefined },
     i18n,
     ui,
     features: setup.features,
@@ -303,6 +318,23 @@ export async function startAccounts(
     rowsIn: 'main',
   });
   sync(() => void harness.shell.context.navigation.navigate(ACCOUNTS_PATH));
+  await settle();
+  return harness;
+}
+
+/** The shell with the manager, the root's way, open on an account's Status (`/accounts/:id`). */
+export async function startStatus(
+  accounts: FakeAccounts,
+  id: AccountId,
+  options: AccountsOptions = {},
+): Promise<AccountsHarness> {
+  const deps = depsOf(accounts);
+  const harness = await mountShell(accounts, options, {
+    features: [STAND_INS, accountsFeature(deps)],
+    ...(options.switcher === true ? { extra: { switcher: accountSwitcher(deps) } } : {}),
+    rowsIn: 'main',
+  });
+  sync(() => void harness.shell.context.navigation.navigate(accountStatusPath(id)));
   await settle();
   return harness;
 }

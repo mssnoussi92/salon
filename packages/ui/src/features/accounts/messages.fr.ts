@@ -7,9 +7,9 @@ export const accountsFr = {
   'accounts.back': 'Retour',
   'accounts.add': 'Ajouter un compte',
   'accounts.intro':
-    'Les comptes enregistrés sur cet appareil. Choisissez-en un pour l’utiliser, remplacer ses identifiants, le renommer ou le supprimer.',
+    'Les comptes enregistrés sur cet appareil. Choisissez-en un pour l’utiliser, remplacer ses identifiants, voir son état, le renommer ou le supprimer.',
   'accounts.intro.tv':
-    'Les comptes enregistrés sur cet appareil. Appuyez sur OK sur l’un d’eux pour l’utiliser, remplacer ses identifiants, le renommer ou le supprimer.',
+    'Les comptes enregistrés sur cet appareil. Appuyez sur OK sur l’un d’eux pour l’utiliser, remplacer ses identifiants, voir son état, le renommer ou le supprimer.',
   'accounts.list': 'Comptes enregistrés',
   'accounts.page':
     'Ce navigateur ne laisse pas Salon enregistrer de données : ce compte ne reste que jusqu’au rechargement de la page.',
@@ -26,8 +26,39 @@ export const accountsFr = {
 
   'accounts.menu.use': 'Utiliser ce compte',
   'accounts.menu.replace': 'Remplacer les identifiants…',
+  'accounts.menu.status': 'État',
   'accounts.menu.rename': 'Renommer',
   'accounts.menu.delete': 'Supprimer',
+
+  'accounts.status.title': (name: string) => `${name} · État`,
+  'accounts.status.title.plain': 'État du compte',
+  'accounts.status.facts': 'Ce que le fournisseur indique pour ce compte',
+  'accounts.status.status': 'État',
+  'accounts.status.trial': 'Essai',
+  'accounts.status.expires': 'Expiration',
+  'accounts.status.at': (date: string, time: string) => `${date} à ${time}`,
+  'accounts.status.expires.in': (left: string) => `dans ${left}`,
+  'accounts.status.screens': 'Écrans',
+  'accounts.status.screens.value': (count: string) => `${count} à la fois, selon le compte`,
+  'accounts.status.screens.active': (count: string) =>
+    `Le fournisseur indique ${count} en cours d’utilisation`,
+  'accounts.status.formats': 'Formats',
+  'accounts.status.created': 'Création',
+  'accounts.status.time': 'Heure du serveur',
+  'accounts.status.time.value': (zone: string, time: string) => `${zone} · ${time}`,
+  'accounts.status.server': 'Serveur',
+  'accounts.status.user': 'Identifiant',
+  'accounts.status.checked': 'Dernière vérification',
+  'accounts.status.checked.now': 'À l’instant',
+  'accounts.status.checked.never': 'Pas encore vérifié',
+  'accounts.status.check.intro':
+    'Redemandez au fournisseur ce qu’il indique pour ce compte. Salon le lui demande au plus une fois toutes les 30 secondes.',
+  'accounts.status.check': 'Vérifier maintenant',
+  'accounts.status.checking': 'Vérification du compte…',
+  'accounts.status.wait': (left: string) => `De nouveau possible dans ${left}`,
+  'accounts.status.done': (time: string) => `Vérifié à ${time}.`,
+  'accounts.status.missing': 'Ce compte n’est plus enregistré sur cet appareil.',
+  'accounts.status.back': 'Retour',
 
   'accounts.rename.title': 'Renommer le compte',
   'accounts.rename.field': 'Nom du compte',

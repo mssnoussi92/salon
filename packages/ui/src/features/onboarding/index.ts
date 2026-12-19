@@ -9,11 +9,15 @@
 // filled in, its title, and the card's Replace; the Accounts manager's row and an error about the
 // account in use open it (`replaceAccountPath`). Seam for US-10: it masks what the account screens
 // show. The card's messages offer Switch account when a saved account is Active: it opens US-07's
-// account switcher, which the card reads from `AppContext.switcher`.
+// account switcher, which the card reads from `AppContext.switcher`. The card's `maskUser` is the
+// root's too: an account's Status (US-50) shows its stored user name only as `US•••`.
 import type { AccountId } from '@salon/core/domain';
 import { writable, type WritableStore } from '@salon/core/ports';
 import type { FeatureModule } from '../../shell/types.ts';
 import type { AccountForm, AccountFormDeps, KeptFields, OnboardingDeps } from './types.ts';
+
+/** `US•••` (05 P8): the root masks a stored user name with it for an account's Status (US-50). */
+export { maskUser } from './mask.ts';
 
 export type {
   AccountForm,

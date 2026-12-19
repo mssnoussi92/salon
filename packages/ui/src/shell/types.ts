@@ -343,6 +343,12 @@ export interface AppContext {
    */
   readonly replaceActive?: ReadableStore<string | null>;
   /**
+   * The Status of the account in use (US-50; 05 §4.13 `#/accounts/:id`): an error about that
+   * account offers it as Check account (the error table's `check-account`: refused, expired,
+   * disabled). Null while no account is in use; absent in a test's shell.
+   */
+  readonly statusActive?: ReadableStore<string | null>;
+  /**
    * The image pipeline (US-30): the kit's `Artwork` loads every poster and logo through it
    * (`useImagePipeline()`). The root's; absent in a test's shell, where a shared one stands in.
    */
