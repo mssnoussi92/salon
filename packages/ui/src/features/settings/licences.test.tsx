@@ -2,8 +2,10 @@
 // mouse and touch in the three UI modes: the row in About (Settings' pane, its own screen), the
 // page with the build's list (a fake of tools/licences.ts's file, made-up packages), its loading,
 // failure and empty states, and Back. happy-dom, the real shell, focus engine and kit.
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseLicenceList } from './licences.ts';
+// The support loads Settings' lazy chunk, the licences page with it, before the tests
+// (CHORE-FLAKE-8, -9).
 import {
   LICENCES_BODY,
   settle,
@@ -12,11 +14,6 @@ import {
   sync,
   type SettingsOptions,
 } from './test-support.tsx';
-
-// Settings' lazy chunk (the licences page is in it), loaded once before the tests (CHORE-FLAKE-8).
-beforeAll(async () => {
-  await import('./settings-screen.tsx');
-});
 
 afterEach(stopSettings);
 

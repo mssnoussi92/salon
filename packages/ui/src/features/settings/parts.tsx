@@ -76,7 +76,7 @@ export function PageTop(props: {
 }
 
 /** A row's hint line, under it (05 §4.12 wireframes: "A PIN to protect this setting…"). */
-export function Hint({ text }: { readonly text: string }) {
+function Hint({ text }: { readonly text: string }) {
   return <p class={styles.hint}>{text}</p>;
 }
 
