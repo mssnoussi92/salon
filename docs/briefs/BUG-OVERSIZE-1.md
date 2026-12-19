@@ -8,7 +8,7 @@
 | Reviewer | A different agent; the TL for the stored-record change (`salon-cache` `oversize`) |
 | Design PR first? | no: no port, contract or Data API change |
 | Brief written by, date | BE-1 for the orchestrator, 2026-12-19; review: TL |
-| Status | In review (PR pending) |
+| Status | In review (PR #13) |
 
 ## 1. Goal
 On the Fold 4 the Films tab said "Cette catégorie est trop volumineuse pour cet appareil" (`CATEGORY_TOO_LARGE`). PLT-03b raises the TV profiles to 12 MB and gives Android phones 32 MB in the same round (OD-13 items 1 and 2), but a category refused once leaves an oversize marker for 6 h, stored in `salon-cache` and kept in memory for the session, and every visit until it expires rejects at once. Now a marker holds the byte limit that refused the category, and it blocks only while the device's current limit is no larger: a raised limit applies at once.
