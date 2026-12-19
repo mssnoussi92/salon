@@ -136,6 +136,11 @@ export class StreamLedger {
     return session;
   }
 
+  /** The tokens given out since the last reset (US-46's `stallStreams` stalls them). */
+  givenOut(): string[] {
+    return [...this.sessions.keys()];
+  }
+
   /** Whether `session` holds a connection now: an answer open, or closed less than `holdMs` ago. */
   isActive(session: StreamSession, holdMs: number): boolean {
     if (session.open > 0) return true;

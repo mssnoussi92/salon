@@ -234,8 +234,8 @@ export type PlaybackResolver = Pick<DataClient, 'resolvePlayback'>;
 /** What went wrong with an attempt, for the classifier (03 §6.3). Never holds the URL. */
 export interface StartFailure {
   /**
-   * `resolve`: no URL; `start`: before the first frame (a reopen's included); `playing`: after it,
-   * once recovery's three tries failed (DESIGN.md §7.1).
+   * `resolve`: no URL; `start`: before the first frame; `playing`: after it, once recovery's three
+   * tries failed (DESIGN.md §7.1), a reopen's included (it goes on as recovery, §7.3).
    */
   readonly phase: 'resolve' | 'start' | 'playing';
   /** The engine's error; absent for a resolve failure and the start timeout. */

@@ -1,6 +1,8 @@
 // The mock provider's streams on an ephemeral port: the 302 to a fresh token, byte ranges, HLS
 // live and VOD, and the account's one connection with its counters (03 §8.3, ADR-0005); and
-// BUG-SEEK-1's provider: short-lived tokens, every request counted, a paced and long film.
+// BUG-SEEK-1's provider: short-lived tokens, every request counted, a paced and long film; and
+// US-46's line that stalls.
+import { request } from 'node:http';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { MediaLibrary } from './media.ts';
 import { MockProvider, startMockProvider, type MockProviderOptions } from './server.ts';
@@ -214,6 +216,74 @@ describe('/play/<token>: a provider stricter with a far seek (BUG-SEEK-1)', () =
     expect(part.status).toBe(206);
     expect(part.body.equals(fileBytes('vod.mp4').subarray(0, 10_000))).toBe(true);
     expect(Date.now() - started).toBeGreaterThanOrEqual(350);
+  });
+});
+
+describe('/play/<token>: a line that stalls (US-46)', () => {
+  /** A GET whose body bytes are counted as they arrive, until `close()`. */
+  function counted(
+    url: string,
+  ): Promise<{ status: number; received: () => number; close(): void }> {
+    return new Promise((resolve, reject) => {
+      const req = request(url, { agent: false });
+      req.once('response', (res) => {
+        let received = 0;
+        res.on('data', (chunk: Buffer) => {
+          received += chunk.length;
+        });
+        res.on('error', () => undefined);
+        resolve({
+          status: res.statusCode ?? 0,
+          received: () => received,
+          close: () => res.destroy(),
+        });
+      });
+      req.once('error', reject);
+      req.end();
+    });
+  }
+  const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  it('stallStreams stops the streams given out so far mid-body, keeping their connections; false lets them go on; a fresh 302 plays', async () => {
+    mock.configure({ mediaBytesPerSec: 20_000 });
+    const location = await tokenUrl('movie', '92001', 'mp4');
+    const first = await counted(location);
+    expect(first.status).toBe(200);
+    await vi.waitFor(() => {
+      expect(first.received()).toBeGreaterThan(0);
+    });
+    mock.configure({ stallStreams: true });
+    // A piece already on its way may still land; after it, nothing.
+    await pause(150);
+    const stalledAt = first.received();
+    await pause(400);
+    expect(first.received()).toBe(stalledAt);
+    expect(stalledAt).toBeLessThan(fileBytes('vod.mp4').length);
+    expect(mock.counters()).toMatchObject({ openConnections: 1, activeStreams: 1 });
+    // The line comes back.
+    mock.configure({ stallStreams: false });
+    await vi.waitFor(() => {
+      expect(first.received()).toBeGreaterThan(stalledAt);
+    });
+    // Stalled again, then let go by the client: a new request on its token gets nothing.
+    mock.configure({ stallStreams: true });
+    first.close();
+    await vi.waitFor(() => {
+      expect(mock.counters().openConnections).toBe(0);
+    });
+    await expect(
+      send(location, { headers: { Range: 'bytes=0-9' }, timeoutMs: 300 }),
+    ).rejects.toThrow('timeout');
+    await vi.waitFor(() => {
+      expect(mock.counters().openConnections).toBe(0);
+    });
+    // The original URL again: a fresh token, not stalled.
+    const fresh = await send(await tokenUrl('movie', '92001', 'mp4'), {
+      headers: { Range: 'bytes=0-9' },
+    });
+    expect(fresh.status).toBe(206);
+    expect(fresh.body.equals(fileBytes('vod.mp4').subarray(0, 10))).toBe(true);
+    expect(mock.counters()).toMatchObject({ streamRefusals: 0, badTokens: 0 });
   });
 });
 
