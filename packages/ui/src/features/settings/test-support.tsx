@@ -2,7 +2,8 @@
 // mode (US-15), with Settings on top of a stand-in Home (Back from a top-level section goes there),
 // a stand-in Accounts manager behind Accounts, and fakes for the Settings record, `/version.json`,
 // the build's licence list (US-54), the adult switch (US-49) and Data and privacy's actions
-// (US-53). Imported by tests only.
+// (US-53). Imported by tests only: happy-dom's (settings.test.tsx and the others) and a real
+// Chromium's (settings-layout.browser.test.tsx, which leaves out `width`).
 import type { AppError } from '@salon/core/domain';
 import { writable, type InputAction, type InputEvent, type UiMode } from '@salon/core/ports';
 import { createFocusEngine, type FocusEngine } from '@salon/focus';
@@ -15,7 +16,13 @@ import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { settle, warmUp } from '../../shell/test-support.tsx';
-import type { AppServices, FeatureModule, ScreenModule, UiModeChoice } from '../../shell/types.ts';
+import type {
+  AppServices,
+  FeatureModule,
+  HeaderOptions,
+  ScreenModule,
+  UiModeChoice,
+} from '../../shell/types.ts';
 import { createUiMode, type UiModeHandle } from '../../shell/ui-mode.ts';
 import { account, fakeAccounts, type FakeAccounts } from '../accounts/test-support.tsx';
 import { settingsFeature } from './index.ts';
@@ -175,6 +182,8 @@ export interface SettingsOptions {
   readonly open?: string;
   /** The app services (the Content languages row's summary reads two, US-63b). Default none. */
   readonly services?: AppServices;
+  /** The header above Settings (UI-07), as the root has it; absent: none, a test's shell. */
+  readonly header?: HeaderOptions;
 }
 
 export interface SettingsHarness {
@@ -211,7 +220,8 @@ export function stopSettings(): void {
   for (const harness of running.splice(0)) harness.stop();
   document.body.replaceChildren();
   document.documentElement.removeAttribute('data-ui');
-  setWindowWidth(DEFAULT_WIDTH);
+  // A real Chromium (settings-layout.browser.test.tsx) sizes its viewport itself.
+  if ((window as unknown as HappyDomWindow).happyDOM !== undefined) setWindowWidth(DEFAULT_WIDTH);
 }
 
 /** The shell with Settings, the root's way, open on `/settings` above Home. */
@@ -254,6 +264,7 @@ export async function startSettings(options: SettingsOptions = {}): Promise<Sett
     engine,
     focus: engineFocusKeeper(engine, document),
     ...(options.services === undefined ? {} : { services: options.services }),
+    ...(options.header === undefined ? {} : { header: options.header }),
   });
   sync(() => shell.mount(host));
   await settle();
