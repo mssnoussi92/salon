@@ -1,6 +1,6 @@
 # ADR-0020: Several accounts together: other sources and grouped Live TV
 
-- **Status:** Proposed (2026-12-19), design PR `ADR-0020-SOURCES`. It becomes Accepted when that PR merges: the owner decides the household's side (the setting's default, what is grouped), the TL the technical side. Round 13 builds it (§8).
+- **Status:** Proposed (2026-12-19), design PR `ADR-0020-SOURCES` (#16). It becomes Accepted when that PR merges: the owner decides the household's side (the setting's default, what is grouped), the TL the technical side. Round 13 builds it (§8).
 - **Related:** decisions log OD-14 item 4, OD-11 items 2 and 3, OD-10 (try first), OD-09 item 6, OD-08; PRD `ACC-05` (brought into v0.1 by OD-14), US-19, US-20, US-22, US-24, US-25, US-40, US-46, US-63; ADR-0004 §5, §7 (one category at a time, the byte guard); ADR-0005 §1 (the lease); ADR-0007 (scopes); ADR-0008 §4 (credentials in the worker); ADR-0011 (one resident index); ADR-0019 (classifier, normaliser, visibility); 03 §3.3, §3.4.3–§3.4.5, §4.5, §4.9, §5.1, §6.3; [ideas list](../ideas-beyond-the-provider.md) "Several accounts together"
 
 ## Context

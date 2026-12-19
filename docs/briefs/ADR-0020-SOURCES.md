@@ -8,7 +8,7 @@
 | Reviewer | A different agent; the owner reads the household side (open questions in ADR-0020); BE-2, PLT and FE review the shapes their lanes will build |
 | Design PR first? | This is the design PR (07 DL-14): interfaces and specification tests, no implementation, no contract file |
 | Brief written by, date | TL for the orchestrator, 2026-12-19, from OD-14, OD-11, OD-10, the ideas list and the code on `main` |
-| Status | In review (PR #n) |
+| Status | In review (PR #16) |
 
 ## 1. Goal
 Decide how Salon uses the household's other saved accounts while one is in use: find the same channel, film or episode elsewhere when a stream fails (automatically, on request, or not at all), offer a source change from the player at any time, and group Live TV across accounts. Write it as ADR-0020 (Proposed), with the new modules' shapes and their specifications, so round 13 builds it without a redesign.
