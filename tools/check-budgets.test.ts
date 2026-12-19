@@ -33,13 +33,15 @@ const MANIFEST: Manifest = {
     css: ['assets/index.css'],
     assets: ['assets/data-worker.js', 'assets/logo.svg'],
   },
-  '_vendor.js': { file: 'assets/vendor.js' },
+  // A static import of the entry: its CSS is entry CSS (index.html links it).
+  '_vendor.js': { file: 'assets/vendor.js', css: ['assets/vendor.css'] },
   'src/settings.ts': {
     file: 'assets/settings.js',
     name: 'settings',
     src: 'src/settings.ts',
     isDynamicEntry: true,
     imports: ['_vendor.js', '_forms.js'],
+    css: ['assets/settings.css'],
   },
   '_forms.js': { file: 'assets/forms.js' },
 };
@@ -52,6 +54,8 @@ function writeBuild(sizes: Partial<Record<string, number>> = {}) {
     'assets/vendor.js': size('assets/vendor.js', 2000),
     'assets/data-worker.js': size('assets/data-worker.js', 3000),
     'assets/index.css': size('assets/index.css', 400),
+    'assets/vendor.css': size('assets/vendor.css', 300),
+    'assets/settings.css': size('assets/settings.css', 200),
     'assets/logo.svg': size('assets/logo.svg', 500),
     'assets/settings.js': size('assets/settings.js', 700),
     'assets/forms.js': size('assets/forms.js', 800),
@@ -65,9 +69,11 @@ describe('measureBudgets', () => {
     expect(problems).toEqual([]);
     expect(measures).toEqual([
       { label: 'first-download JS', bytes: 6000, budget: BUDGETS.firstDownloadJs },
-      { label: 'CSS', bytes: 400, budget: BUDGETS.css },
+      // the entry's and its static imports' stylesheets; the lazy screen's is not one of them
+      { label: 'entry CSS', bytes: 400 + 300, budget: BUDGETS.entryCss },
+      { label: 'CSS, all files', bytes: 400 + 300 + 200, budget: BUDGETS.css },
       { label: 'images', bytes: 500, budget: BUDGETS.images },
-      { label: 'first load', bytes: 15 + 6000 + 400 + 500, budget: BUDGETS.firstLoad },
+      { label: 'first load', bytes: 15 + 6000 + 400 + 300 + 500, budget: BUDGETS.firstLoad },
       // the shared vendor chunk is already in the first download
       { label: 'lazy settings', bytes: 1500, budget: BUDGETS.lazyChunk },
     ]);
@@ -76,17 +82,56 @@ describe('measureBudgets', () => {
   it('fails each budget that is exceeded', () => {
     writeBuild({
       'assets/index.js': 150_001,
-      'assets/index.css': 30_001,
+      'assets/index.css': 15_001,
+      'assets/settings.css': 30_000,
       'assets/logo.svg': 50_001,
       'assets/forms.js': 60_001,
     });
     const { problems } = measureBudgets(dir, MANIFEST);
     expect(problems).toEqual([
       expect.stringMatching(/^first-download JS: .* over the 150\.0 KB budget/),
-      expect.stringMatching(/^CSS: .* over the 30\.0 KB budget/),
+      expect.stringMatching(/^entry CSS: 15\.3 KB is over the 15\.0 KB budget/),
+      expect.stringMatching(/^CSS, all files: 45\.3 KB is over the 45\.0 KB budget/),
       expect.stringMatching(/^images: .* over the 50\.0 KB budget/),
       expect.stringMatching(/^lazy settings: .* over the 60\.0 KB budget/),
     ]);
+  });
+
+  it('holds the entry CSS and all the CSS to their own budgets (CHORE-BUDGET-1)', () => {
+    expect(BUDGETS.entryCss).toBe(15_000);
+    expect(BUDGETS.css).toBe(45_000);
+    const problems = (sizes: Partial<Record<string, number>>) => {
+      writeBuild(sizes);
+      return measureBudgets(dir, MANIFEST).problems;
+    };
+    // At the limits: entry 14,700 + 300; all 15,000 + 30,000.
+    expect(problems({ 'assets/index.css': 14_700, 'assets/settings.css': 30_000 })).toEqual([]);
+    // One byte more in the entry breaks both lines.
+    expect(problems({ 'assets/index.css': 14_701, 'assets/settings.css': 30_000 })).toEqual([
+      expect.stringMatching(/^entry CSS: 15\.0 KB is over the 15\.0 KB budget/),
+      expect.stringMatching(/^CSS, all files: 45\.0 KB is over the 45\.0 KB budget/),
+    ]);
+    // A lazy screen's CSS counts toward all the CSS only, not toward the entry or its chunk.
+    expect(problems({ 'assets/settings.css': 44_301 })).toEqual([
+      expect.stringMatching(/^CSS, all files: 45\.0 KB is over the 45\.0 KB budget/),
+    ]);
+    // An entry CSS file over today's whole-CSS ceiling fails the entry line only.
+    expect(problems({ 'assets/vendor.css': 30_000 })).toEqual([
+      expect.stringMatching(/^entry CSS: 30\.4 KB is over the 15\.0 KB budget/),
+    ]);
+  });
+
+  it('counts a stylesheet two first-download chunks list once', () => {
+    writeBuild();
+    const shared: Manifest = {
+      ...MANIFEST,
+      '_vendor.js': { file: 'assets/vendor.js', css: ['assets/vendor.css', 'assets/index.css'] },
+    };
+    expect(measureBudgets(dir, shared).measures).toContainEqual({
+      label: 'entry CSS',
+      bytes: 400 + 300,
+      budget: BUDGETS.entryCss,
+    });
   });
 
   it('measures About’s licence list when the build has one (US-54)', () => {
@@ -142,8 +187,11 @@ describe('main', () => {
     expect(main([dir])).toBe(0);
     expect(out).toHaveBeenCalledWith(expect.stringContaining('first-download JS'));
 
-    writeBuild({ 'assets/index.css': 30_001 });
+    expect(out).toHaveBeenCalledWith(expect.stringMatching(/entry CSS +0\.7 KB \/ 15\.0 KB/));
+    expect(out).toHaveBeenCalledWith(expect.stringMatching(/CSS, all files +0\.9 KB \/ 45\.0 KB/));
+
+    writeBuild({ 'assets/index.css': 15_001 });
     expect(main([dir])).toBe(1);
-    expect(err).toHaveBeenCalledWith(expect.stringContaining('CSS: 30.0 KB is over'));
+    expect(err).toHaveBeenCalledWith(expect.stringContaining('entry CSS: 15.3 KB is over'));
   });
 });

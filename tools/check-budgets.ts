@@ -3,12 +3,16 @@
 // PERF-12; FND-08). It reads the Vite manifest of dist/web:
 //   - first download: the entry chunks, their static imports and the data worker     ≤ 150 KB
 //   - each lazy chunk (a dynamic import) with the static imports it adds               ≤ 60 KB
-//   - CSS, all files                                                                   ≤ 30 KB
+//   - entry CSS: the stylesheets index.html links (the first download's CSS)           ≤ 15 KB
+//   - CSS, all files: the entry's and every lazy chunk's                               ≤ 45 KB
 //   - the app's own images, all files                                                  ≤ 50 KB
 //   - first load: index.html, the first-download JS, the entry CSS and the images      ≤ 400 KB
 //   - About's licence list (tools/licences.ts, US-54), loaded when it opens            ≤ 5 KB
 // KB = 1,000 bytes, the stricter reading. Playback engines (hls.js) are only kept out of the first
 // download (PRD §5.1, US-43 AC2); their lazy chunks have no size limit.
+// CHORE-BUDGET-1 split the CSS line: the entry CSS blocks the first paint, so it keeps a tight
+// limit; a lazy screen's CSS loads only when the screen opens, and each new file pays gzip's
+// restart (all the CSS as one file is about two thirds of the per-file sum), so the total has room.
 //
 //   node tools/check-budgets.ts [dir]      dir defaults to dist/web
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -20,7 +24,8 @@ const KB = 1000;
 export const BUDGETS = {
   firstDownloadJs: 150 * KB,
   lazyChunk: 60 * KB,
-  css: 30 * KB,
+  entryCss: 15 * KB,
+  css: 45 * KB,
   images: 50 * KB,
   firstLoad: 400 * KB,
   licences: 5 * KB,
@@ -99,7 +104,8 @@ export function measureBudgets(dir: string, manifest: Manifest): BudgetReport {
 
   const measures: Measure[] = [
     { label: 'first-download JS', bytes: sum(firstJs), budget: BUDGETS.firstDownloadJs },
-    { label: 'CSS', bytes: sum(css), budget: BUDGETS.css },
+    { label: 'entry CSS', bytes: sum(firstCss), budget: BUDGETS.entryCss },
+    { label: 'CSS, all files', bytes: sum(css), budget: BUDGETS.css },
     { label: 'images', bytes: sum(images), budget: BUDGETS.images },
     {
       label: 'first load',
@@ -122,7 +128,9 @@ export function measureBudgets(dir: string, manifest: Manifest): BudgetReport {
   }
   for (const m of measures) {
     if (m.budget !== undefined && m.bytes > m.budget) {
-      problems.push(`${m.label}: ${kb(m.bytes)} is over the ${kb(m.budget)} budget (PRD §5.1)`);
+      problems.push(
+        `${m.label}: ${kb(m.bytes)} is over the ${kb(m.budget)} budget (PRD §5.1, 04 B6)`,
+      );
     }
   }
   return { measures, problems };
