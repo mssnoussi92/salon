@@ -175,4 +175,13 @@ export interface AccountService {
   remove(id: AccountId): Promise<void>;
   /** "Remove all accounts from this device" (US-10 AC3): every account, secret and cache entry. */
   removeAll(): Promise<void>;
+  /**
+   * "Clear catalogue cache" (US-53, SET-04): every saved account's catalogue cache on this device
+   * (categories, contents, details, the oversize marks), through the active account's session or,
+   * with none open, a short one. The accounts, their secrets and the library stay (ADR-0007: the
+   * cache never touches the library). No session could open (no account, no stored secrets):
+   * nothing is cleared, the cache budget evicts it (US-55 AC5). Rejects with an AppFailure, op
+   * `clear-cache`.
+   */
+  clearCache(): Promise<void>;
 }

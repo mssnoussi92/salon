@@ -1,5 +1,5 @@
 // The AccountService (CORE-11a; 03 §3.4.4, §4.2; ONB-06, ACC-01, ACC-03, ACC-15; US-04, US-06,
-// US-08, US-10).
+// US-08, US-10, US-53).
 //
 // - Secrets and records are written apart (the SecretStore can't join a Db.tx, a Keystore never
 //   could), secrets first: a record never exists without its secrets. If the record write fails,
@@ -16,6 +16,7 @@
 // - Removing an account deletes its secrets, its record and its catalogue cache; its library stays
 //   (US-06 AC3). The cache of an account that isn't active is cleared through a short session
 //   opened with its stored secrets (CORE-07c: the runtime clears only through an open session).
+// - "Clear catalogue cache" (US-53) clears every account's cache the same way, and nothing else.
 // - Every change runs in the session's queue, one at a time. Logs carry codes and ops only.
 import { accountIdFromBytes, fail, libraryKeyOf } from '../../domain/index.ts';
 import type {
@@ -245,6 +246,27 @@ export function createAccountService(deps: AccountServicesDeps, core: SessionCor
     log.info('accounts: every account removed');
   }
 
+  async function clearCache(): Promise<void> {
+    // One session clears every account's entries: the active one's, else a short one opened with
+    // the first stored secrets. Nothing else is touched: no record, secret or library (ADR-0007).
+    const activeId = state.activeId();
+    const opener = activeId === null ? undefined : state.get(activeId);
+    if (opener !== undefined && (await core.clearCacheNow(opener, 'all'))) {
+      log.info('accounts: catalogue cache cleared');
+      return;
+    }
+    for (const account of state.list()) {
+      if (account.id === activeId) continue;
+      const stored = await deps.secrets.get(account.id).catch(() => undefined);
+      if (await core.clearCacheNow(account, 'all', stored)) {
+        log.info('accounts: catalogue cache cleared');
+        return;
+      }
+    }
+    // No account could open a session: what is cached is left to its budget (US-55 AC5).
+    log.warn('accounts: cache left to its budget', { scope: 'all' });
+  }
+
   return {
     draft(sourceType, form) {
       const source = sourceOf(sources, sourceType);
@@ -270,5 +292,6 @@ export function createAccountService(deps: AccountServicesDeps, core: SessionCor
     rename: (id, nickname) => state.serial(() => rename(id, nickname)),
     remove: (id) => state.serial(() => remove(id)),
     removeAll: () => state.serial(removeAll),
+    clearCache: () => state.serial(clearCache),
   };
 }

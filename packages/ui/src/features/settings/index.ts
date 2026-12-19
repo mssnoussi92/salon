@@ -8,7 +8,7 @@ import { ABOUT_PATH, PAGE_PATHS, SETTINGS_PATH } from './sections.ts';
 import type { SettingsDeps, SettingsPages, SettingsShared } from './types.ts';
 import { fetchVersionJson } from './version.ts';
 
-export type { SettingsDeps, SettingsPages } from './types.ts';
+export type { SettingsData, SettingsDeps, SettingsPages } from './types.ts';
 export { ABOUT_PATH, SETTINGS_PATH };
 
 export function settingsFeature(deps: SettingsDeps): FeatureModule {

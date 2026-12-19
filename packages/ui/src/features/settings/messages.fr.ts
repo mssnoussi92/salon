@@ -11,7 +11,8 @@ export const settingsFr = {
   'settings.section.playback': 'Lecture',
   'settings.section.content': 'Contenu',
   'settings.section.display': 'Affichage',
-  'settings.section.data': 'Données et confidentialité',
+  // Short on purpose: "Données et confidentialité" was cut on the TV rail (320 px, 05 §3.2).
+  'settings.section.data': 'Données',
   'settings.section.diagnostics': 'Diagnostic',
   'settings.section.about': 'À propos',
 
@@ -60,6 +61,48 @@ export const settingsFr = {
   'settings.mode.changed': (mode: string) => `Mode d’affichage\u202F: ${mode}`,
   'settings.mode.unsaved':
     'Le mode d’affichage a changé pour l’instant, mais cet appareil n’a pas enregistré ce choix.',
+
+  'settings.data.cache': 'Vider le cache du catalogue',
+  'settings.data.cache.scope': 'Tous les comptes enregistrés',
+  'settings.data.cache.hint':
+    'Les listes de chaînes, de films et de séries gardées sur cet appareil. Elles se rechargent depuis le fournisseur.',
+  'settings.data.progress': 'Effacer la progression',
+  'settings.data.progress.scope': (name: string) => `Le compte utilisé : « ${name} »`,
+  'settings.data.progress.none': 'Aucun compte utilisé',
+  'settings.data.progress.hint':
+    'Les points de reprise et les marques « Vu », pour tous les comptes du même serveur. Les favoris restent.',
+  'settings.data.accounts.scope': (n: string) => `Tous les comptes enregistrés (${n})`,
+  'settings.data.accounts.none': 'Aucun compte enregistré',
+  'settings.data.accounts.hint':
+    'Tous les identifiants sont supprimés. Les favoris et la progression restent liés à leur serveur.',
+  'settings.data.reset': 'Réinitialiser l’application',
+  'settings.data.reset.scope': 'Tout ce qui est sur cet appareil',
+  'settings.data.reset.hint':
+    'Comptes, favoris, progression, réglages et listes sont supprimés. Salon redémarre à l’écran de bienvenue.',
+  'settings.data.clearing': 'Effacement…',
+  'settings.data.removing': 'Suppression…',
+  'settings.data.resetting': 'Réinitialisation…',
+  'settings.data.cancel': 'Annuler',
+  'settings.data.cache.title': 'Vider le cache du catalogue ?',
+  'settings.data.cache.lost':
+    'Les listes de chaînes, de films et de séries que Salon garde sur cet appareil sont supprimées, pour tous les comptes enregistrés. Elles se rechargent depuis le fournisseur, un peu plus lentement la première fois.',
+  'settings.data.cache.kept':
+    'Les comptes, les favoris, la progression, les langues des contenus et vos autres réglages sont conservés.',
+  'settings.data.cache.confirm': 'Vider le cache',
+  'settings.data.progress.title': 'Effacer la progression ?',
+  'settings.data.progress.lost': (name: string) =>
+    `Tous les points de reprise et les marques « Vu » de « ${name} » sont effacés, ainsi que ceux des autres comptes du même serveur. « Reprendre la lecture » et « À suivre » repartent à zéro.`,
+  'settings.data.progress.kept':
+    'Les favoris, et la progression sur les autres serveurs, sont conservés.',
+  'settings.data.progress.confirm': 'Effacer',
+  'settings.data.reset.title': 'Réinitialiser Salon ?',
+  'settings.data.reset.lost':
+    'Tout ce que Salon garde sur cet appareil est supprimé : chaque compte enregistré et ses identifiants, les favoris, la progression, les langues des contenus, les réglages et les listes du catalogue.',
+  'settings.data.reset.next':
+    'Salon redémarre ensuite à l’écran de bienvenue, comme au premier jour.',
+  'settings.data.reset.confirm': 'Réinitialiser',
+  'settings.data.cache.done': 'Cache du catalogue vidé.',
+  'settings.data.progress.done': 'Progression effacée.',
 
   'settings.about.open': 'À propos de Salon',
   'settings.about.version': 'Version',

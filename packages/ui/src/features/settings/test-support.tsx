@@ -1,7 +1,8 @@
 // Test support for Settings' component tests (UI-08): the real shell, focus engine, kit and UI
 // mode (US-15), with Settings on top of a stand-in Home (Back from a top-level section goes there),
-// a stand-in Accounts manager behind Accounts, and fakes for the Settings record, `/version.json`
-// and the adult switch (US-49). Imported by tests only.
+// a stand-in Accounts manager behind Accounts, and fakes for the Settings record, `/version.json`,
+// the adult switch (US-49) and Data and privacy's actions (US-53). Imported by tests only.
+import type { AppError } from '@salon/core/domain';
 import { writable, type InputAction, type InputEvent, type UiMode } from '@salon/core/ports';
 import { createFocusEngine, type FocusEngine } from '@salon/focus';
 import { act } from 'preact/test-utils';
@@ -14,8 +15,9 @@ import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import type { AppServices, FeatureModule, ScreenModule, UiModeChoice } from '../../shell/types.ts';
 import { createUiMode, type UiModeHandle } from '../../shell/ui-mode.ts';
+import { account, fakeAccounts, type FakeAccounts } from '../accounts/test-support.tsx';
 import { settingsFeature } from './index.ts';
-import type { SettingsAdult, SettingsPages } from './types.ts';
+import type { SettingsAdult, SettingsData, SettingsPages } from './types.ts';
 
 /** Runs `fn` and flushes Preact's renders and effects. */
 export const sync = (fn: () => void): void => void act(fn);
@@ -76,6 +78,36 @@ export function fakeAdult(on = false): FakeAdult {
   return fake;
 }
 
+/** Data and privacy's actions as the root gives them (US-53), each one recorded. */
+export interface FakeData extends SettingsData {
+  readonly accounts: FakeAccounts;
+  readonly clearCache: Mock<() => Promise<AppError | null>>;
+  readonly clearProgress: Mock<() => Promise<AppError | null>>;
+  readonly reset: Mock<() => Promise<AppError | null>>;
+  readonly reload: Mock<() => void>;
+}
+
+/**
+ * Each action done at once. By default two saved accounts, the first in use ("Trial Monday", a
+ * made-up nickname); Remove all accounts empties the list, as the root's does.
+ */
+export function fakeData(
+  accounts: FakeAccounts = fakeAccounts([
+    account(1, { nickname: 'Trial Monday', isActive: true }),
+    account(2, { nickname: 'Backup' }),
+  ]),
+): FakeData {
+  const done = (): Promise<AppError | null> => Promise.resolve(null);
+  return {
+    accounts,
+    welcome: '/welcome',
+    clearCache: vi.fn(done),
+    clearProgress: vi.fn(done),
+    reset: vi.fn(done),
+    reload: vi.fn(),
+  };
+}
+
 /** A page another item builds behind a row (US-44a, US-63b, US-52a). */
 export const stubPage = (title: string): (() => Promise<ScreenModule>) =>
   vi.fn(() => Promise.resolve(page(title)));
@@ -119,6 +151,8 @@ export interface SettingsOptions {
   readonly adult?: SettingsAdult;
   readonly version?: () => Promise<unknown>;
   readonly pages?: SettingsPages;
+  /** Data and privacy's actions (US-53); absent: no such section. */
+  readonly data?: SettingsData;
   /** Where the app starts; Settings opens on top of it. Default `/home`. */
   readonly open?: string;
   /** The app services (the Content languages row's summary reads two, US-63b). Default none. */
@@ -193,6 +227,7 @@ export async function startSettings(options: SettingsOptions = {}): Promise<Sett
         ...(options.accounts === null ? {} : { accounts: options.accounts ?? '/accounts' }),
         ...(options.adult === undefined ? {} : { adult: options.adult }),
         ...(options.pages === undefined ? {} : { pages: options.pages }),
+        ...(options.data === undefined ? {} : { data: options.data }),
       }),
     ],
     root: '/home',
