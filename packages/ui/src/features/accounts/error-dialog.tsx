@@ -1,6 +1,7 @@
 // An account action that failed (US-06, US-07; 05 §4.14.1 "Dialog"): the error table's title and
 // sentence (US-51a), Details with the code and the operation, and OK. The Accounts manager's and
-// the account switcher's: a switch, a rename or a deletion that didn't happen says why.
+// the account switcher's: a switch, a rename or a deletion that didn't happen says why; and
+// Settings → Data and privacy's (US-53): a clear, a removal or a reset that didn't happen.
 import { describeError } from '@salon/core/app';
 import type { AppError } from '@salon/core/domain';
 import { Dialog } from '../../components/overlays.tsx';
@@ -32,11 +33,15 @@ function ErrorDialog(props: { readonly error: AppError; readonly close: () => vo
   );
 }
 
-/** Shows `error` in a dialog closed with OK; nothing when the action went through (null). */
-export function showError(overlays: Overlays, error: AppError | null): void {
+/**
+ * Shows `error` in a dialog closed with OK; nothing when the action went through (null).
+ * `onClose`: what follows once it closes, with OK or Back (Settings' failed reset reloads, US-53).
+ */
+export function showError(overlays: Overlays, error: AppError | null, onClose?: () => void): void {
   if (error === null) return;
   overlays.openDialog({
     labelledBy: `${ERROR_ID}-title`,
     render: (close) => <ErrorDialog error={error} close={close} />,
+    ...(onClose === undefined ? {} : { onClose }),
   });
 }

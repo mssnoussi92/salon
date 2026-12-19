@@ -599,3 +599,69 @@ describe('AccountService.removeAll (US-10 AC3)', () => {
     expect(t.session.active.get()?.id).toBe(saved);
   });
 });
+
+describe('AccountService.clearCache (US-53 "Clear catalogue cache")', () => {
+  it('clears every account’s cache through the active session, and keeps the rest', async () => {
+    const t = await setupAccounts();
+    const { a, b } = await savedAndBack(t);
+    const library = createLibraryRepository({ db: t.db, clock: t.clock, log: t.log });
+    const film = itemKeyOf(LIBRARY, 'movie', '7');
+    await library.setFavourite(
+      { itemKey: film, libraryKey: LIBRARY, kind: 'movie', snapshot: { title: 'Example 7' } },
+      true,
+    );
+    await library.saveProgress({
+      itemKey: film,
+      libraryKey: LIBRARY,
+      kind: 'movie',
+      positionSec: 120,
+      durationSec: 1000,
+      snapshot: { title: 'Example 7' },
+    });
+    const before = {
+      accounts: rows(t, LIBRARY_STORES.accounts),
+      secrets: rows(t, LIBRARY_STORES.secrets),
+    };
+    await t.accounts.clearCache();
+    // One clear of every account's entries ('all'), no stop, no switch, no second session.
+    expect(t.events).toEqual([`clear:${a}:all`]);
+    expect(rows(t, LIBRARY_STORES.accounts)).toEqual(before.accounts);
+    expect(rows(t, LIBRARY_STORES.secrets)).toEqual(before.secrets);
+    expect(await library.favourites(LIBRARY)).toHaveLength(1);
+    expect(await library.progress(LIBRARY)).toHaveLength(1);
+    expect(t.session.active.get()?.id).toBe(a);
+    expect(t.session.accounts.get().map((view) => view.id)).toEqual([a, b]);
+  });
+
+  it('opens a short session when no account is active, and does nothing with none to open', async () => {
+    const t = await setupAccounts();
+    const { a, b } = await savedAndBack(t);
+    await t.accounts.remove(a);
+    t.events.length = 0;
+    await t.accounts.clearCache();
+    expect(t.events).toEqual([`open:${b}`, `clear:${b}:all`, `close:${b}`]);
+    expect(t.session.active.get()).toBeNull();
+    await t.accounts.removeAll();
+    t.events.length = 0;
+    await t.accounts.clearCache();
+    expect(t.events).toEqual([]);
+  });
+
+  it('says when the cache couldn’t be cleared, op clear-cache', async () => {
+    const t = await setupAccounts();
+    const { a } = await savedAndBack(t);
+    t.data.clearFailure = fail('UNKNOWN', 'clear-cache', { details: 'IndexedDB AbortError' });
+    await expect(t.accounts.clearCache()).rejects.toMatchObject({
+      error: { code: 'UNKNOWN', op: 'clear-cache' },
+    });
+    // The account in use stays in use.
+    expect(t.session.active.get()?.id).toBe(a);
+    t.data.clearFailure = null;
+    await t.accounts.remove(a);
+    // The short session of the account left can't open.
+    t.data.openFailure = fail('PROVIDER_UNREACHABLE', 'start');
+    await expect(t.accounts.clearCache()).rejects.toMatchObject({
+      error: { code: 'PROVIDER_UNREACHABLE', op: 'clear-cache' },
+    });
+  });
+});

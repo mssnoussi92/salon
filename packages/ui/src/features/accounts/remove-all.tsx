@@ -3,11 +3,9 @@
 // action never focused first"): the confirmation that says what goes and what stays, with
 // **Cancel** focused. What follows it is `removeAllAccounts` (accounts-model.ts): the root's
 // `SavedAccounts.removeAll` (CORE-11a), a toast, then Welcome on a new stack.
-// The Accounts manager offers it at the foot of its list (05 places it in Settings → Data and
-// privacy, US-53, and nowhere in the manager; with no Sign out since US-06, the manager is where
-// the household looks for it now). The seam for US-53: its Data and privacy row opens the same
-// dialog, `confirmRemoveAll(ctx.overlays, () => removeAllAccounts(ctx, deps)…)`, once it exports
-// `removeAllAccounts` (module-private until a second caller needs it).
+// Two places offer it: Settings → Data and privacy, where 05 puts it (US-53: its row opens this
+// dialog, then `removeAllAccounts`), and the foot of the Accounts manager's list (with no Sign out
+// since US-06, the manager is where the household looks for it too).
 import { Dialog } from '../../components/overlays.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import type { Overlays } from '../../shell/types.ts';

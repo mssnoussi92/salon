@@ -19,7 +19,7 @@ import { writable, type ReadableStore } from '@salon/core/ports';
 import { isolate } from '../../i18n/bidi.ts';
 import type { AppContext, ScreenModel } from '../../shell/types.ts';
 import type { AccountKeeping } from '../onboarding/types.ts';
-import type { AccountsDeps, ManagedAccount } from './types.ts';
+import type { AccountsDeps, ManagedAccount, SavedAccounts } from './types.ts';
 
 /**
  * An action running: on one account (its row says so), or Remove all accounts (its button says
@@ -86,12 +86,15 @@ export async function switchAccount(
  * Remove all accounts from this device (US-10), once asked (remove-all.tsx): the root's removal
  * (CORE-11a's `removeAll`: playback stops, every account's cache is cleared and its session closed,
  * every saved login and record goes; the library stays), then a toast and Welcome on a new stack
- * (05 §4.15.2). The manager's; US-53 exports it for its Data and privacy row. Resolves with the
+ * (05 §4.15.2). The manager's, and Settings → Data and privacy's (US-53). Resolves with the
  * AppError (op `remove-all-accounts`) when it failed, else null.
  */
-async function removeAllAccounts(
+export async function removeAllAccounts(
   ctx: AppContext,
-  deps: Pick<AccountsDeps, 'accounts' | 'welcome'>,
+  deps: {
+    readonly accounts: Pick<SavedAccounts, 'removeAll'>;
+    readonly welcome: AccountsDeps['welcome'];
+  },
 ): Promise<AppError | null> {
   const result = await deps.accounts.removeAll();
   if (result.kind === 'failed') return result.error;

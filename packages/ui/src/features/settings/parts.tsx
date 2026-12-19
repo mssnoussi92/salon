@@ -1,7 +1,8 @@
 // What the Settings screens share (UI-08; 05 §4.12): the page's top line with ‹ Back, the About
-// content (S19; US-54 AC1), the rows of each section, and the dialogs and menus they open. Dumb:
-// they read the model's stores and call its methods; dialogs and menus go through the shell's
-// overlay layer (`useApp().overlays`), with the kit's OptionsMenu inside.
+// content (S19; US-54 AC1), the rows of each section (Data and privacy's in data-rows.tsx, US-53),
+// and the dialogs and menus they open. Dumb: they read the model's stores and call its methods;
+// dialogs and menus go through the shell's overlay layer (`useApp().overlays`), with the kit's
+// OptionsMenu inside.
 import type { ReadableStore, UiMode } from '@salon/core/ports';
 import { useEffect } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
@@ -24,6 +25,7 @@ import {
   type SettingsBaseModel,
   type SettingsModel,
 } from './settings-model.ts';
+import { DataRow } from './data-rows.tsx';
 import type { LanguagesSummary, SummarySwitch } from './languages-summary.ts';
 import styles from './settings.module.css';
 import type { RowId, SectionId } from './types.ts';
@@ -309,6 +311,14 @@ export function RowView({ model, row }: { readonly model: SettingsModel; readonl
       return <LanguageRow model={model} />;
     case 'interface-mode':
       return <ModeRow model={model} state={model.uiMode} />;
+    case 'clear-cache':
+    case 'clear-progress':
+    case 'remove-accounts':
+    case 'reset-app':
+      // Data and privacy (US-53): shown only when the root gives its actions (sections.ts).
+      return model.data === null ? null : (
+        <DataRow model={model.data} row={row} id={rowFocusId(row)} />
+      );
     case 'about':
       // The phone's: About opens on its own screen (05 §4.12 phone wireframe).
       return (
