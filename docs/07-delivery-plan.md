@@ -52,6 +52,7 @@ Up to five AI agents work in parallel lanes after a contracts-first step, each i
 | DL-15 | **Only the orchestrator merges.** All agents act through the owner's single GitHub login, and GitHub refuses an approval from the PR's own account, so a review is a comment ending in a verdict line (§1.2). | Keeps "reviewed by a different agent" real and auditable. |
 
 ### 0.2 Roadmap
+> **Order changed by [OD-14](decisions-log.md) (2026-12-19).** The work now finishes one device at a time: the Fold 4 (Android phone and tablet) first, then the companion (v0.2), the iPhone, the CHiQ (M3), and the LG (M4) last, then perhaps the APK. Several accounts together (other sources, grouped Live TV) and the player's touch gestures come forward into the Fold 4 phase. The diagram below shows the original order.
 
 ```mermaid
 flowchart LR

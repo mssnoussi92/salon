@@ -4,6 +4,37 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 
 ---
 
+## OD-14 · The Fold 4 first; touch gestures and controls that stay when playback fails; several accounts together, brought forward (2026-12-19)
+Owner decision, given in chat on 2026-12-19 after testing round 10 on the Fold 4 (Android phone, Chrome, French interface). Recorded by the orchestrator.
+
+**Decision:**
+1. **Device order.** The work finishes one device at a time, in this order:
+   1. the Fold 4 (a browser on an Android phone that unfolds to a tablet);
+   2. the companion (v0.2: phone-to-TV login, whole-catalogue search, paged categories, export and import);
+   3. the iPhone;
+   4. the CHiQ (the launcher);
+   5. the LG last, then perhaps the Android APK (`DIST-01`).
+
+   This replaces "both TVs first, then the iPhone" (docs/07 §0.2, §4.4–§4.7; AGENTS.md). The companion's server extension (`INF-7`) still needs its own owner-approved window. When each device goes to production is decided at the end of its phase; `GZ-09` still comes before the first production deploy.
+2. **Touch gestures in the player** come forward from Later (`NAV-08`; docs/05 §5.8):
+   - double-tap the right third of the video: +10 s; the left third: −10 s (films and episodes);
+   - swipe up or down on the right half of the video: the volume, with an on-screen bar, where the browser lets a page set it (Android; not iOS Safari, whose volume is read-only);
+   - on live TV, swipe left or right: next or previous channel, through the zapping path. This replaces docs/05's swipe up/down for channels, which the volume now takes.
+   Brightness is not offered (no web API). Swipe-down-to-close stays Later.
+3. **When playback fails, the controls stay.** The failure's words show as a panel above the player's bottom bar instead of replacing the player. The bar stays usable: on live TV the channel list, the previous and next channel and Retry; on a film Retry, Back and the controls. The owner never has to press Back to change channel. This applies in every UI mode.
+4. **Several accounts together come forward from Later** (OD-11 item 2), in three steps, design first (an ADR by the tech lead):
+   1. **Other sources:** when a channel or a film fails, Salon looks for the same title in the household's other saved accounts. A setting chooses **automatic** (it switches by itself and says which account it now uses) or **manual** (it lists the sources and the person chooses). The player's menu also offers a manual source change at any time.
+   2. **Grouped Live TV:** categories with the same name across accounts become one, with one row per channel and its sources.
+   3. **One dashboard for every account** (films, series, favourites, Continue watching, search): with the companion, because a device cannot hold every account's catalogue.
+
+   The rules hold:
+   - OD-10's "try first";
+   - one stream per screen, with the lease released before another account's stream opens; each account counts its own connections;
+   - never a full catalogue on a device: one category at a time per account;
+   - matching by normalised name, and the source in use is always shown.
+
+---
+
 ## OD-13 · Bigger category limits after the owner's first device report; phones and tablets get their own profile (2026-12-19)
 Owner decision, given in chat on 2026-12-19, after testing round 10 on staging. On the Samsung Fold 4 (Chrome, French interface) the Films tab showed "Cette catégorie est trop volumineuse pour cet appareil" (`CATEGORY_TOO_LARGE`). Recorded by the orchestrator.
 
