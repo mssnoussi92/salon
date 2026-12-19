@@ -8,7 +8,7 @@
 | Reviewer | A different agent: FE-1 (the picture's pointer handling, the CSS budget) or PLT (the lease and the zap path); the TL for the open points |
 | Design PR first? | no: it consumes frozen ports (PlaybackController, Clock) and the player's own seek and zap paths. No contract change |
 | Brief written by, date | FE-2 for the orchestrator, 2026-12-19, from OD-14 item 2 and the round's task; review: PO |
-| Status | In review (PR #n) |
+| Status | In review (PR #15) |
 
 ## 1. Goal
 The owner tests on the Fold 4 first (OD-14). On a phone the player had taps only: −10/+10 s, the volume and the next channel all needed the controls. OD-14 brings three gestures forward from Later (`NAV-08`), in touch mode only: double-tap a side of a film to seek, swipe up or down on the right half for the volume, swipe sideways on live TV to change channel. TV and desktop modes do not change.
