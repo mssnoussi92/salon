@@ -94,6 +94,30 @@ describe('the paste box fills the form (US-03 AC1, AC2)', () => {
     expect(session.check).not.toHaveBeenCalled();
   });
 
+  it.each(['desktop', 'touch'] as const)(
+    '%s: the account details on one line fill the three fields for confirmation (US-03b)',
+    async (uiMode) => {
+      // What the root's parser gives for this text (core/sources/xtream/paste.test.ts, US-03b):
+      // a feature may not import a source (dependency rule ui-uses-services-only).
+      const oneLine = `👩${String.fromCharCode(0x200d)} User: USER 🔑 Pass: PASS 📡 Host: ${SERVER}`;
+      const session = fakeSession(null);
+      session.parsePaste.mockImplementation((text) => (text === oneLine ? ALL : null));
+      const h = await startForm({ session, uiMode });
+      const box = pasteBox(h);
+      arrive(box, oneLine);
+      expect(session.parsePaste).toHaveBeenCalledWith(oneLine);
+      expect(box.value).toBe('');
+      expect(field(h, 'Server address').value).toBe(SERVER);
+      expect(field(h, 'Username').value).toBe('USER');
+      expect(field(h, 'Password').value).toBe('PASS');
+      expect(statuses(h)).toContain(
+        en['onboarding.form.paste.filled'](['server', 'username', 'password'], []),
+      );
+      expect(h.focused()).toBe('submit');
+      expect(session.check).not.toHaveBeenCalled();
+    },
+  );
+
   it('touch: a message without its password; the password takes the focus, with its keyboard (AC2)', async () => {
     const session = finding({ server: SERVER, username: 'USER' });
     const h = await startForm({ session, uiMode: 'touch' });

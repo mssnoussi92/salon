@@ -9,6 +9,9 @@ import { MAX_PASTE_LENGTH, parseXtreamPaste } from './paste.ts';
 const RLM = String.fromCharCode(0x200f);
 const LRM = String.fromCharCode(0x200e);
 const ZWSP = String.fromCharCode(0x200b);
+const ZWJ = String.fromCharCode(0x200d);
+const VS16 = String.fromCharCode(0xfe0f);
+const KEYCAP = String.fromCharCode(0x20e3);
 const SERVER = 'http://provider.example:8080';
 const GET_PHP = `${SERVER}/get.php?username=USER&password=PASS&type=m3u_plus&output=ts`;
 
@@ -276,7 +279,6 @@ describe('parseXtreamPaste: never guesses', () => {
       lines(`Server: ${SERVER}`, 'Username: USER فقط'),
       gives(SERVER),
     ],
-    ['two fields on one line', 'Username: USER Password: PASS', null],
     ['one label for two fields', 'Username / Password: USER / PASS', null],
     ['a sentence, not a label', 'Please keep your username and password safe: thanks', null],
     ['a server word that is not an address', lines('Server: Online', 'Server time: 12:00'), null],
@@ -288,6 +290,230 @@ describe('parseXtreamPaste: never guesses', () => {
     ['a control character in a value', `Username: US${String.fromCharCode(7)}ER`, null],
   ])('%s', (_name, text, expected) => {
     expect(parseXtreamPaste(text)).toStrictEqual(expected);
+  });
+});
+
+/** US-03b: the shape the owner's providers send, on placeholders. The joiner is stripped. */
+const ONE_LINE = `👩${ZWJ} User: USER 🔑 Pass: PASS 📡 Host: ${SERVER}`;
+const FULL_WIDTH_COLON = String.fromCharCode(0xff1a);
+const HOST_EXAMPLE = 'http://host.example:8080';
+
+describe('parseXtreamPaste: several fields on one line (US-03b)', () => {
+  it.each<readonly [string, string, Expected]>([
+    ['the one-line message', ONE_LINE, ALL],
+    // Any order, with or without emoji, with or without a space after the separator.
+    ['no emoji', `User: USER Pass: PASS Host: ${SERVER}`, ALL],
+    ['the host first', `📡 Host: ${SERVER} 👩 User: USER 🔑 Pass: PASS`, ALL],
+    ['the password first, no emoji', `Pass: PASS Host: ${SERVER} User: USER`, ALL],
+    ['no space after the colons', `User:USER Pass:PASS Host:${SERVER}`, ALL],
+    ['emoji against the labels', `👩User:USER 🔑Pass:PASS 📡Host:${SERVER}`, ALL],
+    [
+      'two fields, no server',
+      'Username: USER Password: PASS',
+      gives(undefined, { username: 'USER', password: 'PASS' }),
+    ],
+    [
+      '= and the full-width colon',
+      `username=USER password${FULL_WIDTH_COLON}PASS server = ${SERVER}`,
+      ALL,
+    ],
+    [
+      'a space before the colons',
+      'Serveur : provider.example:8080 Utilisateur : USER MDP : PASS',
+      ALL,
+    ],
+    ['Arabic labels', `اسم المستخدم: USER 🔑 كلمة المرور: PASS 🌐 السيرفر: ${SERVER}`, ALL],
+    // A heading before the fields: a label after its separator starts a field, it is no value.
+    ['a heading', `Login details: 👤 User: USER 🔑 Pass: PASS 📡 Host: ${SERVER}`, ALL],
+    ['a heading, no emoji', `Here are your details: User: USER Pass: PASS Host: ${SERVER}`, ALL],
+    // Emoji with a joiner or a variation selector, and other decoration, before a label.
+    [
+      'a joiner and variation selectors',
+      `👨${ZWJ}💻 User: USER 🔑${VS16} Pass: PASS 🌐${VS16} Host: ${SERVER}`,
+      ALL,
+    ],
+    [
+      'arrows, squares and bold labels',
+      `➡${VS16} *User:* USER ▪${VS16} *Pass:* \`PASS\` ▪${VS16} *Host:* ${SERVER}`,
+      ALL,
+    ],
+    [
+      'keycap numbers',
+      `1${VS16}${KEYCAP} User: USER 2${VS16}${KEYCAP} Pass: PASS 3${VS16}${KEYCAP} Host: ${SERVER}`,
+      ALL,
+    ],
+    ['a numbered list', `1. User: USER 2. Pass: PASS 3. Host: ${SERVER}`, ALL],
+    // Other labelled information ends the value before it and is not read.
+    [
+      'other information between the fields',
+      `👩${ZWJ} User: USER 📅 Exp: 2027-01-01 👥 Max connections: 1 ✅ Status: Active 🔑 Pass: PASS 📡 Host: ${SERVER}`,
+      ALL,
+    ],
+    [
+      'other information after the fields',
+      `${ONE_LINE} 📅 Exp: 2027-01-01 👥 Max connections: 1 ✅ Status: Active`,
+      ALL,
+    ],
+    [
+      'one-word labels of other information, no emoji',
+      `User: USER Exp: 2027-01-01 Pass: PASS Status: Active Host: ${SERVER}`,
+      ALL,
+    ],
+    // `host:` in an address or a value never starts a field; the address keeps its port.
+    [
+      'host: in the address',
+      `User: USER Host: ${HOST_EXAMPLE} Pass: PASS`,
+      gives(HOST_EXAMPLE, { username: 'USER', password: 'PASS' }),
+    ],
+    [
+      'host: in the address, no spaces',
+      `Host:${HOST_EXAMPLE} User:USER Pass:PASS`,
+      gives(HOST_EXAMPLE, { username: 'USER', password: 'PASS' }),
+    ],
+    [
+      'host: in a password',
+      `User: USER Pass: host:1 Host: ${SERVER}`,
+      gives(SERVER, { username: 'USER', password: 'host:1' }),
+    ],
+    // A value that is a label word; a label word right after a separator is its field's value.
+    [
+      'label words as values',
+      `User: user Pass: pass Host: ${SERVER}`,
+      gives(SERVER, { username: 'user', password: 'pass' }),
+    ],
+    [
+      'a password that is a label and a separator',
+      `User: USER Pass: pass:1 Host: ${SERVER}`,
+      gives(SERVER, { username: 'USER', password: 'pass:1' }),
+    ],
+    [
+      'the same, no spaces',
+      `Pass:pass:1 User:USER Host:${SERVER}`,
+      gives(SERVER, { username: 'USER', password: 'pass:1' }),
+    ],
+    // A host without a scheme, and a Port field.
+    ['a host without a scheme', 'User: USER Pass: PASS Host: provider.example:8080', ALL],
+    ['a Port field', 'Host: provider.example Port: 8080 User: USER Pass: PASS', ALL],
+    // An M3U link with credentials on the line: Host names the server, the values must agree.
+    ['an M3U link', `📡 Host: ${SERVER} 🔗 M3U: ${GET_PHP}`, ALL],
+    [
+      'an M3U link that disagrees',
+      `👩 User: OTHER 📡 Host: ${SERVER} 🔗 M3U: ${GET_PHP}`,
+      gives(SERVER, { password: 'PASS' }),
+    ],
+    [
+      'an M3U link to another host',
+      'Host: provider.example:8080 M3U: http://other.example/get.php?username=OTHER&password=OTHER User: USER Pass: PASS',
+      ALL,
+    ],
+    // One field per line still reads, and so do lines that mix both.
+    [
+      'one field per line',
+      lines(`👩${ZWJ} User: USER`, '🔑 Pass: PASS', `📡 Host: ${SERVER}`),
+      ALL,
+    ],
+    ['two lines', lines('User: USER Pass: PASS', `Host: ${SERVER}`), ALL],
+    ['the last value on the next line', lines('User: USER Pass: PASS Host:', SERVER), ALL],
+  ])('%s', (_name, text, expected) => {
+    expect(parseXtreamPaste(text)).toStrictEqual(expected);
+  });
+
+  it.each([' | ', ' - ', ', ', ' • ', '\t', '   '])('fields separated by %j', (separator) => {
+    const read = (...fields: readonly string[]) => parseXtreamPaste(fields.join(separator));
+    expect(read(`Host: ${SERVER}`, 'User: USER', 'Pass: PASS')).toStrictEqual(ALL);
+    // A label of several words after a separator: the value before it is still one token.
+    expect(
+      read('Adresse du serveur : provider.example:8080', "Nom d'utilisateur : USER", 'MDP : PASS'),
+    ).toStrictEqual(ALL);
+    expect(read('User: USER', 'Max connections: 1', 'Pass: PASS', `Host: ${SERVER}`)).toStrictEqual(
+      ALL,
+    );
+  });
+
+  it.each<readonly [string, string, Expected]>([
+    [
+      'two usernames on one line',
+      `User: USER Pass: PASS Host: ${SERVER} User: OTHER`,
+      gives(SERVER, { password: 'PASS' }),
+    ],
+    // Which words are the value's is unknown when more than one comes before the next separator.
+    [
+      'a value of two words before the next label',
+      `User: USER Pass: PA SS Host: ${SERVER}`,
+      gives(SERVER, { username: 'USER' }),
+    ],
+    [
+      'a label of several words right after a value',
+      `User: USER Mot de passe : PASS Host: ${SERVER}`,
+      gives(SERVER, { password: 'PASS' }),
+    ],
+    ['a sentence after a value', 'User: USER please send your new password: thanks', null],
+    // A label with nothing after its separator is never a value, as on the next line.
+    ['a label with no value', 'User: Pass: PASS', gives(undefined, { password: 'PASS' })],
+    [
+      'an address that is not labelled',
+      `User: USER ${SERVER} Pass: PASS`,
+      gives(undefined, { password: 'PASS' }),
+    ],
+    // Without the unsure Host the M3U link names the server, so the two readings give two
+    // servers, and the link's credentials belong to only one of them.
+    [
+      'an unsure Host and an M3U link to another host',
+      `Host: http://other.example:80 M3U link: ${GET_PHP}`,
+      null,
+    ],
+  ])('never guesses: %s', (_name, text, expected) => {
+    expect(parseXtreamPaste(text)).toStrictEqual(expected);
+  });
+
+  // A part whose value may run on (more than one word before the next separator, no break) holds
+  // its first token or no value: a field keeps only what both readings give, so the line gives
+  // what the same fields one per line give.
+  it.each<readonly [string, readonly string[], Expected]>([
+    [
+      'an unsure password and another one',
+      ['Username: USER', 'Password: PASS', 'Old password: OTHER', `Host: ${SERVER}`],
+      gives(SERVER, { username: 'USER' }),
+    ],
+    [
+      'an unsure Port and an RTMP port',
+      ['Host: provider.example', 'Port: 8080', 'RTMP port: 25462', 'User: USER', 'Pass: PASS'],
+      gives(undefined, { username: 'USER', password: 'PASS' }),
+    ],
+    [
+      'an unsure Port and an HTTPS port',
+      ['Host: provider.example', 'Port: 8080', 'HTTPS port: 8443', 'User: USER', 'Pass: PASS'],
+      gives(undefined, { username: 'USER', password: 'PASS' }),
+    ],
+    [
+      'an unsure server and a backup server',
+      ['Server: http://other.example:80', `Backup server: ${SERVER}`, 'User: USER', 'Pass: PASS'],
+      gives(undefined, { username: 'USER', password: 'PASS' }),
+    ],
+    // When both readings agree, the value stays.
+    [
+      'an unsure Port that the address agrees with',
+      [`Host: ${SERVER}`, 'Port: 8080', 'Max connections: 1', 'User: USER', 'Pass: PASS'],
+      ALL,
+    ],
+    [
+      'an unsure password given again',
+      ['Username: USER', 'Password: PASS', 'Old password: PASS', `Host: ${SERVER}`],
+      ALL,
+    ],
+    [
+      'an unsure link to the server of an M3U link',
+      [`URL: ${SERVER}`, `M3U link: ${GET_PHP}`],
+      ALL,
+    ],
+    [
+      'an unsure Host that an M3U link agrees with',
+      [`Host: ${SERVER}`, `M3U link: ${GET_PHP}`],
+      ALL,
+    ],
+  ])('never guesses, as on separate lines: %s', (_name, fields, expected) => {
+    expect(parseXtreamPaste(fields.join(' '))).toStrictEqual(expected);
+    expect(parseXtreamPaste(lines(...fields))).toStrictEqual(expected);
   });
 });
 
