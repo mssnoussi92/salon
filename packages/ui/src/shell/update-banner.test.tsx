@@ -20,18 +20,12 @@ import { useHeaderSlide } from './header/header.tsx';
 import type { HeaderModel } from './header/header-model.ts';
 import { defineScreen } from './screen.ts';
 import styles from './shell.module.css';
+import { settle } from './test-support.tsx';
 import type { AppContext, FeatureModule, ScreenModel, ScreenProps } from './types.ts';
 import { createUiMode } from './ui-mode.ts';
 
 const sync = (fn: () => void): void => void act(fn);
 const tick = (): Promise<void> => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
-const settle = async (): Promise<void> => {
-  await tick();
-  await vi.waitFor(() => {
-    if (document.querySelector('main[aria-busy="true"]') !== null) throw new Error('loading');
-  });
-  await tick();
-};
 
 const NEWER = '20261212-1430-def5678';
 

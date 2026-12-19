@@ -17,25 +17,20 @@ import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { FocusZone } from '../../shell/focus/index.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
 import { defineScreen } from '../../shell/screen.ts';
+import { settle, warmUp } from '../../shell/test-support.tsx';
 import type { FeatureModule, ScreenModel, ScreenModule, UiModeChoice } from '../../shell/types.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
 import { ABOUT_PATH } from '../settings/sections.ts';
 import { onboardingFeature, WELCOME_PATH } from './index.ts';
 import type { WelcomeProblem } from './types.ts';
 
+export { settle };
+
+// The welcome's chunk, before the tests (CHORE-FLAKE-9).
+warmUp(() => import('./welcome-screen.tsx'));
+
 /** Runs `fn` and flushes Preact's renders and effects. */
 export const sync = (fn: () => void): void => void act(fn);
-
-const tick = (): Promise<void> => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
-
-/** Lets the lazy chunks load (`aria-busy` on the shell's `<main>`) and Preact render. */
-export async function settle(): Promise<void> {
-  await tick();
-  await vi.waitFor(() => {
-    if (document.querySelector('main[aria-busy="true"]') !== null) throw new Error('loading');
-  });
-  await tick();
-}
 
 /** The stand-in form's heading and its first control's label. */
 export const FORM_HEADING = 'The account form';

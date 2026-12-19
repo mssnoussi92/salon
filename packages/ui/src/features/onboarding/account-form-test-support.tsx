@@ -26,6 +26,7 @@ import { createI18n } from '../../i18n/create-i18n.ts';
 import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
 import { defineScreen } from '../../shell/screen.ts';
+import { settle, warmUp } from '../../shell/test-support.tsx';
 import type {
   AccountSwitcher,
   FeatureModule,
@@ -46,22 +47,16 @@ import type {
   WelcomeProblem,
 } from './types.ts';
 
+export { settle };
+
+// The welcome's and the form's chunks, before the tests (CHORE-FLAKE-9).
+warmUp(
+  () => import('./welcome-screen.tsx'),
+  () => import('./account-form-screen.tsx'),
+);
+
 /** Runs `fn` and flushes Preact's renders and effects. */
 export const sync = (fn: () => void): void => void act(fn);
-
-const tick = (): Promise<void> => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
-
-/**
- * Lets promises settle (the fakes' answers) and Preact render, and waits for a screen whose lazy
- * chunk is still loading (`aria-busy` on the shell's `<main>`): a first import takes a while.
- */
-export async function settle(): Promise<void> {
-  await tick();
-  await vi.waitFor(() => {
-    if (document.querySelector('main[aria-busy="true"]') !== null) throw new Error('loading');
-  });
-  await tick();
-}
 
 const ACCOUNT: SignedInAccount = {
   id: accountIdFromBytes(new Array<number>(16).fill(3)),

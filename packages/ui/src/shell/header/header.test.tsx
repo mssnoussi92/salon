@@ -16,6 +16,7 @@ import { createShell, type Shell, type ShellOptions } from '../create-shell.ts';
 import { FocusZone } from '../focus/index.ts';
 import { engineFocusKeeper } from '../focus-keeper.ts';
 import { defineScreen } from '../screen.ts';
+import { settle, warmUp } from '../test-support.tsx';
 import type {
   AccountSwitcher,
   AppContext,
@@ -32,21 +33,11 @@ import styles from './header.module.css';
 import { SELECT_DELAY_MS, type HeaderModel } from './header-model.ts';
 
 const sync = (fn: () => void): void => void act(fn);
-const tick = (): Promise<void> => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
 
-/**
- * Lets promises settle and Preact render, and waits for a screen whose lazy chunk is still loading
- * (`aria-busy` on the shell's `<main>`), as the features' test supports do. Two ticks were not
- * enough: the coming-soon chunk's first import, started by an earlier test, could still be under
- * way under load (CHORE-FLAKE-8).
- */
-const settle = async (): Promise<void> => {
-  await tick();
-  await vi.waitFor(() => {
-    if (document.querySelector('main[aria-busy="true"]') !== null) throw new Error('loading');
-  });
-  await tick();
-};
+// The "coming soon" stand-in's chunk, before the tests: settle() waits for a screen still loading,
+// as the features' test supports do. Two ticks were not enough: the chunk's first import, started
+// by an earlier test, could still be under way under load (CHORE-FLAKE-8, -9).
+warmUp(() => import('./coming-soon.tsx'));
 
 /** Local 21:40:30, so the clock reads the same in any time zone. */
 const START = new Date(2026, 11, 8, 21, 40, 30).getTime();
