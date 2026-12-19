@@ -170,6 +170,29 @@ describe('Banner', () => {
     k.show(<Banner id="upd" kind="info" text="An update is ready." />);
     expect(k.host.querySelector('button')).toBeNull();
   });
+
+  it('marks its buttons and its ✕ for the phone layout (actions under the words, ✕ at the end)', () => {
+    k = kit();
+    k.show(
+      <Banner
+        id="exp"
+        kind="warning"
+        text="Expires in 5 h 12 min."
+        actions={[
+          { id: 'replace', label: 'Replace', onPress: () => undefined },
+          { id: 'switch', label: 'Switch', onPress: () => undefined },
+        ]}
+        onDismiss={() => undefined}
+      />,
+    );
+    const buttons = Array.from(k.item('exp').querySelectorAll('button'));
+    expect(buttons.map((b) => b.classList.contains(cls(styles, 'bannerButton')))).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    expect(buttons[2]?.classList.contains(cls(styles, 'bannerClose'))).toBe(true);
+  });
 });
 
 describe('Spinner, Skeleton and LoadingLine (05 §2.8 Loading, §4.15.1)', () => {

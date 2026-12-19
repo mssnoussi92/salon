@@ -24,7 +24,7 @@ import { FocusScope, FocusZone, useFocusEngine } from '../focus/index.ts';
 import { PHONE_WIDTH_QUERY, useMediaQuery, type HeaderLayout } from '../touch-layout.ts';
 import type { HeaderAccountView, TopSection } from '../types.ts';
 import { useStore } from '../use-store.ts';
-import { expiryChip } from './expiry.ts';
+import { accountExpiryChip, hasExpired } from './expiry.ts';
 import { HEADER_SCOPE, tabId, tabOf, type HeaderModel } from './header-model.ts';
 import styles from './header.module.css';
 import { sectionDef, TOP_SECTIONS } from './sections.ts';
@@ -53,16 +53,18 @@ function Clock({ model }: { readonly model: HeaderModel }) {
 }
 
 /**
- * The expiry chip (US-09 AC1, AC2; 05 §2.3): within 7 days, a shape and the time left; nothing
- * for more than 7 days, no expiry or an unknown one. Screen readers hear "Expires in 23 h 41 min".
+ * The expiry chip (US-09 AC1, AC2; 05 §2.3): within 7 days, a shape and the time left (the
+ * warning chip under 6 h, the danger chip under 1 h), and `(x) Expired` once it has; nothing for
+ * more than 7 days, no expiry or an unknown one. Screen readers hear "Expires in 23 h 41 min".
+ * Always the account in use's: a switch shows the new one's (OD-11).
  */
 function ExpiryChip({ account }: { readonly account: HeaderAccountView }) {
   const translator = useTranslator();
-  const chip = expiryChip(account.countdown, translator);
+  const chip = accountExpiryChip(account.status, account.countdown, translator);
   if (chip === null) return null;
   return (
     <p class={styles.expiry}>
-      {account.countdown.band !== 'expired' && (
+      {!hasExpired(account.status, account.countdown) && (
         <span class={visuallyHidden}>{`${translator.t('header.expiry.in')} `}</span>
       )}
       <StatusBadge {...chip} />

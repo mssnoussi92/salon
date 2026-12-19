@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { en } from '../../i18n/en.ts';
 import { fr } from '../../i18n/fr.ts';
 import { createTranslator } from '../../i18n/translator.ts';
-import { expiryChip, statusChip } from './expiry.ts';
+import { accountExpiryChip, expiryChip, hasExpired, statusChip, timeLeft } from './expiry.ts';
 
 const english = createTranslator('en', en);
 const french = createTranslator('fr', fr);
@@ -56,6 +56,36 @@ describe('the expiry chip (US-09 AC1, AC2)', () => {
     expect(expiryChip(cd('later', 20_000), english)).toBeNull();
     expect(expiryChip(cd('never'), english)).toBeNull();
     expect(expiryChip(cd('unknown'), english)).toBeNull();
+  });
+});
+
+describe('the header’s chip for the account in use (US-09 AC1; 05 §2.3, §4.4)', () => {
+  it('the countdown’s chip, and Expired once the provider says so, whatever its date', () => {
+    const ahead = status({ expiresAt: 5 * 60 * 60_000 });
+    expect(plainChip(accountExpiryChip(ahead, cd('warning', 312), english))).toEqual({
+      kind: 'warning',
+      icon: 'warning',
+      text: '5 h 12 min',
+    });
+    expect(accountExpiryChip(status({ state: 'expired' }), cd('warning', 312), english)).toEqual({
+      kind: 'danger',
+      icon: 'alert',
+      text: 'Expired',
+    });
+    expect(accountExpiryChip(status({ state: 'expired' }), cd('never'), french)?.text).toBe(
+      'Expiré',
+    );
+    expect(accountExpiryChip(status(), cd('later', 20_000), english)).toBeNull();
+    expect(accountExpiryChip(status({ state: 'disabled' }), cd('never'), english)).toBeNull();
+  });
+
+  it('the time left in the countdown’s two largest units, in both languages (05 §7.6)', () => {
+    expect(plain(timeLeft(cd('week', 3 * 1440 + 4 * 60), english.format))).toBe('3 d 4 h');
+    expect(plain(timeLeft(cd('week', 3 * 1440 + 4 * 60), french.format))).toBe('3 j 4 h');
+    expect(plain(timeLeft(cd('danger', 41), english.format))).toBe('41 min');
+    expect(hasExpired(status(), cd('expired', 0))).toBe(true);
+    expect(hasExpired(status({ state: 'expired' }), cd('week', 100))).toBe(true);
+    expect(hasExpired(status(), cd('danger', 1))).toBe(false);
   });
 });
 

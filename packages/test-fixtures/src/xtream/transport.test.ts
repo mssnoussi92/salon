@@ -411,7 +411,16 @@ describe('FixtureTransport scenarios', () => {
     expect(await response.text()).toBe(readXtreamFixture(path));
   });
 
-  it.each(['expired', 'expired-by-date', 'disabled', 'banned', 'unknown-status'] as const)(
+  it.each([
+    'expired',
+    'expired-by-date',
+    'disabled',
+    'banned',
+    'unknown-status',
+    'expires-in-days',
+    'expires-soon',
+    'expires-within-hour',
+  ] as const)(
     'answers the account check with account/%s.json, and nothing else',
     async (scenario) => {
       const { http } = setup();

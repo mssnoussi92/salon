@@ -19,7 +19,12 @@ export interface PanelAction {
   readonly icon?: IconName;
 }
 
-function ActionButton({ action, variant }: { action: PanelAction; variant: ButtonVariant }) {
+function ActionButton(props: {
+  action: PanelAction;
+  variant: ButtonVariant;
+  class?: string | undefined;
+}) {
+  const { action, variant } = props;
   return (
     <Button
       id={action.id}
@@ -27,7 +32,7 @@ function ActionButton({ action, variant }: { action: PanelAction; variant: Butto
       onPress={action.onPress}
       variant={action.variant ?? variant}
       {...(action.icon === undefined ? {} : { icon: action.icon })}
-      class={styles.action}
+      class={cx(styles.action, props.class)}
     />
   );
 }
@@ -184,6 +189,7 @@ export function Banner(props: BannerProps) {
             key={action.id}
             action={action}
             variant={i === 0 ? 'primary' : 'secondary'}
+            class={styles.bannerButton}
           />
         ))}
         {props.onDismiss !== undefined && (
@@ -194,7 +200,7 @@ export function Banner(props: BannerProps) {
             iconOnly
             variant="ghost"
             onPress={props.onDismiss}
-            class={styles.action}
+            class={cx(styles.action, styles.bannerClose)}
           />
         )}
       </div>

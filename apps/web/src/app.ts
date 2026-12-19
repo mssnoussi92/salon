@@ -44,12 +44,15 @@
 //      node's `onBack`, the top dialog, the screen below, then "Leave Salon?", whose Leave steps
 //      back past the trap; the UpdateService (CORE-13: `/version.json` on returning to Home,
 //      "Update available" there, Reload now on a screen whose chunk didn't load after a deploy);
-//      mounted on #app: at Home when a saved account opened, else at the welcome.
+//      mounted on #app: at Home when a saved account opened, else at the welcome;
+//  10. the CompanionClient (CORE-12): `/api/v1/capabilities` asked once, after the first paint,
+//      never waited for; v0.1's 404 means no companion, so every feature that needs it stays hidden.
 // PLT's `createWebPlatform()` (it takes over the SecretStore line and `exit`) replaces parts of it.
 import {
   adultCategoryRule,
   createCatalogueService,
   createCatalogueTiming,
+  createCompanionClient,
   createContentLanguageService,
   createDiagnosticsService,
   createFailureClassifier,
@@ -86,9 +89,15 @@ import {
   subtitleFilesFor,
   subtitleGapsFor,
 } from '@salon/core/capabilities';
-import { derived, type StorageFactory } from '@salon/core/ports';
+import {
+  derived,
+  type CompanionClient,
+  type HttpTransport,
+  type StorageFactory,
+} from '@salon/core/ports';
 import { connectDataWorker, type DataWorkerPort } from '@salon/core/worker';
 import {
+  createFetchTransport,
   createHlsjsEngineFactory,
   createHtml5EngineFactory,
   createIdbStorage,
@@ -116,6 +125,7 @@ import {
   createShell,
   diagnosticsPage,
   engineFocusKeeper,
+  expiryBanner,
   HOME_PATH,
   homeFeature,
   INITIAL_INPUT_MODE,
@@ -147,6 +157,7 @@ import {
   type CreateAccountServices,
   type StartedAccounts,
 } from './accounts.ts';
+import { afterFirstPaint, WEB_COMPANION_BASE_URL } from './companion.ts';
 import { createDataPrivacy } from './data-privacy.ts';
 import { homeReadyKeeper, watchImages } from './diagnostics.ts';
 import { webDevice } from './platform/device.ts';
@@ -201,6 +212,8 @@ export interface AppParts {
   readonly createFocusEngine?: CreateFocusEngine;
   /** CORE-13; a test gives the real one its own build, `/version.json` and clock. */
   readonly createUpdateService?: (deps: UpdateServiceDeps) => UpdateService;
+  /** CORE-12: what the companion client asks through. Default: the browser fetch transport. */
+  readonly companionHttp?: HttpTransport;
 }
 
 export interface App {
@@ -213,6 +226,8 @@ export interface App {
   readonly log: AppLogger;
   /** The perf log, the key log, the M8 counters and the last errors: US-52a shows `snapshot()`. */
   readonly diagnostics: DiagnosticsService;
+  /** CORE-12: `capabilities` is null without a companion (v0.1); `requires.server` reads it (v0.2). */
+  readonly companion: CompanionClient;
   /**
    * Tests (and a reload's stand-in): unmounts the shell, stops the playback, removes every
    * listener, and closes the library and the data client.
@@ -632,6 +647,8 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     // check card's Switch account.
     header: { account: session.header },
     switcher: accountSwitcher(accountsDeps),
+    // The account in use's expiry banner at the top of Home (US-09): Replace, Switch account, ✕.
+    banner: expiryBanner(accountsDeps),
     // An error about the account in use offers its replace form (US-08).
     replaceActive: derived([session.active], ([active]) =>
       active === null ? null : replaceAccountPath(active.id),
@@ -677,6 +694,16 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   shell.mount(element);
   if (workerFailed) reportFailure();
 
+  // 10. The companion (CORE-12): asked once the first screen has painted, never waited for.
+  const companion = createCompanionClient({
+    http:
+      parts.companionHttp ??
+      createFetchTransport({ clock, isOnline: () => browser.navigator.onLine }),
+    baseUrl: WEB_COMPANION_BASE_URL,
+    log,
+  });
+  const stopAsking = afterFirstPaint(frame, clock, () => void companion.start());
+
   return {
     shell,
     engine,
@@ -685,7 +712,10 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     ui,
     log,
     diagnostics,
+    companion,
     async stop() {
+      stopAsking();
+      companion.dispose();
       shell.unmount();
       stopHome();
       updates.dispose();

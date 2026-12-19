@@ -56,6 +56,14 @@ export const accountsFr = {
 
   'accounts.switcher.manage': 'Gérer les comptes…',
 
+  'accounts.banner.expiring': (left: string) => `Ce compte expire dans ${left}.`,
+  'accounts.banner.expiring.short': (left: string) => `Expire dans ${left}.`,
+  'accounts.banner.expired': (when: string) => `Ce compte a expiré le ${when}.`,
+  'accounts.banner.expired.unknown': 'Le fournisseur indique que ce compte a expiré.',
+  'accounts.banner.replace': 'Remplacer',
+  'accounts.banner.switch': 'Changer de compte',
+  'accounts.banner.switch.short': 'Changer',
+
   'accounts.error.ok': 'OK',
 
   'accounts.toast.using': (name: string) => `Compte utilisé : « ${name} ».`,

@@ -178,6 +178,7 @@ describe('scenarios', () => {
       'disabled',
       'banned',
       'unknown-status',
+      'expires-soon',
     ] as const) {
       mock.use(scenario, { times: 1 });
       expect((await api({ action: 'get_live_categories' })).text).toBe(

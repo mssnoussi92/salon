@@ -97,15 +97,20 @@
   transform: translateY(-11rem);
 }
 
-/* ---- "Update available" at the top of Home (CORE-13; 05 §4.5 item 1, §4.14.1 "Banner"): the
-   kit's Banner, full width inside the page margins, between the header and the screen. It is in
-   the page's flow and takes over the header's room above the screen, so on touch and the desktop
-   it scrolls away with Home, and the screen follows it with its own top margin. ---- */
+/* ---- The banners at the top of Home (05 §4.5 item 1, §4.14.1 "Banner"): the account's (US-09)
+   and "Update available" (CORE-13), the kit's Banner, full width inside the page margins, between
+   the header and the screen. They are in the page's flow and take over the header's room above
+   the screen, so on touch and the desktop they scroll away with Home, and the screen follows them
+   with its own top margin. Two banners stand a step apart. ---- */
 .bannerHost {
   padding-block-start: var(--header-block-size, 0);
   padding-block-end: var(--space-5);
   padding-inline-start: calc(var(--nav-inline-start-size, 0rem) + var(--page-margin-inline));
   padding-inline-end: calc(var(--safe-area-end) + var(--page-margin-inline));
+}
+
+.bannerHost > * + * {
+  margin-block-start: var(--space-3);
 }
 
 :root[data-ui='touch'] .withBanner > .screen {
@@ -119,6 +124,12 @@
 :root[data-ui='tv'] .withBanner {
   --banner-line-size: calc(var(--control-height) + 2 * var(--space-3) + 2 * var(--edge-width));
   --banner-block-size: calc(var(--banner-line-size, 0rem) + var(--page-margin-block));
+}
+
+:root[data-ui='tv'] .twoBanners {
+  --banner-line-size: calc(
+    2 * (var(--control-height) + 2 * var(--space-3) + 2 * var(--edge-width)) + var(--space-3)
+  );
 }
 
 :root[data-ui='tv'] .bannerHost {
