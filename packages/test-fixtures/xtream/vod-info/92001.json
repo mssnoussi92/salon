@@ -1,0 +1,58 @@
+{
+  "info": {
+    "tmdb_id": "",
+    "name": "Example Film One",
+    "o_name": "Example Film One",
+    "cover_big": "http://images.example/poster/92001-big.jpg",
+    "movie_image": "http://images.example/poster/92001.jpg",
+    "releasedate": "2021-06-01",
+    "release_date": "2021-06-01",
+    "episode_run_time": "102",
+    "youtube_trailer": "",
+    "director": "Example Director",
+    "actors": "Example Person, Other Example Person",
+    "cast": "Example Person, Other Example Person",
+    "description": "An example plot.",
+    "plot": "An example plot.",
+    "age": "",
+    "mpaa_rating": "",
+    "country": "Example Country",
+    "genre": "Drama, Comedy",
+    "backdrop_path": ["http://images.example/backdrop/92001.jpg"],
+    "duration_secs": 6120,
+    "duration": "01:42:00",
+    "video": {
+      "index": 0,
+      "codec_name": "h264",
+      "profile": "High",
+      "codec_type": "video",
+      "width": 1920,
+      "height": 1080,
+      "pix_fmt": "yuv420p"
+    },
+    "audio": {
+      "index": 1,
+      "codec_name": "aac",
+      "profile": "LC",
+      "codec_type": "audio",
+      "sample_rate": "48000",
+      "channels": 2,
+      "channel_layout": "stereo"
+    },
+    "bitrate": 4200,
+    "rating": "7.2",
+    "subtitles": []
+  },
+  "movie_data": {
+    "stream_id": 92001,
+    "name": "Example Film One (2021)",
+    "title": "Example Film One",
+    "year": "2021",
+    "added": "1764547200",
+    "category_id": "9201",
+    "category_ids": [9201],
+    "container_extension": "mkv",
+    "custom_sid": "",
+    "direct_source": ""
+  }
+}

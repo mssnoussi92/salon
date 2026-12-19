@@ -1,0 +1,42 @@
+// Settings (UI-08; 05 §4.12, screens S17 and S19): one FeatureModule with Settings at `/settings`, a
+// top-level section (the header's Settings tab, UI-07; Home's tile, US-16), About at `/about` (03
+// §3.6; Welcome links it with US-54), and the routes of the pages other items build behind its
+// rows, each registered only when the root hands that page in (`SettingsDeps.pages`). The screens
+// are lazy chunks (04 B7): this entry stays in the first download, so it holds the route table.
+import type { FeatureModule, RouteDef } from '../../shell/types.ts';
+import { ABOUT_PATH, PAGE_PATHS, SETTINGS_PATH } from './sections.ts';
+import type { SettingsDeps, SettingsPages, SettingsShared } from './types.ts';
+import { fetchVersionJson } from './version.ts';
+
+export type { SettingsDeps, SettingsPages } from './types.ts';
+export { ABOUT_PATH, SETTINGS_PATH };
+
+export function settingsFeature(deps: SettingsDeps): FeatureModule {
+  const shared: SettingsShared = {
+    ...deps,
+    version: deps.version ?? fetchVersionJson,
+    known: null,
+  };
+  const pages: SettingsPages = deps.pages ?? {};
+  const contributed: RouteDef[] = [];
+  for (const id of ['tracks', 'languages', 'diagnostics'] as const) {
+    const load = pages[id];
+    if (load !== undefined) contributed.push({ pattern: PAGE_PATHS[id], load });
+  }
+  return {
+    id: 'settings',
+    routes: [
+      {
+        pattern: SETTINGS_PATH,
+        topLevel: true,
+        section: 'settings',
+        load: () => import('./settings-screen.tsx').then((m) => m.settingsScreen(shared)),
+      },
+      {
+        pattern: ABOUT_PATH,
+        load: () => import('./settings-screen.tsx').then((m) => m.aboutScreen(shared)),
+      },
+      ...contributed,
+    ],
+  };
+}

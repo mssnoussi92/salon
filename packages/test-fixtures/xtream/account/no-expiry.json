@@ -1,0 +1,14 @@
+{
+  "user_info": {
+    "username": "USER",
+    "password": "PASS",
+    "auth": "1",
+    "status": "Active",
+    "exp_date": null,
+    "is_trial": "",
+    "active_cons": null,
+    "max_connections": "",
+    "allowed_output_formats": []
+  },
+  "server_info": []
+}

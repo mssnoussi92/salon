@@ -1,0 +1,19 @@
+[
+  { "category_id": "9101", "category_name": "FR | Example News", "parent_id": 0 },
+  { "category_id": "9102", "category_name": "Example Tunisia تونس", "parent_id": 0 },
+  { "category_id": 9103, "category_name": "AR | قنوات مثال", "parent_id": "0" },
+  {
+    "category_id": "9104",
+    "category_name": "Example Sports",
+    "parent_id": null,
+    "category_icon": "",
+    "sort_order": "4"
+  },
+  { "category_name": "Example Category Without Id", "parent_id": 0 },
+  { "category_id": "9105", "category_name": "Example Adult", "parent_id": 0 },
+  "Example entry that is not an object",
+  { "category_id": "9106", "category_name": "Example Sub Group", "parent_id": "9101" },
+  { "category_id": "3", "category_name": "Example Big Channels", "parent_id": 0 },
+  { "category_id": "", "category_name": "Example Category With An Empty Id", "parent_id": 0 },
+  { "category_id": "9107", "category_name": "Example Empty Category", "parent_id": 0 }
+]

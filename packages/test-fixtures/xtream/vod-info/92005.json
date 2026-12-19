@@ -1,0 +1,47 @@
+{
+  "info": {
+    "tmdb_id": "",
+    "name": "Example Film Five",
+    "o_name": "Example Film Five",
+    "cover_big": "https://image.tmdb.org/t/p/w600_and_h900_bestv2/example-poster.jpg",
+    "movie_image": "https://image.tmdb.org/t/p/w600_and_h900_bestv2/example-poster.jpg",
+    "releasedate": "2020-05-01",
+    "release_date": "2020-05-01",
+    "director": "Example Director",
+    "cast": "Example Person, Other Example Person",
+    "plot": "An example plot.",
+    "genre": "Drama",
+    "backdrop_path": ["http://images.example/backdrop/92005.jpg"],
+    "duration_secs": 5700,
+    "duration": "01:35:00",
+    "video": {
+      "index": 0,
+      "codec_name": "png",
+      "codec_type": "video",
+      "width": 600,
+      "height": 900
+    },
+    "audio": {
+      "index": 2,
+      "codec_name": "eac3",
+      "codec_type": "audio",
+      "sample_rate": "48000",
+      "channels": 6,
+      "channel_layout": "5.1(side)"
+    },
+    "bitrate": 5100,
+    "rating": "8"
+  },
+  "movie_data": {
+    "stream_id": 92005,
+    "name": "Example Film Five",
+    "title": "Example Film Five",
+    "year": "2020",
+    "added": "1764547200",
+    "category_id": "9201",
+    "category_ids": [9201],
+    "container_extension": "mkv",
+    "custom_sid": "",
+    "direct_source": "http://edge.provider.example:8080/direct/92005.mkv"
+  }
+}

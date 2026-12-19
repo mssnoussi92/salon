@@ -1,0 +1,36 @@
+// Tailnet policy draft for Salon (docs/06-infrastructure.md §4.4). The OWNER merges it in the
+// Tailscale admin console (Access controls) BEFORE runbook step 12a. Merge, don't paste over:
+// keep whatever the owner already relies on between their own devices.
+// The editor validates on save and runs the tests below.
+// UNVERIFIED: autogroup:self as a grant destination; if the editor rejects it, keep the
+// owner's existing device-to-device rule unchanged.
+{
+  // Only tailnet admins (the owner) may put this tag on a machine.
+  "tagOwners": {
+    "tag:salon": ["autogroup:admin"]
+  },
+
+  "grants": [
+    // KEEP the owner's existing rule between their own devices. Example:
+    { "src": ["autogroup:member"], "dst": ["autogroup:self"], "ip": ["*"] },
+
+    // Household devices -> Salon: production (80) and staging (8080). 443 only so nftables in the CT
+    // can answer HTTPS-first attempts with an instant TCP reset (nothing listens on 443).
+    // Without it the tailnet filter drops the SYN and Safari/Chrome wait for a timeout.
+    { "src": ["autogroup:member"], "dst": ["tag:salon"], "ip": ["tcp:80", "tcp:8080", "tcp:443"] },
+
+    // The owner -> deploy over SSH.
+    { "src": ["autogroup:admin"], "dst": ["tag:salon"], "ip": ["tcp:22"] }
+
+    // Deliberately absent: any grant with tag:salon as the SOURCE.
+    // A compromised server can't reach the laptop or the iPhone over the tailnet.
+  ],
+
+  "tests": [
+    {
+      "src": "owner@example.com",
+      "accept": ["tag:salon:80", "tag:salon:8080", "tag:salon:443", "tag:salon:22"],
+      "deny":   ["tag:salon:8787", "tag:salon:8788"]
+    }
+  ]
+}

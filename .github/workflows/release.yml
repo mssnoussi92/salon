@@ -1,0 +1,85 @@
+# Release build, skeleton (FND-09; docs/04 §7.5, docs/06 §5.1–§5.2). Run by hand from main or a
+# vX.Y.Z tag: the gates, a production-mode build, and dist/web uploaded as the artifact
+# `web-<buildId>`, so the tested bytes are the deployed bytes.
+# Nothing is deployed from CI: the laptop downloads the artifact (`gh run download`) and deploys it
+# with scripts/deploy.sh (INF-2). git-cliff, the tag and refusing a dirty tree arrive with REL-05;
+# the release-only gates (Chromium 79, E2E, devices) with QA-03, QA-05 and the release checklist.
+name: Release build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Gates and production build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Only main or a vX.Y.Z tag
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          case "${REF}" in
+            refs/heads/main | refs/tags/v[0-9]*) echo "release build from ${REF}" ;;
+            *) echo "::error::release builds come from main or a vX.Y.Z tag, not ${REF}"; exit 1 ;;
+          esac
+
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the workspace
+        uses: ./.github/actions/setup
+
+      - name: Install Playwright Chromium (browser-mode tests only)
+        if: hashFiles('packages/platform-web/src/**/*.test.ts') != ''
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: pnpm verify
+        run: pnpm verify
+
+      - name: pnpm knip
+        run: pnpm knip
+
+      - name: pnpm audit (shipped dependencies, high and critical)
+        run: pnpm audit --prod --audit-level high
+
+      - name: pnpm build (production mode)
+        run: pnpm build
+
+      - name: pnpm build:check
+        run: pnpm build:check
+
+      - name: Read the buildId
+        id: version
+        run: |
+          build_id="$(jq -r '.buildId' dist/web/version.json)"
+          mode="$(jq -r '.mode' dist/web/version.json)"
+          if [ "${mode}" != "production" ]; then
+            echo "::error::version.json mode is ${mode}, expected production"
+            exit 1
+          fi
+          echo "build_id=${build_id}" >> "${GITHUB_OUTPUT}"
+          {
+            echo "### Release build ${build_id}"
+            echo
+            echo "On the laptop: \`gh run download ${GITHUB_RUN_ID} -n web-${build_id} -D out/web/${build_id}\`"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Upload dist/web
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-${{ steps.version.outputs.build_id }}
+          path: dist/web
+          # .vite/manifest.json is part of the release folder (check-budgets reads it).
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 90

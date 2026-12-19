@@ -1,0 +1,262 @@
+// Type-level tests of the ports (CORE-01). `pnpm typecheck` proves them; Vitest runs the few
+// runtime assertions. Placeholder names only (ADR-0001).
+import { describe, expect, expectTypeOf, it } from 'vitest';
+import type { AccountId, ItemSummary } from '../domain/index.ts';
+import {
+  BACK_DELIVERIES,
+  DATA_RUNTIMES,
+  MB,
+  RELEASE_REASONS,
+  START_BACK_DELIVERY,
+  START_DATA_RUNTIME,
+  START_MAX_CATEGORY_BYTES,
+  type BackDeliveries,
+  type BackDelivery,
+  type CapabilityProfile,
+  type Clock,
+  type DataRuntime,
+  type Db,
+  type DbKey,
+  type DbTx,
+  type EngineEvents,
+  type ExternalKind,
+  type ExternalMedia,
+  type ExternalOutcome,
+  type ExternalPlayerPort,
+  type HttpRequest,
+  type HttpResponse,
+  type HttpTransport,
+  type KeyMapProfile,
+  type LogFields,
+  type Logger,
+  type PlaybackController,
+  type PlaybackRoute,
+  type PlaybackSource,
+  type PlaybackState,
+  type PlaybackTracks,
+  type PlayContext,
+  type PlayerEngine,
+  type ReadableStore,
+  type RequestPriority,
+  type RequestScheduler,
+  type SalonHost,
+  type SecretStore,
+  type SourceCallOpts,
+  type SourceProvider,
+  type StreamLease,
+  type Unsubscribe,
+  type UpgradeFn,
+  type ZapEntry,
+} from './index.ts';
+
+describe('values frozen by OD-08 (decisions-log; 07 DL-5)', () => {
+  it('profiles carry limits.maxCategoryBytes and dataRuntime; key maps carry backDelivery', () => {
+    expectTypeOf<CapabilityProfile['limits']['maxCategoryBytes']>().toEqualTypeOf<number>();
+    expectTypeOf<CapabilityProfile['dataRuntime']>().toEqualTypeOf<DataRuntime>();
+    expectTypeOf<DataRuntime>().toEqualTypeOf<'worker' | 'main'>();
+    expectTypeOf<KeyMapProfile['backDelivery']>().toEqualTypeOf<BackDeliveries>();
+    expectTypeOf<BackDelivery>().toEqualTypeOf<'popstate' | 'keydown' | 'native-event'>();
+    expect(DATA_RUNTIMES).toEqual(['worker', 'main']);
+    expect(BACK_DELIVERIES).toEqual(['popstate', 'keydown', 'native-event']);
+  });
+
+  it('starting values follow OD-08 (ADR-0004 §7, ADR-0006 §4, ADR-0008 §5; UNVERIFIED on a TV)', () => {
+    expect(START_MAX_CATEGORY_BYTES).toEqual({
+      tv: 4_000_000,
+      iphone: 12_000_000,
+      desktop: 32_000_000,
+    });
+    expect(START_DATA_RUNTIME).toBe('worker');
+    expect(START_BACK_DELIVERY).toEqual(['popstate', 'keydown']);
+  });
+
+  it('a profile takes Back from one or more ways, never none (05 §6.1: a key, a history step or both)', () => {
+    const lg: KeyMapProfile = {
+      id: 'lg-webos-browser',
+      match: { family: 'lg-webos-browser', minEngine: 79 },
+      keys: { 'kc:461': 'back', Enter: 'ok' },
+      backDelivery: ['popstate', 'keydown'],
+    };
+    const launcher: KeyMapProfile = {
+      id: 'android-launcher',
+      match: { family: 'android-launcher' },
+      keys: {},
+      backDelivery: ['native-event', 'popstate'],
+    };
+    const desktop = { family: 'desktop-chromium' } as const;
+    // @ts-expect-error: a profile that takes Back from nowhere
+    const none: KeyMapProfile = { id: 'desktop', match: desktop, keys: {}, backDelivery: [] };
+    const bareWay = { id: 'desktop', match: desktop, keys: {}, backDelivery: 'popstate' } as const;
+    // @ts-expect-error: one way is a list, not a bare value
+    const bare: KeyMapProfile = bareWay;
+    expect([lg, launcher, none, bare].map((p) => p.id)).toHaveLength(4);
+    expect(lg.backDelivery).toContain('keydown');
+  });
+
+  it('the 03 §3.7 excerpt is a valid profile (illustrative values)', () => {
+    const profile: CapabilityProfile = {
+      id: 'ios-standalone',
+      match: { family: 'ios-standalone' },
+      limits: { maxCategoryBytes: 12 * MB },
+      dataRuntime: 'worker',
+      rules: [
+        {
+          when: { mode: 'live' },
+          routes: [{ via: 'direct', engine: 'html5', confidence: 'verified' }],
+        },
+        {
+          when: { container: ['mkv', 'avi'] },
+          badge: 'plays-in-external',
+          routes: [
+            { via: 'relay', confidence: 'expected' },
+            { via: 'external', external: 'vlc-ios', confidence: 'expected' },
+            { via: 'direct', engine: 'html5', confidence: 'unknown' },
+          ],
+        },
+        { when: { audio: ['dts'], maxEngine: 87 }, routes: [], badge: 'format-unsupported' },
+      ],
+    };
+    expect(profile.rules).toHaveLength(3);
+  });
+
+  it('a direct route names its engine, an external route its kind', () => {
+    const noEngine = { via: 'direct', confidence: 'expected' } as const;
+    // @ts-expect-error: a direct route without an engine
+    const direct: PlaybackRoute = noEngine;
+    const noKind = { via: 'external', confidence: 'verified' } as const;
+    // @ts-expect-error: an external route without its kind
+    const external: PlaybackRoute = noKind;
+    expect([direct.via, external.via]).toEqual(['direct', 'external']);
+  });
+});
+
+describe('the logger and the stream URL (03 §6.6; AGENTS.md rule 12)', () => {
+  it('log fields are flat scalars, so a whole object cannot be logged', () => {
+    expectTypeOf<{ code: 'UNKNOWN'; op: 'play'; ms: number }>().toExtend<LogFields>();
+    expectTypeOf<{ nested: { url: string } }>().not.toExtend<LogFields>();
+    expectTypeOf<{ source: PlaybackSource }>().not.toExtend<LogFields>();
+    expectTypeOf<Parameters<Logger['info']>[1]>().toEqualTypeOf<LogFields | undefined>();
+  });
+
+  it('a PlaybackSource keeps the url field the lint rule watches', () => {
+    expectTypeOf<PlaybackSource['url']>().toEqualTypeOf<string>();
+  });
+});
+
+describe('sources (03 §3.4.2; ADR-0004)', () => {
+  it('lists one category at a time, in pages; the full list is optional and server-only', () => {
+    expectTypeOf<ReturnType<SourceProvider['listItems']>>().toEqualTypeOf<
+      AsyncIterable<ItemSummary[]>
+    >();
+    expectTypeOf<SourceProvider>().toHaveProperty('listItems');
+    expectTypeOf<undefined>().toExtend<SourceProvider['listAllItems']>();
+    expectTypeOf<ReturnType<SourceProvider['resolvePlayback']>>().toEqualTypeOf<
+      Promise<PlaybackSource>
+    >();
+  });
+
+  it('every request names its endpoint and operation; the scheduler is a transport', () => {
+    const request: HttpRequest = {
+      url: 'http://provider.example:8080/player_api.php',
+      timeoutMs: 30_000,
+      maxBytes: START_MAX_CATEGORY_BYTES.tv,
+      priority: 'user',
+      endpoint: 'get_vod_streams',
+      op: 'load-category',
+    };
+    expect(request.op).toBe('load-category');
+    expectTypeOf<RequestScheduler>().toExtend<HttpTransport>();
+  });
+
+  it('every network call carries its lane and abort signal down to the request', () => {
+    expectTypeOf<SourceCallOpts['priority']>().toEqualTypeOf<RequestPriority | undefined>();
+    expectTypeOf<Parameters<SourceProvider['checkAccount']>[0]>().toEqualTypeOf<
+      SourceCallOpts | undefined
+    >();
+    expectTypeOf<Parameters<SourceProvider['listItems']>[2]>().toEqualTypeOf<
+      SourceCallOpts | undefined
+    >();
+    expectTypeOf<Parameters<NonNullable<SourceProvider['getNowNext']>>[1]>().toEqualTypeOf<
+      SourceCallOpts | undefined
+    >();
+  });
+
+  it('a response can carry Retry-After for the scheduler', () => {
+    expectTypeOf<HttpResponse['retryAfterMs']>().toEqualTypeOf<number | undefined>();
+  });
+});
+
+describe('platform services (03 §3.4.7)', () => {
+  it('timers go through the Clock (04 §7.3)', () => {
+    expectTypeOf<ReturnType<Clock['after']>>().toEqualTypeOf<Unsubscribe>();
+  });
+
+  it('storage keys need no DOM type, and an upgrade transaction is a DbTx', () => {
+    expectTypeOf<['salon', 1, ['x', '']]>().toExtend<DbKey>();
+    expectTypeOf<Date>().not.toExtend<DbKey>();
+    expectTypeOf<Db>().toExtend<DbTx>();
+    expectTypeOf<Parameters<UpgradeFn>[0]>().toExtend<DbTx>();
+  });
+
+  it('the SecretStore is keyed by AccountId', () => {
+    expectTypeOf<Parameters<SecretStore['get']>[0]>().toEqualTypeOf<AccountId>();
+  });
+});
+
+describe('playback (03 §3.4.5; ADR-0005 §1)', () => {
+  it('stop and the lease resolve only after release', () => {
+    expectTypeOf<ReturnType<PlaybackController['stop']>>().toEqualTypeOf<Promise<void>>();
+    expectTypeOf<Parameters<StreamLease['acquire']>[1]>().toEqualTypeOf<() => Promise<void>>();
+    expectTypeOf<Parameters<StreamLease['acquire']>[2]>().toEqualTypeOf<AbortSignal>();
+  });
+
+  it('a zap list carries what the banner and the next PlayContext need (US-20 AC3)', () => {
+    type ZapList = NonNullable<PlayContext['zapList']>;
+    expectTypeOf<ZapList['entries']>().toEqualTypeOf<readonly ZapEntry[]>();
+    expectTypeOf<ZapEntry['item']>().toEqualTypeOf<ItemSummary>();
+    expectTypeOf<ZapList>().not.toHaveProperty('keys');
+  });
+
+  it('the engine reports a pause and moving frames, whoever caused them', () => {
+    expectTypeOf<EngineEvents['pause']>().toEqualTypeOf<undefined>();
+    expectTypeOf<EngineEvents['playing']>().toEqualTypeOf<undefined>();
+    expectTypeOf<ReturnType<PlayerEngine['paused']>>().toEqualTypeOf<boolean>();
+    expectTypeOf<Parameters<PlayerEngine['load']>[1]['muted']>().toEqualTypeOf<
+      boolean | undefined
+    >();
+  });
+
+  it('the UI reads tracks and "Still watching?"; a failure offers the external kinds left', () => {
+    expectTypeOf<PlaybackController['tracks']>().toEqualTypeOf<ReadableStore<PlaybackTracks>>();
+    expectTypeOf<PlaybackTracks['textId']>().toEqualTypeOf<string | null>();
+    expectTypeOf<PlaybackController['stillWatching']>().toEqualTypeOf<
+      ReadableStore<{ readonly deadline: number } | null>
+    >();
+    expectTypeOf<Extract<PlaybackState, { s: 'failed' }>['external']>().toEqualTypeOf<
+      readonly ExternalKind[]
+    >();
+  });
+
+  it('an external open returns its outcome; copy-link comes back as a PlaybackSource (US-45)', () => {
+    expectTypeOf<ReturnType<PlaybackController['openExternally']>>().toEqualTypeOf<
+      Promise<ExternalOutcome>
+    >();
+    expectTypeOf<Parameters<PlaybackController['openExternally']>[1]>().toEqualTypeOf<
+      PlayContext | undefined
+    >();
+    expectTypeOf<
+      Extract<ExternalOutcome, { result: 'show-link' }>['source']
+    >().toEqualTypeOf<PlaybackSource>();
+    expectTypeOf<Parameters<ExternalPlayerPort['options']>[0]>().toEqualTypeOf<ExternalMedia>();
+    expectTypeOf<ExternalMedia>().not.toHaveProperty('url');
+    expect(RELEASE_REASONS).toContain('external');
+  });
+});
+
+describe('the SalonHost bridge (DIST-07)', () => {
+  it('passes only strings, numbers and booleans, as addJavascriptInterface allows', () => {
+    type Primitive = string | number | boolean | void;
+    expectTypeOf<ReturnType<SalonHost[keyof SalonHost]>>().toExtend<Primitive>();
+    expectTypeOf<Parameters<SalonHost['openExternal']>>().toEqualTypeOf<[string, string, string]>();
+  });
+});

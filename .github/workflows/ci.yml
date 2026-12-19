@@ -1,0 +1,58 @@
+# Per-PR gates (FND-09; docs/04 §7.6, docs/07 §9.2). The same commands as on the laptop:
+# `pnpm verify` (G1–G6, SEC-08 on the fixtures and, since OD-12, the privacy check of every tracked
+# file, `pnpm sec08:repo`: the repository is public), `pnpm build` (G8), `pnpm build:check`
+# (layout, G10 es-check, G11 SEC-08 on dist/web, G9 budgets, .gz only).
+# The PR-title check (G18) is in pr-title.yml, so that renaming a PR re-runs only that check.
+# CI holds no secret and deploys nothing: deploys run from the laptop (INF-2, docs/06 §5.2).
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  # A new push to a PR cancels its older run; every push to main runs to the end.
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  gates:
+    name: Gates (verify, build, build:check)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the workspace
+        uses: ./.github/actions/setup
+
+      # Only the platform-web Vitest project runs in a real browser. Install Playwright's Chromium
+      # (and its system libraries) only once that project has a test file.
+      - name: Install Playwright Chromium (browser-mode tests only)
+        if: hashFiles('packages/platform-web/src/**/*.test.ts') != ''
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: pnpm verify (format, lint, types, depcruise, SEC-08 fixtures and repo, tests + coverage)
+        # ESLint's typed lint of the whole workspace outgrew the runner's default heap (about 2 GB
+        # here; the laptop's default is about 4 GB): it ran out of memory on round 9's PRs. The
+        # same limit as the laptop; a limit, not an allocation.
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: pnpm verify
+
+      - name: pnpm build (production mode)
+        run: pnpm build
+
+      - name: pnpm build:check (layout, es-check, SEC-08, budgets, .gz)
+        run: pnpm build:check
+
+      # PLACEHOLDER (QA-03): E2E `tv-chromium`, the @p1 and @tv specs (G14, scoped), against a
+      # test-mode build and the mock provider. Added by QA-03 with `pnpm e2e`.

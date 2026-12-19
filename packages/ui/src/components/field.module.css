@@ -1,0 +1,118 @@
+/* TextField and PasswordField (UI-02b; UX §2.2, §2.8, §4.2, §8.1). Fields sit on surface-1 with a
+   line-strong edge (3:1, never on surface-3). The ring is on the box (focus-ring.css) and stays
+   while the <input> is edited; editing shows the caret and an accent edge. */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.label {
+  margin-block-end: var(--space-2);
+  color: var(--color-text-primary);
+}
+
+.line {
+  display: flex;
+  align-items: center;
+}
+
+.box {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-inline-size: 0;
+  min-block-size: var(--control-height);
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-4);
+  border: var(--edge-width) solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-surface-1);
+  cursor: text;
+}
+
+/* Editing: the DOM focus is in the <input> (UX §4.2). */
+.box:focus-within {
+  border-color: var(--color-accent);
+}
+
+.input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  padding-block-start: var(--space-2);
+  padding-block-end: var(--space-2);
+  padding-inline-start: 0;
+  padding-inline-end: 0;
+  border: 0;
+  background-color: transparent;
+  color: var(--color-text-primary);
+  outline: none;
+}
+
+.input::placeholder {
+  color: var(--color-text-tertiary);
+}
+
+.disabled {
+  border-color: var(--color-line-subtle);
+  cursor: default;
+}
+
+.disabled .input {
+  color: var(--color-text-disabled);
+}
+
+/* An error: the danger edge, and the danger shape with the words under the field (UX §2.8). */
+.invalid .box {
+  border-color: var(--color-danger);
+}
+
+.error,
+.hint {
+  margin-block-start: var(--space-2);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+.error {
+  display: flex;
+  align-items: center;
+  color: var(--color-text-primary);
+}
+
+.error > svg {
+  color: var(--color-danger);
+}
+
+.messageText {
+  margin-inline-start: var(--space-2);
+}
+
+.hint {
+  color: var(--color-text-secondary);
+}
+
+.trailingButton {
+  margin-inline-start: var(--space-3);
+}
+
+/* "Press OK to type": TV only, while the box itself has the DOM focus (focused, not editing). Its
+   place is kept on every TV field (US-02), so a box doesn't narrow as it takes the focus and the
+   boxes of a form stay the same width. */
+.okHint {
+  display: none;
+  margin-inline-start: var(--space-5);
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  white-space: nowrap;
+}
+
+:root[data-ui='tv'] .okHint {
+  display: inline;
+  visibility: hidden;
+}
+
+:root[data-ui='tv'] .box:focus ~ .okHint {
+  visibility: visible;
+}

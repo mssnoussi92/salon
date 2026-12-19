@@ -1,0 +1,6 @@
+# Household values (copy of local.env.example, filled in on the laptop)
+local.env
+# Rendered configuration and the bundle sent with every step (infra/render.sh)
+out/
+# Step transcripts, raw and reviewed, stay on the laptop: never committed (OD-12)
+transcripts/

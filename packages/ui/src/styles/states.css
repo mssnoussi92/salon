@@ -1,0 +1,47 @@
+/* Hover and pressed looks (UI-02b; UX §2.8), shared by the component kit. Their names are
+   INTERACTION_CLASSES in classes.ts:
+   - stateControl: buttons, rows, tabs, switches. Desktop hover and press: surface-3 fill. Touch
+     press: surface-3 fill and scale 0.98. TV press: scale 0.96 (the focused white fill stays).
+   - stateTile: posters and tiles. Desktop hover: scale 1.04. Press: scale 0.96 (TV), 0.98 (touch).
+   A press is `:active` for the pointer and touch, and `[data-pressed]` for OK on the keys: the
+   engine clicks the element itself, so a key has no :active (createPressFeedback, components/).
+   A disabled control (`aria-disabled`, still focusable on TV) shows neither. The desktop is the
+   root without data-ui (a page the UI mode doesn't run on) or with data-ui="desktop". Only
+   transform animates.
+   Every :not() takes one simple selector, which Chromium 79 has: the list form (Chromium 88) is not
+   used, so doiuse's css-not-sel-list warning and stylelint's complex notation don't apply. */
+/* stylelint-disable plugin/no-unsupported-browser-features -- one-argument :not() only, see above */
+
+.stateControl,
+.stateTile {
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+
+/* Hover: a precise pointer on the desktop only. The LG pointer's hover is the focus (UX §5.6). */
+@media (hover: hover) {
+  /* stylelint-disable-next-line selector-not-notation -- the list form needs Chromium 88 */
+  :root:not([data-ui='tv']):not([data-ui='touch']) .stateControl:not([aria-disabled='true']):hover {
+    background-color: var(--color-bg-surface-3);
+  }
+
+  /* stylelint-disable-next-line selector-not-notation -- the list form needs Chromium 88 */
+  :root:not([data-ui='tv']):not([data-ui='touch']) .stateTile:hover {
+    transform: scale(var(--hover-scale));
+  }
+}
+
+:root:not([data-ui='tv']) .stateControl:not([aria-disabled='true']):active,
+:root:not([data-ui='tv']) .stateControl:not([aria-disabled='true'])[data-pressed] {
+  background-color: var(--color-bg-surface-3);
+}
+
+/* On a focused poster the press wins over focus-ring.css's scale 1.08 while OK is down: the same
+   specificity, and index.css imports this sheet after that one. */
+:root[data-ui='tv'] .stateControl:not([aria-disabled='true']):active,
+:root[data-ui='tv'] .stateControl:not([aria-disabled='true'])[data-pressed],
+:root[data-ui='touch'] .stateControl:not([aria-disabled='true']):active,
+:root[data-ui='tv'] .stateTile:active,
+:root[data-ui='tv'] .stateTile[data-pressed],
+:root[data-ui='touch'] .stateTile:active {
+  transform: scale(var(--pressed-scale));
+}

@@ -1,0 +1,116 @@
+// Language chips on the series page (US-29a; PRD US-29 AC2; 05 §4.9, §4.18) and "Subtitles may not
+// show on this device" (US-44 AC9) in the real shell, focus engine, page and kit: every chip at the
+// end of the meta line ("4 seasons   [ Sub ]"), from the section's categories; the notice for a
+// subtitled series whose next episode is an MKV on a device that can't show its subtitles; French.
+// Placeholders only.
+import type { Category } from '@salon/core/domain';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import badgeStyles from '../../components/badges.module.css';
+import { spokenText } from '../../components/test-support.tsx';
+import { installDom, type Dom } from '../../virtual/test-support.tsx';
+import { trackService } from '../movie-detail/test-support.tsx';
+import { tracksEn } from '../tracks/messages.en.ts';
+import styles from './series-detail.module.css';
+import {
+  cached,
+  categories,
+  chosenShow,
+  episode,
+  showCatalogue,
+  showDetail,
+  startShow,
+  stopShows,
+  type ShowCatalogue,
+  type ShowOptions,
+} from './test-support.tsx';
+
+let dom: Dom;
+beforeEach(() => {
+  dom = installDom();
+});
+afterEach(() => {
+  stopShows();
+  vi.unstubAllGlobals();
+  dom.restore();
+});
+
+/** "AR | Example Series", "Example Series [subtitled]", as CORE-18a tags them. */
+const TAGGED: readonly Category[] = categories(2, 'series').map((category, i) => ({
+  ...category,
+  langTags: ([['ar', 'dub-ar'], ['sub']] as const)[i] ?? [],
+}));
+
+function catalogueWith(container: string): ShowCatalogue {
+  const catalogue = showCatalogue();
+  catalogue.categories.mockResolvedValue(cached([...TAGGED]));
+  catalogue.seriesDetail.mockResolvedValue(
+    cached(showDetail('42', [episode(1, 1, { container }), episode(1, 2, { container })])),
+  );
+  return catalogue;
+}
+
+async function page(categoryIds: readonly string[], options: ShowOptions & { container?: string }) {
+  const { container = 'mp4', ...rest } = options;
+  const d = await startShow({ uiMode: 'tv', catalogue: catalogueWith(container), ...rest });
+  await d.choose(chosenShow('42', { categoryIds }));
+  return d;
+}
+
+const meta = (host: HTMLElement): Element | null =>
+  host.querySelector(`.${styles['meta'] ?? 'none'}`);
+const chipsOf = (element: Element | null): string[] =>
+  [...(element?.querySelector(`.${badgeStyles['chipRow'] ?? 'none'}`)?.children ?? [])].map(
+    (chip) => chip.textContent ?? '',
+  );
+
+describe('the series page’s chips (05 §4.9, §4.18)', () => {
+  it('every chip at the end of the meta line, after the facts, never a focus stop', async () => {
+    const d = await page(['100', '101'], {});
+    const line = meta(d.host);
+    // Dub AR replaces AR (05 §4.18).
+    expect(chipsOf(line)).toEqual(['Sub', 'Dub AR']);
+    expect(spokenText(line ?? d.host)).toBe(
+      '2016 Rated 8.1 out of 10 1 season Subtitled, Dubbed in Arabic',
+    );
+    expect(line?.querySelector('button, [tabindex]')).toBeNull();
+    expect(d.focused()).toBe('main');
+  });
+
+  it('desktop and the phone show them on the same line', async () => {
+    const desktop = await page(['101'], { uiMode: 'desktop' });
+    expect(chipsOf(meta(desktop.host))).toEqual(['Sub']);
+    stopShows();
+    const phone = await page(['101'], { uiMode: 'touch' });
+    expect(chipsOf(meta(phone.host))).toEqual(['Sub']);
+  });
+
+  it('in French: VOST and Doublé AR', async () => {
+    const d = await page(['100', '101'], { locale: 'fr-FR' });
+    expect(chipsOf(meta(d.host))).toEqual(['VOST', 'Doublé AR']);
+  });
+
+  it('none for a category the classifier wasn’t sure of', async () => {
+    const d = await page(['109'], {});
+    expect(chipsOf(meta(d.host))).toEqual([]);
+  });
+});
+
+describe('"Subtitles may not show on this device" (US-44 AC9)', () => {
+  const NOTICE = tracksEn['tracks.notice'];
+
+  it('a subtitled series whose next episode is an MKV, on a device that can’t show its subtitles', async () => {
+    const d = await page(['101'], { container: 'mkv', tracks: trackService(['mkv']) });
+    const notice = d.host.querySelector(`.${styles['notice'] ?? 'none'}`);
+    expect(notice?.textContent).toBe(NOTICE);
+    expect(notice?.querySelector('button, [tabindex]')).toBeNull();
+    expect(d.focused()).toBe('main');
+  });
+
+  it('none for MP4 episodes, or a series without the Sub chip', async () => {
+    const mp4 = await page(['101'], { tracks: trackService(['mkv']) });
+    expect(mp4.text()).not.toContain(NOTICE);
+    stopShows();
+    const dubbed = await page(['100'], { container: 'mkv', tracks: trackService(['mkv']) });
+    expect(dubbed.text()).not.toContain(NOTICE);
+  });
+});

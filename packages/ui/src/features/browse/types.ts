@@ -1,0 +1,96 @@
+// What the browse feature takes and keeps (US-26; 05 §4.7: "Movies and Series share one
+// template"). In their own file so the feature's entry (index.ts, in the first download) and its
+// lazy screen share them without an import cycle. FE-3's own, not CORE-01 contracts.
+import type {
+  AccountId,
+  ItemSummary,
+  LibraryKey,
+  SortOrder,
+  SourcePrefs,
+} from '@salon/core/domain';
+import type { Clock, ReadableStore } from '@salon/core/ports';
+import type { Navigation, TopSection } from '../../shell/types.ts';
+import type { PlayerLauncher } from '../player/types.ts';
+
+/** The catalogue kinds S11 browses: films (US-26) and series (US-32). */
+export type BrowseKind = 'movie' | 'series';
+
+/** One registration of the S11 template: its kind, its header section and its paths (03 §3.6). */
+export interface BrowseSection {
+  readonly kind: BrowseKind;
+  readonly section: Extract<TopSection, 'movies' | 'series'>;
+  /** `/movies`: the section's own screen, top-level. `/movies/c/:catId` opens it on a category. */
+  readonly path: string;
+}
+
+/** The active account, as a chosen film needs it (CORE-11a's `ActiveSession` fits). */
+export interface BrowseAccount {
+  readonly id: AccountId;
+  readonly libraryKey: LibraryKey;
+}
+
+/**
+ * What choosing a poster does when it isn't playing it: US-27's film detail and US-33's series
+ * detail open their page with the item the list already knows (US-27 AC1). False: nothing opened.
+ */
+export interface ItemOpener {
+  open(navigation: Navigation, item: ItemSummary): boolean;
+}
+
+/**
+ * The host's source preferences in `salon-library` (CORE-08's LibraryRepository fits): the sort
+ * choice is `SourcePrefs.sort` (US-26 AC3, "remembered on the device"), per provider host like the
+ * rest of the record. The feature writes that one field and keeps every other one, as the
+ * ContentLanguageService does for its own.
+ */
+export interface SourcePrefsStore {
+  sourcePrefs(libraryKey: LibraryKey): Promise<SourcePrefs | undefined>;
+  setSourcePrefs(prefs: SourcePrefs): Promise<void>;
+}
+
+/**
+ * What `moviesFeature` and `seriesFeature` take from the composition root. The catalogue comes
+ * through AppServices.
+ */
+export interface BrowseDeps {
+  readonly session: { readonly active: ReadableStore<BrowseAccount | null> };
+  /** The player's launcher (US-42): a chosen film plays until US-27's detail page is given. */
+  readonly player: PlayerLauncher;
+  /**
+   * The detail page: US-27's for films, US-33's for series. Omitted: a chosen film plays, and a
+   * chosen series says its page is coming (a series has no stream of its own).
+   */
+  readonly details?: ItemOpener;
+  /** Where the sort is remembered; omitted (the browser keeps nothing): for the page only. */
+  readonly prefs?: SourcePrefsStore;
+}
+
+/**
+ * The sort order per kind, for the active host: the stored choice, then this page's changes. It
+ * follows the active host each time a screen asks (an account switch opens the screens again).
+ */
+export interface SortMemory {
+  /** `provider` until the host's choice is read or when it has none. */
+  order(kind: BrowseKind): ReadableStore<SortOrder>;
+  /**
+   * Applies at once, then stores it. Rejects when it couldn't be stored: the choice then lasts
+   * for the page.
+   */
+  choose(kind: BrowseKind, order: SortOrder): Promise<void>;
+}
+
+/** Where a section was left, for the next visit in this session (05 §5.5): cleared per account. */
+interface Visit {
+  readonly accountId: AccountId;
+  readonly categoryId: string;
+  /** The focused poster's key (`itemKey` of the list), if the focus was in the grid. */
+  readonly itemKey: string | null;
+}
+
+/** Shared by the screens of one feature instance. */
+export interface BrowseShared extends BrowseDeps {
+  /** The feature's one sort memory, made with the app's Clock when the first screen opens. */
+  readonly sort: (clock: Pick<Clock, 'now'>) => SortMemory;
+  /** Per kind: where the user was (a tab switch drops the screen's focus memory, UI-07). */
+  readonly visits: Partial<Record<BrowseKind, Visit>>;
+}

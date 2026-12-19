@@ -1,0 +1,2454 @@
+# 05 — UX and UI design
+
+| | |
+|---|---|
+| **Stage** | Design (planning only, no code) |
+| **Role** | Senior UI/UX designer (10-foot TV interfaces and responsive mobile) |
+| **Date** | 2026-12-07 |
+| **Status** | Draft v2, amended 2026-12-07 after the owner decisions OD-01 to OD-05 and the CTO review ([`decisions-log.md`](decisions-log.md), [`08-cto-review.md`](08-cto-review.md)) |
+| **Inputs** | [`00-context.md`](00-context.md) (source of truth), [`decisions-log.md`](decisions-log.md) (wins over every other document), [`02-prd.md`](02-prd.md), [ADR-0019](adr/0019-content-languages.md) (content languages), [`01-discovery/market-and-api-research.md`](01-discovery/market-and-api-research.md), [`01-discovery/feature-brainstorm.md`](01-discovery/feature-brainstorm.md). Routes, the Back pipeline and the focus engine are aligned with [`03-architecture.md`](03-architecture.md) and ADR-0006 |
+| **Feeds** | Architect (focus engine, routes, platform adapters), tech lead, developers, QA (design checklist in §9) |
+
+**How to read this document**
+- Requirement IDs (`US-xx`, `ONB-02`, `LIVE-04`…) come from the PRD. **Release tags follow PRD §3: Step A, v0.1, v0.2 and Later** ("Later (was R2)" is only an ordering hint). The screen inventory (§4.0) gives each screen's release. Anything designed ahead of its release is marked, so nobody builds it early.
+- **UNVERIFIED:** marks a design assumption that needs a real device. The PRD's Gate 0 check is named when one exists (for example G0-1). **G0a** is the device probe in Step A; **G0b** checks the first app build on the devices (PRD §9.1).
+- **TV px** means CSS pixels on the 1920×1080 TV design canvas (§3.2). Phone and desktop values are plain CSS px, which equal points on the iPhone.
+- Placeholders only: `http://provider.example:8080`, `USER`, `PASS`. Names such as "Trial Monday", "Channel A", "FR | News" and "The Long Film Title" are invented examples.
+- The product is called **Salon** (OD-04). The wordmark in the frames is the plain word "Salon".
+- **What changed in v2 (2026-12-07):** the content-language step S20 and its Settings screen (§4.17); language chips and track notices (§4.18); the audio and subtitle preferences (§4.12.2); the interface-language setting (§4.12.3); the French interface in v0.1 (§7.6); index-based focus (§5.3, CTO C-8); Back row 7 tied to US-12 (§5.2, C-15); release marks everywhere: Search (S14) and Receive from phone (S04, S05) are v0.2.
+
+---
+
+## 0. Summary
+
+One responsive web app, one component set and one dark theme serve four kinds of screen. The **UI mode** (`NAV-13`: TV, touch or desktop), not the window width, decides the input model and the layout family. The width only picks the column count within a family.
+
+### 0.1 Key design decisions
+
+| # | Decision | Why |
+|---|---|---|
+| UX-1 | **The UI mode drives the layout family; the width only sets the columns.** TV mode always gets the 10-foot layout and the focus system, even in a small window. | A TV browser can report odd widths (720p, browser toolbars). A phone in landscape is wider than a small TV window. Width alone guesses wrong (PRD §5.3). |
+| UX-2 | **TV is designed once at 1920×1080 and scaled by the root font size** (`1rem = viewport width ÷ 120`, so 16 px at 1920). Every TV token is in rem. | One set of TV specs works at 720p, 1080p and 4K with no second layout and no `transform: scale` (which blurs text and breaks pointer hit-testing). |
+| UX-3 | **Two focus treatments, one rule.** Every focused element gets the same ring (4 TV px white, with a 2 TV px dark gap). Text controls (buttons, rows, tabs) also invert to a white fill; posters also scale to 1.08. | The ring meets PRD §5.7 everywhere. The fill makes small controls readable from 3 m. The dark gap keeps 3:1 contrast against both a white poster and the dark background. |
+| UX-4 | **Anchored scrolling.** Content moves and the focus stays in a fixed lane: Home rails keep the focus in the first visible slot, grids keep the focused row at the top, lists keep two rows of context above the focus. | The eye always knows where to look. Scroll positions are simple arithmetic, which helps the 100 ms focus budget and virtualisation (`PERF-03`). |
+| UX-5 | **The TV header has two lines:** an account strip (clock, expiry, account) above the section tabs, **Home · Live TV · Movies · Series · Settings** in v0.1. **Search joins as the first tab in v0.2.** Moving the focus across tabs switches the section after a 350 ms pause. | It meets the PRD press budgets: switching account in 4 presses (US-07) and, from v0.2, reaching Search from Home in 2 (US-37), with plain D-pad moves and no hidden shortcuts. |
+| UX-6 | **Back from any top-level section goes to Home; Back on Home asks before leaving.** Switching between tabs replaces the top of the app's navigation stack instead of adding to it. | Back always means "up one level", never "replay my tab hopping" (US-12). This is the convention Android uses for its bottom navigation. |
+| UX-7 | **Category rails select on focus** (after a 350 ms pause). Right or OK moves into the list or grid. | Browsing categories with the D-pad becomes one key per category. The pause stops fast scrolling from firing a request per category (`PERF-09`). |
+| UX-8 | **The VOD player puts the focus on the seek bar.** Left/Right seek, OK pauses, Down reaches the buttons. Seeks are committed **500 ms after the last press**. | It resolves the clash between "Left/Right skip 10 s" (US-42) and "Left/Right move between buttons". The pause turns 6 quick presses into 1 range request on the tokenised URL. |
+| UX-9 | **The live player reserves each arrow for one job:** Up/Down zap, OK opens the channel list, Left goes to the previous channel, Right opens the info panel with actions. The banner shown after a zap never takes the focus. | Zapping twice quickly must never fall into a menu. Every live action stays reachable with the arrows, OK and Back alone (PRD §5.4). |
+| UX-10 | **v0.1: the TV login is the typed form with the system keyboard.** Text fields open the keyboard only on OK, and Enter/Done moves to the next field. **From v0.2, "Receive from phone" becomes the first and focused way to log in** on TV, with the form as the fallback. | Typing a password with a remote is the worst pain in the market research (§1.3), but the handoff needs the companion, which arrives in v0.2 (OD-03). Opening the keyboard on focus would trap the D-pad in the first field. |
+| UX-11 | **No live video preview while browsing channels.** The Live screen's third column shows information (logo, number, now/next), not video. | The account allows one stream (`max_connections = 1`). A preview would hold the only connection and fight the real player (`LIVE-16` is Later). |
+| UX-12 | **On the iPhone, landscape playback fills the viewport with our own player**, not the system full-screen player. The system full-screen stays available as a button. | Our overlay (zapping, channel list, next episode, errors) stays visible. A Home Screen app has no browser bars, so filling the viewport looks full screen. UNVERIFIED (G0-3). |
+| UX-13 | **Search arrives in v0.2 and uses the system keyboard on TV.** The layout keeps the field and the first result row in the top half of the screen. An in-app on-screen keyboard is designed here for Later (`SRCH-05`). **v0.1 has no Search tab, tile or route.** | PRD scope (OD-03: `SRCH-01`, `SRCH-02` and `SRCH-10` in v0.2; `SRCH-05` and `ONB-04` Later). The in-app keyboard comes forward only if G0a shows the TV keyboards are unusable for search. |
+| UX-14 | **Skeletons are static on TV** (no shimmer). A spinner appears only after 500 ms. Cached content shows at once and refreshes silently. | A moving gradient repaints large areas on weak TVs. Showing old data at once feels faster than any animation (PRD §5.5). |
+| UX-15 | **Designed now, built later:** Search (S14) and Receive from phone (S04, S05) for v0.2; the "Recently added" row (`HOME-03`), channel number entry and the LG number pad (`LIVE-03`), colour-key hints (`NAV-04`) and touch gestures beyond tap and scroll (`NAV-08`), all Later. v0.1 layouts leave room for them. | Follows the PRD's scope (OD-03, PRD §3.4) while keeping the later work cheap. |
+| UX-16 | **One language step, then out of the way.** After the first login on a provider host, "What does your family watch?" (S20) shows four switches (all on) and a review list with counts such as **Live 113/181**. **Save and continue** is focused, so the defaults take one press, and Back does the same. The same screen is Settings → Content languages. | About 350 provider categories in many languages would bury the household's 210 (OD-01). Pre-ticked defaults make the step a confirmation, not a chore; the review list lets the owner fix the classifier's mistakes in place (US-63). |
+| UX-17 | **Language is shown in words, never in colour.** Language chips (FR, AR, EN, Sub, Dub AR) are short text chips on cards and detail pages, at most two on a card; switches and ticks state their value with a word or a shape. | `A11Y-05` and colour-blind safety; the chips must stay readable on a focused card. A TV card is 206 TV px wide, so two chips plus a badge is the limit (§4.18). |
+| UX-18 | **French from v0.1: every label is designed for +30 % length.** Buttons and tabs grow with their label and never truncate; a row that doesn't fit wraps or stacks. Dates and numbers come from `Intl` in the interface language. | OD-02: English and French interfaces in v0.1. French runs 15–30 % longer than English, and short labels grow even more (§7.6). |
+| UX-19 | **Focus moves by index in rows, grids and lists.** Geometry is used only inside small free-form zones (forms, dialogs, button rows), from rectangles measured once per layout. | Predictable moves and the 100 ms focus budget on a slow TV: nothing reads the layout during a key press (CTO C-8, ADR-0006, §5.3). |
+
+### 0.2 Alignment with the brief and the PRD
+The design brief asked for a few things that the PRD schedules later. They are designed here but marked:
+- **Home "Recently added" row:** Later (`HOME-03`, built from the server index). The v0.1 Home has Continue watching, Up next, Favourite channels, Favourite films, Favourite series and the section tiles (US-16).
+- **Channel number entry:** Later (`LIVE-03`). LG never delivers the digit keys to apps (research TL;DR 1), so the design adds an on-screen number pad (§4.11.5).
+- **Search and Receive from phone:** v0.2 (OD-03). v0.1 shows no Search tab or tile, and the TV login is the typed form with the system keyboard (§4.2).
+- **On-screen keyboard:** Later, for search (`SRCH-05`) and for login (`ONB-04`). v0.1 uses the system keyboard; v0.2 adds the phone handoff (`ONB-05`).
+- **Phone gestures:** v0.1 is tap and normal scrolling (PRD §5.4; `NAV-08` is Later). Double-tap to seek and swipe-to-close are listed for Later.
+
+Three small additions go slightly beyond the PRD's text. Each costs well under a day and supports a PRD target:
+1. The **star button at the end of each channel row**, so a channel becomes a favourite in 2 presses (US-25).
+2. A **one-line key hint** in the live banner for a device's first 10 zaps, for P3 (metric M12).
+3. A **position pill** ("1,240 of 5,000") while scrolling fast through long grids and lists, in v0.1 on TV (`UI-04`, §5.3 rule 5); `NAV-06` lite adds the faster repeat in v0.2.
+
+---
+
+## 1. Design principles
+
+Each principle comes with the rules that make it testable.
+
+### P1. One design, three inputs
+The same screens, components and words serve the remote, the finger and the mouse.
+- Every action works with **arrows + OK + Back alone** on TV, with **touch alone** on the phone, and with **the Magic Remote pointer alone** on LG (PRD §5.4).
+- Nothing depends on hover, a long press or a gesture only. Long press is always a shortcut to something that also has a visible button.
+- Each screen has **one layout family per mode**, never a separate screen design per device. Differences are data: column count, nav position, text scale.
+
+### P2. Speed feels like quality
+- **The app reacts within 100 ms** to every key: the focus moves, the banner appears, the button shows its pressed state. Network work never blocks focus movement (PRD §5.1).
+- **Show what you know at once:** cached lists, saved library details and list fields (poster, title) appear immediately. Details fill in when they arrive (US-27).
+- **No spinner before 500 ms.** Skeletons hold the layout so nothing jumps when data lands.
+- **Cheap pixels on TV:** only `transform` and `opacity` animate. No blur, no animated shadows, at most 1,500 page elements (PRD §5.1, US-15 AC3).
+
+### P3. Focus is always visible
+- **Exactly one** element has the focus in TV mode, at all times, including during loading and errors (US-11 AC1).
+- The focused element is **never hidden**: not off screen, not under an overlay, not under the system keyboard. It scrolls into view before the ring is drawn (US-11 AC6).
+- **The focus goes back where you left it** when you return with Back or switch back to a tab (§5.5).
+- A background refresh **never moves the focus**. If the list changes, the focus follows the same item by its ID.
+
+### P4. Back is always predictable
+- Back goes **up exactly one level**: overlay → screen → previous screen → Home → "Leave Salon?" (§5.2).
+- A single press never leaves the app. The leave dialog opens with **Stay** focused.
+- Every non-root screen on the phone shows a visible **‹ Back** button, because a Home Screen app has no browser back button.
+
+### P5. Calm, content-first
+- The interface is dark and neutral. Colour comes from posters and logos. The accent marks selection and progress only.
+- Ship nothing: no images except the app's own icons. Missing art becomes a typographic tile (initials on a muted colour), never a stock picture (PRD §7, L1).
+
+### P6. Never a dead end
+- Every failure names the cause in plain words and offers a next step: Retry, Replace, Switch account, Open in VLC or Back (US-51). The words are in §4.14.
+- Features a device or source can't do are **hidden**, not shown greyed out with nothing behind them. Empty menus are never shown (US-44 AC3).
+
+### P7. Honest about the device
+- Playability badges say before Play what will happen on this device ("Plays in VLC") (US-28).
+- Badges never block: "Try here anyway" is always there.
+
+### P8. Private by default
+- Passwords are masked everywhere. **Show** is explicit and masks again after 30 s (US-10).
+- Hosts and usernames are partly hidden on every screen: `http://pro•••:8080`, `US•••`.
+
+---
+
+## 2. Design system tokens
+
+### 2.1 How tokens work
+- Tokens are CSS custom properties with semantic names, for example `--color-bg-canvas`, `--space-4`, `--type-body-size`.
+- The UI mode sets `data-ui="tv" | "touch" | "desktop"` on the root element. Each mode overrides only the tokens that differ (type sizes, spacing, radii, motion).
+- **TV mode** sets the root font size to `100vw / 120`. That gives 16 px on a 1920 px wide viewport, 10.67 px at 1280 and 32 px at 3840. Every TV token is in rem: **TV px ÷ 16 = rem**. A 24 TV px body text is `1.5rem`.
+- **Touch and desktop modes** keep the browser's root size (normally 16 px), so the system text-size and zoom settings still work (§7.2).
+- The CSS uses only logical properties, as required for right-to-left (PRD §5.8, US-61 AC5), and only their **longhand** forms (`margin-inline-start`, `padding-inline-end`, `text-align: start`): the shorthands (`margin-inline`, `inset-*`) need Chromium 84–88, newer than the webOS 6 floor ([`03-architecture.md`](03-architecture.md) §1.3).
+
+### 2.2 Colour (dark theme, the only theme)
+`PERS-06` themes are Won't. The palette is designed so a light theme could be added later by remapping the same semantic names.
+
+**Neutrals**
+
+| Token | Hex | Use |
+|---|---|---|
+| `color-bg-canvas` | `#0B0E14` | Page background, focus-ring gap, text on light fills |
+| `color-bg-surface-1` | `#141923` | Rails, list backgrounds, cards without art, fields |
+| `color-bg-surface-2` | `#1C2230` | Raised: menus, popovers, dialogs, sheets, buttons (default) |
+| `color-bg-surface-3` | `#283043` | Chips, hover (desktop), pressed fill, progress track |
+| `color-line-subtle` | `#2E3646` | Dividers, the 1 px edge of raised surfaces |
+| `color-line-strong` | `#6B768E` | Field borders, switch tracks (control boundaries, must reach 3:1) |
+| `color-text-primary` | `#F3F5F9` | Titles, body, labels |
+| `color-text-secondary` | `#B7BFCD` | Metadata, hints, captions |
+| `color-text-tertiary` | `#8E98AA` | Timestamps, counts, raw provider names |
+| `color-text-disabled` | `#5F6878` | Disabled labels (exempt from contrast rules, always paired with a reason) |
+| `color-text-inverse` | `#0B0E14` | Text on white, accent and status fills |
+
+**Accent, focus and status**
+
+| Token | Hex | Use |
+|---|---|---|
+| `color-accent` | `#5B9DFF` | Primary button fill (dark text), selected bar, watch progress fill, switch "on", links on phone |
+| `color-focus` | `#FFFFFF` | Focus ring and the focused fill of text controls |
+| `color-success` | `#3DD68C` | Active account icon, Watched tick fill, "plays here" |
+| `color-warning` | `#FFB547` | Expiry under 6 h, "may not play" badge |
+| `color-danger` | `#FF7070` | Expiry under 1 h, expired, errors, destructive labels |
+| `color-info` | `#6EB6FF` | Notices ("Search is limited right now") |
+| `color-scrim` | `rgba(0,0,0,0.72)` | Behind dialogs and sheets; under text on video |
+
+**Measured contrast (WCAG 2.x ratio).** Computed for this palette; targets from PRD §5.7: 4.5:1 for text, 3:1 for large text, controls and the focus ring.
+
+| Foreground | on canvas | on surface-1 | on surface-2 | on surface-3 |
+|---|---|---|---|---|
+| text-primary | 17.7 | 16.1 | 14.6 | 12.1 |
+| text-secondary | 10.4 | 9.5 | 8.6 | 7.1 |
+| text-tertiary | 6.6 | 6.1 | 5.5 | 4.5 |
+| accent (as text or icon) | 7.1 | 6.5 | 5.8 | 4.8 |
+| success | 10.3 | 9.4 | 8.5 | 7.0 |
+| warning | 11.0 | 10.0 | 9.1 | 7.5 |
+| danger | 7.2 | 6.5 | 5.9 | 4.9 |
+| line-strong (control edge) | 4.2 | 3.9 | 3.5 | **2.9: don't put fields on surface-3** |
+| focus ring | 19.3 | 17.6 | 15.9 | 13.2 |
+
+| Fill pair | Ratio |
+|---|---|
+| Inverse text on the white focused fill | 19.3 |
+| Inverse text on accent (primary button) | 7.1 |
+| Inverse text on warning chip | 11.0 |
+| Inverse text on danger chip | 7.2 |
+| Focus-ring gap (canvas) against a near-white poster | 16.3 |
+| Primary text over video with the 0.72 scrim, worst case (white frame) | 8.5 |
+
+Text placed over video or posters always sits on a solid or scrimmed area with at least the 0.72 scrim. Never put text straight onto art.
+
+**Placeholder tile colours.** Initials tiles for missing logos and posters (`LIVE-13`) pick one of eight muted hues from a hash of the name, so the same channel always gets the same colour. All give primary text at least 5.3:1: `#2F4A7A`, `#5A3A7A`, `#2F6B5E`, `#7A5530`, `#7A3446`, `#2F6273`, `#5A6B2F`, `#6B3A6B`.
+
+### 2.3 Status recipes (never colour alone)
+Every status pairs a **shape (icon)** and a **word** with its colour (`A11Y-05`, US-60 AC3).
+
+| Status | Recipe | Example |
+|---|---|---|
+| Active | success check icon + "Active" on surface-3 | `✓ Active` |
+| Expires in more than 6 h (within 7 days) | neutral chip: clock icon + countdown, surface-3 | `◷ 3 d 4 h` |
+| Expires in under 6 h | **filled warning chip**, warning icon + countdown, inverse text | `(!) 5 h 12 min` |
+| Expires in under 1 h | **filled danger chip**, alert icon + countdown | `(x) 41 min` |
+| Expired / Banned / Disabled | filled danger chip with the word | `(x) Expired` |
+| Unknown status | neutral chip, question icon + raw status text | `? Suspended` |
+| Watched | round success badge with a check icon, label "Watched" for screen readers | `✓` |
+| In progress | progress bar (accent fill on surface-3 track) + "32 min left" where space allows | `▓▓▓░░░` |
+| Playability | solid dark badge with an icon and text | `MKV · Plays in VLC` |
+| Playing now (in lists) | small play icon + "Playing" for screen readers | `▶` |
+| Language (new, OD-01) | text chip on surface-3: the language code as a word, never a flag or a colour (§4.18) | `FR` `Sub` `Dub AR` |
+| Ticked / not ticked (S20 review list) | tick-box shape + "shown" / "hidden" for screen readers | `☑` `☐` |
+
+### 2.4 Typography
+**Fonts.** System fonts only in v0.1 (0 KB, PRD §5.1): `system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif`. Arabic text appears from v0.1, in provider titles and in the language name العربية. If G0a (G0-12) shows a TV can't display it (missing glyphs, letters that don't join), `I18N-06` adds a bundled Arabic font for that device in v0.1, loaded only when Arabic text is on screen (≤ 100 KB). Numbers that change or line up (clock, countdowns, channel numbers, codes, times) use `font-variant-numeric: tabular-nums`.
+
+UNVERIFIED (G0-1, G0-2, G0-12): which typeface the LG browser and the CHiQ launcher's WebView resolve for `system-ui`, and whether it covers French accents and Arabic. The G0a probe shows a type specimen with mixed Arabic and Latin names on each TV, and the owner takes a photo.
+
+**Scale.** Size / line height in px. TV values are TV px at 1080p.
+
+| Token | TV | Phone | Desktop | Weight | Used for |
+|---|---|---|---|---|---|
+| `type-display` | 56 / 64 | 28 / 34 | 40 / 48 | 700 | Detail-page titles |
+| `type-title-1` | 40 / 48 | 22 / 28 | 28 / 36 | 600 | Screen titles, dialog titles |
+| `type-title-2` | 32 / 40 | 18 / 24 | 20 / 28 | 600 | Row and section headers |
+| `type-body-lg` | 28 / 36 | 17 / 24 | 18 / 28 | 400 | Plot text on detail pages |
+| `type-body` | 24 / 32 | 16 / 24 | 16 / 24 | 400 (600 on buttons) | Default text, list rows, buttons, inputs |
+| `type-secondary` | 20 / 28 | 14 / 20 | 14 / 20 | 400 | Metadata, card titles, hints |
+| `type-label` | 20 / 24 | 13 / 16 | 13 / 16 | 600 | Badges, chips, tab labels on phone |
+| `type-numeral-xl` | 64 / 72 | 36 / 44 | 40 / 48 | 600, tabular | Pairing code, number entry |
+
+Rules:
+- **TV minimums** (PRD §5.7): body 24, secondary 20, titles 32. Nothing on TV is smaller than 20 TV px, including badges.
+- **Phone minimums:** inputs 16 px (iOS doesn't zoom in), body 16 px (PRD: at least 15), badges 13 px semibold only.
+- **Line length:** TV plot text at most 60 characters per line (`max-width: 60ch`). Phone text runs the full width minus margins.
+- **Case:** sentence case everywhere. No all-caps labels: they read badly in French and don't exist in Arabic.
+- **Truncation:** only provider text (titles, names, plots) is truncated, with an ellipsis, and the full text is always reachable (focus info line, detail page, screen reader name). Interface labels never truncate; they wrap to a second line. Buttons and tabs grow with their label (§7.6).
+
+### 2.5 Spacing
+A 4-step base on phone and desktop, 8-step on TV.
+
+| Token | TV px | Phone / desktop px | Typical use |
+|---|---|---|---|
+| `space-1` | 4 | 4 | Icon-to-text gap inside badges |
+| `space-2` | 8 | 8 | Gap between a card and its title |
+| `space-3` | 12 | 12 | Padding inside chips and small buttons |
+| `space-4` | 16 | 16 | Phone page margin; padding inside rows |
+| `space-5` | 24 | 20 | Gap between cards in a grid or rail |
+| `space-6` | 32 | 24 | Gap between columns; padding inside dialogs |
+| `space-7` | 48 | 32 | Gap between Home rows; desktop page margin |
+| `space-8` | 64 | 48 | Large section separation |
+| `space-9` | 96 | 64 | TV horizontal safe area |
+
+### 2.6 Radii
+| Token | TV px | Phone / desktop px | Use |
+|---|---|---|---|
+| `radius-sm` | 6 | 4 | Badges, progress bars, small chips |
+| `radius-md` | 12 | 8 | Buttons, cards, posters, fields, rows |
+| `radius-lg` | 16 | 12 | Dialogs, popovers, info panels |
+| `radius-sheet` | — | 16 (top corners) | Phone bottom sheets |
+| `radius-pill` | 999 | 999 | Status chips, account chip, tabs on TV |
+
+The focus ring's radius is the element's radius plus 6 TV px, so it hugs the shape at a constant distance.
+
+### 2.7 Elevation
+Height is shown with **surface colour steps and a 1 px edge**, not shadows. Shadows with blur are expensive on TV.
+
+| Level | Surface | Edge | Shadow (touch and desktop only) | Used for |
+|---|---|---|---|---|
+| 0 | canvas | — | — | Page |
+| 1 | surface-1 | — | — | Rails, lists, cards without art, fields |
+| 2 | surface-2 | 1 px `line-subtle` | `0 8px 24px rgba(0,0,0,0.5)` (static, never animated) | Menus, popovers, dialogs, sheets, player panels |
+| Scrim | `color-scrim` | — | — | Behind dialogs and sheets |
+| Over video | gradient scrims: top 0 → 0.72 over 160 TV px; bottom 0 → 0.85 over 360 TV px | — | — | Player overlays; text sits only where the scrim is at least 0.72 |
+
+**Forbidden on TV:** `backdrop-filter`, `filter: blur()`, animated or blurred `box-shadow`, full-screen semi-transparent layers that change every frame.
+
+### 2.8 Focus and interaction states
+
+| State | TV (D-pad) | LG pointer | Touch | Desktop |
+|---|---|---|---|---|
+| **Focused** | Ring: 4 TV px `color-focus`, 2 TV px canvas gap, outside the element. Text controls: white fill + inverse text. Posters and tiles: also scale 1.08 and rise above their neighbours. | Hover = focus: exactly the same look, still only one focused element | Not shown | Ring on keyboard focus only (`:focus-visible`) |
+| **Hover** | — | = focused | — | surface-3 fill on controls; posters scale 1.04 |
+| **Pressed** | On OK key-down: scale 0.96 for 100 ms, back on key-up | Same on click | surface-3 fill + scale 0.98 | surface-3 fill |
+| **Selected** (current tab, current category, chosen option) | 4 TV px accent bar on the inline-start edge + semibold text; a check icon in option lists | Same | Same (accent bar or check) | Same |
+| **Disabled** | Text in `text-disabled`. **Stays focusable on TV** and shows why ("Add a username first") in a hint line. OK does nothing else. | Same | Not tappable; the reason is shown as text | Same as touch |
+| **Loading** | The label stays and the width is fixed; a small spinner replaces the icon after 500 ms | Same | Same | Same |
+| **Error** | Danger icon + message; fields get a danger border and a message under them | Same | Same | Same |
+
+**Implementation notes for the ring:**
+- Draw it with a pseudo-element (`::after`, offset −6 TV px on all four sides with `top`/`right`/`bottom`/`left`, `border: 4 TV px`, `border-radius` = element radius + 6), not with `outline`. Chromium before version 94 (the webOS 6 and 22 browsers) draws outlines as square boxes around rounded cards, and the `inset` shorthand needs Chromium 87. In TV mode the ring is driven by a class set by the focus engine, not by `:focus-visible` (Chromium 86).
+- Rows and rails need 16 TV px of padding on their scroll axis' cross side, so the scaled poster and its ring are never clipped by `overflow: hidden`.
+- Selected and focused together: the accent bar stays visible inside the ring.
+
+### 2.9 Motion
+
+| Token | TV | Touch / desktop | Used for |
+|---|---|---|---|
+| `motion-instant` | 0 ms | 0 ms | Focus and scrolling **while a key is held** (repeat), page swaps on TV |
+| `motion-fast` | 100 ms | 120 ms | Focus ring and scale, pressed state, chip changes |
+| `motion-base` | 150 ms | 200 ms | Rail and grid scrolling, overlay fade, side panel slide |
+| `motion-slow` | not used (TV cap is 150 ms) | 300 ms | Phone sheets and drill-in transitions |
+| `ease-out` | `cubic-bezier(0.2, 0, 0, 1)` | same | Things entering or moving |
+| `ease-in` | `cubic-bezier(0.3, 0, 1, 1)` | same | Things leaving |
+
+Rules:
+- **Animate `transform` and `opacity` only.** Never width, height, top/left, shadows, filters or background position.
+- **TV:** screens swap instantly (no page transitions). Rows, grids and lists scroll by translating one container. `will-change: transform` goes on scroll containers only (at most about 5 per screen), never on each card.
+- **Key repeat:** while a key is held, scrolling and focus moves use `motion-instant`, so the focus never lags behind the content. The normal timing returns 100 ms after the key is released.
+- **Nothing flashes** more than 3 times per second. Countdown cards count with text, not a spinning ring.
+- **Reduced motion** (`prefers-reduced-motion: reduce`; a Settings switch is Later, `A11Y-04`): every duration becomes 0, except opacity fades of 100 ms or less. TV mode is already close to this.
+
+### 2.10 Iconography
+- **Source:** 45 self-drawn line icons (`UI-02a`) in one SVG sprite, a **separate same-origin file** that each icon uses with `<use href="…/sprite-<hash>.svg#name">`; it is not inlined in the page, so it adds no page elements toward the TV's 1,500-element budget and is cached once. No third-party icon set, so no icon licence in About. About 12 KB (2 KB gzip), inside the 50 KB budget for the app's own images (PRD §5.1).
+- **Style:** 24 px grid, 2 px stroke, round caps, single colour (`currentColor`), so icons take the text colour and invert with the focused fill.
+- **Sizes:** phone 20–24 px; desktop 20 px; TV 32 TV px in rows and buttons, 40 TV px in the player and on Home tiles.
+- **Icon plus label:** buttons and tabs always have a text label on TV and in the phone tab bar. Icon-only buttons are allowed only in the player and phone headers, and always carry an accessible name.
+- **Mirroring in right-to-left:** back arrows, chevrons and "next" arrows mirror. Play, pause, skip, the seek bar, clocks, search and star don't (§7.6).
+- **Required set (v0.1):** home, live TV, film, series, settings, account, clock, warning, alert, check, tick box (on, off), close, question, star, star-filled, play, pause, skip back 10, skip forward 10, next episode, audio, subtitles, language, move up, move down, list, chevrons (4), back arrow, more (⋯), external app, copy, eye, eye-off, lock, wifi-off, server, refresh, trash, edit, info, diagnostics. **v0.2 adds** search, phone, QR, export and import.
+
+### 2.11 Imagery and placeholders
+- **Posters** are 2:3, **backdrops and episode stills** 16:9, **channel logos** sit in a fixed box with `object-fit: contain` on surface-1, never cropped.
+- **Every image slot has its placeholder underneath:** an initials tile (two letters, from the clean title or channel name) on a hash-picked colour from §2.2. A failed or missing image simply leaves the placeholder. No layout shift and no broken-image icon (US-19 AC3, US-30 AC2).
+- **Images appear without a fade on TV** (a fade costs a repaint per image). On phone and desktop they fade in over 120 ms.
+- **Every `<img>` has explicit width and height,** `decoding="async"`, and is requested by the image queue (6 at a time, visible plus one screen ahead, US-30 AC3).
+- **The app icon** is a neutral geometric mark (a rounded screen shape with a play triangle), with no channel, studio or league imagery (PRD §7, L3). iOS needs a 180×180 PNG `apple-touch-icon` and a dark launch colour (`#0B0E14`).
+
+---
+
+## 3. Layout and breakpoints
+
+### 3.1 Layout families
+
+```mermaid
+flowchart TD
+  A["App starts"] --> B{"UI mode forced?<br/>(?ui= or Settings)"}
+  B -->|"yes"| M["Use the forced mode"]
+  B -->|"no"| C{"Browser says it is a TV?<br/>(webOS, Android TV, Google TV)"}
+  C -->|"yes"| TV["TV family: 1080p canvas, focus system on"]
+  C -->|"no"| D{"Main pointer is coarse (finger)?"}
+  D -->|"yes"| T["Touch family: phone or tablet by width"]
+  D -->|"no"| DT["Desktop family: mouse + keyboard-as-D-pad"]
+```
+
+| Family | Variant | Viewport (CSS px) | Margins | Navigation | Poster columns (browse grid) | Home rail cards visible |
+|---|---|---|---|---|---|---|
+| **TV** | 720p / 1080p / 4K | 1280×720 · 1920×1080 · 3840×2160 (all one design, rem-scaled) | Safe area 96 / 54 TV px | Two-line top header | **6** (206 TV px wide), next to a 320 TV px category rail | 8 and a part (176 TV px posters) |
+| **Desktop** | — | ≥ 1024 wide, precise pointer | 48 | One-line top header | auto-fill, 160–220 px each (5 at 1366, 7 at 1920) | as many as fit, 160 px |
+| **Tablet** | portrait and landscape | 600–1023 wide, touch | 24 | Side rail, 80 px, icons + labels | 4–6 (auto-fill, min 140 px) | 5–6 |
+| **Phone portrait** | — | < 600 wide (360–430) | 16 + safe-area insets | Bottom tab bar, 56 px + home-indicator inset | **3** (about 112 px at 390) | 3 and a part (112 px) |
+| **Phone landscape** | — | touch and height < 500 | 16 + left/right safe-area insets | Side rail, 64 px, icons only with accessible names | 5–6 | 5 and a part |
+
+### 3.2 The TV canvas
+- **Design canvas: 1920×1080 TV px.** The root font size follows the viewport width (§2.1), so the same layout fills a 1280×720 or a 3840×2160 viewport.
+- **Safe area: 5 % per edge,** that is 96 TV px left and right and 54 TV px top and bottom (PRD §5.3). Text and anything focusable stay inside. Backdrops, video and scrims may bleed to the edges.
+- **4K:** the interface is the 1080p one scaled up. Images keep the 1080p sizes (PRD §5.1), so posters look slightly soft on a 4K panel. That is accepted in exchange for memory.
+- **Short viewports:** a TV browser may keep its own toolbar on screen. Layouts must tolerate a viewport shorter than 16:9. Lists and grids take the remaining height; nothing is positioned from a fixed 1080 px. TV mode asks for full screen (Fullscreen API) at the first OK press where the browser allows it. UNVERIFIED (G0-1): the viewport size the LG browser reports on 1080p and 4K panels, and whether it allows full screen.
+- **Cursor-mode browsers:** some Android TV browsers turn the D-pad into a mouse cursor. The CHiQ's default route is the `DIST-07` launcher, whose WebView gets the keys directly (US-18 AC5). If a browser is used instead and it does that, the app behaves as in LG pointer mode (§5.6).
+
+**TV vertical rhythm (top-level screens, TV px):**
+
+| Band | y from → to | Height | Content |
+|---|---|---|---|
+| Safe area | 0 → 54 | 54 | Empty (backdrops may bleed) |
+| Account strip | 54 → 102 | 48 | Wordmark · clock · expiry chip · account chip |
+| Tabs | 110 → 174 | 64 | Home · Live TV · Movies · Series · Settings (v0.2: Search first) |
+| Content | 198 → 1026 | 828 | Screen content (rows, rail + grid, lists) |
+| Safe area | 1026 → 1080 | 54 | Empty |
+
+When a grid or list scrolls past its first row, both header lines slide up out of view (a 150 ms translate) and the content gains 176 TV px. Moving the focus back to the first row brings them back.
+
+**TV Movies and Series columns (TV px):**
+
+```text
+x: 0    96              416   464                                                        1824  1920
+   |safe| category rail  |gap |  toolbar: "Action · 1,240 films"   [Sort ▾] [⋯ Options]    |safe|
+   |    |   320 wide     | 48 |  focus info line: full title of the focused poster        |    |
+   |    |  64 per row    |    |  grid: 6 × 206, 24 gaps → 1,356; box 1,388 with ring room  |    |
+   |    |                |    |  poster 206×309 + 8 + title line 28 = 345, row gap 24      |    |
+```
+
+**Ring room** (`UI-04`, #37): the grid's box adds §2.8's 16 TV px on each side of its 1,356 TV px of tiles, so it is **1,388 TV px** wide, 28 more than the 1,360 column above. The tiles keep x 464 → 1820, under the toolbar; the box runs 448 → 1836, into the gap and 12 TV px into the safe area, where only a focused poster's ring and scale draw. UNVERIFIED on the TVs.
+
+**TV Live TV columns (TV px):** category rail 96 → 416 (320) · gap 32 · channel list 448 → 1248 (800, rows 88 tall) · gap 32 · information column 1280 → 1824 (544).
+
+### 3.3 Card and row sizes
+
+| Element | TV (TV px) | Phone portrait (390 wide) | Tablet | Desktop |
+|---|---|---|---|---|
+| Browse grid poster | 206×309, title line below | 112×168, two title lines | min 140 wide | 160–220 wide |
+| Home rail poster | 176×264, title + sub-label below | 112×168 | 140×210 | 160×240 |
+| Channel tile (Home, Search) | 256×144, logo box 120×86 centred, name below | 144×81 | 176×99 | 192×108 |
+| Section tile (Home) | 256×144, icon 40 + label | 2-column grid of 56 px rows | 3 columns | 4 columns |
+| Channel row (Live list) | 88 tall: number 64 wide, logo 96×54, name + now-playing line, star button 64×64 | 64 tall | 64 tall | 56 tall |
+| Category row (rail) | 64 tall, one line | 48 tall (in a sheet) | 48 tall | 40 tall |
+| Review row (S20) | 72 tall: tick box 40, name (up to 2 lines), chips, "Changed by you" | 56 tall | 56 tall | 44 tall |
+| Language chip | 32 tall, `type-label`, padding 12 | 20 tall | 20 tall | 20 tall |
+| Episode row | 152 tall: still 224×126, title, duration, 2-line plot | 96 tall: still 128×72 | 112 tall | 112 tall |
+| Buttons | 64 tall, minimum 160 wide | 48 tall (44 pt minimum) | 48 | 40 |
+| Focusable minimum | 64×64 (also the Magic Remote target size) | 44×44 pt, 8 pt apart | 44×44 | 32×32 |
+
+### 3.4 Image requests per breakpoint
+TMDB URLs of the form `image.tmdb.org/t/p/<size>/…` are rewritten to the size below (US-30). Other image URLs are used as they are.
+
+| Use | TV (any pixel ratio) | Phone / tablet, ratio ≥ 2 | Desktop, ratio 1 | Desktop, ratio ≥ 2 |
+|---|---|---|---|---|
+| Grid and rail posters | `w185` | `w342` | `w185` | `w342` |
+| Detail poster | `w342` | `w342` | `w342` | `w342` |
+| Backdrop | `w780` | `w780` | `w780`, or `w1280` when the window is ≥ 1440 wide | `w1280` |
+| Episode still (16:9) | `w300` | `w300` | `w300` | `w300` |
+| Channel logo | as provided, shown at most 120 px | as provided | as provided | as provided |
+| Missing or failed | initials tile, no request | same | same | same |
+
+### 3.5 Phone and tablet specifics
+- `viewport-fit=cover` with `env(safe-area-inset-*)` padding keeps content clear of the notch and the home indicator (US-17 AC2).
+- **Phone portrait:** bottom tab bar; screens scroll vertically; rails scroll horizontally with scroll snapping to card edges.
+- **Phone landscape** (height < 500): a 64 px icon side rail on the inline-start side, plus the safe-area inset on the notch side. The player always fills the viewport in landscape.
+- **Tablet:** an 80 px side rail with icons and labels in both orientations. Detail pages use the desktop two-column layout once the width is 900 or more.
+
+---
+
+## 4. Screens and wireframes
+
+### 4.0 Wireframe legend and screen inventory
+Wireframes show layout, order and focus, not final visuals. TV frames represent the 1920×1080 canvas, already inside the safe area. Phone frames represent a 390 px wide iPhone in portrait unless stated.
+
+| Symbol | Meaning |
+|---|---|
+| `╔═══╗` | The element that has the focus in this state |
+| `[ Label ]` · `[ Label ▾ ]` | Button · button that opens a menu |
+| `┃` | Selected item (accent bar on the inline-start edge) |
+| `▓▓▓░░░` | Progress: watched part, then remaining |
+| `{poster}` `{logo}` `{still}` | Image slot (initials tile when the image is missing) |
+| `◷` `(!)` `(x)` `✓` `?` | Clock, warning, alert, check and unknown icons |
+| `★` `☆` · `▶` `❚❚` · `‹` `⋯` `⌕` `⚙` | Favourite on/off · play, pause · back, more, search, settings |
+| `•••` | Masked characters |
+
+**Screen inventory (v0.1 unless marked).** Routes are the hash routes defined in [`03-architecture.md`](03-architecture.md) §3.6. They hold only IDs, never credentials (US-12 AC4). A reload of a `#/play/…` route opens the item's detail page instead, because playback never restarts by itself (PRD §5.5). **First-run flow (v0.1):** S01 → S02 → S03 → **S20** → S09; S20 is skipped when the provider host already has a choice (US-63 AC1).
+
+| # | Screen | Route | Main stories | Release | TV | Phone |
+|---|---|---|---|---|---|---|
+| S01 | Welcome (first launch) | `#/welcome` | US-01, US-54 | v0.1 (Receive from phone: v0.2) | §4.1 | §4.1 |
+| S02 | Add or replace an account (login form) | `#/accounts/new`, `#/accounts/:id/replace` | US-02, US-03, US-08, US-10 | v0.1 | §4.2 | §4.2 |
+| S03 | Account check card | step of S02 | US-04; US-05 AC3 (v0.2) | v0.1 | §4.2 | §4.2 |
+| S04 | Receive from phone (TV) | `#/receive` | US-05 | **v0.2** | §4.3 | — |
+| S05 | Send to TV (phone, desktop; also the QR page) | `#/send?code=` | US-05 | **v0.2** | — | §4.3 |
+| S06 | Account switcher (popover or sheet) | layer on any top-level screen | US-07, US-09 | v0.1 | §4.4 | §4.4 |
+| S07 | Accounts manager | `#/accounts` | US-06, US-08 | v0.1 | §4.4 | §4.4 |
+| S08 | Account status | `#/accounts/:id` | US-50 | v0.1 | §4.13 | §4.13 |
+| S09 | Home | `#/home` | US-16, US-09, US-62 AC4 | v0.1 | §4.5 | §4.5 |
+| S10 | Live TV | `#/live`, `#/live/c/:catId` | US-19, US-25, US-48 | v0.1 | §4.6 | §4.6 |
+| S11 | Movies and Series browse | `#/movies/c/:catId`, `#/series/c/:catId` | US-26, US-29, US-32, US-48 | v0.1 | §4.7 | §4.7 |
+| S12 | Movie details | `#/movie/:id` | US-27, US-28, US-29, US-39, US-40, US-44 AC9 | v0.1 | §4.8 | §4.8 |
+| S13 | Series details | `#/show/:id` | US-29, US-33, US-34 | v0.1 | §4.9 | §4.9 |
+| S14 | Search | `#/search` | US-37, US-38 | **v0.2** | §4.10 | §4.10 |
+| S15 | Player: films and episodes | `#/play/:kind/:id` | US-42 to US-47, US-35 | v0.1 | §4.11 | §4.11 |
+| S16 | Player: live | `#/play/:kind/:id` | US-20 to US-24, US-44 | v0.1 | §4.11 | §4.11 |
+| S17 | Settings (with Audio and subtitles, Interface language) | `#/settings/…` | US-15, US-44 AC8, US-49, US-53, US-61 AC2; US-41 (v0.2) | v0.1 | §4.12 | §4.12 |
+| S18 | Diagnostics | `#/diagnostics` | US-52 | v0.1 (device report: v0.2) | §4.13 | §4.13 |
+| S19 | About | `#/about` | US-54 | v0.1 | §4.12 | §4.12 |
+| S20 | What does your family watch? (first run) and Content languages (Settings) | `#/languages`, `#/settings/languages` | US-63, US-48, US-49 AC4 | v0.1 (new, OD-01) | §4.17 | §4.17 |
+| L1 | Launcher: can't reach the Salon server (CHiQ; drawn by the `DIST-07` launcher, not the web app) | — | US-18 AC5 | v0.1 | §4.14.2 | — |
+| — | Language chips and track notices | on cards, detail pages, the player | US-29, US-44 | v0.1 | §4.18 | §4.18 |
+| — | Error, empty and loading states | in place | US-51, US-55 | v0.1 | §4.14, §4.15 | §4.14, §4.15 |
+| — | Small dialogs (leave, link warning, category options, reset to automatic, update) | layers | US-12, US-45, US-48, US-63 AC10, US-62 | v0.1 | §4.16 | §4.16 |
+
+### 4.1 Welcome (S01)
+**Purpose:** the content-free first screen (US-01). It must show that the app contains nothing, and get the user to a working account fast.
+
+**Rules**
+- **v0.1: two actions only, Add an account and About** (US-01 AC1). Nothing else, no images except the wordmark. On TV, **Add an account** is focused and opens the typed form (§4.2).
+- **v0.2** adds **Receive from phone (easiest)** above it, first and focused when the companion API answers. If it doesn't, the button is disabled (still focusable, with the reason in a hint line) and **Type the details** takes the focus (US-05 AC7).
+- On the phone and desktop, the welcome and the form are one screen (§4.2), because typing is easy there. From v0.2, "Receive from another device" is a secondary link.
+- The disclaimer line is the short version of PRD §7 L6. About carries the full text.
+
+```text
+┌─ TV · Welcome (v0.1) ────────────────────────────────────────────────────────────────────────────┐
+│                                                                                       [ About ]  │
+│                                                                                                  │
+│                                                                                                  │
+│                                              Salon                                               │
+│                                                                                                  │
+│                           Add your own IPTV account to start watching.                           │
+│              Salon is a player. It has no channels, films or playlists of its own.               │
+│                                                                                                  │
+│                            ╔════════════════════════════════════╗                                │
+│                            ║  Add an account                    ║                                │
+│                            ╚════════════════════════════════════╝                                │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                You are responsible for having the rights to the sources you add.                 │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+### 4.2 Add or replace an account (S02) and the check card (S03)
+**Purpose:** typed login with forgiving clean-up (US-02), smart paste (US-03), the account check before saving (US-04), and replacing an account in place (US-08).
+
+**Fields:** Server address · Username · Password (masked, **Show**/**Hide** button). The nickname comes on the check card, pre-filled with the host and today's date (US-04 AC1).
+
+**Rules**
+- Field attributes: server `type="url"`, `inputmode="url"`; username and password with `autocapitalize="off"`, `autocorrect="off"`, `spellcheck="false"`; `autocomplete="username"` and `"current-password"` so iOS can offer saved passwords. The server placeholder is `http://provider.example:8080` and nothing else (US-01 AC3).
+- **Clean-up is visible:** after leaving the server field, the cleaned value replaces what was typed and a hint says what changed ("Added http:// and removed the trailing /").
+- **Smart paste (phone and desktop):** a "Paste the link or message from your provider" box sits above the fields. Pasting into it, or a URL into the server field, fills the three fields, briefly highlights them and says "Filled in from your paste: server, username, password". Unrecognised text changes nothing and shows the accepted formats (US-03 AC4). The box is hidden in TV mode, where pasting is rare.
+- **Check account** stays disabled until all three fields are filled. On TV it stays focusable and names the missing field (US-02 AC4).
+- **TV text fields have two states.** *Focused:* the arrows move between fields; OK starts editing. *Editing:* the system keyboard is open and owns the arrows; its Enter/Done key ends editing and moves the focus to the next field, opening that field's keyboard (after the password field it moves to **Check account** with the keyboard closed). Back closes the keyboard first.
+- **Keep the edited field visible above the TV keyboard:** while a field is being edited, the form shifts up so the field sits in the top third of the screen. UNVERIFIED (G0-1, G0-2): how much of the screen each TV's keyboard covers, whether the app can open the keyboard for the next field, and the reported webOS password-field bug (research §3.1).
+- **Show password** shows it for 30 s or until the screen is left (US-10 AC2).
+- **Replace mode** (`#/accounts/:id/replace`): the title reads "Replace details for “Trial Monday”" (the nickname in `<bdi>`). The check card's main button becomes **Replace**. A different host shows the warning from US-08 AC3, with **Save as a new account** focused.
+- The check runs once per press. **No automatic retry after a refused login** (US-04 AC2).
+- **After Save account,** the language step (S20, §4.17) opens when this provider host has no content-language choice yet; otherwise Home opens (US-04 AC7, US-63 AC1).
+
+```text
+┌─ TV · Add account (form) ────────────────────────────────────────────────────────────────────────┐
+│ ‹ Back                                                                                           │
+│ Add an account                                                                                   │
+│ Type your provider's details. Press OK on a field to open the keyboard.                          │
+│                                                                                                  │
+│ Server address                                                                                   │
+│ ╔══════════════════════════════════════════════════════════╗                                     │
+│ ║ http://provider.example:8080                             ║   Press OK to type                  │
+│ ╚══════════════════════════════════════════════════════════╝                                     │
+│ Username                                                                                         │
+│ ┌──────────────────────────────────────────────────────────┐                                     │
+│ │                                                          │                                     │
+│ └──────────────────────────────────────────────────────────┘                                     │
+│ Password                                                                                         │
+│ ┌───────────────────────────────────────────────┐ ┌────────┐                                     │
+│ │                                               │ │  Show  │                                     │
+│ └───────────────────────────────────────────────┘ └────────┘                                     │
+│                                                                                                  │
+│ [ Check account ]          (v0.2 adds [ Receive from phone instead ] here)                       │
+│ Fill in the username and password to check the account.                                          │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ TV · Account check card (success) ──────────────────────────────────────────────────────────────┐
+│ ‹ Back                                                                                           │
+│ Account check                                                                                    │
+│ ┌──────────────────────────────────────────────────────────────────────────────┐                 │
+│ │ ✓ Active                                                                     │                 │
+│ │ Expires Tue 8 Dec, 21:40  ·  in 23 h 41 min  ·  Trial                        │                 │
+│ │ 1 stream at a time  ·  Formats: m3u8, ts                                     │                 │
+│ │ Server http://pro•••:8080  ·  User US•••                                     │                 │
+│ └──────────────────────────────────────────────────────────────────────────────┘                 │
+│ Nickname                                                                                         │
+│ ┌──────────────────────────────────────────────┐                                                 │
+│ │ provider.example 7 Dec                       │                                                 │
+│ └──────────────────────────────────────────────┘                                                 │
+│ ╔════════════════╗  [ Edit details ]                                                             │
+│ ║  Save account  ║                                                                               │
+│ ╚════════════════╝                                                                               │
+│ v0.2: when the account came from your phone and this TV already has one on the same server:      │
+│   main button "Replace “Trial Monday”" (focused), second button "Add as new".                    │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+**Check card variants** (same frame, message per US-04): wrong login, expired/banned/disabled, provider not reachable (**Retry** focused, **Save anyway**), not an Xtream server, and "Live TV may not play in this version" when `m3u8` isn't allowed. The words are in §4.14.
+
+```text
+┌─ Phone · Welcome + add account ──────┐
+│ Salon                        About   │
+│                                      │
+│ Add your IPTV account                │
+│ Salon is a player. It has no         │
+│ channels or films of its own.        │
+│                                      │
+│ Paste the link or message from       │
+│ your provider                        │
+│ ┌──────────────────────────────────┐ │
+│ │ Paste here                       │ │
+│ └──────────────────────────────────┘ │
+│ or fill in the fields                │
+│ Server address                       │
+│ ┌──────────────────────────────────┐ │
+│ │ http://provider.example:8080     │ │
+│ └──────────────────────────────────┘ │
+│ Username                             │
+│ ┌──────────────────────────────────┐ │
+│ │                                  │ │
+│ └──────────────────────────────────┘ │
+│ Password                             │
+│ ┌─────────────────────────────┐Show  │
+│ │ ••••••••                    │      │
+│ └─────────────────────────────┘      │
+│ ┌──────────────────────────────────┐ │
+│ │          Check account           │ │
+│ └──────────────────────────────────┘ │
+│ Receive from another device › (v0.2) │
+└──────────────────────────────────────┘
+```
+
+```text
+┌─ Phone · Check card ─────────────────┐
+│ ‹ Back      Account check            │
+│ ┌──────────────────────────────────┐ │
+│ │ ✓ Active                         │ │
+│ │ Expires Tue 8 Dec, 21:40         │ │
+│ │ in 23 h 41 min · Trial           │ │
+│ │ 1 stream at a time               │ │
+│ │ Formats: m3u8, ts                │ │
+│ │ http://pro•••:8080 · US•••       │ │
+│ └──────────────────────────────────┘ │
+│ Nickname                             │
+│ ┌──────────────────────────────────┐ │
+│ │ provider.example 7 Dec           │ │
+│ └──────────────────────────────────┘ │
+│ ┌──────────────────────────────────┐ │
+│ │           Save account           │ │
+│ └──────────────────────────────────┘ │
+│ ┌──────────────────────────────────┐ │
+│ │   Save and send to TV › (v0.2)   │ │
+│ └──────────────────────────────────┘ │
+└──────────────────────────────────────┘
+```
+
+### 4.3 Receive from phone (S04, TV) and Send to TV (S05, phone), v0.2
+**Release: v0.2** (`ONB-05`, `SRV-19`), with the companion. v0.1 has no companion, so the TV login is the typed form (§4.2), and no v0.1 screen shows or links to these two.
+
+**Purpose:** move an account from the phone to the TV with a one-time code, so nobody types a password with a remote (US-05).
+
+**Rules**
+- The TV shows the **6-digit code in two groups** (`482 913`, `type-numeral-xl`), a **QR code** that opens the send page with the code filled in (`#/send?code=482913`), and the time left. The QR code is drawn on the device; no external service is used.
+- "Waiting for your phone…" with a quiet animated dot pattern (opacity only, 1 per second). When the account arrives, the TV goes straight to the check card (S03) within 3 s.
+- When the code expires: "This code has expired." with **Get a new code** focused.
+- **On the phone, two ways in:**
+  1. From the Home Screen app: Accounts → an account → **Send to TV**, or **Save and send to TV** on the check card. This is the recommended way.
+  2. By scanning the QR code. **The camera opens Safari, not the Home Screen app,** and Safari has separate storage, so the QR page can't see saved accounts. That page therefore asks for new details (smart paste) and sends them.
+- The phone checks the account first (US-05 AC2) and then shows "Sent. Look at the TV."
+- The code field uses `inputmode="numeric"` and `autocomplete="one-time-code"`, with one box per digit that accepts a paste of all six.
+- The QR code points at the app's **tailnet address** (`http://salon.<tailnet>.ts.net/`), the one the iPhone uses at home and away (US-18 AC4, [`03-architecture.md`](03-architecture.md) §4.7). UNVERIFIED (G0-3): that the iPhone camera opens that address from the QR code.
+
+```text
+┌─ TV · Receive from phone ────────────────────────────────────────────────────────────────────────┐
+│ ‹ Back                                                                                           │
+│ Receive an account from your phone                                                               │
+│                                                                                                  │
+│   ┌──────────────────────┐     1. On your phone, open Salon.                                     │
+│   │ ▓▓  ▓▓▓▓  ▓▓   ▓▓▓▓  │     2. Go to Accounts, pick an account, then Send to TV.              │
+│   │ ▓  ▓▓  ▓▓▓  ▓▓  ▓▓   │        Or scan this code to enter new details.                        │
+│   │ ▓▓▓  ▓▓  ▓▓▓▓  ▓▓ ▓  │     3. Enter this code:                                               │
+│   │  ▓▓ ▓▓▓  ▓  ▓▓▓  ▓▓  │                                                                       │
+│   │ ▓▓  ▓  ▓▓▓▓  ▓  ▓▓▓  │               482 913                                                 │
+│   │ ▓▓▓▓  ▓▓  ▓  ▓▓▓  ▓  │                                                                       │
+│   └──────────────────────┘          Valid for 9:41                                               │
+│                                                                                                  │
+│                                 Waiting for your phone  ·  ·  ·                                  │
+│                                                                                                  │
+│                                 ╔════════════════════════════╗                                   │
+│                                 ║  Type the details instead  ║                                   │
+│                                 ╚════════════════════════════╝                                   │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ Phone · Send to TV ─────────────────┐
+│ ‹ Back        Send to TV             │
+│                                      │
+│ Enter the code shown on the TV       │
+│ ┌───┐┌───┐┌───┐ ┌───┐┌───┐┌───┐      │
+│ │ 4 ││ 8 ││ 2 │ │ 9 ││ 1 ││ 3 │      │
+│ └───┘└───┘└───┘ └───┘└───┘└───┘      │
+│                                      │
+│ Account to send                      │
+│ (•) Trial Monday · ◷ 23 h            │
+│ ( ) Backup · ◷ 3 d 4 h               │
+│ ( ) New details…                     │
+│                                      │
+│ ┌──────────────────────────────────┐ │
+│ │            Send to TV            │ │
+│ └──────────────────────────────────┘ │
+│ The account goes through your home   │
+│ server and is deleted from it as     │
+│ soon as the TV has it.               │
+└──────────────────────────────────────┘
+```
+
+### 4.4 Account switcher (S06) and Accounts manager (S07)
+**Purpose:** see every account's health at a glance, switch in at most 4 presses (US-07), replace an expiring one in place (US-08).
+
+**Account chip (header).** Nickname + status: the expiry chip from §2.3 sits next to it when the account expires within 7 days; nothing when there's no expiry (US-09 AC2). The countdown corrects for a wrong device clock (US-09 AC3).
+
+**Switcher rules**
+- TV: Up from the tabs reaches the account chip; OK opens a popover under it. **The focus starts on the most recently used other account**, the likely target, so the switch is Up, Up, OK, OK from the first row of any top-level screen. The active account carries a check mark and "In use".
+- Phone and desktop: tapping the chip opens a sheet (phone) or a popover (desktop) with the same list.
+- Each entry: nickname, status chip, countdown. Last entry: **Manage accounts…** On the phone the sheet also has **Settings**.
+- Switching stops any playback first (US-07 AC2). Home then shows the new account's content within 2 s if cached. An expired target still switches, and Home shows the expired banner (US-07 AC3).
+
+**Manager rules**
+- One row per account, in the user's order: nickname, partly hidden host, status chip, countdown or "No expiry", and "In use" on the active one (US-06 AC1).
+- OK on a row (TV) or tapping it (phone) opens the **account menu**: **Use this account** · **Replace details…** · **Status** · **Rename** · **Delete**. v0.2 adds **Receive replacement from phone** (TV) and **Send to TV** (phone).
+- Delete asks for confirmation, with **Cancel** focused: "Delete “Backup” from this device? Favourites and progress for its server are kept." (US-06 AC3).
+- Top action: **Add account**. v0.2 adds **Receive from phone** on TV.
+- Statuses refresh on opening, at most once every 30 s per account (US-06 AC4). A row being refreshed keeps its old values and shows "Checking…" in tertiary text.
+
+```text
+┌─ TV · Account switcher (popover from the header) ────────────────────────────────────────────────┐
+│ Salon                                            21:40   ◷ 23 h 41 min  ╔ ● Trial Monday ▾ ╗     │
+│ ┃Home   Live TV   Movies   Series                             ┌───────────────────────────────┐  │
+│                                                               │ ✓ Trial Monday   ◷ 23 h 41 min│  │
+│ Continue watching                                             │   In use                      │  │
+│ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐   │╔═════════════════════════════╗│  │
+│ │       │ │       │ │       │ │       │ │       │ │       │   │║ Backup         ◷ 3 d 4 h    ║│  │
+│ │       │ │       │ │       │ │       │ │       │ │       │   │╚═════════════════════════════╝│  │
+│ └───────┘ └───────┘ └───────┘ └───────┘ └───────┘ └───────┘   │  Old trial      (x) Expired   │  │
+│                                                               │ ───────────────────────────── │  │
+│                                                               │  Manage accounts…             │  │
+│                                                               └───────────────────────────────┘  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ TV · Accounts manager ──────────────────────────────────────────────────────────────────────────┐
+│ ‹ Back                                                                                           │
+│ Accounts                                                                [ + Add account ]        │
+│                                                                                                  │
+│ ╔══════════════════════════════════════════════════════════════════════════════════════════╗     │
+│ ║ ● Trial Monday    http://pro•••:8080    ✓ Active      ◷ 23 h 41 min              In use  ║     │
+│ ╚══════════════════════════════════════════════════════════════════════════════════════════╝     │
+│ ┌──────────────────────────────────────────────────────────────────────────────────────────┐     │
+│ │   Backup          http://pro•••:8080    ✓ Active      ◷ 3 d 4 h                          │     │
+│ └──────────────────────────────────────────────────────────────────────────────────────────┘     │
+│ ┌──────────────────────────────────────────────────────────────────────────────────────────┐     │
+│ │   Old trial       http://oth•••:2095    (x) Expired   on 7 Dec, 09:12                    │     │
+│ └──────────────────────────────────────────────────────────────────────────────────────────┘     │
+│ ┌──────────────────────────────────────────────────────────────────────────────────────────┐     │
+│ │   Spare           http://pro•••:8080    ✓ Active      No expiry                          │     │
+│ └──────────────────────────────────────────────────────────────────────────────────────────┘     │
+│                                                                                                  │
+│ OK on an account: Use · Replace · Status · Rename · Delete (v0.2 adds Receive replacement)       │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ Phone · Account sheet ──────────────┐
+│ ┌──────────────────────────────────┐ │
+│ │              ─────               │ │
+│ │ Accounts                         │ │
+│ │ ✓ Trial Monday       ◷ 23 h 41 m │ │
+│ │   In use                         │ │
+│ │   Backup             ◷ 3 d 4 h   │ │
+│ │   Old trial          (x) Expired │ │
+│ │ ──────────────────────────────── │ │
+│ │   Manage accounts             ›  │ │
+│ │   Settings                    ›  │ │
+│ └──────────────────────────────────┘ │
+└──────────────────────────────────────┘
+```
+
+```text
+┌─ Phone · Accounts manager ───────────┐
+│ ‹ Back       Accounts         + Add  │
+│ ┌──────────────────────────────────┐ │
+│ │ Trial Monday            In use ⋯ │ │
+│ │ http://pro•••:8080               │ │
+│ │ ✓ Active · ◷ 23 h 41 min         │ │
+│ └──────────────────────────────────┘ │
+│ ┌──────────────────────────────────┐ │
+│ │ Backup                         ⋯ │ │
+│ │ http://pro•••:8080               │ │
+│ │ ✓ Active · ◷ 3 d 4 h             │ │
+│ └──────────────────────────────────┘ │
+│ ┌──────────────────────────────────┐ │
+│ │ Old trial                      ⋯ │ │
+│ │ http://oth•••:2095               │ │
+│ │ (x) Expired on 7 Dec, 09:12      │ │
+│ └──────────────────────────────────┘ │
+│ ⋯ = Use · Replace · Status ·         │
+│     Rename · Delete                  │
+└──────────────────────────────────────┘
+```
+
+### 4.5 Home (S09)
+**Purpose:** get back to what you were watching in one press (US-16).
+
+**Content, top to bottom**
+1. **Banners** (only when needed, at most two, most urgent first): the expiry banner (under 6 h, or expired: US-09 AC4, US-07 AC3) with **Replace** and **Switch account** (v0.2 adds **Receive from phone** on TV), and "Update available" (US-62 AC4). Banners are focusable rows of buttons on TV.
+2. **Rows, in this order:** Continue watching (films and episodes, newest first, at most 20) · Up next (series) · Favourite channels · Favourite films · Favourite series. Empty rows are hidden (US-16 AC2).
+3. **Browse tiles:** Live TV · Movies · Series · Accounts · Settings (v0.2 adds Search after Series, US-16 AC1). They are the **first row** when nothing has been watched yet (US-16 AC1) and the **last row** otherwise, so P3 always has big, obvious doors.
+4. Later adds **Recently added** after Up next (`HOME-03`).
+
+**Rules**
+- Rows draw only from saved library details (name, poster, duration), so Home needs no category request (US-16 AC4). Only items from the active account's provider host appear, and only from categories that are shown (US-63 AC8): untick a category and its items leave Home; tick it again and they come back.
+- Cards carry language chips at the top-start corner, all of them, because Home mixes categories (§4.18).
+- Card labels: Continue watching shows "32 min left" or "S02E04 · 12 min left"; Up next shows "S02E05"; favourite channels show the channel name.
+- OK on a Continue watching card **resumes playback directly** (US-40). OK on an Up next card plays the episode from the series' main-button rule (US-34). OK on a favourite film or series opens its detail page.
+- The focused row is pinned to the top of the content area; the focus stays in the row's first visible slot while the row scrolls (anchored scrolling, §5.3).
+- Removing an item from Continue watching: the item's detail page (⋯ **More**) on TV; the card's ⋯ button or a long press on the phone (US-40 AC4).
+
+```text
+┌─ TV · Home (with progress and an expiry banner) ─────────────────────────────────────────────────┐
+│ Salon                                            21:40   (!) 5 h 12 min     ● Trial Monday ▾     │
+│ ┃Home   Live TV   Movies   Series                                                  ⚙ Settings    │
+│ ┌──────────────────────────────────────────────────────────────────────────────────────────┐     │
+│ │ (!) This account expires in 5 h 12 min.            [ Replace ]  [ Switch account ]  ✕    │     │
+│ └──────────────────────────────────────────────────────────────────────────────────────────┘     │
+│ Continue watching                                                                                │
+│ ╔════════╗ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───            │
+│ ║{poster}║ │       │ │       │ │       │ │       │ │       │ │       │ │       │ │               │
+│ ║        ║ │       │ │       │ │       │ │       │ │       │ │       │ │       │ │               │
+│ ║        ║ │       │ │       │ │       │ │       │ │       │ │       │ │       │ │               │
+│ ║▓▓▓▓░░░░║ │▓▓░░░░░│ │▓░░░░░░│ │▓▓▓▓▓░░│ │▓░░░░░░│ │▓▓░░░░░│ │▓▓▓░░░░│ │▓░░░░░░│ │               │
+│ ╚════════╝ └───────┘ └───────┘ └───────┘ └───────┘ └───────┘ └───────┘ └───────┘ └───            │
+│ Film Title  Series…   Film Ti…  Film Ti…  Series…   Film Ti…  Film Ti…  Series…                  │
+│ 32 min left S02E04                                                                               │
+│                                                                                                  │
+│ Up next                                                                                          │
+│ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───             │
+│ │{poster│ │       │ │       │ │       │ │       │ │       │ │       │ │       │ │                │
+│   (below: Favourite channels, Favourite films, Favourite series, Browse tiles)                   │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ TV · Home (new account, nothing watched yet) ───────────────────────────────────────────────────┐
+│ Salon                                            21:40   ◷ 23 h 41 min      ● Trial Monday ▾     │
+│ ┃Home   Live TV   Movies   Series                                                  ⚙ Settings    │
+│                                                                                                  │
+│ Start here                                                                                       │
+│ ╔═════════════╗ ┌─────────────┐ ┌─────────────┐ ┌─────────────┐ ┌─────────────┐                  │
+│ ║             ║ │             │ │             │ │             │ │             │                  │
+│ ║   Live TV   ║ │    Movies   │ │    Series   │ │   Accounts  │ │   Settings  │                  │
+│ ║             ║ │             │ │             │ │             │ │             │                  │
+│ ╚═════════════╝ └─────────────┘ └─────────────┘ └─────────────┘ └─────────────┘                  │
+│                                                                                                  │
+│ Favourites and anything you start watching will appear here.                                     │
+│ (v0.2 adds a Search tile after Series.)                                                          │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ Phone · Home ───────────────────────┐
+│ Salon            (!) 5 h  (TM)  ⚙    │
+│ ┌──────────────────────────────────┐ │
+│ │ (!) Expires in 5 h 12 min.       │ │
+│ │ [ Replace ] [ Switch ]         ✕ │ │
+│ └──────────────────────────────────┘ │
+│ Continue watching                    │
+│ ┌──────┐ ┌──────┐ ┌──────┐ ┌───      │
+│ │poster│ │      │ │      │ │         │
+│ │      │ │      │ │      │ │         │
+│ │      │ │      │ │      │ │         │
+│ │▓▓▓░░░│ │▓░░░░░│ │▓▓░░░░│ │         │
+│ └──────┘ └──────┘ └──────┘ └───      │
+│ Film Ti… Series   Film Ti…           │
+│ 32 min   S02E04   1 h 10             │
+│ Up next                              │
+│ ┌──────┐ ┌──────┐ ┌──────┐ ┌───      │
+│ │poster│ │      │ │      │ │         │
+│ Favourite channels                   │
+│ ┌────────┐ ┌────────┐ ┌────────┐     │
+│ │ {logo} │ │ {logo} │ │ {logo} │     │
+│ └────────┘ └────────┘ └────────┘     │
+├──────────────────────────────────────┤
+│  Home     Live     Movies    Series  │
+└──────────────────────────────────────┘
+```
+
+### 4.6 Live TV (S10)
+**Purpose:** find a channel fast and start it with one press (US-19, US-25).
+
+**Layout (TV):** three columns: **category rail** (Favourites first when not empty, then the provider's order minus the categories that aren't shown, US-63, and adult ones, US-49) · **channel list** · **information column** for the focused channel. A toolbar above the list shows "Sports · 124 channels" and **⋯ Category options** (Hide this category, US-48).
+
+**Rules**
+- **The focus starts in the channel list**, on the remembered channel or the first channel of the selected category. People come here to watch, not to pick a category.
+- The rail selects on focus after a 350 ms pause (UX-7). Cached categories appear at once and refresh in the background (US-19 AC1).
+- Channel row: number (tabular), logo box, name, and the current programme when `EPG-01` works. **Right on a row focuses its star; OK toggles the favourite** (2 presses, US-25 AC1). OK on the row plays the channel.
+- **No language chips on channels:** in live TV the category already says the language (§4.18).
+- **The information column is not focusable.** It mirrors the focused row: large logo, number and name, now/next with a progress bar (when EPG data exists), the favourite state and "OK to watch". No video preview (UX-11).
+- EPG requests only for the visible rows and at most 2 at a time (US-23 AC4). When there's no EPG, the programme lines are simply absent (US-23 AC3).
+- Phone: a **category button** ("Favourites ▾") opens a full-height sheet with the category list and a filter field, because providers can have hundreds of categories. Tapping a channel opens the live player with the list underneath (§4.11).
+
+```text
+┌─ TV · Live TV ───────────────────────────────────────────────────────────────────────────────────┐
+│ Salon                                            21:40   ◷ 23 h 41 min      ● Trial Monday ▾     │
+│  Home  ┃Live TV   Movies   Series                                                  ⚙ Settings    │
+│                                                                                                  │
+│ ┌────────────────┐  Sports · 124 channels              [ ⋯ ]  ┌──────────────────────────────┐   │
+│ │ ★ Favourites   │  ┌──────────────────────────────────────┐  │                              │   │
+│ ├────────────────┤  │ 10 {logo} Channel A               ☆  │  │           {logo}             │   │
+│ │ News           │  │           Match: Team X v Team Y     │  │                              │   │
+│ ┃ Sports         ┃  ╔══════════════════════════════════════╗  │  11  Channel B               │   │
+│ │ Kids           │  ║ 11 {logo} Channel B               ★  ║  │                              │   │
+│ │ Movies FR      │  ║           Evening Highlights         ║  │  Now  20:00–21:00            │   │
+│ │ Documentaries  │  ╚══════════════════════════════════════╝  │  Evening Highlights          │   │
+│ │ Music          │  ┌──────────────────────────────────────┐  │  ▓▓▓▓▓▓▓▓░░░░░░  38 min left │   │
+│ │ Regional       │  │ 12 {logo} Channel C               ☆  │  │  Next 21:00  Late Edition    │   │
+│ │ International  │  │           Studio Show                │  │                              │   │
+│ │ Radio          │  └──────────────────────────────────────┘  │  ★ In Favourites             │   │
+│ │ …              │  ┌──────────────────────────────────────┐  │  Press OK to watch           │   │
+│ └────────────────┘  │ 13 {logo} Channel D               ☆  │  └──────────────────────────────┘   │
+│                     └──────────────────────────────────────┘                                     │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ Phone · Live TV ────────────────────┐
+│ Live TV               (TM)  ⚙        │
+│ [ Sports ▾ ]   124 channels    ⋯     │
+│ ┌──────────────────────────────────┐ │
+│ │10 {lg} Channel A               ☆ │ │
+│ │        Match: Team X v Team Y    │ │
+│ ├──────────────────────────────────┤ │
+│ │11 {lg} Channel B               ★ │ │
+│ │        Evening Highlights        │ │
+│ ├──────────────────────────────────┤ │
+│ │12 {lg} Channel C               ☆ │ │
+│ │        Studio Show               │ │
+│ ├──────────────────────────────────┤ │
+│ │13 {lg} Channel D               ☆ │ │
+│ │                                  │ │
+│ ├──────────────────────────────────┤ │
+│ │14 {lg} Channel E               ☆ │ │
+│ │        News at Nine              │ │
+│ └──────────────────────────────────┘ │
+├──────────────────────────────────────┤
+│  Home     Live     Movies    Series  │
+└──────────────────────────────────────┘
+```
+
+### 4.7 Movies and Series browse (S11)
+**Purpose:** browse 71,000 films and 8,500 series one category at a time without freezing (US-26, US-32, US-55, US-56). Movies and Series share one template.
+
+**Layout (TV):** category rail (Favourites first when not empty, then the provider's order minus the categories that aren't shown, US-63, and adult ones, US-49) · toolbar · **focus info line** · virtualised poster grid of 6 columns.
+
+**Rules**
+- **First visit: the focus starts on the rail**, on the first category, so the user chooses a category first. Later visits restore the category and grid position (§5.5).
+- The rail selects on focus after a 350 ms pause. Right or OK moves into the grid.
+- **Toolbar:** "Action · 1,240 films" · **Sort ▾** (Provider order, Recently added, A–Z, Rating; remembered per device, US-26 AC3) · **⋯ Category options** (Hide this category). Later adds **Filter ▾** between the two (`MOV-03`); the toolbar keeps room for it.
+- **Focus info line (TV):** one line above the grid with the focused poster's full clean title, year, rating, **all its language chips** and badge. Grid cards show one title line with the year kept at the end ("The Lon…  2019"), so long and right-to-left titles are always readable in full somewhere (US-26 AC2).
+- Card overlays: **language chips at the top-start corner** (at most two; chips the whole category shares are left off, §4.18), watched tick or progress bar at the bottom, playability badge at the top end ("MKV" with "Plays in VLC" on the iPhone, US-28). Nothing else on the art.
+- **Back from deep in the grid** jumps to the first row; a second Back leaves (US-12 AC5, v0.1).
+- **Fast scrolling** (`NAV-06` lite, **v0.2**): while Down is held, the focus speeds up. The **position pill** at the grid's top end ("1,240 of 5,000") comes earlier, in v0.1 on TV (§5.3 rule 5).
+- Category loading: cached → instant; not cached → skeleton grid at once, "Loading Action…" after 500 ms, and an error panel inside the grid area if it fails (§4.14). The rail stays usable the whole time.
+- Phone: a header row with **Category ▾** (opens the category sheet), **Sort ▾** and **⋯**; a 3-column grid with two title lines and the year.
+
+```text
+┌─ TV · Movies ────────────────────────────────────────────────────────────────────────────────────┐
+│ Salon                                            21:40   ◷ 23 h 41 min      ● Trial Monday ▾     │
+│  Home   Live TV  ┃Movies   Series                                                  ⚙ Settings    │
+│                                                                                                  │
+│ ┌────────────────┐  Action · 1,240 films                       [ Sort: Provider order ▾ ] [ ⋯ ]  │
+│ │ ★ Favourites   │  The Long Film Title Written Out In Full (2019) · ★ 7.2 · Sub · MKV           │
+│ ├────────────────┤  ╔═════════╗ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐      │
+│ ┃ Action         ┃  ║Sub      ║ │      MKV│ │AR      ✓│ │         │ │FR  +1   │ │         │      │
+│ │ Comedy         │  ║         ║ │         │ │         │ │         │ │         │ │         │      │
+│ │ Drama          │  ║         ║ │         │ │         │ │         │ │         │ │         │      │
+│ │ Family         │  ║         ║ │         │ │         │ │         │ │         │ │         │      │
+│ │ Horror         │  ║▓▓▓▓░░░░░║ │         │ │         │ │         │ │         │ │         │      │
+│ │ Sci-Fi         │  ╚═════════╝ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘      │
+│ │ Thriller       │  The L… 2019 Titl… 2021 Titl… 2018 Titl… 2020 Titl… 2022 Titl… 2017           │
+│ │ Documentary    │  ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐      │
+│ │ …              │  │         │ │         │ │         │ │         │ │         │ │         │      │
+│ └────────────────┘  │         │ │         │ │         │ │         │ │         │ │         │      │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ Phone · Movies ─────────────────────┐
+│ Movies                     (TM)  ⚙   │
+│ [ Action ▾ ]   [ Sort ▾ ]          ⋯ │
+│ 1,240 films                          │
+│ ┌─────────┐ ┌─────────┐ ┌─────────┐  │
+│ │ Sub     │ │      MKV│ │AR      ✓│  │
+│ │         │ │         │ │         │  │
+│ │         │ │         │ │         │  │
+│ │▓▓▓▓░░░░░│ │         │ │         │  │
+│ └─────────┘ └─────────┘ └─────────┘  │
+│ The Long    Title Two   Title        │
+│ Film… 2019  2021        Three 2018   │
+│ ┌─────────┐ ┌─────────┐ ┌─────────┐  │
+│ │         │ │         │ │         │  │
+│ │         │ │         │ │         │  │
+│ └─────────┘ └─────────┘ └─────────┘  │
+├──────────────────────────────────────┤
+│  Home     Live     Movies    Series  │
+└──────────────────────────────────────┘
+```
+
+### 4.8 Movie details (S12)
+**Purpose:** decide and play (US-27, US-28, US-29, US-39, US-40).
+
+**Content:** poster (from the list, shown at once), clean title, meta line (year · duration · rating · genre), **language chips** (FR, AR, EN, Sub, Dub AR; US-29 AC2, §4.18), the other tags removed from the raw name (`MULTI`, `4K`; US-29 AC3), playability badge, **action row**, plot (4 lines on TV with **More** when cut), director and cast, and the raw provider name in tertiary text when it differs (US-27 AC4). The backdrop fades in behind the page at 30 % opacity under the scrim when `get_vod_info` returns one.
+
+**Action row order** (so Favourite is always 2 presses away, US-39 AC1):
+
+| Situation | Buttons, in order (first is focused) |
+|---|---|
+| No resume point | **▶ Play** · ☆ Favourite · ⋯ More |
+| Resume point (60 s to 95 %) | **▶ Resume from 42:10** · ☆ Favourite · ↺ Start over · ⋯ More |
+| Container won't play here (iPhone MKV/AVI) | **Open in VLC** · ☆ Favourite · Try here anyway · ⋯ More |
+
+**⋯ More** holds what's rare: Open in another app (CHiQ) or Copy stream link (desktop), Remove from Continue watching, Hide this category.
+
+**Rules**
+- Fields that are missing are left out. Never "undefined", "null" or a rating of 0 (US-27 AC3). The layout doesn't jump when details arrive: the plot area keeps a 4-line skeleton until then.
+- A progress bar under the action row shows "42 min of 1 h 52 min" for an item in progress.
+- The playability badge names the problem in words when the codec is known ("Likely no sound: AC-3").
+- **"Subtitles may not show on this device"** (US-44 AC9): a notice under the action row for an item with a **Sub** chip whose container's subtitles this device can't show (§4.18).
+
+```text
+┌─ TV · Movie details ─────────────────────────────────────────────────────────────────────────────┐
+│ ‹ Back                                                                                  21:40    │
+│                                                                                                  │
+│ ┌──────────────────┐   The Long Film Title                                                       │
+│ │                  │   2019 · 1 h 52 min · ★ 7.2 · Drama, Thriller                               │
+│ │                  │   [ FR ] [ Sub ]    MULTI   4K                                              │
+│ │     {poster}     │                                                                             │
+│ │       w342       │   ╔═══════════════════════╗  [ ☆ Favourite ]  [ ↺ Start over ]  [ ⋯ ]       │
+│ │                  │   ║  ▶ Resume from 42:10  ║                                                 │
+│ │                  │   ╚═══════════════════════╝                                                 │
+│ │                  │   ▓▓▓▓▓▓▓▓▓▓░░░░░░░░░░░░░░░░  42 min of 1 h 52 min                          │
+│ └──────────────────┘                                                                             │
+│                         A retired detective is pulled back for one last case when a letter       │
+│                         arrives from a man who has been dead for ten years. The trail leads      │
+│                         to a coastal town where nobody wants to talk, and the sea keeps          │
+│                         returning things that should have stayed lost…            [ More ]       │
+│                                                                                                  │
+│                         Director  Name Surname                                                   │
+│                         Cast      Name Surname, Name Surname, Name Surname                       │
+│                         Provider name: FR - The Long Film Title (2019) [MULTI] 4K                │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ Phone · Movie details (MKV) ────────┐
+│ ‹ Back                             ⋯ │
+│ ┌──────────────────────────────────┐ │
+│ │            {backdrop}            │ │
+│ │      (or the poster, centred)    │ │
+│ └──────────────────────────────────┘ │
+│ The Long Film Title                  │
+│ 2019 · 1 h 52 min · ★ 7.2 · Drama    │
+│ [FR] [Sub] MULTI  MKV · Plays in VLC │
+│ ┌──────────────────────────────────┐ │
+│ │          Open in VLC             │ │
+│ └──────────────────────────────────┘ │
+│ [ ☆ Favourite ]  [ Try here anyway ] │
+│ A retired detective is pulled back   │
+│ for one last case when a letter      │
+│ arrives from a man who… More         │
+│ Director  Name Surname               │
+│ Cast      Name Surname, Name Surn…   │
+└──────────────────────────────────────┘
+```
+
+### 4.9 Series details (S13)
+**Purpose:** continue a series in one press; pick any episode (US-33, US-34).
+
+**Content:** header (poster, title, meta, language chips (§4.18), **main button**, ☆ Favourite, ⋯ More, two lines of plot) and below it the **season list** and the **episode list**.
+
+**Rules**
+- The main button follows US-34 AC1: **Resume S02E04 at 12:30**, **Play S02E05**, **Watch again from S01E01** or **Play S01E01**.
+- Seasons come from the keys of `episodes`, sorted by number (US-33 AC1). The selected season on arrival is the season of the next episode to watch (US-33 AC3).
+- **TV:** Down from the header moves the focus to the **next episode** in the episode list, and the page slides up so the season and episode lists fill the screen; the header shrinks to one line ("Series Title · Season 2"). Left from an episode goes to the season list, on the selected season. Moving through the season list switches the episodes at once (the data is already loaded).
+- Episode row: still (16:9) or initials tile, "4 · Episode title" ("Episode 4" when there's no title), duration, two lines of plot, progress bar or watched tick (US-33 AC2, US-31 AC2). OK plays it (resuming if started).
+- A season with more than 200 episodes is virtualised (US-33 AC4).
+- Phone: a **Season 2 ▾** button opens a sheet with the seasons; the episode list follows.
+
+```text
+┌─ TV · Series details (arrival) ──────────────────────────────────────────────────────────────────┐
+│ ‹ Back                                                                                  21:40    │
+│ ┌──────────┐  Series Title                                                                       │
+│ │          │  2016 · ★ 8.1 · Drama · 4 seasons   [ Sub ]                                         │
+│ │ {poster} │  ╔═══════════════════════════════╗  [ ☆ Favourite ]  [ ⋯ ]                          │
+│ │          │  ║  ▶ Resume S02E04 at 12:30     ║                                                  │
+│ │          │  ╚═══════════════════════════════╝                                                  │
+│ └──────────┘  Two friends open a small restaurant in a city that does not want it, and           │
+│               learn that the kitchen is the easy part…                                           │
+│ ────────────────────────────────────────────────────────────────────────────────────────────     │
+│  Seasons          Season 2 · 10 episodes                                                         │
+│  ┌────────────┐   ┌────────────┐  3 · The Third Episode Title                     ✓ Watched      │
+│  │ Season 1   │   │  {still}   │  46 min · A short plot line that is cut after two lines…        │
+│  ┃ Season 2   ┃   └────────────┘                                                                 │
+│  │ Season 3   │   ┌────────────┐  4 · The Fourth Episode                      12:30 of 44:00     │
+│  │ Season 4   │   │  {still}   │  44 min · Another plot line that is cut after two lines…        │
+│  └────────────┘   └────────────┘  ▓▓▓▓▓▓▓▓░░░░░░░░░░░░░░░░░                                      │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ TV · Series details (after Down: episodes focused, header shrunk) ──────────────────────────────┐
+│ Series Title · Season 2                                                                 21:40    │
+│                                                                                                  │
+│  Seasons          Season 2 · 10 episodes                                                         │
+│  ┌────────────┐   ┌────────────┐  3 · The Third Episode Title                     ✓ Watched      │
+│  │ Season 1   │   │  {still}   │  46 min · A short plot line that is cut after two lines…        │
+│  ┃ Season 2   ┃   └────────────┘                                                                 │
+│  │ Season 3   │   ╔════════════════════════════════════════════════════════════════════════╗     │
+│  │ Season 4   │   ║ {still}       4 · The Fourth Episode                     12:30 of 44:00║     │
+│  └────────────┘   ║               44 min · Another plot line, cut after two lines…         ║     │
+│                   ║               ▓▓▓▓▓▓▓▓░░░░░░░░░░░░░░░░░                                ║     │
+│                   ╚════════════════════════════════════════════════════════════════════════╝     │
+│                   ┌────────────┐  5 · Episode 5                                                  │
+│                   │  {still}   │  46 min · …                                                     │
+│                   └────────────┘                                                                 │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ Phone · Series details ─────────────┐
+│ ‹ Back                             ⋯ │
+│ ┌──────────────────────────────────┐ │
+│ │            {backdrop}            │ │
+│ └──────────────────────────────────┘ │
+│ Series Title                         │
+│ 2016 · ★ 8.1 · Drama · 4 seasons     │
+│ ┌──────────────────────────────────┐ │
+│ │    ▶ Resume S02E04 at 12:30      │ │
+│ └──────────────────────────────────┘ │
+│ [ ☆ Favourite ]                      │
+│ [ Season 2 ▾ ]          10 episodes  │
+│ ┌───────┐ 3 · The Third Episode   ✓  │
+│ │{still}│ 46 min · A short plot…     │
+│ └───────┘                            │
+│ ┌───────┐ 4 · The Fourth Episode     │
+│ │{still}│ 44 min · Another plot…     │
+│ └───────┘ ▓▓▓▓▓░░░░░ 12:30 of 44:00  │
+└──────────────────────────────────────┘
+```
+
+### 4.10 Search (S14), v0.2
+**Release: v0.2** (`SRCH-01`, `SRCH-02`, `SRCH-10`, using the companion's index). **v0.1 has no Search tab, no Search tile and no `#/search` route**; people find things through the category lists, Favourites and Continue watching.
+
+**Purpose:** find any channel, film or series in a 71,000-title catalogue, even on the LG (US-37, US-38).
+
+**Rules**
+- **One field.** Results come 300 ms after typing stops, grouped as **Channels**, **Films**, **Series**, at most 50 each (US-37 AC1, AC2). Matching is forgiving (US-38): the design never asks for exact spelling.
+- **Status line** under the field, in `type-secondary` with the info icon, only when it applies:
+  - index building: "Full search will be ready in about a minute. For now, only categories you've opened are searched."
+  - companion API down: "Search is limited right now. Only categories you've opened are searched." (US-37 AC5)
+- **TV (system keyboard):** the focus arrives on the field; OK opens the system keyboard. The field and the **first result row** sit in the top half of the screen, so results can be seen above the keyboard while typing. After the keyboard closes, Down moves into the result rows (horizontal rails: channel tiles, then posters).
+- **TV reach:** Search is the first tab: from Home's first row it's Up, Left (2 presses, US-37 AC1).
+- **Phone:** the field is sticky at the top with **Cancel**; filter chips **All · Channels · Films · Series** below it. "All" shows the first 6 of each group with **Show all 50**, which selects that chip. The native keyboard's Search key closes the keyboard.
+- **French and Arabic queries** (`SRCH-10`, US-38 AC5–AC9): matching ignores accents, case, Arabic diacritics and tatweel; treats أ إ آ ٱ as ا, ة as ه and ى as ي; and finds a word with or without the article ال. Both halves of a bilingual name are searchable, and a query may mix scripts. The field has `dir="auto"`. Transliteration (Latin letters for Arabic words) is out of scope.
+- Results carry their language chips (§4.18).
+- **No results:** "No matches for “‹query›”. Check the spelling, or try fewer words." The query sits in `<bdi>`, so an Arabic query displays correctly. Categories that aren't shown (US-63 AC8) and adult categories are never searched (US-37 AC6).
+- Choosing a result opens the same detail page or player as browsing (US-37 AC7).
+- **Later (`SRCH-05`):** an in-app on-screen keyboard (§8, `OnScreenKeyboard`) replaces the system keyboard on TV, with results updating to the right of it. It comes forward into v0.2 only if G0a shows the TV keyboards are unusable for search (they hide every result, or don't send keystrokes until Done).
+
+```text
+┌─ TV · Search (v0.2) ─────────────────────────────────────────────────────────────────────────────┐
+│ Salon                                            21:40   ◷ 23 h 41 min      ● Trial Monday ▾     │
+│ ┃⌕ Search    Home   Live TV   Movies   Series                                      ⚙ Settings    │
+│                                                                                                  │
+│ ╔════════════════════════════════════════════════════════════╗                                   │
+│ ║ ⌕  amel                                                    ║   Press OK to type                │
+│ ╚════════════════════════════════════════════════════════════╝                                   │
+│ (i) Full search will be ready in about a minute. Only categories you've opened are searched.     │
+│ Films · 12                                                                                       │
+│ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───             │
+│ │{poster│ │       │ │       │ │       │ │       │ │       │ │       │ │       │ │                │
+│ │       │ │       │ │       │ │       │ │       │ │       │ │       │ │       │ │                │
+│ └───────┘ └───────┘ └───────┘ └───────┘ └───────┘ └───────┘ └───────┘ └───────┘ └───             │
+│ Amélie   Amelia   …                                                                              │
+│ - - - - - - - - - - - - (top of the system keyboard, roughly; UNVERIFIED) - - - - - - - - - -    │
+│ Series · 3                                                                                       │
+│ ┌───────┐ ┌───────┐ ┌───────┐                                                                    │
+│ (No channel matches, so the Channels group, normally first, is hidden.)                          │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ Phone · Search (v0.2) ──────────────┐
+│ ┌───────────────────────────┐        │
+│ │ ⌕ amel                  ✕ │ Cancel │
+│ └───────────────────────────┘        │
+│ ┃All┃  Channels   Films   Series     │
+│ Channels · 2                         │
+│ ┌──────────────────────────────────┐ │
+│ │ 21 {lg} Channel Amel…          ☆ │ │
+│ └──────────────────────────────────┘ │
+│ Films · 12                Show all › │
+│ ┌──────┐ ┌──────┐ ┌──────┐ ┌───      │
+│ │poster│ │      │ │      │ │         │
+│ │      │ │      │ │      │ │         │
+│ └──────┘ └──────┘ └──────┘ └───      │
+│ Amélie   Amelia   Amel…              │
+│ Series · 3                Show all › │
+│ ┌──────┐ ┌──────┐ ┌──────┐           │
+│ │      │ │      │ │      │           │
+└──────────────────────────────────────┘
+```
+
+### 4.11 Player (S15 films and episodes, S16 live)
+One player is reused for every play (US-42 AC6). Overlays live inside the safe area; the video is full-bleed.
+
+#### 4.11.1 Films and episodes (TV)
+**Focus model (UX-8)**
+- **Controls hidden:** OK, Play/Pause → play or pause and show the controls. Left/Right → seek −10/+10 s and show the controls with the focus on the seek bar. FF/RW → ±30 s. Any other key shows the controls.
+- **Controls shown, focus on the seek bar** (the default): Left/Right move the seek head by 10 s (held: 30 s steps after 1 s, 60 s steps after 3 s, US-42 AC2). The time label above the head updates within 100 ms; **the actual seek happens 500 ms after the last press**. OK plays or pauses. Down moves to the button row.
+- **Button row:** «10 · ▶/❚❚ · 10» · **Audio ▾** (when the engine exposes more than one audio track) and **Subtitles ▾** (when it exposes at least one text track; both hidden otherwise, US-44 AC1–AC3) · ☆ Favourite · **Next episode ›** (episodes only) · ⋯ More (Open in another app, Copy link, where offered). Up returns to the seek bar.
+- **Automatic sound and subtitles** (`PLY-06`): applied once the tracks are known, with a passive 4 s line such as "Subtitles: العربية · automatic"; the menus mark the automatic choice. Details and a frame in §4.18.
+- **Auto-hide** after 5 s without input (US-42 AC2). Any key brings the controls back (PRD §5.7).
+- **Back:** first Back hides the controls; second Back saves the position, stops the stream and leaves (US-12 AC2, US-47 AC3).
+- **Pointer (LG):** moving the pointer shows the controls; every action has a visible button, including ‹ Back at the top-start.
+
+```text
+┌─ TV · Player: film (controls shown, focus on the seek bar) ──────────────────────────────────────┐
+│ ‹ The Long Film Title (2019)                                                            21:40    │
+│                                                                                                  │
+│                                                                                                  │
+│                                          (video)                                                 │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                         ┌───────┐                                                │
+│                                         │ 42:10 │                                                │
+│ ╔════════════════════════════════════════════════════════════════════════════════════════╗       │
+│ ║ ❚❚  ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓●░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  −1:09:50 ║       │
+│ ╚════════════════════════════════════════════════════════════════════════════════════════╝       │
+│ [ «10 ] [ ▶ ] [ 10» ]  [ Audio: English ▾ ]  [ Subtitles: Off ▾ ]  [ ☆ Favourite ]  [ ⋯ ]        │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+#### 4.11.2 Next episode and "Still watching?"
+- In the last 15 s (when the duration is known) or at the end, a card appears at the bottom end: "Next: S02E05 · ‹title›" and "Starts in 10 s" counting down in text. **Play now** is focused; **Cancel** and Back stay on the finished episode (US-35 AC1). The card takes the focus only if the controls are hidden; it never interrupts a seek in progress.
+- After 3 autoplays in a row with no input, the card is replaced by the dialog **"Still watching?"** with **Continue** (focused) and **Stop**, and the line "Playback stops in 60 s to free the account for other devices." (US-35 AC3). The same dialog appears after 4 h of live TV without input (US-47 AC2).
+
+```text
+┌─ TV · Next episode card ─────────────────────────────────────────────────────────────────────────┐
+│                                      (video, end credits)                                        │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                       ┌──────────────────────────────────────┐   │
+│                                                       │ Next: S02E05 · The Fifth Episode     │   │
+│                                                       │ Starts in 8 s                        │   │
+│                                                       │ ╔════════════╗  [ Cancel ]           │   │
+│                                                       │ ║  Play now  ║                       │   │
+│                                                       │ ╚════════════╝                       │   │
+│                                                       └──────────────────────────────────────┘   │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+#### 4.11.3 Live (TV)
+**Focus model (UX-9).** With nothing open:
+
+| Key | Action |
+|---|---|
+| Up / Down (and CH+/CH−, PageUp/PageDown, where delivered) | Next / previous channel in the list you started from; wraps at both ends (US-20 AC1) |
+| OK | Open the channel list over the video (US-21) |
+| Left | Previous channel (US-22) |
+| Right (and Info, where delivered) | Open the info panel with actions |
+| Back | Stop the stream, leave the player, land on the channel in Live TV |
+| Stop | Same as Back |
+| Play/Pause | No pause on live (`LIVE-20` is Later): shows the banner |
+
+**The passive banner** appears within 100 ms of each zap, before the video starts, for 4 s: number, logo, name, clock, and now/next with a progress bar when EPG data exists (US-23). It never takes the focus, so a second Up zaps again. On each device's first 10 zaps it carries a one-line key hint.
+
+**Zap rhythm:** the banner updates on every press; only the last channel is requested, 400 ms after the last press (US-20 AC3). "Starting…" appears in the banner after 500 ms; "Reconnecting… (2 of 3)" during recovery (US-24).
+
+```text
+┌─ TV · Live: banner after a zap (passive, no focus) ──────────────────────────────────────────────┐
+│                                                                                                  │
+│                                                                                                  │
+│                                          (video)                                                 │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│ ┌──────────────────────────────────────────────────────────────────────────────────────────┐     │
+│ │ 12  {logo}  Channel C                                                          21:40     │     │
+│ │             Now   20:00–21:00  Studio Show               ▓▓▓▓▓▓▓▓░░░░░░  38 min left     │     │
+│ │             Next  21:00        Late Edition                                              │     │
+│ └──────────────────────────────────────────────────────────────────────────────────────────┘     │
+│   ▲ ▼ change channel     OK channel list     ◄ previous channel     ► info and options           │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+**Channel list over the video (OK).** A side panel on the inline-start side shows the current list with the **playing channel focused** and marked ▶. Up/Down browse without changing channel; OK switches and closes; Right on a row focuses its star; **Left opens the category panel** next to it (US-21 AC3); Back closes one panel at a time. It closes after 10 s without input (US-21 AC4). The video keeps playing.
+
+```text
+┌─ TV · Live: channel list over the video (OK) ────────────────────────────────────────────────────┐
+│ ┌──────────────────────────────────────┐                                                         │
+│ │ ‹ Sports · 124 channels              │                                                         │
+│ │ ┌──────────────────────────────────┐ │                                                         │
+│ │ │ 10 {logo} Channel A           ☆  │ │               (video keeps playing)                     │
+│ │ │           Match: Team X v Y      │ │                                                         │
+│ │ └──────────────────────────────────┘ │                                                         │
+│ │ ╔══════════════════════════════════╗ │                                                         │
+│ │ ║ 11 {logo} Channel B      ▶    ★  ║ │                                                         │
+│ │ ║           Evening Highlights     ║ │                                                         │
+│ │ ╚══════════════════════════════════╝ │                                                         │
+│ │ ┌──────────────────────────────────┐ │                                                         │
+│ │ │ 12 {logo} Channel C           ☆  │ │                                                         │
+│ │ │           Studio Show            │ │                                                         │
+│ │ └──────────────────────────────────┘ │                                                         │
+│ │ …                                    │                                                         │
+│ └──────────────────────────────────────┘                                                         │
+│   ▲ ▼ browse    OK switch    ◄ categories    ► favourite    Back close                           │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+**Info panel (Right).** The banner grows an action row and takes the focus: **☆ Favourite** (first, so a playing channel becomes a favourite in 2 presses) · **Audio ▾** · **Subtitles ▾** (only when tracks exist) · **Channel list** · **Previous channel** · **⋯ More** (Open in another app on the CHiQ, Copy link on desktop). While it's open, Up/Down do nothing; Back closes it. It closes after 8 s without input.
+
+```text
+┌─ TV · Live: info panel with actions (Right) ─────────────────────────────────────────────────────┐
+│                                                                                                  │
+│                                          (video)                                                 │
+│                                                                                                  │
+│                                                                                                  │
+│ ┌──────────────────────────────────────────────────────────────────────────────────────────┐     │
+│ │ 11  {logo}  Channel B                                                          21:40     │     │
+│ │             Now 20:00–21:00  Evening Highlights  ▓▓▓▓▓░░░░░    Next 21:00 Late Edition   │     │
+│ │ ╔══════════════╗ [ Audio: French ▾ ] [ Subtitles: Off ▾ ] [ Channel list ] [ Previous ]  │     │
+│ │ ║ ★ Favourite  ║ [ ⋯ ]                                                                   │     │
+│ │ ╚══════════════╝                                                                         │     │
+│ └──────────────────────────────────────────────────────────────────────────────────────────┘     │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+#### 4.11.4 Phone player
+- **Portrait:** the video sits at the top in 16:9 (PRD §5.3). Below it: title and meta, actions (Audio, Subtitles, Favourite, Open in VLC) and, for live TV, the **channel list of the current category**: tapping a row zaps. For a series, the season's next episodes are listed.
+- **Landscape:** the video fills the viewport with **our** overlay (UX-12). A tap shows or hides the controls (US-42 AC3). Controls: ‹ (close) and title at the top; −10 s, play/pause, +10 s in the centre; seek bar, times, **Next episode** or **List** (live) at the bottom. Live adds ▲ ▼ buttons for next/previous channel and a **List** button that opens a side panel.
+- **System full screen** (`webkitEnterFullscreen`) stays available from ⋯ (it hides our overlay).
+- All touch targets are at least 44×44 pt; the centre buttons are 64 pt.
+- Video starts with sound after the user's tap on Play, which counts as the gesture iOS requires; `playsinline` is always set (research §3.3).
+- Later adds double-tap to seek and swipe-down to close (`NAV-08`).
+
+```text
+┌─ Phone · Player: film, portrait ─────┐
+│ ┌──────────────────────────────────┐ │
+│ │ ⌄                        Audio ⋯ │ │
+│ │                                  │ │
+│ │      «10       ❚❚       10»      │ │
+│ │                                  │ │
+│ │ 42:10 ▓▓▓▓▓▓▓●░░░░░░░ −1:09:50 ⤢ │ │
+│ └──────────────────────────────────┘ │
+│ The Long Film Title                  │
+│ 2019 · 1 h 52 min · ★ 7.2            │
+│ [ Subtitles ▾ ]  [ ☆ Favourite ]     │
+│ [ Open in VLC ]                      │
+│ A retired detective is pulled back   │
+│ for one last case when… More         │
+└──────────────────────────────────────┘
+```
+
+```text
+┌─ Phone · Player: film, landscape (fills the viewport, our overlay) ──────────────────────────────┐
+│ ‹   The Long Film Title                                                     Audio   Subtitles  ⋯ │
+│                                                                                                  │
+│                                                                                                  │
+│                          «10                    ❚❚                    10»                        │
+│                                                                                                  │
+│                                                                                                  │
+│ 42:10  ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓●░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  −1:09:50   [ Next › ]    │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ Phone · Player: live, portrait ─────┐
+│ ┌──────────────────────────────────┐ │
+│ │ ⌄  11 Channel B           ☆   ⋯  │ │
+│ │                                  │ │
+│ │           (live video)           │ │
+│ │                                  │ │
+│ │ ◄ Previous     List     Full ⤢   │ │
+│ └──────────────────────────────────┘ │
+│ Now 20:00–21:00 Evening Highlights   │
+│ ▓▓▓▓▓▓▓░░░░░░  Next 21:00 Late Edit… │
+│ [ Sports ▾ ]            124 channels │
+│ ┌──────────────────────────────────┐ │
+│ │10 {lg} Channel A               ☆ │ │
+│ ├──────────────────────────────────┤ │
+│ │11 {lg} Channel B   ▶ Playing   ★ │ │
+│ ├──────────────────────────────────┤ │
+│ │12 {lg} Channel C               ☆ │ │
+│ └──────────────────────────────────┘ │
+└──────────────────────────────────────┘
+```
+
+#### 4.11.5 Channel number entry (Later, designed now)
+- **Where digit keys arrive** (CHiQ if G0a confirms, desktop): typing shows a box at the top end with the digits and the matching channel's name ("12_ · Channel C"); the switch happens 1.5 s after the last digit, or at once on OK. An unknown number shows "No channel 412" for 2 s.
+- **On LG** (no digit keys): a **123** button in the channel list header opens an on-screen number pad (3×4 grid: digits, ⌫ delete, OK). Focus starts on 1.
+- Zapping by number stays within the full channel numbering, not the current category.
+
+```text
+┌─ TV · Later: number entry: digits box (left), LG on-screen number pad (right) ───────────────────┐
+│                                                    ┌────────────────┐   ┌──────────────────┐     │
+│                                                    │ 12_            │   │ ╔═══╗            │     │
+│                                                    │ Channel C      │   │ ║ 1 ║  2    3    │     │
+│                                                    └────────────────┘   │ ╚═══╝            │     │
+│                                                                         │   4    5    6    │     │
+│                                                                         │   7    8    9    │     │
+│                                                                         │   ⌫    0    OK   │     │
+│                                                                         └──────────────────┘     │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+#### 4.11.6 Player states
+| State | What shows | Focus |
+|---|---|---|
+| Starting | Banner (live) or title (VOD) at once; "Starting…" spinner after 500 ms; **Cancel** with Back | Stays where it was |
+| Playing | Video; controls on demand | Seek bar (VOD) or none (live) |
+| Paused (VOD) | Controls stay visible, no auto-hide | Seek bar |
+| Reconnecting | Small "Reconnecting… (2 of 3)" chip at the top end; video frame frozen | Unchanged; zap or Back cancels (US-24 AC3) |
+| Failed | Error panel inside the video area (§4.14) | The panel's first action |
+| Released (page hidden) | Nothing plays; on return, the detail page or Live list shows, with **Resume** focused | — |
+
+### 4.12 Settings (S17) and About (S19)
+**Purpose:** few, plain settings with sensible defaults (research §1.5: avoid settings-first apps).
+
+**Sections and rows (v0.1)**
+
+| Section | Rows | Notes |
+|---|---|---|
+| Accounts | Opens the Accounts manager (S07) | |
+| Playback | **Autoplay next episode** (switch, on) · **Audio and subtitles** › | `SER-04`. The sound and subtitle preferences are in §4.12.2 (`PLY-05`, `PLY-06`, US-44 AC8) |
+| Content | **Content languages** ›, with a summary ("Français, العربية, English, Subtitled · 214 of 351 shown") · **Show adult categories** (switch, off) · **Adult keywords** › | Content languages opens S20 in its Settings variant (§4.12.1, §4.17). "A PIN to protect this setting comes in a later version." (US-49 AC2). (amended 2026-12-07, OD-01) The **Hidden categories** and **Categories by prefix** rows are gone: showing and hiding categories both happen in the review list of S20 |
+| Display | **Interface language:** Automatic · English · Français · **Interface mode:** Automatic (TV) · TV · Touch · Desktop | §4.12.3 (`I18N-02`, US-61 AC2) and `NAV-13`. Both keep the current screen (US-15 AC4) |
+| Data and privacy | **Clear catalogue cache** · **Clear watch progress** · **Remove all accounts from this device** · **Reset app**. v0.2 adds **Export library** and **Import library** (phone and desktop only, `LIB-08`) | Each destructive row opens a confirmation that says what will be lost, with **Cancel** focused (US-53) |
+| Diagnostics | Opens S18 | |
+| About | Name, version and build date, the disclaimer, open-source licences, "Salon sends nothing to anyone except your provider and your home server." | US-54 |
+
+**Rules**
+- **TV:** two panes. The section list on the inline-start side selects on focus; Right moves into the pane; Back from the pane returns to the section list; Back from the list goes to Home.
+- **Phone:** a grouped list; each section opens as its own screen with ‹ Back.
+- Switches change at once (no Save button). The new state is announced ("Autoplay next episode, on").
+- **Clear catalogue cache** keeps the content-language choices and the track preferences: they're settings, not cache (US-63 AC9). **Reset app** removes them with everything else, so the language step runs again after the next login.
+- **Export** (US-41, v0.2): a check box **Include accounts (contains passwords)**, off by default, shows a warning when ticked. The file carries the content-language choices and the track preferences (`LIB-08`). **Import** reports "Added 12 favourites and 5 resume points" or "This file isn't a Salon backup. Nothing was changed."
+
+```text
+┌─ TV · Settings (Content) ────────────────────────────────────────────────────────────────────────┐
+│ Salon                                            21:40   ◷ 23 h 41 min      ● Trial Monday ▾     │
+│  Home   Live TV   Movies   Series                                                 ┃⚙ Settings    │
+│                                                                                                  │
+│ ┌──────────────────────────┐   Content                                                           │
+│ │ Accounts                 │   ╔══════════════════════════════════════════════════════════════╗  │
+│ │ Playback                 │   ║ Content languages                                          › ║  │
+│ ┃ Content                  ┃   ║ Français, العربية, English, Subtitled · 214 of 351 shown     ║  │
+│ │ Display                  │   ╚══════════════════════════════════════════════════════════════╝  │
+│ │ Data and privacy         │   ┌──────────────────────────────────────────────────────────────┐  │
+│ │ Diagnostics              │   │ Show adult categories                                 [ Off ]│  │
+│ │ About                    │   └──────────────────────────────────────────────────────────────┘  │
+│ └──────────────────────────┘   A PIN to protect this setting comes in a later version.           │
+│                                ┌──────────────────────────────────────────────────────────────┐  │
+│                                │ Adult keywords                    xxx, adult, 18+, +18     › │  │
+│                                └──────────────────────────────────────────────────────────────┘  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ Phone · Settings ───────────────────┐
+│ ‹ Back          Settings             │
+│ ┌──────────────────────────────────┐ │
+│ │ Accounts                       › │ │
+│ └──────────────────────────────────┘ │
+│ Playback                             │
+│ ┌──────────────────────────────────┐ │
+│ │ Autoplay next episode     [ On ] │ │
+│ ├──────────────────────────────────┤ │
+│ │ Audio and subtitles            › │ │
+│ └──────────────────────────────────┘ │
+│ Content                              │
+│ ┌──────────────────────────────────┐ │
+│ │ Content languages              › │ │
+│ │ 214 of 351 categories shown      │ │
+│ ├──────────────────────────────────┤ │
+│ │ Show adult categories    [ Off ] │ │
+│ └──────────────────────────────────┘ │
+│ Display · Data and privacy · …       │
+│ ┌──────────────────────────────────┐ │
+│ │ Diagnostics                    › │ │
+│ │ About                          › │ │
+│ └──────────────────────────────────┘ │
+└──────────────────────────────────────┘
+```
+
+#### 4.12.1 Content languages
+Settings → Content → **Content languages** opens S20 in its Settings variant (`#/settings/languages`): the same four switches and review list as the first-run step, with changes applied at once and **Reset to automatic** in place of **Save and continue** (US-63 AC10). The design is in §4.17.
+
+#### 4.12.2 Audio and subtitles (`PLY-05`, `PLY-06`, US-44 AC4–AC8)
+**Purpose:** the household says once which sound and subtitles it prefers, and the player picks them by itself when a film, episode or channel starts.
+
+**Content, top to bottom**
+1. **Sound, in order of preference:** Français · العربية · English (the default order, US-44 AC4).
+2. **Subtitles for other languages** (switch, on), with the line "When the sound isn't in one of your languages, subtitles turn on by themselves." (US-44 AC5)
+3. **Subtitles, in order of preference:** العربية · Français · English (the default order). The list stays visible and editable when the switch is off; its hint then reads "Used when you turn subtitles on in the player."
+4. A closing line: "Changes apply from the next film or channel. A track you pick in the player is remembered for that title and wins over these orders." (US-44 AC7)
+
+**Rules**
+- Language names are written in their own language and script, with `lang` set (§7.6). Both lists always hold the same three languages; they can be reordered, never emptied (US-44 AC8).
+- **Reordering without drag-and-drop.** Each row has two buttons at its inline-end, **↑ Move up** and **↓ Move down** (icon and word on TV; icon with an accessible name on the phone, 44 pt each). P1: nothing depends on a gesture, so there's no drag in v0.1.
+- **TV focus:** the three sound rows, the switch and the three subtitle rows form one vertical list (index-based, §5.3). Right from a row focuses its **Move up**, Right again **Move down**; Left goes back. OK moves the row by one place and **the focus stays on the same button of the moved row**, so pressing OK again keeps moving it. The new place is announced ("Français, 2 of 3").
+- The first row's **Move up** and the last row's **Move down** are disabled: still focusable on TV, with the hint "Already first" or "Already last" (§2.8).
+- Changes save at once, like other settings. The settings belong to the device (US-44 AC8).
+
+```text
+┌─ TV · Settings → Playback → Audio and subtitles ─────────────────────────────────────────────────┐
+│ ‹ Back                                                                                           │
+│ Audio and subtitles                                                                              │
+│ Salon picks the sound and the subtitles by itself when something starts to play.                 │
+│                                                                                                  │
+│ Sound, in order of preference                                                                    │
+│ ╔══════════════════════════════════════════════════════════════════╗                             │
+│ ║ 1  Français                        [ ↑ Move up ] [ ↓ Move down ] ║                             │
+│ ╚══════════════════════════════════════════════════════════════════╝                             │
+│ ┌──────────────────────────────────────────────────────────────────┐                             │
+│ │ 2  العربية                         [ ↑ Move up ] [ ↓ Move down ] │                             │
+│ ├──────────────────────────────────────────────────────────────────┤                             │
+│ │ 3  English                         [ ↑ Move up ] [ ↓ Move down ] │                             │
+│ └──────────────────────────────────────────────────────────────────┘                             │
+│ Subtitles for other languages                                     [ On ]                         │
+│ When the sound isn't in one of your languages, subtitles turn on by themselves.                  │
+│                                                                                                  │
+│ Subtitles, in order of preference                                                                │
+│ ┌──────────────────────────────────────────────────────────────────┐                             │
+│ │ 1  العربية                         [ ↑ Move up ] [ ↓ Move down ] │                             │
+│ ├──────────────────────────────────────────────────────────────────┤                             │
+│ │ 2  Français                        [ ↑ Move up ] [ ↓ Move down ] │                             │
+│ ├──────────────────────────────────────────────────────────────────┤                             │
+│ │ 3  English                         [ ↑ Move up ] [ ↓ Move down ] │                             │
+│ └──────────────────────────────────────────────────────────────────┘                             │
+│ Changes apply from the next film or channel. A track you pick in the player is                   │
+│ remembered for that title and wins over these orders.                                            │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ Phone · Audio and subtitles ────────┐
+│ ‹ Back    Audio and subtitles        │
+│ Sound, in order of preference        │
+│ ┌──────────────────────────────────┐ │
+│ │ 1  Français             [↑] [↓]  │ │
+│ │ 2  العربية              [↑] [↓]  │ │
+│ │ 3  English              [↑] [↓]  │ │
+│ └──────────────────────────────────┘ │
+│ ┌──────────────────────────────────┐ │
+│ │ Subtitles for other              │ │
+│ │ languages                 [ On ] │ │
+│ └──────────────────────────────────┘ │
+│ Subtitles, in order of preference    │
+│ ┌──────────────────────────────────┐ │
+│ │ 1  العربية              [↑] [↓]  │ │
+│ │ 2  Français             [↑] [↓]  │ │
+│ │ 3  English              [↑] [↓]  │ │
+│ └──────────────────────────────────┘ │
+└──────────────────────────────────────┘
+```
+
+#### 4.12.3 Interface language (`I18N-02`, US-61 AC2)
+- Settings → Display → **Interface language** opens an options menu: **Automatic (‹English›)**, which shows what "automatic" resolves to on this device, then **English** and **Français**. Each option is written in its own language, with `lang` set, so VoiceOver reads it correctly.
+- Automatic follows the device: French when the browser's language starts with `fr`, English otherwise.
+- Choosing applies **at once, without a reload**: the screen redraws in the new language, the focus stays on the same row, and the change is announced in the new language.
+- The menu offers no Arabic until the Arabic interface (`I18N-03`, Later). The interface language and the content languages are independent (PRD §5.8): an English interface can show only Arabic categories (§4.17).
+
+### 4.13 Diagnostics (S18) and Account status (S08)
+**Purpose:** let the owner see what the device and the account can do, without exposing secrets (US-50, US-52).
+
+**Account status rows:** status · expiry date and countdown · trial · connections (active only when the provider sends it, G0-13) · allowed formats · created date · server time zone and time · last checked. **Check now** works at most once every 30 s and says when it's available again. The host and username are partly hidden; the password never appears (US-50 AC2).
+
+**Diagnostics rows (v0.1, US-52 AC1–AC4):** app version and build date · UI mode (and whether it was automatic) · interface language (and whether it was automatic) · **content-language rules version** (US-63 AC14) · the **performance log** summary (P50, P90 and the app's share per event type, from the last 50 events) · **Show report as text** (a selectable text block; nothing is uploaded, US-52 AC4).
+
+**v0.2 adds the device report** (`DIAG-05`, US-52 AC5): browser identification · screen size and pixel ratio · formats the browser says it can play (HLS, H.264 MP4, HEVC, MKV, AC-3, E-AC-3; each "✓ Yes", "✕ No" or "? Maybe") · the playback engine used last · **remote keys received this session** (key name and code, newest first). Until then, the **G0a probe page** records the keys and formats for each device (OD-02 D-7): it's the household's Gate 0 tool, where you press every remote key and see what arrives.
+
+```text
+┌─ TV · Diagnostics (v0.1) ────────────────────────────────────────────────────────────────────────┐
+│ ‹ Back                                                                                           │
+│ Diagnostics                                                                                      │
+│ App            Salon 0.1.0 · built 2026-12-20                                                    │
+│ Interface      Mode: TV (automatic) · Language: English (automatic)                              │
+│ Content rules  Version 3 · 351 categories classified                                             │
+│                                                                                                  │
+│ Performance (last 50 events)          P50       P90       App's share (P50)                      │
+│ Start to usable Home                  2.1 s     3.4 s     0.9 s                                  │
+│ Live: OK to first frame               2.6 s     4.2 s     0.2 s                                  │
+│ Zap to first frame                    2.4 s     3.9 s     0.1 s                                  │
+│ Film: Play to first frame             3.1 s     5.0 s     0.3 s                                  │
+│ Open a category                       0.4 s     0.9 s     0.2 s                                  │
+│ ╔══════════════════════════╗                                                                     │
+│ ║  Show report as text     ║                                                                     │
+│ ╚══════════════════════════╝                                                                     │
+│ v0.2 adds the device report: browser, screen, formats, last engine, keys (DIAG-05)               │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ Phone · Account status ─────────────┐
+│ ‹ Back     Trial Monday · Status     │
+│ Status        ✓ Active               │
+│ Expires       Tue 8 Dec 2026, 21:40  │
+│               in 23 h 41 min · Trial │
+│ Connections   1 at a time            │
+│ Formats       m3u8, ts               │
+│ Created       6 Dec 2026             │
+│ Server time   Europe/Paris · 21:40   │
+│ Server        http://pro•••:8080     │
+│ User          US•••                  │
+│ Last checked  2 min ago              │
+│ ┌──────────────────────────────────┐ │
+│ │            Check now             │ │
+│ └──────────────────────────────────┘ │
+│ Available again in 24 s              │
+└──────────────────────────────────────┘
+```
+
+### 4.14 Error states
+#### 4.14.1 Where errors appear
+
+| Pattern | Used when | Looks like | Focus (TV) |
+|---|---|---|---|
+| **Field message** | A form value is wrong or missing | Danger border + message under the field | Stays on the field |
+| **Check-card message** | The account check fails (US-04) | The check card shows the message and its actions instead of the account details | The first action |
+| **Panel in place** | A part of a screen can't load (a category, a detail page's extra info, the player) | A centred panel inside that area: icon, title, one sentence, actions, **Details** | The panel's first action; the rest of the screen stays usable |
+| **Banner** | The active account's state (expiring, expired) or an available update | A full-width row at the top of Home, with actions and ✕ | Not taken; reachable with Up |
+| **Notice** | Something works in a reduced way (search limited, EPG missing is silent) | One line with the info icon, near the thing it affects | Never |
+| **Toast** | A confirmation ("Added to Favourites", "Category hidden") | A small pill at the bottom end for 3 s; on the phone it can carry **Undo** | **Never focusable on TV**; anything that needs an action uses a dialog or banner |
+
+**Details** shows the technical part for the owner: the condition, an HTTP code, the endpoint name and the time, for example "HTTP 521 · account check · 21:40:13". It never contains credentials or a full stream URL (US-51 AC3).
+
+#### 4.14.2 Words for each condition
+The PRD (US-51) leaves the final wording to UX. These are the v0.1 English strings; the French catalogue covers the same conditions (§7.6 has draft French for the length checks). "Switch account" appears only when another saved account is Active (US-51 AC2). "Receive from phone" appears only in TV mode, from v0.2.
+
+| Condition | Title | Sentence | Actions (first is focused) |
+|---|---|---|---|
+| Wrong login | Login refused | The provider refused this username or password. | Replace details · Switch account |
+| Expired | Account expired | This account expired on ‹Mon 7 Dec, 21:40›. | Replace details · Receive from phone (v0.2) · Switch account |
+| Banned or disabled | Account disabled | The provider has disabled this account. | Replace details · Switch account |
+| Account busy (connection limit) | Account in use | This account is already playing on another device, and it allows ‹1› stream at a time. Stop it there, then try again. | Try again · Switch account (shown after the automatic retry 3 s later has failed) |
+| Provider unreachable | Can't reach the provider | Check this device's internet connection, or try again in a few minutes. | Try again |
+| Provider down | The provider is having problems | Their server answered with an error (‹521›). This isn't a problem with this device. | Try again |
+| Device offline | This device is offline | Reconnect to the internet. You can still browse what was already loaded. | Try again |
+| Format not supported | Can't play this format here | This video is ‹MKV›, which this device can't play. | Open in VLC / Open in another app / Copy link (per device) · Back |
+| Title removed | No longer available | The provider has removed this title. | Back |
+| Not an Xtream server | This address doesn't look right | It doesn't answer like an Xtream server. Check the address: it usually looks like http://provider.example:8080. | Edit address |
+| Live channel failed after 3 tries | This channel isn't playing | We tried 3 times. The channel may be down at the provider. | Try again · Next channel · Back |
+| Category failed to load | Couldn't load ‹Action› | The provider didn't answer in time. | Try again |
+| Companion API down (v0.2) | (notice) | Search is limited right now. Only categories you've opened are searched. | — |
+| Receive from phone unavailable (v0.2) | (hint under the disabled button) | The home server's helper isn't responding. You can still type the details. | — |
+| Live TV may not play (no `m3u8` allowed) | (warning on the check card) | This account doesn't allow the HLS format, so Live TV may not play in this version. | Save anyway · Edit details |
+| Pairing code expired (v0.2) | This code has expired | Codes last 10 minutes. | Get a new code |
+| Category too big for this device (byte guard, US-26 AC5) | This category is too big to open on this TV | It has more titles than this TV can load safely. It opens on the phone and the laptop. | Back |
+| Category lists didn't load in the language step (US-63 AC11) | (status line in S20) | The category lists didn't load. Your choice will apply as soon as they do. | Try again (in the review pane) |
+| Subtitles can't be shown on this device (US-44 AC9) | (notice on the detail page) | Subtitles may not show on this device. | Open in VLC / Open in another app, where available |
+| Salon server unreachable (CHiQ launcher, L1) | Can't reach the Salon server | Check that the home server is switched on and that this TV is on the home network. | Try again |
+
+```text
+┌─ TV · Player error panel (account busy) ─────────────────────────────────────────────────────────┐
+│ ‹ Channel B                                                                                      │
+│                                                                                                  │
+│                                                                                                  │
+│                    ┌──────────────────────────────────────────────────────────┐                  │
+│                    │                          (!)                             │                  │
+│                    │                    Account in use                        │                  │
+│                    │  This account is already playing on another device,      │                  │
+│                    │  and it allows 1 stream at a time. Stop it there,        │                  │
+│                    │  then try again.                                         │                  │
+│                    │                                                          │                  │
+│                    │  ╔═════════════╗  [ Switch account ]  [ Details ]        │                  │
+│                    │  ║  Try again  ║                                         │                  │
+│                    │  ╚═════════════╝                                         │                  │
+│                    └──────────────────────────────────────────────────────────┘                  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+**L1, the launcher's own screen** (US-18 AC5). When the stored Salon address doesn't answer, the web app can't load, so the `DIST-07` launcher draws this one screen itself: the server icon, the title, the sentence and **Try again**, focused and alone, centred on a canvas-coloured screen. Back or Home leaves the launcher as usual. Its strings come in English and French, picked from the TV's system language. The only other native screen is the one-time address entry on first start (one text field for the Salon address and **Save**, same strings rule); it is set up by the owner, not used by the family. (amended 2026-12-07)
+
+```text
+┌─ TV · L1 Launcher: can't reach the Salon server (CHiQ, drawn by the launcher) ───────────────────┐
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                          (server icon)                                           │
+│                                                                                                  │
+│                                   Can't reach the Salon server                                   │
+│        Check that the home server is switched on and that this TV is on the home network.        │
+│                                                                                                  │
+│                                         ╔═════════════╗                                          │
+│                                         ║  Try again  ║                                          │
+│                                         ╚═════════════╝                                          │
+│                                                                                                  │
+│                                                                                                  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ Phone · Can't play format (iPhone) ─┐
+│ ┌──────────────────────────────────┐ │
+│ │ ‹                                │ │
+│ │      Can't play this format      │ │
+│ │               here               │ │
+│ │ This video is MKV, which this    │ │
+│ │ iPhone can't play.               │ │
+│ │ ┌──────────────────────────────┐ │ │
+│ │ │         Open in VLC          │ │ │
+│ │ └──────────────────────────────┘ │ │
+│ │ Back                     Details │ │
+│ └──────────────────────────────────┘ │
+│ The Long Film Title                  │
+│ VLC won't update the resume point.   │
+└──────────────────────────────────────┘
+```
+
+### 4.15 Empty and loading states
+#### 4.15.1 Loading
+| Situation | What shows | When |
+|---|---|---|
+| Cached data exists | The cached data, at once; a silent refresh replaces it only if it changed (US-55 AC2) | Always first |
+| Not cached | **Skeleton** in the final layout (grey blocks on surface-1: poster shapes, text bars, row shapes) | At once |
+| Still loading | Skeleton + one line "Loading Action…" with a small spinner | After 500 ms |
+| Slow | "The provider is slow to answer." + **Cancel** | After 8 s |
+| Timed out | The panel-in-place error (§4.14) | 10 s (categories, account check), 30 s (a category's list), 15 s (stream start) (PRD §5.5) |
+| Images | The initials tile is the placeholder; no spinner per image | Until the image loads |
+| Search (v0.2) | Results stay until new ones arrive; a thin bar under the field shows activity after 500 ms | While a query runs |
+
+Skeletons are **static on TV** (UX-14). On the phone and desktop they may pulse their opacity between 0.6 and 1 every 1.2 s, and stay still with reduced motion. A skeleton never takes the focus: on TV the focus goes to the rail or toolbar until the first real item exists, then to that item.
+
+```text
+┌─ TV · Movies loading (category not cached) ──────────────────────────────────────────────────────┐
+│ Salon                                            21:40   ◷ 23 h 41 min      ● Trial Monday ▾     │
+│  Home   Live TV  ┃Movies   Series                                                  ⚙ Settings    │
+│                                                                                                  │
+│ ┌────────────────┐  Action                                     [ Sort: Provider order ▾ ] [ ⋯ ]  │
+│ │ ★ Favourites   │  ◌ Loading Action…                                                            │
+│ ├────────────────┤  ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐      │
+│ ╔════════════════╗  │░░░░░░░░░│ │░░░░░░░░░│ │░░░░░░░░░│ │░░░░░░░░░│ │░░░░░░░░░│ │░░░░░░░░░│      │
+│ ║ Action         ║  │░░░░░░░░░│ │░░░░░░░░░│ │░░░░░░░░░│ │░░░░░░░░░│ │░░░░░░░░░│ │░░░░░░░░░│      │
+│ ╚════════════════╝  │░░░░░░░░░│ │░░░░░░░░░│ │░░░░░░░░░│ │░░░░░░░░░│ │░░░░░░░░░│ │░░░░░░░░░│      │
+│ │ Comedy         │  └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘      │
+│ │ Drama          │  ░░░░░░░░░   ░░░░░░░░░   ░░░░░░░░░   ░░░░░░░░░   ░░░░░░░░░   ░░░░░░░░░        │
+│ │ …              │  ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐      │
+│ └────────────────┘  │░░░░░░░░░│ │░░░░░░░░░│ │░░░░░░░░░│ │░░░░░░░░░│ │░░░░░░░░░│ │░░░░░░░░░│      │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+#### 4.15.2 Empty states
+Empty rows on Home are hidden, never shown empty. Elsewhere, an empty area says why and what to do, in one or two lines, with at most one action.
+
+| Where | Words | Action |
+|---|---|---|
+| Home, nothing watched yet | Favourites and anything you start watching will appear here. | (the Browse tiles are the first row) |
+| Live TV, Favourites category empty | The category isn't shown at all (US-19 AC5). | — |
+| Movies/Series "Favourites" empty | No favourite films yet. Open a film and choose Favourite. | — |
+| A provider category with no items | This category is empty at the provider. | — |
+| Search, nothing typed (v0.2) | Search channels, films and series. | — |
+| Search, no results (v0.2) | No matches for “‹query›”. Check the spelling, or try fewer words. | — |
+| Series with no episodes | The provider lists no episodes for this series yet. | Back |
+| Live TV, Movies or Series with no category shown (every one unticked) | No categories are shown here. Choose them in Content languages. | **Content languages** (opens S20 in Settings) |
+| Content languages, a section the provider leaves empty | This provider has no ‹series› categories. | — |
+| Content languages, no hand changes (Settings) | (Reset to automatic is disabled, with the hint "Nothing to reset") | — |
+| Accounts, all removed | Goes to Welcome (S01). | — |
+| Diagnostics, no performance events | Timings appear here after you play something. | — |
+
+### 4.16 Small dialogs
+| Dialog | Words | Actions (first is focused) | Rules |
+|---|---|---|---|
+| **Leave the app** (Back on Home or Welcome) | Leave Salon? | **Stay** · Leave | Back = Stay. UNVERIFIED: what "Leave" can do in a TV browser tab; if the browser can't close the page, "Leave" is replaced by the hint "Press the Home button on your remote to leave." (US-12 AC3) |
+| **Stream-link warning** (first external open per device) | This link contains your account password. Only open it in apps you trust. | **Continue** · Cancel · check box "Don't show this again" | US-45 AC4 |
+| **Category options** (⋯ in the toolbar, or long press on the phone) | ‹Category name› | **Hide this category** · Cancel | After hiding, the next category is selected and a toast says "Action is hidden. Settings → Content languages brings it back." (US-48 AC2). Hiding is the same as unticking the category in S20 |
+| **Delete account** | Delete “‹nickname›” from this device? Favourites and progress for its server are kept. | **Cancel** · Delete | Destructive action never focused first |
+| **Different server on replace** | Different server: favourites and progress from ‹pro•••:8080› won't match. | **Save as a new account** · Replace anyway | US-08 AC3 |
+| **Update available** (banner on Home only, never during playback) | A new version of Salon is ready. | **Reload now** · ✕ | US-62 AC4 |
+| **Still watching?** | Still watching? Playback stops in 60 s to free the account for other devices. | **Continue** · Stop | US-35 AC3, US-47 AC2 |
+| **Reset to automatic** (Settings → Content languages) | Reset your category choices? The ‹12› categories you changed by hand go back to the automatic choice. The four switches stay as they are. | **Cancel** · Reset | US-63 AC10. Destructive action never focused first |
+| **Home Screen tip** (iPhone Safari, when not opened from the Home Screen; shown once) | Add Salon to your Home Screen: tap Share, then Add to Home Screen. The Home Screen app keeps your accounts and is the supported way to use Salon on iPhone. | **Got it** | US-17 AC1, AC4. A sheet at the bottom, never blocking |
+
+```text
+┌─ TV · Leave dialog (Back on Home) ───────────────────────────────────────────────────────────────┐
+│                                                                                                  │
+│                      ┌────────────────────────────────────────────────────┐                      │
+│                      │                                                    │                      │
+│                      │                    Leave Salon?                    │                      │
+│                      │                                                    │                      │
+│                      │        ╔════════════╗   ┌────────────┐             │                      │
+│                      │        ║    Stay    ║   │   Leave    │             │                      │
+│                      │        ╚════════════╝   └────────────┘             │                      │
+│                      │                                                    │                      │
+│                      └────────────────────────────────────────────────────┘                      │
+│                         (scrim over Home; Back closes the dialog)                                │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+### 4.17 "What does your family watch?" (S20) and Settings → Content languages
+(new 2026-12-07, OD-01) **Purpose:** turn about 350 provider categories (181 live, 103 film, 67 series) into the roughly 210 the household watches, in **one press**, and let the owner fix the few the classifier gets wrong (US-63). The classifier and the visibility rule are in [ADR-0019](adr/0019-content-languages.md); this section designs the screen. **Release:** v0.1.
+
+**Routes and variants.** One screen, two variants:
+
+| | First run (`#/languages`) | Settings (`#/settings/languages`) |
+|---|---|---|
+| Opens | After **Save account** on the check card (S03) when this provider host has no content-language choice yet (US-63 AC1, US-04 AC7). Flow: S03 → **S20** → S09. Skipped when the host already has a choice (a second account, or a replacement on the same host) | Settings → Content → **Content languages** (§4.12.1) |
+| Header | The wordmark only: no tabs, no account strip (it comes before Home) | ‹ Back and the title "Content languages" |
+| Main button | **Save and continue**, focused on arrival, so accepting the defaults is **one press** (US-63 AC7) | **Reset to automatic**, after a confirmation (§4.16). Disabled, with the hint "Nothing to reset", when nothing was changed by hand (US-63 AC10) |
+| When changes apply | On Save and continue, or on Back | At once, like every other setting |
+| Back | **Same as Save and continue:** saves, then opens Home. The step never blocks the way to Home (US-63 AC7) | Previous screen; nothing to save |
+| Initial focus | **Save and continue** | The first switch, **Français** |
+
+**Layout (TV, two panes)**
+- **Choice pane** (inline-start, 600 TV px; a small free-form zone, §5.3 rule 2):
+  - the title "What does your family watch?" and one sentence: "Salon shows the categories in these languages. You can change this later in Settings."
+  - **four switches**, in this order: **Français**, **العربية**, **English**, **Subtitled**. The language names are written in their own language and script, with `lang` set; "Subtitled" follows the interface language ("Sous-titré" in French) (US-63 AC2). All four are on by default (OD-01). Each switch says **On** or **Off** in words beside its track: never colour alone.
+  - a **status line** (a polite live region) that explains the current state: "All four on: every category in these languages, plus the 'Not sure' ones." After a change it says what happened for 4 s: "Français off · 61 categories unticked".
+  - the main button (table above).
+- **Review pane** (inline-end, the rest of the width):
+  - **Section tabs with counts:** **Live 113/181 · Movies 61/103 · Series 40/67**, that is, shown over total in each section (US-63 AC5). They select on focus after 350 ms, like the header tabs. In French: "TV en direct 113/181 · Films 61/103 · Séries 40/67".
+  - **The review list** (`VirtualList` of `CheckRow`), grouped under three headers with their counts: **Your languages · 98**, **Not sure · 15**, **Other languages · 68**. The group is the classifier's result, not the tick state, so **ticking never moves a row** and the focus stays put. Within a group, rows keep the provider's order. Group headers aren't focusable; an empty group isn't shown.
+  - **A row:** a tick box (☑ shown, ☐ hidden; the shape carries the state, and the accessible name says "shown" or "hidden"), the category name (provider text in `<bdi>`, up to two lines, then an ellipsis; the full name is the row's accessible name), the language chips the classifier found (§4.18; "Other languages" rows have none), and **"Changed by you"** in tertiary text when the user overrode the automatic choice (US-63 AC6).
+  - At the end of each section, one tertiary line: "Adult categories aren't listed here. See Settings → Content → Show adult categories." (US-49 AC4)
+
+**Behaviour**
+- **Switches drive the ticks** (US-63 AC6). Turning **Français** off unticks every category ticked only because of Français; turning it on ticks them again, within 300 ms for 350 categories on the reference TV. Rows marked "Changed by you" never follow the switches.
+- **OK (TV) or a tap on a row** toggles its tick, writes an override and marks the row "Changed by you". Toggling it back to the automatic value removes the mark and the override. Section and group counts update within 100 ms (US-63 AC5).
+- **All four switches off** is allowed. The status line then reads "Only the 'Not sure' categories and the ones you tick will be shown." It doesn't block Save.
+- **Mixed-direction names** (`French Movies | أفلام فرنسية`, `Tunisia تونس`): each name is an inline `<bdi>` inside a row that follows the interface direction, so every row lines up on the same side while each name keeps its own word order (US-61 AC4).
+- **Speed:** usable within 2 s of **Save account** when the category lists are cached, 5 s when they aren't (US-63 AC12). The switches and the main button work at once; the review pane fills in when the lists arrive.
+- **The effect** is visible straight away: unticked categories leave the Live, Movies and Series rails and Home's rows (US-63 AC8). Nothing is deleted.
+
+**States and edge cases**
+
+| State | Choice pane | Review pane | Focus |
+|---|---|---|---|
+| Lists cached | Ready | Ready, **Live** selected | Save and continue (first run) |
+| Lists still loading | Ready; Save works | Skeleton rows; "Loading categories…" after 500 ms; tab counts read "Live –" | Unchanged |
+| Lists failed after 10 s (US-63 AC11) | Ready; Save works; the status line says "The category lists didn't load. Your choice will apply as soon as they do." | Panel in place (§4.14) with **Try again** | Unchanged; Try again is reachable with Right |
+| One section failed | Ready | That tab reads "Series –" and its pane shows the panel with **Try again**; the other tabs work | Unchanged |
+| The provider has no categories in a section | — | "This provider has no series categories."; the tab reads "Series 0/0" | — |
+| All switches off | Status line as above | Only "Not sure" rows and hand-ticked rows stay ticked | Unchanged |
+| Reset to automatic confirmed (Settings) | Status line: "12 categories back to automatic" | The "Changed by you" marks disappear | **Reset to automatic**, now disabled with its hint |
+| New categories at the provider since the last visit | — | Classified automatically and placed in their group like the others (US-63 AC14) | — |
+
+**Focus map (TV).** The choice pane is a small free-form zone (5 controls); the section tabs and the review list move by index (§5.3).
+
+```mermaid
+flowchart LR
+  SW["Switches<br/>Français · العربية · English · Subtitled"] -- "Down from Subtitled" --> MAIN["Save and continue<br/>(focused on arrival)"]
+  MAIN -- "Up" --> SW
+  SW -- "Right (toward inline-end)" --> LIST["Review list<br/>(remembered row; first time: first row)"]
+  MAIN -- "Right" --> LIST
+  LIST -- "Up from the first row" --> TABS["Section tabs<br/>Live 113/181 · Movies 61/103 · Series 40/67"]
+  TABS -- "Down" --> LIST
+  LIST -- "Left or Back" --> MAIN
+  TABS -- "Left from Live, or Back" --> MAIN
+  MAIN -- "OK, or Back (first run)" --> HOME["Home (S09)"]
+```
+
+- Left from the review pane returns to the control it came from (first time: the main button). Back from the review pane does the same (§5.2 row 6).
+- Up/Down in the list move one row; there's no wrapping (§5.3 rule 3). Holding Down is instant scrolling, one row per repeat.
+- **Pointer (LG):** every switch, tab, row and button is a target of at least 64×64 TV px; the main button stays visible at the bottom of the choice pane.
+- **Press budgets:** accept the defaults: **1** (OK). Untick one live category: Right, Down to it, OK, Left, OK.
+
+```text
+┌─ TV · S20 What does your family watch? (first run, focus on arrival) ────────────────────────────┐
+│ Salon                                                                                            │
+│                                                                                                  │
+│ What does your family watch?            ┃Live 113/181┃   Movies 61/103    Series 40/67           │
+│ Salon shows the categories in these                                                              │
+│ languages. You can change this later    Your languages · 98                                      │
+│ in Settings.                            ☑  FR | News                                  FR         │
+│                                         ☑  FR | Sport                                 FR         │
+│ Français                       [ On ]   ☑  Tunisia تونس                               AR         │
+│ العربية                        [ On ]   ☐  UK | News                    EN  Changed by you       │
+│ English                        [ On ]   …                                                        │
+│ Subtitled                      [ On ]   Not sure · 15                                            │
+│                                         ☑  Kids                                                  │
+│ All four on: every category in these    ☑  Events                                                │
+│ languages, plus the 'Not sure' ones.    …                                                        │
+│                                         Other languages · 68                                     │
+│ ╔══════════════════════════════╗        ☐  DE | News                                             │
+│ ║      Save and continue       ║        ☑  IT | Sport                       Changed by you       │
+│ ╚══════════════════════════════╝        ☐  Germany                                               │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ TV · S20 Settings variant: Content languages (focus in the review list) ────────────────────────┐
+│ ‹ Back                                                                                           │
+│ Content languages                                                                                │
+│ Salon shows the categories in these     Live 102/181  ┃Movies 55/103┃  Series 31/67              │
+│ languages.                                                                                       │
+│                                         Your languages · 52                                      │
+│ Français                       [ On ]   ╔═════════════════════════════════════════════════╗      │
+│ العربية                        [ On ]   ║☑  FR | Action                              FR   ║      │
+│ English                        [ On ]   ╚═════════════════════════════════════════════════╝      │
+│ Subtitled                      [ Off ]  ☑  French Movies | أفلام فرنسية               FR         │
+│                                         ☐  EN | Horror                  EN  Changed by you       │
+│ ┌──────────────────────────────┐        …                                                        │
+│ │      Reset to automatic      │                                                                 │
+│ └──────────────────────────────┘                                                                 │
+│ 12 categories changed by you                                                                     │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+**Phone.** One column: title and sentence, the four switches in a grouped list, a three-part section control ("Live 113/181 | Movies 61/103 | Series 40/67", each part on two lines: name over count), then the grouped review list. On first run, **Save and continue** sits in a sticky bar at the bottom, above the home indicator. The Settings variant has ‹ Back at the top and **Reset to automatic** after the list. Tapping a row toggles it; the whole row is the target (at least 44 pt tall).
+
+```text
+┌─ Phone · S20 (first run) ────────────┐
+│ What does your family watch?         │
+│ Salon shows the categories in these  │
+│ languages. Change it later in        │
+│ Settings.                            │
+│ ┌──────────────────────────────────┐ │
+│ │ Français                  [ On ] │ │
+│ ├──────────────────────────────────┤ │
+│ │ العربية                   [ On ] │ │
+│ ├──────────────────────────────────┤ │
+│ │ English                   [ On ] │ │
+│ ├──────────────────────────────────┤ │
+│ │ Subtitled                 [ On ] │ │
+│ └──────────────────────────────────┘ │
+│ ┌──────────┬──────────┬──────────┐   │
+│ ┃   Live   │  Movies  │  Series  │   │
+│ ┃ 113/181  │  61/103  │  40/67   │   │
+│ └──────────┴──────────┴──────────┘   │
+│ Your languages · 98                  │
+│ ☑ FR | News                     FR   │
+│ ☑ Tunisia تونس                  AR   │
+│ ☐ UK | News                     EN   │
+│   Changed by you                     │
+│ Not sure · 15                        │
+│ ☑ Kids                               │
+├──────────────────────────────────────┤
+│ ┌──────────────────────────────────┐ │
+│ │        Save and continue         │ │
+│ └──────────────────────────────────┘ │
+└──────────────────────────────────────┘
+```
+
+Arabic text in these frames may shift the right border in some viewers; the layout is what matters.
+
+### 4.18 Language chips and track notices
+(new 2026-12-07, OD-01) **Purpose:** show each title's languages before Play (US-29 AC2), and say honestly when subtitles may not show (US-44 AC9).
+
+**The chips** (`LanguageChip`; tags from ADR-0019 §5)
+
+| Chip (English UI) | Chip (French UI) | Tag | Spoken name (EN / FR) | Meaning |
+|---|---|---|---|---|
+| `FR` | `FR` | `fr` | French / Français | French sound |
+| `AR` | `AR` | `ar` | Arabic / Arabe | Arabic sound |
+| `EN` | `EN` | `en` | English / Anglais | English sound |
+| `Sub` | `VOST` | `sub` | Subtitled / Sous-titré | Another language with subtitles (`[مترجم]`, VOSTFR, "English Sub") |
+| `Dub AR` | `Doublé AR` | `dub-ar` | Dubbed in Arabic / Doublé en arabe | Dubbed into Arabic (`[مدبلج]`, MODBLJ, `[AR-DUB]`) |
+
+**Rules**
+- **Text only, never colour.** A chip is a short word on a solid dark fill (`surface-3`, `type-label`, `radius-sm`), the same recipe as the playability badge (§2.3). Every chip looks the same: no flags, no colour per language; the word is the meaning (`A11Y-05`). Chips keep their dark fill on a focused card, so they stay readable on the white ring and the scaled poster.
+- **Fixed order:** FR, AR, EN, Sub, Dub AR. **Dub AR replaces AR** when both are present, because it says more.
+- **Cards** (Home rows, grids, search results in v0.2): chips sit at the **top-start corner** of the art, **at most two**. When there are more, the second chip becomes a count: FR, AR and Sub show as `FR` `+2`. The playability badge and the watched tick stay at the top end (§4.7).
+- **In a category's own grid, chips that the whole category shares are left off the cards** (amended in PRD US-29 AC2): in "FR | Action" every film is French, so the cards show only what differs (for example `Sub` on a VOSTFR film). Home rows, Favourites and search results mix categories, so they show every chip. The TV focus info line and the detail page always show the full set.
+- **Detail pages** (S12, S13): all chips on one line under the meta line, before the other tags removed from the name (`MULTI`, `4K`). Those come after a gap, in tertiary text without a fill, so the two kinds don't mix (US-29 AC3).
+- **Accessible names:** chips aren't focus stops. The card's name includes their spoken names: "The Long Film Title, 2019, French, subtitled, 32 minutes left".
+- **No chips** on live channel rows and channel tiles (the category already says the language), or when an item's categories carry only "other" tags or none.
+
+**"Subtitles may not show on this device"** (US-44 AC9). On the detail page of an item with a **Sub** chip, when this device's engine can't show the subtitle tracks of that container (capability data from G0-18, for example MKV on a TV), a notice line under the action row says "Subtitles may not show on this device." with the info icon. Where an external player exists, **Open in VLC** (iPhone) or **Open in another app** (CHiQ) moves to the place right after Play. The notice isn't focusable, and Play still works.
+
+```text
+┌─ TV · Language chips: grid cards, Home row cards, detail page ───────────────────────────────────┐
+│ In the "FR | Action" grid       In a Home row                  On a detail page                  │
+│ ┌─────────┐ ┌─────────┐         ┌─────────┐ ┌─────────┐        The Long Film Title               │
+│ │      MKV│ │Sub      │         │FR  +2   │ │Dub AR   │        2019 · 1 h 52 min · ★ 7.2         │
+│ │         │ │         │         │         │ │         │        [ FR ] [ Sub ]    MULTI   4K      │
+│ │         │ │         │         │         │ │         │        ▶ Play   ☆ Favourite   ⋯          │
+│ │         │ │         │         │▓▓▓░░░░░░│ │         │        (i) Subtitles may not show        │
+│ └─────────┘ └─────────┘         └─────────┘ └─────────┘            on this device.               │
+│ Title  2019 Title  2021         Title…      Title…                                               │
+│ (FR is left off: the whole      (FR, AR, Sub → FR +2)                                            │
+│  category is French)                                                                             │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+**Automatic track choice in the player** (`PLY-06`, US-44 AC4–AC7; menus in §4.11.1)
+- When the stream has loaded and its tracks are known, the player applies the preferred orders (§4.12.2). If that turned subtitles on, or picked an audio track other than the engine's default, a **passive line** shows for 4 s at the top end: "Subtitles: العربية · automatic" or "Sound: Français · automatic". It never takes the focus and never reloads the stream.
+- In the **Audio** and **Subtitles** menus, the automatic choice carries "(automatic)" until the user picks something; a pick is remembered for that item and wins next time (US-44 AC7).
+- Tracks are listed by language name: Français, العربية and English in their own language; other languages by name from a small built-in list in the interface language (`Intl.DisplayNames` needs Chromium 81, above the TV floor), otherwise "Track 3". **Subtitles** starts with **Off**.
+- When the engine exposes no tracks, both menus are hidden, never shown empty (US-44 AC3).
+
+```text
+┌─ TV · Player: Subtitles menu (opened from the button row) ───────────────────────────────────────┐
+│ ‹ Turkish Series Title · S01E04                                                         21:40    │
+│                                                                                                  │
+│                                    (video)                                                       │
+│                                                            ┌───────────────────────────────┐     │
+│                                                            │ Subtitles                     │     │
+│                                                            │   Off                         │     │
+│                                                            │ ╔═══════════════════════════╗ │     │
+│                                                            │ ║ ✓ العربية (automatic)     ║ │     │
+│                                                            │ ╚═══════════════════════════╝ │     │
+│                                                            │   Français                    │     │
+│                                                            │   Track 3                     │     │
+│                                                            └───────────────────────────────┘     │
+│ [ «10 ] [ ▶ ] [ 10» ]  [ Audio: Turkish ▾ ]  [ Subtitles: العربية ▾ ]  [ ☆ Favourite ]  [ ⋯ ]    │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 5. Navigation model
+
+### 5.1 Sitemap
+
+```mermaid
+flowchart TD
+  W["S01 Welcome<br/>(no account)"] --> ADD["S02 Add / replace account"]
+  W -.-> RCV["S04 Receive from phone (TV), v0.2"]
+  W --> ABOUT["S19 About"]
+  ADD --> CHK["S03 Check card"]
+  RCV -.-> CHK
+  CHK -->|"host has no language choice yet"| LANG["S20 What does your family watch?"]
+  CHK -->|"host already has one"| HOME
+  LANG -->|"Save and continue, or Back"| HOME
+  subgraph TOP["Top-level sections: tabs, Back from any of them goes to Home"]
+    SRCH["S14 Search, v0.2"]
+    HOME["S09 Home"]
+    LIVE["S10 Live TV"]
+    MOV["S11 Movies"]
+    SER["S11 Series"]
+    SET["S17 Settings"]
+  end
+  HOME --> MD["S12 Movie details"]
+  HOME --> SD["S13 Series details"]
+  HOME --> PV["S15 Player: film / episode"]
+  HOME --> PL["S16 Player: live"]
+  LIVE --> PL
+  MOV --> MD --> PV
+  SER --> SD --> PV
+  SRCH -.-> MD
+  SRCH -.-> SD
+  SRCH -.-> PL
+  SW["S06 Account switcher<br/>(layer on any top-level screen)"] --> ACC["S07 Accounts manager"]
+  SET --> ACC
+  ACC --> ADD
+  ACC -.-> RCV
+  ACC --> ST["S08 Account status"]
+  ACC -.-> SEND["S05 Send to TV (phone, desktop), v0.2"]
+  SET --> LANGS["S20 Content languages<br/>(Settings variant)"]
+  SET --> TRK["Audio and subtitles (§4.12.2)"]
+  SET --> DIAG["S18 Diagnostics"]
+  SET --> ABOUT
+```
+
+Dashed arrows and screens marked v0.2 aren't part of v0.1.
+
+### 5.2 History and the Back key
+**How Back reaches the app.** Key 461, Android Back, Escape, Backspace outside text fields, the browser's back button and the `popstate` a TV browser produces all become **one `back` action**, handled by the app's own navigation stack with a single history "trap" entry ([`03-architecture.md`](03-architecture.md) §3.6, ADR-0006). That is what lets a Back be *consumed* by the screen (jump to the top of a grid, hide the controls) instead of always leaving it. The design relies on this: **every layer that Back closes** (dialog, menu, popover, sheet, the live channel list and info panel) is an entry in that stack, and top-level tab switches **replace** the top entry (UX-6). The app adds **at most one** entry to the browser history, however many screens are open, and routes never contain credentials (US-12 AC4, amended for CTO C-7).
+
+**What Back does, checked in this order (the first match wins):**
+
+| # | Situation | Back does |
+|---|---|---|
+| 1 | A text field is being edited (system keyboard open) | The system closes the keyboard; the field stays focused |
+| 2 | A dialog, menu, popover or sheet is open | Closes it (same as Cancel); the focus returns to the element that opened it |
+| 3 | Player with a live panel open (categories → channel list → info panel) | Closes the topmost panel only |
+| 4 | Player with controls visible | Hides the controls |
+| 5 | Player with nothing visible | Saves the position (VOD), stops the stream, releases it and leaves (US-47 AC3) |
+| 6 | A secondary zone inside a screen has the focus: Settings pane, the S20 review pane, Search results (v0.2) | The focus returns to the primary zone (section list, S20 choice pane, search field) |
+| 7 | A long grid or list is scrolled past its first row | The focus jumps to the first item and the view scrolls to the top (**US-12 AC5**, a Must; amended 2026-12-07, CTO C-15: it no longer depends on US-14). "Scrolled" means the view has moved (`UI-04`, TL): on a grid, whose rows 1–2 don't scroll (§5.3 rule 4), a focus on row 2 is not scrolled, so Back goes on to the next rule |
+| 8 | Any screen that isn't top-level (details, Accounts, Status, Diagnostics, About, forms, Settings sub-screens) | Goes back to the previous screen; focus and scroll are restored (US-11 AC2). **Exception:** on the first-run language step (S20), Back saves the choice and opens Home (US-63 AC7) |
+| 9 | A top-level section other than Home | Goes to Home (UX-6). When the app opens directly on another section (a reload), Home is placed beneath it in the stack, so this rule still holds |
+| 10 | Home, or Welcome when there's no account | Opens "Leave Salon?" with **Stay** focused. Back again = Stay (US-12 AC3) |
+
+**Phone:** every screen after a top-level one shows **‹ Back** at the top-start. Tapping the current tab in the tab bar scrolls that section to its top (and closes its sub-screens), as iOS users expect.
+
+### 5.3 Focus engine rules (TV mode, also desktop keyboard)
+1. **One focus, always.** Exactly one element is focused. During loading the focus sits on the nearest real control (rail, toolbar, field), never on a skeleton.
+2. **Zones, and moves by index** (amended 2026-12-07, CTO C-8, ADR-0006). Each screen is split into named zones (header, rail, toolbar, grid, list…).
+   - **Rows, rails, grids and lists move by index:** Left/Right go to the previous or next item; in a grid, Up/Down go one row and keep the column, and a shorter last row lands on its last item. No geometry is read.
+   - **Geometry only inside small free-form zones** (forms, dialogs, button rows, the S20 choice pane; about 30 elements at most), and only from element rectangles **measured once per layout** (on first render, on resize, and when the mode or the interface language changes), never during a key press.
+   - **Moves between zones follow the entry rules in §5.4**, not geometry, so they're predictable: entering a zone lands on its remembered item, or its default item the first time.
+3. **No wrapping** in rails, grids, lists, tabs or menus: at an edge, the key does nothing. Exceptions: **zapping wraps** (US-20 AC1), and the Live list overlay doesn't wrap.
+4. **Anchored scrolling** (UX-4):
+
+   | Container | Anchor | Near the ends |
+   |---|---|---|
+   | Home rows (vertical) | The focused row sits at the top of the content area | The first row starts at the top |
+   | Home rails (horizontal) | The focused card sits in the **first visible slot**; the rail slides | The last cards are reached without sliding past the end |
+   | Grids | The focused row is the first fully visible row, with the previous row's bottom 20 % peeking above | Rows 1–2 don't scroll |
+   | Vertical lists (channels, episodes, categories, settings) | The focused row stays in the **third slot**, so two rows of context show above | The first rows don't scroll |
+   | Header | Slides away when a grid or list scrolls past its first row; returns at row 1 | — |
+
+5. **Key repeat:** holding an arrow moves one item (or row) per repeat, and scrolling is instant while the key is held (§2.9). On release the focus stops within 100 ms and doesn't overshoot. **The position pill ships in v0.1** (`UI-04`, 07 row 19; an owner question, 07 §14), in TV mode only: long grids and lists show it during key repeat and Magic Remote wheel scrolling, and it hides 800 ms after the last repeat or wheel notch. **v0.2** (`NAV-06` lite, US-14 AC2): after 2 s a held key moves one screen per repeat.
+6. **Disabled controls stay focusable on TV** and show their reason (§2.8). Hidden controls are never focusable.
+7. **The focused element is always fully on screen** before the ring is drawn, never under the header, an overlay or the keyboard (US-11 AC6).
+8. **Background updates never move the focus.** If the focused item disappears from a refreshed list, the focus goes to the item now at the same position, else the last item.
+9. **The DOM focus follows the engine's focus,** so screen readers, the browser's Tab key and the pointer all agree on one element.
+10. **Right-to-left (Arabic interface Later):** zone rules are written in logical terms (toward inline-start, toward inline-end). Arrow keys always move the way they point on screen (§7.7).
+
+### 5.4 Focus maps per screen
+The header is shared by all top-level screens: **Up from the tabs** reaches the account chip; **Down from the account chip** returns to the current tab; **Down from a tab** returns to the content's remembered zone. Tabs select on focus after 350 ms (UX-5); OK selects at once and moves into the content.
+
+| Screen | Zones | Initial focus | Moves between zones | Back |
+|---|---|---|---|---|
+| Welcome | About · actions | **Add an account** (v0.2: **Receive from phone**, or **Type the details** if the companion API is down) | Up from the first action → About | Leave dialog |
+| Add account | fields · Show · actions | The first empty field (in replace mode: Username, with the server pre-filled) | Right from Password → Show; Down from the last field → Check account | Previous screen; typed values are kept if the user comes back within the session, except the password |
+| Check card | nickname · actions | **Save account** (or **Replace “…”**) | Up from the actions → Nickname | Back to the form, values kept |
+| Language step (S20, first run) | choice pane (switches, main button) · section tabs · review list | **Save and continue** | Toward inline-end → the list (remembered row) · Up from the first row → tabs · toward inline-start → the choice pane (§4.17) | Review pane → choice pane; choice pane → saves and opens Home |
+| Content languages (S20, Settings) | ‹ Back · choice pane · section tabs · review list | The first switch (**Français**) | Same as the first run | Review pane → choice pane; choice pane → previous screen |
+| Receive from phone (v0.2) | actions | **Type the details instead** | — | Previous screen; the code is cancelled |
+| Account switcher | list | The **most recently used other account** | — | Closes; focus on the account chip |
+| Accounts manager | top actions · rows | The **active account** row | Up from the first row → top actions | Previous screen |
+| Home | banners · rows · tiles | First item of the first row | Up/Down between rows lands on each row's remembered item; Up from the first row → banners → tabs | Leave dialog |
+| Live TV | rail · toolbar · list (+ stars) | Remembered channel, else the first channel of the selected category | Left from the list → rail, on the selected category · Right or OK from the rail → list (remembered channel of that category, else first) · Right on a row → its star · Up from the first row → toolbar → tabs | §5.2 rows 7, 9 |
+| Movies / Series | rail · toolbar · grid | First visit: the rail, first category. Later: the remembered grid item | Right or OK from the rail → grid (remembered item, else first) · toward inline-start from column 1 → rail, on the selected category · Up from grid row 1 → toolbar → tabs | §5.2 rows 7, 9 |
+| Movie details | ‹ Back (pointer) · actions · More | The first action (Play, Resume or Open in VLC) | Down → More (only if the plot was cut) · Up → ‹ Back | Previous screen; focus on the poster it came from |
+| Series details | header actions · seasons · episodes | The main button | Down → **the next episode** (page slides up) · Left from episodes → seasons (selected) · Right from seasons → episodes · Up from the first episode → header | Previous screen |
+| Search (v0.2) | field · result rails | The field (keyboard closed) | Down from the field → the first non-empty rail · Up from the first rail → field · Up from the field → tabs | Results → field; field → Home |
+| Settings | sections · pane | The current section | Right → pane · toward inline-start from the pane → sections | Pane → sections; sections → Home |
+| Audio and subtitles | one list (3 sound rows, the switch, 3 subtitle rows) · row buttons | The first sound row | Up/Down through the list · Right → Move up → Move down · Left back to the row (§4.12.2) | Previous screen |
+| Diagnostics, Status, About | rows · buttons | The main button (Show report, Check now) or the first row | — | Previous screen |
+| Dialog | buttons | The safe default (Stay, Cancel, Continue) | Focus is trapped inside (US-11 AC3) | Close = Cancel |
+| Players | see §4.11.1 and §4.11.3 | Seek bar (VOD) · none (live) | — | §5.2 rows 3–5 |
+
+**Movies and Series zone moves:**
+
+```mermaid
+flowchart LR
+  ACC["Account chip"] -- "Down" --> TABS["Tabs"]
+  TABS -- "Up" --> ACC
+  TABS -- "Down (remembered zone)" --> RAIL["Category rail"]
+  RAIL -- "Up from first category" --> TABS
+  RAIL -- "Right / OK" --> GRID["Poster grid"]
+  GRID -- "Left from column 1" --> RAIL
+  GRID -- "Up from row 1" --> TB["Toolbar: Sort, Options"]
+  TB -- "Down" --> GRID
+  TB -- "Up" --> TABS
+  GRID -- "OK" --> DET["Detail page"]
+  DET -- "Back (focus restored)" --> GRID
+```
+
+**Live player states (TV):**
+
+```mermaid
+stateDiagram-v2
+  [*] --> Watching
+  Watching --> Watching: Up / Down zap (passive banner, 4 s)
+  Watching --> Watching: Left previous channel
+  Watching --> ChannelList: OK
+  ChannelList --> Categories: Left
+  Categories --> ChannelList: Right or Back, or OK on a category
+  ChannelList --> Watching: OK switches channel, or Back, or 10 s idle
+  Watching --> InfoPanel: Right or Info
+  InfoPanel --> Watching: Back or 8 s idle
+  Watching --> [*]: Back or Stop (stream released)
+```
+
+### 5.5 Focus memory
+- **What is remembered,** per screen instance (path + parameters): the focused item's **ID** (never its index), each rail's slide position, the grid or list scroll position, the selected category and the active zone. On touch and desktop, Back shows the remembered item at its anchor (§5.3 rule 4), not at the exact pixel offset (`UI-04`, TL).
+- **When it's used:** returning with Back (US-11 AC2), switching back to a tab within the session, and reopening the player's channel list (the playing channel wins).
+- **How long:** for the session, in memory, the 30 most recent screens. A reload restores the screen from its path and starts with default focus.
+- **Cleared:** when the account changes (a different catalogue), and for a category when its contents change so much that the item is gone (the focus then follows rule 8 in §5.3).
+
+### 5.6 LG Magic Remote pointer
+- **Hover = focus.** Pointing at an element focuses it with the normal ring; there is never a separate hover look, so two elements never look focused (US-13 AC2).
+- **Click = OK. Wheel = vertical scroll** of the list or grid under the pointer, one row per notch. Horizontal rails show **‹ › paddles** at their ends, but only in pointer mode, because a wheel can't scroll sideways.
+- **Content moving under a still pointer doesn't steal the focus.** Only real pointer movement changes the focus, so a scrolling rail doesn't make the focus jump.
+- **Switching modes:** the first arrow press after pointing continues from the item the pointer was on (US-13 AC2). UNVERIFIED (G0-1): whether webOS delivers that first key or swallows it while hiding the cursor.
+- **Targets** are at least 64×64 TV px. Every screen that relies on the Back key also shows **‹ Back** at the top-start in pointer mode, so the pointer alone can do everything (US-13 AC3).
+- **Player:** moving the pointer shows the controls; clicking the video area shows or hides them. Every key action has a visible button (−10, play/pause, +10, Next episode, Channel list, Previous channel).
+- The app listens to webOS's `cursorStateChange` where it's available (the packaged app, Later or with D-9), and to the pointer events themselves in the browser.
+
+### 5.7 Desktop keyboard
+| Key | Action | Release |
+|---|---|---|
+| Arrow keys | D-pad | v0.1 (US-11 AC4) |
+| Enter | OK | v0.1 |
+| Escape; Backspace outside text fields; the browser's Back button; Alt+← | Back | v0.1 |
+| Space | Activates the focused button; in the player, play/pause | v0.1 (PRD §5.4) |
+| PageUp / PageDown | Live player: next / previous channel | v0.1 (PRD §5.4) |
+| Tab / Shift+Tab | The browser's normal order; the focus engine follows | v0.1 (accessibility) |
+| F full screen · M mute · / search · Home / End first and last item · PageUp/PageDown one screen in grids | Shortcuts | Later (`NAV-09`; "/ search" needs v0.2) |
+
+Desktop mode uses the mouse-first layout. To test TV flows on the laptop, open the app with `?ui=tv` in a 1920×1080 window (US-15 AC2).
+
+### 5.8 Touch gestures (phone and tablet)
+| Gesture | Action | Release |
+|---|---|---|
+| Tap | Activate; in the player, show or hide the controls | v0.1 |
+| Vertical scroll | Pages and lists, with momentum | v0.1 |
+| Horizontal scroll | Rails and chip rows, snapping to card edges | v0.1 |
+| Long press on a card or category | Opens its ⋯ menu (always also reachable by a visible ⋯ button) | v0.1 |
+| Edge swipe back | The system's, where it exists. UNVERIFIED (G0-3) for Home Screen apps; the ‹ Back button covers it | v0.1 |
+| Pull to refresh | Not used: content refreshes itself | — |
+| Double-tap the left or right third of the video | −10 / +10 s | Later (`NAV-08`) |
+| Swipe down on the player | Close it | Later (`NAV-08`) |
+| Swipe up / down on live video | Next / previous channel | Later (`NAV-08`) |
+| Pinch on the video | Zoom to fill | Later (`PLY-09`) |
+
+Page zoom is never disabled, for accessibility. Only the video surface ignores pinch in v0.1.
+
+### 5.9 Press budgets (TV, from the first row of a top-level screen)
+| Task | PRD target | Path | Presses |
+|---|---|---|---|
+| Resume the latest film or episode after launch | One press (US-16) | OK on the first Continue watching card | 1 |
+| Switch account | ≤ 4 (US-07) | Up (tabs) · Up (account chip) · OK · OK | 4 (+1 when a banner is shown) |
+| Open Search from Home (v0.2) | ≤ 2 (US-37) | Up (tabs) · Left (Search, selected on focus) | 2 (+1 with a banner) |
+| Favourite the focused channel in Live TV | ≤ 2 (US-25) | Right (star) · OK | 2 |
+| Favourite the playing channel | ≤ 2 (US-25) | Right (info panel, Favourite focused) · OK | 2 |
+| Favourite a film or series on its detail page | ≤ 2 (US-39) | Right · OK | 2 |
+| Play a favourite channel after launch (P3, M12) | Unaided, first try | Down to Favourite channels (0–2 rows) · OK | 1–3 |
+| Leave the player | 1–2 (US-12) | Back (hide controls) · Back | 1–2 |
+| Accept the language step's defaults (S20) | 1 (US-63 AC7) | OK on **Save and continue** (focused on arrival) | 1 |
+| Untick one live category in S20 | — | Right (list) · Down to the row · OK · Left · OK (Save) | n + 4, where n is the row's position |
+
+---
+
+## 6. Remote key mapping
+
+### 6.1 Keys by device
+Key codes from research §3.1 and LG's documentation. Codes marked UNVERIFIED are logged by the G0a probe page in Step A (OD-02 D-7) and, from v0.2, on the Diagnostics screen (S18); the map is then corrected. **The key map is data** (one table per platform, PRD §5.9 E3), matched on `event.key` first and `keyCode` second; webOS often reports `Unidentified` for its special keys, so the code is the reliable part there.
+
+| Logical key | LG webOS browser (`keyCode`) | CHiQ `DIST-07` launcher's WebView (`event.key`, UNVERIFIED, G0-2) | Desktop | iPhone |
+|---|---|---|---|---|
+| Up / Down / Left / Right | 38 / 40 / 37 / 39 | `ArrowUp` … (the launcher passes them to the page) | Arrow keys | — |
+| OK | 13 | `Enter` (from the D-pad centre key) | Enter | — |
+| Back | 461, and/or a history back (G0-1) | Passed on by the launcher (US-18 AC5), as a key or a history step; `backDelivery` records which (G0-2) | Escape · Backspace outside fields · browser Back | ‹ Back button |
+| Play | 415 | `MediaPlay` | `MediaPlay` (media keyboards) | System controls |
+| Pause | 19 | `MediaPause` | `MediaPause` | System controls |
+| Play/Pause toggle | — | `MediaPlayPause` | `MediaPlayPause`; Space in the player | System controls |
+| Stop | 413 | `MediaStop` | `MediaStop` | — |
+| Fast-forward / Rewind | 417 / 412 | `MediaFastForward` / `MediaRewind` | — | — |
+| Next / previous track | — | `MediaTrackNext` / `MediaTrackPrevious` | Same | System controls (UNVERIFIED) |
+| Channel + / − | **Not delivered to apps** (research TL;DR 1) | `ChannelUp` / `ChannelDown` | PageUp / PageDown | — |
+| Digits 0–9 | **Not delivered to apps** | `0`–`9` | `0`–`9` | — |
+| Red / Green / Yellow / Blue | 403 / 404 / 405 / 406 | `ColorF0Red` / `ColorF1Green` / `ColorF2Yellow` / `ColorF3Blue` | — | — |
+| Info | — | `Info` | — | — |
+
+**Back can arrive as a key, as a history change, or both.** Each platform profile in the key map says which (`backDelivery`, [`03-architecture.md`](03-architecture.md) §3.4.6), so one press is always handled exactly once.
+
+### 6.2 What each key does
+**Browsing and dialogs (TV mode)**
+
+| Key | Rails, grids, lists | Text field | Dialog, menu, popover |
+|---|---|---|---|
+| Arrows | Move the focus (§5.3, §5.4) | Focused: move between fields. Editing: owned by the keyboard | Move between options (trapped) |
+| OK | Activate | Start editing (opens the system keyboard) | Activate |
+| Back | §5.2 | Editing: closes the keyboard. Focused: §5.2 | Close (= Cancel) |
+| Play / Play/Pause | On a playable item (Continue watching, Up next, a channel): play it | — | — |
+| CH+ / CH− | In the Live channel list: one screen up / down | — | — |
+| Digits, colour keys, Info | Not used in v0.1 (logged by the G0a probe) | Digits type | — |
+
+**Players**
+
+| Key | Film/episode, controls hidden | Film/episode, controls shown | Live, nothing open | Live, channel list open | Live, info panel open |
+|---|---|---|---|---|---|
+| Up | Show controls | Button row → seek bar | **Next channel** | Move up the list | — |
+| Down | Show controls | Seek bar → button row | **Previous channel** | Move down the list | — |
+| Left | −10 s (held: −30, −60) | Seek bar: −10 s · row: previous button | **Previous channel** | Open categories | Previous button |
+| Right | +10 s (held: +30, +60) | Seek bar: +10 s · row: next button | **Info panel** | Focus the star | Next button |
+| OK | Play/pause + show controls | Seek bar: play/pause · row: activate | **Channel list** | Switch channel | Activate |
+| Back | Leave (position saved) | Hide controls | Leave | Close one panel | Close |
+| Play, Pause, Play/Pause | As labelled, show controls | As labelled | Banner (no pause on live) | — | — |
+| Stop | Leave | Leave | Leave | Leave | Leave |
+| FF / RW | +30 / −30 s per press | Same | — | — | — |
+| CH+ / CH− | — | — | Next / previous channel | Page up / down | — |
+| Next / previous track | Next episode / start over | Same | Next / previous channel | — | — |
+| Digits | — | — | Later: number entry | Later | — |
+| Colour keys | Later proposal (`NAV-04`): Red Favourite · Green Channel list · Yellow Audio · Blue Subtitles, with on-screen hints | Same | Same | Same | Same |
+
+### 6.3 Holding keys
+- Arrows: key repeat with acceleration (§5.3 rule 5).
+- Left/Right in the VOD player: 10 s steps, 30 s after 1 s held, 60 s after 3 s; one seek, 500 ms after release.
+- Up/Down zapping while held: the banner flips through channels at the repeat rate; only the channel showing at release is tuned, 400 ms later (US-20 AC3).
+- **No action needs a long press on TV.** A long OK press is not used in v0.1 (Later may use it for the quick menu, `NAV-07`).
+
+---
+
+## 7. Accessibility and internationalisation
+
+### 7.1 Contrast
+The target is WCAG 2.2 AA where it applies (PRD §5.7). The measured ratios are in §2.2: every text pairing is at least 4.5:1, control edges at least 3:1 (fields never sit on surface-3), and the focus ring at least 3:1 against both the item (thanks to the dark gap) and the background.
+
+### 7.2 Text size
+- TV: the minimums in §2.4 (body 24, secondary 20, titles 32, nothing under 20 TV px). The text-size setting (`A11Y-02`, Later) multiplies the TV root size by 1.15 or 1.3. **v0.1 layouts must already hold at 1.3×, in French too** (QA check), so Later adds only the setting.
+- Phone and desktop: sizes are in rem from the browser's root, so browser zoom and text size work. Content reflows without loss up to 200 % (WCAG 1.4.4). Text containers never have fixed heights; card titles wrap to two lines.
+
+### 7.3 Screen readers (VoiceOver in v0.1, `A11Y-03` lite)
+- **Names:** every interactive element has a role and an accessible name. Icon-only buttons have text names ("Close player", "Favourite").
+- **Structure:** one `h1` per screen (visually hidden on Home and in the player); `header`, `nav` and `main` landmarks; the tabs are a `nav` with `aria-current="page"`.
+- **Cards** are one control each, named from their visible content in reading order: "The Long Film Title, 2019, 32 minutes left, plays in VLC". Posters and logos have empty `alt`, because the name is already on the card.
+- **Virtualised lists and grids** use list semantics with `aria-setsize` and `aria-posinset`, so VoiceOver says "item 12 of 5,000".
+- **Toggles** use `aria-pressed` ("Favourite, on"). **Switches** use `role="switch"` ("Français, on"). **S20 review rows** are check boxes named from the category and its state ("FR | News, shown").
+- **Language of parts** (PRD §5.7): the root `lang` follows the interface language; language names (Français, العربية, English) and the S20 switches carry their own `lang`, so VoiceOver switches voice. Language chips are read by their spoken names (§4.18).
+- **Seek bar:** `role="slider"` with `aria-valuetext` such as "42 minutes 10 seconds of 1 hour 52 minutes".
+- **Announcements:** status changes (toasts, "Reconnecting…", search result counts, "Sent. Look at the TV.") go to a polite live region. Player and check-card errors use `role="alert"`. **Countdowns are not live regions**, so they don't speak every minute.
+- **Codes** are read digit by digit ("Code: 4 8 2, 9 1 3").
+- **Route changes:** on touch and desktop the screen title is focused and read; on TV the initial focus rule applies (§5.4).
+- **Dialogs and sheets:** `role="dialog"`, `aria-modal`, labelled by their title; focus trapped and returned on close.
+- **v0.1 test** (US-60 AC2) on the iPhone with VoiceOver, in English and in French: log in (form, check card, save) · open a film (Movies tab, category, film) · Play · Pause · Back.
+
+### 7.4 Reduced motion
+`prefers-reduced-motion: reduce` sets every duration to 0 except fades of 100 ms or less (§2.9). The next-episode countdown is text, not an animation. Nothing flashes more than 3 times a second.
+
+### 7.5 Colour-blind safety and timing
+- Never colour alone (§2.3): status = icon + word; progress = position; playability = words; selection = bar shape; focus = ring shape.
+- **Timeouts that hide things** (controls 5 s, channel list 10 s, info panel 8 s, banner 4 s) only hide information that comes back on any key (PRD §5.7). Nothing that needs a decision times out in under 60 s ("Still watching?").
+- Toasts carry only confirmations, never the only copy of important information.
+
+### 7.6 Internationalisation (v0.1: English and French; Arabic interface Later)
+**Two complete interface languages in v0.1** (OD-02, `I18N-02`, US-61 AC2): English and French. The interface follows the device (French when the browser's language starts with `fr`), and Settings → Display → **Interface language** overrides it (§4.12.3). **Content languages are separate** (§4.17): the interface language never filters categories, and the content choice never changes the interface.
+- **All strings in catalogues** (`en`, `fr`), with ICU plural rules: English "1 hour / 2 hours"; French uses the singular for 0 and 1 ("0 film, 1 film, 2 films"). No sentences glued together in code, no text in images (US-61 AC1). The build fails when a French string is missing.
+- **Length budget: every label is designed for French at +30 %.** The pseudo-locale test (accents, +35 % length) still runs on TV and phone for every release (US-61 AC1). Short labels grow the most, so:
+  - **Buttons and tabs never truncate.** They have a minimum width only and grow with their label. On the phone a button may wrap to two lines; on TV it grows instead.
+  - When a row of buttons doesn't fit, it **wraps** (phone) or **stacks vertically** (TV dialogs and action rows), keeping the same order and the same first focus.
+  - **The TV tab band is checked with the French labels** ("Accueil · TV en direct · Films · Séries · Réglages", and "Recherche" from v0.2), not the English ones.
+  - Row labels wrap to a second line; values and chevrons keep their place at the inline-end.
+  - No fixed-width text boxes, and no box sized for the English text.
+- **Typical French lengths** (draft wording for layout checks; the final French is checked by someone at home, §10.2):
+
+  | English | French (draft) | Growth |
+  |---|---|---|
+  | Live TV | TV en direct | +71 % |
+  | Show adult categories | Afficher les catégories pour adultes | +71 % |
+  | Reset to automatic | Revenir au choix automatique | +56 % |
+  | Can't reach the provider | Impossible de joindre le fournisseur | +50 % |
+  | Save and continue | Enregistrer et continuer | +41 % |
+  | Check account | Vérifier le compte | +38 % |
+  | Type the details with the remote | Saisir les informations avec la télécommande | +38 % |
+  | Subtitles for other languages | Sous-titres pour les autres langues | +21 % |
+  | Continue watching | Reprendre la lecture | +18 % |
+  | What does your family watch? | Que regarde votre famille ? | −4 % |
+
+- **French typography:** the catalogue strings carry a narrow no-break space (U+202F) before `?`, `!`, `:` and `;` and inside « », so a line never breaks before the punctuation.
+- **Formats** use `Intl` in the interface language (English with the `en-GB` tag, for the day before the month) and the device's time zone (US-61 AC3), always on a 24-hour clock:
+
+  | | English | French |
+  |---|---|---|
+  | Date and time | Tue 8 Dec, 21:40 | mar. 8 déc., 21:40 |
+  | Date with year | Tue 8 Dec 2026 | mar. 8 déc. 2026 |
+  | Expiry line | Expires Tue 8 Dec, 21:40 | Expire le mar. 8 déc. à 21:40 |
+  | Number | 1,240 | 1 240 (narrow no-break space) |
+  | Duration | 1 h 52 min | 1 h 52 min |
+  | Countdown | 3 d 4 h · 23 h 41 min | 3 j 4 h · 23 h 41 min |
+  | Relative time | 2 min ago | il y a 2 min |
+  | Position pill (v0.1, TV) | 1,240 of 5,000 | 1 240 sur 5 000 |
+
+  Durations and countdowns come from catalogue strings with plurals, because `Intl.DurationFormat` doesn't exist in Chromium 79. UNVERIFIED (G0b): that the LG browser and the CHiQ WebView carry French `Intl` data; where one doesn't, the catalogue supplies the French day and month abbreviations.
+- **Provider text** (titles, names, plots) gets `dir="auto"` and is wrapped in `<bdi>` inside an interface sentence ("Replace details for “‹nickname›”"), so Arabic and mixed titles display correctly in both interfaces (US-61 AC4). In lists and grids, the name is an inline `<bdi>` inside a block with the interface direction, so all rows line up on one side.
+- **Language names** are written in their own language: Français, العربية, English (S20 switches, track orders, track menus, the interface-language menu). "Subtitled" and every other word follow the interface language.
+- **Sentence case** everywhere; no all-caps.
+
+### 7.7 Right-to-left readiness (Arabic interface Later)
+v0.1 and v0.2 ship left-to-right interfaces only (English and French). **Arabic content appears from v0.1** (provider titles, category names, the العربية switch), so mixed-direction text must already display correctly (§7.6, US-61 AC4). Nothing may block a mirrored layout when the Arabic interface comes (`I18N-03`, Later; sooner if PRD Q19 says someone at home needs it).
+
+| Element | In a right-to-left layout |
+|---|---|
+| Page structure, header order, tab order, rails, grids, category rail, side panels, info column, the two panes of S20 | Mirrored: inline-start is the right edge. Built with logical CSS properties only (lint rule, US-61 AC5) |
+| Arrow keys | Still move the way they point on screen. Zone rules are written as "toward inline-start / inline-end", so "Left from column 1 → rail" becomes "Right from column 1 → rail" with no code change (PRD §5.8) |
+| Back arrow, chevrons, "next" arrows | Mirrored |
+| Player seek bar, transport controls, seek keys (Left −10 s, Right +10 s), progress bars on cards | **Not mirrored:** time runs left to right, following Material's bidirectionality guidance for media controls. UNVERIFIED with Arabic-speaking users; revisit with them when the Arabic interface is built |
+| Live player Left (previous channel) / Right (info) | Not mirrored: they're commands, not directions |
+| Note for the focus engine | It maps Left/Right to logical previous/next by writing direction ([`03-architecture.md`](03-architecture.md) §3.4.6). The player must read the **physical** Left/Right for seeking, zapping back and the info panel, so these stay fixed in right-to-left |
+| Icons for play, pause, search, star, clock | Not mirrored |
+| Numbers, channel numbers, codes, clock | Latin digits until the Arabic interface, which decides then whether to offer Arabic-Indic digits through `Intl` |
+| Text alignment | `text-align: start` everywhere, so it follows the direction |
+
+---
+
+## 8. Component inventory
+Components are named as the design system will name them in code. Each lists its states; the general look of each state is in §2.8.
+
+### 8.1 State matrix (interactive components)
+✓ = the state exists and is designed; — = not applicable.
+
+| Component | Default | Focused | Pressed | Selected | Disabled | Loading | Error |
+|---|---|---|---|---|---|---|---|
+| `Button` (primary, secondary, ghost, destructive, icon) | ✓ | ✓ ring + white fill | ✓ | — | ✓ focusable on TV, reason shown | ✓ label kept, spinner after 500 ms | — |
+| `ToggleButton` (favourite, show password) | ✓ off / on (icon + label change) | ✓ | ✓ | (on = selected) | ✓ | — | — |
+| `Switch` | ✓ off / on, with the word | ✓ | ✓ | — | ✓ | — | — |
+| `Tab` (TopNav, BottomTabBar, SideRail item) | ✓ | ✓ | ✓ | ✓ current section | — | — | — |
+| `PosterCard` | ✓ art + title line | ✓ ring + scale 1.08 | ✓ | — | — | ✓ skeleton | ✓ initials tile |
+| `ContinueCard` (poster + progress + sub-label) | ✓ | ✓ | ✓ | — | — | ✓ | ✓ initials |
+| `ChannelTile` | ✓ | ✓ | ✓ | — | — | ✓ | ✓ initials |
+| `SectionTile` (Home browse tiles) | ✓ | ✓ white fill | ✓ | — | — | — | — |
+| `ChannelRow` (+ star button) | ✓ | ✓ row or star | ✓ | ✓ playing (▶) | — | ✓ skeleton row | ✓ initials logo |
+| `EpisodeRow` | ✓ | ✓ | ✓ | — | — | ✓ | ✓ |
+| `CategoryRow` | ✓ | ✓ | ✓ | ✓ accent bar | — | ✓ refreshing dot | — |
+| `AccountRow` | ✓ | ✓ | ✓ | ✓ in use | — | ✓ "Checking…" | ✓ status chip |
+| `SettingsRow` (value, chevron or switch) | ✓ | ✓ | ✓ | — | ✓ | — | — |
+| `TextField` (text, URL, password) | ✓ | ✓ (TV: not editing) | — | — | ✓ | — | ✓ message under the field |
+| `TextField` editing (TV) | — | ✓ caret, keyboard open, ring stays | — | — | — | — | — |
+| `CodeInput` (6 digits, phone) | ✓ | ✓ per digit | — | — | — | ✓ sending | ✓ "Code expired" |
+| `Select` / `OptionsMenu` | ✓ shows the current value | ✓ | ✓ | ✓ check on the chosen option | ✓ | — | — |
+| `SeekBar` | ✓ | ✓ thumb enlarged, time label | — | — | ✓ live (hidden) | ✓ buffering marker | — |
+| `CheckRow` (S20 review list) | ✓ ticked / not ticked (shape), "Changed by you" | ✓ | ✓ | (ticked) | — | ✓ skeleton row | — |
+| `SegmentedTabs` (S20 section counts) | ✓ label + count | ✓ | ✓ | ✓ accent bar | — | ✓ "–" count | ✓ "–" count, panel in the pane |
+| `OrderRow` (+ Move up, Move down) | ✓ position number | ✓ row or button | ✓ | — | ✓ first/last button, focusable with a hint | — | — |
+| `Banner` actions | ✓ | ✓ | ✓ | — | — | — | (it's an error carrier) |
+
+### 8.2 Inventory
+
+| Component | Where | Variants and key specs |
+|---|---|---|
+| `FocusRing` | Everything focusable in TV and keyboard modes | 4 TV px `color-focus` + 2 TV px canvas gap; drawn with a pseudo-element; radius = element + 6 (§2.8) |
+| `Icon` | Everywhere | One SVG sprite, `currentColor`, sizes 20/24/32/40 (§2.10) |
+| `Artwork` + `InitialsTile` | Posters, backdrops, stills, logos | Placeholder always underneath; sizes from §3.4; no fade on TV |
+| `AppShell` | Root | Header area, main, overlay layer, toast layer; sets `data-ui` |
+| `TopNav` | TV (two lines), desktop (one line) | `AccountStrip` (wordmark, clock, `ExpiryChip`, `AccountChip`) + tabs (v0.1: Home, Live TV, Movies, Series, Settings; v0.2 adds Search first); collapses on scroll (§3.2) |
+| `BottomTabBar` | Phone portrait | 4 tabs in v0.1 (Home, Live, Movies, Series), Search joins as the 5th in v0.2; icon + label, 56 px + inset |
+| `SideRail` | Phone landscape (icons), tablet (icons + labels) | 64 / 80 px |
+| `AccountChip` | Header | Nickname + status; opens `AccountSwitcher` (popover on TV and desktop, `Sheet` on phone) |
+| `ExpiryChip` / `StatusBadge` | Header, account rows, check card | Neutral, warning-filled, danger-filled (§2.3); text always present |
+| `PlayabilityBadge`, `TagChip`, `WatchedBadge` | Cards, detail pages | Solid dark background on art; words, not colour |
+| `LanguageChip` | Cards (top-start, at most 2), the TV focus info line, detail pages, search results (v0.2) | Text only: FR, AR, EN, Sub, Dub AR (French UI: VOST, Doublé AR); `surface-3` fill, `type-label`; fixed order; Dub AR replaces AR; category-wide chips left off in that category's grid; no flags or colour coding (§4.18) |
+| `ContentLanguageStep` | S20, first run and Settings variant | Two panes on TV, one column on the phone: four `Switch`es, a status line (polite live region), the main button, `SegmentedTabs` and a `VirtualList` of `CheckRow`s grouped as Your languages / Not sure / Other languages (§4.17) |
+| `TrackOrderList` | Settings → Audio and subtitles | Three `OrderRow`s per list; Move up / Move down buttons; no drag (§4.12.2) |
+| `ProgressBar` | Cards, episodes, detail, now/next | Accent on surface-3; 6 TV px / 4 px tall |
+| `Rail` | Home, Search (v0.2) | Horizontal, anchored first slot, header label, pointer paddles |
+| `PosterGrid` | Movies, Series, Search "Show all" (phone, v0.2) | Virtualised; anchored rows; `PositionPill`; `FocusInfoLine` (TV) |
+| `VirtualList` | Channels, episodes, categories, accounts | Anchored third slot; only visible rows + one screen rendered (US-56) |
+| `CategoryRail` | Live, Movies, Series (TV, desktop, tablet); a `Sheet` with a filter field on the phone | Select-on-focus with 350 ms pause; Favourites first |
+| `Toolbar` | Above lists and grids | Title + count, `Select` (Sort), ⋯ Options; Later adds Filter |
+| `Button` family | Everywhere | 64 TV px / 48 px tall; primary uses accent fill with inverse text |
+| `Select` / `OptionsMenu` | Sort, audio, subtitles, ⋯ menus | Popover on TV and desktop, `Sheet` on phone; current value shown in the trigger |
+| `TextField`, `PasteBox` | Login, search, rename | TV two-state editing; `PasteBox` only on touch and desktop |
+| `PairingCode` + `QRCode` | Receive from phone (v0.2) | Grouped digits, `type-numeral-xl`; QR drawn locally |
+| `Dialog` | Leave, confirmations, Still watching | Focus trapped, safe default focused, Back = Cancel |
+| `Sheet` | Phone menus and pickers | Bottom sheet, drag handle, scrim; Back/✕ closes |
+| `Banner` | Home | Expiry, expired, update; max two |
+| `Toast` | Confirmations | Never focusable on TV; phone may carry Undo |
+| `Notice` | Check card, S20 status line, detail page ("Subtitles may not show on this device"), Search (v0.2) | One line, info icon, non-blocking |
+| `ErrorPanel` | Player, grid area, detail, check card | Icon, title, sentence, actions, **Details** (§4.14) |
+| `EmptyState` | Lists, search | One or two lines, at most one action (§4.15.2) |
+| `Skeleton` | Any loading area | Shapes of the final layout; static on TV |
+| `Spinner` | Inside buttons, status lines | Appears only after 500 ms |
+| `VideoSurface` | Player | One reused `<video>`; full-bleed; `playsinline` |
+| `PlayerControls` | VOD player | `PlayerTopBar`, `SeekBar` (debounced commit), `PlayerActionRow` |
+| `InfoBanner` | Live player | Passive (no focus, 4 s) and active (actions, 8 s) variants |
+| `ChannelListOverlay`, `CategoryOverlay` | Live player | Side panels on the inline-start side, 10 s idle close |
+| `UpNextCard` | Series playback | Countdown text, Play now / Cancel |
+| `StatusChip` | Player | "Starting…", "Reconnecting… (2 of 3)", and the passive 4 s "Subtitles: ‹language› · automatic" line (§4.18) |
+| `KeyHint` | Live banner (first 10 zaps), colour-key hints (Later) | One line of key glyphs and words |
+| `OnScreenKeyboard` | **Later:** search on TV (`SRCH-05`) and login (`ONB-04`) | Search layout: a–z and 0–9 in a 6-column alphabetical grid, plus Space, Delete and Clear (accents aren't needed because search ignores them, US-38). Login layout adds `: / . - _ @` and the shortcut keys `http://`, `.com`, `:8080`. Sits on the inline-start side with results beside it. No wrapping; Back closes it |
+| `NumberEntryBox`, `NumberPad` | **Later:** live (`LIVE-03`) | §4.11.5 |
+
+---
+
+## 9. Design QA checklist (every release, on each device)
+1. **Safe area:** nothing focusable or textual outside the 5 % margins on either TV.
+2. **Type:** no text under 20 TV px on TV; body 24 TV px; the phone's inputs are 16 px (no zoom on focus).
+3. **Focus:** exactly one focused element on every screen, including loading, empty, error and dialog states; it is always fully visible; it returns to the same item after Back (US-11).
+4. **Back:** each row of §5.2 behaves as written, on LG (key 461), CHiQ (through the `DIST-07` launcher) and desktop (Escape, Backspace, browser Back).
+5. **Press budgets:** each row of §5.9 is met.
+6. **Pointer only (LG):** every screen and the player can be used with the Magic Remote pointer alone, and with the arrows alone.
+7. **Contrast spot checks:** a focused poster next to a nearly white poster still shows a visible ring; text over the brightest video frame stays readable.
+8. **Performance by design:** in TV mode, a 2,000-channel category stays under 1,500 page elements; the TV stylesheet has no `filter`, `backdrop-filter` or animated `box-shadow` (lint rule).
+9. **Text growth:** the pseudo-locale (+35 %) fits on TV and phone; the TV layout holds at a 1.3× root size.
+10. **Right-to-left smoke test:** with `dir="rtl"` forced, layouts mirror without overlap (readiness only; the Arabic interface is Later).
+11. **VoiceOver run** on the iPhone (§7.3) and **reduced motion** on the iPhone.
+12. **Content-free screenshots:** any screenshot used in documents uses placeholder art and invented names only (PRD §7, L3).
+13. **French interface:** every screen in French on TV and phone: no truncated button or tab, no overlap, the French tab band fits, French dates, times and numbers (§7.6).
+14. **Language step:** the first run with the defaults takes one press; Back saves; counts update within 100 ms; the "lists didn't load" state; the Settings variant and Reset to automatic (§4.17).
+15. **Mixed-direction titles:** the US-61 AC4 fixture displays correctly in both interfaces, in grids, rows, detail pages and the S20 review list.
+16. **Language chips and tracks:** chips are words, readable on a focused card; the three OD-01 test items play with the expected automatic sound and subtitles, and the result is recorded (US-44 QA).
+
+---
+
+## 10. Open items
+
+### 10.1 Design assumptions to check at Gate 0 (G0a device probe and G0b first build, PRD §9.1)
+| # | Assumption | Check (Gate 0 ID) | If it's wrong |
+|---|---|---|---|
+| UV-1 | The LG browser reports a usable viewport (1920×1080 or 1280×720) and allows full screen | Screen size and Fullscreen API on the LG (G0-1) | Layout already tolerates shorter heights (§3.2); adjust the root scale formula to use the smaller of width and 16:9 height |
+| UV-2 | Back on LG arrives as key 461 and/or a history step | Key log (G0-1) | Set `backDelivery` in the LG key-map profile; the screens don't change |
+| UV-3 | The first arrow after pointer mode reaches the page | Key log while switching modes (G0-1) | Ignore one swallowed key; nothing else changes |
+| UV-4 | The TV system keyboards leave the top half of the screen visible and send input as you type | Search and login test on both TVs (G0-1, G0-2) | Bring the `OnScreenKeyboard` for search into v0.2 (about 2 days). In v0.1 the login form is the only typing, once per account |
+| UV-5 | The app can open the keyboard for the next field after Enter | Login form test (G0-1, G0-2) | The user presses OK on each field; from v0.2 the phone handoff is the recommended path |
+| UV-6 | The CHiQ launcher's WebView receives the arrows and Back (no cursor mode) | G0-2 | Fix the launcher's key bridge; pointer-mode behaviour (§5.6) as the fallback |
+| UV-7 | The CHiQ delivers CH±, Info, colour or media keys | Key log (G0-2) | Those rows of §6 stay unused on the CHiQ |
+| UV-8 | On the iPhone Home Screen app, inline playback filling the viewport in landscape keeps our overlay and is smooth | G0-3 | Use the system full-screen player in landscape and keep our controls in portrait only |
+| UV-9 | (v0.2) The iPhone camera opens the QR code's tailnet address in Safari | Scan test (G0-3) | Keep the code entry from the Home Screen app (Accounts → Send to TV) as the only path |
+| UV-10 | The TVs' system fonts are legible, cover French accents and display Arabic provider text correctly (from v0.1) | Type specimen with mixed names (G0-12) | Bundle an Arabic font for that TV (`I18N-06`, v0.1) |
+| UV-11 | Static gradient scrims over video cost nothing noticeable on the LG | Player overlay test with frame timing (G0-1, G0-10) | Replace gradients with solid bars behind the text |
+| UV-12 | "Leave" can close or leave the page in the TV browsers | Leave dialog test (G0-1, G0-2) | Replace "Leave" with the "Press Home on your remote" hint |
+| UV-13 | The engines expose subtitle tracks, with languages, for the OD-01 test items | G0-18 | Menus stay hidden where nothing is exposed; the category hint (US-44 AC6) and the "Subtitles may not show" notice (AC9) carry the rest |
+| UV-14 | The TV engines format French dates and numbers through `Intl` | First build on each TV (G0b) | Catalogue fallback for French day and month names (§7.6) |
+| UV-15 | The classifier's pre-ticks match what the household expects on the real category list (about 210 kept) | G0-7 run on the QA account's list | Adjust the rule data (`dataVersion`); the review list lets the owner fix the rest |
+| UV-16 | The five French tabs fit the TV tab band | First build on the LG (G0b) | Shorter French labels ("Direct" for "TV en direct") |
+
+### 10.2 Questions for the owner
+These need the owner; the design works with the stated defaults until they are answered.
+1. **Name and icon:** the name is answered: **Salon** (OD-04). The neutral screen-and-play icon stays unless the owner objects.
+2. **What the TV opens on:** should the TVs open on Home (designed default) or straight on Live TV favourites? A start-screen setting is Later (`PERS-05`), but the default matters for P3 now.
+3. **Magic Remote habits:** does the household mostly point with the Magic Remote, or use the arrows? Pointer-mode polish (paddles, visible Back) is in v0.1 either way; the answer sets QA priority.
+4. **Text size on the TVs:** does anyone in the household need larger text now? If yes, the text-size setting (`A11Y-02`, Later) could move into v0.1 (about 1 day, the layouts already allow 1.3×).
+5. **French wording:** who at home checks the French strings before v0.1 ships? The design uses draft French (§7.6).
+6. **French chip labels:** `VOST` and `Doublé AR` (the design's default), or longer words such as "Sous-titré"?

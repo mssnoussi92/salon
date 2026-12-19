@@ -1,0 +1,50 @@
+[
+  {
+    "num": 1,
+    "name": "TN: قناة مثال",
+    "stream_type": "live",
+    "stream_id": 91101,
+    "stream_icon": "http://images.example/logo/91101.png",
+    "epg_channel_id": "example-tn-one",
+    "added": "1764547200",
+    "category_id": "9102",
+    "category_ids": [9102],
+    "custom_sid": "",
+    "tv_archive": 0,
+    "direct_source": "",
+    "tv_archive_duration": 0,
+    "thumbnail": ""
+  },
+  {
+    "num": 2,
+    "name": "Example Tunis | قناة تونس مثال HD",
+    "stream_type": "live",
+    "stream_id": 91102,
+    "stream_icon": "http://images.example/logo/91102.png",
+    "epg_channel_id": "",
+    "added": "1764547200",
+    "category_id": "9102",
+    "category_ids": [9102],
+    "custom_sid": "",
+    "tv_archive": 0,
+    "direct_source": "",
+    "tv_archive_duration": 0,
+    "thumbnail": ""
+  },
+  {
+    "num": 3,
+    "name": "Example Sahel SD",
+    "stream_type": "live",
+    "stream_id": 91103,
+    "stream_icon": "",
+    "epg_channel_id": "",
+    "added": "1764547200",
+    "category_id": "9102",
+    "category_ids": [9102],
+    "custom_sid": "",
+    "tv_archive": 0,
+    "direct_source": "",
+    "tv_archive_duration": 0,
+    "thumbnail": ""
+  }
+]

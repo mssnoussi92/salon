@@ -1,0 +1,288 @@
+// The S12 page's state (US-27; 05 §4.8, §4.14, §4.15; 03 §3.5): framework-free, so its rules are
+// tested without a view.
+// - The film: what the list knew, handed over in memory, shown at once (AC1); a page opened by its
+//   path alone (Home's favourites, a reload) shows the detail's own summary when it arrives. When
+//   both are there, the list's fields win (its poster is already in the browser's cache) and the
+//   detail fills what the list lacked.
+// - The details: one `movieDetail` call through the CatalogueService (cached 24 h by the
+//   repository, AC1), aborted when the page closes (03 §4.3); a failure is a panel in place of the
+//   plot (05 §4.14.1), with Try again. A revalidation that changed the detail swaps it in quietly.
+// - Play hands the film to the player's launcher (US-42), which takes the stream lease
+//   (AGENTS.md rule 4). With a resume point (US-40 AC2: more than 60 s, under 95 %) the same
+//   button resumes there (`startAtSec`, AC3) and Start over plays from the start; ⋯ More removes
+//   the film from Continue watching (AC4). The point follows the library (resume.ts).
+// - ☆ Favourite (US-39 AC1): the film in the library's Favourites (CORE-11b), with its duration
+//   once the details give it (Continue watching words it, 05 §4.5).
+// - Its playability on this device (US-28): US-43's answer for the film, its container and the
+//   codecs the details fill, read again when a failure is learned or forgotten (playability.ts).
+// - "Copy stream link" where the device offers it (US-45a, the desktop): the link is asked for at
+//   each press through `openExternally`, which lets any stream go first (PLY-13); the dialog holds
+//   it while it is open (../stream-link).
+// - Its language chips (US-29a; 05 §4.18), all of them, from the section's categories read once in
+//   the background (categories.ts); with a Sub chip and a container whose subtitles this device
+//   can't show, "Subtitles may not show on this device" (US-44 AC9, TrackService's rule).
+import type { CatalogueService } from '@salon/core/app';
+import {
+  itemKeyOf,
+  toAppError,
+  type AppError,
+  type ItemKey,
+  type ItemSummary,
+  type LanguageChip,
+  type MovieDetail,
+} from '@salon/core/domain';
+import {
+  derived,
+  writable,
+  type ExternalOutcome,
+  type PlayContext,
+  type ReadableStore,
+  type Unsubscribe,
+} from '@salon/core/ports';
+import type { AppContext, RouteParams, ScreenModel } from '../../shell/types.ts';
+import { createLinkWarning, type LinkWarning } from '../stream-link/link-warning.ts';
+import { itemLanguages, readCategories } from './categories.ts';
+import { createFavourite, type FavouriteToggle } from './favourite.ts';
+import { playabilityReader, type Playable } from './playability.ts';
+import { removeFromContinue, resumePoint, type ResumePoint } from './resume.ts';
+import type { Handoff, MovieDetailDeps } from './types.ts';
+
+export type DetailState =
+  | { readonly s: 'loading' }
+  | { readonly s: 'ready'; readonly detail: MovieDetail }
+  | { readonly s: 'failed'; readonly error: AppError };
+
+export interface MovieDetailModel extends ScreenModel {
+  /** The film's provider ID, from the route. */
+  readonly id: string;
+  /** The film as far as it is known: null until the list's item or the detail's summary. */
+  readonly item: ReadableStore<ItemSummary | null>;
+  readonly detail: ReadableStore<DetailState>;
+  /** ☆ Favourite (US-39): the film in the library's Favourites, or not. */
+  readonly favourite: FavouriteToggle;
+  /**
+   * The film's resume point (US-40 AC2): "Resume from 42:10", Start over, the progress line and
+   * ⋯ More's "Remove from Continue watching"; null when it has none (Play alone).
+   */
+  readonly resume: ReadableStore<ResumePoint | null>;
+  /**
+   * Whether the film plays on this device (US-28): the badge, and "Try here anyway" in place of
+   * Play; null until the film is known, or when the app has no answer.
+   */
+  readonly playable: ReadableStore<Playable | null>;
+  /** Every language chip of the film (US-29a; 05 §4.18); none until its categories are known. */
+  readonly chips: ReadableStore<readonly LanguageChip[]>;
+  /**
+   * "Subtitles may not show on this device" (US-44 AC9; 05 §4.18): a Sub chip, and a container whose
+   * subtitle tracks this device's engine can't show (TrackService, capability data).
+   */
+  readonly subtitleNotice: ReadableStore<boolean>;
+  /**
+   * The first action: hands the film to the player (US-42), from its resume point when it has one
+   * (AC3); false with no film or no active account. "Try here anyway" does the same (US-28 AC4).
+   */
+  play(): boolean;
+  /** ↺ Start over: the film from its start, its resume point kept until a new one is saved. */
+  startOver(): boolean;
+  /** ⋯ More → "Remove from Continue watching" (AC4): resolves with whether the record went. */
+  removeFromContinue(): Promise<boolean>;
+  /** The app's stream-link warning (US-45a): shown before the link until "Don't show this again". */
+  readonly linkWarning: LinkWarning;
+  /**
+   * "Copy stream link" (US-45a): the film's link, asked for now through the controller (never kept
+   * here: the dialog holds it while it is open). `failed` with no film, account or controller.
+   */
+  resolveLink(): Promise<ExternalOutcome>;
+  /** Loads the details again after a failure. */
+  retry(): void;
+  /** ‹ Back and the panels' Back: the shell's Back (05 §5.2 row 8). */
+  back(): void;
+}
+
+/** What Back brings back: the film the list handed over (the hand-over may hold another by then). */
+interface Saved {
+  readonly item: ItemSummary | null;
+}
+
+const isSaved = (value: unknown): value is Saved =>
+  typeof value === 'object' && value !== null && 'item' in value;
+
+function catalogueOf(ctx: AppContext): CatalogueService {
+  const { catalogue } = ctx.services;
+  if (catalogue === undefined) throw new Error('the composition root gave no CatalogueService');
+  return catalogue;
+}
+
+/**
+ * The list's item over the detail's summary: the list's fields win, the detail fills the gaps. The
+ * raw name is the detail's when it has one: both are the provider's, and a film handed over from
+ * the library's Favourites (US-39) knows only its clean title (its saved details, 03 §5.2).
+ */
+function merge(given: ItemSummary | null, state: DetailState): ItemSummary | null {
+  const summary = state.s === 'ready' ? state.detail.summary : undefined;
+  if (given === null) return summary ?? null;
+  if (summary === undefined) return given;
+  const merged: Record<string, unknown> = { ...summary };
+  for (const [key, value] of Object.entries(given)) {
+    if (value !== undefined && !(key === 'name' && summary.name !== '')) merged[key] = value;
+  }
+  // Every field of ItemSummary comes from one of the two, each a whole ItemSummary.
+  return merged as unknown as ItemSummary;
+}
+
+export function createMovieDetailModel(
+  ctx: AppContext,
+  deps: MovieDetailDeps,
+  handoff: Handoff,
+  params: RouteParams,
+): MovieDetailModel {
+  const catalogue = catalogueOf(ctx);
+  const id = params['id'] ?? '';
+  const handed = handoff.item;
+  // Taken once: a later visit by path (a link, another account's same ID) starts from the detail.
+  handoff.item = null;
+  const given = writable<ItemSummary | null>(
+    handed !== null && handed.kind === 'movie' && handed.id === id ? handed : null,
+  );
+  const detail = writable<DetailState>({ s: 'loading' });
+  const item = derived([given, detail], ([list, state]) => merge(list, state));
+  let running: AbortController | undefined;
+  let disposed = false;
+  const stops: Unsubscribe[] = [];
+
+  /**
+   * `quiet`: a revalidation, which keeps what is shown when it fails. One that comes while a
+   * shown load still runs leaves that load to answer: aborting it would leave the skeleton for
+   * good if the quiet one failed.
+   */
+  function load(quiet: boolean): void {
+    if (quiet && detail.get().s === 'loading') return;
+    running?.abort();
+    const current = new AbortController();
+    running = current;
+    if (!quiet) detail.set({ s: 'loading' });
+    catalogue.movieDetail(id, { priority: 'user', signal: current.signal }).then(
+      (cached) => {
+        if (!current.signal.aborted && !disposed) detail.set({ s: 'ready', detail: cached.data });
+      },
+      (caught: unknown) => {
+        if (current.signal.aborted || disposed || quiet) return;
+        detail.set({ s: 'failed', error: toAppError(caught, 'load-detail') });
+      },
+    );
+  }
+
+  stops.push(
+    catalogue.onRevalidated(({ ref, changed }) => {
+      if (changed && ref.store === 'movie-detail' && ref.id === id) load(true);
+    }),
+  );
+  load(false);
+
+  const keyOf = (): ItemKey | null => {
+    const active = deps.session.active.get();
+    return active === null ? null : itemKeyOf(active.libraryKey, 'movie', id);
+  };
+  const resume = resumePoint(ctx.services.library, [deps.session.active], keyOf);
+  const reader = playabilityReader(ctx.services, deps.session.active);
+  const playable = derived([item, detail, deps.session.active, reader.changes], ([film, state]) =>
+    film === null ? null : reader.of(film, state.s === 'ready' ? state.detail : undefined),
+  );
+
+  /** The film as the controller takes it; null until it is known, or with no active account. */
+  function contextOf(startAtSec?: number): PlayContext | null {
+    const film = item.get();
+    const active = deps.session.active.get();
+    if (film === null || active === null) return null;
+    return {
+      accountId: active.id,
+      item: film,
+      itemKey: itemKeyOf(active.libraryKey, film.kind, film.id),
+      ...(startAtSec === undefined ? {} : { startAtSec }),
+    };
+  }
+
+  /** Hands the film to the player, at `startAtSec` when given. */
+  function start(startAtSec: number | undefined): boolean {
+    const film = contextOf(startAtSec);
+    return film !== null && deps.player.play(ctx.navigation, film);
+  }
+
+  const read = readCategories(catalogue, 'movie');
+  const languages = itemLanguages(read.categories, item);
+  const { tracks } = ctx.services;
+  const subtitleNotice = derived(
+    [item, languages.tags],
+    ([film, tags]) => film !== null && tracks?.subtitlesMayNotShow(film, tags) === true,
+  );
+
+  const favourite = createFavourite(ctx, {
+    kind: 'movie',
+    id,
+    active: deps.session.active,
+    item,
+    categories: read.categories,
+    extras: () => {
+      const state = detail.get();
+      const seconds = state.s === 'ready' ? state.detail.durationSec : undefined;
+      return seconds !== undefined && seconds > 0 ? { durationSec: seconds } : {};
+    },
+  });
+
+  return {
+    id,
+    item,
+    detail,
+    favourite,
+    resume,
+    playable,
+    chips: languages.chips,
+    subtitleNotice,
+
+    play() {
+      return start(resume.get()?.atSec);
+    },
+
+    startOver() {
+      return start(undefined);
+    },
+
+    removeFromContinue() {
+      const key = keyOf();
+      return removeFromContinue(ctx, key === null || resume.get() === null ? [] : [key]);
+    },
+
+    linkWarning: deps.links ?? createLinkWarning(),
+
+    resolveLink() {
+      const film = contextOf();
+      const { playback } = ctx.services;
+      if (film === null || playback === undefined) return Promise.resolve({ result: 'failed' });
+      return playback.openExternally('copy-link', film);
+    },
+
+    retry() {
+      if (detail.get().s === 'failed') load(false);
+    },
+
+    back() {
+      ctx.navigation.back();
+    },
+
+    snapshot(): Saved {
+      return { item: given.get() };
+    },
+
+    restore(saved) {
+      if (!isSaved(saved) || saved.item === null || given.get() !== null) return;
+      if (saved.item.id === id) given.set(saved.item);
+    },
+
+    dispose() {
+      disposed = true;
+      running?.abort();
+      read.stop();
+      for (const stop of stops.splice(0)) stop();
+    },
+  };
+}

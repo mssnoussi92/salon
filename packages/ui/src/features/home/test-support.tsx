@@ -1,0 +1,494 @@
+// Test support for Home's tests (US-16): records with made-up IDs and names on provider.example, a
+// stand-in LibraryService whose stores each test writes, a stand-in launcher, and the real shell
+// with the header (UI-07), the focus engine and Home on top, in a viewport of a set size (UI-04's
+// stubs). Placeholders only. Imported by tests only.
+import type {
+  BadgeIndex,
+  Cached,
+  CatalogueService,
+  LibraryBadge,
+  LibraryService,
+  LibraryState,
+  LoadOpts,
+  Revalidated,
+} from '@salon/core/app';
+import {
+  accountIdFromBytes,
+  fail,
+  itemKeyOf,
+  libraryKeyOf,
+  sourceKeyOf,
+  type Episode,
+  type Favourite,
+  type ItemKey,
+  type ItemKind,
+  type ItemSnapshot,
+  type Progress,
+  type SeriesDetail,
+} from '@salon/core/domain';
+import {
+  writable,
+  type InputAction,
+  type InputEvent,
+  type PlayContext,
+  type UiMode,
+  type WritableStore,
+} from '@salon/core/ports';
+import { createFocusEngine, type FocusEngine } from '@salon/focus';
+import { act } from 'preact/test-utils';
+import { vi, type Mock } from 'vitest';
+import cardStyles from '../../components/cards.module.css';
+import { createI18n } from '../../i18n/create-i18n.ts';
+import { createShell, type Shell } from '../../shell/create-shell.ts';
+import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
+import { defineScreen } from '../../shell/screen.ts';
+import type { FeatureModule, HeaderAccountView, Navigation } from '../../shell/types.ts';
+import { createUiMode } from '../../shell/ui-mode.ts';
+import { installDom, type Dom } from '../../virtual/test-support.tsx';
+import { manualClock, type ManualClock } from '../player/test-support.tsx';
+import styles from './home.module.css';
+import { homeFeature } from './index.ts';
+import type { HomeAccount } from './types.ts';
+
+/** Runs `fn` and flushes Preact's renders and effects. */
+export const sync = (fn: () => void): void => void act(fn);
+
+const tick = (): Promise<void> => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+
+/** Lets promises settle and waits for a screen whose lazy chunk is still loading. */
+async function settle(): Promise<void> {
+  await tick();
+  await vi.waitFor(() => {
+    if (document.querySelector('main[aria-busy="true"]') !== null) throw new Error('loading');
+  });
+  await tick();
+}
+
+export const LIBRARY_KEY = libraryKeyOf(
+  sourceKeyOf('xtream', { scheme: 'http', host: 'provider.example', port: 8080 }),
+);
+export const ACCOUNT: HomeAccount = { id: accountIdFromBytes(new Array<number>(16).fill(5)) };
+
+const base = <K extends ItemKind>(kind: K, id: string, snapshot: ItemSnapshot) => ({
+  itemKey: itemKeyOf(LIBRARY_KEY, kind, id),
+  libraryKey: LIBRARY_KEY,
+  kind,
+  snapshot,
+  updatedAt: 1,
+});
+
+/** A favourite: a channel, a film or a series, named after its ID. */
+export function favourite(
+  kind: 'live' | 'movie' | 'series',
+  id: string,
+  snapshot: Partial<ItemSnapshot> = {},
+): Favourite {
+  const title =
+    kind === 'live' ? `Channel ${id}` : kind === 'movie' ? `Film ${id}` : `Series ${id}`;
+  return { ...base(kind, id, { title, ...snapshot }), addedAt: 1 };
+}
+
+/** A film or an episode in progress: `positionSec` of `durationSec`. */
+export function inProgress(
+  kind: 'movie' | 'episode',
+  id: string,
+  extra: Partial<Omit<Progress, 'itemKey' | 'libraryKey' | 'kind'>> = {},
+): Progress {
+  const title = kind === 'movie' ? `Film ${id}` : `Episode ${id}`;
+  return {
+    ...base(kind, id, { title }),
+    positionSec: 600,
+    durationSec: 3000,
+    watched: false,
+    ...extra,
+  };
+}
+
+/** The same record with no duration of its own (an old record, or a live-like stream). */
+export function untimed(record: Progress): Progress {
+  const copy: { -readonly [K in keyof Progress]?: Progress[K] } = { ...record };
+  delete copy.durationSec;
+  return copy as Progress;
+}
+
+/** The library's lists, as Home reads them; each test writes them. */
+export interface FakeLibrary {
+  readonly service: LibraryService;
+  readonly state: WritableStore<LibraryState>;
+  readonly continueWatching: WritableStore<readonly Progress[]>;
+  /** Up next's source (US-34): per series, its episode played last. */
+  readonly lastEpisodes: WritableStore<readonly Progress[]>;
+  /** Every record by key: what `progressOf` answers (the series' other episodes). */
+  readonly records: Map<ItemKey, Progress>;
+  readonly live: WritableStore<readonly Favourite[]>;
+  readonly movie: WritableStore<readonly Favourite[]>;
+  readonly series: WritableStore<readonly Favourite[]>;
+  /** The badge index (CORE-11b): the posters' watched tick and bar (US-31). */
+  readonly badges: WritableStore<BadgeIndex>;
+  readonly resumeAt: Mock<(itemKey: string) => number | undefined>;
+  /** "Remove from Continue watching" (US-40): the record leaves the row, unless a test fails it. */
+  readonly removeProgress: Mock<(itemKey: ItemKey) => Promise<void>>;
+}
+
+export interface LibraryContent {
+  readonly loaded?: boolean;
+  readonly continueWatching?: readonly Progress[];
+  /** Up next's source; by default each series' newest record among `records`. */
+  readonly lastEpisodes?: readonly Progress[];
+  /** Every record `progressOf` knows, Continue watching's included. */
+  readonly records?: readonly Progress[];
+  readonly live?: readonly Favourite[];
+  readonly movie?: readonly Favourite[];
+  readonly series?: readonly Favourite[];
+  /** The items with a star or a marker, by key; the rest have none. */
+  readonly badges?: ReadonlyMap<ItemKey, LibraryBadge>;
+}
+
+const NO_BADGE: LibraryBadge = { fav: false, progress: 'none' };
+
+/** A badge index over `known` (the index's own lookup, O(1)). */
+export function badgeIndex(known: ReadonlyMap<ItemKey, LibraryBadge> = new Map()): BadgeIndex {
+  return { get: (key) => known.get(key) ?? NO_BADGE, size: known.size };
+}
+
+/** A stand-in LibraryService with the stores and the one call Home uses. */
+export function fakeLibrary(content: LibraryContent = {}): FakeLibrary {
+  const state = writable<LibraryState>({
+    libraryKey: LIBRARY_KEY,
+    loaded: content.loaded ?? true,
+  });
+  const continueWatching = writable<readonly Progress[]>(content.continueWatching ?? []);
+  const records = new Map<ItemKey, Progress>();
+  for (const record of [...(content.continueWatching ?? []), ...(content.records ?? [])]) {
+    records.set(record.itemKey, record);
+  }
+  const lastEpisodes = writable<readonly Progress[]>(
+    content.lastEpisodes ?? lastOfEachSeries([...records.values()]),
+  );
+  const live = writable<readonly Favourite[]>(content.live ?? []);
+  const movie = writable<readonly Favourite[]>(content.movie ?? []);
+  const series = writable<readonly Favourite[]>(content.series ?? []);
+  const badges = writable(badgeIndex(content.badges));
+  const resumeAt = vi.fn(
+    (itemKey: string) =>
+      continueWatching.get().find((record) => record.itemKey === itemKey)?.positionSec,
+  );
+  const removeProgress = vi.fn((itemKey: ItemKey) => {
+    records.delete(itemKey);
+    continueWatching.set(continueWatching.get().filter((record) => record.itemKey !== itemKey));
+    return Promise.resolve();
+  });
+  const service = {
+    state,
+    continueWatching,
+    lastEpisodes,
+    favourites: { live, movie, series },
+    badges,
+    resumeAt,
+    removeProgress,
+    progressOf: (itemKey: ItemKey) => records.get(itemKey),
+  } as unknown as LibraryService; // only what Home reads
+  return {
+    service,
+    state,
+    continueWatching,
+    lastEpisodes,
+    records,
+    live,
+    movie,
+    series,
+    badges,
+    resumeAt,
+    removeProgress,
+  };
+}
+
+/** Per series, its newest record: what CORE-11b's `lastEpisodes` gives, newest first. */
+export function lastOfEachSeries(records: readonly Progress[]): readonly Progress[] {
+  const last = new Map<string, Progress>();
+  for (const record of records) {
+    const seriesId = record.kind === 'episode' ? record.seriesId : undefined;
+    if (seriesId === undefined) continue;
+    const seen = last.get(seriesId);
+    if (seen === undefined || record.updatedAt > seen.updatedAt) last.set(seriesId, record);
+  }
+  return [...last.values()].sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+/** An episode of a series' details: `S<season>E<number>`, its ID `<seriesId>-<season>x<number>`. */
+export function episode(seriesId: string, season: number, number: number): Episode {
+  return {
+    id: `${seriesId}-${String(season)}x${String(number)}`,
+    seriesId,
+    season,
+    number,
+    container: 'mp4',
+    durationSec: 3000,
+  };
+}
+
+/** A series' details: `seasons` episodes per season, numbered from 1; the title "Series <id>". */
+export function seriesDetail(id: string, seasons: readonly number[] = [3, 2]): SeriesDetail {
+  const episodes = seasons.flatMap((count, i) =>
+    Array.from({ length: count }, (_, n) => episode(id, i + 1, n + 1)),
+  );
+  return {
+    id,
+    summary: {
+      kind: 'series',
+      id,
+      name: `Series ${id}`,
+      title: `Series ${id}`,
+      categoryIds: ['30'],
+      image: `http://provider.example:8080/images/series-${id}.jpg`,
+    },
+    seasons: seasons.map((_, i) => ({ number: i + 1 })),
+    episodes,
+    fetchedAt: 1,
+  };
+}
+
+/**
+ * An episode's record as the series page plays it (US-33): "Series 40 · S01E02", the series' ID,
+ * `positionSec` of 3000 s (watched at 95 %), updated at `updatedAt`.
+ */
+export function played(
+  at: Episode,
+  positionSec: number,
+  updatedAt: number,
+  snapshot: Partial<ItemSnapshot> = {},
+): Progress {
+  const code = `S${String(at.season).padStart(2, '0')}E${String(at.number).padStart(2, '0')}`;
+  return {
+    itemKey: itemKeyOf(LIBRARY_KEY, 'episode', at.id),
+    libraryKey: LIBRARY_KEY,
+    kind: 'episode',
+    positionSec,
+    durationSec: 3000,
+    seriesId: at.seriesId,
+    snapshot: {
+      title: `Series ${at.seriesId} · ${code}`,
+      seriesId: at.seriesId,
+      categoryIds: ['30'],
+      ...snapshot,
+    },
+    watched: positionSec >= 2850,
+    updatedAt,
+  };
+}
+
+/** A stand-in CatalogueService: the live categories Home warms, and Up next's series details. */
+export interface FakeCatalogue {
+  readonly service: CatalogueService;
+  readonly categories: Mock<(...args: unknown[]) => Promise<readonly never[]>>;
+  /** Answers from `details` at once; a series it doesn't hold fails, as a removed title does. */
+  readonly seriesDetail: Mock<(id: string, o?: LoadOpts) => Promise<Cached<SeriesDetail>>>;
+  readonly details: Map<string, SeriesDetail>;
+  /** Tells the listeners, as the repository does after a revalidation. */
+  revalidated(event: Revalidated): void;
+}
+
+export function fakeCatalogue(details: readonly SeriesDetail[] = []): FakeCatalogue {
+  const categories = vi.fn<(...args: unknown[]) => Promise<readonly never[]>>(() =>
+    Promise.resolve([]),
+  );
+  const known = new Map(details.map((detail) => [detail.id, detail]));
+  const seriesDetail = vi.fn((id: string) => {
+    const found = known.get(id);
+    return found === undefined
+      ? Promise.reject(fail('TITLE_REMOVED', 'load-detail'))
+      : Promise.resolve({ data: found, fetchedAt: 1, stale: false, origin: 'cache' as const });
+  });
+  const listeners = new Set<(event: Revalidated) => void>();
+  const onRevalidated = (listener: (event: Revalidated) => void) => {
+    listeners.add(listener);
+    return () => void listeners.delete(listener);
+  };
+  return {
+    service: { categories, seriesDetail, onRevalidated } as unknown as CatalogueService,
+    categories,
+    seriesDetail,
+    details: known,
+    revalidated(event) {
+      for (const listener of [...listeners]) listener(event);
+    },
+  };
+}
+
+/** A stand-in launcher: records what Home plays, and opens nothing. */
+export function fakePlayer(): {
+  readonly play: Mock<(nav: Navigation, ctx: PlayContext) => boolean>;
+} {
+  return { play: vi.fn<(nav: Navigation, ctx: PlayContext) => boolean>(() => true) };
+}
+
+const HEADER_ACCOUNT: HeaderAccountView = {
+  nickname: 'Living room',
+  maskedHost: 'http://pro•••:8080',
+  status: { state: 'active', expiresAt: 400 * 24 * 3_600_000, checkedAt: 0 },
+  countdown: { band: 'later', minutesLeft: 400 * 24 * 60 },
+  checking: false,
+};
+
+/** A page with a heading, for the routes Home opens (a detail page, a section). */
+function page(title: string) {
+  return defineScreen({
+    createModel: () => ({ dispose: () => undefined }),
+    View: () => <h1>{title}</h1>,
+  });
+}
+
+export interface HomeOptions extends LibraryContent {
+  readonly mode?: UiMode;
+  readonly locale?: 'en-GB' | 'fr-FR';
+  /** No LibraryService in the app's services (it failed to open). */
+  readonly noLibrary?: boolean;
+  /** Registers `/movie/:id` and `/show/:id`, as US-27 and US-33 will. */
+  readonly details?: boolean;
+  /** The series details the catalogue answers with (Up next, US-34). */
+  readonly seriesDetails?: readonly SeriesDetail[];
+  /** The viewport every rail measures, in CSS px. */
+  readonly viewport?: { readonly inline: number; readonly block: number };
+}
+
+export interface HomeHarness {
+  readonly shell: Shell;
+  readonly engine: FocusEngine;
+  readonly clock: ManualClock;
+  readonly dom: Dom;
+  readonly library: FakeLibrary;
+  readonly catalogue: FakeCatalogue;
+  readonly player: ReturnType<typeof fakePlayer>;
+  readonly host: HTMLElement;
+  press(action: InputAction): void;
+  /** The focused node's ID, the screen's scope written `s/`. */
+  focused(): string | undefined;
+  path(): string;
+  heading(): string | undefined;
+  /** The rows' titles and the tiles' title, top to bottom. */
+  titles(): string[];
+  /** The cards' titles in a row (`continue`, `channels`, `movies`, `series`), as rendered. */
+  cards(row: string): string[];
+  /** A card's button, by its title. */
+  card(title: string): HTMLButtonElement;
+  /** The tiles' labels. */
+  tiles(): string[];
+  /** The page's track, which TV moves. */
+  track(): HTMLElement;
+  stop(): void;
+}
+
+const running: HomeHarness[] = [];
+
+/** Unmounts every harness the test started: `afterEach(stopHome)`. */
+export function stopHome(): void {
+  for (const harness of running.splice(0)) harness.stop();
+  document.body.replaceChildren();
+  document.documentElement.removeAttribute('data-ui');
+}
+
+/** The shell with the header and Home at `/home`, as the root wires them. */
+export async function startHome(options: HomeOptions = {}): Promise<HomeHarness> {
+  const dom = installDom(options.viewport?.inline ?? 1824, options.viewport?.block ?? 300);
+  const i18n = await createI18n({ deviceLanguage: options.locale ?? 'en-GB' });
+  const engine = createFocusEngine({ dir: writable('ltr'), defer: (fn) => fn() });
+  const follow = (event: FocusEvent): void => {
+    if (event.target instanceof Element) engine.followDom(event.target);
+  };
+  document.addEventListener('focusin', follow);
+  const ui = createUiMode({ detected: options.mode ?? 'tv' });
+  document.documentElement.setAttribute('data-ui', ui.mode.get());
+  const clock = manualClock();
+  const library = fakeLibrary(options);
+  const catalogue = fakeCatalogue(options.seriesDetails);
+  const player = fakePlayer();
+  const account = writable<HomeAccount | null>(ACCOUNT);
+  const routes: FeatureModule = {
+    id: 'stand-ins',
+    routes: [
+      { pattern: '/welcome', topLevel: true, load: () => Promise.resolve(page('Login')) },
+      ...(options.details === true
+        ? [
+            { pattern: '/movie/:id', load: () => Promise.resolve(page('Film page')) },
+            { pattern: '/show/:id', load: () => Promise.resolve(page('Series page')) },
+          ]
+        : []),
+    ],
+  };
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shell = createShell({
+    env: { staging: false },
+    clock,
+    i18n,
+    ui,
+    features: [routes, homeFeature({ account, player })],
+    root: '/home',
+    header: {
+      account: { active: writable(HEADER_ACCOUNT) },
+    },
+    address: { read: () => '', write: () => undefined },
+    engine,
+    focus: engineFocusKeeper(engine, document),
+    services: {
+      catalogue: catalogue.service,
+      ...(options.noLibrary === true ? {} : { library: library.service }),
+    },
+  });
+  sync(() => shell.mount(host));
+  await settle();
+  const main = (): HTMLElement => {
+    const found = host.querySelector('main');
+    if (found === null) throw new Error('no main');
+    return found;
+  };
+  const harness: HomeHarness = {
+    shell,
+    engine,
+    clock,
+    dom,
+    library,
+    catalogue,
+    player,
+    host,
+    press(action) {
+      sync(() => {
+        const event: InputEvent = { action, phase: 'down', heldMs: 0, at: 0, source: 'keys' };
+        shell.handle(event);
+      });
+    },
+    focused: () => engine.focused.get()?.id.replace(/^s\d+\//, 's/'),
+    path: () => shell.context.navigation.path.get(),
+    heading: () => main().querySelector('h1')?.textContent ?? undefined,
+    titles: () => [...main().querySelectorAll('h2')].map((h) => h.textContent ?? ''),
+    cards(row) {
+      const zone = main().querySelector(`[data-focus-id$="/row.${row}"]`);
+      return [...(zone?.querySelectorAll(`.${cardStyles.title ?? 'none'}`) ?? [])].map(
+        (title) => title.textContent ?? '',
+      );
+    },
+    card(title) {
+      const found = [...main().querySelectorAll(`.${cardStyles.title ?? 'none'}`)].find(
+        (element) => element.textContent === title,
+      );
+      const button = found?.closest('button');
+      if (button === null || button === undefined) throw new Error(`no "${title}" card`);
+      return button;
+    },
+    tiles: () =>
+      [...main().querySelectorAll('[data-focus-id*="/tile."]')].map((t) => t.textContent ?? ''),
+    track() {
+      const found = main().querySelector<HTMLElement>(`.${styles.track ?? 'none'}`);
+      if (found === null) throw new Error('no track');
+      return found;
+    },
+    stop() {
+      sync(() => shell.unmount());
+      document.removeEventListener('focusin', follow);
+      host.remove();
+      dom.restore();
+    },
+  };
+  running.push(harness);
+  return harness;
+}

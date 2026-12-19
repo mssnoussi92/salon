@@ -1,0 +1,271 @@
+// External players (DESIGN.md §11; PRD US-45, PLY-13) and privacy (DESIGN.md §13; AGENTS.md rule
+// 12). Every spec of every playback file also ends with ./testing/spec.ts's leak checks.
+import { afterEach, describe, expect, it } from 'vitest';
+import { appError, type ItemSummary } from '../../domain/index.ts';
+import type { ExternalOutcome, PlayContext } from '../../ports/index.ts';
+import { flush } from './testing/fake-clock.ts';
+import { FAKE_ORIGIN } from './testing/fake-source.ts';
+import {
+  HLSJS,
+  channelList,
+  externalRoute,
+  film,
+  liveContext,
+  vodContext,
+} from './testing/fixtures.ts';
+import { createSpecs, type Spec } from './testing/spec.ts';
+
+const specs = createSpecs();
+afterEach(specs.verify);
+
+const entries = channelList(3);
+const ch = (index: number): PlayContext => liveContext(entries, index);
+const FILM = vodContext(film('201', 'mkv'));
+
+async function watching(spec: Spec, ctx: PlayContext): Promise<void> {
+  const engine = ctx.item.kind === 'live' ? spec.h.hlsjs.engine : spec.h.html5.engine;
+  const done = spec.pc.play(ctx);
+  await flush();
+  engine.firstFrame();
+  await done;
+}
+
+const fileOf = (outcome: ExternalOutcome): string =>
+  'source' in outcome ? outcome.source.url.slice(outcome.source.url.lastIndexOf('/') + 1) : '';
+
+describe('external players (DESIGN.md §11; US-45, PLY-13)', () => {
+  it('externalOptions() asks the port with the mode and container (live: the live format), no URL', () => {
+    const spec = specs.open({ externalKinds: ['vlc-ios', 'copy-link'] });
+    expect(spec.pc.externalOptions(FILM)).toEqual(['vlc-ios', 'copy-link']);
+    expect(spec.pc.externalOptions(ch(0))).toEqual(['vlc-ios', 'copy-link']);
+    const bare = { ...film('202'), container: undefined } as unknown as ItemSummary;
+    spec.pc.externalOptions(vodContext(bare));
+    expect(spec.h.external.asked).toEqual([
+      { mode: 'vod', container: 'mkv' },
+      { mode: 'live', container: 'm3u8' },
+      { mode: 'vod', container: '' },
+    ]);
+    expect(spec.h.provider.calls).toEqual([]);
+  });
+
+  it('externalOptions() is empty when the port offers nothing (the LG)', () => {
+    const spec = specs.open({ externalKinds: [] });
+    expect(spec.pc.externalOptions(FILM)).toEqual([]);
+  });
+
+  it('openExternally() stops the current playback with "external" before resolving the URL', async () => {
+    const spec = specs.open({ externalKinds: ['vlc-ios'] });
+    await watching(spec, ch(0));
+    spec.h.hlsjs.engine.releaseMode = 'hold';
+    spec.h.provider.hold = false;
+    const opened = spec.pc.openExternally('vlc-ios', FILM);
+    await flush();
+    expect(spec.pc.state.get()).toEqual({ s: 'releasing', reason: 'external' });
+    expect(spec.h.provider.calls).toHaveLength(1);
+    spec.h.hlsjs.engine.finishRelease();
+    expect(await opened).toEqual({ result: 'opened' });
+    expect(spec.h.provider.calls[1]?.target).toEqual({
+      kind: 'movie',
+      id: '201',
+      container: 'mkv',
+    });
+    expect(spec.observed.releasing.map((r) => r.reason)).toEqual(['external']);
+  });
+
+  it('openExternally() without ctx uses the item playing; with nothing playing, "failed"', async () => {
+    const spec = specs.open({ externalKinds: ['copy-link'] });
+    expect(await spec.pc.openExternally('copy-link')).toEqual({ result: 'failed' });
+    expect(spec.h.provider.calls).toEqual([]);
+    await watching(spec, FILM);
+    const outcome = await spec.pc.openExternally('copy-link');
+    expect(outcome.result).toBe('show-link');
+    expect(fileOf(outcome)).toBe('201.mkv');
+    expect(spec.pc.state.get()).toEqual({ s: 'idle' });
+    // The failed screen's item counts as the item shown.
+    spec.h.provider.failNext(appError('UNKNOWN', 'play'));
+    await spec.pc.play(ch(1));
+    expect(fileOf(await spec.pc.openExternally('copy-link'))).toBe('102.m3u8');
+  });
+
+  it('an option the device does not offer gives "failed"', async () => {
+    const spec = specs.open({ externalKinds: ['copy-link'] });
+    expect(await spec.pc.openExternally('vlc-ios', FILM)).toEqual({ result: 'failed' });
+    const series: ItemSummary = {
+      kind: 'series',
+      id: '401',
+      name: 'S',
+      title: 'S',
+      categoryIds: [],
+    };
+    expect(await spec.pc.openExternally('copy-link', vodContext(series))).toEqual({
+      result: 'failed',
+    });
+    expect(spec.h.provider.calls).toEqual([]);
+    expect(spec.h.external.opened).toEqual([]);
+  });
+
+  it('copy-link returns show-link with the source and hands nothing to the port (US-45 AC3)', async () => {
+    const spec = specs.open({ externalKinds: ['copy-link'] });
+    const outcome = await spec.pc.openExternally('copy-link', FILM);
+    expect(outcome).toEqual({
+      result: 'show-link',
+      source: { url: `${FAKE_ORIGIN}/movie/USER/PASS/201.mkv`, mode: 'vod', container: 'mkv' },
+    });
+    expect(spec.h.external.opened).toEqual([]);
+    expect(spec.lease.holder.get()).toBeNull();
+  });
+
+  it('vlc-ios, android-intent and launcher-bridge hand the source and title to the port and return opened, unknown or failed', async () => {
+    const results = ['opened', 'unknown', 'failed'] as const;
+    const kinds = ['vlc-ios', 'android-intent', 'launcher-bridge'] as const;
+    for (const [i, kind] of kinds.entries()) {
+      const spec = specs.open({ externalKinds: [kind] });
+      spec.h.external.result = results[i] ?? 'opened';
+      expect(await spec.pc.openExternally(kind, FILM)).toEqual({ result: results[i] });
+      expect(
+        spec.h.external.opened.map((o) => [
+          o.kind,
+          o.title,
+          fileOf({ result: 'show-link', source: o.source }),
+        ]),
+      ).toEqual([[kind, 'Film', '201.mkv']]);
+    }
+    const throwing = specs.open({ externalKinds: ['vlc-ios'] });
+    throwing.h.external.port.open = () => Promise.reject(new Error('bridge gone'));
+    expect(await throwing.pc.openExternally('vlc-ios', FILM)).toEqual({ result: 'failed' });
+  });
+
+  it('records an external lease holder that the next play() lets go at once', async () => {
+    const spec = specs.open({ externalKinds: ['vlc-ios'] });
+    await spec.pc.openExternally('vlc-ios', FILM);
+    expect(spec.lease.holder.get()).toEqual({ itemKey: FILM.itemKey, via: 'external' });
+    void spec.pc.play(ch(0));
+    await flush();
+    expect(spec.lease.holder.get()).toMatchObject({ via: 'direct', engine: 'hlsjs' });
+    expect(spec.h.meter.events.map((e) => e.target)).toEqual(['101.m3u8']);
+    // A stop lets an external holder go as well (T3).
+    const other = specs.open({ externalKinds: ['vlc-ios'] });
+    await other.pc.openExternally('vlc-ios', FILM);
+    await other.pc.stop('back');
+    expect(other.lease.holder.get()).toBeNull();
+  });
+
+  it('a resolve failure gives "failed", logged by its code', async () => {
+    const spec = specs.open({ externalKinds: ['vlc-ios'] });
+    spec.h.provider.failNext(appError('ACCOUNT_EXPIRED', 'play'));
+    expect(await spec.pc.openExternally('vlc-ios', FILM)).toEqual({ result: 'failed' });
+    expect(spec.h.logger.entries).toContainEqual({
+      level: 'warn',
+      message: 'external: resolve failed',
+      fields: { kind: 'movie', id: '201', code: 'ACCOUNT_EXPIRED', op: 'open-external' },
+    });
+    expect(spec.h.external.opened).toEqual([]);
+  });
+
+  it('a play() while the URL is resolved wins: the other app is not opened', async () => {
+    const spec = specs.open({ externalKinds: ['vlc-ios'], load: 'frame' });
+    spec.h.provider.hold = true;
+    const opened = spec.pc.openExternally('vlc-ios', FILM);
+    await flush();
+    spec.h.provider.hold = false;
+    await spec.pc.play(ch(0));
+    spec.h.provider.releaseHeld();
+    expect(await opened).toEqual({ result: 'failed' });
+    expect(spec.h.external.opened).toEqual([]);
+    expect(spec.pc.state.get()).toMatchObject({ s: 'playing', ctx: ch(0) });
+  });
+
+  it('play() never opens another app, even when an external route comes first', async () => {
+    const spec = specs.open({
+      live: [externalRoute('vlc-ios'), HLSJS],
+      externalKinds: ['vlc-ios'],
+    });
+    void spec.pc.play(ch(0));
+    await flush();
+    spec.h.hlsjs.engine.failLoad({ kind: 'network' });
+    await flush();
+    expect(spec.h.external.opened).toEqual([]);
+    expect(spec.pc.state.get()).toMatchObject({ s: 'failed', external: ['vlc-ios'] });
+  });
+});
+
+describe('privacy (DESIGN.md §13; AGENTS.md rule 12)', () => {
+  /** Drives most paths once: play, zap, fallback, failure, external, stop. */
+  async function everything(spec: Spec): Promise<void> {
+    await watching(spec, ch(0));
+    spec.pc.zap(1);
+    await spec.h.time.run(400);
+    spec.h.hlsjs.engine.failLoad({ kind: 'format' });
+    await flush();
+    await watching(spec, FILM);
+    spec.h.html5.engine.emit('error', { kind: 'http', httpStatus: 404 });
+    await flush();
+    spec.h.provider.failNext(appError('UNKNOWN', 'play'));
+    await spec.pc.play(ch(2));
+    await spec.pc.openExternally('copy-link', FILM);
+    await spec.pc.openExternally('vlc-ios', FILM);
+    void spec.pc.play(ch(1));
+    await spec.h.time.run(20_000);
+    await spec.pc.stop('back');
+  }
+
+  it('no log entry holds provider.example, USER or PASS, in any scenario of this file', async () => {
+    const spec = specs.open({ externalKinds: ['copy-link', 'vlc-ios'] });
+    await everything(spec);
+    expect(spec.h.logger.entries.length).toBeGreaterThan(10);
+    const text = spec.h.logger.text();
+    for (const leak of ['provider.example', 'USER', 'PASS', 'http:'])
+      expect(text).not.toContain(leak);
+  });
+
+  it('no state, store value, observer payload or failed error holds a PlaybackSource or its URL', async () => {
+    const spec = specs.open({ externalKinds: ['copy-link', 'vlc-ios'] });
+    const values: unknown[] = [];
+    for (const store of [
+      spec.pc.state,
+      spec.pc.position,
+      spec.pc.banner,
+      spec.pc.tracks,
+      spec.pc.stillWatching,
+    ]) {
+      store.subscribe((value: unknown) => values.push(value));
+    }
+    await everything(spec);
+    const text = JSON.stringify([values, spec.observed]);
+    expect(values.length).toBeGreaterThan(10);
+    for (const leak of ['USER', 'PASS', '"url"', '201.mkv', '101.m3u8'])
+      expect(text).not.toContain(leak);
+  });
+
+  it('logs the kind and the provider id, never the ItemKey or a title', async () => {
+    const spec = specs.open({ externalKinds: ['copy-link', 'vlc-ios'] });
+    await everything(spec);
+    const allowed = new Set([
+      'kind',
+      'id',
+      'engine',
+      'via',
+      'reason',
+      'code',
+      'op',
+      'error',
+      'httpStatus',
+      'muted',
+      'try',
+      'option',
+      'result',
+      'hook',
+      'from',
+      'to',
+      'cause',
+      'why',
+      'afterMs',
+    ]);
+    for (const entry of spec.h.logger.entries) {
+      for (const key of Object.keys(entry.fields ?? {})) expect(allowed).toContain(key);
+    }
+    const text = spec.h.logger.text();
+    for (const leak of ['Channel', 'Film', '|live|', '|movie|']) expect(text).not.toContain(leak);
+    expect(text).toContain('live 101');
+  });
+});

@@ -1,0 +1,2387 @@
+{
+  "generator": {
+    "name": "salon-synthetic-catalogue",
+    "version": 1
+  },
+  "spec": {
+    "seed": 1,
+    "live": {
+      "channels": 20,
+      "categories": 7,
+      "large": {
+        "position": 2,
+        "size": 6
+      },
+      "maxCategorySize": 4
+    },
+    "vod": {
+      "films": 26,
+      "categories": 8,
+      "large": {
+        "position": 1,
+        "size": 5
+      },
+      "maxCategorySize": 4,
+      "mkvPercent": 27
+    },
+    "series": {
+      "series": 10,
+      "categories": 7,
+      "maxCategorySize": 3,
+      "seasons": [
+        1,
+        2
+      ],
+      "episodesPerSeason": [
+        1,
+        3
+      ]
+    },
+    "huge": null,
+    "imageBaseUrl": "http://images.example/"
+  },
+  "special": {
+    "largeLiveCategoryId": "3",
+    "largeVodCategoryId": "1002",
+    "hugeVodCategoryId": null
+  },
+  "responses": {
+    "get_live_categories": [
+      {
+        "category_id": "1",
+        "category_name": "FR | Example News 1",
+        "parent_id": 0
+      },
+      {
+        "category_id": "2",
+        "category_name": "Example Tunisia تونس 2",
+        "parent_id": 0
+      },
+      {
+        "category_id": "3",
+        "category_name": "Example Large Live 6 | قنوات مثال",
+        "parent_id": 0
+      },
+      {
+        "category_id": "4",
+        "category_name": "AR | قنوات مثال 3",
+        "parent_id": 0
+      },
+      {
+        "category_id": "5",
+        "category_name": "Example Arabic Channels 4 | قنوات عربية",
+        "parent_id": 0
+      },
+      {
+        "category_id": "6",
+        "category_name": "Example Germany 5",
+        "parent_id": 0
+      },
+      {
+        "category_id": "7",
+        "category_name": "Example Sports 6",
+        "parent_id": 0
+      }
+    ],
+    "get_vod_categories": [
+      {
+        "category_id": "1001",
+        "category_name": "FR | Example Films 1",
+        "parent_id": 0
+      },
+      {
+        "category_id": "1002",
+        "category_name": "Example Large Films 5 | أفلام مثال",
+        "parent_id": 0
+      },
+      {
+        "category_id": "1003",
+        "category_name": "Example Films 2 [مترجم]",
+        "parent_id": 0
+      },
+      {
+        "category_id": "1004",
+        "category_name": "Example French Movies 3 | أفلام فرنسية",
+        "parent_id": 0
+      },
+      {
+        "category_id": "1005",
+        "category_name": "Example Cinema 4 Subtitled",
+        "parent_id": 0
+      },
+      {
+        "category_id": "1006",
+        "category_name": "Example Cartoons 5 [مدبلج]",
+        "parent_id": 0
+      },
+      {
+        "category_id": "1007",
+        "category_name": "Example Movies 6 English Sub",
+        "parent_id": 0
+      },
+      {
+        "category_id": "1008",
+        "category_name": "Example Films 7 MODBLJ",
+        "parent_id": 0
+      }
+    ],
+    "get_series_categories": [
+      {
+        "category_id": "2001",
+        "category_name": "FR | Example Séries 1",
+        "parent_id": 0
+      },
+      {
+        "category_id": "2002",
+        "category_name": "Example Turkish Series 2 | مسلسلات تركية [مترجم]",
+        "parent_id": 0
+      },
+      {
+        "category_id": "2003",
+        "category_name": "Example Korean Drama 3 English Sub",
+        "parent_id": 0
+      },
+      {
+        "category_id": "2004",
+        "category_name": "EN | Example Series 4",
+        "parent_id": 0
+      },
+      {
+        "category_id": "2005",
+        "category_name": "Example Anime 5 [AR-DUB]",
+        "parent_id": 0
+      },
+      {
+        "category_id": "2006",
+        "category_name": "Example Series 6 Multi-Sub",
+        "parent_id": 0
+      },
+      {
+        "category_id": "2007",
+        "category_name": "Example Series 7 MODBLJ",
+        "parent_id": 0
+      }
+    ],
+    "get_live_streams": {
+      "1": [
+        {
+          "num": 1,
+          "name": "FR: Orex Aprul HD",
+          "stream_type": "live",
+          "stream_id": 10001,
+          "stream_icon": "http://images.example/logo/10001.png",
+          "epg_channel_id": "",
+          "added": "1647360924",
+          "category_id": "1",
+          "category_ids": [
+            1
+          ],
+          "custom_sid": "",
+          "tv_archive": 0,
+          "direct_source": "",
+          "tv_archive_duration": 0,
+          "thumbnail": ""
+        },
+        {
+          "num": 2,
+          "name": "Vosyky HD",
+          "stream_type": "live",
+          "stream_id": 10002,
+          "stream_icon": "http://images.example/logo/10002.png",
+          "epg_channel_id": "ch10002.example",
+          "added": "1730685013",
+          "category_id": "1",
+          "category_ids": [
+            1
+          ],
+          "custom_sid": "",
+          "tv_archive": 0,
+          "direct_source": "",
+          "tv_archive_duration": 0,
+          "thumbnail": ""
+        },
+        {
+          "num": 3,
+          "name": "Etroujoul FHD",
+          "stream_type": "live",
+          "stream_id": 10003,
+          "stream_icon": "http://images.example/logo/10003.png",
+          "epg_channel_id": "ch10003.example",
+          "added": "1710720965",
+          "category_id": "1",
+          "category_ids": [
+            1
+          ],
+          "custom_sid": "",
+          "tv_archive": 1,
+          "direct_source": "",
+          "tv_archive_duration": 5,
+          "thumbnail": ""
+        },
+        {
+          "num": 4,
+          "name": "FR: Fugên HD",
+          "stream_type": "live",
+          "stream_id": 10004,
+          "stream_icon": "http://images.example/logo/10004.png",
+          "epg_channel_id": null,
+          "added": "1741056470",
+          "category_id": "1",
+          "category_ids": [
+            1
+          ],
+          "custom_sid": "",
+          "tv_archive": 0,
+          "direct_source": "",
+          "tv_archive_duration": 0,
+          "thumbnail": ""
+        }
+      ],
+      "2": [
+        {
+          "num": 1,
+          "name": "TN: قناة لتم",
+          "stream_type": "live",
+          "stream_id": 10005,
+          "stream_icon": "",
+          "epg_channel_id": "ch10005.example",
+          "added": "1702518846",
+          "category_id": "2",
+          "category_ids": [
+            2
+          ],
+          "custom_sid": "",
+          "tv_archive": 0,
+          "direct_source": "",
+          "tv_archive_duration": 0,
+          "thumbnail": ""
+        }
+      ],
+      "3": [
+        {
+          "num": 1,
+          "name": "قناة طسذل ذنو",
+          "stream_type": "live",
+          "stream_id": 10006,
+          "stream_icon": "http://images.example/logo/10006.png",
+          "epg_channel_id": "ch10006.example",
+          "added": "1588550416",
+          "category_id": "3",
+          "category_ids": [
+            3
+          ],
+          "custom_sid": "",
+          "tv_archive": 0,
+          "direct_source": "",
+          "tv_archive_duration": 0,
+          "thumbnail": ""
+        },
+        {
+          "num": 2,
+          "name": "Pés FHD",
+          "stream_type": "live",
+          "stream_id": 10007,
+          "stream_icon": "http://images.example/logo/10007.png",
+          "epg_channel_id": "ch10007.example",
+          "added": "1657381742",
+          "category_id": "3",
+          "category_ids": [
+            3
+          ],
+          "custom_sid": "",
+          "tv_archive": 0,
+          "direct_source": "",
+          "tv_archive_duration": 0,
+          "thumbnail": ""
+        },
+        {
+          "num": 3,
+          "name": "Plourou",
+          "stream_type": "live",
+          "stream_id": 10008,
+          "stream_icon": "",
+          "epg_channel_id": "ch10008.example",
+          "added": "1584707164",
+          "category_id": "3",
+          "category_ids": [
+            3
+          ],
+          "custom_sid": "",
+          "tv_archive": 0,
+          "direct_source": "",
+          "tv_archive_duration": 0,
+          "thumbnail": ""
+        },
+        {
+          "num": 4,
+          "name": "قناة يَيخذع هاساغه",
+          "stream_type": "live",
+          "stream_id": 10009,
+          "stream_icon": "http://images.example/logo/10009.png",
+          "epg_channel_id": "",
+          "added": "1679021143",
+          "category_id": "3",
+          "category_ids": [
+            3
+          ],
+          "custom_sid": "",
+          "tv_archive": 0,
+          "direct_source": "",
+          "tv_archive_duration": 0,
+          "thumbnail": ""
+        },
+        {
+          "num": 5,
+          "name": "Aprul",
+          "stream_type": "live",
+          "stream_id": 10010,
+          "stream_icon": "http://images.example/logo/10010.png",
+          "epg_channel_id": "ch10010.example",
+          "added": "1752554020",
+          "category_id": "3",
+          "category_ids": [
+            3
+          ],
+          "custom_sid": "",
+          "tv_archive": 0,
+          "direct_source": "",
+          "tv_archive_duration": 0,
+          "thumbnail": ""
+        },
+        {
+          "num": 6,
+          "name": "Vou Clex FHD",
+          "stream_type": "live",
+          "stream_id": 10011,
+          "stream_icon": "",
+          "epg_channel_id": "ch10011.example",
+          "added": "1658954609",
+          "category_id": "3",
+          "category_ids": [
+            3
+          ],
+          "custom_sid": "",
+          "tv_archive": 0,
+          "direct_source": "",
+          "tv_archive_duration": 0,
+          "thumbnail": ""
+        }
+      ],
+      "4": [
+        {
+          "num": 1,
+          "name": "AR: قناة ظول FHD",
+          "stream_type": "live",
+          "stream_id": 10012,
+          "stream_icon": "http://images.example/logo/10012.png",
+          "epg_channel_id": "",
+          "added": "1681493421",
+          "category_id": "4",
+          "category_ids": [
+            4
+          ],
+          "custom_sid": "",
+          "tv_archive": 0,
+          "direct_source": "",
+          "tv_archive_duration": 0,
+          "thumbnail": ""
+        },
+        {
+          "num": 2,
+          "name": "AR: قناة ويفة",
+          "stream_type": "live",
+          "stream_id": 10013,
+          "stream_icon": "http://images.example/logo/10013.png",
+          "epg_channel_id": null,
+          "added": "1559359820",
+          "category_id": "4",
+          "category_ids": [
+            4
+          ],
+          "custom_sid": "",
+          "tv_archive": 1,
+          "direct_source": "",
+          "tv_archive_duration": 7,
+          "thumbnail": ""
+        },
+        {
+          "num": 3,
+          "name": "AR: قناة أوشاح",
+          "stream_type": "live",
+          "stream_id": 10014,
+          "stream_icon": "",
+          "epg_channel_id": "ch10014.example",
+          "added": "1751379481",
+          "category_id": "4",
+          "category_ids": [
+            4
+          ],
+          "custom_sid": "",
+          "tv_archive": 0,
+          "direct_source": "",
+          "tv_archive_duration": 0,
+          "thumbnail": ""
+        },
+        {
+          "num": 4,
+          "name": "AR: قناة الضصاوج HD",
+          "stream_type": "live",
+          "stream_id": 10015,
+          "stream_icon": "http://images.example/logo/10015.png",
+          "epg_channel_id": null,
+          "added": "1673613720",
+          "category_id": "4",
+          "category_ids": [
+            4
+          ],
+          "custom_sid": "",
+          "tv_archive": 0,
+          "direct_source": "",
+          "tv_archive_duration": 0,
+          "thumbnail": ""
+        }
+      ],
+      "5": [
+        {
+          "num": 1,
+          "name": "AR: Vodrux HD",
+          "stream_type": "live",
+          "stream_id": 10016,
+          "stream_icon": "http://images.example/logo/10016.png",
+          "epg_channel_id": "ch10016.example",
+          "added": "1574277657",
+          "category_id": "5",
+          "category_ids": [
+            5
+          ],
+          "custom_sid": "",
+          "tv_archive": 0,
+          "direct_source": "",
+          "tv_archive_duration": 0,
+          "thumbnail": ""
+        }
+      ],
+      "6": [
+        {
+          "num": 1,
+          "name": "DE: Vydir Cax",
+          "stream_type": "live",
+          "stream_id": 10017,
+          "stream_icon": "http://images.example/logo/10017.png",
+          "epg_channel_id": "ch10017.example",
+          "added": "1673407329",
+          "category_id": "6",
+          "category_ids": [
+            6
+          ],
+          "custom_sid": "",
+          "tv_archive": 1,
+          "direct_source": "",
+          "tv_archive_duration": 7,
+          "thumbnail": ""
+        }
+      ],
+      "7": [
+        {
+          "num": 1,
+          "name": "Trèrn Naviclem 4K",
+          "stream_type": "live",
+          "stream_id": 10018,
+          "stream_icon": "",
+          "epg_channel_id": "ch10018.example",
+          "added": "1573227108",
+          "category_id": "7",
+          "category_ids": [
+            7
+          ],
+          "custom_sid": "",
+          "tv_archive": 0,
+          "direct_source": "",
+          "tv_archive_duration": 0,
+          "thumbnail": ""
+        },
+        {
+          "num": 2,
+          "name": "Groquound Ôrn",
+          "stream_type": "live",
+          "stream_id": 10019,
+          "stream_icon": "http://images.example/logo/10019.png",
+          "epg_channel_id": "ch10019.example",
+          "added": "1688248774",
+          "category_id": "7",
+          "category_ids": [
+            7
+          ],
+          "custom_sid": "",
+          "tv_archive": 0,
+          "direct_source": "",
+          "tv_archive_duration": 0,
+          "thumbnail": ""
+        },
+        {
+          "num": 3,
+          "name": "Aur Erix",
+          "stream_type": "live",
+          "stream_id": 10020,
+          "stream_icon": "http://images.example/logo/10020.png",
+          "epg_channel_id": "",
+          "added": "1716995376",
+          "category_id": "7",
+          "category_ids": [
+            7
+          ],
+          "custom_sid": "",
+          "tv_archive": 0,
+          "direct_source": "",
+          "tv_archive_duration": 0,
+          "thumbnail": ""
+        }
+      ]
+    },
+    "get_vod_streams": {
+      "1001": [
+        {
+          "num": 1,
+          "name": "Vigo",
+          "title": "Vigo",
+          "year": "2014",
+          "stream_type": "movie",
+          "stream_id": 200001,
+          "stream_icon": "http://images.example/poster/200001.jpg",
+          "rating": "3.3",
+          "rating_5based": 1.7,
+          "added": "1575280420",
+          "category_id": "1001",
+          "category_ids": [
+            1001
+          ],
+          "container_extension": "mp4",
+          "custom_sid": "",
+          "direct_source": "",
+          "tmdb": ""
+        },
+        {
+          "num": 2,
+          "name": "Plaufluflend Cetro",
+          "title": "Plaufluflend Cetro",
+          "year": "1996",
+          "stream_type": "movie",
+          "stream_id": 200002,
+          "stream_icon": "http://images.example/poster/200002.jpg",
+          "rating": "2.8",
+          "rating_5based": 1.4,
+          "added": "1746101773",
+          "category_id": "1001",
+          "category_ids": [
+            1001
+          ],
+          "container_extension": "mp4",
+          "custom_sid": "",
+          "direct_source": "",
+          "tmdb": ""
+        },
+        {
+          "num": 3,
+          "name": "Baipesté",
+          "title": "Baipesté",
+          "year": "2008",
+          "stream_type": "movie",
+          "stream_id": 200003,
+          "stream_icon": "",
+          "rating": "6.1",
+          "rating_5based": 3.1,
+          "added": "1627025223",
+          "category_id": "1001",
+          "category_ids": [
+            1001
+          ],
+          "container_extension": "mp4",
+          "custom_sid": "",
+          "direct_source": "",
+          "tmdb": ""
+        },
+        {
+          "num": 4,
+          "name": "Rotyka Jaflamàr 3 (2009)",
+          "title": "Rotyka Jaflamàr 3",
+          "year": "2009",
+          "stream_type": "movie",
+          "stream_id": 200004,
+          "stream_icon": "http://images.example/poster/200004.jpg",
+          "rating": "7.2",
+          "rating_5based": 3.6,
+          "added": "1733849029",
+          "category_id": "1001",
+          "category_ids": [
+            1001
+          ],
+          "container_extension": "mp4",
+          "custom_sid": "",
+          "direct_source": "",
+          "tmdb": ""
+        }
+      ],
+      "1002": [
+        {
+          "num": 1,
+          "name": "Trecurngro 2",
+          "title": "Trecurngro 2",
+          "year": "2001",
+          "stream_type": "movie",
+          "stream_id": 200005,
+          "stream_icon": "http://images.example/poster/200005.jpg",
+          "rating": "2.2",
+          "rating_5based": 1.1,
+          "added": "1730365942",
+          "category_id": "1002",
+          "category_ids": [
+            1002
+          ],
+          "container_extension": "mp4",
+          "custom_sid": "",
+          "direct_source": "",
+          "tmdb": ""
+        },
+        {
+          "num": 2,
+          "name": "أذيع يدوو",
+          "title": "أذيع يدوو",
+          "year": "1974",
+          "stream_type": "movie",
+          "stream_id": 200006,
+          "stream_icon": "http://images.example/poster/200006.jpg",
+          "rating": "9.2",
+          "rating_5based": 4.6,
+          "added": "1640944708",
+          "category_id": "1002",
+          "category_ids": [
+            1002
+          ],
+          "container_extension": "mp4",
+          "custom_sid": "",
+          "direct_source": "",
+          "tmdb": ""
+        },
+        {
+          "num": 3,
+          "name": "Gyr (2023)",
+          "title": "Gyr",
+          "year": "2023",
+          "stream_type": "movie",
+          "stream_id": 200007,
+          "stream_icon": "http://images.example/poster/200007.jpg",
+          "rating": "6.4",
+          "rating_5based": 3.2,
+          "added": "1563794924",
+          "category_id": "1002",
+          "category_ids": [
+            1002
+          ],
+          "container_extension": "mkv",
+          "custom_sid": "",
+          "direct_source": "",
+          "tmdb": ""
+        },
+        {
+          "num": 4,
+          "name": "Fla",
+          "title": "Fla",
+          "year": "2026",
+          "stream_type": "movie",
+          "stream_id": 200008,
+          "stream_icon": "http://images.example/poster/200008.jpg",
+          "rating": "8.4",
+          "rating_5based": 4.2,
+          "added": "1614696426",
+          "category_id": "1002",
+          "category_ids": [
+            1002
+          ],
+          "container_extension": "mkv",
+          "custom_sid": "",
+          "direct_source": "",
+          "tmdb": ""
+        },
+        {
+          "num": 5,
+          "name": "خجحوش",
+          "title": "خجحوش",
+          "year": "2026",
+          "stream_type": "movie",
+          "stream_id": 200009,
+          "stream_icon": "http://images.example/poster/200009.jpg",
+          "rating": "6.1",
+          "rating_5based": 3.1,
+          "added": "1715399718",
+          "category_id": "1002",
+          "category_ids": [
+            1002
+          ],
+          "container_extension": "mkv",
+          "custom_sid": "",
+          "direct_source": "",
+          "tmdb": ""
+        }
+      ],
+      "1003": [
+        {
+          "num": 1,
+          "name": "Oprem (1995)",
+          "title": "Oprem",
+          "year": "1995",
+          "stream_type": "movie",
+          "stream_id": 200010,
+          "stream_icon": "http://images.example/poster/200010.jpg",
+          "rating": "1.1",
+          "rating_5based": 0.6,
+          "added": "1760650018",
+          "category_id": "1003",
+          "category_ids": [
+            1003
+          ],
+          "container_extension": "mkv",
+          "custom_sid": "",
+          "direct_source": "",
+          "tmdb": ""
+        },
+        {
+          "num": 2,
+          "name": "الطخاش زوفة الثقيق",
+          "title": "الطخاش زوفة الثقيق",
+          "year": "2017",
+          "stream_type": "movie",
+          "stream_id": 200011,
+          "stream_icon": "http://images.example/poster/200011.jpg",
+          "rating": "9.1",
+          "rating_5based": 4.6,
+          "added": "1678284485",
+          "category_id": "1003",
+          "category_ids": [
+            1003
+          ],
+          "container_extension": "mkv",
+          "custom_sid": "",
+          "direct_source": "",
+          "tmdb": ""
+        },
+        {
+          "num": 3,
+          "name": "بوطوي هناح",
+          "title": "بوطوي هناح",
+          "year": "2015",
+          "stream_type": "movie",
+          "stream_id": 200012,
+          "stream_icon": "http://images.example/poster/200012.jpg",
+          "rating": "3.8",
+          "rating_5based": 1.9,
+          "added": "1569110139",
+          "category_id": "1003",
+          "category_ids": [
+            1003
+          ],
+          "container_extension": "mkv",
+          "custom_sid": "",
+          "direct_source": "",
+          "tmdb": ""
+        },
+        {
+          "num": 4,
+          "name": "Grabekain Prouju Flouquagim",
+          "title": "Grabekain Prouju Flouquagim",
+          "year": "2020",
+          "stream_type": "movie",
+          "stream_id": 200013,
+          "stream_icon": "http://images.example/poster/200013.jpg",
+          "rating": "8.7",
+          "rating_5based": 4.4,
+          "added": "1677770584",
+          "category_id": "1003",
+          "category_ids": [
+            1003
+          ],
+          "container_extension": "mkv",
+          "custom_sid": "",
+          "direct_source": "",
+          "tmdb": ""
+        }
+      ],
+      "1004": [
+        {
+          "num": 1,
+          "name": "AR - اليخة ضكو",
+          "title": "AR - اليخة ضكو",
+          "year": "2026",
+          "stream_type": "movie",
+          "stream_id": 200014,
+          "stream_icon": "http://images.example/poster/200014.jpg",
+          "rating": "8.6",
+          "rating_5based": 4.3,
+          "added": "1638452980",
+          "category_id": "1004",
+          "category_ids": [
+            1004
+          ],
+          "container_extension": "mp4",
+          "custom_sid": "",
+          "direct_source": "",
+          "tmdb": ""
+        },
+        {
+          "num": 2,
+          "name": "Ozaiplou Noux 2",
+          "title": "Ozaiplou Noux 2",
+          "year": "2013",
+          "stream_type": "movie",
+          "stream_id": 200015,
+          "stream_icon": "http://images.example/poster/200015.jpg",
+          "rating": "8.7",
+          "rating_5based": 4.4,
+          "added": "1686606784",
+          "category_id": "1004",
+          "category_ids": [
+            1004
+          ],
+          "container_extension": "mp4",
+          "custom_sid": "",
+          "direct_source": "",
+          "tmdb": ""
+        },
+        {
+          "num": 3,
+          "name": "Ernreprax",
+          "title": "Ernreprax",
+          "year": "2016",
+          "stream_type": "movie",
+          "stream_id": 200016,
+          "stream_icon": "http://images.example/poster/200016.jpg",
+          "rating": "8.7",
+          "rating_5based": 4.4,
+          "added": "1722278314",
+          "category_id": "1004",
+          "category_ids": [
+            1004
+          ],
+          "container_extension": "mp4",
+          "custom_sid": "",
+          "direct_source": "",
+          "tmdb": ""
+        },
+        {
+          "num": 4,
+          "name": "طووثكة ٣",
+          "title": "طووثكة ٣",
+          "year": "1998",
+          "stream_type": "movie",
+          "stream_id": 200017,
+          "stream_icon": "",
+          "rating": "1.3",
+          "rating_5based": 0.7,
+          "added": "1695075193",
+          "category_id": "1004",
+          "category_ids": [
+            1004
+          ],
+          "container_extension": "mp4",
+          "custom_sid": "",
+          "direct_source": "",
+          "tmdb": ""
+        }
+      ],
+      "1005": [
+        {
+          "num": 1,
+          "name": "Reprybron Lobaclax راغوو",
+          "title": "Reprybron Lobaclax راغوو",
+          "year": "2011",
+          "stream_type": "movie",
+          "stream_id": 200018,
+          "stream_icon": "http://images.example/poster/200018.jpg",
+          "rating": "4.2",
+          "rating_5based": 2.1,
+          "added": "1699534584",
+          "category_id": "1005",
+          "category_ids": [
+            1005
+          ],
+          "container_extension": "mp4",
+          "custom_sid": "",
+          "direct_source": "",
+          "tmdb": ""
+        }
+      ],
+      "1006": [
+        {
+          "num": 1,
+          "name": "الذابيش آّشى دِيتظ",
+          "title": "الذابيش آّشى دِيتظ",
+          "year": "1984",
+          "stream_type": "movie",
+          "stream_id": 200019,
+          "stream_icon": "http://images.example/poster/200019.jpg",
+          "rating": "7.1",
+          "rating_5based": 3.6,
+          "added": "1695775895",
+          "category_id": "1006",
+          "category_ids": [
+            1006
+          ],
+          "container_extension": "mp4",
+          "custom_sid": "",
+          "direct_source": "",
+          "tmdb": ""
+        },
+        {
+          "num": 2,
+          "name": "Kakobré ذيقة",
+          "title": "Kakobré ذيقة",
+          "year": "2004",
+          "stream_type": "movie",
+          "stream_id": 200020,
+          "stream_icon": "http://images.example/poster/200020.jpg",
+          "rating": "8.9",
+          "rating_5based": 4.5,
+          "added": "1707095559",
+          "category_id": "1006",
+          "category_ids": [
+            1006
+          ],
+          "container_extension": "mp4",
+          "custom_sid": "",
+          "direct_source": "",
+          "tmdb": ""
+        },
+        {
+          "num": 3,
+          "name": "Paudaga Rotyka Pôledau 4",
+          "title": "Paudaga Rotyka Pôledau 4",
+          "year": "1998",
+          "stream_type": "movie",
+          "stream_id": 200021,
+          "stream_icon": "http://images.example/poster/200021.jpg",
+          "rating": "2.6",
+          "rating_5based": 1.3,
+          "added": "1763444842",
+          "category_id": "1006",
+          "category_ids": [
+            1006
+          ],
+          "container_extension": "mp4",
+          "custom_sid": "",
+          "direct_source": "",
+          "tmdb": ""
+        },
+        {
+          "num": 4,
+          "name": "الزيدل",
+          "title": "الزيدل",
+          "year": "1994",
+          "stream_type": "movie",
+          "stream_id": 200022,
+          "stream_icon": "http://images.example/poster/200022.jpg",
+          "rating": "3.0",
+          "rating_5based": 1.5,
+          "added": "1600007475",
+          "category_id": "1006",
+          "category_ids": [
+            1006
+          ],
+          "container_extension": "mp4",
+          "custom_sid": "",
+          "direct_source": "",
+          "tmdb": ""
+        }
+      ],
+      "1007": [
+        {
+          "num": 1,
+          "name": "Yplàcel [مترجم]",
+          "title": "Yplàcel [مترجم]",
+          "year": "2014",
+          "stream_type": "movie",
+          "stream_id": 200023,
+          "stream_icon": "http://images.example/poster/200023.jpg",
+          "rating": "8.4",
+          "rating_5based": 4.2,
+          "added": "1763719755",
+          "category_id": "1007",
+          "category_ids": [
+            1007
+          ],
+          "container_extension": "mp4",
+          "custom_sid": "",
+          "direct_source": "",
+          "tmdb": ""
+        }
+      ],
+      "1008": [
+        {
+          "num": 1,
+          "name": "Aistebrô Auclain",
+          "title": "Aistebrô Auclain",
+          "year": "1992",
+          "stream_type": "movie",
+          "stream_id": 200024,
+          "stream_icon": "http://images.example/poster/200024.jpg",
+          "rating": "4.0",
+          "rating_5based": 2,
+          "added": "1645556789",
+          "category_id": "1008",
+          "category_ids": [
+            1008
+          ],
+          "container_extension": "mp4",
+          "custom_sid": "",
+          "direct_source": "",
+          "tmdb": ""
+        },
+        {
+          "num": 2,
+          "name": "Toul Aijom | آفـيموفة ليلة",
+          "title": "Toul Aijom | آفـيموفة ليلة",
+          "year": "2002",
+          "stream_type": "movie",
+          "stream_id": 200025,
+          "stream_icon": "http://images.example/poster/200025.jpg",
+          "rating": "5.5",
+          "rating_5based": 2.8,
+          "added": "1691196068",
+          "category_id": "1008",
+          "category_ids": [
+            1008
+          ],
+          "container_extension": "mp4",
+          "custom_sid": "",
+          "direct_source": "",
+          "tmdb": ""
+        },
+        {
+          "num": 3,
+          "name": "Vôsaclun Kojagrern | إكاذوة",
+          "title": "Vôsaclun Kojagrern | إكاذوة",
+          "year": "2016",
+          "stream_type": "movie",
+          "stream_id": 200026,
+          "stream_icon": "http://images.example/poster/200026.jpg",
+          "rating": "7.8",
+          "rating_5based": 3.9,
+          "added": "1686348918",
+          "category_id": "1008",
+          "category_ids": [
+            1008
+          ],
+          "container_extension": "mp4",
+          "custom_sid": "",
+          "direct_source": "",
+          "tmdb": ""
+        }
+      ]
+    },
+    "get_series": {
+      "2001": [
+        {
+          "num": 1,
+          "name": "Bibrauclou Vunerais | حوريمى حينق",
+          "title": "Bibrauclou Vunerais | حوريمى حينق",
+          "year": "1989",
+          "stream_type": "series",
+          "series_id": 1,
+          "cover": "http://images.example/cover/s1.jpg",
+          "plot": "إظظة إعتاطة ذتجة جدة رمدكة زاهظك زيدل ثّك نيصده ذعوذ لويم صيع ألوبه آمخق عفة قند ذانراذة إشوو سزوافى زيشق ذانراذة طعماز زيدل ضيشاط آُهوغى ظاوغصى.",
+          "cast": "Gramtovy Tix, Véjoland Bresanddern",
+          "director": "Exchairn Rele",
+          "genre": "Action, Crime",
+          "release_date": "1989-07-01",
+          "releaseDate": "1989-07-01",
+          "last_modified": "1660913188",
+          "rating": "1.6",
+          "rating_5based": 0.8,
+          "backdrop_path": [
+            "http://images.example/backdrop/s1.jpg"
+          ],
+          "youtube_trailer": "",
+          "tmdb": "",
+          "episode_run_time": "51",
+          "category_id": "2001",
+          "category_ids": [
+            2001
+          ]
+        }
+      ],
+      "2002": [
+        {
+          "num": 1,
+          "name": "Flelirn",
+          "title": "Flelirn",
+          "year": "2023",
+          "stream_type": "series",
+          "series_id": 2,
+          "cover": "http://images.example/cover/s2.jpg",
+          "plot": "Aigabra trami plos tyvôr bauchyfe befa bryrœuqui ère yplàcel cour grapel boci aigrega jizot boci.",
+          "cast": "Queprautrait Vigo, عفة يدودى, Trir Zodrudrœu, Safleflaurn Brugribre",
+          "director": "آحقى شوحكاد",
+          "genre": "Adventure, Animation",
+          "release_date": "2023-01-10",
+          "releaseDate": "2023-01-10",
+          "last_modified": "1753914881",
+          "rating": "2.9",
+          "rating_5based": 1.5,
+          "backdrop_path": [
+            "http://images.example/backdrop/s2.jpg"
+          ],
+          "youtube_trailer": "",
+          "tmdb": "",
+          "episode_run_time": "44",
+          "category_id": "2002",
+          "category_ids": [
+            2002
+          ]
+        },
+        {
+          "num": 2,
+          "name": "Bryvochait Zodrudrœu",
+          "title": "Bryvochait Zodrudrœu",
+          "year": "2026",
+          "stream_type": "series",
+          "series_id": 3,
+          "cover": "http://images.example/cover/s3.jpg",
+          "plot": "Yny flaufler zébouflit mau brasoupou dron étro vebroucem pés ejox tistau flibralzu bryvorn prétra bru ousœuclend ranorn trejipla estat voustou voustou chuvoflai kirouko yplàcel.",
+          "cast": "ثينزجة حيثيع, ييدكدى أاكثة",
+          "director": "Jêgre Chaigrau",
+          "genre": "Comedy",
+          "release_date": "2026-05-28",
+          "releaseDate": "2026-05-28",
+          "last_modified": "1683658219",
+          "rating": "9.3",
+          "rating_5based": 4.7,
+          "backdrop_path": [
+            "http://images.example/backdrop/s3.jpg"
+          ],
+          "youtube_trailer": "",
+          "tmdb": "",
+          "episode_run_time": "46",
+          "category_id": "2002",
+          "category_ids": [
+            2002
+          ]
+        }
+      ],
+      "2003": [
+        {
+          "num": 1,
+          "name": "Cobauvaun شوح دوضيثة",
+          "title": "Cobauvaun شوح دوضيثة",
+          "year": "2018",
+          "stream_type": "series",
+          "series_id": 4,
+          "cover": "http://images.example/cover/s4.jpg",
+          "plot": "آوضيزخة غين مزريثة فعاو وحواغ أريح لتوث ذجى ضونثفة سييوة بيخابة عمجيف عفة صيع أشة جْزوثه ثليلع ظهادخ ذانراذة ثينزجة صود طذص لتوث ثليلع زيدل ضاغيزف خثثوب أْار لششظ ضثويع.",
+          "cast": "Bouzou Vir, Vauprafor Ovobran, ظفس أوثة",
+          "director": "Myjairaum Luclagrin",
+          "genre": "Romance, Comedy",
+          "release_date": "2018-08-05",
+          "releaseDate": "2018-08-05",
+          "last_modified": "1705029657",
+          "rating": "5.8",
+          "rating_5based": 2.9,
+          "backdrop_path": [
+            "http://images.example/backdrop/s4.jpg"
+          ],
+          "youtube_trailer": "",
+          "tmdb": "",
+          "episode_run_time": "58",
+          "category_id": "2003",
+          "category_ids": [
+            2003
+          ]
+        }
+      ],
+      "2004": [
+        {
+          "num": 1,
+          "name": "Fikour Fazéca | مضمشى",
+          "title": "Fikour Fazéca | مضمشى",
+          "year": "2022",
+          "stream_type": "series",
+          "series_id": 5,
+          "cover": "",
+          "plot": "Bouzou bibrauclou birn tauplal quegedem zès kœuquou trivàba chepound pronsybet bru zarn brasoupou zakum gruvair yny pou qua mougutat ère.",
+          "cast": "Bogravyl Nujàx, إيدز ضيشاط",
+          "director": "Vaitend Nouprocô",
+          "genre": "Crime",
+          "release_date": "2022-09-03",
+          "releaseDate": "2022-09-03",
+          "last_modified": "1686756157",
+          "rating": "4.4",
+          "rating_5based": 2.2,
+          "backdrop_path": [],
+          "youtube_trailer": "",
+          "tmdb": "",
+          "episode_run_time": "60",
+          "category_id": "2004",
+          "category_ids": [
+            2004
+          ]
+        },
+        {
+          "num": 2,
+          "name": "Ouje Jaum (2026)",
+          "title": "Ouje Jaum",
+          "year": "2026",
+          "stream_type": "series",
+          "series_id": 6,
+          "cover": "",
+          "plot": "Rotyka stern clesfur aut bouzou plaibryndtau fidoflar aijom dron cetro syvaubrel trycledas drailaufi ebèrit sau pàque efox drazol clekax brasoupou napla rel paudaga.",
+          "cast": "Raustebo Paudaga, Pàque Prausaibol, Brôtôt Bœuflerarn, Raix Chytraufau",
+          "director": "Stuflogrex Cludupound",
+          "genre": "Crime, Action",
+          "release_date": "2026-07-02",
+          "releaseDate": "2026-07-02",
+          "last_modified": "1609927997",
+          "rating": "6.2",
+          "rating_5based": 3.1,
+          "backdrop_path": [],
+          "youtube_trailer": "",
+          "tmdb": "",
+          "episode_run_time": "59",
+          "category_id": "2004",
+          "category_ids": [
+            2004
+          ]
+        }
+      ],
+      "2005": [
+        {
+          "num": 1,
+          "name": "Gègaicarn | الكوص",
+          "title": "Gègaicarn | الكوص",
+          "year": "2011",
+          "stream_type": "series",
+          "series_id": 7,
+          "cover": "http://images.example/cover/s7.jpg",
+          "plot": "ظيمح خضزه عاجه طودغيش شمسة دوغك أعان زيدل جظكاظ لریص أوشاح بيخابة ضفى رصغي ذانراذة.",
+          "cast": "Jôcha Fubrouclyl, Kœuquou Achind, Irnroubrir Chauclouva, Zumabrond Plausastro",
+          "director": "Veflauchirn Yrntuntron",
+          "genre": "Thriller, Documentary",
+          "release_date": "2011-09-19",
+          "releaseDate": "2011-09-19",
+          "last_modified": "1586881581",
+          "rating": "5.4",
+          "rating_5based": 2.7,
+          "backdrop_path": [
+            "http://images.example/backdrop/s7.jpg"
+          ],
+          "youtube_trailer": "",
+          "tmdb": "",
+          "episode_run_time": "45",
+          "category_id": "2005",
+          "category_ids": [
+            2005
+          ]
+        },
+        {
+          "num": 2,
+          "name": "Flecharn",
+          "title": "Flecharn",
+          "year": "2020",
+          "stream_type": "series",
+          "series_id": 8,
+          "cover": "http://images.example/cover/s8.jpg",
+          "plot": "Fugên plichénchon cacaum chozon bivàmoun ytoclœus praunlin vachond cesersol chouzoupra dadozoul.",
+          "cast": "Pelandmend Toul, Drosevoux Buttrudro, زيدل شكث, Masturirn Trycledas",
+          "director": "Clém Aulestaum",
+          "genre": "Mystery, Action",
+          "release_date": "2020-10-02",
+          "releaseDate": "2020-10-02",
+          "last_modified": "1666655936",
+          "rating": "6.4",
+          "rating_5based": 3.2,
+          "backdrop_path": [
+            "http://images.example/backdrop/s8.jpg"
+          ],
+          "youtube_trailer": "",
+          "tmdb": "",
+          "episode_run_time": "28",
+          "category_id": "2005",
+          "category_ids": [
+            2005
+          ]
+        }
+      ],
+      "2006": [
+        {
+          "num": 1,
+          "name": "Prybrim Delaus",
+          "title": "Prybrim Delaus",
+          "year": "2002",
+          "stream_type": "series",
+          "series_id": 9,
+          "cover": "http://images.example/cover/s9.jpg",
+          "plot": "Quaupadax chaigrau opran veflauchirn rotyka fla bryrœuqui êcloclous grapel lobaclax aprul prétra irnroubrir goupa udupraus gaukun êprinêr brybund estat gaukun daflaibrend joflirn.",
+          "cast": "Stuflogrex Ama, Igeve Plern, ظبغة أوقطر, Jaupla Japramplôl",
+          "director": "Ainjyx Kaipliplàr",
+          "genre": "Documentary, Romance",
+          "release_date": "2002-05-11",
+          "releaseDate": "2002-05-11",
+          "last_modified": "1739727903",
+          "rating": "2.4",
+          "rating_5based": 1.2,
+          "backdrop_path": [
+            "http://images.example/backdrop/s9.jpg"
+          ],
+          "youtube_trailer": "",
+          "tmdb": "",
+          "episode_run_time": "28",
+          "category_id": "2006",
+          "category_ids": [
+            2006
+          ]
+        }
+      ],
+      "2007": [
+        {
+          "num": 1,
+          "name": "Vegor Draugocux ذْه",
+          "title": "Vegor Draugocux ذْه",
+          "year": "2025",
+          "stream_type": "series",
+          "series_id": 10,
+          "cover": "http://images.example/cover/s10.jpg",
+          "plot": "Bru stut buttrudro brytizèr ené cly jizot trèrn flecharn aprul agitrô nouprocô.",
+          "cast": "Reprybron Vunerais, Trivàba Gynd, Fugên Pronoux, ذداطن ظيمح",
+          "director": "Quyquaudym Precoflum",
+          "genre": "Family, Action",
+          "release_date": "2025-09-08",
+          "releaseDate": "2025-09-08",
+          "last_modified": "1646514619",
+          "rating": "2.3",
+          "rating_5based": 1.2,
+          "backdrop_path": [
+            "http://images.example/backdrop/s10.jpg"
+          ],
+          "youtube_trailer": "",
+          "tmdb": "",
+          "episode_run_time": "39",
+          "category_id": "2007",
+          "category_ids": [
+            2007
+          ]
+        }
+      ]
+    },
+    "get_vod_info": {
+      "200001": {
+        "info": {
+          "tmdb_id": "",
+          "name": "Vigo",
+          "o_name": "Vigo",
+          "cover_big": "http://images.example/poster/200001.jpg",
+          "movie_image": "http://images.example/poster/200001.jpg",
+          "release_date": "2014-03-10",
+          "releasedate": "2014-03-10",
+          "episode_run_time": "131",
+          "youtube_trailer": "",
+          "director": "Ogex Jegridai",
+          "actors": "Quyquaudym Kénchagro, Lèvom Cosobril",
+          "cast": "Quyquaudym Kénchagro, Lèvom Cosobril",
+          "description": "Masturirn estotcès bru pitrol yzer mau braugeprom bru airônd gègaicarn braugeprom drotegry drejàcôt cha traun napla bauchyfe quœufa dotoun nocham clekax fla napla dotoun trutrund fuvo otrauquourn rotyka brôtôt plichénchon.",
+          "plot": "Masturirn estotcès bru pitrol yzer mau braugeprom bru airônd gègaicarn braugeprom drotegry drejàcôt cha traun napla bauchyfe quœufa dotoun nocham clekax fla napla dotoun trutrund fuvo otrauquourn rotyka brôtôt plichénchon.",
+          "age": "",
+          "country": "Netherlands",
+          "genre": "Thriller, History",
+          "backdrop_path": [
+            "http://images.example/backdrop/200001.jpg"
+          ],
+          "duration_secs": 7860,
+          "duration": "02:11:00",
+          "bitrate": 2782,
+          "rating": "3.3"
+        },
+        "movie_data": {
+          "stream_id": 200001,
+          "name": "Vigo",
+          "title": "Vigo",
+          "year": "2014",
+          "added": "1575280420",
+          "category_id": "1001",
+          "category_ids": [
+            1001
+          ],
+          "container_extension": "mp4",
+          "custom_sid": "",
+          "direct_source": ""
+        }
+      },
+      "200005": {
+        "info": {
+          "tmdb_id": "",
+          "name": "Trecurngro 2",
+          "o_name": "Trecurngro 2",
+          "cover_big": "http://images.example/poster/200005.jpg",
+          "movie_image": "http://images.example/poster/200005.jpg",
+          "release_date": "2001-05-18",
+          "releasedate": "2001-05-18",
+          "episode_run_time": "144",
+          "youtube_trailer": "",
+          "director": "بوطوي منريضة",
+          "actors": "ضزام عساغار, نصتيهه أذيع, Lobaclax Zébouflit, إيدز بوريه, Nond Fopro, Vechounyn Drubra",
+          "cast": "ضزام عساغار, نصتيهه أذيع, Lobaclax Zébouflit, إيدز بوريه, Nond Fopro, Vechounyn Drubra",
+          "description": "Ôbrane clot flanan brypes plom prex prétra kand graufan pinôt toul prarn folem vaitend naivaum brougryt kirojai gro œur.",
+          "plot": "Ôbrane clot flanan brypes plom prex prétra kand graufan pinôt toul prarn folem vaitend naivaum brougryt kirojai gro œur.",
+          "age": "",
+          "country": "Netherlands",
+          "genre": "Thriller",
+          "backdrop_path": [
+            "http://images.example/backdrop/200005.jpg"
+          ],
+          "duration_secs": 8662,
+          "duration": "02:24:22",
+          "bitrate": 2401,
+          "rating": "2.2"
+        },
+        "movie_data": {
+          "stream_id": 200005,
+          "name": "Trecurngro 2",
+          "title": "Trecurngro 2",
+          "year": "2001",
+          "added": "1730365942",
+          "category_id": "1002",
+          "category_ids": [
+            1002
+          ],
+          "container_extension": "mp4",
+          "custom_sid": "",
+          "direct_source": ""
+        }
+      },
+      "200010": {
+        "info": {
+          "tmdb_id": "",
+          "name": "Oprem (1995)",
+          "o_name": "Oprem",
+          "cover_big": "http://images.example/poster/200010.jpg",
+          "movie_image": "http://images.example/poster/200010.jpg",
+          "release_date": "1995-06-24",
+          "releasedate": "1995-06-24",
+          "episode_run_time": "147",
+          "youtube_trailer": "",
+          "director": "Nindgraufli Jaum",
+          "actors": "Dréx Cacaum, Dochaupren Zarn, ذانراذة شحى, Migrax Closman, Tagyn Plex, Puplairn Opran",
+          "cast": "Dréx Cacaum, Dochaupren Zarn, ذانراذة شحى, Migrax Closman, Tagyn Plex, Puplairn Opran",
+          "description": "Zirnjyt ôbrane rel bru luronorn prouju bru gaukun vekorn fakau graukedras goupa ceclesi eraitres vaitend saidaijaux raicly viprair dradaim bru vestou brumal ploutrikar dron plex prodyrve droprô brasoupou raura plaufluflend kutrym quaupadax trou drejàcôt.",
+          "plot": "Zirnjyt ôbrane rel bru luronorn prouju bru gaukun vekorn fakau graukedras goupa ceclesi eraitres vaitend saidaijaux raicly viprair dradaim bru vestou brumal ploutrikar dron plex prodyrve droprô brasoupou raura plaufluflend kutrym quaupadax trou drejàcôt.",
+          "age": "",
+          "country": "Canada",
+          "genre": "Crime, Comedy",
+          "backdrop_path": [
+            "http://images.example/backdrop/200010.jpg"
+          ],
+          "duration_secs": 8835,
+          "duration": "02:27:15",
+          "bitrate": 5703,
+          "rating": "1.1"
+        },
+        "movie_data": {
+          "stream_id": 200010,
+          "name": "Oprem (1995)",
+          "title": "Oprem",
+          "year": "1995",
+          "added": "1760650018",
+          "category_id": "1003",
+          "category_ids": [
+            1003
+          ],
+          "container_extension": "mkv",
+          "custom_sid": "",
+          "direct_source": ""
+        }
+      },
+      "200014": {
+        "info": {
+          "tmdb_id": "",
+          "name": "AR - اليخة ضكو",
+          "o_name": "AR - اليخة ضكو",
+          "cover_big": "http://images.example/poster/200014.jpg",
+          "movie_image": "http://images.example/poster/200014.jpg",
+          "release_date": "2026-08-16",
+          "releasedate": "2026-08-16",
+          "episode_run_time": "157",
+          "youtube_trailer": "",
+          "director": "Befa Flaplonon",
+          "actors": "ذانراذة أوحم, Oprem Zumabrond, Precoflum Bogravyl",
+          "cast": "ذانراذة أوحم, Oprem Zumabrond, Precoflum Bogravyl",
+          "description": "نيصده آفـيموفة ضيشاط إار خثق إظظة شوم أوثة روخ ظاوغصى إيبوفية أوقطر بطكر صنووط إكاذوة خيذذازى سييوة ردش ثظزط زيدل زيدل كظى جذى شوح شيزنظ ضثويع شوم عنلد مخكيحة طسان زيدل نيصده آومجكة ذجى يازاتيت خبقي يسظه روخ شوم ثثلب تيه رمدكة.",
+          "plot": "نيصده آفـيموفة ضيشاط إار خثق إظظة شوم أوثة روخ ظاوغصى إيبوفية أوقطر بطكر صنووط إكاذوة خيذذازى سييوة ردش ثظزط زيدل زيدل كظى جذى شوح شيزنظ ضثويع شوم عنلد مخكيحة طسان زيدل نيصده آومجكة ذجى يازاتيت خبقي يسظه روخ شوم ثثلب تيه رمدكة.",
+          "age": "",
+          "country": "Morocco",
+          "genre": "Adventure, Crime",
+          "backdrop_path": [
+            "http://images.example/backdrop/200014.jpg"
+          ],
+          "duration_secs": 9437,
+          "duration": "02:37:17",
+          "bitrate": 2928,
+          "rating": "8.6"
+        },
+        "movie_data": {
+          "stream_id": 200014,
+          "name": "AR - اليخة ضكو",
+          "title": "AR - اليخة ضكو",
+          "year": "2026",
+          "added": "1638452980",
+          "category_id": "1004",
+          "category_ids": [
+            1004
+          ],
+          "container_extension": "mp4",
+          "custom_sid": "",
+          "direct_source": ""
+        }
+      },
+      "200018": {
+        "info": {
+          "tmdb_id": "",
+          "name": "Reprybron Lobaclax راغوو",
+          "o_name": "Reprybron Lobaclax راغوو",
+          "cover_big": "http://images.example/poster/200018.jpg",
+          "movie_image": "http://images.example/poster/200018.jpg",
+          "release_date": "2011-01-22",
+          "releasedate": "2011-01-22",
+          "episode_run_time": "138",
+          "youtube_trailer": "",
+          "director": "جدحط عنلد",
+          "actors": "Ysyprand Gruvair, Airônd Kan, Vosyky Cly, Raicly Prabroustes",
+          "cast": "Ysyprand Gruvair, Airônd Kan, Vosyky Cly, Raicly Prabroustes",
+          "description": "ههة عفة لصر طذص زوبشوكى أوشاح دلجث واز بصو قلة أذيع درس جظكاظ ههة يدوو هاساغه حيعشيد يدودى صيع وحواغ إعتاطة ظطيث طعماز تده هوـعة هناح ضقمة.",
+          "plot": "ههة عفة لصر طذص زوبشوكى أوشاح دلجث واز بصو قلة أذيع درس جظكاظ ههة يدوو هاساغه حيعشيد يدودى صيع وحواغ إعتاطة ظطيث طعماز تده هوـعة هناح ضقمة.",
+          "age": "",
+          "country": "Germany",
+          "genre": "Mystery",
+          "backdrop_path": [
+            "http://images.example/backdrop/200018.jpg"
+          ],
+          "duration_secs": 8303,
+          "duration": "02:18:23",
+          "bitrate": 4564,
+          "rating": "4.2"
+        },
+        "movie_data": {
+          "stream_id": 200018,
+          "name": "Reprybron Lobaclax راغوو",
+          "title": "Reprybron Lobaclax راغوو",
+          "year": "2011",
+          "added": "1699534584",
+          "category_id": "1005",
+          "category_ids": [
+            1005
+          ],
+          "container_extension": "mp4",
+          "custom_sid": "",
+          "direct_source": ""
+        }
+      },
+      "200019": {
+        "info": {
+          "tmdb_id": "",
+          "name": "الذابيش آّشى دِيتظ",
+          "o_name": "الذابيش آّشى دِيتظ",
+          "cover_big": "http://images.example/poster/200019.jpg",
+          "movie_image": "http://images.example/poster/200019.jpg",
+          "release_date": "1984-07-07",
+          "releasedate": "1984-07-07",
+          "episode_run_time": "146",
+          "youtube_trailer": "",
+          "director": "طووثكة فوث",
+          "actors": "Pàque Acaiflourn, عنلد واقتد",
+          "cast": "Pàque Acaiflourn, عنلد واقتد",
+          "description": "Irnroubrir fla chynd vegor erix plichénchon plaibryndtau stairn maijà bresanddern tyvôr auzan barond groquound clekax buvind otkaur dripemaund flou.",
+          "plot": "Irnroubrir fla chynd vegor erix plichénchon plaibryndtau stairn maijà bresanddern tyvôr auzan barond groquound clekax buvind otkaur dripemaund flou.",
+          "age": "",
+          "country": "Italy",
+          "genre": "Documentary, Science Fiction",
+          "backdrop_path": [
+            "http://images.example/backdrop/200019.jpg"
+          ],
+          "duration_secs": 8788,
+          "duration": "02:26:28",
+          "bitrate": 2309,
+          "rating": "7.1"
+        },
+        "movie_data": {
+          "stream_id": 200019,
+          "name": "الذابيش آّشى دِيتظ",
+          "title": "الذابيش آّشى دِيتظ",
+          "year": "1984",
+          "added": "1695775895",
+          "category_id": "1006",
+          "category_ids": [
+            1006
+          ],
+          "container_extension": "mp4",
+          "custom_sid": "",
+          "direct_source": ""
+        }
+      },
+      "200023": {
+        "info": {
+          "tmdb_id": "",
+          "name": "Yplàcel [مترجم]",
+          "o_name": "Yplàcel [مترجم]",
+          "cover_big": "http://images.example/poster/200023.jpg",
+          "movie_image": "http://images.example/poster/200023.jpg",
+          "release_date": "2014-05-25",
+          "releasedate": "2014-05-25",
+          "episode_run_time": "148",
+          "youtube_trailer": "",
+          "director": "زيدل خورجف",
+          "actors": "Plos Ubràn, ضيشاط طعماز",
+          "cast": "Plos Ubràn, ضيشاط طعماز",
+          "description": "دذيكير كوص هاساغه إار أجطش شاذطث ضيشاط هوـعة كوص ظاوغصى إظظة رظظف وحواغ عفة هناح ظول تده ضثويع زور عاصك فوث كابه ضاتح.",
+          "plot": "دذيكير كوص هاساغه إار أجطش شاذطث ضيشاط هوـعة كوص ظاوغصى إظظة رظظف وحواغ عفة هناح ظول تده ضثويع زور عاصك فوث كابه ضاتح.",
+          "age": "",
+          "country": "Tunisia",
+          "genre": "Science Fiction",
+          "backdrop_path": [
+            "http://images.example/backdrop/200023.jpg"
+          ],
+          "duration_secs": 8898,
+          "duration": "02:28:18",
+          "bitrate": 2532,
+          "rating": "8.4"
+        },
+        "movie_data": {
+          "stream_id": 200023,
+          "name": "Yplàcel [مترجم]",
+          "title": "Yplàcel [مترجم]",
+          "year": "2014",
+          "added": "1763719755",
+          "category_id": "1007",
+          "category_ids": [
+            1007
+          ],
+          "container_extension": "mp4",
+          "custom_sid": "",
+          "direct_source": ""
+        }
+      },
+      "200024": {
+        "info": {
+          "tmdb_id": "",
+          "name": "Aistebrô Auclain",
+          "o_name": "Aistebrô Auclain",
+          "cover_big": "http://images.example/poster/200024.jpg",
+          "movie_image": "http://images.example/poster/200024.jpg",
+          "release_date": "1992-10-17",
+          "releasedate": "1992-10-17",
+          "episode_run_time": "146",
+          "youtube_trailer": "",
+          "director": "Trou Dripemaund",
+          "actors": "Vir Oudidrel, ساثامى غين, بضة لصر, ساثار هوـعة",
+          "cast": "Vir Oudidrel, ساثامى غين, بضة لصر, ساثار هوـعة",
+          "description": "Quetreplau brytizèr étro quachi boflous zumabrond rotyka bru doudrysoun fla vunerais exchairn groquound bru kœul vand raura tazair bru tix berflôrn otrauquourn prom clèxvôbern zès erix delugi stostouzyx chesend zodrax plaplut boci brasoupou toquol onoustax jaupla rotyka tajéro koupraidand mond trèrn syvaubrel aixsisi.",
+          "plot": "Quetreplau brytizèr étro quachi boflous zumabrond rotyka bru doudrysoun fla vunerais exchairn groquound bru kœul vand raura tazair bru tix berflôrn otrauquourn prom clèxvôbern zès erix delugi stostouzyx chesend zodrax plaplut boci brasoupou toquol onoustax jaupla rotyka tajéro koupraidand mond trèrn syvaubrel aixsisi.",
+          "age": "",
+          "country": "Portugal",
+          "genre": "Mystery",
+          "backdrop_path": [
+            "http://images.example/backdrop/200024.jpg"
+          ],
+          "duration_secs": 8786,
+          "duration": "02:26:26",
+          "bitrate": 4994,
+          "rating": "4.0"
+        },
+        "movie_data": {
+          "stream_id": 200024,
+          "name": "Aistebrô Auclain",
+          "title": "Aistebrô Auclain",
+          "year": "1992",
+          "added": "1645556789",
+          "category_id": "1008",
+          "category_ids": [
+            1008
+          ],
+          "container_extension": "mp4",
+          "custom_sid": "",
+          "direct_source": ""
+        }
+      }
+    },
+    "get_series_info": {
+      "1": {
+        "seasons": [
+          {
+            "id": 1,
+            "season_number": 1,
+            "name": "Season 1",
+            "episode_count": 3,
+            "overview": "",
+            "air_date": "1989-04-11",
+            "cover": "http://images.example/cover/s1.jpg",
+            "cover_big": "http://images.example/cover/s1.jpg",
+            "vote_average": 0
+          },
+          {
+            "id": 2,
+            "season_number": 2,
+            "name": "Season 2",
+            "episode_count": 3,
+            "overview": "",
+            "air_date": "1990-06-08",
+            "cover": "http://images.example/cover/s1.jpg",
+            "cover_big": "http://images.example/cover/s1.jpg",
+            "vote_average": 0
+          }
+        ],
+        "info": {
+          "name": "Bibrauclou Vunerais | حوريمى حينق",
+          "cover": "http://images.example/cover/s1.jpg",
+          "plot": "إظظة إعتاطة ذتجة جدة رمدكة زاهظك زيدل ثّك نيصده ذعوذ لويم صيع ألوبه آمخق عفة قند ذانراذة إشوو سزوافى زيشق ذانراذة طعماز زيدل ضيشاط آُهوغى ظاوغصى.",
+          "cast": "Gramtovy Tix, Véjoland Bresanddern",
+          "director": "Exchairn Rele",
+          "genre": "Action, Crime",
+          "release_date": "1989-07-01",
+          "releaseDate": "1989-07-01",
+          "last_modified": "1660913188",
+          "rating": "1.6",
+          "rating_5based": 0.8,
+          "backdrop_path": [
+            "http://images.example/backdrop/s1.jpg"
+          ],
+          "youtube_trailer": "",
+          "tmdb": "",
+          "episode_run_time": "51",
+          "category_id": "2001",
+          "category_ids": [
+            2001
+          ]
+        },
+        "episodes": {
+          "1": [
+            {
+              "id": "1000001",
+              "episode_num": 1,
+              "title": "Bibrauclou Vunerais | حوريمى حينق - S01E01",
+              "container_extension": "mkv",
+              "info": {
+                "release_date": "1989-04-11",
+                "plot": "Otrauquourn laur myjairaum chapatrox mysund floudondtre bru clém igrournlot prex clostaurn voustou myjairaum.",
+                "duration_secs": 2996,
+                "duration": "00:49:56",
+                "movie_image": "http://images.example/episode/1000001.jpg",
+                "bitrate": 3456,
+                "rating": 0,
+                "season": 1,
+                "tmdb_id": ""
+              },
+              "custom_sid": "",
+              "added": "1658507866",
+              "season": 1,
+              "direct_source": ""
+            },
+            {
+              "id": "1000002",
+              "episode_num": 2,
+              "title": "Bibrauclou Vunerais | حوريمى حينق - S01E02",
+              "container_extension": "mp4",
+              "info": {
+                "release_date": "1989-04-11",
+                "plot": "Aigabra brajômym befa saidaijaux yny kand lekouxbos galpaprut nindgraufli tauplal.",
+                "duration_secs": 3235,
+                "duration": "00:53:55",
+                "movie_image": "http://images.example/episode/1000002.jpg",
+                "bitrate": 3141,
+                "rating": 0,
+                "season": 1,
+                "tmdb_id": ""
+              },
+              "custom_sid": "",
+              "added": "1660338197",
+              "season": 1,
+              "direct_source": ""
+            },
+            {
+              "id": "1000003",
+              "episode_num": 3,
+              "title": "Bibrauclou Vunerais | حوريمى حينق - S01E03",
+              "container_extension": "mkv",
+              "info": {
+                "release_date": "1989-04-11",
+                "plot": "",
+                "duration_secs": 3004,
+                "duration": "00:50:04",
+                "movie_image": "http://images.example/episode/1000003.jpg",
+                "bitrate": 3027,
+                "rating": 0,
+                "season": 1,
+                "tmdb_id": ""
+              },
+              "custom_sid": "",
+              "added": "1659371615",
+              "season": 1,
+              "direct_source": ""
+            }
+          ],
+          "2": [
+            {
+              "id": "1000004",
+              "episode_num": 1,
+              "title": "Bibrauclou Vunerais | حوريمى حينق - S02E01",
+              "container_extension": "mp4",
+              "info": {
+                "release_date": "1990-06-08",
+                "plot": "",
+                "duration_secs": 3017,
+                "duration": "00:50:17",
+                "movie_image": "http://images.example/episode/1000004.jpg",
+                "bitrate": 2183,
+                "rating": 0,
+                "season": 2,
+                "tmdb_id": ""
+              },
+              "custom_sid": "",
+              "added": "1658356634",
+              "season": 2,
+              "direct_source": ""
+            },
+            {
+              "id": "1000005",
+              "episode_num": 2,
+              "title": "Bibrauclou Vunerais | حوريمى حينق - S02E02",
+              "container_extension": "mp4",
+              "info": {
+                "release_date": "1990-06-08",
+                "plot": "",
+                "duration_secs": 3042,
+                "duration": "00:50:42",
+                "movie_image": "http://images.example/episode/1000005.jpg",
+                "bitrate": 3420,
+                "rating": 0,
+                "season": 2,
+                "tmdb_id": ""
+              },
+              "custom_sid": "",
+              "added": "1660840783",
+              "season": 2,
+              "direct_source": ""
+            },
+            {
+              "id": "1000006",
+              "episode_num": 3,
+              "title": "Bibrauclou Vunerais | حوريمى حينق - S02E03",
+              "container_extension": "mp4",
+              "info": {
+                "release_date": "1990-06-08",
+                "plot": "",
+                "duration_secs": 3107,
+                "duration": "00:51:47",
+                "movie_image": "http://images.example/episode/1000006.jpg",
+                "bitrate": 3562,
+                "rating": 0,
+                "season": 2,
+                "tmdb_id": ""
+              },
+              "custom_sid": "",
+              "added": "1660151733",
+              "season": 2,
+              "direct_source": ""
+            }
+          ]
+        }
+      },
+      "2": {
+        "seasons": [
+          {
+            "id": 11,
+            "season_number": 1,
+            "name": "Season 1",
+            "episode_count": 1,
+            "overview": "",
+            "air_date": "2023-10-18",
+            "cover": "http://images.example/cover/s2.jpg",
+            "cover_big": "http://images.example/cover/s2.jpg",
+            "vote_average": 0
+          }
+        ],
+        "info": {
+          "name": "Flelirn",
+          "cover": "http://images.example/cover/s2.jpg",
+          "plot": "Aigabra trami plos tyvôr bauchyfe befa bryrœuqui ère yplàcel cour grapel boci aigrega jizot boci.",
+          "cast": "Queprautrait Vigo, عفة يدودى, Trir Zodrudrœu, Safleflaurn Brugribre",
+          "director": "آحقى شوحكاد",
+          "genre": "Adventure, Animation",
+          "release_date": "2023-01-10",
+          "releaseDate": "2023-01-10",
+          "last_modified": "1753914881",
+          "rating": "2.9",
+          "rating_5based": 1.5,
+          "backdrop_path": [
+            "http://images.example/backdrop/s2.jpg"
+          ],
+          "youtube_trailer": "",
+          "tmdb": "",
+          "episode_run_time": "44",
+          "category_id": "2002",
+          "category_ids": [
+            2002
+          ]
+        },
+        "episodes": {
+          "1": [
+            {
+              "id": "1000201",
+              "episode_num": 1,
+              "title": "Flelirn - S01E01",
+              "container_extension": "mp4",
+              "info": {
+                "release_date": "2023-10-18",
+                "plot": "Stapraimaix plygol aistebrô oron quetreplau rotyka fakau ama chêtatex jegridai igrournlot.",
+                "duration_secs": 2474,
+                "duration": "00:41:14",
+                "movie_image": "http://images.example/episode/1000201.jpg",
+                "bitrate": 3946,
+                "rating": 0,
+                "season": 1,
+                "tmdb_id": ""
+              },
+              "custom_sid": "",
+              "added": "1752216152",
+              "season": 1,
+              "direct_source": ""
+            }
+          ]
+        }
+      },
+      "4": {
+        "seasons": [
+          {
+            "id": 31,
+            "season_number": 1,
+            "name": "Season 1",
+            "episode_count": 1,
+            "overview": "",
+            "air_date": "2018-12-04",
+            "cover": "http://images.example/cover/s4.jpg",
+            "cover_big": "http://images.example/cover/s4.jpg",
+            "vote_average": 0
+          },
+          {
+            "id": 32,
+            "season_number": 2,
+            "name": "Season 2",
+            "episode_count": 1,
+            "overview": "",
+            "air_date": "2019-05-18",
+            "cover": "http://images.example/cover/s4.jpg",
+            "cover_big": "http://images.example/cover/s4.jpg",
+            "vote_average": 0
+          }
+        ],
+        "info": {
+          "name": "Cobauvaun شوح دوضيثة",
+          "cover": "http://images.example/cover/s4.jpg",
+          "plot": "آوضيزخة غين مزريثة فعاو وحواغ أريح لتوث ذجى ضونثفة سييوة بيخابة عمجيف عفة صيع أشة جْزوثه ثليلع ظهادخ ذانراذة ثينزجة صود طذص لتوث ثليلع زيدل ضاغيزف خثثوب أْار لششظ ضثويع.",
+          "cast": "Bouzou Vir, Vauprafor Ovobran, ظفس أوثة",
+          "director": "Myjairaum Luclagrin",
+          "genre": "Romance, Comedy",
+          "release_date": "2018-08-05",
+          "releaseDate": "2018-08-05",
+          "last_modified": "1705029657",
+          "rating": "5.8",
+          "rating_5based": 2.9,
+          "backdrop_path": [
+            "http://images.example/backdrop/s4.jpg"
+          ],
+          "youtube_trailer": "",
+          "tmdb": "",
+          "episode_run_time": "58",
+          "category_id": "2003",
+          "category_ids": [
+            2003
+          ]
+        },
+        "episodes": {
+          "1": [
+            {
+              "id": "1000601",
+              "episode_num": 1,
+              "title": "Cobauvaun شوح دوضيثة - S01E01",
+              "container_extension": "mkv",
+              "info": {
+                "release_date": "2018-12-04",
+                "plot": "Chêtatex trir befa exchairn drokon vouplepœurn daiplaprem fai chom zarn bizàn.",
+                "duration_secs": 3476,
+                "duration": "00:57:56",
+                "movie_image": "http://images.example/episode/1000601.jpg",
+                "bitrate": 1791,
+                "rating": 0,
+                "season": 1,
+                "tmdb_id": ""
+              },
+              "custom_sid": "",
+              "added": "1702503793",
+              "season": 1,
+              "direct_source": ""
+            }
+          ],
+          "2": [
+            {
+              "id": "1000602",
+              "episode_num": 1,
+              "title": "Cobauvaun شوح دوضيثة - S02E01",
+              "container_extension": "mp4",
+              "info": {
+                "release_date": "2019-05-18",
+                "plot": "Cha ôrn plom otkaur vekorn trèrn pleda flou trejipla drailaufi fuda myjairaum sibrilem ysyprand.",
+                "duration_secs": 3500,
+                "duration": "00:58:20",
+                "movie_image": "http://images.example/episode/1000602.jpg",
+                "bitrate": 1338,
+                "rating": 0,
+                "season": 2,
+                "tmdb_id": ""
+              },
+              "custom_sid": "",
+              "added": "1704089149",
+              "season": 2,
+              "direct_source": ""
+            }
+          ]
+        }
+      },
+      "5": {
+        "seasons": [
+          {
+            "id": 41,
+            "season_number": 1,
+            "name": "Season 1",
+            "episode_count": 2,
+            "overview": "",
+            "air_date": "2022-06-27",
+            "cover": "",
+            "cover_big": "",
+            "vote_average": 0
+          }
+        ],
+        "info": {
+          "name": "Fikour Fazéca | مضمشى",
+          "cover": "",
+          "plot": "Bouzou bibrauclou birn tauplal quegedem zès kœuquou trivàba chepound pronsybet bru zarn brasoupou zakum gruvair yny pou qua mougutat ère.",
+          "cast": "Bogravyl Nujàx, إيدز ضيشاط",
+          "director": "Vaitend Nouprocô",
+          "genre": "Crime",
+          "release_date": "2022-09-03",
+          "releaseDate": "2022-09-03",
+          "last_modified": "1686756157",
+          "rating": "4.4",
+          "rating_5based": 2.2,
+          "backdrop_path": [],
+          "youtube_trailer": "",
+          "tmdb": "",
+          "episode_run_time": "60",
+          "category_id": "2004",
+          "category_ids": [
+            2004
+          ]
+        },
+        "episodes": {
+          "1": [
+            {
+              "id": "1000801",
+              "episode_num": 1,
+              "title": "Fikour Fazéca | مضمشى - S01E01",
+              "container_extension": "mkv",
+              "info": {
+                "release_date": "2022-06-27",
+                "plot": "Fla fuda vou pry bru trèrn liflyn bru mévaipern boci.",
+                "duration_secs": 3581,
+                "duration": "00:59:41",
+                "movie_image": "",
+                "bitrate": 3726,
+                "rating": 0,
+                "season": 1,
+                "tmdb_id": ""
+              },
+              "custom_sid": "",
+              "added": "1686118689",
+              "season": 1,
+              "direct_source": ""
+            },
+            {
+              "id": "1000802",
+              "episode_num": 2,
+              "title": "Fikour Fazéca | مضمشى - S01E02",
+              "container_extension": "mp4",
+              "info": {
+                "release_date": "2022-06-27",
+                "plot": "",
+                "duration_secs": 3450,
+                "duration": "00:57:30",
+                "movie_image": "",
+                "bitrate": 2010,
+                "rating": 0,
+                "season": 1,
+                "tmdb_id": ""
+              },
+              "custom_sid": "",
+              "added": "1686369126",
+              "season": 1,
+              "direct_source": ""
+            }
+          ]
+        }
+      },
+      "7": {
+        "seasons": [
+          {
+            "id": 61,
+            "season_number": 1,
+            "name": "Season 1",
+            "episode_count": 2,
+            "overview": "",
+            "air_date": "2011-04-18",
+            "cover": "http://images.example/cover/s7.jpg",
+            "cover_big": "http://images.example/cover/s7.jpg",
+            "vote_average": 0
+          }
+        ],
+        "info": {
+          "name": "Gègaicarn | الكوص",
+          "cover": "http://images.example/cover/s7.jpg",
+          "plot": "ظيمح خضزه عاجه طودغيش شمسة دوغك أعان زيدل جظكاظ لریص أوشاح بيخابة ضفى رصغي ذانراذة.",
+          "cast": "Jôcha Fubrouclyl, Kœuquou Achind, Irnroubrir Chauclouva, Zumabrond Plausastro",
+          "director": "Veflauchirn Yrntuntron",
+          "genre": "Thriller, Documentary",
+          "release_date": "2011-09-19",
+          "releaseDate": "2011-09-19",
+          "last_modified": "1586881581",
+          "rating": "5.4",
+          "rating_5based": 2.7,
+          "backdrop_path": [
+            "http://images.example/backdrop/s7.jpg"
+          ],
+          "youtube_trailer": "",
+          "tmdb": "",
+          "episode_run_time": "45",
+          "category_id": "2005",
+          "category_ids": [
+            2005
+          ]
+        },
+        "episodes": {
+          "1": [
+            {
+              "id": "1001201",
+              "episode_num": 1,
+              "title": "Gègaicarn | الكوص - S01E01",
+              "container_extension": "mkv",
+              "info": {
+                "release_date": "2011-04-18",
+                "plot": "Jôcha chymaivèl uflal ozaiplou quidypra tyvôr nousu naimausty rotyka laur.",
+                "duration_secs": 2645,
+                "duration": "00:44:05",
+                "movie_image": "http://images.example/episode/1001201.jpg",
+                "bitrate": 1169,
+                "rating": 0,
+                "season": 1,
+                "tmdb_id": ""
+              },
+              "custom_sid": "",
+              "added": "1584756321",
+              "season": 1,
+              "direct_source": ""
+            },
+            {
+              "id": "1001202",
+              "episode_num": 2,
+              "title": "Gègaicarn | الكوص - S01E02",
+              "container_extension": "mp4",
+              "info": {
+                "release_date": "2011-04-18",
+                "plot": "Gresaidaun jaibyx rafe ôquynd dretoun ovobran chom.",
+                "duration_secs": 2520,
+                "duration": "00:42:00",
+                "movie_image": "http://images.example/episode/1001202.jpg",
+                "bitrate": 1418,
+                "rating": 0,
+                "season": 1,
+                "tmdb_id": ""
+              },
+              "custom_sid": "",
+              "added": "1586719186",
+              "season": 1,
+              "direct_source": ""
+            }
+          ]
+        }
+      },
+      "9": {
+        "seasons": [
+          {
+            "id": 81,
+            "season_number": 1,
+            "name": "Season 1",
+            "episode_count": 3,
+            "overview": "",
+            "air_date": "2002-09-04",
+            "cover": "http://images.example/cover/s9.jpg",
+            "cover_big": "http://images.example/cover/s9.jpg",
+            "vote_average": 0
+          }
+        ],
+        "info": {
+          "name": "Prybrim Delaus",
+          "cover": "http://images.example/cover/s9.jpg",
+          "plot": "Quaupadax chaigrau opran veflauchirn rotyka fla bryrœuqui êcloclous grapel lobaclax aprul prétra irnroubrir goupa udupraus gaukun êprinêr brybund estat gaukun daflaibrend joflirn.",
+          "cast": "Stuflogrex Ama, Igeve Plern, ظبغة أوقطر, Jaupla Japramplôl",
+          "director": "Ainjyx Kaipliplàr",
+          "genre": "Documentary, Romance",
+          "release_date": "2002-05-11",
+          "releaseDate": "2002-05-11",
+          "last_modified": "1739727903",
+          "rating": "2.4",
+          "rating_5based": 1.2,
+          "backdrop_path": [
+            "http://images.example/backdrop/s9.jpg"
+          ],
+          "youtube_trailer": "",
+          "tmdb": "",
+          "episode_run_time": "28",
+          "category_id": "2006",
+          "category_ids": [
+            2006
+          ]
+        },
+        "episodes": {
+          "1": [
+            {
+              "id": "1001601",
+              "episode_num": 1,
+              "title": "Prybrim Delaus - S01E01",
+              "container_extension": "mp4",
+              "info": {
+                "release_date": "2002-09-04",
+                "plot": "",
+                "duration_secs": 1521,
+                "duration": "00:25:21",
+                "movie_image": "http://images.example/episode/1001601.jpg",
+                "bitrate": 1960,
+                "rating": 0,
+                "season": 1,
+                "tmdb_id": ""
+              },
+              "custom_sid": "",
+              "added": "1738968610",
+              "season": 1,
+              "direct_source": ""
+            },
+            {
+              "id": "1001602",
+              "episode_num": 2,
+              "title": "Prybrim Delaus - S01E02",
+              "container_extension": "mp4",
+              "info": {
+                "release_date": "2002-09-04",
+                "plot": "",
+                "duration_secs": 1518,
+                "duration": "00:25:18",
+                "movie_image": "http://images.example/episode/1001602.jpg",
+                "bitrate": 1867,
+                "rating": 0,
+                "season": 1,
+                "tmdb_id": ""
+              },
+              "custom_sid": "",
+              "added": "1737816190",
+              "season": 1,
+              "direct_source": ""
+            },
+            {
+              "id": "1001603",
+              "episode_num": 3,
+              "title": "Prybrim Delaus - S01E03",
+              "container_extension": "mkv",
+              "info": {
+                "release_date": "2002-09-04",
+                "plot": "Zyko pibra jireplen ebraind flautralu bogra fauclynax safleflaurn quefau mairoucaut lon aupausorn claulplèvern ernreprax.",
+                "duration_secs": 1789,
+                "duration": "00:29:49",
+                "movie_image": "http://images.example/episode/1001603.jpg",
+                "bitrate": 1337,
+                "rating": 0,
+                "season": 1,
+                "tmdb_id": ""
+              },
+              "custom_sid": "",
+              "added": "1739001979",
+              "season": 1,
+              "direct_source": ""
+            }
+          ]
+        }
+      },
+      "10": {
+        "seasons": [
+          {
+            "id": 91,
+            "season_number": 1,
+            "name": "Season 1",
+            "episode_count": 1,
+            "overview": "",
+            "air_date": "2025-01-20",
+            "cover": "http://images.example/cover/s10.jpg",
+            "cover_big": "http://images.example/cover/s10.jpg",
+            "vote_average": 0
+          }
+        ],
+        "info": {
+          "name": "Vegor Draugocux ذْه",
+          "cover": "http://images.example/cover/s10.jpg",
+          "plot": "Bru stut buttrudro brytizèr ené cly jizot trèrn flecharn aprul agitrô nouprocô.",
+          "cast": "Reprybron Vunerais, Trivàba Gynd, Fugên Pronoux, ذداطن ظيمح",
+          "director": "Quyquaudym Precoflum",
+          "genre": "Family, Action",
+          "release_date": "2025-09-08",
+          "releaseDate": "2025-09-08",
+          "last_modified": "1646514619",
+          "rating": "2.3",
+          "rating_5based": 1.2,
+          "backdrop_path": [
+            "http://images.example/backdrop/s10.jpg"
+          ],
+          "youtube_trailer": "",
+          "tmdb": "",
+          "episode_run_time": "39",
+          "category_id": "2007",
+          "category_ids": [
+            2007
+          ]
+        },
+        "episodes": {
+          "1": [
+            {
+              "id": "1001801",
+              "episode_num": 1,
+              "title": "Vegor Draugocux ذْه - S01E01",
+              "container_extension": "mp4",
+              "info": {
+                "release_date": "2025-01-20",
+                "plot": "Plern tovourpaurn kirojai saidaijaux dradaim jarn.",
+                "duration_secs": 2479,
+                "duration": "00:41:19",
+                "movie_image": "http://images.example/episode/1001801.jpg",
+                "bitrate": 2210,
+                "rating": 0,
+                "season": 1,
+                "tmdb_id": ""
+              },
+              "custom_sid": "",
+              "added": "1643997399",
+              "season": 1,
+              "direct_source": ""
+            }
+          ]
+        }
+      }
+    }
+  }
+}

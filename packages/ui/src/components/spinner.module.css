@@ -1,0 +1,106 @@
+/* Spinner, Skeleton, LoadingLine (UI-02b; UX §4.15.1, §8.2). Only transform and opacity animate
+   (UX §2.9); nothing flashes more than 3 times a second. */
+
+.spinner {
+  display: inline-block;
+  flex-shrink: 0;
+  border-width: calc(var(--icon-size-control) / 8);
+  border-style: solid;
+  border-color: currentcolor;
+  border-block-start-color: transparent;
+  border-radius: var(--radius-pill);
+  vertical-align: middle;
+  animation: spin 800ms linear infinite;
+}
+
+.control {
+  inline-size: var(--icon-size-control);
+  block-size: var(--icon-size-control);
+}
+
+.inline {
+  inline-size: 1em;
+  block-size: 1em;
+  border-width: 0.125em;
+}
+
+/* "Appears only after 500 ms" (UX §8.2): an opacity step, kept with reduced motion. */
+.delayed {
+  opacity: 0;
+  animation:
+    spin 800ms linear infinite,
+    appear 1ms linear 500ms forwards;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes appear {
+  to {
+    opacity: 1;
+  }
+}
+
+.skeleton {
+  display: block;
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-surface-1);
+  animation: pulse 1200ms ease-in-out infinite;
+}
+
+.block {
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.text {
+  inline-size: 100%;
+  block-size: var(--type-secondary-line);
+  border-radius: var(--radius-sm);
+}
+
+.short {
+  inline-size: 60%;
+}
+
+/* Static with low effects, on in TV mode (UX-14; PERF-11): a repaint per skeleton is what a TV
+   can't afford. */
+:root[data-effects='low'] .skeleton {
+  animation: none;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.6;
+  }
+}
+
+/* The line shows after 500 ms, like the spinner (UX §4.15.1 "Still loading"). */
+.loadingLine {
+  display: flex;
+  align-items: center;
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+  opacity: 0;
+  animation: appear 1ms linear 500ms forwards;
+}
+
+.loadingText {
+  margin-inline-start: var(--space-2);
+}
+
+/* Reduced motion: the spinner stops turning and skeletons stop pulsing; the 500 ms steps stay. */
+@media (prefers-reduced-motion: reduce) {
+  .spinner,
+  .skeleton {
+    animation: none;
+  }
+
+  .delayed {
+    animation: appear 1ms linear 500ms forwards;
+  }
+}

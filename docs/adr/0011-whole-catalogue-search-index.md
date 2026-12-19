@@ -1,0 +1,83 @@
+# ADR-0011: Whole-catalogue search index (and the companion memory budget)
+
+- **Status:** Accepted (2026-12-07). Ships in v0.2. **This ADR holds the only companion memory budget table** (decision 6); other documents reference it instead of repeating numbers.
+- **Related:** PRD D3, US-26 AC4, US-37, US-38, `SRCH-01`–`SRCH-04`, `SRCH-10`, `SRV-07`, §5.1 (server budgets); research §2.9; architecture §2.4, §4.4, §5.5; ADR-0002, ADR-0004, ADR-0010, ADR-0016, ADR-0019; CTO C-1, M-2, m-10, m-11
+
+## Context
+- Searching the whole catalogue (71,234 films, 8,573 series, the live channels) arrives with the companion in **v0.2** (OD-03).
+- No device may download the unfiltered lists (24 MB plus 6.5 MB of JSON). A weak TV could be killed by the memory needed to parse them.
+- The PRD wants results within **≤ 1 s P90** of the user stopping typing, forgiving matching (accents, word prefixes, one typo in words of 5 letters or more), and a specific ranking. **Arabic-aware matching (`SRCH-10`) ships with search** (OD-01).
+- When the server can't help, search falls back to the categories already cached on the device, and the UI says so.
+- Credentials are held on the server **in memory only**, for the duration of a build (OD-02 D-10).
+- Trial accounts are replaced often (context §1). Keying the index by username means a fresh 24 MB download and a full build for every new trial (CTO m-10).
+- The earlier budget (300 MB build + 3 × 150 MB resident in a 1 GB CT) didn't fit any of the `MemoryMax` values in the other documents (CTO C-1, M-2). The CT now hosts a production and a staging instance (CTO B-1).
+- With a synchronous `JSON.parse` of 24 MB on the companion's main thread, the API (handoff polls, search) would stall for a second or more per build (UNVERIFIED estimate).
+
+## Decision
+1. **The companion builds an index on demand** (`POST /api/v1/index/builds` with the source configuration and credentials):
+   - **Index identity (CTO m-10):**
+     - The server first fetches the three category lists (small) and computes a **catalogue fingerprint**: a hash of the sorted `(kind, categoryId, name)` triples.
+     - **If G0-9 passes** (the same stream IDs across two accounts on one panel): `indexId` = HMAC (server secret) of `sourceKey + fingerprint`. A replacement trial account on the same panel with the same package reuses the existing index, with no full-list download.
+     - **If G0-9 fails:** `indexId` = HMAC of `sourceKey + username` (the original rule).
+     - Either way the device stores only the `indexId`, and the HMAC is computed on the server because devices have no `crypto.subtle`. Exclusions and the adult flag are never part of the index; they travel with each search request.
+   - If an index with that `indexId` is less than 6 h old, the server returns `ready` without rebuilding.
+   - Otherwise it fetches the full live, film and series lists **one after another**, using the shared `core/sources/xtream` adapter with `role: 'server'`.
+   - **The build runs in a `worker_threads` worker** with `resourceLimits.maxOldGenerationSizeMb` set from the budget below. The main thread keeps serving the API. If the worker runs out of memory, only that build fails (`state: failed`), never the process.
+   - It normalises and cleans the titles with `core/domain`, computes each row's search tokens with `core/search` (using the Arabic-aware normaliser of ADR-0019 §7 from `core/domain/text`) and the category language tags, writes a compact rows file (`<indexId>.rows.json.gz`, **no credentials**) and **drops the credentials**.
+   - One build at a time per instance. Index files are deleted after 30 days without use.
+2. **Search:** `POST /api/v1/index/<indexId>/search` with:
+   - the query
+   - the kinds to search
+   - `excludeCategoryIds`, computed on the device from the same visibility rules the lists use (content languages, user overrides, adult; ADR-0019 §2)
+   - `includeAdultItems`
+   - `limitPerKind` (50)
+
+   It returns grouped results in under 200 ms on the server and under 50 KB.
+3. **One matcher everywhere.** `core/search` holds the matching and the ranking from US-38 AC4. It normalises text with the Arabic-aware normaliser (`SRCH-10`, ADR-0019 §7), which lives in `core/domain/text` because the category classifier uses it too. **Both** the server and the device's fallback search in the data worker run this same code, so results are consistent.
+4. **The algorithm is a linear scan** over pre-normalised rows (tokens computed once at build time). For about 80,000 rows this is estimated at tens of milliseconds (UNVERIFIED until measured). If server P95 exceeds 200 ms, switch to a prefix map of tokens behind the same `SearchEngine` function. The API doesn't change.
+5. **The device decides when to build.** When the search screen opens, or the account becomes active and the device is idle, it builds if there's no `indexId` or the index is more than 24 h old. While a build runs, search covers the cached categories and the UI says "Full search ready in about a minute". If the companion can't be reached, it says "Searching only categories you've opened".
+6. **The companion memory budget (the one table; CTO M-2):**
+
+   | Item | Budget | How it's held |
+   |---|---|---|
+   | Companion idle (one instance, no index loaded) | **≤ 100 MB** RSS | Measured by the CI benchmark; reported by `/api/v1/health` |
+   | Index build peak (whole process during one build, raw JSON included, no resident index) | **≤ 300 MB** RSS | Build in a `worker_threads` worker with a heap limit; the CI benchmark fails above it |
+   | Resident index | **≤ 100 MB each; at most 1 resident per instance.** Other indexes reload from their rows file on disk (target < 1 s). Raise to 2 only if reloads are measured above 1 s. | LRU of size 1 |
+   | Production instance `salon-companion@prod` | `MemoryMax=640M`, `--max-old-space-size=512` | Worst case: build peak 300 + one resident index 100 = 400 MB |
+   | Staging instance `salon-companion@staging` | `MemoryMax=384M`, `--max-old-space-size=256`, **QA account only** | It unloads its resident index before a build starts, so the worst case is the 300 MB build peak |
+   | CT 110 `salon` | **1536 MB, 2 cores** (`cpuunits` 200 unchanged) | Caddy, tailscaled, both instances and the OS fit with headroom (infrastructure §1.3) |
+
+   - **Measured early, in CI.** As soon as the index builder exists (start of v0.2, before the search UI), a CI benchmark runs the real build code, in its worker thread, against the `QA-04` generated catalogue served by the mock provider: 71,234 films and 8,573 series plus live channels (about 31 MB of JSON, with Arabic and mixed-script names). It samples RSS every 50 ms and **fails** if idle > 100 MB, the build peak > 300 MB, a resident index > 100 MB, or a reload from the rows file > 1 s. It runs nightly and on every PR that touches `server/companion`, `core/search`, `core/domain/text` or `core/sources`.
+   - `CMP-04` on CT 110 then only confirms the result with the real catalogue. If plain `JSON.parse` breaks the build budget, switch to a streaming JSON parser (UNVERIFIED, measure first).
+7. **Paged category endpoint for huge categories (CTO m-11):** `GET /api/v1/index/<indexId>/categories/<kind>/<categoryId>/items?offset=&limit=` returns `ItemSummary` pages (at most 500 per page) built from the rows. A device whose `listItems` hit `CATEGORY_TOO_LARGE` (ADR-0004 §7) reads the category through this endpoint instead, wrapped as a `SourceProvider` decorator. The index also records each category's item count, so the client can show the size before opening.
+
+## Consequences
+- **Positive:**
+  - Every device searches the whole catalogue with sub-second answers and tiny responses.
+  - No 24 MB download on any TV; huge categories become openable on TVs.
+  - Identical matching, including Arabic, on the server and on the device.
+  - The API stays responsive during builds.
+  - A replacement trial account usually reuses the index (if G0-9 passes).
+  - One memory table, checked by CI before the feature is built on top of it.
+- **Negative:**
+  - Credentials pass through the server's memory during a build (OD-02 D-10, accepted).
+  - The first search on a new panel or package waits about 1–2 minutes for full results.
+  - The server fetches the full lists from the home's IP address, at most once every 6 h per index (risk AR7). Whether these API calls disturb a stream playing on a TV at the same time is checked in G0a (GA-11).
+  - Reloading a second account's index costs up to about 1 s.
+- **Follow-up:**
+  - Later nightly rebuilds (`PERF-06`) and "recently added" (`HOME-03`) reuse the same index, once the vault is approved.
+  - `GZ-03` records G0-9 and the largest category per kind; the TL then fixes the `indexId` rule and the device thresholds.
+
+## Alternatives considered
+- **An index built on the device** (`SRCH-04`): rejected. It needs the full lists, which is exactly what a TV can't afford.
+- **SQLite FTS5 on the server:** good for prefixes, but it doesn't tolerate typos natively and would duplicate the ranking rules outside `core/search`. Kept in reserve.
+- **A search library (MiniSearch or similar):** a valid swap-in behind the same function if the linear scan proves too slow. It isn't needed at this size.
+- **Keying the index by a hash computed on the device:** impossible without `crypto.subtle`. A non-cryptographic hash would allow guessing.
+- **Three resident indexes:** rejected (CTO M-2). It doesn't fit next to a staging instance, and reloading a compact rows file is cheap.
+- **Building on the companion's main thread:** rejected. It stalls handoff polls and searches.
+
+## Amendments
+| Date | Change | Reference |
+|---|---|---|
+| 2026-12-07 | Status set to Accepted; ships in v0.2. Decision 6 replaced by the single memory budget table (idle ≤ 100 MB, build peak ≤ 300 MB, at most 1 resident index of ≤ 100 MB, prod `MemoryMax=640M`/heap 512, staging `MemoryMax=384M`/heap 256, CT 110 1536 MB / 2 cores), builds in `worker_threads`, and a CI benchmark on the generated 71k + 8.5k catalogue that fails above budget. Index identity uses host + catalogue fingerprint if G0-9 passes. New decision 7: paged category endpoint for huge categories. Arabic-aware matching ships with search. | CTO C-1, M-2, m-10, m-11; OD-01; OD-02 D-4; OD-03; ADR-0019 |
+| 2026-12-08 | Decision 3 and the build step of decision 1: the Arabic-aware normaliser lives in `core/domain/text` (ADR-0019 §7, AM-21); `core/search` keeps the matching and the ranking and imports it. The decision 6 benchmark also runs on PRs that touch `core/domain/text`. | AM-21; ADR-0019 |

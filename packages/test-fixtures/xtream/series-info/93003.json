@@ -1,0 +1,57 @@
+{
+  "seasons": [],
+  "info": {
+    "name": "Example Series Three",
+    "cover": "http://images.example/cover/93003.jpg",
+    "plot": "Season keys 0, 1, 2 in order: the panel sends episodes as a JSON array.",
+    "genre": "Documentary",
+    "releaseDate": "2020-09-01",
+    "rating": "6",
+    "backdrop_path": [],
+    "category_id": "9301"
+  },
+  "episodes": [
+    [
+      {
+        "id": "94101",
+        "episode_num": 1,
+        "title": "Example Series Three Special",
+        "container_extension": "mp4",
+        "info": { "duration_secs": 1800 },
+        "added": "1764547200",
+        "season": 0
+      }
+    ],
+    [
+      {
+        "id": "94102",
+        "episode_num": 1,
+        "title": "Example Series Three S01E01",
+        "container_extension": "mp4",
+        "info": { "duration_secs": 2400 },
+        "added": "1764547200",
+        "season": 1
+      },
+      {
+        "id": "94103",
+        "episode_num": 2,
+        "title": "Example Series Three S01E02",
+        "container_extension": "mp4",
+        "info": { "duration_secs": 2400 },
+        "added": "1764547200",
+        "season": 1
+      }
+    ],
+    [
+      {
+        "id": "94104",
+        "episode_num": 1,
+        "title": "Example Series Three S02E01",
+        "container_extension": "mkv",
+        "info": [],
+        "added": "1764547200",
+        "season": 2
+      }
+    ]
+  ]
+}

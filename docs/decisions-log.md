@@ -1,0 +1,321 @@
+# Owner decisions log
+
+Newest first. Each entry outranks anything in docs 01–08 that disagrees with it (see `README.md`, precedence rule). The consolidation pass applies these to the PRD, UX and plan.
+
+---
+
+## OD-12 · The repository becomes public, as a fresh repository; the private one stays as an archive (2026-12-18)
+Owner decision, given in chat on 2026-12-18. The GitHub account is back on the free plan after a one-month Enterprise trial ended. The free plan gives private repositories about 2,000 Actions minutes a month; the team used about 2,100 in ten days, so GitHub now refuses every CI job ("recent account payments have failed or your spending limit needs to be increased"). GitHub's standard runners cost no minutes on public repositories. After an audit, the owner chose to make the code public through a fresh repository (option B), not by making the existing one public.
+
+**Decision:**
+1. **A new public repository `salon`** starts from one commit of the cleaned `main`. The current repository is renamed `salon-archive` and stays private, with its full history, pull requests and reviews. The new repository takes the old name, so remotes and scripts keep working. Pull-request numbers start again at #1; older numbers in the docs refer to the archive. This replaces OD-02 D-3 ("private GitHub repository").
+2. **When:** after the accounts side run (US-07, US-08, US-10) and the cleanup item `CHORE-PUBLIC-1` have merged.
+3. **Until the switch, merges go on local checks.** While GitHub refuses the jobs, the orchestrator merges an approved PR only when its reviewer ran `pnpm verify`, `pnpm build && pnpm build:check` and the title check on the PR head, all green, and wrote so on the PR ("Local gates: green").
+4. **From the switch on, everything pushed is public:** code, docs, pull requests, reviews, issues, CI logs and artifacts. The non-negotiables already forbid secrets and identities. In addition:
+   - no household details in the repository: no real LAN addresses, no user names or home-folder paths, no router or device models beyond what the design needs; use the placeholders (`<lan-address>`, `<router-address>`, `<tailnet>`);
+   - infra transcripts stay on the laptop, git-ignored, and are no longer committed; the reviewed copies made so far stay in the archive;
+   - a repository-wide privacy check (`CHORE-PUBLIC-1`) runs in the pre-push hook and in CI.
+5. **Safety in a public repository:**
+   - the orchestrator's merge helper counts only pull requests opened from a branch of the repository by the owner's account, and only reviews posted by that account;
+   - GitHub asks for approval before it runs workflows on pull requests from outside contributors (setting: all outside collaborators);
+   - CI still holds no secret.
+6. **The audit (2026-12-18)** covered the code, the whole history and the 119 pull requests with their reviews. It found no credential, token, key, provider host, tailnet name or e-mail address. It found the real LAN addresses, the owner's Linux user name in four transcripts and the server's layout; the fresh repository leaves them out.
+7. **Open (owner):** a licence. Without one, anyone can read the code but not reuse it.
+
+---
+
+## OD-11 · Switch between saved accounts now; one dashboard for every account later (2026-12-12)
+Owner decision, given in chat on 2026-12-12 (in French): add switching between accounts while keeping every login saved, and in the future explore mixing and grouping the content and categories of all connected accounts on the same dashboard. Recorded by the orchestrator.
+
+**Decision:**
+1. **Switching between saved accounts is v0.1 and comes forward.** It is already designed:
+   - `CORE-11a`'s `SessionService.activate` stops playback, closes one account's data session and opens the other's;
+   - the screens are US-06 (Accounts manager, S07), US-07 (quick switch, S06), US-08 (replace in place) and US-10 (masking, remove all).
+   They start as soon as US-04 (the check card, round 9) has merged, instead of waiting for the next round. Every login stays saved on the device (`SecretStore`), never in a route, a log or the library.
+2. **One dashboard for every account (Later; explore first).** One Home, one set of rails and one search over every saved account:
+   - categories of the same kind grouped across providers;
+   - one card per title whichever account has it (the link map of the ideas list);
+   - favourites and Continue watching from every account;
+   - playback picks an account that has the item and, when one refuses, tries the next (OD-10: try first).
+   The ideas list ("Several accounts together") holds the details and the open problems: each account's credentials at index time, the companion's memory budget (ADR-0011 allows one resident index), expiries, and the content-language choices per provider.
+3. **Seams to keep now** (OD-09 item 6):
+   - library records and preferences stay keyed by the account's `sourceKey`;
+   - nothing assumes only one account exists;
+   - the link map and the item facts work across accounts.
+
+---
+
+## OD-10 · Flexible about connections: try more than one, explain when it fails (2026-12-12)
+Owner decision, given in chat on 2026-12-12: the team focuses too much on "only one connection is possible"; some providers offer more than one, so Salon must be flexible. In the same message the owner accepted every idea in [`ideas-beyond-the-provider.md`](ideas-beyond-the-provider.md) into the backlog; the priority is decided later. Recorded by the orchestrator; AGENTS.md non-negotiable 4 and the ideas list changed in the same pull request.
+
+**Facts.**
+- The account check already reads `user_info.max_connections` into `AccountStatus.maxConnections` (`core/sources/xtream/account.ts`) and keeps it with the saved account.
+- Four of the five accounts measured allow 1; one allows 2 (`docs/09` §2).
+- The reported active count (`active_cons`) is wrong on the QA accounts (OD-08). So the app can't know how many connections are in use; only a refusal (`ACCOUNT_BUSY`) tells.
+
+**Decision:**
+1. **One stream per screen stays the default, and it already allows several screens at once.** Each device holds its own lease, and the provider counts the streams. With a 2-connection account, two TVs can watch at the same time today; nothing in the app blocks it. "Two TVs at once is impossible" holds only for 1-connection accounts.
+2. **A feature may use a second stream** (on the same screen, or on the home server) when the account's `maxConnections` covers what it needs. On a 1-connection account it is hidden or off. On a refusal it falls back to one stream. Backlog examples (ideas list, "When the account allows more than one connection"):
+   - faster zapping: the next channel starts before the old one is released;
+   - multiview: 2 to 4 live channels at once;
+   - live previews in the channel list, and picture-in-picture;
+   - channel health checks while someone watches;
+   - a "this account allows 2 screens" hint.
+3. **The other screens come first.** A feature that uses an extra stream takes a connection only when it can know one is spare: the companion's "playing" heartbeats, v0.2. It gives the connection back the moment another screen needs it. Each stream still goes through the lease and its release rules.
+4. `ACCOUNT_BUSY` handling stays for every account, whatever `maxConnections` says.
+5. **Design rule.** This amends AGENTS.md non-negotiable 4 and the reading of ADR-0005: "one stream at a time" means one per screen by default. A second stream needs an account that allows it and a design that says how the stream is released. No preview, prefetch or second `<video>` on a 1-connection account. The TL amends ADR-0005 when the first multi-stream feature is designed.
+
+
+**Amended the same day (owner, in chat):** some providers report one connection in the account but accept two in parallel. So the reported number must not stop the app from trying: **try first, and explain when it fails.** This replaces item 2's gate and item 5's "an account that allows it":
+- `maxConnections` is a **hint**, shown on the check card and in messages, never a gate. A feature that wants another stream (another screen, multiview, overlap zapping, a preview) **tries to open it**.
+- When the provider refuses it (a 403 or 503, `ACCOUNT_BUSY`), hangs, or cuts the other stream, the feature falls back to one stream at once. It releases what it opened and tells the viewer in plain words, for example "Your provider allows only one screen at a time on this account". How a real panel answers a second stream is UNVERIFIED (G0-5 and GA-7 were not run); the mock's `secondStream` modes cover refuse-403, refuse-503, hang and allow, and cutting the older stream needs a new mode.
+- The app **learns per account**: the most streams that played together, and whether a second one was refused. It stops offering a multi-stream feature by default after refusals, while the viewer can still ask for it. Nothing is stored about which streams were played.
+- Item 3 stays: on the same account, the household's other screens come first. A feature that opens an extra stream on its own (a preview, a health check) does so only where it can see the other screens (v0.2 heartbeats). A viewer's own choice (multiview, another TV) just tries.
+
+---
+
+## OD-09 · Beyond the provider's data: subtitles from other sources, smart categories, recommendations later (2026-12-12)
+Owner decision, given in chat on 2026-12-12 after asking why the player never offers subtitles: Salon should do better than any other IPTV app, so it must not be limited to what the provider sends. It should load subtitles from other sources where possible, and offer features such as categories built from a filter (for example films rated 8 or more, found by an automatic search over the whole film catalogue). "You may like" recommendations from the watch history can come later, in the last version, but the team must always keep this kind of feature in mind. Recorded by the orchestrator; the PRD and plan rows changed in the same pull request.
+
+**Evidence behind the subtitle part (orchestrator, 2026-12-12).** Test files with a French and an Arabic audio track and a French subtitle track, in MP4 (`mov_text`), MKV (SRT) and WebM (WebVTT), served over HTTP: desktop Chrome 158 and Playwright's Chromium 159 play all three but report no text track (`textTracks.length` 0) and have no `audioTracks` API. So on Chrome (the laptop, the Fold 4) a film's own subtitle and audio tracks can never be chosen, and US-44 AC3 hides both menus. Android Chrome uses the same media pipeline: UNVERIFIED on the Fold 4 itself.
+
+**Decision:**
+1. **Ambition.** PRD §1.3's non-goal "No feature race with TiviMate or OTT Navigator" is replaced: Salon aims to be better than the other IPTV apps, using sources beyond the provider where that helps the household. "It works on every screen" stays the rule, and the v0.1 scope stays as planned, plus item 2's first part.
+2. **Subtitles from other sources.**
+   - **v0.1, `PLY-07a`: a subtitle file from the device.** Where the device has a file picker (desktop, phone), the player's Subtitles menu is always offered on films and episodes, with **Load a subtitle file…** (`.srt`, `.vtt`) next to any track the engine reports. US-44 AC3 (menus hidden when there is nothing to choose) now applies only where there is no file picker (the TVs).
+   - **v0.2, `PLY-07b`: online subtitles through the companion.** Search by title and year (and the TMDB id where the provider gives one), pick one, adjust the timing. The service account and its key are the owner's and stay on the home server, never in the repository or the web bundle. Only titles and ids leave the house, never credentials or stream URLs. Which service: open (O-33).
+3. **Smart categories (v0.2, `US-64`).** Saved filters over the companion's whole-catalogue index (`CMP-03a`): rating at least N, year, the language chips, genre where the provider gives it. They show as categories at the top of the Movies and Series rails and as Home rows, and are rebuilt with the index. HOME-04 (top rated) and HOME-05 (genre rows) come with them. Non-negotiable 5 is unchanged: the whole list lives only on the server, and a device receives result pages (`CMP-05`). Ratings come from the provider's lists first (`rating`, `rating_5based`). Enrichment from an outside metadata service where the provider's are empty (`CMP-06`) depends on O-34.
+4. **"You may like" (Later, `REC-01`).** Recommendations from the household's own watch history, computed on the home server, with no outside service.
+5. **Audio languages inside films.** Chrome can't switch them (the evidence above). The routes are the external player (`PLY-13`: `US-45a` copy link, `US-45b` Android, `US-45c` VLC on the iPhone) and the relay (Later, `SRV-02` to `SRV-06`), which can offer every audio and subtitle track on every device. The relay's trigger now includes "the owner wants every audio language of a film on Chrome".
+6. **Always think of these features.** Designs keep the seams these features need, so they come without a redesign: item facts such as rating, year, genre and TMDB id are kept where the contracts allow; the subtitle path accepts tracks from outside the stream; Home rows can come from saved filters. An agent who sees such an idea writes it in the PR body for the backlog (v0.2 or Later), never into the current pull request (AGENTS.md, "When unsure").
+
+**Still open:** O-33 (which online subtitle service, and the owner's account with it) and O-34 (an outside metadata service for ratings and genres, and its key), both before v0.2's V2.4.
+
+---
+
+## OD-08 · Build the app now; no QA agent; the owner tests the real app (2026-12-08)
+Owner decisions, given in chat on 2026-12-08: "start building the app and skip the testing in devices", then "remove the QA agent; I will be the tester after the implementation, not in the probe: the actual app (at least the web app)". Recorded by the orchestrator. It amends:
+- 07 §3 (Step A), §3.3, §4.1 and §4.2 (the M0 and M1 dependencies on `GZ-05`, `GZ-08` and the QA lane), §7 (lanes), §9.4 and §9.8, and `docs/lanes.md`;
+- PRD US-51, the error table's "Account busy" row: `active_cons` is no longer part of the busy detection (changed in the same pull request);
+- 03 §6.1, the `ACCOUNT_BUSY` row, which `CORE-01` already changed to match (PR #13);
+- PRD §9.1, the G0-14 row: its first fail branch is taken in advance (the table below);
+- `GZ-09`'s condition in 07 §3.1, §4.6 and §14 item 11, in 06 §3.4, §3.9, §6.4, §7 and §8.2 step 7, in `infra/local.env.example` and in the probe README (below).
+
+**Owner facts given the same day:**
+- The `active_cons` value in `user_info` is wrong on the QA test accounts: it does not show real use.
+- The probe may stream-test every QA account, the deliberate second stream (`--second-stream`) included. (Superseded the same day: probe runs stopped, below.)
+
+**Decision, testing:**
+- **No QA agent.** Lane L9 has no agent from now on. **The owner is the tester:** after an item or milestone is implemented and live on staging, the owner tries the real app, at least the web app in a browser, and the TVs when the owner chooses. Defects are reported by the owner and fixed by the implementing lane.
+- **No agent or tool uses the QA accounts any more.** The provider probe (`GZ-03`) stops: the run of 2026-12-08 stays as recorded in `docs/09-gate0-results.md`, and G0-5, GA-7, G0-9 and G0-14 are not run. The `--second-stream` runs started that day were stopped (accounts 2 and 4 skipped themselves on `active_cons`, account 3 was stopped mid-run). The recording part of `QA-01` and the drift checks of `QA-08` are dropped. The tool stays in the repository, unused.
+- **Automated tests stay** (orchestrator's reading, unless the owner says otherwise): the agent that implements an item writes its unit and integration tests, as the Definition of Done already requires, and a different agent reviews. Fixtures are hand-written placeholders (04 §6.3's quirk and content-language fixtures; `QA-01b`). The engineering paths and items of the QA lane move to the lanes that need them:
+  - L2 (BE-1): `packages/test-fixtures` with the mock provider (`QA-02`), `QA-01b` and `tools/make-test-media`;
+  - L5 (FE-1): the `e2e/` harness (`QA-03`);
+  - L1 (OPS): the nightly Chromium 79 self-test (`QA-05`) and `tools/smoke-*`;
+  - the orchestrator: `docs/qa/` and `docs/09-gate0-results.md`;
+  - not run or built any more: `tools/{record-fixtures,anonymise-fixtures,gate0-probe,provider-probe}`.
+
+**Decision, device gate:**
+- **`GZ-05` (G0a device sessions) is dropped.** `GZ-08` (the go/no-go meeting) is replaced by this entry. `docs/09-gate0-results.md` keeps its provider, tooling and infrastructure results; its device rows read "Not run (OD-08)".
+- **Every G0a setting takes a starting value.** Most rows are the safe defaults already written in 03 §3.7 and `CORE-01`. The `EPG-01`, badge and G0-13 rows take `docs/09-gate0-results.md`'s proposals (marked "proposed, for GZ-08" there). Two values are the orchestrator's reading, marked as such: "for information only" in the G0-13 row, read from the owner's fact about `active_cons`, and the G0-14 row, which takes PRD §9.1's fail branch because G0-14 did not run.
+
+| Setting | Value now | Evidence so far |
+|---|---|---|
+| Engine floor and build targets (D-7) | Chromium 79 and iOS Safari 16, ES2019 output | GT-1: the Chromium 79 snapshot runs headless on the laptop and in CI (`docs/09` §1.3). No TV user agent seen |
+| `dataRuntime` (GA-1) | `worker` on every profile | None from a device |
+| `limits.maxCategoryBytes` (GA-9) | TV 4 MB, iPhone 12 MB, desktop 32 MB | `GZ-03`: the largest category seen is 3.1 MB, none over 4 MB |
+| `backDelivery` (GA-3) | `['popstate', 'keydown']`: the history trap, plus the keys a profile maps to `back` (`kc:461` on the LG, Escape on desktop); one press is one `back` | GT-4 shows that Chromium 79 and Playwright deliver `keyCode 461` through CDP, so the key path can be tested. What the LG browser sends is UNVERIFIED |
+| Live playback route (G0-4, GT-3) | As 03 §3.7: native `<video>` on the LG and the iPhone; hls.js on desktop and wherever a profile has no native HLS (the CHiQ WebView, UNVERIFIED); copy-link stays the second route | `GZ-03`: CORS open on every hop on panels B and D only; unknown on panels A, C and E (`docs/09` G0-4). GT-3 did not run |
+| `EPG-01` (G0-6) | In; base64 titles decoded; an empty answer shows nothing (`docs/09` proposal) | Works, with base64 titles, on 2 of 5 panels |
+| Badges (G0-8) | The container as the baseline; a codec rule only where `get_vod_info` fills the codecs. A `png` or `mjpeg` video stream is cover art, not the video codec, and is skipped (`docs/09` proposal) | Filled on 2 of 4 panels with films; two samples report `png` as the first video stream (`docs/09` §2.6) |
+| "Active connections" (G0-13) | Shown in `DIAG-01` for information only (orchestrator's reading); the app never decides anything from it, so it is no part of `ACCOUNT_BUSY` (PRD US-51, 03 §6.1) | Present on 5 of 5 panels, but wrong on the QA accounts (owner) |
+| Account checks while a stream plays (G0-14, GA-11) | No `'timer'` account checks while a stream plays; `'play-refused'` and `'user'` checks still run (`SessionService.refreshStatus`, `CORE-11a`; no contract change). Orchestrator's reading: PRD §9.1's fail branch | Not run |
+| `startsMuted`, cache budget | False; 50 MB | None from a device |
+
+- **`CORE-01` freezes now** with these values. Its "decided at GZ-08" markers become "OD-08 default; revisit after the owner's device test".
+- **The first device check is the owner's own test** of the walking skeleton (`WSK-01`) on staging, which replaces `QA-11`: the web app first, the TVs when the owner chooses. Whatever G0a would have found (Back on the LG, worker with IndexedDB, MKV and AC-3, storage after a power-off) is found then or in daily use, and fixed as profile data in `PLT-03` where it can be.
+- **The probe at `/probe/` is no longer used.** `GZ-09` removes it before the first production deploy. It no longer waits for the go/no-go or the iPhone's 8-day storage check, which will not happen. Production still waits for `GZ-09`.
+- **`INF-4a` stays**: the launcher has to be signed for `US-18d`. It is no longer a go criterion.
+
+**Risk accepted by the owner:** if the LG browser fails one of its go criteria 1 to 4 (playback through the 302, Back, a 5,000-item category, storage after a power-off), we learn it at the owner's first TV test instead of before M1. The packaged LG shell (D-9, about 3 + 2 agent-days, UNVERIFIED) may then come forward, and work built on the browser route may need changes. The same holds for the CHiQ WebView (engine version, keys, the VLC intent). Defects that only show on a device are found by the owner, not by an agent.
+
+---
+
+## OD-07 · The tailnet origin is the short name `http://salon/` (2026-12-08)
+Recorded by the orchestrator after the owner reported that the tailnet address failed on a connected device. It amends OD-06 C-11 and 06 §1.4, §4.2, §5.5 and §5.6, and GI-2's fallback is taken in advance.
+
+**Fact (checked 2026-12-08 on the laptop, Chrome 158, default settings):** Chrome now tries HTTPS first on plain-HTTP addresses that look public, such as `salon.<tailnet>.ts.net`. When that fails (our port 443 refuses at once), it shows a warning page instead of falling back to HTTP. It does **not** do this for single-label names (`http://salon/`) or IP literals. `curl` and the earlier HSTS check couldn't show this: `ts.net` is still not HSTS-preloaded. Chrome on Android very likely behaves the same; iPhone Safari is **UNVERIFIED**.
+
+**Decision:**
+- The **tailnet origin people use** is the MagicDNS short name: `http://salon/` (production) and `http://salon:8080/` (staging). It resolves through the tailnet's search domain on every device that runs Tailscale with "Use Tailscale DNS" on.
+- The full name `salon.<tailnet>.ts.net` and the node's tailnet IPv4 stay in the `Host` allowlist as **aliases** (tools, and the fallback for a device whose MagicDNS fails). They are not advertised: each is a separate origin with separate storage.
+- Still **four canonical origins**: production and staging, each on the LAN IP literal and on `http://salon`.
+- `render.sh` derives the short name from `SALON_TS_FQDN`; `SALON_TS_IP` in `infra/local.env` (optional) adds the IP alias. Step 7 re-run and laptop checks 45/45 on 2026-12-08.
+- GI-2 now checks `http://salon/` in iPhone Safari (V9 / G0-3). If Safari can't resolve the short name, the tailnet IP literal becomes the iPhone's origin, as 06 §5.5 already planned.
+
+---
+
+## OD-06 · Consolidation amendments (2026-12-07)
+Recorded by the orchestrator (Delivery lead) at the end of the consolidation pass (`FND-11`, CTO B-2), which is **done**. **This entry makes no new owner decision.** It records how the team applied OD-01 to OD-05 and closed every item of the CTO review ([`08-cto-review.md`](08-cto-review.md)), and where each change now lives, so nobody has to diff the documents. Unlike the entries below it, it outranks nothing: if a row here and the document it points to disagree, the document's owner fixes one of them. The two interpretations at the end stand until the owner says otherwise.
+
+### Review items and how they were resolved
+
+| Item | Resolution | Where |
+|---|---|---|
+| **B-1** Staging designed nowhere | A staging channel in the same CT: `:8080` on the LAN and tailnet names, its own `web/staging` link, **QA account only**; promote points production at a `buildId` staging has shown, nothing is rebuilt; test-mode builds never reach production. v0.1: static only, with the QA beacon `/qa/r`. v0.2: a separate `salon-companion@staging` instance with the QA sink. Every Definition of Done includes "deployed to the staging origin". | 06 §3.9, §5.2; ADR-0009, ADR-0010 (AM-10, AM-11); `infra/ct/salon/`; 07 DL-6, §8.2, §9.3 |
+| **B-2** No precedence rule; contradictions | Precedence rule written; every ADR amended in place and accepted; C-1 to C-17 closed; `FND-11` done; this entry. | `adr/README.md` (top, AM-01 to AM-19); `docs/README.md`; `AGENTS.md`; 07 §3.1 |
+| C-1 Companion memory | **One budget table:** idle ≤ 100 MB; build peak ≤ 300 MB; at most 1 resident index of ≤ 100 MB per instance; production `MemoryMax=640M` with heap 512 MB; staging `MemoryMax=384M` with heap 256 MB; CT 110 1536 MB and 2 cores. Every other document points to it. | ADR-0011 §6 (AM-12); ADR-0016 (AM-17); 04 §5.3; 06 §1.3, §3.5; 07 `CMP-03b`, `QA-15` |
+| C-2 Compression | gzip only, never `.br` | PRD US-62 AC1; ADR-0010 (AM-11); ADR-0015 (AM-16); 03 §10.1; 06 §3.3, §3.4, §5.2; `AGENTS.md` rule 10 |
+| C-3 CSP `worker-src` | `worker-src 'self'` (the hls.js worker is self-hosted); `media-src` keeps `blob:` for MSE | 03 §7.3; 06 §3.4; `AGENTS.md` rule 11 |
+| C-4 Caddy binding | Caddy listens on every address; exposure is limited by the Proxmox firewall, nftables, the tailnet grant and the `Host` allowlist | ADR-0010 (AM-11); 03 §2.5; 06 §4.2, §4.7 |
+| C-5 `buildId` format | `YYYYMMDD-HHMM-<sha>` in UTC | 04 §7.5; 06 §5.2; ADR-0009 (AM-10); `salon-activate` |
+| C-6 Node on the server | NodeSource apt, one major, installed only in v0.2 (runbook step E1) | 04 §5.2; ADR-0016 (AM-17); 06 §3.5, §8.5 |
+| C-7 History entries | PRD refinement A2 accepted (an app stack plus one trap entry); US-12 AC4 rewritten to keep its intent | PRD US-12; ADR-0006 (AM-07); 03 §3.6 |
+| C-8 Focus inside a zone | Index-based in rows, lists and grids; geometry only inside small free-form zones, from rectangles measured once per layout | 05 §5.3; ADR-0006 (AM-07); 03 §3.4.6 |
+| C-9 Number of databases | Three: `salon-library`, `salon-cache`, `salon-diag` | 03 §0.1, §5.3; ADR-0007 (AM-08) |
+| C-10 Address format | Production has no port; `:8080` is staging only | PRD US-18 AC1; 06 §1.4, §4.2 |
+| C-11 Origins | Four origins: production and staging, each on the LAN address and the tailnet name | 06 §1.4, §4.2; ADR-0009 (AM-10) |
+| C-12 QA sink | Only in the separate staging companion instance (v0.2); in v0.1 the static `/qa/r` beacon on staging; production has neither | ADR-0010 (AM-11); 06 §3.9; 07 `QA-09`, `GZ-02` |
+| C-13 LG formats | Marked UNVERIFIED until G0-1 | ADR-0005 (AM-06) |
+| C-14 Relay hardware path | VAAPI, not Quick Sync | 03 §2.2; ADR-0010 (AM-11); 00 §4 |
+| C-15 Back table | "Back jumps to the top of a grid" moved into US-12 AC5 (a Must); US-14 AC3 points to it | PRD US-12, US-14, `NAV-02`, `NAV-06`; 05 §5.2; 07 `US-12` |
+| C-16 Hypervisor access | OD-02 D-6: the existing root SSH, only through `infra/bin/infra-push.sh` in owner-approved windows, transcripts reviewed and committed (since OD-12: reviewed and kept on the laptop, git-ignored); no new keys | 06 §8.1; `infra/`; 07 DL-10, O-4 |
+| C-17 Results file name | `docs/09-gate0-results.md` | 07 `GZ-06`; `docs/README.md` |
+| **M-1** Gate 0 tested last | Split: **G0a** in Step A with a hand-written probe (no toolchain) plus provider probes, then a go/no-go; **G0b** in v0.1 M1 with the real build on both TVs | PRD D11, §9.1; 03 §1.4; `tools/gate0-probe/`; 06 §3.9; 07 §3, §4.2 |
+| **M-2** Memory budget | The C-1 table; builds in `worker_threads`; a CI benchmark (gate G20) on the generated 71k + 8.5k catalogue gates the index builder from its design PR on | ADR-0011 §6 (AM-12); 04 §6.8; 07 `QA-15` |
+| **M-3** First release too large | The lean slices of OD-03: Step A, v0.1 (TVs in production first, then the iPhone), v0.2 (companion), Later | PRD §3; 07 §2, §4–§6 |
+| **M-4** Over-engineering | TypeScript 6 only; four safety lint rules; lean per-PR gates with the rest nightly; E2E per PR only for P1 journeys and TV-only behaviour; timing budgets judged at milestone exits; no lefthook or commitlint (a plain pre-push hook); git-cliff at release only; handoff by 2-second polling; no circuit breakers; no sync code (`changesSince`/`applyRemote`); the in-process data path only as a test transport | ADR-0004 (AM-05), ADR-0007 (AM-08), ADR-0008/0017 (AM-09), ADR-0012 (AM-13), ADR-0015 (AM-16); 04 §6, §7; 07 DL-13, §8.2, §9.2 |
+| **M-5** Young versions | Newest release at least 14 days old, pinned in `toolchain-lock.md`, re-resolved by `FND-02` and signed off by the TL; Preact 10 unless G0b proves 11 is needed | `toolchain-lock.md`; ADR-0014 (AM-15); ADR-0015 (AM-16); 04 §1.2 |
+| **M-6** CHiQ route undecided | The `DIST-07` WebView launcher is the default (D-2), with five CHiQ go criteria; built unsigned in GitHub Actions, signed on the laptop with a user-space JDK; keystore with two offline copies | PRD `DIST-07`, §9.1; ADR-0009 (AM-10); 04 §4.2; 06 §5.3; 07 §3.3, `INF-4a`, `INF-4b`, `US-18d`, `US-18e` |
+| **M-7** LG without criteria | Five LG go criteria; if any of 1–4 fails, the packaged LG shell comes forward (D-9, about 3 + 2 agent-days, UNVERIFIED) | PRD §9.1; ADR-0009 (AM-10); 07 §3.3, `WOS-04` |
+| **M-8** No HTTPS exit path | ADR-0018 records the deferred HTTPS mode, its cost and its trigger (G0-17) | ADR-0018 (AM-18); ADR-0013 (AM-14); PRD G0-17; 06 §4.6 |
+| **M-9** Agents and 1 MB of documents | `AGENTS.md` at the repository root; one brief per item (≤ 2 pages) in the Definition of Ready; L items with design judgment start with a design PR | `AGENTS.md`; `docs/briefs/README.md`; 07 DL-14, §8.1 |
+| m-1 to m-9 | Resolved as C-2, C-3, C-10, C-9, C-8, C-15, C-13, C-14 and C-17 above | As those rows |
+| m-10 Index per account | `indexId` keyed on the host plus a catalogue fingerprint if G0-9 passes, otherwise host plus user name | ADR-0011 (AM-12); 03 §0.2 A4; 07 `GZ-03`, `CMP-03a` |
+| m-11 Largest category unknown | `GZ-03` records the largest category per kind; a per-profile byte guard (`limits.maxCategoryBytes`, `CATEGORY_TOO_LARGE`, "This category is too big to open on this TV"); a paged companion endpoint in v0.2 | PRD US-26 AC5; ADR-0004 §7 (AM-05); ADR-0011 (AM-12); 05 §4.14.2; 07 `CORE-04d`, `CMP-05` |
+| m-12 Missing Gate 0 checks | G0-14 (API calls during playback), G0-15 (storage after power-off), G0-16 (sound without a key press), G0-17 (HTTPS warnings) added, with GA-11 to GA-13 | PRD §9.1; 03 §1.4; `tools/gate0-probe/` |
+| m-13 Root SSH by an agent | As C-16 | 06 §8.1; 07 DL-10 |
+| m-14 Too many E2E specs | As M-4 | 07 §9.2 |
+| m-15 Working name | Superseded by OD-04: **Salon** | 00 header; every document |
+| m-16 Nobody told of health failures | Accepted for v0.1: failures are logged; Diagnostics shows companion status from v0.2; notifications are Later | 06 §6.3; 07 §6 |
+| OD-01 Content languages | One classifier with rules as data, one visibility function, the first-run language step and Settings → Content languages, language chips, track preferences (audio FR → AR → EN; subtitles AR → FR → EN), Arabic-aware search normalisation, G0-12 and G0-18 | ADR-0019 (AM-19); PRD US-63, US-29, US-44, §9.1; 03; 05 §4.17, §4.18; 07 `CORE-18a`, `CORE-18b`, `US-63a`, `US-63b`, `PLY-01f`, `US-44a` |
+| OD-02 UI language | French menus in v0.1 (`I18N-02`), +30 % label budget | PRD; 05 §7.6; 07 `UI-09` |
+| OD-04 Name | Salon everywhere; identifiers `salon`, `@salon/`, `salon/` lint prefix, `SALON_`, `SalonHost`, `SalonLauncher/1`. The local folder keeps its old path. | All documents; ADRs (AM-02); `infra/` |
+| v1 plan I-1 to I-8 | I-1 = C-5, I-2 = C-6, I-3 = C-2, I-4 = C-1, I-5 = B-1, I-6 the repository has its baseline commit and private remote, I-7 = C-4, I-8 = M-6 | 07 §14 |
+
+### Amendments per document or artefact
+
+| Document or artefact | What changed (2026-12-07) |
+|---|---|
+| ADRs 0001–0017 | Accepted and amended in place: AM-01 to AM-17 in `adr/README.md`, each also in the ADR's own Amendments section |
+| ADR-0018 (new) | HTTPS mode, accepted as deferred (AM-18) |
+| ADR-0019 (new) | Content languages (AM-19). The next free ADR number is 0020. |
+| 02 PRD | v2: Step A / v0.1 / v0.2 / Later; OD-01 stories (US-63 new, US-29, US-44 changed); French in v0.1; G0a/G0b split with the LG and CHiQ go criteria; G0-14 to G0-18; C-7, C-10, C-15, m-11 fixes; name Salon |
+| 03 Architecture | v2: accepted; A1–A5 accepted (D-11); C-3, C-4, C-8, C-9, C-14 fixes; GA-11 to GA-13; content-language module; v0.1 without a companion (`/api/*` → 404) |
+| 04 Tech stack | v2: C-2, C-3, C-5, C-6, C-9, M-2, M-4, M-5, M-8; launcher build and signing (§4.2) |
+| `toolchain-lock.md` (new) | Pinned versions under the 14-day rule; sign-off pending `FND-02` |
+| 05 UX | v2 draft: C-8, C-15; the language step S20 and Settings → Content languages (§4.17); chips and track notices (§4.18); audio and subtitle settings; French copy (§7.6); the launcher's L1 screen |
+| 06 Infrastructure | v2: B-1 staging channel (§3.9), C-1 to C-6, C-10 to C-12, C-16, M-2, m-1, m-2, m-13; the probe route and beacon; runbook steps 1–12 for Step A, E1–E2 for v0.2; CT 112 not needed |
+| 07 Delivery plan | v2, rewritten: Step A with the go/no-go; v0.1 M0–M6 TVs first with G0b; v0.2 handoff first; lean gates; briefs and design PRs; staging in every Definition of Done; git and PR workflow; forecast in agent-days (UNVERIFIED); first 10 Ready items |
+| 00 Context, `docs/README.md` | Name Salon; laptop facts corrected from OD-05 (no JDK; Node 26.14 and `gh` present); VAAPI; the release vocabulary; the index and the precedence rule |
+| `infra/` (new, `INF-1`) | The server as code: runbook steps, `infra-push.sh`, CT files, firewall and tailnet drafts, `salon-activate`, `salon-healthcheck`; validated on the laptop only |
+| `tools/gate0-probe/` (new, `GZ-01`) | The G0a probe and its decoder; tested on the laptop and in headless Chrome only |
+| `AGENTS.md`, `docs/briefs/README.md` (new, `FND-10a`) | The agents' entry point and the brief template (M-9) |
+
+**The staging QA beacon contract is confirmed by QA** as 06 §3.9 states it: `GET /qa/r?dev=&run=&seq=&of=&d=` on the staging site only, the same fields and limits as the probe beacon (`d` ≤ 1,500 base64url characters), `204`, logged to `/var/log/caddy/qa-report.log`; `run` is `<buildId>-<session>-s<sendNo>`. It is replaced by the staging QA sink in v0.2 (07 §9.3, `QA-09`, `GZ-02`).
+
+**Remaining open items:** 07 §14, owners named there. After the tech-lead review fixes of 2026-12-07, items 4, 5, 8, 9 and 10 are still open; items 1–3, 6, 7, 11 and 12 are closed.
+
+### For the owner to confirm (the team proceeds as written unless the owner objects)
+1. **The QA account on the production `/probe/` page during Step A.** D-8 limits the QA account to the staging origins; the G0a probe is served on the production origins before any household data exists, and clears its own storage. The team reads this as allowed, once, for Step A only (06 §3.9, 07 §9.8).
+2. **`NAV-01`, `NAV-02`, `NAV-03`, `NAV-05` and `NAV-13` are in v0.1** (focus, Back, the Magic Remote pointer, media keys, UI-mode detection) although OD-03's list doesn't name them: without them the TVs can't be used (PRD §3).
+
+---
+
+## OD-05 · Facts from the pve1 preflight (2026-12-07, read-only, runbook step 1)
+- Proxmox VE **9.3.1**, kernel 7.0.14-30-pve, **8 threads, about 31 GB RAM**, ZFS `rpool` with about 456 GB free.
+- Storage: `local` (dir) and `local-zfs` (zfspool), both active. **No other backup target**: nightly backups go to the same disk. That protects against mistakes, not against disk failure. An external target (USB or NAS) is a later item.
+- **No guests yet**; CT IDs 110–112 are free. **No templates** downloaded.
+- One bridge `vmbr0` = `<pve1-address>/24`, gateway `<router-address>`.
+- **Firewall disabled** and **no `cluster.fw`**, so there is no existing firewall setup to adapt. No backup jobs. **No Tailscale on the host** (correct: Tailscale goes inside CT 110 only).
+- The next three addresses after the host's: no ping reply and no neighbour entry (free). DHCP clients (the phone and the laptop) sit in the router's default pool. **The owner confirms the pool range on the router when convenient. This doesn't block the bootstrap.**
+- The laptop has `gh` (logged in, scopes `repo` and `workflow`) and Node 26.14. It has **no JDK** (`keytool` and `apksigner` are missing), which only matters for signing the CHiQ launcher.
+
+## OD-04 · Product name: **Salon** (2026-12-07)
+- "FamilyTV" is rejected. It is the name of a third-party app the owner inspected. "StreamDeck TV" is rejected too: it clashes with a hardware brand.
+- **Salon** means the living room in French, and the same word (صالون) is used in Arabic. It is neutral, short and the same in FR, AR and EN.
+- **Technical identifiers** are lowercase `salon`:
+  - containers: `salon` (CT 110), `salon-media` (CT 111), `salon-build` (CT 112)
+  - tailnet tag `tag:salon`, tailnet name `salon.<tailnet>.ts.net`
+  - units `salon-companion@.service`, deploy script `salon-activate`
+  - paths `/srv/salon/…` and `/etc/salon/…`
+  - env prefix `SALON_`
+  - IndexedDB databases `salon-library`, `salon-cache` and `salon-diag`
+- The local folder stays `familytv/` (tooling depends on its path). The GitHub repository is private: `salon`.
+
+## OD-03 · Lean release plan (2026-12-07, replaces the R1 / 0.9 / 1.0 slicing)
+The owner approved the orchestrator's lean plan. It keeps the same architecture and seams (ADRs), only less at once.
+
+| Step | Content | Server |
+|---|---|---|
+| **A. Setup + device test** | CT 110 bootstrap with **prod and staging channels**. **G0a**: a hand-written probe page at `/probe/` (no toolchain) opened on the LG, CHiQ, iPhone and laptop. Provider probes (`GZ-03`) from the laptop with the QA account. A go/no-go on the LG browser route (criteria in CTO M-7) and the CHiQ route. | Caddy only |
+| **B. v0.1 "Watch"** | Onboarding and accounts: `ONB-01`, `-02`, `-03`, `-06`; `ACC-01` to `-04`; `ACC-15`; `NOTIF-01`; `DIAG-01`, `-03`. The language step from OD-01. Home (`HOME-01` lite). Live TV: `LIVE-01`, `-02`, `-04`, `-05`, `-06`, `-07`, `-08`, `-09` lite, `-13`; `EPG-01` if G0 passes. Movies: `MOV-01`, `-02`, `-03` lite, `-04`, `-05` with language chips, `-06`, `-10`. Series: `SER-01` to `-05`, `-10`. Library: `LIB-01`, `-02`, `-03`, `-05`. Player: `PLY-01`, `-03`, `-04`, `-05`, `-06`, `-13`, `-14`, `-27`. `PAR-02` lite; `SET-04`, `-05`; `DIAG-10`. Enablers `PERF-*`, `SEC-*`, `A11Y-01`/`-03` lite/`-05`, `I18N-01`, `-04`, `-05`. **UI in English and French** (`I18N-02` moved in). `DIST-03`, `DIST-06`, **`DIST-07` CHiQ launcher**, `SRV-01`, `SRV-20`. **Order inside v0.1: both TVs first** (production as soon as they pass), then the iPhone. | Caddy only (static), staging + prod |
+| **C. v0.2** | The companion service (Node). Search across the whole catalogue: `SRCH-01`, `-02`, `-03` lite, `SRCH-10` Arabic-aware, `SRV-07` lite. **Log in on the TV from the phone**: `ONB-05`/`SRV-19`, first item of v0.2, because daily trial replacement on a TV is the biggest remaining pain. `LIB-08` export/import; `NAV-06`; `DIAG-05`. | + companion (prod and staging instances) |
+| **Later** | As in the PRD's R2/R3: sync, mkv relay, native APK player, EPG grid and catch-up, profiles/kids/guest/PIN, Arabic UI (RTL), M3U, packaged LG app, and so on. | |
+
+- **Toolchain and process at household size** (CTO M-4 and M-5, all accepted):
+  - TypeScript 6 only.
+  - Conservative versions, at least 14 days old, and Preact 10 unless G0b proves 11 is needed.
+  - Lean per-PR gates; E2E for P1 journeys and TV-only behaviour only.
+  - No commitlint or lefthook; handoff by 2-second polling.
+  - No circuit breakers or sync code before they're needed.
+- **Agents work from `AGENTS.md` plus a brief per work item** (CTO M-9).
+
+## OD-02 · Answers to the CTO review §6 (2026-12-07): "go with the recommendations"
+| # | Answer |
+|---|---|
+| D-1 | **Lean plan (OD-03)**, which includes "TVs first". |
+| D-2 | **Yes.** The CHiQ WebView launcher (`DIST-07`) is the default route. The keystore is created on the laptop when the launcher is first built (a JDK is needed, see OD-05), with two offline copies kept by the owner. |
+| D-3 | **Yes.** Private GitHub repository `salon` with Actions. CI builds the unsigned launcher APK. **CT 112 isn't needed for R1.** |
+| D-4 | **Yes.** Staging on `:8080` (LAN and tailnet) in the same CT. CT 110 gets 1.5 GB and 2 cores. The second companion instance arrives with the companion in v0.2. |
+| D-5 | **A1** yes (facts in OD-05, pool range to be glanced at by the owner). **A2** yes. **A3** yes: the owner edits the tailnet policy and approves the node at bootstrap step 12. **A4** yes, backups to `local`. |
+| D-6 | The existing root SSH from the laptop, in owner-approved windows only, through **logged scripts** with transcripts committed (OD-12 item 4: since 2026-12-18 they stay on the laptop, git-ignored; the earlier ones are in the private `salon-archive`). No new keys on pve1. The owner's "go" on 2026-12-07 opens the window for runbook steps 1–12. |
+| D-7 | Device facts are **detected by the G0a probe page** (user agents, versions, capabilities) instead of being looked up by hand. |
+| D-8 | A **dedicated QA account**, separate from the family's, kept in a private file on the laptop (`~/.config/salon/qa-account.env`, mode 600, never in the repo or chat). Used on staging origins only. |
+| D-9 | **Yes, conditionally**: if the LG browser fails the go criteria, the packaged LG app comes forward, with the 1000-hour Developer Mode renewal risk accepted. |
+| D-10 | **Yes.** Credentials pass through server memory only, never stored. |
+| D-11 | **Yes.** PRD refinements A1–A5 accepted, and LG before iPhone. |
+| D-12 | **Name: Salon** (OD-04), not FamilyTV. |
+| D-13 | No answer was given, so the default applies: **no PIN in v0.1**. Adult categories are hidden by default (`PAR-02` lite). The PIN comes later. |
+| D-14 | **Yes.** Plain HTTP is the baseline. An HTTPS mode stays a costed, deferred option (ADR stub). |
+| D-15 | **Yes.** Tailscale always on for the iPhone. |
+| D-16 | **Yes.** Standing approval for app deploys by the unprivileged deploy user. Root or hypervisor changes still ask the owner. |
+| UI language | **English and French in v0.1** (French costs about a day). Arabic UI with right-to-left layout comes later. |
+
+---
+
+## OD-01 · Content languages (2026-12-07)
+
+**Owner's answer:** the household watches content in **French, Arabic and English**, plus **content in other languages when it has subtitles** (for example Turkish or Korean series with subtitles).
+
+### What the provider's catalogue looks like (from the earlier traffic capture; no names or hosts kept here)
+- About 350 categories: 181 live, 103 film and 67 series.
+- **Category names don't follow one prefix scheme.** Some use `FR | …` or `EN | …`. Others are bilingual English and Arabic ("French Movies | أفلام فرنسية"), or country names for live TV ("France", "Tunisia تونس"). Subtitled and dubbed content is marked in several ways: `[مترجم]`, "Subtitled", "English Sub", "Multi-Sub", `[مدبلج]`, "MODBLJ", `[AR-DUB]`.
+- **A keyword rule for FR, AR, EN and subtitled content keeps about 210 of the 351 categories** and hides about 140 (German, Italian, Nordic, Spanish, Balkan, Latin American, African and so on). Some guesses are wrong: kids and anime categories, and Korean or Indian series that may be subtitled without saying so.
+- **The provider sends no audio or subtitle track information.** In the captured film details, `get_vod_info` has no `audio`, `video` or `subtitles` fields. Whether the subtitles of `[مترجم]` content are burned into the picture or are separate tracks is **UNVERIFIED**.
+
+### Consequences (to apply in the consolidation pass)
+| Item | Change |
+|---|---|
+| `HOME-02` content-language filter + `PERS-01` hide categories | **v0.1, Must.** Replaced by a single "What does your family watch?" step after the first login. Four switches (Français, العربية, English, Subtitled) pre-tick the categories that match the keyword rules. A review list per section (Live, Movies, Series) lets the owner tick or untick any category. Editable later in Settings. Kept when an account is replaced on the same host. Prefix-only hiding is not enough for this provider. |
+| `PLY-05` built-in subtitles | **Must; not on the cut list any more.** It is needed only if subtitles turn out to be separate tracks. |
+| `PLY-06` preferred languages | **Moved to v0.1.** The default audio order is FR → AR → EN. When the audio is in another language, subtitles are turned on in the order AR → FR → EN. Both orders can be changed in Settings. |
+| `PLY-07` external subtitles (downloaded) | Stays **later**. Needed only if subtitled content arrives without subtitles. |
+| `I18N-05` titles that mix writing directions | **Must.** Most category names and many titles mix Arabic and Latin script. |
+| `I18N-06` bundled Arabic font | **Decided by the device test.** It checks that Arabic text displays correctly on the LG and CHiQ browsers. |
+| `SRCH-10` Arabic-aware matching | **Ships with search (v0.2)**, not later. Matching ignores hamza and alef variants (أ إ آ → ا), ة/ه, ى/ي, diacritics and tatweel. A search matches both the Arabic and the Latin part of a name. |
+| `MOV-05` clean titles | Keep the language information as a small **chip** on cards and detail pages (FR, AR, EN, Sub, Dub AR). It comes from the category name and isn't removed with the other tags. |
+| Device test (step A / Gate 0) | Add three test items: one `[مترجم]` film, one "English Sub" series episode, and one `.mkv` film. On each device, check whether the subtitles are burned into the picture, a selectable track, or missing. |
+
+### Still open
+- **Interface language** (menus and buttons), which is a different question from content language. Today's plan is English in v0.1, French in v0.2, and Arabic with right-to-left layout later. (answered: OD-02, UI language row: English and French in v0.1, Arabic UI later)

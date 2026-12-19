@@ -1,0 +1,39 @@
+// Film detail (US-27; 05 §4.8, screen S12): one FeatureModule with the route `/movie/:id` (03 §3.6),
+// and US-26's ItemOpener, through which the Movies grid opens it with the film it already knows.
+// The page itself is a lazy chunk (04 B7): this entry stays in the first download, so it holds the
+// route and the hand-over. Home's favourite films (US-16) and a reload of the player (03 §3.6) open
+// the same route by its path alone.
+import type { ItemOpener } from '../browse/types.ts';
+import { createLinkWarning } from '../stream-link/link-warning.ts';
+import type { FeatureModule } from '../../shell/types.ts';
+import type { Handoff, MovieDetailDeps } from './types.ts';
+
+export type { DetailAccount, MovieDetailDeps } from './types.ts';
+
+/** The film detail feature: its route, and the opener the Movies grid calls (`open`). */
+export interface MovieDetailFeature extends FeatureModule, ItemOpener {}
+
+/** A film's detail page (03 §3.6: `#/movie/:id`). */
+const moviePath = (id: string): string => `/movie/${encodeURIComponent(id)}`;
+
+export function movieDetailFeature(given: MovieDetailDeps): MovieDetailFeature {
+  const handoff: Handoff = { item: null };
+  // The app's stream-link warning (US-45a), or one for the page.
+  const deps: MovieDetailDeps = { ...given, links: given.links ?? createLinkWarning() };
+  return {
+    id: 'movie-detail',
+    routes: [
+      {
+        pattern: '/movie/:id',
+        load: () =>
+          import('./movie-detail-screen.tsx').then((m) => m.movieDetailScreen(deps, handoff)),
+      },
+    ],
+    // `nav`, not `navigation`: that name is the browser's Navigation API to the compat lint.
+    open(nav, item) {
+      if (item.kind !== 'movie') return false;
+      handoff.item = item;
+      return nav.navigate(moviePath(item.id));
+    },
+  };
+}

@@ -1,0 +1,6 @@
+# /etc/pve/nodes/<node>/host.fw: Salon (docs/06-infrastructure.md §4.8)
+# The host firewall stays explicitly OFF, so turning on the datacenter firewall changes
+# nothing for pve1 itself (no default DROP, SSH and :8006 untouched).
+# Written FIRST by runbook step 10.
+[OPTIONS]
+enable: 0

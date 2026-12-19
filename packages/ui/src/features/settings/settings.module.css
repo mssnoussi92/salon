@@ -1,0 +1,210 @@
+/* Settings (S17) and About (S19) (UI-08; 05 §3.1–§3.3, §4.12) on the design tokens (UI-02a). The
+   kit's rows, switches, buttons and menus keep their own look (05 §8.3): this file places them.
+   Logical longhands only, no flexbox gap (04 §1.6): spacing is margins between siblings. TV sizes
+   are TV px ÷ 16 (UX-2). */
+
+/* ---- The page: inside the safe area (TV: 96 / 54 TV px, 05 §3.2); under the header (UI-07),
+   at least the screen's box (`--screen-block-size`), without it the viewport ---- */
+.page {
+  min-block-size: var(--screen-block-size, 100vh);
+  padding-block-start: calc(var(--page-margin-block) + var(--space-6));
+  padding-block-end: calc(var(--page-margin-block) + var(--space-8));
+  padding-inline-start: var(--page-margin-inline);
+  padding-inline-end: var(--page-margin-inline);
+}
+
+/* Desktop in a window too narrow for two panes shows the grouped list (settings-screen.tsx,
+   PANES_QUERY) with the phone's margins, so its rows keep their width (05 §3.1: 16 px); from
+   720 px, the desktop margins again. Written as a min-width: Lightning CSS would lower a
+   `width < 720px` to `not (min-width: …)`, which Chromium 79 reads as never matching. */
+:root[data-ui='desktop'] .page {
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-4);
+}
+
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered to min-width at build time (04 §1.6) */
+@media (width >= 720px) {
+  :root[data-ui='desktop'] .page {
+    padding-inline-start: var(--page-margin-inline);
+    padding-inline-end: var(--page-margin-inline);
+  }
+}
+
+/* The first line: ‹ Back (pointer and touch), then the title (05 §4.12 wireframes). */
+.top {
+  display: flex;
+  align-items: center;
+  margin-block-end: var(--space-6);
+}
+
+.backSlot {
+  flex: none;
+  margin-inline-end: var(--space-3);
+}
+
+.title {
+  margin-block-start: 0;
+  margin-block-end: 0;
+  font-size: var(--type-title-1-size);
+  font-weight: var(--type-title-1-weight);
+  line-height: var(--type-title-1-line);
+}
+
+/* ---- TV and desktop: two panes (05 §4.12 "TV: two panes"; §3.2 TV columns) ---- */
+.panes {
+  display: flex;
+  align-items: flex-start;
+}
+
+/* The section list: a rail of category rows, 320 TV px on TV (05 §3.2), 240 px on desktop. */
+.sections {
+  flex: none;
+  inline-size: 15rem;
+}
+
+:root[data-ui='tv'] .sections {
+  inline-size: 20rem;
+}
+
+.sectionSlot + .sectionSlot {
+  margin-block-start: var(--space-1);
+}
+
+/* The pane: its rows stay readable on a wide screen, the value close to its label. */
+.pane {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  max-inline-size: 46rem;
+  margin-inline-start: var(--space-7);
+}
+
+:root[data-ui='tv'] .pane {
+  max-inline-size: 75rem;
+}
+
+/* The pane's title sits on the first section's line, so both panes start together. */
+.paneTitle {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--control-height);
+  margin-block-start: 0;
+  margin-block-end: var(--space-3);
+  font-size: var(--type-title-2-size);
+  font-weight: var(--type-title-2-weight);
+  line-height: var(--type-title-2-line);
+}
+
+.rowSlot + .rowSlot {
+  margin-block-start: var(--space-5);
+}
+
+/* A switch row (Show adult categories, US-49) on the same surface as the rows that open something,
+   as 05 §4.12's wireframes box every row; the kit's switch is transparent on its own. The TV focus
+   fill and the hover and press fills still win: their selectors are more specific. */
+.switchRow > [role='switch'] {
+  background-color: var(--color-bg-surface-1);
+}
+
+/* A row's hint: under it, lined up with the row's words (the rows' inline padding is space-4). */
+.hint {
+  margin-block-start: var(--space-2);
+  margin-block-end: 0;
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-4);
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+/* ---- Touch: a grouped list (05 §4.12 phone wireframe) ---- */
+.groups {
+  max-inline-size: 40rem;
+}
+
+.group + .group {
+  margin-block-start: var(--space-7);
+}
+
+.groupTitle {
+  margin-block-start: 0;
+  margin-block-end: var(--space-2);
+  padding-inline-start: var(--space-4);
+  color: var(--color-text-secondary);
+  font-size: var(--type-label-size);
+  font-weight: var(--type-label-weight);
+  line-height: var(--type-label-line);
+}
+
+/* ---- About (S19; US-54 AC1) ---- */
+.about {
+  max-inline-size: var(--measure-plot);
+}
+
+.aboutPage {
+  padding-inline-start: var(--space-4);
+}
+
+.wordmark {
+  margin-block-start: 0;
+  margin-block-end: var(--space-4);
+  font-size: var(--type-display-size);
+  font-weight: var(--type-display-weight);
+  line-height: var(--type-display-line);
+}
+
+.facts {
+  margin-block-start: 0;
+  margin-block-end: 0;
+}
+
+.fact {
+  display: flex;
+  align-items: baseline;
+}
+
+.fact + .fact {
+  margin-block-start: var(--space-2);
+}
+
+.factLabel {
+  flex: none;
+  inline-size: 8rem;
+  margin-inline-end: var(--space-4);
+  color: var(--color-text-secondary);
+}
+
+:root[data-ui='tv'] .factLabel {
+  inline-size: 12rem;
+}
+
+.factValue {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  margin-inline-start: 0;
+  overflow-wrap: break-word;
+}
+
+/* A loading value: one text bar, the width of a date. */
+.factSkeleton {
+  display: block;
+  max-inline-size: 14rem;
+}
+
+.badgeLine {
+  margin-block-start: var(--space-4);
+  margin-block-end: 0;
+}
+
+.unavailable {
+  margin-block-end: var(--space-2);
+}
+
+.retry {
+  margin-block-start: var(--space-3);
+}
+
+.paragraph {
+  margin-block-start: var(--space-5);
+  margin-block-end: 0;
+  color: var(--color-text-secondary);
+}

@@ -1,0 +1,687 @@
+// The composition root (03 §3.4.10; UI-01, WSK-01, WSK-02): what main.ts starts, kept apart so a
+// test can start it with its own page, worker, storage and factories. In this order:
+//   1. the Clock (CORE-04d) and the main Logger (CORE-03), which ingests the worker's entries; the
+//      DiagnosticsService (CORE-14: the perf log, the key log, the M8 counters, the log kept in
+//      salon-diag, which opens on its first write, after start-up);
+//   2. the device, its capability profile and the UI mode (US-15: the device, the session's
+//      `?ui=`, salon.boot's copy of the Settings choice), bound to the root attributes `data-ui`
+//      and `data-effects` before the first paint; the interface language (UI-03: the device, or
+//      salon.boot's copy of the Settings choice, UI-09);
+//   3. the data worker's DataClient (CORE-07c), whose failure opens "Salon can't start";
+//   4. `salon-library`, the eviction canary's check, the web SecretStore and the LibraryRepository
+//      (CORE-08; accounts.ts); if the library doesn't open, the login keeps the account for the
+//      page only (03 §6.4); the UI mode's and the interface language's Settings records, which
+//      replace salon.boot's copies (UI-09: the stored language loads before the shell mounts); the
+//      track preferences (US-44a: `playback.trackPrefs`, read in the background);
+//   5. the input source (US-11b: the device's key map, key phases, data-input and data-key-repeat,
+//      the key log, kept by Diagnostics; US-12: the history trap, so the browser's Back and the
+//      Android back gesture stay in Salon) and the page lifecycle (PLY-01e: `hidden` also writes
+//      what Diagnostics holds); the one `<video>`;
+//   6. the PlaybackController (PLY-01a) with the html5 (PLY-01c) and hls.js (PLY-01d, a lazy
+//      chunk) engines, the web ExternalPlayerPort (US-45a: Copy stream link on the desktop), the
+//      RouteSelector (US-43: the capability table refined by the engines'
+//      prerequisites, `canPlayType` and the format failures learned in salon-library; also the
+//      screens' playability answer) and the track preferences (PLY-01f, remembered
+//      per item in `salon-library`; the orders from Settings, US-44a), the failure classifier,
+//      resume saving and the live banner's now/next (PLY-01b, US-23b: the session's account
+//      check, the library and the catalogue, bound once step 7 made them) and the perf log's
+//      plays and failures (CORE-14), BEFORE the focus engine: it subscribes to the input first, so
+//      it sees every key, even one the focus engine consumes (core/app/playback/DESIGN.md §15);
+//   7. the account services (CORE-11a) over the library and the controller, which open the saved
+//      active account (its status checked in the background), and the CatalogueService (CORE-10)
+//      that follows `session.active`; then the active host's content languages (CORE-18b, with
+//      the adult keywords) and library (CORE-11b: favourites, progress, badges, Home's rows);
+//   8. the focus engine (US-11a), whose free zones are measured again after a UI-mode switch;
+//   9. the shell with the UI mode, the image pipeline (US-30: sizes for this screen, 6 at a time;
+//      CORE-14 times a category's list and its first images, and the cold start to Home),
+//      the welcome (US-01) and the account form (US-02, WSK-02's session), Home (US-16), Live TV
+//      (US-19), Movies (US-26: its sort remembered in salon-library) and the film detail it opens
+//      (US-27), Series (US-32, the same grid) and the series page it opens (US-33), the player
+//      (US-42) and Settings (UI-08) with its Audio and subtitles page (US-44a) and Diagnostics
+//      (US-52a: CORE-14's logs, the device, the screen and the rules' versions), fed by the input
+//      after the press feedback (UI-02b): the Back pipeline (US-12; 03 §3.6) runs the focused
+//      node's `onBack`, the top dialog, the screen below, then "Leave Salon?", whose Leave steps
+//      back past the trap; the UpdateService (CORE-13: `/version.json` on returning to Home,
+//      "Update available" there, Reload now on a screen whose chunk didn't load after a deploy);
+//      mounted on #app: at Home when a saved account opened, else at the welcome.
+// PLT's `createWebPlatform()` (it takes over the SecretStore line and `exit`) replaces parts of it.
+import {
+  adultCategoryRule,
+  createCatalogueService,
+  createCatalogueTiming,
+  createContentLanguageService,
+  createDiagnosticsService,
+  createFailureClassifier,
+  createLibraryService,
+  createLogger,
+  createPlaybackController,
+  createPlaybackDiagnostics,
+  createResumeSaver,
+  createRouteSelector,
+  createStreamLease,
+  createTrackPolicy,
+  createTrackService,
+  createUpdateService,
+  joinObservers,
+  openDiagDb,
+  watchBusyRetry,
+  type AccountCheck,
+  type AppLogger,
+  type BootStorage,
+  type CreatePlaybackController,
+  type DiagnosticsService,
+  type LibraryService,
+  type NowNextLookup,
+  type PlaybackControllerHandle,
+  type UpdateService,
+  type UpdateServiceDeps,
+} from '@salon/core/app';
+import {
+  CAPABILITY_TABLE,
+  KEY_MAP_TABLE,
+  actionForKey,
+  capabilityProfileFor,
+  keyMapFor,
+  subtitleFilesFor,
+  subtitleGapsFor,
+} from '@salon/core/capabilities';
+import { derived, type StorageFactory } from '@salon/core/ports';
+import { connectDataWorker, type DataWorkerPort } from '@salon/core/worker';
+import {
+  createHlsjsEngineFactory,
+  createHtml5EngineFactory,
+  createIdbStorage,
+  createVideoHost,
+  createWebClock,
+  createWebExternalPlayer,
+  createWebLifecycle,
+} from '@salon/platform-web';
+import {
+  accountForm,
+  ACCOUNTS_PATH,
+  accountsFeature,
+  accountSwitcher,
+  bindDocumentLanguage,
+  bindUiModeRoot,
+  browserAddressBar,
+  channelProgrammes,
+  createFocusEngine,
+  createI18n,
+  createImagePipeline,
+  createInputSource,
+  createLinkWarning,
+  createPressFeedback,
+  createShell,
+  diagnosticsPage,
+  engineFocusKeeper,
+  HOME_PATH,
+  homeFeature,
+  INITIAL_INPUT_MODE,
+  languagesFeature,
+  languagesSettingsPage,
+  liveFeature,
+  movieDetailFeature,
+  moviesFeature,
+  onboardingFeature,
+  playerFeature,
+  pseudoCatalogue,
+  replaceAccountPath,
+  seriesDetailFeature,
+  seriesFeature,
+  settingsFeature,
+  trackSettingsPage,
+  watchImageScreen,
+  WELCOME_PATH,
+  type AccountSession,
+  type AddressBar,
+  type CreateFocusEngine,
+  type FocusEngine,
+  type Shell,
+  type UiModeControl,
+} from '@salon/ui';
+import {
+  openAccountStorage,
+  startAccounts,
+  type CreateAccountServices,
+  type StartedAccounts,
+} from './accounts.ts';
+import { homeReadyKeeper, watchImages } from './diagnostics.ts';
+import { webDevice } from './platform/device.ts';
+import {
+  createPageSession,
+  createRedactor,
+  createSavedSession,
+  type WebSession,
+} from './session.ts';
+import { bootLanguage, connectLanguageSetting } from './interface-language.ts';
+import { isStagingOrigin } from './staging.ts';
+import { showStartFailure } from './start-failure.tsx';
+import { connectUiModeSetting, startUiMode } from './ui-mode.ts';
+import { fetchVersionJson, runningBuild } from './updates.ts';
+
+export interface Browser {
+  readonly window: Pick<
+    Window,
+    | 'addEventListener'
+    | 'removeEventListener'
+    | 'devicePixelRatio'
+    | 'innerWidth'
+    | 'innerHeight'
+    | 'isSecureContext'
+    | 'localStorage'
+    | 'sessionStorage'
+    | 'matchMedia'
+    | 'requestAnimationFrame'
+  >;
+  readonly document: Document;
+  readonly location: Pick<Location, 'hash' | 'port' | 'search' | 'reload'>;
+  /** The router writes the address (`replaceState`); the input source keeps its trap (US-12). */
+  readonly history: Pick<History, 'state' | 'length' | 'pushState' | 'replaceState' | 'go'>;
+  readonly navigator: Pick<Navigator, 'language' | 'userAgent' | 'onLine'>;
+  readonly screen: Pick<Screen, 'width' | 'height'>;
+  /** `getRandomValues` only: it needs no secure context (ADR-0013). */
+  readonly crypto: Pick<Crypto, 'getRandomValues'>;
+}
+
+/** What the root builds from; a test replaces the factories to watch the order. */
+export interface AppParts {
+  /** main.ts: `new Worker(new URL('./data-worker.ts', import.meta.url))`, literal for Vite. */
+  readonly worker: () => DataWorkerPort;
+  /** The main thread's storage for `salon-library`. Default: IndexedDB (`createIdbStorage`). */
+  readonly storage?: StorageFactory;
+  readonly createPlaybackController?: CreatePlaybackController;
+  readonly createAccountServices?: CreateAccountServices;
+  readonly createFocusEngine?: CreateFocusEngine;
+  /** CORE-13; a test gives the real one its own build, `/version.json` and clock. */
+  readonly createUpdateService?: (deps: UpdateServiceDeps) => UpdateService;
+}
+
+export interface App {
+  readonly shell: Shell;
+  readonly engine: FocusEngine;
+  readonly playback: PlaybackControllerHandle;
+  readonly session: AccountSession;
+  /** The UI mode (US-15), as screens and Settings see it. */
+  readonly ui: UiModeControl;
+  readonly log: AppLogger;
+  /** The perf log, the key log, the M8 counters and the last errors: US-52a shows `snapshot()`. */
+  readonly diagnostics: DiagnosticsService;
+  /**
+   * Tests (and a reload's stand-in): unmounts the shell, stops the playback, removes every
+   * listener, and closes the library and the data client.
+   */
+  stop(): Promise<void>;
+}
+
+/** `?lang=pseudo` (US-61 AC1; 04 §3.1). Only a test-mode build looks at it: see `startApp`. */
+function asksForPseudoLocale(search: string): boolean {
+  return new URLSearchParams(search).get('lang') === 'pseudo';
+}
+
+/**
+ * The address bar, written but never read: every load starts at Home (a saved account opened) or
+ * at the login. The player takes what the screen before it chose, so a reload can't reopen it;
+ * the real screens' routes bring that back (03 §3.6).
+ */
+function writeOnly(bar: AddressBar): AddressBar {
+  return { read: () => '', write: (hash) => bar.write(hash) };
+}
+
+/**
+ * `localStorage`, looked up at each call: the lookup itself throws where storage is switched off,
+ * and the canary catches what its calls throw (CORE-08).
+ */
+function bootStorage(win: Pick<Window, 'localStorage'>): BootStorage {
+  return {
+    getItem: (key) => win.localStorage.getItem(key),
+    setItem: (key, value) => win.localStorage.setItem(key, value),
+    removeItem: (key) => win.localStorage.removeItem(key),
+  };
+}
+
+/**
+ * Builds the app and mounts it on `#app`; undefined when the page has no such element. Rejects
+ * when no catalogue loads (main.ts then loads another deployed build once, CORE-13).
+ */
+export async function startApp(browser: Browser, parts: AppParts): Promise<App | undefined> {
+  const doc = browser.document;
+  const element = doc.getElementById('app');
+  if (element === null) return undefined;
+
+  // 1. Time, the log and Diagnostics (salon-diag opens on its first write, a second after start).
+  const clock = createWebClock();
+  const log = createLogger({ thread: 'main', clock });
+  const storage = parts.storage ?? createIdbStorage({ clock });
+  const diagnostics = createDiagnosticsService({
+    clock,
+    logger: log,
+    open: () => openDiagDb(storage),
+  });
+  const frame = (fn: () => void): void => {
+    browser.window.requestAnimationFrame(fn);
+  };
+
+  // 2. The device and its profile, the UI mode (synchronous: the TV layout's root size is there
+  // before the first paint), then the language.
+  const device = webDevice({
+    document: doc,
+    navigator: browser.navigator,
+    screen: browser.screen,
+    devicePixelRatio: browser.window.devicePixelRatio,
+    isSecureContext: browser.window.isSecureContext,
+  });
+  const profile = capabilityProfileFor(device);
+  const boot = bootStorage(browser.window);
+  const ui = startUiMode(
+    {
+      search: browser.location.search,
+      matchMedia: (query) => browser.window.matchMedia(query),
+      session: () => browser.window.sessionStorage,
+      boot,
+    },
+    device,
+  );
+  const unbindUi = bindUiModeRoot(ui.state, doc.documentElement);
+  const i18n = await createI18n({
+    deviceLanguage: browser.navigator.language,
+    // Settings → Display → Interface language (UI-09), as salon.boot's copy has it.
+    choice: bootLanguage(boot),
+    // The mode test first and inline: a production build folds it to `false` and drops the
+    // pseudo-locale from the bundle.
+    ...(import.meta.env.MODE === 'test' && asksForPseudoLocale(browser.location.search)
+      ? { pseudo: pseudoCatalogue }
+      : {}),
+  });
+  bindDocumentLanguage(i18n, doc.documentElement);
+
+  // 3. The data worker. Its failure can come before the shell exists: shown once it does.
+  const mounted: { shell?: Shell } = {};
+  let workerFailed = false;
+  const reportFailure = (): void => {
+    workerFailed = true;
+    const { shell } = mounted;
+    if (shell !== undefined)
+      showStartFailure(shell.context.overlays, () => browser.location.reload());
+  };
+  const data = connectDataWorker(parts.worker(), {
+    limits: profile.limits,
+    log,
+    onFailed: reportFailure,
+  });
+
+  // 4. The library and the secrets, before the controller (CORE-11a §11.6).
+  const randomBytes = (): Uint8Array => browser.crypto.getRandomValues(new Uint8Array(16));
+  const redactor = createRedactor(log);
+  const stored = await openAccountStorage({
+    storage,
+    boot,
+    clock,
+    log,
+    randomBytes,
+  });
+  if (stored !== undefined) {
+    const settings = { db: stored.db, boot, clock, log };
+    await Promise.all([connectUiModeSetting(ui, settings), connectLanguageSetting(i18n, settings)]);
+  }
+  // The track preferences (US-44a), read while the rest starts: the first play is the user's, long
+  // after. US-44 AC9's notice reads this device's capability data.
+  const trackService = createTrackService({
+    clock,
+    log,
+    subtitleGaps: subtitleGapsFor(profile.id),
+    ...(stored === undefined ? {} : { db: stored.db }),
+  });
+  void trackService.load();
+
+  // 5. Input, lifecycle, and the one `<video>` (AGENTS.md rule 4): `playsinline` for the iPhone.
+  // The key map is PLT-03's data for this device; focus imports ports only, so the lookup is
+  // passed in. The history trap goes in at the first input; where Back comes from is the map's.
+  const keyMap = keyMapFor(device);
+  const input = createInputSource({
+    document: doc,
+    window: browser.window,
+    keys: (key) => actionForKey(keyMap, key),
+    clock,
+    mode: INITIAL_INPUT_MODE[ui.mode.get()],
+    keyLog: (entry) => diagnostics.recordKey(entry),
+    history: browser.history,
+    backDelivery: keyMap.backDelivery,
+  });
+  const lifecycle = createWebLifecycle({
+    document: doc,
+    window: browser.window,
+    navigator: browser.navigator,
+    log,
+  });
+  const stopFlushing = lifecycle.on('hidden', () => void diagnostics.flush());
+  const video = doc.createElement('video');
+  video.setAttribute('playsinline', '');
+
+  // 6. The controller, before the focus engine (see the header). The classifier's account check,
+  // resume saving and the banner's now/next reach services step 7 makes: the session's paced
+  // check once it exists (03 §6.3: `play-refused` bypasses the 30 s pacing once), else the data
+  // runtime's; the library; the CatalogueService (US-23b).
+  const playDiagnostics = createPlaybackDiagnostics(diagnostics);
+  const late: {
+    check: AccountCheck;
+    library: LibraryService | null;
+    nowNext: NowNextLookup | null;
+  } = {
+    check: (id, signal) => data.checkAccount(id, signal),
+    library: null,
+    nowNext: null,
+  };
+  // The engines and the RouteSelector (US-43) over them; its learned failures are read while the
+  // rest starts (`routes()` is synchronous; a play before then goes by the table alone).
+  const engines = [createHtml5EngineFactory({ clock }), createHlsjsEngineFactory({ clock })];
+  const routes = createRouteSelector({
+    device,
+    profile,
+    dataVersion: CAPABILITY_TABLE.dataVersion,
+    engines,
+    clock,
+    log,
+    ...(stored === undefined ? {} : { db: stored.db }),
+  });
+  void routes.load();
+  // The classifier watched (US-51b): a refused start names its item while the controller waits
+  // its 3 s and tries once more, so the player says why.
+  const busy = watchBusyRetry();
+  const playback = (parts.createPlaybackController ?? createPlaybackController)({
+    clock,
+    log,
+    resolver: data,
+    routes,
+    profile,
+    device,
+    engines,
+    host: createVideoHost(video),
+    external: createWebExternalPlayer({ profile, engineMajor: device.engine.major }),
+    lifecycle,
+    input,
+    lease: createStreamLease({ log }),
+    // The orders from Settings → Audio and subtitles (US-44a; the household's defaults FR → AR → EN
+    // audio, AR → FR → EN subtitles for another language), read at each choice, and the item's
+    // remembered choice in salon-library (none when it didn't open: the page session).
+    tracks: createTrackPolicy({
+      log,
+      clock,
+      prefs: () => trackService.prefs.get(),
+      ...(stored === undefined ? {} : { memory: stored.library }),
+    }),
+    classify: busy.watch(
+      createFailureClassifier({
+        online: lifecycle.online,
+        check: (id, signal) => late.check(id, signal),
+      }),
+    ),
+    observer: joinObservers(
+      createResumeSaver({ library: () => late.library }),
+      playDiagnostics.observer,
+    ),
+    nowNext: (channel, signal) => late.nowNext?.(channel, signal) ?? Promise.resolve([]),
+  });
+  const unwatchPlayback = playDiagnostics.watch(playback.state);
+
+  // 7. The accounts: the saved active one opens; the catalogue follows it.
+  const accounts: StartedAccounts | undefined =
+    stored === undefined
+      ? undefined
+      : await startAccounts(stored, {
+          data,
+          playback,
+          clock,
+          log,
+          randomBytes,
+          setSecrets: (values) => redactor.accounts(values),
+          ...(parts.createAccountServices === undefined
+            ? {}
+            : { createAccountServices: parts.createAccountServices }),
+        });
+  if (accounts !== undefined) {
+    const saved = accounts.services.session;
+    late.check = (id) => saved.refreshStatus(id, 'play-refused');
+  }
+  const session: WebSession =
+    accounts === undefined
+      ? createPageSession({ data, clock, log, redactor, randomBytes })
+      : createSavedSession({
+          session: accounts.services.session,
+          accounts: accounts.services.accounts,
+          clock,
+          log,
+          redactor,
+          problem: accounts.problem,
+          ...(stored === undefined
+            ? {}
+            : { settings: stored.db, details: { db: stored.db, secrets: stored.secrets } }),
+        });
+  const catalogue = createCatalogueService({ data, active: session.active, log });
+  // The banner asks for the channel of each press once it has stayed 300 ms (US-23 AC4).
+  late.nowNext = channelProgrammes({ catalogue, clock });
+  // The active host's choices and library: for the page only when salon-library didn't open.
+  const keep = stored === undefined ? {} : { library: stored.library };
+  const languages = createContentLanguageService({
+    active: session.active,
+    catalogue,
+    clock,
+    log,
+    isAdult: adultCategoryRule(),
+    ...keep,
+  });
+  const library = createLibraryService({
+    active: session.active,
+    languages,
+    clock,
+    log,
+    lifecycle,
+    ...keep,
+  });
+  late.library = library;
+
+  // 8. The focus engine. The DOM focus moved by itself (a click, the Tab key): it follows (05 §5.7).
+  const engine = (parts.createFocusEngine ?? createFocusEngine)({
+    dir: derived([i18n.translator], ([translator]) => translator.dir),
+    logger: log,
+  });
+  const follow = (event: FocusEvent): void => {
+    if (event.target instanceof Element) engine.followDom(event.target);
+  };
+  doc.addEventListener('focusin', follow);
+  // A UI-mode switch restyles the page: the free zones are measured again once the views that
+  // read the mode have rendered (ADR-0006 §2), on the next frame.
+  let stopped = false;
+  const stopRelayout = ui.mode.subscribe(() => {
+    browser.window.requestAnimationFrame(() => {
+      if (!stopped) engine.relayout();
+    });
+  });
+
+  // 9. The shell. The lists hand a chosen item to the player through its launcher (US-42), which
+  // reads the UI mode each time it opens, so a switch applies from the next play. The live
+  // banner's key hint counts this device's zaps in salon-library (US-23a). A film's Subtitles menu
+  // loads a subtitle file where the device has a file picker (PLY-07a: capability data). The
+  // film page and the player share the first-use link warning before Copy stream link (US-45a).
+  const links = createLinkWarning(stored === undefined ? undefined : stored.db);
+  const player = playerFeature({
+    get uiMode() {
+      return ui.mode.get();
+    },
+    subtitleFiles: subtitleFilesFor(profile.id, device),
+    ...(stored === undefined ? {} : { settings: stored.db }),
+    links,
+    busyRetry: busy.refused,
+  });
+  // A chosen film opens its detail page (US-27), whose Play hands it to the player.
+  const movieDetail = movieDetailFeature({ session, player, links });
+  // A chosen series opens its page (US-33): its seasons, its episodes, and Play through the player.
+  const seriesDetail = seriesDetailFeature({ session, player });
+  // The account form (US-02): its page on TV, and in place in the phone and desktop welcome.
+  const addAccount = accountForm({ session });
+  // The Accounts manager (US-06) and the header's account switcher (US-07): every saved account
+  // (or the page's one), the form's route for Add account and its replace mode (US-08); Home after
+  // a switch, Welcome once the last one is deleted.
+  const accountsDeps = {
+    accounts: session.saved,
+    add: addAccount.slot.path,
+    replace: replaceAccountPath,
+    home: HOME_PATH,
+    welcome: WELCOME_PATH,
+  };
+  // Every poster and logo loads through one queue, at the size its use needs on this screen.
+  const imageScreen = watchImageScreen(browser.window, ui.mode);
+  // The screens' lists and their first images, timed for the perf log (CORE-14).
+  const timing = createCatalogueTiming({ diagnostics, clock, frame });
+  // "Update available" on Home and Reload now on a screen whose chunk didn't load (CORE-13).
+  const updates = (parts.createUpdateService ?? createUpdateService)({
+    clock,
+    log,
+    running: runningBuild(),
+    fetchVersion: fetchVersionJson,
+    playback,
+    lifecycle,
+    reload: () => browser.location.reload(),
+  });
+  const shell = createShell({
+    env: { staging: isStagingOrigin(browser.location) },
+    clock,
+    i18n,
+    ui,
+    images: watchImages(createImagePipeline({ screen: imageScreen.get, clock }), () =>
+      timing.imageShown(),
+    ),
+    // Live TV (US-19): a chosen channel plays in the player. Movies (US-26): a chosen film opens
+    // its detail page (US-27); the sort is kept per host in salon-library (for the page only when
+    // it didn't open). Settings (UI-08): Accounts opens the Accounts manager, Audio and subtitles
+    // US-44a's, Show adult categories the library's (US-49), Content languages US-63b's and
+    // Diagnostics US-52a's.
+    features: [
+      // Welcome (US-01): Add an account opens the form (TV); the phone and desktop show it in place.
+      onboardingFeature({ form: addAccount.slot, problem: session.problem }),
+      addAccount.feature,
+      accountsFeature(accountsDeps),
+      // "What does your family watch?" (US-63a): after the first save on a host with no choice yet.
+      languagesFeature(),
+      homeFeature({ account: session.active, player }),
+      liveFeature({ session, player }),
+      moviesFeature({
+        session,
+        player,
+        details: movieDetail,
+        ...(stored === undefined ? {} : { prefs: stored.library }),
+      }),
+      movieDetail,
+      // Series (US-32): the same grid, its sort in the same record; US-33's page is its `details`.
+      seriesFeature({
+        session,
+        player,
+        details: seriesDetail,
+        ...(stored === undefined ? {} : { prefs: stored.library }),
+      }),
+      seriesDetail,
+      player,
+      settingsFeature({
+        accounts: ACCOUNTS_PATH,
+        adult: library,
+        pages: {
+          tracks: trackSettingsPage,
+          // Content languages (US-63b): the step's screen in its Settings variant.
+          languages: languagesSettingsPage,
+          // Diagnostics (US-52a): CORE-14's logs and the facts only the root knows; the host of
+          // every account this page has known is masked wherever it would show (US-10), as every
+          // URL and IP address is.
+          diagnostics: diagnosticsPage({
+            diagnostics,
+            device,
+            profile: profile.id,
+            viewport: () => ({ w: browser.window.innerWidth, h: browser.window.innerHeight }),
+            rules: { formats: CAPABILITY_TABLE.dataVersion, keys: KEY_MAP_TABLE.dataVersion },
+            hosts: () => session.hosts(),
+          }),
+        },
+      }),
+    ],
+    root: session.active.get() === null ? WELCOME_PATH : HOME_PATH,
+    // The header (UI-07): the account chip, which opens the account switcher (US-07); so does the
+    // check card's Switch account.
+    header: { account: session.header },
+    switcher: accountSwitcher(accountsDeps),
+    // An error about the account in use offers its replace form (US-08).
+    replaceActive: derived([session.active], ([active]) =>
+      active === null ? null : replaceAccountPath(active.id),
+    ),
+    address: writeOnly(browserAddressBar(browser)),
+    engine,
+    // The first screen taking the focus, when it is Home, ends the cold start (M1, CORE-14).
+    focus: homeReadyKeeper(engineFocusKeeper(engine, doc), {
+      atHome: session.active.get() !== null,
+      clock,
+      frame,
+      diagnostics,
+    }),
+    // "Leave Salon?" → Leave: back past the history trap (ADR-0006 §4; `Platform.exit` on the web).
+    exit: () => input.exit(),
+    services: {
+      catalogue: timing.wrap(catalogue),
+      playback,
+      languages,
+      library,
+      tracks: trackService,
+      playability: routes,
+      // An offline panel tries again once the device is back; an error about the active account
+      // words its expiry and the screens it reports (US-51b).
+      online: lifecycle.online,
+      accountStatus: derived([session.header.active], ([view]) => view?.status ?? null),
+    },
+    video: { element: video },
+    updates,
+    onError: () => log.error('shell: a screen failed to open'),
+  });
+  mounted.shell = shell;
+  const stopHome = shell.context.navigation.path.subscribe((path) =>
+    updates.atHome(path === HOME_PATH),
+  );
+  // Every input after the controller's (step 6): the press feedback, then the focus engine and
+  // the rest of the Back pipeline. A Back is always the app's: one press never leaves the page.
+  const press = createPressFeedback(doc);
+  input.subscribe((event) => {
+    press(event);
+    return shell.handle(event);
+  });
+  shell.mount(element);
+  if (workerFailed) reportFailure();
+
+  return {
+    shell,
+    engine,
+    playback,
+    session,
+    ui,
+    log,
+    diagnostics,
+    async stop() {
+      shell.unmount();
+      stopHome();
+      updates.dispose();
+      stopped = true;
+      stopRelayout();
+      imageScreen.dispose();
+      unbindUi();
+      await playback.stop('back');
+      playback.dispose();
+      // The positions still paced are stored before the library closes.
+      await library.flush();
+      library.dispose();
+      languages.dispose();
+      unwatchPlayback();
+      stopFlushing();
+      await diagnostics.flush();
+      diagnostics.dispose();
+      input.dispose();
+      lifecycle.dispose();
+      doc.removeEventListener('focusin', follow);
+      accounts?.dispose();
+      data.close();
+    },
+  };
+}

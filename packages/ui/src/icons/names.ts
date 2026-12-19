@@ -1,0 +1,65 @@
+// The icons of the sprite (UI-02a; UX §2.10, the v0.1 required set). Each name is a <symbol id> in
+// sprite.svg; icons.test.tsx checks the two lists match. v0.2 adds search, phone, QR, export, import.
+export const ICON_NAMES = [
+  'home',
+  'live-tv',
+  'film',
+  'series',
+  'settings',
+  'account',
+  'clock',
+  'warning',
+  'alert',
+  'check',
+  'tick-box-on',
+  'tick-box-off',
+  'close',
+  'question',
+  'star',
+  'star-filled',
+  'play',
+  'pause',
+  'skip-back-10',
+  'skip-forward-10',
+  'next-episode',
+  'audio',
+  'subtitles',
+  'language',
+  'move-up',
+  'move-down',
+  'list',
+  'chevron-up',
+  'chevron-down',
+  'chevron-start',
+  'chevron-end',
+  'back',
+  'more',
+  'external-app',
+  'copy',
+  'eye',
+  'eye-off',
+  'lock',
+  'wifi-off',
+  'server',
+  'refresh',
+  'trash',
+  'edit',
+  'info',
+  'diagnostics',
+  // The player's Full screen (CHORE-UI-9; UX §4.11.4 draws ⤢), on and off.
+  'fullscreen',
+  'fullscreen-exit',
+] as const;
+
+export type IconName = (typeof ICON_NAMES)[number];
+
+/**
+ * Drawn for left-to-right and mirrored in a right-to-left layout: the back arrow and the chevrons
+ * toward the inline start and end (UX §2.10, §7.7). Play, pause, skip, next episode, clocks and
+ * stars keep their direction, because time and transport controls don't mirror.
+ */
+export const MIRRORED_ICONS: ReadonlySet<IconName> = new Set<IconName>([
+  'back',
+  'chevron-start',
+  'chevron-end',
+]);

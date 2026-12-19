@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    // Vite's ambient types: CSS and asset imports, import.meta.env (FND-07).
+    "types": ["vite/client"],
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact"
+  },
+  // vite.config.ts runs in Node: tools/tsconfig.json checks it.
+  "include": ["src"]
+}

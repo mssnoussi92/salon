@@ -1,0 +1,107 @@
+[
+  {
+    "mapping": "bidi-controls",
+    "input": "Example\u200f Films\u200b",
+    "tokens": ["example", "films"]
+  },
+  {
+    "mapping": "bidi-controls",
+    "input": "\u202bمثال\u202c \u2066Example\u2069\u061c\ufeff",
+    "tokens": ["مثال", "example"]
+  },
+  {
+    "mapping": "tatweel",
+    "input": "م\u0640سلسلات",
+    "tokens": ["مسلسلات"]
+  },
+  {
+    "mapping": "diacritics",
+    "input": "م\u064fترج\u064eم",
+    "tokens": ["مترجم"]
+  },
+  {
+    "mapping": "diacritics",
+    "input": "م\u064fد\u064eب\u0652ل\u064eج",
+    "tokens": ["مدبلج"]
+  },
+  {
+    "mapping": "alef-forms",
+    "input": "أفلام",
+    "tokens": ["افلام"]
+  },
+  {
+    "mapping": "alef-forms",
+    "input": "إسبانية آسيا",
+    "tokens": ["اسبانيه", "اسيا"]
+  },
+  {
+    "mapping": "alef-forms",
+    "input": "ٱلكتاب",
+    "tokens": ["الكتاب", "كتاب"]
+  },
+  {
+    "mapping": "ta-marbuta",
+    "input": "عربية",
+    "tokens": ["عربيه"]
+  },
+  {
+    "mapping": "alef-maqsura",
+    "input": "مستوى",
+    "tokens": ["مستوي"]
+  },
+  {
+    "mapping": "persian-forms",
+    "input": "کلاسیک",
+    "tokens": ["كلاسيك"]
+  },
+  {
+    "mapping": "arabic-indic-digits",
+    "input": "مثال ٢٠٢٤",
+    "tokens": ["مثال", "2024"]
+  },
+  {
+    "mapping": "arabic-indic-digits",
+    "input": "مثال ۱۲",
+    "tokens": ["مثال", "12"]
+  },
+  {
+    "mapping": "latin-accents",
+    "input": "Séries Françaises",
+    "tokens": ["series", "francaises"]
+  },
+  {
+    "mapping": "latin-accents",
+    "input": "Cine\u0301ma",
+    "tokens": ["cinema"]
+  },
+  {
+    "mapping": "latin-ligatures",
+    "input": "Œuvres Æther Straße",
+    "tokens": ["oeuvres", "aether", "strasse"]
+  },
+  {
+    "mapping": "lower-case",
+    "input": "EXAMPLE Films",
+    "tokens": ["example", "films"]
+  },
+  {
+    "mapping": "punctuation",
+    "input": "FR | Example [مترجم]",
+    "tokens": ["fr", "example", "مترجم"]
+  },
+  {
+    "mapping": "punctuation",
+    "input": "مثال، مثال؛ مثال؟",
+    "tokens": ["مثال"]
+  },
+  {
+    "mapping": "punctuation",
+    "input": "Example Movies Multi-Sub",
+    "tokens": ["example", "movies", "multi", "sub"]
+  },
+  {
+    "mapping": "al-prefix",
+    "input": "المكتبة",
+    "tokens": ["المكتبه", "مكتبه"]
+  }
+]

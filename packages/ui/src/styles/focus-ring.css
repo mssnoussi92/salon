@@ -1,0 +1,74 @@
+/* Focus-ring classes (UI-02a; UX §2.8, §8.2 FocusRing, UX-3; PRD §5.7, A11Y-01). Their names are
+   FOCUS_RING_CLASSES in classes.ts. The focus engine puts `is-focused` (FOCUS_CLASS, packages/focus)
+   on the one focused element; these classes draw the look from it:
+   - focusRing: every focusable element. A 4 TV px white ring with a 2 TV px canvas gap, 6 TV px
+     outside the element, so it shows on a white poster and on the dark page alike.
+   - focusFill: text controls (buttons, rows, tabs): white fill and inverse text, on TV.
+   - focusScale: posters and tiles: scale 1.08 above their neighbours, on TV. Use with focusRing.
+   The ring is a pseudo-element, not an outline: Chromium before 94 (the TVs) draws outlines as
+   square boxes around rounded corners, and `:focus-visible` needs Chromium 86. A component whose
+   radius isn't --radius-md sets --focus-ring-radius to it. The ring sits outside the element, so a
+   row or rail that clips its overflow keeps 16 TV px of padding around its items (UX §2.8).
+   Global stylesheets load before every CSS Module (main.ts imports them first), so a component's
+   own class wins over these at equal specificity, for example a tile that is position: absolute. */
+
+.focusRing {
+  position: relative;
+}
+
+/* The ring replaces the browser's outline. */
+.focusRing:focus {
+  outline: none;
+}
+
+.focusRing::after {
+  position: absolute;
+  top: calc(-1 * var(--focus-ring-offset));
+  bottom: calc(-1 * var(--focus-ring-offset));
+
+  /* Equal on both sides, so the same in both writing directions; inset-inline-* needs Chromium 87. */
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see above */
+  left: calc(-1 * var(--focus-ring-offset));
+
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see above */
+  right: calc(-1 * var(--focus-ring-offset));
+  border: var(--focus-ring-width) solid var(--color-focus);
+  border-radius: calc(var(--focus-ring-radius, var(--radius-md)) + var(--focus-ring-offset));
+
+  /* The gap: a static, unblurred inset shadow inside the ring's border (no animated shadow, UX §2.7). */
+  box-shadow: inset 0 0 0 var(--focus-ring-gap) var(--color-bg-canvas);
+  content: '';
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-fade) var(--ease-out);
+}
+
+.focusScale {
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+
+/* stylelint-disable selector-class-pattern -- `is-focused` is the focus engine's class (FOCUS_CLASS in packages/focus, US-11a), not a CSS Module class */
+.focusRing.is-focused::after {
+  opacity: 1;
+}
+
+:root[data-ui='tv'] .focusFill.is-focused {
+  background-color: var(--color-focus);
+  color: var(--color-text-inverse);
+}
+
+:root[data-ui='tv'] .focusScale.is-focused {
+  z-index: var(--z-raised);
+  transform: scale(var(--focus-scale));
+}
+/* stylelint-enable selector-class-pattern */
+
+/* Touch shows no ring; the desktop shows it for the keyboard only (UX §2.8). The input source sets
+   data-input on the root (US-11b): "touch" after a finger, in any UI mode (a TV layout opened on a
+   phone with ?ui=tv), and "pointer" while the mouse is in use. On TV the LG pointer keeps the
+   ring: hover is focus there (UX §5.6). */
+:root[data-ui='touch'] .focusRing::after,
+:root[data-input='touch'] .focusRing::after,
+:root[data-ui='desktop'][data-input='pointer'] .focusRing::after {
+  display: none;
+}

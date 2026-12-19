@@ -1,0 +1,76 @@
+/* ⋯ More (US-40; 05 §8.2 "⋯ menus: popover on TV and desktop, Sheet on phone"): the panel the
+   shell centres on TV and desktop, as the kit's OptionsMenu looks, and the actions in it or in the
+   kit's Sheet. Logical longhands only, no flexbox gap (04 §1.6). */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: calc(var(--control-min-inline-size) * 2);
+  max-inline-size: 40rem;
+  padding-block-start: var(--space-4);
+  padding-block-end: var(--space-4);
+  padding-inline-start: var(--space-3);
+  padding-inline-end: var(--space-3);
+  border: var(--edge-width) solid var(--color-line-subtle);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-bg-surface-2);
+  box-shadow: var(--shadow-raised);
+}
+
+/* The item's name, one line, cut at its end: the page under the menu says it in full. */
+.title {
+  overflow: hidden;
+  margin-block-end: var(--space-3);
+  padding-inline-start: var(--space-3);
+  padding-inline-end: var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+}
+
+/* An action: its icon, then its words, the whole line the control (a menu option's look). */
+.item {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--control-height);
+  padding-inline-start: var(--space-3);
+  padding-inline-end: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-md);
+  background-color: transparent;
+  color: var(--color-text-primary);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+  text-align: start;
+  cursor: pointer;
+}
+
+.item + .item {
+  margin-block-start: var(--space-1);
+}
+
+.item > svg {
+  flex: none;
+  margin-inline-end: var(--space-4);
+}
+
+.label {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+/* The phone's sheet: room under the last action, above the home indicator's inset. */
+:root[data-ui='touch'] .list {
+  padding-block-end: var(--space-2);
+}
+
+:root[data-ui='touch'] .item {
+  padding-inline-start: var(--space-4);
+}

@@ -1,0 +1,26 @@
+{
+  "name": "@salon/web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The web app: composition root and data worker",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "vite build",
+    "build:test": "vite build --mode test"
+  },
+  "dependencies": {
+    "@salon/core": "workspace:*",
+    "@salon/platform-web": "workspace:*",
+    "@salon/ui": "workspace:*",
+    "preact": "catalog:"
+  },
+  "devDependencies": {
+    "@babel/core": "catalog:",
+    "@preact/preset-vite": "catalog:",
+    "@salon/tools": "workspace:*",
+    "vite": "catalog:"
+  }
+}

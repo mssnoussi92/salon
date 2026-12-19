@@ -1,0 +1,36 @@
+// @salon/core/capabilities: the capability table, the user-agent table and the key-map profiles as
+// DATA (PLT-03; 03 §3.2, §3.7; ADR-0005 §4, ADR-0006 §1, ADR-0009), with the pure first-match
+// functions that pick from them. L7 (PLT) owns this folder; the shapes are the frozen contracts in
+// core/ports. v1 holds OD-08's starting values: each is an "OD-08 default; revisit after the owner's
+// device test", changed as data with a `dataVersion` bump and the evidence (07 §8.2).
+export { CAPABILITY_TABLE } from './capability-table.ts';
+// The container → MIME type `canPlayType` is asked about (US-43: the RouteSelector and the html5
+// engine's error mapping read the same row).
+export { mimeOf } from './container-types.ts';
+export { KEY_MAP_TABLE } from './key-maps.ts';
+export {
+  actionForKey,
+  capabilityProfileFor,
+  keyMapFor,
+  matchesDevice,
+  ruleMatches,
+  selectProfile,
+  selectRule,
+  type DeviceKey,
+  type KeyFacts,
+  type MediaFacts,
+  type ProfileMatch,
+} from './select.ts';
+// Where subtitle tracks may not show (US-44a; US-44 AC9): data keyed by profile ID.
+export { subtitleGapsFor } from './subtitle-gaps.ts';
+// Where the player offers a subtitle file (PLY-07a): data keyed by profile ID.
+export { subtitleFilesFor } from './subtitle-files.ts';
+export {
+  USER_AGENT_TABLE,
+  detectDevice,
+  type DetectedDevice,
+  type UserAgentInput,
+  type UserAgentResult,
+  type UserAgentRule,
+  type UserAgentTable,
+} from './user-agents.ts';

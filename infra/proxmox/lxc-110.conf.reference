@@ -1,0 +1,20 @@
+# Expected `pct config 110` after the bootstrap (docs/06-infrastructure.md §1.2).
+# Rendered by infra/render.sh; runbook step 12b compares the live config with it.
+# hwaddr differs per install; description is not compared.
+arch: amd64
+cores: @@CT_CORES@@
+cpuunits: 200
+dev0: /dev/net/tun
+features: nesting=1
+hostname: salon
+memory: @@CT_MEM@@
+net0: name=eth0,bridge=vmbr0,firewall=1,gw=@@GW@@,hwaddr=BC:24:11:XX:XX:XX,ip=@@CT_IP@@/@@LAN_PREFIX@@,ip6=auto,type=veth
+onboot: 1
+ostype: debian
+protection: 1
+rootfs: local-zfs:subvol-110-disk-0,size=4G
+startup: order=1
+swap: 0
+tags: salon
+timezone: host
+unprivileged: 1

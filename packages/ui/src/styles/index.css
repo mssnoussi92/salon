@@ -1,0 +1,6 @@
+/* The design system's global stylesheet (UI-02a), published as `@salon/ui/styles.css`. The
+   composition root imports it before anything else, so every CSS Module comes after it. */
+@import url('./tokens.css');
+@import url('./base.css');
+@import url('./focus-ring.css');
+@import url('./states.css');

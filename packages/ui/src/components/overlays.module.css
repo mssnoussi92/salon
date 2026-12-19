@@ -1,0 +1,117 @@
+/* Dialog and Sheet (UI-02b; UX §2.7 level 2, §4.16, §8.2). The shell draws the scrim and centres
+   the frame (shell.module.css); these are the panels inside it. */
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-inline-size: calc(var(--measure-plot) + 2 * var(--space-6));
+  margin-inline-start: var(--space-4);
+  margin-inline-end: var(--space-4);
+  padding-block-start: var(--space-6);
+  padding-block-end: var(--space-6);
+  padding-inline-start: var(--space-6);
+  padding-inline-end: var(--space-6);
+  border: var(--edge-width) solid var(--color-line-subtle);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-bg-surface-2);
+  box-shadow: var(--shadow-raised);
+  text-align: center;
+}
+
+.title {
+  font-size: var(--type-title-1-size);
+  font-weight: var(--type-title-1-weight);
+  line-height: var(--type-title-1-line);
+}
+
+.body {
+  margin-block-start: var(--space-4);
+  color: var(--color-text-secondary);
+}
+
+/* The buttons wrap and keep their order (UX §7.6); no flexbox gap. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-block-start: var(--space-4);
+}
+
+.action {
+  margin-block-start: var(--space-2);
+  margin-inline-start: var(--space-2);
+  margin-inline-end: var(--space-2);
+}
+
+/* The sheet sits at the bottom of the viewport, over the shell's scrim. Its left and right (and its
+   two top corners) are equal, so either direction works; inset-* and the logical corner radii need
+   Chromium 87 and 89. It slides in (300 ms). */
+.sheet {
+  position: fixed;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see above */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see above */
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  max-block-size: calc(var(--viewport-block-size) * 0.9);
+  margin-inline-start: auto;
+  margin-inline-end: auto;
+  max-inline-size: 40rem;
+  padding-block-end: calc(var(--space-4) + var(--safe-area-bottom));
+  padding-inline-start: var(--safe-area-start);
+  padding-inline-end: var(--safe-area-end);
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  background-color: var(--color-bg-surface-2);
+  box-shadow: var(--shadow-raised);
+  transition: transform var(--motion-base) var(--ease-out);
+  animation: rise var(--motion-slow) var(--ease-out);
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+/* The handle and the title: where a drag down starts (UI-06a). The browser leaves the gesture to
+   the sheet there, so it neither scrolls the page nor reloads it. */
+.grab {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- desktop Safari has no touch to act on; iOS Safari applies it */
+  touch-action: none;
+}
+
+.handle {
+  align-self: center;
+  inline-size: var(--space-7);
+  block-size: var(--space-1);
+  margin-block-start: var(--space-2);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-line-strong);
+}
+
+.sheetHeader {
+  display: flex;
+  align-items: center;
+  min-block-size: calc(var(--target-min-size) + var(--space-2));
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-2);
+}
+
+.sheetTitle {
+  flex: 1 1 auto;
+  font-size: var(--type-title-2-size);
+  line-height: var(--type-title-2-line);
+  text-align: start;
+}
+
+.sheetBody {
+  overflow-y: auto;
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-4);
+}

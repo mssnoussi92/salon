@@ -1,0 +1,259 @@
+/* The shell's layers (05 §8.2 AppShell), on the design tokens (UI-02a). Logical longhands only
+   (04 §1.6). The dialog's and the toast's own look is the component kit's (UI-02b). */
+.shell {
+  /* The screen's box (UI-07, UI-06a): what the header keeps at the top of the viewport (0 without
+     one), what a phone's tab bar keeps at the bottom, and the block size a screen that fills the
+     viewport takes instead of 100vh. A screen pads its top by --page-margin-block as always: the
+     header's space already counts it. A side rail's room (--nav-inline-start-size) is the
+     screen's padding, so the screen's own margins start after it. */
+  --header-block-size: 0rem;
+  --nav-block-end-size: 0rem;
+  --nav-inline-start-size: 0rem;
+
+  /* The room "Update available" takes above Home in TV mode (CORE-13; below), 0 without it. */
+  --banner-block-size: 0rem;
+  --screen-block-size: calc(
+    var(--viewport-block-size) - var(--header-block-size, 0rem) - var(--nav-block-end-size, 0rem) +
+      var(--page-margin-block) - var(--banner-block-size, 0rem)
+  );
+
+  position: relative;
+  min-block-size: 100vh;
+}
+
+/* The container takes the focus only when its screen has nothing focusable: no ring for it (the
+   focus ring is a class set by the focus engine, 05 §2.8). */
+.screen:focus,
+.dialog:focus {
+  outline: none;
+}
+
+/* With the header (packages/ui/DESIGN.md §1, §2): the desktop's one line, or two (the strip and
+   the tabs) in a window under 1,024 px; the TV's two lines down to y = 198 TV px (05 §3.2). */
+.withHeader {
+  --header-block-size: calc(4rem + var(--space-5));
+}
+
+:root[data-ui='desktop'] .narrow {
+  --header-block-size: calc(7rem + var(--space-2));
+}
+
+:root[data-ui='tv'] .withHeader {
+  --header-block-size: 12.375rem;
+}
+
+.withHeader > .screen {
+  padding-block-start: calc(var(--header-block-size, 0rem) - var(--page-margin-block));
+  transition: transform var(--motion-base) var(--ease-out);
+}
+
+/* "Update available" (CORE-13, below) takes over the header's room above the screen. */
+.withBanner > .screen {
+  padding-block-start: 0;
+}
+
+/* TV, the header slid away (05 §3.2): the screen moves up with it, by 176 TV px, and grows by as
+   much; its list measures its taller box again and keeps the focused item where it is (UI-04). */
+:root[data-ui='tv'] .collapsed {
+  --screen-block-size: calc(
+    var(--viewport-block-size) - var(--header-block-size, 0rem) + var(--page-margin-block) + 11rem
+  );
+}
+
+/* ---- Touch (UI-06a; 05 §3.1, §3.5): every screen inside the device's safe area; with the
+   header, a 56 px strip at the top, and the tabs in a bottom bar of 56 px (a phone held upright)
+   or a side rail of 64 px (a phone on its side, icons) or 80 px (a tablet, icons and labels),
+   each plus the inset on its side. The header's lines are drawn by header.module.css. ---- */
+:root[data-ui='touch'] .shell {
+  --header-block-size: var(--safe-area-top);
+  --nav-block-end-size: var(--safe-area-bottom);
+  --nav-inline-start-size: var(--safe-area-start);
+}
+
+:root[data-ui='touch'] .withHeader {
+  --header-block-size: calc(3.5rem + var(--safe-area-top));
+}
+
+:root[data-ui='touch'] .tabBar {
+  --nav-block-end-size: calc(3.5rem + var(--safe-area-bottom));
+}
+
+:root[data-ui='touch'] .iconRail {
+  --nav-inline-start-size: calc(4rem + var(--safe-area-start));
+}
+
+:root[data-ui='touch'] .sideRail {
+  --nav-inline-start-size: calc(5rem + var(--safe-area-start));
+}
+
+:root[data-ui='touch'] .screen {
+  padding-block-start: var(--header-block-size, 0);
+  padding-block-end: var(--nav-block-end-size, 0);
+  padding-inline-start: var(--nav-inline-start-size, 0);
+  padding-inline-end: var(--safe-area-end);
+}
+
+:root[data-ui='tv'] .collapsed > .screen {
+  transform: translateY(-11rem);
+}
+
+/* ---- "Update available" at the top of Home (CORE-13; 05 §4.5 item 1, §4.14.1 "Banner"): the
+   kit's Banner, full width inside the page margins, between the header and the screen. It is in
+   the page's flow and takes over the header's room above the screen, so on touch and the desktop
+   it scrolls away with Home, and the screen follows it with its own top margin. ---- */
+.bannerHost {
+  padding-block-start: var(--header-block-size, 0);
+  padding-block-end: var(--space-5);
+  padding-inline-start: calc(var(--nav-inline-start-size, 0rem) + var(--page-margin-inline));
+  padding-inline-end: calc(var(--safe-area-end) + var(--page-margin-inline));
+}
+
+:root[data-ui='touch'] .withBanner > .screen {
+  padding-block-start: 0;
+}
+
+/* TV: one line (a button's height and the banner's padding and edge), then the page's own top
+   margin before Home's first row. Home's box is shorter by as much, so its rows still end at the
+   bottom of the screen; when Home leaves its first row the banner slides away with the header,
+   and the screen moves up by its room too: Home's rows land where they land without it. */
+:root[data-ui='tv'] .withBanner {
+  --banner-line-size: calc(var(--control-height) + 2 * var(--space-3) + 2 * var(--edge-width));
+  --banner-block-size: calc(var(--banner-line-size, 0rem) + var(--page-margin-block));
+}
+
+:root[data-ui='tv'] .bannerHost {
+  block-size: calc(var(--header-block-size, 0rem) + var(--banner-line-size, 0rem));
+  padding-block-end: 0;
+  transition: transform var(--motion-base) var(--ease-out);
+}
+
+:root[data-ui='tv'] .collapsed > .bannerHost,
+:root[data-ui='tv'] .collapsed.withBanner > .screen {
+  transform: translateY(calc(-11rem - var(--banner-block-size, 0rem)));
+}
+
+/* A screen that didn't load: the kit's ErrorPanel in place (05 §4.14.1), inside the safe area. */
+.failed {
+  padding-block-start: calc(var(--page-margin-block) + var(--space-7));
+  padding-inline-start: var(--page-margin-inline);
+  padding-inline-end: var(--page-margin-inline);
+}
+
+/* A full-viewport layer: left and right are the same in both writing directions, and the logical
+   `inset-*` needs Chromium 87 (04 §1.6). */
+.scrim {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see above */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see above */
+  right: 0;
+  z-index: var(--z-overlay);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--color-scrim);
+}
+
+/* A popover under the header's account chip (05 §4.4): at the top end, below the strip. */
+.topEnd {
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding-block-start: calc(4rem + var(--space-1));
+  padding-inline-end: var(--page-margin-inline);
+}
+
+:root[data-ui='tv'] .topEnd {
+  padding-block-start: 6.875rem;
+}
+
+/* Toasts sit at the bottom end (05 §4.14.1): a column whose items align to the inline end. */
+.toasts {
+  position: fixed;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see above */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see above */
+  right: 0;
+  z-index: var(--z-toast);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding-block-end: var(--space-7);
+  padding-inline-end: var(--space-7);
+  pointer-events: none;
+}
+
+/* Touch (UI-06a): centred, above the tab bar and the home indicator. */
+:root[data-ui='touch'] .toasts {
+  align-items: center;
+  padding-block-end: calc(var(--nav-block-end-size, 0rem) + var(--space-4));
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-4);
+}
+
+/* A long name with no space in it (a subtitle file's, PLY-07a) wraps anywhere inside the toast
+   instead of running off the screen; `max-inline-size` lets `break-word` do it on Chromium 79,
+   `anywhere` needs Chromium 80. */
+.toast {
+  max-inline-size: 100%;
+  margin-block-start: var(--space-2);
+  margin-block-end: 0;
+  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
+  padding-block-start: var(--space-2);
+  padding-block-end: var(--space-2);
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-4);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-bg-surface-2);
+  color: var(--color-text-primary);
+}
+
+/* FND-07's badge on a screen without the header (a film's or a series' page, the player, the
+   login; the header carries it beside the wordmark): a small tab hanging from the top edge, in the
+   middle, above everything and never in the way of a click. It stays inside the band above every
+   screen's first control (16 px on the phone and the desktop, the TV's 54 px safe area,
+   CHORE-UI-8): in the top end corner it sat on the player's Full screen and crowded ‹ Back, the
+   more so in French. */
+.badgeBar {
+  position: fixed;
+  top: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see above */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see above */
+  right: 0;
+  z-index: var(--z-badge);
+  display: flex;
+  justify-content: center;
+  padding-block-start: var(--safe-area-top);
+  pointer-events: none;
+}
+
+/* On TV, 16 TV px down from the edge, out of the strip a TV that crops its edges would hide, and
+   still above the safe area's first control: 16 + 24 = 40 of its 54 TV px. */
+:root[data-ui='tv'] .badgeBar {
+  padding-block-start: var(--space-4);
+}
+
+/* A badge's type, never smaller (05 §2.4: 13 px semibold on the phone and the desktop, 20 TV px on
+   TV, the label tokens switch), in sentence case (no all-caps: "Préproduction"): 16 px high,
+   24 TV px on TV. The bottom corners are rounded, the same in both writing directions; on TV,
+   off the edge, all four. */
+.stagingBadge {
+  margin-block-start: 0;
+  margin-block-end: 0;
+  padding-inline-start: var(--space-2);
+  padding-inline-end: var(--space-2);
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  background-color: var(--color-bg-surface-2);
+  color: var(--color-text-secondary);
+  font-size: var(--type-label-size);
+  font-weight: var(--type-label-weight);
+  line-height: var(--type-label-line);
+}
+
+:root[data-ui='tv'] .stagingBadge {
+  border-radius: var(--radius-sm);
+}

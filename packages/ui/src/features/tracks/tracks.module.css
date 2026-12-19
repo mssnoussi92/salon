@@ -1,0 +1,182 @@
+/* Audio and subtitles (US-44a; UX §4.11.1, §4.12.2, §4.18, §2.7, §8.2) on the design tokens. The
+   kit's OptionsMenu, OrderRow, Switch and buttons keep their own look (UX §8.3): this file places
+   them. Logical longhands only and no flexbox gap (04 §1.6); full-viewport layers use top, bottom,
+   left and right, the same in both writing directions (`inset` needs Chromium 87). */
+
+/* ---- The player's menus on TV and desktop: a layer over the shell's scrim, a click on it closes
+   the menu. On the phone they are the kit's Sheet (UI-06a). ---- */
+.layer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+/* TV and desktop: a popover at the inline end, just above the controls' bottom row (UX §4.18
+   wireframe), so the button that opened it stays in sight. */
+.popover {
+  align-items: flex-end;
+  padding-block-start: var(--page-margin-block);
+  padding-block-end: calc(
+    var(--page-margin-block) + var(--space-4) + var(--control-height) + var(--space-3)
+  );
+  padding-inline-start: var(--page-margin-inline);
+  padding-inline-end: var(--page-margin-inline);
+}
+
+/* A long list scrolls inside the menu; the focused option is brought into view by the focus. */
+.panel {
+  overflow-y: auto;
+  max-block-size: 100%;
+}
+
+.popover .panel {
+  min-inline-size: 22rem;
+  max-inline-size: 32rem;
+}
+
+:root[data-ui='tv'] .popover .panel {
+  min-inline-size: 28rem;
+}
+
+/* ---- The Subtitles menu's file rows (PLY-07a): Load a subtitle file…, then, while the file's
+   subtitles are on, their timing. Under a line, after the options. ---- */
+.fileRows {
+  display: flex;
+  flex-direction: column;
+  margin-block-start: var(--space-2);
+  padding-block-start: var(--space-2);
+  border-block-start: var(--edge-width) solid var(--color-line-subtle);
+}
+
+/* The ghost button reads as one more row of the menu: its words at the start, in line with the
+   options' words after their check mark (two classes, so this wins over the kit's centring and
+   padding whatever order the stylesheets come in). */
+.fileRows .load {
+  justify-content: flex-start;
+  padding-inline-start: calc(2 * var(--space-3) + var(--icon-size-control));
+}
+
+.timing {
+  margin-block-start: var(--space-3);
+  padding-inline-start: var(--space-3);
+  padding-inline-end: var(--space-3);
+}
+
+.timingLabel {
+  display: block;
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+.timingRow {
+  display: flex;
+  align-items: center;
+  margin-block-start: var(--space-2);
+}
+
+/* The offset between the two buttons, wide enough for "−10.5 s" so they don't move. */
+.timingValue {
+  flex: 1 1 auto;
+  min-inline-size: 5em;
+  margin-inline-start: var(--space-3);
+  margin-inline-end: var(--space-3);
+  text-align: center;
+}
+
+.timingHint {
+  margin-block-start: var(--space-2);
+  margin-block-end: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+/* ---- Settings → Playback → Audio and subtitles (UX §4.12.2): inside the safe area ---- */
+.page {
+  min-block-size: 100vh;
+  padding-block-start: calc(var(--page-margin-block) + var(--space-6));
+  padding-block-end: calc(var(--page-margin-block) + var(--space-8));
+  padding-inline-start: var(--page-margin-inline);
+  padding-inline-end: var(--page-margin-inline);
+}
+
+/* The rows stay readable on a wide screen (UX §4.12.2 wireframe: about two thirds of the TV). */
+.content {
+  max-inline-size: 46rem;
+}
+
+:root[data-ui='tv'] .content {
+  max-inline-size: 75rem;
+}
+
+/* ‹ Back (pointer and touch), then the title, as Settings' own pages (UX P4). */
+.top {
+  display: flex;
+  align-items: center;
+  margin-block-end: var(--space-3);
+}
+
+.backSlot {
+  flex: none;
+  margin-inline-end: var(--space-3);
+}
+
+.title {
+  margin-block-start: 0;
+  margin-block-end: 0;
+  font-size: var(--type-title-1-size);
+  font-weight: var(--type-title-1-weight);
+  line-height: var(--type-title-1-line);
+}
+
+.intro {
+  margin-block-start: 0;
+  margin-block-end: var(--space-6);
+  color: var(--color-text-secondary);
+}
+
+/* A list's heading: "Sound, in order of preference". */
+.heading {
+  margin-block-start: 0;
+  margin-block-end: var(--space-3);
+  font-size: var(--type-title-2-size);
+  font-weight: var(--type-title-2-weight);
+  line-height: var(--type-title-2-line);
+}
+
+.orderSlot + .orderSlot {
+  margin-block-start: var(--space-2);
+}
+
+/* Between the lists: the switch, its hint, then the second list's heading. */
+.switchSlot {
+  margin-block-start: var(--space-7);
+}
+
+.after {
+  margin-block-start: var(--space-7);
+}
+
+.hint {
+  margin-block-start: var(--space-2);
+  margin-block-end: 0;
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-4);
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+.footer {
+  margin-block-start: var(--space-7);
+  margin-block-end: 0;
+  color: var(--color-text-secondary);
+}

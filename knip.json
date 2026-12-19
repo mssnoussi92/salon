@@ -1,0 +1,16 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "rules": {
+    "catalog": "warn"
+  },
+  "workspaces": {
+    "packages/ui": {
+      "ignoreDependencies": ["preact"]
+    },
+    "tools": {
+      "project": ["**/*.ts"],
+      "ignore": ["eslint-rules/fixtures/**"]
+    }
+  },
+  "ignoreBinaries": ["flock"]
+}

@@ -1,0 +1,255 @@
+// Test support for Settings' component tests (UI-08): the real shell, focus engine, kit and UI
+// mode (US-15), with Settings on top of a stand-in Home (Back from a top-level section goes there),
+// a stand-in Accounts manager behind Accounts, and fakes for the Settings record, `/version.json`
+// and the adult switch (US-49). Imported by tests only.
+import { writable, type InputAction, type InputEvent, type UiMode } from '@salon/core/ports';
+import { createFocusEngine, type FocusEngine } from '@salon/focus';
+import { act } from 'preact/test-utils';
+import { vi, type Mock } from 'vitest';
+import { createI18n } from '../../i18n/create-i18n.ts';
+import type { LanguageChoice } from '../../i18n/locale.ts';
+import type { I18n } from '../../i18n/types.ts';
+import { createShell, type Shell } from '../../shell/create-shell.ts';
+import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
+import { defineScreen } from '../../shell/screen.ts';
+import type { AppServices, FeatureModule, ScreenModule, UiModeChoice } from '../../shell/types.ts';
+import { createUiMode, type UiModeHandle } from '../../shell/ui-mode.ts';
+import { settingsFeature } from './index.ts';
+import type { SettingsAdult, SettingsPages } from './types.ts';
+
+/** Runs `fn` and flushes Preact's renders and effects. */
+export const sync = (fn: () => void): void => void act(fn);
+
+const tick = (): Promise<void> => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+
+/** Lets promises settle and waits for a screen whose lazy chunk is still loading. */
+export async function settle(): Promise<void> {
+  await tick();
+  await vi.waitFor(() => {
+    if (document.querySelector('main[aria-busy="true"]') !== null) throw new Error('loading');
+  });
+  await tick();
+}
+
+/** A page with a heading: Home, the login, a page another item builds. */
+function page(title: string): ScreenModule {
+  return defineScreen({
+    createModel: () => ({ dispose: () => undefined }),
+    View: () => <h1>{title}</h1>,
+  });
+}
+
+/** Stand-ins for the screens Settings leads to. */
+const STAND_INS: FeatureModule = {
+  id: 'stand-ins',
+  routes: [
+    { pattern: '/home', topLevel: true, load: () => Promise.resolve(page('Home')) },
+    { pattern: '/welcome', topLevel: true, load: () => Promise.resolve(page('Login')) },
+    { pattern: '/accounts', load: () => Promise.resolve(page('Accounts manager')) },
+  ],
+};
+
+/** The adult switch as the LibraryService gives it (US-49), with what each call asked. */
+export interface FakeAdult extends SettingsAdult {
+  readonly calls: Mock<(on: boolean) => void>;
+  /** The next writes fail: the old value comes back and the call rejects, as CORE-18b's does. */
+  failing: boolean;
+}
+
+/** The switch, off as a new provider host has it (US-49 AC2); it applies at once. */
+export function fakeAdult(on = false): FakeAdult {
+  const showAdult = writable(on);
+  const calls = vi.fn<(on: boolean) => void>();
+  const fake: FakeAdult = {
+    showAdult,
+    calls,
+    failing: false,
+    setShowAdult(next) {
+      calls(next);
+      const before = showAdult.get();
+      showAdult.set(next);
+      if (!fake.failing) return Promise.resolve();
+      showAdult.set(before);
+      return Promise.reject(new Error('the library refused the write'));
+    },
+  };
+  return fake;
+}
+
+/** A page another item builds behind a row (US-44a, US-63b, US-52a). */
+export const stubPage = (title: string): (() => Promise<ScreenModule>) =>
+  vi.fn(() => Promise.resolve(page(title)));
+
+/** `/version.json` as the build writes it (tools/version-json.ts). Placeholders only. */
+export const VERSION_BODY = {
+  version: '0.1.0',
+  buildId: '20261211-1405-abc1234',
+  builtAt: '2026-12-11T14:05:00.000Z',
+  mode: 'production',
+};
+
+/** happy-dom's own controls on its window: `setViewport` resizes it and fires `resize`. */
+interface HappyDomWindow {
+  readonly happyDOM?: { setViewport(viewport: { readonly width: number }): void };
+}
+
+/** happy-dom's default window width, which every test starts from. */
+const DEFAULT_WIDTH = 1024;
+
+/** Resizes the window (its media queries follow), as a phone or a narrow laptop window has it. */
+function setWindowWidth(width: number): void {
+  const { happyDOM } = window as unknown as HappyDomWindow;
+  if (happyDOM === undefined) throw new Error('setWindowWidth: happy-dom only');
+  happyDOM.setViewport({ width });
+}
+
+export interface SettingsOptions {
+  /** What the device gives (US-15 `detectUiMode`). Default desktop. */
+  readonly uiMode?: UiMode;
+  /** The window's width in CSS px. Default happy-dom's 1024. */
+  readonly width?: number;
+  /** The `?ui=` this tab keeps (US-15). */
+  readonly session?: UiMode;
+  /** The library holds the Settings records (default); false: it didn't open, nothing is stored. */
+  readonly library?: boolean;
+  readonly locale?: 'en-GB' | 'fr-FR';
+  /** The Accounts manager's route (US-06); null: no Accounts section. Default `/accounts`. */
+  readonly accounts?: string | null;
+  /** Show adult categories (US-49); absent: no switch. */
+  readonly adult?: SettingsAdult;
+  readonly version?: () => Promise<unknown>;
+  readonly pages?: SettingsPages;
+  /** Where the app starts; Settings opens on top of it. Default `/home`. */
+  readonly open?: string;
+  /** The app services (the Content languages row's summary reads two, US-63b). Default none. */
+  readonly services?: AppServices;
+}
+
+export interface SettingsHarness {
+  readonly shell: Shell;
+  readonly engine: FocusEngine;
+  readonly i18n: I18n;
+  readonly host: HTMLElement;
+  readonly version: Mock<() => Promise<unknown>>;
+  /** The UI mode (US-15's own), and what stores its Settings choice. */
+  readonly ui: UiModeHandle;
+  readonly save: Mock<(choice: UiModeChoice) => Promise<void>>;
+  /** What stores the interface language's Settings choice (UI-09). */
+  readonly saveLanguage: Mock<(choice: LanguageChoice) => Promise<void>>;
+  /** One input event through the shell's pipeline (the engine, then Back), as the root wires it. */
+  press(action: InputAction, phase?: InputEvent['phase']): boolean;
+  open(path: string): Promise<void>;
+  button(text: string): HTMLButtonElement;
+  heading(): string | undefined;
+  /** The focused element's local focus ID (without the screen's scope). */
+  focused(): string | undefined;
+  /** The DOM's focused element. */
+  active(): Element | null;
+  /** The toasts' texts. */
+  toasts(): string[];
+  /** Resizes the window and flushes the renders that follow. */
+  resize(width: number): void;
+  stop(): void;
+}
+
+const running: SettingsHarness[] = [];
+
+/** Unmounts every harness the test started: `afterEach(stopSettings)`. */
+export function stopSettings(): void {
+  for (const harness of running.splice(0)) harness.stop();
+  document.body.replaceChildren();
+  document.documentElement.removeAttribute('data-ui');
+  setWindowWidth(DEFAULT_WIDTH);
+}
+
+/** The shell with Settings, the root's way, open on `/settings` above Home. */
+export async function startSettings(options: SettingsOptions = {}): Promise<SettingsHarness> {
+  if (options.width !== undefined) setWindowWidth(options.width);
+  const i18n = await createI18n({ deviceLanguage: options.locale ?? 'en-GB' });
+  const engine = createFocusEngine({ dir: writable('ltr'), defer: (fn) => fn() });
+  const ui = createUiMode({
+    detected: options.uiMode ?? 'desktop',
+    ...(options.session === undefined ? {} : { session: options.session }),
+  });
+  const save = vi.fn<(choice: UiModeChoice) => Promise<void>>(() => Promise.resolve());
+  const saveLanguage = vi.fn<(choice: LanguageChoice) => Promise<void>>(() => Promise.resolve());
+  if (options.library !== false) {
+    ui.connect('auto', save);
+    await i18n.connect('auto', saveLanguage);
+  }
+  document.documentElement.setAttribute('data-ui', ui.mode.get());
+  const version = vi.fn(options.version ?? (() => Promise.resolve<unknown>(VERSION_BODY)));
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shell = createShell({
+    env: { staging: false },
+    clock: { now: () => 0, monotonic: () => 0, after: () => () => undefined },
+    i18n,
+    ui,
+    features: [
+      STAND_INS,
+      settingsFeature({
+        version,
+        ...(options.accounts === null ? {} : { accounts: options.accounts ?? '/accounts' }),
+        ...(options.adult === undefined ? {} : { adult: options.adult }),
+        ...(options.pages === undefined ? {} : { pages: options.pages }),
+      }),
+    ],
+    root: '/home',
+    address: { read: () => '', write: () => undefined },
+    engine,
+    focus: engineFocusKeeper(engine, document),
+    ...(options.services === undefined ? {} : { services: options.services }),
+  });
+  sync(() => shell.mount(host));
+  await settle();
+  const harness: SettingsHarness = {
+    shell,
+    engine,
+    i18n,
+    host,
+    version,
+    ui,
+    save,
+    saveLanguage,
+    press(action, phase = 'down') {
+      let consumed = false;
+      sync(() => {
+        const event: InputEvent = { action, phase, heldMs: 0, at: 0, source: 'keys' };
+        consumed = shell.handle(event);
+      });
+      return consumed;
+    },
+    async open(path) {
+      sync(() => void shell.context.navigation.navigate(path));
+      await settle();
+    },
+    button(text) {
+      const found = [...document.querySelectorAll('button')].find(
+        (b) => b.textContent?.includes(text) === true || b.getAttribute('aria-label') === text,
+      );
+      if (found === undefined) throw new Error(`no "${text}" button`);
+      return found;
+    },
+    heading: () => host.querySelector('h1')?.textContent ?? undefined,
+    focused() {
+      const id = engine.focused.get()?.id;
+      return id?.slice(id.indexOf('/') + 1);
+    },
+    active: () => document.activeElement,
+    toasts: () =>
+      [...document.querySelectorAll('[role="status"][aria-live="polite"] p')].map(
+        (p) => p.textContent ?? '',
+      ),
+    resize(width) {
+      sync(() => setWindowWidth(width));
+    },
+    stop() {
+      sync(() => shell.unmount());
+      host.remove();
+    },
+  };
+  running.push(harness);
+  await harness.open(options.open ?? '/settings');
+  return harness;
+}

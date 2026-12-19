@@ -1,0 +1,48 @@
+// Live TV's words in French (US-19). Draft wording: someone at home checks the French (05 §10.2).
+// A narrow no-break space (U+202F) before ? and : (05 §7.6, French typography).
+import { isolate } from '../../i18n/bidi.ts';
+import { plural } from '../../i18n/plural.ts';
+import type { liveEn } from './messages.en.ts';
+
+export const liveFr = {
+  'live.categories': 'Catégories de chaînes',
+  'live.count': (n: number) => plural('fr', n, { one: '# chaîne', other: '# chaînes' }),
+  'live.none': 'Ce fournisseur n’a aucune chaîne en direct.',
+  'live.failed.categories': 'Impossible de charger les catégories de chaînes',
+
+  'live.category': 'Catégorie',
+  'live.filter': 'Rechercher une catégorie',
+  'live.filter.none': (text: string) => `Aucune catégorie ne correspond à « ${isolate(text)} ».`,
+
+  'live.position': (position: string, total: string) => `${position} sur ${total}`,
+
+  'live.now': 'En ce moment',
+  'live.next': 'À suivre',
+  'live.span': (from: string, to: string) => `${from}–${to}`,
+  'live.left': (time: string) => `Il reste ${time}`,
+  'live.watch': 'Appuyez sur OK pour regarder',
+
+  'live.favourites': 'Favoris',
+  'live.favourite.in': 'Dans les favoris',
+  'live.favourite.ok.add': 'Appuyez sur OK pour l’ajouter aux favoris',
+  'live.favourite.ok.remove': 'Appuyez sur OK pour la retirer des favoris',
+  'live.favourite.added': 'Chaîne ajoutée aux favoris',
+  'live.favourite.removed': 'Chaîne retirée des favoris',
+  'live.favourite.unsaved': 'Impossible d’enregistrer le favori. Réessayez.',
+  'live.menu.watch': 'Regarder',
+  'live.menu.add': 'Ajouter aux favoris',
+  'live.menu.remove': 'Retirer des favoris',
+
+  'live.loading': (name: string) => `Chargement de ${isolate(name)}…`,
+  'live.loading.categories': 'Chargement des catégories…',
+  'live.slow': 'Le fournisseur met du temps à répondre.',
+  'live.cancel': 'Annuler',
+
+  'live.empty': 'Cette catégorie est vide chez le fournisseur.',
+  'live.hidden': 'Aucune catégorie n’est affichée ici. Choisissez-les dans Langues des contenus.',
+  'live.hidden.action': 'Langues des contenus',
+
+  'live.failed': (name: string) => `Impossible de charger ${isolate(name)}`,
+  'live.failed.cancelled': 'Le chargement a été arrêté.',
+  'live.retry': 'Réessayer',
+} satisfies typeof liveEn;

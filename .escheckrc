@@ -1,0 +1,18 @@
+[
+  {
+    "ecmaVersion": "es2019",
+    "module": true,
+    "files": "dist/web/**/*.js",
+    "checkFeatures": true,
+    "checkBrowser": true,
+    "browserslistPath": ".browserslistrc"
+  },
+  {
+    "ecmaVersion": "es2019",
+    "module": false,
+    "files": "dist/web/assets/data-worker-*.js",
+    "checkFeatures": true,
+    "checkBrowser": true,
+    "browserslistPath": ".browserslistrc"
+  }
+]

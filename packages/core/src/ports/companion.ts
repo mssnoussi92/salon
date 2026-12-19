@@ -1,0 +1,125 @@
+// Companion API types (03 §3.4.8, §4.4, §4.7; ADR-0003, ADR-0011, ADR-0012). Types only: the
+// companion arrives in v0.2. In v0.1 `GET /api/v1/capabilities` answers 404, which means "no
+// companion": `capabilities` stays null and every feature that requires it is hidden (CORE-12).
+// Contract file (CORE-01): a change needs an ADR. The Valibot schemas for these bodies are
+// core/schemas (L3), shared by the client and the server.
+import type {
+  CatalogueKind,
+  IndexId,
+  ItemSummary,
+  LangTag,
+  SourceSecrets,
+  SourceType,
+} from '../domain/index.ts';
+import type { ReadableStore } from './store.ts';
+
+/** `GET /api/v1/capabilities` (2 s timeout; 03 §6.2). */
+export interface ServerCapabilities {
+  readonly apiVersion: 1;
+  readonly buildId: string;
+  /** Epoch ms. */
+  readonly serverTime: number;
+  readonly features: {
+    readonly handoff: boolean;
+    readonly searchIndex: boolean;
+    readonly relay: boolean;
+    readonly sync: boolean;
+    readonly catalogueCache: boolean;
+    /** Staging instance only. */
+    readonly qaSink: boolean;
+  };
+  /** This channel's origins, for the handoff QR code. */
+  readonly appOrigins: { readonly lan?: string; readonly tailnet?: string };
+}
+
+/** `POST /api/v1/handoff/sessions` (TV): 6 digits, a 128-bit poll token, 10 min (ADR-0012 §1). */
+export interface HandoffSession {
+  readonly code: string;
+  readonly pollToken: string;
+  readonly expiresAt: number;
+}
+
+/**
+ * The account a phone sends to a TV (ADR-0012 §3): in server memory only, read once, never logged.
+ * `enc` leaves room for a sealed box later without an API change (ADR-0012 §4).
+ */
+export interface HandoffEnvelope {
+  readonly v: 1;
+  readonly enc: 'none';
+  readonly account: {
+    readonly sourceType: SourceType;
+    readonly nickname?: string;
+    readonly config: unknown;
+    readonly secrets: SourceSecrets;
+  };
+}
+
+export interface IndexStatus {
+  readonly indexId: IndexId;
+  readonly state: 'building' | 'ready' | 'failed';
+  /** Epoch ms of the last finished build. */
+  readonly builtAt?: number;
+  readonly counts?: Readonly<Record<CatalogueKind, number>>;
+}
+
+/** `POST /api/v1/index/<indexId>/search`, and the device's fallback search (ADR-0011 §2). */
+export interface SearchRequest {
+  readonly q: string;
+  readonly kinds: readonly CatalogueKind[];
+  /**
+   * Computed on the device by the visibility function (ADR-0019 §2); the server stores no
+   * preference. Per kind: category IDs are unique only within a kind (`categoryPrefs` is keyed by
+   * kind, and Xtream's three category lists have separate ID spaces).
+   */
+  readonly excludeCategoryIds: Readonly<Partial<Record<CatalogueKind, readonly string[]>>>;
+  readonly includeAdultItems: boolean;
+  /** 50. */
+  readonly limitPerKind: number;
+}
+
+/** A search result carries its language tags (ADR-0019 §5). */
+export interface SearchHit extends ItemSummary {
+  readonly langTags: readonly LangTag[];
+}
+
+/** Grouped by kind, at most `limitPerKind` each, under 50 KB (ADR-0011 §2). */
+export interface SearchResults {
+  /** `cached-only`: the device searched the categories it has cached (03 §4.4). */
+  readonly scope: 'full' | 'cached-only';
+  readonly groups: Readonly<Partial<Record<CatalogueKind, readonly SearchHit[]>>>;
+}
+
+/** A page of a huge category from the index, at most 500 items (ADR-0011 §7). */
+export interface CategoryItemsPage {
+  readonly items: readonly ItemSummary[];
+  readonly total: number;
+}
+
+/** Main thread, `core/app/companion` (L3). Small JSON calls to `/api/v1`. */
+export interface CompanionClient {
+  /** null = no companion (v0.1: 404) or unreachable. */
+  readonly capabilities: ReadableStore<ServerCapabilities | null>;
+  readonly handoff: {
+    open(): Promise<HandoffSession>;
+    /** One GET answered at once: 204 → null. The TV repeats it every 2 s (ADR-0012 §1). */
+    poll(code: string, pollToken: string, signal: AbortSignal): Promise<HandoffEnvelope | null>;
+    send(code: string, envelope: HandoffEnvelope): Promise<void>;
+  };
+  readonly index: {
+    ensure(source: {
+      readonly type: SourceType;
+      readonly config: unknown;
+      readonly secrets: SourceSecrets;
+    }): Promise<IndexStatus>;
+    status(indexId: IndexId): Promise<IndexStatus>;
+    search(indexId: IndexId, request: SearchRequest, signal?: AbortSignal): Promise<SearchResults>;
+    /** Huge categories (ADR-0011 §7): offset and limit ≤ 500. */
+    items(
+      indexId: IndexId,
+      kind: CatalogueKind,
+      categoryId: string,
+      page: { readonly offset: number; readonly limit: number },
+      signal?: AbortSignal,
+    ): Promise<CategoryItemsPage>;
+  };
+}

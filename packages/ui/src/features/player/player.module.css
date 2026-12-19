@@ -1,0 +1,769 @@
+/* The player (US-42; UX §4.11, §2.7, §2.9, §8.2): the video full-bleed, the controls over it in
+   the safe area, on scrims that fade from clear (UX §2.7: text only where the scrim is ≥ 0.72).
+   The layers fill the viewport with top/bottom/left/right: `inset` needs Chromium 87, and a
+   full-width layer has no start or end, so `left: 0; right: 0` mean the same in both directions.
+   Only opacity fades (UX §2.9); hidden controls are `visibility: hidden`, so no tap or Tab reaches
+   them. Gaps are margins: Chromium 79 has no flexbox gap. */
+
+.player {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
+  right: 0;
+  z-index: var(--z-raised);
+  overflow: hidden;
+  background-color: var(--color-bg-canvas);
+  color: var(--color-text-primary);
+}
+
+.stage,
+.picture,
+.overlay,
+.panel {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
+  right: 0;
+}
+
+/* The `<video>` the root made, while this screen holds it (VideoSurface, UX §8.2). */
+.video {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  background-color: var(--color-bg-canvas);
+}
+
+/* Subtitles on the picture (PLY-07a: a file's; any text track the engine shows): light words on
+   the scrim, in the app's face, at the size the browser gives them (a share of the picture's
+   height, so they read the same on the phone and the TV). A stylesheet rule, never a style
+   attribute (CSP, 03 §7.3). */
+.video::cue {
+  background-color: var(--color-scrim);
+  color: var(--color-text-primary);
+  font-family: var(--font-family-base);
+  line-height: 1.3;
+}
+
+/* While the controls are up, the subtitles rise above the seek bar and the buttons instead of
+   sitting under them (PLY-07a), by the height the screen measured (`--cue-lift`). Chromium and
+   Safari draw a video's cues in this box; elsewhere the rule does nothing and the cues stay where
+   the browser puts them. */
+.video::-webkit-media-text-track-container {
+  transition: transform var(--motion-base) var(--ease-out);
+}
+
+.player[data-controls] .video::-webkit-media-text-track-container {
+  transform: translateY(calc(-1 * (var(--cue-lift, 0px) + var(--space-3))));
+}
+
+/* The picture: a transparent button over the video, the focus target while the controls hide. It
+   draws no ring: the whole screen is the picture. `manipulation`: no double-tap zoom to wait for,
+   so a tap answers at once (UX §5.8). */
+.picture {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  cursor: default;
+  /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- desktop Safari has no touch to act on; iOS Safari applies it */
+  touch-action: manipulation;
+}
+
+.picture:focus {
+  outline: none;
+}
+
+.overlay {
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--motion-base) var(--ease-in),
+    visibility 0s linear var(--motion-base);
+}
+
+.overlay[data-shown] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity var(--motion-base) var(--ease-out);
+}
+
+/* The controls' own element fills the overlay: the top bar up, the film's controls down. */
+.controls {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  block-size: 100%;
+}
+
+/* Only the controls themselves take a tap: a tap between them reaches the picture and hides them. */
+.button,
+.hit,
+.seekBar {
+  pointer-events: auto;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  padding-block-start: calc(var(--page-margin-block) + var(--space-4));
+  padding-block-end: var(--space-8);
+  padding-inline-start: var(--page-margin-inline);
+  padding-inline-end: var(--page-margin-inline);
+  background-image: linear-gradient(var(--color-scrim), var(--color-scrim-clear));
+}
+
+.title {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-inline-size: 0;
+  margin-block-start: 0;
+  margin-block-end: 0;
+  margin-inline-start: var(--space-4);
+  margin-inline-end: var(--space-4);
+  font-size: var(--type-title-2-size);
+  font-weight: var(--type-title-2-weight);
+  line-height: var(--type-title-2-line);
+}
+
+.number {
+  flex-shrink: 0;
+  margin-inline-end: var(--space-3);
+}
+
+.name {
+  display: block;
+  min-inline-size: 0;
+  margin-inline-end: var(--space-3);
+}
+
+.bottom {
+  padding-block-start: var(--space-8);
+  padding-block-end: calc(var(--page-margin-block) + var(--space-4));
+  padding-inline-start: var(--page-margin-inline);
+  padding-inline-end: var(--page-margin-inline);
+  background-image: linear-gradient(var(--color-scrim-clear), var(--color-scrim-strong));
+}
+
+.seekRow {
+  display: flex;
+  align-items: center;
+}
+
+.seekBar {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  margin-inline-start: var(--space-3);
+  margin-inline-end: var(--space-3);
+}
+
+/* Elapsed and remaining: digits of equal width, so the bar doesn't move as they count. */
+.clock {
+  flex-shrink: 0;
+  min-inline-size: 4.5em;
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+.remaining {
+  text-align: end;
+}
+
+/* Next episode (US-36): its full label at the end of the row, never squeezed. On the phone it ends
+   the seek row, after the remaining time (UX §4.11.4). */
+.next {
+  flex-shrink: 0;
+}
+
+.remaining + .next {
+  margin-inline-start: var(--space-3);
+}
+
+/* Under the seek bar on TV and the laptop (UX §4.11.1): −10 s, play/pause and +10 s in the middle,
+   the audio and subtitle menus at the inline end (US-44a). The two sides share what is left, so
+   the transport stays in the middle whether the menus show or not. */
+.transport {
+  display: flex;
+  align-items: center;
+  margin-block-start: var(--space-4);
+}
+
+.side {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.end {
+  justify-content: flex-end;
+}
+
+.buttons {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-inline-start: var(--space-6);
+  margin-inline-end: var(--space-6);
+}
+
+/* The menus' triggers take a click or a tap (the overlay itself lets them through). */
+.end > *,
+.actions > * {
+  pointer-events: auto;
+}
+
+/* A live channel's bottom row (UX §4.11.3, §4.11.4): ▲ ▼ at the start (US-20), the actions at
+   the inline end (TV, desktop), whichever of the two it has. */
+.liveRow {
+  display: flex;
+  align-items: center;
+}
+
+.zap {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+
+.actions {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: flex-end;
+  min-inline-size: 0;
+}
+
+/* A round icon button over the video (UX §2.10: icon-only in the player, named for screen readers).
+   The focus ring follows its round shape (focus-ring.css: a radius other than --radius-md). */
+.button {
+  --focus-ring-radius: var(--radius-pill);
+
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--control-height);
+  block-size: var(--control-height);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-scrim);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+/* After `.button` (its `margin: 0` would win at the same weight): the space between the controls. */
+.buttons > * + * {
+  margin-inline-start: var(--space-6);
+}
+
+.end > * + *,
+.actions > * + *,
+.zap > * + * {
+  margin-inline-start: var(--space-3);
+}
+
+/* Last channel (US-22; UX §4.11.4 "◄ Previous"): the round buttons' look, widened for its word,
+   which never wraps or truncates (UX §7.6). After `.button`, whose size and padding it changes. */
+.pill {
+  inline-size: auto;
+  padding-inline-start: var(--space-3);
+  padding-inline-end: var(--space-5);
+  font-size: var(--type-body-size);
+  font-weight: var(--type-button-weight);
+  line-height: var(--type-body-line);
+  white-space: nowrap;
+}
+
+.pillWord {
+  margin-inline-start: var(--space-2);
+}
+
+/* Full screen on the phone (CHORE-UI-9; UX §4.11.4 "⤢"): the round button at the end of a film's
+   seek row, after the time left (and Next episode), and at the inline end of a live channel's
+   bottom row, apart from ▲ ▼, List and Last channel. */
+.seekRow > .button {
+  margin-inline-start: var(--space-3);
+}
+
+.fullEnd {
+  display: flex;
+  flex: none;
+  margin-inline-start: auto;
+  padding-inline-start: var(--space-3);
+}
+
+/* The phone's Audio and Subtitles buttons, side by side in the top bar (US-44b). */
+.top > .button + .button {
+  margin-inline-start: var(--space-3);
+}
+
+/* A live channel the platform paused: Play in the middle (no pause on live, UX §4.11.3). */
+.centre {
+  position: absolute;
+  top: 50%;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
+  right: 0;
+  display: flex;
+  justify-content: center;
+  transform: translateY(-50%);
+}
+
+/* The state chip: under the top bar, in the middle; never focusable, read politely (UX §7.3). */
+.statusBar {
+  position: absolute;
+  top: calc(var(--page-margin-block) + var(--control-height) + var(--space-7));
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
+  right: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding-block-start: var(--space-2);
+  padding-block-end: var(--space-2);
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-4);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-scrim-strong);
+  font-size: var(--type-body-lg-size);
+  line-height: var(--type-body-lg-line);
+}
+
+.status > * + * {
+  margin-inline-start: var(--space-2);
+}
+
+/* A sentence rather than a word (US-51b: the busy start's retry): it may take two lines on a
+   phone, so a rounded box rather than a pill, as wide as the screen allows. */
+.statusWide {
+  max-inline-size: calc(100% - 2 * var(--page-margin-inline));
+  border-radius: var(--radius-md);
+}
+
+/* The passive line after an automatic choice (US-44a; UX §4.18): at the top end, under the top
+   bar, never focusable; the state chip's look. On the phone, one line lower, clear of the chip. */
+.autoBar {
+  position: absolute;
+  top: calc(var(--page-margin-block) + var(--control-height) + var(--space-7));
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
+  right: 0;
+  display: flex;
+  justify-content: flex-end;
+  padding-inline-start: var(--page-margin-inline);
+  padding-inline-end: var(--page-margin-inline);
+  pointer-events: none;
+}
+
+:root[data-ui='touch'] .autoBar {
+  top: calc(var(--page-margin-block) + 2 * var(--control-height) + var(--space-7));
+}
+
+/* The live info banner (US-20, US-23a; UX §4.11.3, §2.7): at the bottom of the safe area, above
+   the live controls' row while they show (`data-raised`, the row's height: its button and the
+   space under it), never focusable and never a tap target. The card is on the strong scrim, so its
+   words keep their contrast over any picture: number, logo, name, and the clock at the inline end
+   of its row (the wireframe's "21:40"). It spans the safe area as the wireframe draws it, so
+   now/next (US-23b) has its room under the name; the key hint sits under the card. */
+.bannerBar {
+  position: absolute;
+  bottom: calc(var(--page-margin-block) + var(--space-4));
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
+  right: 0;
+  display: flex;
+  padding-inline-start: var(--page-margin-inline);
+  padding-inline-end: var(--page-margin-inline);
+  pointer-events: none;
+}
+
+.bannerBar[data-raised] {
+  bottom: calc(var(--page-margin-block) + var(--space-4) + var(--control-height) + var(--space-6));
+}
+
+/* The card and the key hint under it, start-aligned. A wide desktop window keeps the card to a
+   reading width; TV and touch fill the safe area. */
+.bannerStack {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  min-inline-size: 0;
+  max-inline-size: 80rem;
+}
+
+/* As the wireframe draws it: the number, the logo, then the name with "Starting…" beside it and the
+   clock at the inline end, on the number's baseline; under the name, now and next (US-23b), from
+   the name's start to the card's end. Without them the card is one row: the logo's height. */
+.banner {
+  display: flex;
+  align-items: baseline;
+  align-self: stretch;
+  min-inline-size: 0;
+  padding-block-start: var(--space-3);
+  padding-block-end: var(--space-3);
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-5);
+  border: var(--edge-width) solid var(--color-line-subtle);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-scrim-strong);
+  box-shadow: var(--shadow-raised);
+}
+
+/* The number in tabular digits, with room for two, so the logo stays put between channels 1 and 99
+   as it zaps; a longer number widens it. */
+.bannerNumber {
+  flex-shrink: 0;
+  min-inline-size: 1.25em;
+  font-size: var(--type-title-1-size);
+  font-weight: var(--type-title-1-weight);
+  line-height: var(--type-title-1-line);
+  text-align: end;
+}
+
+.bannerLogo {
+  flex-shrink: 0;
+  align-self: center;
+  inline-size: 6rem;
+  margin-inline-start: var(--space-4);
+}
+
+.bannerWords {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-inline-size: 0;
+  margin-inline-start: var(--space-4);
+}
+
+/* The name's row: the name takes what is left (cut with an ellipsis), the clock its end. */
+.bannerHead {
+  display: flex;
+  align-items: baseline;
+  min-inline-size: 0;
+}
+
+.bannerName {
+  display: block;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  font-size: var(--type-title-2-size);
+  font-weight: var(--type-title-2-weight);
+  line-height: var(--type-title-2-line);
+}
+
+.bannerState {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  margin-inline-start: var(--space-4);
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+.bannerState > * + * {
+  margin-inline-start: var(--space-2);
+}
+
+/* The time of day (US-23 AC1), in tabular digits so it doesn't move as it changes; quieter than
+   the name, as the header's clock. */
+.bannerClock {
+  flex: none;
+  margin-inline-start: auto;
+  padding-inline-start: var(--space-5);
+  color: var(--color-text-secondary);
+  font-size: var(--type-title-2-size);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--type-title-2-line);
+}
+
+/* Now and next (US-23b; UX §4.11.3): one grid, so "Now" and "Next", their times and their titles
+   line up in columns; the bar and what is left at the end of the "Now" row. Grid gaps are not
+   flexbox gaps (Chromium 79 has them, docs/04 §1.6 CSS 2). */
+.programmes {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+  margin-block-start: var(--space-2);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+}
+
+.programmeTag {
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.programmeTime {
+  color: var(--color-text-secondary);
+}
+
+/* Provider text, cut at its own end (UX §7.6); the "Next" row's title spans to the card's end.
+   Only as wide as its text, at most its cell, from the interface's side: an Arabic title lines up
+   with the Latin ones and its times instead of sitting at the cell's far end, as in the kit's
+   channel rows (rows.module.css). */
+.programmeTitle {
+  display: block;
+  justify-self: start;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.programmeTitle:last-child {
+  grid-column: 3 / -1;
+}
+
+.programmeProgress {
+  display: flex;
+  align-items: center;
+  align-self: center;
+}
+
+/* The bar keeps one length, so the time left stays in the same place from channel to channel. */
+.programmeBar {
+  flex: none;
+  inline-size: 10rem;
+}
+
+.programmeLeft {
+  flex: none;
+  min-inline-size: 7.5em;
+  margin-inline-start: var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+.bannerHint {
+  margin-block-start: var(--space-3);
+}
+
+/* TV (UX §3.2): the card spans the safe area of the 1920 canvas, the logo is 128 × 72 TV px. */
+:root[data-ui='tv'] .bannerStack {
+  max-inline-size: none;
+}
+
+:root[data-ui='tv'] .bannerLogo {
+  inline-size: 8rem;
+}
+
+:root[data-ui='tv'] .programmeBar {
+  inline-size: 14rem;
+}
+
+/* "Starting…" shows only after 500 ms (UX §4.11.6): an animation delay, no timer. */
+.delayed {
+  opacity: 0;
+  animation: appear 1ms linear 500ms forwards;
+}
+
+@keyframes appear {
+  to {
+    opacity: 1;
+  }
+}
+
+.panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline-start: var(--page-margin-inline);
+  padding-inline-end: var(--page-margin-inline);
+  background-color: var(--color-bg-canvas);
+}
+
+/* The phone and the tablet (UX §4.11.4): −10 s, play/pause and +10 s in the centre, 64 pt; the
+   other targets at least 44 pt (--control-height is 48 px there). `.bottom` isn't positioned, so
+   the transport is placed in the overlay. */
+:root[data-ui='touch'] .transport {
+  position: absolute;
+  top: 50%;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
+  right: 0;
+  justify-content: center;
+  margin-block-start: 0;
+  transform: translateY(-50%);
+}
+
+/* On the phone the menus are in the top bar (UX §4.11.4): the transport alone, in the middle. */
+:root[data-ui='touch'] .side {
+  display: none;
+}
+
+:root[data-ui='touch'] .buttons {
+  margin-inline-start: 0;
+  margin-inline-end: 0;
+}
+
+:root[data-ui='touch'] .buttons > * + * {
+  margin-inline-start: var(--space-8);
+}
+
+:root[data-ui='touch'] .big {
+  inline-size: 4rem;
+  block-size: 4rem;
+}
+
+/* The phone: a smaller logo, so the name keeps its room beside it; "Starting…" on its own line
+   under the name and the clock; now and next on a row of the card's own under the logo
+   (banner.tsx), as the phone's wireframe draws them (UX §4.11.4), in the secondary size. */
+:root[data-ui='touch'] .banner {
+  flex-wrap: wrap;
+}
+
+:root[data-ui='touch'] .bannerLogo {
+  inline-size: 4.5rem;
+  margin-inline-start: var(--space-3);
+}
+
+/* No basis of its own, so the name's row stays beside the logo in the wrapping card. */
+:root[data-ui='touch'] .bannerWords {
+  flex-basis: 0;
+  margin-inline-start: var(--space-3);
+}
+
+:root[data-ui='touch'] .bannerHead {
+  flex-wrap: wrap;
+}
+
+:root[data-ui='touch'] .bannerState {
+  flex-basis: 100%;
+  order: 1;
+  margin-inline-start: 0;
+}
+
+:root[data-ui='touch'] .programmes {
+  flex: 1 1 100%;
+  column-gap: var(--space-3);
+  margin-block-start: var(--space-3);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+/* Phone portrait (UX §3.1: under 600 px wide). The top bar keeps its buttons on one row (‹, then
+   Audio and Subtitles at the end) and the title gets a line of its own under them, so
+   the menus never squeeze the name and the Live chip out (US-44b). The state chip and the automatic
+   line move down by that line. UI-06 / PLT-02 put the title under the 16:9 video (UX §4.11.4).
+   `<=` lowers to `max-width`; `<` would lower to an MQ4 `not (min-width)` older engines drop. */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered at build time (tokens.css) */
+@media (width <= 599px) {
+  :root[data-ui='touch'] .top {
+    flex-wrap: wrap;
+  }
+
+  :root[data-ui='touch'] .title {
+    order: 1;
+    flex-basis: 100%;
+    margin-block-start: var(--space-3);
+    margin-inline-start: 0;
+    margin-inline-end: 0;
+  }
+
+  :root[data-ui='touch'] .title + * {
+    margin-inline-start: auto;
+  }
+
+  :root[data-ui='touch'] .statusBar {
+    top: calc(
+      var(--page-margin-block) + var(--control-height) + var(--space-3) + var(--type-title-2-line) +
+        var(--space-7)
+    );
+  }
+
+  :root[data-ui='touch'] .autoBar {
+    top: calc(
+      var(--page-margin-block) + 2 * var(--control-height) + var(--space-3) +
+        var(--type-title-2-line) + var(--space-7)
+    );
+  }
+
+  /* The channel list open (US-21; UX §4.11.4): the picture at the top in 16:9, the list under it
+     (guide.module.css), and the chips over the picture. */
+  :root[data-ui='touch'] .player[data-guide] .stage,
+  :root[data-ui='touch'] .player[data-guide] .picture {
+    bottom: auto;
+    block-size: 56.25vw;
+  }
+
+  :root[data-ui='touch'] .player[data-guide] .statusBar,
+  :root[data-ui='touch'] .player[data-guide] .autoBar {
+    top: var(--space-3);
+  }
+
+  /* The live banner's now and next (US-23b; UX §4.11.4 phone wireframe): "Now" and its times on
+     one row, the title on a row of its own across the card, then the bar with what is left; the
+     same for "Next". The tag column ("En ce moment" in French) and the times would leave a title
+     beside them a few characters at 344 px wide (the Fold 4's cover screen); across the card it
+     keeps its room. The times still line up under each other; the bar takes what the time left
+     leaves, and a little space ends the programme on now. */
+  :root[data-ui='touch'] .programmes {
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: 0;
+  }
+
+  :root[data-ui='touch'] .programmeTitle,
+  :root[data-ui='touch'] .programmeProgress {
+    grid-column: 1 / -1;
+  }
+
+  :root[data-ui='touch'] .programmeProgress {
+    margin-block-start: var(--space-1);
+    margin-block-end: var(--space-3);
+  }
+
+  :root[data-ui='touch'] .programmeProgress:last-child {
+    margin-block-end: 0;
+  }
+
+  :root[data-ui='touch'] .programmeBar {
+    flex: 1 1 auto;
+    inline-size: auto;
+    min-inline-size: 0;
+  }
+
+  :root[data-ui='touch'] .programmeLeft {
+    min-inline-size: 0;
+  }
+}
+
+/* The narrowest phones (the Fold's cover screen, 344 px): ▲ ▼, List and "◄ Last channel" don't
+   fit on one row, so Last channel keeps its arrow only, a round button as the others; its
+   accessible name still says it (UX §2.10: icon-only buttons are allowed in the player). */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered at build time (tokens.css) */
+@media (width <= 379px) {
+  :root[data-ui='touch'] .pill {
+    inline-size: var(--control-height);
+    padding-inline-start: 0;
+    padding-inline-end: 0;
+  }
+
+  :root[data-ui='touch'] .pillWord {
+    display: none;
+  }
+}

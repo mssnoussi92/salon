@@ -1,0 +1,35 @@
+#!/bin/sh
+# Salon pre-push hook (FND-06; docs/04 §7.4, ADR-0015 §8). Enabled once per clone with
+# `pnpm setup:hooks` (git config core.hooksPath tools/git-hooks). No lefthook.
+#
+# 1. Refuses any push that updates or deletes `main` on the remote: only the orchestrator merges,
+#    by squashing a reviewed pull request on GitHub (AGENTS.md, Git workflow).
+# 2. Runs `pnpm verify:fast`: format check, lint, types, dependency rules, SEC-08 on the fixtures
+#    and on every tracked file (OD-12: the repository is public), affected unit tests.
+#
+# Git passes "<remote name> <remote url>" as arguments and one line per ref on stdin:
+#   <local ref> <local sha> <remote ref> <remote sha>
+set -eu
+
+refused=''
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$remote_ref" in
+    refs/heads/main) refused="$local_ref" ;;
+  esac
+done
+
+if [ -n "$refused" ]; then
+  echo "pre-push: refusing to push to main (from $refused)." >&2
+  echo "pre-push: push your branch and open a pull request; the orchestrator squash-merges it." >&2
+  exit 1
+fi
+
+# Git exports its repository variables to hooks (GIT_DIR, and more from a linked worktree). A test
+# that runs git in a temporary repository would inherit them and act on this repository instead:
+# on 2026-12-08 one such run committed a stray tree and set core.bare = true in the shared config.
+# Git finds the repository from the working directory, which is the top of the work tree here.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY \
+  GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_PREFIX GIT_NAMESPACE
+
+echo "pre-push: pnpm verify:fast" >&2
+exec pnpm verify:fast

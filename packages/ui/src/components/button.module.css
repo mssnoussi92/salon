@@ -1,0 +1,141 @@
+/* Button and ToggleButton (UI-02b; UX §2.8, §3.3, §7.6, §8.1). The ring, the TV fill, hover and
+   press come from the global classes (focus-ring.css, states.css); this sheet holds the variants,
+   the sizes and the disabled and loading looks. Buttons never truncate: on TV they grow with their
+   label, elsewhere they may wrap to a second line (UX §7.6). */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--control-min-inline-size);
+  min-block-size: var(--control-height);
+  padding-block-start: var(--space-2);
+  padding-block-end: var(--space-2);
+  padding-inline-start: var(--space-6);
+  padding-inline-end: var(--space-6);
+  border: var(--edge-width) solid transparent;
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-surface-2);
+  color: var(--color-text-primary);
+  font-size: var(--type-body-size);
+  font-weight: var(--type-button-weight);
+  line-height: var(--type-body-line);
+  text-align: center;
+  cursor: pointer;
+}
+
+:root[data-ui='tv'] .button {
+  white-space: nowrap;
+}
+
+.secondary {
+  border-color: var(--color-line-subtle);
+}
+
+.primary {
+  background-color: var(--color-accent);
+  color: var(--color-text-inverse);
+}
+
+.ghost {
+  background-color: transparent;
+}
+
+.destructive {
+  border-color: var(--color-line-subtle);
+  color: var(--color-danger);
+}
+
+/* An icon-only button is square and named by its label (UX §2.10). */
+.iconOnly {
+  min-inline-size: var(--control-height);
+  padding-inline-start: 0;
+  padding-inline-end: 0;
+}
+
+/* Icon only on the phone and tablet: the word stays for screen readers (UX §4.12.2). */
+:root[data-ui='touch'] .iconOnlyTouch {
+  min-inline-size: var(--target-min-size);
+  padding-inline-start: var(--space-2);
+  padding-inline-end: var(--space-2);
+}
+
+:root[data-ui='touch'] .touchHidden {
+  position: absolute;
+  overflow: hidden;
+  inline-size: 1px;
+  block-size: 1px;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.iconSlot {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.afterIcon {
+  margin-inline-start: var(--space-2);
+}
+
+/* Disabled: the words in text-disabled in every state, the focused fill included (its rule in
+   focus-ring.css has the same specificity and comes first). The reason is always shown. */
+.button[aria-disabled='true'],
+:root[data-ui] .button[aria-disabled='true'] {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+.primary[aria-disabled='true'] {
+  border-color: var(--color-line-subtle);
+  background-color: var(--color-bg-surface-2);
+}
+
+/* Under the desktop pointer or pressed, a primary button takes states.css's surface-3 fill: its
+   words switch to text-primary so they stay readable (UX §2.8). One-argument :not() only, as there. */
+/* stylelint-disable plugin/no-unsupported-browser-features */
+@media (hover: hover) {
+  /* stylelint-disable-next-line selector-not-notation -- the list form needs Chromium 88 */
+  :root:not([data-ui='tv']):not([data-ui='touch']) .primary:not([aria-disabled='true']):hover {
+    color: var(--color-text-primary);
+  }
+}
+
+:root:not([data-ui='tv']) .primary:not([aria-disabled='true']):active,
+:root:not([data-ui='tv']) .primary:not([aria-disabled='true'])[data-pressed] {
+  color: var(--color-text-primary);
+}
+/* stylelint-enable plugin/no-unsupported-browser-features */
+
+.reason {
+  margin-block-start: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+/* Loading (UX §2.8): the label stays and the width doesn't change; after 500 ms the spinner takes
+   the icon's place, or, without an icon, sits in the inline-start padding (1em and a 4 px gap fit
+   in the 24 px, TV 32 px, padding). */
+.loading {
+  cursor: progress;
+}
+
+.iconSpinner {
+  margin-inline-start: calc(-1 * var(--icon-size-control));
+}
+
+.loading .iconSlot > svg {
+  animation: hide 1ms linear 500ms forwards;
+}
+
+.edgeSpinner {
+  margin-inline-start: calc(-1em - var(--space-1));
+  margin-inline-end: var(--space-1);
+}
+
+@keyframes hide {
+  to {
+    opacity: 0;
+  }
+}

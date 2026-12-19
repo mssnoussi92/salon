@@ -1,0 +1,110 @@
+/* SeekBar (UI-02b; UX §4.11.1, §7.7, §8.1). The track is dir="ltr": time runs left to right in
+   both writing directions, so `left` here is the start of time, not of the line. The thumb moves
+   with a transform; nothing animates its position. */
+
+.seek {
+  display: flex;
+  align-items: center;
+  inline-size: 100%;
+  min-block-size: var(--target-min-size);
+  padding-inline-start: var(--space-2);
+  padding-inline-end: var(--space-2);
+  border-radius: var(--radius-md);
+  outline: none;
+}
+
+.track {
+  position: relative;
+  display: block;
+  flex: 1 1 auto;
+  block-size: var(--progress-height);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg-surface-3);
+}
+
+/* Positioned, so it draws above the buffered range (US-42). */
+.fill {
+  position: relative;
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-accent);
+  transform-origin: 0 50%;
+}
+
+/* How far the player has buffered (US-42): under the played part, the same transform-only scale. */
+.buffered {
+  position: absolute;
+  top: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the track is always left to right, see above */
+  left: 0;
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-line-strong);
+  transform-origin: 0 50%;
+}
+
+/* A lane as wide as the track, moved by the played part: its start is the thumb's place. */
+.thumbLane {
+  position: absolute;
+  top: 50%;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the track is always left to right, see above */
+  left: 0;
+  inline-size: 100%;
+  block-size: 0;
+}
+
+.thumb {
+  position: absolute;
+  top: calc(var(--icon-size-control) / -4);
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the track is always left to right, see above */
+  left: calc(var(--icon-size-control) / -4);
+  display: block;
+  inline-size: calc(var(--icon-size-control) / 2);
+  block-size: calc(var(--icon-size-control) / 2);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-text-primary);
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+
+/* The time label above the thumb, shown while the bar is focused (UX §8.1). */
+.time {
+  position: absolute;
+  bottom: var(--space-4);
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the track is always left to right, see above */
+  left: 0;
+  padding-inline-start: var(--space-2);
+  padding-inline-end: var(--space-2);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg-canvas);
+  color: var(--color-text-primary);
+  font-size: var(--type-secondary-size);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--type-secondary-line);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity var(--motion-fade) var(--ease-out);
+}
+
+.seek:focus .thumb {
+  transform: scale(1.5);
+}
+
+.seek:focus .time {
+  opacity: 1;
+}
+
+/* The pointer seeks (US-42 AC3): the page doesn't pan or zoom under a dragging finger. */
+.scrub {
+  cursor: pointer;
+  /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- desktop Safari has no touch to act on; iOS Safari applies it */
+  touch-action: none;
+}
+
+.buffering {
+  margin-inline-start: var(--space-3);
+}

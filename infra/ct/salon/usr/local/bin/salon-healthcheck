@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# /usr/local/bin/salon-healthcheck: docs/06-infrastructure.md §6.3. Run by salon-healthcheck.timer.
+# Checks only, never restarts anything. Warnings and errors go to the journal with the tag
+# salon-health; any error makes the unit fail. Rendered by infra/render.sh (LAN address).
+set -uo pipefail
+
+LAN_IP="@@CT_IP@@"
+rc=0
+
+log() { logger -t salon-health -p "user.$1" -- "$2"; }
+err() {
+	log err "$1 failed: $2"
+	echo "ERROR $1: $2"
+	rc=1
+}
+warn() {
+	log warning "$1: $2"
+	echo "WARN  $1: $2"
+}
+
+# Both channels serve a version.json with a buildId.
+check_web() { # <name> <port> <host-header>
+	local body
+	if ! body=$(curl -fsS -m 5 -H "Host: $3" "http://127.0.0.1:$2/version.json" 2>/dev/null); then
+		err "$1" "GET /version.json on :$2"
+		return
+	fi
+	jq -e '.buildId | strings' >/dev/null 2>&1 <<<"$body" || err "$1" "version.json has no buildId"
+}
+check_web web-prod 80 "$LAN_IP"
+check_web web-staging 8080 "$LAN_IP:8080"
+
+# Companion instances (v0.2): only once the instance is enabled and its channel has a release.
+for inst in prod staging; do
+	unit=salon-companion@$inst.service
+	if [ "$inst" = prod ]; then port=80 host=$LAN_IP link=current; else port=8080 host=$LAN_IP:8080 link=staging; fi
+	systemctl is-enabled --quiet "$unit" 2>/dev/null || continue
+	[ -e "/srv/salon/companion/$link/server.mjs" ] || continue
+	# Through Caddy with the channel's Host header: the companion refuses unknown hosts.
+	curl -fsS -m 5 -o /dev/null -H "Host: $host" "http://127.0.0.1:$port/api/v1/health" ||
+		err "companion-$inst" "GET /api/v1/health through the $inst site"
+	cur=$(systemctl show -P MemoryCurrent "$unit")
+	max=$(systemctl show -P MemoryMax "$unit")
+	if [[ $cur =~ ^[0-9]+$ && $max =~ ^[0-9]+$ ]] && ((max > 0 && cur * 10 > max * 9)); then
+		warn "companion-$inst" "memory at $((cur * 100 / max)) % of MemoryMax"
+	fi
+done
+
+# Root disk.
+use=$(df --output=pcent / | tail -n 1 | tr -dc '0-9')
+if ((use >= 90)); then
+	err disk "root filesystem ${use} % full"
+elif ((use >= 80)); then
+	warn disk "root filesystem ${use} % full"
+fi
+
+# Companion state (v0.2): index files have their own budget in the env files; this is the backstop.
+if [ -d /var/lib/salon ]; then
+	mb=$(du -sm /var/lib/salon 2>/dev/null | cut -f1)
+	((${mb:-0} < 900)) || warn state "/var/lib/salon uses ${mb} MB"
+fi
+
+# Tailscale, once installed (step 12a).
+if command -v tailscale >/dev/null 2>&1; then
+	state=$(tailscale status --json 2>/dev/null | jq -r '.BackendState // "unknown"' 2>/dev/null)
+	[ "$state" = Running ] || err tailscale "BackendState=${state:-unknown}"
+fi
+
+[ "$rc" -eq 0 ] && echo "ok: all checks passed"
+exit "$rc"

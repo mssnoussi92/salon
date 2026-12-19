@@ -1,0 +1,31 @@
+{
+  "info": {
+    "name": "Example Film Three [مترجم]",
+    "o_name": "",
+    "name_o": "Example Original Title",
+    "cover_big": "",
+    "movie_image": "http://images.example/poster/92003.jpg",
+    "releasedate": "2019-02-03",
+    "release_date": "",
+    "director": "",
+    "actors": "Example Person",
+    "description": "The description is used when the plot is empty.",
+    "plot": "",
+    "genre": "Comedy",
+    "backdrop_path": [],
+    "duration_secs": "5400",
+    "duration": "01:30:00",
+    "video": [],
+    "audio": [],
+    "bitrate": "0",
+    "rating": "6.5",
+    "example_unknown_field": { "nested": true }
+  },
+  "movie_data": {
+    "stream_id": 92003,
+    "name": "Example Film Three [مترجم]",
+    "added": "",
+    "category_id": "9201",
+    "container_extension": "avi"
+  }
+}

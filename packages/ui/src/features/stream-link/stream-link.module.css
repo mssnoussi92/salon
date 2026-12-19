@@ -1,0 +1,162 @@
+/* "Copy stream link" (US-45a; 05 §4.16): what the kit's Dialog holds for the warning and the link.
+   The dialog's own frame, title and actions are the kit's. Logical longhands only, no flexbox gap
+   (04 §1.6). */
+
+/* The dialog's body as wide as the dialog lets it (its long sentence sets the width), so the field
+   spans it. */
+.content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* The link dialog keeps one width while its words change (loading, the link, "Selected"): the
+   measure, or on a phone the screen's width less the kit dialog's margins, paddings and edges. */
+.linkContent {
+  inline-size: var(--measure-plot);
+  max-inline-size: calc(100vw - 2 * var(--space-4) - 2 * var(--space-6) - 2 * var(--edge-width));
+}
+
+.sentence {
+  max-inline-size: var(--measure-plot);
+}
+
+/* The warning's lock, above its words, in the warning colour: the shape and the words carry the
+   meaning (05 §2.3). */
+.warningIcon {
+  display: flex;
+  justify-content: center;
+  margin-block-end: var(--space-3);
+  color: var(--color-warning);
+}
+
+.checkLine {
+  display: flex;
+  justify-content: center;
+  margin-block-start: var(--space-4);
+}
+
+/* "Don't show this again": the tick box and its words, the whole line the control. */
+.check {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--control-height);
+  padding-inline-start: var(--space-3);
+  padding-inline-end: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-md);
+  background-color: transparent;
+  color: var(--color-text-primary);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+  cursor: pointer;
+}
+
+.check > svg {
+  flex: none;
+  margin-inline-end: var(--space-3);
+}
+
+/* The item's name: one line, cut at its end (the page under the dialog says it in full). */
+.item {
+  overflow: hidden;
+  max-inline-size: 100%;
+  margin-block-end: var(--space-2);
+  color: var(--color-text-primary);
+  font-weight: var(--type-label-weight);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The link: read-only text in a box on surface-1 with the field's edge (the kit's TextField look),
+   three lines, never resized. The box carries the focus ring; the text in it takes the selection.
+   A URL has no spaces, so it breaks anywhere. Selectable: a list's no-select never reaches it. */
+.box,
+.fieldSkeleton {
+  display: block;
+  align-self: stretch;
+  box-sizing: border-box;
+  block-size: calc(3 * var(--type-body-line) + 2 * var(--space-3) + 2 * var(--edge-width));
+  margin-block-start: var(--space-4);
+}
+
+.box {
+  border: var(--edge-width) solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-surface-1);
+  cursor: text;
+}
+
+/* The text has the DOM focus, selected for Ctrl+C: the accent edge, as a field being edited. */
+.box:focus-within {
+  border-color: var(--color-accent);
+}
+
+.field {
+  display: block;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 100%;
+  padding-block-start: var(--space-3);
+  padding-block-end: var(--space-3);
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-md);
+  background-color: transparent;
+  color: var(--color-text-primary);
+  font-family: inherit;
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+  text-align: start;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  user-select: text;
+  outline: none;
+  /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- iOS draws no grip anyway */
+  resize: none;
+  cursor: text;
+}
+
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- iOS keeps its own colour */
+.field::selection {
+  background-color: var(--color-accent);
+  color: var(--color-text-inverse);
+}
+
+/* The field's place while the link is on its way: a block skeleton fills it (05 §4.15.1). */
+.fieldSkeleton {
+  overflow: hidden;
+  border-radius: var(--radius-md);
+}
+
+/* US-45 AC5, under the field: the info shape and one line. */
+.note {
+  display: flex;
+  align-items: center;
+  margin-block-start: var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+.note > svg,
+.failed > svg {
+  flex: none;
+}
+
+.noteText,
+.failedText {
+  margin-inline-start: var(--space-2);
+}
+
+.failed {
+  display: flex;
+  align-items: center;
+  margin-block-start: var(--space-4);
+  color: var(--color-text-primary);
+}
+
+.failed > svg {
+  color: var(--color-danger);
+}

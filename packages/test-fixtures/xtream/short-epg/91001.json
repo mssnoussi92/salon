@@ -1,0 +1,65 @@
+{
+  "epg_listings": [
+    {
+      "id": "1",
+      "epg_id": "1",
+      "title": "RXhhbXBsZSBNb3JuaW5nIE5ld3M=",
+      "lang": "fr",
+      "start": "2026-12-08 08:00:00",
+      "end": "2026-12-08 09:00:00",
+      "description": "QW4gZXhhbXBsZSBwcm9ncmFtbWUu",
+      "channel_id": "example-news-one",
+      "start_timestamp": "1796713200",
+      "stop_timestamp": "1796716800"
+    },
+    {
+      "id": "2",
+      "epg_id": "1",
+      "title": "w4ltaXNzaW9uIGTigJlleGVtcGxlIMOgIGxhIHVuZQ==",
+      "lang": "fr",
+      "start": "2026-12-08 09:00:00",
+      "end": "2026-12-08 10:00:00",
+      "description": "UsOpc3Vtw6kgOiBkw6lqw6AgdnUsIMOnYSAh",
+      "channel_id": "example-news-one",
+      "start_timestamp": 1796716800,
+      "stop_timestamp": 1796720400
+    },
+    {
+      "id": "3",
+      "epg_id": "1",
+      "title": "2KjYsdmG2KfZhdisINmF2KvYp9mE",
+      "lang": "ar",
+      "start": "2026-12-08 10:00:00",
+      "end": "2026-12-08 11:00:00",
+      "description": "2YjYtdmBINin2YTYqNix2YbYp9mF2Kw=",
+      "channel_id": "example-news-one",
+      "start_timestamp": "1796720400",
+      "stop_timestamp": "1796724000"
+    },
+    {
+      "id": "4",
+      "epg_id": "1",
+      "title": "Example Plain Title!",
+      "lang": "",
+      "start": "2026-12-08 11:00:00",
+      "end": "2026-12-08 12:00:00",
+      "description": "",
+      "channel_id": "example-news-one",
+      "start_timestamp": "1796724000",
+      "stop_timestamp": "1796727600"
+    },
+    {
+      "id": "5",
+      "epg_id": "1",
+      "title": "AQIDBA==",
+      "lang": "",
+      "start": "2026-12-08 12:00:00",
+      "end": "2026-12-08 13:00:00",
+      "description": "RXhhbXBsZSBMYXRlIFNob3c=",
+      "channel_id": "example-news-one",
+      "start_timestamp": "1796727600",
+      "stop_timestamp": "1796731200",
+      "example_unknown_field": 1
+    }
+  ]
+}

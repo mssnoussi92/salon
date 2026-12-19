@@ -1,0 +1,649 @@
+// The channel list and the categories over a playing live channel (US-21; 05 §4.11.3, §4.11.4,
+// §2.7 level 2, §5.2 row 3, §5.4, §5.5, §6.2). One modal focus zone (a trap: arrows never leave
+// it, Back stops in it), its panels at the inline start of the picture, which keeps playing:
+// - the channel list: "‹ Sports · 124 channels" (a button: the categories), ✕, then the rows of
+//   UI-04's VirtualList with the playing channel focused and marked ▶, each with its star (US-25)
+//   and the programme on now under its name when the provider's guide has one (US-23b);
+// - the categories beside it (TV, a wide desktop), or in its place (touch, a narrow window): the
+//   visible ones, Favourites first, the shown one selected.
+// Keys: Up/Down browse (nothing changes channel), OK switches and closes, Right on a row its star,
+// Left (the start side) the categories, Right or OK there back to the channels, CH± a page, Back
+// the topmost panel, Stop leaves. The mouse, the LG pointer and the finger have the same through
+// the title, the rows and ✕; a tap on the picture beside the panels closes them. Every input
+// starts the 10-s count again (the model). On TV a line under the panels names the keys.
+import type { Category } from '@salon/core/domain';
+import type { InputEvent, UiMode, ZapEntry } from '@salon/core/ports';
+import type { ActionResult, FocusTarget } from '@salon/focus';
+import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
+import { Button } from '../../components/button.tsx';
+import { cx, useControl } from '../../components/control.ts';
+import { EmptyState, ErrorPanel } from '../../components/feedback.tsx';
+import { CategoryRow, ChannelRow, RowSkeleton } from '../../components/rows.tsx';
+import { LoadingLine } from '../../components/spinner.tsx';
+import { ProviderText } from '../../i18n/provider-text.tsx';
+import { useTranslator } from '../../i18n/use-translator.ts';
+import { Icon } from '../../icons/index.ts';
+import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
+import { useMediaQuery } from '../../shell/touch-layout.ts';
+import { useStore } from '../../shell/use-store.ts';
+import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
+import { CATEGORY_LIST, CHANNEL_LIST } from '../../virtual/layouts.ts';
+import type { TileProps } from '../../virtual/types.ts';
+import type { IndexRange } from '../../virtual/window.ts';
+import { VirtualList } from '../../virtual/virtual-list.tsx';
+import { AppErrorPanel } from '../errors/index.ts';
+import { isFavourites } from '../live/lists.ts';
+import { nowNextAt } from '../live/programmes.ts';
+import type { ChannelGuide, GuideChannels, GuideRail } from './guide-model.ts';
+import styles from './guide.module.css';
+import { KeyHint, type KeyHintItem } from './key-hint.tsx';
+
+/** The focus IDs, local to the player's scope. */
+const GUIDE_IDS = {
+  trap: 'guide',
+  channels: 'guide-channels',
+  head: 'guide-head',
+  title: 'guide-title',
+  close: 'guide-close',
+  list: 'guide-list',
+  star: 'guide-star',
+  slow: 'guide-slow',
+  panel: 'guide-panel',
+  categories: 'guide-categories',
+  categoriesClose: 'guide-categories-close',
+  rail: 'guide-rail',
+  railPanel: 'guide-rail-panel',
+} as const;
+
+/**
+ * Both panels side by side need about 800 px on the desktop (as Live TV's rail); a narrower window
+ * shows one at a time, as touch does. TV scales its page with the width (UX-2).
+ */
+const WIDE_QUERY = '(min-width: 800px)';
+
+const NO_CHANNELS: readonly ZapEntry[] = [];
+const NO_CATEGORIES: readonly Category[] = [];
+
+const entryKey = (entry: ZapEntry): string => entry.itemKey;
+const categoryKey = (category: Category): string => category.id;
+
+function ChannelPlaceholder() {
+  return <RowSkeleton art="logo" />;
+}
+
+function CategoryPlaceholder() {
+  return <RowSkeleton />;
+}
+
+/** The kit's look of a control: the ring, the TV fill, hover and press (UI-02a). */
+const CONTROL = [FOCUS_RING_CLASSES.ring, FOCUS_RING_CLASSES.fill, INTERACTION_CLASSES.control];
+
+/** The key toward the start side, where the categories open, in the page's direction. */
+const startKey = (dir: 'ltr' | 'rtl'): InputEvent['action'] => (dir === 'rtl' ? 'right' : 'left');
+const endKey = (dir: 'ltr' | 'rtl'): InputEvent['action'] => (dir === 'rtl' ? 'left' : 'right');
+
+/** A category's name as shown: the provider's, or "Favourites" in the interface language. */
+function useCategoryName(): (category: Category) => string {
+  const { t } = useTranslator();
+  return useMemo(
+    () => (category: Category) => (isFavourites(category) ? t('live.favourites') : category.name),
+    [t],
+  );
+}
+
+/**
+ * A channel row (05 §4.11.3): number, logo, name, the programme on now when there is one (US-23b),
+ * ▶ on the one playing, and its star.
+ */
+function channelTile(guide: ChannelGuide) {
+  return function GuideChannelTile({ item: entry, control, second }: TileProps<ZapEntry>) {
+    const starred = useStore(guide.starred);
+    const playing = useStore(guide.playing);
+    const programmes = useStore(guide.programmes);
+    const now = useStore(guide.now);
+    const { item } = entry;
+    const programme = nowNextAt(programmes.get(item.id), now).now?.title;
+    return (
+      <ChannelRow
+        control={control}
+        name={item.title}
+        favourite={starred(entry.itemKey)}
+        playing={playing === entry.itemKey}
+        {...(second === undefined ? {} : { star: second })}
+        {...(item.num === undefined ? {} : { number: String(item.num) })}
+        {...(item.image === undefined ? {} : { logo: item.image })}
+        {...(programme === undefined ? {} : { programme })}
+        onSelect={() => guide.choose(entry)}
+        onToggleFavourite={() => guide.toggleFavourite(entry)}
+      />
+    );
+  };
+}
+
+/** A category: OK (a click, a tap) shows its channels; Favourites has a ★. */
+function categoryTile(guide: ChannelGuide) {
+  return function GuideCategoryTile({ item, control }: TileProps<Category>) {
+    const current = useStore(guide.category);
+    const nameOf = useCategoryName();
+    return (
+      <CategoryRow
+        control={control}
+        name={nameOf(item)}
+        {...(isFavourites(item) ? { icon: 'star-filled' as const } : {})}
+        selected={current?.id === item.id}
+        onSelect={() => guide.select(item.id)}
+      />
+    );
+  };
+}
+
+/** The rows of the channel panel's list now; none while it loads or failed. */
+const entriesOf = (state: GuideChannels): readonly ZapEntry[] =>
+  state.s === 'ready' ? state.list.entries : NO_CHANNELS;
+
+/** The rail's categories now. */
+const shownOf = (state: GuideRail): readonly Category[] =>
+  state.s === 'ready' ? state.shown : NO_CATEGORIES;
+
+/** CH± in a list (05 §6.2: "Page up / down"): a page of rows, the focus at the same place on it. */
+function pageKey(
+  event: InputEvent,
+  at: FocusTarget,
+  count: number,
+  visible: IndexRange,
+  go: (index: number) => void,
+): ActionResult {
+  if (event.action !== 'channelUp' && event.action !== 'channelDown') return undefined;
+  if (event.phase !== 'up' && at.index !== undefined && count > 0) {
+    const page = Math.max(1, visible.end - visible.start - 1);
+    const step = event.action === 'channelDown' ? page : -page;
+    go(Math.min(count - 1, Math.max(0, at.index + step)));
+  }
+  return true;
+}
+
+/** "‹ Sports · 124 channels": the list's name, a button that shows the categories (US-21 AC3). */
+function TitleButton(props: { readonly guide: ChannelGuide; readonly labelId: string }) {
+  const { guide, labelId } = props;
+  const { t } = useTranslator();
+  const ref = useControl(GUIDE_IDS.title, undefined);
+  const category = useStore(guide.category);
+  const channels = useStore(guide.channels);
+  const count = channels.s === 'ready' ? t('live.count', channels.list.entries.length) : null;
+  return (
+    <button
+      ref={ref}
+      type="button"
+      class={cx(styles.titleButton, ...CONTROL)}
+      onClick={() => guide.openCategories()}
+    >
+      <Icon name="chevron-start" />
+      <span id={labelId} class={styles.titleText}>
+        {category === null || isFavourites(category) ? (
+          <span class={styles.titleName}>
+            {t(category === null ? 'player.guide.channels' : 'live.favourites')}
+          </span>
+        ) : (
+          <ProviderText text={category.name} class={styles.titleName} />
+        )}
+        {count !== null && <span class={styles.titleCount}>{` · ${count}`}</span>}
+      </span>
+      <span class={UTILITY_CLASSES.visuallyHidden}>{t('player.guide.categories.show')}</span>
+    </button>
+  );
+}
+
+/** "Loading Sports…" over the rows, then "The provider is slow to answer." and Cancel. */
+function StatusLine({ guide }: { readonly guide: ChannelGuide }) {
+  const { t } = useTranslator();
+  const channels = useStore(guide.channels);
+  const category = useStore(guide.category);
+  if (channels.s !== 'loading') return null;
+  if (channels.slow) {
+    return (
+      <FocusZone id={GUIDE_IDS.slow} layout="row" order={1} class={cx(styles.status, styles.slow)}>
+        <p class={styles.slowText} role="status">
+          {t('live.slow')}
+        </p>
+        <Button
+          id="guide-cancel"
+          label={t('live.cancel')}
+          variant="ghost"
+          onPress={() => guide.cancel()}
+        />
+      </FocusZone>
+    );
+  }
+  return (
+    <div class={styles.status}>
+      <LoadingLine text={t('live.loading', category?.name ?? '')} />
+    </div>
+  );
+}
+
+/** In the rows' place: no list yet, an empty category, a failure, a cancelled load. */
+function ChannelsMessage(props: {
+  readonly guide: ChannelGuide;
+  readonly mode: UiMode;
+  readonly state: GuideChannels;
+}) {
+  const { guide, state } = props;
+  const { t } = useTranslator();
+  const category = useStore(guide.category);
+  if (state.s === 'none') return <EmptyState text={t('player.guide.choose')} />;
+  if (state.s === 'ready') return <EmptyState text={t('live.empty')} />;
+  if (state.s !== 'failed' && state.s !== 'cancelled') return null;
+  const name = category?.name ?? '';
+  const retry = () => guide.retry();
+  if (state.s === 'cancelled') {
+    return (
+      <ErrorPanel
+        id={GUIDE_IDS.panel}
+        icon="info"
+        alert={false}
+        title={t('live.failed', name)}
+        sentence={t('live.failed.cancelled')}
+        actions={[{ id: 'guide-retry', label: t('live.retry'), onPress: retry }]}
+      />
+    );
+  }
+  // The error table's words (US-51a). The byte guard's Back (ADR-0004 §7) goes to the
+  // categories, where another one can be chosen.
+  return (
+    <AppErrorPanel
+      id={GUIDE_IDS.panel}
+      prefix="guide-"
+      error={state.error}
+      context={{ live: true }}
+      title={t('live.failed', name)}
+      on={{ retry, back: () => guide.openCategories() }}
+    />
+  );
+}
+
+interface PanelProps {
+  readonly guide: ChannelGuide;
+  readonly mode: UiMode;
+  readonly compact: boolean;
+  readonly dir: 'ltr' | 'rtl';
+  /** Moves the focus to a list's row. */
+  readonly focusRow: (id: string, index: number) => void;
+}
+
+/** Where the channel list's focus enters: the row it was on in this list, else the one playing. */
+function useEntry(guide: ChannelGuide) {
+  const { engine, scoped } = useFocusEngine();
+  const last = useRef<{ readonly listId: string; readonly key: string } | null>(null);
+  useLayoutEffect(
+    () =>
+      engine.focused.subscribe((target) => {
+        const state = guide.channels.get();
+        const index = target?.index;
+        const onList =
+          target?.id === scoped(GUIDE_IDS.list) || target?.id === scoped(GUIDE_IDS.star);
+        if (!onList || index === undefined || state.s !== 'ready') return;
+        const entry = state.list.entries[index];
+        if (entry !== undefined) last.current = { listId: state.list.listId, key: entry.itemKey };
+      }),
+    [engine, scoped, guide],
+  );
+  return (): number => {
+    const state = guide.channels.get();
+    if (state.s !== 'ready') return 0;
+    const { listId, entries } = state.list;
+    const remembered = last.current;
+    const key = remembered?.listId === listId ? remembered.key : guide.playing.get();
+    return Math.max(
+      0,
+      entries.findIndex((entry) => entry.itemKey === key),
+    );
+  };
+}
+
+/** The channel panel (05 §4.11.3): its title and ✕, the status line, then the rows. */
+function ChannelsPanel({ guide, mode, dir, focusRow }: PanelProps) {
+  const { t, format } = useTranslator();
+  const { scoped } = useFocusEngine();
+  const channels = useStore(guide.channels);
+  const entries = entriesOf(channels);
+  const Tile = useMemo(() => channelTile(guide), [guide]);
+  const entryIndex = useEntry(guide);
+  const visible = useRef<IndexRange>({ start: 0, end: 0 });
+  // The rows on screen get their programme (US-23b); none once the list is gone (the categories
+  // in its place on touch, the panels closed).
+  const onVisible = useMemo(
+    () => (range: IndexRange) => {
+      visible.current = range;
+      guide.visible(range);
+    },
+    [guide],
+  );
+  useLayoutEffect(() => () => guide.visible(null), [guide]);
+  const labelId = `${scoped(GUIDE_IDS.title)}-label`;
+  const listId = channels.s === 'ready' ? channels.list.listId : '';
+  const loading = channels.s === 'loading';
+  const rows = loading || entries.length > 0;
+  const pillText = useMemo(
+    () =>
+      mode === 'tv'
+        ? (position: number, total: number) =>
+            t('live.position', format.number(position), format.number(total))
+        : undefined,
+    [mode, t, format],
+  );
+  const onAction = (event: InputEvent, at: FocusTarget): ActionResult => {
+    // Left on a row (not on its star: that goes back to the row) shows the categories (AC3).
+    if (event.action === startKey(dir) && at.id === scoped(GUIDE_IDS.list)) {
+      if (event.phase === 'down') guide.openCategories();
+      return true;
+    }
+    return pageKey(event, at, entries.length, visible.current, (index) => focusRow(at.id, index));
+  };
+  return (
+    <FocusZone
+      id={GUIDE_IDS.channels}
+      layout="column"
+      order={1}
+      class={styles.panel}
+      defaultChild={entries.length > 0 ? GUIDE_IDS.list : GUIDE_IDS.head}
+    >
+      <FocusZone
+        id={GUIDE_IDS.head}
+        layout="row"
+        class={styles.head}
+        defaultChild={GUIDE_IDS.title}
+        onAction={(event) => {
+          // Left on the title shows the categories too (the ‹ it carries).
+          if (event.action !== startKey(dir)) return undefined;
+          if (event.phase === 'down') guide.openCategories();
+          return true;
+        }}
+      >
+        <h2 class={styles.heading}>
+          <TitleButton guide={guide} labelId={labelId} />
+        </h2>
+        <Button
+          id={GUIDE_IDS.close}
+          label={t('player.guide.close')}
+          icon="close"
+          iconOnly
+          variant="ghost"
+          onPress={() => guide.close()}
+          class={styles.close}
+        />
+      </FocusZone>
+      <StatusLine guide={guide} />
+      {rows ? (
+        <div class={styles.listArea}>
+          <div class={styles.fill}>
+            <VirtualList
+              key={listId}
+              id={GUIDE_IDS.list}
+              order={2}
+              items={entries}
+              loading={loading}
+              itemKey={entryKey}
+              Tile={Tile}
+              Placeholder={ChannelPlaceholder}
+              label={{ labelledBy: labelId }}
+              layout={CHANNEL_LIST[mode]}
+              entryIndex={entryIndex}
+              onAction={onAction}
+              onBack={() => {
+                guide.back();
+                return true;
+              }}
+              onVisible={onVisible}
+              {...(guide.stars ? { second: { id: GUIDE_IDS.star } } : {})}
+              {...(pillText === undefined ? {} : { pillText })}
+            />
+          </div>
+        </div>
+      ) : (
+        <div class={styles.message}>
+          <ChannelsMessage guide={guide} mode={mode} state={channels} />
+        </div>
+      )}
+    </FocusZone>
+  );
+}
+
+/** The rail's place when it has no rows: loading, failed, nothing to show. */
+function RailMessage(props: {
+  readonly guide: ChannelGuide;
+  readonly mode: UiMode;
+  readonly rail: GuideRail;
+}) {
+  const { guide, rail } = props;
+  const { t } = useTranslator();
+  if (rail.s === 'loading') {
+    return (
+      <div class={styles.status}>
+        <LoadingLine text={t('live.loading.categories')} />
+      </div>
+    );
+  }
+  if (rail.s === 'failed') {
+    return (
+      <AppErrorPanel
+        id={GUIDE_IDS.railPanel}
+        prefix="guide-rail-"
+        error={rail.error}
+        context={{ live: true }}
+        title={t('live.failed.categories')}
+        on={{ retry: () => guide.retry() }}
+      />
+    );
+  }
+  return <EmptyState text={t(rail.total === 0 ? 'live.none' : 'live.hidden')} />;
+}
+
+/** The categories (US-21 AC3; 05 §5.4): OK shows one's channels, Right goes back to the list. */
+function CategoriesPanel({ guide, mode, compact, dir, focusRow }: PanelProps) {
+  const { t } = useTranslator();
+  const { scoped } = useFocusEngine();
+  const rail = useStore(guide.rail);
+  const shown = shownOf(rail);
+  const Tile = useMemo(() => categoryTile(guide), [guide]);
+  const visible = useRef<IndexRange>({ start: 0, end: 0 });
+  const onVisible = useMemo(
+    () => (range: IndexRange) => {
+      visible.current = range;
+    },
+    [],
+  );
+  const headingId = `${scoped(GUIDE_IDS.categories)}-title`;
+  const onAction = (event: InputEvent, at: FocusTarget): ActionResult => {
+    if (event.action === endKey(dir)) {
+      if (event.phase === 'down') guide.closeCategories();
+      return true;
+    }
+    return pageKey(event, at, shown.length, visible.current, (index) => focusRow(at.id, index));
+  };
+  return (
+    <FocusZone
+      id={GUIDE_IDS.categories}
+      layout="column"
+      order={0}
+      class={cx(styles.panel, styles.categories)}
+      defaultChild={shown.length > 0 ? GUIDE_IDS.rail : GUIDE_IDS.categoriesClose}
+    >
+      <div class={styles.head}>
+        <h2 id={headingId} class={cx(styles.heading, styles.headingText)}>
+          {t('player.guide.categories')}
+        </h2>
+        {compact && (
+          <Button
+            id={GUIDE_IDS.categoriesClose}
+            label={t('player.guide.close')}
+            icon="close"
+            iconOnly
+            variant="ghost"
+            onPress={() => guide.close()}
+            class={styles.close}
+          />
+        )}
+      </div>
+      {shown.length > 0 ? (
+        <div class={styles.listArea}>
+          <div class={styles.fill}>
+            <VirtualList
+              id={GUIDE_IDS.rail}
+              order={1}
+              items={shown}
+              itemKey={categoryKey}
+              Tile={Tile}
+              Placeholder={CategoryPlaceholder}
+              label={{ labelledBy: headingId }}
+              layout={CATEGORY_LIST[mode]}
+              entryIndex={() => {
+                const current = guide.category.get();
+                return current === null ? 0 : Math.max(0, shown.indexOf(current));
+              }}
+              onAction={onAction}
+              onBack={() => {
+                guide.back();
+                return true;
+              }}
+              onVisible={onVisible}
+            />
+          </div>
+        </div>
+      ) : (
+        <div class={styles.message}>
+          <RailMessage guide={guide} mode={mode} rail={rail} />
+        </div>
+      )}
+    </FocusZone>
+  );
+}
+
+/** The keys on TV (05 §4.11.3): "▲ ▼ browse · OK switch · ◄ categories · ► favourite · Back close". */
+function GuideKeys({
+  categories,
+  dir,
+}: {
+  readonly categories: boolean;
+  readonly dir: 'ltr' | 'rtl';
+}) {
+  const { t } = useTranslator();
+  const toStart = dir === 'rtl' ? '►' : '◄';
+  const toEnd = dir === 'rtl' ? '◄' : '►';
+  const keys: readonly KeyHintItem[] = categories
+    ? [
+        ['▲ ▼', t('player.guide.hint.browse')],
+        [t('player.guide.key.ok'), t('player.guide.hint.open')],
+        // 05 §5.4: Right or Back go back to the channel list.
+        [`${toEnd} / ${t('player.guide.key.back')}`, t('player.guide.hint.channels')],
+      ]
+    : [
+        ['▲ ▼', t('player.guide.hint.browse')],
+        [t('player.guide.key.ok'), t('player.guide.hint.switch')],
+        [toStart, t('player.guide.hint.categories')],
+        [toEnd, t('player.guide.hint.favourite')],
+        [t('player.guide.key.back'), t('player.guide.hint.close')],
+      ];
+  return <KeyHint keys={keys} class={styles.hint} />;
+}
+
+export interface GuideProps {
+  readonly guide: ChannelGuide;
+  readonly mode: UiMode;
+  /** Stop, from inside the panels (05 §6.2: "Leave"). */
+  readonly leave: () => void;
+}
+
+/**
+ * The panels while open. The focus follows what the panels show: the categories when they open,
+ * the channel list (on the row it enters on) when it comes back or a new category's channels are
+ * there, a panel's first button when it failed.
+ */
+export function Guide({ guide, mode, leave }: GuideProps) {
+  const { dir } = useTranslator();
+  const { engine, scoped } = useFocusEngine();
+  const panel = useStore(guide.panel);
+  const channels = useStore(guide.channels);
+  const rail = useStore(guide.rail);
+  const wide = useMediaQuery(mode === 'desktop' ? WIDE_QUERY : null, mode === 'tv');
+  const compact = mode === 'touch' || !wide;
+  const categories = panel === 'categories';
+  const showChannels = !categories || !compact;
+  const listKey = channels.s === 'ready' ? `ready:${channels.list.listId}` : channels.s;
+  const railKey = `${rail.s}:${String(shownOf(rail).length)}`;
+  const slow = channels.s === 'loading' && channels.slow;
+
+  const focusRow = useMemo(
+    () => (id: string, index: number) => engine.focus(id, { index }),
+    [engine],
+  );
+
+  // Any focus move inside is input: the 10-s count starts again (US-21 AC4).
+  useLayoutEffect(() => engine.focused.subscribe(() => guide.input()), [engine, guide]);
+
+  const before = useRef<{ panel: string; list: string; rail: string; slow: boolean } | null>(null);
+  useLayoutEffect(() => {
+    const was = before.current;
+    before.current = { panel, list: listKey, rail: railKey, slow };
+    if (categories) {
+      if (was?.panel === panel && was.rail === railKey) return;
+      if (shownOf(rail).length > 0) engine.focus(scoped(GUIDE_IDS.rail));
+      else if (rail.s === 'failed') engine.focus(scoped(GUIDE_IDS.railPanel));
+      else if (compact) engine.focus(scoped(GUIDE_IDS.categoriesClose));
+      return;
+    }
+    if (was?.panel === panel && was.list === listKey && was.slow === slow) return;
+    const now = guide.channels.get();
+    if (entriesOf(now).length > 0) engine.focus(scoped(GUIDE_IDS.list));
+    else if (now.s === 'failed' || now.s === 'cancelled') engine.focus(scoped(GUIDE_IDS.panel));
+    else if (slow) engine.focus(scoped(GUIDE_IDS.slow));
+    else engine.focus(scoped(GUIDE_IDS.title));
+  }, [engine, scoped, guide, categories, panel, listKey, railKey, rail, slow, compact]);
+
+  const props: PanelProps = { guide, mode, compact, dir, focusRow };
+  return (
+    <div
+      class={styles.guide}
+      data-compact={compact ? '' : undefined}
+      onPointerDown={() => guide.input()}
+      onPointerMove={() => guide.input()}
+      onWheel={() => guide.input()}
+      // A finger scrolling a list sends no pointer move once the browser scrolls.
+      onScrollCapture={() => guide.input()}
+    >
+      <FocusZone
+        id={GUIDE_IDS.trap}
+        type="trap"
+        layout="row"
+        class={styles.panels}
+        defaultChild={categories ? GUIDE_IDS.categories : GUIDE_IDS.channels}
+        onBack={() => {
+          guide.back();
+          return true;
+        }}
+        onAction={(event) => {
+          guide.input();
+          switch (event.action) {
+            case 'stop':
+              if (event.phase === 'down') leave();
+              return true;
+            // No pause on live; the play keys and Space never press the focused row either.
+            case 'playPause':
+            case 'play':
+            case 'pause':
+            case 'fastForward':
+            case 'rewind':
+            case 'channelUp':
+            case 'channelDown':
+              return true;
+            default:
+              return undefined;
+          }
+        }}
+      >
+        {categories && <CategoriesPanel {...props} />}
+        {showChannels && <ChannelsPanel {...props} />}
+      </FocusZone>
+      {mode === 'tv' && <GuideKeys categories={categories} dir={dir} />}
+    </div>
+  );
+}

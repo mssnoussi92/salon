@@ -1,0 +1,281 @@
+// The shell's view (05 §8.2 AppShell): the header and the screen, then the dialogs, the toasts and
+// the Staging badge above them. Dumb: it renders the navigation, header and overlay stores and
+// reports what is mounted. The header's space above the screen is CSS (shell.module.css).
+// The focus engine is provided under AppContext, and each navigation entry's screen renders in its
+// own FocusScope (packages/focus/DESIGN.md §9; WSK-01).
+import type { ReadableStore } from '@salon/core/ports';
+import type { FocusEngine } from '@salon/focus';
+import type { ComponentChildren } from 'preact';
+import { useLayoutEffect, useRef } from 'preact/hooks';
+import { cx } from '../components/control.ts';
+import { ErrorPanel } from '../components/feedback.tsx';
+import { holdsSheet } from '../components/overlays.tsx';
+import { useTranslator } from '../i18n/use-translator.ts';
+import { AppContextProvider, useUiMode } from './context.ts';
+import { FocusProvider, FocusScope } from './focus/index.ts';
+import { SCOPE_ATTRIBUTE } from './focus-keeper.ts';
+import { Header, headerShows } from './header/header.tsx';
+import type { HeaderModel } from './header/header-model.ts';
+import { screenScope, type NavigationController } from './navigation.ts';
+import type { DialogEntry, OverlayController } from './overlays.ts';
+import styles from './shell.module.css';
+import { useHeaderLayout, type HeaderLayout } from './touch-layout.ts';
+import type { AppContext, ShellUpdates } from './types.ts';
+import { UpdateBanner } from './update-banner.tsx';
+import { useStore } from './use-store.ts';
+
+export interface ShellViewProps {
+  readonly context: AppContext;
+  readonly engine: FocusEngine;
+  readonly navigation: NavigationController;
+  readonly overlays: OverlayController;
+  /** The header (UI-07), when the root gave one. */
+  readonly header?: HeaderModel;
+  /** The UpdateService (CORE-13): the banner at the top of Home, Reload now on a failed screen. */
+  readonly updates?: ShellUpdates;
+}
+
+export function ShellView(props: ShellViewProps) {
+  const { context, engine, navigation, overlays, header, updates } = props;
+  const screen = <ScreenHost navigation={navigation} overlays={overlays} updates={updates} />;
+  return (
+    <AppContextProvider value={context}>
+      <FocusProvider engine={engine}>
+        {header === undefined ? (
+          <div class={styles.shell}>
+            {screen}
+            <OverlayHost overlays={overlays} />
+            {context.env.staging && <StagingBadge />}
+          </div>
+        ) : (
+          <HeaderFrame
+            header={header}
+            staging={context.env.staging}
+            updates={updates}
+            covered={overlays.dialogOpen}
+          >
+            {screen}
+            <OverlayHost overlays={overlays} />
+          </HeaderFrame>
+        )}
+      </FocusProvider>
+    </AppContextProvider>
+  );
+}
+
+/** No UpdateService (a test's shell): never an offer. */
+const NO_OFFER: ReadableStore<null> = { get: () => null, subscribe: () => () => undefined };
+
+/** The room each header layout takes besides its top lines (UI-06a): a bottom bar or a side rail. */
+const LAYOUT_CLASS: Readonly<Record<HeaderLayout, string | undefined>> = {
+  tv: undefined,
+  desktop: undefined,
+  narrow: styles.narrow,
+  phone: styles.tabBar,
+  landscape: styles.iconRail,
+  tablet: styles.sideRail,
+};
+
+/**
+ * The shell with a header: the header above a screen of its section, the space it takes kept at
+ * the top (`--header-block-size`), at the bottom (a phone's tab bar, `--nav-block-end-size`) or at
+ * the inline start (a side rail, `--nav-inline-start-size`), and in TV mode the screen slid up with
+ * it while it is collapsed. The Staging badge goes into the header while it shows (it would sit on
+ * the header's tabs); otherwise it hangs from the top edge, above every screen's first control.
+ * "Update available" (CORE-13), when the UpdateService offers it (on Home only), sits between the
+ * header and the screen, in the page's flow, and slides away with the header in TV mode.
+ */
+function HeaderFrame(props: {
+  readonly header: HeaderModel;
+  readonly staging: boolean;
+  readonly updates: ShellUpdates | undefined;
+  readonly covered: ReadableStore<boolean>;
+  readonly children: ComponentChildren;
+}) {
+  const section = useStore(props.header.section);
+  const collapsed = useStore(props.header.collapsed);
+  const offer = useStore(props.updates?.banner ?? NO_OFFER);
+  const covered = useStore(props.covered);
+  const frame = useRef<HTMLDivElement>(null);
+  const layout = useHeaderLayout(useUiMode(), frame);
+  const shown = headerShows(section, layout);
+  const banner = shown && offer !== null ? props.updates : undefined;
+  return (
+    <div
+      ref={frame}
+      class={cx(
+        styles.shell,
+        shown && styles.withHeader,
+        shown && LAYOUT_CLASS[layout],
+        shown && collapsed && styles.collapsed,
+        banner !== undefined && styles.withBanner,
+      )}
+    >
+      <Header model={props.header} layout={layout} />
+      {banner !== undefined && <UpdateBanner updates={banner} hidden={covered} />}
+      {props.children}
+      {props.staging && !shown && <StagingBadge />}
+    </div>
+  );
+}
+
+function ScreenHost({
+  navigation,
+  overlays,
+  updates,
+}: {
+  readonly navigation: NavigationController;
+  readonly overlays: OverlayController;
+  readonly updates: ShellUpdates | undefined;
+}) {
+  const { t } = useTranslator();
+  const state = useStore(navigation.screen);
+  const covered = useStore(overlays.dialogOpen);
+  const container = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (state.status !== 'loading' && container.current !== null) {
+      navigation.screenShown(state.key, container.current);
+    }
+  }, [navigation, state]);
+  const scope = screenScope(state.key);
+  return (
+    // tabIndex -1: the container holds the focus when its screen has nothing focusable (05 §5.3 rule 1).
+    <main
+      ref={container}
+      class={styles.screen}
+      tabIndex={-1}
+      {...{ [SCOPE_ATTRIBUTE]: scope }}
+      aria-busy={state.status === 'loading' ? true : undefined}
+      aria-hidden={covered ? true : undefined}
+    >
+      {state.status !== 'loading' && (
+        // Keyed by the entry: a new screen is a new scope, registered afresh.
+        <FocusScope key={state.key} scope={scope}>
+          {state.status === 'ready' ? (
+            <state.View model={state.model} />
+          ) : (
+            // A panel in place (05 §4.14.1): a shape and words, never colour alone (A11Y-05). A
+            // chunk that didn't load after a deploy offers the new build instead (CORE-13).
+            <div class={styles.failed}>
+              {state.updated && updates !== undefined ? (
+                <ErrorPanel
+                  id="failed"
+                  icon="refresh"
+                  title={t('shell.update.title')}
+                  sentence={t('shell.update.sentence')}
+                  actions={[
+                    {
+                      id: 'reload',
+                      label: t('shell.update.reload'),
+                      onPress: () => updates.reload(),
+                    },
+                  ]}
+                />
+              ) : (
+                <ErrorPanel
+                  id="failed"
+                  title={t('shell.screen.failed')}
+                  sentence={t('shell.screen.failed.sentence')}
+                  actions={[
+                    {
+                      id: 'retry',
+                      label: t('shell.screen.retry'),
+                      onPress: () => navigation.retry(),
+                    },
+                  ]}
+                />
+              )}
+            </div>
+          )}
+        </FocusScope>
+      )}
+    </main>
+  );
+}
+
+function OverlayHost({ overlays }: { readonly overlays: OverlayController }) {
+  const { dialogs, toasts } = useStore(overlays.state);
+  return (
+    <>
+      {dialogs.map((dialog, i) => (
+        <DialogFrame
+          key={dialog.key}
+          dialog={dialog}
+          top={i === dialogs.length - 1}
+          overlays={overlays}
+        />
+      ))}
+      {/* Always in the document, so a new toast is announced (05 §7.3); toasts never take the focus. */}
+      <div class={styles.toasts} role="status" aria-live="polite">
+        {toasts.map((toast) => (
+          <p key={toast.key} class={styles.toast}>
+            {toast.text}
+          </p>
+        ))}
+      </div>
+    </>
+  );
+}
+
+/**
+ * A dialog on its scrim. A press on the scrim itself never takes the DOM focus out of the trap
+ * (05 §5.3 rule 1: one focus, always). A popover (`top-end`) and a phone's Sheet (UI-06a) are
+ * light layers: a click or tap on the scrim outside them closes them as Back does (05 §5.2 row 2),
+ * the focus back on the opener. A centred dialog asks for an answer and stays (05 §4.16).
+ */
+function DialogFrame({
+  dialog,
+  top,
+  overlays,
+}: {
+  readonly dialog: DialogEntry;
+  readonly top: boolean;
+  readonly overlays: OverlayController;
+}) {
+  const frame = useRef<HTMLDivElement>(null);
+  // Whether the press began on the scrim: a drag out of the frame ends there but isn't a click on it.
+  const pressedScrim = useRef(false);
+  useLayoutEffect(() => {
+    if (frame.current !== null) overlays.dialogShown(dialog.key, frame.current);
+  }, [overlays, dialog.key]);
+  const popover = dialog.spec.placement === 'top-end';
+  const onMouseDown = (event: MouseEvent): void => {
+    pressedScrim.current = event.target === event.currentTarget;
+    if (pressedScrim.current) event.preventDefault();
+  };
+  const onClick = (event: MouseEvent): void => {
+    const onScrim = pressedScrim.current && event.target === event.currentTarget;
+    pressedScrim.current = false;
+    const light = popover || (frame.current !== null && holdsSheet(frame.current));
+    if (onScrim && light && top) overlays.closeTopDialog();
+  };
+  return (
+    // The scrim isn't a control: keys reach the dialog through the focus engine, and Back closes it.
+    <div
+      class={cx(styles.scrim, popover && styles.topEnd)}
+      aria-hidden={top ? undefined : true}
+      onMouseDown={onMouseDown}
+      onClick={onClick}
+    >
+      <div
+        ref={frame}
+        class={styles.dialog}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={dialog.spec.labelledBy}
+        tabIndex={-1}
+      >
+        {dialog.spec.render(dialog.close)}
+      </div>
+    </div>
+  );
+}
+
+function StagingBadge() {
+  const { t } = useTranslator();
+  return (
+    <div class={styles.badgeBar}>
+      <p class={styles.stagingBadge}>{t('shell.staging')}</p>
+    </div>
+  );
+}

@@ -1,0 +1,208 @@
+/* The account form (S02; US-02, US-03, 05 §4.2) on the design tokens (UI-02a). Logical longhands only, no
+   flexbox gap, no inset-* (04 §1.6). The kit's components keep their own look (05 §8.3): this
+   sheet places them. */
+
+/* ---- Its own page (`/accounts/new`). TV (05 §4.2 TV wireframe, §3.2): inside the 96 / 54 TV px
+   safe area, everything at the start edge, the fields about 60 % of the width so "Press OK to
+   type" fits beside the focused one. ---- */
+.page {
+  min-block-size: calc(var(--screen-block-size, 100vh) - var(--page-margin-block));
+  padding-block-start: var(--page-margin-block);
+  padding-block-end: var(--page-margin-block);
+  padding-inline-start: var(--page-margin-inline);
+  padding-inline-end: var(--page-margin-inline);
+}
+
+/* The phone and desktop: one centred column, as wide as the welcome's. */
+.pageNarrow {
+  padding-block-start: var(--space-4);
+}
+
+.pageNarrow > div {
+  max-inline-size: 40rem;
+  margin-inline-start: auto;
+  margin-inline-end: auto;
+}
+
+/* The shift above the TV keyboard while a field is edited (05 §4.2): one transform, quick. */
+.lift {
+  transition: transform var(--motion-base) var(--ease-out);
+}
+
+/* ‹ Back's words line up with the title: the ghost button's own padding hangs into the margin. */
+.top {
+  display: flex;
+  margin-block-end: var(--space-4);
+}
+
+.back {
+  margin-inline-start: calc(-1 * var(--space-6));
+}
+
+:root[data-ui='touch'] .back {
+  margin-inline-start: calc(-1 * var(--space-4));
+}
+
+.title {
+  margin-block-start: 0;
+  margin-block-end: var(--space-2);
+  font-size: var(--type-title-1-size);
+  font-weight: var(--type-title-1-weight);
+  line-height: var(--type-title-1-line);
+}
+
+.lead {
+  max-inline-size: var(--measure-plot);
+  margin-block-start: 0;
+  margin-block-end: var(--space-7);
+  color: var(--color-text-secondary);
+}
+
+.problem {
+  margin-block-start: calc(-1 * var(--space-4));
+  margin-block-end: var(--space-6);
+}
+
+/* ---- The form: one column, each child keeping its own space (no flexbox gap). ---- */
+.fields > * {
+  margin-block-end: var(--space-5);
+}
+
+/* The paste box, then "or fill in the fields" (05 §4.2 phone wireframe). */
+.pasteGroup > * {
+  margin-block-end: var(--space-3);
+}
+
+.pasteGroup > :last-child {
+  margin-block-end: 0;
+}
+
+.paste {
+  display: flex;
+  flex-direction: column;
+}
+
+/* As the fields' labels (the kit's TextField). */
+.pasteLabel {
+  margin-block-end: var(--space-2);
+  color: var(--color-text-primary);
+}
+
+.pasteBox {
+  min-block-size: calc(var(--control-height) * 2);
+  padding-block-start: var(--space-2);
+  padding-block-end: var(--space-2);
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-4);
+  border: var(--edge-width) solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-surface-1);
+  color: var(--color-text-primary);
+  font: inherit;
+}
+
+.pasteBox::placeholder {
+  color: var(--color-text-tertiary);
+}
+
+/* A textarea draws no ::after, so no ring: the accent edge says where the caret is, as a field's
+   box does while it is edited. */
+.pasteBox:focus {
+  border-color: var(--color-accent);
+}
+
+.or {
+  margin-block-start: var(--space-4);
+  color: var(--color-text-secondary);
+}
+
+/* Text the box didn't recognise (US-03 AC4): the notice, then the formats it reads, their bullets
+   under the notice's words. */
+.unknown {
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+.formats {
+  margin-block-start: var(--space-1);
+  padding-inline-start: calc(var(--icon-size-control) + var(--space-2) + 1.25em);
+}
+
+/* A field's place in the column (US-03): a paste that fills it lights it for a moment (05 §4.2
+   "briefly highlights them"), an accent wash behind its label and box. On and off by opacity only
+   (05 §2.9): reduced motion keeps the light and drops the fade. Less above than below, as the
+   label's line already has room over its letters, so two lit fields stay apart. */
+.slot {
+  --slot-wash-inline: var(--space-3);
+
+  position: relative;
+  isolation: isolate;
+}
+
+/* The phone's page margin is narrow: the wash stays clear of the screen's edge. */
+:root[data-ui='touch'] .slot {
+  --slot-wash-inline: var(--space-2);
+}
+
+.slot::before {
+  position: absolute;
+  top: calc(-1 * var(--space-1));
+  bottom: calc(-1 * var(--space-2));
+
+  /* Equal on both sides, so the same in both writing directions; inset-inline-* needs Chromium 87. */
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see above */
+  left: calc(-1 * var(--slot-wash-inline));
+
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see above */
+  right: calc(-1 * var(--slot-wash-inline));
+  z-index: -1;
+  border-radius: var(--radius-lg);
+  background-color: var(--color-accent);
+  content: '';
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-slow) var(--ease-in);
+}
+
+.lit::before {
+  opacity: 0.22;
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--ease-out);
+}
+
+/* Check account: a little apart from the last field; as wide as the column on the phone and
+   desktop (05 §4.2 phone wireframe), its own width on TV (TV wireframe). */
+.check {
+  padding-block-start: var(--space-2);
+}
+
+.submit {
+  inline-size: 100%;
+}
+
+:root[data-ui='tv'] .submit {
+  inline-size: auto;
+  min-inline-size: 24rem;
+}
+
+.panel {
+  margin-block-end: var(--space-5);
+}
+
+/* About 60 % of the TV's width for the boxes, and "Press OK to type" beside them (its place is
+   kept on every field, so the boxes line up). */
+:root[data-ui='tv'] .fields,
+:root[data-ui='tv'] .panel {
+  max-inline-size: 72rem;
+}
+
+/* Where the account is kept (WSK-02): quiet, under the form. */
+.keeping {
+  max-inline-size: var(--measure-plot);
+  margin-block-start: 0;
+  margin-block-end: 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}

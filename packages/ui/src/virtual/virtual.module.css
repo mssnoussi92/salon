@@ -1,0 +1,101 @@
+/* VirtualGrid and VirtualList (UI-04; DESIGN.md §4, §5, §12, §15). Sizes and positions are
+   computed and written through the CSSOM; this sheet holds what never changes. Logical longhands,
+   no flexbox gap, no inset-*: the tiles sit at the track's inline-start corner with left/right and a
+   [dir='rtl'] override (inset-inline-start needs Chromium 87). */
+
+/* The parent gives the viewport its size; the core measures it once per layout. */
+.viewport {
+  position: relative;
+  overflow: hidden;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+/* Native model (touch, desktop): the browser's scroller. A smooth scroll animates the scrollTop a
+   key move writes; writes that keep the place switch it off for themselves (DESIGN.md §5). */
+.native {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+}
+
+.native.rail {
+  overflow: auto hidden;
+  scroll-snap-type: x mandatory;
+}
+
+/* Held arrows (US-11b sets the attribute) and reduced motion: no smooth scroll (05 §2.9, §7.4). */
+:root[data-key-repeat] .native {
+  scroll-behavior: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .native {
+    scroll-behavior: auto;
+  }
+}
+
+/* The track: the core owns its transform (transform model). Only a move animates; UI-02a's
+   :root[data-key-repeat] and prefers-reduced-motion make --motion-base 0. */
+.track {
+  position: relative;
+  margin-block-start: 0;
+  margin-block-end: 0;
+  padding-inline-start: 0;
+  list-style: none;
+  transition: transform var(--motion-base) var(--ease-out);
+  will-change: transform;
+}
+
+.native .track {
+  transition: none;
+  will-change: auto;
+}
+
+/* Every tile at the track's inline-start corner, moved to its place by its own transform. */
+.tile {
+  position: absolute;
+  top: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
+  left: 0;
+  inline-size: var(--tile-inline);
+  block-size: var(--tile-block);
+}
+
+[dir='rtl'] .tile {
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
+  left: auto;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
+  right: 0;
+}
+
+.native.rail .tile {
+  scroll-snap-align: start;
+}
+
+/* The position pill at the viewport's top end (05 §4.7), above the tiles. */
+.pill {
+  position: absolute;
+  top: var(--space-3);
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
+  right: var(--space-3);
+  z-index: 1;
+  padding-block-start: var(--space-1);
+  padding-block-end: var(--space-1);
+  padding-inline-start: var(--space-3);
+  padding-inline-end: var(--space-3);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-bg-surface-3);
+  color: var(--color-text-primary);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+[dir='rtl'] .pill {
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
+  right: auto;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
+  left: var(--space-3);
+}

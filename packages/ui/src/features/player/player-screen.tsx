@@ -1,0 +1,475 @@
+// The player screen (US-42; 05 §4.11, screens S15 and S16): the one `<video>` full-bleed, mounted
+// here while the screen is open (03 §3.4.10; AGENTS.md rule 4), the picture under it as the focus
+// target while the controls are hidden, the controls over it, the state chip, and a panel in place
+// when the playback fails or stops (05 §4.11.6). Keys come through the focus engine (US-11b), the
+// mouse, the LG pointer and the finger through pointer and click events; each ends in one model
+// method. Back hides a film's controls first, then leaves, and leaving stops the playback (the
+// model). A live channel opened from a list zaps (US-20): its banner sits at the bottom, above the
+// controls' row when they show. OK on a live picture, or the List button, opens the channel list
+// over the video (US-21, ./guide.tsx): the controls and the banner make way for it, the picture
+// plays on (on a phone held upright it moves up, the list under it), a tap beside it closes it,
+// and the focus comes back to the picture when it closes.
+// Left on a live picture, or "◄ Last channel" in the live row, goes back to the channel watched
+// before (US-22, the model); the banner rises above that row whenever it shows.
+// Where the device has a file picker (PLY-07a), a film's Subtitles menu loads a subtitle file: the
+// screen holds the hidden `<input type="file">`, which the menu's row opens within its press.
+import { writable } from '@salon/core/ports';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { cx } from '../../components/control.ts';
+import { ErrorPanel, type PanelAction } from '../../components/feedback.tsx';
+import { Spinner } from '../../components/spinner.tsx';
+import { useTranslator } from '../../i18n/use-translator.ts';
+import { useApp } from '../../shell/context.ts';
+import { FocusZone, useFocusEngine, useFocusItem } from '../../shell/focus/index.ts';
+import { defineScreen } from '../../shell/screen.ts';
+import type { AppContext, ScreenModule, ScreenProps } from '../../shell/types.ts';
+import { useStore } from '../../shell/use-store.ts';
+import { UTILITY_CLASSES } from '../../styles/index.ts';
+import { AppErrorPanel } from '../errors/index.ts';
+import { codeOf } from '../series-detail/episodes.ts';
+import { openStreamLink } from '../stream-link/stream-link.tsx';
+import type { LinkWarning } from '../stream-link/link-warning.ts';
+import { SUBTITLE_FILE_ACCEPT } from '../tracks/subtitle-files.ts';
+import type { FileRows } from '../tracks/track-menu.tsx';
+import { ChannelBannerBar } from './banner.tsx';
+import { Controls, hasLiveActions, hasLiveRow, type FullscreenControl } from './controls.tsx';
+import { Guide } from './guide.tsx';
+import type { GuidePanel } from './guide-model.ts';
+import type { KeyHintCount } from './hint-count.ts';
+import { trackNames } from '../tracks/names.ts';
+import { handleKey, handlePanelKey, type KeyHost } from './keys.ts';
+import { createPlayerModel, type PlayerModel, type PlayerView } from './player-model.ts';
+import styles from './player.module.css';
+import type { Handoff, PlayerDeps } from './types.ts';
+
+const ignore = (): void => undefined;
+
+/** A film's, or a channel without a catalogue: never a list over it. */
+const NO_GUIDE = writable<GuidePanel>('closed');
+
+/** The prompt after a muted start names the device's gesture (US-20b; 05 §4.11.4: a tap on touch). */
+const SOUND_PROMPT = {
+  tv: 'player.sound.tv',
+  desktop: 'player.sound.desktop',
+  touch: 'player.sound.touch',
+} as const;
+
+/**
+ * The page's full-screen element, where the browser has the Fullscreen API: Chromium does, iOS
+ * Safari 16 has neither of these two properties, so they are read the way html5-tracks reads
+ * `audioTracks` (a feature check, not an assumption).
+ */
+const fullscreenEnabled = (): boolean => Reflect.get(document, 'fullscreenEnabled') === true;
+function fullscreenElement(): Element | null {
+  const element: unknown = Reflect.get(document, 'fullscreenElement');
+  return element instanceof Element ? element : null;
+}
+
+/** The Fullscreen API on `target`, where the browser has it: Chromium, not the iPhone (05 §4.11.4). */
+function useFullscreen(
+  target: { readonly current: HTMLElement | null },
+  allowed: boolean,
+): FullscreenControl {
+  const enabled = allowed && fullscreenEnabled();
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const follow = (): void => {
+      const element = fullscreenElement();
+      setOn(element !== null && element === target.current);
+    };
+    document.addEventListener('fullscreenchange', follow);
+    return () => document.removeEventListener('fullscreenchange', follow);
+  }, [enabled, target]);
+  return {
+    enabled,
+    on,
+    toggle() {
+      // A refusal (no gesture, a policy) changes nothing; the button stays as it was.
+      if (fullscreenElement() === null) void target.current?.requestFullscreen().catch(ignore);
+      else void document.exitFullscreen().catch(ignore);
+    },
+  };
+}
+
+/** The one `<video>` lives in this screen while it is open, and leaves with it. */
+function useVideo(stage: { readonly current: HTMLElement | null }): void {
+  const { video } = useApp();
+  useLayoutEffect(() => {
+    const element = video.element;
+    const host = stage.current;
+    if (element === null || host === null) return undefined;
+    element.classList.add(styles.video ?? '');
+    host.append(element);
+    return () => {
+      element.remove();
+      element.classList.remove(styles.video ?? '');
+    };
+  }, [video, stage]);
+}
+
+/**
+ * The Subtitles menu's file rows and the hidden file input they open (PLY-07a): the input is in
+ * the page while the screen offers files, out of the focus order and of the accessibility tree;
+ * its own change and cancel events end the pick.
+ */
+function useSubtitlePicker(model: PlayerModel) {
+  const input = useRef<HTMLInputElement>(null);
+  const files = model.subtitleFiles;
+  const rows = useMemo<FileRows | undefined>(
+    () =>
+      files === null
+        ? undefined
+        : {
+            outside: files.outside,
+            load() {
+              files.picking();
+              input.current?.click();
+            },
+            shift: (deltaSec) => files.shift(deltaSec),
+          },
+    [files],
+  );
+  useEffect(() => {
+    const element = input.current;
+    if (files === null || element === null) return undefined;
+    // Closed with no file (Chromium 113, Safari 16.4); without the event, the next pick ends it.
+    const cancel = (): void => files.picked(null);
+    element.addEventListener('cancel', cancel);
+    return () => element.removeEventListener('cancel', cancel);
+  }, [files]);
+  const field =
+    files === null ? null : (
+      <input
+        ref={input}
+        type="file"
+        accept={SUBTITLE_FILE_ACCEPT}
+        class={UTILITY_CLASSES.visuallyHidden}
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(event) => {
+          const element = event.currentTarget;
+          const file = element.files?.[0] ?? null;
+          // Emptied, so the same file can be picked again (another try after a timing change).
+          element.value = '';
+          files.picked(file);
+        }}
+      />
+    );
+  return { rows, field };
+}
+
+/**
+ * How far the subtitles rise while the controls are up (PLY-07a): the controls' bottom block
+ * without its fading top, measured, so the cues sit just above the seek bar or the bottom row in
+ * every mode. A custom property set through the CSSOM, as the series page's `--fold` (no style
+ * attribute in the markup, 03 §7.3). `key` measures again when the controls or the state change.
+ */
+function useCueLift(root: { readonly current: HTMLElement | null }, key: string): void {
+  useLayoutEffect(() => {
+    const host = root.current;
+    const bottom = host?.querySelector<HTMLElement>(`.${styles.bottom ?? ''}`) ?? null;
+    if (host === null || bottom === null) return undefined;
+    const measure = (): void => {
+      const fade = parseFloat(getComputedStyle(bottom).paddingTop) || 0;
+      host.style.setProperty('--cue-lift', `${String(Math.max(0, bottom.offsetHeight - fade))}px`);
+    };
+    measure();
+    if (typeof ResizeObserver !== 'function') return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(bottom);
+    return () => observer.disconnect();
+  }, [root, key]);
+}
+
+/** The words of the state chip, or none (05 §4.11.6, §8.2 StatusChip). */
+function StatusChip({ model, view }: { readonly model: PlayerModel; readonly view: PlayerView }) {
+  const { t, format } = useTranslator();
+  // A zap's banner says "Starting…" itself (05 §4.11.3).
+  const banner = useStore(model.banner);
+  const busy = useStore(model.busyRetry);
+  // A refused start's one retry (US-51b; 03 §6.1): said at once, a channel's banner or not.
+  if (busy && (view.s === 'starting' || view.s === 'playing')) {
+    return (
+      <p class={cx(styles.status, styles.statusWide)}>
+        <Spinner size="inline" delayed={false} />
+        <span>{t('player.busy.retry')}</span>
+      </p>
+    );
+  }
+  if (view.s === 'starting' && banner === null) {
+    return (
+      <p class={cx(styles.status, styles.delayed)}>
+        <Spinner size="inline" delayed={false} />
+        <span>{t('player.starting')}</span>
+      </p>
+    );
+  }
+  if (view.s === 'recovering') {
+    return (
+      <p class={styles.status}>
+        <Spinner size="inline" delayed={false} />
+        <span>{t('player.reconnecting', format.number(view.attempt), format.number(3))}</span>
+      </p>
+    );
+  }
+  if (view.s === 'playing' && view.muted) {
+    return <p class={styles.status}>{t(SOUND_PROMPT[model.uiMode])}</p>;
+  }
+  return null;
+}
+
+/**
+ * The passive line after an automatic choice, for 4 s (US-44a; 05 §4.18): "Subtitles: العربية ·
+ * automatic". The track is named as its menu names it.
+ */
+function AutoLine({ model }: { readonly model: PlayerModel }) {
+  const words = useTranslator();
+  const choice = useStore(model.autoLine);
+  if (choice === null) return null;
+  const name = trackNames(choice.list, words)[choice.list.indexOf(choice.track)];
+  if (name === undefined) return null;
+  const text =
+    choice.kind === 'text'
+      ? words.t('tracks.auto.subtitles', name.text)
+      : words.t('tracks.auto.audio', name.text);
+  return (
+    <p class={styles.status}>
+      <bdi dir="auto">{text}</bdi>
+    </p>
+  );
+}
+
+/**
+ * The panel when nothing plays any more (05 §4.14.1, §4.11.6). An episode with a next one offers it
+ * (US-36): first, and named, once the episode ended; after Play again when it was stopped from
+ * elsewhere (the page hidden), so OK never skips what is left. A film, or the last episode, that
+ * played to its end says so (CHORE-UI-9), Back first: OK goes back to its page, never starts it all
+ * again; Play again plays it from its start. Stopped from elsewhere: "Playback stopped".
+ */
+function StoppedPanel(props: {
+  readonly model: PlayerModel;
+  readonly ended: boolean;
+  readonly back: PanelAction;
+}) {
+  const { model, ended, back } = props;
+  const { t } = useTranslator();
+  const next = useStore(model.next);
+  const again = { id: 'again', label: t('player.again'), onPress: () => model.retry() };
+  const onward = { id: 'next', label: t('player.next'), onPress: () => model.playNext() };
+  let title = t('player.stopped');
+  let sentence = t('player.stopped.sentence');
+  let actions = next === null ? [again, back] : [again, onward, back];
+  if (ended && next !== null) {
+    const code = codeOf(next.episode);
+    title = t('player.next.title', code, next.ctx.item.name === code ? '' : next.ctx.item.name);
+    sentence = t('player.ended.sentence');
+    actions = [onward, again, back];
+  } else if (ended) {
+    title = t(model.episode ? 'player.ended.episode' : 'player.ended.film');
+    sentence = t('player.ended.released');
+    actions = [back, again];
+  }
+  return (
+    <ErrorPanel
+      id="panel"
+      icon="info"
+      alert={false}
+      title={title}
+      sentence={sentence}
+      actions={actions}
+    />
+  );
+}
+
+/** The panel in place of the picture (05 §4.14.1): a failure's words, or the stopped panel. */
+function Panel({ model, view }: { readonly model: PlayerModel; readonly view: PlayerView }) {
+  const { t } = useTranslator();
+  const app = useApp();
+  const container = useStore(model.container);
+  const back = { id: 'back', label: t('player.back'), onPress: () => model.leave() };
+  if (view.s === 'stopped') {
+    return <StoppedPanel model={model} ended={view.ended === true} back={back} />;
+  }
+  if (view.s !== 'failed') return null;
+  // The error table's words and actions (US-51a): Try again when there is something to play, Back
+  // always. "This video stopped" after a first frame (BUG-SEEK-1). Copy stream link where the
+  // table offers another app (a format this device can't play) and the device has it (US-45a);
+  // there, Try again reads "Try here anyway" (US-28 AC4) and the words name the container
+  // (US-51b). The account's facts and the offline wait are the panel's (../errors).
+  // Next channel (US-24), the other external kinds (US-45b, c) and Switch account (US-07) show once
+  // their items pass them here.
+  const copyLink = view.external?.includes('copy-link') === true;
+  const on = model.playable
+    ? { retry: () => model.retry(), back: back.onPress }
+    : { back: back.onPress };
+  return (
+    <AppErrorPanel
+      id="panel"
+      error={view.error}
+      context={{
+        live: model.live,
+        afterPlay: view.afterPlay === true,
+        ...(container === undefined ? {} : { container }),
+      }}
+      on={copyLink ? { ...on, 'open-external': () => openLink(model, app) } : on}
+      labels={{ 'open-external': t('link.copy') }}
+    />
+  );
+}
+
+/** Copy stream link from the failure's panel (US-45a): the warning the first time, then the link. */
+function openLink(model: PlayerModel, { overlays, clock }: AppContext): void {
+  openStreamLink(overlays, {
+    title: model.channel.get()?.title ?? model.heading.get(),
+    warning: model.linkWarning,
+    now: () => clock.now(),
+    resolve: () => model.copyLink(),
+  });
+}
+
+/** What a tap or a click on the picture does now, as its accessible name. */
+function pictureLabel(view: PlayerView, shown: boolean, guide: boolean) {
+  if (guide) return 'player.guide.close' as const;
+  if (view.s === 'playing' && view.muted) return 'player.picture.sound' as const;
+  return shown ? ('player.picture.hide' as const) : ('player.picture.show' as const);
+}
+
+function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
+  const { t } = useTranslator();
+  const { engine, scoped } = useFocusEngine();
+  const view = useStore(model.view);
+  const shown = useStore(model.controls);
+  const guideOpen = useStore(model.guide?.panel ?? NO_GUIDE) !== 'closed';
+  const root = useRef<HTMLElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  useVideo(stage);
+  const fullscreen = useFullscreen(root, model.uiMode !== 'tv');
+  const picker = useSubtitlePicker(model);
+  const film = !model.live;
+  const phase = view.s;
+  useCueLift(root, `${phase} ${String(shown)}`);
+  const host = useMemo<KeyHost>(
+    () => ({
+      model,
+      focusSeek() {
+        if (film && model.view.get().s === 'playing') engine.focus(scoped('seek'));
+      },
+      focusActions() {
+        if (!film && model.view.get().s === 'playing' && hasLiveActions(model.tracks.get())) {
+          engine.focus(scoped('actions'));
+        }
+      },
+    }),
+    [model, film, engine, scoped],
+  );
+
+  // The focus follows the state (05 §4.11.6, §5.3 rule 6): a panel takes it; a film's controls,
+  // once they show while it plays, put it on the seek bar; a live channel's leave it on the picture
+  // unless Right moved it into their bottom row; hidden controls leave it on the picture. The
+  // channel list holds it while open (a trap), and gives it back to the picture when it closes.
+  useLayoutEffect(() => {
+    if (guideOpen) return;
+    const at = engine.focused.get()?.id;
+    const picture = scoped('picture');
+    if (phase === 'failed' || phase === 'stopped') engine.focus(scoped('panel'));
+    else if (shown && phase === 'playing') {
+      if (film && (at === picture || at === undefined)) engine.focus(scoped('seek'));
+      else if (!film && at === undefined) engine.focus(picture);
+    } else if (at !== picture) engine.focus(picture);
+  }, [engine, scoped, shown, film, phase, guideOpen]);
+
+  // The picture: OK on it plays or pauses (keys.ts); a click of the mouse or the LG pointer and a
+  // tap show or hide the controls (05 §5.6, §5.8), or turn the sound on after a muted start.
+  const picture = useFocusItem('picture', {
+    onAction: (event) => handleKey(host, event, 'picture'),
+  });
+  const panel = phase === 'failed' || phase === 'stopped';
+  const tracks = useStore(model.tracks);
+  const last = useStore(model.lastWatched) !== null;
+  const raised = !panel && shown && hasLiveRow(model, tracks, last, fullscreen);
+  return (
+    <section
+      ref={root}
+      class={styles.player}
+      data-guide={guideOpen ? '' : undefined}
+      data-controls={shown && !panel ? '' : undefined}
+      onPointerMove={(event) => {
+        // A moving mouse or pointer shows the controls (05 §4.11.1); a finger taps instead.
+        if (event.pointerType !== 'touch') model.show();
+      }}
+    >
+      <FocusZone
+        id="player"
+        layout="column"
+        defaultChild="picture"
+        onBack={() => model.hideOnBack()}
+        onAction={(event) => {
+          // Stop leaves from anywhere, a panel too (05 §6.2).
+          if (event.action !== 'stop') return handlePanelKey(model, event);
+          if (event.phase === 'down') model.leave();
+          return true;
+        }}
+      >
+        <div ref={stage} class={styles.stage} />
+        <button
+          ref={picture}
+          type="button"
+          tabIndex={-1}
+          class={styles.picture}
+          aria-label={t(pictureLabel(view, shown, guideOpen))}
+          onClick={() => model.tap()}
+        />
+        {!panel && (
+          <Controls
+            model={model}
+            view={view}
+            shown={shown}
+            host={host}
+            fullscreen={fullscreen}
+            files={picker.rows}
+          />
+        )}
+        <div class={styles.statusBar} role="status">
+          <StatusChip model={model} view={view} />
+        </div>
+        <div class={styles.autoBar} role="status">
+          <AutoLine model={model} />
+        </div>
+        {panel && (
+          <div class={styles.panel}>
+            <Panel model={model} view={view} />
+          </div>
+        )}
+        {model.live && !guideOpen && <ChannelBannerBar model={model} view={view} raised={raised} />}
+        {model.guide !== null && guideOpen && (
+          <Guide guide={model.guide} mode={model.uiMode} leave={() => model.leave()} />
+        )}
+        {picker.field}
+      </FocusZone>
+    </section>
+  );
+}
+
+/** The player screen of one player feature. */
+export function playerScreen(
+  deps: PlayerDeps,
+  handoff: Handoff,
+  hints: KeyHintCount,
+  links: LinkWarning,
+): ScreenModule {
+  return defineScreen({
+    createModel: (ctx, params) =>
+      createPlayerModel(
+        ctx,
+        handoff,
+        params,
+        deps.uiMode,
+        hints,
+        deps.subtitleFiles === true,
+        links,
+        deps.busyRetry,
+      ),
+    View: PlayerScreenView,
+  });
+}

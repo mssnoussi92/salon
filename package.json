@@ -1,0 +1,66 @@
+{
+  "name": "salon",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Salon: a content-free IPTV player for one household (see AGENTS.md)",
+  "type": "module",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=26.13.1 <27"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "26.13.1",
+      "onFail": "download"
+    }
+  },
+  "scripts": {
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "pnpm lint:ts && pnpm lint:css",
+    "lint:ts": "NODE_OPTIONS=--max-old-space-size=4096 eslint .",
+    "lint:css": "stylelint \"**/*.css\" --allow-empty-input",
+    "typecheck": "tsc -b",
+    "depcruise": "depcruise packages apps e2e tools --config .dependency-cruiser.cjs",
+    "test": "vitest run",
+    "test:affected": "vitest run --changed origin/main --project core --project focus-ui --project tools",
+    "test:coverage": "vitest run --coverage",
+    "verify:fast": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm depcruise && pnpm sec08:fixtures && pnpm sec08:repo && pnpm test:affected",
+    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm depcruise && pnpm sec08:fixtures && pnpm sec08:repo && pnpm test:coverage",
+    "setup:hooks": "git config core.hooksPath tools/git-hooks",
+    "check-pr-title": "node tools/check-pr-title.ts",
+    "knip": "knip",
+    "build": "pnpm --filter @salon/web build && node tools/precompress.ts",
+    "build:test": "pnpm --filter @salon/web build:test && node tools/precompress.ts",
+    "build:check": "node tools/check-web-build.ts && es-check && node tools/sec08-scan.ts && node tools/check-budgets.ts && node tools/precompress.ts --check",
+    "sec08:fixtures": "node tools/sec08-scan.ts fixtures",
+    "sec08:repo": "node tools/sec08-scan.ts repo",
+    "smoke:old-chromium": "node tools/smoke-old-chromium/gt1.ts",
+    "smoke:key-461": "node tools/smoke-key-461/gt4.ts",
+    "mock:provider": "node packages/test-fixtures/mock-provider/cli.ts",
+    "e2e": "echo 'e2e: not set up yet (QA-03)' >&2 && exit 1"
+  },
+  "devDependencies": {
+    "@vitest/browser-playwright": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "@vitest/eslint-plugin": "catalog:",
+    "dependency-cruiser": "catalog:",
+    "es-check": "catalog:",
+    "eslint": "catalog:",
+    "eslint-config-prettier": "catalog:",
+    "eslint-plugin-compat": "catalog:",
+    "eslint-plugin-no-unsanitized": "catalog:",
+    "happy-dom": "catalog:",
+    "knip": "catalog:",
+    "playwright": "catalog:",
+    "prettier": "catalog:",
+    "stylelint": "catalog:",
+    "stylelint-config-standard": "catalog:",
+    "stylelint-no-unsupported-browser-features": "catalog:",
+    "stylelint-plugin-logical-css": "catalog:",
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:",
+    "vitest": "catalog:"
+  }
+}

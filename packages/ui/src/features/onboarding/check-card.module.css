@@ -1,0 +1,205 @@
+/* The account check card (S03; US-04, 05 §4.2 wireframes) on the design tokens (UI-02a). Logical
+   longhands only, no flexbox gap, no inset-* (04 §1.6). The kit's components keep their own look
+   (05 §8.3): this sheet places them. It sits where the form's fields were: on the form's page
+   (TV: inside the safe area, at the start edge) or in the welcome's centred column. */
+
+/* TV: as wide as the form's fields (account-form.module.css), so the step doesn't jump. */
+:root[data-ui='tv'] .step {
+  max-inline-size: 72rem;
+}
+
+/* ‹ Back's words line up with the title: the ghost button's own padding hangs into the margin. */
+.top {
+  display: flex;
+  margin-block-end: var(--space-4);
+}
+
+.back {
+  margin-inline-start: calc(-1 * var(--space-6));
+}
+
+:root[data-ui='touch'] .back {
+  margin-inline-start: calc(-1 * var(--space-4));
+}
+
+.title {
+  margin-block-start: 0;
+  margin-block-end: var(--space-5);
+  font-size: var(--type-title-1-size);
+  font-weight: var(--type-title-1-weight);
+  line-height: var(--type-title-1-line);
+}
+
+/* The card: surface-1, as Diagnostics' facts and the settings' About (05 §2.1). */
+.card {
+  margin-block-end: var(--space-6);
+  padding-block-start: var(--space-5);
+  padding-block-end: var(--space-5);
+  padding-inline-start: var(--space-6);
+  padding-inline-end: var(--space-6);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-bg-surface-1);
+}
+
+:root[data-ui='touch'] .card {
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-4);
+}
+
+/* Try again running from the card: the line alone, as tall as a short message. */
+.waiting {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 12rem;
+}
+
+/* The check's message in the card: the error panel brings its own padding. */
+.message {
+  padding-block-start: 0;
+  padding-block-end: 0;
+}
+
+/* The status and Trial chips, side by side, wrapping on a narrow screen (no flexbox gap). */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-block-start: calc(-1 * var(--space-2));
+  margin-block-end: var(--space-4);
+}
+
+.chips > * {
+  margin-block-start: var(--space-2);
+  margin-inline-end: var(--space-3);
+}
+
+/* The facts: label and value on one line (TV, desktop), the label above it on the phone. */
+.facts {
+  margin-block-start: 0;
+  margin-block-end: 0;
+}
+
+.fact {
+  display: flex;
+  align-items: baseline;
+}
+
+.fact + .fact {
+  margin-block-start: var(--space-2);
+}
+
+.label {
+  flex: none;
+  inline-size: 10rem;
+  margin-inline-end: var(--space-4);
+  color: var(--color-text-secondary);
+}
+
+:root[data-ui='tv'] .label {
+  inline-size: 14rem;
+}
+
+.value {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  margin-inline-start: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The countdown chip after the date, on the same line while it fits. */
+.chip {
+  display: inline-block;
+  margin-inline-start: var(--space-3);
+  vertical-align: middle;
+}
+
+:root[data-ui='touch'] .fact {
+  display: block;
+}
+
+:root[data-ui='touch'] .fact + .fact {
+  margin-block-start: var(--space-3);
+}
+
+:root[data-ui='touch'] .label {
+  inline-size: auto;
+  margin-inline-end: 0;
+  font-size: var(--type-label-size);
+  font-weight: var(--type-label-weight);
+  line-height: var(--type-label-line);
+}
+
+/* No m3u8 (US-04 AC6): a warning line under the card, its shape in the warning colour. */
+.warning {
+  display: flex;
+  align-items: flex-start;
+  max-inline-size: var(--measure-plot);
+  margin-block-start: calc(-1 * var(--space-2));
+  margin-block-end: var(--space-6);
+}
+
+.warning > svg {
+  flex: none;
+  color: var(--color-warning);
+}
+
+.warningText {
+  margin-inline-start: var(--space-3);
+}
+
+/* Under the card: the nickname field, or what a Replace keeps (US-08). */
+.below {
+  margin-block-end: var(--space-6);
+}
+
+/* TV: the nickname's box as wide as the form's, with "Press OK to type" beside it. */
+:root[data-ui='tv'] .below {
+  max-inline-size: 72rem;
+}
+
+/* Save account and Edit details: side by side (TV, desktop), stacked full width on the phone
+   (05 §4.2 phone wireframe). Each in a slot, so a disabled button's reason sits under it. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  margin-block-start: calc(-1 * var(--space-3));
+}
+
+.slot {
+  margin-block-start: var(--space-3);
+  margin-inline-end: var(--space-4);
+}
+
+:root[data-ui='touch'] .actions {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+:root[data-ui='touch'] .slot {
+  margin-inline-end: 0;
+}
+
+:root[data-ui='touch'] .button {
+  inline-size: 100%;
+}
+
+:root[data-ui='tv'] .slot:first-child .button {
+  min-inline-size: 24rem;
+}
+
+/* A failed save: its message under the buttons. */
+.saveError {
+  margin-block-start: var(--space-5);
+}
+
+/* Where the account is kept (WSK-02): quiet, at the foot of the step. */
+.keeping {
+  max-inline-size: var(--measure-plot);
+  margin-block-start: var(--space-6);
+  margin-block-end: 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}

@@ -1,0 +1,1247 @@
+// The composition root in happy-dom (UI-01, WSK-01, WSK-02, US-12): what it mounts, the order it
+// builds in, the worker failure, the saved account (Home after a reload, the login's words), and
+// the Back pipeline with its history trap. The data worker is a stand-in port that answers the
+// session calls the test names; `salon-library` is the real one on the in-memory storage,
+// `salon.boot` happy-dom's localStorage; the tab's history is a stand-in too (`back()` is the
+// browser's Back). app.browser.test.ts runs the real worker and IndexedDB against the mock
+// provider. Placeholders only.
+import {
+  BOOT_MARKER_KEY,
+  createAccountServices,
+  createPlaybackController,
+  createUpdateService,
+  type CreatePlaybackController,
+  type TrackPolicy,
+  type UpdateService,
+  type UpdateServiceDeps,
+} from '@salon/core/app';
+import {
+  accountIdFromBytes,
+  itemKeyOf,
+  libraryKeyOf,
+  sourceKeyOf,
+  type ItemSummary,
+} from '@salon/core/domain';
+import type { InputEvent, PlayContext, StorageFactory } from '@salon/core/ports';
+import type { DataWorkerPort } from '@salon/core/worker';
+import { createFocusEngine, type CreateFocusEngine } from '@salon/ui';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { ACTIVE, createMemoryStorage } from './accounts.test-support.ts';
+import type { CreateAccountServices } from './accounts.ts';
+import { startApp, type App, type AppParts, type Browser } from './app.ts';
+import type { WebSession } from './session.ts';
+
+let app: App | undefined;
+afterEach(async () => {
+  await app?.stop();
+  app = undefined;
+  document.body.replaceChildren();
+  for (const name of ['lang', 'dir', 'data-ui', 'data-effects', 'data-input', 'data-key-repeat']) {
+    document.documentElement.removeAttribute(name);
+  }
+  localStorage.clear();
+  sessionStorage.clear();
+});
+
+interface FakeWorker extends DataWorkerPort {
+  /** The worker's `error` event: it failed to load or to boot. */
+  fail(): void;
+  readonly posted: unknown[];
+}
+
+type MessageListener = (event: { readonly data: unknown }) => void;
+
+/** The session calls a test lets the stand-in worker answer, with their answers. */
+const SESSION_ANSWERS: Readonly<Record<string, unknown>> = {
+  checkDraft: ACTIVE,
+  checkAccount: ACTIVE,
+  openSession: {},
+  closeSession: undefined,
+  'catalogue.clear': undefined,
+};
+
+/** A worker that answers the RPC calls named in `answers` (CORE-02's wire format); never others. */
+function fakeWorker(answers: Readonly<Record<string, unknown>> = {}): FakeWorker {
+  const errors: (() => void)[] = [];
+  const messages: MessageListener[] = [];
+  const posted: unknown[] = [];
+  const answer = (message: unknown): void => {
+    const call = message as { kind?: unknown; id?: unknown; method?: unknown };
+    if (call.kind !== 'call' || typeof call.method !== 'string' || !(call.method in answers)) {
+      return;
+    }
+    const reply = { rpc: 1, kind: 'result', id: call.id, value: answers[call.method] };
+    setTimeout(() => messages.forEach((listener) => listener({ data: reply })), 0);
+  };
+  return {
+    posted,
+    postMessage: (message) => {
+      posted.push(message);
+      answer(message);
+    },
+    addEventListener: (type: string, listener: (...args: never[]) => void) => {
+      if (type === 'error') errors.push(listener);
+      if (type === 'message') messages.push(listener as unknown as MessageListener);
+    },
+    removeEventListener: () => undefined,
+    fail: () => errors.forEach((listener) => listener()),
+  };
+}
+
+const DESKTOP_CHROME =
+  'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+
+interface TabEntry {
+  readonly state: unknown;
+  readonly hash: string;
+  /** False: the page the tab showed before Salon (another document: no popstate). */
+  readonly salon: boolean;
+}
+
+/**
+ * The tab's session history, as a browser keeps it: one page of another site, then Salon's entry.
+ * The address the app writes goes to `writes`; `back()` is the browser's Back (or the gesture).
+ */
+function tabHistory(location: { hash: string }, writes: string[]) {
+  const entries: TabEntry[] = [
+    { state: null, hash: '', salon: false },
+    { state: null, hash: '', salon: true },
+  ];
+  let index = 1;
+  let left = false;
+  const entry = (): TabEntry => entries[index] ?? { state: null, hash: '', salon: false };
+  const go = (delta: number): void => {
+    const target = entries[index + delta];
+    if (target === undefined) return;
+    index += delta;
+    if (!target.salon) {
+      left = true;
+      return;
+    }
+    location.hash = target.hash;
+    window.dispatchEvent(new PopStateEvent('popstate', { state: target.state }));
+  };
+  const history: Browser['history'] = {
+    get state() {
+      return entry().state;
+    },
+    get length() {
+      return entries.length;
+    },
+    pushState(state: unknown, _unused: string, url?: string | URL | null) {
+      if (url != null) location.hash = String(url);
+      entries.splice(index + 1);
+      entries.push({ state, hash: location.hash, salon: true });
+      index += 1;
+    },
+    replaceState(state: unknown, _unused: string, url?: string | URL | null) {
+      if (url != null) {
+        location.hash = String(url);
+        writes.push(String(url));
+      }
+      entries[index] = { ...entry(), state, hash: location.hash };
+    },
+    go,
+  };
+  return { history, back: () => go(-1), left: () => left, entries, state: () => entry().state };
+}
+
+function browser(
+  port: string,
+  { language = 'en-GB', search = '' } = {},
+): Browser & {
+  readonly writes: string[];
+  readonly reload: ReturnType<typeof vi.fn>;
+  readonly tab: ReturnType<typeof tabHistory>;
+} {
+  const root = document.createElement('div');
+  root.id = 'app';
+  document.body.append(root);
+  const reload = vi.fn();
+  const location = { hash: '', port, search, reload };
+  const writes: string[] = [];
+  const tab = tabHistory(location, writes);
+  return {
+    window,
+    document,
+    location,
+    history: tab.history,
+    navigator: { language, userAgent: DESKTOP_CHROME, onLine: true },
+    screen: { width: 1920, height: 1080 },
+    crypto: { getRandomValues: <T extends ArrayBufferView | null>(array: T): T => array },
+    writes,
+    reload,
+    tab,
+  };
+}
+
+async function start(page: Browser, parts: Partial<AppParts> = {}): Promise<App> {
+  const started = await startApp(page, {
+    worker: fakeWorker,
+    storage: createMemoryStorage(),
+    ...parts,
+  });
+  if (started === undefined) throw new Error('no #app');
+  app = started;
+  return started;
+}
+
+/** A film's playback, for the track policy's memory. */
+const FILM_ITEM: ItemSummary = {
+  kind: 'movie',
+  id: '1',
+  name: 'Example',
+  title: 'Example',
+  categoryIds: ['1'],
+};
+const FILM: PlayContext = {
+  accountId: accountIdFromBytes(new Array<number>(16).fill(1)),
+  item: FILM_ITEM,
+  itemKey: itemKeyOf(
+    libraryKeyOf(sourceKeyOf('xtream', { scheme: 'http', host: 'provider.example', port: 8080 })),
+    'movie',
+    '1',
+  ),
+};
+
+const heading = () => document.querySelector('#app h1')?.textContent;
+const html = document.documentElement;
+const LOGIN = 'Add your IPTV account';
+/** The TV welcome's heading, the app's name (US-01). */
+const WELCOME = 'Salon';
+/** Home's heading (US-16): read by screen readers only, under the header (UI-07). */
+const HOME = 'Home';
+
+function button(text: string): HTMLButtonElement {
+  const found = [...document.querySelectorAll<HTMLButtonElement>('#app button')].find(
+    (b) => b.textContent === text,
+  );
+  if (found === undefined) throw new Error(`no "${text}" button`);
+  return found;
+}
+
+/** Types into the field labelled `label` as a user does. */
+function type(label: string, value: string): void {
+  const found = [...document.querySelectorAll('label')].find((l) => l.textContent === label);
+  const input = found === undefined ? null : document.getElementById(found.htmlFor);
+  if (!(input instanceof HTMLInputElement)) throw new Error(`no field "${label}"`);
+  input.value = value;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+/**
+ * A screen's lazy chunk, imported for the first time in this file: more than Vitest's 1 s wait under
+ * the coverage run on a loaded laptop (CHORE-FLAKE-8), within the test's 5 s.
+ */
+const FIRST_CHUNK = { timeout: 3_000 };
+
+/** The language step's title (US-63a): a host's first login passes through it. */
+const LANGUAGES = 'What does your family watch?';
+
+/** The check card's title and its save (US-04): the check saves nothing until it's pressed. */
+const CARD = 'Account check';
+
+/**
+ * Logs in through the login, as the owner does: the check, the card's Save account with the
+ * nickname it offers, the language step's defaults (one press, US-63 AC7) when this host has no
+ * choice yet, and Home.
+ */
+async function logIn(server = 'http://provider.example:8080', title = LOGIN): Promise<void> {
+  await vi.waitFor(() => expect(heading()).toBe(title), FIRST_CHUNK);
+  type('Server address', server);
+  type('Username', 'USER');
+  type('Password', 'PASS');
+  await vi.waitFor(() => expect(button('Check account').hasAttribute('aria-disabled')).toBe(false));
+  button('Check account').click();
+  await vi.waitFor(() => expect(heading()).toBe(CARD), FIRST_CHUNK);
+  button('Save account').click();
+  await vi.waitFor(() => expect([LANGUAGES, HOME]).toContain(heading()), FIRST_CHUNK);
+  if (heading() === LANGUAGES) button('Save and continue').click();
+  await vi.waitFor(() => expect(heading()).toBe(HOME), FIRST_CHUNK);
+}
+
+describe('startApp', () => {
+  it('opens the login from its lazy chunk and mirrors it into the address bar', async () => {
+    const page = browser('');
+    await start(page);
+    expect(page.writes).toEqual(['#/welcome']);
+    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+  });
+
+  it('starts at the login even when the address names a screen: nothing survives a reload', async () => {
+    const page = browser('');
+    page.location.hash = '#/movies/c/9201';
+    await start(page);
+    expect(page.writes).toEqual(['#/welcome']);
+    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+  });
+
+  it('shows the Staging badge on the :8080 origins only (FND-07)', async () => {
+    await start(browser('8080'));
+    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    expect(document.body.textContent).toContain('Staging');
+    await app?.stop();
+    document.body.replaceChildren();
+
+    await start(browser('80'));
+    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    expect(document.body.textContent).not.toContain('Staging');
+  });
+
+  it('speaks the device language: French when it starts with fr (US-61 AC2)', async () => {
+    await start(browser('8080', { language: 'fr-FR' }));
+    await vi.waitFor(() => expect(heading()).toBe('Ajoutez votre compte IPTV'));
+    expect(document.body.textContent).toContain('Préproduction');
+    expect(html.getAttribute('lang')).toBe('fr');
+    expect(html.getAttribute('dir')).toBe('ltr');
+  });
+
+  it('a chosen interface language applies in place and is the next start’s, from the first paint (UI-09)', async () => {
+    const memory = createMemoryStorage();
+    const started = await start(browser(''), { storage: memory });
+    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    const title = document.querySelector('#app h1');
+    type('Server address', 'http://provider.example:8080');
+
+    await started.shell.context.i18n.choose('fr');
+    await vi.waitFor(() => expect(heading()).toBe('Ajoutez votre compte IPTV'));
+    // The same screen with what was typed (US-61 AC2: without losing the current screen).
+    expect(document.querySelector('#app h1')).toBe(title);
+    const server = [...document.querySelectorAll('input')].find((i) => i.value !== '');
+    expect(server?.value).toBe('http://provider.example:8080');
+    expect(html.getAttribute('lang')).toBe('fr');
+    expect(memory.rows('salon-library', 'settings')).toMatchObject([
+      { key: 'display.uiLanguage', value: 'fr' },
+    ]);
+    await app?.stop();
+    document.body.replaceChildren();
+
+    // A reload on the same English browser: French before the library opens.
+    await start(browser(''), { storage: memory });
+    expect(html.getAttribute('lang')).toBe('fr');
+    await vi.waitFor(() => expect(heading()).toBe('Ajoutez votre compte IPTV'));
+  });
+
+  it('a test-mode build opened with ?lang=pseudo shows the pseudo-locale (US-61 AC1)', async () => {
+    // Vitest runs in mode `test`, as `pnpm build:test` does.
+    await start(browser('8080', { search: '?lang=pseudo' }));
+    await vi.waitFor(() => expect(heading()).toMatch(/^\[/));
+    expect(document.body.textContent).toContain('[Šţáĝîñĝ');
+  });
+
+  it('sets the UI mode on the root: the device, or ?ui= for a test, with low effects on TV (05 §3)', async () => {
+    await start(browser(''));
+    expect(html.getAttribute('data-ui')).toBe('desktop');
+    expect(html.hasAttribute('data-effects')).toBe(false);
+    expect(app?.ui.state.get()).toMatchObject({ mode: 'desktop', source: 'auto' });
+    await app?.stop();
+    expect(html.hasAttribute('data-ui')).toBe(false);
+    document.body.replaceChildren();
+
+    await start(browser('', { search: '?ui=tv' }));
+    expect(html.getAttribute('data-ui')).toBe('tv');
+    expect(html.getAttribute('data-effects')).toBe('low');
+    // The TV welcome: Add an account opens the form on its own screen (US-01; 05 §4.1).
+    await vi.waitFor(() => expect(heading()).toBe(WELCOME));
+    expect(button('Add an account')).toBeDefined();
+    expect(document.querySelector('#app input, #app textarea')).toBeNull();
+    await app?.stop();
+    document.body.replaceChildren();
+
+    // Kept for the tab's session: a reload without ?ui= stays in TV mode.
+    await start(browser(''));
+    expect(html.getAttribute('data-ui')).toBe('tv');
+  });
+
+  it('a Settings choice switches in place, keeps the screen, and is remembered on this device (US-15 AC2, AC4)', async () => {
+    const relayout = vi.fn();
+    const engine: CreateFocusEngine = (options) => {
+      const made = createFocusEngine(options);
+      return {
+        ...made,
+        relayout: (zone) => {
+          relayout(zone);
+          made.relayout(zone);
+        },
+      };
+    };
+    const memory = createMemoryStorage();
+    const started = await start(browser(''), { storage: memory, createFocusEngine: engine });
+    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    type('Server address', 'http://provider.example:8080');
+    expect(document.querySelector('textarea')).not.toBeNull();
+
+    await started.ui.choose('tv');
+    expect(html.getAttribute('data-ui')).toBe('tv');
+    expect(html.getAttribute('data-effects')).toBe('low');
+    // The same screen, the welcome, in its TV layout: the form waits for Add an account (US-01).
+    await vi.waitFor(() => expect(heading()).toBe(WELCOME));
+    expect(document.querySelector('#app input')).toBeNull();
+    // The free zones are measured again once the views have rendered (ADR-0006 §2).
+    await vi.waitFor(() => expect(relayout).toHaveBeenCalledWith(undefined));
+    expect(memory.rows('salon-library', 'settings')).toMatchObject([
+      { key: 'display.uiMode', value: 'tv' },
+    ]);
+    // Back on the desktop: the same form, with what was typed.
+    await started.ui.choose('desktop');
+    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    const server = [...document.querySelectorAll('input')].find((i) => i.value !== '');
+    expect(server?.value).toBe('http://provider.example:8080');
+    await started.ui.choose('tv');
+    await app?.stop();
+    document.body.replaceChildren();
+
+    // A reload: the same storage and localStorage.
+    const next = await start(browser(''), { storage: memory });
+    expect(html.getAttribute('data-ui')).toBe('tv');
+    expect(next.ui.state.get()).toMatchObject({
+      mode: 'tv',
+      source: 'setting',
+      detected: 'desktop',
+    });
+  });
+
+  it('gives the shell one image pipeline sized for the UI mode and the pixel ratio (US-30)', async () => {
+    const tmdb = 'http://image.tmdb.org/t/p/original/example.jpg';
+    const ratio = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 2 });
+    try {
+      const started = await start(browser(''));
+      const images = started.shell.context.images;
+      expect(images?.urlFor(tmdb, 'poster')).toBe('http://image.tmdb.org/t/p/w342/example.jpg');
+      await started.ui.choose('tv');
+      // TV mode keeps the 1080p sizes at any ratio (05 §3.4).
+      expect(images?.urlFor(tmdb, 'poster')).toBe('http://image.tmdb.org/t/p/w185/example.jpg');
+    } finally {
+      if (ratio === undefined) delete (window as { devicePixelRatio?: number }).devicePixelRatio;
+      else Object.defineProperty(window, 'devicePixelRatio', ratio);
+    }
+  });
+
+  it('boots the data worker with the device profile’s limits', async () => {
+    const worker = fakeWorker();
+    await start(browser(''), { worker: () => worker });
+    expect(worker.posted[0]).toHaveProperty('limits.maxCategoryBytes');
+  });
+
+  it('does nothing on a page without #app', async () => {
+    const empty = document.implementation.createHTMLDocument();
+    expect(
+      await startApp({ ...browser(''), document: empty }, { worker: fakeWorker }),
+    ).toBeUndefined();
+  });
+});
+
+describe('the saved account (WSK-02)', () => {
+  it('the login says the account will be saved on this device', async () => {
+    await start(browser(''));
+    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    expect(document.body.textContent).toContain('Salon saves your account in this browser');
+    expect(document.body.textContent).not.toContain('this page only');
+  });
+
+  it('after a login, a reload opens Home at once; deleting the last account returns to the login for good', async () => {
+    const memory = createMemoryStorage();
+    const parts = { worker: () => fakeWorker(SESSION_ANSWERS), storage: memory };
+    const first = browser('');
+    await start(first, parts);
+    await logIn();
+    // The host's first login passed the language step, whose choice is stored (US-63 AC1, AC7).
+    expect(first.writes).toEqual(['#/welcome', '#/languages', '#/home']);
+    expect(JSON.stringify(memory.rows('salon-library', 'accounts'))).not.toMatch(/USER|PASS/);
+    await app?.stop();
+    document.body.replaceChildren();
+
+    // The reload: the same storage and localStorage, a new page.
+    const page = browser('');
+    await start(page, parts);
+    expect(page.writes).toEqual(['#/home']);
+    await vi.waitFor(() => expect(heading()).toBe(HOME));
+    expect(app?.session.active.get()).not.toBeNull();
+
+    // The header's account switcher (US-07) leads to the Accounts manager (US-06): the chip shows
+    // the account's nickname, the host partly hidden (05 P8, CHORE-UI-8).
+    const chip = document.querySelector<HTMLButtonElement>('#app header [aria-haspopup="dialog"]');
+    expect(chip?.textContent).toMatch(/^pro••• \d{4}-\d{2}-\d{2}$/);
+    chip?.click();
+    await vi.waitFor(() => button('Manage accounts…').click());
+    await vi.waitFor(() => expect(heading()).toBe('Accounts'), FIRST_CHUNK);
+    expect(page.writes).toEqual(['#/home', '#/accounts']);
+    // The one row, in use; its menu's Delete asks first, Cancel focused (05 §4.16).
+    const row = document.querySelector<HTMLButtonElement>('#app main button[aria-current="true"]');
+    expect(row?.textContent).toContain('pro•••');
+    row?.click();
+    await vi.waitFor(() => button('Delete').click());
+    await vi.waitFor(() =>
+      expect(document.querySelector('#app [role="dialog"] h2')?.textContent).toContain(
+        'from this device?',
+      ),
+    );
+    expect(document.querySelector('#app [role="dialog"]')?.textContent).toContain(
+      'the last account on this device',
+    );
+    button('Delete').click();
+    await vi.waitFor(() => expect(heading()).toBe(LOGIN), FIRST_CHUNK);
+    await vi.waitFor(() => expect(memory.rows('salon-library', 'secrets')).toEqual([]));
+    expect(memory.rows('salon-library', 'accounts')).toEqual([]);
+    await app?.stop();
+    document.body.replaceChildren();
+
+    const next = browser('');
+    await start(next, parts);
+    expect(next.writes).toEqual(['#/welcome']);
+  });
+
+  it('says so in plain words when the browser deleted the saved data (the eviction canary)', async () => {
+    // salon.boot says accounts existed, but this library is new: IndexedDB was evicted.
+    localStorage.setItem(
+      BOOT_MARKER_KEY,
+      JSON.stringify({ v: 1, installId: '0123456789abcdef0123456789abcdef', accounts: true }),
+    );
+    await start(browser(''));
+    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    expect(document.body.textContent).toContain(
+      'This browser deleted what Salon had saved on this device',
+    );
+  });
+
+  it('without IndexedDB the login keeps the account for the page only, and says why (03 §6.4)', async () => {
+    const none: StorageFactory = { open: () => Promise.reject(new Error('no IndexedDB')) };
+    const started = await start(browser(''), { storage: none });
+    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    expect(started.session.keeping).toBe('page');
+    expect(document.body.textContent).toContain('your details stay on this page only');
+  });
+});
+
+describe('the library and the content languages (CORE-11b, CORE-18b)', () => {
+  it('reach the screens through AppServices; a favourite and a position survive a reload', async () => {
+    const memory = createMemoryStorage();
+    const parts = { worker: () => fakeWorker(SESSION_ANSWERS), storage: memory };
+    const started = await start(browser(''), parts);
+    await logIn();
+    const { library, languages } = started.shell.context.services;
+    const libraryKey = started.session.active.get()?.libraryKey;
+    if (library === undefined || languages === undefined || libraryKey === undefined) {
+      throw new Error('not wired');
+    }
+    await library.ready();
+    expect(library.state.get()).toEqual({ libraryKey, loaded: true });
+    const channel = itemKeyOf(libraryKey, 'live', '5');
+    const film = itemKeyOf(libraryKey, 'movie', '1');
+    await library.setFavourite(
+      { itemKey: channel, libraryKey, kind: 'live', snapshot: { title: 'Example TV' } },
+      true,
+    );
+    library.recordProgress({
+      itemKey: film,
+      libraryKey,
+      kind: 'movie',
+      positionSec: 300,
+      durationSec: 1000,
+      snapshot: { title: 'Example' },
+    });
+    // The adult keywords (CORE-09a) reach the visibility rule.
+    const category = { kind: 'live', id: '9', order: 0, adult: false, langTags: [] } as const;
+    expect(languages.isVisible('live', { ...category, name: 'Example XXX' })).toBe(false);
+    expect(languages.isVisible('live', { ...category, name: 'Example' })).toBe(true);
+    await app?.stop();
+    document.body.replaceChildren();
+
+    // The reload: the same storage and localStorage, a new page.
+    const next = await start(browser(''), parts);
+    const again = next.shell.context.services.library;
+    await again?.ready();
+    expect(again?.favourites.live.get().map((f) => f.snapshot.title)).toEqual(['Example TV']);
+    expect(again?.resumeAt(film)).toBe(300);
+    expect(again?.badges.get().get(film)).toEqual({ fav: false, progress: 'inProgress', pct: 0.3 });
+  });
+});
+
+describe('the account switcher (US-07)', () => {
+  it('two accounts: the chip’s switcher adds the second, then switches back with playback stopped first; nothing of one shows under the other', async () => {
+    const worker = fakeWorker(SESSION_ANSWERS);
+    // Each account its own AccountId: random bytes that differ from one call to the next.
+    let calls = 0;
+    const getRandomValues = <T extends ArrayBufferView | null>(array: T): T => {
+      calls += 1;
+      if (array instanceof Uint8Array) array.fill(calls);
+      return array;
+    };
+    const started = await start(
+      { ...browser(''), crypto: { getRandomValues } },
+      { worker: () => worker, storage: createMemoryStorage() },
+    );
+    await logIn();
+    const { library } = started.shell.context.services;
+    const first = started.session.active.get();
+    if (library === undefined || first === null) throw new Error('not wired');
+    await library.ready();
+    await library.setFavourite(
+      {
+        itemKey: itemKeyOf(first.libraryKey, 'live', '5'),
+        libraryKey: first.libraryKey,
+        kind: 'live',
+        snapshot: { title: 'Example TV' },
+      },
+      true,
+    );
+    const chip = (): HTMLButtonElement | null =>
+      document.querySelector<HTMLButtonElement>('#app header [aria-haspopup="dialog"]');
+
+    // The chip opens the switcher (a lazy chunk); its Add account opens the account form.
+    chip()?.click();
+    await vi.waitFor(() => button('Add account').click(), FIRST_CHUNK);
+    // The form's own page, titled for another account (US-02).
+    await logIn('http://second.example:8080', 'Add an account');
+    const second = started.session.active.get();
+    expect(second?.libraryKey).not.toBe(first.libraryKey);
+    await library.ready();
+    expect(library.favourites.live.get()).toEqual([]);
+    expect(chip()?.textContent).toMatch(/^sec••• /);
+    expect(document.querySelector('#app')?.textContent).not.toContain('Example TV');
+
+    // Back to the first: the switcher's focus starts on it (the one in use before, 05 §5.4).
+    const stopping = started.playback.stop.bind(started.playback);
+    let postedAtStop = -1;
+    const stop = vi.spyOn(started.playback, 'stop').mockImplementation((reason) => {
+      postedAtStop = worker.posted.length;
+      return stopping(reason);
+    });
+    // Both accounts saved (OD-11), each with its host partly hidden: the switcher's list.
+    const { saved } = started.session as WebSession;
+    expect(saved.list.get().map((account) => account.maskedHost)).toEqual([
+      'http://pro•••:8080',
+      'http://sec•••:8080',
+    ]);
+    chip()?.click();
+    const row = await vi.waitFor(() => {
+      const found = document.activeElement;
+      if (!(found instanceof HTMLButtonElement) || !found.textContent?.includes('pro•••')) {
+        throw new Error('not on the first account');
+      }
+      return found;
+    }, FIRST_CHUNK);
+    row.click();
+    await vi.waitFor(() => expect(started.session.active.get()?.libraryKey).toBe(first.libraryKey));
+    // Playback stopped before the session opened (US-07 AC2).
+    expect(stop).toHaveBeenCalledWith('account-switch');
+    const opened = worker.posted
+      .slice(postedAtStop)
+      .some((message) => (message as { method?: unknown }).method === 'openSession');
+    expect(postedAtStop).toBeGreaterThanOrEqual(0);
+    expect(opened).toBe(true);
+    await vi.waitFor(() => expect(heading()).toBe(HOME));
+    await library.ready();
+    expect(library.favourites.live.get().map((f) => f.snapshot.title)).toEqual(['Example TV']);
+    expect(chip()?.textContent).toMatch(/^pro••• /);
+  });
+});
+
+describe('credential masking and Remove all accounts (US-10)', () => {
+  /**
+   * What the page shows of itself: its text, the names and hints a screen reader or a pointer
+   * gets, and the values its fields hold (the Rename field's nickname, the Diagnostics report).
+   */
+  function shown(): string {
+    const page = document.querySelector('#app');
+    const parts = [page?.textContent ?? ''];
+    for (const element of page?.querySelectorAll('*') ?? []) {
+      for (const name of ['aria-label', 'title', 'alt', 'placeholder']) {
+        const value = element.getAttribute(name);
+        if (value !== null) parts.push(value);
+      }
+      if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
+        parts.push(element.value);
+      }
+    }
+    return parts.join('\n');
+  }
+
+  /** The fixtures' credentials and whole hosts: never on a screen but the login's own fields. */
+  const SECRET = /USER|PASS|provider\.example|second\.example/;
+
+  const chip = (): HTMLButtonElement | null =>
+    document.querySelector<HTMLButtonElement>('#app header [aria-haspopup="dialog"]');
+  const dialog = (): Element | null => {
+    const all = document.querySelectorAll('#app [role="dialog"]');
+    return all.item(all.length - 1);
+  };
+  const within = (text: string): HTMLButtonElement => {
+    const found = [...(dialog()?.querySelectorAll('button') ?? [])].find((b) =>
+      b.textContent?.includes(text),
+    );
+    if (found === undefined) throw new Error(`no "${text}" in the dialog`);
+    return found;
+  };
+
+  it('no screen, log or Diagnostics shows a user name, a password or a whole host; Remove all accounts empties the device and opens Welcome', async () => {
+    const memory = createMemoryStorage();
+    const worker = fakeWorker(SESSION_ANSWERS);
+    // Each account its own AccountId: random bytes that differ from one call to the next.
+    let calls = 0;
+    const getRandomValues = <T extends ArrayBufferView | null>(array: T): T => {
+      calls += 1;
+      if (array instanceof Uint8Array) array.fill(calls);
+      return array;
+    };
+    const started = await start(
+      { ...browser(''), crypto: { getRandomValues } },
+      { worker: () => worker, storage: memory },
+    );
+    await logIn();
+    expect(shown()).not.toMatch(SECRET);
+
+    // The manager's Rename, with a nickname that holds the host and the credentials (typed there,
+    // or the old default): stored as typed, shown masked on every screen.
+    chip()?.click();
+    await vi.waitFor(() => button('Manage accounts…').click(), FIRST_CHUNK);
+    await vi.waitFor(() => expect(heading()).toBe('Accounts'), FIRST_CHUNK);
+    document.querySelector<HTMLButtonElement>('#app main button[aria-current="true"]')?.click();
+    await vi.waitFor(() => within('Rename').click());
+    await vi.waitFor(() => type('Nickname', 'provider.example USER PASS'));
+    within('Save').click();
+    await vi.waitFor(() =>
+      expect(
+        document.querySelector('#app main button[aria-current="true"]')?.textContent,
+      ).toContain('pro••• ••• •••'),
+    );
+    expect(memory.rows('salon-library', 'accounts')).toMatchObject([
+      { nickname: 'provider.example USER PASS' },
+    ]);
+    expect(shown()).not.toMatch(SECRET);
+    // The row's menu and its dialogs name it masked too.
+    document.querySelector<HTMLButtonElement>('#app main button[aria-current="true"]')?.click();
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain('pro••• ••• •••'));
+    expect(shown()).not.toMatch(SECRET);
+    within('Delete').click();
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain('from this device?'));
+    expect(shown()).not.toMatch(SECRET);
+    within('Cancel').click();
+
+    // A second account: the check card shows the server and the user partly hidden (05 P8).
+    button('Add account').click();
+    await vi.waitFor(() => expect(heading()).toBe('Add an account'), FIRST_CHUNK);
+    type('Server address', 'http://second.example:8080');
+    type('Username', 'USER');
+    type('Password', 'PASS');
+    await vi.waitFor(() =>
+      expect(button('Check account').hasAttribute('aria-disabled')).toBe(false),
+    );
+    button('Check account').click();
+    await vi.waitFor(() => expect(heading()).toBe(CARD), FIRST_CHUNK);
+    expect(document.querySelector('#app')?.textContent).toContain('http://sec•••:8080');
+    expect(document.querySelector('#app')?.textContent).toContain('US•••');
+    expect(shown()).not.toMatch(SECRET);
+    button('Save account').click();
+    await vi.waitFor(() => expect([LANGUAGES, HOME]).toContain(heading()), FIRST_CHUNK);
+    if (heading() === LANGUAGES) button('Save and continue').click();
+    await vi.waitFor(() => expect(heading()).toBe(HOME), FIRST_CHUNK);
+
+    // The header's chip and the switcher: both accounts, masked (the rows it draws, and its list).
+    expect(chip()?.textContent).toMatch(/^sec••• /);
+    chip()?.click();
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain('pro••• ••• •••'), FIRST_CHUNK);
+    expect(shown()).not.toMatch(SECRET);
+    const { saved } = started.session as WebSession;
+    expect(saved.list.get().map((each) => [each.nickname, each.maskedHost])).toEqual([
+      ['pro••• ••• •••', 'http://pro•••:8080'],
+      [expect.stringMatching(/^sec••• \d{4}-\d{2}-\d{2}$/) as unknown, 'http://sec•••:8080'],
+    ]);
+    within('Manage accounts…').click();
+    await vi.waitFor(() => expect(heading()).toBe('Accounts'));
+
+    // Diagnostics, after a log line that names both servers: their hosts masked (the one in use
+    // and the one before), and never a credential. (No server behind the page: /version.json
+    // isn't there.)
+    const fetching = vi.spyOn(window, 'fetch').mockRejectedValue(new TypeError('no server'));
+    onTestFinished(() => fetching.mockRestore());
+    started.log.warn('test: an entry naming provider.example and second.example');
+    started.shell.context.navigation.navigate('/diagnostics');
+    await vi.waitFor(() => expect(heading()).toBe('Diagnostics'), FIRST_CHUNK);
+    await vi.waitFor(() => button('Show report as text').click());
+    await vi.waitFor(() => expect(shown()).toContain('test: an entry naming ••• and •••'));
+    expect(shown()).not.toMatch(SECRET);
+    expect(JSON.stringify(started.log.entries())).not.toMatch(/USER|PASS/);
+    within('Close').click();
+    started.shell.context.navigation.back();
+
+    // Remove all accounts, at the manager's foot: asked first, then nothing saved, Welcome.
+    await vi.waitFor(() => expect(heading()).toBe('Accounts'));
+    button('Remove all accounts from this device').click();
+    await vi.waitFor(() =>
+      expect(dialog()?.textContent).toContain('Remove all accounts from this device?'),
+    );
+    expect(document.activeElement?.textContent).toBe('Cancel');
+    within('Remove all').click();
+    await vi.waitFor(() => expect(heading()).toBe(LOGIN), FIRST_CHUNK);
+    expect(started.session.active.get()).toBeNull();
+    expect(memory.rows('salon-library', 'accounts')).toEqual([]);
+    expect(memory.rows('salon-library', 'secrets')).toEqual([]);
+    // Every account's catalogue cache, cleared through the session in use (CORE-11a).
+    const clears = worker.posted.filter(
+      (message) => (message as { method?: unknown }).method === 'catalogue.clear',
+    );
+    expect(JSON.stringify(clears)).toContain('"all"');
+    expect(JSON.stringify(started.log.entries())).not.toMatch(/USER|PASS/);
+    await app?.stop();
+    document.body.replaceChildren();
+
+    // The next start asks again.
+    const next = browser('');
+    await start(next, { worker: () => fakeWorker(SESSION_ANSWERS), storage: memory });
+    expect(next.writes).toEqual(['#/welcome']);
+  });
+});
+
+describe('the track preferences (US-44a)', () => {
+  it('reach the screens through AppServices; a change is stored, used by the track policy, and read again after a reload', async () => {
+    const memory = createMemoryStorage();
+    let policy: TrackPolicy | undefined;
+    const controller: CreatePlaybackController = (deps) => {
+      policy = deps.tracks;
+      return createPlaybackController(deps);
+    };
+    const started = await start(browser(''), {
+      storage: memory,
+      createPlaybackController: controller,
+    });
+    const tracks = started.shell.context.services.tracks;
+    if (tracks === undefined) throw new Error('not wired');
+    const arabicFirst = { ...tracks.prefs.get(), audio: ['ar', 'fr', 'en'] as const };
+    await tracks.setPrefs(arabicFirst);
+    expect(memory.rows('salon-library', 'settings')).toContainEqual(
+      expect.objectContaining({ key: 'playback.trackPrefs', value: arabicFirst }),
+    );
+    // The policy reads them at its next choice: the Arabic sound now.
+    const choice = await policy?.choose(
+      {
+        audio: [
+          { id: 'a0', kind: 'audio', lang: 'fre', trackLang: 'fr', isDefault: true },
+          { id: 'a1', kind: 'audio', lang: 'ara', trackLang: 'ar' },
+        ],
+        text: [],
+        audioId: 'a0',
+      },
+      FILM,
+    );
+    expect(choice?.audioId).toBe('a1');
+    await app?.stop();
+    document.body.replaceChildren();
+
+    // The reload: the same storage, a new page.
+    const next = await start(browser(''), { storage: memory });
+    await vi.waitFor(() =>
+      expect(next.shell.context.services.tracks?.prefs.get().audio).toEqual(['ar', 'fr', 'en']),
+    );
+  });
+});
+
+describe('the RouteSelector (US-43)', () => {
+  it('routes the controller, answers the screens, and keeps a format failure in salon-library for the next page', async () => {
+    const memory = createMemoryStorage();
+    let deps: Parameters<CreatePlaybackController>[0] | undefined;
+    const controller: CreatePlaybackController = (given) => {
+      deps = given;
+      return createPlaybackController(given);
+    };
+    const started = await start(browser(''), {
+      storage: memory,
+      createPlaybackController: controller,
+    });
+    const playability = started.shell.context.services.playability;
+    if (deps === undefined || playability === undefined) throw new Error('not wired');
+    expect(playability).toBe(deps.routes);
+    const mkv: ItemSummary = { ...FILM_ITEM, container: 'mkv' };
+    expect(playability.playability(mkv).reason).not.toBe('failed-before');
+    // What the controller hands over after a format failure: no URL is ever stored.
+    await deps.routes.rememberFailure(
+      {
+        url: 'http://provider.example:8080/movie/USER/PASS/1.mkv',
+        mode: 'vod',
+        container: 'mkv',
+      },
+      'html5',
+    );
+    const rows = memory.rows('salon-library', 'capabilityMemo');
+    expect(rows).toEqual([
+      expect.objectContaining({ profileId: deps.profile.id, container: 'mkv' }),
+    ]);
+    for (const leak of ['provider.example', 'USER', 'PASS']) {
+      expect(JSON.stringify(rows)).not.toContain(leak);
+    }
+    await app?.stop();
+    document.body.replaceChildren();
+
+    // The reload: the same storage, a new page reads it at start.
+    const next = await start(browser(''), { storage: memory });
+    await vi.waitFor(() =>
+      expect(next.shell.context.services.playability?.playability(mkv)).toMatchObject({
+        reason: 'failed-before',
+        engine: 'html5',
+      }),
+    );
+  });
+});
+
+describe('the failure classifier and resume saving (PLY-01b)', () => {
+  it('the controller classifies with the session’s account check and saves positions in the library', async () => {
+    let deps: Parameters<CreatePlaybackController>[0] | undefined;
+    const controller: CreatePlaybackController = (given) => {
+      deps = given;
+      return createPlaybackController(given);
+    };
+    const started = await start(browser(''), {
+      worker: () => fakeWorker(SESSION_ANSWERS),
+      storage: createMemoryStorage(),
+      createPlaybackController: controller,
+    });
+    await logIn();
+    const { library } = started.shell.context.services;
+    const active = started.session.active.get();
+    const classify = deps?.classify;
+    const observer = deps?.observer;
+    if (library === undefined || active === null || classify === undefined || !observer) {
+      throw new Error('not wired');
+    }
+    await library.ready();
+    const film: PlayContext = {
+      ...FILM,
+      accountId: active.id,
+      itemKey: itemKeyOf(active.libraryKey, 'movie', '1'),
+    };
+
+    // A refused start on an Active account is the one connection in use (03 §6.3).
+    const refused = { phase: 'start', engine: { kind: 'network' } } as const;
+    const signal = new AbortController().signal;
+    await expect(classify(refused, film, signal)).resolves.toMatchObject({ code: 'ACCOUNT_BUSY' });
+    // The session's check, not the data runtime's: it knows no other account.
+    const stranger = { ...film, accountId: accountIdFromBytes(new Array<number>(16).fill(2)) };
+    await expect(classify(refused, stranger, signal)).resolves.toMatchObject({
+      code: 'STREAM_FAILED',
+    });
+
+    // Back at 300 s of 1000: the library keeps it as the film's resume point (US-40).
+    observer.position?.(film, { current: 300, duration: 1000 }, 'back');
+    expect(library.resumeAt(film.itemKey)).toBe(300);
+  });
+});
+
+describe('the live banner’s now/next (US-23b)', () => {
+  it('the controller’s lookup asks the active account’s catalogue for the channel', async () => {
+    let deps: Parameters<CreatePlaybackController>[0] | undefined;
+    const controller: CreatePlaybackController = (given) => {
+      deps = given;
+      return createPlaybackController(given);
+    };
+    const channel: ItemSummary = {
+      kind: 'live',
+      id: '7',
+      name: 'Example TV',
+      title: 'Example TV',
+      categoryIds: ['1'],
+    };
+    const programmes = [{ channelId: '7', title: 'Example News', start: 0, end: 60_000 }];
+    const worker = fakeWorker({
+      ...SESSION_ANSWERS,
+      'catalogue.nowNext': new Map([['7', programmes]]),
+    });
+    await start(browser(''), {
+      worker: () => worker,
+      storage: createMemoryStorage(),
+      createPlaybackController: controller,
+    });
+    await logIn();
+    const lookup = deps?.nowNext;
+    if (lookup === undefined) throw new Error('not wired');
+    await expect(lookup(channel, new AbortController().signal)).resolves.toEqual(programmes);
+    const asked = worker.posted.filter(
+      (message) => (message as { method?: unknown }).method === 'catalogue.nowNext',
+    );
+    expect(asked).toHaveLength(1);
+    expect(JSON.stringify(asked)).toContain('"id":"7"');
+  });
+});
+
+describe('Diagnostics (CORE-14)', () => {
+  /** What salon-diag holds, every store, as text. */
+  const diag = (
+    memory: ReturnType<typeof createMemoryStorage>,
+    stores: readonly string[],
+  ): string => JSON.stringify(stores.map((store) => memory.rows('salon-diag', store)));
+
+  it('keeps keys, plays and the log in salon-diag, without secrets; a reload reads them and times the start to Home', async () => {
+    const memory = createMemoryStorage();
+    let deps: Parameters<CreatePlaybackController>[0] | undefined;
+    const controller: CreatePlaybackController = (given) => {
+      deps = given;
+      return createPlaybackController(given);
+    };
+    const parts = {
+      worker: () => fakeWorker(SESSION_ANSWERS),
+      storage: memory,
+      createPlaybackController: controller,
+    };
+    const started = await start(browser(''), parts);
+    await logIn();
+    const active = started.session.active.get();
+    if (active === null || deps?.observer?.started === undefined) throw new Error('not wired');
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'ArrowDown',
+        keyCode: 40,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    // A film's first frame, as the controller hands it over: one perf event, one play started.
+    deps.observer.started(
+      { accountId: active.id, itemKey: itemKeyOf(active.libraryKey, 'movie', '1'), kind: 'movie' },
+      { via: 'direct', engine: 'html5', confidence: 'expected' },
+      { input: 10, request: 60, firstFrame: 1_060 },
+    );
+    expect(started.diagnostics.snapshot().perf).toMatchObject([
+      { type: 'play-vod', kind: 'movie', id: '1', appMs: 50, networkMs: 1_000, engine: 'html5' },
+    ]);
+    // Stopping writes what waits (as the page going hidden does).
+    await app?.stop();
+    document.body.replaceChildren();
+    expect(diag(memory, ['keys'])).toContain('ArrowDown');
+    expect(diag(memory, ['perf', 'keys', 'counters'])).not.toMatch(/provider\.example|USER|PASS/);
+    expect(diag(memory, ['logs'])).not.toMatch(/USER|PASS/);
+    expect(memory.rows('salon-diag', 'logs').length).toBeGreaterThan(0);
+
+    // The reload opens Home: its first frame ends the cold start; the earlier session is read.
+    const reloaded = await start(browser(''), parts);
+    await vi.waitFor(() => expect(heading()).toBe(HOME));
+    await reloaded.diagnostics.ready();
+    await vi.waitFor(() =>
+      expect(reloaded.diagnostics.snapshot().perf.map((event) => event.type)).toEqual([
+        'play-vod',
+        'home-ready',
+      ]),
+    );
+    const snapshot = reloaded.diagnostics.snapshot();
+    expect(snapshot.keys.map((event) => event.key)).toContain('ArrowDown');
+    expect(snapshot.counters.started).toBe(1);
+    expect(snapshot.storage.state).toBe('open');
+  });
+
+  it('stays in memory without IndexedDB', async () => {
+    const none: StorageFactory = { open: () => Promise.reject(new Error('no IndexedDB')) };
+    const started = await start(browser(''), { storage: none });
+    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    await started.diagnostics.ready();
+    expect(started.diagnostics.snapshot().storage.state).toBe('memory-only');
+  });
+});
+
+describe('the UpdateService (CORE-13)', () => {
+  it('follows Home through the navigation, offers another deployed build there, and Reload now reloads the page', async () => {
+    let made: UpdateService | undefined;
+    let given: UpdateServiceDeps | undefined;
+    const createUpdates = (deps: UpdateServiceDeps): UpdateService => {
+      given = deps;
+      made = createUpdateService({
+        ...deps,
+        running: '20261212-0900-abc1234',
+        fetchVersion: () => Promise.resolve({ buildId: '20261212-1430-def5678' }),
+      });
+      return made;
+    };
+    const page = browser('');
+    await start(page, {
+      worker: () => fakeWorker(SESSION_ANSWERS),
+      createUpdateService: createUpdates,
+    });
+    // The root's own build (none under Vitest: base /) and the one controller.
+    expect(given?.running).toBeNull();
+    expect(given?.playback).toBe(app?.playback);
+    await logIn();
+    const text = () => document.querySelector('#app')?.textContent ?? '';
+    expect(text()).not.toContain('A new version of Salon is ready.');
+    // A read (a chunk that didn't load here; on the device, Home 30 min on) finds it.
+    await made?.chunkFailed();
+    await vi.waitFor(() => expect(text()).toContain('A new version of Salon is ready.'));
+    button('Reload now').click();
+    expect(page.reload).toHaveBeenCalledTimes(1);
+    // Another screen: none.
+    app?.shell.context.navigation.navigate('/settings');
+    await vi.waitFor(() => expect(text()).not.toContain('A new version of Salon is ready.'));
+  });
+});
+
+describe('the build order (03 §3.4.10; core/app/playback/DESIGN.md §15)', () => {
+  it('makes the PlaybackController before the focus engine, so it sees a key the engine consumes', async () => {
+    const order: string[] = [];
+    const seen: InputEvent[] = [];
+    let policy: TrackPolicy | undefined;
+    const controller: CreatePlaybackController = (deps) => {
+      order.push('playback');
+      policy = deps.tracks;
+      deps.input.subscribe((event) => void seen.push(event));
+      return createPlaybackController(deps);
+    };
+    const engine: CreateFocusEngine = (options) => {
+      order.push('focus');
+      return createFocusEngine(options);
+    };
+    const accounts: CreateAccountServices = (deps) => {
+      order.push('accounts');
+      return createAccountServices(deps);
+    };
+    const memory = createMemoryStorage();
+    await start(browser(''), {
+      storage: memory,
+      createPlaybackController: controller,
+      createAccountServices: accounts,
+      createFocusEngine: engine,
+    });
+    // CORE-11a §11.6: the controller, then the account services; the focus engine after both.
+    expect(order).toEqual(['playback', 'accounts', 'focus']);
+    // With the track preferences (PLY-01f): their language table names French.
+    expect(policy?.langOf({ id: 'a', kind: 'audio', lang: 'fre' })).toBe('fr');
+    // And their memory is salon-library, open before the controller: a pick is kept for the item.
+    policy?.remember?.(FILM, 'text', null, -1);
+    await vi.waitFor(() =>
+      expect(memory.rows('salon-library', 'itemPrefs')).toMatchObject([
+        { itemKey: FILM.itemKey, textTrack: null },
+      ]),
+    );
+    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+
+    // An arrow the focus engine consumes: its default is prevented, and the controller saw it.
+    const key = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true });
+    document.body.dispatchEvent(key);
+    expect(key.defaultPrevented).toBe(true);
+    expect(seen.map((e) => [e.action, e.phase])).toEqual([['down', 'down']]);
+  });
+});
+
+describe('the input source (US-11b; 03 §3.4.10 root attributes)', () => {
+  const keyDown = (key: string, keyCode = 0): void => {
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key, keyCode, bubbles: true, cancelable: true }),
+    );
+  };
+
+  it('starts data-input from the UI mode: the mouse on the desktop, keys on TV; a key makes it keys', async () => {
+    await start(browser(''));
+    expect(html.getAttribute('data-input')).toBe('pointer');
+    keyDown('ArrowDown');
+    expect(html.getAttribute('data-input')).toBe('keys');
+    await app?.stop();
+    expect(html.hasAttribute('data-input')).toBe(false);
+    document.body.replaceChildren();
+
+    await start(browser('', { search: '?ui=tv' }));
+    expect(html.getAttribute('data-input')).toBe('keys');
+  });
+
+  it('maps keys with the device’s key map and keeps the last ones in the key log', async () => {
+    const started = await start(browser(''));
+    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    keyDown('ArrowDown', 40);
+    keyDown('F7', 118);
+    expect(
+      started.diagnostics
+        .snapshot()
+        .keys.map(({ key, action, consumed }) => ({ key, action, consumed })),
+    ).toEqual([
+      { key: 'ArrowDown', action: 'down', consumed: true },
+      { key: 'F7', action: undefined, consumed: false },
+    ]);
+  });
+});
+
+describe('the Back pipeline (US-12; ADR-0006 §4)', () => {
+  const keyDown = (key: string, init: KeyboardEventInit = {}): KeyboardEvent => {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+    document.body.dispatchEvent(event);
+    document.body.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true, ...init }));
+    return event;
+  };
+  const dialog = () => document.querySelector('[role="dialog"]');
+
+  it('the trap goes in at the first input; the browser’s Back at the login asks "Leave Salon?", and the page stays', async () => {
+    const page = browser('');
+    await start(page);
+    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    expect(page.tab.entries).toHaveLength(2);
+    expect(page.tab.state()).toEqual({ salon: 'base', depth: 1 });
+
+    keyDown('ArrowDown');
+    expect(page.tab.entries).toHaveLength(3);
+    expect(page.tab.state()).toEqual({ salon: 'trap', depth: 2 });
+
+    page.tab.back();
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain('Leave Salon?'));
+    // Stay is the default (05 §4.16); the page is still Salon's, the trap back in.
+    expect(document.activeElement?.textContent).toBe('Stay');
+    expect(page.tab.left()).toBe(false);
+    expect(page.tab.state()).toEqual({ salon: 'trap', depth: 2 });
+    expect(page.tab.entries).toHaveLength(3);
+
+    // Back again = Stay.
+    page.tab.back();
+    await vi.waitFor(() => expect(dialog()).toBeNull());
+    expect(heading()).toBe(LOGIN);
+    expect(page.tab.left()).toBe(false);
+  });
+
+  it('Alt+← is the browser’s: the key does nothing, its history step is the Back', async () => {
+    const page = browser('');
+    await start(page);
+    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    keyDown('Alt');
+    const altLeft = keyDown('ArrowLeft', { altKey: true });
+    expect(altLeft.defaultPrevented).toBe(false);
+    expect(dialog()).toBeNull();
+    // The browser goes back one entry: the trap catches it.
+    page.tab.back();
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain('Leave Salon?'));
+    expect(page.tab.left()).toBe(false);
+  });
+
+  it('Leave steps back past Salon to the page before', async () => {
+    const page = browser('');
+    await start(page);
+    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    keyDown('Escape');
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain('Leave Salon?'));
+    button('Leave').click();
+    expect(page.tab.left()).toBe(true);
+  });
+
+  it('the browser’s Back pops a screen and writes its address into the trap', async () => {
+    const page = browser('');
+    await start(page, { worker: () => fakeWorker(SESSION_ANSWERS) });
+    await logIn();
+    button('Live TV').click();
+    await vi.waitFor(() => expect(heading()).toBe('Live TV'));
+    expect(page.location.hash).toBe('#/live');
+
+    page.tab.back();
+    await vi.waitFor(() => expect(heading()).toBe(HOME));
+    expect(page.location.hash).toBe('#/home');
+    expect(page.tab.state()).toEqual({ salon: 'trap', depth: 2 });
+    expect(page.tab.entries).toHaveLength(3);
+    expect(dialog()).toBeNull();
+  });
+});
+
+describe('the data worker fails (03 §6.4)', () => {
+  it('shows "Salon can’t start" with Reload', async () => {
+    const worker = fakeWorker();
+    const page = browser('');
+    await start(page, { worker: () => worker });
+    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    worker.fail();
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Salon can’t start'));
+    const reload = [...document.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Reload',
+    );
+    reload?.click();
+    expect(page.reload).toHaveBeenCalledOnce();
+  });
+});

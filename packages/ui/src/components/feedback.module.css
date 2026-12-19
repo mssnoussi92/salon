@@ -1,0 +1,144 @@
+/* EmptyState, Notice, ErrorPanel, Banner (UI-02b; UX §2.3, §4.14, §4.15.2, §8.2). Rows of buttons
+   wrap, keeping their order (UX §7.6); no flexbox gap: each button carries its own margins. */
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
+  margin-block-start: var(--space-4);
+}
+
+.action {
+  margin-block-start: var(--space-2);
+  margin-inline-start: var(--space-2);
+  margin-inline-end: var(--space-2);
+}
+
+.empty {
+  max-inline-size: var(--measure-plot);
+  margin-inline-start: auto;
+  margin-inline-end: auto;
+  padding-block-start: var(--space-7);
+  padding-block-end: var(--space-7);
+  text-align: center;
+}
+
+.emptyText {
+  color: var(--color-text-primary);
+}
+
+.emptySecondary {
+  margin-block-start: var(--space-2);
+  color: var(--color-text-secondary);
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+.notice > svg {
+  color: var(--color-info);
+}
+
+.noticeText {
+  margin-inline-start: var(--space-2);
+}
+
+/* The panel in place (UX §4.14.1): centred inside the area that failed. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-inline-size: var(--measure-plot);
+  margin-inline-start: auto;
+  margin-inline-end: auto;
+  padding-block-start: var(--space-6);
+  padding-block-end: var(--space-6);
+  padding-inline-start: var(--space-6);
+  padding-inline-end: var(--space-6);
+  text-align: center;
+}
+
+.panelIcon {
+  display: inline-flex;
+  color: var(--color-danger);
+}
+
+.panelTitle {
+  margin-block-start: var(--space-4);
+}
+
+.panelSentence {
+  margin-block-start: var(--space-2);
+  color: var(--color-text-secondary);
+}
+
+.details {
+  margin-block-start: var(--space-4);
+  color: var(--color-text-tertiary);
+
+  /* The owner may select it to copy it by hand (US-51a); a list's no-select doesn't reach it. */
+  user-select: text;
+  font-size: var(--type-secondary-size);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--type-secondary-line);
+  overflow-wrap: anywhere;
+}
+
+/* The banner: a full-width row; the kind's shape and colour sit in the icon, the words carry the
+   meaning (UX §2.3). On a narrow screen the actions wrap under the words, at the end, a step
+   below them: each part carries that step and the banner's top padding gives it back, so one
+   line keeps its height (no flexbox gap). */
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-block-start: calc(var(--space-3) - var(--space-2));
+  padding-block-end: var(--space-3);
+  padding-inline-start: var(--space-5);
+  padding-inline-end: var(--space-3);
+  border: var(--edge-width) solid var(--color-line-subtle);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-bg-surface-2);
+}
+
+.bannerIcon {
+  display: inline-flex;
+  flex-shrink: 0;
+  margin-block-start: var(--space-2);
+}
+
+.info .bannerIcon {
+  color: var(--color-info);
+}
+
+.warning .bannerIcon {
+  color: var(--color-warning);
+}
+
+.danger .bannerIcon {
+  color: var(--color-danger);
+}
+
+.bannerText {
+  flex: 1 1 auto;
+  margin-block-start: var(--space-2);
+  margin-inline-start: var(--space-3);
+}
+
+.bannerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-block-start: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.bannerActions .action {
+  margin-block-start: 0;
+}

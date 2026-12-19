@@ -1,0 +1,409 @@
+/* Diagnostics (S18; US-52a; 05 §2, §3.1–§3.3, §4.13, §4.15.2) on the design tokens (UI-02a). The
+   kit's buttons, tabs and empty line keep their own look (05 §8.3): this file places them and
+   draws the facts, the table, the log rows and the report. Logical longhands only, no flexbox gap
+   (04 §1.6): spacing is margins between siblings. An absolutely placed box uses top, bottom, left
+   and right, the same in both writing directions (`inset` needs Chromium 87). */
+
+/* ---- The page: inside the safe area (TV: 96 / 54 TV px, 05 §3.2). On TV it moves with the
+   focus by one transform (diagnostics-screen.tsx); elsewhere the window scrolls it. ---- */
+.page {
+  min-block-size: 100vh;
+  padding-block-start: calc(var(--page-margin-block) + var(--space-6));
+  padding-block-end: calc(var(--page-margin-block) + var(--space-8));
+  padding-inline-start: var(--page-margin-inline);
+  padding-inline-end: var(--page-margin-inline);
+}
+
+:root[data-ui='tv'] .page {
+  transition: transform var(--motion-base) var(--ease-out);
+}
+
+/* Readable lines on a wide screen: the wireframe's table and facts sit in about two thirds of the
+   TV (05 §4.13). */
+.content {
+  max-inline-size: 60rem;
+}
+
+:root[data-ui='tv'] .content {
+  max-inline-size: 84rem;
+}
+
+/* ‹ Back (pointer and touch), then the title, as Settings' own pages (05 P4). */
+.top {
+  display: flex;
+  align-items: center;
+  margin-block-end: var(--space-6);
+}
+
+.backSlot {
+  flex: none;
+  margin-inline-end: var(--space-3);
+}
+
+.title {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  margin-block-start: 0;
+  margin-block-end: 0;
+  font-size: var(--type-title-1-size);
+  font-weight: var(--type-title-1-weight);
+  line-height: var(--type-title-1-line);
+}
+
+/* ---- The facts: label and value on one line (TV, desktop), the label above it on the phone ---- */
+.facts {
+  margin-block-start: 0;
+  margin-block-end: 0;
+  padding-block-start: var(--space-4);
+  padding-block-end: var(--space-4);
+  padding-inline-start: var(--space-5);
+  padding-inline-end: var(--space-5);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-bg-surface-1);
+}
+
+.fact {
+  display: flex;
+  align-items: baseline;
+}
+
+.fact + .fact {
+  margin-block-start: var(--space-2);
+}
+
+.factLabel {
+  flex: none;
+  inline-size: 10rem;
+  margin-inline-end: var(--space-4);
+  color: var(--color-text-secondary);
+}
+
+:root[data-ui='tv'] .factLabel {
+  inline-size: 16rem;
+}
+
+.factValue {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  margin-inline-start: 0;
+  overflow-wrap: break-word;
+}
+
+/* The user agent: long and technical, a size down. */
+.factSmall {
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+/* A loading value: one text bar, the width of a date. */
+.factSkeleton {
+  display: block;
+  max-inline-size: 14rem;
+}
+
+:root[data-ui='touch'] .fact {
+  display: block;
+}
+
+:root[data-ui='touch'] .fact + .fact {
+  margin-block-start: var(--space-3);
+}
+
+:root[data-ui='touch'] .factLabel {
+  inline-size: auto;
+  margin-inline-end: 0;
+  font-size: var(--type-label-size);
+  font-weight: var(--type-label-weight);
+  line-height: var(--type-label-line);
+}
+
+/* ---- Sections: Performance, Recent events ---- */
+.section {
+  margin-block-start: var(--space-7);
+}
+
+.heading {
+  margin-block-start: 0;
+  margin-block-end: var(--space-3);
+  font-size: var(--type-title-2-size);
+  font-weight: var(--type-title-2-weight);
+  line-height: var(--type-title-2-line);
+}
+
+.empty {
+  padding-block-start: var(--space-2);
+}
+
+/* ---- The performance table (05 §4.13 wireframe): the event, then the numbers at the end ---- */
+.table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding-block-start: var(--space-2);
+  padding-block-end: var(--space-2);
+  border-block-end: var(--edge-width) solid var(--color-line-subtle);
+}
+
+.table thead th {
+  color: var(--color-text-secondary);
+  font-size: var(--type-label-size);
+  font-weight: var(--type-label-weight);
+  line-height: var(--type-label-line);
+  vertical-align: bottom;
+}
+
+.table tbody th {
+  font-weight: var(--font-weight-regular);
+}
+
+.event {
+  padding-inline-end: var(--space-4);
+  text-align: start;
+}
+
+.eventName {
+  display: block;
+}
+
+.eventFailed {
+  display: block;
+  color: var(--color-danger);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+.number {
+  padding-inline-start: var(--space-4);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+
+/* The header's "App's share (P50)" may wrap on the phone; the numbers never do. */
+.table thead .number {
+  white-space: normal;
+}
+
+:root[data-ui='touch'] .number {
+  padding-inline-start: var(--space-2);
+}
+
+/* ---- Show report as text: at the end of the title's line (TV, desktop), under the table on the
+   phone (diagnostics-screen.tsx) ---- */
+.reportTop {
+  flex: none;
+  margin-inline-start: var(--space-4);
+}
+
+.reportSlot {
+  margin-block-start: var(--space-6);
+}
+
+/* ---- The logs: the tabs, then the list in a box of a set height, its rows inside the ring room
+   UI-04's layouts keep (16 TV px, 8 px on the desktop), so their edges line up with the page ---- */
+.tabs {
+  margin-block-end: var(--space-4);
+}
+
+.listBox {
+  position: relative;
+  block-size: 25rem;
+  margin-inline-start: -0.5rem;
+  margin-inline-end: -0.5rem;
+}
+
+:root[data-ui='tv'] .listBox {
+  block-size: 42rem;
+  margin-inline-start: -1rem;
+  margin-inline-end: -1rem;
+}
+
+:root[data-ui='touch'] .listBox {
+  block-size: calc(var(--viewport-block-size) * 0.6);
+  margin-inline-start: 0;
+  margin-inline-end: 0;
+}
+
+.fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
+  right: 0;
+}
+
+.listEmpty {
+  padding-block-start: var(--space-2);
+}
+
+/* A log row: two lines in its slot, the title with its end, the time and details under it. */
+.row {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  inline-size: 100%;
+  block-size: 100%;
+  padding-block-start: var(--space-2);
+  padding-block-end: var(--space-2);
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-4);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-surface-1);
+  color: var(--color-text-primary);
+}
+
+.rowLine {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.rowIcon {
+  display: flex;
+  flex: none;
+  margin-inline-end: var(--space-2);
+}
+
+.danger {
+  color: var(--color-danger);
+}
+
+.warning {
+  color: var(--color-warning);
+}
+
+.rowTitle,
+.rowDetail {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowTitle {
+  flex: 1 1 auto;
+}
+
+.rowEnd {
+  flex: none;
+  margin-inline-start: var(--space-4);
+  color: var(--color-text-secondary);
+}
+
+.rowDetail {
+  display: block;
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+/* On the TV's white focus fill the details and the icon take the inverse colour, like the title
+   (05 §2.8): the secondary grey and the status colours are unreadable on white. */
+/* stylelint-disable selector-pseudo-class-no-unknown, selector-class-pattern -- `is-focused` is the focus engine's global class (FOCUS_CLASS in packages/focus), not a CSS Module class */
+:root[data-ui='tv'] .row:global(.is-focused) .rowDetail,
+:root[data-ui='tv'] .row:global(.is-focused) .rowEnd,
+:root[data-ui='tv'] .row:global(.is-focused) .rowIcon {
+  color: inherit;
+}
+/* stylelint-enable selector-pseudo-class-no-unknown, selector-class-pattern */
+
+/* ---- The report (US-52 AC4): a large panel on the shell's scrim (TV, desktop), the kit's Sheet
+   on the phone; the text area fills what the title, the sentence and the buttons leave ---- */
+.panel {
+  display: flex;
+  flex-direction: column;
+  inline-size: calc(100vw - 2 * var(--page-margin-inline));
+  max-inline-size: 64rem;
+  block-size: calc(var(--viewport-block-size) * 0.85);
+  padding-block-start: var(--space-6);
+  padding-block-end: var(--space-6);
+  padding-inline-start: var(--space-6);
+  padding-inline-end: var(--space-6);
+  border: var(--edge-width) solid var(--color-line-subtle);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-bg-surface-2);
+  box-shadow: var(--shadow-raised);
+}
+
+:root[data-ui='tv'] .panel {
+  max-inline-size: 96rem;
+}
+
+.panelTitle {
+  margin-block-start: 0;
+  margin-block-end: 0;
+  font-size: var(--type-title-1-size);
+  font-weight: var(--type-title-1-weight);
+  line-height: var(--type-title-1-line);
+}
+
+.reportBody {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+/* In the Sheet: the text area's room is the sheet's (at most 90 % of the screen, UI-06a). */
+:root[data-ui='touch'] .reportBody {
+  block-size: calc(var(--viewport-block-size) * 0.7);
+}
+
+.reportSentence {
+  margin-block-start: var(--space-2);
+  margin-block-end: var(--space-4);
+  color: var(--color-text-secondary);
+}
+
+.reportBox {
+  display: flex;
+  flex: 1 1 auto;
+  min-block-size: 0;
+  border: var(--edge-width) solid var(--color-line-subtle);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-canvas);
+}
+
+.reportText {
+  flex: 1 1 auto;
+  inline-size: 100%;
+  min-block-size: 0;
+  margin-block-start: 0;
+  margin-block-end: 0;
+  padding-block-start: var(--space-3);
+  padding-block-end: var(--space-3);
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-md);
+  outline: none;
+  background-color: transparent;
+  color: var(--color-text-primary);
+  font-family: Menlo, Consolas, 'Liberation Mono', 'DejaVu Sans Mono', monospace;
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+  /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- iOS has no resize handle to hide */
+  resize: none;
+}
+
+:root[data-ui='tv'] .reportText {
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+}
+
+.reportActions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-block-start: var(--space-4);
+}
+
+.reportAction + .reportAction {
+  margin-inline-start: var(--space-3);
+}

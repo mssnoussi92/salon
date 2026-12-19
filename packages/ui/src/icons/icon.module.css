@@ -1,0 +1,29 @@
+/* Icon sizes (UX §2.10, §8.2): `control` in rows, buttons and tabs (TV 32, phone 24, desktop 20);
+   `feature` in the player and on Home tiles (TV 40, phone and desktop 24); `inline` follows the
+   text it sits in (chips, badges). The colour is the text's: the sprite draws with currentColor. */
+.icon {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.control {
+  inline-size: var(--icon-size-control);
+  block-size: var(--icon-size-control);
+}
+
+.feature {
+  inline-size: var(--icon-size-feature);
+  block-size: var(--icon-size-feature);
+}
+
+.inline {
+  inline-size: 1em;
+  block-size: 1em;
+}
+
+/* Back arrows and start/end chevrons point the other way in a right-to-left layout (UX §7.7).
+   Chromium 79 has no :dir(), so the root's dir attribute decides. */
+[dir='rtl'] .mirrored {
+  transform: scaleX(-1);
+}

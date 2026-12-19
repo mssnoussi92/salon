@@ -1,0 +1,152 @@
+// The account switcher's model (US-07) without a view: where the focus starts (05 §5.4: the most
+// recently used other account), choosing another account (the switch, a toast, Home on a new
+// stack), the one in use, a switch that failed, a second press while one runs, and Add account,
+// Manage accounts… and Settings. A stand-in context and the test-support fake of the root's saved
+// accounts. Placeholders only.
+import { appError, type AccountId } from '@salon/core/domain';
+import { describe, expect, it, vi } from 'vitest';
+import type { AppContext, Navigation } from '../../shell/types.ts';
+import { createSwitcherModel } from './switcher-model.ts';
+import { account, fakeAccounts, idOf, type FakeAccounts } from './test-support.tsx';
+import type { ManagedAccount } from './types.ts';
+
+function setup(
+  list: readonly ManagedAccount[],
+  options: {
+    readonly from?: 'chip' | 'screen';
+    readonly previous?: AccountId | null;
+    readonly fake?: FakeAccounts;
+  } = {},
+) {
+  const fake = options.fake ?? fakeAccounts(list, 'device', options.previous ?? null);
+  const navigate = vi.fn<Navigation['navigate']>(() => true);
+  const reset = vi.fn<Navigation['reset']>(() => true);
+  const toast = vi.fn<(toast: { readonly text: string }) => void>();
+  const close = vi.fn<() => void>();
+  const ctx = {
+    navigation: { navigate, reset },
+    overlays: { showToast: toast },
+    i18n: {
+      translator: {
+        get: () => ({ t: (key: string, ...args: string[]) => [key, ...args].join(' | ') }),
+      },
+    },
+  } as unknown as AppContext;
+  const model = createSwitcherModel(
+    ctx,
+    {
+      accounts: fake,
+      add: '/add',
+      replace: (id) => `/replace/${id}`,
+      home: '/home',
+      welcome: '/welcome',
+    },
+    { from: options.from ?? 'chip', manage: '/accounts', close },
+  );
+  const toasts = () => toast.mock.calls.map(([shown]) => shown.text);
+  return { model, fake, navigate, reset, close, toasts };
+}
+
+describe('where the focus starts (05 §5.4: "the most recently used other account")', () => {
+  const list = [account(1), account(2, { isActive: true }), account(3), account(4)];
+
+  it('the account in use before this one', () => {
+    expect(setup(list, { previous: idOf(4) }).model.entry()).toBe(3);
+  });
+
+  it('none kept, or the one kept was deleted, or it is the one in use: the first other one', () => {
+    expect(setup(list).model.entry()).toBe(0);
+    expect(setup(list, { previous: idOf(9) }).model.entry()).toBe(0);
+    expect(setup(list, { previous: idOf(2) }).model.entry()).toBe(0);
+    const second = [account(1, { isActive: true }), account(2), account(3)];
+    expect(setup(second).model.entry()).toBe(1);
+  });
+
+  it('no other account: none from the chip (Add account takes it), the one in use from a screen', () => {
+    const one = [account(1, { isActive: true })];
+    expect(setup(one).model.entry()).toBe(-1);
+    expect(setup(one, { from: 'screen' }).model.entry()).toBe(0);
+    expect(setup([]).model.entry()).toBe(-1);
+  });
+});
+
+describe('choosing an account (US-07 AC1, AC2)', () => {
+  it('another one: the switch through the root (playback stops there first), a toast, Home on a new stack, closed', async () => {
+    const { model, fake, reset, close, toasts } = setup([
+      account(1, { isActive: true }),
+      account(2, { nickname: 'Backup' }),
+    ]);
+    const shown: (string | null)[] = [];
+    model.working.subscribe((working) => shown.push(working?.kind ?? null));
+    const picked = model.pick(idOf(2));
+    expect(model.working.get()).toEqual({ id: idOf(2), kind: 'use' });
+    expect(await picked).toBeNull();
+    expect(fake.activate).toHaveBeenCalledWith(idOf(2));
+    expect(reset).toHaveBeenCalledWith('/home');
+    expect(toasts()).toEqual(['accounts.toast.using | ⁨Backup⁩']);
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(model.working.get()).toBeNull();
+    expect(shown).toContain('use');
+    // The root keeps the one before for the next opening.
+    expect(fake.previous.get()).toBe(idOf(1));
+  });
+
+  it('a switch that failed: no Home, no toast, closed, and its AppError for the view to show', async () => {
+    const fake = fakeAccounts([account(1, { isActive: true }), account(2)]);
+    const error = appError('PROVIDER_UNREACHABLE', 'switch-account');
+    fake.activate.mockResolvedValue({ kind: 'failed', error });
+    const { model, reset, close, toasts } = setup([], { fake });
+    expect(await model.pick(idOf(2))).toBe(error);
+    expect(reset).not.toHaveBeenCalled();
+    expect(toasts()).toEqual([]);
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(model.working.get()).toBeNull();
+  });
+
+  it('a press while a switch runs does nothing; an unknown account does nothing', async () => {
+    const fake = fakeAccounts([account(1, { isActive: true }), account(2), account(3)]);
+    let done: (value: { readonly kind: 'done' }) => void = () => undefined;
+    fake.activate.mockReturnValueOnce(
+      new Promise((resolve) => {
+        done = resolve;
+      }),
+    );
+    const { model, close } = setup([], { fake });
+    const first = model.pick(idOf(2));
+    expect(await model.pick(idOf(3))).toBeNull();
+    expect(await model.pick(idOf(9))).toBeNull();
+    expect(fake.activate).toHaveBeenCalledTimes(1);
+    done({ kind: 'done' });
+    await first;
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('the one in use: closes; from a screen (the check card), its Home opens', async () => {
+    const list = [account(1, { isActive: true }), account(2)];
+    const chip = setup(list);
+    expect(await chip.model.pick(idOf(1))).toBeNull();
+    expect(chip.close).toHaveBeenCalledTimes(1);
+    expect(chip.reset).not.toHaveBeenCalled();
+    expect(chip.fake.activate).not.toHaveBeenCalled();
+
+    const screen = setup(list, { from: 'screen' });
+    await screen.model.pick(idOf(1));
+    expect(screen.close).toHaveBeenCalledTimes(1);
+    expect(screen.reset).toHaveBeenCalledWith('/home');
+    expect(screen.fake.activate).not.toHaveBeenCalled();
+  });
+});
+
+describe('the actions (05 §4.4)', () => {
+  it('Add account, Manage accounts… and Settings close the switcher, then open their screen', () => {
+    const { model, navigate, close } = setup([account(1, { isActive: true })]);
+    model.add();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenLastCalledWith('/add');
+    model.manage();
+    expect(navigate).toHaveBeenLastCalledWith('/accounts');
+    model.settings();
+    expect(navigate).toHaveBeenLastCalledWith('/settings');
+    expect(close).toHaveBeenCalledTimes(3);
+  });
+});

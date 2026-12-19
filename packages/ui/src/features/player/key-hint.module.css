@@ -1,0 +1,30 @@
+/* One line of key glyphs and words (UX §8.2 KeyHint, §4.11.3): a pill on the strong scrim, so it
+   reads over any picture (UX §2.7). The key in the primary text and semibold, what it does in the
+   secondary text. Gaps are margins: Chromium 79 has no flexbox gap. */
+.hint {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-block-start: 0;
+  margin-block-end: 0;
+  padding-block-start: var(--space-2);
+  padding-block-end: var(--space-2);
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-4);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-scrim-strong);
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+.item + .item {
+  margin-inline-start: var(--space-6);
+}
+
+.key {
+  margin-inline-end: var(--space-2);
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}

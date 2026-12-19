@@ -1,0 +1,678 @@
+// tools/sec08-scan: the content-free check SEC-08 (PRD US-59 AC1–AC2; ADR-0001 §1; docs/04 §7.6
+// G11; FND-08). It fails when the web build or the test fixtures hold
+//   - a host that is not on ALLOWED_HOSTS (in a URL, an e-mail address or a host field), a private
+//     or tailnet IPv4 address, or a tailnet name (*.ts.net),
+//   - something that looks like a credential: a user name or password in a URL, an Xtream stream
+//     path or query, a credential field, a secret in an env line, a known token or key format,
+//   - an image other than the app's own icons (build) or any image at all (fixtures),
+//   - playlist data, or catalogue data in the build.
+// The `repo` mode is the privacy check of the public repository (OD-12, CHORE-PUBLIC-1): every
+// tracked text file (git ls-files) must be free of household details, that is LAN and tailnet
+// IPv4 addresses, private networks narrower than their whole range, tailnet names that are not
+// placeholders, home-folder paths and e-mail addresses outside a short allowlist.
+// A finding names the file, the position and the rule, never the matched text: a real credential
+// or host must not reach a terminal or a CI log (AGENTS.md rules 2 and 12).
+//
+//   node tools/sec08-scan.ts            the build (dist/web) and the fixtures; build first
+//   node tools/sec08-scan.ts fixtures   the fixtures only (pnpm verify:fast, the pre-push hook)
+//   node tools/sec08-scan.ts dist       the build only
+//   node tools/sec08-scan.ts repo       every tracked file, privacy rules only (pnpm sec08:repo)
+// Exit code: 0 clean, 1 findings, 2 usage error, missing folder or no git work tree.
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { gunzipSync } from 'node:zlib';
+
+export type Target = 'dist' | 'fixtures';
+export type RuleId =
+  | 'host'
+  | 'private-address'
+  | 'tailnet-name'
+  | 'credential'
+  | 'secret-token'
+  | 'image'
+  | 'playlist'
+  | 'catalogue'
+  | 'home-path'
+  | 'email';
+
+/** The rules of the repository scan (`repo`, OD-12). */
+type RepoRule = Extract<RuleId, 'private-address' | 'tailnet-name' | 'home-path' | 'email'>;
+const REPO_RULES: readonly RepoRule[] = ['private-address', 'tailnet-name', 'home-path', 'email'];
+
+export interface Finding {
+  /** Relative to the folder given to `scanTree`'s `relativeTo` (the repository root in the CLI). */
+  readonly file: string;
+  readonly line: number;
+  readonly column: number;
+  readonly rule: RuleId;
+  /** What was found, without the matched text. */
+  readonly detail: string;
+}
+
+interface AllowedHost {
+  readonly host: RegExp;
+  /** When set, the URL's path must match too. */
+  readonly path?: RegExp;
+  readonly why: string;
+}
+
+/** The only hosts a build or a fixture may name (PRD US-59 AC1). Additions need a reviewed PR. */
+export const ALLOWED_HOSTS: readonly AllowedHost[] = [
+  {
+    host: /(^|\.)(example|invalid|test|localhost)$/,
+    why: 'reserved names (RFC 2606, RFC 6761): provider.example, images.example',
+  },
+  { host: /(^|\.)example\.(com|net|org)$/, why: 'reserved example domains (RFC 2606)' },
+  { host: /^(127(\.\d{1,3}){3}|\[::1\])$/, why: 'loopback' },
+  {
+    host: /^(192\.0\.2|198\.51\.100|203\.0\.113)\.\d{1,3}$/,
+    why: 'documentation addresses (RFC 5737)',
+  },
+  { host: /^image\.tmdb\.org$/, why: 'TMDB poster sizes the app rewrites (PRD US-59 AC1, MOV-06)' },
+  {
+    host: /^www\.w3\.org$/,
+    path: /^\/(2000\/svg|1999\/xlink|1999\/xhtml|1998\/Math\/MathML|XML\/1998\/namespace)$/,
+    why: 'XML namespace names in the UI runtime; never fetched',
+  },
+  {
+    host: /^www\.w3\.org$/,
+    path: /^\/ns\/ttml#styling$/,
+    why: 'the TTML styling namespace hls.js reads IMSC subtitles with (PLY-01d); never fetched',
+  },
+  {
+    host: /^aomedia\.org$/,
+    path: /^\/emsg\/ID3$/,
+    why: 'the ID3-in-emsg scheme identifier hls.js matches in fMP4 (PLY-01d); never fetched',
+  },
+  {
+    host: /^(www\.)?(apache\.org|opensource\.org|mozilla\.org)$/,
+    path: /^\/(licenses|MPL)\//i,
+    why: 'licence texts (PRD US-59 AC1)',
+  },
+];
+
+/** The app's own icons: the only images a build may hold (by content). */
+export const ICON_ROOTS: readonly string[] = ['apps/web/public', 'packages/ui/src/icons'];
+export const DIST_DIR = 'dist/web';
+export const FIXTURE_DIRS: readonly string[] = ['packages/test-fixtures'];
+
+const SKIPPED_DIRS = new Set(['node_modules', '.git']);
+const IMAGE_EXTENSIONS = /\.(png|jpe?g|gif|webp|avif|bmp|ico|svg|tiff?|heic|jxl)$/i;
+/**
+ * "TLDs" that are really file extensions or systemd unit types, so `icon@2x.png` and
+ * `salon-companion@prod.service` aren't read as e-mail addresses.
+ */
+const FILE_EXTENSIONS = new Set(
+  (
+    'png jpg jpeg gif svg webp avif ico js mjs cjs ts tsx css json html map md txt xml yaml yml ' +
+    'gz br woff woff2 ttf otf mp4 mkv m3u m3u8 service timer socket target'
+  ).split(' '),
+);
+
+// ---- values -------------------------------------------------------------------------------------
+
+/** Placeholders the docs allow, redacted values, code templates and field labels. */
+function isPlaceholder(value: string): boolean {
+  return (
+    value === '' ||
+    // AGENTS.md rule 2: USER, PASS (and USER_2, PASS_2 for a second account)
+    /^(USER|PASS)(_?\d+)?$/.test(value) ||
+    // redacted (SEC-02 shows U•••/•••) or masked
+    value.includes('•') ||
+    /^\*+$/.test(value) ||
+    // a template (`${user}`, {{user}}), a <placeholder> or an infra @@PLACEHOLDER@@
+    /\$\{|\{\{/.test(value) ||
+    /^<[^<>]+>$/.test(value) ||
+    /^@@[A-Z0-9_]+@@$/.test(value) ||
+    // a label or a field name used as a value
+    /^(user(name)?|login|pass(word)?|secret|token|identifiant|utilisateur)$/i.test(value)
+  );
+}
+
+/** Interface text such as "Mot de passe" is not a secret: credentials hold no white space. */
+function isCredentialLike(value: string): boolean {
+  return !isPlaceholder(value) && !/\s/.test(value);
+}
+
+function hostAllowed(host: string, path = ''): boolean {
+  return ALLOWED_HOSTS.some(
+    (entry) => entry.host.test(host) && (entry.path === undefined || entry.path.test(path)),
+  );
+}
+
+/** "a.b.example.net" → "•••.net": enough to tell findings apart, too little to leak. */
+function maskHost(host: string): string {
+  const dot = host.lastIndexOf('.');
+  return dot > 0 && !/^\d+$/.test(host.slice(dot + 1)) ? `•••${host.slice(dot)}` : '•••';
+}
+
+// ---- text rules ---------------------------------------------------------------------------------
+
+interface Hit {
+  readonly index: number;
+  readonly rule: RuleId;
+  readonly detail: string;
+}
+
+const URL_PATTERN = /\b([a-z][a-z0-9+.-]{1,15}):\/\/([^\s/?#'"`<>\\(){},;|^]*)([^\s'"`<>\\]*)/gi;
+const XTREAM_PATH = /\/(?:live|movie|series|timeshift)\/([^/\s'"`?#<>]+)\/([^/\s'"`?#<>]+)\/\d/gi;
+const CREDENTIAL_QUERY = /[?&](?:username|password|user|pass|pwd)=([^&\s'"`#<>]*)/gi;
+// Specific names only: `pass`, `login`, `token` or `secret` alone are common in ordinary code,
+// such as a test-result map { pass: 'OK' }.
+const CREDENTIAL_FIELD =
+  /["']?\b(?:username|user_name|password|passwd|client_secret|api_?key|access_?token|auth_?token|refresh_?token)["']?\s*[:=]\s*(["'`])((?:(?!\1)[^\\\n]|\\.){0,200})\1/gi;
+const ENV_SECRET =
+  /^[ \t]*(?:export[ \t]+)?[A-Z][A-Z0-9_]*(?:USER|PASS|PASSWORD|SECRET|TOKEN|API_KEY)[A-Z0-9_]*[ \t]*=[ \t]*(\S*)/gm;
+const TOKEN_PATTERNS: readonly RegExp[] = [
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----/g,
+  /\bgh[pousr]_[A-Za-z0-9]{36,}/g,
+  /\bgithub_pat_[A-Za-z0-9_]{22,}/g,
+  /\bAKIA[0-9A-Z]{16}\b/g,
+  /\bxox[abprs]-[A-Za-z0-9-]{10,}/g,
+  /\bAIza[0-9A-Za-z_-]{35}/g,
+  /\btskey-[a-z]+-[A-Za-z0-9-]{6,}/g,
+  /\bnpm_[A-Za-z0-9]{36}\b/g,
+  /\bsk-(?:ant-)?[A-Za-z0-9_-]{20,}/g,
+  /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
+];
+const EMAIL = /[A-Za-z0-9._%+-]+@((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})\b/g;
+const HOST_FIELD =
+  /["']?\b(?:url|host|hostname|domain|server|server_url|base_url|baseurl|dns|portal)["']?\s*:\s*["'`]([a-z0-9.-]+\.[a-z0-9-]+)(?::\d+)?["'`]/gi;
+/** RFC 1918, link-local and the tailnet range 100.64.0.0/10. */
+const PRIVATE_IPV4_BODY =
+  /(?:10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2}|169\.254(?:\.\d{1,3}){2}|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])(?:\.\d{1,3}){2})/
+    .source;
+/** A private address; CIDR notation is not an address. */
+const PRIVATE_IPV4 = new RegExp(`(?<![\\d.])${PRIVATE_IPV4_BODY}(?!\\d|\\.\\d|\\/\\d)`, 'g');
+const TAILNET_NAME = /\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.ts\.net\b/gi;
+const DATA_IMAGE = /data:image\//gi;
+const IPTV_ENTRY = /#EXTINF:-?\d[^\n]*?\b(?:tvg-[a-z]+|group-title)=/g;
+const CATALOGUE_RECORD = /["']?\b(?:stream_id|series_id|category_id)["']?\s*:\s*["']?\d/g;
+const CATALOGUE_SENTINEL = /salon-synthetic-catalogue/g;
+/** A build may name these keys in parsing code, but not hold records: more than this is data. */
+const CATALOGUE_RECORD_LIMIT = 2;
+
+function* matches(pattern: RegExp, text: string): Generator<RegExpExecArray> {
+  pattern.lastIndex = 0;
+  // Every pattern above matches at least one character, so lastIndex always moves on.
+  for (let m = pattern.exec(text); m !== null; m = pattern.exec(text)) yield m;
+}
+
+function urlHits(text: string): Hit[] {
+  const hits: Hit[] = [];
+  for (const m of matches(URL_PATTERN, text)) {
+    const authority = m[2] ?? '';
+    const at = authority.lastIndexOf('@');
+    const userinfo = at >= 0 ? authority.slice(0, at) : '';
+    // A sentence may end right after the URL: "http://provider.example:8080."
+    const hostport = authority.slice(at + 1).replace(/\.+$/, '');
+    const host = (
+      hostport.startsWith('[')
+        ? hostport.slice(0, hostport.indexOf(']') + 1)
+        : hostport.replace(/:\d*$/, '').replace(/\.$/, '')
+    ).toLowerCase();
+    if (userinfo.includes(':')) {
+      const [user = '', pass = ''] = userinfo.split(':');
+      if (isCredentialLike(user) || isCredentialLike(pass)) {
+        hits.push({
+          index: m.index,
+          rule: 'credential',
+          detail: 'a user name or password in a URL',
+        });
+      }
+    }
+    if (host === '' || !/^[a-z0-9.\-_[\]:]+$/.test(host)) continue; // a template or not a host
+    // The host runs into a <placeholder>, as in http://salon.<tailnet>.ts.net (AGENTS.md rule 2).
+    if (text.charAt(m.index + (m[1] ?? '').length + 3 + authority.length) === '<') continue;
+    if (!hostAllowed(host, m[3] ?? '')) {
+      hits.push({
+        index: m.index,
+        rule: 'host',
+        detail: `a host that is not on the allowlist (${maskHost(host)})`,
+      });
+    }
+  }
+  return hits;
+}
+
+function credentialHits(text: string): Hit[] {
+  const hits: Hit[] = [];
+  for (const m of matches(XTREAM_PATH, text)) {
+    if (isCredentialLike(m[1] ?? '') || isCredentialLike(m[2] ?? '')) {
+      hits.push({
+        index: m.index,
+        rule: 'credential',
+        detail: 'an Xtream stream path with a user name or password',
+      });
+    }
+  }
+  for (const m of matches(CREDENTIAL_QUERY, text)) {
+    if (isCredentialLike(m[1] ?? '')) {
+      hits.push({
+        index: m.index,
+        rule: 'credential',
+        detail: 'a user name or password in a query string',
+      });
+    }
+  }
+  for (const m of matches(CREDENTIAL_FIELD, text)) {
+    if (isCredentialLike(m[2] ?? '')) {
+      hits.push({ index: m.index, rule: 'credential', detail: 'a credential field with a value' });
+    }
+  }
+  for (const m of matches(ENV_SECRET, text)) {
+    if (isCredentialLike((m[1] ?? '').replace(/^["']|["']$/g, ''))) {
+      hits.push({ index: m.index, rule: 'credential', detail: 'a secret in an environment line' });
+    }
+  }
+  for (const pattern of TOKEN_PATTERNS) {
+    for (const m of matches(pattern, text)) {
+      hits.push({ index: m.index, rule: 'secret-token', detail: 'a token or private key format' });
+    }
+  }
+  return hits;
+}
+
+function addressHits(text: string): Hit[] {
+  const hits: Hit[] = [];
+  for (const m of matches(EMAIL, text)) {
+    const domain = (m[1] ?? '').toLowerCase();
+    const tld = domain.slice(domain.lastIndexOf('.') + 1);
+    if (!FILE_EXTENSIONS.has(tld) && !hostAllowed(domain)) {
+      hits.push({
+        index: m.index,
+        rule: 'host',
+        detail: `an e-mail address at ${maskHost(domain)}`,
+      });
+    }
+  }
+  for (const m of matches(HOST_FIELD, text)) {
+    const host = (m[1] ?? '').toLowerCase();
+    if (!hostAllowed(host)) {
+      hits.push({
+        index: m.index,
+        rule: 'host',
+        detail: `a host field outside the allowlist (${maskHost(host)})`,
+      });
+    }
+  }
+  for (const m of matches(PRIVATE_IPV4, text)) {
+    hits.push({ index: m.index, rule: 'private-address', detail: 'a LAN or tailnet IPv4 address' });
+  }
+  for (const m of matches(TAILNET_NAME, text)) {
+    hits.push({ index: m.index, rule: 'tailnet-name', detail: 'a tailnet name (*.ts.net)' });
+  }
+  return hits;
+}
+
+function contentHits(text: string, target: Target): Hit[] {
+  const hits: Hit[] = [];
+  for (const m of matches(DATA_IMAGE, text)) {
+    hits.push({ index: m.index, rule: 'image', detail: 'an image inlined as a data: URL' });
+  }
+  for (const m of matches(IPTV_ENTRY, text)) {
+    hits.push({ index: m.index, rule: 'playlist', detail: 'an IPTV playlist entry' });
+  }
+  if (target === 'dist') {
+    if (/^﻿?\s*#EXTM3U/.test(text)) {
+      hits.push({ index: text.indexOf('#'), rule: 'playlist', detail: 'a playlist file' });
+    }
+    const records = [...matches(CATALOGUE_RECORD, text)];
+    if (records.length > CATALOGUE_RECORD_LIMIT) {
+      hits.push({
+        index: records[0]?.index ?? 0,
+        rule: 'catalogue',
+        detail: `catalogue records (${records.length})`,
+      });
+    }
+    for (const m of matches(CATALOGUE_SENTINEL, text)) {
+      hits.push({
+        index: m.index,
+        rule: 'catalogue',
+        detail: 'synthetic catalogue data from the fixtures',
+      });
+    }
+  }
+  return hits;
+}
+
+/** Every rule over one text, sorted by position. */
+export function scanText(text: string, target: Target): Hit[] {
+  return [
+    ...urlHits(text),
+    ...credentialHits(text),
+    ...addressHits(text),
+    ...contentHits(text, target),
+  ].sort((a, b) => a.index - b.index);
+}
+
+// ---- files --------------------------------------------------------------------------------------
+
+function* walk(dir: string): Generator<string> {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (!SKIPPED_DIRS.has(entry.name)) yield* walk(path);
+    } else if (entry.isFile()) {
+      yield path;
+    }
+  }
+}
+
+function isImage(path: string, bytes: Buffer): boolean {
+  if (IMAGE_EXTENSIONS.test(path)) return true;
+  const head = bytes.subarray(0, 12);
+  return (
+    head.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ||
+    head.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])) ||
+    head.subarray(0, 4).toString('latin1') === 'GIF8' ||
+    (head.subarray(0, 4).toString('latin1') === 'RIFF' &&
+      head.subarray(8, 12).toString('latin1') === 'WEBP') ||
+    /^ftypavi[fs]$/.test(head.subarray(4, 12).toString('latin1'))
+  );
+}
+
+const sha256 = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
+
+/** Content hashes of every file under the icon folders that exist. */
+export function iconHashes(roots: readonly string[]): Set<string> {
+  const hashes = new Set<string>();
+  for (const root of roots) {
+    if (!existsSync(root)) continue;
+    for (const path of walk(root)) hashes.add(sha256(readFileSync(path)));
+  }
+  return hashes;
+}
+
+function position(text: string, index: number): { line: number; column: number } {
+  let line = 1;
+  let start = 0;
+  for (let i = text.indexOf('\n'); i !== -1 && i < index; i = text.indexOf('\n', i + 1)) {
+    line++;
+    start = i + 1;
+  }
+  return { line, column: index - start + 1 };
+}
+
+/** Scans every file under `dir` (node_modules and .git skipped; .gz files are read unpacked). */
+export function scanTree(
+  dir: string,
+  target: Target,
+  options: { relativeTo: string; icons: ReadonlySet<string> },
+): Finding[] {
+  const findings: Finding[] = [];
+  for (const path of walk(dir)) {
+    const file = relative(options.relativeTo, path);
+    const raw = readFileSync(path);
+    const bytes = path.endsWith('.gz') ? gunzipSync(raw) : raw;
+    const name = path.replace(/\.gz$/, '');
+    if (isImage(name, bytes)) {
+      if (target === 'fixtures') {
+        findings.push({
+          file,
+          line: 1,
+          column: 1,
+          rule: 'image',
+          detail: 'an image in the fixtures',
+        });
+      } else if (!options.icons.has(sha256(bytes))) {
+        findings.push({
+          file,
+          line: 1,
+          column: 1,
+          rule: 'image',
+          detail: "an image that is not one of the app's own icons",
+        });
+      }
+      if (!name.toLowerCase().endsWith('.svg')) continue;
+    }
+    if (bytes.subarray(0, 8000).includes(0)) continue; // binary: media and the like
+    const text = bytes.toString('utf8');
+    for (const hit of scanText(text, target)) {
+      findings.push({ file, ...position(text, hit.index), rule: hit.rule, detail: hit.detail });
+    }
+  }
+  return findings;
+}
+
+// ---- the repository: household details (OD-12) ------------------------------------------------
+
+interface AllowedFile {
+  /** Relative to the repository root, with forward slashes, as git ls-files prints it. */
+  readonly path: string;
+  readonly rules: readonly RepoRule[];
+  readonly why: string;
+}
+
+/** Files that hold planted values on purpose. Additions need a reviewed PR, as ALLOWED_HOSTS. */
+export const REPO_ALLOWED_FILES: readonly AllowedFile[] = [
+  {
+    path: 'tools/sec08-scan.test.ts',
+    rules: REPO_RULES,
+    why: "the scanner's own planted values, every one invented",
+  },
+  {
+    path: 'packages/ui/src/features/diagnostics/scrub.test.ts',
+    rules: ['private-address'],
+    why: 'the Diagnostics scrubber must mask a LAN address (US-52a)',
+  },
+];
+
+/** Private addresses that are the same everywhere, so they name no household. */
+const KNOWN_PRIVATE_ADDRESSES = new Set([
+  '10.0.2.2', // the Android emulator's alias for the host's loopback
+  '100.100.100.100', // Tailscale's DNS resolver, the same in every tailnet
+]);
+/** A private network in CIDR notation; its whole range (10.0.0.0/8, …) names no household. */
+const PRIVATE_CIDR = new RegExp(`(?<![\\d.])(${PRIVATE_IPV4_BODY})\\/(\\d{1,2})(?!\\d)`, 'g');
+const WHOLE_PRIVATE_RANGES = new Set([
+  '10.0.0.0/8',
+  '172.16.0.0/12',
+  '192.168.0.0/16',
+  '169.254.0.0/16',
+  '100.64.0.0/10',
+]);
+/**
+ * The tailnet labels the docs use as placeholders: salon.TAILNET.ts.net, tailXXXX.ts.net. The
+ * pattern never matches salon.<tailnet>.ts.net, whose label is not a name.
+ */
+const TAILNET_PLACEHOLDER = /^(?:tailnet|tailx+)$/i;
+/**
+ * An absolute home folder, /home/<name> or /Users/<name>, also in a file:// URL. A relative path
+ * (features/home/rows.ts), a URL path or a hash route (#/home/…) is not one.
+ */
+const HOME_PATH = /(?:(?<=file:\/\/)|(?<![\w.~#/-]))\/(?:home|Users)\/([A-Za-z0-9._-]+)/g;
+/** Names that are nobody's: the CT's deploy user, GitHub's runner and the USER placeholder. */
+const GENERIC_HOME = /^(?:deploy|runner|user(?:name)?|USER(?:_?\d+)?)$/;
+/** Commit trailers' no-reply addresses and the git SSH user: no person's mailbox. */
+const ALLOWED_EMAILS = new Set(['noreply@anthropic.com', 'noreply@github.com', 'git@github.com']);
+const ALLOWED_EMAIL_DOMAIN = /(^|\.)users\.noreply\.github\.com$/;
+
+interface RepoHit extends Hit {
+  readonly rule: RepoRule;
+}
+
+/**
+ * Where each http(s) link's path lies in the text: from the end of the authority to the first ? or
+ * #. An address-shaped part there, such as a mailing-list message id, is not a mailbox. The
+ * userinfo, the host, the query string, the fragment and links of any other scheme are not paths.
+ */
+function linkPaths(text: string): Array<readonly [number, number]> {
+  const paths: Array<readonly [number, number]> = [];
+  for (const m of matches(URL_PATTERN, text)) {
+    const scheme = m[1] ?? '';
+    const rest = m[3] ?? '';
+    // After the authority a path starts with '/' (RFC 3986 path-abempty); anything else is not one.
+    if (!/^https?$/i.test(scheme) || !rest.startsWith('/')) continue;
+    const start = m.index + scheme.length + '://'.length + (m[2] ?? '').length;
+    const end = rest.search(/[?#]/);
+    paths.push([start, start + (end < 0 ? rest.length : end)]);
+  }
+  return paths;
+}
+
+/** The household-detail rules over one text, sorted by position. */
+function repoHits(text: string): RepoHit[] {
+  const hits: RepoHit[] = [];
+  for (const m of matches(PRIVATE_IPV4, text)) {
+    if (!KNOWN_PRIVATE_ADDRESSES.has(m[0])) {
+      hits.push({
+        index: m.index,
+        rule: 'private-address',
+        detail: 'a LAN or tailnet IPv4 address',
+      });
+    }
+  }
+  for (const m of matches(PRIVATE_CIDR, text)) {
+    if (!WHOLE_PRIVATE_RANGES.has(m[0])) {
+      hits.push({ index: m.index, rule: 'private-address', detail: 'a LAN or tailnet network' });
+    }
+  }
+  for (const m of matches(TAILNET_NAME, text)) {
+    const labels = m[0].split('.');
+    if (!TAILNET_PLACEHOLDER.test(labels[labels.length - 3] ?? '')) {
+      hits.push({ index: m.index, rule: 'tailnet-name', detail: 'a tailnet name (*.ts.net)' });
+    }
+  }
+  for (const m of matches(HOME_PATH, text)) {
+    if (!GENERIC_HOME.test(m[1] ?? '')) {
+      hits.push({
+        index: m.index,
+        rule: 'home-path',
+        detail: "a home folder with a person's name",
+      });
+    }
+  }
+  const paths = linkPaths(text);
+  for (const m of matches(EMAIL, text)) {
+    const address = m[0].toLowerCase();
+    const domain = (m[1] ?? '').toLowerCase();
+    const end = m.index + m[0].length;
+    if (
+      FILE_EXTENSIONS.has(domain.slice(domain.lastIndexOf('.') + 1)) ||
+      hostAllowed(domain) ||
+      ALLOWED_EMAILS.has(address) ||
+      ALLOWED_EMAIL_DOMAIN.test(domain) ||
+      paths.some(([pathStart, pathEnd]) => m.index >= pathStart && end <= pathEnd)
+    ) {
+      continue;
+    }
+    hits.push({
+      index: m.index,
+      rule: 'email',
+      detail: `an e-mail address at ${maskHost(domain)}`,
+    });
+  }
+  return hits.sort((a, b) => a.index - b.index);
+}
+
+/** Process environment without git's repository variables (a hook exports GIT_DIR and more). */
+function withoutGitVariables(): NodeJS.ProcessEnv {
+  return Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
+  );
+}
+
+/** The tracked files of the work tree at `repoRoot`, or undefined when it is not one. */
+function trackedFiles(repoRoot: string): string[] | undefined {
+  const run = spawnSync('git', ['ls-files', '-z'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    env: withoutGitVariables(),
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  if (run.status !== 0) return undefined;
+  return run.stdout.split('\0').filter((path) => path !== '');
+}
+
+/**
+ * Scans the given files (relative to `repoRoot`) with the household-detail rules. Files missing
+ * from the work tree, symbolic links and binary files are skipped.
+ */
+export function scanRepo(repoRoot: string, files: readonly string[]): Finding[] {
+  const findings: Finding[] = [];
+  for (const file of files) {
+    const allowed = REPO_ALLOWED_FILES.find((entry) => entry.path === file)?.rules ?? [];
+    if (REPO_RULES.every((rule) => allowed.includes(rule))) continue;
+    const path = join(repoRoot, file);
+    if (!existsSync(path) || !lstatSync(path).isFile()) continue;
+    const bytes = readFileSync(path);
+    if (bytes.subarray(0, 8000).includes(0)) continue;
+    const text = bytes.toString('utf8');
+    for (const hit of repoHits(text)) {
+      if (allowed.includes(hit.rule)) continue;
+      findings.push({ file, ...position(text, hit.index), rule: hit.rule, detail: hit.detail });
+    }
+  }
+  return findings;
+}
+
+function mainRepo(repoRoot: string): number {
+  const files = trackedFiles(repoRoot);
+  if (files === undefined) {
+    process.stderr.write('SEC-08 repo: not a git work tree (git ls-files failed)\n');
+    return 2;
+  }
+  const findings = scanRepo(repoRoot, files);
+  if (findings.length === 0) {
+    process.stdout.write(`SEC-08 repo: clean (${files.length} tracked files)\n`);
+    return 0;
+  }
+  const lines = findings.map((f) => `  ${f.file}:${f.line}:${f.column}  ${f.rule}  ${f.detail}`);
+  process.stderr.write(
+    `SEC-08 repo: ${findings.length} finding(s) in the tracked files\n${lines.join('\n')}\n` +
+      'The repository is public (OD-12): no household details. Use the placeholders ' +
+      '<lan-address>, <router-address>, <pve1-address>, <salon-address>, <lan-subnet>, ' +
+      '<tailnet>, ~/ for a home folder and *.example addresses. The matched text is not printed.\n',
+  );
+  return 1;
+}
+
+// ---- command line -------------------------------------------------------------------------------
+
+const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
+
+export function main(args: readonly string[], repoRoot: string = REPO_ROOT): number {
+  const scope = args[0] ?? 'all';
+  if (args.length > 1 || !['all', 'dist', 'fixtures', 'repo'].includes(scope)) {
+    process.stderr.write('usage: node tools/sec08-scan.ts [all|dist|fixtures|repo]\n');
+    return 2;
+  }
+  if (scope === 'repo') return mainRepo(repoRoot);
+  const trees: { dir: string; target: Target }[] = [];
+  if (scope !== 'fixtures') {
+    const dist = join(repoRoot, DIST_DIR);
+    if (!existsSync(dist) || !statSync(dist).isDirectory()) {
+      process.stderr.write(`SEC-08: ${DIST_DIR} is missing; run \`pnpm build\` first\n`);
+      return 2;
+    }
+    trees.push({ dir: dist, target: 'dist' });
+  }
+  if (scope !== 'dist') {
+    for (const dir of FIXTURE_DIRS) {
+      const path = join(repoRoot, dir);
+      if (existsSync(path)) trees.push({ dir: path, target: 'fixtures' });
+    }
+  }
+  const icons = iconHashes(ICON_ROOTS.map((root) => join(repoRoot, root)));
+  const findings = trees.flatMap(({ dir, target }) =>
+    scanTree(dir, target, { relativeTo: repoRoot, icons }),
+  );
+  const scanned = trees.map(({ dir }) => relative(repoRoot, dir)).join(', ');
+  if (findings.length === 0) {
+    process.stdout.write(`SEC-08: clean (${scanned})\n`);
+    return 0;
+  }
+  const lines = findings.map((f) => `  ${f.file}:${f.line}:${f.column}  ${f.rule}  ${f.detail}`);
+  process.stderr.write(
+    `SEC-08: ${findings.length} finding(s) in ${scanned}\n${lines.join('\n')}\n` +
+      'The build and the fixtures must stay content-free (PRD US-59, ADR-0001); placeholders are ' +
+      'USER, PASS and *.example hosts. The matched text is not printed.\n',
+  );
+  return 1;
+}
+
+if (import.meta.main) process.exitCode = main(process.argv.slice(2));

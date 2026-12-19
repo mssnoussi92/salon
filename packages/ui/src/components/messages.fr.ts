@@ -1,0 +1,38 @@
+// The component kit's own words in French (UI-02b). Draft wording: someone at home checks the
+// French (05 §10.2). A narrow no-break space (U+202F) goes before ":" (05 §7.6).
+import type { componentsEn } from './messages.en.ts';
+
+export const componentsFr = {
+  'components.field.hint.ok': 'Appuyez sur OK pour saisir',
+  'components.password.show': 'Afficher',
+  'components.password.hide': 'Masquer',
+  'components.switch.on': 'Activé',
+  'components.switch.off': 'Désactivé',
+  'components.select.label': (label: string) => `${label} :`,
+  'components.close': 'Fermer',
+  'components.details': 'Détails',
+  'components.favourite': 'Favori',
+  'components.playing': 'En lecture',
+  'components.refreshing': 'Actualisation',
+  'components.account.inuse': 'Utilisé',
+  'components.account.checking': 'Vérification…',
+  'components.watched': 'Vu',
+  'components.inprogress': 'En cours',
+  'components.tick.shown': 'affichée',
+  'components.tick.hidden': 'masquée',
+  'components.tick.changed': 'Modifié par vous',
+  'components.order.up': 'Monter',
+  'components.order.down': 'Descendre',
+  'components.order.first': 'Déjà en premier',
+  'components.order.last': 'Déjà en dernier',
+  'components.chip.fr': 'FR',
+  'components.chip.ar': 'AR',
+  'components.chip.en': 'EN',
+  'components.chip.sub': 'VOST',
+  'components.chip.dubar': 'Doublé AR',
+  'components.chip.fr.name': 'Français',
+  'components.chip.ar.name': 'Arabe',
+  'components.chip.en.name': 'Anglais',
+  'components.chip.sub.name': 'Sous-titré',
+  'components.chip.dubar.name': 'Doublé en arabe',
+} satisfies typeof componentsEn;

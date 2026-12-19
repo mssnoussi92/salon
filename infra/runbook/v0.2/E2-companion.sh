@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# infra-push target: ct
+# v0.2 EXTENSION, step E2: the two companion instances (docs/06 §3.5, §3.9):
+#   salon-companion@prod     127.0.0.1:8787  user salon-prod     /var/lib/salon/prod
+#   salon-companion@staging  127.0.0.1:8788  user salon-staging  /var/lib/salon/staging  (QA sink on)
+# NOT part of the Step A / v0.1 window. Needs SALON_COMPANION=1 in infra/local.env (the
+# bundle then carries both env files) and step E1. Afterwards re-run step 7 so /api/* is routed.
+# The units are enabled but start only once a release exists (ExecCondition); the first
+# `salon-activate --channel staging <buildId>` with a companion part starts staging.
+# Idempotent: existing key files are kept.
+# Run: ./infra/bin/infra-push.sh --ct 110 E2-companion infra/runbook/v0.2/E2-companion.sh
+# Doc: docs/06-infrastructure.md §8.5
+[ -n "${SALON_PUSH:-}" ] || { echo "Run this through infra/bin/infra-push.sh" >&2; exit 2; }
+in_salon_ct
+[ "$SALON_COMPANION" = 1 ] || stop "set SALON_COMPANION=1 in infra/local.env first"
+command -v node >/dev/null 2>&1 || stop "Node is missing: run E1 first"
+
+say "Users, secrets and env files"
+install -d -m 0711 -o root -g root /etc/salon/secrets
+for inst in prod staging; do
+	user=salon-$inst
+	id "$user" >/dev/null 2>&1 || adduser --system --group --no-create-home --home /nonexistent "$user"
+	install -d -m 0750 -o root -g "$user" "/etc/salon/secrets/$inst"
+	key=/etc/salon/secrets/$inst/index-hmac.key
+	if [ -s "$key" ]; then
+		ok "kept $key"
+	else
+		(umask 077 && head -c 32 /dev/urandom >"$key")
+		ok "created $key"
+	fi
+	chown root:"$user" "$key"
+	chmod 0640 "$key"
+	put_file "ct/salon/etc/salon/$inst.env" "/etc/salon/$inst.env" root "$user" 0640
+done
+
+say "Units"
+install -d -m 0755 /etc/systemd/system/salon-companion@prod.service.d /etc/systemd/system/salon-companion@staging.service.d
+put_file ct/salon/etc/systemd/system/salon-companion@.service /etc/systemd/system/salon-companion@.service root root 0644
+put_file ct/salon/etc/systemd/system/salon-companion@prod.service.d/limits.conf /etc/systemd/system/salon-companion@prod.service.d/limits.conf root root 0644
+put_file ct/salon/etc/systemd/system/salon-companion@staging.service.d/limits.conf /etc/systemd/system/salon-companion@staging.service.d/limits.conf root root 0644
+systemctl daemon-reload
+systemd-analyze verify salon-companion@prod.service salon-companion@staging.service
+systemctl enable salon-companion@prod.service salon-companion@staging.service
+
+say "The deploy user may restart the two instances, nothing else"
+put_file ct/salon/etc/sudoers.d/salon-deploy /etc/sudoers.d/salon-deploy root root 0440
+visudo -cf /etc/sudoers.d/salon-deploy || { rm -f /etc/sudoers.d/salon-deploy; fail "sudoers file rejected and removed"; }
+
+say "Verification"
+check "QA sink on in staging only" sh -c "grep -qx 'SALON_QA_SINK=1' /etc/salon/staging.env && ! grep -q 'SALON_QA_SINK' /etc/salon/prod.env"
+check "prod listens on 8787, staging on 8788 (config)" sh -c "grep -qx 'SALON_LISTEN_PORT=8787' /etc/salon/prod.env && grep -qx 'SALON_LISTEN_PORT=8788' /etc/salon/staging.env"
+check "MemoryMax per the ADR-0011 table" sh -c "[ \"\$(systemctl show -P MemoryMax salon-companion@prod.service)\" = $((640 * 1024 * 1024)) ] && [ \"\$(systemctl show -P MemoryMax salon-companion@staging.service)\" = $((384 * 1024 * 1024)) ]"
+check "staging can't read the prod key" sh -c "! runuser -u salon-staging -- cat /etc/salon/secrets/prod/index-hmac.key >/dev/null 2>&1"
+check "sudo rule limited to the two restarts" sh -c "sudo -l -U deploy | grep -q 'systemctl restart salon-companion@prod.service'"
+grep -q '127.0.0.1:8787' /etc/caddy/Caddyfile || warn "the live Caddyfile has no /api route yet: re-run step 7 now"
+echo "Sandboxing score (record it in the repo, docs/06 §7):"
+systemd-analyze security salon-companion@prod.service --no-pager | tail -n 1 || true

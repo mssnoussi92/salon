@@ -1,0 +1,513 @@
+// Test support for the browse screen's tests (US-26, US-32): the real shell, header, focus engine,
+// virtualiser and screen, with a stand-in session, CatalogueService, sort store, library badges
+// and PlaybackController (the player's, US-42) whose answers each test gives, and a manual Clock
+// (04 §6.2: tests never sleep). Placeholders only: the server is provider.example, the categories
+// and films have made-up IDs and names. Imported by tests only.
+import {
+  createLibraryService,
+  type BadgeIndex,
+  type Cached,
+  type CatalogueService,
+  type ContentLanguageService,
+  type LibraryBadge,
+  type LibraryService,
+  type Revalidated,
+} from '@salon/core/app';
+import {
+  accountIdFromBytes,
+  fail,
+  itemKeyOf,
+  libraryKeyOf,
+  sourceKeyOf,
+  type Category,
+  type Favourite,
+  type ItemKey,
+  type ItemSummary,
+  type LibrarySnapshot,
+  type Progress,
+  type SourcePrefs,
+} from '@salon/core/domain';
+import {
+  derived,
+  writable,
+  type InputAction,
+  type InputEvent,
+  type UiMode,
+  type WritableStore,
+} from '@salon/core/ports';
+import { createFocusEngine, type FocusEngine } from '@salon/focus';
+import { act } from 'preact/test-utils';
+import { vi, type Mock } from 'vitest';
+import { createI18n } from '../../i18n/create-i18n.ts';
+import { createShell, type Shell } from '../../shell/create-shell.ts';
+import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
+import { defineScreen } from '../../shell/screen.ts';
+import type { FeatureModule } from '../../shell/types.ts';
+import { createUiMode } from '../../shell/ui-mode.ts';
+import { playerFeature } from '../player/index.ts';
+import {
+  fakePlayback,
+  manualClock,
+  settle,
+  type FakePlayback,
+  type ManualClock,
+} from '../player/test-support.tsx';
+import { browseFeature, MOVIES } from './index.ts';
+import type { BrowseAccount, BrowseSection, ItemOpener, SourcePrefsStore } from './types.ts';
+
+export { settle };
+
+/** Runs `fn` and flushes Preact's renders and effects. */
+export const sync = (fn: () => void): void => void act(fn);
+
+export const ACCOUNT: BrowseAccount = {
+  id: accountIdFromBytes(new Array<number>(16).fill(3)),
+  libraryKey: libraryKeyOf(
+    sourceKeyOf('xtream', { scheme: 'http', host: 'provider.example', port: 8080 }),
+  ),
+};
+
+/** A promise the test settles. */
+export interface Deferred<T> {
+  readonly promise: Promise<T>;
+  resolve(value: T): void;
+  reject(reason: unknown): void;
+}
+
+export function deferred<T>(): Deferred<T> {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
+  return { promise, resolve, reject };
+}
+
+export const cached = <T,>(data: T): Cached<T> => ({
+  data,
+  fetchedAt: 0,
+  stale: false,
+  origin: 'cache',
+});
+
+export interface FakeCatalogue extends CatalogueService {
+  readonly categories: Mock<CatalogueService['categories']>;
+  readonly items: Mock<CatalogueService['items']>;
+  /** Tells the listeners a list was revalidated. */
+  revalidate(event: Revalidated): void;
+}
+
+/** Every call waits for ever until the test gives it an answer (`mockResolvedValue`, a Deferred). */
+export function fakeCatalogue(): FakeCatalogue {
+  const listeners = new Set<(event: Revalidated) => void>();
+  return {
+    categories: vi.fn<CatalogueService['categories']>(() => new Promise(() => undefined)),
+    items: vi.fn<CatalogueService['items']>(() => new Promise(() => undefined)),
+    movieDetail: () => Promise.reject(new Error('not in these tests')),
+    seriesDetail: () => Promise.reject(new Error('not in these tests')),
+    nowNext: () => Promise.reject(new Error('not in these tests')),
+    onRevalidated(listener) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    revalidate(event) {
+      sync(() => listeners.forEach((listener) => listener(event)));
+    },
+  };
+}
+
+/** `count` film (or series) categories, IDs from 100: "Category 1", "Category 2"… */
+export function categories(count: number, kind: Category['kind'] = 'movie'): Category[] {
+  return Array.from({ length: count }, (_, i) => ({
+    kind,
+    id: String(100 + i),
+    name: `Category ${String(i + 1)}`,
+    order: i,
+    adult: false,
+    langTags: [],
+  }));
+}
+
+/** `count` films, IDs from `from`: "Film 1", "Film 2"… with no year, rating or date. */
+export function films(count: number, from = 1): ItemSummary[] {
+  return Array.from({ length: count }, (_, i) => film(String(from + i)));
+}
+
+export function film(id: string, extra: Partial<ItemSummary> = {}): ItemSummary {
+  return {
+    kind: 'movie',
+    id,
+    name: `Film ${id}`,
+    title: `Film ${id}`,
+    categoryIds: ['100'],
+    container: 'mp4',
+    ...extra,
+  };
+}
+
+/** `count` series, IDs from `from`: "Series 1", "Series 2"… with no year, rating or date. */
+export function seriesList(count: number, from = 1): ItemSummary[] {
+  return Array.from({ length: count }, (_, i) => show(String(from + i)));
+}
+
+export function show(id: string, extra: Partial<ItemSummary> = {}): ItemSummary {
+  return {
+    kind: 'series',
+    id,
+    name: `Series ${id}`,
+    title: `Series ${id}`,
+    categoryIds: ['100'],
+    ...extra,
+  };
+}
+
+export interface FakePrefs extends SourcePrefsStore {
+  readonly sourcePrefs: Mock<SourcePrefsStore['sourcePrefs']>;
+  readonly setSourcePrefs: Mock<SourcePrefsStore['setSourcePrefs']>;
+  /** What is stored now. */
+  stored(): SourcePrefs | undefined;
+}
+
+/** A sort store holding `initial`; each write replaces it, as the LibraryRepository does. */
+export function fakePrefs(initial?: SourcePrefs): FakePrefs {
+  let record = initial;
+  return {
+    sourcePrefs: vi.fn<SourcePrefsStore['sourcePrefs']>(() => Promise.resolve(record)),
+    setSourcePrefs: vi.fn<SourcePrefsStore['setSourcePrefs']>((prefs) => {
+      record = prefs;
+      return Promise.resolve();
+    }),
+    stored: () => record,
+  };
+}
+
+const NO_BADGE: LibraryBadge = { fav: false, progress: 'none' };
+
+/**
+ * The library's badges (CORE-11b) for the given item keys, read, with no favourite; the rest of the
+ * service is unused.
+ */
+export function fakeLibrary(badges: ReadonlyMap<ItemKey, LibraryBadge>): LibraryService {
+  const index: BadgeIndex = { get: (key) => badges.get(key) ?? NO_BADGE, size: badges.size };
+  return {
+    badges: writable(index),
+    state: writable({ libraryKey: ACCOUNT.libraryKey, loaded: true }),
+    favourites: { live: writable([]), movie: writable([]), series: writable([]) },
+  } as unknown as LibraryService;
+}
+
+export interface FakeLanguages extends ContentLanguageService {
+  /** The categories the rule hides, by ID; change it, then `changed()`. */
+  readonly hidden: Set<string>;
+  /** The household's choices changed: the lists filter again (US-63 AC8). */
+  changed(): void;
+}
+
+/**
+ * The visibility rule (CORE-18b) as a set of hidden category IDs: a list's categories, and a
+ * library record's (shown while one of its categories is); the rest is unused.
+ */
+export function fakeLanguages(hidden: Iterable<string> = []): FakeLanguages {
+  const set = new Set(hidden);
+  const state = writable(0);
+  const fake = {
+    hidden: set,
+    state,
+    visibleCategories: (_kind: unknown, list: readonly Category[]) =>
+      list.filter((category) => !set.has(category.id)),
+    isItemVisible: (_kind: unknown, item: { readonly categoryIds?: readonly string[] }) => {
+      const ids = item.categoryIds ?? [];
+      return ids.length === 0 || ids.some((id) => !set.has(id));
+    },
+    setShowAdult: () => Promise.resolve(),
+    changed: () => sync(() => state.update((n) => n + 1)),
+  };
+  return fake as unknown as FakeLanguages;
+}
+
+/** A favourite as the library keeps it: `snapshot` over a film's (or series') saved details. */
+export function favouriteOf(
+  item: ItemSummary,
+  addedAt: number,
+  snapshot: Partial<Favourite['snapshot']> = {},
+): Favourite {
+  return {
+    itemKey: itemKeyOf(ACCOUNT.libraryKey, item.kind, item.id),
+    libraryKey: ACCOUNT.libraryKey,
+    kind: item.kind,
+    snapshot: {
+      title: item.title,
+      categoryIds: item.categoryIds,
+      ...(item.image === undefined ? {} : { image: item.image }),
+      ...(item.year === undefined ? {} : { year: item.year }),
+      ...snapshot,
+    },
+    addedAt,
+    updatedAt: addedAt,
+  };
+}
+
+/** CORE-11b's LibraryService over a store in memory, as the root makes it (US-39's tests). */
+export interface TestLibrary {
+  readonly service: LibraryService;
+  /** What the store holds now, by key. */
+  readonly stored: ReadonlyMap<ItemKey, LibrarySnapshot>;
+  /**
+   * The store's writes (a favourite, a position removed) fail from now (true) or succeed again
+   * (false).
+   */
+  failWrites(on: boolean): void;
+  /** The host's library, held by `hold`, is read now. */
+  release(): Promise<void>;
+}
+
+export function testLibrary(
+  o: {
+    readonly favourites?: readonly Favourite[];
+    /** The host's progress records, as the repository keeps them (US-31's fixture records). */
+    readonly progress?: readonly Progress[];
+    readonly languages?: FakeLanguages;
+    /** The host's read waits for `release()`. */
+    readonly hold?: boolean;
+  } = {},
+): TestLibrary {
+  const stored = new Map<ItemKey, LibrarySnapshot>();
+  const kept = new Map<ItemKey, Favourite>();
+  for (const record of o.favourites ?? []) kept.set(record.itemKey, record);
+  let failing = false;
+  const gate = deferred<void>();
+  if (o.hold !== true) gate.resolve();
+  const service = createLibraryService({
+    active: writable({ libraryKey: ACCOUNT.libraryKey }),
+    library: {
+      favourites: async () => {
+        await gate.promise;
+        return [...kept.values()];
+      },
+      setFavourite: (snapshot, on) => {
+        if (failing) return Promise.reject(fail('STORAGE_FULL', 'save-library'));
+        if (on) stored.set(snapshot.itemKey, snapshot);
+        else stored.delete(snapshot.itemKey);
+        return Promise.resolve();
+      },
+      progress: async () => {
+        await gate.promise;
+        return [...(o.progress ?? [])];
+      },
+      saveProgress: () => Promise.resolve(),
+      removeProgress: () =>
+        failing ? Promise.reject(fail('STORAGE_FULL', 'clear-progress')) : Promise.resolve(),
+      clearProgress: () => Promise.resolve(),
+    },
+    languages: o.languages ?? fakeLanguages(),
+    clock: manualClock(),
+    log: {
+      debug: () => undefined,
+      info: () => undefined,
+      warn: () => undefined,
+      error: () => undefined,
+    },
+  });
+  return {
+    service,
+    stored,
+    failWrites(on) {
+      failing = on;
+    },
+    async release() {
+      gate.resolve();
+      await settle();
+    },
+  };
+}
+
+export interface Browse {
+  readonly shell: Shell;
+  readonly engine: FocusEngine;
+  readonly host: HTMLElement;
+  readonly clock: ManualClock;
+  readonly catalogue: FakeCatalogue;
+  readonly playback: FakePlayback;
+  readonly active: WritableStore<BrowseAccount | null>;
+  readonly writes: string[];
+  /** One input event through the shell's pipeline (the engine, then Back), as the root wires it. */
+  press(action: InputAction, phase?: InputEvent['phase']): void;
+  /** Opens `path` and waits for its screen. */
+  open(path: string): Promise<void>;
+  /** A button anywhere on the page (dialogs included), by its words or accessible name. */
+  button(text: string): HTMLButtonElement;
+  /** The rail's rows (or the open sheet's), by their index. */
+  rows(): readonly HTMLElement[];
+  /** The posters on the page, by their index. */
+  posters(): readonly HTMLElement[];
+  /** The focused element's local focus ID (without the screen's scope) and index. */
+  focused(): string | undefined;
+  index(): number | undefined;
+  text(): string;
+  stop(): void;
+}
+
+const running: Browse[] = [];
+
+/** Unmounts every screen the test started: `afterEach(stopBrowses)`. */
+export function stopBrowses(): void {
+  for (const browse of running.splice(0)) browse.stop();
+  document.body.replaceChildren();
+}
+
+export interface BrowseOptions {
+  readonly uiMode?: UiMode;
+  readonly locale?: 'en-GB' | 'fr-FR';
+  /** Where the sort is kept; omitted: for the page only. */
+  readonly prefs?: SourcePrefsStore;
+  readonly library?: LibraryService;
+  readonly languages?: ContentLanguageService;
+  readonly details?: ItemOpener;
+  /** Set before the shell starts (the first request is made at mount). */
+  readonly catalogue?: FakeCatalogue;
+  /**
+   * The sections registered, each its own feature over the same deps, as the root does: Movies
+   * alone by default; Series (US-32).
+   */
+  readonly sections?: readonly BrowseSection[];
+  /** The first screen: the first section's by default; `/home` (its "coming soon") to come back to. */
+  readonly root?: string;
+}
+
+/** Stand-ins for Settings → Content languages (US-63b), where "no category shown" leads. */
+export const LANGUAGES_HEADING = 'Content languages';
+
+const STAND_INS: FeatureModule = {
+  id: 'stand-ins',
+  routes: [
+    {
+      pattern: '/settings/languages',
+      load: () =>
+        Promise.resolve(
+          defineScreen({
+            createModel: () => ({ dispose: () => undefined }),
+            View: () => <h1>{LANGUAGES_HEADING}</h1>,
+          }),
+        ),
+    },
+  ],
+};
+
+const byIndex = (elements: Iterable<Element>): HTMLElement[] =>
+  [...elements]
+    .filter((element): element is HTMLElement => element instanceof HTMLElement)
+    .sort((a, b) => Number(a.dataset['focusIndex']) - Number(b.dataset['focusIndex']));
+
+/**
+ * The shell with Movies (US-26) at `/movies` (or the given sections, Series at `/series`), the
+ * player (US-42) and the header (UI-07).
+ */
+export async function startBrowse(options: BrowseOptions = {}): Promise<Browse> {
+  const i18n = await createI18n({ deviceLanguage: options.locale ?? 'en-GB' });
+  const engine = createFocusEngine({ dir: writable('ltr'), defer: (fn) => fn() });
+  const active = writable<BrowseAccount | null>(ACCOUNT);
+  const catalogue = options.catalogue ?? fakeCatalogue();
+  const playback = fakePlayback();
+  const clock = manualClock();
+  const writes: string[] = [];
+  const host = document.createElement('div');
+  document.body.append(host);
+  const uiMode = options.uiMode ?? 'desktop';
+  const player = playerFeature({ uiMode });
+  const sections = options.sections ?? [MOVIES];
+  const deps = {
+    session: { active },
+    player,
+    ...(options.prefs === undefined ? {} : { prefs: options.prefs }),
+    ...(options.details === undefined ? {} : { details: options.details }),
+  };
+  const browsed = sections.map((section) => browseFeature(section, deps));
+  const shell = createShell({
+    env: { staging: false },
+    clock,
+    i18n,
+    ui: createUiMode({ detected: uiMode }),
+    features: [...browsed, player, STAND_INS],
+    root: options.root ?? sections[0]?.path ?? MOVIES.path,
+    header: {
+      account: {
+        active: derived([active], ([account]) =>
+          account === null
+            ? null
+            : {
+                nickname: 'provider.example 2026-12-10',
+                maskedHost: 'http://pro•••:8080',
+                status: { state: 'active', expiresAt: null, checkedAt: 0 },
+                countdown: { band: 'never', minutesLeft: null },
+                checking: false,
+              },
+        ),
+      },
+    },
+    address: { read: () => '', write: (hash) => writes.push(hash) },
+    engine,
+    focus: engineFocusKeeper(engine, document),
+    services: {
+      catalogue,
+      playback,
+      ...(options.library === undefined ? {} : { library: options.library }),
+      ...(options.languages === undefined ? {} : { languages: options.languages }),
+    },
+    video: { element: document.createElement('video') },
+  });
+  sync(() => shell.mount(host));
+  await settle();
+  const browse: Browse = {
+    shell,
+    engine,
+    host,
+    clock,
+    catalogue,
+    playback,
+    active,
+    writes,
+    press(action, phase = 'down') {
+      sync(() => {
+        shell.handle({ action, phase, heldMs: 0, at: 0, source: 'keys' });
+      });
+    },
+    async open(path) {
+      sync(() => void shell.context.navigation.navigate(path));
+      await settle();
+    },
+    button(text) {
+      const found = [...document.querySelectorAll('button')].find(
+        (button) =>
+          button.textContent === text ||
+          button.getAttribute('aria-label') === text ||
+          button.textContent?.trim() === text,
+      );
+      if (found === undefined) throw new Error(`no "${text}" button`);
+      return found;
+    },
+    rows() {
+      const sheet = document.querySelector('[role="dialog"]');
+      const within = sheet ?? host.querySelector('main nav');
+      return within === null ? [] : byIndex(within.querySelectorAll('[data-focus-index]'));
+    },
+    posters: () =>
+      byIndex(
+        [...host.querySelectorAll('main [data-focus-index]')].filter(
+          (element) => element.closest('nav') === null,
+        ),
+      ),
+    focused() {
+      const id = engine.focused.get()?.id;
+      return id?.slice(id.indexOf('/') + 1);
+    },
+    index: () => engine.focused.get()?.index,
+    text: () => document.body.textContent ?? '',
+    stop() {
+      sync(() => shell.unmount());
+      host.remove();
+    },
+  };
+  running.push(browse);
+  return browse;
+}

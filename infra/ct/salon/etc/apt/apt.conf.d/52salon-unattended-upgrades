@@ -1,0 +1,20 @@
+// /etc/apt/apt.conf.d/52salon-unattended-upgrades (docs/06 §6.2)
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+APT::Periodic::AutocleanInterval "7";
+
+Unattended-Upgrade::Origins-Pattern {
+        "origin=Debian,codename=${distro_codename},label=Debian";
+        "origin=Debian,codename=${distro_codename}-security,label=Debian-Security";
+        "origin=Debian,codename=${distro_codename}-updates";
+        // Vendor repositories, matched by host name. UNVERIFIED that every vendor's Release
+        // file suits "site=": check the "Allowed origins" and candidate list printed by
+        // `unattended-upgrade --dry-run --debug` after steps 7 and 12a (and E1 in v0.2).
+        "site=dl.cloudsmith.io";      // Caddy (the only Cloudsmith repository configured)
+        "site=pkgs.tailscale.com";    // Tailscale
+        "site=deb.nodesource.com";    // Node, v0.2 only; one major (docs/06 §3.5)
+};
+
+Unattended-Upgrade::Automatic-Reboot "false";
+Unattended-Upgrade::Remove-Unused-Dependencies "true";
+Unattended-Upgrade::SyslogEnable "true";

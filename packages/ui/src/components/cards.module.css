@@ -1,0 +1,174 @@
+/* PosterCard, ContinueCard, ChannelTile, SectionTile and their skeletons (UI-02b; UX §2.8, §2.11,
+   §3.3, §4.7, §4.18). A card fills its slot (the virtualiser sizes the slot, UI-04). Its words come
+   first in the document, for the screen reader's name; `order` draws the art above them. */
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  inline-size: 100%;
+  padding-block-start: 0;
+  padding-block-end: 0;
+  padding-inline-start: 0;
+  padding-inline-end: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background-color: transparent;
+  color: var(--color-text-primary);
+  text-align: start;
+  cursor: pointer;
+}
+
+.artBox {
+  position: relative;
+  display: block;
+  order: 1;
+}
+
+.words {
+  display: block;
+  order: 2;
+  min-inline-size: 0;
+  margin-block-start: var(--space-2);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+/* One title line with the year kept at its end (UX §4.7); the full title is in the name. */
+.titleLine {
+  display: flex;
+  min-inline-size: 0;
+}
+
+.title {
+  overflow: hidden;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.year {
+  flex-shrink: 0;
+  margin-inline-start: var(--space-2);
+  color: var(--color-text-secondary);
+}
+
+/* The phone shows two title lines (UX §4.7). */
+:root[data-ui='touch'] .title {
+  /* stylelint-disable-next-line value-no-vendor-prefix -- line clamping needs the prefixed box on Chromium 79 and iOS 16 */
+  display: -webkit-box;
+  white-space: normal;
+  /* stylelint-disable-next-line property-no-vendor-prefix -- see above */
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* "32 min left", "S02E04 · 12 min left" (UX §4.5): at most the two lines a rail keeps under the
+   title for it (Home's layouts.ts), cut with an ellipsis; "S01E04 · il reste 1 h 52 min" took a
+   third on a TV poster, over the next row (CHORE-UI-9). The card's name keeps the whole label. */
+.subLabel {
+  /* stylelint-disable-next-line value-no-vendor-prefix -- line clamping needs the prefixed box on Chromium 79 and iOS 16 */
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  /* stylelint-disable-next-line property-no-vendor-prefix -- see above */
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* Over the art: chips at the top start, badges at the top end, progress at the bottom. Text on art
+   always sits on its own dark fill (UX §2.2). Left and right are equal: either direction works. */
+.overlay {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full box, see above */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full box, see above */
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-block-start: var(--space-2);
+  padding-block-end: var(--space-2);
+  padding-inline-start: var(--space-2);
+  padding-inline-end: var(--space-2);
+}
+
+.overlayTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+/* At the top end with or without chips before it (UX §4.18: "The playability badge and the
+   watched tick stay at the top end"): alone in the line, space-between would put it at the start. */
+.overlayEnd {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: auto;
+}
+
+.overlayEnd > * + * {
+  margin-inline-start: var(--space-1);
+}
+
+/* Skeletons: the final shapes on surface-1 (UX §4.15.1). */
+.skeleton {
+  display: block;
+  inline-size: 100%;
+}
+
+.posterSkeleton,
+.wideSkeleton {
+  block-size: 0;
+}
+
+.posterSkeleton {
+  padding-block-start: 150%;
+}
+
+.wideSkeleton {
+  padding-block-start: 56.25%;
+}
+
+.textSkeleton {
+  margin-block-start: var(--space-2);
+}
+
+/* The Home browse tile: icon above its label; a row of 56 px on the phone (UX §3.3). */
+.section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  inline-size: 100%;
+  min-block-size: var(--control-height);
+  padding-block-start: var(--space-4);
+  padding-block-end: var(--space-4);
+  padding-inline-start: var(--space-3);
+  padding-inline-end: var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-surface-1);
+  color: var(--color-text-primary);
+  text-align: center;
+  cursor: pointer;
+}
+
+.sectionLabel {
+  margin-block-start: var(--space-3);
+}
+
+:root[data-ui='touch'] .section {
+  flex-direction: row;
+  justify-content: flex-start;
+  min-block-size: 3.5rem;
+  text-align: start;
+}
+
+:root[data-ui='touch'] .sectionLabel {
+  margin-block-start: 0;
+  margin-inline-start: var(--space-3);
+}

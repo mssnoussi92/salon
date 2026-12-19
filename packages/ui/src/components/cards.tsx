@@ -1,0 +1,188 @@
+// Cards and tiles (UI-02b; 05 §2.8, §2.11, §3.3, §4.7, §4.18, §7.3, §8.1): PosterCard,
+// ContinueCard, ChannelTile, SectionTile, and the skeletons a VirtualGrid or a rail shows while its
+// first page loads. A card is one control named from its visible content in reading order
+// (05 §7.3): its words come first in the document and the art is drawn above them. Focused: the
+// ring, scale 1.08 and above the neighbours (TV); pressed: the pressed scale. Error: the initials
+// tile stays where the image failed.
+import type { LanguageChip as ChipCode } from '@salon/core/domain';
+import { ProviderText } from '../i18n/provider-text.tsx';
+import { useTranslator } from '../i18n/use-translator.ts';
+import { Icon, type IconName } from '../icons/index.ts';
+import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../styles/index.ts';
+import { Artwork } from './artwork.tsx';
+import {
+  LanguageChipNames,
+  LanguageChips,
+  PlayabilityBadge,
+  ProgressBar,
+  WatchedBadge,
+  CARD_CHIPS,
+} from './badges.tsx';
+import styles from './cards.module.css';
+import { cx, useControl, type ControlBinding, type FocusableProps } from './control.ts';
+import { Skeleton } from './spinner.tsx';
+
+const TILE = [FOCUS_RING_CLASSES.ring, FOCUS_RING_CLASSES.scale, INTERACTION_CLASSES.tile];
+
+/**
+ * The `<img>` sizes of a card (05 §2.11): a `w185` poster's. The pipeline requests `w185` or `w342`
+ * (pixel ratio 2 off TV, 05 §3.4); the box, not the image, sets the size on screen.
+ */
+const POSTER = { width: 185, height: 278 } as const;
+const LOGO = { width: 120, height: 86 } as const;
+
+export interface PosterCardProps {
+  /** The virtualiser's `control`, or `{ ref: useFocusItem(id) }` outside a virtual list. */
+  readonly control: ControlBinding;
+  /** The clean title (provider text, `dir="auto"`): one line on TV, two on the phone. */
+  readonly title: string;
+  /** Kept at the end of the title line: the year (05 §4.7). */
+  readonly year?: string;
+  /** Under the title: "32 min left", "S01 E04" (Home rails). */
+  readonly subLabel?: string;
+  /** The poster URL; omitted or failed: the initials tile. */
+  readonly art?: string;
+  /** Language chips at the top-start corner, two at most (05 §4.18). */
+  readonly chips?: readonly ChipCode[];
+  /** The playability badge at the top end: "MKV", "Plays in VLC" (05 §4.7). */
+  readonly badge?: string;
+  /** The Watched tick at the top end, named "Watched" (05 §2.3, §4.18). */
+  readonly watched?: boolean;
+  /**
+   * Watch progress from 0 to 1, at the bottom of the art. The bar is a shape only: the sub-label
+   * ("32 min left") says it, or, without one, "In progress" for screen readers (05 §2.3, §7.2).
+   */
+  readonly progress?: number;
+  readonly onSelect?: () => void;
+}
+
+/** A poster in a grid or a rail (05 §8.1 PosterCard). */
+export function PosterCard(props: PosterCardProps) {
+  const { t } = useTranslator();
+  const { title, chips = [], badge, watched = false, progress } = props;
+  return (
+    <button
+      {...props.control}
+      type="button"
+      class={cx(styles.card, ...TILE)}
+      onClick={() => props.onSelect?.()}
+    >
+      <span class={styles.words}>
+        <span class={styles.titleLine}>
+          <ProviderText text={title} as="span" class={styles.title} />
+          {props.year !== undefined && <span class={styles.year}>{props.year}</span>}
+        </span>
+        {/* "The Long Film Title, 2019, French, subtitled, 32 minutes left" (05 §4.18). */}
+        <LanguageChipNames chips={chips} />
+        {props.subLabel !== undefined && <span class={styles.subLabel}>{props.subLabel}</span>}
+        {props.subLabel === undefined && progress !== undefined && (
+          <span class={UTILITY_CLASSES.visuallyHidden}>{t('components.inprogress')}</span>
+        )}
+      </span>
+      <span class={styles.artBox}>
+        <Artwork name={title} shape="poster" {...POSTER} src={props.art} />
+        <span class={styles.overlay}>
+          <span class={styles.overlayTop}>
+            <LanguageChips chips={chips} max={CARD_CHIPS} spoken={false} wrap />
+            <span class={styles.overlayEnd}>
+              {badge !== undefined && <PlayabilityBadge text={badge} />}
+              {watched && <WatchedBadge />}
+            </span>
+          </span>
+          {progress !== undefined && <ProgressBar value={progress} />}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+export interface ContinueCardProps extends Omit<PosterCardProps, 'progress' | 'subLabel'> {
+  readonly progress: number;
+  /** "32 min left", "S01 E04 · 12 min left". */
+  readonly subLabel: string;
+}
+
+/** A Continue watching card: the poster, its progress and a sub-label (05 §8.1 ContinueCard). */
+export function ContinueCard(props: ContinueCardProps) {
+  return <PosterCard {...props} />;
+}
+
+/** A poster card's skeleton: the poster shape and a title bar, never focusable (05 §4.15.1). */
+export function PosterCardSkeleton() {
+  return (
+    <span class={styles.skeleton} aria-hidden="true">
+      <Skeleton class={styles.posterSkeleton} />
+      <Skeleton shape="text" short class={styles.textSkeleton} />
+    </span>
+  );
+}
+
+export interface ChannelTileProps {
+  readonly control: ControlBinding;
+  /** The channel's name (provider text). */
+  readonly name: string;
+  /** The logo URL; omitted or failed: the initials tile. */
+  readonly logo?: string;
+  readonly onSelect?: () => void;
+}
+
+/** A channel on Home and in search: its logo box centred and its name below (05 §3.3). No chips. */
+export function ChannelTile(props: ChannelTileProps) {
+  return (
+    <button
+      {...props.control}
+      type="button"
+      class={cx(styles.card, ...TILE)}
+      onClick={() => props.onSelect?.()}
+    >
+      <span class={styles.words}>
+        <ProviderText
+          text={props.name}
+          as="span"
+          class={cx(styles.title, UTILITY_CLASSES.truncate)}
+        />
+      </span>
+      <span class={styles.artBox}>
+        <Artwork name={props.name} shape="logo" inset {...LOGO} src={props.logo} />
+      </span>
+    </button>
+  );
+}
+
+/** A channel tile's skeleton. */
+export function ChannelTileSkeleton() {
+  return (
+    <span class={styles.skeleton} aria-hidden="true">
+      <Skeleton class={styles.wideSkeleton} />
+      <Skeleton shape="text" short class={styles.textSkeleton} />
+    </span>
+  );
+}
+
+export interface SectionTileProps extends FocusableProps {
+  readonly icon: IconName;
+  /** "Live TV", "Movies": interface words, never truncated. */
+  readonly label: string;
+  readonly onSelect: () => void;
+}
+
+/** A Home browse tile: a 40 TV px icon and a label; focused, the white fill (05 §3.3, §8.1). */
+export function SectionTile(props: SectionTileProps) {
+  const ref = useControl(props.id, props.focus);
+  return (
+    <button
+      ref={ref}
+      type="button"
+      class={cx(
+        styles.section,
+        FOCUS_RING_CLASSES.ring,
+        FOCUS_RING_CLASSES.fill,
+        INTERACTION_CLASSES.control,
+      )}
+      onClick={() => props.onSelect()}
+    >
+      <Icon name={props.icon} size="feature" />
+      <span class={styles.sectionLabel}>{props.label}</span>
+    </button>
+  );
+}

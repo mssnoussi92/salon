@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="format-detection" content="telephone=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Salon test">
+<title>Salon device test</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="probe.css">
+</head>
+<body>
+<header id="top">
+  <h1>Salon device test</h1>
+  <p id="ident" class="muted">Loading…</p>
+  <p id="status" class="status" aria-live="polite"></p>
+</header>
+<noscript><p class="bad">This browser has JavaScript turned off, so the test can't run. That is a result too: tell Claude.</p></noscript>
+
+<!-- Menu -->
+<section class="panel" id="p-menu">
+  <h2>1. Which device is this?</h2>
+  <div class="btns" id="dev-row">
+    <button class="f" data-act="dev" data-v="lg">LG TV</button>
+    <button class="f" data-act="dev" data-v="chiq">CHiQ TV</button>
+    <button class="f" data-act="dev" data-v="iphone">iPhone</button>
+    <button class="f" data-act="dev" data-v="laptop">Laptop</button>
+    <button class="f" data-act="dev" data-v="other">Other</button>
+  </div>
+  <h2>2. Tests, from top to bottom</h2>
+  <p class="muted">Use the arrows and OK on a TV remote. Back returns to this list.</p>
+  <button class="f wide" data-act="go" data-v="p-storage">Storage after power-off <span class="st" id="st-storage"></span></button>
+  <button class="f wide" data-act="go" data-v="p-keys">Keys and the Back button <span class="st" id="st-keys"></span></button>
+  <button class="f wide" data-act="go" data-v="p-arabic">Arabic text <span class="st" id="st-arabic"></span></button>
+  <button class="f wide" data-act="go" data-v="p-lists">Big lists <span class="st" id="st-lists"></span></button>
+  <button class="f wide" data-act="go" data-v="p-account">Provider account <span class="st" id="st-account"></span></button>
+  <button class="f wide" data-act="go" data-v="p-play">Playback <span class="st" id="st-play"></span></button>
+  <button class="f wide" data-act="go" data-v="p-questions">Questions about this browser <span class="st" id="st-questions"></span></button>
+  <button class="f wide" data-act="go" data-v="p-facts">Device facts (read only)</button>
+  <h2>3. At the end</h2>
+  <button class="f wide" data-act="go" data-v="p-send">Send results <span class="st" id="st-send"></span></button>
+  <button class="f wide" data-act="go" data-v="p-finish">Finish and clean up</button>
+</section>
+
+<!-- Storage -->
+<section class="panel hide" id="p-storage">
+  <button class="f back" data-act="go" data-v="p-menu">Back to the list</button>
+  <h2>Storage after power-off</h2>
+  <p>Each time this page opens, it saves a small marker (a date and a test number) in the browser's storage, then shows whether the marker from the previous visit was still there.</p>
+  <div id="store-out" class="box">Checking…</div>
+  <h3>What to do on a TV</h3>
+  <ol>
+    <li>Look at the result above, then go on with the other tests and press <b>Send results</b>.</li>
+    <li>Turn the TV off with the remote. Wait 1 minute. Turn it on and open this page again from the bookmark. Open this panel: it should say the marker was kept. Send results again.</li>
+    <li>Then switch the TV off at the wall socket (or unplug it). Wait 30 seconds. Plug it in, turn it on, open this page again, open this panel, send results again.</li>
+  </ol>
+  <p>On the iPhone: open the page from the Home Screen icon today, then again after 8 days without opening it. Send results both times.</p>
+  <button class="f" data-act="quota">Storage size test (about 1 minute)</button>
+  <div id="quota-out" class="box hide"></div>
+</section>
+
+<!-- Keys -->
+<section class="panel hide" id="p-keys">
+  <button class="f back" data-act="go" data-v="p-menu">Back to the list</button>
+  <h2>Keys and the Back button</h2>
+  <p>Press <b>Start</b>, then press each button of the remote once, slowly: the 4 arrows, OK, Back, CH+ and CH−, the numbers 0 to 9, the 4 colour buttons, Play, Pause, Stop, Fast-forward, Rewind, Info or Menu.</p>
+  <p>The log stops after 2 minutes, or when you press <b>OK twice quickly</b>. If Back closes the page, open it again: the probe keeps what it saw, and that is a useful result too.</p>
+  <div class="btns">
+    <button class="f first" data-act="keys-start">Start</button>
+    <button class="f" data-act="keys-stop">Stop</button>
+  </div>
+  <p id="keys-left" class="big"></p>
+  <div id="keys-out" class="log"></div>
+  <div id="keys-sum" class="box hide"></div>
+</section>
+
+<!-- Arabic -->
+<section class="panel hide" id="p-arabic">
+  <button class="f back" data-act="go" data-v="p-menu">Back to the list</button>
+  <h2>Arabic text</h2>
+  <p>These lines are made-up examples of film and category names.</p>
+  <p class="ar" dir="auto">Arabic Movies | أفلام عربية 2026</p>
+  <p class="ar" dir="auto" id="ar-rtl">أفلام عربية | Arabic Movies 2026</p>
+  <p class="ar" dir="auto">مسلسل تركي [مترجم] الحلقة ١٢ · Turkish Series S01 E12</p>
+  <p class="ar" dir="auto">٠ ١ ٢ ٣ ٤ ٥ ٦ ٧ ٨ ٩ · 0 1 2 3 4 5 6 7 8 9</p>
+  <p class="ar" dir="rtl" lang="ar">مُسَلْسَلٌ عَرَبِيٌّ جَدِيدٌ</p>
+  <p>Are the Arabic letters joined together, as in normal Arabic writing?</p>
+  <div class="btns">
+    <button class="f first" data-act="ans" data-q="arabic.joined" data-v="yes">Yes</button>
+    <button class="f" data-act="ans" data-q="arabic.joined" data-v="boxes">No, I see empty boxes</button>
+    <button class="f" data-act="ans" data-q="arabic.joined" data-v="separate">No, the letters are separate</button>
+  </div>
+  <p>Do the Arabic parts read from right to left, with the second line starting on the right?</p>
+  <div class="btns">
+    <button class="f" data-act="ans" data-q="arabic.rtl" data-v="yes">Yes</button>
+    <button class="f" data-act="ans" data-q="arabic.rtl" data-v="no">No</button>
+  </div>
+  <p>Do you see the Arabic digits ٠ to ٩ on the fourth line (not boxes)?</p>
+  <div class="btns">
+    <button class="f" data-act="ans" data-q="arabic.digits" data-v="yes">Yes</button>
+    <button class="f" data-act="ans" data-q="arabic.digits" data-v="no">No</button>
+  </div>
+  <div id="ar-measure" class="measure"></div>
+</section>
+
+<!-- Lists -->
+<section class="panel hide" id="p-lists">
+  <button class="f back" data-act="go" data-v="p-menu">Back to the list</button>
+  <h2>Big lists</h2>
+  <p>This makes a fake list of 5,000 films in memory (nothing is downloaded), measures how long this device takes to read it, then shows 2,000 rows to scroll with the remote.</p>
+  <div class="btns">
+    <button class="f first" data-act="lists-parse">1. Read 5,000 items</button>
+    <button class="f" data-act="lists-render">2. Show 2,000 rows</button>
+  </div>
+  <div id="lists-out" class="box hide"></div>
+  <div id="lists-ask" class="hide">
+    <p>Scroll down about 20 rows, then hold the Down button for a few seconds, then press Back. Did scrolling feel OK?</p>
+    <div class="btns">
+      <button class="f" data-act="ans" data-q="lists.scroll" data-v="smooth">Smooth</button>
+      <button class="f" data-act="ans" data-q="lists.scroll" data-v="slow">A bit slow</button>
+      <button class="f" data-act="ans" data-q="lists.scroll" data-v="stuck">Very slow or stuck</button>
+    </div>
+  </div>
+  <div id="list-box"></div>
+</section>
+
+<!-- Account -->
+<section class="panel hide" id="p-account">
+  <button class="f back" data-act="go" data-v="p-menu">Back to the list</button>
+  <h2>Provider account</h2>
+  <p>Type the <b>test account</b> (not the family's account). The three values stay in this page's memory only: nothing is saved on the device and nothing is sent in the results.</p>
+  <label for="in-server">Server address, for example http://example.com:8080</label>
+  <input id="in-server" class="f first" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="url">
+  <label for="in-user">User name</label>
+  <input id="in-user" class="f" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <label for="in-pass">Password</label>
+  <input id="in-pass" class="f masked" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+  <div class="btns">
+    <button class="f" data-act="acct-showpass" id="btn-showpass">Show password</button>
+    <button class="f" data-act="acct-check">Check account</button>
+  </div>
+  <div id="acct-out" class="box hide"></div>
+  <p class="muted">Second-device check: while a TV runs the test "Account check while playing", press <b>Check account</b> here on another device (for example the iPhone). The results show whether the provider counts it as a second connection.</p>
+</section>
+
+<!-- Playback -->
+<section class="panel hide" id="p-play">
+  <button class="f back" data-act="go" data-v="p-menu">Back to the list</button>
+  <h2>Playback</h2>
+  <p>One video at a time. Do the tests from top to bottom and answer the questions under the picture. Nobody else should watch on this account during the test.</p>
+  <button class="f first" data-act="play-find">Find test items</button>
+  <div id="find-out" class="box hide"></div>
+  <div id="pb-area" class="hide">
+    <p id="pb-title" class="big"></p>
+    <div id="pb-box"><video id="v" playsinline webkit-playsinline preload="none"></video></div>
+    <div id="pb-side">
+      <p id="pb-status" class="box"></p>
+      <div class="btns">
+        <button class="f" data-act="pb-stop">Stop</button>
+        <button class="f" data-act="pb-fs">Full screen</button>
+        <button class="f" data-act="pb-next">Try another item</button>
+        <button class="f hide" id="pb-gesture" data-act="pb-gesture">Press to start the picture</button>
+        <button class="f hide" id="pb-ext" data-act="pb-ext">Open in another app</button>
+      </div>
+      <div id="pb-tracks" class="btns"></div>
+      <div id="pb-q"></div>
+    </div>
+  </div>
+  <h3>Tests</h3>
+  <button class="f wide" data-act="pb" data-v="liveNative">Live TV, HLS (.m3u8), built-in player <span class="st" id="st-liveNative"></span></button>
+  <button class="f wide" data-act="pb" data-v="liveHlsjs">Live TV, HLS with hls.js <span class="st" id="st-liveHlsjs"></span></button>
+  <button class="f wide" data-act="pb" data-v="liveTs">Live TV, .ts, built-in player <span class="st" id="st-liveTs"></span></button>
+  <button class="f wide" data-act="pb" data-v="zap">Channel change: sound after a zap <span class="st" id="st-zap"></span></button>
+  <button class="f wide" data-act="pb" data-v="busy">Account check while playing <span class="st" id="st-busy"></span></button>
+  <button class="f wide" data-act="pb" data-v="mp4">Film, MP4 <span class="st" id="st-mp4"></span></button>
+  <button class="f wide" data-act="pb" data-v="mkv">Film, MKV <span class="st" id="st-mkv"></span></button>
+  <button class="f wide" data-act="pb" data-v="subFilm">Subtitled film (مترجم / Subtitled) <span class="st" id="st-subFilm"></span></button>
+  <button class="f wide" data-act="pb" data-v="subEp">Subtitled series episode (English Sub / مترجمة) <span class="st" id="st-subEp"></span></button>
+</section>
+
+<!-- Questions -->
+<section class="panel hide" id="p-questions">
+  <button class="f back" data-act="go" data-v="p-menu">Back to the list</button>
+  <h2>Questions about this browser</h2>
+  <p id="origin-info" class="box"></p>
+  <p>Did the browser show a warning page before this page opened (for example "Not secure", "Your connection is not private" or "This site doesn't support a secure connection")?</p>
+  <div class="btns">
+    <button class="f first" data-act="ans" data-q="https.thisDevice" data-v="none">No warning</button>
+    <button class="f" data-act="ans" data-q="https.thisDevice" data-v="warning">Yes, a warning</button>
+  </div>
+  <div id="tv-only">
+    <p>How many remote presses does it take to open this page from the TV's Home screen, with a bookmark or a pinned shortcut?</p>
+    <div class="btns">
+      <button class="f" data-act="ans" data-q="tv.pressesFromHome" data-v="1">1</button>
+      <button class="f" data-act="ans" data-q="tv.pressesFromHome" data-v="2">2</button>
+      <button class="f" data-act="ans" data-q="tv.pressesFromHome" data-v="3">3</button>
+      <button class="f" data-act="ans" data-q="tv.pressesFromHome" data-v="4+">4 or more</button>
+    </div>
+  </div>
+  <div id="laptop-only">
+    <h3>Laptop only</h3>
+    <p>Open both addresses in <b>Chrome</b>, then in <b>Edge</b>, with their normal settings: <b>http://&lt;salon-address&gt;/probe/</b> and the tailnet address <b>http://salon.&lt;your tailnet&gt;.ts.net/probe/</b>. Did any of them show a warning page first?</p>
+    <div class="btns">
+      <button class="f" data-act="ans" data-q="https.laptop" data-v="none">No warning anywhere</button>
+      <button class="f" data-act="ans" data-q="https.laptop" data-v="lan">Warning on the LAN address</button>
+      <button class="f" data-act="ans" data-q="https.laptop" data-v="tailnet">Warning on the tailnet address</button>
+      <button class="f" data-act="ans" data-q="https.laptop" data-v="both">Warning on both</button>
+    </div>
+  </div>
+</section>
+
+<!-- Facts -->
+<section class="panel hide" id="p-facts">
+  <button class="f back first" data-act="go" data-v="p-menu">Back to the list</button>
+  <h2>Device facts</h2>
+  <p class="muted">Collected automatically. They go into the results.</p>
+  <pre id="facts-out"></pre>
+</section>
+
+<!-- Send -->
+<section class="panel hide" id="p-send">
+  <button class="f back" data-act="go" data-v="p-menu">Back to the list</button>
+  <h2>Send results</h2>
+  <p>Sends the results to the Salon server at home. They contain no password, no user name and no provider address. You can send as often as you like: the newest one counts.</p>
+  <div id="send-sum" class="box"></div>
+  <button class="f first" data-act="send">Send results</button>
+  <div id="send-out" class="box big hide"></div>
+  <button class="f" data-act="show-report">Show the results on screen</button>
+  <pre id="report-out" class="hide"></pre>
+</section>
+
+<!-- Finish -->
+<section class="panel hide" id="p-finish">
+  <button class="f back" data-act="go" data-v="p-menu">Back to the list</button>
+  <h2>Finish and clean up</h2>
+  <p>Do this last, after the power-off checks. It sends any results not sent yet, then deletes what this page stored on this device (its marker and its test database). Nothing else is touched.</p>
+  <button class="f first" data-act="finish">Send and clean up</button>
+  <button class="f" data-act="clean">Clean up without sending</button>
+  <div id="finish-out" class="box hide"></div>
+</section>
+
+<script src="probe.js"></script>
+<script src="vendor/hls.min.js"></script>
+</body>
+</html>

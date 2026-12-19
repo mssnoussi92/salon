@@ -1,0 +1,13 @@
+{
+  "name": "@salon/focus",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Input normaliser, key maps glue and focus engine",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@salon/core": "workspace:*"
+  }
+}

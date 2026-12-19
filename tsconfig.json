@@ -1,0 +1,22 @@
+// Solution file for `pnpm typecheck` (`tsc -b`): type-checks every package with its own
+// tsconfig.json (and so its own `lib`), one after the other in one process, nothing emitted.
+// - Packages import each other as TypeScript source (04 §1.4), so they are not `composite`
+//   and need no `references` between them.
+// - Don't turn on `incremental`: with non-composite projects, `tsc -b` then treats a package
+//   as up to date when only a package it imports has changed, and misses the errors.
+// - tools/gate0-probe/ is in no project (tools/tsconfig.json excludes it). The root
+//   vitest.config.ts is type-checked with the tools project (Node profile).
+// A new package is added to this list in the PR that creates it, or `pnpm typecheck` skips it.
+{
+  "files": [],
+  "references": [
+    { "path": "packages/core" },
+    { "path": "packages/focus" },
+    { "path": "packages/ui" },
+    { "path": "packages/platform-web" },
+    { "path": "packages/test-fixtures" },
+    { "path": "apps/web" },
+    { "path": "e2e" },
+    { "path": "tools" }
+  ]
+}

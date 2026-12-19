@@ -1,0 +1,33 @@
+# ADR-0001: Content-free, household-only player
+
+- **Status:** Accepted (2026-12-07). The Product Owner decided this in PRD §7; the architect recorded it here.
+- **Related:** PRD §7 (L1–L9), `SEC-01`, `SEC-03`, `SEC-05`, `SEC-08`, ADR-0003, ADR-0010, ADR-0018
+
+## Context
+Salon plays IPTV from accounts the household buys elsewhere. Courts draw the line at *selling a player preset with links to infringing sources* (CJEU C-527/15 *Filmspeler*). In 2026, rights holders also had dozens of IPTV players removed from app stores (research §4). The owner wants a neutral player like VLC: it ships with nothing, and only the household's own devices and its own server are involved. This rule limits technical choices too: build contents, server exposure, relay behaviour, what gets logged.
+
+## Decision
+1. **Ship nothing.** No playlist, demo account, default or example server that resolves, channel logos or provider names. Placeholders use only the reserved `.example` domain. The build fails if it contains hostnames outside an allowed list, strings that look like credentials, images other than the app's own icons, or catalogue data (`SEC-08`).
+2. **Preset nothing.** No provider list, no "recommended providers", no links or QR codes pointing to sellers. The content-language keyword rules (ADR-0019) describe languages and markers only, never provider or category names copied from a real catalogue.
+3. **Household only.**
+   - The home server answers only on the LAN and the tailnet: no port forwarding, no public HTTPS, no IPv6 exposure.
+   - One account is never fanned out to several viewers.
+   - The relay (Later) opens at most **one upstream stream per account** and **stores nothing**.
+4. **No circumvention.** No DRM removal, no geo-unblocking, no credential sharing. Provider tokens are followed normally, never stripped or rewritten.
+5. **No third parties at run time.** No analytics, crash reporting or CDNs (`SEC-01`, `SEC-05`).
+6. **A disclaimer** on the first-launch screen and in About.
+7. **Recording and downloads stay parked.** They contradict "the relay stores nothing".
+
+## Consequences
+- **Positive:** a clear legal stance. Privacy by default. An automated build check enforces the rule.
+- **Negative:** there are no screenshots with real content and no "try it" demo. Testing needs a mock provider with placeholder data (`packages/test-fixtures`, never bundled).
+- **Follow-up:** any feature that touches L1–L9 needs a PO review. Publishing to a store would mean reviewing this ADR again (licences such as the GPLv3 FFmpeg extension, store policies). An HTTPS mode (ADR-0018) keeps this ADR: tailnet only, nothing public.
+
+## Alternatives considered
+- **Bundled sample playlists or a demo server:** rejected. It's the exact pattern courts target.
+- **A public relay or server:** rejected. It would be a "communication to the public", and a security exposure.
+
+## Amendments
+| Date | Change | Reference |
+|---|---|---|
+| 2026-12-07 | Status set to Accepted after the owner's answers. Product name Salon. "R2 relay" becomes "the relay (Later)". Decision 2 now covers the content-language keyword rules. | OD-02, OD-03, OD-04, ADR-0019 |

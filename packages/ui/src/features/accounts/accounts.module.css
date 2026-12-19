@@ -1,0 +1,244 @@
+/* The Accounts manager (S07; US-06; 05 §3.1–§3.3, §4.4) on the design tokens (UI-02a). Logical
+   longhands only, no flexbox gap, no inset-* (04 §1.6): the list's absolutely placed box uses top,
+   bottom, left and right, the same in both writing directions. The kit's rows, buttons, notice and
+   dialogs keep their own look (05 §8.3); this sheet places them.
+
+   The page fills the screen: the top line (‹ Back where there's a pointer or a finger, the title,
+   Add account at the end; on the phone the title goes under them), the sentence, then the list's
+   box in the rest, which scrolls itself (UI-04: one transform on TV, a native scroller elsewhere).
+   The box adds the ring's room on both sides (UI-04's layouts: 16 TV px, 8 px on the desktop, none
+   on touch), so the rows line up with the title. No header: the screen isn't a section (05 §4.4
+   TV wireframe). */
+
+.page {
+  --ring-room: 0.5rem;
+
+  display: flex;
+  flex-direction: column;
+  block-size: calc(var(--viewport-block-size) - var(--safe-area-top) - var(--safe-area-bottom));
+  padding-block-start: calc(var(--page-margin-block) + var(--space-5));
+  padding-block-end: var(--space-3);
+  padding-inline-start: var(--page-margin-inline);
+  padding-inline-end: var(--page-margin-inline);
+}
+
+:root[data-ui='tv'] .page {
+  --ring-room: 1rem;
+
+  padding-block-start: var(--page-margin-block);
+  padding-block-end: calc(var(--page-margin-block) - var(--ring-room));
+}
+
+/* Touch: no ring room (UI-04's touch rows), the phone's margins. */
+.touch {
+  --ring-room: 0rem;
+
+  padding-block-start: var(--space-3);
+  padding-block-end: 0;
+}
+
+.zone {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+/* ---- The top line: ‹ Back, the title, Add account at the end (05 §4.4 wireframes) ---- */
+.top {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-block-end: var(--space-3);
+}
+
+.backSlot {
+  flex: none;
+  margin-inline-end: var(--space-3);
+}
+
+/* One line: a long translation ends in … rather than running under Add account. */
+.title {
+  overflow: hidden;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  margin-block-start: 0;
+  margin-block-end: 0;
+  font-size: var(--type-title-1-size);
+  font-weight: var(--type-title-1-weight);
+  line-height: var(--type-title-1-line);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.addSlot {
+  flex: none;
+  margin-inline-start: var(--space-4);
+}
+
+/* The phone: ‹ Back and Add account share the first line, the title has the next one to itself,
+   so neither the words nor a French title are cut (the focus order stays Back, Add account). */
+.touch .top {
+  flex-wrap: wrap;
+}
+
+.touch .title {
+  flex: 1 0 100%;
+  order: 1;
+  margin-block-start: var(--space-3);
+}
+
+.touch .backSlot {
+  margin-inline-end: 0;
+}
+
+.touch .addSlot {
+  margin-inline-start: auto;
+}
+
+.intro {
+  flex: none;
+  max-inline-size: var(--measure-plot);
+  margin-block-start: 0;
+  margin-block-end: var(--space-5);
+  color: var(--color-text-secondary);
+}
+
+.touch .intro {
+  margin-block-end: var(--space-4);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+.notice {
+  flex: none;
+  margin-block-end: var(--space-4);
+}
+
+/* ---- The rows: UI-04's list in a box that fills the rest of the page ---- */
+.listBox {
+  position: relative;
+  flex: 1 1 auto;
+  min-block-size: 0;
+  margin-inline-start: calc(-1 * var(--ring-room));
+  margin-inline-end: calc(-1 * var(--ring-room));
+}
+
+.fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
+  right: 0;
+}
+
+/* Remove all accounts (US-10): the foot, under the list's box; full width on the phone, as its
+   other actions (05 §4.2 phone wireframes). */
+.foot {
+  flex: none;
+  margin-block-start: var(--space-3);
+}
+
+.touch .foot {
+  padding-block-end: var(--space-3);
+}
+
+.touch .removeAll {
+  inline-size: 100%;
+}
+
+/* No account (05 §4.15.2): why, and what to do; Add account is the line's action above. */
+.empty {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---- The dialogs (05 §4.16): their words, Details, and Rename's field ---- */
+.dialogText {
+  margin-block-start: 0;
+  margin-block-end: 0;
+}
+
+.dialogText + .dialogText {
+  margin-block-start: var(--space-3);
+}
+
+/* Details: the code, the operation (05 §4.14.1), for the owner. */
+.details {
+  margin-block-start: var(--space-3);
+  margin-block-end: 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+/* The field keeps its label at the start, under the dialog's centred title. On a phone the dialog
+   is narrower than 26rem: the field takes what is left of the screen once the dialog's margins,
+   padding and edges are counted (a percentage would follow the field itself). */
+.field {
+  inline-size: 26rem;
+  max-inline-size: calc(100vw - 2 * var(--space-4) - 2 * var(--space-6) - 2 * var(--edge-width));
+  text-align: start;
+}
+
+:root[data-ui='tv'] .field {
+  inline-size: 40rem;
+}
+
+/* ---- The account switcher (S06; US-07; 05 §4.4): a popover under the header's account chip on TV
+   and desktop (a panel in the middle from a screen's Switch account), the kit's Sheet on the phone.
+   Its rows are the manager's phone rows in UI-04's list, as tall as its rows up to half the screen
+   (the view sets the box's height), the ring's room on both sides so they line up with the title;
+   then a line, Add account and Manage accounts…. ---- */
+.popover {
+  --ring-room: 0.5rem;
+
+  display: flex;
+  flex-direction: column;
+  inline-size: 26rem;
+  max-inline-size: calc(100vw - 2 * var(--page-margin-inline));
+  padding-block-start: var(--space-5);
+  padding-block-end: var(--space-5);
+  padding-inline-start: var(--space-5);
+  padding-inline-end: var(--space-5);
+  border: var(--edge-width) solid var(--color-line-subtle);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-bg-surface-2);
+  box-shadow: var(--shadow-raised);
+}
+
+:root[data-ui='tv'] .popover {
+  --ring-room: 1rem;
+
+  inline-size: 38rem;
+}
+
+.popoverTitle {
+  margin-block-start: 0;
+  margin-block-end: var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--type-label-size);
+  font-weight: var(--type-label-weight);
+  line-height: var(--type-label-line);
+}
+
+.switcherList {
+  position: relative;
+  flex: none;
+  margin-inline-start: calc(-1 * var(--ring-room, 0rem));
+  margin-inline-end: calc(-1 * var(--ring-room, 0rem));
+}
+
+.switcherActions {
+  margin-block-start: var(--space-3);
+  padding-block-start: var(--space-3);
+  border-block-start: var(--edge-width) solid var(--color-line-subtle);
+}
+
+.switcherActions > * + * {
+  margin-block-start: var(--space-2);
+}

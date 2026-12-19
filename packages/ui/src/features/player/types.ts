@@ -1,0 +1,61 @@
+// What the player feature takes and gives (US-42). In their own file so the feature's entry
+// (index.ts, in the first download) and its lazy screen share them without an import cycle.
+import type { BusyRefusal } from '@salon/core/app';
+import type { PlayContext, ReadableStore, UiMode } from '@salon/core/ports';
+import type { Navigation } from '../../shell/types.ts';
+import type { LinkWarning } from '../stream-link/link-warning.ts';
+import type { SettingsStore } from './hint-count.ts';
+
+/** What `playerFeature` takes from the composition root. */
+export interface PlayerDeps {
+  /** The prompt after a muted start names the device's gesture; the touch layout (05 §4.11.4). */
+  readonly uiMode: UiMode;
+  /**
+   * salon-library, where the live banner's key hint counts this device's zaps (US-23a; 03 §5.2
+   * `Setting`). Absent when the library didn't open: the count lives for the page.
+   */
+  readonly settings?: SettingsStore;
+  /**
+   * The device has a file picker (PLY-07a; capability data, `subtitleFilesFor`, never the UI
+   * mode): a film's or an episode's Subtitles menu offers "Load a subtitle file…". Absent: no.
+   */
+  readonly subtitleFiles?: boolean;
+  /**
+   * The first-use link warning before Copy stream link (US-45a; SEC-04), shared with the film page
+   * so "Don't show this again" holds for both. Absent: the feature's own, for the page.
+   */
+  readonly links?: LinkWarning;
+  /**
+   * The starts the failure classifier found refused (US-51b; `watchBusyRetry`, core/app/errors):
+   * while the controller waits its 3 s and tries once more, the player says so. Absent: "Starting…".
+   */
+  readonly busyRetry?: ReadableStore<BusyRefusal | null>;
+}
+
+/** What a list, a detail page or Home calls to play an item. */
+export interface PlayerLauncher {
+  /**
+   * Hands `ctx` to the player and opens it on top (`/play/:kind/:id`). The route holds IDs only
+   * (03 §3.6), so the item itself comes this way, in memory. False when the route didn't open.
+   */
+  play(navigation: Navigation, ctx: PlayContext): boolean;
+}
+
+/** What Live TV takes: the launcher, and where the player left a channel it zapped from (US-20). */
+export interface LiveLauncher extends PlayerLauncher {
+  /**
+   * The live channel the player was last on, a zap or the list over the video having moved it
+   * from the one handed over (US-20, US-21): Live TV lands on it, and on its category, after Back
+   * (05 §4.11.3). Read once; null when the last item wasn't live, or after it was read.
+   */
+  lastChannel(): PlayContext | null;
+}
+
+/**
+ * The launcher's hand-over: the last item asked for, read by the screen when it opens; and the
+ * live channel the screen was last on, which it writes as zaps move it.
+ */
+export interface Handoff {
+  ctx: PlayContext | null;
+  channel?: PlayContext | null;
+}

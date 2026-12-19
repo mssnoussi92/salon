@@ -1,0 +1,85 @@
+// The player's words in English (US-42; 05 §4.11, §7.3). A failure's words are the app's error
+// table's (US-51a, ../errors).
+import { isolate } from '../../i18n/bidi.ts';
+
+export const playerEn = {
+  /** The state chip (05 §4.11.6, §8.2 StatusChip). */
+  'player.starting': 'Starting…',
+  'player.reconnecting': (attempt: string, of: string) => `Reconnecting… (${attempt} of ${of})`,
+  /**
+   * A refused start waits 3 s and tries once more (US-51b; 03 §6.1 ACCOUNT_BUSY). OD-10: the
+   * provider refused another screen; another device is the likely reason, never a certainty.
+   */
+  'player.busy.retry': 'This account may be in use on another device. Trying again…',
+  /** A muted start (US-20b): the browser refuses sound until a gesture; each device names its own. */
+  'player.sound.tv': 'Press OK for sound',
+  'player.sound.desktop': 'Press Enter or click for sound',
+  'player.sound.touch': 'Tap for sound',
+  'player.live': 'Live',
+
+  /** Icon-only buttons carry their names (05 §2.10, §7.3). */
+  'player.close': 'Close player',
+  'player.play': 'Play',
+  'player.pause': 'Pause',
+  'player.back10': 'Back 10 seconds',
+  'player.forward10': 'Forward 10 seconds',
+  'player.fullscreen': 'Full screen',
+  'player.fullscreen.exit': 'Exit full screen',
+  /** ▲ ▼ on a live channel (US-20; 05 §4.11.4). */
+  'player.channel.up': 'Channel up',
+  'player.channel.down': 'Channel down',
+  /**
+   * The channel watched before this one (US-22; 05 §4.11.3 "Previous channel", §4.11.4 "◄ Previous"):
+   * named apart from ▼, the previous channel in the list. Its accessible name names the channel.
+   */
+  'player.channel.last': 'Last channel',
+  'player.channel.last.to': (name: string) => `Last channel: ${isolate(name)}`,
+  /** The channel list over the video (US-21; 05 §4.11.3, §4.11.4): the List button, ✕, a tap beside it. */
+  'player.guide.open': 'Channel list',
+  'player.guide.close': 'Close the channel list',
+  /** The list's title when it names no category. */
+  'player.guide.channels': 'Channels',
+  /** What the title does, for screen readers: "Sports · 124 channels, show the categories". */
+  'player.guide.categories.show': 'Show the categories',
+  'player.guide.categories': 'Categories',
+  /** A channel opened without a list: the categories first, the channel panel empty beside them. */
+  'player.guide.choose': 'Choose a category to see its channels.',
+  /** The keys on TV (05 §4.11.3): "▲ ▼ browse · OK switch · ◄ categories · ► favourite · Back close". */
+  'player.guide.key.ok': 'OK',
+  'player.guide.key.back': 'Back',
+  'player.guide.hint.browse': 'browse',
+  'player.guide.hint.switch': 'switch',
+  'player.guide.hint.categories': 'categories',
+  'player.guide.hint.favourite': 'favourite',
+  'player.guide.hint.close': 'close',
+  'player.guide.hint.open': 'open',
+  'player.guide.hint.channels': 'channels',
+  /** The live banner's key hint on a device's first 10 zaps (TV, 05 §4.11.3): "▲ ▼ change channel · OK channel list". */
+  'player.banner.hint.zap': 'change channel',
+  'player.banner.hint.list': 'channel list',
+  /** "◄ last channel" (US-22), when there is one to go back to. */
+  'player.banner.hint.last': 'last channel',
+  /** The picture's name: what a tap or OK on it does now. */
+  'player.picture.show': 'Show the controls',
+  'player.picture.hide': 'Hide the controls',
+  'player.picture.sound': 'Turn the sound on',
+
+  /** The seek bar (05 §7.3): its name, and "42 min of 1 h 52 min" read as its value. */
+  'player.seek': 'Position',
+  'player.seek.value': (position: string, duration: string) => `${position} of ${duration}`,
+
+  'player.stopped': 'Playback stopped',
+  'player.stopped.sentence': 'Nothing is playing now. The stream was let go for other devices.',
+  'player.again': 'Play again',
+  /** Next episode (US-36; 05 §4.11.1, §4.11.4): the button, and the panel's action. */
+  'player.next': 'Next episode',
+  /** The panel once an episode ended, naming the next one as 05 §4.11.2's card does. */
+  'player.next.title': (code: string, title: string) =>
+    title === '' ? `Next: ${code}` : `Next: ${code} · ${isolate(title)}`,
+  'player.ended.sentence': 'This episode has ended. The stream was let go for other devices.',
+  /** A film, or the last episode, played to its end (CHORE-UI-9): its own words, not "stopped". */
+  'player.ended.film': 'This film has ended',
+  'player.ended.episode': 'This episode has ended',
+  'player.ended.released': 'The stream was let go for other devices.',
+  'player.back': 'Back',
+};

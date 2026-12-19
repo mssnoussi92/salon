@@ -1,0 +1,3 @@
+# /etc/sudoers.d/salon-deploy (0440, checked with visudo -c). v0.2 ONLY (runbook E2).
+# In Step A and v0.1 the deploy user has no sudo rights at all.
+deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart salon-companion@prod.service, /usr/bin/systemctl restart salon-companion@staging.service

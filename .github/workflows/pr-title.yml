@@ -1,0 +1,37 @@
+# G18: the PR title is Conventional Commits with Salon's types and scopes (FND-09; docs/04 §7.4).
+# PRs are squash-merged, so the title becomes the commit message on main and git-cliff reads it.
+# Kept apart from ci.yml: an `edited` event (a renamed PR) re-runs only this cheap check and
+# never shows the gates as skipped.
+name: PR title
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-title-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  title:
+    name: Conventional Commits title
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the workspace
+        uses: ./.github/actions/setup
+
+      - name: tools/check-pr-title
+        env:
+          # Through the environment, never interpolated into the script.
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: pnpm check-pr-title

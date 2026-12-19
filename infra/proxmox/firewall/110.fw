@@ -1,0 +1,21 @@
+# /etc/pve/firewall/110.fw: CT 110 "salon" (docs/06-infrastructure.md §4.8)
+# Rendered by infra/render.sh. First match wins; replies to allowed traffic always pass.
+[OPTIONS]
+enable: 1
+policy_in: DROP
+policy_out: ACCEPT
+macfilter: 1
+ndp: 1
+log_level_in: nolog
+
+[RULES]
+IN ACCEPT -source @@LAN_CIDR@@ -p tcp -dport 80 -log nolog # Salon production site (LAN)
+IN ACCEPT -source @@LAN_CIDR@@ -p tcp -dport 8080 -log nolog # Salon staging site (LAN)
+IN REJECT -source @@LAN_CIDR@@ -p tcp -dport 443 -log nolog # instant failure for any HTTPS-first attempt
+IN ACCEPT -source @@LAN_CIDR@@ -p tcp -dport 22 -log nolog # deploy over SSH (LAN)
+IN ACCEPT -source @@LAN_CIDR@@ -p icmp -log nolog # ping from the LAN
+IN ACCEPT -p udp -dport 41641 -log nolog # Tailscale WireGuard, direct connections
+OUT ACCEPT -dest @@GW@@ -p udp -dport 53 -log nolog # DNS via the FRITZ!Box
+OUT ACCEPT -dest @@GW@@ -p tcp -dport 53 -log nolog # DNS via the FRITZ!Box (TCP)
+OUT DROP -dest @@GW@@ -log nolog # router admin, TR-064, etc.
+OUT DROP -dest @@PVE_HOST@@ -log nolog # the hypervisor: never reachable from the app CT

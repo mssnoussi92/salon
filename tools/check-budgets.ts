@@ -1,0 +1,151 @@
+// tools/check-budgets: the size budgets of PRD §5.1, measured as the browser downloads them: the
+// .gz sibling when there is one, the file otherwise (docs/04 §1.5 B6, §7.6 G9; PRD US-57 AC2,
+// PERF-12; FND-08). It reads the Vite manifest of dist/web:
+//   - first download: the entry chunks, their static imports and the data worker     ≤ 150 KB
+//   - each lazy chunk (a dynamic import) with the static imports it adds               ≤ 60 KB
+//   - CSS, all files                                                                   ≤ 30 KB
+//   - the app's own images, all files                                                  ≤ 50 KB
+//   - first load: index.html, the first-download JS, the entry CSS and the images      ≤ 400 KB
+// KB = 1,000 bytes, the stricter reading. Playback engines (hls.js) are only kept out of the first
+// download (PRD §5.1, US-43 AC2); their lazy chunks have no size limit.
+//
+//   node tools/check-budgets.ts [dir]      dir defaults to dist/web
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DEFAULT_DIR, transferSize } from './precompress.ts';
+
+const KB = 1000;
+export const BUDGETS = {
+  firstDownloadJs: 150 * KB,
+  lazyChunk: 60 * KB,
+  css: 30 * KB,
+  images: 50 * KB,
+  firstLoad: 400 * KB,
+} as const;
+
+/** Playback engine sources: never in the first download, no limit when lazy. */
+const ENGINE_SOURCES: readonly RegExp[] = [/(^|\/)hls\.js\//];
+const IMAGE = /\.(png|jpe?g|gif|webp|avif|bmp|ico|svg)$/i;
+
+export interface ManifestChunk {
+  readonly file: string;
+  readonly src?: string;
+  readonly name?: string;
+  readonly isEntry?: boolean;
+  readonly isDynamicEntry?: boolean;
+  readonly imports?: readonly string[];
+  readonly css?: readonly string[];
+  readonly assets?: readonly string[];
+}
+export type Manifest = Readonly<Record<string, ManifestChunk>>;
+
+export interface Measure {
+  readonly label: string;
+  readonly bytes: number;
+  /** Undefined: reported, not limited. */
+  readonly budget: number | undefined;
+}
+
+export interface BudgetReport {
+  readonly measures: readonly Measure[];
+  readonly problems: readonly string[];
+}
+
+/** The chunk keys reachable from `start` through static imports. */
+function staticClosure(manifest: Manifest, start: readonly string[]): Set<string> {
+  const seen = new Set<string>();
+  const queue = [...start];
+  for (let key = queue.pop(); key !== undefined; key = queue.pop()) {
+    if (seen.has(key)) continue;
+    seen.add(key);
+    queue.push(...(manifest[key]?.imports ?? []));
+  }
+  return seen;
+}
+
+const isEngine = (chunk: ManifestChunk | undefined) =>
+  ENGINE_SOURCES.some((pattern) => pattern.test(chunk?.src ?? ''));
+
+export function measureBudgets(dir: string, manifest: Manifest): BudgetReport {
+  const size = (file: string) => transferSize(file, readFileSync(join(dir, file)));
+  const sum = (files: Iterable<string>) => [...new Set(files)].reduce((n, f) => n + size(f), 0);
+  const problems: string[] = [];
+
+  const keys = Object.keys(manifest);
+  const first = staticClosure(
+    manifest,
+    keys.filter((key) => manifest[key]?.isEntry === true),
+  );
+  const firstChunks = [...first].map((key) => manifest[key]);
+  // The data worker is emitted as an asset of the chunk that starts it (04 §1.5 B3).
+  const firstJs = firstChunks.flatMap((chunk) => [
+    ...(chunk === undefined ? [] : [chunk.file]),
+    ...(chunk?.assets ?? []).filter((file) => /\.m?js$/.test(file)),
+  ]);
+  const firstCss = firstChunks.flatMap((chunk) => chunk?.css ?? []);
+  for (const key of first) {
+    if (isEngine(manifest[key])) {
+      problems.push(`${key}: a playback engine is in the first download (PRD §5.1, US-43 AC2)`);
+    }
+  }
+
+  const all = readdirSync(dir, { recursive: true, encoding: 'utf8' });
+  const css = all.filter((file) => file.endsWith('.css'));
+  const images = all.filter((file) => IMAGE.test(file));
+  const indexHtml = existsSync(join(dir, 'index.html')) ? ['index.html'] : [];
+
+  const measures: Measure[] = [
+    { label: 'first-download JS', bytes: sum(firstJs), budget: BUDGETS.firstDownloadJs },
+    { label: 'CSS', bytes: sum(css), budget: BUDGETS.css },
+    { label: 'images', bytes: sum(images), budget: BUDGETS.images },
+    {
+      label: 'first load',
+      bytes: sum([...indexHtml, ...firstJs, ...firstCss, ...images]),
+      budget: BUDGETS.firstLoad,
+    },
+  ];
+  for (const key of keys.filter((k) => manifest[k]?.isDynamicEntry === true).sort()) {
+    const added = [...staticClosure(manifest, [key])].filter((k) => !first.has(k));
+    const engine = added.some((k) => isEngine(manifest[k]));
+    measures.push({
+      label: `lazy ${manifest[key]?.name ?? key}${engine ? ' (playback engine)' : ''}`,
+      bytes: sum(added.map((k) => manifest[k]?.file ?? k)),
+      budget: engine ? undefined : BUDGETS.lazyChunk,
+    });
+  }
+  for (const m of measures) {
+    if (m.budget !== undefined && m.bytes > m.budget) {
+      problems.push(`${m.label}: ${kb(m.bytes)} is over the ${kb(m.budget)} budget (PRD §5.1)`);
+    }
+  }
+  return { measures, problems };
+}
+
+const kb = (bytes: number) => `${(bytes / KB).toFixed(1)} KB`;
+
+export function main(args: readonly string[]): number {
+  if (args.length > 1) {
+    process.stderr.write('usage: node tools/check-budgets.ts [dir]\n');
+    return 2;
+  }
+  const dir = args[0] ?? DEFAULT_DIR;
+  const manifestPath = join(dir, '.vite', 'manifest.json');
+  if (!existsSync(manifestPath)) {
+    process.stderr.write(`check-budgets: ${manifestPath} is missing; run \`pnpm build\` first\n`);
+    return 2;
+  }
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as Manifest;
+  const { measures, problems } = measureBudgets(dir, manifest);
+  const rows = measures.map(
+    (m) =>
+      `  ${m.label.padEnd(36)} ${kb(m.bytes).padStart(9)}${m.budget === undefined ? '' : ` / ${kb(m.budget)}`}`,
+  );
+  process.stdout.write(`Size budgets (as downloaded; KB = 1,000 B):\n${rows.join('\n')}\n`);
+  if (problems.length === 0) return 0;
+  process.stderr.write(
+    `check-budgets: ${problems.length} problem(s)\n  ${problems.join('\n  ')}\n`,
+  );
+  return 1;
+}
+
+if (import.meta.main) process.exitCode = main(process.argv.slice(2));

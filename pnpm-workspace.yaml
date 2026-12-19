@@ -1,0 +1,64 @@
+# Salon workspace (docs/04-tech-stack.md §1.2, §1.4, §7.1; ADR-0002, ADR-0015).
+# tools/gate0-probe/ is hand-written, has no package.json and is in no package glob of its own.
+packages:
+  - packages/*
+  - apps/*
+  - server/*
+  - e2e
+  - tools
+
+# One version per dependency for the whole repo. Values: docs/toolchain-lock.md, nothing else.
+# Packages depend on them with "catalog:". Change a version only in the monthly upgrade PR
+# (04 §7.5) or as a reviewed security fix, and update toolchain-lock.md in the same PR.
+catalog:
+  # Language and build
+  typescript: 6.0.3
+  vite: 8.3.8
+  '@preact/preset-vite': 2.10.6
+  '@babel/core': 7.29.13
+  rolldown: 1.3.3
+  browserslist: 4.29.6
+  es-check: 9.9.0
+  # Lint and format
+  eslint: 10.15.0
+  typescript-eslint: 8.74.0
+  # typed rule helpers for tools/eslint-rules (FND-05); same release as typescript-eslint
+  '@typescript-eslint/utils': 8.74.0
+  eslint-plugin-compat: 7.0.2
+  eslint-plugin-no-unsanitized: 4.1.5
+  '@vitest/eslint-plugin': 1.6.28
+  eslint-config-prettier: 10.1.8
+  prettier: 3.10.1
+  stylelint: 18.1.0
+  stylelint-config-standard: 41.1.0
+  stylelint-plugin-logical-css: 2.1.1
+  stylelint-no-unsupported-browser-features: 8.1.2
+  dependency-cruiser: 18.9.0
+  knip: 6.48.0
+  git-cliff: 2.14.2
+  # Shipped in the web build
+  preact: 10.29.8
+  idb: 8.0.4
+  valibot: 1.5.0
+  hls.js: 1.7.4
+  lean-qr: 2.7.4
+  # Companion server (v0.2)
+  fastify: 5.12.8
+  '@fastify/rate-limit': 11.3.0
+  '@types/node': 26.6.6
+  # Testing
+  vitest: 5.1.1
+  '@vitest/coverage-v8': 5.1.1
+  '@vitest/browser-playwright': 5.1.1
+  happy-dom: 21.0.4
+  '@testing-library/preact': 3.2.6
+  '@playwright/test': 1.65.1
+  playwright: 1.65.1
+  '@axe-core/playwright': 4.14.0
+
+# Supply-chain policy (ADR-0015 §1, toolchain-lock.md "Policy")
+savePrefix: '' # exact versions only (PRD S8)
+engineStrict: true # a Node outside engines.node fails the install
+minimumReleaseAge: 20160 # minutes = 14 days; name and unit checked in pnpm 12.23.0 (FND-02)
+trustPolicy: no-downgrade # fail if a package's provenance gets weaker than an earlier release's
+allowBuilds: {} # dependency install scripts: denied unless an entry is reviewed in a PR

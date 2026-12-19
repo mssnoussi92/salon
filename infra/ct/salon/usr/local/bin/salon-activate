@@ -1,0 +1,251 @@
+#!/usr/bin/env bash
+# /usr/local/bin/salon-activate: point a channel of Salon at a release.
+# docs/06-infrastructure.md §5.2 (deploy, promote, roll back) and §3.9 (channels).
+# Installed root:root 0755 by runbook step 8, rendered with the LAN address by infra/render.sh.
+# Runs as the unprivileged user `deploy` (standing approval for app deploys, OD-02 D-16).
+#
+# Usage:
+#   salon-activate --channel staging <buildId>   put an upload (.incoming/<buildId>/) or an
+#                                                existing release live on staging
+#   salon-activate --channel prod <buildId>      promote: production takes a buildId that has
+#                                                been live on staging. Never an upload, never
+#                                                a test-mode build, nothing rebuilt.
+#   salon-activate --channel prod --rollback     production back to its previous buildId
+#   salon-activate --channel staging --rollback  the same for staging
+#   salon-activate --list                        releases and what each channel serves
+#
+# An upload is .incoming/<buildId>/web/ (index.html, version.json, assets) and, from v0.2,
+# .incoming/<buildId>/companion/ (server.mjs and its node_modules).
+# buildId = YYYYMMDD-HHMM-<git short sha>, build time in UTC (CTO C-5, ADR-0009 §4).
+# Order: companion first, then web (expand, then contract). Each switch is one atomic rename
+# followed by a check; a failed check puts the channel back and exits 1.
+set -euo pipefail
+umask 022
+
+# SALON_ROOT is for the INF-2 tests against a local tree only; it also skips the user check.
+ROOT=${SALON_ROOT:-/srv/salon}
+LAN_IP="@@CT_IP@@"
+ID_RE='^[0-9]{8}-[0-9]{4}-[0-9a-f]{7,12}$'
+KEEP=5      # newest releases kept per tree, plus anything a channel or a .previous points at
+API_WAIT=20 # seconds for a restarted companion to report the new buildId
+WEB_WAIT=5  # seconds for a channel to serve the new version.json
+
+die() {
+	printf 'salon-activate: %s\n' "$*" >&2
+	exit 1
+}
+say() { printf 'salon-activate: %s\n' "$*"; }
+usage() {
+	sed -n '6,16p' "$0" | sed 's/^# \{0,1\}//'
+	exit 2
+}
+
+link_of() { if [ "$1" = prod ]; then echo current; else echo staging; fi; }
+web_port() { if [ "$1" = prod ]; then echo 80; else echo 8080; fi; }
+host_of() { if [ "$1" = prod ]; then echo "$LAN_IP"; else echo "$LAN_IP:8080"; fi; }
+unit_of() { echo "salon-companion@$1.service"; }
+
+target_of() { # <tree> <link>: the buildId a link points at, or nothing
+	local t
+	t=$(readlink "$ROOT/$1/$2" 2>/dev/null) || return 0
+	printf '%s\n' "${t#releases/}"
+}
+
+switch() { # <tree> <link> <buildId or empty>: one atomic rename; empty removes the link
+	local dir=$ROOT/$1
+	if [ -z "$3" ]; then
+		rm -f "$dir/$2"
+		return 0
+	fi
+	ln -sfn "releases/$3" "$dir/.$2.new"
+	mv -Tf "$dir/.$2.new" "$dir/$2"
+}
+
+json_field() { jq -r --arg f "$2" '.[$f] // empty' "$1" 2>/dev/null || true; }
+
+served_build() { # <channel> <path>: the buildId the channel answers at path, through Caddy
+	curl -fsS -m 2 -H "Host: $(host_of "$1")" "http://127.0.0.1:$(web_port "$1")$2" 2>/dev/null |
+		jq -r '.buildId // empty' 2>/dev/null || true
+}
+
+wait_build() { # <channel> <path> <buildId> <seconds>
+	local i
+	for ((i = 0; i < $4; i++)); do
+		[ "$(served_build "$1" "$2")" = "$3" ] && return 0
+		sleep 1
+	done
+	return 1
+}
+
+restart_companion() { sudo -n /usr/bin/systemctl restart "$(unit_of "$1")"; }
+
+previous_of() { cat "$ROOT/.channels/$1.previous" 2>/dev/null || true; }
+
+list() {
+	local d id tags
+	printf '%-26s %s\n' BUILD SERVED
+	for d in "$ROOT"/web/releases/*/; do
+		[ -d "$d" ] || continue
+		id=$(basename "$d")
+		tags=""
+		[ "$(target_of web current)" = "$id" ] && tags+=" prod"
+		[ "$(target_of web staging)" = "$id" ] && tags+=" staging"
+		[ "$(previous_of prod)" = "$id" ] && tags+=" prod-previous"
+		[ "$(previous_of staging)" = "$id" ] && tags+=" staging-previous"
+		grep -qxF "$id" "$ROOT/.channels/staging.history" 2>/dev/null && tags+=" [proven on staging]"
+		[ -d "$ROOT/companion/releases/$id" ] && tags+=" [+companion]"
+		[ "$(json_field "$d/version.json" mode)" = test ] && tags+=" [test build]"
+		printf '%-26s%s\n' "$id" "$tags"
+	done
+}
+
+ingest() { # <buildId>: move an upload into the release trees (staging only)
+	local id=$1 in=$ROOT/.incoming/$1
+	if [ ! -f "$in/web/index.html" ] || [ ! -f "$in/web/version.json" ]; then
+		die "upload incomplete: .incoming/$id/web/ needs index.html and version.json"
+	fi
+	[ "$(json_field "$in/web/version.json" buildId)" = "$id" ] || die "version.json in the upload doesn't say buildId $id"
+	[ ! -e "$ROOT/web/releases/$id" ] || die "release $id already exists; a buildId is never reused"
+	if [ -d "$in/companion" ]; then
+		[ -f "$in/companion/server.mjs" ] || die "the upload has companion/ but no companion/server.mjs"
+		[ ! -e "$ROOT/companion/releases/$id" ] || die "companion release $id already exists"
+	fi
+	mv -T "$in/web" "$ROOT/web/releases/$id"
+	if [ -d "$in/companion" ]; then mv -T "$in/companion" "$ROOT/companion/releases/$id"; fi
+	rmdir "$in" 2>/dev/null || say "note: leftover files in .incoming/$id were ignored"
+	say "release $id taken from .incoming/"
+}
+
+prune() {
+	local keep tree id n
+	keep=" $(target_of web current) $(target_of web staging) $(target_of companion current) $(target_of companion staging) $(previous_of prod) $(previous_of staging) "
+	for tree in web companion; do
+		n=0
+		while IFS= read -r id; do
+			n=$((n + 1))
+			[ "$n" -le "$KEEP" ] && continue
+			case $keep in *" $id "*) continue ;; esac
+			rm -rf -- "${ROOT:?}/$tree/releases/$id"
+			say "pruned $tree/releases/$id"
+		done < <(find "$ROOT/$tree/releases" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | grep -E "$ID_RE" | sort -r)
+	done
+}
+
+activate() { # <channel> <buildId> <deploy|promote|rollback>
+	local ch=$1 id=$2 why=$3 link prev_web prev_comp has_comp=0
+	link=$(link_of "$ch")
+	prev_web=$(target_of web "$link")
+	prev_comp=$(target_of companion "$link")
+	[ -d "$ROOT/companion/releases/$id" ] && has_comp=1
+	if [ "$prev_web" = "$id" ] && { [ "$has_comp" = 0 ] || [ "$prev_comp" = "$id" ]; }; then
+		say "$ch already serves $id"
+		return 0
+	fi
+
+	# 1. companion first. A web-only release keeps the channel's current companion,
+	#    which must serve older web releases correctly (/api/v1 is versioned, docs/06 §5.2).
+	if [ "$has_comp" = 1 ] && [ "$prev_comp" != "$id" ]; then
+		systemctl cat "$(unit_of "$ch")" >/dev/null 2>&1 ||
+			die "$id has a companion part but $(unit_of "$ch") isn't installed (v0.2 extension E2)"
+		switch companion "$link" "$id"
+		if ! restart_companion "$ch" || ! wait_build "$ch" /api/v1/health "$id" "$API_WAIT"; then
+			switch companion "$link" "$prev_comp"
+			restart_companion "$ch" || true
+			die "companion $id isn't healthy on $ch after ${API_WAIT}s: companion put back to ${prev_comp:-none}, web untouched"
+		fi
+		say "companion on $ch -> $id"
+	fi
+
+	# 2. then the web app.
+	switch web "$link" "$id"
+	if ! wait_build "$ch" /version.json "$id" "$WEB_WAIT"; then
+		switch web "$link" "$prev_web"
+		if [ "$has_comp" = 1 ] && [ "$prev_comp" != "$id" ]; then
+			switch companion "$link" "$prev_comp"
+			restart_companion "$ch" || true
+		fi
+		die "$ch doesn't serve $id: channel put back to ${prev_web:-none}"
+	fi
+	say "web on $ch -> $id"
+
+	# 3. record, then prune.
+	if [ -n "$prev_web" ] && [ "$prev_web" != "$id" ]; then
+		printf '%s\n' "$prev_web" >"$ROOT/.channels/$ch.previous"
+	fi
+	printf '%s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$why" "$id" >>"$ROOT/.channels/$ch.log"
+	if [ "$ch" = staging ] && ! grep -qxF "$id" "$ROOT/.channels/staging.history" 2>/dev/null; then
+		printf '%s\n' "$id" >>"$ROOT/.channels/staging.history"
+	fi
+	prune
+	say "done: $ch serves $id (previous: ${prev_web:-none})"
+}
+
+# ---- main ----
+channel=""
+rollback=0
+id=""
+while [ $# -gt 0 ]; do
+	case $1 in
+	--channel)
+		[ $# -ge 2 ] || usage
+		channel=$2
+		shift 2
+		;;
+	--rollback)
+		rollback=1
+		shift
+		;;
+	--list)
+		channel=list
+		shift
+		;;
+	-h | --help) usage ;;
+	-*) die "unknown option $1" ;;
+	*)
+		[ -z "$id" ] || die "one buildId at a time"
+		id=$1
+		shift
+		;;
+	esac
+done
+case $channel in
+prod | staging | list) ;;
+*) usage ;;
+esac
+if [ -z "${SALON_ROOT:-}" ] && [ "$(id -un)" != deploy ]; then
+	die "run as the deploy user (from pve1: pct exec 110 -- runuser -u deploy -- salon-activate …)"
+fi
+[ -d "$ROOT/.channels" ] || die "$ROOT/.channels is missing (runbook step 5)"
+if [ "$channel" = list ]; then
+	list
+	exit 0
+fi
+
+exec 9>"$ROOT/.channels/activate.lock"
+flock -n 9 || die "another salon-activate is running"
+
+if [ "$rollback" = 1 ]; then
+	[ -z "$id" ] || die "--rollback takes no buildId"
+	id=$(previous_of "$channel")
+	[ -n "$id" ] || die "$channel has no previous release"
+	[ -d "$ROOT/web/releases/$id" ] || die "the previous release $id is no longer on disk"
+	activate "$channel" "$id" rollback
+	exit 0
+fi
+
+[[ $id =~ $ID_RE ]] || die "a buildId looks like YYYYMMDD-HHMM-<sha> (got '$id')"
+if [ -d "$ROOT/.incoming/$id" ]; then
+	[ "$channel" = staging ] || die "uploads go to staging first; promote to prod after testing"
+	ingest "$id"
+fi
+[ -d "$ROOT/web/releases/$id" ] || die "no release $id (upload it to .incoming/$id/ first)"
+
+if [ "$channel" = prod ]; then
+	grep -qxF "$id" "$ROOT/.channels/staging.history" 2>/dev/null ||
+		die "$id has never been live on staging; production only takes what staging has shown"
+	[ "$(json_field "$ROOT/web/releases/$id/version.json" mode)" = production ] ||
+		die "$id is not a production-mode build (version.json mode); it may run on staging only (ADR-0009 §4)"
+	activate prod "$id" promote
+else
+	activate staging "$id" deploy
+fi

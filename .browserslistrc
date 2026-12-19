@@ -1,0 +1,10 @@
+# Salon build and lint targets: the single source of truth (docs/04-tech-stack.md §1.5 B1, ADR-0013).
+# Read by eslint-plugin-compat, stylelint-no-unsupported-browser-features and, from FND-07,
+# tools/targets.ts (Vite's build.target). When the G0a probe reports the real LG engine, only
+# this file changes (ADR-0013 §4).
+chrome >= 79
+ios_saf >= 16
+safari >= 16
+last 2 firefox versions
+last 2 chrome versions
+last 2 edge versions

@@ -1,0 +1,482 @@
+// Test support for the player's tests (US-42): the real shell, focus engine and player screen
+// over a Home to come back to, a stand-in PlaybackController whose state and position each test
+// writes, and a manual Clock (04 §6.2: tests never sleep). The stand-in zaps as the controller does
+// (US-20; DESIGN.md §8): the banner within the press, the last press tuned 400 ms later; and goes
+// back to the previous channel as it does (US-22; DESIGN.md §8.3), from the live channels that
+// reached `starting`. Placeholders only: the server is provider.example, the items have made-up
+// IDs and names. Imported by tests only. It takes subtitles from outside the stream as the controller does (PLY-07a): listed last,
+// on as the user's pick, the offset in the `outsideText` store.
+import {
+  bannerOf,
+  DEFAULT_SETTLE_MS,
+  OUTSIDE_TEXT_ID,
+  zapTarget,
+  type BusyRefusal,
+  type OutsideSubtitlesControl,
+  type OutsideTextState,
+} from '@salon/core/app';
+import {
+  accountIdFromBytes,
+  itemKeyOf,
+  libraryKeyOf,
+  sourceKeyOf,
+  type ItemSummary,
+} from '@salon/core/domain';
+import {
+  writable,
+  type ChannelBanner,
+  type Clock,
+  type InputAction,
+  type InputEvent,
+  type PlaybackController,
+  type PlaybackRoute,
+  type PlaybackState,
+  type PlaybackTracks,
+  type PlayContext,
+  type ReadableStore,
+  type UiMode,
+  type WritableStore,
+} from '@salon/core/ports';
+import { createFocusEngine, type FocusEngine } from '@salon/focus';
+import { act } from 'preact/test-utils';
+import { vi, type Mock } from 'vitest';
+import { createI18n } from '../../i18n/create-i18n.ts';
+import { createShell, type Shell } from '../../shell/create-shell.ts';
+import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
+import { createUiMode } from '../../shell/ui-mode.ts';
+import { defineScreen } from '../../shell/screen.ts';
+import type { AppServices, FeatureModule } from '../../shell/types.ts';
+import { playerFeature, type PlayerFeature } from './index.ts';
+import styles from './player.module.css';
+
+/** Runs `fn` and flushes Preact's renders and effects. */
+const sync = (fn: () => void): void => void act(fn);
+
+const tick = (): Promise<void> => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+
+/** Lets promises settle and Preact render, and waits for a lazy screen still loading. */
+export async function settle(): Promise<void> {
+  await tick();
+  await vi.waitFor(() => {
+    if (document.querySelector('main[aria-busy="true"]') !== null) throw new Error('loading');
+  });
+  await tick();
+}
+
+/** A Clock whose timers run only when the test moves it on, in time order. */
+export interface ManualClock extends Clock {
+  /** Moves the time on by `ms`, running each timer due on the way at its own time. */
+  advance(ms: number): void;
+  /** Timers set and not yet run or cancelled. */
+  pending(): number;
+}
+
+export function manualClock(): ManualClock {
+  let now = 0;
+  let seq = 0;
+  let timers: { readonly at: number; readonly seq: number; readonly fn: () => void }[] = [];
+  const next = (until: number) =>
+    timers.filter((timer) => timer.at <= until).sort((a, b) => a.at - b.at || a.seq - b.seq)[0];
+  return {
+    now: () => now,
+    monotonic: () => now,
+    after(ms, fn) {
+      seq += 1;
+      const timer = { at: now + Math.max(0, ms), seq, fn };
+      timers.push(timer);
+      return () => {
+        timers = timers.filter((t) => t !== timer);
+      };
+    },
+    advance(ms) {
+      const until = now + ms;
+      sync(() => {
+        for (let timer = next(until); timer !== undefined; timer = next(until)) {
+          const due = timer;
+          timers = timers.filter((t) => t !== due);
+          now = due.at;
+          due.fn();
+        }
+        now = until;
+      });
+    },
+    pending: () => timers.length,
+  };
+}
+
+export const ROUTE: PlaybackRoute = { via: 'direct', engine: 'html5', confidence: 'expected' };
+
+const LIBRARY = libraryKeyOf(
+  sourceKeyOf('xtream', { scheme: 'http', host: 'provider.example', port: 8080 }),
+);
+const ACCOUNT_ID = accountIdFromBytes(new Array<number>(16).fill(3));
+
+export const FILM: ItemSummary = {
+  kind: 'movie',
+  id: '92002',
+  name: 'Film 92002',
+  title: 'Film 92002',
+  categoryIds: ['100'],
+  container: 'mp4',
+};
+
+export const CHANNEL: ItemSummary = {
+  kind: 'live',
+  id: '501',
+  name: 'Channel 501',
+  title: 'Channel 501',
+  categoryIds: ['200'],
+  num: 7,
+};
+
+/** What a list hands the player for `item`. */
+export const contextOf = (item: ItemSummary): PlayContext => ({
+  accountId: ACCOUNT_ID,
+  item,
+  itemKey: itemKeyOf(LIBRARY, item.kind, item.id),
+});
+
+/** `count` channels numbered 11 and on, as a category lists them. */
+export function liveChannels(count: number): ItemSummary[] {
+  return Array.from({ length: count }, (_, i) => ({
+    kind: 'live',
+    id: String(601 + i),
+    name: `Channel ${String(11 + i)}`,
+    title: `Channel ${String(11 + i)}`,
+    categoryIds: ['200'],
+    num: 11 + i,
+    image: `http://provider.example:8080/logos/${String(601 + i)}.png`,
+  }));
+}
+
+/** What Live TV hands the player for entry `index` of `channels` (US-20: its zap list). */
+export function zapContextOf(channels: readonly ItemSummary[], index: number): PlayContext {
+  const entries = channels.map((item) => ({ item, itemKey: contextOf(item).itemKey }));
+  const entry = entries[index];
+  if (entry === undefined) throw new Error(`no channel ${String(index)}`);
+  return {
+    accountId: ACCOUNT_ID,
+    item: entry.item,
+    itemKey: entry.itemKey,
+    zapList: { listId: 'category:200', entries, index },
+  };
+}
+
+export interface FakePlayback extends PlaybackController, OutsideSubtitlesControl {
+  readonly state: WritableStore<PlaybackState>;
+  readonly position: WritableStore<{ readonly current: number; readonly duration?: number }>;
+  /** The engine's tracks as the controller reports them (US-44a): each test writes its own. */
+  readonly tracks: WritableStore<PlaybackTracks>;
+  readonly selectAudio: Mock<PlaybackController['selectAudio']>;
+  readonly selectText: Mock<PlaybackController['selectText']>;
+  readonly play: Mock<PlaybackController['play']>;
+  readonly stop: Mock<PlaybackController['stop']>;
+  readonly unmute: Mock<PlaybackController['unmute']>;
+  readonly togglePause: Mock<PlaybackController['togglePause']>;
+  readonly seekTo: Mock<PlaybackController['seekTo']>;
+  readonly seekBy: Mock<PlaybackController['seekBy']>;
+  readonly banner: WritableStore<ChannelBanner | null>;
+  readonly zap: Mock<PlaybackController['zap']>;
+  readonly previousChannel: Mock<PlaybackController['previousChannel']>;
+  /** The external kinds offered (US-45): none unless the test gives some. */
+  readonly externalOptions: Mock<PlaybackController['externalOptions']>;
+  /**
+   * PLY-13 as the controller does it: `stop('external')` first, then `failed` unless the test
+   * answers (Copy stream link's `show-link`, US-45a).
+   */
+  readonly openExternally: Mock<PlaybackController['openExternally']>;
+  /** Subtitles from outside the stream (PLY-07a): a film's or an episode's, as the controller. */
+  readonly outsideText: WritableStore<OutsideTextState | null>;
+  readonly addSubtitles: Mock<OutsideSubtitlesControl['addSubtitles']>;
+  readonly shiftSubtitles: Mock<OutsideSubtitlesControl['shiftSubtitles']>;
+  /** The channels a settled zap started (US-20 AC3: one per burst). */
+  readonly tuned: PlayContext[];
+  /** The context of the last `play`. */
+  last(): PlayContext;
+  /** The attempt under way plays now (a zap's, else the last `play`'s): paused or muted as given. */
+  playing(flags?: { readonly paused?: boolean; readonly muted?: boolean }): void;
+}
+
+const ignore = (): void => undefined;
+
+/** Nothing plays: no track (US-44 AC3: the menus hide). */
+export const NO_TRACKS: PlaybackTracks = {
+  audio: [],
+  text: [],
+  audioId: null,
+  textId: null,
+  audioBy: 'engine',
+  textBy: 'engine',
+};
+
+/** The context the controller is on: its attempt's, whatever its state (DESIGN.md §8.1). */
+const attemptOf = (state: PlaybackState): PlayContext | null =>
+  state.s === 'idle' || state.s === 'releasing' ? null : state.ctx;
+
+/**
+ * A controller whose state the test writes: `play` goes to `starting`, `stop` to `idle`. With a
+ * clock, `zap` and `previousChannel` work as the controller's (DESIGN.md §8.1, §8.3): the banner at
+ * once, the last target started `DEFAULT_SETTLE_MS` after the last press, nothing when the burst
+ * came back; the previous channel is the live one that reached `starting` before the one now.
+ */
+export function fakePlayback(clock?: Clock): FakePlayback {
+  const state = writable<PlaybackState>({ s: 'idle' });
+  const banner = writable<ChannelBanner | null>(null);
+  const tracks = writable(NO_TRACKS);
+  const outsideText = writable<OutsideTextState | null>(null);
+  const tuned: PlayContext[] = [];
+  let pending: PlayContext | null = null;
+  let settle: (() => void) | null = null;
+  // DESIGN.md §8.3: live contexts that reached `starting`, the one before and the one now.
+  let previousCtx: PlayContext | null = null;
+  let currentCtx: PlayContext | null = null;
+  state.subscribe((st) => {
+    if (st.s !== 'starting' || st.ctx.item.kind !== 'live') return;
+    if (currentCtx === null || currentCtx.itemKey !== st.ctx.itemKey) previousCtx = currentCtx;
+    currentCtx = st.ctx;
+  });
+  /** The banner at once; `target` started after the settle delay, unless it is the attempt's. */
+  const aim = (target: PlayContext, settleClock: Clock): void => {
+    pending = target;
+    banner.set(bannerOf(target));
+    settle?.();
+    settle = settleClock.after(DEFAULT_SETTLE_MS, () => {
+      settle = null;
+      pending = null;
+      if (attemptOf(state.get())?.itemKey === target.itemKey) return;
+      tuned.push(target);
+      state.set({ s: 'starting', ctx: target, route: ROUTE, since: 0 });
+    });
+  };
+  const last = (): PlayContext => {
+    const now = state.get();
+    const ctx = playback.play.mock.lastCall?.[0];
+    if (ctx === undefined) throw new Error(`play was not called (${now.s})`);
+    return ctx;
+  };
+  const playback: FakePlayback = {
+    state,
+    position: writable<{ readonly current: number; readonly duration?: number }>({ current: 0 }),
+    banner,
+    tuned,
+    tracks,
+    stillWatching: writable(null),
+    outsideText,
+    addSubtitles: vi.fn<OutsideSubtitlesControl['addSubtitles']>((subtitles) => {
+      const kind = playback.play.mock.lastCall?.[0].item.kind;
+      if (kind !== 'movie' && kind !== 'episode') return false;
+      const track = { id: OUTSIDE_TEXT_ID, kind: 'text' as const, label: subtitles.label };
+      outsideText.set({ track, source: subtitles.source, offsetSec: 0 });
+      const now = tracks.get();
+      const text = [...now.text.filter((t) => t.id !== OUTSIDE_TEXT_ID), track];
+      tracks.set({ ...now, text, textId: OUTSIDE_TEXT_ID, textBy: 'user' });
+      return true;
+    }),
+    shiftSubtitles: vi.fn<OutsideSubtitlesControl['shiftSubtitles']>((deltaSec) => {
+      const now = outsideText.get();
+      if (now !== null) outsideText.set({ ...now, offsetSec: now.offsetSec + deltaSec });
+    }),
+    play: vi.fn<PlaybackController['play']>((ctx) => {
+      settle?.();
+      pending = null;
+      banner.set(ctx.item.kind === 'live' ? bannerOf(ctx) : null);
+      state.set({ s: 'starting', ctx, route: ROUTE, since: 0 });
+      return Promise.resolve();
+    }),
+    zap: vi.fn<PlaybackController['zap']>((step) => {
+      const base = pending ?? attemptOf(state.get());
+      const target = base === null ? null : zapTarget(base, step);
+      if (target === null || clock === undefined) return;
+      aim(target, clock);
+    }),
+    previousChannel: vi.fn<PlaybackController['previousChannel']>(() => {
+      const base = pending ?? attemptOf(state.get());
+      if (base === null || base.item.kind !== 'live' || clock === undefined) return;
+      const target =
+        currentCtx !== null && currentCtx.itemKey === base.itemKey ? previousCtx : currentCtx;
+      if (target !== null) aim(target, clock);
+    }),
+    togglePause: vi.fn<PlaybackController['togglePause']>(),
+    unmute: vi.fn<PlaybackController['unmute']>(),
+    seekBy: vi.fn<PlaybackController['seekBy']>(),
+    seekTo: vi.fn<PlaybackController['seekTo']>(),
+    selectAudio: vi.fn<PlaybackController['selectAudio']>(),
+    selectText: vi.fn<PlaybackController['selectText']>(),
+    confirmStillWatching: ignore,
+    externalOptions: vi.fn<PlaybackController['externalOptions']>(() => []),
+    openExternally: vi.fn<PlaybackController['openExternally']>(() =>
+      playback.stop('external').then(() => ({ result: 'failed' as const })),
+    ),
+    stop: vi.fn<PlaybackController['stop']>(() => {
+      settle?.();
+      settle = null;
+      pending = null;
+      banner.set(null);
+      state.set({ s: 'idle' });
+      return Promise.resolve();
+    }),
+    last,
+    playing({ paused = false, muted = false } = {}) {
+      // The attempt under way (a zap's), else the last `play`'s.
+      const ctx = attemptOf(state.get()) ?? last();
+      state.set({ s: 'playing', ctx, route: ROUTE, paused, muted });
+    },
+  };
+  return playback;
+}
+
+/** The text Home shows, to know the player has gone. */
+export const HOME_TITLE = 'Home';
+
+const homeScreen = defineScreen({
+  createModel: () => ({ dispose: ignore }),
+  View: () => <h1>{HOME_TITLE}</h1>,
+});
+
+const home: FeatureModule = {
+  id: 'home',
+  routes: [{ pattern: '/home', topLevel: true, load: () => Promise.resolve(homeScreen) }],
+};
+
+export interface Player {
+  readonly shell: Shell;
+  readonly engine: FocusEngine;
+  readonly host: HTMLElement;
+  readonly playback: FakePlayback;
+  readonly clock: ManualClock;
+  readonly video: HTMLVideoElement;
+  readonly feature: PlayerFeature;
+  /** What the address bar was given, in order. */
+  readonly writes: string[];
+  /** Plays `item` from Home, as a list does, and waits for the player screen. */
+  open(item: ItemSummary): Promise<PlayContext>;
+  /** Plays a context as Live TV hands it over (US-20: with its zap list). */
+  openContext(ctx: PlayContext): Promise<PlayContext>;
+  /** The passive banner's words, or null when it doesn't show. */
+  banner(): string | null;
+  /** Runs `fn` (a store write, a click) and flushes the renders. */
+  act(fn: () => void): void;
+  /** One input event through the shell's pipeline (the engine, then Back), as the root wires it. */
+  press(action: InputAction, phase?: InputEvent['phase'], heldMs?: number): boolean;
+  /** The button with this text or accessible name. */
+  button(name: string): HTMLButtonElement;
+  /** The picture: the focus target under the controls. */
+  picture(): HTMLButtonElement;
+  /** The film's seek bar, if it is in the page. */
+  slider(): HTMLElement | null;
+  /** The controls are shown. */
+  shown(): boolean;
+  /** The focused element's local focus ID (without the screen's scope). */
+  focused(): string | undefined;
+  text(): string;
+  stop(): void;
+}
+
+const running: Player[] = [];
+
+/** Unmounts every player the test started: `afterEach(stopPlayers)`. */
+export function stopPlayers(): void {
+  for (const player of running.splice(0)) player.stop();
+  document.body.replaceChildren();
+}
+
+export interface PlayerOptions {
+  readonly uiMode?: UiMode;
+  readonly locale?: 'en-GB' | 'fr-FR';
+  /** More services beside the stand-in controller: a catalogue, a library (US-36). */
+  readonly services?: Omit<AppServices, 'playback'>;
+  /** The device has a file picker (PLY-07a: `PlayerDeps.subtitleFiles`). Default: no. */
+  readonly subtitleFiles?: boolean;
+  /** The starts the classifier found refused (US-51b: `PlayerDeps.busyRetry`). Default: none. */
+  readonly busyRetry?: ReadableStore<BusyRefusal | null>;
+}
+
+/** The shell at `/home` with the player feature, the composition root's way. */
+export async function startPlayer(options: PlayerOptions = {}): Promise<Player> {
+  const i18n = await createI18n({ deviceLanguage: options.locale ?? 'en-GB' });
+  const engine = createFocusEngine({ dir: writable('ltr'), defer: (fn) => fn() });
+  const clock = manualClock();
+  const playback = fakePlayback(clock);
+  const video = document.createElement('video');
+  const writes: string[] = [];
+  const host = document.createElement('div');
+  document.body.append(host);
+  const feature = playerFeature({
+    uiMode: options.uiMode ?? 'desktop',
+    ...(options.subtitleFiles === undefined ? {} : { subtitleFiles: options.subtitleFiles }),
+    ...(options.busyRetry === undefined ? {} : { busyRetry: options.busyRetry }),
+  });
+  const shell = createShell({
+    env: { staging: false },
+    clock,
+    i18n,
+    features: [home, feature],
+    root: '/home',
+    address: { read: () => '', write: (hash) => writes.push(hash) },
+    engine,
+    focus: engineFocusKeeper(engine, document),
+    services: { ...options.services, playback },
+    video: { element: video },
+    // The shell's mode is the player's, as the root makes them: the kit and the panel read it.
+    ui: createUiMode({ detected: options.uiMode ?? 'desktop' }),
+  });
+  sync(() => shell.mount(host));
+  await settle();
+  const buttons = (): HTMLButtonElement[] => [...host.querySelectorAll('button')];
+  const player: Player = {
+    shell,
+    engine,
+    host,
+    playback,
+    clock,
+    video,
+    feature,
+    writes,
+    async open(item) {
+      return player.openContext(contextOf(item));
+    },
+    async openContext(ctx) {
+      sync(() => void feature.play(shell.context.navigation, ctx));
+      await settle();
+      return ctx;
+    },
+    banner() {
+      const found = host.querySelector(`.${styles.banner ?? 'none'}`);
+      return found === null ? null : (found.textContent ?? '');
+    },
+    act: sync,
+    press(action, phase = 'down', heldMs = 0) {
+      let consumed = false;
+      sync(() => {
+        const event: InputEvent = { action, phase, heldMs, at: clock.monotonic(), source: 'keys' };
+        consumed = shell.handle(event);
+      });
+      return consumed;
+    },
+    button(name) {
+      const found = buttons().find(
+        (button) => button.textContent === name || button.getAttribute('aria-label') === name,
+      );
+      if (found === undefined) throw new Error(`no "${name}" button`);
+      return found;
+    },
+    picture() {
+      const found = host.querySelector<HTMLButtonElement>(`.${styles.picture ?? 'none'}`);
+      if (found === null) throw new Error('no picture');
+      return found;
+    },
+    slider: () => host.querySelector<HTMLElement>('[role="slider"]'),
+    shown: () => host.querySelector('[data-shown]') !== null,
+    focused() {
+      const id = engine.focused.get()?.id;
+      return id?.slice(id.indexOf('/') + 1);
+    },
+    text: () => host.textContent ?? '',
+    stop() {
+      sync(() => shell.unmount());
+      host.remove();
+    },
+  };
+  running.push(player);
+  return player;
+}

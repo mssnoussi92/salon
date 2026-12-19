@@ -1,0 +1,12 @@
+# /etc/systemd/system/salon-healthcheck.service (docs/06 §6.3)
+# Checks only; never restarts anything. Failures are logged with the tag salon-health and the
+# unit is marked failed, so they show in `systemctl --failed`.
+[Unit]
+Description=Salon health check
+After=caddy.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/salon-healthcheck
+NoNewPrivileges=yes
+PrivateTmp=yes

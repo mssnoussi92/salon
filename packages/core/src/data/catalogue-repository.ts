@@ -1,0 +1,810 @@
+// The CatalogueRepository (CORE-07b; ADR-0007 §3, §4; ADR-0004 §5, §7; 03 §3.4.3, §4.3, §6.5):
+// one per open account session, in the data runtime. It reads through the session's
+// SourceProvider, whose transport is the runtime's RequestScheduler (CORE-06), and keeps what it
+// read in `salon-cache` (catalogue-cache.ts).
+//
+// - Stale-while-revalidate: a cached entry is returned at once, marked stale past its TTL
+//   (categories 6 h, contents 12 h, details 24 h), and a stale one is fetched again behind, in the
+//   `background` lane, whatever the caller's signal does.
+// - Content hash: a network answer whose hash equals the stored one only moves `fetchedAt`; one that
+//   differs replaces the entry and emits `{ ref, changed: true }`. Nothing is emitted otherwise.
+// - In-flight deduplication: one request per entry at a time, shared by every caller
+//   (shared-flights.ts), aborted only when all of them left.
+// - One category at a time (US-55 AC1, ADR-0004 §5): `items` reads one category, never
+//   `listAllItems`, and refuses an empty ID.
+// - CATEGORY_TOO_LARGE leaves an oversize marker for 6 h: the next visit rejects at once. A
+//   download of that category that succeeds (a forced refresh) removes it, stored or not.
+// - 50 MB per sourceKey: each write walks that source's entries least recently used first and
+//   evicts until the total fits (US-55 AC5). STORAGE_FULL: 25 % of the whole cache is evicted, least
+//   recently used first, and the write retried once; then the entry stays in memory for the session
+//   and the failure is logged (03 §6.5).
+// - Content languages (ADR-0019 §1): categories are stored with `classifyCategory`'s tags and the
+//   rules' `dataVersion`; a list tagged with other rules is tagged again when it is read.
+// The cache is best effort: a failed read is a miss, a failed write keeps the data in memory, and
+// only the provider's failures reach the caller. Nothing stored holds a credential: the provider
+// hands over domain objects only (03 §3.4.2), and nothing here adds a URL. Logs carry codes, ops,
+// kinds, store names, provider IDs and counts.
+import {
+  AppFailure,
+  classifyCategory,
+  CONTENT_LANGUAGE_RULES,
+  fail,
+  toAppError,
+  type AccountId,
+  type CatalogueKind,
+  type Category,
+  type ContentLanguageRules,
+  type ItemSummary,
+  type MovieDetail,
+  type OperationId,
+  type SeriesDetail,
+} from '../domain/index.ts';
+import {
+  MB,
+  type Clock,
+  type Db,
+  type DbTx,
+  type Logger,
+  type RequestPriority,
+  type SourceCallOpts,
+  type SourceProvider,
+} from '../ports/index.ts';
+import type { CacheRef, Cached, CatalogueRepository, LoadOpts, Revalidated } from './api.ts';
+import {
+  CACHE_INDEXES,
+  CACHE_STORES,
+  type OversizeRecord,
+  type PayloadRecord,
+  type PayloadStore,
+  type UsageRecord,
+} from './catalogue-cache.ts';
+import { contentHash } from './content-hash.ts';
+import { createNowNextLoader } from './now-next.ts';
+import { SharedFlights, type Flight } from './shared-flights.ts';
+
+const HOUR = 3_600_000;
+
+/** ADR-0007 §3. The oversize marker lasts as long as a category list (03 §5.3). */
+export const CATALOGUE_TTL_MS = {
+  categories: 6 * HOUR,
+  items: 12 * HOUR,
+  details: 24 * HOUR,
+  oversize: 6 * HOUR,
+} as const;
+
+/** US-55 AC5: per sourceKey, when the profile sets no `limits.cacheBudgetBytes`. */
+export const DEFAULT_CACHE_BUDGET_BYTES = 50 * MB;
+/** ADR-0007 §4: the share of the cache evicted after STORAGE_FULL, before the one retry. */
+export const QUOTA_EVICTION_SHARE = 0.25;
+/** A read moves `lastUsedAt` at most once a minute: the LRU order needs no finer grain. */
+const TOUCH_INTERVAL_MS = 60_000;
+/** What stays in memory when storage refuses a write (ADR-0007 §4); the oldest goes first. */
+const MEMORY_FALLBACK_BYTES = 8 * MB;
+
+/** The provider members the repository reads; CORE-04b's provider has the first three. */
+export type CatalogueSource = Pick<
+  SourceProvider,
+  'sourceKey' | 'listCategories' | 'listItems' | 'getMovieDetail' | 'getSeriesDetail' | 'getNowNext'
+>;
+
+export interface CatalogueRepositoryDeps {
+  readonly accountId: AccountId;
+  /** The session's provider; its transport is the data runtime's RequestScheduler. */
+  readonly source: CatalogueSource;
+  /** `salon-cache`, from `openCatalogueCache`. Shared by every session of the data runtime. */
+  readonly db: Db;
+  readonly clock: Clock;
+  readonly log: Logger;
+  /** The profile's `limits.cacheBudgetBytes`; default {@link DEFAULT_CACHE_BUDGET_BYTES}. */
+  readonly budgetBytes?: number;
+  /** Default `CONTENT_LANGUAGE_RULES`. */
+  readonly languageRules?: ContentLanguageRules;
+}
+
+/** The repository plus what closing the session needs. */
+export interface SessionCatalogue extends CatalogueRepository {
+  /** Aborts every request (revalidations too) and drops the listeners; later calls reject UNKNOWN. */
+  dispose(): void;
+}
+
+/** A network answer, measured. */
+interface Fetched<T> {
+  readonly data: T;
+  readonly fetchedAt: number;
+  readonly hash: string;
+  readonly bytes: number;
+  readonly rulesVersion?: number;
+}
+
+/** A cached entry as read back. */
+interface Stored<T> extends Fetched<T> {
+  readonly lastUsedAt: number;
+}
+
+interface Lookup<T> {
+  readonly entry?: Stored<T>;
+  readonly oversize?: { readonly approxBytes?: number };
+}
+
+/** Which entry: its data's store and its key. */
+interface EntryAddress {
+  readonly store: PayloadStore;
+  readonly kind: CatalogueKind;
+  /** `''` for a kind's category list. */
+  readonly id: string;
+  readonly op: OperationId;
+}
+
+interface EntrySpec<T> extends EntryAddress {
+  readonly ttlMs: number;
+  readonly ref: CacheRef;
+  readonly flights: SharedFlights<Fetched<T>>;
+  /** A shallow check of what storage handed back. */
+  readonly isData: (value: unknown) => value is T;
+  readonly fetch: (o: SourceCallOpts) => Promise<T>;
+  /** Categories: the rules' version, and how to tag a list again. */
+  readonly rules?: { readonly version: number; readonly apply: (data: T) => T };
+}
+
+interface SaveOpts {
+  /** The hash of what a caller was served, when the network call revalidates it. */
+  readonly previousHash?: string;
+  /** Write only if the stored hash is still this one (a re-tag must not undo a newer write). */
+  readonly expect?: string;
+  readonly notify: boolean;
+  /** `clear()` bumps the generation: work started before it stores nothing. */
+  readonly generation: number;
+}
+
+const { usage: USAGE, oversize: OVERSIZE } = CACHE_STORES;
+const PAYLOAD_STORES: readonly PayloadStore[] = ['categories', 'items', 'details'];
+const ENTRY_STORES = [...PAYLOAD_STORES, USAGE, OVERSIZE];
+
+const noop = (): void => undefined;
+const isObject = (value: unknown): value is object => typeof value === 'object' && value !== null;
+const isList = <T>(value: unknown): value is T[] => Array.isArray(value);
+const isDetail = <T>(value: unknown): value is T => isObject(value) && !Array.isArray(value);
+const isTime = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value);
+const field = (value: object, name: string): unknown => Reflect.get(value, name);
+
+function isUsage(value: unknown): value is UsageRecord {
+  if (!isObject(value)) return false;
+  const text = (name: string): boolean => typeof field(value, name) === 'string';
+  return (
+    PAYLOAD_STORES.includes(field(value, 'store') as PayloadStore) &&
+    text('accountId') &&
+    text('kind') &&
+    text('id') &&
+    text('sourceKey') &&
+    text('hash') &&
+    isTime(field(value, 'fetchedAt')) &&
+    isTime(field(value, 'bytes')) &&
+    isTime(field(value, 'lastUsedAt'))
+  );
+}
+
+function isOversize(value: unknown): value is OversizeRecord {
+  return isObject(value) && isTime(field(value, 'seenAt'));
+}
+
+/** Older than `ms`, or from the future (the clock went back): either way, not to be trusted. */
+const isOlder = (at: number, now: number, ms: number): boolean => now < at || now - at > ms;
+
+function measure(data: unknown): { readonly hash: string; readonly bytes: number } {
+  const json = JSON.stringify(data);
+  return { hash: contentHash(json), bytes: json.length };
+}
+
+function asFailure(caught: unknown, op: OperationId): AppFailure {
+  return caught instanceof AppFailure ? caught : new AppFailure(toAppError(caught, op));
+}
+
+function throwIfAborted(signal: AbortSignal | undefined, op: OperationId): void {
+  if (signal?.aborted === true) throw fail('UNKNOWN', op);
+}
+
+const usageKeyOf = (r: Pick<UsageRecord, 'accountId' | 'store' | 'kind' | 'id'>): string[] => [
+  r.accountId,
+  r.store,
+  r.kind,
+  r.id,
+];
+
+/** Deletes an entry's data and its usage record. */
+async function removeEntry(t: DbTx, r: UsageRecord): Promise<void> {
+  await t.delete(r.store, [r.accountId, r.kind, r.id]);
+  await t.delete(USAGE, usageKeyOf(r));
+}
+
+export function createCatalogueRepository(deps: CatalogueRepositoryDeps): SessionCatalogue {
+  const { accountId, source, db, clock, log } = deps;
+  const budgetBytes = deps.budgetBytes ?? DEFAULT_CACHE_BUDGET_BYTES;
+  const rules = deps.languageRules ?? CONTENT_LANGUAGE_RULES;
+  const flights = {
+    categories: new SharedFlights<Fetched<Category[]>>(),
+    items: new SharedFlights<Fetched<ItemSummary[]>>(),
+    movie: new SharedFlights<Fetched<MovieDetail>>(),
+    series: new SharedFlights<Fetched<SeriesDetail>>(),
+  };
+  const nowNext = createNowNextLoader({ source, clock, log });
+  const listeners = new Set<{ readonly listener: (event: Revalidated) => void }>();
+  /** Entries storage refused, newest last. */
+  const memory = new Map<string, Stored<unknown>>();
+  let memoryBytes = 0;
+  /** Oversize markers seen in this session, so a marker that failed to store still counts. */
+  const markers = new Map<string, OversizeRecord>();
+  let generation = 0;
+  let disposed = false;
+
+  const entryKey = (spec: EntryAddress): string => `${spec.store}|${spec.kind}|${spec.id}`;
+  const payloadKey = (spec: EntryAddress): string[] => [accountId, spec.kind, spec.id];
+  const usageKey = (spec: EntryAddress): string[] =>
+    usageKeyOf({ accountId, store: spec.store, kind: spec.kind, id: spec.id });
+
+  function emit(ref: CacheRef): void {
+    const event: Revalidated = { ref, changed: true };
+    for (const subscription of [...listeners]) {
+      // Unsubscribed by an earlier listener of this same event: not called (ports/store.ts).
+      if (!listeners.has(subscription)) continue;
+      try {
+        subscription.listener(event);
+      } catch {
+        log.warn('a revalidation listener threw', { store: ref.store });
+      }
+    }
+  }
+
+  function remember<T>(spec: EntrySpec<T>, fetched: Fetched<T>): void {
+    forget(spec);
+    if (fetched.bytes > MEMORY_FALLBACK_BYTES) return;
+    memory.set(entryKey(spec), { ...fetched, lastUsedAt: clock.now() });
+    memoryBytes += fetched.bytes;
+    for (const [key, entry] of memory) {
+      if (memoryBytes <= MEMORY_FALLBACK_BYTES) break;
+      memory.delete(key);
+      memoryBytes -= entry.bytes;
+    }
+  }
+
+  function forget(spec: EntryAddress): void {
+    const key = entryKey(spec);
+    const entry = memory.get(key);
+    if (entry === undefined) return;
+    memory.delete(key);
+    memoryBytes -= entry.bytes;
+  }
+
+  function freshMarker(marker: OversizeRecord | undefined): OversizeRecord | undefined {
+    if (marker === undefined) return undefined;
+    return isOlder(marker.seenAt, clock.now(), CATALOGUE_TTL_MS.oversize) ? undefined : marker;
+  }
+
+  function storedOf<T>(
+    spec: EntrySpec<T>,
+    payload: unknown,
+    usage: unknown,
+  ): Stored<T> | undefined {
+    if (!isObject(payload) || !isUsage(usage)) return undefined;
+    const data = field(payload, 'data');
+    if (!spec.isData(data)) return undefined;
+    const rulesVersion = field(payload, 'rulesVersion');
+    const { fetchedAt, hash, bytes, lastUsedAt } = usage;
+    return {
+      data,
+      fetchedAt,
+      hash,
+      bytes,
+      lastUsedAt,
+      ...(typeof rulesVersion === 'number' ? { rulesVersion } : {}),
+    };
+  }
+
+  /** The cached entry and the oversize marker. A failed read is logged and counts as a miss. */
+  async function lookup<T>(spec: EntrySpec<T>): Promise<Lookup<T>> {
+    const remembered = memory.get(entryKey(spec));
+    let entry: Stored<T> | undefined =
+      remembered !== undefined && spec.isData(remembered.data)
+        ? { ...remembered, data: remembered.data }
+        : undefined;
+    let marker = markers.get(entryKey(spec));
+    const withMarker = spec.store === 'items';
+    if (entry === undefined || withMarker) {
+      const stores = withMarker ? [spec.store, USAGE, OVERSIZE] : [spec.store, USAGE];
+      try {
+        const read = await db.tx(stores, 'readonly', async (t) => ({
+          payload: entry === undefined ? await t.get<unknown>(spec.store, payloadKey(spec)) : null,
+          usage: entry === undefined ? await t.get<unknown>(USAGE, usageKey(spec)) : null,
+          marker: withMarker ? await t.get<unknown>(OVERSIZE, payloadKey(spec)) : null,
+        }));
+        entry = entry ?? storedOf(spec, read.payload, read.usage);
+        // This session's own marker first: it is the newest, and stays if its write failed.
+        if (marker === undefined && isOversize(read.marker)) marker = read.marker;
+      } catch (caught) {
+        log.warn('catalogue cache read failed', {
+          code: toAppError(caught, spec.op).code,
+          op: spec.op,
+          store: spec.store,
+        });
+      }
+    }
+    if (
+      entry !== undefined &&
+      spec.rules !== undefined &&
+      entry.rulesVersion !== spec.rules.version
+    ) {
+      entry = retag(spec, spec.rules, entry);
+    }
+    const fresh = freshMarker(marker);
+    if (fresh === undefined) return entry === undefined ? {} : { entry };
+    const oversize = fresh.approxBytes === undefined ? {} : { approxBytes: fresh.approxBytes };
+    return entry === undefined ? { oversize } : { entry, oversize };
+  }
+
+  /**
+   * Tags a list stored with other rules (03 §4.3) and stores it again, with its `fetchedAt`. Only a
+   * stored entry can be one: what memory keeps was tagged by this repository's own rules.
+   */
+  function retag<T>(
+    spec: EntrySpec<T>,
+    entryRules: NonNullable<EntrySpec<T>['rules']>,
+    entry: Stored<T>,
+  ): Stored<T> {
+    const data = entryRules.apply(entry.data);
+    const tagged: Stored<T> = {
+      ...entry,
+      ...measure(data),
+      data,
+      rulesVersion: entryRules.version,
+    };
+    void save(spec, tagged, { expect: entry.hash, notify: false, generation });
+    return tagged;
+  }
+
+  /** Moves `lastUsedAt`, at most once a minute per entry; a failure only costs LRU precision. */
+  function touch(spec: EntryAddress, entry: Stored<unknown>, now: number): void {
+    if (now >= entry.lastUsedAt && now - entry.lastUsedAt < TOUCH_INTERVAL_MS) return;
+    db.tx([USAGE], 'readwrite', async (t) => {
+      const found = await t.get<unknown>(USAGE, usageKey(spec));
+      if (isUsage(found)) await t.put<UsageRecord>(USAGE, { ...found, lastUsedAt: now });
+    }).then(noop, (caught: unknown) => {
+      log.debug('catalogue cache touch failed', {
+        code: toAppError(caught, spec.op).code,
+        op: spec.op,
+      });
+    });
+  }
+
+  /** US-55 AC5: evicts this source's least recently used entries until the total fits. */
+  async function enforceBudget(t: DbTx, kept: UsageRecord): Promise<void> {
+    const found = await t.query<unknown>(USAGE, {
+      index: CACHE_INDEXES.bySourceLastUsed,
+      range: {
+        lower: [kept.sourceKey, Number.NEGATIVE_INFINITY],
+        upper: [kept.sourceKey, Number.POSITIVE_INFINITY],
+      },
+    });
+    const records = found.filter(isUsage);
+    let total = records.reduce((sum, r) => sum + r.bytes, 0);
+    let evicted = 0;
+    for (const r of records) {
+      if (total <= budgetBytes) break;
+      if (
+        r.accountId === kept.accountId &&
+        r.store === kept.store &&
+        r.kind === kept.kind &&
+        r.id === kept.id
+      ) {
+        continue;
+      }
+      await removeEntry(t, r);
+      total -= r.bytes;
+      evicted += 1;
+    }
+    if (evicted > 0)
+      log.info('catalogue cache over budget', { evicted, totalBytes: total, budgetBytes });
+  }
+
+  /** ADR-0007 §4: evicts a share of the whole cache, least recently used first. */
+  function evictShare(share: number, op: OperationId): Promise<void> {
+    return db.tx(ENTRY_STORES, 'readwrite', async (t) => {
+      const records = (await t.query<unknown>(USAGE, { index: CACHE_INDEXES.byLastUsed })).filter(
+        isUsage,
+      );
+      const target = records.reduce((sum, r) => sum + r.bytes, 0) * share;
+      let freed = 0;
+      let evicted = 0;
+      for (const r of records) {
+        if (freed >= target) break;
+        await removeEntry(t, r);
+        freed += r.bytes;
+        evicted += 1;
+      }
+      log.info('storage full: catalogue cache evicted', {
+        code: 'STORAGE_FULL',
+        op,
+        evicted,
+        freedBytes: freed,
+      });
+    });
+  }
+
+  /**
+   * One write in one transaction. `written` is false when `o.expect` no longer holds; `oldHash` is
+   * the hash it replaced.
+   */
+  function writeOnce<T>(
+    spec: EntrySpec<T>,
+    fetched: Fetched<T>,
+    o: SaveOpts,
+  ): Promise<{ readonly written: boolean; readonly oldHash?: string }> {
+    return db.tx(ENTRY_STORES, 'readwrite', async (t) => {
+      const found = await t.get<unknown>(USAGE, usageKey(spec));
+      const old = isUsage(found) ? found : undefined;
+      const replaced = old === undefined ? {} : { oldHash: old.hash };
+      if (o.expect !== undefined && old?.hash !== o.expect) return { written: false, ...replaced };
+      const now = clock.now();
+      if (spec.store === 'items') await t.delete(OVERSIZE, payloadKey(spec));
+      const usage: UsageRecord = {
+        accountId,
+        store: spec.store,
+        kind: spec.kind,
+        id: spec.id,
+        sourceKey: source.sourceKey,
+        fetchedAt: fetched.fetchedAt,
+        hash: fetched.hash,
+        bytes: fetched.bytes,
+        lastUsedAt: now,
+      };
+      // 03 §4.3 "else same: touch fetchedAt". Only for a revalidation, which read the whole entry.
+      if (o.previousHash !== undefined && old?.hash === fetched.hash) {
+        await t.put<UsageRecord>(USAGE, usage);
+        return { written: true, ...replaced };
+      }
+      const payload: PayloadRecord<T> = {
+        accountId,
+        kind: spec.kind,
+        id: spec.id,
+        data: fetched.data,
+        ...(fetched.rulesVersion === undefined ? {} : { rulesVersion: fetched.rulesVersion }),
+      };
+      await t.put(spec.store, payload);
+      await t.put<UsageRecord>(USAGE, usage);
+      await enforceBudget(t, usage);
+      return { written: true, ...replaced };
+    });
+  }
+
+  /**
+   * Stores an answer: once, then after the quota eviction, then in memory. Never rejects. Emits
+   * when the answer differs from what the caller was served (a revalidation) or from what was
+   * stored (a forced refresh).
+   */
+  async function save<T>(spec: EntrySpec<T>, fetched: Fetched<T>, o: SaveOpts): Promise<void> {
+    if (o.generation !== generation) return;
+    let oldHash: string | undefined;
+    try {
+      let result;
+      try {
+        result = await writeOnce(spec, fetched, o);
+      } catch (caught) {
+        if (toAppError(caught, spec.op).code !== 'STORAGE_FULL') throw caught;
+        await evictShare(QUOTA_EVICTION_SHARE, spec.op);
+        result = await writeOnce(spec, fetched, o);
+      }
+      if (!result.written) return;
+      oldHash = result.oldHash;
+      forget(spec);
+    } catch (caught) {
+      // 03 §6.5: "then carry on with that data in memory only". Logged for Diagnostics.
+      remember(spec, fetched);
+      log.warn('catalogue cache write failed: kept in memory', {
+        code: toAppError(caught, spec.op).code,
+        op: spec.op,
+        store: spec.store,
+        kind: spec.kind,
+      });
+      // The failed write took its marker deletion with it; a lone delete frees space, so try it.
+      if (spec.store === 'items') await dropStoredMarker(spec);
+    }
+    const before = o.previousHash ?? oldHash;
+    const changed = before !== undefined && before !== fetched.hash;
+    if (changed && o.notify && o.generation === generation) emit(spec.ref);
+  }
+
+  async function markOversize(spec: EntryAddress, approxBytes: number | undefined): Promise<void> {
+    const marker: OversizeRecord = {
+      accountId,
+      kind: spec.kind,
+      id: spec.id,
+      seenAt: clock.now(),
+      ...(approxBytes === undefined ? {} : { approxBytes }),
+    };
+    markers.set(entryKey(spec), marker);
+    try {
+      await db.put<OversizeRecord>(OVERSIZE, marker);
+    } catch (caught) {
+      log.warn('oversize marker not stored', {
+        code: toAppError(caught, spec.op).code,
+        op: spec.op,
+      });
+    }
+  }
+
+  /** A category that downloaded but couldn't be stored: its stored marker must not outlive it. */
+  async function dropStoredMarker(spec: EntryAddress): Promise<void> {
+    try {
+      await db.delete(OVERSIZE, payloadKey(spec));
+    } catch (caught) {
+      log.debug('oversize marker not removed', {
+        code: toAppError(caught, spec.op).code,
+        op: spec.op,
+      });
+    }
+  }
+
+  async function fetchEntry<T>(spec: EntrySpec<T>, o: SourceCallOpts): Promise<Fetched<T>> {
+    let data: T;
+    try {
+      data = await spec.fetch(o);
+    } catch (caught) {
+      throw asFailure(caught, spec.op);
+    }
+    return {
+      ...measure(data),
+      data,
+      fetchedAt: clock.now(),
+      ...(spec.rules === undefined ? {} : { rulesVersion: spec.rules.version }),
+    };
+  }
+
+  function startFlight<T>(
+    spec: EntrySpec<T>,
+    signal: AbortSignal,
+    priority: RequestPriority | undefined,
+    previousHash: string | undefined,
+  ): Flight<Fetched<T>> {
+    const startedIn = generation;
+    const data = fetchEntry(spec, { signal, ...(priority === undefined ? {} : { priority }) });
+    const done = data.then(
+      (fetched) => {
+        // The category fits now. This session's marker goes at once, whatever the write does:
+        // `lookup` reads it first, so it would outlive the entry once that left storage.
+        markers.delete(entryKey(spec));
+        return save(spec, fetched, {
+          ...(previousHash === undefined ? {} : { previousHash }),
+          notify: true,
+          generation: startedIn,
+        });
+      },
+      async (caught: unknown) => {
+        const { code, approxBytes } = toAppError(caught, spec.op);
+        if (code !== 'CATEGORY_TOO_LARGE' || signal.aborted || startedIn !== generation) return;
+        await markOversize(spec, approxBytes);
+      },
+    );
+    return { data, done };
+  }
+
+  async function fromNetwork<T>(
+    spec: EntrySpec<T>,
+    o: LoadOpts,
+    previousHash: string | undefined,
+  ): Promise<Cached<T>> {
+    const caller = o.signal === undefined ? { op: spec.op } : { signal: o.signal, op: spec.op };
+    const fetched = await spec.flights.join(
+      entryKey(spec),
+      (signal) => startFlight(spec, signal, o.priority, previousHash),
+      caller,
+    );
+    return { data: fetched.data, fetchedAt: fetched.fetchedAt, stale: false, origin: 'network' };
+  }
+
+  /** Behind the caller, in the background lane; it finishes even if every screen leaves. */
+  function revalidate<T>(spec: EntrySpec<T>, previousHash: string): void {
+    const key = entryKey(spec);
+    if (spec.flights.pin(key)) return;
+    spec.flights
+      .join(key, (signal) => startFlight(spec, signal, 'background', previousHash), { op: spec.op })
+      .then(noop, (caught: unknown) => {
+        // 03 §4.3: the stale entry stays. The next stale read tries again.
+        if (disposed) return;
+        log.info('catalogue revalidation failed', {
+          code: toAppError(caught, spec.op).code,
+          op: spec.op,
+          store: spec.store,
+          kind: spec.kind,
+          id: spec.id,
+        });
+      });
+  }
+
+  async function load<T>(
+    spec: EntrySpec<T>,
+    o: LoadOpts & { readonly maxAgeMs?: number },
+  ): Promise<Cached<T>> {
+    if (disposed) throw fail('UNKNOWN', spec.op);
+    throwIfAborted(o.signal, spec.op);
+    if (o.forceRefresh !== true) {
+      const { entry, oversize } = await lookup(spec);
+      throwIfAborted(o.signal, spec.op);
+      if (entry !== undefined) {
+        const now = clock.now();
+        if (o.maxAgeMs !== undefined && isOlder(entry.fetchedAt, now, o.maxAgeMs)) {
+          return refreshFirst(spec, o, entry);
+        }
+        const stale = isOlder(entry.fetchedAt, now, spec.ttlMs);
+        if (stale && oversize === undefined) revalidate(spec, entry.hash);
+        touch(spec, entry, now);
+        return { data: entry.data, fetchedAt: entry.fetchedAt, stale, origin: 'cache' };
+      }
+      if (oversize !== undefined) throw fail('CATEGORY_TOO_LARGE', spec.op, oversize);
+    }
+    return fromNetwork(spec, o, undefined);
+  }
+
+  /** US-36 AC2: too old for the caller, so refreshed first; the saved copy if that fails. */
+  async function refreshFirst<T>(
+    spec: EntrySpec<T>,
+    o: LoadOpts,
+    entry: Stored<T>,
+  ): Promise<Cached<T>> {
+    try {
+      return await fromNetwork(spec, o, entry.hash);
+    } catch (caught) {
+      if (o.signal?.aborted === true || disposed) throw caught;
+      log.info('catalogue refresh failed: the saved copy is used', {
+        code: toAppError(caught, spec.op).code,
+        op: spec.op,
+        store: spec.store,
+        id: spec.id,
+      });
+      return { data: entry.data, fetchedAt: entry.fetchedAt, stale: true, origin: 'cache' };
+    }
+  }
+
+  /** IDs cross the worker boundary: an empty one would ask Xtream for a whole kind (ADR-0004 §5). */
+  function checkId(id: unknown, op: OperationId): void {
+    if (typeof id !== 'string' || id === '') throw fail('UNKNOWN', op, { details: 'invalid-id' });
+  }
+
+  const tag = (categories: readonly Category[]): Category[] =>
+    categories.map((category) => ({
+      ...category,
+      langTags: classifyCategory(category.name, category.kind, rules).tags,
+    }));
+
+  return {
+    categories(kind, o = {}) {
+      return load<Category[]>(
+        {
+          store: 'categories',
+          kind,
+          id: '',
+          op: 'load-categories',
+          ttlMs: CATALOGUE_TTL_MS.categories,
+          ref: { store: 'categories', kind },
+          flights: flights.categories,
+          isData: isList,
+          fetch: async (call) => tag(await source.listCategories(kind, call)),
+          rules: { version: rules.dataVersion, apply: tag },
+        },
+        o,
+      );
+    },
+
+    async items(kind, categoryId, o = {}) {
+      checkId(categoryId, 'load-category');
+      return load<ItemSummary[]>(
+        {
+          store: 'items',
+          kind,
+          id: categoryId,
+          op: 'load-category',
+          ttlMs: CATALOGUE_TTL_MS.items,
+          ref: { store: 'items', kind, categoryId },
+          flights: flights.items,
+          isData: isList,
+          async fetch(call) {
+            const items: ItemSummary[] = [];
+            for await (const page of source.listItems(kind, categoryId, call)) {
+              for (const item of page) items.push(item);
+            }
+            return items;
+          },
+        },
+        o,
+      );
+    },
+
+    async movieDetail(id, o = {}) {
+      checkId(id, 'load-detail');
+      return load<MovieDetail>(
+        {
+          store: 'details',
+          kind: 'movie',
+          id,
+          op: 'load-detail',
+          ttlMs: CATALOGUE_TTL_MS.details,
+          ref: { store: 'movie-detail', id },
+          flights: flights.movie,
+          isData: isDetail,
+          fetch: (call) =>
+            source.getMovieDetail?.(id, call) ??
+            Promise.reject(fail('UNKNOWN', 'load-detail', { details: 'not-supported' })),
+        },
+        o,
+      );
+    },
+
+    async seriesDetail(id, o = {}) {
+      checkId(id, 'load-detail');
+      return load<SeriesDetail>(
+        {
+          store: 'details',
+          kind: 'series',
+          id,
+          op: 'load-detail',
+          ttlMs: CATALOGUE_TTL_MS.details,
+          ref: { store: 'series-detail', id },
+          flights: flights.series,
+          isData: isDetail,
+          fetch: (call) =>
+            source.getSeriesDetail?.(id, call) ??
+            Promise.reject(fail('UNKNOWN', 'load-detail', { details: 'not-supported' })),
+        },
+        o,
+      );
+    },
+
+    nowNext(channels, o) {
+      if (disposed) return Promise.reject(fail('UNKNOWN', 'load-epg'));
+      return nowNext.load(channels, o?.signal);
+    },
+
+    onRevalidated(listener) {
+      if (disposed) return noop;
+      const subscription = { listener };
+      listeners.add(subscription);
+      return () => {
+        listeners.delete(subscription);
+      };
+    },
+
+    async clear(scope) {
+      if (disposed) throw fail('UNKNOWN', 'clear-cache');
+      generation += 1;
+      memory.clear();
+      memoryBytes = 0;
+      markers.clear();
+      nowNext.clear();
+      try {
+        await db.tx(ENTRY_STORES, 'readwrite', async (t) => {
+          if (scope === 'all') {
+            for (const store of ENTRY_STORES) await t.clear(store);
+            return;
+          }
+          const mine = { index: CACHE_INDEXES.byAccount, range: { only: accountId } };
+          for (const r of (await t.query<unknown>(USAGE, mine)).filter(isUsage)) {
+            await removeEntry(t, r);
+          }
+          for (const m of await t.query<OversizeRecord>(OVERSIZE, mine)) {
+            await t.delete(OVERSIZE, [m.accountId, m.kind, m.id]);
+          }
+        });
+      } catch (caught) {
+        throw new AppFailure({ ...toAppError(caught, 'clear-cache'), op: 'clear-cache' });
+      }
+    },
+
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      for (const shared of Object.values(flights)) shared.abortAll();
+      nowNext.dispose();
+      listeners.clear();
+      memory.clear();
+      memoryBytes = 0;
+    },
+  };
+}

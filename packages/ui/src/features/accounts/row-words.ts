@@ -1,0 +1,86 @@
+// What an account's row says (US-06 AC1; 05 §2.3, §4.4, §7.6): its status chip, its expiry and the
+// tertiary note. Pure: the countdown is CORE-11a's, already by the provider's clock (US-09 AC3) and
+// republished as minutes pass. The status chip and the countdown chip are the header's recipes
+// (UI-07's expiry.ts), so an account reads the same in the header and here; never colour alone.
+import type { StatusBadgeProps } from '../../components/badges.tsx';
+import type { Translator } from '../../i18n/types.ts';
+import { expiryChip, statusChip } from '../../shell/header/expiry.ts';
+import type { Working } from './accounts-model.ts';
+import type { ManagedAccount } from './types.ts';
+
+export interface RowWords {
+  readonly status: StatusBadgeProps;
+  /** Words, or within 7 days the countdown's chip; none when the expiry isn't known. */
+  readonly expiry: string | StatusBadgeProps | undefined;
+  /** "Switching…", "Deleting…", "Checking…" or "Couldn't check just now" (tertiary text). */
+  readonly note: string | undefined;
+}
+
+/**
+ * The status chip: the provider's answer (`✓ Active`, `(x) Expired`, Banned, Disabled, `? ‹its
+ * word›`), or `(x) Login refused` after a check it refused in this page (05 §4.14.2).
+ */
+function statusOf(account: ManagedAccount, t: Translator['t']): StatusBadgeProps {
+  if (account.checkError?.code === 'AUTH_REFUSED') {
+    return { kind: 'danger', icon: 'alert', text: t('accounts.status.refused') };
+  }
+  return statusChip(account.status, account.countdown, { t });
+}
+
+/**
+ * The expiry (05 §4.4): within 7 days the countdown's chip ("◷ 3 d 4 h", warning under 6 h, danger
+ * under 1 h); later the date ("Expires 8 Jan, 21:40"); past, the date after the Expired chip ("on
+ * 7 Dec, 09:12"); "No expiry"; nothing when the provider didn't say.
+ */
+function expiryOf(
+  account: ManagedAccount,
+  { t, format }: Pick<Translator, 't' | 'format'>,
+): string | StatusBadgeProps | undefined {
+  const { countdown, status } = account;
+  const at = status.expiresAt;
+  switch (countdown.band) {
+    case 'never':
+      return t('accounts.expiry.never');
+    case 'week':
+    case 'warning':
+    case 'danger':
+      return expiryChip(countdown, { t, format }) ?? undefined;
+    case 'later':
+      return typeof at === 'number'
+        ? t('accounts.expiry.on', format.date(at), format.time(at))
+        : undefined;
+    case 'expired':
+      return typeof at === 'number'
+        ? t('accounts.expiry.ended', format.date(at), format.time(at))
+        : undefined;
+    default:
+      return undefined;
+  }
+}
+
+function noteOf(
+  account: ManagedAccount,
+  working: Working | null,
+  t: Translator['t'],
+): string | undefined {
+  if (working?.id === account.id) {
+    return t(working.kind === 'use' ? 'accounts.switching' : 'accounts.deleting');
+  }
+  if (account.checking) return t('components.account.checking');
+  // A refused login is the status chip's; any other failure left the last answer in place.
+  const error = account.checkError;
+  return error === null || error.code === 'AUTH_REFUSED' ? undefined : t('accounts.check.failed');
+}
+
+export function rowWords(
+  account: ManagedAccount,
+  working: Working | null,
+  translator: Pick<Translator, 't' | 'format'>,
+): RowWords {
+  const { t } = translator;
+  return {
+    status: statusOf(account, t),
+    expiry: expiryOf(account, translator),
+    note: noteOf(account, working, t),
+  };
+}

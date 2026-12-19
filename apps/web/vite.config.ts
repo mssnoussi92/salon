@@ -1,0 +1,71 @@
+// The web build (FND-07; docs/04 §1.5 B1–B9; ADR-0009 §4; ADR-0015 §3). From the repository root:
+//   pnpm build        production mode → dist/web, then gzip siblings (tools/precompress.ts)
+//   pnpm build:test   test mode: staging only, production refuses it (ADR-0009 §4)
+//   pnpm build:check  the build gates (FND-08)
+// dist/web holds index.html and version.json at its root and every asset under assets/, referenced
+// as /r/<buildId>/assets/…: Caddy serves /r/<buildId>/… from releases/<buildId>/…, and index.html
+// and /version.json from the channel's link (docs/06 §3.4). The same bytes serve both channels;
+// the Staging badge is decided at run time from the page's port.
+import { preact } from '@preact/preset-vite';
+import { gitShortSha } from '@salon/tools/build-id';
+import { strictBuild } from '@salon/tools/strict-build';
+import { viteTargets } from '@salon/tools/targets';
+import { buildStamp, versionJson } from '@salon/tools/version-json';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vite';
+
+const appRoot = fileURLToPath(new URL('.', import.meta.url));
+const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
+
+/** The product version lives in the root package.json (04 §7.5). */
+function productVersion(): string {
+  const manifest = JSON.parse(readFileSync(`${repoRoot}package.json`, 'utf8')) as {
+    version: string;
+  };
+  return manifest.version;
+}
+
+export default defineConfig(({ command }) => {
+  // The buildId names the asset folder; the dev server needs none. The plugin adds the mode.
+  const stamp =
+    command === 'build'
+      ? buildStamp({ version: productVersion(), at: new Date(), sha: gitShortSha(repoRoot) })
+      : undefined;
+  // G8: any warning fails the build, top-level await included (04 §1.6 layer 3, §7.6).
+  const strict = strictBuild();
+
+  return {
+    root: appRoot,
+    base: stamp === undefined ? '/' : `/r/${stamp.buildId}/`,
+    customLogger: strict.logger,
+    // No react → preact/compat aliases: the app uses Preact itself (04 §2.1).
+    plugins: [
+      preact({ reactAliasesEnabled: false }),
+      ...(stamp === undefined ? [] : [versionJson(stamp), strict.plugin]),
+    ],
+    css: { transformer: 'lightningcss' },
+    build: {
+      outDir: `${repoRoot}dist/web`,
+      emptyOutDir: true,
+      // B1: from .browserslistrc; also the CSS target. Oxc lowers the syntax to Chromium 79.
+      target: viteTargets(),
+      // B6: tools/check-budgets.ts reads it (dist/web/.vite/manifest.json).
+      manifest: true,
+      // Not yet: maps would ship dependency sources and comments, and SEC-08 would have to scan
+      // them. Diagnostics can add `hidden` maps with a deploy exclusion later (FND-07 brief §11).
+      sourcemap: false,
+      // Every image stays a file, so SEC-08 can match it against the app's own icons; an inlined
+      // data: URL would hide it.
+      assetsInlineLimit: 0,
+      // tools/check-budgets.ts measures gzip sizes; skipping Vite's own report saves laptop time.
+      reportCompressedSize: false,
+      // In kB minified, not gzip. Above the lazy hls.js chunk (the full build, about 590 kB, 04
+      // §4.1; PLY-01d), whose warning G8 would make an error; tools/check-budgets.ts holds every
+      // other chunk to its gzip budget (60 KB lazy, 150 KB first download).
+      chunkSizeWarningLimit: 650,
+    },
+    // B3: the data worker is a classic worker, one IIFE file (module workers need Chrome 80).
+    worker: { format: 'iife' },
+  };
+});

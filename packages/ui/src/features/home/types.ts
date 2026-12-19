@@ -1,0 +1,73 @@
+// What Home takes and shows (US-16; 05 §4.5). In their own file so the feature's entry (index.ts,
+// in the first download) and its lazy screen share them without an import cycle.
+import type {
+  AccountId,
+  Favourite,
+  ItemKey,
+  ItemSummary,
+  Progress,
+  SeriesDetail,
+} from '@salon/core/domain';
+import type { ReadableStore } from '@salon/core/ports';
+import type { PlayerLauncher } from '../player/types.ts';
+import type { MainAction } from '../series-detail/episodes.ts';
+
+/** The active account, as far as Home needs it: whose catalogue a PlayContext names. */
+export interface HomeAccount {
+  readonly id: AccountId;
+}
+
+/** What `homeFeature` takes from the composition root. The library comes through `AppServices`. */
+export interface HomeDeps {
+  /** The session's active account (CORE-11a's `ActiveSession` fits, and WSK-02's root store). */
+  readonly account: ReadableStore<HomeAccount | null>;
+  /** The player feature's launcher (US-42): a Continue watching card or a channel plays at once. */
+  readonly player: PlayerLauncher;
+}
+
+/**
+ * Home's rows, in 05 §4.5's order: Continue watching, Up next (US-34), the favourite channels,
+ * films and series. Recently added is Later (`HOME-03`).
+ */
+export type HomeRowId = 'continue' | 'upnext' | 'channels' | 'movies' | 'series';
+
+/**
+ * One Up next card (US-34 AC2; 05 §4.5): a series and the episode its page's main button plays,
+ * "S02E05". Worked out from the series' details and the library's records, never a request per card.
+ */
+export interface UpNextCard {
+  /** The series' ItemKey: the rail's key, so the focus stays on the series when its episode moves on. */
+  readonly key: ItemKey;
+  readonly seriesId: string;
+  /** The series' title and poster. */
+  readonly title: string;
+  readonly image?: string;
+  /** The series' episode played last: its category facts give the chips and the player's hint. */
+  readonly last: Progress;
+  /** What OK plays: the series page's main button (US-34 AC1), the episode and where it starts. */
+  readonly action: MainAction;
+  /** The episode as the player takes it, and its key in the library. */
+  readonly item: ItemSummary;
+  readonly episodeKey: ItemKey;
+  /** The bar's share when the episode resumes (0–1); none for an episode played from its start. */
+  readonly share?: number;
+}
+
+/**
+ * One row with something in it (05 §4.15.2: an empty row is hidden, never shown empty). Its
+ * `items` are the LibraryService's own arrays (Up next's, Home's own), so a row keeps its array
+ * (and the rail its place) until the library changes it.
+ */
+export type HomeRow =
+  | { readonly id: 'continue'; readonly items: readonly Progress[] }
+  | { readonly id: 'upnext'; readonly items: readonly UpNextCard[] }
+  | { readonly id: 'channels' | 'movies' | 'series'; readonly items: readonly Favourite[] };
+
+/**
+ * Up next's series details, kept by the feature for the app's life (not by a screen, which closes
+ * when covered): Back to Home draws its Up next row at once, with the focus where it was (05 §5.5).
+ * By the series' ItemKey, which names the host; read again when older than `UP_NEXT_FRESH_MS`.
+ */
+export interface UpNextMemory {
+  readonly details: Map<ItemKey, { readonly detail: SeriesDetail; readonly readAt: number }>;
+}

@@ -1,0 +1,7 @@
+# /etc/pve/firewall/cluster.fw: Salon (docs/06-infrastructure.md §4.8, approval A2 in OD-02 D-5)
+# The datacenter switch is ON so that guests with firewall=1 on their NIC (CT 110) are filtered.
+# The HOST is NOT filtered: /etc/pve/nodes/<node>/host.fw says "enable: 0" and is written FIRST
+# (infra/proxmox/firewall/host.fw). SSH and :8006 on pve1 stay exactly as before.
+# Written LAST by runbook step 10, behind a dead man's switch. Undo: enable: 0.
+[OPTIONS]
+enable: 1

@@ -1,0 +1,440 @@
+// The next episode in the player (US-36, SER-10; 05 §4.11.1, §4.11.4): the episode after the one
+// on screen worked out from the series details already loaded, with no stream asked for (AC1);
+// Next episode in the controls (TV and desktop at the end of the button row, the phone's seek row)
+// and on the panel once an episode ended; the details read again first, no older than 6 h (AC2),
+// then the next episode played through the controller (the stand-in here: the real lease is
+// core's next-episode.test.ts). The real shell and focus engine, a manual Clock, a catalogue and a
+// library the tests answer. Placeholders only.
+import type { CatalogueService, LibraryService, Revalidated } from '@salon/core/app';
+import type { Episode, ItemKey, ItemSummary, SeriesDetail } from '@salon/core/domain';
+import type { PlayContext } from '@salon/core/ports';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { installDom, type Dom } from '../../virtual/test-support.tsx';
+import { labelFor } from '../errors/test-support.ts';
+import { episodeItem } from '../series-detail/episodes.ts';
+import { playerEn } from './messages.en.ts';
+import { playerFr } from './messages.fr.ts';
+import { sameView, viewOf, type PlayerView } from './player-model.ts';
+import styles from './player.module.css';
+import {
+  contextOf,
+  FILM,
+  HOME_TITLE,
+  settle,
+  startPlayer,
+  stopPlayers,
+  type Player,
+  type PlayerOptions,
+} from './test-support.tsx';
+
+let dom: Dom;
+beforeEach(() => {
+  dom = installDom();
+});
+afterEach(() => {
+  stopPlayers();
+  dom.restore();
+});
+
+const SERIES_ID = '700';
+const SERIES: ItemSummary = {
+  kind: 'series',
+  id: SERIES_ID,
+  name: 'Example Series',
+  title: 'Example Series',
+  categoryIds: ['300'],
+  image: 'http://provider.example:8080/covers/700.jpg',
+};
+const TITLES: Readonly<Record<string, string>> = {
+  '711': 'First',
+  '712': 'Second',
+  '713': 'Third',
+};
+
+/** Episode `number` of season `season`, ID `7<season><number>`; S02E01 has no title. */
+function ep(season: number, number: number): Episode {
+  const id = `7${String(season)}${String(number)}`;
+  const title = TITLES[id];
+  const base = { id, seriesId: SERIES_ID, season, number, container: 'mkv' };
+  return title === undefined ? base : { ...base, title };
+}
+
+const detailOf = (episodes: readonly Episode[]): SeriesDetail => ({
+  id: SERIES_ID,
+  seasons: [{ number: 1 }, { number: 2 }],
+  episodes,
+  fetchedAt: 1,
+});
+const ALL = detailOf([ep(1, 1), ep(1, 2), ep(1, 3), ep(2, 1)]);
+
+/** What the series page hands the player for an episode (US-33): the series, its hint. */
+function episodeContext(episode: Episode): PlayContext {
+  const item = episodeItem(SERIES, episode);
+  return { ...contextOf(item), seriesId: SERIES_ID, langHint: ['fr'] };
+}
+
+interface Read {
+  readonly id: string;
+  readonly priority: string | undefined;
+  readonly maxAgeMs: number | undefined;
+}
+
+/** A catalogue whose series details the test sets, holds and revalidates. */
+function fakeCatalogue(initial: SeriesDetail) {
+  let held: (() => void)[] | null = null;
+  const listeners = new Set<(event: Revalidated) => void>();
+  const refuse = () => Promise.reject(new Error('not in these tests'));
+  const state = {
+    detail: initial,
+    reads: [] as Read[],
+    /** Reads wait from now until `answer()`. */
+    hold() {
+      held = [];
+    },
+    answer() {
+      const waiting = held ?? [];
+      held = null;
+      for (const go of waiting) go();
+    },
+    /** A revalidation changed the series' details. */
+    revalidate() {
+      for (const listener of listeners) {
+        listener({ ref: { store: 'series-detail', id: SERIES_ID }, changed: true });
+      }
+    },
+  };
+  const service: CatalogueService = {
+    seriesDetail(id, o) {
+      state.reads.push({ id, priority: o?.priority, maxAgeMs: o?.maxAgeMs });
+      const answer = () => ({
+        data: state.detail,
+        fetchedAt: 1,
+        stale: false,
+        origin: 'cache' as const,
+      });
+      if (held === null) return Promise.resolve(answer());
+      const waiting = held;
+      return new Promise((resolve) => waiting.push(() => resolve(answer())));
+    },
+    onRevalidated(listener) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    categories: refuse,
+    items: refuse,
+    movieDetail: refuse,
+    nowNext: refuse,
+  };
+  return { service, state };
+}
+
+type FakeCatalogue = ReturnType<typeof fakeCatalogue>;
+
+/** Episode `episode` playing, its controls shown; the catalogue and a library with `resume`. */
+async function watching(
+  episode: Episode,
+  options: PlayerOptions & { readonly detail?: SeriesDetail; resume?: Map<ItemKey, number> } = {},
+): Promise<{ p: Player; catalogue: FakeCatalogue['state'] }> {
+  const fake = fakeCatalogue(options.detail ?? ALL);
+  const resume = options.resume ?? new Map<ItemKey, number>();
+  const library = { resumeAt: (key: ItemKey) => resume.get(key) } as unknown as LibraryService;
+  const p = await startPlayer({
+    uiMode: options.uiMode ?? 'desktop',
+    ...(options.locale === undefined ? {} : { locale: options.locale }),
+    services: { catalogue: fake.service, library },
+  });
+  await p.openContext(episodeContext(episode));
+  p.act(() => {
+    p.playback.position.set({ current: 600, duration: 2700 });
+    p.playback.playing();
+  });
+  await settle();
+  return { p, catalogue: fake.state };
+}
+
+const NEXT = playerEn['player.next'];
+const has = (p: Player, name: string): boolean =>
+  [...p.host.querySelectorAll('button')].some(
+    (button) => button.textContent === name || button.getAttribute('aria-label') === name,
+  );
+const heading = (p: Player): string => p.host.querySelector('h1')?.textContent ?? '';
+
+/** The episode ends: the controller releases it with `ended`, then is idle. */
+function ends(p: Player): void {
+  p.act(() => p.playback.state.set({ s: 'releasing', reason: 'ended' }));
+  p.act(() => p.playback.state.set({ s: 'idle' }));
+}
+
+describe('the view once an item ended', () => {
+  const mine = contextOf(FILM).itemKey;
+  const PLAYING: PlayerView = { s: 'playing', muted: false, paused: false };
+
+  it('says it ended when this item played to its end, and keeps it once idle', () => {
+    const ended = viewOf({ s: 'releasing', reason: 'ended' }, mine, true, PLAYING);
+    expect(ended).toEqual({ s: 'stopped', ended: true });
+    expect(viewOf({ s: 'idle' }, mine, true, ended)).toBe(ended);
+    // Not yet settled, or not after this item played: as before.
+    expect(viewOf({ s: 'releasing', reason: 'ended' }, mine, false, PLAYING)).toEqual({
+      s: 'starting',
+    });
+    expect(viewOf({ s: 'releasing', reason: 'hidden' }, mine, true, PLAYING)).toEqual({
+      s: 'stopped',
+    });
+    expect(viewOf({ s: 'idle' }, mine, true, PLAYING)).toEqual({ s: 'stopped' });
+    expect(viewOf({ s: 'idle' }, mine, false, ended)).toEqual({ s: 'starting' });
+  });
+
+  it('tells an ended stop from another', () => {
+    expect(sameView({ s: 'stopped', ended: true }, { s: 'stopped', ended: true })).toBe(true);
+    expect(sameView({ s: 'stopped', ended: true }, { s: 'stopped' })).toBe(false);
+    expect(sameView({ s: 'stopped' }, { s: 'stopped' })).toBe(true);
+  });
+});
+
+describe('while an episode plays: the next one from the details already loaded (AC1)', () => {
+  it('shows Next episode at the end of the button row, with no stream asked for', async () => {
+    const { p, catalogue } = await watching(ep(1, 2));
+    expect(has(p, NEXT)).toBe(true);
+    expect(p.button(NEXT).closest(`.${styles.end ?? 'none'}`)).not.toBeNull();
+    // Read from the saved details in the background lane; only the episode on screen was played.
+    expect(catalogue.reads).toEqual([
+      { id: SERIES_ID, priority: 'background', maxAgeMs: undefined },
+    ]);
+    expect(p.playback.play).toHaveBeenCalledExactlyOnceWith(episodeContext(ep(1, 2)));
+  });
+
+  it('none for the last episode, a film, or an episode the details don’t list', async () => {
+    const last = await watching(ep(2, 1));
+    expect(has(last.p, NEXT)).toBe(false);
+    stopPlayers();
+    const film = await startPlayer({
+      uiMode: 'desktop',
+      services: { catalogue: fakeCatalogue(ALL).service },
+    });
+    await film.open(FILM);
+    film.act(() => film.playback.playing());
+    await settle();
+    expect(has(film, NEXT)).toBe(false);
+    stopPlayers();
+    const gone = await watching(ep(1, 2), { detail: detailOf([ep(1, 1), ep(1, 3)]) });
+    expect(has(gone.p, NEXT)).toBe(false);
+  });
+
+  it('appears when a revalidation added an episode after the last one', async () => {
+    const { p, catalogue } = await watching(ep(2, 1));
+    expect(has(p, NEXT)).toBe(false);
+    catalogue.detail = detailOf([...ALL.episodes, ep(2, 2)]);
+    p.act(() => catalogue.revalidate());
+    await settle();
+    expect(has(p, NEXT)).toBe(true);
+  });
+
+  it('on the phone, at the end of the seek row', async () => {
+    const { p } = await watching(ep(1, 2), { uiMode: 'touch' });
+    expect(p.button(NEXT).closest(`.${styles.seekRow ?? 'none'}`)).not.toBeNull();
+  });
+});
+
+describe('Next episode: just in time, then through the controller (AC2)', () => {
+  it('a click: the details no older than 6 h, then the next episode plays', async () => {
+    const resume = new Map<ItemKey, number>([[episodeContext(ep(1, 3)).itemKey, 95]]);
+    const { p, catalogue } = await watching(ep(1, 2), { resume });
+    p.act(() => p.button(NEXT).click());
+    await settle();
+    expect(catalogue.reads[1]).toEqual({
+      id: SERIES_ID,
+      priority: 'user',
+      maxAgeMs: 6 * 3_600_000,
+    });
+    // The same account, series and hint; where the household left it (US-40).
+    expect(p.playback.play).toHaveBeenLastCalledWith({
+      ...episodeContext(ep(1, 3)),
+      startAtSec: 95,
+    });
+    expect(p.playback.play).toHaveBeenCalledTimes(2);
+    // Released by the controller's lease, not by a stop: nothing else was asked of it.
+    expect(p.playback.stop).not.toHaveBeenCalled();
+    expect(heading(p)).toBe('Example Series · S01E03');
+    // The one after it, once it plays: S02E01, across the season.
+    p.act(() => p.playback.playing());
+    await settle();
+    expect(has(p, NEXT)).toBe(true);
+    p.act(() => p.button(NEXT).click());
+    await settle();
+    expect(p.playback.play).toHaveBeenLastCalledWith(episodeContext(ep(2, 1)));
+  });
+
+  it('by keys: Down to the transport, Right to Next episode, OK', async () => {
+    const { p } = await watching(ep(1, 2), { uiMode: 'tv' });
+    p.press('down');
+    expect(p.focused()).toBe('toggle');
+    p.press('right');
+    p.press('right');
+    expect(p.focused()).toBe('next-episode');
+    p.press('ok');
+    await settle();
+    expect(p.playback.play).toHaveBeenLastCalledWith(episodeContext(ep(1, 3)));
+  });
+
+  it('moves to the next episode at once while the details refresh', async () => {
+    const { p, catalogue } = await watching(ep(1, 2));
+    catalogue.hold();
+    p.act(() => p.button(NEXT).click());
+    await settle();
+    expect(heading(p)).toBe('Example Series · S01E03');
+    expect(p.text()).toContain(playerEn['player.starting']);
+    expect(p.playback.play).toHaveBeenCalledOnce();
+    catalogue.answer();
+    await settle();
+    expect(p.playback.play).toHaveBeenCalledTimes(2);
+    // Try again starts the episode now on screen.
+    p.act(() =>
+      p.playback.state.set({
+        s: 'failed',
+        ctx: episodeContext(ep(1, 3)),
+        error: { code: 'STREAM_FAILED', op: 'play' },
+        external: [],
+      }),
+    );
+    p.act(() => p.button(labelFor('retry')).click());
+    expect(p.playback.play).toHaveBeenLastCalledWith(episodeContext(ep(1, 3)));
+  });
+
+  it('goes back when the fresh details end with the episode on screen', async () => {
+    const { p, catalogue } = await watching(ep(1, 2));
+    catalogue.detail = detailOf([ep(1, 1), ep(1, 2)]);
+    p.act(() => p.button(NEXT).click());
+    await settle();
+    expect(p.playback.play).toHaveBeenCalledOnce();
+    expect(heading(p)).toBe('Example Series · S01E02');
+    expect(p.slider()).not.toBeNull();
+    expect(has(p, NEXT)).toBe(false);
+  });
+
+  it('nothing plays once the viewer left while the details loaded', async () => {
+    const { p, catalogue } = await watching(ep(1, 2));
+    catalogue.hold();
+    p.act(() => p.button(NEXT).click());
+    p.press('back');
+    await settle();
+    expect(p.text()).toContain(HOME_TITLE);
+    expect(p.playback.stop).toHaveBeenCalledWith('back');
+    catalogue.answer();
+    await settle();
+    expect(p.playback.play).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the panel once an episode ended', () => {
+  it('names the next one and offers it first; OK plays it', async () => {
+    const { p } = await watching(ep(1, 2), { uiMode: 'tv' });
+    ends(p);
+    expect(p.text()).toContain(playerEn['player.next.title']('S01E03', 'Third'));
+    expect(p.text()).toContain(playerEn['player.ended.sentence']);
+    expect(p.focused()).toBe('next');
+    expect(has(p, playerEn['player.again'])).toBe(true);
+    p.press('ok');
+    await settle();
+    expect(p.playback.play).toHaveBeenLastCalledWith(episodeContext(ep(1, 3)));
+    expect(p.text()).not.toContain(playerEn['player.ended.sentence']);
+  });
+
+  it('an episode without a title is named by its code', async () => {
+    const { p } = await watching(ep(1, 3));
+    ends(p);
+    expect(p.text()).toContain(playerEn['player.next.title']('S02E01', ''));
+  });
+
+  it('stopped from elsewhere: Play again first, then Next episode', async () => {
+    const { p } = await watching(ep(1, 2), { uiMode: 'tv' });
+    p.act(() => p.playback.state.set({ s: 'releasing', reason: 'hidden' }));
+    p.act(() => p.playback.state.set({ s: 'idle' }));
+    expect(p.text()).toContain(playerEn['player.stopped']);
+    expect(p.focused()).toBe('again');
+    p.press('right');
+    expect(p.focused()).toBe('next');
+  });
+
+  it('the last episode says it ended, Back first; never "Playback stopped" (CHORE-UI-9)', async () => {
+    const { p } = await watching(ep(2, 1), { uiMode: 'tv' });
+    ends(p);
+    expect(p.text()).toContain(playerEn['player.ended.episode']);
+    expect(p.text()).toContain(playerEn['player.ended.released']);
+    expect(p.text()).not.toContain(playerEn['player.stopped']);
+    expect(has(p, NEXT)).toBe(false);
+    expect(p.focused()).toBe('back');
+    p.press('right');
+    expect(p.focused()).toBe('again');
+    p.press('ok');
+    // From its start, whatever place it was opened at.
+    expect(p.playback.play).toHaveBeenLastCalledWith({
+      ...episodeContext(ep(2, 1)),
+      startAtSec: 0,
+    });
+  });
+
+  it('in French', async () => {
+    const { p } = await watching(ep(1, 2), { uiMode: 'tv', locale: 'fr-FR' });
+    expect(has(p, playerFr['player.next'])).toBe(true);
+    ends(p);
+    expect(p.text()).toContain(playerFr['player.next.title']('S01E03', 'Third'));
+    expect(p.text()).toContain(playerFr['player.ended.sentence']);
+    stopPlayers();
+    const last = await watching(ep(2, 1), { uiMode: 'tv', locale: 'fr-FR' });
+    ends(last.p);
+    expect(last.p.text()).toContain(playerFr['player.ended.episode']);
+  });
+});
+
+describe('the panel once a film ended (CHORE-UI-9)', () => {
+  /** A film opened at a place (US-40's Resume), played to its end. */
+  async function ended(options: PlayerOptions = {}): Promise<Player> {
+    const p = await startPlayer({ uiMode: 'tv', ...options });
+    await p.openContext({ ...contextOf(FILM), startAtSec: 1_200 });
+    p.act(() => {
+      p.playback.position.set({ current: 5_999, duration: 6_000 });
+      p.playback.playing();
+    });
+    await settle();
+    ends(p);
+    return p;
+  }
+
+  it('says the film ended, not "Playback stopped"; Back is focused and goes back', async () => {
+    const p = await ended();
+    expect(p.text()).toContain(playerEn['player.ended.film']);
+    expect(p.text()).toContain(playerEn['player.ended.released']);
+    expect(p.text()).not.toContain(playerEn['player.stopped']);
+    expect(p.text()).not.toContain(playerEn['player.ended.sentence']);
+    expect(p.focused()).toBe('back');
+    p.press('ok');
+    await settle();
+    expect(p.text()).toContain(HOME_TITLE);
+  });
+
+  it('Play again plays it from its start, not the place it was opened at', async () => {
+    const p = await ended();
+    p.act(() => p.button(playerEn['player.again']).click());
+    expect(p.playback.play).toHaveBeenLastCalledWith({ ...contextOf(FILM), startAtSec: 0 });
+    expect(p.text()).not.toContain(playerEn['player.ended.film']);
+  });
+
+  it('stopped from elsewhere it still says "Playback stopped", Play again first', async () => {
+    const p = await startPlayer({ uiMode: 'tv' });
+    await p.open(FILM);
+    p.act(() => p.playback.playing());
+    await settle();
+    p.act(() => p.playback.state.set({ s: 'releasing', reason: 'hidden' }));
+    p.act(() => p.playback.state.set({ s: 'idle' }));
+    expect(p.text()).toContain(playerEn['player.stopped']);
+    expect(p.focused()).toBe('again');
+  });
+
+  it('in French', async () => {
+    const p = await ended({ locale: 'fr-FR' });
+    expect(p.text()).toContain(playerFr['player.ended.film']);
+    expect(p.text()).toContain(playerFr['player.ended.released']);
+    expect(has(p, playerFr['player.back'])).toBe(true);
+    expect(has(p, playerFr['player.again'])).toBe(true);
+  });
+});

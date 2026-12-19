@@ -1,0 +1,605 @@
+[
+  {
+    "name": "FR | Action",
+    "kind": "movie",
+    "set": "fr",
+    "tags": ["fr"],
+    "rules": ["prefix"],
+    "group": "yours",
+    "source": "US-63 AC4"
+  },
+  {
+    "name": "French Movies | أفلام فرنسية",
+    "kind": "movie",
+    "set": "fr",
+    "tags": ["fr"],
+    "rules": ["word"],
+    "group": "yours",
+    "source": "US-63 AC4",
+    "note": "Français only: the Arabic half doesn't make it Arabic"
+  },
+  {
+    "name": "Tunisia تونس",
+    "kind": "live",
+    "set": "ar",
+    "tags": ["ar"],
+    "rules": ["country"],
+    "group": "yours",
+    "source": "US-63 AC4",
+    "note": "a country name, used for live only"
+  },
+  {
+    "name": "Turkish Series [مترجم]",
+    "kind": "series",
+    "set": "sub",
+    "tags": ["sub", "other"],
+    "rules": ["marker", "word"],
+    "group": "yours",
+    "source": "US-63 AC4",
+    "note": "Subtitled, ticked; Turkish is a language word outside the three (other)"
+  },
+  {
+    "name": "English Sub",
+    "kind": "series",
+    "set": "sub",
+    "tags": ["sub"],
+    "rules": ["marker"],
+    "group": "yours",
+    "source": "US-63 AC4",
+    "note": "Subtitled, not English: the marker consumes its words"
+  },
+  {
+    "name": "Cartoons [مدبلج]",
+    "kind": "series",
+    "set": "dub-ar",
+    "tags": ["dub-ar"],
+    "rules": ["marker"],
+    "group": "yours",
+    "source": "US-63 AC4",
+    "note": "Dub AR, ticked by العربية"
+  },
+  {
+    "name": "Kids [AR-DUB]",
+    "kind": "series",
+    "set": "dub-ar",
+    "tags": ["dub-ar"],
+    "rules": ["marker"],
+    "group": "yours",
+    "source": "US-63 AC4",
+    "note": "the marker consumes AR, so no ar tag"
+  },
+  {
+    "name": "Series MODBLJ",
+    "kind": "series",
+    "set": "dub-ar",
+    "tags": ["dub-ar"],
+    "rules": ["marker"],
+    "group": "yours",
+    "source": "US-63 AC4"
+  },
+  {
+    "name": "DE | Filme",
+    "kind": "movie",
+    "set": "other",
+    "tags": ["other"],
+    "rules": ["prefix"],
+    "group": "other",
+    "source": "US-63 AC4",
+    "note": "unticked"
+  },
+  {
+    "name": "Germany",
+    "kind": "live",
+    "set": "other",
+    "tags": ["other"],
+    "rules": ["country"],
+    "group": "other",
+    "source": "US-63 AC4",
+    "note": "unticked"
+  },
+  {
+    "name": "Kids",
+    "kind": "live",
+    "set": "not-sure",
+    "tags": [],
+    "rules": [],
+    "group": "not-sure",
+    "source": "US-63 AC4"
+  },
+  {
+    "name": "Kids",
+    "kind": "movie",
+    "set": "not-sure",
+    "tags": [],
+    "rules": [],
+    "group": "not-sure",
+    "source": "US-63 AC4"
+  },
+  {
+    "name": "Anime",
+    "kind": "movie",
+    "set": "not-sure",
+    "tags": [],
+    "rules": [],
+    "group": "not-sure",
+    "source": "US-63 AC4"
+  },
+  {
+    "name": "Anime",
+    "kind": "series",
+    "set": "not-sure",
+    "tags": [],
+    "rules": [],
+    "group": "not-sure",
+    "source": "US-63 AC4"
+  },
+  {
+    "name": "FR | Example Films",
+    "kind": "movie",
+    "set": "fr",
+    "tags": ["fr"],
+    "rules": ["prefix"],
+    "group": "yours",
+    "source": "04 §6.3"
+  },
+  {
+    "name": "EN | Example Series",
+    "kind": "series",
+    "set": "en",
+    "tags": ["en"],
+    "rules": ["prefix"],
+    "group": "yours",
+    "source": "04 §6.3"
+  },
+  {
+    "name": "Example Movies | أفلام مثال",
+    "kind": "movie",
+    "set": "not-sure",
+    "tags": [],
+    "rules": [],
+    "group": "not-sure",
+    "source": "04 §6.3",
+    "note": "bilingual but no language word in either half: Arabic script alone is never a signal"
+  },
+  {
+    "name": "Example Series [مترجم]",
+    "kind": "series",
+    "set": "sub",
+    "tags": ["sub"],
+    "rules": ["marker"],
+    "group": "yours",
+    "source": "04 §6.3"
+  },
+  {
+    "name": "Example Drama English Sub",
+    "kind": "series",
+    "set": "sub",
+    "tags": ["sub"],
+    "rules": ["marker"],
+    "group": "yours",
+    "source": "04 §6.3"
+  },
+  {
+    "name": "Example Cartoons [مدبلج]",
+    "kind": "series",
+    "set": "dub-ar",
+    "tags": ["dub-ar"],
+    "rules": ["marker"],
+    "group": "yours",
+    "source": "04 §6.3"
+  },
+  {
+    "name": "Example Country تونس",
+    "kind": "live",
+    "set": "ar",
+    "tags": ["ar"],
+    "rules": ["country"],
+    "group": "yours",
+    "source": "04 §6.3"
+  },
+  {
+    "name": "Example Kids",
+    "kind": "movie",
+    "set": "not-sure",
+    "tags": [],
+    "rules": [],
+    "group": "not-sure",
+    "source": "04 §6.3"
+  },
+  {
+    "name": "FR: Example Channels",
+    "kind": "live",
+    "set": "fr",
+    "tags": ["fr"],
+    "rules": ["prefix"],
+    "group": "yours",
+    "note": "prefix before a colon"
+  },
+  {
+    "name": "FR - Example Séries",
+    "kind": "series",
+    "set": "fr",
+    "tags": ["fr"],
+    "rules": ["prefix"],
+    "group": "yours",
+    "note": "prefix before a hyphen"
+  },
+  {
+    "name": "Example Films Français",
+    "kind": "movie",
+    "set": "fr",
+    "tags": ["fr"],
+    "rules": ["word"],
+    "group": "yours"
+  },
+  {
+    "name": "Example French Channels",
+    "kind": "live",
+    "set": "fr",
+    "tags": ["fr"],
+    "rules": ["word"],
+    "group": "yours"
+  },
+  {
+    "name": "Example France",
+    "kind": "live",
+    "set": "fr",
+    "tags": ["fr"],
+    "rules": ["country"],
+    "group": "yours"
+  },
+  {
+    "name": "أفلام فرنسية مثال",
+    "kind": "movie",
+    "set": "fr",
+    "tags": ["fr"],
+    "rules": ["word"],
+    "group": "yours",
+    "note": "the feminine فرنسية (normalised فرنسيه) must match the language word فرنسي"
+  },
+  {
+    "name": "Example Kids Français",
+    "kind": "movie",
+    "set": "fr",
+    "tags": ["fr"],
+    "rules": ["word"],
+    "group": "yours"
+  },
+  {
+    "name": "AR | قنوات مثال",
+    "kind": "live",
+    "set": "ar",
+    "tags": ["ar"],
+    "rules": ["prefix"],
+    "group": "yours"
+  },
+  {
+    "name": "AR: Example Movies",
+    "kind": "movie",
+    "set": "ar",
+    "tags": ["ar"],
+    "rules": ["prefix"],
+    "group": "yours"
+  },
+  {
+    "name": "Example Arabic Series | مسلسلات عربية",
+    "kind": "series",
+    "set": "ar",
+    "tags": ["ar"],
+    "rules": ["word"],
+    "group": "yours"
+  },
+  {
+    "name": "مسلسلات عربية مثال",
+    "kind": "series",
+    "set": "ar",
+    "tags": ["ar"],
+    "rules": ["word"],
+    "group": "yours",
+    "note": "the feminine عربية (normalised عربيه) must match the language word عربي"
+  },
+  {
+    "name": "Example Tunisia تونس",
+    "kind": "live",
+    "set": "ar",
+    "tags": ["ar"],
+    "rules": ["country"],
+    "group": "yours"
+  },
+  {
+    "name": "EN | Example Entertainment",
+    "kind": "live",
+    "set": "en",
+    "tags": ["en"],
+    "rules": ["prefix"],
+    "group": "yours"
+  },
+  {
+    "name": "EN: Example Kids",
+    "kind": "series",
+    "set": "en",
+    "tags": ["en"],
+    "rules": ["prefix"],
+    "group": "yours"
+  },
+  {
+    "name": "Example English Movies | أفلام إنجليزية",
+    "kind": "movie",
+    "set": "en",
+    "tags": ["en"],
+    "rules": ["word"],
+    "group": "yours"
+  },
+  {
+    "name": "Example Series English",
+    "kind": "series",
+    "set": "en",
+    "tags": ["en"],
+    "rules": ["word"],
+    "group": "yours",
+    "note": "English alone is a language word; only English Sub is a marker"
+  },
+  {
+    "name": "Example Films Subtitled",
+    "kind": "movie",
+    "set": "sub",
+    "tags": ["sub"],
+    "rules": ["marker"],
+    "group": "yours"
+  },
+  {
+    "name": "Example Movies Multi-Sub",
+    "kind": "movie",
+    "set": "sub",
+    "tags": ["sub"],
+    "rules": ["marker"],
+    "group": "yours"
+  },
+  {
+    "name": "Example Cinema VOSTFR",
+    "kind": "movie",
+    "set": "sub",
+    "tags": ["sub"],
+    "rules": ["marker"],
+    "group": "yours",
+    "note": "VOSTFR is a subtitle marker, not a French signal"
+  },
+  {
+    "name": "Example Films [مُترجَم]",
+    "kind": "movie",
+    "set": "sub",
+    "tags": ["sub"],
+    "rules": ["marker"],
+    "group": "yours",
+    "note": "names are normalised first, so the diacritics don't hide the marker"
+  },
+  {
+    "name": "Example Animation [AR-DUB]",
+    "kind": "movie",
+    "set": "dub-ar",
+    "tags": ["dub-ar"],
+    "rules": ["marker"],
+    "group": "yours"
+  },
+  {
+    "name": "Example Films MODBLJ",
+    "kind": "movie",
+    "set": "dub-ar",
+    "tags": ["dub-ar"],
+    "rules": ["marker"],
+    "group": "yours"
+  },
+  {
+    "name": "مسلسلات كرتون [مدبلج]",
+    "kind": "series",
+    "set": "dub-ar",
+    "tags": ["dub-ar"],
+    "rules": ["marker"],
+    "group": "yours"
+  },
+  {
+    "name": "IT | Example Film",
+    "kind": "movie",
+    "set": "other",
+    "tags": ["other"],
+    "rules": ["prefix"],
+    "group": "other"
+  },
+  {
+    "name": "Example German Movies | أفلام ألمانية",
+    "kind": "movie",
+    "set": "other",
+    "tags": ["other"],
+    "rules": ["word"],
+    "group": "other"
+  },
+  {
+    "name": "Example Turkish Series",
+    "kind": "series",
+    "set": "other",
+    "tags": ["other"],
+    "rules": ["word"],
+    "group": "other"
+  },
+  {
+    "name": "Example Germany",
+    "kind": "live",
+    "set": "other",
+    "tags": ["other"],
+    "rules": ["country"],
+    "group": "other"
+  },
+  {
+    "name": "FR | Example Films English Sub",
+    "kind": "movie",
+    "set": "mixed",
+    "tags": ["fr", "sub"],
+    "rules": ["marker", "prefix"],
+    "group": "yours"
+  },
+  {
+    "name": "EN | Example Cartoons [مدبلج]",
+    "kind": "series",
+    "set": "mixed",
+    "tags": ["en", "dub-ar"],
+    "rules": ["marker", "prefix"],
+    "group": "yours"
+  },
+  {
+    "name": "Example French Movies | أفلام عربية",
+    "kind": "movie",
+    "set": "mixed",
+    "tags": ["fr", "ar"],
+    "rules": ["word"],
+    "group": "yours",
+    "note": "each half of a bilingual name is matched on its own and the tags are merged"
+  },
+  {
+    "name": "AR | Example Turkish Series [مترجم]",
+    "kind": "series",
+    "set": "mixed",
+    "tags": ["ar", "sub", "other"],
+    "rules": ["marker", "prefix", "word"],
+    "group": "yours"
+  },
+  {
+    "name": "DE | Example Filme Subtitled",
+    "kind": "movie",
+    "set": "mixed",
+    "tags": ["sub", "other"],
+    "rules": ["marker", "prefix"],
+    "group": "yours",
+    "note": "shown through Subtitled; hidden when Subtitled is off"
+  },
+  {
+    "name": "FR | Example Tunisia تونس",
+    "kind": "live",
+    "set": "mixed",
+    "tags": ["fr"],
+    "rules": ["prefix"],
+    "group": "yours",
+    "note": "a country counts only when no prefix or language word matched"
+  },
+  {
+    "name": "Example German Channels Tunisia",
+    "kind": "live",
+    "set": "mixed",
+    "tags": ["other"],
+    "rules": ["word"],
+    "group": "other",
+    "note": "a country counts only when no prefix or language word matched"
+  },
+  {
+    "name": "FR | Example English Movies",
+    "kind": "movie",
+    "set": "ambiguous",
+    "tags": ["fr", "en"],
+    "rules": ["prefix", "word"],
+    "group": "yours",
+    "note": "French section of English films, or French dubs? Both signals count"
+  },
+  {
+    "name": "Example Arabic Movies English Sub",
+    "kind": "movie",
+    "set": "ambiguous",
+    "tags": ["ar", "sub"],
+    "rules": ["marker", "word"],
+    "group": "yours",
+    "note": "English Sub is a marker; Arabic stays a language word"
+  },
+  {
+    "name": "AR | Example English Sub",
+    "kind": "series",
+    "set": "ambiguous",
+    "tags": ["ar", "sub"],
+    "rules": ["marker", "prefix"],
+    "group": "yours"
+  },
+  {
+    "name": "Example Films [AR-DUB] [مترجم]",
+    "kind": "movie",
+    "set": "ambiguous",
+    "tags": ["sub", "dub-ar"],
+    "rules": ["marker"],
+    "group": "yours",
+    "note": "dubbed and subtitled at once: both markers count"
+  },
+  {
+    "name": "Example Tunisia تونس",
+    "kind": "movie",
+    "set": "ambiguous",
+    "tags": [],
+    "rules": [],
+    "group": "not-sure",
+    "note": "country names count for live categories only"
+  },
+  {
+    "name": "Example France",
+    "kind": "series",
+    "set": "ambiguous",
+    "tags": [],
+    "rules": [],
+    "group": "not-sure",
+    "note": "country names count for live categories only"
+  },
+  {
+    "name": "MULTI | Example Films",
+    "kind": "movie",
+    "set": "ambiguous",
+    "tags": [],
+    "rules": [],
+    "group": "not-sure",
+    "note": "MULTI has five letters: not a 2-3 letter prefix, and no language"
+  },
+  {
+    "name": "Example Sports",
+    "kind": "live",
+    "set": "not-sure",
+    "tags": [],
+    "rules": [],
+    "group": "not-sure"
+  },
+  {
+    "name": "Example 4K",
+    "kind": "movie",
+    "set": "not-sure",
+    "tags": [],
+    "rules": [],
+    "group": "not-sure"
+  },
+  {
+    "name": "VIP | Example Channels",
+    "kind": "live",
+    "set": "not-sure",
+    "tags": [],
+    "rules": [],
+    "group": "not-sure",
+    "note": "VIP is not a language code: an unknown prefix gives no tag"
+  },
+  {
+    "name": "Example Kids | أطفال مثال",
+    "kind": "movie",
+    "set": "not-sure",
+    "tags": [],
+    "rules": [],
+    "group": "not-sure",
+    "note": "Arabic script alone is never a signal"
+  },
+  {
+    "name": "قنوات مثال",
+    "kind": "live",
+    "set": "not-sure",
+    "tags": [],
+    "rules": [],
+    "group": "not-sure",
+    "note": "Arabic script alone is never a signal"
+  },
+  {
+    "name": "Example Documentary",
+    "kind": "series",
+    "set": "not-sure",
+    "tags": [],
+    "rules": [],
+    "group": "not-sure"
+  }
+]

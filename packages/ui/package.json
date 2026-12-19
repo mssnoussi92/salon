@@ -1,0 +1,16 @@
+{
+  "name": "@salon/ui",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shell, components, features, styles (Preact 10)",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles.css": "./src/styles/index.css"
+  },
+  "dependencies": {
+    "@salon/core": "workspace:*",
+    "@salon/focus": "workspace:*",
+    "preact": "catalog:"
+  }
+}

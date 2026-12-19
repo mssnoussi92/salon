@@ -1,0 +1,21 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2024"],
+    "types": ["node"]
+  },
+  // The Node-side tools (04 §7.1), the root vitest.config.ts and apps/web/vite.config.ts, which
+  // also run in Node (the web app's own tsconfig has the DOM profile and no Node types).
+  // tools/gate0-probe/ stays in no project: it is hand-written ES5 with no build step.
+  // smoke-*/: the QA smoke checks (L9), such as smoke-old-chromium/ (GZ-04, QA-05).
+  "include": [
+    "src",
+    "eslint-rules",
+    "git-hooks",
+    "smoke-*/**/*",
+    "*.ts",
+    "../vitest.config.ts",
+    "../apps/web/vite.config.ts"
+  ],
+  "exclude": ["gate0-probe", "eslint-rules/fixtures"]
+}

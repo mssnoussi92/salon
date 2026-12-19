@@ -1,0 +1,32 @@
+# Shared workspace setup for every workflow (FND-09; docs/toolchain-lock.md, docs/04 §1.2).
+# pnpm comes from `packageManager` in package.json, Node 26.13.1 from `devEngines.runtime` (pnpm
+# downloads it during the install and checks it against pnpm-lock.yaml). No actions/setup-node:
+# the runner's own Node is never used by the workspace. Run actions/checkout first.
+name: Set up the Salon workspace
+description: pnpm from packageManager, a frozen install with Node from devEngines, the pnpm store cached
+runs:
+  using: composite
+  steps:
+    - name: Set up pnpm (version from packageManager; store cached by pnpm-lock.yaml)
+      # Third-party actions: pinned to a full commit SHA, newest release at least 14 days old
+      # (toolchain-lock.md, "CI actions").
+      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      with:
+        cache: true
+
+    - name: Install dependencies (frozen lockfile)
+      shell: bash
+      run: pnpm install --frozen-lockfile
+
+    - name: Check the pnpm and Node versions against package.json
+      shell: bash
+      run: |
+        want_pnpm="$(jq -r '.packageManager | sub("^pnpm@"; "")' package.json)"
+        want_node="v$(jq -r '.devEngines.runtime.version' package.json)"
+        have_pnpm="$(pnpm --version)"
+        have_node="$(pnpm exec node --version)"
+        echo "pnpm ${have_pnpm}, node ${have_node}"
+        if [ "${have_pnpm}" != "${want_pnpm}" ] || [ "${have_node}" != "${want_node}" ]; then
+          echo "::error::expected pnpm ${want_pnpm} and node ${want_node} (docs/toolchain-lock.md)"
+          exit 1
+        fi

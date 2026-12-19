@@ -1,0 +1,221 @@
+// Movies' and Series' header on touch in a real Chromium with the real stylesheets (US-63b review):
+// ⋯ Category options must not take the count's or Sort ▾'s room. Before, ⋯ followed Sort ▾ on the
+// count line: at 412 px in French the count was cut to "6 fil…" and "Tri : Ordre du fournisseur"
+// wrapped onto two lines; at 840 px (the one-line layout) Category ▾ and Sort ▾ wrapped and the
+// count was cut. Now ⋯ ends the Category ▾ line (05 §4.6, §4.7 phone frames), the provider's name
+// is the one thing cut when room runs short (05 §3), and the count and Sort ▾ take another line
+// rather than be cut (05 UX-18). happy-dom lays nothing out, so category-options.test.tsx checks the
+// behaviour and this file the boxes. Placeholders only: made-up category names, no provider.
+import type { Category } from '@salon/core/domain';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { page as browser } from 'vitest/browser';
+import baseCss from '../../styles/base.css?raw';
+import focusRingCss from '../../styles/focus-ring.css?raw';
+import statesCss from '../../styles/states.css?raw';
+import tokensCss from '../../styles/tokens.css?raw';
+import { languagesEn } from '../languages/messages.en.ts';
+import { languagesFr } from '../languages/messages.fr.ts';
+import { MOVIES, SERIES } from './index.ts';
+import { browseEn } from './messages.en.ts';
+import { browseFr } from './messages.fr.ts';
+import {
+  cached,
+  fakeCatalogue,
+  fakeLanguages,
+  films,
+  seriesList,
+  settle,
+  startBrowse,
+  stopBrowses,
+} from './test-support.tsx';
+
+beforeAll(() => {
+  // The global stylesheet ahead of the CSS Modules, as the composition root has it.
+  const global = document.createElement('style');
+  global.textContent = [tokensCss, baseCss, focusRingCss, statesCss].join('\n');
+  document.head.prepend(global);
+});
+afterEach(() => {
+  stopBrowses();
+  document.documentElement.removeAttribute('data-ui');
+});
+
+const frames = async (): Promise<void> => {
+  for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+};
+
+const box = (element: Element): DOMRect => element.getBoundingClientRect();
+
+/** A four-digit count (05 §4.7's "1,240 films"). */
+const COUNT = 1240;
+
+type Kind = 'movie' | 'series';
+type Locale = 'en-GB' | 'fr-FR';
+
+/** A category name as long as the mock provider's: "FR | Example Films". */
+const usual = (kind: Kind): string =>
+  kind === 'movie' ? 'FR | Example Films' : 'FR | Example Series';
+
+interface Header {
+  readonly category: HTMLButtonElement;
+  readonly sort: HTMLButtonElement;
+  readonly options: HTMLButtonElement;
+  /** The count line: "1 240 films". */
+  readonly count: HTMLElement;
+}
+
+/** Movies (or Series) on a touch screen of `width` × `height`, with one category selected. */
+async function header(
+  kind: Kind,
+  width: number,
+  height: number,
+  locale: Locale,
+  name = usual(kind),
+): Promise<Header> {
+  await browser.viewport(width, height);
+  document.documentElement.setAttribute('data-ui', 'touch');
+  const catalogue = fakeCatalogue();
+  const category: Category = { kind, id: '100', name, order: 0, adult: false, langTags: [] };
+  catalogue.categories.mockResolvedValue(cached([category]));
+  catalogue.items.mockResolvedValue(cached(kind === 'movie' ? films(COUNT) : seriesList(COUNT)));
+  const b = await startBrowse({
+    uiMode: 'touch',
+    locale,
+    catalogue,
+    languages: fakeLanguages(),
+    sections: [kind === 'movie' ? MOVIES : SERIES],
+  });
+  await settle();
+  await frames();
+  const words = locale === 'fr-FR' ? browseFr : browseEn;
+  const menus = [...b.host.querySelectorAll<HTMLButtonElement>('main [aria-haspopup="menu"]')];
+  const select = (label: string): HTMLButtonElement => {
+    const found = menus.find((button) => button.textContent?.startsWith(label) === true);
+    if (found === undefined) throw new Error(`no "${label}" select`);
+    return found;
+  };
+  const more = (locale === 'fr-FR' ? languagesFr : languagesEn)['languages.options'];
+  const options = menus.find((button) => button.getAttribute('aria-label') === more);
+  if (options === undefined) throw new Error('no ⋯');
+  const count = [...b.host.querySelectorAll<HTMLElement>('main p')].find(
+    (line) => line.textContent?.includes('240') === true,
+  );
+  if (count === undefined) throw new Error('no count line');
+  return {
+    category: select(words['browse.category']),
+    sort: select(words['browse.sort']),
+    options,
+    count,
+  };
+}
+
+/** `element`'s words wholly shown: nothing cut by an ellipsis or its box. */
+const whole = (element: Element): boolean => element.scrollWidth <= element.clientWidth + 0.5;
+
+/** A select's label ("Tri :") and value ("Ordre du fournisseur"): its first two children. */
+function parts(select: HTMLButtonElement): { readonly label: Element; readonly value: Element } {
+  const [label, value] = [...select.children];
+  if (label === undefined || value === undefined) throw new Error('no label or value');
+  return { label, value };
+}
+
+const apart = (a: DOMRect, b: DOMRect): boolean =>
+  a.right <= b.left + 0.5 ||
+  b.right <= a.left + 0.5 ||
+  a.bottom <= b.top + 0.5 ||
+  b.bottom <= a.top + 0.5;
+
+/** Every control whole and on one line, side by side or on another line, never over another. */
+async function expectHeaderHolds(
+  kind: Kind,
+  width: number,
+  height: number,
+  locale: Locale,
+): Promise<void> {
+  const h = await header(kind, width, height, locale);
+  // One line of a control is the touch control height (3rem): a wrapped label grows it.
+  const one = 3 * Number.parseFloat(getComputedStyle(document.documentElement).fontSize) + 0.5;
+  const at = {
+    category: box(h.category),
+    options: box(h.options),
+    count: box(h.count),
+    sort: box(h.sort),
+  };
+  // The count in full: "1 240 films", "1,240 series".
+  expect(h.count.textContent).toContain('240');
+  expect(whole(h.count)).toBe(true);
+  // Sort ▾ on one line and whole: an interface label is never cut (05 §3).
+  expect(at.sort.height).toBeLessThanOrEqual(one);
+  expect(whole(parts(h.sort).label)).toBe(true);
+  expect(whole(parts(h.sort).value)).toBe(true);
+  // Category ▾ on one line, its label whole: only the provider's name may be cut.
+  expect(at.category.height).toBeLessThanOrEqual(one);
+  expect(whole(parts(h.category).label)).toBe(true);
+  // ⋯ a square control at the end of the Category ▾ line.
+  expect(at.options.height).toBeLessThanOrEqual(one);
+  expect(Math.abs(at.options.top - at.category.top)).toBeLessThanOrEqual(0.5);
+  expect(at.options.left).toBeGreaterThanOrEqual(at.category.right - 0.5);
+  // Everything on screen, nothing over anything else.
+  for (const each of Object.values(at)) {
+    expect(each.left).toBeGreaterThanOrEqual(-0.5);
+    expect(each.right).toBeLessThanOrEqual(width + 0.5);
+  }
+  const all = Object.values(at);
+  for (const [i, a] of all.entries()) {
+    for (const b of all.slice(i + 1)) expect(apart(a, b)).toBe(true);
+  }
+  // The count before Sort ▾, on its line or the one above.
+  expect(at.count.top).toBeLessThan(at.sort.bottom);
+  if (width < 600) {
+    // The phone held upright: the count and Sort ▾ under the Category ▾ line (UI-06a).
+    expect(at.count.top).toBeGreaterThanOrEqual(at.category.bottom - 0.5);
+    expect(at.sort.top).toBeGreaterThanOrEqual(at.category.bottom - 0.5);
+  }
+}
+
+describe('the touch header: the count whole, Category ▾ and Sort ▾ on one line each (US-63b review)', () => {
+  for (const [kind, width, height, locale] of [
+    // The Fold 4 folded (UNVERIFIED: its size), in French (the owner's) and in English.
+    ['movie', 412, 915, 'fr-FR'],
+    ['movie', 412, 915, 'en-GB'],
+    ['series', 412, 915, 'fr-FR'],
+    ['series', 412, 915, 'en-GB'],
+    ['movie', 360, 640, 'fr-FR'],
+    // The Fold opened: the one-line layout (touch, 600 wide or more; UI-06a), and on its side.
+    ['movie', 840, 1000, 'fr-FR'],
+    ['movie', 840, 1000, 'en-GB'],
+    ['series', 840, 1000, 'fr-FR'],
+    ['movie', 915, 412, 'fr-FR'],
+    ['movie', 640, 360, 'fr-FR'],
+  ] as const) {
+    it(`${kind} ${String(width)} × ${String(height)} ${locale}`, async () => {
+      await expectHeaderHolds(kind, width, height, locale);
+    });
+  }
+
+  // The system font differs by device (CI's Linux font is wider than a phone's): the same with
+  // every letter 15 % of an em further apart.
+  for (const [width, height] of [
+    [412, 915],
+    [840, 1000],
+  ] as const) {
+    it(`movie ${String(width)} × ${String(height)} fr-FR in a wide font: the same`, async () => {
+      const wide = document.createElement('style');
+      wide.textContent = 'main { letter-spacing: 0.15em; }';
+      document.head.append(wide);
+      try {
+        await expectHeaderHolds('movie', width, height, 'fr-FR');
+      } finally {
+        wide.remove();
+      }
+    });
+  }
+
+  it('912 × 412 in English, a short name: one line, Category ▾ and ⋯, the count, Sort ▾ at the end', async () => {
+    const h = await header('movie', 912, 412, 'en-GB', 'Action');
+    const at = { category: box(h.category), count: box(h.count), sort: box(h.sort) };
+    expect(at.count.top).toBeLessThan(at.category.bottom);
+    expect(at.sort.top).toBeLessThan(at.category.bottom);
+    expect(box(h.options).right).toBeLessThanOrEqual(at.count.left);
+  });
+});

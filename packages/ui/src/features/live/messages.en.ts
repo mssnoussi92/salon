@@ -1,0 +1,62 @@
+// Live TV's words in English (US-19; 05 §4.6, §4.14.2, §4.15).
+import { isolate } from '../../i18n/bidi.ts';
+import { plural } from '../../i18n/plural.ts';
+
+export const liveEn = {
+  /** The rail's and the sheet's accessible name (05 §7.3). */
+  'live.categories': 'Channel categories',
+  /** The toolbar's count after the category's name: "Sports · 124 channels" (05 §4.6). */
+  'live.count': (n: number) => plural('en', n, { one: '# channel', other: '# channels' }),
+  /** The provider lists no live category at all. */
+  'live.none': 'This provider has no live TV channels.',
+  /** The category list didn't load: the panel in place of the screen (05 §4.14.1). */
+  'live.failed.categories': 'Couldn’t load the channel categories',
+
+  /** The phone's category button (05 §4.6: "Favourites ▾" opens the category sheet). */
+  'live.category': 'Category',
+  /** The sheet's filter field (05 §4.6: "providers can have hundreds of categories"). */
+  'live.filter': 'Find a category',
+  'live.filter.none': (text: string) => `No category matches “${isolate(text)}”.`,
+
+  /** The position pill (05 §7.6): numbers grouped by the interface language. */
+  'live.position': (position: string, total: string) => `${position} of ${total}`,
+
+  /** The information column (05 §4.6): now/next, the time left, how to start it. */
+  'live.now': 'Now',
+  'live.next': 'Next',
+  'live.span': (from: string, to: string) => `${from}–${to}`,
+  'live.left': (time: string) => `${time} left`,
+  'live.watch': 'Press OK to watch',
+
+  /** Favourites (US-25; 05 §4.6): the first category while it has channels. */
+  'live.favourites': 'Favourites',
+  /** The information column's favourite state (05 §4.6: "★ In Favourites"). */
+  'live.favourite.in': 'In Favourites',
+  /** The information column while the star has the focus: what OK does there. */
+  'live.favourite.ok.add': 'Press OK to add to Favourites',
+  'live.favourite.ok.remove': 'Press OK to remove from Favourites',
+  /** The toasts after the star (05 §8.2 Toast: "Added to Favourites"). */
+  'live.favourite.added': 'Channel added to Favourites',
+  'live.favourite.removed': 'Channel removed from Favourites',
+  'live.favourite.unsaved': 'Couldn’t save your favourite. Try again.',
+  /** A channel's menu, from a long press on the phone (05 §5.8). */
+  'live.menu.watch': 'Watch',
+  'live.menu.add': 'Add to Favourites',
+  'live.menu.remove': 'Remove from Favourites',
+
+  /** 05 §4.15.1: after 500 ms, and after 8 s. */
+  'live.loading': (name: string) => `Loading ${isolate(name)}…`,
+  'live.loading.categories': 'Loading the categories…',
+  'live.slow': 'The provider is slow to answer.',
+  'live.cancel': 'Cancel',
+
+  /** 05 §4.15.2. */
+  'live.empty': 'This category is empty at the provider.',
+  'live.hidden': 'No categories are shown here. Choose them in Content languages.',
+  'live.hidden.action': 'Content languages',
+
+  /** 05 §4.14.2: "Category failed to load", the title of the error table's words (US-51a). */
+  'live.failed': (name: string) => `Couldn’t load ${isolate(name)}`,
+  'live.failed.cancelled': 'Loading was stopped.',
+  'live.retry': 'Try again',
+};

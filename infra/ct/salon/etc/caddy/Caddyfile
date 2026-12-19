@@ -1,0 +1,194 @@
+# /etc/caddy/Caddyfile: Salon
+# Rendered by infra/render.sh from infra/ct/salon/etc/caddy/Caddyfile. Never edit it on the server.
+# Design: docs/06-infrastructure.md §3.4 (sites, headers, logs) and §3.9 (staging channel).
+# Apply: runbook step 7 (validates, then `systemctl restart caddy`; `reload` needs the admin API).
+{
+	admin off
+	auto_https off
+}
+
+# Headers on every response of both sites. This block deletes a header (-Server), which
+# makes Caddy defer the whole block to response time. That's why the CSP headers are
+# separate directives below and never part of this block.
+(common_headers) {
+	header {
+		Referrer-Policy "no-referrer"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+}
+
+# CSP of the app on both channels (architecture §7.3). worker-src 'self': the hls.js worker
+# is served from our origin (C-3). media-src keeps blob: because MSE playback uses blob: URLs.
+# Each site defines @app (everything except /probe/*).
+(app_csp) {
+	header @app Content-Security-Policy "default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' http: https: data: blob:; media-src 'self' http: https: blob:; connect-src 'self' http: https:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+}
+
+# Main access log: static requests only, no query strings, no request headers (§6.4).
+# The companion (v0.2) logs /api itself, with route templates.
+(access_log) {
+	log {
+		output stderr
+		format filter {
+			request>uri regexp "\?.*$" ""
+			request>headers delete
+			wrap json
+		}
+	}
+	log_skip /api/*
+}
+
+# Household only (US-58 AC3). The firewalls already enforce this; this is layer 4.
+# A named-matcher handle keeps its written order against single-path handles, so it runs first.
+(household_only) {
+	@outside not remote_ip @@LAN_CIDR@@ 100.64.0.0/10 fd7a:115c:a1e0::/48 127.0.0.1/32 ::1/128
+	handle @outside {
+		respond "Forbidden" 403
+	}
+}
+
+# Immutable release assets, shared by both channels: /r/<buildId>/… (ADR-0009).
+# gzip only (C-2): browsers don't offer Brotli on plain-HTTP pages.
+# The staging site imports this as is. The production site has its own copy below that
+# hides every release's pages, so a staging-only test-mode build can't be opened there.
+(release_assets) {
+	handle /r/* {
+		uri strip_prefix /r
+		root * /srv/salon/web/releases
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server {
+			precompressed gzip
+		}
+	}
+}
+
+# ---------------------------------------------------------------------------------------
+# Production channel, port 80. Origins: http://<lan-address> (TVs) and
+# http://salon.<tailnet>.ts.net (iPhone, laptop), no port in the URL (C-10).
+# ---------------------------------------------------------------------------------------
+@@PROD_SITES@@ {
+	import common_headers
+	@app not path /probe/*
+	import app_csp
+	import access_log
+	import household_only
+
+	# v0.2: the production companion instance.
+	#@companion handle /api/* {
+	#@companion 	reverse_proxy 127.0.0.1:8787
+	#@companion }
+
+	# Later: handle /relay/*     { reverse_proxy <salon-media-address>:8790 }
+	# Later: handle /downloads/* { root * /srv/salon; header Cache-Control "no-cache"; file_server }
+
+	# Step A only (SALON_PROBE=1): the G0a probe page and its result beacon. The beacon's query
+	# carries the redacted report, so its requests go to their own log file, never to the main
+	# access log. The file is 0644 so the deploy user can fetch it (docs/06 §5.2).
+	#@probe header /probe/* Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' http: data:; media-src 'self' http: blob:; connect-src 'self' http:; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+	#@probe log probe_report {
+	#@probe 	no_hostname
+	#@probe 	output file /var/log/caddy/probe-report.log {
+	#@probe 		mode 0644
+	#@probe 		roll_size 10MiB
+	#@probe 		roll_keep 5
+	#@probe 	}
+	#@probe 	format filter {
+	#@probe 		request>headers delete
+	#@probe 		wrap json
+	#@probe 	}
+	#@probe }
+	#@probe handle /probe/r {
+	#@probe 	log_name probe_report
+	#@probe 	header Cache-Control "no-store"
+	#@probe 	respond 204
+	#@probe }
+	#@probe handle /probe/* {
+	#@probe 	root * /srv/salon
+	#@probe 	header Cache-Control "no-cache"
+	#@probe 	encode gzip
+	#@probe 	file_server
+	#@probe }
+	#@probe handle /probe {
+	#@probe 	redir * /probe/ 308
+	#@probe }
+
+	# Release assets, like (release_assets), but production never serves a release's own pages:
+	# its index.html and /version.json always come from web/current. Hiding *.html and
+	# version.json under /r/ means a staging-only test-mode build (test hooks, QA client) can't
+	# be opened on a production origin, e.g. /r/<test-buildId>/index.html (ADR-0009 §4).
+	# A directory request finds no index file and gets 404 too.
+	handle /r/* {
+		uri strip_prefix /r
+		root * /srv/salon/web/releases
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server {
+			precompressed gzip
+			hide *.html *.html.gz version.json version.json.gz
+		}
+	}
+
+	handle {
+		root * /srv/salon/web/current
+		header Cache-Control "no-cache"
+		file_server {
+			precompressed gzip
+		}
+	}
+}
+
+# ---------------------------------------------------------------------------------------
+# Staging channel, port 8080 (docs/06 §3.9). Same names on :8080, so a separate origin with
+# separate browser storage. Only the QA account is ever used here (OD-02 D-8).
+# ---------------------------------------------------------------------------------------
+@@STAGING_SITES@@ {
+	import common_headers
+	@app not path /probe/*
+	import app_csp
+	import access_log
+	import household_only
+
+	# v0.2: the staging companion instance (the only one with the QA sink).
+	#@companion handle /api/* {
+	#@companion 	reverse_proxy 127.0.0.1:8788
+	#@companion }
+
+	# QA beacon, staging only (ADR-0010 §2): same contract as the probe beacon
+	# (GET /qa/r?dev=&run=&seq=&of=&d=), answered 204 and logged to its own file.
+	log qa_report {
+		no_hostname
+		output file /var/log/caddy/qa-report.log {
+			mode 0644
+			roll_size 10MiB
+			roll_keep 5
+		}
+		format filter {
+			request>headers delete
+			wrap json
+		}
+	}
+	handle /qa/r {
+		log_name qa_report
+		header Cache-Control "no-store"
+		respond 204
+	}
+
+	import release_assets
+
+	handle {
+		root * /srv/salon/web/staging
+		header Cache-Control "no-cache"
+		file_server {
+			precompressed gzip
+		}
+	}
+}
+
+# Any other Host header (a DNS-rebinding attempt, a typo, a raw tailnet IP): refused.
+:80 {
+	respond "Unknown host" 421
+}
+
+:8080 {
+	respond "Unknown host" 421
+}

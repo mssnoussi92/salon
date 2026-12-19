@@ -1,0 +1,122 @@
+{
+  "seasons": [
+    {
+      "id": 1,
+      "season_number": 1,
+      "name": "Season 1",
+      "episode_count": 3,
+      "overview": "",
+      "air_date": "2022-01-10",
+      "cover": "http://images.example/cover/93001-s1.jpg",
+      "cover_big": "",
+      "vote_average": 0
+    },
+    {
+      "id": 2,
+      "season_number": "2",
+      "name": "Season 2",
+      "episode_count": "2",
+      "overview": "",
+      "air_date": null,
+      "cover": "",
+      "cover_big": "",
+      "vote_average": "7.5"
+    }
+  ],
+  "info": {
+    "name": "Example Series One",
+    "cover": "http://images.example/cover/93001.jpg",
+    "plot": "An example plot.",
+    "cast": "Example Person",
+    "director": "Example Director",
+    "genre": "Drama",
+    "release_date": "2022-01-10",
+    "releaseDate": "2022-01-10",
+    "last_modified": "1764547200",
+    "rating": "8.1",
+    "rating_5based": 4.1,
+    "backdrop_path": ["http://images.example/backdrop/93001.jpg"],
+    "youtube_trailer": "",
+    "tmdb": "",
+    "episode_run_time": "45",
+    "category_id": "9301",
+    "category_ids": [9301]
+  },
+  "episodes": {
+    "1": [
+      {
+        "id": "94001",
+        "episode_num": 1,
+        "title": "Example Series One S01E01",
+        "container_extension": "mkv",
+        "info": {
+          "release_date": "2022-01-10",
+          "plot": "An example episode plot.",
+          "duration_secs": 2700,
+          "duration": "00:45:00",
+          "movie_image": "http://images.example/still/94001.jpg",
+          "bitrate": 2400,
+          "rating": 0,
+          "season": 1,
+          "tmdb_id": 0,
+          "video": { "index": 0, "codec_name": "h264", "width": 1920, "height": 1080 },
+          "audio": { "index": 1, "codec_name": "aac", "channels": 2 }
+        },
+        "custom_sid": "",
+        "added": "1764547200",
+        "season": 1,
+        "direct_source": "",
+        "subtitles": []
+      },
+      {
+        "id": "94002",
+        "episode_num": "2",
+        "title": "Example Series One S01E02",
+        "container_extension": "mkv",
+        "info": [],
+        "custom_sid": "",
+        "added": "1764547200",
+        "season": "1",
+        "direct_source": ""
+      },
+      {
+        "episode_num": 3,
+        "title": "Example Episode Without Id",
+        "container_extension": "mkv",
+        "info": { "duration_secs": 2700 },
+        "season": 1
+      }
+    ],
+    "2": [
+      {
+        "id": 94004,
+        "episode_num": 1,
+        "title": "Example Series One S02E01",
+        "container_extension": "mp4",
+        "info": {
+          "duration_secs": "2580",
+          "duration": "00:43:00",
+          "bitrate": "0",
+          "video": [],
+          "audio": []
+        },
+        "added": "1764547200",
+        "season": 2,
+        "direct_source": "http://edge.provider.example:8080/direct/94004.mp4"
+      },
+      {
+        "id": "94005",
+        "episode_num": 2,
+        "title": "Example Series One S02E02",
+        "container_extension": "mp4",
+        "info": {
+          "duration_secs": 2640,
+          "video": { "codec_name": "hevc" },
+          "audio": { "codec_name": "eac3", "channels": 6 }
+        },
+        "added": "1764547200",
+        "season": 2
+      }
+    ]
+  }
+}

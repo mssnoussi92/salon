@@ -1,0 +1,281 @@
+/* Design tokens (UI-02a): every value of UX §2 as a custom property with a semantic name (UX §2.1).
+   The only file with raw colours (04 §3.2). Values are in rem of the root font size:
+   - `:root` holds the desktop values and everything the modes share;
+   - `[data-ui='touch']` (phone, tablet) and `[data-ui='tv']` override only what differs. The UI
+     mode (US-15) sets `data-ui` on the root element; without it the page is in the desktop family.
+   - `[data-effects='low']`, the low-effect mode (PERF-11), takes away what costs a TV its frames;
+     US-15 sets it in TV mode.
+   - TV: the 1920 × 1080 design scaled by the root font size (UX-2, base.css): TV px ÷ 16 = rem.
+   - Touch and desktop keep the browser's root size (normally 16 px): px ÷ 16 = rem, so the system
+     text size and zoom still work (UX §2.1, §7.2).
+   Two root attributes from the input source (US-11b) also act here: `data-key-repeat` while an
+   arrow is held (motion becomes instant, UX §2.9) and `data-input` (focus-ring.css). */
+
+:root {
+  /* Colour, dark theme (UX §2.2). Contrast pairs are checked in tokens.test.ts. */
+  --color-bg-canvas: #0b0e14;
+  --color-bg-surface-1: #141923;
+  --color-bg-surface-2: #1c2230;
+  --color-bg-surface-3: #283043;
+  --color-line-subtle: #2e3646;
+  --color-line-strong: #6b768e;
+  --color-text-primary: #f3f5f9;
+  --color-text-secondary: #b7bfcd;
+  --color-text-tertiary: #8e98aa;
+  --color-text-disabled: #5f6878;
+  --color-text-inverse: #0b0e14;
+  --color-accent: #5b9dff;
+  --color-focus: #fff;
+  --color-success: #3dd68c;
+  --color-warning: #ffb547;
+  --color-danger: #ff7070;
+  --color-info: #6eb6ff;
+  --color-scrim: rgb(0 0 0 / 72%);
+
+  /* Over video (UX §2.7): top 0 → 0.72, bottom 0 → 0.85; text only where the scrim is ≥ 0.72. */
+  --color-scrim-clear: rgb(0 0 0 / 0%);
+  --color-scrim-strong: rgb(0 0 0 / 85%);
+
+  /* Initials tiles for missing art, picked by a hash of the name (UX §2.2, §2.11). */
+  --color-tile-1: #2f4a7a;
+  --color-tile-2: #5a3a7a;
+  --color-tile-3: #2f6b5e;
+  --color-tile-4: #7a5530;
+  --color-tile-5: #7a3446;
+  --color-tile-6: #2f6273;
+  --color-tile-7: #5a6b2f;
+  --color-tile-8: #6b3a6b;
+
+  /* Typography (UX §2.4): system fonts only; size / line height / weight per style. The names are
+     quoted because a custom property is not a font-family declaration. */
+  --font-family-base:
+    system-ui, -apple-system, 'Segoe UI', 'Roboto', 'Noto Sans', 'Helvetica Neue', 'Arial',
+    sans-serif;
+  --font-weight-regular: 400;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --type-display-size: 2.5rem;
+  --type-display-line: 3rem;
+  --type-display-weight: var(--font-weight-bold);
+  --type-title-1-size: 1.75rem;
+  --type-title-1-line: 2.25rem;
+  --type-title-1-weight: var(--font-weight-semibold);
+  --type-title-2-size: 1.25rem;
+  --type-title-2-line: 1.75rem;
+  --type-title-2-weight: var(--font-weight-semibold);
+  --type-body-lg-size: 1.125rem;
+  --type-body-lg-line: 1.75rem;
+  --type-body-lg-weight: var(--font-weight-regular);
+  --type-body-size: 1rem;
+  --type-body-line: 1.5rem;
+  --type-body-weight: var(--font-weight-regular);
+  --type-button-weight: var(--font-weight-semibold);
+  --type-secondary-size: 0.875rem;
+  --type-secondary-line: 1.25rem;
+  --type-secondary-weight: var(--font-weight-regular);
+  --type-label-size: 0.8125rem;
+  --type-label-line: 1rem;
+  --type-label-weight: var(--font-weight-semibold);
+  --type-numeral-xl-size: 2.5rem;
+  --type-numeral-xl-line: 3rem;
+  --type-numeral-xl-weight: var(--font-weight-semibold);
+  --measure-plot: 60ch;
+
+  /* Spacing (UX §2.5), phone and desktop. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-7: 2rem;
+  --space-8: 3rem;
+  --space-9: 4rem;
+
+  /* Radii (UX §2.6). The focus ring adds its offset to the element's radius (focus-ring.css). */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-sheet: 1rem;
+  --radius-pill: 999px;
+
+  /* Elevation (UX §2.7): surface steps and a 1 px edge; a static shadow on touch and desktop only. */
+  --edge-width: 1px;
+  --shadow-raised: 0 0.5rem 1.5rem rgb(0 0 0 / 50%);
+
+  /* Focus and interaction (UX §2.8, UX-3): the same ring in every mode, 4 TV px with a 2 TV px
+     canvas gap, 6 TV px outside the element. */
+  --focus-ring-width: 0.25rem;
+  --focus-ring-gap: 0.125rem;
+  --focus-ring-offset: 0.375rem;
+  --focus-scale: 1.08;
+  --hover-scale: 1.04;
+  --pressed-scale: 0.96;
+
+  /* Motion (UX §2.9), touch and desktop. Only transform and opacity animate. `--motion-fade` is for
+     opacity-only fades of 100 ms or less, the one thing reduced motion keeps. */
+  --motion-instant: 0ms;
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --motion-slow: 300ms;
+  --motion-fade: 100ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in: cubic-bezier(0.3, 0, 1, 1);
+
+  /* Stacking layers: the page, a focused poster above its neighbours (UX §2.8), the header, then
+     the shell's overlay layer (dialogs and sheets on their scrim), toasts and the Staging badge. */
+  --z-base: 0;
+  --z-raised: 1;
+  --z-header: 5;
+  --z-overlay: 10;
+  --z-toast: 20;
+  --z-badge: 30;
+
+  /* Layout families (UX §3.1): page margins; the TV safe area is 96 / 54 TV px (UX §3.2). The
+     touch safe-area insets are below. A zero length keeps its unit here: a bare 0 is a number,
+     and calc(0 + 2rem) would drop the whole declaration. */
+  --page-margin-inline: 3rem;
+  --page-margin-block: 0rem;
+
+  /* The device's safe area (UX §3.5: the notch, the rounded corners, the home indicator), zero
+     outside the touch family. Start and end follow the writing direction (UX §7.7). The insets are
+     zero in a browser tab until US-17 sets `viewport-fit=cover`. */
+  --safe-area-top: 0px;
+  --safe-area-bottom: 0px;
+  --safe-area-start: 0px;
+  --safe-area-end: 0px;
+
+  /* The viewport's height. A phone browser's 100vh is the height with its toolbar hidden, so a box
+     that fills the screen ran under the toolbar; the dynamic unit, where the browser has it,
+     follows the toolbar (Chromium 108, iOS Safari 15.4; the TVs keep 100vh). */
+  --viewport-block-size: 100vh;
+
+  /* Sizes (UX §2.10, §3.3): controls, targets, chips, progress bars and icons. */
+  --control-height: 2.5rem;
+  --control-min-inline-size: 0rem;
+  --target-min-size: 2rem;
+  --chip-height: 1.25rem;
+  --progress-height: 0.25rem;
+  --icon-size-control: 1.25rem;
+  --icon-size-feature: 1.5rem;
+
+  /* The text-size setting multiplies the TV root size by 1.15 or 1.3 (A11Y-02, Later; UX §7.2).
+     v0.1 layouts must already hold at 1.3: set this to check them. */
+  --tv-text-scale: 1;
+}
+
+/* Phone and tablet (UX §2.4 phone column, §3.1, §3.3). */
+:root[data-ui='touch'] {
+  --type-display-size: 1.75rem;
+  --type-display-line: 2.125rem;
+  --type-title-1-size: 1.375rem;
+  --type-title-1-line: 1.75rem;
+  --type-title-2-size: 1.125rem;
+  --type-title-2-line: 1.5rem;
+  --type-body-lg-size: 1.0625rem;
+  --type-body-lg-line: 1.5rem;
+  --type-numeral-xl-size: 2.25rem;
+  --type-numeral-xl-line: 2.75rem;
+  --pressed-scale: 0.98;
+  --page-margin-inline: 1rem;
+  --control-height: 3rem;
+  --target-min-size: 2.75rem;
+  --icon-size-control: 1.5rem;
+  --safe-area-top: env(safe-area-inset-top, 0px);
+  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-area-start: env(safe-area-inset-left, 0px);
+  --safe-area-end: env(safe-area-inset-right, 0px);
+}
+
+/* The insets are physical: in a right-to-left layout the start is the right edge (UX §7.7). */
+:root[data-ui='touch'][dir='rtl'] {
+  --safe-area-start: env(safe-area-inset-right, 0px);
+  --safe-area-end: env(safe-area-inset-left, 0px);
+}
+
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- a feature query: the TVs keep 100vh */
+@supports (height: 100dvh) {
+  :root {
+    /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- behind the feature query above */
+    --viewport-block-size: 100dvh;
+  }
+}
+
+/* Tablet: touch, 600 px wide or more and not a phone in landscape (height < 500, UX §3.1).
+   Lightning CSS lowers the range syntax to min-width / min-height for Chromium 79 (04 §1.6). */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered at build time, see above */
+@media (width >= 600px) and (height >= 500px) {
+  :root[data-ui='touch'] {
+    --page-margin-inline: 1.5rem;
+  }
+}
+
+/* TV, in TV px ÷ 16 (UX §2.4–§2.9 TV columns, §3.2, §3.3). */
+:root[data-ui='tv'] {
+  --type-display-size: 3.5rem;
+  --type-display-line: 4rem;
+  --type-title-1-size: 2.5rem;
+  --type-title-1-line: 3rem;
+  --type-title-2-size: 2rem;
+  --type-title-2-line: 2.5rem;
+  --type-body-lg-size: 1.75rem;
+  --type-body-lg-line: 2.25rem;
+  --type-body-size: 1.5rem;
+  --type-body-line: 2rem;
+  --type-secondary-size: 1.25rem;
+  --type-secondary-line: 1.75rem;
+  --type-label-size: 1.25rem;
+  --type-label-line: 1.5rem;
+  --type-numeral-xl-size: 4rem;
+  --type-numeral-xl-line: 4.5rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+  --space-9: 6rem;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --motion-fast: 100ms;
+  --motion-base: 150ms;
+  --page-margin-inline: 6rem;
+  --page-margin-block: 3.375rem;
+  --control-height: 4rem;
+  --control-min-inline-size: 10rem;
+  --target-min-size: 4rem;
+  --chip-height: 2rem;
+  --progress-height: 0.375rem;
+  --icon-size-control: 2rem;
+  --icon-size-feature: 2.5rem;
+}
+
+/* Low effects (PERF-11; PRD US-15 AC3: "keeps effects light: no blur, no animated shadows,
+   transitions of 150 ms or less"; UX §2.7, §2.9): on in TV mode, where shadows with blur are
+   expensive and the motion cap is 150 ms. The components read the same attribute for the rest: no
+   image fade (artwork, UX §2.11), no pulsing placeholder (spinner, UX-14). Filters are banned from
+   TV styles by Stylelint. After the mode blocks, before reduced motion and held keys, which make
+   the durations 0. */
+:root[data-effects='low'] {
+  --shadow-raised: none;
+  --motion-base: 150ms;
+  --motion-slow: 150ms;
+}
+
+/* Reduced motion (UX §2.9, §7.4): every duration becomes 0 except fades of 100 ms or less. After
+   the mode blocks, so it wins over them at the same specificity. */
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  :root[data-ui] {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+    --motion-slow: 0ms;
+  }
+}
+
+/* While an arrow is held, focus moves and scrolling are instant; the normal timing returns 100 ms
+   after the key is released (UX §2.9). The input source sets the attribute (US-11b). */
+:root[data-key-repeat] {
+  --motion-fast: 0ms;
+  --motion-base: 0ms;
+  --motion-fade: 0ms;
+}

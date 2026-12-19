@@ -1,0 +1,14 @@
+[
+  { "category_id": "9201", "category_name": "FR | Example Films", "parent_id": 0 },
+  { "category_id": "9202", "category_name": "Example Films [مترجم]", "parent_id": 0 },
+  {
+    "category_id": "9203",
+    "category_name": "Example French Movies | أفلام فرنسية",
+    "parent_id": 0
+  },
+  { "category_id": "1002", "category_name": "Example Big Films", "parent_id": 0 },
+  { "category_id": "1999", "category_name": "Example Huge Films", "parent_id": 0 },
+  null,
+  { "category_id": "9204", "category_name": "Example Kids", "parent_id": 0, "is_adult": 0 },
+  { "category_id": "9205", "category_name": "Example Films 18+", "parent_id": 0, "is_adult": "1" }
+]

@@ -1,0 +1,29 @@
+{
+  "user_info": {
+    "username": "USER",
+    "password": "PASS",
+    "message": "Example notice from the panel",
+    "auth": 1,
+    "status": "Active",
+    "exp_date": "1799366400",
+    "is_trial": "0",
+    "active_cons": "0",
+    "created_at": "1764547200",
+    "max_connections": "1",
+    "allowed_output_formats": ["m3u8", "ts", "rtmp"]
+  },
+  "server_info": {
+    "xui": true,
+    "version": "1.0.0",
+    "revision": 2,
+    "url": "provider.example",
+    "port": "8080",
+    "https_port": "8443",
+    "server_protocol": "http",
+    "rtmp_port": "8880",
+    "timezone": "Europe/Paris",
+    "timestamp_now": 1796688000,
+    "time_now": "2026-12-08 01:00:00",
+    "process": true
+  }
+}

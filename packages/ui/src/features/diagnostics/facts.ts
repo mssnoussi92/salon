@@ -1,0 +1,173 @@
+// The facts at the top of Diagnostics (US-52 AC1; 05 §4.13 wireframe: "App · Interface · Content
+// rules"), and the ones the round adds: the build ID, the device data's versions, the browser, the
+// screen, the M8 counters and where the logs are kept. Pure: the screen and the report write the
+// same lines from the same input.
+import type { DiagnosticsSnapshot } from '@salon/core/app';
+import type { DeviceInfo, UiMode } from '@salon/core/ports';
+import type { LanguageChoice, Locale } from '../../i18n/locale.ts';
+import type { MessageKey, Translator } from '../../i18n/types.ts';
+import type { UiModeSource, UiModeState } from '../../shell/types.ts';
+import type { VersionState } from '../settings/types.ts';
+import { joined } from './words.ts';
+
+type FactId =
+  'app' | 'build' | 'interface' | 'rules' | 'device' | 'browser' | 'screen' | 'plays' | 'storage';
+
+export interface Fact {
+  readonly id: FactId;
+  readonly label: string;
+  /** Null while it loads: a text bar shows (05 §4.15.1). */
+  readonly value: string | null;
+  /** A technical value (the build ID, the user agent): left to right, in tabular digits. */
+  readonly ltr?: true;
+}
+
+export interface FactsInput {
+  readonly version: VersionState;
+  readonly ui: UiModeState;
+  readonly language: { readonly choice: LanguageChoice; readonly locale: Locale };
+  /** The rules' and the device data's `dataVersion`s. */
+  readonly rules: {
+    readonly languages: number;
+    readonly adult: number;
+    readonly formats: number;
+    readonly keys: number;
+  };
+  readonly profile: string;
+  readonly device: Pick<DeviceInfo, 'userAgent' | 'screen'>;
+  readonly viewport: { readonly w: number; readonly h: number };
+  readonly snapshot: DiagnosticsSnapshot;
+}
+
+/** Settings' own words for the modes and the languages (05 §4.12, §7.6). */
+const MODE_NAME = {
+  tv: 'settings.mode.tv',
+  touch: 'settings.mode.touch',
+  desktop: 'settings.mode.desktop',
+} as const satisfies Readonly<Record<UiMode, MessageKey>>;
+
+const LANGUAGE_NAME = {
+  en: 'settings.language.en',
+  fr: 'settings.language.fr',
+} as const satisfies Readonly<Record<Locale, MessageKey>>;
+
+/**
+ * "TV (automatic)", "TV (from the address)", "TV (chosen in Settings)" (US-52 AC1). A switch, not
+ * a record: minified, `url:"diagnostics.address"` reads as a host field to SEC-08's build scan.
+ */
+function sourceName(
+  source: UiModeSource,
+): 'diagnostics.auto' | 'diagnostics.address' | 'diagnostics.chosen' {
+  switch (source) {
+    case 'auto':
+      return 'diagnostics.auto';
+    case 'url':
+      return 'diagnostics.address';
+    case 'setting':
+      return 'diagnostics.chosen';
+  }
+}
+
+function appFact(version: VersionState, words: Translator): string | null {
+  if (version.s === 'loading') return null;
+  if (version.s === 'unavailable') return words.t('diagnostics.app.unknown');
+  const { info } = version;
+  const app = words.t(
+    'diagnostics.app',
+    info.version,
+    words.format.dateWithYear(info.builtAt),
+    words.format.time(info.builtAt),
+  );
+  return info.test ? joined([app, words.t('diagnostics.app.test')]) : app;
+}
+
+function playsFact(snapshot: DiagnosticsSnapshot, words: Translator): string {
+  const { t, format } = words;
+  const { m8, counters } = snapshot;
+  const dropped = Object.values(counters.dropped).reduce((sum, n) => sum + (n ?? 0), 0);
+  const parts: string[] = [];
+  if (m8.plays > 0 && m8.rate !== undefined) {
+    const rate = t('diagnostics.percent', format.number(Math.floor(m8.rate * 1000) / 10));
+    parts.push(t('diagnostics.plays', format.number(m8.started), format.number(m8.plays), rate));
+  }
+  if (m8.excluded > 0) parts.push(t('diagnostics.plays.excluded', format.number(m8.excluded)));
+  if (dropped > 0) parts.push(t('diagnostics.plays.dropped', format.number(dropped)));
+  if (parts.length === 0) return t('diagnostics.plays.none');
+  if (counters.since !== undefined) {
+    parts.push(t('diagnostics.plays.since', format.dateWithYear(counters.since)));
+  }
+  return joined(parts);
+}
+
+function storageFact(snapshot: DiagnosticsSnapshot, words: Translator): string {
+  const { state, dropped } = snapshot.storage;
+  const { t, format } = words;
+  const where =
+    state === 'open'
+      ? t('diagnostics.storage.open')
+      : state === 'closed'
+        ? t('diagnostics.storage.closed')
+        : t('diagnostics.storage.memory');
+  return dropped > 0
+    ? joined([where, t('diagnostics.storage.dropped', format.number(dropped))])
+    : where;
+}
+
+/** The facts, in the order the screen lists them. */
+export function factsOf(input: FactsInput, words: Translator): Fact[] {
+  const { t, format } = words;
+  const { ui, language, rules, device, viewport, version } = input;
+  const mode = t(sourceName(ui.source), t(MODE_NAME[ui.mode]));
+  const name = t(LANGUAGE_NAME[language.locale]);
+  const lang =
+    language.choice === 'auto' ? t('diagnostics.auto', name) : t('diagnostics.chosen', name);
+  const size = (w: number, h: number): string =>
+    t('diagnostics.size', format.number(w), format.number(h));
+  const n = (value: number): string => format.number(value);
+  return [
+    { id: 'app', label: t('diagnostics.fact.app'), value: appFact(version, words) },
+    {
+      id: 'build',
+      label: t('diagnostics.fact.build'),
+      value:
+        version.s === 'ready'
+          ? version.info.buildId
+          : version.s === 'loading'
+            ? null
+            : t('diagnostics.none'),
+      ltr: true,
+    },
+    {
+      id: 'interface',
+      label: t('diagnostics.fact.interface'),
+      value: t('diagnostics.interface', mode, lang),
+    },
+    {
+      id: 'rules',
+      label: t('diagnostics.fact.rules'),
+      value: t('diagnostics.rules', n(rules.languages), n(rules.adult)),
+    },
+    {
+      id: 'device',
+      label: t('diagnostics.fact.device'),
+      value: t('diagnostics.device', input.profile, n(rules.formats), n(rules.keys)),
+    },
+    { id: 'browser', label: t('diagnostics.fact.browser'), value: device.userAgent, ltr: true },
+    {
+      id: 'screen',
+      label: t('diagnostics.fact.screen'),
+      value: t(
+        'diagnostics.screen',
+        size(device.screen.w, device.screen.h),
+        size(viewport.w, viewport.h),
+        format.number(device.screen.dpr),
+      ),
+    },
+    { id: 'plays', label: t('diagnostics.fact.plays'), value: playsFact(input.snapshot, words) },
+    {
+      id: 'storage',
+      label: t('diagnostics.fact.storage'),
+      value: storageFact(input.snapshot, words),
+    },
+  ];
+}

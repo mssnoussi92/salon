@@ -1,0 +1,153 @@
+# Defect template (FND-10b; docs/07 §9.10 fields, §8.5 severities). Triage: daily, DL and QA.
+name: Bug
+description: A defect found in a test, on a device or in review. Placeholders only, no real data.
+title: 'bug: '
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **No real credentials, provider hosts, user names, tailnet names or personal data** in this issue, its attachments or its photos (AGENTS.md non-negotiable 2). Write `http://provider.example:8080`, `USER`, `PASS`, `<lan-address>`, `<tailnet>`. A credential leak is itself a P1: describe where it appeared, never paste it.
+
+  - type: markdown
+    attributes:
+      value: |
+        **Severities** (docs/07 §8.5)
+
+        | Severity | Meaning | Rule |
+        |---|---|---|
+        | **P1 Blocker** | Unsafe or unusable: page crash or kill; a credential leak (UI, log, export, network, report); library data lost; can't log in or play on a supported device; two streams at once; a dead end with no way back; a household account seen on staging | Fixed before any other work. Blocks the milestone. |
+        | **P2 Major** | An acceptance criterion fails, with a workaround: a budget missed by more than 20 %; a generic "Error"; focus lost after Back; a wrong badge; subtitles not turned on where the engine exposes them | Blocks the milestone unless the PO waives it in writing |
+        | **P3 Minor** | Rare or small: a cosmetic misalignment on one device; a slow edge case; a French string that's awkward but correct | Planned into the next milestone |
+        | **P4 Trivial** | Polish: wording, spacing | Batched |
+
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      description: Your best guess; triage (DL and QA) confirms it and sets the label.
+      options:
+        - P1 Blocker
+        - P2 Major
+        - P3 Minor
+        - P4 Trivial
+    validations:
+      required: true
+
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device and browser (docs/07 §9.5)
+      options:
+        - LG TV browser (D7)
+        - CHiQ Android TV, DIST-07 launcher (D6)
+        - iPhone, Home Screen app (D8)
+        - Laptop Chrome or Edge (D9)
+        - Laptop Firefox (D2)
+        - Android emulator with the launcher (D5)
+        - Chromium 79 snapshot, self-test (D4)
+        - Playwright in CI or on the laptop (D1–D3)
+        - Other (say which below)
+    validations:
+      required: true
+
+  - type: input
+    id: device-version
+    attributes:
+      label: Device, OS and browser versions
+      placeholder: 'webOS 6 browser, Chrome 87 engine; or iOS 18.2; or Chrome 141 on Linux'
+
+  - type: input
+    id: build-id
+    attributes:
+      label: buildId
+      description: From Diagnostics, or `/version.json` on the origin.
+      placeholder: '20261215-1930-3f2a9c1'
+    validations:
+      required: true
+
+  - type: dropdown
+    id: origin
+    attributes:
+      label: Origin
+      options:
+        - 'Staging (:8080, QA account)'
+        - Production
+        - Local (vite preview or a test build on the laptop)
+        - CI
+    validations:
+      required: true
+
+  - type: dropdown
+    id: ui-mode
+    attributes:
+      label: UI mode
+      options:
+        - TV
+        - Touch
+        - Desktop
+    validations:
+      required: true
+
+  - type: dropdown
+    id: language
+    attributes:
+      label: Menu language
+      options:
+        - English
+        - French
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: From a known state (screen, account type, content languages). Remote keys or taps, one per line.
+      placeholder: |
+        1. Home → Live → a 2,000-channel category
+        2. Hold Down for 10 s
+        3. Press Back
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics report text or `/qa/r` run ID
+      description: Paste the Diagnostics report as the app writes it (already redacted), or the run ID `<buildId>-<session>-s<n>`. Check it once more for hosts, user names and tailnet names before you submit.
+      render: text
+
+  - type: textarea
+    id: media
+    attributes:
+      label: Photo or video (if visual)
+      description: Drag files here. Never a photo of an account, Settings → Accounts or a provider message.
+
+  - type: input
+    id: refs
+    attributes:
+      label: Backlog item or story
+      placeholder: 'US-20, PLY-01c'
+
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy
+      options:
+        - label: This issue and its attachments hold no real credentials, provider hosts, user names, tailnet names or personal data.
+          required: true

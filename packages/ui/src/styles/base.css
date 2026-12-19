@@ -1,0 +1,112 @@
+/* Base styles (UI-02a; UX §2, §3.2, §7; 04 §3.2). Page-wide rules and a few utility classes; each
+   component's look is in its own CSS Module. Logical longhands only (04 §1.6); no raw colours. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background-color: var(--color-bg-canvas);
+  color: var(--color-text-primary);
+  font-family: var(--font-family-base);
+
+  /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- for iOS, which inflates text in landscape; Lightning CSS adds the -webkit- prefix */
+  text-size-adjust: 100%;
+}
+
+/* UX-2: TV is designed once at 1920 × 1080 and scaled by the root font size, 1rem = viewport width
+   ÷ 120 (16 px at 1920, 10.67 px at 1280, 32 px at 3840), never with `transform: scale`. Rows,
+   grids and lists scroll by translating their container (UX §2.9), so the page itself never
+   scrolls: no scrollbar takes width from 100vw. */
+:root[data-ui='tv'] {
+  overflow: hidden;
+  font-size: calc(100vw / 120 * var(--tv-text-scale));
+}
+
+body {
+  min-block-size: 100vh;
+  margin-block-start: 0;
+  margin-block-end: 0;
+  margin-inline-start: 0;
+  margin-inline-end: 0;
+  font-size: var(--type-body-size);
+  font-weight: var(--type-body-weight);
+  line-height: var(--type-body-line);
+}
+
+/* Views space their content with the spacing tokens. */
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+figure {
+  margin-block-start: 0;
+  margin-block-end: 0;
+}
+
+h1 {
+  font-size: var(--type-title-1-size);
+  font-weight: var(--type-title-1-weight);
+  line-height: var(--type-title-1-line);
+}
+
+h2 {
+  font-size: var(--type-title-2-size);
+  font-weight: var(--type-title-2-weight);
+  line-height: var(--type-title-2-line);
+}
+
+/* Controls use the page's type, not the browser's small default. */
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+a {
+  color: var(--color-accent);
+}
+
+/* Provider text (titles, names, plots) carries dir="auto" and is isolated from the interface text
+   around it (US-61 AC4, I18N-05; 04 §3.3). */
+[dir='auto'] {
+  unicode-bidi: isolate;
+}
+
+/* Multi-line text keeps the browser's per-paragraph direction, which the rule above would replace. */
+textarea[dir='auto'],
+pre[dir='auto'] {
+  unicode-bidi: plaintext;
+}
+
+/* ---- Utility classes (their names are UTILITY_CLASSES in classes.ts) ---- */
+
+/* Read by screen readers, not shown: the h1 on Home and in the player (UX §7.3). */
+.visuallyHidden {
+  position: absolute;
+  overflow: hidden;
+  inline-size: 1px;
+  block-size: 1px;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+/* Provider text cut to one line (UX §2.4): only provider text is cut, and its ellipsis falls at
+   its own end, so put the class on the element that carries dir="auto" (US-61 AC4). */
+.truncate {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Numbers that change or line up: clock, countdowns, channel numbers, codes, times (UX §2.4). */
+.tabularNums {
+  font-variant-numeric: tabular-nums;
+}

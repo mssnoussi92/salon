@@ -1,0 +1,93 @@
+# Architecture Decision Records
+
+## Precedence rule (read this first)
+When two documents disagree, the higher rule wins. Every agent applies it; nobody implements the lower version.
+
+1. **Owner decisions** win over everything: [`00-context.md`](../00-context.md) §6 and [`decisions-log.md`](../decisions-log.md) (OD-01, OD-02, …).
+2. **What** the product does: [`02-prd.md`](../02-prd.md), as amended by the owner's decisions and by the accepted PRD refinements A1–A5 ([`03-architecture.md`](../03-architecture.md) §0.2).
+3. **How** it is built: the **newest accepted ADR** on the topic, then by topic:
+   - [`03-architecture.md`](../03-architecture.md) for contracts and modules
+   - [`04-tech-stack.md`](../04-tech-stack.md) for tools (exact versions in [`toolchain-lock.md`](../toolchain-lock.md))
+   - [`06-infrastructure.md`](../06-infrastructure.md) for the server and operations
+   - [`05-ux-design.md`](../05-ux-design.md) for look and interaction
+4. [`07-delivery-plan.md`](../07-delivery-plan.md) **only sequences work**. It never overrides a technical decision.
+
+The same rule is in [`docs/README.md`](../README.md) and in `AGENTS.md`.
+
+## Status
+The owner answered the CTO review's decisions on 2026-12-07, including **D-11: accept the PRD refinements A1–A5** (decisions log OD-02). Every ADR below was then amended in place and is **Accepted (2026-12-07)**. ADR-0018 is accepted **as deferred**: it records an exit path, not work to do now.
+
+Release names follow the lean plan (OD-03): **Step A** (server setup + G0a device test), **v0.1** "Watch" (static web app only; Caddy serves production and staging), **v0.2** (the companion service: whole-catalogue search, phone-to-TV handoff), **Later** (what the PRD called R2 and R3). The product is **Salon** (OD-04).
+
+| ADR | Title | Status |
+|---|---|---|
+| [0001](0001-content-free-household-only-player.md) | Content-free, household-only player | Accepted (2026-12-07) |
+| [0002](0002-monorepo-and-shared-core.md) | Monorepo with a shared, framework-free core | Accepted (2026-12-07) |
+| [0003](0003-client-side-first-with-optional-server.md) | Client-side-first; the server hosts the app and offers optional services | Accepted (2026-12-07) |
+| [0004](0004-source-provider-plugin-interface.md) | Pluggable sources behind `SourceProvider` | Accepted (2026-12-07) |
+| [0005](0005-player-abstraction-and-capability-table.md) | Player abstraction, platform engines and the capability table | Accepted (2026-12-07); table values revisited after Gate 0 |
+| [0006](0006-input-focus-and-back-navigation.md) | Input, focus and Back navigation | Accepted (2026-12-07); key maps revisited after Gate 0 |
+| [0007](0007-local-data-and-caching-strategy.md) | Local data and caching | Accepted (2026-12-07) |
+| [0008](0008-data-worker-for-provider-io.md) | A data worker for provider I/O | Accepted (2026-12-07); data runtime per profile fixed after G0a |
+| [0009](0009-delivery-per-device.md) | Delivery per device | Accepted (2026-12-07) |
+| [0010](0010-home-server-services.md) | Home server services | Accepted (2026-12-07) |
+| [0011](0011-whole-catalogue-search-index.md) | Whole-catalogue search index (and the companion memory budget) | Accepted (2026-12-07) |
+| [0012](0012-phone-to-tv-account-handoff.md) | Phone-to-TV account handoff | Accepted (2026-12-07) |
+| [0013](0013-no-secure-context-baseline.md) | No secure context; Chromium 79 is the oldest engine supported | Accepted (2026-12-07) |
+| [0014](0014-ui-runtime-preact.md) | Preact is the UI runtime (Preact 10; 11 only if G0b needs it) | Accepted (2026-12-07) |
+| [0015](0015-toolchain-and-build-floor.md) | Toolchain and build floor (pnpm 12, Node 26, TypeScript 6, Vite 8, Chromium 79 enforcement, lean gates) | Accepted (2026-12-07) |
+| [0016](0016-companion-server-stack.md) | Companion server stack (Node 26 from NodeSource, Fastify 5, Valibot, Rolldown, systemd, Caddy) | Accepted (2026-12-07) |
+| [0017](0017-build-vs-buy-runtime-pieces.md) | Build vs buy for small runtime pieces | Accepted (2026-12-07) |
+| [0018](0018-https-mode-deferred.md) | HTTPS mode (deferred) | Accepted as deferred (2026-12-07) |
+| [0019](0019-content-languages.md) | Content languages: category classifier, track preferences, Arabic-aware search | Accepted (2026-12-07) |
+
+**Numbering:** the next free number is **0020**.
+
+## How ADRs change
+- **Small amendments are made in place:** the decision text is replaced (never left in two versions), the ADR gets a row in its own "Amendments" section, and the change is listed in the table below and in [`decisions-log.md`](../decisions-log.md).
+- **Reversing a decision needs a new ADR** that supersedes the old one. The old one's status becomes "Superseded by ADR-XXXX".
+- An ADR is "Proposed" until the owner (or, for purely technical choices, the tech lead) accepts it.
+
+## Amendments
+AM-01 to AM-20 are dated 2026-12-07, after the owner's answers (OD-01 to OD-05) and the CTO review ([`08-cto-review.md`](../08-cto-review.md)). Later rows give their own date.
+
+| ID | ADR | Change | Closes |
+|---|---|---|---|
+| AM-01 | all | Status set to Accepted (2026-12-07); precedence rule added at the top of this README | B-2, OD-02 D-11 |
+| AM-02 | all | Product name **Salon** and its identifiers: `salon-library`/`salon-cache`/`salon-diag`, `salon.boot`, package scope `@salon/`, lint prefix `salon/`, `salon-media`, `/srv/salon`, `SALON_`, `SalonHost`/`SalonLauncher/1` | OD-04 |
+| AM-03 | all | Release names Step A / v0.1 / v0.2 / Later replace R1 / R2 / R3; v0.1 is Caddy only, the companion arrives in v0.2 | OD-03 |
+| AM-04 | 0003 | v0.1 has no companion: `/api/*` → 404, read by the client as "no companion"; search and handoff in v0.2 | OD-03 |
+| AM-05 | 0004 | Device guard for huge categories (`maxCategoryBytes`, `CATEGORY_TOO_LARGE`, paged companion endpoint in v0.2); no circuit breakers | m-11, M-4 |
+| AM-06 | 0005 | LG browser formats UNVERIFIED until G0-1; track preferences applied after load per engine | C-13, m-7, OD-01 |
+| AM-07 | 0006 | A2 accepted (app stack + one trap entry); index-based focus in rows, lists and grids, geometry only in small free-form zones from rectangles measured once per layout | C-7, C-8, m-5 |
+| AM-08 | 0007 | Three databases renamed `salon-*`; sync keeps `updatedAt` and tombstones only, no `changesSince`/`applyRemote` code; content-language data is library data | C-9, M-4, OD-01 |
+| AM-09 | 0008, 0017 | One data runtime per device profile after G0a; in-process path only as a test transport; parity gate dropped if GA-1 passes on both TVs | M-4 |
+| AM-10 | 0009 | CHiQ launcher is the default route; LG go criteria and packaged-app fallback; four origins; staging sees the QA account only; `buildId` = `YYYYMMDD-HHMM-<sha>`; promote without rebuilding; test-mode builds never reach production | C-5, C-10, C-11, M-6, M-7, D-2, D-8, D-9 |
+| AM-11 | 0010 | Caddy listens on all addresses (exposure by firewalls and the `Host` allowlist); gzip only; production `:80` and staging `:8080` sites; `/probe/` and its beacon; templated companion `prod`/`staging` in v0.2 with the QA sink in staging only; relay uses VAAPI | B-1, C-2, C-4, C-12, C-14 |
+| AM-12 | 0011 | The one companion memory budget table; builds in `worker_threads`; CI benchmark on the generated 71k + 8.5k catalogue; index keyed on host + catalogue fingerprint if G0-9 passes; paged category endpoint | C-1, M-2, m-10, m-11 |
+| AM-13 | 0012 | Handoff by 2-second polling only; long-poll, `flush_interval -1`, GA-8 and GI-6 dropped | M-4 |
+| AM-14 | 0013 | Engine floor confirmed from the G0a probe's user agent; HTTPS trigger points to ADR-0018 | D-7, D-14, M-8 |
+| AM-15 | 0014 | Preact 10 by default; Preact 11 only if G0b proves it's needed | M-5 |
+| AM-16 | 0015 | Versions: newest release at least 14 days old, pinned in `toolchain-lock.md`; TypeScript 6 only; lean per-PR, nightly and release gates; four safety lint rules; no lefthook or commitlint; git-cliff at release only | C-2, M-4, M-5 |
+| AM-17 | 0016 | Node from NodeSource apt, one major, only from v0.2; templated units; memory from the ADR-0011 table; no long-poll proxy settings | C-1, C-6, M-2, M-4 |
+| AM-18 | 0018 (new) | HTTPS mode (deferred): Tailscale certificate, same-origin proxy, origin migration by export/import, 5–8 agent-days (UNVERIFIED), trigger defined | M-8, D-14 |
+| AM-19 | 0019 (new) | Content languages: `CategoryLanguageClassifier` with rules as data and per-host overrides; track preferences FR → AR → EN / AR → FR → EN; Arabic-aware search normalisation. §4 then aligned with PRD US-63 and UX §4.17: **Settings → Content languages**, review groups **Your languages / Not sure / Other languages** (03 §4.10 too) | OD-01; 07 §14 item 6 |
+| AM-20 | 0009 | CHiQ launcher: cleartext allowed for every host (`base-config`), because the provider's API, stream hosts and posters are plain HTTP on hosts the user types; the origin rule is enforced in code (`shouldOverrideUrlLoading`, `SalonHost` only on the stored origin); the stored address is production for the household and staging for G0b and QA. §4: the production site refuses `/r/*/index.html`, so a test-mode build can't be opened on a production origin | Tech-lead review; M-6; D-8 |
+| AM-21 | 0019, 0011 | 2026-12-08. The Arabic-aware normaliser moves from `core/search/normalise.ts` to `core/domain/text/normalise.ts`, because the classifier in `core/domain/language/` calls it and `domain` imports nothing outside itself (03 §3.1 rule 1). `core/search` keeps the matching and the ranking and imports the normaliser from `core/domain`. No dependency-cruiser exception. ADR-0011 decision 3 and its benchmark trigger follow | BE-1/BE-2 review of PR #13, nit 8 (TL ruling) |
+| AM-22 | 0017 | 2026-12-09. lucide-static leaves the "Bought" table: the 45 icons are self-drawn in `packages/ui/src/icons` (`UI-02a`), so the icon sprite is listed under "Built in house" and no build-time sprite tool (`tools/build-icons.ts`) is needed. The catalog entry and the `toolchain-lock.md` pin go in the same PR. The `Icon` names stay; bringing Lucide back needs a new pin under ADR-0015 §1 and a TL review. Drafted by OPS in `CHORE-M1a`; accepted when the TL approves that PR | PR #35 (`UI-02a`); BE-2 review of PR #46, note 6 |
+
+## Template
+```markdown
+# ADR-NNNN: Title
+
+- **Status:** Proposed | Accepted (date) | Accepted as deferred (date) | Superseded by ADR-XXXX
+- **Related:** PRD and architecture references, other ADRs, owner decisions
+
+## Context
+## Decision
+## Consequences
+## Alternatives considered
+## Amendments
+| Date | Change | Reference |
+|---|---|---|
+```

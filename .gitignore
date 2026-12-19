@@ -1,0 +1,32 @@
+# Never commit secrets or local values
+.env
+*.env
+!*.env.example
+# The companion env templates hold only @@placeholders@@ and non-secret settings (docs/06 §3.5).
+# Rendered copies go to infra/out/, which infra/.gitignore excludes.
+!infra/ct/salon/etc/salon/*.env
+infra/local.env
+*.keystore
+*.jks
+*.p12
+*.pass
+*.key
+qa-account*
+# Build output and dependencies
+node_modules/
+dist/
+coverage/
+# Vitest browser-mode failure screenshots (platform-web project)
+.vitest/
+.turbo/
+*.tsbuildinfo
+*.log
+# Laptop work files: fetched beacon logs (plain and rotated .gz), APKs, probe output
+/out/
+# Decoded G0a device reports: commit only after a second agent's leak review (07 GZ-07, §14)
+docs/09-gate0-results/raw/
+# Infra step transcripts, raw and reviewed: they stay on the laptop, never committed (OD-12; the
+# copies reviewed before OD-12 are in the private salon-archive repository)
+infra/transcripts/
+# Local agent worktrees and settings
+/.claude/

@@ -1,0 +1,252 @@
+// The data runtime (CORE-07c; ADR-0008 §1, §4; 03 §3.3, §3.4.3): the DataClient as it runs inside
+// the data worker, behind CORE-02's RPC. Once per runtime it makes the one RequestScheduler over
+// the raw transport (CORE-06) and opens `salon-cache` (CORE-07b); per open account session it
+// creates the source's provider (CORE-04a–c) and that session's CatalogueRepository (CORE-07b).
+//
+// - Credentials live here only (ADR-0008 §4): in an open session's provider, until closeSession
+//   or the worker ends; a draft check keeps none once it settles. Whenever the set of secrets held
+//   changes, `onSecrets` gets all of them: the worker logger's redactor (03 §3.4.3, CORE-03).
+// - One session per account: opening an account again replaces its session. A closeSession, or a
+//   newer openSession, of the same account while an open still waits for the cache makes that open
+//   reject (UNKNOWN, `start`) and keep nothing.
+// - A device runtime (ADR-0004 §5, §7): every provider gets `role: 'device'` and the profile's
+//   `maxCategoryBytes`; every repository gets its `cacheBudgetBytes`.
+// - A call for an account with no open session rejects with UNKNOWN and the call's op.
+// - The account check goes in its 03 §6.2 row's lane (`user`): DataClient.checkAccount carries no
+//   priority, and the check the refusal classifier asks for must not wait behind lists.
+// - `salon-cache` starts opening when the runtime is made, so the first session doesn't wait for
+//   it. A failed open rejects that openSession (op `start`), and the next one tries again.
+import { fail } from '../domain/index.ts';
+import type {
+  AccountId,
+  AccountStatus,
+  OperationId,
+  SourceSecrets,
+  SourceType,
+} from '../domain/index.ts';
+import type {
+  CapabilityLimits,
+  Clock,
+  Db,
+  DbName,
+  HttpTransport,
+  Logger,
+  SourceCallOpts,
+  SourceDeps,
+  SourceFactory,
+  SourceProvider,
+  StorageFactory,
+  Unsubscribe,
+} from '../ports/index.ts';
+import type { CatalogueRepository, DataClient } from '../data/index.ts';
+import {
+  createCatalogueRepository,
+  createRequestScheduler,
+  openCatalogueCache,
+  type SessionCatalogue,
+} from '../data/index.ts';
+import { xtreamFactory } from '../sources/xtream/index.ts';
+
+export interface DataRuntimeDeps {
+  /** The raw transport (platform-web's fetch, CORE-04d); the runtime wraps it in its scheduler. */
+  readonly transport: HttpTransport;
+  readonly clock: Clock;
+  /** The worker's logger (CORE-03), whose entries the worker forwards to the main thread. */
+  readonly log: Logger;
+  /** Opens `salon-cache` in this thread. */
+  readonly storage: StorageFactory;
+  /** Rebuilds a damaged `salon-cache` (`IdbStorage.deleteDatabase`). */
+  readonly deleteDatabase?: (name: DbName) => Promise<void>;
+  /** The device profile's limits, from the boot message (03 §3.4.10). */
+  readonly limits: CapabilityLimits;
+  /** The source factories by type. Default: Xtream only (v0.1). */
+  readonly sources?: readonly SourceFactory<unknown>[];
+  /** Every secret the runtime holds, each time that set changes: the logger's `setSecrets`. */
+  readonly onSecrets?: (secrets: readonly string[]) => void;
+  /** The scheduler's backoff jitter; tests pass a fixed one. */
+  readonly random?: () => number;
+}
+
+interface Session {
+  readonly provider: SourceProvider;
+  readonly catalogue: SessionCatalogue;
+  readonly secrets: readonly string[];
+}
+
+const noop = (): void => undefined;
+
+const callOpts = (signal: AbortSignal | undefined): SourceCallOpts =>
+  signal === undefined ? {} : { signal };
+
+/** The factory's provider for a config it parses; anything it refuses is a caller's bug. */
+function createProvider<Config>(
+  factory: SourceFactory<Config>,
+  config: unknown,
+  secrets: SourceSecrets,
+  deps: SourceDeps,
+  op: OperationId,
+): SourceProvider {
+  const parsed = factory.parseConfig(config);
+  if (!parsed.ok) throw fail('UNKNOWN', op);
+  try {
+    return factory.create({ config: parsed.value, secrets }, deps);
+  } catch {
+    // The provider refuses missing secrets: AccountService checks the form before (ONB-02).
+    throw fail('UNKNOWN', op);
+  }
+}
+
+export function createDataRuntime(deps: DataRuntimeDeps): DataClient {
+  const { clock, log, limits, storage, deleteDatabase } = deps;
+  const sources = deps.sources ?? [xtreamFactory];
+  const http = createRequestScheduler({
+    transport: deps.transport,
+    clock,
+    log,
+    ...(deps.random === undefined ? {} : { random: deps.random }),
+  });
+  const sourceDeps: SourceDeps = {
+    http,
+    clock,
+    log,
+    role: 'device',
+    maxCategoryBytes: limits.maxCategoryBytes,
+  };
+  const budget =
+    limits.cacheBudgetBytes === undefined ? {} : { budgetBytes: limits.cacheBudgetBytes };
+  const sessions = new Map<AccountId, Session>();
+  /** The open of each account still waiting for the cache; a close or a newer open replaces it. */
+  const opening = new Map<AccountId, object>();
+  /** The secrets of the draft checks in flight. */
+  const drafts = new Set<readonly string[]>();
+
+  let cache: Promise<Db> | undefined;
+  function openCache(): Promise<Db> {
+    if (cache === undefined) {
+      const opened = openCatalogueCache({
+        storage,
+        log,
+        ...(deleteDatabase === undefined ? {} : { deleteDatabase }),
+      });
+      cache = opened;
+      // openCatalogueCache logged the failure; the next session tries again.
+      opened.catch(() => {
+        if (cache === opened) cache = undefined;
+      });
+    }
+    return cache;
+  }
+
+  function publishSecrets(): void {
+    if (deps.onSecrets === undefined) return;
+    const held = new Set<string>();
+    for (const session of sessions.values()) for (const secret of session.secrets) held.add(secret);
+    for (const draft of drafts) for (const secret of draft) held.add(secret);
+    deps.onSecrets([...held]);
+  }
+
+  function providerFor(
+    sourceType: SourceType,
+    config: unknown,
+    secrets: SourceSecrets,
+    op: OperationId,
+  ): SourceProvider {
+    const factory = sources.find((candidate) => candidate.type === sourceType);
+    if (factory === undefined) throw fail('UNKNOWN', op);
+    return createProvider(factory, config, secrets, sourceDeps, op);
+  }
+
+  function opened(accountId: AccountId, op: OperationId): Session {
+    const session = sessions.get(accountId);
+    if (session === undefined) throw fail('UNKNOWN', op);
+    return session;
+  }
+
+  /** Forgets the account's session, and stops an open of it still waiting. */
+  function endSession(accountId: AccountId): void {
+    opening.delete(accountId);
+    const session = sessions.get(accountId);
+    if (session === undefined) return;
+    sessions.delete(accountId);
+    session.catalogue.dispose();
+    publishSecrets();
+  }
+
+  void openCache();
+
+  return {
+    async openSession(request) {
+      const { accountId } = request;
+      const provider = providerFor(request.sourceType, request.config, request.secrets, 'start');
+      endSession(accountId);
+      const ticket = {};
+      opening.set(accountId, ticket);
+      const stillMine = (): boolean => opening.get(accountId) === ticket;
+      let db: Db;
+      try {
+        db = await openCache();
+      } catch (caught) {
+        if (stillMine()) opening.delete(accountId);
+        throw caught;
+      }
+      // Closed, or opened again, meanwhile: this session never existed.
+      if (!stillMine()) throw fail('UNKNOWN', 'start');
+      opening.delete(accountId);
+      const catalogue = createCatalogueRepository({
+        accountId,
+        source: provider,
+        db,
+        clock,
+        log,
+        ...budget,
+      });
+      sessions.set(accountId, { provider, catalogue, secrets: provider.secretsForRedaction() });
+      publishSecrets();
+      log.info('data session opened', { sourceType: request.sourceType });
+      return provider.capabilities();
+    },
+
+    closeSession(accountId) {
+      endSession(accountId);
+      return Promise.resolve();
+    },
+
+    async checkDraft(sourceType, config, secrets, signal): Promise<AccountStatus> {
+      const provider = providerFor(sourceType, config, secrets, 'check-account');
+      const held = provider.secretsForRedaction();
+      drafts.add(held);
+      publishSecrets();
+      try {
+        return await provider.checkAccount(callOpts(signal));
+      } finally {
+        drafts.delete(held);
+        publishSecrets();
+      }
+    },
+
+    async checkAccount(accountId, signal) {
+      return opened(accountId, 'check-account').provider.checkAccount(callOpts(signal));
+    },
+
+    catalogue(accountId): CatalogueRepository {
+      const use = <T>(op: OperationId, run: (c: SessionCatalogue) => Promise<T>): Promise<T> => {
+        const session = sessions.get(accountId);
+        return session === undefined ? Promise.reject(fail('UNKNOWN', op)) : run(session.catalogue);
+      };
+      return {
+        categories: (kind, o) => use('load-categories', (c) => c.categories(kind, o)),
+        items: (kind, categoryId, o) => use('load-category', (c) => c.items(kind, categoryId, o)),
+        movieDetail: (id, o) => use('load-detail', (c) => c.movieDetail(id, o)),
+        seriesDetail: (id, o) => use('load-detail', (c) => c.seriesDetail(id, o)),
+        nowNext: (channels, o) => use('load-epg', (c) => c.nowNext(channels, o)),
+        clear: (scope) => use('clear-cache', (c) => c.clear(scope)),
+        onRevalidated: (listener): Unsubscribe =>
+          sessions.get(accountId)?.catalogue.onRevalidated(listener) ?? noop,
+      };
+    },
+
+    async resolvePlayback(accountId, target, prefs) {
+      return opened(accountId, 'play').provider.resolvePlayback(target, prefs);
+    },
+  };
+}

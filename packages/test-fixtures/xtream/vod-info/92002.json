@@ -1,0 +1,15 @@
+{
+  "info": [],
+  "movie_data": {
+    "stream_id": "92002",
+    "name": "Example Film Two",
+    "title": "Example Film Two",
+    "year": 2019,
+    "added": 1764547200,
+    "category_id": 9201,
+    "category_ids": [9201],
+    "container_extension": "mp4",
+    "custom_sid": null,
+    "direct_source": ""
+  }
+}

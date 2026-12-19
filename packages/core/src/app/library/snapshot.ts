@@ -1,0 +1,80 @@
+// What a library record keeps of an item (CORE-11b; 03 §4.6; US-16 AC4, AC5; US-25 AC3): the
+// screen's ItemSummary and its category's facts, as the frozen ItemSnapshot. Home's rows draw from
+// it with no category request, and the visibility rule filters it (`categoryIds`, `langTags`,
+// `adult`). Pure; the repository copies only these fields again when it stores them.
+import {
+  itemKeyOf,
+  isAdultCategory,
+  ADULT_KEYWORD_RULES,
+  type Category,
+  type ItemSnapshot,
+  type ItemSummary,
+  type LangTag,
+  type LibraryKey,
+  type LibrarySnapshot,
+} from '../../domain/index.ts';
+
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+
+/** What a screen knows of an item beyond its summary. */
+export interface SnapshotExtras {
+  /**
+   * The tags of the category it was opened from (`Category.langTags`), with the markers its clean
+   * title lost (ADR-0019 §5): the chips and the visibility rule read them.
+   */
+  readonly langTags?: readonly LangTag[];
+  /** The category it was opened from is adult (PAR-02 lite): hidden while adult categories are. */
+  readonly adult?: boolean;
+  /** From the detail page: Continue watching shows "32 min left" (UX §4.5). */
+  readonly durationSec?: number;
+  /** An episode's series: its rows and the next episode (US-34). */
+  readonly seriesId?: string;
+  /**
+   * An episode's categories are its series' (it has none of its own): pass them so the rule judges
+   * it by them (CORE-18b `isItemVisible`).
+   */
+  readonly categoryIds?: readonly string[];
+  /** A better picture than the summary's (an episode's still, a detail page's poster). */
+  readonly image?: string;
+}
+
+/** The snapshot of `item` (03 §5.2): the clean title, never the stream URL or a credential. */
+export function itemSnapshotOf(item: ItemSummary, extras: SnapshotExtras = {}): ItemSnapshot {
+  const out: Mutable<ItemSnapshot> = { title: item.title === '' ? item.name : item.title };
+  const image = extras.image ?? item.image;
+  if (image !== undefined) out.image = image;
+  if (item.year !== undefined) out.year = item.year;
+  if (item.num !== undefined) out.num = item.num;
+  if (extras.seriesId !== undefined) out.seriesId = extras.seriesId;
+  if (extras.durationSec !== undefined) out.durationSec = extras.durationSec;
+  if (item.container !== undefined) out.container = item.container;
+  out.categoryIds = [...(extras.categoryIds ?? item.categoryIds)];
+  if (extras.langTags !== undefined) out.langTags = [...extras.langTags];
+  if (item.adult === true || extras.adult === true) out.adult = true;
+  return out;
+}
+
+/** The argument of `LibraryService.setFavourite` for `item` on the host `libraryKey` (LIB-05). */
+export function librarySnapshotOf(
+  libraryKey: LibraryKey,
+  item: ItemSummary,
+  extras: SnapshotExtras = {},
+): LibrarySnapshot {
+  return {
+    itemKey: itemKeyOf(libraryKey, item.kind, item.id),
+    libraryKey,
+    kind: item.kind,
+    snapshot: itemSnapshotOf(item, extras),
+  };
+}
+
+/**
+ * The ContentLanguageService's `isAdult` (CORE-18b; US-49 AC1): the panel's flag, or a whole word
+ * of the adult keyword list in the category's name (CORE-09a). The default list until the
+ * household's own copy exists (US-49, Settings).
+ */
+export function adultCategoryRule(
+  keywords: readonly string[] = ADULT_KEYWORD_RULES.keywords,
+): (category: Pick<Category, 'adult' | 'name'>) => boolean {
+  return (category) => category.adult || isAdultCategory(category.name, keywords);
+}

@@ -1,0 +1,50 @@
+{
+  "seasons": [
+    {
+      "id": 1,
+      "season_number": 1,
+      "name": "Season 1",
+      "episode_count": 1,
+      "overview": "",
+      "air_date": "",
+      "cover": "",
+      "cover_big": "",
+      "vote_average": 0
+    }
+  ],
+  "info": {
+    "name": "مسلسل مثال | Example Series Six",
+    "cover": "http://images.example/cover/93006.jpg",
+    "plot": "Seasons lists season 1 only; episodes also has season 3.",
+    "cast": "",
+    "director": "",
+    "genre": "",
+    "releaseDate": "",
+    "rating": 7,
+    "backdrop_path": [],
+    "category_id": 9301
+  },
+  "episodes": {
+    "1": [
+      {
+        "id": "94201",
+        "episode_num": 1,
+        "title": "مسلسل مثال الحلقة ١",
+        "container_extension": "mkv",
+        "info": { "duration_secs": 2700, "plot": "حلقة مثال." },
+        "added": "1764547200",
+        "season": 1
+      }
+    ],
+    "3": [
+      {
+        "id": "94202",
+        "episode_num": 1,
+        "title": "Example Series Six S03E01",
+        "container_extension": "mkv",
+        "info": { "duration_secs": 2700 },
+        "added": "1764547200"
+      }
+    ]
+  }
+}

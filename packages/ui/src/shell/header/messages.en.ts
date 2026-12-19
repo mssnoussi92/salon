@@ -1,0 +1,34 @@
+// The header's words in English (UI-07; 05 UX-5, §2.3, §4.4, §4.15.2, §7.6). The tabs are 05's
+// section names; buttons and tabs never truncate.
+export const headerEn = {
+  /** The tabs (05 UX-5): "Home · Live TV · Movies · Series · Settings". */
+  'header.tab.home': 'Home',
+  'header.tab.live': 'Live TV',
+  'header.tab.movies': 'Movies',
+  'header.tab.series': 'Series',
+  'header.tab.settings': 'Settings',
+  /** The tab band's accessible name (05 §7.3). */
+  'header.sections': 'Sections',
+
+  /** Read before the expiry chip's countdown: "Expires in 23 h 41 min" (US-09 AC1). */
+  'header.expiry.in': 'Expires in',
+  'header.expired': 'Expired',
+
+  /** The account chip's accessible name where it shows no words (the phone). */
+  'header.account': (name: string) => `Account: ${name}`,
+  /** The status chip (05 §2.3), in the account switcher's rows (US-07) and the Accounts manager's. */
+  'header.status.active': 'Active',
+  'header.status.expired': 'Expired',
+  'header.status.banned': 'Banned',
+  'header.status.disabled': 'Disabled',
+  'header.status.unknown': 'Unknown',
+
+  /** A tab whose screen isn't built yet (05 §4.15.2: why, then what to do, one action). */
+  'header.soon.home': 'Home will be here soon.',
+  'header.soon.live': 'Live TV will be here soon.',
+  'header.soon.movies': 'Movies will be here soon.',
+  'header.soon.series': 'Series will be here soon.',
+  'header.soon.settings': 'Settings will be here soon.',
+  'header.soon.more': 'This part of Salon is still being built. The other tabs work already.',
+  'header.soon.action': 'Go to Home',
+};

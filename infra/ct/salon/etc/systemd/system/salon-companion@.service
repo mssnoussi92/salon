@@ -1,0 +1,60 @@
+# /etc/systemd/system/salon-companion@.service: v0.2 ONLY (runbook E2). Not installed or
+# enabled in Step A or v0.1, where the server is Caddy only.
+# Instances (docs/06 §3.5, §3.9):
+#   salon-companion@prod     127.0.0.1:8787  user salon-prod     state /var/lib/salon/prod
+#   salon-companion@staging  127.0.0.1:8788  user salon-staging  state /var/lib/salon/staging
+# Per-instance settings: /etc/salon/<instance>.env. Memory and heap: the drop-in
+# salon-companion@<instance>.service.d/limits.conf, from the ADR-0011 budget table.
+[Unit]
+Description=Salon companion API (%i)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=120
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=salon-%i
+Group=salon-%i
+EnvironmentFile=/etc/salon/%i.env
+# SALON_ENTRY points into the channel's tree: companion/current (prod) or companion/staging.
+# Until a channel has a companion release, the unit is skipped, not failed.
+ExecCondition=/usr/bin/test -f ${SALON_ENTRY}
+ExecStart=/usr/bin/node ${SALON_ENTRY}
+WorkingDirectory=%S/salon/%i
+Restart=on-failure
+RestartSec=2
+StateDirectory=salon/%i
+StateDirectoryMode=0700
+UMask=0077
+
+# Resources (MemoryHigh, MemoryMax and NODE_OPTIONS live in the per-instance drop-in)
+LimitCORE=0
+MemorySwapMax=0
+TasksMax=64
+
+# Sandboxing (works in an unprivileged CT with nesting=1; check with `systemd-analyze security`).
+# If one line fails with status=226/NAMESPACE inside the CT, remove only that line and record it (GI-3).
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+# Never MemoryDenyWriteExecute=yes: V8's JIT needs writable and executable memory.
+# No IPAddressDeny/Allow: it needs BPF cgroup programs, not available in an unprivileged CT (UNVERIFIED).
+
+[Install]
+WantedBy=multi-user.target

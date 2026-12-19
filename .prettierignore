@@ -1,0 +1,20 @@
+# Prettier also reads .gitignore (node_modules, dist, coverage, logs, ...).
+pnpm-lock.yaml
+
+# Hand-written G0a probe: ES5, no build step, deployed as reviewed (QA lane, GZ-01). Not reformatted.
+tools/gate0-probe/
+
+# The deployed bootstrap page: kept byte-for-byte as reviewed. (The infra transcripts are
+# git-ignored since OD-12, so Prettier skips them through .gitignore.)
+infra/ct/salon/srv/
+# Rendered by infra/render.sh; ignored by infra/.gitignore, which Prettier doesn't read.
+infra/out/
+
+# Written by `pnpm --filter @salon/test-fixtures catalogue:sample` (QA-04). Kept exactly as the
+# generator writes it, so regenerating the sample gives no diff. Not reformatted.
+packages/test-fixtures/generate-catalogue/sample/
+
+# Markdown is left out for now: Prettier pads every table of the planning set (about 5,400 changed
+# lines in 39 files on 2026-12-08). Whether to format the docs once in a docs-only PR is open
+# (FND-04 brief, open point 1; docs/04 §1.7 says Prettier formats Markdown too).
+*.md

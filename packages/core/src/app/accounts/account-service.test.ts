@@ -1,0 +1,601 @@
+// The AccountService (CORE-11a; 03 §4.2; US-04, US-06, US-08, US-10): drafts, the check, save,
+// replace in place and the host-change rule, rename, remove, remove all. The real salon-library
+// and SecretStore, a fake DataClient and playback, the test clock. Placeholders only (rule 2).
+import { describe, expect, it } from 'vitest';
+import { flush } from '../../data/catalogue.test-support.ts';
+import {
+  fail,
+  itemKeyOf,
+  libraryKeyOf,
+  parseIndexId,
+  sourceKeyOf,
+  type AccountId,
+  type AccountStatus,
+  type LibraryKey,
+} from '../../domain/index.ts';
+import { LIBRARY_STORES } from '../library/library-db.ts';
+import { createLibraryRepository } from '../library/library-repository.ts';
+import { createLibrarySecretStore } from '../library/secret-store.ts';
+import {
+  ACTIVE,
+  DAY,
+  NOW,
+  OTHER_SERVER,
+  SERVER,
+  draftOf,
+  failingWrites,
+  lastOf,
+  form,
+  saveAccount,
+  setupAccounts,
+  type TestAccounts,
+} from './accounts.test-support.ts';
+import {
+  STATUS_MIN_INTERVAL_MS,
+  UNCHECKED,
+  createAccountServices,
+  type AccountDraft,
+} from './index.ts';
+
+const keyOf = (host: string): LibraryKey =>
+  libraryKeyOf(sourceKeyOf('xtream', { scheme: 'http', host, port: 8080 }));
+const LIBRARY = keyOf('provider.example');
+const OTHER_LIBRARY = keyOf('other.provider.example');
+
+function rows(t: TestAccounts, store: string): Record<string, unknown>[] {
+  return t.storage.rows('salon-library', store) as Record<string, unknown>[];
+}
+
+function record(t: TestAccounts, id: AccountId): Record<string, unknown> {
+  const found = rows(t, LIBRARY_STORES.accounts).find((row) => row.id === id);
+  if (found === undefined) throw new Error('no such record');
+  return found;
+}
+
+/** Saved without the session opening it: a second account, kept out of the way. */
+async function savedAndBack(t: TestAccounts): Promise<{ a: AccountId; b: AccountId }> {
+  const a = await saveAccount(t, 'Trial Monday');
+  const b = await saveAccount(t, 'Backup', OTHER_SERVER);
+  await t.session.activate(a);
+  await flush();
+  t.events.length = 0;
+  return { a, b };
+}
+
+describe('AccountService.draft (ONB-02, US-02 AC4)', () => {
+  it('splits the form into a credential-free config and the secrets, and masks them in logs', async () => {
+    const t = await setupAccounts();
+    const made = t.accounts.draft('xtream', form('http://Provider.Example:8080/get.php'));
+    expect(made).toEqual({
+      ok: true,
+      value: {
+        sourceType: 'xtream',
+        config: { baseUrl: SERVER },
+        secrets: { username: 'USER', password: 'PASS' },
+      },
+    });
+    expect(lastOf(t.redacted)).toEqual(['USER', 'PASS']);
+  });
+
+  it('names every refused field, in form order, and sends nothing', async () => {
+    const t = await setupAccounts();
+    expect(t.accounts.draft('xtream', { baseUrl: '', username: 'USER' })).toEqual({
+      ok: false,
+      error: [
+        { field: 'baseUrl', code: 'required' },
+        { field: 'password', code: 'required' },
+      ],
+    });
+    expect(t.accounts.draft('m3u', form())).toEqual({
+      ok: false,
+      error: [{ field: 'sourceType', code: 'invalid' }],
+    });
+    expect(t.events).toEqual([]);
+  });
+});
+
+describe('AccountService.validate (ONB-06, US-04)', () => {
+  it('checks the draft with its config, secrets and signal, and stores nothing', async () => {
+    const t = await setupAccounts();
+    const signal = new AbortController().signal;
+    await expect(t.accounts.validate(draftOf(t.accounts), signal)).resolves.toEqual(ACTIVE);
+    expect(t.data.checks).toEqual([
+      { config: { baseUrl: SERVER }, secrets: { username: 'USER', password: 'PASS' }, signal },
+    ]);
+    expect(rows(t, LIBRARY_STORES.accounts)).toEqual([]);
+    expect(rows(t, LIBRARY_STORES.secrets)).toEqual([]);
+  });
+
+  it('answers an expired account (the card says so) and rejects a refused one', async () => {
+    const t = await setupAccounts();
+    const expired: AccountStatus = { ...ACTIVE, state: 'expired' };
+    t.data.answer = () => Promise.resolve(expired);
+    await expect(t.accounts.validate(draftOf(t.accounts))).resolves.toEqual(expired);
+    t.data.answer = () =>
+      Promise.reject(fail('AUTH_REFUSED', 'check-account', { httpStatus: 401 }));
+    await expect(t.accounts.validate(draftOf(t.accounts))).rejects.toMatchObject({
+      error: { code: 'AUTH_REFUSED', op: 'check-account', httpStatus: 401 },
+    });
+    t.data.answer = () => Promise.resolve({ state: 'gone' } as unknown as AccountStatus);
+    await expect(t.accounts.validate(draftOf(t.accounts))).rejects.toMatchObject({
+      error: { code: 'UNKNOWN', op: 'check-account' },
+    });
+  });
+
+  it('refuses a draft whose config isn’t one, before sending anything', async () => {
+    const t = await setupAccounts();
+    const draft: AccountDraft = { sourceType: 'xtream', config: {}, secrets: {} };
+    await expect(t.accounts.validate(draft)).rejects.toMatchObject({
+      error: { code: 'UNKNOWN', op: 'check-account' },
+    });
+    expect(t.data.checks).toEqual([]);
+  });
+});
+
+describe('AccountService.save (US-04, US-06, US-10; 03 §4.2)', () => {
+  it('stores the record and its secrets apart, then makes it active', async () => {
+    const t = await setupAccounts();
+    const id = await saveAccount(t, '  Trial\tMonday \n');
+    await flush();
+    expect(record(t, id)).toMatchObject({
+      id,
+      sourceType: 'xtream',
+      nickname: 'Trial Monday',
+      config: { baseUrl: SERVER },
+      sourceKey: LIBRARY,
+      libraryKey: LIBRARY,
+      order: 0,
+      isActive: true,
+      status: ACTIVE,
+    });
+    expect(rows(t, LIBRARY_STORES.secrets)).toEqual([
+      { accountId: id, secrets: { username: 'USER', password: 'PASS' } },
+    ]);
+    expect(t.events).toEqual(['check:draft', 'stop:account-switch', `open:${id}`]);
+    expect(t.session.active.get()).toMatchObject({ id, maskedHost: 'http://pro•••:8080' });
+    expect(t.noted).toEqual([true]);
+  });
+
+  it('keeps the credentials out of every record and every log line (US-08 AC5, US-10 AC1)', async () => {
+    const t = await setupAccounts();
+    await saveAccount(t, 'Example');
+    await saveAccount(t, 'Other', OTHER_SERVER);
+    for (const store of Object.values(LIBRARY_STORES)) {
+      if (store === LIBRARY_STORES.secrets) continue;
+      expect(JSON.stringify(rows(t, store))).not.toMatch(/USER|PASS/);
+    }
+    expect(JSON.stringify(t.log.lines)).not.toMatch(/USER|PASS|provider\.example|Example/);
+  });
+
+  it('puts each new account last and cleans the nickname', async () => {
+    const t = await setupAccounts();
+    await saveAccount(t, 'One');
+    const long = 'é'.repeat(70);
+    const id = await saveAccount(t, `${long}\u0000`, OTHER_SERVER);
+    expect(record(t, id)).toMatchObject({ order: 1, nickname: 'é'.repeat(60) });
+  });
+
+  it.each([
+    ['expired', 'ACCOUNT_EXPIRED'],
+    ['banned', 'ACCOUNT_DISABLED'],
+    ['disabled', 'ACCOUNT_DISABLED'],
+  ] as const)('never saves a %s account (US-04 AC3)', async (state, code) => {
+    const t = await setupAccounts();
+    const draft = draftOf(t.accounts);
+    await expect(t.accounts.save(draft, { ...ACTIVE, state }, 'Example')).rejects.toMatchObject({
+      error: { code, op: 'save-account' },
+    });
+    expect(rows(t, LIBRARY_STORES.accounts)).toEqual([]);
+    expect(rows(t, LIBRARY_STORES.secrets)).toEqual([]);
+  });
+
+  it('refuses an empty nickname or a status that isn’t one', async () => {
+    const t = await setupAccounts();
+    const draft = draftOf(t.accounts);
+    await expect(t.accounts.save(draft, ACTIVE, ' \t ')).rejects.toMatchObject({
+      error: { code: 'UNKNOWN', op: 'save-account' },
+    });
+    await expect(
+      t.accounts.save(draft, { state: 'active' } as AccountStatus, 'Example'),
+    ).rejects.toMatchObject({ error: { code: 'UNKNOWN', op: 'save-account' } });
+    expect(rows(t, LIBRARY_STORES.accounts)).toEqual([]);
+  });
+
+  it('checks a "Save anyway" account at once, and a checked one not again (US-04 AC4)', async () => {
+    const t = await setupAccounts();
+    const anyway = await t.accounts.save(draftOf(t.accounts), UNCHECKED, 'Anyway');
+    await flush();
+    expect(t.events).toEqual(['stop:account-switch', `open:${anyway}`, `check:${anyway}`]);
+    t.events.length = 0;
+    const checked = await saveAccount(t, 'Checked', OTHER_SERVER);
+    await flush();
+    expect(t.events).toEqual([
+      'check:draft',
+      'stop:account-switch',
+      `close:${anyway}`,
+      `open:${checked}`,
+    ]);
+  });
+
+  it('deletes the new secrets when the record can’t be written', async () => {
+    const t = await setupAccounts();
+    t.session.dispose();
+    const other = createAccountServices({ ...t.deps, db: failingWrites(t.db, 'accounts') });
+    const draft = draftOf(other.accounts);
+    await expect(other.accounts.save(draft, ACTIVE, 'Example')).rejects.toMatchObject({
+      error: { code: 'STORAGE_FULL', op: 'save-account' },
+    });
+    expect(rows(t, LIBRARY_STORES.secrets)).toEqual([]);
+    expect(other.session.accounts.get()).toEqual([]);
+    other.session.dispose();
+  });
+
+  it('stores nothing when the secrets can’t be written', async () => {
+    const t = await setupAccounts();
+    t.session.dispose();
+    const secrets = createLibrarySecretStore({ db: failingWrites(t.db, 'secrets') });
+    const other = createAccountServices({ ...t.deps, secrets });
+    await expect(
+      other.accounts.save(draftOf(other.accounts), ACTIVE, 'Example'),
+    ).rejects.toMatchObject({ error: { code: 'STORAGE_FULL', op: 'save-account' } });
+    expect(rows(t, LIBRARY_STORES.accounts)).toEqual([]);
+    other.session.dispose();
+  });
+
+  it('keeps the account when only the switch fails, and says so with its op', async () => {
+    const t = await setupAccounts();
+    t.data.openFailure = fail('UNKNOWN', 'start');
+    await expect(saveAccount(t)).rejects.toMatchObject({
+      error: { code: 'UNKNOWN', op: 'switch-account' },
+    });
+    expect(t.session.accounts.get()).toHaveLength(1);
+    expect(t.session.active.get()).toBeNull();
+  });
+});
+
+describe('AccountService.replace (ACC-03, US-08; 03 §4.2)', () => {
+  it('replaces the active account’s secrets and status on the same host, keeping the rest', async () => {
+    const t = await setupAccounts();
+    const { a, b } = await savedAndBack(t);
+    const before = record(t, a);
+    const draft = draftOf(t.accounts, SERVER, 'PASS2');
+    const fresh: AccountStatus = { ...ACTIVE, expiresAt: NOW + 30 * DAY };
+    t.data.answer = () => Promise.resolve(fresh);
+    await t.accounts.validate(draft);
+    t.clock.advance(1_000);
+    await t.accounts.replace(a, draft, { keepLibrary: false });
+    await flush();
+    // One check (the card's), then the stream released and the session opened again.
+    expect(t.events).toEqual(['check:draft', 'stop:account-switch', `close:${a}`, `open:${a}`]);
+    expect(t.data.open.get(a)?.secrets).toEqual({ username: 'USER', password: 'PASS2' });
+    expect(record(t, a)).toEqual({
+      ...before,
+      status: fresh,
+      updatedAt: (before.updatedAt as number) + 1_000,
+    });
+    expect((await t.secretStore.get(a))?.password).toBe('PASS2');
+    expect(t.session.active.get()).toMatchObject({ id: a, libraryKey: LIBRARY, status: fresh });
+    expect(t.session.accounts.get().map((v) => v.id)).toEqual([a, b]);
+    // That check counts: no second one within 30 s.
+    await t.session.refreshStatus(a, 'start');
+    expect(t.events.filter((e) => e.startsWith('check:'))).toHaveLength(1);
+  });
+
+  it('drops a check of the old credentials still running: it never writes them back', async () => {
+    const t = await setupAccounts();
+    const { a } = await savedAndBack(t);
+    const draft = draftOf(t.accounts, OTHER_SERVER, 'PASS2');
+    await t.accounts.validate(draft);
+    t.clock.advance(STATUS_MIN_INTERVAL_MS);
+    const held = t.data.hold();
+    const old = t.session.refreshStatus(a, 'user');
+    await flush();
+    await t.accounts.replace(a, draft, { keepLibrary: false });
+    await expect(old).rejects.toMatchObject({ error: { code: 'UNKNOWN' } });
+    held.resolve({ ...ACTIVE, state: 'disabled' });
+    await flush();
+    expect(record(t, a)).toMatchObject({ config: { baseUrl: OTHER_SERVER }, status: ACTIVE });
+    expect(t.session.active.get()?.status).toEqual(ACTIVE);
+  });
+
+  it('checks a draft that wasn’t checked yet', async () => {
+    const t = await setupAccounts();
+    const { b } = await savedAndBack(t);
+    await t.accounts.replace(b, draftOf(t.accounts, OTHER_SERVER, 'PASS2'), { keepLibrary: false });
+    expect(t.events).toEqual(['check:draft']);
+    expect((await t.secretStore.get(b))?.password).toBe('PASS2');
+  });
+
+  it('changes nothing when the new credentials fail the check (US-08 AC4)', async () => {
+    const t = await setupAccounts();
+    const { a } = await savedAndBack(t);
+    const before = record(t, a);
+    t.data.answer = () => Promise.reject(fail('AUTH_REFUSED', 'check-account'));
+    await expect(
+      t.accounts.replace(a, draftOf(t.accounts, SERVER, 'PASS2'), { keepLibrary: false }),
+    ).rejects.toMatchObject({ error: { code: 'AUTH_REFUSED', op: 'replace-account' } });
+    t.data.answer = () => Promise.resolve({ ...ACTIVE, state: 'banned' });
+    await expect(
+      t.accounts.replace(a, draftOf(t.accounts, SERVER, 'PASS3'), { keepLibrary: false }),
+    ).rejects.toMatchObject({ error: { code: 'ACCOUNT_DISABLED', op: 'replace-account' } });
+    expect(record(t, a)).toEqual(before);
+    expect((await t.secretStore.get(a))?.password).toBe('PASS');
+    expect(t.events).toEqual(['check:draft', 'check:draft']);
+  });
+
+  it('moves the library to the new host and clears the cache: "Replace anyway" (US-08 AC3)', async () => {
+    const first = await setupAccounts();
+    const { a } = await savedAndBack(first);
+    first.session.dispose();
+    // The companion's index (v0.2) was built for the old server.
+    const indexId = parseIndexId('0123456789abcdef0123456789abcdef');
+    await first.db.put(LIBRARY_STORES.accounts, {
+      ...record(first, a),
+      indexRef: { indexId, builtAt: 1 },
+    });
+    const t = await setupAccounts(first);
+    await t.session.start();
+    await flush();
+    t.events.length = 0;
+    await t.accounts.replace(a, draftOf(t.accounts, OTHER_SERVER), { keepLibrary: false });
+    await flush();
+    expect(t.events).toEqual([
+      'check:draft',
+      'stop:account-switch',
+      `close:${a}`,
+      `open:${a}`,
+      `clear:${a}:account`,
+    ]);
+    expect(record(t, a)).toMatchObject({ sourceKey: OTHER_LIBRARY, libraryKey: OTHER_LIBRARY });
+    expect(record(t, a)).not.toHaveProperty('indexRef');
+    expect(t.session.active.get()?.libraryKey).toBe(OTHER_LIBRARY);
+  });
+
+  it('keeps the library on another host when asked (03 A5)', async () => {
+    const t = await setupAccounts();
+    const { a } = await savedAndBack(t);
+    await t.accounts.replace(a, draftOf(t.accounts, OTHER_SERVER), { keepLibrary: true });
+    expect(record(t, a)).toMatchObject({ sourceKey: OTHER_LIBRARY, libraryKey: LIBRARY });
+  });
+
+  it('clears an inactive account’s cache through a short session with the new secrets', async () => {
+    const t = await setupAccounts();
+    const { b } = await savedAndBack(t);
+    await t.accounts.replace(b, draftOf(t.accounts, SERVER, 'PASS2'), { keepLibrary: false });
+    await flush();
+    expect(t.events).toEqual(['check:draft', `open:${b}`, `clear:${b}:account`, `close:${b}`]);
+    expect(t.data.open.has(b)).toBe(false);
+    expect(record(t, b)).toMatchObject({ libraryKey: LIBRARY });
+  });
+
+  it('puts the old secrets back when the record can’t be written (03 §4.2)', async () => {
+    const t = await setupAccounts();
+    const { a } = await savedAndBack(t);
+    t.session.dispose();
+    const other = createAccountServices({ ...t.deps, db: failingWrites(t.db, 'accounts') });
+    await other.session.start();
+    await expect(
+      other.accounts.replace(a, draftOf(other.accounts, SERVER, 'PASS2'), { keepLibrary: false }),
+    ).rejects.toMatchObject({ error: { code: 'STORAGE_FULL', op: 'replace-account' } });
+    expect((await t.secretStore.get(a))?.password).toBe('PASS');
+    other.session.dispose();
+  });
+
+  it('leaves no account active when the session can’t open again', async () => {
+    const t = await setupAccounts();
+    const { a } = await savedAndBack(t);
+    t.data.openFailure = fail('UNKNOWN', 'start');
+    await expect(
+      t.accounts.replace(a, draftOf(t.accounts, SERVER, 'PASS2'), { keepLibrary: false }),
+    ).rejects.toMatchObject({ error: { code: 'UNKNOWN', op: 'replace-account' } });
+    expect(t.session.active.get()).toBeNull();
+    expect((await t.secretStore.get(a))?.password).toBe('PASS2');
+  });
+
+  it('refuses an unknown account or a draft that isn’t one', async () => {
+    const t = await setupAccounts();
+    const { a } = await savedAndBack(t);
+    await expect(
+      t.accounts.replace('0'.repeat(32) as AccountId, draftOf(t.accounts), { keepLibrary: false }),
+    ).rejects.toMatchObject({ error: { code: 'UNKNOWN', op: 'replace-account' } });
+    await expect(
+      t.accounts.replace(
+        a,
+        { sourceType: 'xtream', config: 7, secrets: {} },
+        { keepLibrary: false },
+      ),
+    ).rejects.toMatchObject({ error: { code: 'UNKNOWN', op: 'replace-account' } });
+    expect(t.events).toEqual([]);
+  });
+});
+
+describe('AccountService.hostChange (US-08 AC3)', () => {
+  it('names both hosts, partly hidden, only when the server changes', async () => {
+    const t = await setupAccounts();
+    const { a } = await savedAndBack(t);
+    expect(t.accounts.hostChange(a, draftOf(t.accounts, OTHER_SERVER))).toEqual({
+      from: 'http://pro•••:8080',
+      to: 'http://oth•••:8080',
+    });
+    expect(t.accounts.hostChange(a, draftOf(t.accounts, SERVER))).toBeNull();
+    expect(t.accounts.hostChange('0'.repeat(32) as AccountId, draftOf(t.accounts))).toBeNull();
+    expect(t.accounts.hostChange(a, { sourceType: 'xtream', config: 7, secrets: {} })).toBeNull();
+  });
+});
+
+describe('AccountService.rename (US-06 AC3)', () => {
+  it('renames the record and the view', async () => {
+    const t = await setupAccounts();
+    const { b } = await savedAndBack(t);
+    await t.accounts.rename(b, '  Spare ');
+    expect(record(t, b).nickname).toBe('Spare');
+    expect(t.session.accounts.get().find((v) => v.id === b)?.nickname).toBe('Spare');
+    const updated = record(t, b).updatedAt;
+    t.clock.advance(1_000);
+    await t.accounts.rename(b, 'Spare');
+    expect(record(t, b).updatedAt).toBe(updated);
+  });
+
+  it('every view shows the nickname masked, in use or not; the record keeps it as typed (US-10)', async () => {
+    const t = await setupAccounts();
+    const { a, b } = await savedAndBack(t);
+    // The old default (the whole host), and the account's own credentials typed into it.
+    await t.accounts.rename(a, 'provider.example 2026-12-10');
+    await t.accounts.rename(b, 'Other.Provider.Example user PASS');
+    expect(record(t, a).nickname).toBe('provider.example 2026-12-10');
+    const shown = t.session.accounts.get().map((view) => view.nickname);
+    expect(shown).toEqual(['pro••• 2026-12-10', 'oth••• ••• •••']);
+    expect(t.session.active.get()?.nickname).toBe('pro••• 2026-12-10');
+    // Another server's name is not this account's host: it stays.
+    await t.accounts.rename(a, 'Spare second.example');
+    expect(t.session.active.get()?.nickname).toBe('Spare second.example');
+    // New credentials (replace in place): the old ones are just words now, the new ones masked.
+    await t.accounts.replace(a, draftOf(t.accounts, SERVER, 'NEWPASS'), { keepLibrary: false });
+    await t.accounts.rename(a, 'PASS NEWPASS');
+    expect(t.session.active.get()?.nickname).toBe('PASS •••');
+  });
+
+  it('refuses an empty name or an unknown account, and says when it can’t store it', async () => {
+    const t = await setupAccounts();
+    const { b } = await savedAndBack(t);
+    await expect(t.accounts.rename(b, '')).rejects.toMatchObject({
+      error: { code: 'UNKNOWN', op: 'rename-account' },
+    });
+    await expect(t.accounts.rename('0'.repeat(32) as AccountId, 'Spare')).rejects.toMatchObject({
+      error: { code: 'UNKNOWN', op: 'rename-account' },
+    });
+    t.session.dispose();
+    const other = createAccountServices({ ...t.deps, db: failingWrites(t.db, 'accounts') });
+    await other.session.start();
+    await expect(other.accounts.rename(b, 'Spare')).rejects.toMatchObject({
+      error: { code: 'STORAGE_FULL', op: 'rename-account' },
+    });
+    other.session.dispose();
+  });
+});
+
+describe('AccountService.remove (US-06 AC3)', () => {
+  it('removes an inactive account, its secrets and its cache, and keeps its library', async () => {
+    const t = await setupAccounts();
+    const { a, b } = await savedAndBack(t);
+    const library = createLibraryRepository({ db: t.db, clock: t.clock, log: t.log });
+    const snapshot = { title: 'Example 1' };
+    await library.setFavourite(
+      {
+        itemKey: itemKeyOf(OTHER_LIBRARY, 'live', '1'),
+        libraryKey: OTHER_LIBRARY,
+        kind: 'live',
+        snapshot,
+      },
+      true,
+    );
+    await t.accounts.remove(b);
+    // CORE-07c clears only through an open session: a short one, with the stored secrets.
+    expect(t.events).toEqual([`open:${b}`, `clear:${b}:account`, `close:${b}`]);
+    expect(t.data.open.get(b)).toBeUndefined();
+    expect(rows(t, LIBRARY_STORES.accounts).map((row) => row.id)).toEqual([a]);
+    expect(await t.secretStore.get(b)).toBeUndefined();
+    expect(await library.favourites(OTHER_LIBRARY)).toHaveLength(1);
+    expect(t.session.active.get()?.id).toBe(a);
+    expect(lastOf(t.noted)).toBe(true);
+  });
+
+  it('removes the active account after stopping playback: no account is active then', async () => {
+    const t = await setupAccounts();
+    const { a, b } = await savedAndBack(t);
+    await t.accounts.remove(a);
+    expect(t.events).toEqual(['stop:account-switch', `clear:${a}:account`, `close:${a}`]);
+    expect(t.session.active.get()).toBeNull();
+    expect(t.session.accounts.get().map((v) => v.id)).toEqual([b]);
+    await t.accounts.remove(b);
+    expect(lastOf(t.noted)).toBe(false);
+    expect(rows(t, LIBRARY_STORES.secrets)).toEqual([]);
+  });
+
+  it('removes the account all the same when its cache can’t be cleared', async () => {
+    const t = await setupAccounts();
+    const { b } = await savedAndBack(t);
+    t.data.clearFailure = fail('UNKNOWN', 'clear-cache');
+    await t.accounts.remove(b);
+    expect(t.session.accounts.get()).toHaveLength(1);
+    expect(t.data.open.has(b)).toBe(false);
+    expect(t.log.lines).toContainEqual({
+      level: 'warn',
+      message: 'accounts: cache not cleared',
+      fields: { code: 'UNKNOWN' },
+    });
+  });
+
+  it('leaves the cache to its budget when the secrets are gone', async () => {
+    const t = await setupAccounts();
+    const { b } = await savedAndBack(t);
+    await t.secretStore.delete(b);
+    await t.accounts.remove(b);
+    expect(t.events).toEqual([]);
+    expect(t.session.accounts.get()).toHaveLength(1);
+    expect(t.log.lines).toContainEqual({
+      level: 'warn',
+      message: 'accounts: cache left to its budget',
+      fields: { scope: 'account' },
+    });
+  });
+
+  it('does nothing for an unknown account, and says when it can’t delete one', async () => {
+    const t = await setupAccounts();
+    const { b } = await savedAndBack(t);
+    await t.accounts.remove('0'.repeat(32) as AccountId);
+    expect(t.events).toEqual([]);
+    t.session.dispose();
+    const other = createAccountServices({ ...t.deps, db: failingWrites(t.db, 'accounts') });
+    await other.session.start();
+    await expect(other.accounts.remove(b)).rejects.toMatchObject({
+      error: { code: 'STORAGE_FULL', op: 'remove-account' },
+    });
+    other.session.dispose();
+  });
+});
+
+describe('AccountService.removeAll (US-10 AC3)', () => {
+  it('stops playback and removes every account, secret and cache entry', async () => {
+    const t = await setupAccounts();
+    const { a } = await savedAndBack(t);
+    await t.accounts.removeAll();
+    expect(t.events).toEqual(['stop:account-switch', `clear:${a}:all`, `close:${a}`]);
+    expect(rows(t, LIBRARY_STORES.accounts)).toEqual([]);
+    expect(rows(t, LIBRARY_STORES.secrets)).toEqual([]);
+    expect(t.session.accounts.get()).toEqual([]);
+    expect(t.session.active.get()).toBeNull();
+    expect(lastOf(t.noted)).toBe(false);
+  });
+
+  it('clears the cache through a short session when no account is active', async () => {
+    const t = await setupAccounts();
+    const { a, b } = await savedAndBack(t);
+    await t.accounts.remove(a);
+    t.events.length = 0;
+    await t.accounts.removeAll();
+    expect(t.events).toEqual(['stop:account-switch', `open:${b}`, `clear:${b}:all`, `close:${b}`]);
+    expect(t.session.accounts.get()).toEqual([]);
+  });
+
+  it('says when it can’t empty the stores', async () => {
+    const t = await setupAccounts();
+    await savedAndBack(t);
+    t.session.dispose();
+    const other = createAccountServices({ ...t.deps, db: failingWrites(t.db, 'accounts') });
+    await other.session.start();
+    await expect(other.accounts.removeAll()).rejects.toMatchObject({
+      error: { code: 'STORAGE_FULL', op: 'remove-all-accounts' },
+    });
+    other.session.dispose();
+  });
+
+  it('runs a change asked for meanwhile after it', async () => {
+    const t = await setupAccounts();
+    await savedAndBack(t);
+    t.clock.advance(STATUS_MIN_INTERVAL_MS);
+    const [removed, saved] = await Promise.all([t.accounts.removeAll(), saveAccount(t, 'New')]);
+    expect(removed).toBeUndefined();
+    expect(t.session.active.get()?.id).toBe(saved);
+  });
+});

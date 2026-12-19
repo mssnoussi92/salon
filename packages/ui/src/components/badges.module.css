@@ -1,0 +1,142 @@
+/* Chips, badges, progress (UI-02b; UX §2.3, §3.3, §4.18, §8.2). Words never smaller than 20 TV px
+   (type-label), sentence case, never colour alone. */
+
+.status,
+.chip,
+.playability {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--chip-height);
+  padding-inline-start: var(--space-2);
+  padding-inline-end: var(--space-2);
+  border-radius: var(--radius-pill);
+  font-size: var(--type-label-size);
+  font-weight: var(--type-label-weight);
+  line-height: var(--type-label-line);
+  white-space: nowrap;
+}
+
+.badgeText {
+  margin-inline-start: var(--space-1);
+}
+
+.neutral,
+.success {
+  background-color: var(--color-bg-surface-3);
+  color: var(--color-text-primary);
+}
+
+.success > svg {
+  color: var(--color-success);
+}
+
+.warning {
+  background-color: var(--color-warning);
+  color: var(--color-text-inverse);
+}
+
+.danger {
+  background-color: var(--color-danger);
+  color: var(--color-text-inverse);
+}
+
+/* Language chips: the same dark fill for every language, kept on a focused card (UX §4.18). */
+.chips {
+  display: inline-block;
+}
+
+.chipRow {
+  display: inline-flex;
+}
+
+.chip {
+  padding-inline-start: var(--space-3);
+  padding-inline-end: var(--space-3);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg-surface-3);
+  color: var(--color-text-primary);
+}
+
+.chip + .chip {
+  margin-inline-start: var(--space-1);
+}
+
+/* A card's corner narrower than two chips (a phone's three columns): the second goes under the
+   first instead of past the edge. No flexbox gap on the floor: each chip keeps its space after it
+   and above it, and the row takes the first line's back. */
+.chipRowWrap {
+  flex-wrap: wrap;
+  max-inline-size: 100%;
+  margin-block-start: calc(-1 * var(--space-1));
+}
+
+.chipRowWrap > .chip,
+.chipRowWrap > .chip + .chip {
+  margin-block-start: var(--space-1);
+  margin-inline-start: 0;
+  margin-inline-end: var(--space-1);
+}
+
+.chipRowWrap > .chip:last-child {
+  margin-inline-end: 0;
+}
+
+/* The playability badge (US-28): the chips' dark fill (UX §4.18: "the same recipe as the
+   playability badge"), on art and on a page alike, so it stays readable on a focused card or row.
+   A badge that warns tints its icon (UX §2.2 color-warning: the "may not play" badge); the words
+   carry the meaning. */
+.playability {
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg-surface-3);
+  color: var(--color-text-primary);
+}
+
+.warn > svg {
+  color: var(--color-warning);
+}
+
+.tag {
+  color: var(--color-text-tertiary);
+  font-size: var(--type-label-size);
+  line-height: var(--type-label-line);
+}
+
+.watched {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--chip-height);
+  block-size: var(--chip-height);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-success);
+  color: var(--color-text-inverse);
+}
+
+/* "✓ Watched": the round tick and its word, on one line (UX §4.9). */
+.watchedMark {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.watchedWord {
+  margin-inline-start: var(--space-2);
+}
+
+.progress {
+  display: block;
+  overflow: hidden;
+  inline-size: 100%;
+  block-size: var(--progress-height);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg-surface-3);
+}
+
+/* The bar is dir="ltr" (time runs left to right, UX §7.7): it grows from the left edge. */
+.progressFill {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  background-color: var(--color-accent);
+  transform-origin: 0 50%;
+}
