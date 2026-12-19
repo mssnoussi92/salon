@@ -34,7 +34,9 @@ export type FixtureRoute = FixtureCall | 'api' | 'lists' | 'any';
  * - `ok` (any): the normal answer; with `latencyMs` it slows everything down. `slow`: the same
  *   with 2,000 ms unless `latencyMs` says otherwise.
  * - `refused-login` (api): `{"user_info":{"auth":0}}`. `expired`, `expired-by-date`, `disabled`,
- *   `banned`, `unknown-status` (account): the account fixtures of the same name.
+ *   `banned`, `unknown-status` (account): the account fixtures of the same name. So are
+ *   `expires-in-days` (3 d 4 h left by the server's clock), `expires-soon` (5 h 12 min) and
+ *   `expires-within-hour` (41 min): the expiry chip's and banner's thresholds (US-09).
  * - `html`, `empty-body`, `null-body`, `truncated-json` (api): a body that isn't Xtream JSON.
  * - `rate-limited` (api): 429 with `retryAfterMs` (2,000 unless given). `server-error` (api): 503
  *   unless `status` says otherwise (500, 502, a 52x), with an HTML page.
@@ -52,6 +54,9 @@ export const FIXTURE_SCENARIOS = [
   'disabled',
   'banned',
   'unknown-status',
+  'expires-in-days',
+  'expires-soon',
+  'expires-within-hour',
   'html',
   'empty-body',
   'null-body',
@@ -317,6 +322,9 @@ export class FixtureRules {
       case 'disabled':
       case 'banned':
       case 'unknown-status':
+      case 'expires-in-days':
+      case 'expires-soon':
+      case 'expires-within-hour':
         return fixed('account', file(`account/${scenario}.json`));
       case 'html':
         return fixed('api', file('errors/html-error-page.html'));

@@ -638,6 +638,38 @@ describe('the account switcher (US-07)', () => {
   });
 });
 
+describe('the expiry chip and banner (US-09)', () => {
+  it('an account with 5 h left: the header’s warning chip and the banner on Home, whose Replace opens its replace form; ✕ hides it', async () => {
+    // The account check's answer: 5 h 12 min left (and 30 s to spare), by the provider's clock.
+    const now = Date.now();
+    const soon = { ...ACTIVE, checkedAt: now, expiresAt: now + (5 * 60 + 12) * 60_000 + 30_000 };
+    const worker = fakeWorker({ ...SESSION_ANSWERS, checkDraft: soon, checkAccount: soon });
+    const started = await start(browser(''), { worker: () => worker });
+    await logIn();
+    const banner = (): Element | null =>
+      document.querySelector('#app section[data-focus-id="banner/expiry"]');
+    await vi.waitFor(() => expect(banner()).not.toBeNull());
+    const text = (element: Element | null | undefined): string =>
+      (element?.textContent ?? '').replace(/ /g, ' ');
+    expect(text(banner())).toContain('This account expires in 5 h 12 min.');
+    expect(text(document.querySelector('#app header'))).toContain('Expires in 5 h 12 min');
+    const active = started.session.active.get();
+    if (active === null) throw new Error('no account in use');
+    button('Replace').click();
+    await vi.waitFor(() => expect(heading()).toMatch(/^Replace details/), FIRST_CHUNK);
+    expect(started.shell.context.navigation.path.get()).toBe(`/accounts/${active.id}/replace`);
+    expect(banner()).toBeNull();
+    started.shell.back();
+    await vi.waitFor(() => expect(heading()).toBe(HOME));
+    expect(banner()).not.toBeNull();
+    const close = [...(banner()?.querySelectorAll('button') ?? [])].find(
+      (each) => each.getAttribute('aria-label') === 'Close',
+    );
+    close?.click();
+    await vi.waitFor(() => expect(banner()).toBeNull());
+  });
+});
+
 describe('credential masking and Remove all accounts (US-10)', () => {
   /**
    * What the page shows of itself: its text, the names and hints a screen reader or a pointer

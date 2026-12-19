@@ -26,7 +26,7 @@ import { defineScreen } from '../../shell/screen.ts';
 import type { FeatureModule, HeaderAccountView, ScreenModule } from '../../shell/types.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
 import type { AccountKeeping } from '../onboarding/types.ts';
-import { ACCOUNTS_PATH, accountsFeature, accountSwitcher } from './index.ts';
+import { ACCOUNTS_PATH, accountsFeature, accountSwitcher, expiryBanner } from './index.ts';
 import type {
   AccountChange,
   AccountRemoval,
@@ -344,8 +344,16 @@ const SECTIONS: FeatureModule = {
     },
     { pattern: '/welcome', topLevel: true, load: () => Promise.resolve(page('Welcome')) },
     { pattern: '/add', load: () => Promise.resolve(page('Add your IPTV account')) },
+    { pattern: '/replace/:id', load: () => Promise.resolve(page('Replace details')) },
   ],
 };
+
+/** What the switcher's shell takes besides: the expiry banner (US-09), "Update available". */
+export interface SwitcherExtras {
+  /** The root's expiry banner over the same deps (`expiryBanner`). */
+  readonly banner?: boolean;
+  readonly updates?: ShellOptions['updates'];
+}
 
 export interface SwitcherHarness extends AccountsHarness {
   /** The header's account chip. */
@@ -356,11 +364,13 @@ export interface SwitcherHarness extends AccountsHarness {
 
 /**
  * The shell with the header and the account switcher (US-07), the root's way, on Home: the chip
- * shows the account in use, and `accountSwitcher` is the one the root makes over the same deps.
+ * shows the account in use, and `accountSwitcher` is the one the root makes over the same deps;
+ * with `extras`, the expiry banner (US-09) and "Update available" at the top of Home.
  */
 export async function startSwitcher(
   accounts: FakeAccounts,
   options: AccountsOptions = {},
+  extras: SwitcherExtras = {},
 ): Promise<SwitcherHarness> {
   const deps = depsOf(accounts);
   const active = derived([accounts.list], ([list]): HeaderAccountView | null => {
@@ -371,7 +381,12 @@ export async function startSwitcher(
   });
   const harness = await mountShell(accounts, options, {
     features: [SECTIONS, accountsFeature(deps)],
-    extra: { header: { account: { active } }, switcher: accountSwitcher(deps) },
+    extra: {
+      header: { account: { active } },
+      switcher: accountSwitcher(deps),
+      ...(extras.banner === true ? { banner: expiryBanner(deps) } : {}),
+      ...(extras.updates === undefined ? {} : { updates: extras.updates }),
+    },
     rowsIn: '[role="dialog"]',
   });
   return {

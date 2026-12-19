@@ -114,6 +114,7 @@ import {
   createShell,
   diagnosticsPage,
   engineFocusKeeper,
+  expiryBanner,
   HOME_PATH,
   homeFeature,
   INITIAL_INPUT_MODE,
@@ -606,6 +607,8 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     // check card's Switch account.
     header: { account: session.header },
     switcher: accountSwitcher(accountsDeps),
+    // The account in use's expiry banner at the top of Home (US-09): Replace, Switch account, ✕.
+    banner: expiryBanner(accountsDeps),
     // An error about the account in use offers its replace form (US-08).
     replaceActive: derived([session.active], ([active]) =>
       active === null ? null : replaceAccountPath(active.id),

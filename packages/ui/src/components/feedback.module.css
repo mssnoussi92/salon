@@ -142,3 +142,24 @@
 .bannerActions .action {
   margin-block-start: 0;
 }
+
+/* On the phone the actions take their own line under the words and ✕ sits at its end (05 §4.5,
+   Phone · Home). The first button lines up with the icon and the buttons are narrower, so two
+   French actions and ✕ keep one line on a 375 px screen. */
+:root[data-ui='touch'] .bannerActions {
+  flex-basis: 100%;
+}
+
+:root[data-ui='touch'] .bannerActions > :first-child {
+  margin-inline-start: 0;
+}
+
+:root[data-ui='touch'] .bannerButton {
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-4);
+}
+
+:root[data-ui='touch'] .bannerActions .bannerClose {
+  margin-inline-start: auto;
+  margin-inline-end: 0;
+}
