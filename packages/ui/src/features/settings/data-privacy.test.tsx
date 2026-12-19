@@ -5,13 +5,10 @@
 // the mouse on the desktop, a finger on the phone, and French. The root's actions are the
 // test-support fake; placeholders only.
 import { appError } from '@salon/core/domain';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { account, fakeAccounts } from '../accounts/test-support.tsx';
+// The support loads Settings' lazy chunk before the tests (CHORE-FLAKE-8, -9).
 import { fakeData, settle, startSettings, stopSettings, sync } from './test-support.tsx';
-
-beforeAll(async () => {
-  await import('./settings-screen.tsx');
-});
 
 afterEach(stopSettings);
 
