@@ -6,7 +6,7 @@ Read this file first. Then read your item's brief (`docs/briefs/<ID>.md`). If yo
 - A **content-free** Xtream-Codes IPTV player for one household. It ships with no channels, servers, logos or playlists. The user logs in with their own provider account.
 - **One web app** (TypeScript, Preact 10, a framework-free core) served over **plain HTTP** by Caddy on the home server (Proxmox CT 110 `salon`), on the LAN and over Tailscale. Devices: the LG TV browser, the CHiQ Android TV through a tiny WebView launcher (`DIST-07`), the iPhone (Safari Home Screen app over Tailscale) and laptop browsers.
 - Devices talk to the provider **directly**. From v0.2 a small Node companion on the same server adds search and phone-to-TV login.
-- **Releases:** Step A (server; its G0a device sessions were dropped by [OD-08](docs/decisions-log.md)) → **v0.1 "Watch"** (static app, Caddy only; both TVs first, then the iPhone) → **v0.2** (companion: handoff, search, export/import) → **Later**. The plan: [docs/07-delivery-plan.md](docs/07-delivery-plan.md).
+- **Releases:** Step A (server; its G0a device sessions were dropped by [OD-08](docs/decisions-log.md)) → **v0.1 "Watch"** (static app, Caddy only) → **v0.2** (companion: handoff, search, export/import) → **Later**. **Device order since [OD-14](docs/decisions-log.md):** the Fold 4 (Android phone and tablet) first, then the companion, the iPhone, the CHiQ, and the LG last. The plan: [docs/07-delivery-plan.md](docs/07-delivery-plan.md).
 
 ## Precedence: when documents disagree
 1. **Owner decisions:** [docs/decisions-log.md](docs/decisions-log.md) (newest first) and [docs/00-context.md](docs/00-context.md) §6.
