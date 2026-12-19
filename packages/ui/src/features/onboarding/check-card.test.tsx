@@ -11,7 +11,8 @@ import { en as catalogue } from '../../i18n/en.ts';
 import { createTranslator } from '../../i18n/translator.ts';
 import type { AccountSwitcher, SwitcherOpening } from '../../shell/types.ts';
 import { labelFor, wordsFor } from '../errors/test-support.ts';
-import { allowsHls, maskUser } from './check-card.tsx';
+import { allowsHls } from './check-card.tsx';
+import { maskUser } from './mask.ts';
 import {
   deferred,
   fakeSession,

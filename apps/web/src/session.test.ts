@@ -595,6 +595,16 @@ describe('the Accounts manager’s saved accounts (US-06, over CORE-11a)', () =>
     await expect(session.saved.refresh(first)).resolves.toBeUndefined();
     started.accounts?.dispose();
   });
+
+  it('the user name an account’s Status shows (US-50 AC2): read from the SecretStore, masked; none for an account not saved', async () => {
+    const { started, session, first, second } = await twoAccounts();
+    expect(await session.saved.maskedUser(first)).toBe('US•••');
+    expect(await session.saved.maskedUser(second)).toBe('US•••');
+    expect(await session.saved.maskedUser(accountIdOf(9))).toBeNull();
+    // Never logged.
+    expect(JSON.stringify(started.log.entries())).not.toMatch(/USER/);
+    started.accounts?.dispose();
+  });
 });
 
 describe('replace in place (US-08, over CORE-11a)', () => {
@@ -963,6 +973,9 @@ describe('the page session (no storage, 03 §6.4; WSK-01’s)', () => {
     // Nothing to switch to and nothing to check here; both answer at once.
     expect(await session.saved.activate(id)).toEqual({ kind: 'done' });
     await expect(session.saved.refresh(id)).resolves.toBeUndefined();
+    // Its Status's user name, masked (US-50 AC2); none for another ID.
+    expect(await session.saved.maskedUser(id)).toBe('US•••');
+    expect(await session.saved.maskedUser(accountIdOf(9))).toBeNull();
 
     expect(await session.saved.rename(id, '  Living\nroom  ')).toEqual({ kind: 'done' });
     expect(session.saved.list.get()[0]?.nickname).toBe('Living room');
@@ -978,6 +991,7 @@ describe('the page session (no storage, 03 §6.4; WSK-01’s)', () => {
     expect(data.closeSession).toHaveBeenCalledWith(id);
     expect(session.active.get()).toBeNull();
     expect(session.saved.list.get()).toEqual([]);
+    expect(await session.saved.maskedUser(id)).toBeNull();
   });
 
   it('masks the nickname as CORE-11a does, names its host for Diagnostics, and Remove all accounts closes it (US-10)', async () => {

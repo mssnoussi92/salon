@@ -1,6 +1,7 @@
 // The Accounts manager (US-06; S07, 05 §4.4, §4.14.1, §4.15.2, §4.16, §5.4, §5.8) in the real
 // shell: what a row shows, the focus map, the row's menu, Use this account, Replace details…
-// (US-08), Rename, Delete with Cancel focused, Remove all accounts (US-10), the errors, Add
+// (US-08), Status (US-50), Rename (a Save with the masked nickname it opened with renames
+// nothing: US-10), Delete with Cancel focused, Remove all accounts (US-10), the errors, Add
 // account, an empty list, twenty accounts, TV, the phone and a narrow window, the mouse, and
 // French. The root's saved accounts are the test-support fake. Placeholders only.
 import { appError } from '@salon/core/domain';
@@ -79,7 +80,7 @@ describe('the Accounts manager (US-06 AC1, AC2; 05 §4.4)', () => {
     // A screen of its own, without the header (it isn't a section).
     expect(s.host.querySelector('header')).toBeNull();
     expect(plain(s.host.textContent)).toContain(
-      'Choose one to use it, replace its details, rename it or delete it.',
+      'Choose one to use it, replace its details, see its status, rename it or delete it.',
     );
     const rows = s.rows();
     expect(rows.map((row) => said(row))).toEqual([
@@ -128,7 +129,7 @@ describe('the Accounts manager (US-06 AC1, AC2; 05 §4.4)', () => {
     expect(s.heading()).toBe('Home');
   });
 
-  it('OK on a row opens its menu, named by the account: Use this account, Replace details…, Rename, Delete; Back closes it on the row', async () => {
+  it('OK on a row opens its menu, named by the account: Use this account, Replace details…, Status, Rename, Delete; Back closes it on the row', async () => {
     const s = await startAccounts(three());
     s.press('down');
     s.press('ok');
@@ -136,7 +137,7 @@ describe('the Accounts manager (US-06 AC1, AC2; 05 §4.4)', () => {
     expect(plain(menu?.querySelector('h2')?.textContent)).toBe('Old');
     expect(
       [...(menu?.querySelectorAll('[role="menuitem"]') ?? [])].map((b) => plain(b.textContent)),
-    ).toEqual(['Use this account', 'Replace details…', 'Rename', 'Delete']);
+    ).toEqual(['Use this account', 'Replace details…', 'Status', 'Rename', 'Delete']);
     expect(s.focused()).toBe('accounts-menu.use');
     s.press('back');
     expect(s.dialog()).toBeNull();
@@ -149,7 +150,7 @@ describe('the Accounts manager (US-06 AC1, AC2; 05 §4.4)', () => {
       [...(s.dialog()?.querySelectorAll('[role="menuitem"]') ?? [])].map((b) =>
         plain(b.textContent),
       ),
-    ).toEqual(['Replace details…', 'Rename', 'Delete']);
+    ).toEqual(['Replace details…', 'Status', 'Rename', 'Delete']);
     expect(s.focused()).toBe('accounts-menu.replace');
   });
 
@@ -163,6 +164,23 @@ describe('the Accounts manager (US-06 AC1, AC2; 05 §4.4)', () => {
     await settle();
     expect(s.path()).toBe(`/replace/${idOf(3)}`);
     expect(s.heading()).toBe('Replace details');
+    s.press('back');
+    await settle();
+    expect(s.heading()).toBe('Accounts');
+    expect(document.activeElement).toBe(s.rows()[2]);
+  });
+
+  it('Status (US-50): that account’s Status on top; Back comes back to the row', async () => {
+    const s = await startAccounts(three());
+    s.press('down');
+    s.press('ok');
+    s.press('down');
+    s.press('down');
+    expect(s.focused()).toBe('accounts-menu.status');
+    s.press('ok');
+    await settle();
+    expect(s.path()).toBe(`/accounts/${idOf(3)}`);
+    expect(plain(s.heading())).toBe('Old · Status');
     s.press('back');
     await settle();
     expect(s.heading()).toBe('Accounts');
@@ -208,6 +226,8 @@ describe('Rename (US-06 AC3; 05 §4.14.1)', () => {
     const s = await startAccounts(three());
     s.press('ok');
     s.press('down');
+    s.press('down');
+    expect(s.focused()).toBe('accounts-menu.rename');
     s.press('ok');
     const dialog = s.dialog();
     expect(plain(dialog?.querySelector('h2')?.textContent)).toBe('Rename account');
@@ -241,6 +261,48 @@ describe('Rename (US-06 AC3; 05 §4.14.1)', () => {
     expect(document.activeElement).toBe(s.rows()[1]);
   });
 
+  it('the field opens with the nickname as shown, masked (US-10): Save with that text keeps the stored one; a change renames', async () => {
+    // The root masks a host or a credential in a nickname wherever it shows (US-10).
+    const masked = 'http://pro•••:8080 US•••';
+    const s = await startAccounts(
+      fakeAccounts([account(1, { nickname: masked, isActive: true }), account(2)]),
+    );
+    const rename = (text?: string): void => {
+      s.press('ok');
+      s.press('down');
+      s.press('down');
+      s.press('ok');
+      expect(s.dialog()?.querySelector('input')?.value).toBe(masked);
+      if (text !== undefined)
+        sync(() => {
+          const field = s.dialog()?.querySelector('input');
+          if (field === null || field === undefined) return;
+          field.value = text;
+          field.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+      sync(() => s.button('Save', s.dialog() ?? document).click());
+    };
+    rename();
+    await settle();
+    // The text it opened with: nothing renamed, the dialog closes on the row, no toast.
+    expect(s.accounts.rename).not.toHaveBeenCalled();
+    expect(s.dialog()).toBeNull();
+    expect(s.toasts()).toEqual([]);
+    expect(document.activeElement).toBe(s.rows()[0]);
+
+    // The same text with spaces around it is the same text.
+    rename(`  ${masked} `);
+    await settle();
+    expect(s.accounts.rename).not.toHaveBeenCalled();
+    expect(s.dialog()).toBeNull();
+
+    // Any change renames.
+    rename('Living room');
+    await settle();
+    expect(s.accounts.rename).toHaveBeenCalledWith(idOf(1), 'Living room');
+    expect(s.toasts()).toEqual(['Account renamed.']);
+  });
+
   it('a rename that failed says why under the field', async () => {
     const accounts = three();
     accounts.rename.mockResolvedValue({
@@ -250,9 +312,17 @@ describe('Rename (US-06 AC3; 05 §4.14.1)', () => {
     const s = await startAccounts(accounts);
     s.press('ok');
     s.press('down');
+    s.press('down');
     s.press('ok');
+    sync(() => {
+      const field = s.dialog()?.querySelector('input');
+      if (field === null || field === undefined) return;
+      field.value = 'Kitchen';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
     sync(() => s.button('Save', s.dialog() ?? document).click());
     await settle();
+    expect(s.accounts.rename).toHaveBeenCalledWith(idOf(2), 'Kitchen');
     expect(s.dialog()?.querySelector('[role="alert"], [aria-invalid="true"]')).not.toBeNull();
     expect(s.dialog()).not.toBeNull();
   });
@@ -262,6 +332,7 @@ describe('Delete (US-06 AC3; 05 §4.16, §4.15.2)', () => {
   it('asks first with Cancel focused; Back keeps the account; the one in use says which opens next', async () => {
     const s = await startAccounts(three());
     s.press('ok');
+    s.press('down');
     s.press('down');
     s.press('down');
     s.press('ok');
@@ -282,6 +353,7 @@ describe('Delete (US-06 AC3; 05 §4.16, §4.15.2)', () => {
     s.press('ok');
     s.press('down');
     s.press('down');
+    s.press('down');
     s.press('ok');
     s.press('right');
     expect(s.focused()).toBe('account-delete.confirm');
@@ -297,6 +369,7 @@ describe('Delete (US-06 AC3; 05 §4.16, §4.15.2)', () => {
   it('the last account: the dialog says so, and Delete goes back to Welcome', async () => {
     const s = await startAccounts(fakeAccounts([account(1, { nickname: 'Main', isActive: true })]));
     s.press('ok');
+    s.press('down');
     s.press('down');
     s.press('down');
     s.press('ok');
@@ -318,7 +391,8 @@ describe('Delete (US-06 AC3; 05 §4.16, §4.15.2)', () => {
     const s = await startAccounts(accounts);
     s.press('down');
     s.press('ok');
-    // Old's menu: Use this account, Replace details…, Rename, Delete.
+    // Old's menu: Use this account, Replace details…, Status, Rename, Delete.
+    s.press('down');
     s.press('down');
     s.press('down');
     s.press('down');
@@ -475,7 +549,7 @@ describe('the modes (05 §3.1, §5.8, §8.2)', () => {
     const sheet = s.dialog();
     expect(sheet).not.toBeNull();
     expect(s.button('Close', sheet ?? document)).toBeDefined();
-    expect([...(sheet?.querySelectorAll('[role="menuitem"]') ?? [])]).toHaveLength(4);
+    expect([...(sheet?.querySelectorAll('[role="menuitem"]') ?? [])]).toHaveLength(5);
   });
 
   it('a narrow desktop window draws the phone’s rows; a click opens the menu as OK does', async () => {
@@ -500,7 +574,8 @@ describe('the modes (05 §3.1, §5.8, §8.2)', () => {
       [...(s.dialog()?.querySelectorAll('[role="menuitem"]') ?? [])].map((b) =>
         plain(b.textContent),
       ),
-    ).toEqual(['Remplacer les identifiants…', 'Renommer', 'Supprimer']);
+    ).toEqual(['Remplacer les identifiants…', 'État', 'Renommer', 'Supprimer']);
+    s.press('down');
     s.press('down');
     s.press('down');
     s.press('ok');

@@ -50,26 +50,13 @@ import {
   type FormStatus,
 } from './account-form-model.ts';
 import styles from './check-card.module.css';
+import { maskUser } from './mask.ts';
 import type { Replacement } from './types.ts';
 
 /** No account switcher (a test's shell): no Switch account. */
 const NO_SWITCH = writable(false);
 
 const MINUTE_MS = 60_000;
-
-/** The masked characters (05 P8: `http://pro•••:8080`, `US•••`). */
-const DOTS = '•••';
-
-/**
- * A user name partly hidden (05 P8: "Hosts and usernames are partly hidden on every screen",
- * `US•••`): its first two characters, one for a short name, none for one of a single character.
- * By code point, so a character outside the BMP is never cut in half.
- */
-export function maskUser(username: string): string {
-  const chars = Array.from(username.trim());
-  const kept = chars.length >= 4 ? 2 : chars.length >= 2 ? 1 : 0;
-  return `${chars.slice(0, kept).join('')}${DOTS}`;
-}
 
 /** Live TV plays as HLS only in v0.1 (US-04 AC6): no warning when the provider lists no formats. */
 export function allowsHls(status: AccountStatus): boolean {
