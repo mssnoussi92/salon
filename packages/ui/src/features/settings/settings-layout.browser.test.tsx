@@ -227,6 +227,30 @@ describe('desktop by keys in a short window: the window scrolls to the focused r
     expect(pageShift()).toBe('');
   });
 
+  for (const locale of ['en-GB', 'fr-FR'] as const) {
+    it(`two panes, ${locale} 1366×650: Back from the licences page lands on the row, whole`, async () => {
+      const s = await start('desktop', locale, 1366, 650);
+      await pressTo(s, 'down', 'section.about');
+      s.press('right');
+      s.press('ok');
+      await still();
+      expect(s.focused()).toBe('licence.0');
+      // Settings comes back at the window's top, where the restored row sat under its bottom.
+      s.press('back');
+      await still();
+      expect(s.focused()).toBe('about.licences');
+      expectShown(focusedBox(), 'desktop');
+      expectShown(hintBox(locale), 'desktop');
+      expect(pageShift()).toBe('');
+      // Once only: the wheel takes the window back up, and the page's next measure leaves it there.
+      expect(window.pageYOffset).toBeGreaterThan(0);
+      window.scrollTo(0, 0);
+      window.dispatchEvent(new Event('resize'));
+      await still();
+      expect(window.pageYOffset).toBe(0);
+    });
+  }
+
   it('the grouped list, fr-FR 600×500: Down to About’s row, last, whole', async () => {
     const s = await start('desktop', 'fr-FR', 600, 500);
     await pressTo(s, 'down', 'row.about', 20);

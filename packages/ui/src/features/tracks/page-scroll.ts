@@ -96,7 +96,10 @@ export interface PageRevealOptions {
  * a taller one, a version that loaded), so `reveal` reads no layout; the view is the window below
  * the page's top. On TV each measure brings the focus it last revealed back into view if it still
  * has it: a focus restored before the first measure (Back to the page), a row moved by what loaded
- * above it. Off TV the page keeps no shift (a switch from TV to Desktop).
+ * above it. Off TV the page keeps no shift (a switch from TV to Desktop). On the desktop a focus
+ * the app restored (Back to the page, a dialog closed) gets the window's scroll once, from a measure
+ * taken after the restore: Settings comes back at the window's top, where About's last row can sit
+ * under the window's bottom (US-54 review). Once only, so a later render never fights the wheel.
  */
 export function usePageReveal(mode: UiMode, options: PageRevealOptions = {}) {
   const { engine } = useFocusEngine();
@@ -110,6 +113,8 @@ export function usePageReveal(mode: UiMode, options: PageRevealOptions = {}) {
   const slide = useRef(0);
   /** The focus the last `reveal` brought into view by keys or by the app (not a pointer's). */
   const revealed = useRef<string | null>(null);
+  /** On the desktop, the focus the app restored, which the next measure scrolls the window to. */
+  const restored = useRef<string | null>(null);
   const write = (y: number): void => {
     shift.current = y;
     const sliding = underHeader && mode === 'tv' && y > 0;
@@ -126,6 +131,11 @@ export function usePageReveal(mode: UiMode, options: PageRevealOptions = {}) {
     places.current = known;
     if (mode !== 'tv') {
       if (shift.current !== 0) write(0);
+      const id = restored.current;
+      restored.current = null;
+      if (id !== null && engine.focused.get()?.id === id) {
+        window.scrollTo(0, shiftFor(known, id, window.pageYOffset));
+      }
       return;
     }
     if (underHeader) {
@@ -158,6 +168,15 @@ export function usePageReveal(mode: UiMode, options: PageRevealOptions = {}) {
   }, []);
   const reveal = (at: FocusTarget, source: FocusSource): void => {
     revealed.current = source === 'pointer' ? null : at.id;
+    if (mode === 'desktop' && source === 'restore') {
+      // It may land before the page's first measure (Back) or with no render to follow (a dialog
+      // closed): measured once the restore's work is done, whether or not the page renders again.
+      restored.current = at.id;
+      void Promise.resolve().then(() => {
+        latest.current();
+      });
+      return;
+    }
     const known = places.current;
     if (known === null || source === 'pointer' || mode === 'touch') return;
     if (mode === 'tv') write(shiftFor(known, at.id, shift.current));
