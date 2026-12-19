@@ -8,7 +8,7 @@
 | Reviewer | A different agent |
 | Design PR first? | no |
 | Brief written by, date | OPS for the orchestrator, 2026-12-19 |
-| Status | In review (PR #n) |
+| Status | In review (PR #4) |
 
 ## 1. Goal
 Tests still fail now and then in CI or in a full local run on the busy laptop, then pass on a rerun. Find each cause and make the test deterministic without weakening what it checks, with one fix in a shared test support where several tests share the cause. Test code only; a fault in the product goes to an issue.
