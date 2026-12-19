@@ -68,7 +68,15 @@ async function compose() {
   );
   const storage = createMemoryStorage();
   const db = await openCatalogueCache({ storage, log });
-  const repo = createCatalogueRepository({ accountId: ACCOUNT, source, db, clock, log });
+  // The same limit as the provider's guard, as the data runtime gives both (OD-13 item 3).
+  const repo = createCatalogueRepository({
+    accountId: ACCOUNT,
+    source,
+    db,
+    clock,
+    log,
+    maxCategoryBytes: 4 * MB,
+  });
   const events: Revalidated[] = [];
   repo.onRevalidated((event) => events.push(event));
   /** Every stored record, as text. */
