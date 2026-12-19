@@ -4,12 +4,14 @@
 // announced with a toast in the language they are made in (05 §4.12 "Switches change at once";
 // §4.12.3 "announced in the new language"). Show adult categories (US-49) is the library's switch
 // for the active provider host: it flips at once, and the toast says so once it is stored. The
-// Content languages row carries its summary (US-63b; 05 §4.12), read while Settings shows.
+// Content languages row carries its summary (US-63b; 05 §4.12), read while Settings shows. Data and
+// privacy's actions are their own model (US-53, data-model.ts).
 import { AppFailure } from '@salon/core/domain';
 import { writable, type ReadableStore, type UiMode } from '@salon/core/ports';
 import type { MessageKey } from '../../i18n/types.ts';
 import type { LanguageChoice, Locale } from '../../i18n/locale.ts';
 import type { AppContext, ScreenModel, UiModeChoice, UiModeState } from '../../shell/types.ts';
+import { createDataModel, type DataModel } from './data-model.ts';
 import { createLanguagesSummary, type LanguagesSummary } from './languages-summary.ts';
 import { ABOUT_PATH, PAGE_PATHS, visibleSections } from './sections.ts';
 import type { Section, SectionId, SettingsShared, VersionState } from './types.ts';
@@ -66,6 +68,8 @@ export interface SettingsModel extends SettingsBaseModel {
    * shown over listed. Null without the row or the service: the row keeps its hint.
    */
   readonly languagesSummary: ReadableStore<LanguagesSummary | null>;
+  /** Data and privacy (US-53): null when the root gives no actions (the section is hidden). */
+  readonly data: DataModel | null;
 }
 
 function createBase(ctx: AppContext, shared: SettingsShared): SettingsBaseModel {
@@ -185,6 +189,7 @@ export function createSettingsModel(ctx: AppContext, shared: SettingsShared): Se
       );
     },
     languagesSummary: summary?.summary ?? NO_SUMMARY,
+    data: shared.data === undefined ? null : createDataModel(ctx, shared.data),
     snapshot: () => selected.get(),
     restore(saved) {
       if (typeof saved === 'string' && ids.has(saved as SectionId)) {

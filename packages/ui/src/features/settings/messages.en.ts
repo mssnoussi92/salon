@@ -64,6 +64,54 @@ export const settingsEn = {
   'settings.mode.unsaved':
     'The interface mode changed for now, but this device didn’t keep the choice.',
 
+  /**
+   * Data and privacy (US-53, SET-04; 05 §4.12). Each row's second line says whom it applies to
+   * (OD-11: several saved accounts); its hint says what goes and what stays. Remove all accounts
+   * keeps the Accounts manager's words and dialog (US-10: `accounts.clear*`).
+   */
+  'settings.data.cache': 'Clear catalogue cache',
+  'settings.data.cache.scope': 'Every saved account',
+  'settings.data.cache.hint':
+    'The channel, film and series lists kept on this device. They load again from the provider.',
+  'settings.data.progress': 'Clear watch progress',
+  'settings.data.progress.scope': (name: string) => `The account in use: “${name}”`,
+  'settings.data.progress.none': 'No account in use',
+  'settings.data.progress.hint':
+    'Resume points and Watched marks, for every account on the same server. Favourites stay.',
+  'settings.data.accounts.scope': (n: string) => `Every saved account (${n})`,
+  'settings.data.accounts.none': 'No account saved',
+  'settings.data.accounts.hint':
+    'Every login goes. Favourites and progress stay with their servers.',
+  'settings.data.reset': 'Reset app',
+  'settings.data.reset.scope': 'Everything on this device',
+  'settings.data.reset.hint':
+    'Accounts, favourites, progress, settings and lists all go. Salon starts again at the welcome screen.',
+  /** The row's value while its action runs. */
+  'settings.data.clearing': 'Clearing…',
+  'settings.data.removing': 'Removing…',
+  'settings.data.resetting': 'Resetting…',
+  /** The confirmations (US-53 AC1: each says what will be lost; 05 §4.16: Cancel focused). */
+  'settings.data.cancel': 'Cancel',
+  'settings.data.cache.title': 'Clear the catalogue cache?',
+  'settings.data.cache.lost':
+    'The channel, film and series lists Salon keeps on this device go, for every saved account. They load again from the provider, a little slower the first time.',
+  'settings.data.cache.kept':
+    'Accounts, favourites, watch progress, content languages and your other settings are kept.',
+  'settings.data.cache.confirm': 'Clear cache',
+  'settings.data.progress.title': 'Clear watch progress?',
+  'settings.data.progress.lost': (name: string) =>
+    `Every resume point and Watched mark of “${name}” goes, and of any other account on the same server. Continue watching and Up next start empty.`,
+  'settings.data.progress.kept': 'Favourites, and the progress on other servers, are kept.',
+  'settings.data.progress.confirm': 'Clear progress',
+  'settings.data.reset.title': 'Reset Salon?',
+  'settings.data.reset.lost':
+    'Everything Salon keeps on this device goes: every saved account and its login, favourites, watch progress, content languages, settings and the catalogue lists.',
+  'settings.data.reset.next': 'Salon then starts again at the welcome screen, as on the first day.',
+  'settings.data.reset.confirm': 'Reset',
+  /** Toasts (05 §4.14.1): confirmations only. */
+  'settings.data.cache.done': 'Catalogue cache cleared.',
+  'settings.data.progress.done': 'Watch progress cleared.',
+
   /** About (S19; US-54 AC1; PRD L6). */
   'settings.about.open': 'About Salon',
   'settings.about.version': 'Version',

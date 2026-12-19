@@ -826,6 +826,69 @@ describe('credential masking and Remove all accounts (US-10)', () => {
   });
 });
 
+describe('Settings → Data and privacy (US-53)', () => {
+  const dialog = (): Element | null => {
+    const all = document.querySelectorAll('#app [role="dialog"]');
+    return all.item(all.length - 1);
+  };
+  const within = (text: string): HTMLButtonElement => {
+    const found = [...(dialog()?.querySelectorAll('button') ?? [])].find(
+      (b) => b.textContent === text,
+    );
+    if (found === undefined) throw new Error(`no "${text}" in the dialog`);
+    return found;
+  };
+  /** A Settings row, found by its name (its first line). */
+  const row = (name: string): HTMLButtonElement => {
+    const found = [...document.querySelectorAll<HTMLButtonElement>('#app main button')].find(
+      (b) => b.textContent?.startsWith(name) === true,
+    );
+    if (found === undefined) throw new Error(`no "${name}" row`);
+    return found;
+  };
+
+  it('clears every account’s cache through the session in use; Reset app empties the device, reloads, and the next start is Welcome', async () => {
+    const memory = createMemoryStorage();
+    const worker = fakeWorker(SESSION_ANSWERS);
+    const page = browser('');
+    const started = await start(page, { worker: () => worker, storage: memory });
+    await logIn();
+    started.shell.context.navigation.navigate('/settings');
+    await vi.waitFor(() => expect(heading()).toBe('Settings'), FIRST_CHUNK);
+    button('Data and privacy').click();
+    await vi.waitFor(() => row('Clear catalogue cache').click());
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain('Clear the catalogue cache?'));
+    expect(document.activeElement?.textContent).toBe('Cancel');
+    within('Clear cache').click();
+    await vi.waitFor(() => expect(document.body.textContent).toContain('Catalogue cache cleared.'));
+    const clears = worker.posted.filter(
+      (message) => (message as { method?: unknown }).method === 'catalogue.clear',
+    );
+    expect(JSON.stringify(clears)).toContain('"all"');
+    expect(memory.rows('salon-library', 'accounts')).toHaveLength(1);
+    expect(localStorage.getItem(BOOT_MARKER_KEY)).not.toBeNull();
+
+    row('Reset app').click();
+    await vi.waitFor(() => expect(dialog()?.textContent).toContain('Reset Salon?'));
+    expect(document.activeElement?.textContent).toBe('Cancel');
+    within('Reset').click();
+    await vi.waitFor(() => expect(page.reload).toHaveBeenCalledOnce());
+    expect(started.playback.state.get().s).toBe('idle');
+    expect(memory.version('salon-library')).toBeUndefined();
+    expect(localStorage.getItem(BOOT_MARKER_KEY)).toBeNull();
+    await app?.stop();
+    document.body.replaceChildren();
+
+    // The reload: a new install, at Welcome, with no "data lost" notice (US-53 AC2).
+    const next = browser('');
+    await start(next, { worker: () => fakeWorker(SESSION_ANSWERS), storage: memory });
+    expect(next.writes).toEqual(['#/welcome']);
+    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    expect(document.body.textContent).not.toContain('This browser deleted what Salon had saved');
+    expect(memory.rows('salon-library', 'accounts')).toEqual([]);
+  });
+});
+
 describe('the track preferences (US-44a)', () => {
   it('reach the screens through AppServices; a change is stored, used by the track policy, and read again after a reload', async () => {
     const memory = createMemoryStorage();

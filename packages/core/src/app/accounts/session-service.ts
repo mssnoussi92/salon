@@ -93,6 +93,16 @@ export interface SessionCore {
    * budget (US-55 AC5). Best effort: a failure is logged, never thrown.
    */
   clearCache(account: Account, scope: 'account' | 'all', secrets?: SourceSecrets): Promise<void>;
+  /**
+   * The same clear, for an action the household asked for ("Clear catalogue cache", US-53): false
+   * when the account isn't active and has no secrets to open a short session with (nothing done);
+   * rejects with the failure's AppFailure, op `clear-cache`.
+   */
+  clearCacheNow(
+    account: Account,
+    scope: 'account' | 'all',
+    secrets?: SourceSecrets,
+  ): Promise<boolean>;
 }
 
 const STREAMING: ReadonlySet<PlaybackState['s']> = new Set<PlaybackState['s']>([
@@ -314,25 +324,37 @@ export function createSessionCore(deps: AccountServicesDeps): SessionCore {
     armStatusTimer();
   }
 
+  async function clearCacheNow(
+    account: Account,
+    scope: 'account' | 'all',
+    secrets?: SourceSecrets,
+  ): Promise<boolean> {
+    try {
+      if (state.activeId() === account.id && sessionOpen) {
+        await data.catalogue(account.id).clear(scope);
+        return true;
+      }
+      if (!holdsSecrets(secrets)) return false;
+      await open(account, secrets, 'clear-cache');
+      try {
+        await data.catalogue(account.id).clear(scope);
+      } finally {
+        await data.closeSession(account.id).catch(noop);
+      }
+      return true;
+    } catch (caught) {
+      throw failAs(caught, 'clear-cache');
+    }
+  }
+
   async function clearCache(
     account: Account,
     scope: 'account' | 'all',
     secrets?: SourceSecrets,
   ): Promise<void> {
     try {
-      if (state.activeId() === account.id && sessionOpen) {
-        await data.catalogue(account.id).clear(scope);
-        return;
-      }
-      if (!holdsSecrets(secrets)) {
+      if (!(await clearCacheNow(account, scope, secrets))) {
         log.warn('accounts: cache left to its budget', { scope });
-        return;
-      }
-      await open(account, secrets, 'clear-cache');
-      try {
-        await data.catalogue(account.id).clear(scope);
-      } finally {
-        await data.closeSession(account.id).catch(noop);
       }
     } catch (caught) {
       log.warn('accounts: cache not cleared', { code: failAs(caught, 'clear-cache').error.code });
@@ -391,5 +413,6 @@ export function createSessionCore(deps: AccountServicesDeps): SessionCore {
     reopen,
     leave,
     clearCache,
+    clearCacheNow,
   };
 }

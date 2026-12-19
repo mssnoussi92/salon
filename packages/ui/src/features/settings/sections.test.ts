@@ -3,6 +3,7 @@ import { writable } from '@salon/core/ports';
 import { describe, expect, it } from 'vitest';
 import { defineScreen } from '../../shell/screen.ts';
 import { visibleSections } from './sections.ts';
+import { fakeData } from './test-support.tsx';
 import type { SettingsDeps } from './types.ts';
 
 const page = () =>
@@ -28,12 +29,14 @@ describe('visibleSections', () => {
       accounts: '/accounts',
       adult,
       pages: { tracks: page, languages: page, diagnostics: page },
+      data: fakeData(),
     };
     expect(visibleSections(deps)).toEqual([
       { id: 'accounts', rows: ['accounts'] },
       { id: 'playback', rows: ['tracks'] },
       { id: 'content', rows: ['languages', 'adult'] },
       { id: 'display', rows: ['interface-language', 'interface-mode'] },
+      { id: 'data', rows: ['clear-cache', 'clear-progress', 'remove-accounts', 'reset-app'] },
       { id: 'diagnostics', rows: ['diagnostics'] },
       { id: 'about', rows: ['about'] },
     ]);
@@ -47,8 +50,13 @@ describe('visibleSections', () => {
     ]);
   });
 
-  it('never shows Data and privacy before US-53 builds its rows', () => {
+  it('shows Data and privacy only once the root gives its actions (US-53)', () => {
     const ids = visibleSections({ ...base, pages: { tracks: page } }).map((s) => s.id);
     expect(ids).toEqual(['playback', 'display', 'about']);
+    expect(visibleSections({ ...base, data: fakeData() }).map((s) => s.id)).toEqual([
+      'display',
+      'data',
+      'about',
+    ]);
   });
 });

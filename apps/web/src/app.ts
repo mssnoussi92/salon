@@ -31,6 +31,7 @@
 //      active account (its status checked in the background), and the CatalogueService (CORE-10)
 //      that follows `session.active`; then the active host's content languages (CORE-18b, with
 //      the adult keywords) and library (CORE-11b: favourites, progress, badges, Home's rows);
+//      Data and privacy's actions over them (US-53: data-privacy.ts);
 //   8. the focus engine (US-11a), whose free zones are measured again after a UI-mode switch;
 //   9. the shell with the UI mode, the image pipeline (US-30: sizes for this screen, 6 at a time;
 //      CORE-14 times a category's list and its first images, and the cold start to Home),
@@ -95,6 +96,7 @@ import {
   createWebClock,
   createWebExternalPlayer,
   createWebLifecycle,
+  type IdbStorage,
 } from '@salon/platform-web';
 import {
   accountForm,
@@ -146,6 +148,7 @@ import {
   type CreateAccountServices,
   type StartedAccounts,
 } from './accounts.ts';
+import { createDataPrivacy } from './data-privacy.ts';
 import { homeReadyKeeper, watchImages } from './diagnostics.ts';
 import { webDevice } from './platform/device.ts';
 import {
@@ -188,8 +191,11 @@ export interface Browser {
 export interface AppParts {
   /** main.ts: `new Worker(new URL('./data-worker.ts', import.meta.url))`, literal for Vite. */
   readonly worker: () => DataWorkerPort;
-  /** The main thread's storage for `salon-library`. Default: IndexedDB (`createIdbStorage`). */
-  readonly storage?: StorageFactory;
+  /**
+   * The main thread's storage for `salon-library`. Default: IndexedDB (`createIdbStorage`), whose
+   * `deleteDatabase` Reset app uses (US-53).
+   */
+  readonly storage?: StorageFactory & Partial<Pick<IdbStorage, 'deleteDatabase'>>;
   readonly createPlaybackController?: CreatePlaybackController;
   readonly createAccountServices?: CreateAccountServices;
   readonly createFocusEngine?: CreateFocusEngine;
@@ -479,6 +485,22 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     ...keep,
   });
   late.library = library;
+  // Settings → Data and privacy (US-53): each action stops playback first.
+  const dataPrivacy = createDataPrivacy({
+    playback,
+    session,
+    data,
+    library,
+    libraryOpened: stored !== undefined,
+    deleteDatabase: (name) => storage.deleteDatabase?.(name) ?? Promise.resolve(),
+    boot,
+    clock,
+    log,
+    reload: () => browser.location.reload(),
+    welcome: WELCOME_PATH,
+    ...(accounts === undefined ? {} : { accounts: accounts.services.accounts }),
+    ...(stored === undefined ? {} : { canary: stored.canary }),
+  });
 
   // 8. The focus engine. The DOM focus moved by itself (a click, the Tab key): it follows (05 §5.7).
   const engine = (parts.createFocusEngine ?? createFocusEngine)({
@@ -554,8 +576,8 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     // Live TV (US-19): a chosen channel plays in the player. Movies (US-26): a chosen film opens
     // its detail page (US-27); the sort is kept per host in salon-library (for the page only when
     // it didn't open). Settings (UI-08): Accounts opens the Accounts manager, Audio and subtitles
-    // US-44a's, Show adult categories the library's (US-49), Content languages US-63b's and
-    // Diagnostics US-52a's.
+    // US-44a's, Show adult categories the library's (US-49), Content languages US-63b's,
+    // Diagnostics US-52a's and Data and privacy's actions the root's (US-53).
     features: [
       // Welcome (US-01): Add an account opens the form (TV); the phone and desktop show it in place.
       onboardingFeature({ form: addAccount.slot, problem: session.problem }),
@@ -600,6 +622,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
             hosts: () => session.hosts(),
           }),
         },
+        data: dataPrivacy,
       }),
     ],
     root: session.active.get() === null ? WELCOME_PATH : HOME_PATH,
