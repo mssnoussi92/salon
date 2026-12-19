@@ -3,8 +3,9 @@
 // the Back pipeline with its history trap. The data worker is a stand-in port that answers the
 // session calls the test names; `salon-library` is the real one on the in-memory storage,
 // `salon.boot` happy-dom's localStorage; the tab's history is a stand-in too (`back()` is the
-// browser's Back). app.browser.test.ts runs the real worker and IndexedDB against the mock
-// provider. Placeholders only.
+// browser's Back). The companion (CORE-12) is a stand-in transport, v0.1's 404 unless a test says
+// otherwise. app.browser.test.ts runs the real worker and IndexedDB against the mock provider.
+// Placeholders only.
 import {
   BOOT_MARKER_KEY,
   createAccountServices,
@@ -22,7 +23,14 @@ import {
   sourceKeyOf,
   type ItemSummary,
 } from '@salon/core/domain';
-import type { InputEvent, PlayContext, StorageFactory } from '@salon/core/ports';
+import type {
+  HttpRequest,
+  HttpResponse,
+  HttpTransport,
+  InputEvent,
+  PlayContext,
+  StorageFactory,
+} from '@salon/core/ports';
 import type { DataWorkerPort } from '@salon/core/worker';
 import { createFocusEngine, type CreateFocusEngine } from '@salon/ui';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -176,10 +184,28 @@ function browser(
   };
 }
 
+/** The companion's stand-in (CORE-12): every request it was sent, and `answer`'s reply (v0.1: 404). */
+function companionAt(
+  answer: (request: HttpRequest) => Promise<HttpResponse> = (request) =>
+    Promise.resolve({ status: 404, finalUrl: request.url, text: () => Promise.resolve('') }),
+) {
+  const requests: HttpRequest[] = [];
+  const http: HttpTransport = {
+    kind: 'fetch',
+    canSetRestrictedHeaders: false,
+    send: (request) => {
+      requests.push(request);
+      return answer(request);
+    },
+  };
+  return { http, requests };
+}
+
 async function start(page: Browser, parts: Partial<AppParts> = {}): Promise<App> {
   const started = await startApp(page, {
     worker: fakeWorker,
     storage: createMemoryStorage(),
+    companionHttp: companionAt().http,
     ...parts,
   });
   if (started === undefined) throw new Error('no #app');
@@ -1192,6 +1218,75 @@ describe('the UpdateService (CORE-13)', () => {
     // Another screen: none.
     app?.shell.context.navigation.navigate('/settings');
     await vi.waitFor(() => expect(text()).not.toContain('A new version of Salon is ready.'));
+  });
+});
+
+describe('the CompanionClient (CORE-12)', () => {
+  /** What a v0.2 companion would answer (03 §3.4.8); a made-up build ID. */
+  const CAPABILITIES = {
+    apiVersion: 1,
+    buildId: '20261219-0900-abc1234',
+    serverTime: 1_797_000_000_000,
+    features: {
+      handoff: true,
+      searchIndex: false,
+      relay: false,
+      sync: false,
+      catalogueCache: false,
+      qaSink: false,
+    },
+    appOrigins: {},
+  };
+
+  it('starts and shows the first screen while the companion never answers; asked once, after a frame', async () => {
+    const companion = companionAt(() => new Promise(() => undefined));
+    const started = await start(browser(''), { companionHttp: companion.http });
+    // The start is done and nothing was asked yet: the ask waits for the first paint.
+    expect(companion.requests).toEqual([]);
+    await vi.waitFor(() => expect(heading()).toBe(LOGIN));
+    await vi.waitFor(() => expect(companion.requests).toHaveLength(1));
+    expect(companion.requests[0]).toMatchObject({
+      url: '/api/v1/capabilities',
+      method: 'GET',
+      timeoutMs: 2_000,
+      op: 'probe-companion',
+    });
+    expect(started.companion.capabilities.get()).toBeNull();
+    // The stop drops the ask still waiting.
+    await started.stop();
+    expect(companion.requests[0]?.signal?.aborted).toBe(true);
+    app = undefined;
+  });
+
+  it('v0.1’s 404 leaves it null; the one request carries nothing of the account saved later', async () => {
+    const companion = companionAt();
+    const started = await start(browser(''), {
+      worker: () => fakeWorker(SESSION_ANSWERS),
+      companionHttp: companion.http,
+    });
+    await vi.waitFor(() => expect(companion.requests).toHaveLength(1));
+    await logIn();
+    expect(started.companion.capabilities.get()).toBeNull();
+    expect(companion.requests).toHaveLength(1);
+    expect(companion.requests[0]?.headers).toBeUndefined();
+    expect(companion.requests[0]?.body).toBeUndefined();
+    expect(JSON.stringify(companion.requests)).not.toMatch(/USER|PASS|provider\.example/);
+    expect(started.log.entries().map((entry) => entry.message)).toContain('companion: none');
+  });
+
+  it('a companion that answers fills the store for the screens to read later', async () => {
+    const companion = companionAt((request) =>
+      Promise.resolve({
+        status: 200,
+        finalUrl: request.url,
+        text: () => Promise.resolve(JSON.stringify(CAPABILITIES)),
+      }),
+    );
+    const started = await start(browser(''), { companionHttp: companion.http });
+    await vi.waitFor(() =>
+      expect(started.companion.capabilities.get()).toStrictEqual(CAPABILITIES),
+    );
+    expect(companion.requests).toHaveLength(1);
   });
 });
 

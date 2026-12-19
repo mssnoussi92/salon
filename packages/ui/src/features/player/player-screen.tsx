@@ -296,12 +296,14 @@ function Panel({ model, view }: { readonly model: PlayerModel; readonly view: Pl
   // always. "This video stopped" after a first frame (BUG-SEEK-1). Copy stream link where the
   // table offers another app (a format this device can't play) and the device has it (US-45a);
   // there, Try again reads "Try here anyway" (US-28 AC4) and the words name the container
-  // (US-51b). The account's facts and the offline wait are the panel's (../errors).
-  // Next channel (US-24), the other external kinds (US-45b, c) and Switch account (US-07) show once
-  // their items pass them here.
+  // (US-51b). The account's facts and the offline wait are the panel's (../errors). Next channel
+  // (US-24 AC2; 05 §4.14.2 "Try again · Next channel · Back"): a channel opened from a list zaps on
+  // from its panel, as Up does (./keys.ts). The other external kinds (US-45b, c) and Switch account
+  // (US-07) show once their items pass them here.
   const copyLink = view.external?.includes('copy-link') === true;
+  const nextChannel = model.canZap ? { 'next-channel': () => model.zap(1, 'button') } : {};
   const on = model.playable
-    ? { retry: () => model.retry(), back: back.onPress }
+    ? { retry: () => model.retry(), ...nextChannel, back: back.onPress }
     : { back: back.onPress };
   return (
     <AppErrorPanel

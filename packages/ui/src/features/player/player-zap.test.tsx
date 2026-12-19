@@ -1,12 +1,13 @@
 // Zapping in the player (US-20; 05 §4.11.3, §4.11.4) in the real shell and focus engine, by keys,
 // the mouse and the finger: the banner and the top bar within the press, one channel tuned per
 // burst 400 ms after its last press, CH± anywhere, ▲ ▼ in the live row, a failed channel's panel
-// zapping on, and Back after a zap. A manual Clock and a stand-in controller that zaps as the real
-// one does; placeholders only.
+// zapping on (US-24 AC2: its Next channel too), and Back after a zap. A manual Clock and a
+// stand-in controller that zaps as the real one does; placeholders only.
 import { appError } from '@salon/core/domain';
+import type { PlayContext } from '@salon/core/ports';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
-import { wordsFor } from '../errors/test-support.ts';
+import { labelFor, wordsFor } from '../errors/test-support.ts';
 import { playerEn } from './messages.en.ts';
 import { playerFr } from './messages.fr.ts';
 import {
@@ -41,6 +42,33 @@ async function zapping(uiMode: PlayerOptions['uiMode'] = 'tv', index = 3): Promi
 }
 
 const heading = (p: Player): string => p.host.querySelector('h1')?.textContent ?? '';
+
+/** The panel's buttons, in order (Details last). */
+const panelButtons = (p: Player): string[] => {
+  const host = p.host.querySelector('h2')?.closest('section, div') ?? null;
+  return host === null
+    ? []
+    : Array.from(host.querySelectorAll('button'), (b) => b.textContent ?? '');
+};
+
+/**
+ * The controller reconnecting the channel on screen three times, then failing (US-24 AC1, AC2;
+ * playback DESIGN.md §7.1): "Reconnecting… (n of 3)", the release, then STREAM_FAILED.
+ */
+function reconnectsThenFails(p: Player, ctx: PlayContext): void {
+  for (const attempt of [1, 2, 3] as const) {
+    p.act(() => p.playback.state.set({ s: 'recovering', ctx, attempt }));
+  }
+  p.act(() => p.playback.state.set({ s: 'releasing', reason: 'error' }));
+  p.act(() =>
+    p.playback.state.set({
+      s: 'failed',
+      ctx,
+      error: appError('STREAM_FAILED', 'play'),
+      external: [],
+    }),
+  );
+}
 
 describe('by keys (TV, desktop)', () => {
   it('Up: the banner and the top bar name the next channel within the press; it tunes 400 ms later', async () => {
@@ -120,6 +148,35 @@ describe('by keys (TV, desktop)', () => {
     expect(p.playback.tuned.map((ctx) => ctx.item.title)).toEqual(['Channel 15', 'Channel 16']);
   });
 
+  it('a channel that stopped after three tries: Try again · Next channel · Back; Next channel zaps on (US-24 AC2)', async () => {
+    const p = await zapping();
+    const ctx = zapContextOf(LIST, 3);
+    p.act(() => p.playback.state.set({ s: 'recovering', ctx, attempt: 2 }));
+    expect(p.text()).toContain('Reconnecting… (2 of 3)');
+    reconnectsThenFails(p, ctx);
+    const words = wordsFor(appError('STREAM_FAILED', 'play'), { live: true, afterPlay: true });
+    // 05 §4.14.2 "Live channel failed after 3 tries".
+    expect(words).toEqual({
+      title: 'This channel isn’t playing',
+      sentence: 'We tried 3 times. The channel may be down at the provider.',
+    });
+    expect(p.text()).toContain(words.sentence);
+    expect(panelButtons(p)).toEqual([
+      labelFor('retry'),
+      labelFor('next-channel'),
+      labelFor('back'),
+      'Details',
+    ]);
+    expect(p.focused()).toBe('retry');
+    p.press('right');
+    expect(p.focused()).toBe('next-channel');
+    p.press('ok');
+    expect(p.banner()).toContain('Channel 15');
+    expect(p.playback.tuned).toEqual([]);
+    p.clock.advance(400);
+    expect(p.playback.tuned.map((tuned) => tuned.item.title)).toEqual(['Channel 15']);
+  });
+
   it('Back after a zap stops the stream and leaves', async () => {
     const p = await zapping();
     p.press('up');
@@ -177,6 +234,28 @@ describe('by the mouse and the finger (05 §4.11.4, §5.6)', () => {
     p.press('up');
     p.press('down');
     expect(p.focused()).toBe('picture');
+  });
+
+  it('touch, in French: a tap on “Chaîne suivante” on a failed channel tunes the next one; a lone channel has none', async () => {
+    const p = await startPlayer({ uiMode: 'touch', locale: 'fr-FR' });
+    const ctx = await p.openContext(zapContextOf(LIST, 5));
+    p.act(() => p.playback.playing());
+    reconnectsThenFails(p, ctx);
+    expect(panelButtons(p).slice(0, 3)).toEqual(
+      (['retry', 'next-channel', 'back'] as const).map((action) => labelFor(action, 'fr')),
+    );
+    p.act(() => p.button(labelFor('next-channel', 'fr')).click());
+    expect(p.banner()).toContain('Channel 11');
+    p.clock.advance(400);
+    expect(p.playback.tuned.map((tuned) => tuned.item.title)).toEqual(['Channel 11']);
+
+    const lone = await startPlayer({ uiMode: 'desktop' });
+    const [only] = LIST;
+    if (only === undefined) throw new Error('no channel');
+    const alone = await lone.open(only);
+    lone.act(() => lone.playback.playing());
+    reconnectsThenFails(lone, alone);
+    expect(panelButtons(lone)).toEqual([labelFor('retry'), labelFor('back'), 'Details']);
   });
 
   it('in French', async () => {

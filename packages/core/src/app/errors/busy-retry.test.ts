@@ -112,9 +112,10 @@ describe('watchBusyRetry (US-51b; 03 §6.1 ACCOUNT_BUSY)', () => {
     engine.firstFrame();
     await done;
     engine.emit('error', { kind: 'network' });
+    // After the tries only a refusal's status reads as busy (US-24 AC2; DESIGN.md §6.5).
     for (const wait of [1_000, 2_000, 4_000]) {
       await spec.h.time.run(wait);
-      engine.failLoad({ kind: 'network' });
+      engine.failLoad({ kind: 'http', httpStatus: 403 });
       await flush();
     }
     const state = spec.pc.state.get();
