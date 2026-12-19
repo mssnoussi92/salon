@@ -11,9 +11,13 @@
 // the item and chosen again over the order on its next play; (PLY-01b) recovery from a stall and
 // a drop: the old stream let go, the original URL asked again for a fresh token, one stream at a
 // time, and Stop during it asks nothing more; (US-20) a burst of zaps on a channel list: the banner
-// at each press, and only the last channel asked, after the settle delay, one stream at a time.
+// at each press, and only the last channel asked, after the settle delay, one stream at a time;
+// (US-24) live auto-reconnect: a zap during a reconnect try lets that try's stream go before the
+// next channel's 302 and the old channel is asked no more, and a channel that stays down ends in
+// one message after three tries, from which Next channel plays the next one.
 import {
   chooseTrack,
+  createFailureClassifier,
   createPlaybackController,
   createRouteSelector,
   createStreamLease,
@@ -104,6 +108,22 @@ function film(): PlayContext {
     categoryIds: ['2'],
     container: 'mp4',
   });
+}
+
+/** Six channels as Live TV hands them over: one list, its own array, the context at `index`. */
+function zapList(index: number): PlayContext {
+  const entries = Array.from({ length: 6 }, () => {
+    const { item, itemKey } = channel();
+    return { item, itemKey };
+  });
+  const entry = entries[index];
+  if (entry === undefined) throw new Error('no such entry');
+  return {
+    accountId: ACCOUNT,
+    item: entry.item,
+    itemKey: entry.itemKey,
+    zapList: { listId: 'category:1', entries, index },
+  };
 }
 
 /** Its master playlist's answer waits 10 s for the body: the channel stays `starting`. */
@@ -339,22 +359,6 @@ describe('one connection: the lease releases before the next start (ADR-0005 §1
 });
 
 describe('zapping: a burst tunes only its last channel (US-20 AC1, AC3, AC4)', () => {
-  /** Six channels as Live TV hands them over: one list, its own array, the context at `index`. */
-  function zapList(index: number): PlayContext {
-    const entries = Array.from({ length: 6 }, () => {
-      const { item, itemKey } = channel();
-      return { item, itemKey };
-    });
-    const entry = entries[index];
-    if (entry === undefined) throw new Error('no such entry');
-    return {
-      accountId: ACCOUNT,
-      item: entry.item,
-      itemKey: entry.itemKey,
-      zapList: { listId: 'category:1', entries, index },
-    };
-  }
-
   it('five presses from the fourth channel: the banner follows each at once, one 302 for the last, 400 ms after it', async () => {
     const start = zapList(3);
     const entries = start.zapList?.entries ?? [];
@@ -553,6 +557,114 @@ describe('recovery on hls.js (PLY-01b; US-24 AC1, AC3, AC4)', () => {
     expect(requests).toHaveLength(before);
     expect(redirects(requests)).toHaveLength(1);
   }, 30_000);
+});
+
+describe('live auto-reconnect, cancelled by a zap (US-24 AC1–AC3; DESIGN.md §7.1, §8.2)', () => {
+  // Shorter than the PRD's 8 s and 1, 2, 4 s, so a test sees all of it; the order is the same.
+  const FAST = { stallLiveMs: 500, recoveryWaitsMs: [300, 600, 1_200] };
+  const RECOVERS = { timeout: 25_000, interval: 50 };
+
+  /** How many times recovery started. */
+  const recoveries = (): number =>
+    logged.filter((l) => l.message === 'playback: recovering').length;
+
+  const playingNow = (entry: { readonly itemKey: ItemKey } | undefined): void => {
+    expect(pc.state.get()).toMatchObject({ s: 'playing', ctx: { itemKey: entry?.itemKey } });
+  };
+
+  it('a stalled channel: Up during a reconnect try lets that try’s stream go before the next channel’s 302; the old one is asked no more', async () => {
+    pc.dispose();
+    pc = controller({ timings: FAST });
+    const start = zapList(0);
+    const next = start.zapList?.entries[1];
+    await pc.play(start);
+    const first = (await mock.state()).streams[0]?.token ?? '';
+    // Every new start of the channel waits 10 s for its master playlist: a try loads with its
+    // connection open. Then the line stalls: the playing token's requests hang.
+    await mock.use({
+      scenario: 'ok',
+      options: {
+        route: 'stream',
+        params: { file: `${start.item.id}.m3u8` },
+        bodyLatencyMs: 10_000,
+      },
+    });
+    await mock.use({ scenario: 'timeout', options: { route: 'stream', params: { token: first } } });
+    await vi.waitFor(async () => {
+      expect(pc.state.get()).toMatchObject({ s: 'recovering', attempt: 1 });
+      const { streams } = await mock.state();
+      expect(streams.map((s) => s.open)).toEqual([0, 1]);
+    }, RECOVERS);
+
+    pc.zap(1);
+    // At once (AC3): the try is let go, nothing is held through the settle delay.
+    expect(pc.state.get()).toMatchObject({ s: 'releasing', reason: 'zap' });
+    expect(pc.banner.get()).toMatchObject({ itemKey: next?.itemKey });
+    await vi.waitFor(() => {
+      playingNow(next);
+    }, WAIT);
+    // Longer than the old channel's next wait (600 ms) and a try: none comes.
+    await quietFor(2_000);
+    playingNow(next);
+    const { counters, requests, streams } = await mock.state();
+    const asked = redirects(requests);
+    expect(asked.map((r) => r.params['id'])).toEqual([start.item.id, start.item.id, next?.item.id]);
+    // The try's connection closed before the next 302: the one connection was free (none
+    // refused), and the try's token was asked nothing after it.
+    expect(counters).toMatchObject({ streamStarts: 3, streamRefusals: 0, maxActiveStreams: 1 });
+    const nextAt = asked[2]?.seq ?? 0;
+    const tryToken = streams[1]?.token;
+    expect(requests.filter((r) => r.params['token'] === tryToken && r.seq > nextAt)).toEqual([]);
+    expect(recoveries()).toBe(1);
+    expect(holders).toEqual(['hlsjs', 'hlsjs', 'hlsjs']);
+  }, 40_000);
+
+  it('a channel that stays down: three tries, then “This channel isn’t playing” (not a busy account); Next channel plays the next one', async () => {
+    pc.dispose();
+    // The root's classifier (apps/web): 03 §6.3 with an account check, here Active.
+    pc = controller({
+      timings: FAST,
+      classify: createFailureClassifier({
+        online: lifecycle.online,
+        check: () => Promise.resolve({ state: 'active' as const }),
+      }),
+    });
+    const start = zapList(0);
+    const next = start.zapList?.entries[1];
+    await pc.play(start);
+    const first = (await mock.state()).streams[0]?.token ?? '';
+    // The channel goes down at the provider: its stream drops, and so does every new 302 for it.
+    await mock.use({
+      scenario: 'unreachable',
+      options: { route: 'stream', params: { id: start.item.id } },
+    });
+    await mock.use({
+      scenario: 'unreachable',
+      options: { route: 'stream', params: { token: first } },
+    });
+    await vi.waitFor(() => {
+      expect(pc.state.get()).toMatchObject({ s: 'failed', ctx: { itemKey: start.itemKey } });
+    }, RECOVERS);
+    // After the first frame and three tries: STREAM_FAILED, the words "This channel isn’t
+    // playing" with Try again, Next channel and Back (05 §4.14.2), not ACCOUNT_BUSY.
+    expect(pc.state.get()).toMatchObject({ error: { code: 'STREAM_FAILED', op: 'play' } });
+    expect(
+      logged.filter((l) => l.message === 'playback: recovery try failed').map((l) => l.fields),
+    ).toEqual([1, 2, 3].map((n) => ({ kind: 'live', id: start.item.id, try: n })));
+    // AC2: no more tries by itself.
+    await quietFor(1_500);
+    const down = await mock.state();
+    const downIds = Array.from({ length: 4 }, () => start.item.id);
+    expect(redirects(down.requests).map((r) => r.params['id'])).toEqual(downIds);
+
+    pc.zap(1);
+    await vi.waitFor(() => {
+      playingNow(next);
+    }, WAIT);
+    const { counters, requests } = await mock.state();
+    expect(redirects(requests).map((r) => r.params['id'])).toEqual([...downIds, next?.item.id]);
+    expect(counters).toMatchObject({ streamStarts: 2, streamRefusals: 0, maxActiveStreams: 1 });
+  }, 40_000);
 });
 
 describe('the page hidden lets the stream go (PLY-01e; US-47 AC1, AC4)', () => {
