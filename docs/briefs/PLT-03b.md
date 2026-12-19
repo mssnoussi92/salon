@@ -8,7 +8,7 @@
 | Reviewer | A different agent; the TL's verdict on the contract change; one agent per consuming lane (L2: worker, test fixtures; L5/L6: none, no UI change) |
 | Design PR first? | no: one union member and data rows, against the frozen shapes |
 | Brief written by, date | TL for the orchestrator, 2026-12-19, from decisions-log OD-13, ADR-0004 §7, ADR-0005 §4, 03 §3.7 and the round's task |
-| Status | In review (PR #n) |
+| Status | In review (PR #12) |
 
 ## 1. Goal
 On the owner's Android phone (Chrome, touch layout) a film category showed `CATEGORY_TOO_LARGE`, because a browser on an Android phone or tablet maps to `android-tv-browser` and takes the TV profile's 4 MB limit. Phones and tablets get a family and a profile of their own with the desktop's limit, and the TV profiles go to 12 MB so the owner can try the large category on the LG and the CHiQ. Nothing else changes for the phone: same engine detection, touch hint, playback rules, keys and subtitle data.
