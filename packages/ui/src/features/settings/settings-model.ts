@@ -1,6 +1,7 @@
 // The Settings screens' models (UI-08; 05 §4.12, §4.12.3; ADR-0014 §4): framework-free stores and
 // methods, no I/O in the views. Settings itself (S17) keeps the section the pane shows, which Back
-// brings back with the focus; About (S19) shares the version line. Choices apply at once and are
+// brings back with the focus; About (S19) shares the version line and the row to the Open-source
+// licences page (US-54, licences-model.ts). Choices apply at once and are
 // announced with a toast in the language they are made in (05 §4.12 "Switches change at once";
 // §4.12.3 "announced in the new language"). Show adult categories (US-49) is the library's switch
 // for the active provider host: it flips at once, and the toast says so once it is stored. The
@@ -13,7 +14,7 @@ import type { LanguageChoice, Locale } from '../../i18n/locale.ts';
 import type { AppContext, ScreenModel, UiModeChoice, UiModeState } from '../../shell/types.ts';
 import { createDataModel, type DataModel } from './data-model.ts';
 import { createLanguagesSummary, type LanguagesSummary } from './languages-summary.ts';
-import { ABOUT_PATH, PAGE_PATHS, visibleSections } from './sections.ts';
+import { ABOUT_PATH, LICENCES_PATH, PAGE_PATHS, visibleSections } from './sections.ts';
 import type { Section, SectionId, SettingsShared, VersionState } from './types.ts';
 import { parseVersionInfo } from './version.ts';
 
@@ -44,6 +45,10 @@ export interface SettingsBaseModel extends ScreenModel {
   readonly version: ReadableStore<VersionState>;
   /** Reads `/version.json` unless it is known; again after a failure. */
   loadVersion(): void;
+  /** About shows the Open-source licences row: the root gives the build's list (US-54). */
+  readonly licences: boolean;
+  /** Opens the Open-source licences page (US-54). */
+  openLicences(): void;
   /** ‹ Back (05 P4): what the Back key does at this level. */
   back(): void;
 }
@@ -99,6 +104,10 @@ function createBase(ctx: AppContext, shared: SettingsShared): SettingsBaseModel 
         },
         () => done({ s: 'unavailable', retrying: false }),
       );
+    },
+    licences: shared.licences !== undefined,
+    openLicences() {
+      if (shared.licences !== undefined) ctx.navigation.navigate(LICENCES_PATH);
     },
     back() {
       ctx.navigation.back();

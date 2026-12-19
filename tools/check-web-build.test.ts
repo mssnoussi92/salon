@@ -11,6 +11,12 @@ const VERSION = {
   builtAt: '2026-12-08T00:16:42.000Z',
   mode: 'production',
 };
+/** tools/licences.ts's file, with a made-up package. */
+const LICENCES = {
+  packages: [
+    { name: 'some-lib', version: '1.2.3', license: 'MIT', copyright: ['Copyright (c) A. Author'] },
+  ],
+};
 const INDEX = [
   '<!doctype html>',
   '<!-- a comment with <script>inline()</script> is ignored -->',
@@ -43,6 +49,7 @@ function writeBuild(overrides: Record<string, string> = {}) {
     'index.html': INDEX,
     'assets/index-a.js': '',
     'assets/index-b.css': '',
+    'assets/licences.json': JSON.stringify(LICENCES),
     'favicon.svg': '<svg/>',
     ...overrides,
   });
@@ -58,7 +65,32 @@ describe('checkWebBuild', () => {
     expect(checkWebBuild(dir).problems).toEqual([
       'version.json is missing',
       'index.html is missing',
+      'assets/licences.json is missing (tools/licences.ts, US-54)',
     ]);
+  });
+
+  it.each([
+    ['not JSON', '{', 'assets/licences.json is not valid JSON'],
+    ['an array', '[]', 'assets/licences.json: not an object'],
+    ['no package list', '{"packages":{}}', '`packages` is not a list'],
+    [
+      'a package without its licence',
+      JSON.stringify({ packages: [{ name: 'some-lib', version: '1.2.3', copyright: [] }] }),
+      'package 0 lacks a name, a version, a licence or its copyright lines',
+    ],
+    [
+      'copyright lines that are not text',
+      JSON.stringify({ packages: [{ ...LICENCES.packages[0], copyright: [1] }] }),
+      'package 0 lacks',
+    ],
+  ])('the licence list with %s (US-54)', (_name, content, problem) => {
+    writeBuild({ 'assets/licences.json': content });
+    expect(checkWebBuild(dir).problems).toEqual([expect.stringContaining(problem)]);
+  });
+
+  it('accepts a build that ships no package at all', () => {
+    writeBuild({ 'assets/licences.json': '{"packages":[]}' });
+    expect(checkWebBuild(dir).problems).toEqual([]);
   });
 
   it.each([

@@ -114,6 +114,8 @@ export const settingsEn = {
 
   /** About (S19; US-54 AC1; PRD L6). */
   'settings.about.open': 'About Salon',
+  /** Under the name: the household brings its own account (05 §4.1's words, ADR-0001). */
+  'settings.about.lead': 'A player for your own IPTV account.',
   'settings.about.version': 'Version',
   'settings.about.built': 'Built',
   'settings.about.stamp': (date: string, time: string) => `${date}, ${time}`,
@@ -125,4 +127,16 @@ export const settingsEn = {
     'Salon is a media player. It contains no channels, videos or playlists. You are responsible for having the rights to the sources you add.',
   'settings.about.privacy':
     'Salon sends nothing to anyone except your provider and your home server.',
+
+  /** About → Open-source licences (US-54 AC1; 04 §8): the build's packages, listed when it was built. */
+  'settings.licences': 'Open-source licences',
+  'settings.licences.hint': 'The open-source packages inside Salon, and their licences.',
+  'settings.licences.intro':
+    'Salon is built with these open-source packages. Each one keeps its own licence.',
+  'settings.licences.footer': 'This list was made when this version of Salon was built.',
+  'settings.licences.version': (version: string) => `Version ${version}`,
+  'settings.licences.licence': (licence: string) => `Licence: ${licence}`,
+  'settings.licences.list': 'Packages',
+  'settings.licences.unavailable': 'Salon couldn’t read its licence list just now.',
+  'settings.licences.empty': 'This version of Salon includes no open-source package.',
 };

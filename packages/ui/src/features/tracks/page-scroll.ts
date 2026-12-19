@@ -2,8 +2,11 @@
 // page is taller than a TV screen, and on TV the document never scrolls (base.css): the page moves
 // by one transform, as the virtualiser's lists do. With keys on the desktop the window scrolls,
 // because the focus never scrolls natively (packages/focus dom.ts). The places are measured after
-// a render or a resize, never in `reveal`: the engine's contract is no layout read there.
-import { FOCUS_ID_ATTRIBUTE } from '@salon/focus';
+// a render or a resize, never in `reveal`: the engine's contract is no layout read there. About's
+// Open-source licences page (US-54) moves the same way, with `usePageReveal`.
+import type { UiMode } from '@salon/core/ports';
+import { FOCUS_ID_ATTRIBUTE, type FocusSource, type FocusTarget } from '@salon/focus';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 
 /** A focusable's top and bottom, in px from the page's top. */
 interface Place {
@@ -54,4 +57,42 @@ export function measurePage(page: HTMLElement, view: number): PagePlaces {
   }
   const margin = Number.parseFloat(getComputedStyle(page).paddingTop) || 0;
   return { items, end: page.offsetHeight, view, margin };
+}
+
+/**
+ * The page's `reveal` (05 §5.3 rule 4): on TV one transform on the page, on the desktop the
+ * window's scroll for a key move; a pointer or a finger already shows what it touches. The places
+ * are measured after each render and on a resize, so `reveal` reads no layout.
+ */
+export function usePageReveal(mode: UiMode) {
+  const page = useRef<HTMLDivElement>(null);
+  const places = useRef<PagePlaces | null>(null);
+  const shift = useRef(0);
+  const write = (y: number): void => {
+    shift.current = y;
+    const element = page.current;
+    if (element !== null) element.style.transform = y === 0 ? '' : `translateY(${String(-y)}px)`;
+  };
+  useLayoutEffect(() => {
+    const element = page.current;
+    if (element === null) return;
+    const known = measurePage(element, window.innerHeight);
+    places.current = known;
+    // A shorter page (the hint under the switch went away) never stays scrolled past its end.
+    if (mode === 'tv') write(Math.max(0, Math.min(shift.current, known.end - known.view)));
+  });
+  useEffect(() => {
+    const resized = (): void => {
+      if (page.current !== null) places.current = measurePage(page.current, window.innerHeight);
+    };
+    window.addEventListener('resize', resized);
+    return () => window.removeEventListener('resize', resized);
+  }, []);
+  const reveal = (at: FocusTarget, source: FocusSource): void => {
+    const known = places.current;
+    if (known === null || source === 'pointer' || mode === 'touch') return;
+    if (mode === 'tv') write(shiftFor(known, at.id, shift.current));
+    else if (source === 'keys') window.scrollTo(0, shiftFor(known, at.id, window.pageYOffset));
+  };
+  return { page, reveal };
 }

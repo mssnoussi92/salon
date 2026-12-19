@@ -1,7 +1,8 @@
 // Test support for Settings' component tests (UI-08): the real shell, focus engine, kit and UI
 // mode (US-15), with Settings on top of a stand-in Home (Back from a top-level section goes there),
 // a stand-in Accounts manager behind Accounts, and fakes for the Settings record, `/version.json`,
-// the adult switch (US-49) and Data and privacy's actions (US-53). Imported by tests only.
+// the build's licence list (US-54), the adult switch (US-49) and Data and privacy's actions
+// (US-53). Imported by tests only.
 import type { AppError } from '@salon/core/domain';
 import { writable, type InputAction, type InputEvent, type UiMode } from '@salon/core/ports';
 import { createFocusEngine, type FocusEngine } from '@salon/focus';
@@ -120,6 +121,25 @@ export const VERSION_BODY = {
   mode: 'production',
 };
 
+/** The build's licence list as tools/licences.ts writes it (US-54). Made-up packages only. */
+export const LICENCES_BODY = {
+  packages: [
+    {
+      name: 'alpha-lib',
+      version: '1.2.3',
+      license: 'MIT',
+      copyright: ['Copyright (c) 2020 A. Author'],
+    },
+    {
+      name: 'beta-player',
+      version: '4.5.6',
+      license: 'Apache-2.0',
+      copyright: ['Copyright (c) 2017 Some Company', 'Copyright (c) 2013 Other Company'],
+    },
+    { name: 'gamma-store', version: '7.8.9', license: 'ISC', copyright: [] },
+  ],
+};
+
 /** happy-dom's own controls on its window: `setViewport` resizes it and fires `resize`. */
 interface HappyDomWindow {
   readonly happyDOM?: { setViewport(viewport: { readonly width: number }): void };
@@ -150,6 +170,8 @@ export interface SettingsOptions {
   /** Show adult categories (US-49); absent: no switch. */
   readonly adult?: SettingsAdult;
   readonly version?: () => Promise<unknown>;
+  /** The build's licence list (US-54); absent: no Open-source licences row. */
+  readonly licences?: () => Promise<unknown>;
   readonly pages?: SettingsPages;
   /** Data and privacy's actions (US-53); absent: no such section. */
   readonly data?: SettingsData;
@@ -226,6 +248,7 @@ export async function startSettings(options: SettingsOptions = {}): Promise<Sett
         version,
         ...(options.accounts === null ? {} : { accounts: options.accounts ?? '/accounts' }),
         ...(options.adult === undefined ? {} : { adult: options.adult }),
+        ...(options.licences === undefined ? {} : { licences: options.licences }),
         ...(options.pages === undefined ? {} : { pages: options.pages }),
         ...(options.data === undefined ? {} : { data: options.data }),
       }),

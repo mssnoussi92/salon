@@ -135,7 +135,7 @@
   line-height: var(--type-label-line);
 }
 
-/* ---- About (S19; US-54 AC1) ---- */
+/* ---- About (S19; US-54 AC1) and its Open-source licences page (US-54) ---- */
 .about {
   max-inline-size: var(--measure-plot);
 }
@@ -146,10 +146,18 @@
 
 .wordmark {
   margin-block-start: 0;
-  margin-block-end: var(--space-4);
+  margin-block-end: var(--space-1);
   font-size: var(--type-display-size);
   font-weight: var(--type-display-weight);
   line-height: var(--type-display-line);
+}
+
+/* Under the name, what Salon is for; atop the licences page, what the list is. */
+.lead {
+  margin-block-start: 0;
+  margin-block-end: var(--space-5);
+  font-size: var(--type-body-lg-size);
+  line-height: var(--type-body-lg-line);
 }
 
 .facts {
@@ -207,6 +215,64 @@
   margin-block-start: var(--space-5);
   margin-block-end: 0;
   color: var(--color-text-secondary);
+}
+
+.licencesRow {
+  margin-block-start: var(--space-6);
+}
+
+/* One card per package: name and version, licence, copyright lines (the cards don't act on OK). */
+.licences {
+  margin-block-start: 0;
+  margin-block-end: 0;
+  padding-inline-start: 0;
+  list-style: none;
+}
+
+.licence {
+  padding-block-start: var(--space-3);
+  padding-block-end: var(--space-3);
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-4);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-surface-1);
+}
+
+.licence + .licence,
+.licenceSlot + .licenceSlot {
+  margin-block-start: var(--space-3);
+}
+
+.licenceTop {
+  display: flex;
+  align-items: baseline;
+  margin-block-start: 0;
+  margin-block-end: 0;
+}
+
+.licenceName {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: break-word;
+}
+
+.licenceMeta {
+  margin-block-start: 0;
+  margin-block-end: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+.licenceTop > .licenceMeta {
+  flex: none;
+  margin-inline-start: var(--space-4);
+}
+
+/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern -- `is-focused` is the focus engine's global class (FOCUS_CLASS in packages/focus), not a CSS Module class */
+:root[data-ui='tv'] .licence:global(.is-focused) .licenceMeta {
+  color: inherit;
 }
 
 /* ---- Data and privacy's confirmations (US-53): what goes, then what stays ---- */

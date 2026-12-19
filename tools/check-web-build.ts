@@ -5,11 +5,14 @@
 //   - index.html loads only files of this build, under /r/<buildId>/ (or root-level files such as
 //     icons), never from another origin (US-58 AC4); no inline script, <style>, style="…" or
 //     on…="…" attribute, which the CSP (script-src 'self', style-src 'self') would block.
+//   - assets/licences.json: the open-source packages the build ships, with their licences, which
+//     About lists (tools/licences.ts; US-54, SET-05).
 //
 //   node tools/check-web-build.ts [dir]      dir defaults to dist/web
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BUILD_ID_PATTERN, utcMinute } from './build-id.ts';
+import { LICENCES_FILE, licenceListProblem } from './licences.ts';
 import { DEFAULT_DIR } from './precompress.ts';
 import { isBuildMode } from './version-json.ts';
 
@@ -97,12 +100,30 @@ function checkIndexHtml(dir: string, buildId: string | undefined, problems: stri
   }
 }
 
+function checkLicences(dir: string, problems: string[]): void {
+  const path = join(dir, LICENCES_FILE);
+  if (!existsSync(path)) {
+    problems.push(`${LICENCES_FILE} is missing (tools/licences.ts, US-54)`);
+    return;
+  }
+  let list: unknown;
+  try {
+    list = JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    problems.push(`${LICENCES_FILE} is not valid JSON`);
+    return;
+  }
+  const problem = licenceListProblem(list);
+  if (problem !== undefined) problems.push(`${LICENCES_FILE}: ${problem}`);
+}
+
 export function checkWebBuild(dir: string): WebBuildCheck {
   const problems: string[] = [];
   const info = checkVersionJson(dir, problems);
   const { buildId: id } = info;
   const buildId = typeof id === 'string' && BUILD_ID_PATTERN.test(id) ? id : undefined;
   checkIndexHtml(dir, buildId, problems);
+  checkLicences(dir, problems);
   return { buildId, mode: typeof info['mode'] === 'string' ? info['mode'] : undefined, problems };
 }
 

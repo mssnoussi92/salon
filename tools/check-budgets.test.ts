@@ -89,6 +89,20 @@ describe('measureBudgets', () => {
     ]);
   });
 
+  it('measures About’s licence list when the build has one (US-54)', () => {
+    writeBuild();
+    write({ 'assets/licences.json': bytes(900) });
+    expect(measureBudgets(dir, MANIFEST).measures).toContainEqual({
+      label: 'licence list',
+      bytes: 900,
+      budget: BUDGETS.licences,
+    });
+    write({ 'assets/licences.json': bytes(5001) });
+    expect(measureBudgets(dir, MANIFEST).problems).toEqual([
+      expect.stringMatching(/^licence list: 5\.0 KB is over the 5\.0 KB budget/),
+    ]);
+  });
+
   it('keeps playback engines out of the first download and gives them no lazy limit', () => {
     writeBuild({ 'assets/forms.js': 200_000 });
     const engine = 'node_modules/.pnpm/hls.js@1.7.4/node_modules/hls.js/dist/hls.mjs';

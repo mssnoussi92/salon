@@ -7,7 +7,8 @@
 //   grouped list, one group per section under its name; ‹ Back at the top-start; About opens on its
 //   own screen. The section of the focused or used row stays selected, so the panes open on it.
 // Rows that open another item's page navigate to it; Back brings Settings back on the same section
-// and row (the snapshot and the focus memory).
+// and row (the snapshot and the focus memory). About's Open-source licences page (US-54) is in this
+// chunk too (licences-screen.tsx).
 import type { UiMode } from '@salon/core/ports';
 import type { FocusId } from '@salon/focus';
 import { useLayoutEffect, useRef } from 'preact/hooks';
@@ -20,7 +21,15 @@ import { defineScreen } from '../../shell/screen.ts';
 import { useMediaQuery } from '../../shell/touch-layout.ts';
 import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
-import { AboutContent, PageTop, RowView, rowFocusId, SECTION_TITLE } from './parts.tsx';
+import {
+  ABOUT_LICENCES,
+  ABOUT_RETRY,
+  AboutContent,
+  PageTop,
+  RowView,
+  rowFocusId,
+  SECTION_TITLE,
+} from './parts.tsx';
 import {
   createAboutModel,
   createSettingsModel,
@@ -232,9 +241,10 @@ function GroupedSettings(props: { readonly model: SettingsModel; readonly mode: 
 
 /**
  * Where the focus goes in the other layout. The grouped list: a row stays on its row, a section of
- * the list goes to its group. Two panes: a row of the selected section (the focused or used row's)
- * stays on its row, any other row goes to the selected section, and About's row to its section.
- * ‹ Back stays on ‹ Back where there is one (not on TV).
+ * the list goes to its group, and a control of the About pane to About's row. Two panes: a row of
+ * the selected section (the focused or used row's) stays on its row, any other row goes to the
+ * selected section, and About's row to its section. ‹ Back stays on ‹ Back where there is one (not
+ * on TV).
  */
 function landingIn(
   model: SettingsModel,
@@ -244,6 +254,10 @@ function landingIn(
   const selected = model.selected.get();
   const to = new Map<FocusId, string>();
   if (layout.back) to.set(scoped('back'), 'back');
+  // About's controls show in its pane only; the grouped list has About's row instead.
+  for (const id of [ABOUT_RETRY, ABOUT_LICENCES]) {
+    to.set(scoped(id), layout.grouped ? rowFocusId('about') : id);
+  }
   for (const section of model.sections) {
     const list = sectionFocusId(section.id);
     to.set(scoped(list), layout.grouped ? `group.${section.id}` : list);
@@ -324,3 +338,5 @@ export function settingsScreen(shared: SettingsShared): ScreenModule {
 export function aboutScreen(shared: SettingsShared): ScreenModule {
   return defineScreen({ createModel: (ctx) => createAboutModel(ctx, shared), View: AboutView });
 }
+
+export { licencesScreen } from './licences-screen.tsx';

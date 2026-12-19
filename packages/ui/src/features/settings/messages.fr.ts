@@ -105,6 +105,7 @@ export const settingsFr = {
   'settings.data.progress.done': 'Progression effacée.',
 
   'settings.about.open': 'À propos de Salon',
+  'settings.about.lead': 'Un lecteur pour votre propre compte IPTV.',
   'settings.about.version': 'Version',
   'settings.about.built': 'Créée le',
   'settings.about.stamp': (date: string, time: string) => `${date} à ${time}`,
@@ -116,4 +117,15 @@ export const settingsFr = {
     'Salon est un lecteur multimédia. Il ne contient aucune chaîne, vidéo ni liste de lecture. Vous êtes responsable de disposer des droits sur les sources que vous ajoutez.',
   'settings.about.privacy':
     'Salon n’envoie rien à personne d’autre que votre fournisseur et votre serveur de la maison.',
+
+  'settings.licences': 'Licences open source',
+  'settings.licences.hint': 'Les paquets open source utilisés par Salon, et leurs licences.',
+  'settings.licences.intro':
+    'Salon est construit avec ces paquets open source. Chacun garde sa propre licence.',
+  'settings.licences.footer': 'Cette liste a été établie à la création de cette version de Salon.',
+  'settings.licences.version': (version: string) => `Version ${version}`,
+  'settings.licences.licence': (licence: string) => `Licence\u202f: ${licence}`,
+  'settings.licences.list': 'Paquets',
+  'settings.licences.unavailable': 'Salon n’a pas pu lire sa liste de licences pour le moment.',
+  'settings.licences.empty': 'Cette version de Salon ne contient aucun paquet open source.',
 } satisfies typeof settingsEn;
