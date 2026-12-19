@@ -2,14 +2,24 @@
 // data checks and the checks of the cases' inputs run now; each `it.todo` becomes a real test in
 // round 13's `CORE-19b`, with the case tables below as its inputs and expected answers. Placeholder
 // names only: generic topic words, "Channel A", "The Long Film" (ADR-0001, AGENTS.md rule 2).
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { CatalogueKind, ItemKind, LangTag } from '../catalogue.ts';
 import { classifyCategory } from '../language/classify.ts';
 import { CONTENT_LANGUAGE_RULES } from '../language/rules.ts';
 import type { LanguageRuleKind } from '../language/types.ts';
 import { foldWords } from '../text/normalise.ts';
 import { MATCH_RULES } from './rules.ts';
-import { MATCH_LEVELS, type MatchLevel } from './types.ts';
+import {
+  MATCH_LEVELS,
+  type CategoryKeyInput,
+  type CategoryKeyOf,
+  type CategoryMatchKey,
+  type CompareItems,
+  type ItemFactsInput,
+  type ItemFactsOf,
+  type ItemMatchFacts,
+  type MatchLevel,
+} from './types.ts';
 
 describe('MATCH_RULES v1: data (ADR-0020 §2.2)', () => {
   it('is version 1, with years from 1900 to 2099', () => {
@@ -33,6 +43,30 @@ describe('MATCH_RULES v1: data (ADR-0020 §2.2)', () => {
 
   it('orders the levels best first', () => {
     expect(MATCH_LEVELS).toEqual(['exact', 'likely', 'differs']);
+  });
+});
+
+describe('the functions CORE-19b writes (ADR-0020 §2.1–§2.3)', () => {
+  it('a category key reads the kind, the name, the adult flag and the tags only', () => {
+    expectTypeOf<keyof CategoryKeyInput>().toEqualTypeOf<'kind' | 'name' | 'adult' | 'langTags'>();
+    expectTypeOf<CategoryKeyOf>().parameter(0).toEqualTypeOf<CategoryKeyInput>();
+    expectTypeOf<CategoryKeyOf>().returns.toEqualTypeOf<CategoryMatchKey | null>();
+    expect(true).toBe(true);
+  });
+
+  it("item facts read the kind, the name, the year and the category's tags: no id, no URL", () => {
+    expectTypeOf<keyof ItemFactsInput>().toEqualTypeOf<'kind' | 'name' | 'year'>();
+    expectTypeOf<ItemFactsOf>().parameter(0).toEqualTypeOf<ItemFactsInput>();
+    expectTypeOf<ItemFactsOf>().parameter(1).toEqualTypeOf<readonly LangTag[]>();
+    expectTypeOf<ItemFactsOf>().returns.toEqualTypeOf<ItemMatchFacts | null>();
+    expectTypeOf<keyof ItemMatchFacts>().toEqualTypeOf<'kind' | 'key' | 'year' | 'langFacts'>();
+    expect(true).toBe(true);
+  });
+
+  it('a comparison gives a level, or null when the titles are not the same', () => {
+    expectTypeOf<CompareItems>().parameters.toEqualTypeOf<[ItemMatchFacts, ItemMatchFacts]>();
+    expectTypeOf<CompareItems>().returns.toEqualTypeOf<MatchLevel | null>();
+    expect(true).toBe(true);
   });
 });
 

@@ -3,8 +3,9 @@
 // round 13's `PLY-28` (after the contract PR `CORE-01b`), on the controller's spec harness
 // (testing/spec.ts: a fake engine, a fake clock, `maxOpen ≤ 1` after every spec), a fake finder
 // and a fake pool. Placeholders only (AGENTS.md rule 2).
-import { describe, expect, it } from 'vitest';
-import { ERROR_CODES } from '../../domain/index.ts';
+import { describe, expect, expectTypeOf, it } from 'vitest';
+import { ERROR_CODES, type AccountId } from '../../domain/index.ts';
+import type { PlaybackController, ReadableStore } from '../../ports/index.ts';
 import {
   ACCOUNT_WIDE_FAILURES,
   DEFAULT_OTHER_SOURCES_MODE,
@@ -12,6 +13,9 @@ import {
   OTHER_SOURCES_LIMITS,
   OTHER_SOURCES_MODES,
   OTHER_SOURCES_SETTING,
+  type OtherSources,
+  type OtherSourcesDeps,
+  type OtherSourcesState,
 } from './other-sources.ts';
 
 describe('the setting (ADR-0020 §3.1)', () => {
@@ -77,6 +81,25 @@ describe('what starts it (ADR-0020 §3.2, §3.3 item 8)', () => {
       noticeMs: 4_000,
       maxOffers: 3,
     });
+  });
+});
+
+describe('the shapes PLY-28 writes to (ADR-0020 §3)', () => {
+  it('the state and the notice name accounts by id only; screens read nicknames themselves', () => {
+    expectTypeOf<OtherSourcesState['s']>().toEqualTypeOf<
+      'idle' | 'looking' | 'trying' | 'offers' | 'none'
+    >();
+    expectTypeOf<OtherSources['notice']>().toEqualTypeOf<ReadableStore<AccountId | null>>();
+    expect(true).toBe(true);
+  });
+
+  it('every try goes through PlaybackController.play: no engine, no secrets, no Data API', () => {
+    expectTypeOf<OtherSourcesDeps['playback']>().toEqualTypeOf<
+      Pick<PlaybackController, 'state' | 'position' | 'play'>
+    >();
+    expectTypeOf<OtherSourcesDeps>().not.toHaveProperty('secrets');
+    expectTypeOf<OtherSourcesDeps>().not.toHaveProperty('data');
+    expect(true).toBe(true);
   });
 });
 

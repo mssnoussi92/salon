@@ -15,10 +15,22 @@ import {
   HOLD_PURPOSES,
   type AccountSearch,
   type ChannelSource,
+  type FindOpts,
+  type FindOrigin,
+  type GroupedChannel,
+  type GroupedChannels,
+  type GroupedLive,
+  type GroupedLiveDeps,
+  type GroupedRail,
   type GroupNote,
+  type HoldPurpose,
+  type LiveGroup,
   type LiveGroupMember,
+  type SessionHold,
   type SourceCandidate,
+  type SourceFinder,
   type SourceFinderDeps,
+  type SourceSessionPool,
   type SourceSessionPoolDeps,
 } from './types.ts';
 
@@ -69,6 +81,36 @@ describe('the shapes hold no secret, URL, host or nickname (ADR-0020 §1.3)', ()
     >();
     expectTypeOf<SourceFinderDeps['data']>().toEqualTypeOf<Pick<DataClient, 'catalogue'>>();
     expectTypeOf<SourceFinderDeps>().not.toHaveProperty('secrets');
+    expect(true).toBe(true);
+  });
+});
+
+describe('the shapes round 13 writes to (ADR-0020 §1, §2.4, §4)', () => {
+  it('a hold names its account and purpose, ends by a signal and holds no secret', () => {
+    expectTypeOf<SessionHold['purpose']>().toEqualTypeOf<HoldPurpose>();
+    expectTypeOf<SessionHold['ended']>().toEqualTypeOf<AbortSignal>();
+    expectTypeOf<HoldsNone<SessionHold>>().toEqualTypeOf<true>();
+    expectTypeOf<SourceSessionPool['hold']>().returns.resolves.toEqualTypeOf<SessionHold>();
+    expect(true).toBe(true);
+  });
+
+  it('a lookup starts from an account and an item, never a URL, and asks for the first copy or all', () => {
+    expectTypeOf<HoldsNone<FindOrigin>>().toEqualTypeOf<true>();
+    expectTypeOf<FindOpts['mode']>().toEqualTypeOf<'first' | 'all'>();
+    expectTypeOf<SourceFinder['find']>().parameter(0).toEqualTypeOf<FindOrigin>();
+    expectTypeOf<SourceFinder['find']>().parameter(1).toEqualTypeOf<FindOpts>();
+    expect(true).toBe(true);
+  });
+
+  it('grouped Live TV gives groups and rows with notes, holds no secret and reads catalogues only', () => {
+    expectTypeOf<GroupedRail['groups']>().toEqualTypeOf<readonly LiveGroup[]>();
+    expectTypeOf<GroupedChannels['rows']>().toEqualTypeOf<readonly GroupedChannel[]>();
+    expectTypeOf<GroupedLive['rail']>().returns.resolves.toEqualTypeOf<GroupedRail>();
+    expectTypeOf<GroupedLive['channels']>().returns.resolves.toEqualTypeOf<GroupedChannels>();
+    expectTypeOf<HoldsNone<LiveGroup>>().toEqualTypeOf<true>();
+    expectTypeOf<HoldsNone<GroupedChannel>>().toEqualTypeOf<true>();
+    expectTypeOf<GroupedLiveDeps['data']>().toEqualTypeOf<Pick<DataClient, 'catalogue'>>();
+    expectTypeOf<GroupedLiveDeps>().not.toHaveProperty('secrets');
     expect(true).toBe(true);
   });
 });
