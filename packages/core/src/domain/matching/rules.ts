@@ -5,7 +5,8 @@
 // Left out on purpose: `full` ("Full HD" leaves `full`, but titles use the word too), `vip` and
 // `raw` (packaging words some names keep as part of the channel), and language words such as
 // `french` (titles use them: they are never dropped from a title).
-import type { MatchRules } from './types.ts';
+import { CONTENT_LANGUAGE_RULES } from '../language/rules.ts';
+import type { MatchingRules, MatchRules } from './types.ts';
 
 export const MATCH_RULES: MatchRules = {
   dataVersion: 1,
@@ -34,4 +35,10 @@ export const MATCH_RULES: MatchRules = {
   versionWords: ['multi', 'vf', 'vff', 'vfq', 'vo', 'truefrench'],
   yearMin: 1900,
   yearMax: 2099,
+};
+
+/** What the matching functions read by default: the shipped content-language and matching rules. */
+export const MATCHING_RULES: MatchingRules = {
+  language: CONTENT_LANGUAGE_RULES,
+  match: MATCH_RULES,
 };
