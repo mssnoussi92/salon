@@ -29,6 +29,16 @@ export type CorsMode = (typeof CORS_MODES)[number];
 const CONNECTION_COUNTS = ['stream', 'request'] as const;
 type ConnectionCount = (typeof CONNECTION_COUNTS)[number];
 
+/**
+ * What the panel says of the account (QA-02b): `active`, or the word of the account fixture of the
+ * same name (`account/expired.json`, …), which then answers every `player_api.php` call, the lists
+ * and details too (the source reads that as ACCOUNT_EXPIRED or ACCOUNT_DISABLED), while every
+ * stream and token request is refused with 403. Which panels answer an expired account's list
+ * call with the account block is UNVERIFIED (`accountBlockFailure`, CORE-04b).
+ */
+export const ACCOUNT_STATES = ['active', 'expired', 'disabled', 'banned'] as const;
+export type MockAccountState = (typeof ACCOUNT_STATES)[number];
+
 export interface MockConfig {
   readonly cors: CorsMode;
   /**
@@ -90,6 +100,27 @@ export interface MockConfig {
    * only byte guard (CORE-04d). Off by default: every answer carries `Content-Length`.
    */
   readonly chunkedApi: boolean;
+  /** See ACCOUNT_STATES. `active` by default; a scenario added with `use()` still answers first. */
+  readonly accountState: MockAccountState;
+  /**
+   * Another screen of the household holds every one of the account's connections (QA-02b; ADR-0020
+   * §3.8): each stream that needs a connection is refused as `secondStream` says (`allow` refuses
+   * with 403 here), the account check still answers Active, so the classifier reads ACCOUNT_BUSY.
+   * A stream already holding its connection plays on. Off by default.
+   */
+  readonly busy: boolean;
+  /**
+   * Stream IDs (`stream_id`, or an episode's `id`) whose stream fails (QA-02b): their stream URL
+   * answers `failStatus` instead of the 302, and so do their `/play/` requests, so a stream already
+   * playing fails at its next request (a live playlist's reload, a film's byte range). Empty by
+   * default. Each answer counts in `failedStreams`.
+   */
+  readonly failStreams: readonly string[];
+  /**
+   * The status of a `failStreams` answer, 400 to 599: 404 by default (hls.js reads TITLE_REMOVED,
+   * html5 sees no status), 5xx for PROVIDER_DOWN (03 §6.3).
+   */
+  readonly failStatus: number;
 }
 
 export const DEFAULT_CONFIG: MockConfig = {
@@ -107,6 +138,10 @@ export const DEFAULT_CONFIG: MockConfig = {
   redirectHost: 'same',
   liveWindow: 3,
   chunkedApi: false,
+  accountState: 'active',
+  busy: false,
+  failStreams: [],
+  failStatus: 404,
 };
 
 /** Every route a rule can name (see `FixtureRoute`). */
@@ -152,7 +187,8 @@ export function parseConfigPatch(value: unknown): Partial<MockConfig> {
   onlyKeys(value, Object.keys(DEFAULT_CONFIG), 'config');
   const patch: Partial<Mutable<MockConfig>> = {};
   if (value['cors'] !== undefined) patch.cors = oneOf(CORS_MODES, value['cors'], 'cors');
-  for (const key of ['exposeRetryAfter', 'chunkedApi', 'longFilm', 'stallStreams'] as const) {
+  const flags = ['exposeRetryAfter', 'chunkedApi', 'longFilm', 'stallStreams', 'busy'] as const;
+  for (const key of flags) {
     if (value[key] === undefined) continue;
     if (typeof value[key] !== 'boolean') throw new TypeError(`${key} must be a boolean`);
     patch[key] = value[key];
@@ -176,7 +212,24 @@ export function parseConfigPatch(value: unknown): Partial<MockConfig> {
   if (value['liveWindow'] !== undefined) {
     patch.liveWindow = count(value['liveWindow'], 'liveWindow', 1);
   }
+  if (value['accountState'] !== undefined) {
+    patch.accountState = oneOf(ACCOUNT_STATES, value['accountState'], 'accountState');
+  }
+  if (value['failStreams'] !== undefined) patch.failStreams = streamIds(value['failStreams']);
+  if (value['failStatus'] !== undefined) {
+    const status = count(value['failStatus'], 'failStatus', 400);
+    if (status > 599) throw new TypeError('failStatus must be an integer from 400 to 599');
+    patch.failStatus = status;
+  }
   return patch;
+}
+
+/** `failStreams`: stream IDs, each a string of digits as in a stream URL. */
+function streamIds(value: unknown): readonly string[] {
+  if (Array.isArray(value) && value.every((id) => typeof id === 'string' && /^\d+$/.test(id))) {
+    return [...(value as string[])];
+  }
+  throw new TypeError('failStreams must be a list of stream IDs (strings of digits)');
 }
 
 function parseReply(value: unknown): FixtureReply {

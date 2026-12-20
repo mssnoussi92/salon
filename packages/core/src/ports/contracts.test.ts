@@ -1,7 +1,7 @@
 // Type-level tests of the ports (CORE-01). `pnpm typecheck` proves them; Vitest runs the few
 // runtime assertions. Placeholder names only (ADR-0001).
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import type { AccountId, ItemSummary } from '../domain/index.ts';
+import type { AccountId, ItemKey, ItemSummary, LangTag } from '../domain/index.ts';
 import {
   BACK_DELIVERIES,
   DATA_RUNTIMES,
@@ -36,6 +36,7 @@ import {
   type PlaybackTracks,
   type PlayContext,
   type PlayerEngine,
+  type PlayOrigin,
   type ReadableStore,
   type RequestPriority,
   type RequestScheduler,
@@ -250,6 +251,74 @@ describe('playback (03 §3.4.5; ADR-0005 §1)', () => {
     expectTypeOf<Parameters<ExternalPlayerPort['options']>[0]>().toEqualTypeOf<ExternalMedia>();
     expectTypeOf<ExternalMedia>().not.toHaveProperty('url');
     expect(RELEASE_REASONS).toContain('external');
+  });
+});
+
+describe('several accounts together: a copy and its origin (ADR-0020 §6; CORE-01b)', () => {
+  /** ZapEntry as CORE-01 froze it, before CORE-01b. */
+  interface ZapEntryBefore {
+    readonly itemKey: ItemKey;
+    readonly item: ItemSummary;
+    readonly langHint?: readonly LangTag[];
+  }
+  /** PlayContext as CORE-01 froze it, before CORE-01b. */
+  interface PlayContextBefore {
+    readonly accountId: AccountId;
+    readonly item: ItemSummary;
+    readonly itemKey: ItemKey;
+    readonly zapList?: {
+      readonly listId: string;
+      readonly entries: readonly ZapEntryBefore[];
+      readonly index: number;
+    };
+    readonly seriesId?: string;
+    readonly startAtSec?: number;
+    readonly langHint?: readonly LangTag[];
+  }
+  type RequiredKeys<T> = {
+    [K in keyof T]-?: Pick<T, K> extends Required<Pick<T, K>> ? K : never;
+  }[keyof T];
+
+  it('both new fields are optional: a context or a zap entry written before still type-checks', () => {
+    expectTypeOf<PlayContext['origin']>().toEqualTypeOf<PlayOrigin | undefined>();
+    expectTypeOf<ZapEntry['accountId']>().toEqualTypeOf<AccountId | undefined>();
+    expectTypeOf<RequiredKeys<PlayContext>>().toEqualTypeOf<'accountId' | 'item' | 'itemKey'>();
+    expectTypeOf<RequiredKeys<ZapEntry>>().toEqualTypeOf<'itemKey' | 'item'>();
+    expectTypeOf<PlayContextBefore>().toExtend<PlayContext>();
+    expectTypeOf<ZapEntryBefore>().toExtend<ZapEntry>();
+    expectTypeOf<Pick<PlayContext, 'accountId' | 'item' | 'itemKey'>>().toExtend<PlayContext>();
+    // And code written before reads a context that carries them, as it did.
+    expectTypeOf<PlayContext>().toExtend<PlayContextBefore>();
+    expectTypeOf<ZapEntry>().toExtend<ZapEntryBefore>();
+  });
+
+  it('only those two fields were added; every other field is as CORE-01 froze it', () => {
+    type ZapList = NonNullable<PlayContext['zapList']>;
+    type ZapListBefore = NonNullable<PlayContextBefore['zapList']>;
+    expectTypeOf<Exclude<keyof PlayContext, keyof PlayContextBefore>>().toEqualTypeOf<'origin'>();
+    expectTypeOf<Exclude<keyof PlayContextBefore, keyof PlayContext>>().toEqualTypeOf<never>();
+    expectTypeOf<Exclude<keyof ZapEntry, keyof ZapEntryBefore>>().toEqualTypeOf<'accountId'>();
+    expectTypeOf<Exclude<keyof ZapEntryBefore, keyof ZapEntry>>().toEqualTypeOf<never>();
+    expectTypeOf<Omit<PlayContext, 'origin' | 'zapList'>>().toEqualTypeOf<
+      Omit<PlayContextBefore, 'zapList'>
+    >();
+    expectTypeOf<Omit<ZapList, 'entries'>>().toEqualTypeOf<Omit<ZapListBefore, 'entries'>>();
+    expectTypeOf<Omit<ZapEntry, 'accountId'>>().toEqualTypeOf<ZapEntryBefore>();
+  });
+
+  it('the origin is the chosen item in its own account: its key, summary, series and tags', () => {
+    expectTypeOf<RequiredKeys<PlayOrigin>>().toEqualTypeOf<'accountId' | 'itemKey' | 'item'>();
+    expectTypeOf<PlayOrigin['accountId']>().toEqualTypeOf<AccountId>();
+    expectTypeOf<PlayOrigin['itemKey']>().toEqualTypeOf<ItemKey>();
+    expectTypeOf<PlayOrigin['item']>().toEqualTypeOf<ItemSummary>();
+    expectTypeOf<PlayOrigin['seriesId']>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<PlayOrigin['langHint']>().toEqualTypeOf<readonly LangTag[] | undefined>();
+    // The zap list stays the context's, and an origin is never a copy of a copy.
+    expectTypeOf<keyof PlayOrigin>().toEqualTypeOf<
+      'accountId' | 'itemKey' | 'item' | 'seriesId' | 'langHint'
+    >();
+    expectTypeOf<PlayOrigin>().not.toHaveProperty('zapList');
+    expectTypeOf<PlayOrigin>().not.toHaveProperty('origin');
   });
 });
 

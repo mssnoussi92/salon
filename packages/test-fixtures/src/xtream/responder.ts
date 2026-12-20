@@ -180,12 +180,24 @@ export function contentTypeOf(path: string): string {
 const isId = (value: string | undefined): value is string =>
   value !== undefined && /^\d+$/.test(value);
 
+/** The account a panel serves: the placeholder `USER` / `PASS`, or another (QA-02b: `USER2`, …). */
+export interface PanelAccount {
+  readonly username: string;
+  readonly password: string;
+}
+
+const FIXTURE_ACCOUNT: PanelAccount = { username: FIXTURE_USERNAME, password: FIXTURE_PASSWORD };
+
 /**
  * Which call a panel path is: `player_api.php` (any folder) with or without an action, or a stream
  * at `/live|movie|series/USER/PASS/<id>.<ext>` (research §2.4; `ts` without an extension), else
- * `other`. The credentials are checked here and never kept.
+ * `other`. The credentials are checked against `account` here and never kept.
  */
-export function classifyPanelPath(pathname: string, search: URLSearchParams): FixtureTarget {
+export function classifyPanelPath(
+  pathname: string,
+  search: URLSearchParams,
+  account: PanelAccount = FIXTURE_ACCOUNT,
+): FixtureTarget {
   const query: Record<string, string> = {};
   search.forEach((value, key) => {
     if (key !== 'username' && key !== 'password') query[key] = value;
@@ -193,7 +205,7 @@ export function classifyPanelPath(pathname: string, search: URLSearchParams): Fi
   if (/\/player_api\.php$/.test(pathname)) {
     const action = query['action'];
     const credentialsOk =
-      search.get('username') === FIXTURE_USERNAME && search.get('password') === FIXTURE_PASSWORD;
+      search.get('username') === account.username && search.get('password') === account.password;
     const call: FixtureCall =
       action === undefined ? 'account' : isXtreamAction(action) ? action : 'other';
     return { call, params: query, credentialsOk, api: true };
@@ -206,7 +218,7 @@ export function classifyPanelPath(pathname: string, search: URLSearchParams): Fi
     return {
       call: 'stream',
       params: { kind, id, ext },
-      credentialsOk: user === FIXTURE_USERNAME && pass === FIXTURE_PASSWORD,
+      credentialsOk: user === account.username && pass === account.password,
       api: false,
       stream: { kind, id, ext: ext.toLowerCase() },
     };
@@ -359,7 +371,9 @@ function fixtureText(store: FixtureStore, path: string): string {
 /**
  * The normal answer to a `player_api.php` call: refused for wrong credentials, `[]` for an
  * unknown action (UNVERIFIED: like an unknown ID), else the hand-written file for the call and ID,
- * else QA-04's catalogue. `onUnfilteredList` runs for an item list without `category_id`.
+ * else the store's generated answer (QA-04's catalogue, or an account catalogue's, QA-02b), else
+ * `[]` (the empty EPG for a short EPG). `onUnfilteredList` runs for an item list without
+ * `category_id`.
  */
 export function apiAnswer(
   store: FixtureStore,
@@ -399,7 +413,9 @@ export function apiAnswer(
     case 'get_series_info':
       return ok(byId('series-info', params['series_id']) ?? generated(call));
     case 'get_short_epg':
-      return ok(byId('short-epg', params['stream_id']) ?? [EMPTY_EPG]);
+      return ok(
+        byId('short-epg', params['stream_id']) ?? store.generated(call, params) ?? [EMPTY_EPG],
+      );
   }
 }
 
