@@ -16,8 +16,10 @@ export {
   type ActiveAccount,
   type CatalogueServiceDeps,
 } from './catalogue-service.ts';
-// Saved accounts: the SessionService and the AccountService (CORE-11a).
+// Saved accounts: the SessionService and the AccountService (CORE-11a), on the session pool.
 export * from './accounts/index.ts';
+// Several accounts together (ADR-0020): the play holds, the limits and the shapes (CORE-19a).
+export * from './sources/index.ts';
 // The redacting logger and the salon-diag ring buffers (CORE-03).
 export * from './diagnostics/index.ts';
 // salon-library, the LibraryRepository, the web SecretStore and the eviction canary (CORE-08).

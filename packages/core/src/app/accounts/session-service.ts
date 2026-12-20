@@ -1,10 +1,13 @@
 // The SessionService (CORE-11a; 03 §3.4.4, §4.1, §4.9, §6.3; ACC-02, ACC-04, NOTIF-01; OD-08), and
 // the session steps the AccountService reuses.
 //
-// - One active account, whose data session is open (CORE-07c). A switch stops playback and waits
-//   for the release (US-07 AC2), closes the old session, then opens the new one with the secrets
-//   read from the SecretStore. `active` changes once the new session is open, so CORE-10's
-//   CatalogueService moves to it in one step; if it can't open, no account is active.
+// - One active account, whose data session is open (CORE-07c). Sessions are the pool's
+//   (CORE-19a, ADR-0020 §1.1): the active account is an `active` hold. A switch stops playback and
+//   waits for the release (US-07 AC2), lets the old hold go (its session closes at once unless
+//   another hold keeps it), then holds the new account, opened with the secrets the pool reads
+//   from the SecretStore (an account open already for a lookup isn't opened again). `active`
+//   changes once the new hold has opened, so CORE-10's CatalogueService moves to it in one step;
+//   if it can't open, no account is active.
 // - The account check is paced by the StatusPacer (30 s, the classifier's bypass). The active
 //   account's check goes through its open session (`checkAccount`); any other account's through
 //   `checkDraft` with its stored secrets, so no second session is opened to check it.
@@ -25,17 +28,20 @@ import type {
   SourceSecrets,
 } from '../../domain/index.ts';
 import type { DataClient } from '../../data/index.ts';
-import type {
-  Clock,
-  Db,
-  Logger,
-  PlaybackController,
-  PlaybackState,
-  SecretStore,
-  SourceCapabilities,
-  Unsubscribe,
+import {
+  writable,
+  type Clock,
+  type Db,
+  type Logger,
+  type PlaybackController,
+  type PlaybackState,
+  type ReadableStore,
+  type SecretStore,
+  type Unsubscribe,
 } from '../../ports/index.ts';
 import type { InstallCanary } from '../library/index.ts';
+import { createSourceSessionPool } from '../sources/pool.ts';
+import type { SessionHold, SourceSessionPool } from '../sources/types.ts';
 import { createAccountState, type AccountState } from './account-state.ts';
 import { cleanStatus, createAccountRecords, type AccountRecords } from './records.ts';
 import { failAs, holdsSecrets } from './rules.ts';
@@ -47,7 +53,7 @@ import type { AccountSource, ActiveSession, SessionService, StatusReason } from 
 export const STATUS_REFRESH_MS = 30 * 60_000;
 
 export interface AccountServicesDeps {
-  /** CORE-07c's DataClient. */
+  /** CORE-07c's DataClient; `openSession` and `closeSession` are the pool's alone (CORE-19a). */
   readonly data: Pick<
     DataClient,
     'openSession' | 'closeSession' | 'checkDraft' | 'checkAccount' | 'catalogue'
@@ -77,32 +83,38 @@ export interface SessionCore {
   readonly pacer: StatusPacer;
   readonly records: AccountRecords;
   readonly sources: readonly AccountSource[];
+  /** The saved accounts' data sessions (CORE-19a). */
+  readonly pool: SourceSessionPool;
+  /**
+   * The account whose `active` hold is open (`PlayHoldsDeps.activeId`, ADR-0020 §1.1): null with
+   * no account in use, and while a switch or a replace runs.
+   */
+  readonly activeId: ReadableStore<AccountId | null>;
   /** `activate` inside the queue. */
   activateNow(id: AccountId, op: OperationId): Promise<void>;
   /**
-   * The active account's session closed and opened again with `secrets` (a replace in place,
-   * 03 §4.2). If it can't open, no account is active; rejects with an AppFailure for `op`.
+   * The active account's session closed and opened again (a replace in place, 03 §4.2) with the
+   * secrets stored by then: the caller writes the new ones first, then the pool drops the account,
+   * then it is held again (ADR-0020 §1.1). If it can't open, no account is active; rejects with
+   * an AppFailure for `op`.
    */
-  reopen(account: Account, secrets: SourceSecrets, op: OperationId): Promise<void>;
-  /** No account is active any more; its session is closed. */
-  leave(): Promise<void>;
+  reopen(account: Account, op: OperationId): Promise<void>;
+  /** No account is active any more: its hold goes, and its session closes unless held. */
+  leave(): void;
   /**
-   * Clears the account's catalogue cache (`scope` 'all': every account's). The data runtime
-   * clears only through an open session (CORE-07c), so an account that isn't active gets a short
-   * one, opened with `secrets` and closed again; without secrets the entries are left to the cache
-   * budget (US-55 AC5). Best effort: a failure is logged, never thrown.
+   * Clears the account's catalogue cache (`scope` 'all': every account's). The data runtime clears
+   * only through an open session (CORE-07c): a `maintenance` hold shares one open already (the
+   * active one, a lookup) or opens a short one with the stored secrets; without secrets the
+   * entries are left to the cache budget (US-55 AC5). Best effort: a failure is logged, never
+   * thrown.
    */
-  clearCache(account: Account, scope: 'account' | 'all', secrets?: SourceSecrets): Promise<void>;
+  clearCache(account: Account, scope: 'account' | 'all'): Promise<void>;
   /**
    * The same clear, for an action the household asked for ("Clear catalogue cache", US-53): false
-   * when the account isn't active and has no secrets to open a short session with (nothing done);
-   * rejects with the failure's AppFailure, op `clear-cache`.
+   * when the account has no stored secrets to open a session with (nothing done); rejects with the
+   * failure's AppFailure, op `clear-cache`.
    */
-  clearCacheNow(
-    account: Account,
-    scope: 'account' | 'all',
-    secrets?: SourceSecrets,
-  ): Promise<boolean>;
+  clearCacheNow(account: Account, scope: 'account' | 'all'): Promise<boolean>;
 }
 
 const STREAMING: ReadonlySet<PlaybackState['s']> = new Set<PlaybackState['s']>([
@@ -124,6 +136,9 @@ export function createSessionCore(deps: AccountServicesDeps): SessionCore {
    * it: a check then goes through `checkDraft`, never to a closed session.
    */
   let sessionOpen = false;
+  /** The active account's hold; null with none, and while a switch or a replace runs. */
+  let activeHold: SessionHold | null = null;
+  const activeId = writable<AccountId | null>(null);
   /** A `timer` check skipped while a stream played: it runs once playback stops. */
   let due = false;
   let started = false;
@@ -139,6 +154,14 @@ export function createSessionCore(deps: AccountServicesDeps): SessionCore {
     clock,
     pacer,
     ...(deps.setSecrets === undefined ? {} : { setSecrets: deps.setSecrets }),
+  });
+
+  const pool = createSourceSessionPool({
+    data,
+    secrets: deps.secrets,
+    account: (id) => state.get(id),
+    clock,
+    log,
   });
 
   const streaming = (): boolean => STREAMING.has(playback.state.get().s);
@@ -225,34 +248,31 @@ export function createSessionCore(deps: AccountServicesDeps): SessionCore {
     return result;
   }
 
-  async function open(
-    account: Account,
-    secrets: SourceSecrets,
-    op: OperationId,
-  ): Promise<SourceCapabilities> {
-    try {
-      return await data.openSession({
-        accountId: account.id,
-        libraryKey: account.libraryKey,
-        sourceType: account.sourceType,
-        config: account.config,
-        secrets,
-      });
-    } catch (caught) {
-      throw failAs(caught, op);
-    }
+  /** The hold opened: the account is the active one, its session open. */
+  function takeActive(held: SessionHold): void {
+    activeHold = held;
+    state.setActive({ id: held.accountId, capabilities: held.capabilities });
+    sessionOpen = true;
+    activeId.set(held.accountId);
   }
 
-  async function leave(): Promise<void> {
-    const id = state.activeId();
-    if (id === null) return;
+  /** The active hold goes: its session closes at once unless another hold keeps it. */
+  function letActiveGo(): void {
     sessionOpen = false;
+    activeId.set(null);
+    const held = activeHold;
+    activeHold = null;
+    held?.release();
+  }
+
+  function leave(): void {
+    letActiveGo();
+    if (state.activeId() === null) return;
     state.setActive(null);
     due = false;
     statusTimer?.();
     statusTimer = undefined;
     state.publish();
-    await data.closeSession(id).catch(noop);
   }
 
   /** Marks `id` active in the records (best effort: the next start picks it again otherwise). */
@@ -273,10 +293,10 @@ export function createSessionCore(deps: AccountServicesDeps): SessionCore {
     }
   }
 
-  /** The account's session is open: it becomes active and its status is checked behind. */
-  async function becomeActive(id: AccountId, capabilities: SourceCapabilities): Promise<void> {
-    state.setActive({ id, capabilities });
-    sessionOpen = true;
+  /** The account's hold is open: it becomes active and its status is checked behind. */
+  async function becomeActive(held: SessionHold): Promise<void> {
+    const id = held.accountId;
+    takeActive(held);
     due = false;
     await storeActive(id);
     state.publish();
@@ -288,72 +308,61 @@ export function createSessionCore(deps: AccountServicesDeps): SessionCore {
     const account = state.get(id);
     if (account === undefined) throw fail('UNKNOWN', op);
     if (state.activeId() === id) return;
-    // Read first: an account whose secrets are gone stops nothing.
-    const secrets = await readSecrets(id, op);
+    // Read first: an account whose secrets are gone stops nothing (the pool reads them again).
+    await readSecrets(id, op);
     // US-07 AC2: the stream is released before anything else changes.
     await playback.stop('account-switch');
-    const previous = state.activeId();
-    if (previous !== null) {
-      sessionOpen = false;
-      await data.closeSession(previous).catch(noop);
-    }
-    let capabilities: SourceCapabilities;
+    letActiveGo();
+    let held: SessionHold;
     try {
-      capabilities = await open(account, secrets, op);
+      held = await pool.hold(id, 'active', op);
     } catch (failure) {
-      await leave();
+      leave();
       log.warn('session: the account did not open', { op });
       throw failure;
     }
-    await becomeActive(id, capabilities);
+    await becomeActive(held);
     log.info('session: account switched');
   }
 
-  async function reopen(account: Account, secrets: SourceSecrets, op: OperationId): Promise<void> {
-    sessionOpen = false;
-    await data.closeSession(account.id).catch(noop);
-    let capabilities: SourceCapabilities;
+  async function reopen(account: Account, op: OperationId): Promise<void> {
+    // Dropped rather than let go: a lookup or play hold on the old credentials ends with it.
+    activeHold = null;
+    letActiveGo();
+    await pool.drop(account.id);
+    let held: SessionHold;
     try {
-      capabilities = await open(account, secrets, op);
+      held = await pool.hold(account.id, 'active', op);
     } catch (failure) {
-      await leave();
+      leave();
       throw failure;
     }
-    state.setActive({ id: account.id, capabilities });
-    sessionOpen = true;
+    takeActive(held);
     armStatusTimer();
   }
 
-  async function clearCacheNow(
-    account: Account,
-    scope: 'account' | 'all',
-    secrets?: SourceSecrets,
-  ): Promise<boolean> {
+  async function clearCacheNow(account: Account, scope: 'account' | 'all'): Promise<boolean> {
+    let held: SessionHold;
     try {
-      if (state.activeId() === account.id && sessionOpen) {
-        await data.catalogue(account.id).clear(scope);
-        return true;
-      }
-      if (!holdsSecrets(secrets)) return false;
-      await open(account, secrets, 'clear-cache');
-      try {
-        await data.catalogue(account.id).clear(scope);
-      } finally {
-        await data.closeSession(account.id).catch(noop);
-      }
+      held = await pool.hold(account.id, 'maintenance', 'clear-cache');
+    } catch (caught) {
+      const failure = failAs(caught, 'clear-cache');
+      if (failure.error.code === 'STORAGE_LOST') return false;
+      throw failure;
+    }
+    try {
+      await data.catalogue(account.id).clear(scope);
       return true;
     } catch (caught) {
       throw failAs(caught, 'clear-cache');
+    } finally {
+      held.release();
     }
   }
 
-  async function clearCache(
-    account: Account,
-    scope: 'account' | 'all',
-    secrets?: SourceSecrets,
-  ): Promise<void> {
+  async function clearCache(account: Account, scope: 'account' | 'all'): Promise<void> {
     try {
-      if (!(await clearCacheNow(account, scope, secrets))) {
+      if (!(await clearCacheNow(account, scope))) {
         log.warn('accounts: cache left to its budget', { scope });
       }
     } catch (caught) {
@@ -381,8 +390,7 @@ export function createSessionCore(deps: AccountServicesDeps): SessionCore {
     state.publish();
     const chosen = list.find((account) => account.isActive) ?? list[0];
     if (chosen === undefined) return null;
-    const capabilities = await open(chosen, await readSecrets(chosen.id, 'start'), 'start');
-    await becomeActive(chosen.id, capabilities);
+    await becomeActive(await pool.hold(chosen.id, 'active', 'start'));
     log.info('session: account opened');
     return state.active.get();
   }
@@ -399,6 +407,7 @@ export function createSessionCore(deps: AccountServicesDeps): SessionCore {
       statusTimer = undefined;
       stopWatching();
       pacer.dispose();
+      pool.dispose();
       state.dispose();
     },
   };
@@ -409,6 +418,8 @@ export function createSessionCore(deps: AccountServicesDeps): SessionCore {
     pacer,
     records,
     sources,
+    pool,
+    activeId,
     activateNow,
     reopen,
     leave,

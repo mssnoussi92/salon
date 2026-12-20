@@ -21,7 +21,7 @@ import {
 } from '../../ports/index.ts';
 import { openTestLibrary, type TestLibrary } from '../library/library.test-support.ts';
 import { createLibrarySecretStore } from '../library/secret-store.ts';
-import { createAccountServices, type AccountServicesDeps } from './index.ts';
+import { createAccountServices, type AccountServices, type AccountServicesDeps } from './index.ts';
 import type { AccountDraft, AccountService, SessionService } from './types.ts';
 
 export { NOW };
@@ -232,6 +232,9 @@ export interface TestAccounts extends TestLibrary {
   readonly secretStore: ReturnType<typeof createLibrarySecretStore>;
   readonly session: SessionService;
   readonly accounts: AccountService;
+  /** The services' session pool (CORE-19a) and the account its `active` hold opened. */
+  readonly pool: AccountServices['pool'];
+  readonly activeId: AccountServices['activeId'];
   readonly events: string[];
   /** Every `noteAccounts` call. */
   readonly noted: boolean[];
@@ -265,7 +268,7 @@ export async function setupAccounts(
     canary: { noteAccounts: (present) => noted.push(present) },
     setSecrets: (values) => redacted.push(values),
   };
-  const { session, accounts } = createAccountServices(deps);
+  const { session, accounts, pool, activeId } = createAccountServices(deps);
   return {
     ...lib,
     data,
@@ -273,6 +276,8 @@ export async function setupAccounts(
     secretStore,
     session,
     accounts,
+    pool,
+    activeId,
     events,
     noted,
     redacted,

@@ -4,9 +4,10 @@
 // watching?", muted start, pause, seek, tracks and position, handing a stream to another app, the
 // GA-4 watchdog (PLY-01e), and (PLY-01b) recovery, the long-pause reload, the busy retry and the
 // positions resume saving keeps, (BUG-SEEK-1) the far seek that opens the stream again at its
-// place, and (PLY-07a) subtitles from outside the stream, put back on each reload of their item. The
-// web Lifecycle adapter is platform-web's (PLY-01e); track preferences are PLY-01f; the
-// classifier's rules are `classify.ts`.
+// place, (PLY-07a) subtitles from outside the stream, put back on each reload of their item, and
+// (BUG-PLY-12) no stream started while the page is hidden, and a failure kept through the page
+// hidden and through another app given its item. The web Lifecycle adapter is platform-web's
+// (PLY-01e); track preferences are PLY-01f; the classifier's rules are `classify.ts`.
 //
 // How an attempt keeps to the rules:
 // - G1 (one stream): `load()` is called only by the holder of a grant obtained after the previous
@@ -299,6 +300,14 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
   let gap: Run | null = null;
   /** The external holder of the last `openExternally` (L6), shown in Diagnostics. */
   let external: LeaseGrant | null = null;
+  /**
+   * The page as the Lifecycle last told it (BUG-PLY-12, DESIGN.md §5.4): hidden from `hidden` to
+   * `visible`, frozen from `frozen` to `resumed` or `visible`. While either holds, no stream starts.
+   */
+  let pageHidden = false;
+  let pageFrozen = false;
+  /** Bumped by each `hidden` and `frozen`: an `openExternally` that saw one while it resolved stops. */
+  let hidings = 0;
   const releaseWarnings = new Set<Unsubscribe>();
 
   const isCurrent = (run: Run): boolean => run.gen === cell.gen;
@@ -1074,7 +1083,24 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
     return grant === null ? Promise.resolve() : grant.release(reason);
   }
 
+  /**
+   * A stop that leaves the person on a failure keeps it (BUG-PLY-12; DESIGN.md §5.4, §11): the
+   * page hidden, or the failed item handed to another app. `failed` holds nothing in-app (§4.1), so
+   * only a zap not settled yet and an external holder go. The attempt stays the newest: a zap and
+   * previous channel still step from its channel, and the banner still names it, as the failure's
+   * words do.
+   */
+  function keepFailure(reason: ReleaseReason, failed: PlayContext): Promise<void> {
+    zapper.cancel();
+    // A zap pressed from the failure and not settled: the failed channel's name comes back.
+    if (isLive(failed) && zapper.banner.get()?.itemKey !== failed.itemKey) zapper.show(failed);
+    log.info('playback: failure kept', { ...about(failed), reason });
+    return letGoExternal(reason);
+  }
+
   function stop(reason: ReleaseReason): Promise<void> {
+    const st = cell.store.get();
+    if (reason === 'hidden' && st.s === 'failed') return keepFailure(reason, st.ctx);
     zapper.cancel();
     zapper.show(null);
     idle.setLive(false);
@@ -1085,7 +1111,28 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
     return halt(reason).then(() => grant);
   }
 
+  /** The Lifecycle said hidden or frozen, and nothing has shown the page since (DESIGN.md §5.4). */
+  const away = (): boolean => pageHidden || pageFrozen;
+
+  /**
+   * A `play()` while the page is hidden or frozen starts nothing (BUG-PLY-12; DESIGN.md §5.4): a
+   * Next episode whose details came late, an autoplay. It settles at once, and the state stays as
+   * the hidden stop left it: `idle`, which the player shows as "Playback stopped" with Play again,
+   * or the failure of this same item. Another item's failure goes first (T20), so its words don't
+   * stay under the item the screen moved to.
+   */
+  function refuse(ctx: PlayContext): Promise<void> {
+    log.info('playback: not started, the page is hidden', about(ctx));
+    const st = cell.store.get();
+    if (st.s === 'failed' && !sameChannel(st.ctx, ctx)) {
+      zapper.show(null);
+      void halt('hidden');
+    }
+    return Promise.resolve();
+  }
+
   function play(ctx: PlayContext): Promise<void> {
+    if (away()) return refuse(ctx);
     const now = clock.monotonic();
     sawInput(now);
     zapper.cancel();
@@ -1232,9 +1279,14 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
       log.info('external: option not offered', { ...about(item), option });
       return FAILED;
     }
-    // PLY-13: the lease is released first, always.
-    await stop('external');
+    // PLY-13: the lease is released first, always. From this item's failure nothing in-app is
+    // held: the failure stays, with its channel to zap from and its words (BUG-PLY-12).
+    const st = cell.store.get();
+    await (st.s === 'failed' && sameChannel(st.ctx, item)
+      ? keepFailure('external', st.ctx)
+      : stop('external'));
     const gen = cell.gen;
+    const hid = hidings;
     let source: PlaybackSource;
     try {
       source = await deps.resolver.resolvePlayback(item.accountId, target, prefs());
@@ -1247,7 +1299,9 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
       });
       return FAILED;
     }
-    if (cell.gen !== gen) {
+    // A newer start, or the page hidden meanwhile (a kept failure moves no generation): no other
+    // app over what the person does now.
+    if (cell.gen !== gen || hidings !== hid) {
       log.info('external: superseded', { ...about(item), option });
       return FAILED;
     }
@@ -1274,18 +1328,48 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
     return { result };
   }
 
-  const onHidden = (): void => {
+  /** `hidden` or `frozen`: released at once (US-47 AC1), and nothing starts until shown (§5.4). */
+  function pageGone(frozen: boolean): void {
+    if (frozen) pageFrozen = true;
+    else pageHidden = true;
+    hidings += 1;
     void stop('hidden');
-  };
+  }
+
+  /**
+   * A key, a tap or a click reached the page: someone sees it, whatever the Lifecycle said last (an
+   * adapter that missed `visible` on a device nobody tested must not block playback for good).
+   */
+  function pageSeen(at: number): void {
+    if (away()) {
+      pageHidden = false;
+      pageFrozen = false;
+      log.info('playback: input while hidden, the page is taken as shown');
+    }
+    sawInput(at);
+  }
+
   const subscriptions: Unsubscribe[] = [
-    deps.lifecycle.on('hidden', onHidden),
-    deps.lifecycle.on('frozen', onHidden),
+    deps.lifecycle.on('hidden', () => {
+      pageGone(false);
+    }),
+    deps.lifecycle.on('frozen', () => {
+      pageGone(true);
+    }),
+    deps.lifecycle.on('visible', () => {
+      pageHidden = false;
+      pageFrozen = false;
+    }),
+    // A page unfrozen may still be hidden (Page Lifecycle): only `visible` ends that.
+    deps.lifecycle.on('resumed', () => {
+      pageFrozen = false;
+    }),
     // Every input restarts the live idle count and the watchdog's; the listener never consumes.
     deps.input.subscribe((event) => {
-      sawInput(event.at);
+      pageSeen(event.at);
     }),
     // A tap, a click, a mouse move: input too (US-47 AC2), which `InputSource` doesn't send.
-    ...(deps.activity === undefined ? [] : [deps.activity.subscribe(sawInput)]),
+    ...(deps.activity === undefined ? [] : [deps.activity.subscribe(pageSeen)]),
   ];
 
   return {
@@ -1295,12 +1379,15 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
     tracks: tracks.store,
     stillWatching: idle.stillWatching,
     play,
+    // Hidden or frozen, a zap would start a stream (§5.4): nothing, not even a banner.
     zap(step) {
+      if (away()) return;
       const now = clock.monotonic();
       sawInput(now);
       zapper.step(step, now);
     },
     previousChannel() {
+      if (away()) return;
       const now = clock.monotonic();
       sawInput(now);
       zapper.previous(now);

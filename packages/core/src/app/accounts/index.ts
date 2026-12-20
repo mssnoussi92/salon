@@ -1,6 +1,9 @@
 // Saved accounts (CORE-11a; 03 §3.4.4): the SessionService (the active account, its status and
 // countdown) and the AccountService (validate, save, replace in place, rename, remove), over
 // CORE-07c's DataClient and CORE-08's `salon-library` and SecretStore. Main thread.
+import type { AccountId } from '../../domain/index.ts';
+import type { ReadableStore } from '../../ports/index.ts';
+import type { SourceSessionPool } from '../sources/types.ts';
 import { createAccountService } from './account-service.ts';
 import { createSessionCore, type AccountServicesDeps } from './session-service.ts';
 import type { AccountService, SessionService } from './types.ts';
@@ -27,13 +30,25 @@ export type {
 export interface AccountServices {
   readonly session: SessionService;
   readonly accounts: AccountService;
+  /**
+   * The saved accounts' data sessions (CORE-19a, ADR-0020 §1.1): the one pool, which both
+   * services hold through. The finder, grouped Live TV and `PlayHolds` take holds from it.
+   */
+  readonly pool: SourceSessionPool;
+  /** The account whose `active` hold is open, null during a switch: `PlayHoldsDeps.activeId`. */
+  readonly activeId: ReadableStore<AccountId | null>;
 }
 
 /**
- * Both services over one shared state. The root calls `session.start()` once `salon-library` is
- * open, and hands `session.active` to `createCatalogueService` (CORE-10).
+ * Both services over one shared state and one session pool. The root calls `session.start()`
+ * once `salon-library` is open, and hands `session.active` to `createCatalogueService` (CORE-10).
  */
 export function createAccountServices(deps: AccountServicesDeps): AccountServices {
   const core = createSessionCore(deps);
-  return { session: core.session, accounts: createAccountService(deps, core) };
+  return {
+    session: core.session,
+    accounts: createAccountService(deps, core),
+    pool: core.pool,
+    activeId: core.activeId,
+  };
 }
