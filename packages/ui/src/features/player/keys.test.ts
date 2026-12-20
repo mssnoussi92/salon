@@ -73,6 +73,7 @@ function stubHost(live = false, canZap = live, hasLast = false) {
     linkWarning: createLinkWarning(),
     external: writable<readonly ExternalKind[]>([]),
     openExternal: vi.fn<PlayerModel['openExternal']>(),
+    sources: null,
     dispose: vi.fn<PlayerModel['dispose']>(),
   } satisfies PlayerModel;
   const focusSeek = vi.fn();

@@ -16,6 +16,8 @@
 // they take the card's whole width under the logo, as the phone's wireframe draws them (05
 // §4.11.4), so the titles keep their room beside a narrow column; under 600 px wide each title
 // takes a row of its own under its tag and time (player.module.css).
+// With two or more saved accounts, the name carries the source line (US-65; 05 §4.11.3):
+// " · ‹nickname›", the account the channel plays from.
 import type { Programme } from '@salon/core/domain';
 import { Artwork } from '../../components/artwork.tsx';
 import { ProgressBar } from '../../components/badges.tsx';
@@ -29,6 +31,7 @@ import { leftAt, nowNextAt, progressAt } from '../live/programmes.ts';
 import { KeyHint, type KeyHintItem } from './key-hint.tsx';
 import type { PlayerModel, PlayerView } from './player-model.ts';
 import styles from './player.module.css';
+import { SourceLine } from './sources.tsx';
 
 const { tabularNums, truncate } = UTILITY_CLASSES;
 
@@ -121,6 +124,7 @@ export function ChannelBannerBar({ model, view, raised }: ChannelBannerProps) {
                   as="span"
                   class={cx(styles.bannerName, truncate)}
                 />
+                <SourceLine model={model} class={styles.bannerSource} />
                 {view.s === 'starting' && (
                   <span class={cx(styles.bannerState, styles.delayed)}>
                     <Spinner size="inline" delayed={false} />

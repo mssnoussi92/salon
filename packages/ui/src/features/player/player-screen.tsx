@@ -29,6 +29,8 @@
 // the picture's.
 // While a failure or a stop shows its panel, a tap on the picture does nothing, and the picture is
 // out of the accessibility tree: its name no longer follows the hidden controls (CHORE-PLAYER-12).
+// Other sources (US-65, ./sources.tsx), with two or more saved accounts: the failure panel's
+// offers under its actions, in its card; the notice above the state chip, at the top.
 import { writable, type ReadableStore } from '@salon/core/ports';
 import type { ComponentChildren, JSX } from 'preact';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -67,9 +69,10 @@ import { trackNames } from '../tracks/names.ts';
 import { handleKey, type KeyHost } from './keys.ts';
 import { createPlayerModel, type PlayerModel, type PlayerView } from './player-model.ts';
 import styles from './player.module.css';
+import { openSourcesSheet, SourceNotice, SourceOffers } from './sources.tsx';
 import { useStillWatching } from './still-watching.tsx';
 import type { PlayerTouch, SeekFeedback, VolumeFeedback } from './touch.ts';
-import type { Handoff, PlayerDeps } from './types.ts';
+import type { Handoff, PlayerDeps, PlayerSources } from './types.ts';
 import type { VolumeMemory } from './volume.ts';
 
 const ignore = (): void => undefined;
@@ -647,12 +650,19 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
               failed === null ? undefined : (
                 <div ref={failureBox}>
                   <FailurePanel model={model} view={failed} />
+                  {model.sources !== null && (
+                    <SourceOffers
+                      sources={model.sources}
+                      openSheet={() => openSourcesSheet(overlays, model)}
+                    />
+                  )}
                 </div>
               )
             }
           />
         )}
         <div class={styles.statusBar} role="status">
+          {model.sources !== null && <SourceNotice sources={model.sources} />}
           <StatusChip model={model} view={view} />
         </div>
         <div class={styles.autoBar} role="status">
@@ -688,6 +698,8 @@ export function playerScreen(
   hints: KeyHintCount,
   links: LinkWarning,
   volume: VolumeMemory = { level: null },
+  /** Other sources (US-65): null with one saved account. */
+  sources: PlayerSources | null = null,
 ): ScreenModule {
   return defineScreen({
     createModel: (ctx, params) =>
@@ -701,6 +713,7 @@ export function playerScreen(
         links,
         deps.busyRetry,
         volume,
+        sources,
       ),
     View: PlayerScreenView,
   });

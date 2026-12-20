@@ -36,8 +36,17 @@
 // controller has nothing left to zap from, so ▲ ▼ would do nothing. By keys the column goes top
 // bar, panel, row: Up and Down move between them, and Back from the row goes to the panel, whose
 // Back leaves.
-import type { ExternalKind, InputEvent, PlaybackTracks } from '@salon/core/ports';
-import type { ActionResult } from '@salon/focus';
+// Other sources (US-65; 05 §4.11.7), with two or more saved accounts: the title carries the source
+// line (" · ‹nickname›"), and ⋯ More ends with **Other sources**, the sheet, while something starts
+// or plays (⋯ More is gone once playback has failed: the panel has Other sources… then).
+import type { OtherSourcesState } from '@salon/core/app';
+import {
+  writable,
+  type InputEvent,
+  type PlaybackTracks,
+  type ReadableStore,
+} from '@salon/core/ports';
+import type { ActionResult, FocusTarget } from '@salon/focus';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
@@ -69,6 +78,7 @@ import { handleKey, type KeyHost } from './keys.ts';
 import type { PlayerModel, PlayerView } from './player-model.ts';
 import styles from './player.module.css';
 import { SKIP_SEC } from './seek.ts';
+import { openSourcesSheet, SOURCES_LAST, SourceLine } from './sources.tsx';
 import { clockOf } from './time.ts';
 
 interface PlayerButtonProps {
@@ -255,13 +265,21 @@ const hasRowActions = (model: PlayerModel, tracks: PlaybackTracks): boolean =>
 const hasZapButtons = (model: PlayerModel, last: boolean): boolean =>
   model.canZap || model.guide !== null || last;
 
+/** One saved account, or a screen with no item: no source line, no Other sources. */
+const NOT_SEVERAL: ReadableStore<boolean> = writable(false);
+const NO_SOURCE: ReadableStore<string | null> = writable(null);
+const NO_RUN: ReadableStore<OtherSourcesState> = writable({ s: 'idle' });
+
 /**
  * ⋯ More at the end of a live channel's row (TV, desktop; the phone's is in the top bar): the
- * device offers another app or the link for the channel (US-45d, US-45a). Not under a failure's
- * panel (`failed`, US-51c), which offers another app itself where one can help.
+ * device offers another app or the link for the channel (US-45d, US-45a), or there are other
+ * sources (US-65). Not under a failure's panel (`failed`, US-51c), which offers another app itself
+ * where one can help, and Other sources….
  */
 export const hasRowMore = (model: PlayerModel, failed = false): boolean =>
-  !failed && model.uiMode !== 'touch' && model.external.get().length > 0;
+  !failed &&
+  model.uiMode !== 'touch' &&
+  (model.external.get().length > 0 || model.sources?.several.get() === true);
 
 /**
  * A live channel's controls have a bottom row: ▲ ▼, the List button, Last channel (`last`: there
@@ -341,13 +359,22 @@ function FailureDock(props: {
   readonly children: ComponentChildren;
 }) {
   const below = useRowBelow(props.model, props.fullscreen);
+  const { scoped } = useFocusEngine();
+  // Other sources' part under the panel (US-65) is its last part while it shows: Down goes from
+  // the panel's actions to the offers, then to Other sources…, and stays there.
+  const offers = useStore(props.model.sources?.run ?? NO_RUN).s !== 'idle';
+  const last = scoped(SOURCES_LAST);
+  const onAction = offers
+    ? (event: InputEvent, at: FocusTarget): ActionResult =>
+        at.id === last ? stayOnDown(event) : undefined
+    : stayOnDown;
   return (
     <FocusZone
       id="failure"
       layout="column"
       order={ORDER.panel}
       class={styles.failure}
-      {...(below ? {} : { onAction: stayOnDown })}
+      {...(below ? {} : { onAction })}
     >
       {props.children}
     </FocusZone>
@@ -542,6 +569,8 @@ function Title({ model }: { readonly model: PlayerModel }) {
   const { t } = useTranslator();
   const channel = useStore(model.channel);
   const heading = useStore(model.heading);
+  // The source line (US-65): the name and " · ‹nickname›" read as one title.
+  const source = useStore(model.sources?.source ?? NO_SOURCE) !== null;
   const number = channel === null ? model.channelNumber : channel.num;
   return (
     <h1 class={styles.title}>
@@ -550,8 +579,9 @@ function Title({ model }: { readonly model: PlayerModel }) {
       )}
       <ProviderText
         text={channel?.title ?? heading}
-        class={cx(styles.name, UTILITY_CLASSES.truncate)}
+        class={cx(styles.name, source && styles.nameTight, UTILITY_CLASSES.truncate)}
       />
+      <SourceLine model={model} />
       {model.live && <TagChip text={t('player.live')} />}
     </h1>
   );
@@ -643,15 +673,23 @@ function FilmControls(props: FilmControlsProps) {
   );
 }
 
+/** One entry of ⋯ More: it acts once the menu has gone. */
+interface MoreAction {
+  readonly key: string;
+  readonly label: string;
+  readonly icon: IconName;
+  readonly onPress: () => void;
+}
+
 /**
- * ⋯ More (US-45d; 05 §4.11.1 "⋯ More (Open in another app, Copy link, where offered)", §4.11.4
- * "Audio ⋯"): what this device offers for the item besides playing it here, Open in another app
- * on an Android phone or tablet and Copy stream link on the desktop, in a menu (the panel on TV
- * and the desktop, the Sheet on the phone). Only when it holds something: never on the LG or the
- * iPhone for now. An entry opens its dialog once the menu has gone, within the press (the other
- * app opens from the user's tap only), so ⋯ is the dialog's opener; the stream stops first and
- * "Playback stopped" follows, with Play again (the screen gives the panel the focus once the last
- * dialog has closed).
+ * ⋯ More (US-45d; 05 §4.11.1 "⋯ More (Open in another app, Copy link, where offered; Other sources
+ * with two or more saved accounts)", §4.11.4 "Audio ⋯"): what this device offers for the item
+ * besides playing it here, Open in another app on an Android phone or tablet and Copy stream link
+ * on the desktop, and Other sources (US-65), in a menu (the panel on TV and the desktop, the Sheet
+ * on the phone). Only when it holds something. An entry opens its dialog once the menu has gone,
+ * within the press (the other app opens from the user's tap only), so ⋯ is the dialog's opener;
+ * for another app the stream stops first and "Playback stopped" follows, with Play again (the
+ * screen gives the panel the focus once the last dialog has closed).
  */
 function MoreButton({
   model,
@@ -663,33 +701,45 @@ function MoreButton({
   const { t } = useTranslator();
   const app = useApp();
   const kinds = useStore(model.external);
+  const several = useStore(model.sources?.several ?? NOT_SEVERAL);
   const [expanded, setExpanded] = useState(false);
-  const after = useRef<ExternalKind | null>(null);
+  const after = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (expanded) return;
-    const kind = after.current;
+    const act = after.current;
     after.current = null;
-    if (kind !== null) openExternal(model, app, kind);
-  }, [expanded, model, app]);
-  if (kinds.length === 0) return null;
+    act?.();
+  }, [expanded]);
+  if (kinds.length === 0 && !several) return null;
   const open = (): void => {
     setExpanded(true);
+    const actions = kinds.map((kind): MoreAction => {
+      const link = kind === 'copy-link';
+      return {
+        key: link ? 'link' : 'app',
+        label: t(link ? 'link.copy' : 'link.app'),
+        icon: link ? 'copy' : 'external-app',
+        onPress: () => {
+          after.current = () => openExternal(model, app, kind);
+        },
+      };
+    });
+    if (several) {
+      actions.push({
+        key: 'sources',
+        label: t('player.sources.title'),
+        icon: 'server',
+        onPress: () => {
+          after.current = () => openSourcesSheet(app.overlays, model);
+        },
+      });
+    }
     openActionMenu(app.overlays, {
       id: 'player-more',
       title: model.channel.get()?.title ?? model.heading.get(),
       sheet: model.uiMode === 'touch',
       onClose: () => setExpanded(false),
-      actions: kinds.map((kind) => {
-        const link = kind === 'copy-link';
-        return {
-          key: link ? 'link' : 'app',
-          label: t(link ? 'link.copy' : 'link.app'),
-          icon: link ? 'copy' : 'external-app',
-          onPress: () => {
-            after.current = kind;
-          },
-        };
-      }),
+      actions,
     });
   };
   return (

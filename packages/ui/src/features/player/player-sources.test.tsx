@@ -1,0 +1,529 @@
+// Other sources in the player (US-65; 05 §4.11.7), in the real shell and focus engine over the
+// stand-in controller, a manual Clock and PLY-28's real policy (its finder a stand-in): the failure
+// panel's offers ("Looking…", the offers labelled, "Trying “‹nickname›”…", "Not in your other
+// accounts", "Also tried: …", Other sources…), which never take the focus; the notice and the
+// source line once a copy plays; Try again plays the first source; the sheet from ⋯ More and from
+// the panel; a zap or Back cancels; with one saved account nothing new shows. French words too.
+// Placeholders only (AGENTS.md rule 2): accounts "Trial Monday", "Backup" and "Spare" on
+// provider.example.
+import {
+  createOtherSources,
+  type AccountSearch,
+  type AccountView,
+  type FindOpts,
+  type FindOrigin,
+  type FindRun,
+  type OtherSourcesHandle,
+  type SourceCandidate,
+} from '@salon/core/app';
+import {
+  accountIdFromBytes,
+  appError,
+  itemKeyOf,
+  libraryKeyOf,
+  sourceKeyOf,
+  type AccountId,
+  type ItemSummary,
+} from '@salon/core/domain';
+import {
+  writable,
+  type Db,
+  type Logger,
+  type PlayContext,
+  type UiMode,
+  type WritableStore,
+} from '@salon/core/ports';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { installDom, type Dom } from '../../virtual/test-support.tsx';
+import { labelFor } from '../errors/test-support.ts';
+import { playerEn } from './messages.en.ts';
+import { playerFr } from './messages.fr.ts';
+import {
+  contextOf,
+  FILM,
+  HOME_TITLE,
+  liveChannels,
+  settle,
+  startPlayer,
+  stopPlayers,
+  zapContextOf,
+  type FakePlayback,
+  type Player,
+} from './test-support.tsx';
+
+let dom: Dom;
+const policies: OtherSourcesHandle[] = [];
+beforeEach(() => {
+  dom = installDom();
+});
+afterEach(() => {
+  stopPlayers();
+  for (const policy of policies.splice(0)) policy.dispose();
+  dom.restore();
+});
+
+const A = contextOf(FILM).accountId;
+const idOf = (byte: number): AccountId => accountIdFromBytes(new Array<number>(16).fill(byte));
+const B = idOf(7);
+const C = idOf(8);
+
+function view(id: AccountId, order: number, nickname: string): AccountView {
+  return {
+    id,
+    sourceType: 'xtream',
+    nickname,
+    maskedHost: 'http://pro•••:8080',
+    order,
+    isActive: order === 1,
+    status: { state: 'active', checkedAt: 0 },
+    countdown: { band: 'never', minutesLeft: null },
+    checkError: null,
+    checking: false,
+  };
+}
+
+const THREE = [view(A, 1, 'Trial Monday'), view(B, 2, 'Backup'), view(C, 3, 'Spare')];
+
+/** Account `id`'s copy of `item` (its own port on provider.example), at `level`. */
+function copyOf(
+  item: ItemSummary,
+  id: AccountId,
+  level: SourceCandidate['level'] = 'exact',
+  extra: Partial<ItemSummary> = {},
+): SourceCandidate {
+  const library = libraryKeyOf(
+    sourceKeyOf('xtream', {
+      scheme: 'http',
+      host: 'provider.example',
+      port: 9000 + parseInt(id.slice(-2), 16),
+    }),
+  );
+  const copy: ItemSummary = { ...item, id: `${item.id}-${id.slice(-1)}`, ...extra };
+  return {
+    accountId: id,
+    item: copy,
+    itemKey: itemKeyOf(library, item.kind, copy.id),
+    level,
+    langHint: ['fr'],
+  };
+}
+
+/** The finder's stand-in: each account's answer, at once or when the test lets it go. */
+class Finder {
+  readonly answers = new Map<AccountId, AccountSearch>();
+  readonly signals: AbortSignal[] = [];
+  holding = false;
+  private held: (() => void)[] = [];
+  constructor(private readonly order: () => readonly AccountId[]) {}
+
+  give(...candidates: SourceCandidate[]): void {
+    for (const c of candidates) {
+      const was = this.answers.get(c.accountId);
+      const before = was?.state === 'found' ? was.candidates : [];
+      this.answers.set(c.accountId, {
+        state: 'found',
+        accountId: c.accountId,
+        candidates: [...before, c],
+      });
+    }
+  }
+
+  release(): void {
+    const held = this.held;
+    this.held = [];
+    for (const go of held) go();
+  }
+
+  find(origin: FindOrigin, opts: FindOpts & { readonly signal?: AbortSignal }): FindRun {
+    if (opts.signal !== undefined) this.signals.push(opts.signal);
+    const ids = this.order().filter(
+      (id) => id !== origin.accountId && !(opts.exclude ?? []).includes(id),
+    );
+    const rows = ids.map(
+      (id): AccountSearch => this.answers.get(id) ?? { state: 'not-found', accountId: id },
+    );
+    const results = writable<readonly AccountSearch[]>(
+      ids.map((id) => ({ state: 'looking', accountId: id })),
+    );
+    const answer = (): readonly AccountSearch[] => {
+      results.set(rows);
+      return rows;
+    };
+    const done = this.holding
+      ? new Promise<readonly AccountSearch[]>((resolve) => {
+          this.held.push(() => resolve(answer()));
+        })
+      : Promise.resolve().then(answer);
+    return { results, done };
+  }
+}
+
+const silent: Logger = { debug() {}, info() {}, warn() {}, error() {} };
+
+function memoryDb(): Db {
+  const rows = new Map<string, unknown>();
+  const db: Pick<Db, 'get' | 'put'> = {
+    get: <T,>(store: string, key: unknown) =>
+      Promise.resolve(rows.get(`${store}/${String(key)}`) as T | undefined),
+    put: <T,>(store: string, value: T) => {
+      rows.set(`${store}/${(value as { readonly key: string }).key}`, value);
+      return Promise.resolve();
+    },
+  };
+  return db as Db;
+}
+
+/** The controller's intents, as it counts them: a play, a zap, Last channel, a stop. */
+function countIntents(playback: FakePlayback): WritableStore<number> {
+  const intents = writable(0);
+  const bump = (): void => intents.set(intents.get() + 1);
+  const play = playback.play.getMockImplementation();
+  const zap = playback.zap.getMockImplementation();
+  const back = playback.previousChannel.getMockImplementation();
+  const stop = playback.stop.getMockImplementation();
+  if (play === undefined || zap === undefined || back === undefined || stop === undefined) {
+    throw new Error('the stand-in has no implementation');
+  }
+  playback.play.mockImplementation((ctx) => {
+    bump();
+    return play(ctx);
+  });
+  playback.zap.mockImplementation((step) => {
+    bump();
+    zap(step);
+  });
+  playback.previousChannel.mockImplementation(() => {
+    bump();
+    back();
+  });
+  playback.stop.mockImplementation((reason) => {
+    bump();
+    return stop(reason);
+  });
+  return intents;
+}
+
+interface Setup {
+  readonly p: Player;
+  readonly finder: Finder;
+  readonly policy: () => OtherSourcesHandle;
+  readonly accounts: WritableStore<readonly AccountView[]>;
+}
+
+async function setup(
+  options: {
+    readonly uiMode?: UiMode;
+    readonly locale?: 'fr-FR';
+    readonly accounts?: readonly AccountView[];
+  } = {},
+): Promise<Setup> {
+  const accounts = writable<readonly AccountView[]>(options.accounts ?? THREE);
+  const finder = new Finder(() => accounts.get().map((one) => one.id));
+  let made: OtherSourcesHandle | null = null;
+  const p = await startPlayer({
+    uiMode: options.uiMode ?? 'tv',
+    ...(options.locale === undefined ? {} : { locale: options.locale }),
+    sources: (playback, clock) => {
+      const policy = createOtherSources({
+        playback,
+        intents: countIntents(playback),
+        finder,
+        accounts,
+        db: memoryDb(),
+        clock,
+        log: silent,
+      });
+      made = policy;
+      policies.push(policy);
+      return {
+        state: policy.state,
+        notice: policy.notice,
+        accounts,
+        list: (signal) => policy.list(signal),
+        choose: (candidate) => policy.choose(candidate),
+        retryOrigin: () => policy.retryOrigin(),
+      };
+    },
+  });
+  return {
+    p,
+    finder,
+    accounts,
+    policy: () => {
+      if (made === null) throw new Error('no policy');
+      return made;
+    },
+  };
+}
+
+const FAILED = appError('STREAM_FAILED', 'play');
+
+/** The controller gives up on `ctx`: the release, then `failed`; the policy's turn settles. */
+async function fail(p: Player, ctx: PlayContext): Promise<void> {
+  p.act(() => p.playback.state.set({ s: 'releasing', reason: 'error' }));
+  p.act(() => p.playback.state.set({ s: 'failed', ctx, error: FAILED, external: [] }));
+  await settle();
+}
+
+const heading = (p: Player): string => p.host.querySelector('h1')?.textContent ?? '';
+const buttons = (p: Player): string[] =>
+  Array.from(p.host.querySelectorAll('button'), (b) => b.textContent ?? '');
+const offer = (name: string): string => playerEn['player.sources.offer'](name);
+/** Nicknames come isolated (bidi.ts): the words without the isolates, to compare. */
+const plain = (text: string): string => text.replace(/[⁦-⁩]/g, '');
+const plainText = (p: Player): string => plain(p.text());
+const plainButtons = (p: Player): string[] => buttons(p).map(plain);
+
+/** The film from Trial Monday, playing; Backup has a sure copy, Spare one with no year. */
+async function film(s: Setup): Promise<PlayContext> {
+  const ctx = await s.p.open({ ...FILM, year: 2019 });
+  s.p.act(() => s.p.playback.playing());
+  return ctx;
+}
+
+describe('"Ask me": the failure panel offers the other accounts\' copies (05 §4.11.7)', () => {
+  it("looks, then offers each account's best copy, sure matches first, the others labelled", async () => {
+    const s = await setup();
+    const { p, finder } = s;
+    finder.give(
+      copyOf({ ...FILM, year: 2019 }, C, 'likely', { year: undefined }),
+      copyOf({ ...FILM, year: 2019 }, B),
+    );
+    finder.holding = true;
+    const ctx = await film(s);
+    await fail(p, ctx);
+    expect(p.text()).toContain(playerEn['player.sources.looking']);
+    expect(plainButtons(p)).toContain(playerEn['player.sources.more']);
+    // The panel's first action keeps the focus while the offers arrive.
+    expect(p.focused()).toBe('retry');
+    finder.release();
+    await settle();
+    expect(p.text()).not.toContain(playerEn['player.sources.looking']);
+    const shown = plainButtons(p);
+    const backup = shown.indexOf(plain(offer('Backup')));
+    const spare = shown.indexOf(
+      `${plain(offer('Spare'))} · ${playerEn['player.sources.label.year']}`,
+    );
+    expect(backup).toBeGreaterThan(-1);
+    expect(spare).toBeGreaterThan(backup);
+    expect(shown.indexOf(playerEn['player.sources.more'])).toBeGreaterThan(spare);
+    expect(p.focused()).toBe('retry');
+    // Down from the actions reaches the first offer, then Other sources…, then back up.
+    p.press('down');
+    expect(p.focused()).toBe('offer-0');
+    p.press('right');
+    expect(p.focused()).toBe('offer-1');
+    p.press('down');
+    expect(p.focused()).toBe('sources-more');
+    p.press('up');
+    p.press('up');
+    expect(p.focused()).toBe('retry');
+  });
+
+  it('an offer plays its copy: "Trying…", then the notice for 4 s and the source line', async () => {
+    const s = await setup();
+    const { p, finder } = s;
+    finder.give(copyOf(FILM, B));
+    const ctx = await film(s);
+    // Two saved accounts or more: the top bar names the account in use.
+    expect(plain(heading(p))).toContain('Trial Monday');
+    await fail(p, ctx);
+    p.act(() => p.button(offer('Backup')).click());
+    const copy = p.playback.last();
+    expect(copy.accountId).toBe(B);
+    expect(copy.origin?.itemKey).toBe(ctx.itemKey);
+    expect(plainText(p)).toContain(plain(playerEn['player.sources.trying']('Backup')));
+    // The panel keeps the first failure's words while the copy starts.
+    expect(p.text()).toContain(labelFor('retry'));
+    p.act(() => p.playback.playing());
+    await settle();
+    expect(p.text()).not.toContain(labelFor('retry'));
+    expect(plainText(p)).toContain(plain(playerEn['player.sources.notice']('Backup')));
+    expect(plain(heading(p))).toContain('Backup');
+    expect(p.slider()).not.toBeNull();
+    p.act(() => p.clock.advance(4_000));
+    expect(plainText(p)).not.toContain(plain(playerEn['player.sources.notice']('Backup')));
+    expect(plain(heading(p))).toContain('Backup');
+  });
+
+  it('nothing found: "Not in your other accounts", and Other sources… stays', async () => {
+    const s = await setup();
+    const ctx = await film(s);
+    await fail(s.p, ctx);
+    expect(s.p.text()).toContain(playerEn['player.sources.none']);
+    expect(buttons(s.p)).toContain(playerEn['player.sources.more']);
+  });
+
+  it('Try again plays the first source from its own account, after a copy failed too', async () => {
+    const s = await setup();
+    const { p, finder } = s;
+    finder.give(copyOf(FILM, B));
+    const ctx = await film(s);
+    await fail(p, ctx);
+    p.act(() => p.button(offer('Backup')).click());
+    await fail(p, p.playback.last());
+    // The offer that failed is gone; the panel words the first failure.
+    expect(plainButtons(p)).not.toContain(plain(offer('Backup')));
+    p.act(() => p.button(labelFor('retry')).click());
+    const again = p.playback.last();
+    expect(again.accountId).toBe(A);
+    expect(again.itemKey).toBe(ctx.itemKey);
+    expect(again.origin).toBeUndefined();
+  });
+});
+
+describe('"Switch automatically"', () => {
+  it('tries the copies and says so; none played: "Also tried: …" under Try again', async () => {
+    const s = await setup();
+    const { p, finder } = s;
+    finder.give(copyOf(FILM, B));
+    await s.policy().setMode('auto');
+    const ctx = await film(s);
+    await fail(p, ctx);
+    expect(plainText(p)).toContain(plain(playerEn['player.sources.trying']('Backup')));
+    expect(p.playback.last().accountId).toBe(B);
+    await fail(p, p.playback.last());
+    expect(plainText(p)).toContain(plain(playerEn['player.sources.tried']('Backup')));
+    expect(p.text()).toContain(labelFor('retry'));
+    expect(buttons(p)).toContain(playerEn['player.sources.more']);
+  });
+});
+
+describe('a zap or Back cancels', () => {
+  const LIST = liveChannels(4);
+
+  it('a zap pressed during the offers leaves them at once, and the run ends', async () => {
+    const s = await setup();
+    const { p, finder } = s;
+    const ctx = await p.openContext(zapContextOf(LIST, 1));
+    p.act(() => p.playback.playing());
+    finder.give(copyOf(LIST[1] ?? FILM, B));
+    await fail(p, ctx);
+    expect(plainButtons(p)).toContain(plain(offer('Backup')));
+    p.press('channelUp');
+    // The banner names the channel pressed; the offers go with the panel.
+    expect(plainButtons(p)).not.toContain(plain(offer('Backup')));
+    expect(p.banner()).toContain('Channel 13');
+    p.act(() => p.clock.advance(400));
+    expect(s.policy().state.get().s).toBe('idle');
+  });
+
+  it('Back during the lookup leaves, and the lookup is aborted', async () => {
+    const s = await setup();
+    const { p, finder } = s;
+    finder.holding = true;
+    const ctx = await film(s);
+    await fail(p, ctx);
+    expect(p.text()).toContain(playerEn['player.sources.looking']);
+    p.press('back');
+    await settle();
+    expect(p.text()).toContain(HOME_TITLE);
+    expect(s.policy().state.get().s).toBe('idle');
+    expect(finder.signals.every((signal) => signal.aborted)).toBe(true);
+  });
+});
+
+describe('the sheet (05 §4.11.7)', () => {
+  it("from ⋯ More while it plays: the first source Playing, each account's copies or word", async () => {
+    const s = await setup({ uiMode: 'desktop' });
+    const { p, finder } = s;
+    finder.give(copyOf(FILM, B, 'differs', { name: 'Film 92002 VOSTFR' }));
+    await film(s);
+    p.act(() => p.button(playerEn['player.more']).click());
+    p.act(() => p.button(playerEn['player.sources.title']).click());
+    await settle();
+    const sheet = document.querySelector('[role="dialog"]');
+    const words = plain(sheet?.textContent ?? '');
+    expect(words).toContain(playerEn['player.sources.title']);
+    expect(words).toContain('Trial Monday');
+    expect(words).toContain(playerEn['player.sources.playing']);
+    expect(words).toContain('Film 92002 VOSTFR');
+    expect(words).toContain(playerEn['player.sources.label.version']);
+    expect(words).toContain('Spare');
+    expect(words).toContain(playerEn['player.sources.word.not-found']);
+    expect(words).toContain(playerEn['player.sources.foot']);
+    // The focus on the first copy; OK plays it, the sheet closes.
+    expect(p.focused()).toBe('player-sources.copy-0-0');
+    p.press('ok');
+    await settle();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(p.playback.last().accountId).toBe(B);
+  });
+
+  it('while a copy plays, the sheet opens on the next copy, not the one playing', async () => {
+    const s = await setup({ uiMode: 'desktop' });
+    const { p, finder } = s;
+    finder.give(copyOf(FILM, B), copyOf(FILM, C));
+    const ctx = await film(s);
+    await fail(p, ctx);
+    p.act(() => p.button(offer('Backup')).click());
+    p.act(() => p.playback.playing());
+    await settle();
+    p.act(() => p.button(playerEn['player.more']).click());
+    p.act(() => p.button(playerEn['player.sources.title']).click());
+    await settle();
+    const words = plain(document.querySelector('[role="dialog"]')?.textContent ?? '');
+    // The first source reads Try again; Backup's copy is the one playing.
+    expect(words).toContain(playerEn['player.sources.retry']);
+    expect(words).toContain(playerEn['player.sources.playing']);
+    expect(p.focused()).toBe('player-sources.copy-1-0');
+    p.press('ok');
+    await settle();
+    expect(p.playback.last().accountId).toBe(C);
+  });
+
+  it("from the panel's Other sources…: the source that failed reads Try again, and plays again", async () => {
+    const s = await setup();
+    const { p } = s;
+    const ctx = await film(s);
+    await fail(p, ctx);
+    // Nothing found: Down from the panel's actions reaches Other sources…, and stays there.
+    p.press('down');
+    expect(p.focused()).toBe('sources-more');
+    p.press('down');
+    expect(p.focused()).toBe('sources-more');
+    p.press('ok');
+    await settle();
+    const sheet = document.querySelector('[role="dialog"]');
+    expect(sheet?.textContent).toContain(playerEn['player.sources.retry']);
+    expect(p.focused()).toBe('player-sources.origin');
+    // Back closes it, and the focus goes back to what opened it.
+    p.press('back');
+    await settle();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(p.focused()).toBe('sources-more');
+    p.press('ok');
+    await settle();
+    p.press('ok');
+    await settle();
+    const again = p.playback.last();
+    expect(again.accountId).toBe(A);
+    expect(again.origin).toBeUndefined();
+  });
+});
+
+describe('with one saved account nothing new shows', () => {
+  it('no source line, no Other sources in ⋯ More or on the panel, no offer', async () => {
+    const s = await setup({ uiMode: 'desktop', accounts: [view(A, 1, 'Trial Monday')] });
+    const { p } = s;
+    const ctx = await film(s);
+    expect(heading(p)).not.toContain('Trial Monday');
+    expect(buttons(p)).not.toContain(playerEn['player.more']);
+    await fail(p, ctx);
+    expect(p.text()).not.toContain(playerEn['player.sources.looking']);
+    expect(buttons(p)).not.toContain(playerEn['player.sources.more']);
+    expect(s.policy().state.get().s).toBe('idle');
+  });
+});
+
+describe('in French (05 §4.11.7)', () => {
+  it('the offers and the way to the sheet', async () => {
+    const s = await setup({ locale: 'fr-FR', uiMode: 'touch' });
+    const { p, finder } = s;
+    finder.give(copyOf(FILM, B));
+    const ctx = await film(s);
+    await fail(p, ctx);
+    expect(plainButtons(p)).toContain(plain(playerFr['player.sources.offer']('Backup')));
+    expect(buttons(p)).toContain(playerFr['player.sources.more']);
+  });
+});

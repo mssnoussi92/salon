@@ -1,0 +1,192 @@
+// Other sources in the player (US-65; 05 §4.11.7; ADR-0020 §3): what the screen reads of PLY-28's
+// policy, with two or more saved accounts. The policy (core/app/playback/other-sources.ts) decides
+// and plays, through the one PlaybackController lease; this part only says, for this screen:
+// - whether a run is this screen's (`ownRun`): the policy keeps a run's failure until it ends, and
+//   its offers and "none" wait for the controller's next state, so a zap pressed meanwhile (the
+//   banner on another channel at once) leaves the run behind before the policy has seen it;
+// - the account in use, for the source line ("‹title› · ‹nickname›", 05 §4.11.3, §4.11.4): the
+//   failure's while a run lasts, the controller's while it plays this screen's item, a press's
+//   target while a zap waits;
+// - the labels of the copies that aren't sure matches (`copyLabel`), and the sheet's rows.
+// Nicknames are the accounts' as every screen shows them (US-10: the host partly hidden, the
+// account's own credentials masked); nothing here reads a credential or a stream URL, or logs.
+import {
+  chosenOf,
+  sameChosen,
+  type AccountView,
+  type FailedPlay,
+  type OtherSourcesList,
+  type OtherSourcesState,
+  type SourceAccountRow,
+  type SourceCandidate,
+} from '@salon/core/app';
+import { itemFactsOf, type AccountId, type ItemKey } from '@salon/core/domain';
+import type { ChannelBanner, PlaybackState, PlayContext, ReadableStore } from '@salon/core/ports';
+import type { MessageKey } from '../../i18n/types.ts';
+
+/** A run of the policy: every state but `idle`. */
+export type SourcesRun = Exclude<OtherSourcesState, { readonly s: 'idle' }>;
+
+/** What the player's views read of other sources (`PlayerModel.sources`). */
+export interface PlayerSourcesModel {
+  /** Two or more saved accounts now: the source line and ⋯ More's Other sources (05 §4.11.7). */
+  readonly several: ReadableStore<boolean>;
+  /** The policy's run while it is this screen's failure's; `idle` otherwise. */
+  readonly run: ReadableStore<OtherSourcesState>;
+  /** The source line's nickname: the account in use; null with one saved account. */
+  readonly source: ReadableStore<string | null>;
+  /** "Now playing from ‹nickname›", for 4 s once a copy plays; null otherwise. */
+  readonly notice: ReadableStore<string | null>;
+  /** The saved accounts, for the offers' and the sheet's nicknames (US-10). */
+  readonly accounts: ReadableStore<readonly AccountView[]>;
+  /**
+   * The sheet's model (ADR-0020 §3.7): a find over every other account, aborted by `signal` (the
+   * sheet closed). Null when nothing plays or failed.
+   */
+  list(signal: AbortSignal): OtherSourcesList | null;
+  /**
+   * An offer or a sheet row: the playing or failed stream stops first (the lease), then the copy
+   * plays; the notice and the source line follow (05 §4.11.7). Nothing once the screen has gone.
+   */
+  choose(candidate: SourceCandidate): void;
+  /** The sheet's first row when it failed: Try again (the first source, from its own account). */
+  retry(): void;
+}
+
+/** A source's word under a copy that isn't a sure match (05 §4.11.7 "The labels"). */
+export type CopyLabel = 'year' | 'language' | 'version';
+
+export const COPY_LABEL_KEYS = {
+  year: 'player.sources.label.year',
+  language: 'player.sources.label.language',
+  version: 'player.sources.label.version',
+} as const satisfies Readonly<Record<CopyLabel, MessageKey>>;
+
+/**
+ * Why a copy isn't a sure match (CORE-19b's levels, matching/compare.ts): `differs` is another
+ * language version; `likely` is one year unknown ("Year unknown"), else one side's language facts
+ * empty ("Language not stated"), worked out again from both names, years and category tags. An
+ * episode's facts are its series' (not on the candidate): "Language not stated", the likelier
+ * reason (UNVERIFIED with real catalogues). Null for a sure match.
+ */
+export function copyLabel(
+  candidate: Pick<SourceCandidate, 'item' | 'level' | 'langHint'>,
+  origin: {
+    readonly item: SourceCandidate['item'];
+    readonly langHint?: SourceCandidate['langHint'];
+  },
+): CopyLabel | null {
+  if (candidate.level === 'exact') return null;
+  if (candidate.level === 'differs') return 'version';
+  const mine = itemFactsOf(origin.item, origin.langHint ?? []);
+  const theirs = itemFactsOf(candidate.item, candidate.langHint);
+  if (mine === null || theirs === null) return 'language';
+  const known = (mine.year === undefined ? 0 : 1) + (theirs.year === undefined ? 0 : 1);
+  return known === 1 ? 'year' : 'language';
+}
+
+/** An account's nickname as screens show it (US-10); '' while the account is unknown here. */
+export function nicknameOf(accounts: readonly AccountView[], id: AccountId): string {
+  return accounts.find((view) => view.id === id)?.nickname ?? '';
+}
+
+/**
+ * The run when it is this screen's: its failure is the item the screen is on (`screen`: a film's
+ * or an episode's own context, a channel's last tuned one), and no zap was pressed since (`left`:
+ * the failure a press left behind). A copy counts as the item the person chose (`sameChosen`).
+ */
+export function ownRun(
+  state: OtherSourcesState,
+  left: FailedPlay | null,
+  screen: PlayContext,
+): SourcesRun | null {
+  if (state.s === 'idle' || state.failure === left) return null;
+  return sameChosen(state.failure.ctx, screen) ? state : null;
+}
+
+/** The controller's context for this screen's item: its own, or a copy of it (ADR-0020 §3.9). */
+export function isOurs(ctx: PlayContext, mine: ItemKey): boolean {
+  return ctx.itemKey === mine || chosenOf(ctx).itemKey === mine;
+}
+
+/** The context in the controller's state, if any. */
+export const contextOf = (state: PlaybackState): PlayContext | null =>
+  state.s === 'idle' || state.s === 'releasing' ? null : state.ctx;
+
+/**
+ * The account a zap's target plays from, while the press waits (05 §4.11.3: the top bar follows
+ * the press at once): its list entry's (`ZapEntry.accountId`, grouped Live TV), else the list's
+ * (`origin?.accountId ?? accountId`). Null when the target isn't in that list (Last channel's).
+ */
+export function pressAccount(banner: ChannelBanner, base: PlayContext): AccountId | null {
+  const entry = base.zapList?.entries.find((one) => one.itemKey === banner.itemKey);
+  if (entry === undefined) return null;
+  return entry.accountId ?? base.origin?.accountId ?? base.accountId;
+}
+
+/**
+ * One row of the sheet, top to bottom (05 §4.11.7's frame). `key` stays the row's while results
+ * fill in (a copy's focus ID): the accounts' order is fixed when the sheet opens, and an account's
+ * copies come together.
+ */
+export type SheetRow =
+  /** The source chosen first, in its own account: "Playing", or "Try again" (choosing it). */
+  | {
+      readonly kind: 'origin';
+      readonly key: string;
+      readonly accountId: AccountId;
+      readonly playing: boolean;
+    }
+  /** Another account's name, with its one word when it lists no copy ("In use elsewhere" too). */
+  | {
+      readonly kind: 'account';
+      readonly key: string;
+      readonly accountId: AccountId;
+      readonly word: SourceAccountRow['word'];
+      readonly busy: boolean;
+    }
+  /** One of its copies, under its own name, labelled when it isn't a sure match. */
+  | {
+      readonly kind: 'copy';
+      readonly key: string;
+      readonly candidate: SourceCandidate;
+      readonly label: CopyLabel | null;
+      readonly playing: boolean;
+    };
+
+/** The sheet's rows: the first source, then every other account in the saved order, as found. */
+export function sheetRows(
+  list: Pick<OtherSourcesList, 'origin' | 'playing'>,
+  rows: readonly SourceAccountRow[],
+): readonly SheetRow[] {
+  const { origin, playing } = list;
+  const isPlaying = (accountId: AccountId, itemKey: ItemKey): boolean =>
+    playing !== null && playing.accountId === accountId && playing.itemKey === itemKey;
+  const out: SheetRow[] = [
+    {
+      kind: 'origin',
+      key: 'origin',
+      accountId: origin.accountId,
+      playing: isPlaying(origin.accountId, origin.itemKey),
+    },
+  ];
+  rows.forEach((row, a) => {
+    out.push({
+      kind: 'account',
+      key: `account-${String(a)}`,
+      accountId: row.accountId,
+      word: row.word,
+      busy: row.busy,
+    });
+    row.copies.forEach((candidate, c) => {
+      out.push({
+        kind: 'copy',
+        key: `copy-${String(a)}-${String(c)}`,
+        candidate,
+        label: copyLabel(candidate, origin),
+        playing: isPlaying(candidate.accountId, candidate.itemKey),
+      });
+    });
+  });
+  return out;
+}

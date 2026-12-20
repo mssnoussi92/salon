@@ -150,6 +150,11 @@
   margin-inline-end: var(--space-3);
 }
 
+/* The source line follows the name (US-65): " · Backup", its own room after it. */
+.nameTight {
+  margin-inline-end: 0;
+}
+
 .bottom {
   padding-block-start: var(--space-8);
   padding-block-end: calc(var(--page-margin-block) + var(--space-4));
@@ -370,8 +375,14 @@
   /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
   right: 0;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
   pointer-events: none;
+}
+
+/* Other sources' notice above the state chip (US-65; UX §4.11.7). */
+.statusBar > * + * {
+  margin-block-start: var(--space-2);
 }
 
 .status {
@@ -510,6 +521,12 @@
   min-inline-size: 0;
   font-size: var(--type-title-2-size);
   font-weight: var(--type-title-2-weight);
+  line-height: var(--type-title-2-line);
+}
+
+/* The source line in the banner (US-65): the name's size, in secondary words. */
+.bannerSource {
+  font-size: var(--type-title-2-size);
   line-height: var(--type-title-2-line);
 }
 

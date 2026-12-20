@@ -1,0 +1,329 @@
+/* Other sources in the player (US-65; UX §4.11.7): the failure panel's offers, the notice, the
+   source line and the sheet. Logical longhands only, no flexbox gap (04 §1.6). */
+
+/* Under the panel's actions, inside its card: a line across, then the line and the buttons,
+   centred as the panel's are. */
+.offers {
+  max-inline-size: var(--measure-plot);
+  margin-inline-start: auto;
+  margin-inline-end: auto;
+  padding-block-end: var(--space-5);
+  padding-inline-start: var(--space-6);
+  padding-inline-end: var(--space-6);
+  text-align: center;
+}
+
+.offers::before {
+  display: block;
+  block-size: var(--edge-width);
+  margin-block-end: var(--space-3);
+  background-color: var(--color-line-subtle);
+  content: '';
+}
+
+/* "Looking in your other accounts…", "Trying “Backup”…", "Not in your other accounts", "Also
+   tried: …"; empty while the offers say it. */
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+.line:empty {
+  display: none;
+}
+
+.line > * + * {
+  margin-inline-start: var(--space-2);
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* The offers wrap and keep their order (UX §7.6). */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.offer,
+.more {
+  margin-block-start: var(--space-2);
+  margin-inline-start: var(--space-2);
+  margin-inline-end: var(--space-2);
+}
+
+/* The phone (touch, under 600 wide): the offers full width, one above the other (UX §4.11.7). */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered to max-width at build time (04 §1.6) */
+@media (width <= 599px) {
+  :root[data-ui='touch'] .offers {
+    padding-inline-start: var(--space-4);
+    padding-inline-end: var(--space-4);
+  }
+
+  :root[data-ui='touch'] .choices,
+  :root[data-ui='touch'] .row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  :root[data-ui='touch'] .offer,
+  :root[data-ui='touch'] .more {
+    margin-inline-start: 0;
+    margin-inline-end: 0;
+    white-space: normal;
+  }
+}
+
+/* A short screen (a phone held sideways): the panel's last lines, a little closer. */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered at build time (tokens.css) */
+@media (height <= 499px) {
+  .offers {
+    max-inline-size: none;
+    padding-block-end: var(--space-3);
+  }
+
+  .offers::before {
+    margin-block-end: var(--space-2);
+  }
+}
+
+/* The notice, in the state chip's look, the info icon in its colour. */
+.notice > svg {
+  flex: none;
+  color: var(--color-info);
+}
+
+/* " · Backup" after a title: secondary words, cut before the title is. */
+.source {
+  display: block;
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  max-inline-size: 50%;
+  margin-inline-end: var(--space-3);
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-regular);
+}
+
+/* The line starts a block, where a leading space would collapse: the dot keeps its room by margins. */
+.dot {
+  margin-inline-start: var(--space-2);
+  margin-inline-end: var(--space-2);
+}
+
+/* --- the sheet --------------------------------------------------------------------------- */
+
+/* TV and the desktop: a full-height side sheet at the inline end, 480 px (UX §4.11.7). The
+   wrapper covers the scrim, so a click beside the sheet is its own; flex-end follows the
+   direction of the page. */
+.beside {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, either direction */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, either direction */
+  right: 0;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  inline-size: 30rem;
+  max-inline-size: 100%;
+  block-size: 100%;
+  padding-block-start: calc(var(--page-margin-block) + var(--space-2));
+  padding-block-end: var(--page-margin-block);
+  border-inline-start: var(--edge-width) solid var(--color-line-subtle);
+  background-color: var(--color-bg-surface-2);
+  box-shadow: var(--shadow-raised);
+  text-align: start;
+  animation: slide var(--motion-slow) var(--ease-out);
+}
+
+/* TV: the sheet's background runs to the screen's edge, its words and rows stay inside the 5 %
+   safe area (05 §3.2): the safe margin is added at its outer end. */
+:root[data-ui='tv'] .panel {
+  inline-size: calc(30rem + var(--page-margin-inline));
+  padding-inline-end: var(--page-margin-inline);
+}
+
+@keyframes slide {
+  from {
+    opacity: 0;
+  }
+}
+
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-block-size: var(--control-height);
+  /* The rows' own start (the body's room plus a row's), so the title lines up with them. */
+  padding-inline-start: calc(var(--space-4) + var(--space-2));
+  padding-inline-end: var(--space-4);
+}
+
+.title {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: var(--type-title-2-size);
+  font-weight: var(--type-title-2-weight);
+  line-height: var(--type-title-2-line);
+}
+
+.scroll {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-4);
+}
+
+/* The item's title under the sheet's. */
+.subtitle {
+  margin: 0;
+  padding-inline-start: var(--space-2);
+  padding-inline-end: var(--space-2);
+  color: var(--color-text-secondary);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  margin-block-start: var(--space-4);
+}
+
+/* The first source, then a line across before the other accounts. */
+.first {
+  display: flex;
+  flex-direction: column;
+  margin-block-end: var(--space-2);
+  padding-block-end: var(--space-2);
+  border-block-end: var(--edge-width) solid var(--color-line-subtle);
+}
+
+/* An account's name, and its word at the end when it lists no copy. */
+.account {
+  display: flex;
+  align-items: baseline;
+  margin: 0;
+  padding-block-start: var(--space-3);
+  padding-block-end: var(--space-1);
+  padding-inline-start: var(--space-2);
+  padding-inline-end: var(--space-2);
+}
+
+.accountName {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  font-weight: var(--type-title-2-weight);
+  overflow-wrap: anywhere;
+}
+
+/* "Try again", "Playing", "Not found", "In use elsewhere": at the end of the row. */
+.side {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  max-inline-size: 60%;
+  margin-inline-start: var(--space-4);
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+  text-align: end;
+}
+
+.side > * + * {
+  margin-inline-start: var(--space-2);
+}
+
+/* A row that plays a source: the whole line the control, as a menu option looks. */
+.choice {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--control-height);
+  padding-block-start: var(--space-2);
+  padding-block-end: var(--space-2);
+  padding-inline-start: var(--space-2);
+  padding-inline-end: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background-color: transparent;
+  color: var(--color-text-primary);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+  text-align: start;
+  cursor: pointer;
+}
+
+.choice + .choice {
+  margin-block-start: var(--space-1);
+}
+
+.playing {
+  cursor: default;
+}
+
+.choiceWords {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.copyName {
+  overflow-wrap: anywhere;
+}
+
+/* "Year unknown", "Other language version": under the copy's name. */
+.label {
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+.foot {
+  margin: 0;
+  margin-block-start: var(--space-5);
+  padding-inline-start: var(--space-2);
+  padding-inline-end: var(--space-2);
+  color: var(--color-text-tertiary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+/* The phone's bottom sheet (the kit's), 90 % high, so it doesn't grow while the accounts answer;
+   on a tablet (600 wide and more) 480 px wide, centred, as tall as its rows (UX §4.11.7, §4.4).
+   Room above the home indicator. */
+:root[data-ui='touch'] .rows {
+  margin-block-start: var(--space-3);
+}
+
+:root[data-ui='touch'] .foot {
+  margin-block-end: var(--space-2);
+}
+
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered to max-width at build time (04 §1.6) */
+@media (width <= 599px) {
+  :root[data-ui='touch'] .touch > * {
+    block-size: calc(var(--viewport-block-size) * 0.9);
+  }
+}
+
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered to min-width at build time (04 §1.6) */
+@media (width >= 600px) {
+  :root[data-ui='touch'] .touch > * {
+    max-inline-size: 30rem;
+  }
+}

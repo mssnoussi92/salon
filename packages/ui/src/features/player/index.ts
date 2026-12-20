@@ -2,13 +2,16 @@
 // `/play/:kind/:id`, and the launcher that lists and pages call to play an item. The route holds
 // IDs only (03 §3.6), so the item is handed over in memory. The screen itself is a lazy chunk
 // (04 B7): this entry stays in the first download, so it holds the route table and the hand-over.
+// With two or more saved accounts the route's load also waits for the other-sources policy (US-65,
+// the root's lazy chunk), so the screen has it from its start; a policy that didn't load leaves
+// the player as it is with one account.
 import type { FeatureModule, RouteParams } from '../../shell/types.ts';
 import { createLinkWarning } from '../stream-link/link-warning.ts';
 import { createKeyHintCount } from './hint-count.ts';
 import type { Handoff, LiveLauncher, PlayerDeps } from './types.ts';
 import type { VolumeMemory } from './volume.ts';
 
-export type { PlayerDeps, PlayerLauncher } from './types.ts';
+export type { PlayerDeps, PlayerLauncher, PlayerSources } from './types.ts';
 
 /** The player feature: its route, and the launcher (`play`, `lastChannel`). */
 export interface PlayerFeature extends FeatureModule, LiveLauncher {}
@@ -40,9 +43,10 @@ export function playerFeature(deps: PlayerDeps): PlayerFeature {
         pattern: '/play/:kind/:id',
         reload: reloadPathOf,
         load: () =>
-          import('./player-screen.tsx').then((m) =>
-            m.playerScreen(deps, handoff, hints, links, volume),
-          ),
+          Promise.all([
+            import('./player-screen.tsx'),
+            (deps.sources?.() ?? Promise.resolve(null)).catch(() => null),
+          ]).then(([m, sources]) => m.playerScreen(deps, handoff, hints, links, volume, sources)),
       },
     ],
     // `nav`, not `navigation`: that name is the browser's Navigation API to the compat lint.

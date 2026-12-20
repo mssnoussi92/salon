@@ -1,7 +1,7 @@
 // Saved accounts (CORE-11a; 03 §3.4.4): the SessionService (the active account, its status and
 // countdown) and the AccountService (validate, save, replace in place, rename, remove), over
 // CORE-07c's DataClient and CORE-08's `salon-library` and SecretStore. Main thread.
-import type { AccountId } from '../../domain/index.ts';
+import type { Account, AccountId } from '../../domain/index.ts';
 import type { ReadableStore } from '../../ports/index.ts';
 import type { SourceSessionPool } from '../sources/types.ts';
 import { createAccountService } from './account-service.ts';
@@ -37,6 +37,12 @@ export interface AccountServices {
   readonly pool: SourceSessionPool;
   /** The account whose `active` hold is open, null during a switch: `PlayHoldsDeps.activeId`. */
   readonly activeId: ReadableStore<AccountId | null>;
+  /**
+   * The saved account records, as the pool reads them: the source finder's `account` dep (each
+   * copy's `ItemKey` is under its own account's library, US-65). Never shown: screens read
+   * `SessionService.accounts`.
+   */
+  readonly account: (id: AccountId) => Account | undefined;
 }
 
 /**
@@ -50,5 +56,6 @@ export function createAccountServices(deps: AccountServicesDeps): AccountService
     accounts: createAccountService(deps, core),
     pool: core.pool,
     activeId: core.activeId,
+    account: (id) => core.state.get(id),
   };
 }

@@ -51,14 +51,22 @@
 // sound of a muted start on at the finger's lift); a sideways swipe on a live channel zaps.
 // When the playback fails, the controls stay (US-51c; OD-14 item 3): a failed channel still zaps,
 // by the swipe too, and a failed episode still goes on to the next one.
+// Other sources (US-65; 05 §4.11.7), with two or more saved accounts (`sources`, PLY-28's policy):
+// while the policy handles a failure of this screen's item, the panel keeps that failure's words
+// through every try (a copy's own failure, its release and its start included), and Try again
+// plays the first source from its own account. A copy that plays is this screen's item (its
+// origin's), so the screen moves on as if it played. A zap pressed during the policy's offers
+// leaves them at once. The source line names the account in use.
 import {
   chooseTrack as pickTrack,
   outsideSubtitlesOf,
   type BusyRefusal,
+  type FailedPlay,
   type NextUp,
+  type OtherSourcesState,
   type OutsideTextState,
 } from '@salon/core/app';
-import { appError, type AppError, type ItemKey } from '@salon/core/domain';
+import { appError, type AccountId, type AppError, type ItemKey } from '@salon/core/domain';
 import {
   derived,
   writable,
@@ -91,8 +99,17 @@ import { createKeyHintCount, type KeyHintCount } from './hint-count.ts';
 import { createEpisodeNext } from './next-episode.ts';
 import { clampTo, CONTROLS_HIDE_MS, SEEK_COMMIT_MS, stepFor } from './seek.ts';
 import { bufferedEnd } from './time.ts';
+import {
+  contextOf,
+  isOurs,
+  nicknameOf,
+  ownRun,
+  pressAccount,
+  type PlayerSourcesModel,
+  type SourcesRun,
+} from './sources-model.ts';
 import { createPlayerTouch, type PlayerTouch } from './touch.ts';
-import type { Handoff } from './types.ts';
+import type { Handoff, PlayerSources } from './types.ts';
 import { settableVolume, type VolumeMemory } from './volume.ts';
 import { createZapping } from './zapping.ts';
 
@@ -315,6 +332,11 @@ export interface PlayerModel extends ScreenModel {
    * on its way, or unless the episode plays, has stopped or has failed (US-51c).
    */
   playNext(): void;
+  /**
+   * Other sources (US-65; 05 §4.11.7): the failure panel's offers, the sheet, the notice and the
+   * source line. Null with one saved account (nothing new shows), and on a screen with no item.
+   */
+  readonly sources: PlayerSourcesModel | null;
 }
 
 const STARTING: PlayerView = { s: 'starting' };
@@ -337,6 +359,7 @@ const playedBefore = (view: PlayerView): boolean =>
 
 /**
  * The controller's state as this screen's item sees it: another item's state is still "starting".
+ * A copy from another account (`ctx.origin`, US-65) is its origin's item.
  * `before` is the view shown until now: after the first frame, `starting` for this item is the
  * stream opening again at a place (BUG-SEEK-1, the long-pause reload), shown as the film still
  * there, buffering; a failure's release keeps the view until `failed` comes, and `failed` says
@@ -350,16 +373,16 @@ export function viewOf(
 ): PlayerView {
   switch (state.s) {
     case 'playing':
-      return state.ctx.itemKey === mine
+      return isOurs(state.ctx, mine)
         ? { s: 'playing', muted: state.muted, paused: state.paused }
         : STARTING;
     case 'starting':
-      if (state.ctx.itemKey !== mine || before.s !== 'playing') return STARTING;
+      if (!isOurs(state.ctx, mine) || before.s !== 'playing') return STARTING;
       return before.buffering === true ? before : { ...before, buffering: true };
     case 'recovering':
-      return state.ctx.itemKey === mine ? { s: 'recovering', attempt: state.attempt } : STARTING;
+      return isOurs(state.ctx, mine) ? { s: 'recovering', attempt: state.attempt } : STARTING;
     case 'failed': {
-      if (state.ctx.itemKey !== mine) return STARTING;
+      if (!isOurs(state.ctx, mine)) return STARTING;
       const external = state.external.length === 0 ? {} : { external: state.external };
       return playedBefore(before)
         ? { s: 'failed', error: state.error, afterPlay: true, ...external }
@@ -379,6 +402,19 @@ export function viewOf(
     default:
       return STARTING;
   }
+}
+
+/**
+ * The panel while the policy handles a failure of this screen's item (US-65; ADR-0020 §3.3 item
+ * 6): that failure's words and external kinds, whatever each try's state; "it stopped" once it
+ * had played (BUG-SEEK-1), as the view before it says.
+ */
+function runView(failure: FailedPlay, before: PlayerView): PlayerView {
+  const external = failure.external.length === 0 ? {} : { external: failure.external };
+  const afterPlay = before.s === 'failed' ? before.afterPlay === true : playedBefore(before);
+  return afterPlay
+    ? { s: 'failed', error: failure.error, afterPlay: true, ...external }
+    : { s: 'failed', error: failure.error, ...external };
 }
 
 /** Equal views notify nobody: a position or track change rewrites the state, not the view. */
@@ -423,6 +459,9 @@ const ignore = (): void => undefined;
 const NO_LINK = (): Promise<ExternalOutcome> => Promise.resolve({ result: 'failed' });
 /** No classifier watched (a test's root): no refusal is ever told, "Starting…" meanwhile. */
 const NO_REFUSAL: ReadableStore<BusyRefusal | null> = writable(null);
+/** One saved account, or no policy: never a run. */
+const IDLE: OtherSourcesState = { s: 'idle' };
+const NO_RUN: ReadableStore<OtherSourcesState> = writable(IDLE);
 
 /** The controller's wait or try after a refused start: `releasing('error')`, then `starting`. */
 const retryingAfterRefusal = (state: PlaybackState): boolean =>
@@ -475,6 +514,7 @@ function unplayable(uiMode: UiMode, leave: () => void, links: LinkWarning): Play
     external: writable<readonly ExternalKind[]>([]),
     openExternal: NO_LINK,
     playNext: ignore,
+    sources: null,
     dispose: ignore,
   };
 }
@@ -494,6 +534,8 @@ export function createPlayerModel(
   refused: ReadableStore<BusyRefusal | null> = NO_REFUSAL,
   /** The volume a touch swipe chose, kept for the page's session (US-42c; the feature's). */
   volumeMemory: VolumeMemory = { level: null },
+  /** Other sources (US-65; `PlayerDeps.sources`): null with one saved account. */
+  sources: PlayerSources | null = null,
 ): PlayerModel {
   const playback = playbackOf(ctx);
   const { clock } = ctx;
@@ -521,6 +563,31 @@ export function createPlayerModel(
   const external = derived([onScreen], ([film]) =>
     playback.externalOptions(film).filter((kind) => kind === 'copy-link' || opensApp(kind)),
   );
+  // Other sources (US-65): the policy's run while it is this screen's. A zap press leaves the run's
+  // failure behind at once (`leftRun`), before the policy sees the zap settle.
+  let leftRun: FailedPlay | null = null;
+  /** The item the screen is on: a film's own; a channel's tuned now, else the last tuned. */
+  const screenCtx = (
+    state: PlaybackState,
+    banner: ChannelBanner | null,
+    film: PlayContext,
+  ): PlayContext => {
+    if (!live) return film;
+    const tunedNow = contextOf(state);
+    return tunedNow !== null && tunedNow.itemKey === zapping.mine(banner)
+      ? tunedNow
+      : zapping.current();
+  };
+  const ownedRun = derived(
+    [sources?.state ?? NO_RUN, playback.state, playback.banner, onScreen],
+    ([run, state, banner, film]): SourcesRun | null =>
+      ownRun(run, leftRun, screenCtx(state, banner, film)),
+  );
+  /** A zap is pressed (a key, ▲ ▼, Last channel, the list, a swipe): the run stays behind. */
+  const leaveRun = (): void => {
+    const run = ownedRun.get();
+    if (run !== null) leftRun = run.failure;
+  };
   // The view before the state's change: `viewOf` reads it (a reopen, a failure after play). The
   // model listens to `view` for as long as it lives, so this sees every state.
   let shown: PlayerView = STARTING;
@@ -538,13 +605,20 @@ export function createPlayerModel(
   // The item this screen is on is the last zap's target; while the controller's banner names one,
   // a release or an idle state is a zap on its way, never "stopped" (DESIGN.md §8.2, §8.4).
   const view = derived(
-    [playback.state, settled, playback.banner, onScreen, asking],
-    ([state, done, banner, film]) => {
+    [playback.state, settled, playback.banner, onScreen, asking, ownedRun],
+    ([state, done, banner, film, , run]) => {
       const mine = live ? zapping.mine(banner) : film.itemKey;
       if (keepFailure && shown.s === 'failed' && (state.s === 'idle' || state.s === 'releasing')) {
         return shown;
       }
       keepFailure = false;
+      // The policy handles this screen's failure: its panel stays through every try (US-65).
+      if (run !== null) {
+        shown = runView(run.failure, shown);
+        asked = null;
+        failedOn = run.failure.ctx;
+        return shown;
+      }
       shown = viewOf(state, mine, done && !zapping.aiming(banner), shown);
       if (shown.s !== 'playing' || shown.paused === asked) asked = null;
       else if (asked !== null && shown.buffering === true) shown = { ...shown, paused: asked };
@@ -612,7 +686,9 @@ export function createPlayerModel(
           channel: zapping.channel,
           // A channel chosen there is a zap's target: the banner names it, the controls stay hidden.
           tune(next) {
-            if (!left) zapping.tune(next);
+            if (left) return;
+            if (next.item.kind === 'live') leaveRun();
+            zapping.tune(next);
           },
         })
       : null;
@@ -783,7 +859,8 @@ export function createPlayerModel(
 
   // Each start's turn: a play() that a newer one replaced settles, and says nothing of the newer.
   let plays = 0;
-  const start = (startAtSec?: number): void => {
+  /** A start of this screen's item: `play` asks the controller, or the policy (US-65). */
+  const begin = (play: () => Promise<void>): void => {
     keepFailure = false;
     forgetAsk();
     settled.set(false);
@@ -793,16 +870,19 @@ export function createPlayerModel(
     // controls on demand (05 §4.11.6: "Banner (live) or title (VOD) at once"; US-23 AC1).
     controls.set(!live);
     zapping.show();
+    plays += 1;
+    const turn = plays;
+    // `play()` never rejects: a failure is the `failed` state (PlaybackController).
+    void play().then(() => {
+      if (!left && turn === plays) settled.set(true);
+    });
+  };
+  const start = (startAtSec?: number): void => {
     // After a zap, the channel zapped to; after Next episode, that episode: Try again and Play
     // again start it (US-20, US-36).
     const ctxNow = live ? zapping.current() : onScreen.get();
     const request = startAtSec === undefined ? ctxNow : { ...ctxNow, startAtSec };
-    plays += 1;
-    const turn = plays;
-    // `play()` never rejects: a failure is the `failed` state (PlaybackController).
-    void playback.play(request).then(() => {
-      if (!left && turn === plays) settled.set(true);
-    });
+    begin(() => playback.play(request));
   };
   start();
 
@@ -847,6 +927,16 @@ export function createPlayerModel(
   };
 
   const retry = (): void => {
+    // Try again plays the first source from its own account (US-65; 05 §4.11.7), after the
+    // policy's run or a copy's failure; the policy goes on from where the failed play was.
+    if (
+      sources !== null &&
+      failedOn !== null &&
+      (ownedRun.get() !== null || failedOn.origin !== undefined)
+    ) {
+      begin(() => sources.retryOrigin());
+      return;
+    }
     // A film goes on from where it was, or was seeking to (BUG-SEEK-1): after a stop, and after
     // a failure, whether it came before the first frame of a retry or after a frame. Once it
     // played to its end, Play again plays it from its start (CHORE-UI-9).
@@ -943,10 +1033,52 @@ export function createPlayerModel(
           },
           hideControls: hide,
           zap(step) {
-            if (!left) zapping.zap(step);
+            if (left) return;
+            if (zapping.canZap) leaveRun();
+            zapping.zap(step);
           },
         })
       : null;
+
+  // The source line (US-65; 05 §4.11.3, §4.11.4): the account in use. While a run lasts, the
+  // failure's; while the controller plays this screen's item (or a copy of it), its own; while a
+  // zap waits, its target's; between two states, the last one named.
+  let sourceNow: AccountId = item.accountId;
+  const sourceId = derived(
+    [playback.state, playback.banner, onScreen, ownedRun],
+    ([state, banner, film, run]) => {
+      const mine = live ? zapping.mine(banner) : film.itemKey;
+      const tunedNow = contextOf(state);
+      if (run !== null) sourceNow = run.failure.ctx.accountId;
+      else if (tunedNow !== null && isOurs(tunedNow, mine)) sourceNow = tunedNow.accountId;
+      else if (!live) sourceNow = film.accountId;
+      else if (banner !== null) sourceNow = pressAccount(banner, zapping.current()) ?? sourceNow;
+      return sourceNow;
+    },
+  );
+  // Followed for as long as the screen lives, so no state goes unseen.
+  const stopSource = sources === null ? ignore : sourceId.subscribe(ignore);
+  const sourcesModel: PlayerSourcesModel | null =
+    sources === null
+      ? null
+      : {
+          several: derived([sources.accounts], ([views]) => views.length >= 2),
+          run: derived([ownedRun], ([run]) => run ?? IDLE),
+          source: derived([sourceId, sources.accounts], ([id, views]) =>
+            views.length >= 2 ? nicknameOf(views, id) || null : null,
+          ),
+          notice: derived([sources.notice, sources.accounts], ([id, views]) =>
+            id === null ? null : nicknameOf(views, id) || null,
+          ),
+          accounts: sources.accounts,
+          list: (signal) => (left ? null : sources.list(signal)),
+          choose(candidate) {
+            if (!left) begin(() => sources.choose(candidate));
+          },
+          retry() {
+            if (!left) begin(() => sources.retryOrigin());
+          },
+        };
 
   return {
     playable: true,
@@ -1035,11 +1167,15 @@ export function createPlayerModel(
       moveHead(deltaSec);
     },
     zap(step, by) {
-      if (left || !zapping.zap(step)) return;
+      if (left) return;
+      if (zapping.canZap) leaveRun();
+      if (!zapping.zap(step)) return;
       if (by === 'button') show();
     },
     zapBack(by) {
-      if (left || !zapping.back()) return false;
+      if (left) return false;
+      if (zapping.last.get() !== null) leaveRun();
+      if (!zapping.back()) return false;
       if (by === 'button') show();
       return true;
     },
@@ -1078,11 +1214,13 @@ export function createPlayerModel(
       if (state.s !== 'idle' && state.s !== 'releasing') return playback.openExternally(kind);
       return live ? NO_LINK() : playback.openExternally(kind, onScreen.get());
     },
+    sources: sourcesModel,
     dispose() {
       left = true;
       cancelHide();
       cancelCommit();
       stopWatching();
+      stopSource();
       stopPositions();
       stopCovered();
       stopFollowing();
