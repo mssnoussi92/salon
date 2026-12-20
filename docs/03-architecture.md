@@ -5,7 +5,7 @@
 | **Stage** | Architecture (planning only, no code) |
 | **Role** | Software Architect |
 | **Date** | 2026-12-07 |
-| **Status** | v2, accepted 2026-12-07 (OD-02 D-11). Amended in place after the owner's decisions ([`decisions-log.md`](decisions-log.md) OD-01 to OD-05) and the CTO review ([`08-cto-review.md`](08-cto-review.md)). §3.4, §3.7 and §6.1 aligned with the `CORE-01` contracts on 2026-12-08 (see §3.4). §3.1, §3.2, §3.4.1 and §4.4 place the Arabic-aware normaliser in `core/domain/text` (ADR-0019, AM-21, 2026-12-08). §3.4.7 and §3.7 add the `android-browser` family and OD-13's category limits (PLT-03b, 2026-12-19). §2.3, §3.3, §3.4.4, §3.4.5, §3.5, §3.6, §4.5, §4.9, §4.11, §5.1, §5.2, §6.3, §6.4 and §7.2 add several accounts together: lookup sessions, other sources, grouped Live TV and the "All accounts" view ([ADR-0020](adr/0020-several-accounts-together.md), OD-14, OD-15; DOC-0020, 2026-12-20). When documents disagree, the precedence rule in [`adr/README.md`](adr/README.md) applies. |
+| **Status** | v2, accepted 2026-12-07 (OD-02 D-11). Amended in place after the owner's decisions ([`decisions-log.md`](decisions-log.md) OD-01 to OD-05) and the CTO review ([`08-cto-review.md`](08-cto-review.md)). §3.4, §3.7 and §6.1 aligned with the `CORE-01` contracts on 2026-12-08 (see §3.4); §3.4.5 with `CORE-01b` (ADR-0020 §6: `PlayOrigin`, `PlayContext.origin`, `ZapEntry.accountId`) on 2026-12-20. §3.1, §3.2, §3.4.1 and §4.4 place the Arabic-aware normaliser in `core/domain/text` (ADR-0019, AM-21, 2026-12-08). §3.4.7 and §3.7 add the `android-browser` family and OD-13's category limits (PLT-03b, 2026-12-19). §2.3, §3.3, §3.4.4, §3.4.5, §3.5, §3.6, §4.5, §4.9, §4.11, §5.1, §5.2, §6.3, §6.4 and §7.2 add several accounts together: lookup sessions, other sources, grouped Live TV and the "All accounts" view ([ADR-0020](adr/0020-several-accounts-together.md), OD-14, OD-15; DOC-0020, 2026-12-20). When documents disagree, the precedence rule in [`adr/README.md`](adr/README.md) applies. |
 | **Inputs** | [`00-context.md`](00-context.md) and [`decisions-log.md`](decisions-log.md) (owner decisions), [`02-prd.md`](02-prd.md), [`01-discovery/feature-brainstorm.md`](01-discovery/feature-brainstorm.md), [`01-discovery/market-and-api-research.md`](01-discovery/market-and-api-research.md) |
 | **Decisions** | [`adr/`](adr/README.md): ADR-0001 to ADR-0020 |
 | **Feeds** | Tech lead ([`04-tech-stack.md`](04-tech-stack.md)), UX/UI designer, QA, infrastructure ([`06-infrastructure.md`](06-infrastructure.md)), implementation plan |
@@ -812,7 +812,7 @@ interface AccountsView {                     // §9 (CORE-19e)
 - **`LibraryService` under All accounts** reads every taking-part library, one read per distinct `libraryKey`, and keeps one badge index per library (`CORE-11c`, ADR-0020 §10).
 
 #### 3.4.5 Playback (`core/app/playback` and `platform-*`): ADR-0005
-> **Several accounts ([ADR-0020](adr/0020-several-accounts-together.md) §3, §6):** the contract PR `CORE-01b` (round 13) adds `PlayContext.origin` (the item first chosen, when a copy from another account plays) and `ZapEntry.accountId` (a zap list that crosses accounts). Until it merges, the block below is the frozen `CORE-01` shape. The other-sources policy (`core/app/playback/other-sources.ts`), its `refuse(ctx)` hook in `PlaybackControllerDeps` and the now/next lookup by account are L7's, not contracts.
+> **Several accounts ([ADR-0020](adr/0020-several-accounts-together.md) §3, §6):** the contract PR `CORE-01b` (#23) added `PlayOrigin`, `PlayContext.origin` (the item first chosen, when a copy from another account plays) and `ZapEntry.accountId` (a zap list that crosses accounts); the block below carries them. The other-sources policy (`core/app/playback/other-sources.ts`), its `refuse(ctx)` hook in `PlaybackControllerDeps` and the now/next lookup by account are L7's, not contracts.
 
 ```ts
 type ReleaseReason = 'zap' | 'back' | 'hidden' | 'idle-timeout' | 'account-switch' | 'ended' | 'error'
@@ -830,13 +830,25 @@ type PlaybackState =
       external: ExternalKind[] };       // the external kinds left in the route list (US-43 AC3); [] = none
 
 /** One channel of a zap list: what the banner (≤ 100 ms) and the next PlayContext need, with no lookup. */
-interface ZapEntry { itemKey: ItemKey; item: ItemSummary; langHint?: LangTag[] }   // per entry: Favourites mix categories
+interface ZapEntry { itemKey: ItemKey; item: ItemSummary;
+  langHint?: LangTag[];                 // per entry: Favourites mix categories
+  accountId?: AccountId }               // grouped Live TV (ADR-0020 §4); absent = the list's: ctx.origin?.accountId ?? ctx.accountId
 interface PlayContext {
   accountId: AccountId; item: ItemSummary; itemKey: ItemKey;
   zapList?: { listId: string; entries: ZapEntry[]; index: number };   // category or Favourites: the screen's own array
   seriesId?: string; startAtSec?: number;
   langHint?: LangTag[];                 // the item's category tags: the hint when tracks carry no language
+  origin?: PlayOrigin;                  // set when another saved account's copy plays (ADR-0020 §3, §6). The fields above are
+                                        // the copy's (resolve, lease, classifier, PlayInfo, banner, track hints); zapList stays
+                                        // the origin's. The library writes under origin.itemKey with the origin's snapshot, and
+                                        // the next episode follows origin.seriesId. No busy retry: the next source is the retry.
+                                        // A zap builds its context with no origin, from the entry's account; previous channel
+                                        // keeps a copy's context whole, origin included (ADR-0020 §3.9)
 }
+/** The item the person chose, when another saved account's copy of it plays instead (ADR-0020 §3). */
+interface PlayOrigin { accountId: AccountId; itemKey: ItemKey; item: ItemSummary;
+  seriesId?: string;                    // an episode's series in the origin's account (progress, next episode); never the copy's
+  langHint?: LangTag[] }                // the origin's category tags: the progress record's snapshot
 
 /** The track menus' read side (US-44 AC1–AC3, AC7; UX §4.18). Both lists are empty while nothing plays. */
 interface PlaybackTrack extends Track { trackLang?: TrackLang }   // normalised by the ADR-0019 §6 table
