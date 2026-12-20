@@ -40,7 +40,7 @@ import { useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
 import { useHeaderSlide } from '../../shell/header/header.tsx';
 import { defineScreen } from '../../shell/screen.ts';
-import { useMediaQuery } from '../../shell/touch-layout.ts';
+import { useMediaQuery, useTouchLayout } from '../../shell/touch-layout.ts';
 import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
@@ -984,6 +984,9 @@ function CompactLive({ model, mode }: { readonly model: LiveModel; readonly mode
   const entry = useMainEntry(model);
   const gone = useRailGone(model);
   const [sheetOpen, setSheetOpen] = useState(false);
+  // The phone's Category ▾ shows the category alone (05 §4.6 phone: "[ Sports ▾ ]"); its name
+  // still says "Category: Sports".
+  const phone = useTouchLayout(mode) === 'phone';
   if (gone) {
     return (
       <div class={styles.page}>
@@ -1020,6 +1023,8 @@ function CompactLive({ model, mode }: { readonly model: LiveModel; readonly mode
                 value={nameOf(category)}
                 expanded={sheetOpen}
                 onOpen={openSheet}
+                truncate
+                labelHidden={phone}
               />
             </div>
             {count !== null && <p class={styles.countLine}>{count}</p>}

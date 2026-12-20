@@ -13,7 +13,7 @@ import { useEffect, useLayoutEffect, useMemo, useState } from 'preact/hooks';
  * and 500 high or more (an 80 px side rail of icons and labels). The Fold 4 is a phone folded and a
  * tablet unfolded (UNVERIFIED: its widths).
  */
-type TouchLayout = 'phone' | 'landscape' | 'tablet';
+export type TouchLayout = 'phone' | 'landscape' | 'tablet';
 
 /** 600 wide and 500 high or more: a tablet, or the Fold opened (05 §3.1). */
 export const TABLET_QUERY = '(min-width: 600px) and (min-height: 500px)';
@@ -58,6 +58,17 @@ export function useMediaQuery(query: string | null, fallback: boolean): boolean 
     return () => list.removeEventListener('change', follow);
   }, [list]);
   return list === null ? fallback : matches;
+}
+
+/**
+ * The touch layout a screen lays itself out by (UI-06b: the poster grid's columns), following a
+ * rotation or the Fold opening, as the header does; null outside the touch family.
+ */
+export function useTouchLayout(mode: UiMode): TouchLayout | null {
+  const touch = mode === 'touch';
+  const tablet = useMediaQuery(touch ? TABLET_QUERY : null, false);
+  const short = useMediaQuery(touch ? SHORT_QUERY : null, false);
+  return touch ? touchLayoutOf(tablet, short) : null;
 }
 
 /**

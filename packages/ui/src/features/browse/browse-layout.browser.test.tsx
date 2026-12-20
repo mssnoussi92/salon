@@ -52,6 +52,8 @@ const COUNT = 1240;
 type Kind = 'movie' | 'series';
 type Locale = 'en-GB' | 'fr-FR';
 
+const words = (locale: Locale): typeof browseEn => (locale === 'fr-FR' ? browseFr : browseEn);
+
 /** A category name as long as the mock provider's: "FR | Example Films". */
 const usual = (kind: Kind): string =>
   kind === 'movie' ? 'FR | Example Films' : 'FR | Example Series';
@@ -87,7 +89,6 @@ async function header(
   });
   await settle();
   await frames();
-  const words = locale === 'fr-FR' ? browseFr : browseEn;
   const menus = [...b.host.querySelectorAll<HTMLButtonElement>('main [aria-haspopup="menu"]')];
   const select = (label: string): HTMLButtonElement => {
     const found = menus.find((button) => button.textContent?.startsWith(label) === true);
@@ -102,8 +103,8 @@ async function header(
   );
   if (count === undefined) throw new Error('no count line');
   return {
-    category: select(words['browse.category']),
-    sort: select(words['browse.sort']),
+    category: select(words(locale)['browse.category']),
+    sort: select(words(locale)['browse.sort']),
     options,
     count,
   };
@@ -148,9 +149,16 @@ async function expectHeaderHolds(
   expect(at.sort.height).toBeLessThanOrEqual(one);
   expect(whole(parts(h.sort).label)).toBe(true);
   expect(whole(parts(h.sort).value)).toBe(true);
-  // Category ▾ on one line, its label whole: only the provider's name may be cut.
+  // Category ▾ on one line. The phone held upright shows the category alone, "[ Action ▾ ]" (05
+  // §4.7's phone frame; UI-06b), its label read with it; wider, the label whole. Only the
+  // provider's name may be cut.
   expect(at.category.height).toBeLessThanOrEqual(one);
-  expect(whole(parts(h.category).label)).toBe(true);
+  if (width < 600) {
+    expect(box(parts(h.category).label).width).toBeLessThanOrEqual(1);
+    expect(h.category.textContent).toContain(words(locale)['browse.category']);
+  } else {
+    expect(whole(parts(h.category).label)).toBe(true);
+  }
   // ⋯ a square control at the end of the Category ▾ line.
   expect(at.options.height).toBeLessThanOrEqual(one);
   expect(Math.abs(at.options.top - at.category.top)).toBeLessThanOrEqual(0.5);
@@ -181,6 +189,12 @@ describe('the touch header: the count whole, Category ▾ and Sort ▾ on one li
     ['series', 412, 915, 'fr-FR'],
     ['series', 412, 915, 'en-GB'],
     ['movie', 360, 640, 'fr-FR'],
+    // The Fold 4's cover screen at its narrowest (UI-06b; UNVERIFIED: its size), upright and on
+    // its side.
+    ['movie', 344, 882, 'fr-FR'],
+    ['series', 344, 882, 'fr-FR'],
+    ['movie', 344, 882, 'en-GB'],
+    ['movie', 882, 344, 'fr-FR'],
     // The Fold opened: the one-line layout (touch, 600 wide or more; UI-06a), and on its side.
     ['movie', 840, 1000, 'fr-FR'],
     ['movie', 840, 1000, 'en-GB'],
@@ -218,4 +232,38 @@ describe('the touch header: the count whole, Category ▾ and Sort ▾ on one li
     expect(at.sort.top).toBeLessThan(at.category.bottom);
     expect(box(h.options).right).toBeLessThanOrEqual(at.count.left);
   });
+});
+
+/** The posters on the grid's first line, and the first one's width. */
+function firstLine(): { readonly count: number; readonly width: number } {
+  const tiles = [...document.querySelectorAll<HTMLElement>('main [role="listitem"]')];
+  const first = tiles[0];
+  if (first === undefined) throw new Error('no poster');
+  const top = box(first).top;
+  return {
+    count: tiles.filter((tile) => Math.abs(box(tile).top - top) <= 0.5).length,
+    width: box(first).width,
+  };
+}
+
+describe('the touch poster grid: 3 columns upright on a phone, more on its side or opened (UI-06b)', () => {
+  for (const [width, height, columns] of [
+    // At 344 the grid's own rule (at least 112 each) made 2 columns of 160: 3 now (05 §4.7).
+    [344, 882, 3],
+    [412, 915, 3],
+    [360, 640, 3],
+    // On its side: at least 112 each.
+    [882, 344, 6],
+    // Opened: at least 140 each.
+    [884, 1104, 5],
+    [1104, 884, 6],
+  ] as const) {
+    it(`${String(width)} × ${String(height)}: ${String(columns)} across, none under a target wide`, async () => {
+      await header('movie', width, height, 'fr-FR');
+      const line = firstLine();
+      expect(line.count).toBe(columns);
+      // A poster is a touch target: 48 px at the least (05 §3.1).
+      expect(line.width).toBeGreaterThanOrEqual(48);
+    });
+  }
 });

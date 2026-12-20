@@ -138,8 +138,9 @@
   --page-margin-block: 0rem;
 
   /* The device's safe area (UX §3.5: the notch, the rounded corners, the home indicator), zero
-     outside the touch family. Start and end follow the writing direction (UX §7.7). The insets are
-     zero in a browser tab until US-17 sets `viewport-fit=cover`. */
+     outside the touch family. Start and end follow the writing direction (UX §7.7). With
+     `viewport-fit=cover` (index.html, UI-06b) the page draws edge to edge and the browser reports
+     the insets; in a browser tab with its bars they are mostly zero. */
   --safe-area-top: 0px;
   --safe-area-bottom: 0px;
   --safe-area-start: 0px;

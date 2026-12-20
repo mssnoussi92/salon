@@ -6,6 +6,7 @@ export const accountsFr = {
   'accounts.title': 'Comptes',
   'accounts.back': 'Retour',
   'accounts.add': 'Ajouter un compte',
+  'accounts.add.short': 'Ajouter',
   'accounts.intro':
     'Les comptes enregistrés sur cet appareil. Choisissez-en un pour l’utiliser, remplacer ses identifiants, voir son état, le renommer ou le supprimer.',
   'accounts.intro.tv':

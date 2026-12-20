@@ -54,14 +54,22 @@
   color: var(--color-text-secondary);
 }
 
-/* The phone shows two title lines (UX §4.7). */
-:root[data-ui='touch'] .title {
+/* The phone shows two title lines with the year after the title (UX §4.7): one flow, clamped,
+   so a phone's narrow poster (about 99 px in three columns at 344, UI-06b) gives the title the
+   whole width rather than what the year leaves beside it. A title that fills both lines ends in
+   an ellipsis and the year goes with it: the card's name and the detail page keep both. */
+:root[data-ui='touch'] .titleLine {
   /* stylelint-disable-next-line value-no-vendor-prefix -- line clamping needs the prefixed box on Chromium 79 and iOS 16 */
   display: -webkit-box;
-  white-space: normal;
+  overflow: hidden;
   /* stylelint-disable-next-line property-no-vendor-prefix -- see above */
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+
+:root[data-ui='touch'] .title {
+  display: inline;
+  white-space: normal;
 }
 
 /* "32 min left", "S02E04 · 12 min left" (UX §4.5): at most the two lines a rail keeps under the

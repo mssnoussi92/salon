@@ -595,9 +595,22 @@
   margin-inline-start: var(--space-3);
 }
 
-/* ---- SettingsRow ---- */
+/* ---- SettingsRow ----
+   The value shares the row with the label instead of squeezing it (UI-06b): at 344 px in French,
+   "Automatique (Français)" left "Langue de l’interface" one word per line. Both shrink with their
+   widths and wrap at spaces, the value ending at the row's end; the chevron stays whole. */
 .settings .end {
+  flex-shrink: 1;
+  min-inline-size: 0;
   color: var(--color-text-secondary);
+}
+
+.settings .end > bdi {
+  text-align: end;
+}
+
+.settings .end > svg {
+  flex-shrink: 0;
 }
 
 /* The second line (US-63b: the Content languages summary) takes the inverse colour on the TV's
@@ -655,10 +668,17 @@
   text-align: center;
 }
 
-/* The phone's buttons are icons, narrower than "Already first" under them: each column takes one
-   width, so every row keeps the same width whether its hint shows or not. */
-:root[data-ui='touch'] .orderButton {
-  inline-size: calc(2 * var(--target-min-size));
+/* The phone's buttons are icons (UI-06b): "Already first" under one of them made its column twice
+   a target wide and the rows uneven, leaving the language's name a third of a 344 px row. The
+   hint is read with the button (its description), not shown; the dimmed button says it. */
+:root[data-ui='touch'] .orderButton > p {
+  position: absolute;
+  overflow: hidden;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  white-space: nowrap;
+  clip-path: inset(50%);
 }
 
 /* ---- RowSkeleton ---- */

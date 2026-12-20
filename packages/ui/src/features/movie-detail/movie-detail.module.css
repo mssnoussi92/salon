@@ -458,3 +458,13 @@
 .pagePanel {
   padding-block-start: var(--space-7);
 }
+
+/* A tablet, the Fold opened, a narrow window (600 to 900 wide, the one-column page; UI-06b): the
+   first action keeps its own width, beside the others, instead of a bar across 800 px. */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered to min-width at build time (04 §1.6) */
+@media (width >= 600px) {
+  .actionsCompact > .actionWide {
+    inline-size: auto;
+    margin-inline-end: var(--space-3);
+  }
+}

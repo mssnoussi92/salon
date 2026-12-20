@@ -1,0 +1,79 @@
+// An OrderRow on the Fold 4 folded in a real Chromium with the real stylesheets (UI-06b): "Already
+// first" under the dimmed Move up made its column twice a target wide, so the rows were uneven and
+// the language's name had a third of a 344 px row. On touch the hint is read with the button, not
+// shown. happy-dom lays nothing out, so rows.test.tsx checks the contents and this file the boxes.
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { page } from 'vitest/browser';
+import baseCss from '../styles/base.css?raw';
+import focusRingCss from '../styles/focus-ring.css?raw';
+import statesCss from '../styles/states.css?raw';
+import tokensCss from '../styles/tokens.css?raw';
+import { OrderRow } from './rows.tsx';
+import { kit, unmountKits } from './test-support.tsx';
+
+beforeAll(() => {
+  // The global stylesheet ahead of the CSS Modules, as the composition root has it.
+  const global = document.createElement('style');
+  global.textContent = [tokensCss, baseCss, focusRingCss, statesCss].join('\n');
+  document.head.prepend(global);
+});
+afterEach(() => {
+  unmountKits();
+  document.documentElement.removeAttribute('data-ui');
+});
+
+const frames = async (): Promise<void> => {
+  for (let i = 0; i < 2; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+};
+
+const box = (element: Element): DOMRect => element.getBoundingClientRect();
+
+describe('OrderRow on touch at 344 px: two icon buttons, the name keeps the row', () => {
+  for (const locale of ['fr', 'en'] as const) {
+    it(`${locale}: every row as wide, the buttons a target each, the hint not shown`, async () => {
+      await page.viewport(344, 882);
+      document.documentElement.setAttribute('data-ui', 'touch');
+      const k = kit(locale);
+      // The page's 16 px margins (05 §3.1): 312 px of row.
+      k.show(
+        <div data-list="" style={{ inlineSize: '312px' }}>
+          {['Français', 'English', 'العربية'].map((label, i) => (
+            <OrderRow
+              key={label}
+              id={`order.${String(i)}`}
+              position={i + 1}
+              label={label}
+              first={i === 0}
+              last={i === 2}
+              onMove={() => undefined}
+            />
+          ))}
+        </div>,
+      );
+      await frames();
+      const list = box(k.host.querySelector('[data-list]') ?? k.host);
+      const lines = [0, 1, 2].map((i) => box(k.item(`order.${String(i)}.row`)));
+      for (const i of [0, 1, 2]) {
+        const up = box(k.item(`order.${String(i)}.up`));
+        const down = box(k.item(`order.${String(i)}.down`));
+        const line = lines[i];
+        if (line === undefined) throw new Error('no line');
+        // A target each (05 §4.11.4: 44 at the least), on the line's line, inside the row.
+        for (const button of [up, down]) {
+          expect(button.width).toBeGreaterThanOrEqual(44);
+          expect(button.height).toBeGreaterThanOrEqual(44);
+          expect(button.right).toBeLessThanOrEqual(list.right + 0.5);
+          expect(button.left).toBeGreaterThanOrEqual(line.right - 0.5);
+        }
+        // The name's line takes more of the row than the two buttons together.
+        expect(line.width).toBeGreaterThan(up.width + down.width);
+      }
+      // Every row's line as wide, the first's and the last's with their hint too.
+      for (const line of lines) expect(Math.abs(line.width - (lines[1]?.width ?? 0))).toBe(0);
+      // "Already first" and "Already last": read with their button, not shown.
+      const hints = [...k.host.querySelectorAll('p')];
+      expect(hints).toHaveLength(2);
+      for (const hint of hints) expect(box(hint).width).toBeLessThanOrEqual(1);
+    });
+  }
+});

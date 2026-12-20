@@ -130,6 +130,22 @@ describe('Button', () => {
     expect(byClass(button, styles, 'touchHidden')?.textContent).toBe('Move up');
   });
 
+  it('‹ Back, a ghost with the back arrow, lines its arrow up with the page on touch (UI-06b)', () => {
+    k = kit();
+    k.show(
+      <>
+        <Button id="back" label="Back" icon="back" variant="ghost" />
+        <Button id="close" label="Back" icon="back" variant="ghost" iconOnly />
+        <Button id="other" label="Back" icon="back" />
+      </>,
+    );
+    const back = cls(styles, 'back');
+    expect(k.item('back').classList.contains(back)).toBe(true);
+    // A square icon button keeps its own box; a secondary button its padding.
+    expect(k.item('close').classList.contains(back)).toBe(false);
+    expect(k.item('other').classList.contains(back)).toBe(false);
+  });
+
   it('the safe default carries data-autofocus for the shell', () => {
     k = kit();
     k.show(<Button id="b" label="Stay" autofocus />);
