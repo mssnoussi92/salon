@@ -436,7 +436,8 @@ describe('the state chip and the panels (05 §4.11.6, §4.14.1)', () => {
     const busy = wordsFor(appError('ACCOUNT_BUSY', 'play'));
     expect(p.text()).toContain(busy.title);
     expect(p.text()).toContain(busy.sentence);
-    expect(p.shown()).toBe(false);
+    // The controls stay, the panel in them (US-51c; OD-14 item 3).
+    expect(p.shown()).toBe(true);
     expect(p.focused()).toBe('retry');
     p.act(() => p.button(labelFor('retry')).click());
     expect(p.playback.play).toHaveBeenCalledTimes(2);

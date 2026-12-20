@@ -1,7 +1,8 @@
 // Zapping in the player (US-20; 05 §4.11.3, §4.11.4) in the real shell and focus engine, by keys,
 // the mouse and the finger: the banner and the top bar within the press, one channel tuned per
-// burst 400 ms after its last press, CH± anywhere, ▲ ▼ in the live row, a failed channel's panel
-// zapping on (US-24 AC2: its Next channel too), and Back after a zap. A manual Clock and a
+// burst 400 ms after its last press, CH± anywhere, ▲ ▼ in the live row, a failed channel zapping
+// on (US-24 AC2: its panel's Next channel too; the rest in player-failure.test.tsx, US-51c), and
+// Back after a zap. A manual Clock and a
 // stand-in controller that zaps as the real one does; placeholders only.
 import { appError } from '@salon/core/domain';
 import type { PlayContext } from '@salon/core/ports';
@@ -123,7 +124,7 @@ describe('by keys (TV, desktop)', () => {
     expect(p.playback.zap.mock.calls.map(([step]) => step)).toEqual([-1, -1, 1, -1]);
   });
 
-  it('a failed channel: its panel names it in the banner, and Up zaps on to the next', async () => {
+  it('a failed channel: the top bar names it over its panel, and CH+ zaps on to the next', async () => {
     const p = await zapping();
     p.press('up');
     p.clock.advance(400);
@@ -141,8 +142,10 @@ describe('by keys (TV, desktop)', () => {
     expect(p.text()).toContain(wordsFor(appError('STREAM_FAILED', 'play'), { live: true }).title);
     expect(p.focused()).toBe('retry');
     p.clock.advance(BANNER_MS * 2);
-    expect(p.banner()).toContain('Channel 15');
-    expect(p.press('up')).toBe(true);
+    // The banner gives way to the panel (US-51c); the controls' top bar names the channel.
+    expect(p.banner()).toBeNull();
+    expect(heading(p)).toContain('Channel 15');
+    expect(p.press('channelUp')).toBe(true);
     expect(p.banner()).toContain('Channel 16');
     p.clock.advance(400);
     expect(p.playback.tuned.map((ctx) => ctx.item.title)).toEqual(['Channel 15', 'Channel 16']);

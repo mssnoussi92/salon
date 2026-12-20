@@ -22,7 +22,15 @@
 // menus at the end of the button row on TV and the desktop, at the end of the seek row on the phone.
 // Where the device has a file picker (PLY-07a), a film's or an episode's Subtitles menu is always
 // there, with "Load a subtitle file…" and the file's timing (`files`, ../tracks/track-menu.tsx).
-import type { PlaybackTracks } from '@salon/core/ports';
+// When the playback fails, the controls stay (US-51c; OD-14 item 3): the failure's panel sits
+// between the top bar and the bottom row, just above the row, never over it. A live channel keeps
+// its whole row (▲ ▼, List, Last channel); a film or an episode keeps ‹ Close, Full screen and
+// Next episode, in a row of its own (nothing to seek, pause or choose once the stream is gone: the
+// phone's Audio and Subtitles buttons go too). By keys the
+// column goes top bar, panel, row: Up and Down move between them, and Back from the row goes to
+// the panel, whose Back leaves.
+import type { InputEvent, PlaybackTracks } from '@salon/core/ports';
+import type { ActionResult } from '@salon/focus';
 import type { ComponentChildren } from 'preact';
 import { Button } from '../../components/button.tsx';
 import { TagChip } from '../../components/badges.tsx';
@@ -100,9 +108,38 @@ export interface ControlsProps {
   readonly fullscreen: FullscreenControl;
   /** The Subtitles menu's file rows, on a film where the device has a file picker (PLY-07a). */
   readonly files?: FileRows | undefined;
+  /**
+   * The failure's panel (US-51c), above the bottom row; the screen passes it while the playback
+   * has failed, and keeps the controls shown meanwhile.
+   */
+  readonly failure?: ComponentChildren;
 }
 
-export function Controls({ model, view, shown, host, fullscreen, files }: ControlsProps) {
+/**
+ * The column's order by keys (US-51c): the top bar, the failure's panel, then the bottom row. A
+ * panel comes in after the rows did, so its place is set rather than left to registration order.
+ */
+const ORDER = { panel: 1, bottom: 2 } as const;
+
+/**
+ * Down in the last part of a failure's controls (US-51c): the focus stays. Past it is the picture,
+ * under the panel, where Up and Down would zap instead of coming back.
+ */
+const stayOnDown = (event: InputEvent): ActionResult =>
+  event.action === 'down' ? true : undefined;
+
+/** A failure's controls have a bottom row under the panel (the row's own rules, below). */
+function useRowBelow(model: PlayerModel, fullscreen: FullscreenControl): boolean {
+  const tracks = useStore(model.tracks);
+  const last = useStore(model.lastWatched) !== null;
+  const next = useStore(model.next) !== null;
+  return model.live
+    ? hasLiveRow(model, tracks, last, fullscreen)
+    : next || fullscreenBelow(model, fullscreen);
+}
+
+export function Controls(props: ControlsProps) {
+  const { model, view, shown, host, fullscreen, files, failure } = props;
   const { t } = useTranslator();
   const film = !model.live;
   const playing = view.s === 'playing' ? view : null;
@@ -125,10 +162,17 @@ export function Controls({ model, view, shown, host, fullscreen, files }: Contro
             onPress={() => model.leave()}
           />
           <Title model={model} />
+          {/* Nothing to choose once the stream is gone (US-51c). */}
           {model.uiMode === 'touch' &&
+            failure === undefined &&
             MENUS.map((kind) => <TrackButton key={kind} model={model} kind={kind} files={files} />)}
           {model.uiMode !== 'touch' && <FullscreenButton fullscreen={fullscreen} />}
         </FocusZone>
+        {failure !== undefined && (
+          <FailureDock model={model} fullscreen={fullscreen}>
+            {failure}
+          </FailureDock>
+        )}
         {film && playing !== null && (
           <FilmControls
             model={model}
@@ -150,6 +194,7 @@ export function Controls({ model, view, shown, host, fullscreen, files }: Contro
             />
           </Centre>
         )}
+        {film && view.s === 'failed' && <FailedFilmRow model={model} fullscreen={fullscreen} />}
         {!film && <LiveRow model={model} fullscreen={fullscreen} />}
       </FocusZone>
     </div>
@@ -221,9 +266,12 @@ function LiveRow(props: { readonly model: PlayerModel; readonly fullscreen: Full
         id="live-row"
         layout="row"
         class={styles.liveRow}
+        order={ORDER.bottom}
         defaultChild={actions ? 'actions' : 'zap'}
+        onAction={(event) => (model.view.get().s === 'failed' ? stayOnDown(event) : undefined)}
         onBack={() => {
-          engine.focus(scoped('picture'));
+          // Back to the picture; to the failure's panel while there is one (US-51c).
+          engine.focus(scoped(model.view.get().s === 'failed' ? 'panel' : 'picture'));
           return true;
         }}
       >
@@ -238,6 +286,63 @@ function LiveRow(props: { readonly model: PlayerModel; readonly fullscreen: Full
             <FullscreenButton fullscreen={fullscreen} />
           </span>
         )}
+      </FocusZone>
+    </div>
+  );
+}
+
+/** The failure's panel in the controls' column (US-51c), above the bottom row when there is one. */
+function FailureDock(props: {
+  readonly model: PlayerModel;
+  readonly fullscreen: FullscreenControl;
+  readonly children: ComponentChildren;
+}) {
+  const below = useRowBelow(props.model, props.fullscreen);
+  return (
+    <FocusZone
+      id="failure"
+      layout="column"
+      order={ORDER.panel}
+      class={styles.failure}
+      {...(below ? {} : { onAction: stayOnDown })}
+    >
+      {props.children}
+    </FocusZone>
+  );
+}
+
+/**
+ * A failed film's or episode's bottom row (US-51c): Next episode when the episode after it is known
+ * (US-36), and on the phone Full screen, at the inline end where the seek row has them; nothing to
+ * seek or pause once the stream is gone. None when it would be empty. Back from it goes to the
+ * panel above.
+ */
+function FailedFilmRow(props: {
+  readonly model: PlayerModel;
+  readonly fullscreen: FullscreenControl;
+}) {
+  const { model, fullscreen } = props;
+  const { engine, scoped } = useFocusEngine();
+  const next = useStore(model.next) !== null;
+  const full = fullscreenBelow(model, fullscreen);
+  if (!next && !full) return null;
+  return (
+    <div class={styles.bottom}>
+      <FocusZone
+        id="failed-row"
+        layout="row"
+        class={styles.liveRow}
+        order={ORDER.bottom}
+        onAction={stayOnDown}
+        onBack={() => {
+          engine.focus(scoped('panel'));
+          return true;
+        }}
+      >
+        <span class={styles.fullEnd}>
+          <NextEpisode model={model} />
+          {full && <FullscreenButton fullscreen={fullscreen} />}
+        </span>
       </FocusZone>
     </div>
   );

@@ -305,6 +305,34 @@
   padding-inline-start: var(--space-3);
 }
 
+/* A failed episode's row (US-51c): Next episode, then the phone's Full screen. */
+.fullEnd > * + * {
+  margin-inline-start: var(--space-3);
+}
+
+/* A failure's panel (US-51c; OD-14 item 3): over the controls' bottom row rather than in place of
+   the player, in the middle, on the live banner's card (the 05 §4.14.2 wireframe's box). The auto
+   margin puts it just above the row, or above the safe area's foot when there is none. On a short
+   screen (a phone held sideways) it gives up height and scrolls, the bars keep theirs: it never
+   covers them. */
+.failure {
+  flex: 0 1 auto;
+  align-self: center;
+  min-block-size: 0;
+  max-inline-size: calc(100% - 2 * var(--page-margin-inline));
+  margin-block-start: auto;
+  overflow-y: auto;
+  border: var(--edge-width) solid var(--color-line-subtle);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-scrim-strong);
+  box-shadow: var(--shadow-raised);
+  pointer-events: auto;
+}
+
+.failure:last-child {
+  margin-block-end: calc(var(--page-margin-block) + var(--space-4));
+}
+
 /* The phone's Audio and Subtitles buttons, side by side in the top bar (US-44b). */
 .top > .button + .button {
   margin-inline-start: var(--space-3);

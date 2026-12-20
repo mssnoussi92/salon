@@ -1,6 +1,6 @@
 // What each key does in the player (US-42 AC2; 05 §4.11.1, §4.11.3, §6.2, §6.3), on the picture,
 // the seek bar and the other controls, for a film and for live; (US-20) the zap keys; (US-22) Left
-// on a live picture, last channel.
+// on a live picture, last channel; (US-51c) a failed channel's panel and row, in the controls.
 import type { NextUp } from '@salon/core/app';
 import { appError } from '@salon/core/domain';
 import {
@@ -11,7 +11,7 @@ import {
   type PlaybackTracks,
 } from '@salon/core/ports';
 import { describe, expect, it, vi } from 'vitest';
-import { handleKey, handlePanelKey, type KeyHost, type KeyPlace } from './keys.ts';
+import { handleKey, type KeyHost, type KeyPlace } from './keys.ts';
 import { createLinkWarning } from '../stream-link/link-warning.ts';
 import type { AutoChoice } from '../tracks/auto-line.ts';
 import type { PlayerModel, PlayerTime, PlayerView } from './player-model.ts';
@@ -262,25 +262,21 @@ describe('zapping (US-20 AC1, AC2; 05 §4.11.3)', () => {
     expect(model.zap).not.toHaveBeenCalled();
   });
 
-  it('a failed channel’s panel: Up, Down and CH± zap on; anything else is the panel’s', () => {
-    const { model } = stubHost(true);
-    const event = (action: InputAction, phase: InputEvent['phase'] = 'down'): InputEvent => ({
-      action,
-      phase,
-      heldMs: 0,
-      at: 0,
-      source: 'keys',
-    });
-    expect(handlePanelKey(model, event('down'))).toBeUndefined();
+  it('a failed channel (its panel in the controls, US-51c): Up and Down move the focus, CH± zap on', () => {
+    const { model, key } = stubHost(true);
     model.view.set({ s: 'failed', error: appError('STREAM_FAILED', 'play') });
-    expect(handlePanelKey(model, event('down'))).toBe(true);
-    expect(handlePanelKey(model, event('channelUp'))).toBe(true);
-    expect(handlePanelKey(model, event('left'))).toBeUndefined();
-    expect(handlePanelKey(model, event('ok'))).toBeUndefined();
+    // Up and Down go between the panel and ▲ ▼ under it (the engine's moves).
+    expect(key('down', 'control')).toBeUndefined();
+    expect(key('up', 'control')).toBeUndefined();
+    expect(key('left', 'control')).toBeUndefined();
+    expect(key('ok', 'control')).toBeUndefined();
+    expect(key('channelUp', 'control')).toBe(true);
+    expect(key('channelDown', 'control', 'repeat', 500)).toBe(true);
     expect(model.zap.mock.calls).toEqual([
-      [-1, 'key'],
       [1, 'key'],
+      [-1, 'key'],
     ]);
+    expect(model.zapBack).not.toHaveBeenCalled();
   });
 });
 
@@ -319,8 +315,7 @@ describe('last channel (US-22 AC1; 05 §4.11.3, §6.2 "Live, nothing open: Left"
     expect(film.model.zapBack).not.toHaveBeenCalled();
     expect(film.model.seekKey).toHaveBeenCalledOnce();
     live.model.view.set({ s: 'failed', error: appError('STREAM_FAILED', 'play') });
-    const left: InputEvent = { action: 'left', phase: 'down', heldMs: 0, at: 0, source: 'keys' };
-    expect(handlePanelKey(live.model, left)).toBeUndefined();
+    expect(live.key('left', 'control')).toBeUndefined();
     expect(live.model.zapBack).not.toHaveBeenCalled();
   });
 });
