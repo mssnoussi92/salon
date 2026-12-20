@@ -250,6 +250,8 @@ export interface SourceFinderDeps {
   readonly data: Pick<DataClient, 'catalogue'>;
   /** SessionService.accounts: the order, the last status and the countdown of each account. */
   readonly accounts: ReadableStore<readonly AccountView[]>;
+  /** The saved account records (CORE-19c): each copy's `itemKey` is under its account's library. */
+  readonly account: (id: AccountId) => Account | undefined;
   readonly clock: Clock;
   readonly log: Logger;
   readonly limits?: Partial<FinderLimits>;
