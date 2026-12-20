@@ -15,8 +15,10 @@
 // what Last channel goes to now, for the button's name and whether Left does anything. Only the
 // channels tuned while this screen is open count; the controller may remember one from an earlier
 // player, which the screen never offers (the household's choices, the adult switch, may have
-// changed since).
-import { bannerOf } from '@salon/core/app';
+// changed since). A copy from another account (PLY-28, ADR-0020 §3.9) counts as the channel the
+// person chose, as the controller's history counts it (`sameChosen`): it takes its failed origin's
+// place, and Last channel goes to the channel before.
+import { bannerOf, chosenOf, sameChosen } from '@salon/core/app';
 import type { ItemKey } from '@salon/core/domain';
 import {
   derived,
@@ -104,20 +106,19 @@ const started = (state: PlaybackState): PlayContext | null =>
     ? state.ctx
     : null;
 
-/** The same channel of the same account, as the controller compares them. */
-const sameChannel = (a: PlayContext, b: PlayContext): boolean =>
-  a.accountId === b.accountId && a.itemKey === b.itemKey;
-
 /** The controller's history as this screen saw it: the channel before, and the one now. */
 interface History {
   readonly previous: PlayContext | null;
   readonly current: PlayContext | null;
 }
 
-/** The history after `ctx` started: a new channel moves the one now back; the same one is renewed. */
+/**
+ * The history after `ctx` started: a new channel moves the one now back; the same chosen channel
+ * (a copy of the one now included) is renewed, kept whole.
+ */
 function historyAfter(history: History, ctx: PlayContext): History {
   const { previous, current } = history;
-  if (current !== null && sameChannel(current, ctx)) {
+  if (current !== null && sameChosen(current, ctx)) {
     return current === ctx ? history : { previous, current: ctx };
   }
   return { previous: current, current: ctx };
@@ -125,13 +126,15 @@ function historyAfter(history: History, ctx: PlayContext): History {
 
 /**
  * Where Last channel goes from `on` (the channel a press aims at, else the one tuned): as the
- * controller works it out (DESIGN.md §8.3), the channel before when `on` is the one now, else the
- * one now (a press that hasn't settled goes back to the channel playing).
+ * controller works it out (DESIGN.md §8.3), the channel before when `on` is the one now (a copy
+ * playing, or its origin's channel in the list), else the one now (a press that hasn't settled goes
+ * back to the channel playing).
  */
 function lastOf(on: ChannelBanner | null, history: History): ChannelBanner | null {
   const { previous, current } = history;
   if (on === null || current === null) return null;
-  const target = on.itemKey === current.itemKey ? previous : current;
+  const now = on.itemKey === current.itemKey || on.itemKey === chosenOf(current).itemKey;
+  const target = now ? previous : current;
   return target === null ? null : bannerOf(target);
 }
 

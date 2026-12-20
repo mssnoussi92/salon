@@ -90,7 +90,11 @@ export interface Zapper {
    * requests nothing (DESIGN.md §8.3). False when there is no previous channel, or for VOD.
    */
   previous(at: number): boolean;
-  /** A live context reached `starting`: it becomes current, the old current becomes previous. */
+  /**
+   * A live context reached `starting`: it becomes current, kept whole; the old current becomes
+   * previous unless both are the same chosen item (`sameChosen`: a copy from another account takes
+   * its origin's place, ADR-0020 §3.9).
+   */
   tuned(ctx: PlayContext): void;
   /** Drops the pending target and its timer (stop, play). */
   cancel(): void;

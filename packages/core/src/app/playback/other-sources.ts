@@ -1,27 +1,65 @@
-// Other sources in the player (ADR-0020 §3; OD-14 item 4 step 1, OD-10 "try first"): what happens
-// when a stream fails and another saved account has the same title, and the manual source change
-// from the player's menu. L7's own shapes (core/app/playback, not contracts). DESIGN PR
-// (ADR-0020-SOURCES): the setting, the tables and limits as data, the interface and its
-// specifications (other-sources.test.ts). The policy is round 13's `PLY-28`, after the contract PR
-// `CORE-01b` adds `PlayContext.origin` and `ZapEntry.accountId` (ADR-0020 §6).
+// Other sources in the player (ADR-0020 §3; OD-14 item 4 step 1, OD-15 item 4, OD-10 "try first"):
+// what happens when a stream fails and another saved account has the same title, and the manual
+// source change from the player's menu. L7's own shapes (core/app/playback, not contracts). The
+// design PR (ADR-0020-SOURCES) gave the setting, the tables and limits as data, the interface and
+// its specifications (other-sources.test.ts); `PLY-28` builds the policy (`createOtherSources`),
+// after the contract PR `CORE-01b` added `PlayContext.origin` and `ZapEntry.accountId`.
 //
 // One stream per screen, as everywhere (AGENTS.md rule 4): every try is `PlaybackController.play`,
 // through the one lease, so the failed or playing stream is detached before a copy's first request.
 // Nothing here opens a stream to test a copy. The copy's session is held by `PlayHolds`
-// (core/app/sources), around the controller's resolver: the policy takes no hold of its own. Logs
-// carry tries, states and codes only: never a nickname, a host, a title, an AccountId or a URL.
-import type { AccountId, AppError, ErrorCode } from '../../domain/index.ts';
-import type {
-  Clock,
-  Db,
-  Logger,
-  PlaybackController,
-  PlaybackState,
-  PlayContext,
-  ReadableStore,
+// (core/app/sources), around the controller's resolver: the policy takes no hold of its own. It
+// reads no catalogue either: the finder does, one category at a time (ADR-0020 §2.4). Logs carry
+// modes, tries, counts and codes only: never a nickname, a host, a title, an AccountId or a URL.
+//
+// How a run goes (ADR-0020 §3.3, §3.4):
+// - It starts on a `failed` state whose code is a trigger, with two or more saved accounts and the
+//   mode `ask` or `auto`, and records that failure (`FailedPlay`) for every state until it ends.
+// - `ask` looks in every other account (`all`) and offers what it found; nothing plays by itself.
+// - `auto` looks account by account (`first`), tries each account's exact copies (2 at most, 3 in
+//   all), and moves on at once after any failure: ACCOUNT_BUSY and the account-wide failures end
+//   that account's turn. A copy that plays ends the run with the notice.
+// - A try is a context the policy hands to `play()` (`pending`), matched by identity in the states
+//   that follow. Anything else (a zap press, Back, a newer play, a stop: the controller's `intents`
+//   count at once, then its states) cancels the run while it looks or tries: its find is aborted,
+//   and nothing is played after it.
+import {
+  AppFailure,
+  appError,
+  toAppError,
+  type AccountId,
+  type EpisodePlace,
+  type ErrorCode,
+  type ItemKey,
+} from '../../domain/index.ts';
+import type { MatchLevel } from '../../domain/matching/types.ts';
+import {
+  derived,
+  writable,
+  type Clock,
+  type Db,
+  type Logger,
+  type PlaybackController,
+  type PlaybackState,
+  type PlayContext,
+  type PlayOrigin,
+  type ReadableStore,
+  type Unsubscribe,
 } from '../../ports/index.ts';
 import type { AccountView } from '../accounts/types.ts';
-import type { FindRun, SourceCandidate, SourceFinder } from '../sources/types.ts';
+import { LIBRARY_STORES } from '../library/library-db.ts';
+import type {
+  AccountSearch,
+  FindOpts,
+  FindOrigin,
+  FindRun,
+  SourceCandidate,
+  SourceFinder,
+} from '../sources/types.ts';
+import type { RefuseStart } from './types.ts';
+import { sameChosen } from './zap.ts';
+
+export type { RefuseStart } from './types.ts';
 
 /**
  * "When a stream fails" (ADR-0020 §3.1; Settings → Playback, shown with two or more saved
@@ -36,7 +74,7 @@ export const OTHER_SOURCES_SETTING = 'playback.otherSources';
 /**
  * "Ask me" (ADR-0020 §3.1): switching by itself would open a stream on an account another screen
  * may be using, which v0.1 can't see (heartbeats are v0.2), and matching by name can't be perfect.
- * Revisited with the companion's heartbeats.
+ * Revisited with the companion's heartbeats. OD-15 item 4 leaves it to the owner.
  */
 export const DEFAULT_OTHER_SOURCES_MODE: OtherSourcesMode = 'ask';
 
@@ -120,7 +158,8 @@ export type FailedPlay = Omit<Extract<PlaybackState, { readonly s: 'failed' }>, 
  * words instead of the controller's `failed` state.
  * - `idle`: nothing failed, the mode is `off`, or the failure isn't a trigger;
  * - `looking`: "Looking in your other accounts…";
- * - `trying` (`auto`): "Trying ‹nickname›…", the try's number of at most `maxTries`;
+ * - `trying` (`auto`, and an offer or a list row chosen during a run): "Trying ‹nickname›…", the
+ *   try's number of at most `maxTries`;
  * - `offers` (`ask`): the Play-from buttons, best level first, at most `maxOffers`; a chosen offer
  *   that fails comes back without it;
  * - `none`: nothing found or nothing played: "Not in your other accounts", or, after tries,
@@ -143,14 +182,72 @@ export type OtherSourcesState =
   | { readonly s: 'none'; readonly failure: FailedPlay; readonly tried: readonly AccountId[] };
 
 /**
- * What the controller asks before each start (ADR-0020 §3.3 item 8): `play()`, a settled zap,
- * previous channel; never a recovery try, a reopen or the busy retry. An error: the start fails at
- * once with it, as a resolve failure does (no resolve, no lease, no request, no busy retry), and the
- * policy's run starts on that `failed` state. `PLY-28` adds `refuse?: RefuseStart` to
- * `PlaybackControllerDeps` (L7's own types, not a contract); the root binds it to
- * `OtherSources.refuse` once the policy exists (the policy is made after the controller).
+ * The panel's line under its actions (05 §4.11.7), as a key for US-65's words: `looking` "Looking
+ * in your other accounts…", `trying` "Trying “‹nickname›”…" (`accounts`: the one tried), `offers`
+ * the Play-from buttons, `not-found` "Not in your other accounts", `also-tried` "Also tried:
+ * ‹nickname›, ‹nickname›" (`accounts`: those tried, in order).
  */
-export type RefuseStart = (ctx: PlayContext) => AppError | null;
+export type OtherSourcesLine = 'looking' | 'trying' | 'offers' | 'not-found' | 'also-tried';
+
+/** The panel's line for a state; null for `idle`. Screens read the nicknames themselves (US-10). */
+export function lineOf(
+  state: OtherSourcesState,
+): { readonly line: OtherSourcesLine; readonly accounts: readonly AccountId[] } | null {
+  switch (state.s) {
+    case 'idle':
+      return null;
+    case 'looking':
+      return { line: 'looking', accounts: [] };
+    case 'trying':
+      return { line: 'trying', accounts: [state.accountId] };
+    case 'offers':
+      return { line: 'offers', accounts: state.offers.map((offer) => offer.accountId) };
+    case 'none':
+      return state.tried.length === 0
+        ? { line: 'not-found', accounts: [] }
+        : { line: 'also-tried', accounts: state.tried };
+  }
+}
+
+/**
+ * One account's word in the manual list when it lists no copy (05 §4.11.7's sheet): `looking`
+ * "Looking…", `not-found` "Not found", `too-large` "Too big for this device", `no-answer` "Didn't
+ * answer", `expired` "Expired", `disabled` "Disabled", `login-missing` "Login missing".
+ */
+export type SourceWord =
+  'looking' | 'not-found' | 'too-large' | 'no-answer' | 'expired' | 'disabled' | 'login-missing';
+
+/** One other account in the manual list (ADR-0020 §3.7), in saved order. */
+export interface SourceAccountRow {
+  readonly accountId: AccountId;
+  /** Its copies, best level first, then the provider's order (`level` labels the others). */
+  readonly copies: readonly SourceCandidate[];
+  /** The account's one word when it lists no copy; null when it does. */
+  readonly word: SourceWord | null;
+  /**
+   * It answered ACCOUNT_BUSY within `busySkipMs`: "In use elsewhere". Its copies are still offered
+   * (try first, OD-10).
+   */
+  readonly busy: boolean;
+}
+
+/** The manual list's model (ADR-0020 §3.7; 05 §4.11.7's sheet). */
+export interface OtherSourcesList {
+  /**
+   * The first row: the item the person chose, in its own account. Choosing it is Try again
+   * (`retryOrigin`), unless it plays now ("Playing").
+   */
+  readonly origin: PlayOrigin;
+  /**
+   * The source starting, playing or reconnecting now: the origin (its account and key) or a copy
+   * (one of the rows' `copies`), marked "Playing"; null once playback failed.
+   */
+  readonly playing: { readonly accountId: AccountId; readonly itemKey: ItemKey } | null;
+  /** Every other saved account in saved order, as the find goes. */
+  readonly rows: ReadableStore<readonly SourceAccountRow[]>;
+  /** The final rows. Never rejects: an account's failure is its `no-answer` row. */
+  readonly done: Promise<readonly SourceAccountRow[]>;
+}
 
 /** One per app, made by the composition root next to the PlaybackController. */
 export interface OtherSources {
@@ -163,11 +260,12 @@ export interface OtherSources {
   /** Accounts that answered ACCOUNT_BUSY within `busySkipMs`: "In use elsewhere" in the list. */
   readonly busy: ReadableStore<readonly AccountId[]>;
   /**
-   * The manual list (ADR-0020 §3.7), for the item playing or failed: a find over every other
-   * account (`all` mode), aborted by `signal` (the sheet closed). On a grouped Live TV row, the
-   * row's sources (`sourcesOf`) as `found` rows, with no find. Null when nothing plays or failed.
+   * The manual list (ADR-0020 §3.7), for the item starting, playing or failed (while a run lasts,
+   * its failure's): a find over every other account (`all` mode), aborted by `signal` (the sheet
+   * closed). On a grouped Live TV row, the row's sources (`sourcesOf`) as found rows, with no find.
+   * Null when nothing plays or failed, and with one saved account.
    */
-  list(signal: AbortSignal): FindRun | null;
+  list(signal: AbortSignal): OtherSourcesList | null;
   /**
    * The controller's `refuse` hook: in `auto` mode, while `ctx.accountId` is out (an account-wide
    * failure within `accountOutMs`, and since then no check answering Active, no Try again, no
@@ -176,7 +274,7 @@ export interface OtherSources {
   readonly refuse: RefuseStart;
   /**
    * Plays a list row or an offer like an automatic try: the lease, `origin`, the film's position.
-   * Ends its account's out mark first: the person asked for it.
+   * Ends its account's out mark first: the person asked for it. The origin itself is `retryOrigin`.
    */
   choose(candidate: SourceCandidate): Promise<void>;
   /**
@@ -188,12 +286,27 @@ export interface OtherSources {
   dispose(): void;
 }
 
+/** What the composition root holds. */
+export interface OtherSourcesHandle extends OtherSources {
+  /**
+   * Reads the stored setting (salon-library open); a `setMode` made meanwhile wins. A stored value
+   * that isn't a mode is ignored (Ask me). Never rejects: a failed read logs its code.
+   */
+  load(): Promise<void>;
+}
+
 export interface OtherSourcesDeps {
   /**
    * Every try is `play()`. No pool: `PlayHolds`, around the controller's resolver, holds a copy's
    * session at each resolve (ADR-0020 §1.1).
    */
   readonly playback: Pick<PlaybackController, 'state' | 'position' | 'play'>;
+  /**
+   * The controller's `intents` (PlaybackControllerHandle): a zap press, Back, a newer play or a
+   * stop, seen at once, before its state changes. While the policy looks or tries, one that isn't
+   * its own `play()` cancels the run (ADR-0020 §3.3 item 7).
+   */
+  readonly intents: ReadableStore<number>;
   readonly finder: Pick<SourceFinder, 'find'>;
   /** SessionService.accounts: the order, the last status, the countdown. */
   readonly accounts: ReadableStore<readonly AccountView[]>;
@@ -202,9 +315,750 @@ export interface OtherSourcesDeps {
    * candidates at once, with no lookup. Null: ask the finder.
    */
   readonly sourcesOf?: (ctx: PlayContext) => readonly SourceCandidate[] | null;
+  /**
+   * Where an episode sits in its series (`FindOrigin.episode`), read from the origin's series
+   * details: the root binds the CatalogueService's (the account in use, round 13), later
+   * `AccountCatalogues.of(origin.accountId)` (ADR-0020 §12). Absent, null or failing: an episode
+   * is found in no other account.
+   */
+  readonly episodePlace?: (origin: PlayOrigin, signal: AbortSignal) => Promise<EpisodePlace | null>;
   /** `salon-library`, for the setting record. */
   readonly db: Db;
   readonly clock: Clock;
   readonly log: Logger;
   readonly limits?: Partial<OtherSourcesLimits>;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The policy (PLY-28)
+// ---------------------------------------------------------------------------------------------
+
+type Failed = Extract<PlaybackState, { readonly s: 'failed' }>;
+
+/** A try's end: its first frame, its failure, or a newer action before either. */
+type Outcome =
+  | { readonly kind: 'played' }
+  | { readonly kind: 'failed'; readonly state: Failed }
+  | { readonly kind: 'cancelled' };
+
+/** A context the policy handed to `play()`, until its first frame or its failure. */
+interface Pending {
+  readonly ctx: PlayContext;
+  readonly settle: (outcome: Outcome) => void;
+}
+
+/** One failure being handled. */
+interface Run {
+  readonly failure: FailedPlay;
+  readonly origin: PlayOrigin;
+  /** Aborts the run's finds (a zap, Back, a newer play, a stop, a newer failure). */
+  readonly ac: AbortController;
+  /** Where a film's copy starts: where it was, else where it was started (ADR-0020 §3.3 item 3). */
+  readonly startAt: number | undefined;
+  /** Accounts tried, in order, once each: "Also tried". */
+  readonly tried: AccountId[];
+  /** `ask`: every candidate found, best level first; a chosen one that fails leaves (B7). */
+  candidates: readonly SourceCandidate[];
+  /** Tries made: the `trying` state's number. */
+  attempts: number;
+}
+
+/** A device `Setting` in `salon-library` (03 §5.2). */
+interface SettingRecord {
+  readonly key: string;
+  readonly value: unknown;
+  readonly updatedAt: number;
+}
+
+/** An account-wide failure's mark (`auto`). */
+interface OutMark {
+  readonly code: ErrorCode;
+  /** `Clock.monotonic()` at which it lapses. */
+  readonly until: number;
+  /** The account's last answered check when it was marked: a newer one answering Active ends it. */
+  readonly checkedAt: number;
+}
+
+const LEVEL_ORDER: Readonly<Record<MatchLevel, number>> = { exact: 0, likely: 1, differs: 2 };
+
+/** Statuses that leave an account out of other sources (ADR-0020 §1.5): not `unknown` (OD-10). */
+const LEFT_OUT: ReadonlySet<string> = new Set(['expired', 'banned', 'disabled']);
+
+const isMode = (value: unknown): value is OtherSourcesMode =>
+  (OTHER_SOURCES_MODES as readonly unknown[]).includes(value);
+
+/** Whether an account takes part (ADR-0020 §1.5): not expired, banned or disabled, time left. */
+const takesPart = (view: AccountView): boolean =>
+  !LEFT_OUT.has(view.status.state) && view.countdown.band !== 'expired';
+
+/** The item a context plays for the person: its origin, else itself. */
+function originOf(ctx: PlayContext): PlayOrigin {
+  if (ctx.origin !== undefined) return ctx.origin;
+  const { accountId, itemKey, item, seriesId, langHint } = ctx;
+  return {
+    accountId,
+    itemKey,
+    item,
+    ...(seriesId === undefined ? {} : { seriesId }),
+    ...(langHint === undefined ? {} : { langHint }),
+  };
+}
+
+/** Best level first; within a level the order given (saved order, then the provider's). */
+function byLevel(candidates: readonly SourceCandidate[]): readonly SourceCandidate[] {
+  return candidates
+    .map((candidate, index) => ({ candidate, index }))
+    .sort(
+      (a, b) =>
+        LEVEL_ORDER[a.candidate.level] - LEVEL_ORDER[b.candidate.level] || a.index - b.index,
+    )
+    .map(({ candidate }) => candidate);
+}
+
+const sameCandidate = (a: SourceCandidate, b: SourceCandidate): boolean =>
+  a.accountId === b.accountId && a.itemKey === b.itemKey;
+
+/** An account's row in the sheet, from the finder's answer. */
+function rowOf(search: AccountSearch, busy: readonly AccountId[]): SourceAccountRow {
+  const base = { accountId: search.accountId, busy: busy.includes(search.accountId) };
+  switch (search.state) {
+    case 'found':
+      return { ...base, copies: byLevel(search.candidates), word: null };
+    case 'waiting':
+    case 'looking':
+      return { ...base, copies: [], word: 'looking' };
+    case 'not-found':
+      return { ...base, copies: [], word: 'not-found' };
+    case 'too-large':
+      return { ...base, copies: [], word: 'too-large' };
+    case 'failed':
+      return { ...base, copies: [], word: 'no-answer' };
+    case 'skipped':
+      return {
+        ...base,
+        copies: [],
+        word: search.why === 'no-secrets' ? 'login-missing' : search.why,
+      };
+  }
+}
+
+export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
+  const { playback, finder, accounts, db, clock, log } = deps;
+  const limits: OtherSourcesLimits = { ...OTHER_SOURCES_LIMITS, ...deps.limits };
+
+  const mode = writable<OtherSourcesMode>(DEFAULT_OTHER_SOURCES_MODE);
+  const state = writable<OtherSourcesState>({ s: 'idle' });
+  const notice = writable<AccountId | null>(null);
+  const busy = writable<readonly AccountId[]>([]);
+  const busyTimers = new Map<AccountId, Unsubscribe>();
+  const out = new Map<AccountId, OutMark>();
+
+  let run: Run | null = null;
+  let pending: Pending | null = null;
+  /** The policy's own `play()` is under way: the intent it bumps is its own. */
+  let own = false;
+  /** A `setMode` was made: a stored value read later doesn't replace it. */
+  let chosen = false;
+  /** The copy the notice names, until another context shows or `noticeMs` ends. */
+  let noticeCtx: PlayContext | null = null;
+  let noticeTimer: Unsubscribe | null = null;
+  /** A film's last position seen while it played, for the copy's start (ADR-0020 §3.3 item 3). */
+  let lastAt: { readonly ctx: PlayContext; readonly sec: number } | null = null;
+
+  const set = (next: OtherSourcesState): void => {
+    state.set(next);
+  };
+
+  const saved = (): readonly AccountView[] => [...accounts.get()].sort((a, b) => a.order - b.order);
+  const several = (): boolean => accounts.get().length >= 2;
+  const viewOf = (id: AccountId): AccountView | undefined =>
+    accounts.get().find((view) => view.id === id);
+  const takingPart = (id: AccountId): boolean => {
+    const view = viewOf(id);
+    return view !== undefined && takesPart(view);
+  };
+
+  // --- marks -----------------------------------------------------------------------------------
+
+  function markBusy(id: AccountId): void {
+    busyTimers.get(id)?.();
+    busyTimers.set(
+      id,
+      clock.after(limits.busySkipMs, () => {
+        busyTimers.delete(id);
+        busy.update((ids) => ids.filter((one) => one !== id));
+      }),
+    );
+    if (!busy.get().includes(id)) busy.update((ids) => [...ids, id]);
+  }
+
+  /** The out mark of `id` while it lasts, else null (a lapsed one is dropped). */
+  function outMark(id: AccountId): OutMark | null {
+    const mark = out.get(id);
+    if (mark === undefined) return null;
+    if (clock.monotonic() < mark.until) return mark;
+    out.delete(id);
+    return null;
+  }
+
+  /** An account-wide failure in `auto` mode: out for `accountOutMs`; a mark that lasts isn't renewed. */
+  function markOut(id: AccountId, code: ErrorCode): void {
+    if (outMark(id) !== null) return;
+    out.set(id, {
+      code,
+      until: clock.monotonic() + limits.accountOutMs,
+      checkedAt: viewOf(id)?.status.checkedAt ?? 0,
+    });
+    log.info('other sources: account out', { code });
+  }
+
+  function endOut(id: AccountId): void {
+    out.delete(id);
+  }
+
+  /** Every failed state seen: the busy mark (any mode, for the list) and the out mark (`auto`). */
+  function noteFailure(st: Failed): void {
+    if (!several()) return;
+    const { code } = st.error;
+    if (code === 'ACCOUNT_BUSY') markBusy(st.ctx.accountId);
+    if (mode.get() === 'auto' && ACCOUNT_WIDE_FAILURES.includes(code)) {
+      markOut(st.ctx.accountId, code);
+    }
+  }
+
+  // --- the notice ------------------------------------------------------------------------------
+
+  function clearNotice(): void {
+    noticeTimer?.();
+    noticeTimer = null;
+    noticeCtx = null;
+    notice.set(null);
+  }
+
+  function showNotice(ctx: PlayContext): void {
+    clearNotice();
+    noticeCtx = ctx;
+    notice.set(ctx.accountId);
+    noticeTimer = clock.after(limits.noticeMs, () => {
+      noticeTimer = null;
+      noticeCtx = null;
+      notice.set(null);
+    });
+  }
+
+  // --- runs ------------------------------------------------------------------------------------
+
+  /** Ends the run (and a try under way) with no word: a newer action, a newer failure, a stop. */
+  function cancelRun(): void {
+    const was = run;
+    run = null;
+    const p = pending;
+    pending = null;
+    if (was !== null) {
+      was.ac.abort();
+      log.info('other sources: cancelled');
+    }
+    p?.settle({ kind: 'cancelled' });
+    if (state.get().s !== 'idle') set({ s: 'idle' });
+  }
+
+  /** Where a film goes on from: where it was seen playing, else where it was started. */
+  function placeOf(ctx: PlayContext): number | undefined {
+    if (ctx.item.kind === 'live') return undefined;
+    if (lastAt !== null && sameChosen(lastAt.ctx, ctx)) return lastAt.sec;
+    return ctx.startAtSec;
+  }
+
+  /** A copy's context (ADR-0020 §3.3 item 3): the candidate's item, the base's list, the origin. */
+  function copyContext(
+    base: PlayContext,
+    candidate: SourceCandidate,
+    origin: PlayOrigin,
+    startAt: number | undefined,
+  ): PlayContext {
+    return {
+      accountId: candidate.accountId,
+      item: candidate.item,
+      itemKey: candidate.itemKey,
+      langHint: candidate.langHint,
+      ...(candidate.seriesId === undefined ? {} : { seriesId: candidate.seriesId }),
+      ...(base.zapList === undefined ? {} : { zapList: base.zapList }),
+      ...(startAt === undefined ? {} : { startAtSec: startAt }),
+      origin,
+    };
+  }
+
+  /** The origin itself, from its own account, with no origin (Try again; ADR-0020 §3.3 item 6). */
+  function originContext(base: PlayContext, origin: PlayOrigin, startAt?: number): PlayContext {
+    const { accountId, itemKey, item, seriesId, langHint } = origin;
+    return {
+      accountId,
+      item,
+      itemKey,
+      ...(seriesId === undefined ? {} : { seriesId }),
+      ...(langHint === undefined ? {} : { langHint }),
+      ...(base.zapList === undefined ? {} : { zapList: base.zapList }),
+      ...(startAt === undefined ? {} : { startAtSec: startAt }),
+    };
+  }
+
+  /** The policy's own `play()`: the intent it bumps is its own. */
+  function playOwn(ctx: PlayContext): void {
+    own = true;
+    try {
+      void playback.play(ctx);
+    } finally {
+      own = false;
+    }
+  }
+
+  /** Plays `ctx` and waits for its first frame or its failure, or a newer action. */
+  function attempt(ctx: PlayContext): Promise<Outcome> {
+    return new Promise<Outcome>((resolve) => {
+      pending = { ctx, settle: resolve };
+      playOwn(ctx);
+    });
+  }
+
+  /**
+   * What to look for (`FindOrigin`), for an episode once its place is read; null when it can't
+   * be looked for (an episode with no series or place).
+   */
+  async function findOriginOf(origin: PlayOrigin, signal: AbortSignal): Promise<FindOrigin | null> {
+    const { accountId, item, seriesId } = origin;
+    if (item.kind !== 'episode') return { accountId, item };
+    const placeOfEpisode = deps.episodePlace;
+    if (placeOfEpisode === undefined || seriesId === undefined || seriesId === '') return null;
+    try {
+      const place = await placeOfEpisode(origin, signal);
+      if (place === null) return null;
+      return { accountId, item, episode: { seriesId, season: place.season, number: place.number } };
+    } catch (caught) {
+      log.debug('other sources: no episode place', { code: toAppError(caught, 'play').code });
+      return null;
+    }
+  }
+
+  /** A find for `origin`, an episode's place read first. Never rejects. */
+  function startFind(
+    origin: PlayOrigin,
+    opts: FindOpts & { readonly signal: AbortSignal },
+  ): FindRun {
+    const others = saved().filter(
+      (view) => view.id !== origin.accountId && !(opts.exclude ?? []).includes(view.id),
+    );
+    const results = writable<readonly AccountSearch[]>(
+      others.map((view) => ({ state: 'waiting', accountId: view.id })),
+    );
+    const done = (async (): Promise<readonly AccountSearch[]> => {
+      const what = await findOriginOf(origin, opts.signal);
+      if (what === null) {
+        const none = others.map((view): AccountSearch => ({
+          state: 'not-found',
+          accountId: view.id,
+        }));
+        results.set(none);
+        return none;
+      }
+      const inner = finder.find(what, opts);
+      results.set(inner.results.get());
+      const stop = inner.results.subscribe((rows) => {
+        results.set(rows);
+      });
+      try {
+        const rows = await inner.done;
+        results.set(rows);
+        return rows;
+      } finally {
+        stop();
+      }
+    })();
+    return { results, done };
+  }
+
+  /** A grouped Live TV row's sources, without the failed account's (ADR-0020 §4.9). */
+  function rowSources(base: PlayContext, origin: PlayOrigin): readonly SourceCandidate[] | null {
+    const sources = deps.sourcesOf?.(base) ?? null;
+    if (sources === null) return null;
+    return sources.filter(
+      (source) => source.accountId !== origin.accountId && source.accountId !== base.accountId,
+    );
+  }
+
+  /** Accounts left out of a run's finds besides the origin's: the copy's, when a copy failed (A15). */
+  const baseExclude = (r: Run): AccountId[] =>
+    r.failure.ctx.accountId === r.origin.accountId ? [] : [r.failure.ctx.accountId];
+
+  /** `ask` (ADR-0020 §3.4): every other account looked in, then up to `maxOffers` offers. */
+  async function offer(r: Run): Promise<void> {
+    let candidates: readonly SourceCandidate[];
+    const sources = rowSources(r.failure.ctx, r.origin);
+    if (sources !== null) {
+      await Promise.resolve();
+      candidates = sources;
+    } else {
+      const found = await startFind(r.origin, {
+        mode: 'all',
+        signal: r.ac.signal,
+        exclude: baseExclude(r),
+      }).done;
+      candidates = found.flatMap((row) => (row.state === 'found' ? row.candidates : []));
+    }
+    if (run !== r) return;
+    r.candidates = byLevel(candidates.filter((c) => takingPart(c.accountId)));
+    showOffers(r);
+  }
+
+  /**
+   * `offers` with what is left, else `none` (B1, B2, B7): one "Play from ‹nickname›" per account,
+   * its best copy left, best level first, then saved order; at most `maxOffers`.
+   */
+  function showOffers(r: Run): void {
+    const best = new Map<AccountId, SourceCandidate>();
+    // `candidates` are best level first, so an account's first is its best.
+    for (const candidate of r.candidates) {
+      if (!best.has(candidate.accountId)) best.set(candidate.accountId, candidate);
+    }
+    const offers = [...best.values()].slice(0, limits.maxOffers);
+    log.info('other sources: offers', { offers: offers.length });
+    set(
+      offers.length > 0
+        ? { s: 'offers', failure: r.failure, offers }
+        : { s: 'none', failure: r.failure, tried: [...r.tried] },
+    );
+  }
+
+  /** The next account's exact candidates in `auto` mode, or null when no account is left. */
+  async function nextAccount(
+    r: Run,
+    done: ReadonlySet<AccountId>,
+  ): Promise<{ readonly accountId: AccountId; readonly exact: readonly SourceCandidate[] } | null> {
+    const skip = new Set<AccountId>([...baseExclude(r), ...done, ...busy.get()]);
+    for (const view of accounts.get()) {
+      if (!takesPart(view) || outMark(view.id) !== null) skip.add(view.id);
+    }
+    const usable = (c: SourceCandidate): boolean => c.level === 'exact' && !skip.has(c.accountId);
+    const sources = rowSources(r.failure.ctx, r.origin);
+    if (sources !== null) {
+      await Promise.resolve();
+      const first = sources.find(usable);
+      if (first === undefined) return null;
+      return {
+        accountId: first.accountId,
+        exact: sources.filter((c) => usable(c) && c.accountId === first.accountId),
+      };
+    }
+    const rows = await startFind(r.origin, {
+      mode: 'first',
+      signal: r.ac.signal,
+      exclude: [...skip],
+    }).done;
+    for (const row of rows) {
+      if (row.state !== 'found' || skip.has(row.accountId)) continue;
+      const exact = row.candidates.filter(usable);
+      if (exact.length > 0) return { accountId: row.accountId, exact };
+    }
+    return null;
+  }
+
+  /** `auto` (ADR-0020 §3.3): exact copies, account by account, 2 per account, 3 in all. */
+  async function switchOver(r: Run): Promise<void> {
+    const done = new Set<AccountId>();
+    while (r.attempts < limits.maxTries) {
+      const next = await nextAccount(r, done);
+      if (run !== r) return;
+      if (next === null) break;
+      const { accountId } = next;
+      let tries = 0;
+      for (const candidate of next.exact) {
+        if (tries >= limits.maxTriesPerAccount || r.attempts >= limits.maxTries) break;
+        tries += 1;
+        const outcome = await tryCopy(r, candidate);
+        if (outcome === null) return;
+        // ACCOUNT_BUSY and the account-wide failures end the account's turn (A4, A9).
+        const { code } = outcome.state.error;
+        if (code === 'ACCOUNT_BUSY' || ACCOUNT_WIDE_FAILURES.includes(code)) break;
+      }
+      done.add(accountId);
+    }
+    log.info('other sources: none played', { tried: r.tried.length });
+    set({ s: 'none', failure: r.failure, tried: [...r.tried] });
+  }
+
+  /**
+   * One try of a run: `trying`, then `play()`. Null when it played (the run ended with the notice)
+   * or the run was cancelled; else its failure.
+   */
+  async function tryCopy(
+    r: Run,
+    candidate: SourceCandidate,
+  ): Promise<Extract<Outcome, { readonly kind: 'failed' }> | null> {
+    r.attempts += 1;
+    const n = r.attempts;
+    if (!r.tried.includes(candidate.accountId)) r.tried.push(candidate.accountId);
+    set({ s: 'trying', failure: r.failure, accountId: candidate.accountId, attempt: n });
+    log.info('other sources: trying', { try: n });
+    const ctx = copyContext(r.failure.ctx, candidate, r.origin, r.startAt);
+    const outcome = await attempt(ctx);
+    if (run !== r || outcome.kind === 'cancelled') return null;
+    if (outcome.kind === 'played') {
+      run = null;
+      log.info('other sources: switched', { try: n });
+      set({ s: 'idle' });
+      showNotice(ctx);
+      return null;
+    }
+    log.info('other sources: try failed', { try: n, code: outcome.state.error.code });
+    return outcome;
+  }
+
+  /** A failed state that isn't a try of the policy: a new run, or nothing (ADR-0020 §3.2). */
+  function startRun(st: Failed): void {
+    cancelRun();
+    const how = mode.get();
+    const { code } = st.error;
+    if (how === 'off' || !several() || !FALLBACK_TRIGGERS.includes(code)) return;
+    const origin = originOf(st.ctx);
+    const r: Run = {
+      failure: { ctx: st.ctx, error: st.error, external: st.external },
+      origin,
+      ac: new AbortController(),
+      startAt: placeOf(st.ctx),
+      tried: [],
+      candidates: [],
+      attempts: 0,
+    };
+    run = r;
+    set({ s: 'looking', failure: r.failure });
+    log.info('other sources: looking', { mode: how, kind: origin.item.kind, code });
+    void (how === 'ask' ? offer(r) : switchOver(r));
+  }
+
+  /**
+   * A candidate chosen during a run that offers or found nothing (B3, B7): a try of that run. A
+   * chosen offer that fails brings the others back without it, under the run's failure.
+   */
+  async function chooseInRun(r: Run, candidate: SourceCandidate): Promise<void> {
+    const outcome = await tryCopy(r, candidate);
+    if (outcome === null || run !== r) return;
+    r.candidates = r.candidates.filter((c) => !sameCandidate(c, candidate));
+    showOffers(r);
+  }
+
+  /**
+   * A candidate chosen with no run to keep (from ⋯ More while something plays, or while a run still
+   * looks or tries): a play of its own. It plays: the notice. It fails: a run on its failure (A15).
+   */
+  function chooseAlone(ctx: PlayContext): Promise<void> {
+    return new Promise<void>((resolve) => {
+      pending = {
+        ctx,
+        settle(outcome) {
+          if (outcome.kind === 'played') showNotice(ctx);
+          if (outcome.kind === 'failed') startRun(outcome.state);
+          resolve();
+        },
+      };
+      playOwn(ctx);
+    });
+  }
+
+  // --- listening -------------------------------------------------------------------------------
+
+  function onState(st: PlaybackState): void {
+    if (st.s === 'releasing') return;
+    if (st.s === 'failed') noteFailure(st);
+    if (noticeCtx !== null && (st.s === 'idle' || st.ctx !== noticeCtx)) clearNotice();
+    const p = pending;
+    if (p !== null && st.s !== 'idle' && st.ctx === p.ctx) {
+      if (st.s === 'playing') {
+        pending = null;
+        p.settle({ kind: 'played' });
+      } else if (st.s === 'failed') {
+        pending = null;
+        p.settle({ kind: 'failed', state: st });
+      }
+      return;
+    }
+    // Anything else is newer than the run: its failure starts a run of its own.
+    if (st.s === 'failed') {
+      startRun(st);
+      return;
+    }
+    if (run !== null || pending !== null) cancelRun();
+  }
+
+  function onIntent(): void {
+    if (own) return;
+    if (noticeCtx !== null) clearNotice();
+    const s = state.get().s;
+    // While it looks or tries, a zap press, Back, a newer play or a stop ends it; offers and "none"
+    // wait for the state (a zap's settle, Try again, a play).
+    if (s === 'looking' || s === 'trying' || (run === null && pending !== null)) cancelRun();
+  }
+
+  function onPosition(at: { readonly current: number }): void {
+    const st = playback.state.get();
+    if (st.s !== 'playing' && st.s !== 'recovering' && st.s !== 'starting') return;
+    if (st.ctx.item.kind === 'live' || !(at.current > 0)) return;
+    lastAt = { ctx: st.ctx, sec: at.current };
+  }
+
+  /** A newer check answering Active ends an account's out mark (ADR-0020 §3.3 item 8). */
+  function onAccounts(views: readonly AccountView[]): void {
+    for (const view of views) {
+      const mark = out.get(view.id);
+      if (mark === undefined) continue;
+      if (view.status.state === 'active' && view.status.checkedAt > mark.checkedAt) endOut(view.id);
+    }
+  }
+
+  const subscriptions: Unsubscribe[] = [
+    playback.state.subscribe(onState),
+    deps.intents.subscribe(onIntent),
+    playback.position.subscribe(onPosition),
+    accounts.subscribe(onAccounts),
+    mode.subscribe(() => {
+      // A run made under another mode isn't this one's.
+      cancelRun();
+    }),
+  ];
+
+  /** The context of the failure in hand: the run's, else the controller's (starting to failed). */
+  function baseContext(): PlayContext | null {
+    if (run !== null) return run.failure.ctx;
+    const st = playback.state.get();
+    return st.s === 'idle' || st.s === 'releasing' ? null : st.ctx;
+  }
+
+  /** Try again (ADR-0020 §3.3 item 6): the origin from its own account; its out mark ends. */
+  function retryOrigin(): Promise<void> {
+    const base = baseContext();
+    if (base === null) return Promise.resolve();
+    const origin = originOf(base);
+    const startAt = placeOf(base);
+    endOut(origin.accountId);
+    clearNotice();
+    cancelRun();
+    log.info('other sources: try again', { kind: origin.item.kind });
+    own = true;
+    try {
+      return playback.play(originContext(base, origin, startAt));
+    } finally {
+      own = false;
+    }
+  }
+
+  /** A list row or an offer (ADR-0020 §3.7): played like an automatic try; its out mark ends. */
+  function choose(candidate: SourceCandidate): Promise<void> {
+    const base = baseContext();
+    if (base === null) return Promise.resolve();
+    const origin = originOf(base);
+    if (candidate.accountId === origin.accountId && candidate.itemKey === origin.itemKey) {
+      return retryOrigin();
+    }
+    endOut(candidate.accountId);
+    clearNotice();
+    const r = run;
+    const s = state.get().s;
+    if (r !== null && (s === 'offers' || s === 'none')) return chooseInRun(r, candidate);
+    const startAt = placeOf(base);
+    cancelRun();
+    return chooseAlone(copyContext(base, candidate, origin, startAt));
+  }
+
+  return {
+    mode,
+    state,
+    notice,
+    busy,
+
+    async load() {
+      try {
+        const record = await db.get<SettingRecord>(LIBRARY_STORES.settings, OTHER_SOURCES_SETTING);
+        const value = record?.value;
+        if (!chosen && isMode(value)) mode.set(value);
+      } catch (caught) {
+        log.warn('other sources: the setting was not read', {
+          code: toAppError(caught, 'load-library').code,
+        });
+      }
+    },
+
+    setMode(next) {
+      const before = mode.get();
+      chosen = true;
+      mode.set(next);
+      const record: SettingRecord = {
+        key: OTHER_SOURCES_SETTING,
+        value: next,
+        updatedAt: clock.now(),
+      };
+      return new Promise<void>((resolve) => {
+        resolve(db.put<SettingRecord>(LIBRARY_STORES.settings, record));
+      }).then(
+        () => undefined,
+        (caught: unknown) => {
+          const error = toAppError(caught, 'save-settings');
+          log.warn('other sources: the setting was not saved', { code: error.code });
+          if (mode.get() === next) mode.set(before);
+          throw new AppFailure(error);
+        },
+      );
+    },
+
+    list(signal) {
+      const st = playback.state.get();
+      const base = baseContext();
+      if (base === null || !several()) return null;
+      const origin = originOf(base);
+      const playing =
+        st.s === 'starting' || st.s === 'playing' || st.s === 'recovering'
+          ? { accountId: st.ctx.accountId, itemKey: st.ctx.itemKey }
+          : null;
+      const others = saved().filter((view) => view.id !== origin.accountId);
+      const sources = deps.sourcesOf?.(base) ?? null;
+      let found: FindRun;
+      if (sources === null) {
+        found = startFind(origin, { mode: 'all', signal });
+      } else {
+        const searches = others.map((view): AccountSearch => {
+          const copies = sources.filter((source) => source.accountId === view.id);
+          if (copies.length > 0) return { state: 'found', accountId: view.id, candidates: copies };
+          if (takesPart(view)) return { state: 'not-found', accountId: view.id };
+          const expired = view.status.state === 'expired' || view.countdown.band === 'expired';
+          return { state: 'skipped', accountId: view.id, why: expired ? 'expired' : 'disabled' };
+        });
+        found = { results: writable(searches), done: Promise.resolve(searches) };
+      }
+      const rows = derived([found.results, busy], ([searches, ids]) =>
+        searches.map((search) => rowOf(search, ids)),
+      );
+      return {
+        origin,
+        playing,
+        rows,
+        done: found.done.then((searches) => searches.map((search) => rowOf(search, busy.get()))),
+      };
+    },
+
+    refuse(ctx) {
+      if (mode.get() !== 'auto' || !several()) return null;
+      const mark = outMark(ctx.accountId);
+      if (mark === null) return null;
+      log.info('other sources: start refused, account out', { code: mark.code });
+      return appError(mark.code, 'play');
+    },
+
+    choose,
+    retryOrigin,
+
+    dispose() {
+      for (const off of subscriptions.splice(0)) off();
+      cancelRun();
+      clearNotice();
+      for (const cancel of busyTimers.values()) cancel();
+      busyTimers.clear();
+    },
+  };
 }

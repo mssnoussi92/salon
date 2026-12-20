@@ -3,7 +3,7 @@
 // core/ports/playback.ts (CORE-01): nothing here changes it. `createPlaybackController` and
 // `createStreamLease` arrive with the implementation PR.
 import type { DataClient } from '../../data/index.ts';
-import type { AppError, ItemSummary, Programme, TrackLang } from '../../domain/index.ts';
+import type { AccountId, AppError, ItemSummary, Programme, TrackLang } from '../../domain/index.ts';
 import type {
   CapabilityProfile,
   Clock,
@@ -351,11 +351,29 @@ export interface TrackPolicy {
   ): void;
 }
 
-/** Now/next for the banner (US-23 AC2), e.g. `CatalogueService.nowNext` for one channel. */
+/**
+ * Now/next for the banner (US-23 AC2), e.g. `CatalogueService.nowNext` for one channel. The
+ * controller always passes `accountId`, the account the banner's channel plays from (PLY-28;
+ * ADR-0020 §4.8): a zap list's entry of another account (`ZapEntry.accountId`) or a copy's
+ * (`PlayContext.origin`). The root answers the account in use through the CatalogueService and any
+ * other account through its own reader (`GroupedLive.nowNext`), never the account in use's
+ * catalogue with another provider's channel ID. Absent (callers outside the controller): the
+ * account in use.
+ */
 export type NowNextLookup = (
   channel: ItemSummary,
   signal: AbortSignal,
+  accountId?: AccountId,
 ) => Promise<readonly Programme[]>;
+
+/**
+ * What the controller asks before each start (PLY-28; ADR-0020 §3.3 item 8): `play()`, a settled
+ * zap, previous channel; never a recovery try, a reopen or the busy retry. An error: the start
+ * fails at once with it, as a resolve failure does (no resolve, no lease, no request, no busy
+ * retry: T2, T17 or T19). The root binds it to `OtherSources.refuse` (other-sources.ts) once the
+ * policy exists: the policy is made after the controller. L7's own type, not a contract.
+ */
+export type RefuseStart = (ctx: PlayContext) => AppError | null;
 
 /**
  * Taps, clicks and mouse moves (US-47 AC2: "no input for 4 h"). The frozen `InputSource` sends key
@@ -412,6 +430,11 @@ export interface PlaybackControllerDeps {
   readonly observer?: PlaybackObserver;
   readonly tracks?: TrackPolicy;
   readonly nowNext?: NowNextLookup;
+  /**
+   * Asked before each start (PLY-28): an account the other-sources policy holds out answers its
+   * failure, and the start requests nothing. Default: never refuses.
+   */
+  readonly refuse?: RefuseStart;
   readonly timings?: Partial<PlaybackTimings>;
   /**
    * A state write that `canTransition` refuses is a bug (DESIGN.md §4.3). `true` (the test
@@ -426,6 +449,15 @@ export interface PlaybackControllerDeps {
  * outside subtitles (PLY-07a), an L7 extension of the frozen port.
  */
 export interface PlaybackControllerHandle extends PlaybackController, OutsideSubtitlesControl {
+  /**
+   * Counts the calls that move playback on (PLY-28; ADR-0020 §3.3 item 7): bumped synchronously at
+   * each `play()`, `zap()`, `previousChannel()` and `stop()` (the controller's own stops included:
+   * the page hidden, the idle timeout, the watchdog), before anything is resolved or requested. The
+   * other-sources policy reads it to tell a zap press, Back, a newer play or a stop from its own try
+   * at once: a zap press changes no state until its settle delay ends, and a newer play none until
+   * its resolve. An L7 extension of the frozen port, as `outsideText` is.
+   */
+  readonly intents: ReadableStore<number>;
   /** Unsubscribes the lifecycle and input listeners and cancels every timer. Call `stop()` first. */
   dispose(): void;
 }
