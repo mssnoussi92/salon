@@ -46,6 +46,11 @@ export interface StreamCounters {
   readonly lastStreamRequestAt: number | null;
   /** The mock clock's time a `/play/` answer last closed: the provider sees the stream go (US-47 AC1). */
   readonly lastStreamClosedAt: number | null;
+  /**
+   * Stream and token requests refused without a connection being in question (QA-02b): a
+   * `failStreams` ID, an ID the account catalogue doesn't have, an account that isn't Active.
+   */
+  readonly failedStreams: number;
 }
 
 /** One stream: a token and everything asked through it. The token is not a credential. */
@@ -98,6 +103,7 @@ const zero = (): Counts => ({
   streamRequests: 0,
   lastStreamRequestAt: null,
   lastStreamClosedAt: null,
+  failedStreams: 0,
 });
 
 export class StreamLedger {
@@ -221,6 +227,10 @@ export class StreamLedger {
 
   badToken(): void {
     this.counts.badTokens += 1;
+  }
+
+  failed(): void {
+    this.counts.failedStreams += 1;
   }
 
   ranged(): void {

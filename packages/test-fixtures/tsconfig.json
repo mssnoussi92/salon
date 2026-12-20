@@ -4,5 +4,5 @@
     "lib": ["ES2024"],
     "types": ["node"]
   },
-  "include": ["src", "generate-catalogue", "mock-provider"]
+  "include": ["src", "generate-catalogue", "mock-provider", "accounts"]
 }
