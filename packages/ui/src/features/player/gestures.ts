@@ -12,6 +12,10 @@
 // - A double-tap on the left third: −10 s; on the right third: +10 s. Each further tap within
 //   SEEK_RUN_MS of the last seeks 10 s more on its side, as YouTube's do; a tap in the middle third
 //   ends the run and is a tap again.
+// - A slow double-tap (CHORE-PLAYER-12): a second tap on the same side within SEEK_RUN_MS of the
+//   first one's lift, after that first tap ran single (it showed or hid the controls), still seeks.
+//   The sink hears how long that may take, so the controls the first tap showed leave the second
+//   tap to the picture meanwhile (Back and Subtitles sit in the top corners).
 // - A vertical swipe that starts on the right half: the volume, up louder, half the picture's height
 //   for the whole range, where the page can set it.
 // - A sideways swipe (a live channel with a list): left the next channel, right the previous one,
@@ -57,9 +61,10 @@ export interface GestureSink {
   offers(): GestureOffers;
   /**
    * A single tap the recognizer read itself: a side tap whose double-tap didn't come, never at a
-   * finger's lift (a tap that answers at once is the browser's click, the screen's).
+   * finger's lift (a tap that answers at once is the browser's click, the screen's). `slowMs`: how
+   * long from now a second tap on its side still makes a (slow) double-tap; 0 where none can.
    */
-  tap(): void;
+  tap(slowMs: number): void;
   /** A double-tap, or a further tap of its run: −1 the left third, 1 the right one. */
   seek(direction: 1 | -1): void;
   /** A volume swipe: its first level, each new one, and the last one when the finger lifts. */
@@ -158,6 +163,11 @@ export function createGestureRecognizer(clock: Clock, sink: GestureSink): Gestur
   let pending: PendingTap | null = null;
   /** The lift of the last tap that seeked, while its run may go on. */
   let run: number | null = null;
+  /**
+   * A side tap that ran single when DOUBLE_TAP_MS had passed: a second press on its side within
+   * SEEK_RUN_MS of its lift still makes the double-tap (a slow one). The next press ends it.
+   */
+  let slow: { readonly third: Third; readonly at: number } | null = null;
   let lift: Lift | null = null;
   /** First taps that a later press turned out not to double: they run inside that press's click. */
   let owed = 0;
@@ -169,7 +179,7 @@ export function createGestureRecognizer(clock: Clock, sink: GestureSink): Gestur
     owedTimer = undefined;
     const count = owed;
     owed = 0;
-    for (let i = 0; i < count; i += 1) sink.tap();
+    for (let i = 0; i < count; i += 1) sink.tap(0);
   };
 
   /**
@@ -178,19 +188,24 @@ export function createGestureRecognizer(clock: Clock, sink: GestureSink): Gestur
    */
   const flushTaps = (): void => {
     payOwed();
+    slow = null;
     if (pending === null) return;
     pending.cancel?.();
     pending = null;
-    sink.tap();
+    sink.tap(0);
   };
 
-  /** A side tap waits for a second one; with none, it is a tap of its own. */
+  /**
+   * A side tap waits for a second one; with none, it is a tap of its own, and a second one may
+   * still come for a slow double-tap until SEEK_RUN_MS after its lift.
+   */
   const wait = (third: Third, liftedAt: number): void => {
     const waiting: PendingTap = { third, at: liftedAt, cancel: undefined };
     waiting.cancel = clock.after(DOUBLE_TAP_MS, () => {
       if (pending !== waiting) return;
       pending = null;
-      sink.tap();
+      slow = { third, at: liftedAt };
+      sink.tap(SEEK_RUN_MS - DOUBLE_TAP_MS);
     });
     pending = waiting;
   };
@@ -198,12 +213,17 @@ export function createGestureRecognizer(clock: Clock, sink: GestureSink): Gestur
   /** A press lifted where it was: true when the click after it is the tap. */
   const tapped = (done: Press, liftedAt: number): boolean => {
     const first = pending;
+    const late = slow;
     pending = null;
+    slow = null;
     const held = liftedAt - done.at > HOLD_MS;
     const third = thirdOf(done);
     const side = !held && third !== 0 && done.offers.seek;
+    // Within the window while the first tap waits; or slowly, after it ran single (CHORE-PLAYER-12).
     const double =
-      side && first !== null && first.third === third && done.at - first.at <= DOUBLE_TAP_MS;
+      side &&
+      ((first !== null && first.third === third && done.at - first.at <= DOUBLE_TAP_MS) ||
+        (late !== null && late.third === third && done.at - late.at <= SEEK_RUN_MS));
     // A first tap this press doesn't double was single: it runs inside this lift's click, first.
     if (first !== null && !double) owed += 1;
     if (side && (double || (run !== null && done.at - run <= SEEK_RUN_MS))) {
@@ -240,6 +260,7 @@ export function createGestureRecognizer(clock: Clock, sink: GestureSink): Gestur
   /** A second finger, or the browser took the pointer: the gesture ends where it is. */
   const end = (now: Press): void => {
     press = null;
+    slow = null;
     if (now.mode === 'volume') sink.volume(now.level, 'end');
     else flushTaps();
   };
@@ -312,6 +333,7 @@ export function createGestureRecognizer(clock: Clock, sink: GestureSink): Gestur
       owed = 0;
       press = null;
       run = null;
+      slow = null;
       lift = null;
     },
   };

@@ -5,7 +5,10 @@
 // (a control shown under the finger would take that click); a vertical swipe on the right half sets the volume with its
 // bar, turns a muted start's sound on at the lift, does nothing where the volume is read-only, and
 // the level comes back on the next screen; a sideways swipe on live zaps with the banner, a failed
-// channel's too (US-51c). TV and the desktop ignore the same touch events. Placeholders only.
+// channel's too (US-51c). TV and the desktop ignore the same touch events. A slow double-tap seeks
+// too, the controls its first tap showed taking no tap meanwhile (`data-settling`), and the
+// "+10 s" says what a double-tap held at the film's start or end really did (CHORE-PLAYER-12).
+// Placeholders only.
 import { appError } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
@@ -138,6 +141,9 @@ const seekWords = (p: Player): string | null => {
   );
   return layer === undefined ? null : (layer.textContent ?? '');
 };
+/** The controls a side tap just showed take no tap: a slow double-tap may still come. */
+const settling = (p: Player): boolean =>
+  p.host.querySelector(`.${styles.player ?? 'none'}`)?.hasAttribute('data-settling') === true;
 const volumeShown = (p: Player): boolean =>
   shownFeedback(p).some((el) => el.querySelector(`.${styles.level ?? 'none'}`) !== null);
 /** The side the "+10 s" sits on: its layer keeps a third of the width free on the other side. */
@@ -265,6 +271,75 @@ describe('a double-tap on a film (touch)', () => {
     expect(p.playback.unmute).not.toHaveBeenCalled();
     click(p);
     expect(p.playback.unmute).toHaveBeenCalledOnce();
+  });
+
+  it('slow, 380 ms apart (CHORE-PLAYER-12): the controls the first tap showed take no tap; the second seeks and hides them', async () => {
+    const p = await film();
+    tap(p, MIDDLE);
+    expect(p.shown()).toBe(false);
+    tap(p, LEFT);
+    p.clock.advance(DOUBLE_TAP_MS);
+    // The first tap ran single: the controls show, and leave the next tap to the picture.
+    expect(p.shown()).toBe(true);
+    expect(settling(p)).toBe(true);
+    p.clock.advance(80);
+    tap(p, LEFT);
+    expect(seekWords(p)).toBe(playerEn['player.gesture.back']('10'));
+    expect(seekSide(p)).toBe('left');
+    expect(p.shown()).toBe(false);
+    expect(settling(p)).toBe(false);
+    p.clock.advance(500);
+    expect(p.playback.seekTo).toHaveBeenCalledExactlyOnceWith(590);
+    expect(p.playback.togglePause).not.toHaveBeenCalled();
+  });
+
+  it('slow: with no second tap the controls take taps again once its window has passed', async () => {
+    const p = await film();
+    tap(p, MIDDLE);
+    tap(p, RIGHT);
+    p.clock.advance(DOUBLE_TAP_MS);
+    expect(p.shown()).toBe(true);
+    // Until SEEK_RUN_MS after its lift, which came DOUBLE_TAP_MS ago.
+    p.clock.advance(SEEK_RUN_MS - DOUBLE_TAP_MS - 1);
+    expect(settling(p)).toBe(true);
+    p.clock.advance(1);
+    expect(settling(p)).toBe(false);
+    expect(p.shown()).toBe(true);
+    // A tap on Pause now is the button's.
+    p.act(() => p.button(playerEn['player.pause']).click());
+    expect(p.playback.togglePause).toHaveBeenCalledOnce();
+    // TV and the desktop never wait for one.
+    stopPlayers();
+    const desk = await film('desktop');
+    expect(settling(desk)).toBe(false);
+  });
+
+  it('held at the film’s end: "+5 s", what it added; a further tap adds nothing more', async () => {
+    const p = await film();
+    p.act(() => p.playback.position.set({ current: 5995, duration: 6000 }));
+    tap(p, RIGHT);
+    tap(p, RIGHT);
+    expect(seekWords(p)).toBe(playerEn['player.gesture.forward']('5'));
+    tap(p, RIGHT);
+    expect(seekWords(p)).toBe(playerEn['player.gesture.forward']('5'));
+    p.clock.advance(500);
+    expect(p.playback.seekTo).toHaveBeenCalledExactlyOnceWith(6000);
+  });
+
+  it('held at its start: "−4 s" from 0:04; from 0:00 it says nothing', async () => {
+    const p = await film();
+    p.act(() => p.playback.position.set({ current: 4, duration: 6000 }));
+    tap(p, LEFT);
+    tap(p, LEFT);
+    expect(seekWords(p)).toBe(playerEn['player.gesture.back']('4'));
+    p.clock.advance(500);
+    expect(p.playback.seekTo).toHaveBeenCalledExactlyOnceWith(0);
+    p.clock.advance(SEEK_RUN_MS);
+    expect(seekWords(p)).toBeNull();
+    p.act(() => p.playback.position.set({ current: 0, duration: 6000 }));
+    tap(p, LEFT);
+    tap(p, LEFT);
+    expect(seekWords(p)).toBeNull();
   });
 
   it('in French: "−20 s"', async () => {

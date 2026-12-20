@@ -24,7 +24,11 @@
 // after the lift, and a control shown under the finger would take it. The click after a lift the
 // recognizer read itself (a side tap that waits, a double-tap) is not a second tap. The double-tap's
 // "+10 s" on its side and the volume bar in the middle fade in and out over the picture, as the
-// controls do.
+// controls do. Controls fading out take no tap (the stylesheet), nor those a side tap has just
+// shown while a slow double-tap may still come (`data-settling`, CHORE-PLAYER-12): those taps are
+// the picture's.
+// While a failure or a stop shows its panel, a tap on the picture does nothing, and the picture is
+// out of the accessibility tree: its name no longer follows the hidden controls (CHORE-PLAYER-12).
 import { writable, type ReadableStore } from '@salon/core/ports';
 import type { ComponentChildren, JSX } from 'preact';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -72,6 +76,8 @@ const ignore = (): void => undefined;
 
 /** A film's, or a channel without a catalogue: never a list over it. */
 const NO_GUIDE = writable<GuidePanel>('closed');
+/** TV and the desktop: no gestures, so no slow double-tap to wait for. */
+const NOT_SETTLING = writable(false);
 
 /** The prompt after a muted start names the device's gesture (US-20b; 05 §4.11.4: a tap on touch). */
 const SOUND_PROMPT = {
@@ -484,9 +490,14 @@ function VolumeBar({ feedback }: { readonly feedback: ReadableStore<VolumeFeedba
   );
 }
 
-/** What a tap or a click on the picture does now, as its accessible name. */
+/**
+ * What a tap or a click on the picture does now, as its accessible name. Null under a failure's or
+ * a stop's panel (CHORE-PLAYER-12): the tap does nothing there, so the picture has no name to give
+ * and leaves the accessibility tree; the panel and the controls say what can be done.
+ */
 function pictureLabel(view: PlayerView, shown: boolean, guide: boolean) {
   if (guide) return 'player.guide.close' as const;
+  if (view.s === 'failed' || view.s === 'stopped') return null;
   if (view.s === 'playing' && view.muted) return 'player.picture.sound' as const;
   return shown ? ('player.picture.hide' as const) : ('player.picture.show' as const);
 }
@@ -582,12 +593,15 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
   const last = useStore(model.lastWatched) !== null;
   const raised = !panelUp && shown && hasLiveRow(model, tracks, last, fullscreen);
   const { touch } = model;
+  const settling = useStore(touch?.settling ?? NOT_SETTLING);
+  const name = pictureLabel(view, shown, guideOpen);
   return (
     <section
       ref={root}
       class={styles.player}
       data-guide={guideOpen ? '' : undefined}
       data-controls={shown && !panelUp ? '' : undefined}
+      data-settling={settling ? '' : undefined}
       onPointerMove={(event) => {
         // A moving mouse or pointer shows the controls (05 §4.11.1); a finger taps instead.
         if (event.pointerType !== 'touch') model.show();
@@ -611,7 +625,8 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
           type="button"
           tabIndex={-1}
           class={styles.picture}
-          aria-label={t(pictureLabel(view, shown, guideOpen))}
+          aria-label={name === null ? undefined : t(name)}
+          aria-hidden={name === null ? 'true' : undefined}
           onClick={(event) => {
             // After a finger's lift, the recognizer runs the taps it owes and says whether this
             // click is a tap of its own (US-42c).

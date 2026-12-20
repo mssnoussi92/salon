@@ -20,6 +20,8 @@
 // (the Fold's cover screen) it keeps its arrow only, named for screen readers.
 // An episode with a next one known has **Next episode** (US-36; 05 §4.11.1, §4.11.4): after the
 // menus at the end of the button row on TV and the desktop, at the end of the seek row on the phone.
+// By keys the end of that row goes as drawn, Audio, Subtitles, Next episode, ⋯, in whatever order
+// they appear (CHORE-PLAYER-12: fixed places, `TRANSPORT_ORDER`).
 // Where the device has a file picker (PLY-07a), a film's or an episode's Subtitles menu is always
 // there, with "Load a subtitle file…" and the file's timing (`files`, ../tracks/track-menu.tsx).
 // ⋯ More (US-45d; 05 §4.11.1, §4.11.4) ends a film's button row and a live channel's row on TV and
@@ -134,6 +136,14 @@ export interface ControlsProps {
  * panel comes in after the rows did, so its place is set rather than left to registration order.
  */
 const ORDER = { panel: 1, bottom: 2 } as const;
+
+/**
+ * The end of a film's transport row by keys, in the order drawn (CHORE-PLAYER-12): Audio,
+ * Subtitles, Next episode, ⋯, after −10 s, play/pause and +10 s (0). Each registers when it shows,
+ * the menus once the engine reports tracks and Next episode once the series' details are read, in
+ * either order; the engine orders siblings by `order`, then by registration.
+ */
+const TRANSPORT_ORDER = { audio: 1, subtitles: 2, next: 3, more: 4 } as const;
 
 /**
  * Down in the last part of a failure's controls (US-51c): the focus stays. Past it is the picture,
@@ -472,21 +482,29 @@ interface TrackMenusProps {
   readonly files?: FileRows | undefined;
 }
 
-/** The menus as "Audio: Français ▾" and "Subtitles: Off ▾" triggers (TV, desktop). */
-function TrackMenus({ model, files }: TrackMenusProps) {
+/**
+ * The menus as "Audio: Français ▾" and "Subtitles: Off ▾" triggers (TV, desktop). `ordered`: in a
+ * film's transport, at their fixed places (`TRANSPORT_ORDER`).
+ */
+function TrackMenus(props: TrackMenusProps & { readonly ordered?: boolean }) {
+  const { model, files, ordered = false } = props;
   return (
     <>
-      {MENUS.map((kind) => (
-        <TrackSelect
-          key={kind}
-          id={kind === 'text' ? 'subtitles' : 'audio'}
-          kind={kind}
-          tracks={model.tracks}
-          onChoose={(track) => model.chooseTrack(track)}
-          place="popover"
-          files={files}
-        />
-      ))}
+      {MENUS.map((kind) => {
+        const id = kind === 'text' ? 'subtitles' : 'audio';
+        return (
+          <TrackSelect
+            key={kind}
+            id={id}
+            kind={kind}
+            tracks={model.tracks}
+            onChoose={(track) => model.chooseTrack(track)}
+            place="popover"
+            files={files}
+            {...(ordered ? { focus: { order: TRANSPORT_ORDER[id] } } : {})}
+          />
+        );
+      })}
     </>
   );
 }
@@ -616,9 +634,9 @@ function FilmControls(props: FilmControlsProps) {
           />
         </div>
         <div class={cx(styles.side, styles.end)}>
-          {model.uiMode !== 'touch' && <TrackMenus model={model} files={files} />}
-          {model.uiMode !== 'touch' && <NextEpisode model={model} />}
-          {model.uiMode !== 'touch' && <MoreButton model={model} />}
+          {model.uiMode !== 'touch' && <TrackMenus model={model} files={files} ordered />}
+          {model.uiMode !== 'touch' && <NextEpisode model={model} order={TRANSPORT_ORDER.next} />}
+          {model.uiMode !== 'touch' && <MoreButton model={model} order={TRANSPORT_ORDER.more} />}
         </div>
       </FocusZone>
     </div>
@@ -635,7 +653,13 @@ function FilmControls(props: FilmControlsProps) {
  * "Playback stopped" follows, with Play again (the screen gives the panel the focus once the last
  * dialog has closed).
  */
-function MoreButton({ model }: { readonly model: PlayerModel }) {
+function MoreButton({
+  model,
+  order = 1,
+}: {
+  readonly model: PlayerModel;
+  readonly order?: number;
+}) {
   const { t } = useTranslator();
   const app = useApp();
   const kinds = useStore(model.external);
@@ -677,8 +701,9 @@ function MoreButton({ model }: { readonly model: PlayerModel }) {
       expanded={expanded}
       // Last in its row for keys, as drawn. ⋯ is there from the start, but the track menus and
       // Next episode before it register later, once the engine reports tracks or the next episode
-      // is known; the engine orders siblings by `order` (omitted: 0), then by registration.
-      focus={{ order: 1 }}
+      // is known; the engine orders siblings by `order` (omitted: 0), then by registration. In a
+      // film's transport, after the others' fixed places.
+      focus={{ order }}
     />
   );
 }
@@ -686,9 +711,9 @@ function MoreButton({ model }: { readonly model: PlayerModel }) {
 /**
  * Next episode (US-36; 05 §4.11.1 "Next episode ›", §4.11.4): shown once the episode after this one
  * is known from the series' details, so it never leads nowhere. It plays that episode, the details
- * read again first.
+ * read again first. `order`: its place by keys in a film's transport (`TRANSPORT_ORDER`).
  */
-function NextEpisode({ model }: { readonly model: PlayerModel }) {
+function NextEpisode({ model, order }: { readonly model: PlayerModel; readonly order?: number }) {
   const { t } = useTranslator();
   const next = useStore(model.next);
   if (next === null) return null;
@@ -699,6 +724,7 @@ function NextEpisode({ model }: { readonly model: PlayerModel }) {
       label={t('player.next')}
       onPress={() => model.playNext()}
       class={cx(styles.hit, styles.next)}
+      {...(order === undefined ? {} : { focus: { order } })}
     />
   );
 }
