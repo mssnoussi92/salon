@@ -27,6 +27,11 @@ export interface MockCounters {
   readonly maxActiveStreams: number;
   readonly rangeRequests: number;
   readonly mediaBytes: number;
+  /** Every request on a stream's path, whatever the answer (US-47 AC4). */
+  readonly streamRequests: number;
+  /** The mock's wall-clock time of the last of those, and of the last stream answer that closed. */
+  readonly lastStreamRequestAt: number | null;
+  readonly lastStreamClosedAt: number | null;
 }
 
 interface MockStream {

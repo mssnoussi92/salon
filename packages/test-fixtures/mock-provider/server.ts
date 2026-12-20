@@ -21,6 +21,8 @@
 //   ranges included; `tokenLifeMs` ends a token's life after its 302; `mediaBytesPerSec` paces the
 //   media and `longFilm` serves a 60-s film, so a far seek needs a range of its own (BUG-SEEK-1);
 //   `stallStreams` stalls the streams given out so far, mid-body, while a fresh 302 plays (US-46).
+// - `streamRequests` counts every request on a stream's path, whatever the answer, with the time of
+//   the last one and of the last `/play/` answer that closed (US-47: released, nothing after).
 // - The control API (`/__mock/state`, `/__mock/use`, `/__mock/config`, `/__mock/reset`) lets a
 //   browser test or another process do what `use()`, `configure()` and `counters()` do.
 // It keeps no URL: the request log holds the call and its query without `username`/`password`.
@@ -414,6 +416,7 @@ export class MockProvider {
       this.preflight(req, res, kind);
       return;
     }
+    if (kind === 'stream') this.ledger.asked();
     const exchange: Exchange = {
       req,
       res,

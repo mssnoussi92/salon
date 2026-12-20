@@ -1284,6 +1284,8 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
     deps.input.subscribe((event) => {
       sawInput(event.at);
     }),
+    // A tap, a click, a mouse move: input too (US-47 AC2), which `InputSource` doesn't send.
+    ...(deps.activity === undefined ? [] : [deps.activity.subscribe(sawInput)]),
   ];
 
   return {

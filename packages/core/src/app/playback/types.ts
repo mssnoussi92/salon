@@ -28,6 +28,7 @@ import type {
   ServerCapabilities,
   StreamLease,
   Track,
+  Unsubscribe,
   VideoHost,
 } from '../../ports/index.ts';
 
@@ -356,6 +357,18 @@ export type NowNextLookup = (
   signal: AbortSignal,
 ) => Promise<readonly Programme[]>;
 
+/**
+ * Taps, clicks and mouse moves (US-47 AC2: "no input for 4 h"). The frozen `InputSource` sends key
+ * presses only: a tap or a click goes to the page, and the source just notes the input mode. So a
+ * phone's or a laptop's input reaches the controller through this seam, as a key press's does
+ * through `InputSource`: it restarts the live idle count and the watchdog's (DESIGN.md §9, §9.1).
+ * Not part of the frozen ports: the web adapter is platform-web's `createPointerActivity`.
+ */
+export interface ActivitySource {
+  /** `listener` gets `Clock.monotonic()` of each tap, click or move; never consumes anything. */
+  subscribe(listener: (at: number) => void): Unsubscribe;
+}
+
 /** What `createPlaybackController` takes. One controller per app, on the main thread (ADR-0005 §1). */
 export interface PlaybackControllerDeps {
   readonly clock: Clock;
@@ -386,6 +399,8 @@ export interface PlaybackControllerDeps {
    * consumes one.
    */
   readonly input: InputSource;
+  /** Taps, clicks and mouse moves: input as key presses are (US-47). Default: none. */
+  readonly activity?: ActivitySource;
   /** The app's one lease; the root keeps it to show `holder` in Diagnostics. Default: a new one. */
   readonly lease?: StreamLease;
   /** `CompanionClient.capabilities` from v0.2. Default: always null (v0.1 is static). */

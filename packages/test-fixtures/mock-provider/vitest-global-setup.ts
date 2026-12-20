@@ -16,14 +16,15 @@ declare module 'vitest' {
 
 /**
  * One mock each: the html5 and hlsjs engine contracts (PLY-01c, PLY-01d), the PlaybackController
- * over each, the fetch transport, the data worker (CORE-07c), and the whole web app (WSK-01's smoke
- * test).
+ * over each, US-47's release acceptance, the fetch transport, the data worker (CORE-07c), and the
+ * whole web app (WSK-01's smoke test).
  */
 export const MOCK_SUITES = [
   'html5',
   'html5-controller',
   'hlsjs',
   'hlsjs-controller',
+  'release',
   'fetch',
   'data-worker',
   'web-app',
