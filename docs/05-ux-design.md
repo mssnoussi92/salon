@@ -5,7 +5,7 @@
 | **Stage** | Design (planning only, no code) |
 | **Role** | Senior UI/UX designer (10-foot TV interfaces and responsive mobile) |
 | **Date** | 2026-12-07 |
-| **Status** | Draft v2, amended 2026-12-07 after the owner decisions OD-01 to OD-05 and the CTO review ([`decisions-log.md`](decisions-log.md), [`08-cto-review.md`](08-cto-review.md)) |
+| **Status** | Draft v2, amended 2026-12-07 after the owner decisions OD-01 to OD-05 and the CTO review ([`decisions-log.md`](decisions-log.md), [`08-cto-review.md`](08-cto-review.md)). Amended 2026-12-20 (`DOC-0020`) for OD-14 and OD-15 and [ADR-0020](adr/0020-several-accounts-together.md): several accounts together, the player's touch gestures, the failure panel above the bottom row |
 | **Inputs** | [`00-context.md`](00-context.md) (source of truth), [`decisions-log.md`](decisions-log.md) (wins over every other document), [`02-prd.md`](02-prd.md), [ADR-0019](adr/0019-content-languages.md) (content languages), [`01-discovery/market-and-api-research.md`](01-discovery/market-and-api-research.md), [`01-discovery/feature-brainstorm.md`](01-discovery/feature-brainstorm.md). Routes, the Back pipeline and the focus engine are aligned with [`03-architecture.md`](03-architecture.md) and ADR-0006 |
 | **Feeds** | Architect (focus engine, routes, platform adapters), tech lead, developers, QA (design checklist in §9) |
 
@@ -15,6 +15,7 @@
 - **TV px** means CSS pixels on the 1920×1080 TV design canvas (§3.2). Phone and desktop values are plain CSS px, which equal points on the iPhone.
 - Placeholders only: `http://provider.example:8080`, `USER`, `PASS`. Names such as "Trial Monday", "Channel A", "FR | News" and "The Long Film Title" are invented examples.
 - The product is called **Salon** (OD-04). The wordmark in the frames is the plain word "Salon".
+- **What changed on 2026-12-20 (`DOC-0020`; OD-14, OD-15, ADR-0020):** the account chooser with **All accounts** (§4.4); Home, Live TV, Movies and Series under All accounts (§4.5–§4.7); other sources in the player: the failure panel's offers, the Other sources sheet, the source line and the notice (§4.11.7); **When a stream fails** and **Live TV from every account** in Settings (§4.12); Content languages' account chooser (§4.17); the player's touch gestures are v0.1 (§4.11.4, §5.8); a failure shows as a panel above the player's bottom row (§4.14.2). Placeholder account names in the frames: Trial Monday, Backup, Spare, Old trial.
 - **What changed in v2 (2026-12-07):** the content-language step S20 and its Settings screen (§4.17); language chips and track notices (§4.18); the audio and subtitle preferences (§4.12.2); the interface-language setting (§4.12.3); the French interface in v0.1 (§7.6); index-based focus (§5.3, CTO C-8); Back row 7 tied to US-12 (§5.2, C-15); release marks everywhere: Search (S14) and Receive from phone (S04, S05) are v0.2.
 
 ---
@@ -41,7 +42,7 @@ One responsive web app, one component set and one dark theme serve four kinds of
 | UX-12 | **On the iPhone, landscape playback fills the viewport with our own player**, not the system full-screen player. The system full-screen stays available as a button. | Our overlay (zapping, channel list, next episode, errors) stays visible. A Home Screen app has no browser bars, so filling the viewport looks full screen. UNVERIFIED (G0-3). |
 | UX-13 | **Search arrives in v0.2 and uses the system keyboard on TV.** The layout keeps the field and the first result row in the top half of the screen. An in-app on-screen keyboard is designed here for Later (`SRCH-05`). **v0.1 has no Search tab, tile or route.** | PRD scope (OD-03: `SRCH-01`, `SRCH-02` and `SRCH-10` in v0.2; `SRCH-05` and `ONB-04` Later). The in-app keyboard comes forward only if G0a shows the TV keyboards are unusable for search. |
 | UX-14 | **Skeletons are static on TV** (no shimmer). A spinner appears only after 500 ms. Cached content shows at once and refreshes silently. | A moving gradient repaints large areas on weak TVs. Showing old data at once feels faster than any animation (PRD §5.5). |
-| UX-15 | **Designed now, built later:** Search (S14) and Receive from phone (S04, S05) for v0.2; the "Recently added" row (`HOME-03`), channel number entry and the LG number pad (`LIVE-03`), colour-key hints (`NAV-04`) and touch gestures beyond tap and scroll (`NAV-08`), all Later. v0.1 layouts leave room for them. | Follows the PRD's scope (OD-03, PRD §3.4) while keeping the later work cheap. |
+| UX-15 | **Designed now, built later:** Search (S14) and Receive from phone (S04, S05) for v0.2; the "Recently added" row (`HOME-03`), channel number entry and the LG number pad (`LIVE-03`), colour-key hints (`NAV-04`) and the touch gestures OD-14 left Later (swipe down to close, pinch to zoom; `NAV-08`), all Later. v0.1 layouts leave room for them. (amended 2026-12-20, OD-14 item 2: the player's double-tap seek, volume swipe and live sideways swipe are v0.1, §5.8) | Follows the PRD's scope (OD-03, PRD §3.4) while keeping the later work cheap. |
 | UX-16 | **One language step, then out of the way.** After the first login on a provider host, "What does your family watch?" (S20) shows four switches (all on) and a review list with counts such as **Live 113/181**. **Save and continue** is focused, so the defaults take one press, and Back does the same. The same screen is Settings → Content languages. | About 350 provider categories in many languages would bury the household's 210 (OD-01). Pre-ticked defaults make the step a confirmation, not a chore; the review list lets the owner fix the classifier's mistakes in place (US-63). |
 | UX-17 | **Language is shown in words, never in colour.** Language chips (FR, AR, EN, Sub, Dub AR) are short text chips on cards and detail pages, at most two on a card; switches and ticks state their value with a word or a shape. | `A11Y-05` and colour-blind safety; the chips must stay readable on a focused card. A TV card is 206 TV px wide, so two chips plus a badge is the limit (§4.18). |
 | UX-18 | **French from v0.1: every label is designed for +30 % length.** Buttons and tabs grow with their label and never truncate; a row that doesn't fit wraps or stacks. Dates and numbers come from `Intl` in the interface language. | OD-02: English and French interfaces in v0.1. French runs 15–30 % longer than English, and short labels grow even more (§7.6). |
@@ -53,7 +54,7 @@ The design brief asked for a few things that the PRD schedules later. They are d
 - **Channel number entry:** Later (`LIVE-03`). LG never delivers the digit keys to apps (research TL;DR 1), so the design adds an on-screen number pad (§4.11.5).
 - **Search and Receive from phone:** v0.2 (OD-03). v0.1 shows no Search tab or tile, and the TV login is the typed form with the system keyboard (§4.2).
 - **On-screen keyboard:** Later, for search (`SRCH-05`) and for login (`ONB-04`). v0.1 uses the system keyboard; v0.2 adds the phone handoff (`ONB-05`).
-- **Phone gestures:** v0.1 is tap and normal scrolling (PRD §5.4; `NAV-08` is Later). Double-tap to seek and swipe-to-close are listed for Later.
+- **Phone gestures:** (amended 2026-12-20, OD-14 item 2) v0.1 has tap and normal scrolling, and in the player double-tap to seek, a swipe for the volume and, on live TV, a sideways swipe to change channel (`NAV-08` lite, §5.8). Swipe-to-close and pinch stay Later.
 
 Three small additions go slightly beyond the PRD's text. Each costs well under a day and supports a PRD target:
 1. The **star button at the end of each channel row**, so a channel becomes a favourite in 2 presses (US-25).
@@ -415,6 +416,7 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 | `◷` `(!)` `(x)` `✓` `?` | Clock, warning, alert, check and unknown icons |
 | `★` `☆` · `▶` `❚❚` · `‹` `⋯` `⌕` `⚙` | Favourite on/off · play, pause · back, more, search, settings |
 | `•••` | Masked characters |
+| `◫` | All accounts (the chooser's view, §4.4) |
 
 **Screen inventory (v0.1 unless marked).** Routes are the hash routes defined in [`03-architecture.md`](03-architecture.md) §3.6. They hold only IDs, never credentials (US-12 AC4). A reload of a `#/play/…` route opens the item's detail page instead, because playback never restarts by itself (PRD §5.5). **First-run flow (v0.1):** S01 → S02 → S03 → **S20** → S09; S20 is skipped when the provider host already has a choice (US-63 AC1).
 
@@ -425,25 +427,25 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 | S03 | Account check card | step of S02 | US-04; US-05 AC3 (v0.2) | v0.1 | §4.2 | §4.2 |
 | S04 | Receive from phone (TV) | `#/receive` | US-05 | **v0.2** | §4.3 | — |
 | S05 | Send to TV (phone, desktop; also the QR page) | `#/send?code=` | US-05 | **v0.2** | — | §4.3 |
-| S06 | Account switcher (popover or sheet) | layer on any top-level screen | US-07, US-09 | v0.1 | §4.4 | §4.4 |
+| S06 | Account chooser and switcher (popover or sheet): **All accounts** first with two or more saved accounts | layer on any top-level screen | US-07, US-09, US-69 | v0.1 | §4.4 | §4.4 |
 | S07 | Accounts manager | `#/accounts` | US-06, US-08 | v0.1 | §4.4 | §4.4 |
 | S08 | Account status | `#/accounts/:id` | US-50 | v0.1 | §4.13 | §4.13 |
-| S09 | Home | `#/home` | US-16, US-09, US-62 AC4 | v0.1 | §4.5 | §4.5 |
-| S10 | Live TV | `#/live`, `#/live/c/:catId` | US-19, US-25, US-48 | v0.1 | §4.6 | §4.6 |
-| S11 | Movies and Series browse | `#/movies/c/:catId`, `#/series/c/:catId` | US-26, US-29, US-32, US-48 | v0.1 | §4.7 | §4.7 |
-| S12 | Movie details | `#/movie/:id` | US-27, US-28, US-29, US-39, US-40, US-44 AC9 | v0.1 | §4.8 | §4.8 |
-| S13 | Series details | `#/show/:id` | US-29, US-33, US-34 | v0.1 | §4.9 | §4.9 |
+| S09 | Home | `#/home` | US-16, US-09, US-62 AC4, US-69 | v0.1 | §4.5 | §4.5 |
+| S10 | Live TV (grouped under All accounts) | `#/live`, `#/live/c/:catId` (`?acc=` names the member, ADR-0020 §12) | US-19, US-25, US-48, US-67 | v0.1 | §4.6 | §4.6 |
+| S11 | Movies and Series browse | `#/movies/c/:catId`, `#/series/c/:catId` (`?acc=`) | US-26, US-29, US-32, US-48, US-69 | v0.1 | §4.7 | §4.7 |
+| S12 | Movie details | `#/movie/:id` (`?acc=`) | US-27, US-28, US-29, US-39, US-40, US-44 AC9 | v0.1 | §4.8 | §4.8 |
+| S13 | Series details | `#/show/:id` (`?acc=`) | US-29, US-33, US-34 | v0.1 | §4.9 | §4.9 |
 | S14 | Search | `#/search` | US-37, US-38 | **v0.2** | §4.10 | §4.10 |
-| S15 | Player: films and episodes | `#/play/:kind/:id` | US-42 to US-47, US-35 | v0.1 | §4.11 | §4.11 |
-| S16 | Player: live | `#/play/:kind/:id` | US-20 to US-24, US-44 | v0.1 | §4.11 | §4.11 |
-| S17 | Settings (with Audio and subtitles, Interface language) | `#/settings/…` | US-15, US-44 AC8, US-49, US-53, US-61 AC2; US-41 (v0.2) | v0.1 | §4.12 | §4.12 |
+| S15 | Player: films and episodes | `#/play/:kind/:id` (`?acc=`) | US-42 to US-47, US-35, US-65 | v0.1 | §4.11 | §4.11 |
+| S16 | Player: live | `#/play/:kind/:id` (`?acc=`) | US-20 to US-24, US-44, US-65 | v0.1 | §4.11 | §4.11 |
+| S17 | Settings (with Audio and subtitles, Interface language) | `#/settings/…` | US-15, US-44 AC8, US-49, US-53, US-61 AC2, US-66; US-41 (v0.2) | v0.1 | §4.12 | §4.12 |
 | S18 | Diagnostics | `#/diagnostics` | US-52 | v0.1 (device report: v0.2) | §4.13 | §4.13 |
 | S19 | About | `#/about` | US-54 | v0.1 | §4.12 | §4.12 |
-| S20 | What does your family watch? (first run) and Content languages (Settings) | `#/languages`, `#/settings/languages` | US-63, US-48, US-49 AC4 | v0.1 (new, OD-01) | §4.17 | §4.17 |
+| S20 | What does your family watch? (first run) and Content languages (Settings) | `#/languages`, `#/settings/languages` | US-63, US-48, US-49 AC4, US-68 | v0.1 (new, OD-01) | §4.17 | §4.17 |
 | L1 | Launcher: can't reach the Salon server (CHiQ; drawn by the `DIST-07` launcher, not the web app) | — | US-18 AC5 | v0.1 | §4.14.2 | — |
 | — | Language chips and track notices | on cards, detail pages, the player | US-29, US-44 | v0.1 | §4.18 | §4.18 |
 | — | Error, empty and loading states | in place | US-51, US-55 | v0.1 | §4.14, §4.15 | §4.14, §4.15 |
-| — | Small dialogs (leave, link warning, category options, reset to automatic, update) | layers | US-12, US-45, US-48, US-63 AC10, US-62 | v0.1 | §4.16 | §4.16 |
+| — | Small dialogs (leave, link warning, category options, reset to automatic, update, the Other sources sheet) | layers | US-12, US-45, US-48, US-63 AC10, US-62, US-65 | v0.1 | §4.16 | §4.16 |
 
 ### 4.1 Welcome (S01)
 **Purpose:** the content-free first screen (US-01). It must show that the app contains nothing, and get the user to a working account fast.
@@ -657,20 +659,41 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 └──────────────────────────────────────┘
 ```
 
-### 4.4 Account switcher (S06) and Accounts manager (S07)
-**Purpose:** see every account's health at a glance, switch in at most 4 presses (US-07), replace an expiring one in place (US-08).
+### 4.4 Account chooser and switcher (S06) and Accounts manager (S07)
+**Purpose:** see every account's health at a glance, choose between **All accounts** and one account (US-69, OD-15), switch in at most 4 presses (US-07), replace an expiring one in place (US-08).
 
-**Account chip (header).** Nickname + status: the expiry chip from §2.3 sits next to it when the account expires within 7 days; nothing when there's no expiry (US-09 AC2). The countdown corrects for a wrong device clock (US-09 AC3).
+**Account chip (header).** With one saved account: nickname + status. With two or more (OD-15, [ADR-0020](adr/0020-several-accounts-together.md) §9): it names the **view**, either **◫ All accounts** (the default) or the chosen account's nickname. The expiry chip from §2.3 sits next to it when the account expires within 7 days; nothing when there's no expiry (US-09 AC2). Under All accounts the expiry chip follows the **soonest-expiring taking-part account** within 7 days, and its accessible name names it ("“Trial Monday” expires in 23 h 41 min" in the frames below, where Trial Monday expires before Backup). The chip carries no status dot under All accounts: no single status applies, and each account's status is in the list. The countdown corrects for a wrong device clock (US-09 AC3).
 
-**Switcher rules**
+**Switcher rules** (one saved account; with two or more, the same list becomes the chooser below)
 - TV: Up from the tabs reaches the account chip; OK opens a popover under it. **The focus starts on the most recently used other account**, the likely target, so the switch is Up, Up, OK, OK from the first row of any top-level screen. The active account carries a check mark and "In use".
 - Phone and desktop: tapping the chip opens a sheet (phone) or a popover (desktop) with the same list.
 - Each entry: nickname, status chip, countdown. Last entry: **Manage accounts…** On the phone the sheet also has **Settings**.
 - Switching stops any playback first (US-07 AC2). Home then shows the new account's content within 2 s if cached. An expired target still switches, and Home shows the expired banner (US-07 AC3).
 
+**The account chooser** (two or more saved accounts; OD-15, US-69, ADR-0020 §9). The same popover (TV, desktop) or sheet (phone, tablet), grown by one row:
+- **Rows, in order:** **◫ All accounts**, with "Every saved account together" under it; then each saved account in the user's order (nickname, status chip, countdown, as above); then **Add account**, **Manage accounts…** and, on the sheet, **Settings**.
+- **Marks:** ✓ on the current view (a shape, never colour alone; the accessible name adds "shown"). "In use" stays on the account in use: with one account chosen that account carries "✓ In use", as today; under All accounts the ✓ is on All accounts, and "In use" tells whose channels and films come first. Under All accounts an account that is out (expired, disabled, countdown over; ADR-0020 §1.5) carries "Left out of All accounts" in tertiary text; it can still be chosen.
+- **Choosing an account** shows it alone and makes it the account in use: the switch above (playback stops first, "Switching…" on the row, then that account's Home). Choosing the account in use while the view is All accounts only changes the view: nothing stops.
+- **Choosing All accounts** changes the view at once. The account in use and anything playing stay; the list closes, the screen behind re-forms (Home's rows, the Live TV, Movies and Series rails; the focus goes to the screen's first item, §5.5) and a toast says "Showing all accounts."
+- **Initial focus:** with one account chosen, **All accounts**; under All accounts, **the account in use**. Both ways are Up, Up, OK, OK from a screen's first row; another account is one Down per row further (§5.9).
+- **"Comes back with one tap" (OD-15 item 2)** is read here as one tap, or one OK, in the open list: from one account, All accounts is 2 taps on touch (the chip, then the first row) and 4 presses on TV. Whether that is what the owner meant is [ADR-0020](adr/0020-several-accounts-together.md) open question 5; a single tap from any screen would need a control this section doesn't design.
+- **Kept on the device:** the view survives a reload and is the same on every screen (US-69 AC4). The Accounts manager's **Use this account** changes the account in use and keeps the view.
+- **One saved account:** none of this shows; the chip and the list are as in the switcher rules.
+
+| Where | English | Français |
+|---|---|---|
+| The chip (view) | All accounts · ‹nickname› | Tous les comptes · ‹nickname› |
+| The chip on the phone's header (short; its accessible name stays the long one) | All | Tous |
+| The chip's accessible name | Showing: All accounts · Showing: ‹nickname› | Affichage : Tous les comptes · Affichage : ‹nickname› |
+| The first row | All accounts / Every saved account together | Tous les comptes / Tous les comptes enregistrés ensemble |
+| The account in use | In use | Utilisé |
+| An account that is out (under All accounts) | Left out of All accounts | Exclu de Tous les comptes |
+| Toasts | Showing all accounts. · Now using “‹nickname›”. | Affichage de tous les comptes. · Compte utilisé : « ‹nickname› ». |
+| The expiry chip's accessible name (All accounts) | “‹nickname›” expires in ‹3 d 4 h› | « ‹nickname› » expire dans ‹3 j 4 h› |
+
 **Manager rules**
 - One row per account, in the user's order: nickname, partly hidden host, status chip, countdown or "No expiry", and "In use" on the active one (US-06 AC1).
-- OK on a row (TV) or tapping it (phone) opens the **account menu**: **Use this account** · **Replace details…** · **Status** · **Rename** · **Delete**. v0.2 adds **Receive replacement from phone** (TV) and **Send to TV** (phone).
+- OK on a row (TV) or tapping it (phone) opens the **account menu**: **Use this account** · **Replace details…** · **Status** · **Rename** · **Delete**. v0.2 adds **Receive replacement from phone** (TV) and **Send to TV** (phone). **Use this account** makes it the account in use and keeps the chooser's view: under All accounts its channels and films then come first (ADR-0020 §9.3).
 - Delete asks for confirmation, with **Cancel** focused: "Delete “Backup” from this device? Favourites and progress for its server are kept." (US-06 AC3).
 - Top action: **Add account**. v0.2 adds **Receive from phone** on TV.
 - Statuses refresh on opening, at most once every 30 s per account (US-06 AC4). A row being refreshed keeps its old values and shows "Checking…" in tertiary text.
@@ -730,6 +753,73 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 ```
 
 ```text
+┌─ TV · Account chooser (two or more accounts; view: All accounts) ────────────────────────────────┐
+│ Salon                                     21:40   ◷ 23 h 41 min   ╔ ◫ All accounts ▾ ╗           │
+│ ┃Home   Live TV   Movies   Series                                        ⚙ Settings              │
+│                                                            ┌───────────────────────────────────┐ │
+│ Continue watching                                          │ Accounts                          │ │
+│ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───     │ ✓ ◫ All accounts                  │ │
+│ │       │ │       │ │       │ │       │ │       │ │        │     Every saved account together  │ │
+│ │       │ │       │ │       │ │       │ │       │ │        │╔═════════════════════════════════╗│ │
+│ │▓▓▓░░░░│ │▓░░░░░░│ │▓▓░░░░░│ │▓░░░░░░│ │▓▓▓▓░░░│ │        │║ Trial Monday     ◷ 23 h 41 min  ║│ │
+│ └───────┘ └───────┘ └───────┘ └───────┘ └───────┘ └───     │║ In use                          ║│ │
+│ Film Ti…  Series…   Film Ti…  Film Ti…  Series…            │╚═════════════════════════════════╝│ │
+│                                                            │  Backup           ◷ 3 d 4 h       │ │
+│ Favourite channels                                         │  Old trial        (x) Expired     │ │
+│ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐                │  Left out of All accounts         │ │
+│ │ {logo} │ │ {logo} │ │ {logo} │ │ {logo} │                │ ───────────────────────────────── │ │
+│ └────────┘ └────────┘ └────────┘ └────────┘                │  Add account                      │ │
+│                                                            │  Manage accounts…                 │ │
+│                                                            └───────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ Phone · Account chooser (sheet) ────┐
+│ ┌──────────────────────────────────┐ │
+│ │              ─────               │ │
+│ │ Accounts                         │ │
+│ │ ✓ ◫ All accounts                 │ │
+│ │     Every saved account together │ │
+│ │   Trial Monday       ◷ 23 h 41 m │ │
+│ │   In use                         │ │
+│ │   Backup             ◷ 3 d 4 h   │ │
+│ │   Old trial          (x) Expired │ │
+│ │   Left out of All accounts       │ │
+│ │ ──────────────────────────────── │ │
+│ │   Add account                 +  │ │
+│ │   Manage accounts             ›  │ │
+│ │   Settings                    ›  │ │
+│ └──────────────────────────────────┘ │
+└──────────────────────────────────────┘
+```
+
+```text
+┌─ Tablet · Account chooser (the Fold 4 unfolded; sheet over Home) ────┐
+│ ┃⌂     Home                     ◷ 23 h 41 min  ◫ All accounts ▾  ⚙   │
+│ Home                                                                 │
+│        Continue watching   ┌──────────────────────────────────────┐  │
+│  ▶     ┌──────┐ ┌──────┐ ┌─│              ─────                   │  │
+│ Live   │      │ │      │ │ │ Accounts                             │  │
+│        │▓▓▓░░░│ │▓░░░░░│ │ │ ✓ ◫ All accounts                     │  │
+│  ▦     └──────┘ └──────┘ └─│     Every saved account together     │  │
+│Movies  Up next             │   Trial Monday           ◷ 23 h 41 m │  │
+│        ┌──────┐ ┌──────┐ ┌─│   In use                             │  │
+│  ▤     │      │ │      │ │ │   Backup                 ◷ 3 d 4 h   │  │
+│Series  └──────┘ └──────┘ └─│   Old trial              (x) Expired │  │
+│                            │   Left out of All accounts           │  │
+│                            │ ──────────────────────────────────── │  │
+│                            │   Add account                     +  │  │
+│                            │   Manage accounts                 ›  │  │
+│                            │   Settings                        ›  │  │
+│                            └──────────────────────────────────────┘  │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+**Tablet** (600–1023 wide, the Fold 4 unfolded): the phone's sheet, 480 px wide and centred, over the side rail's layout; rows 56 px tall.
+
+
+```text
 ┌─ Phone · Accounts manager ───────────┐
 │ ‹ Back       Accounts         + Add  │
 │ ┌──────────────────────────────────┐ │
@@ -762,12 +852,28 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 4. Later adds **Recently added** after Up next (`HOME-03`).
 
 **Rules**
-- Rows draw only from saved library details (name, poster, duration), so Home needs no category request (US-16 AC4). Only items from the active account's provider host appear, and only from categories that are shown (US-63 AC8): untick a category and its items leave Home; tick it again and they come back.
+- Rows draw only from saved library details (name, poster, duration), so Home needs no category request (US-16 AC4). With one saved account, or one account chosen (§4.4), only items from that account's provider host appear; under **All accounts**, every taking-part account's (below). Only items from categories that are shown appear (US-63 AC8): untick a category and its items leave Home; tick it again and they come back.
 - Cards carry language chips at the top-start corner, all of them, because Home mixes categories (§4.18).
 - Card labels: Continue watching shows "32 min left" or "S02E04 · 12 min left"; Up next shows "S02E05"; favourite channels show the channel name.
 - OK on a Continue watching card **resumes playback directly** (US-40). OK on an Up next card plays the episode from the series' main-button rule (US-34). OK on a favourite film or series opens its detail page.
 - The focused row is pinned to the top of the content area; the focus stays in the row's first visible slot while the row scrolls (anchored scrolling, §5.3).
 - Removing an item from Continue watching: the item's detail page (⋯ **More**) on TV; the card's ⋯ button or a long press on the phone (US-40 AC4).
+
+**Under All accounts** (two or more saved accounts, two or more taking part; US-69, [ADR-0020](adr/0020-several-accounts-together.md) §10)
+- **The same rows, from every taking-part library:** Continue watching (newest first, at most 20 in all), Up next, Favourite channels, Favourite films, Favourite series. Two accounts on one server share one library, so their records show once.
+- **Favourite channels** merge like grouped Live TV's Favourites entry (§4.6): one tile per channel, even when two accounts have it; OK plays its first source. **Favourite films and series** don't merge: two servers' records of one film are two cards. When one row shows the same title twice, each of those cards' second line names its account ("Backup"), so the two can be told apart.
+- **Every card's accessible name ends with its account** ("…, from Backup"), and its detail page names it in the meta line (§4.8). A card opens or plays from the account in use when the record's server is its own; else from the first taking-part account, in the saved order, on that server.
+- **Watched ticks, bars and removal** stay per server: removing a card from Continue watching removes it from that server's library only.
+- **Banners** (at most two, most urgent first): the account in use's when it **has expired** (US-07 AC3), and the **soonest-expiring taking-part account under 6 h**. Each names its account and offers **Replace** for it; no **Switch account**, because the other accounts already show. An account that has expired and isn't the account in use simply leaves All accounts; the chooser marks it (§4.4).
+- **Nothing to wait for:** Home warms each taking-part account's live categories in the background, so grouped Live TV opens on cached data. Nothing on Home shows it.
+- **One account chosen:** Home exactly as above (that account's library and banners).
+
+| Where | English | Français |
+|---|---|---|
+| Expiry banner, under 6 h (All accounts) | “‹nickname›” expires in ‹5 h 12 min›. | « ‹nickname› » expire dans ‹5 h 12 min›. |
+| Expired banner, the account in use (All accounts) | “‹nickname›” has expired. Its channels and films are left out until you replace its details. | « ‹nickname› » a expiré. Ses chaînes et ses films sont exclus jusqu'à ce que vous remplaciez ses identifiants. |
+| Banner button | Replace | Remplacer |
+| A card's accessible name, end | …, from ‹nickname› | …, depuis ‹nickname› |
 
 ```text
 ┌─ TV · Home (with progress and an expiry banner) ─────────────────────────────────────────────────┐
@@ -838,6 +944,61 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 └──────────────────────────────────────┘
 ```
 
+```text
+┌─ TV · Home under All accounts (Backup expires in 5 h) ───────────────────────────────────────────┐
+│ Salon                                    21:40   (!) 5 h 12 min   ◫ All accounts ▾               │
+│ ┃Home   Live TV   Movies   Series                                         ⚙ Settings             │
+│ ┌───────────────────────────────────────────────────────────────────────────────────────┐        │
+│ │ (!) “Backup” expires in 5 h 12 min.                             [ Replace ]   ✕       │        │
+│ └───────────────────────────────────────────────────────────────────────────────────────┘        │
+│ Continue watching                                                                                │
+│ ╔════════╗ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───            │
+│ ║{poster}║ │       │ │       │ │       │ │       │ │       │ │       │ │       │ │               │
+│ ║        ║ │       │ │       │ │       │ │       │ │       │ │       │ │       │ │               │
+│ ║▓▓▓▓░░░░║ │▓▓░░░░░│ │▓░░░░░░│ │▓▓▓▓▓░░│ │▓░░░░░░│ │▓▓░░░░░│ │▓▓▓░░░░│ │▓░░░░░░│ │               │
+│ ╚════════╝ └───────┘ └───────┘ └───────┘ └───────┘ └───────┘ └───────┘ └───────┘ └───            │
+│ Film Title  Series…   Film Ti…  Film Ti…  Series…   Film Ti…  Film Ti…  Series…                  │
+│ 32 min left S02E04    (from every taking-part account, newest first)                             │
+│                                                                                                  │
+│ Favourite channels                     (one tile per channel; OK plays its first source)         │
+│ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐                                           │
+│ │ {logo} │ │ {logo} │ │ {logo} │ │ {logo} │ │ {logo} │                                           │
+│ └────────┘ └────────┘ └────────┘ └────────┘ └────────┘                                           │
+│ Favourite films                                                                                  │
+│ ┌───────┐ ┌───────┐ ┌───────┐ ┌───                                                               │
+│ │       │ │       │ │       │ │                                                                  │
+│ └───────┘ └───────┘ └───────┘ └───                                                               │
+│ Film Ti…  Film Ti…  Film Ti…                                                                     │
+│ Trial M…  Backup              (the same title twice: each names its account)                     │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ Phone · Home under All accounts ────┐
+│ Salon        (!) 5 h  ◫ All ▾  ⚙     │
+│ ┌──────────────────────────────────┐ │
+│ │ (!) “Backup” expires in 5 h 12 m │ │
+│ │ [ Replace ]                    ✕ │ │
+│ └──────────────────────────────────┘ │
+│ Continue watching                    │
+│ ┌──────┐ ┌──────┐ ┌──────┐ ┌───      │
+│ │poster│ │      │ │      │ │         │
+│ │      │ │      │ │      │ │         │
+│ │▓▓▓░░░│ │▓░░░░░│ │▓▓░░░░│ │         │
+│ └──────┘ └──────┘ └──────┘ └───      │
+│ Film Ti… Series   Film Ti…           │
+│ 32 min   S02E04   1 h 10             │
+│ Favourite channels                   │
+│ ┌────────┐ ┌────────┐ ┌────────┐     │
+│ │ {logo} │ │ {logo} │ │ {logo} │     │
+│ └────────┘ └────────┘ └────────┘     │
+├──────────────────────────────────────┤
+│  Home     Live     Movies    Series  │
+└──────────────────────────────────────┘
+```
+
+**Tablet** (the Fold 4 unfolded): the phone's rows at the tablet's card sizes (§3.3) beside the 80 px side rail, as UI-06b's Home; the banner spans the content column. The chip reads "◫ All accounts ▾" in the header's top-end corner.
+
 ### 4.6 Live TV (S10)
 **Purpose:** find a channel fast and start it with one press (US-19, US-25).
 
@@ -851,6 +1012,28 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 - **The information column is not focusable.** It mirrors the focused row: large logo, number and name, now/next with a progress bar (when EPG data exists), the favourite state and "OK to watch". No video preview (UX-11).
 - EPG requests only for the visible rows and at most 2 at a time (US-23 AC4). When there's no EPG, the programme lines are simply absent (US-23 AC3).
 - Phone: a **category button** ("Favourites ▾") opens a full-height sheet with the category list and a filter field, because providers can have hundreds of categories. Tapping a channel opens the live player with the list underneath (§4.11).
+
+**Grouped Live TV** (US-67, [ADR-0020](adr/0020-several-accounts-together.md) §4). It shows when the view is **All accounts** (§4.4), **Live TV from every account** is on (§4.12, the default) and two or more accounts take part. The layout stays the three columns above; what changes:
+- **The rail:** one entry per category across the accounts, by the category key of [ADR-0020](adr/0020-several-accounts-together.md) §2.1 (the same language tags and the same topic words): "FR | Sports", "fr - SPORTS" and "French Sports" become one entry; "Sports" and "Sports HD" stay apart, and so do "Sports" and "FR | Sports" (an untagged category matches only an untagged one). The entry's name is its first member's, the account in use's when it has one. Order: **★ Favourites** (every taking-part account's favourite channels), then the entries the account in use has, in its order, then the others, account by account in the saved order. No account names on the rail.
+- **The toolbar** adds how many accounts the entry spans, when more than one: "Sports · 124 channels · 2 accounts".
+- **Rows:** one row per channel, even when two accounts have it. A row shows its first source's number, logo and name (the account in use's first); a row with more than one source shows "**2 sources**" in tertiary text at the end of its second line, and its accessible name ends "…, also on Backup".
+- **The information column** adds **Sources**, in the order they play: the first marked "(plays first)". Now/next comes from the first source's account.
+- **OK plays the first source;** CH± walks the entry's rows, whichever account they come from, and the player's source line names the account playing (§4.11.3). If the row fails, its other sources are the offers at once (§4.11.7), with no search.
+- **The star** (Right, then OK) adds the first source's favourite; on a favourite row it clears the favourite on every source.
+- **An account that didn't answer** or whose category is too big is left out of the entry; a quiet line at the list's foot says so, one per account, and the other accounts' channels show.
+- **⋯ Category options → Hide this category** hides it on every account that has it. Showing it again is in Settings → Content languages, which gains an account chooser (§4.17).
+- **Not grouped under All accounts** (the setting off, or only one account taking part): the account in use's Live TV as today, with the line **From “‹nickname›”** above the toolbar so nobody wonders where the other channels went. **One account chosen:** that account's Live TV, exactly as above, with no line.
+
+| Where | English | Français |
+|---|---|---|
+| Toolbar, an entry across accounts | Sports · 124 channels · 2 accounts | Sports · 124 chaînes · 2 comptes |
+| The same on the phone (short; the accessible name stays the long one) | 124 channels · 2 acc. | 124 chaînes · 2 cptes |
+| A row with more than one source | 2 sources | 2 sources |
+| A row's accessible name, end | …, also on ‹nickname› | …, aussi sur ‹nickname› |
+| Information column | Sources · ‹nickname› (plays first) · ‹nickname› | Sources · ‹nickname› (lue en premier) · ‹nickname› |
+| List foot, an account that failed | “‹nickname›” didn't answer. | « ‹nickname› » n'a pas répondu. |
+| List foot, a category too big | “‹nickname›”: this category is too big for this device. | « ‹nickname› » : cette catégorie est trop volumineuse pour cet appareil. |
+| Not grouped (All accounts, the setting off) | From “‹nickname›” | Depuis « ‹nickname› » |
 
 ```text
 ┌─ TV · Live TV ───────────────────────────────────────────────────────────────────────────────────┐
@@ -900,6 +1083,73 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 └──────────────────────────────────────┘
 ```
 
+```text
+┌─ TV · Live TV grouped (All accounts; three accounts take part) ──────────────────────────────────┐
+│ Salon                                    21:40   ◷ 23 h 41 min   ◫ All accounts ▾                │
+│  Home  ┃Live TV   Movies   Series                                         ⚙ Settings             │
+│                                                                                                  │
+│ ┌────────────────┐  Sports · 124 channels · 2 accounts [ ⋯ ]  ┌──────────────────────────────┐   │
+│ │ ★ Favourites   │  ┌──────────────────────────────────────┐  │           {logo}             │   │
+│ ├────────────────┤  │ 10 {logo} Channel A               ☆  │  │                              │   │
+│ │ News           │  │           Match: Team X…   2 sources │  │  11  Channel B               │   │
+│ ┃ Sports         ┃  └──────────────────────────────────────┘  │                              │   │
+│ │ Kids           │  ╔══════════════════════════════════════╗  │  Now  20:00–21:00            │   │
+│ │ Movies FR      │  ║ 11 {logo} Channel B               ★  ║  │  Evening Highlights          │   │
+│ │ Documentaries  │  ║           Evening High…    2 sources ║  │  ▓▓▓▓▓▓▓▓░░░░░░  38 min left │   │
+│ │ Music          │  ╚══════════════════════════════════════╝  │                              │   │
+│ │ Regional       │  ┌──────────────────────────────────────┐  │  Sources                     │   │
+│ │ Radio          │  │ 12 {logo} Channel C               ☆  │  │  Trial Monday (plays first)  │   │
+│ │ Cinema         │  │           Studio Show                │  │  Backup                      │   │
+│ │ …              │  └──────────────────────────────────────┘  │                              │   │
+│ └────────────────┘  “Spare” didn't answer.                    │  ★ In Favourites             │   │
+│                     (Cinema: only Backup has it)              └──────────────────────────────┘   │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ Phone · Live TV grouped ────────────┐
+│ Live TV              ◫ All ▾  ⚙      │
+│ [ Sports ▾ ] 124 channels · 2 acc. ⋯ │
+│ ┌──────────────────────────────────┐ │
+│ │10 {lg} Channel A               ☆ │ │
+│ │        Match: Team X…  2 sources │ │
+│ ├──────────────────────────────────┤ │
+│ │11 {lg} Channel B               ★ │ │
+│ │        Evening High…   2 sources │ │
+│ ├──────────────────────────────────┤ │
+│ │12 {lg} Channel C               ☆ │ │
+│ │        Studio Show               │ │
+│ ├──────────────────────────────────┤ │
+│ │14 {lg} Channel E               ☆ │ │
+│ │        News at Nine              │ │
+│ └──────────────────────────────────┘ │
+│ “Spare” didn't answer.               │
+│                                      │
+├──────────────────────────────────────┤
+│  Home     Live     Movies    Series  │
+└──────────────────────────────────────┘
+```
+
+```text
+┌─ Tablet · Live TV grouped (the Fold 4 unfolded) ─────────────────────┐
+│ ┃⌂     Live TV                   ◷ 23 h 41 min  ◫ All accounts ▾  ⚙  │
+│ Home   [ Sports ▾ ]   124 channels · 2 accounts                  ⋯   │
+│        ┌──────────────────────────────────────────────────────────┐  │
+│  ▶     │ 10 {logo} Channel A                                   ☆  │  │
+│ Live   │           Match: Team X v Team Y              2 sources  │  │
+│        ├──────────────────────────────────────────────────────────┤  │
+│  ▦     │ 11 {logo} Channel B                                   ★  │  │
+│Movies  │           Evening Highlights                  2 sources  │  │
+│        ├──────────────────────────────────────────────────────────┤  │
+│  ▤     │ 12 {logo} Channel C                                   ☆  │  │
+│Series  │           Studio Show                                    │  │
+│        └──────────────────────────────────────────────────────────┘  │
+│        “Spare” didn't answer.                                        │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+**Tablet:** the phone's list and Category ▾ sheet beside the 80 px side rail (UI-06b); rows 72 px tall. The information column stays a TV and desktop column.
+
 ### 4.7 Movies and Series browse (S11)
 **Purpose:** browse 71,000 films and 8,500 series one category at a time without freezing (US-26, US-32, US-55, US-56). Movies and Series share one template.
 
@@ -915,6 +1165,24 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 - **Fast scrolling** (`NAV-06` lite, **v0.2**): while Down is held, the focus speeds up. The **position pill** at the grid's top end ("1,240 of 5,000") comes earlier, in v0.1 on TV (§5.3 rule 5).
 - Category loading: cached → instant; not cached → skeleton grid at once, "Loading Action…" after 500 ms, and an error panel inside the grid area if it fails (§4.14). The rail stays usable the whole time.
 - Phone: a header row with **Category ▾** (opens the category sheet), **Sort ▾** and **⋯**; a 3-column grid with two title lines and the year.
+
+**Under All accounts** (US-69, [ADR-0020](adr/0020-several-accounts-together.md) §11): **one rail across the accounts, one account's grid at a time.**
+- **The rail** is grouped as grouped Live TV's (§4.6): one entry per category across the taking-part accounts; ★ Favourites first (every account's favourite films or series, not merged: two servers' records of one film are two cards); then the entries the account in use has, in its order; then the others, account by account in the saved order.
+- **The grid shows one account's category:** the account in use's when it has the category, else the first account that does. The toolbar's count is that category's.
+- **The source switch** ("From: ‹nickname› ▾") sits in the toolbar between the count and **Sort ▾** when two or more accounts have the category. OK opens a popover (TV, desktop) or a sheet (phone, tablet) listing them, the one shown checked and focused; a row reads "‹nickname›", or "‹nickname› · ‹category›" when one account has two categories whose names fold the same ("Action" and "ACTION"; "Action HD" is another entry, [ADR-0020](adr/0020-several-accounts-together.md) §2.1). Choosing another drops the grid and loads that one category, skeleton first (§4.15), through the same size guard: one account's category in memory at a time, as with one account. The focus stays on the switch; Down enters the new grid.
+- **When only another account has the category,** the toolbar shows "From: ‹nickname›" as plain text, not focusable.
+- **Cards open their account:** the detail page, the series page and the player read the account of the category shown; ticks and bars come from that account's library.
+- **Remembered:** the account shown, per entry, for the session (§5.5); the route names it (`?acc=`, 03 §3.6), so Back and a reload come back to it.
+- **One account chosen:** Movies and Series exactly as above, with no source switch.
+
+| Where | English | Français |
+|---|---|---|
+| The source switch | From: ‹nickname› ▾ | Depuis : ‹nickname› ▾ |
+| Its accessible name | Source: ‹nickname›. ‹2› accounts have this category. | Source : ‹nickname›. ‹2› comptes ont cette catégorie. |
+| Its list's title | Show this category from | Afficher cette catégorie depuis |
+| A row, two categories whose names fold the same | ‹nickname› · ‹category› | ‹nickname› · ‹category› |
+| Loading another account's category | Loading Action from “‹nickname›”… | Chargement d'Action depuis « ‹nickname› »… |
+| Only another account has it | From: ‹nickname› | Depuis : ‹nickname› |
 
 ```text
 ┌─ TV · Movies ────────────────────────────────────────────────────────────────────────────────────┐
@@ -959,10 +1227,55 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 └──────────────────────────────────────┘
 ```
 
+```text
+┌─ TV · Movies under All accounts (the source switch open) ────────────────────────────────────────┐
+│ Salon                                    21:40   ◷ 23 h 41 min   ◫ All accounts ▾                │
+│  Home   Live TV  ┃Movies   Series                                         ⚙ Settings             │
+│                                                                                                  │
+│ ┌────────────────┐  Action · 1,240 films ╔ From: Trial Monday ▾ ╗ [ Sort: Provider order ▾ ] [⋯] │
+│ │ ★ Favourites   │                       ┌──────────────────────┐                                │
+│ ├────────────────┤  ┌─────────┐ ┌─────── │ Show this category   │ ─┐ ┌─────────┐ ┌─────────┐     │
+│ ┃ Action         ┃  │Sub      │ │      M │ from                 │  │ │FR  +1   │ │         │     │
+│ │ Comedy         │  │         │ │        │ ✓ Trial Monday       │  │ │         │ │         │     │
+│ │ Drama          │  │         │ │        │   Backup             │  │ │         │ │         │     │
+│ │ Family         │  │▓▓▓▓░░░░░│ │        │   Spare · Action     │  │ │         │ │         │     │
+│ │ Horror         │  └─────────┘ └─────── │   Spare · ACTION     │ ─┘ └─────────┘ └─────────┘     │
+│ │ Sci-Fi         │  The L… 2019 Titl… 20 └──────────────────────┘ 20 Titl… 2022 Titl… 2017       │
+│ │ Westerns       │  ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐      │
+│ │ …              │  │         │ │         │ │         │ │         │ │         │ │         │      │
+│ └────────────────┘  (Westerns: only Backup has it, so "From: Backup" as plain text)              │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ Phone · Movies, All accounts ───────┐
+│ Movies               ◫ All ▾  ⚙      │
+│ [ Action ▾ ]   [ Sort ▾ ]          ⋯ │
+│ [ From: Trial Monday ▾ ]  1,240 films│
+│ ┌─────────┐ ┌─────────┐ ┌─────────┐  │
+│ │ Sub     │ │      MKV│ │AR      ✓│  │
+│ │         │ │         │ │         │  │
+│ │▓▓▓▓░░░░░│ │         │ │         │  │
+│ └─────────┘ └─────────┘ └─────────┘  │
+│ The Long    Title Two   Title        │
+│ Film… 2019  2021        Three 2018   │
+│ ┌──────────────────────────────────┐ │
+│ │              ─────               │ │
+│ │ Show this category from          │ │
+│ │ ✓ Trial Monday                   │ │
+│ │   Backup                         │ │
+│ │   Spare · Action                 │ │
+│ │   Spare · ACTION                 │ │
+│ └──────────────────────────────────┘ │
+└──────────────────────────────────────┘
+```
+
+**Tablet:** the phone's three lines above a 4- or 5-column grid (§3.3) beside the side rail; the source switch opens the 480 px centred sheet of §4.4.
+
 ### 4.8 Movie details (S12)
 **Purpose:** decide and play (US-27, US-28, US-29, US-39, US-40).
 
-**Content:** poster (from the list, shown at once), clean title, meta line (year · duration · rating · genre), **language chips** (FR, AR, EN, Sub, Dub AR; US-29 AC2, §4.18), the other tags removed from the raw name (`MULTI`, `4K`; US-29 AC3), playability badge, **action row**, plot (4 lines on TV with **More** when cut), director and cast, and the raw provider name in tertiary text when it differs (US-27 AC4). The backdrop fades in behind the page at 30 % opacity under the scrim when `get_vod_info` returns one.
+**Content:** poster (from the list, shown at once), clean title, meta line (year · duration · rating · genre; with two or more saved accounts it ends with the account the page reads, "· Backup", ADR-0020 §12), **language chips** (FR, AR, EN, Sub, Dub AR; US-29 AC2, §4.18), the other tags removed from the raw name (`MULTI`, `4K`; US-29 AC3), playability badge, **action row**, plot (4 lines on TV with **More** when cut), director and cast, and the raw provider name in tertiary text when it differs (US-27 AC4). The backdrop fades in behind the page at 30 % opacity under the scrim when `get_vod_info` returns one.
 
 **Action row order** (so Favourite is always 2 presses away, US-39 AC1):
 
@@ -1029,7 +1342,7 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 ### 4.9 Series details (S13)
 **Purpose:** continue a series in one press; pick any episode (US-33, US-34).
 
-**Content:** header (poster, title, meta, language chips (§4.18), **main button**, ☆ Favourite, ⋯ More, two lines of plot) and below it the **season list** and the **episode list**.
+**Content:** header (poster, title, meta (with two or more saved accounts it ends with the account the page reads, as §4.8), language chips (§4.18), **main button**, ☆ Favourite, ⋯ More, two lines of plot) and below it the **season list** and the **episode list**.
 
 **Rules**
 - The main button follows US-34 AC1: **Resume S02E04 at 12:30**, **Play S02E05**, **Watch again from S01E01** or **Play S01E01**.
@@ -1171,7 +1484,8 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
 **Focus model (UX-8)**
 - **Controls hidden:** OK, Play/Pause → play or pause and show the controls. Left/Right → seek −10/+10 s and show the controls with the focus on the seek bar. FF/RW → ±30 s. Any other key shows the controls.
 - **Controls shown, focus on the seek bar** (the default): Left/Right move the seek head by 10 s (held: 30 s steps after 1 s, 60 s steps after 3 s, US-42 AC2). The time label above the head updates within 100 ms; **the actual seek happens 500 ms after the last press**. OK plays or pauses. Down moves to the button row.
-- **Button row:** «10 · ▶/❚❚ · 10» · **Audio ▾** (when the engine exposes more than one audio track) and **Subtitles ▾** (when it exposes at least one text track; both hidden otherwise, US-44 AC1–AC3) · ☆ Favourite · **Next episode ›** (episodes only) · ⋯ More (Open in another app, Copy link, where offered). Up returns to the seek bar.
+- **Button row:** «10 · ▶/❚❚ · 10» · **Audio ▾** (when the engine exposes more than one audio track) and **Subtitles ▾** (when it exposes at least one text track; both hidden otherwise, US-44 AC1–AC3) · ☆ Favourite · **Next episode ›** (episodes only) · ⋯ More (Open in another app, Copy link, where offered; **Other sources** with two or more saved accounts, §4.11.7). Up returns to the seek bar.
+- **The source line** (two or more saved accounts; US-65, ADR-0020 §3.6): the top bar names the account playing after the title, in secondary text: "‹ The Long Film Title (2019) · Backup". It changes when a copy from another account plays (§4.11.7). With one saved account the top bar is as below.
 - **Automatic sound and subtitles** (`PLY-06`): applied once the tracks are known, with a passive 4 s line such as "Subtitles: العربية · automatic"; the menus mark the automatic choice. Details and a frame in §4.18.
 - **Auto-hide** after 5 s without input (US-42 AC2). Any key brings the controls back (PRD §5.7).
 - **Back:** first Back hides the controls; second Back saves the position, stops the stream and leaves (US-12 AC2, US-47 AC3).
@@ -1228,7 +1542,7 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
 | Stop | Same as Back |
 | Play/Pause | No pause on live (`LIVE-20` is Later): shows the banner |
 
-**The passive banner** appears within 100 ms of each zap, before the video starts, for 4 s: number, logo, name, clock, and now/next with a progress bar when EPG data exists (US-23). It never takes the focus, so a second Up zaps again. On each device's first 10 zaps it carries a one-line key hint.
+**The passive banner** appears within 100 ms of each zap, before the video starts, for 4 s: number, logo, name, clock, and now/next with a progress bar when EPG data exists (US-23). With two or more saved accounts the name is followed by the account playing, the **source line** ("Channel C · Backup", §4.11.1), so a grouped list's CH± (§4.6) always says where the channel comes from. It never takes the focus, so a second Up zaps again. On each device's first 10 zaps it carries a one-line key hint.
 
 **Zap rhythm:** the banner updates on every press; only the last channel is requested, 400 ms after the last press (US-20 AC3). "Starting…" appears in the banner after 500 ms; "Reconnecting… (2 of 3)" during recovery (US-24).
 
@@ -1273,7 +1587,7 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-**Info panel (Right).** The banner grows an action row and takes the focus: **☆ Favourite** (first, so a playing channel becomes a favourite in 2 presses) · **Audio ▾** · **Subtitles ▾** (only when tracks exist) · **Channel list** · **Previous channel** · **⋯ More** (Open in another app on the CHiQ, Copy link on desktop). While it's open, Up/Down do nothing; Back closes it. It closes after 8 s without input.
+**Info panel (Right).** The banner grows an action row and takes the focus: **☆ Favourite** (first, so a playing channel becomes a favourite in 2 presses) · **Audio ▾** · **Subtitles ▾** (only when tracks exist) · **Channel list** · **Previous channel** · **⋯ More** (Open in another app on the CHiQ, Copy link on desktop; **Other sources** with two or more saved accounts, §4.11.7). While it's open, Up/Down do nothing; Back closes it. It closes after 8 s without input.
 
 ```text
 ┌─ TV · Live: info panel with actions (Right) ─────────────────────────────────────────────────────┐
@@ -1297,7 +1611,8 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
 - **System full screen** (`webkitEnterFullscreen`) stays available from ⋯ (it hides our overlay).
 - All touch targets are at least 44×44 pt; the centre buttons are 64 pt.
 - Video starts with sound after the user's tap on Play, which counts as the gesture iOS requires; `playsinline` is always set (research §3.3).
-- Later adds double-tap to seek and swipe-down to close (`NAV-08`).
+- **Touch gestures on the picture** (v0.1 since OD-14 item 2, `NAV-08` lite, US-42c; §5.8): a **double-tap on the left or right third** seeks −10 / +10 s, and each further tap within 0.7 s seeks 10 s more on that side (a tap in the middle third shows or hides the controls, as a single tap anywhere does); a **vertical swipe that starts on the right half** sets the volume where the browser lets the page set it (not on the iPhone, where the hardware buttons do); on **live**, a **sideways swipe** zaps: left for the next channel, right for the previous one. A swipe that starts within 24 px of the left or right edge belongs to the system (Android's back gesture); a second finger ends the gesture. **Swipe down to close** and pinch stay Later.
+- **With two or more saved accounts:** the source line follows the title ("The Long Film Title · Backup" in portrait under the video and in the landscape top bar), and ⋯ gains **Other sources** (§4.11.7).
 
 ```text
 ┌─ Phone · Player: film, portrait ─────┐
@@ -1376,8 +1691,171 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
 | Playing | Video; controls on demand | Seek bar (VOD) or none (live) |
 | Paused (VOD) | Controls stay visible, no auto-hide | Seek bar |
 | Reconnecting | Small "Reconnecting… (2 of 3)" chip at the top end; video frame frozen | Unchanged; zap or Back cancels (US-24 AC3) |
-| Failed | Error panel inside the video area (§4.14) | The panel's first action |
+| Failed | Error panel above the controls' bottom row (§4.14.2, US-51c); the controls stay | The panel's first action |
+| Looking (failed, "Ask me", two or more saved accounts) | The panel adds "Looking in your other accounts…" under its actions, then up to 3 offers (§4.11.7) | Unchanged: the panel's first action; offers never take it |
+| Trying ("Switch automatically") | The panel adds "Trying “‹nickname›”…" with a spinner; a copy that plays removes the panel and shows the notice (§4.11.7) | Unchanged; zap, Back or Stop cancels the run |
 | Released (page hidden) | Nothing plays; on return, the detail page or Live list shows, with **Resume** focused | — |
+
+
+#### 4.11.7 Other sources (two or more saved accounts)
+**Purpose:** when a film, an episode or a channel fails on one account, play it from another saved account, with the household seeing which (US-65, OD-14 item 1, [ADR-0020](adr/0020-several-accounts-together.md) §3). Settings → Playback → **When a stream fails** chooses how (§4.12): **Ask me** (the default), **Switch automatically** or **Do nothing**. Nothing here shows with one saved account, or for another app (VLC, Copy link).
+
+**Rules**
+- **It starts after the same-account tries** (US-24's three, US-46's), on the failures another account can help with: the stream failed, the title was removed, the account is busy (in use elsewhere), expired, disabled or refused, the provider is down or unreachable, the format can't play here. Never when this device is offline.
+- **Ask me:** the failure panel (§4.14.2, above the bottom row) shows its title, sentence and actions as always; under them "Looking in your other accounts…", then **up to 3 offers**, "Play from “‹nickname›”", sure matches first, then the others labelled ("Year unknown", "Language not stated", "Other language version"), and **Other sources…**. Nothing plays by itself. Nothing found: "Not in your other accounts", no offer; Other sources… stays, to say why. An offer that fails brings the others back without it; the panel keeps the first failure's words.
+- **Switch automatically:** the panel says "Trying “‹nickname›”…" while copies are tried one after another (sure matches only, at most 3). A copy that plays removes the panel and shows the **notice**, "Now playing from “‹nickname›”", for 4 s at the top, passive; the source line changes. None plays: the panel keeps the first failure's words, adds "Also tried: ‹nickname›, ‹nickname›", and offers **Try again** and **Other sources…**.
+- **Do nothing:** the panel as §4.14.2, no lookup, no offer.
+- **Try again** always plays the first source again, from its own account.
+- **The sheet** (⋯ More → **Other sources** while something starts or plays, or **Other sources…** on the panel; ⋯ More is hidden once playback has failed, §4.14.2, so under **Do nothing** a failure has no way to the sheet): the title, then the source playing ("Playing") or the one that failed ("Try again"), then every other saved account in the user's order with its state: its copies, each under the copy's own name (so "HD" or "VOSTFR" shows) with its label when it isn't a sure match, or one word for the account ("Looking…", "Not found", "Too big for this device", "Didn't answer", "Expired", "Disabled", "Login missing", "In use elsewhere"). "In use elsewhere" (another screen refused it a few minutes ago) can still be chosen: try first. The foot line says how copies are found. Results fill in as they come, two accounts at a time.
+- **Choosing a copy** plays it as an offer does: the playing or failed stream stops first (one stream per screen), and the notice and the source line follow. Choosing the first source's row is Try again.
+- **On a grouped Live TV row** (§4.6), the sheet lists the row's sources at once, with no search.
+- **Where it shows:** TV and desktop: the panel's offers are a row of buttons under its actions; the sheet is a side sheet at the inline end, 480 px, over the video. Phone: the offers are full-width buttons under the video (portrait) or the panel's last lines (landscape); the sheet is a bottom sheet, 90 % high. Tablet: the phone's offers; the sheet is the 480 px centred sheet of §4.4.
+- **Resume, Favourites and Continue watching** follow the title chosen first: a copy's position is saved for the first source, so Home resumes it as before.
+
+**Focus (TV)**
+- The panel's first action keeps the focus while the offers arrive: offers never move it. Down from the actions reaches the offers (the first offer), Down again the bottom row; Up goes back. Left and Right move along a row.
+- The sheet opens with the focus on the first copy, else the first account row; Up and Down walk the rows, OK plays, Back closes the sheet and returns the focus to what opened it.
+- The notice never takes the focus.
+
+| Where | English | Français |
+|---|---|---|
+| The panel, while looking | Looking in your other accounts… | Recherche dans vos autres comptes… |
+| An offer | Play from “‹nickname›” | Lire depuis « ‹nickname› » |
+| An offer, not a sure match | Play from “‹nickname›” · Year unknown | Lire depuis « ‹nickname› » · Année inconnue |
+| The labels | Year unknown · Language not stated · Other language version | Année inconnue · Langue non précisée · Autre version linguistique |
+| The panel, to the sheet | Other sources… | Autres sources… |
+| Nothing found | Not in your other accounts | Introuvable dans vos autres comptes |
+| Switching automatically | Trying “‹nickname›”… | Essai de « ‹nickname› »… |
+| None played | Also tried: ‹nickname›, ‹nickname› | Essayé aussi : ‹nickname›, ‹nickname› |
+| The notice | Now playing from “‹nickname›” | Lecture depuis « ‹nickname› » |
+| The source line | ‹title› · ‹nickname› | ‹title› · ‹nickname› |
+| ⋯ More and the sheet's title | Other sources | Autres sources |
+| The sheet, the source playing / failed | Playing · Try again | En lecture · Réessayer |
+| The sheet, an account's state | Looking… · Not found · Too big for this device · Didn't answer · Expired · Disabled · Login missing · In use elsewhere | Recherche… · Introuvable · Trop volumineuse pour cet appareil · Pas de réponse · Expiré · Désactivé · Identifiants manquants · Utilisé ailleurs |
+| The sheet's foot line | Salon finds copies by their name. A copy may differ slightly. | Salon trouve les copies par leur nom. Une copie peut différer un peu. |
+
+```text
+┌─ TV · Live channel failed, "Ask me": the panel's offers above the bottom row ────────────────────┐
+│ ‹ Channel B · Trial Monday                                                              21:40    │
+│                                                                                                  │
+│                                      (no picture)                                                │
+│        ┌─────────────────────────────────────────────────────────────────────────────┐           │
+│        │ (!) This channel isn't playing                                              │           │
+│        │     We tried 3 times. The channel may be down at the provider.              │           │
+│        │ ╔═══════════╗ [ Next channel ]  [ Details ]                                 │           │
+│        │ ║ Try again ║                                                               │           │
+│        │ ╚═══════════╝                                                               │           │
+│        │ ─────────────────────────────────────────────────────────────────────────── │           │
+│        │ [ Play from “Backup” ]  [ Play from “Spare” · Language not stated ]         │           │
+│        │ [ Other sources… ]                                                          │           │
+│        └─────────────────────────────────────────────────────────────────────────────┘           │
+│ [ ▲ ]  [ ▼ ]  [ List ]  [ ◄ Last channel ]                                                       │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ TV · Other sources sheet (a film; Trial Monday failed) ─────────────────────────────────────────┐
+│                                                    ┌────────────────────────────────────────────┐│
+│                (video, or the failure panel)       │ Other sources                              ││
+│                                                    │ The Long Film Title (2019)                 ││
+│                                                    │                                            ││
+│                                                    │ Trial Monday                   Try again   ││
+│                                                    │ ────────────────────────────────────────── ││
+│                                                    │ Backup                                     ││
+│                                                    │╔══════════════════════════════════════════╗││
+│                                                    │║ The Long Film Title (2019) HD            ║││
+│                                                    │╚══════════════════════════════════════════╝││
+│                                                    │  The Long Film Title VOSTFR                ││
+│                                                    │  Other language version                    ││
+│                                                    │ Spare                                      ││
+│                                                    │  The Long Film Title                       ││
+│                                                    │  Year unknown                              ││
+│                                                    │ Old trial                       Expired    ││
+│                                                    │ Fourth                          Looking…   ││
+│                                                    │ Salon finds copies by their name.          ││
+│                                                    │ A copy may differ slightly.                ││
+│                                                    └────────────────────────────────────────────┘│
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ TV · A copy plays: the notice (Switch automatically, or an offer chosen) ───────────────────────┐
+│ ‹ The Long Film Title (2019) · Backup                                                    21:40   │
+│                          ┌──────────────────────────────────────────┐                            │
+│                          │ ⓘ Now playing from “Backup”              │                            │
+│                          └──────────────────────────────────────────┘                            │
+│                                       (video plays)                                              │
+│                                                                                                  │
+│ (4 s, passive, never focused; the top bar keeps the source line)                                 │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ Phone · Live failed, "Ask me" ──────┐
+│ ┌──────────────────────────────────┐ │
+│ │ ⌄  11 Channel B           ☆   ⋯  │ │
+│ │ (!) This channel isn't playing   │ │
+│ │ [ Try again ]   [ Next channel ] │ │
+│ │ ◄ Previous     List     Full ⤢   │ │
+│ └──────────────────────────────────┘ │
+│ Channel B · Trial Monday             │
+│ ┌──────────────────────────────────┐ │
+│ │ Play from “Backup”               │ │
+│ └──────────────────────────────────┘ │
+│ ┌──────────────────────────────────┐ │
+│ │ Play from “Spare”                │ │
+│ │ Language not stated              │ │
+│ └──────────────────────────────────┘ │
+│ Other sources…                       │
+│ [ Sports ▾ ]            124 channels │
+│ ┌──────────────────────────────────┐ │
+│ │10 {lg} Channel A               ☆ │ │
+│ └──────────────────────────────────┘ │
+└──────────────────────────────────────┘
+```
+
+```text
+┌─ Phone · Other sources sheet ────────┐
+│ ┌──────────────────────────────────┐ │
+│ │              ─────               │ │
+│ │ Other sources                    │ │
+│ │ The Long Film Title (2019)       │ │
+│ │ Backup                  Playing  │ │
+│ │ ──────────────────────────────── │ │
+│ │ Trial Monday                     │ │
+│ │   The Long Film Title (2019)     │ │
+│ │ Spare                            │ │
+│ │   The Long Film Title            │ │
+│ │   Year unknown                   │ │
+│ │ Fourth          In use elsewhere │ │
+│ │   The Long Film Title (2019) FHD │ │
+│ │ Old trial               Expired  │ │
+│ │ Salon finds copies by their      │ │
+│ │ name. A copy may differ slightly.│ │
+│ └──────────────────────────────────┘ │
+└──────────────────────────────────────┘
+```
+
+```text
+┌─ Tablet · Other sources sheet (live; the Fold 4 unfolded) ───────────┐
+│               (the player, landscape: video behind a scrim)          │
+│              ┌──────────────────────────────────────────┐            │
+│              │                  ─────                   │            │
+│              │ Other sources                            │            │
+│              │ Channel B                                │            │
+│              │ Trial Monday                  Try again  │            │
+│              │ ──────────────────────────────────────── │            │
+│              │ Backup                                   │            │
+│              │   Channel B HD                           │            │
+│              │ Spare                                    │            │
+│              │   Channel B                              │            │
+│              │   Language not stated                    │            │
+│              │ Fourth                     Didn't answer │            │
+│              │ Salon finds copies by their name.        │            │
+│              │ A copy may differ slightly.              │            │
+│              └──────────────────────────────────────────┘            │
+└──────────────────────────────────────────────────────────────────────┘
+```
 
 ### 4.12 Settings (S17) and About (S19)
 **Purpose:** few, plain settings with sensible defaults (research §1.5: avoid settings-first apps).
@@ -1386,8 +1864,8 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
 
 | Section | Rows | Notes |
 |---|---|---|
-| Accounts | Opens the Accounts manager (S07) | |
-| Playback | **Autoplay next episode** (switch, on) · **Audio and subtitles** › | `SER-04`. The sound and subtitle preferences are in §4.12.2 (`PLY-05`, `PLY-06`, US-44 AC8) |
+| Accounts | Opens the Accounts manager (S07). With two or more saved accounts the pane also has **Live TV from every account** (switch, on) | US-66, US-67, §4.12.4. The switch acts under All accounts only (§4.4, §4.6) |
+| Playback | **Autoplay next episode** (switch, on) · **When a stream fails** (two or more saved accounts: Switch automatically · **Ask me** · Do nothing) · **Audio and subtitles** › | `SER-04`. When a stream fails: §4.12.4, US-66 (amended 2026-12-20, DOC-0020). The sound and subtitle preferences are in §4.12.2 (`PLY-05`, `PLY-06`, US-44 AC8) |
 | Content | **Content languages** ›, with a summary ("Français, العربية, English, Subtitled · 214 of 351 shown") · **Show adult categories** (switch, off) · **Adult keywords** › | Content languages opens S20 in its Settings variant (§4.12.1, §4.17). "A PIN to protect this setting comes in a later version." (US-49 AC2). (amended 2026-12-07, OD-01) The **Hidden categories** and **Categories by prefix** rows are gone: showing and hiding categories both happen in the review list of S20 |
 | Display | **Interface language:** Automatic · English · Français · **Interface mode:** Automatic (TV) · TV · Touch · Desktop | §4.12.3 (`I18N-02`, US-61 AC2) and `NAV-13`. Both keep the current screen (US-15 AC4) |
 | Data and privacy | **Clear catalogue cache** · **Clear watch progress** · **Remove all accounts from this device** · **Reset app**. v0.2 adds **Export library** and **Import library** (phone and desktop only, `LIB-08`) | Each destructive row opens a confirmation that says what will be lost, with **Cancel** focused (US-53) |
@@ -1526,6 +2004,122 @@ Settings → Content → **Content languages** opens S20 in its Settings variant
 - Choosing applies **at once, without a reload**: the screen redraws in the new language, the focus stays on the same row, and the change is announced in the new language.
 - The menu offers no Arabic until the Arabic interface (`I18N-03`, Later). The interface language and the content languages are independent (PRD §5.8): an English interface can show only Arabic categories (§4.17).
 
+
+#### 4.12.4 When a stream fails, and Live TV from every account (US-66, US-67)
+Both rows show only with **two or more saved accounts** ([ADR-0020](adr/0020-several-accounts-together.md) §3.1, §4.1). They are device settings, like the interface mode.
+
+- **When a stream fails** (Playback): three choices, each with a help line, **Ask me** by default (OD-15 item 4 leaves the default with the owner). TV and desktop: the three choices are rows of the Playback pane, a radio group (the filled circle carries the state, never colour alone; the accessible name says "selected"); OK chooses at once. Phone and tablet: the same group on the Playback screen. What each choice does: §4.11.7. The row is announced as "When a stream fails, Ask me".
+- **Live TV from every account** (Accounts): a switch, **on** by default, with a help line. Off: under All accounts, Live TV shows the account in use's channels with the line "From “‹nickname›”" (§4.6). With one account chosen it changes nothing on screen, and its help line says so.
+
+| Where | English | Français |
+|---|---|---|
+| The group's title | When a stream fails | Quand une lecture échoue |
+| Choice | Switch automatically | Changer automatiquement |
+| Its help | Salon plays a sure copy from another of your accounts. It may take a connection another screen is using. | Salon lit une copie sûre depuis un autre de vos comptes. Elle peut prendre une connexion qu'un autre écran utilise. |
+| Choice (the default) | Ask me | Me demander |
+| Its help | Salon finds copies in your other accounts and lets you choose. | Salon cherche des copies dans vos autres comptes et vous laisse choisir. |
+| Choice | Do nothing | Ne rien faire |
+| Its help | Salon shows what went wrong and looks nowhere else. | Salon affiche le problème et ne cherche nulle part ailleurs. |
+| The switch | Live TV from every account | TV en direct de tous les comptes |
+| Its help | Under All accounts, Live TV puts every account's channels together. | Avec Tous les comptes, la TV en direct réunit les chaînes de chaque compte. |
+| Its help, one account chosen | Acts when All accounts is shown. | S'applique quand Tous les comptes est affiché. |
+| The Accounts pane's link | Manage accounts › | Gérer les comptes › |
+
+```text
+┌─ TV · Settings → Playback (two or more saved accounts) ──────────────────────────────────────────┐
+│ Salon                                    21:40   ◷ 23 h 41 min   ◫ All accounts ▾                │
+│  Home   Live TV   Movies   Series                                        ┃⚙ Settings             │
+│                                                                                                  │
+│ ┌──────────────────────────┐   Playback                                                          │
+│ │ Accounts                 │   ┌──────────────────────────────────────────────────────────────┐  │
+│ ┃ Playback                 ┃   │ Autoplay next episode                                  [ On ]│  │
+│ │ Content                  │   └──────────────────────────────────────────────────────────────┘  │
+│ │ Display                  │   When a stream fails                                               │
+│ │ Data and privacy         │   ┌──────────────────────────────────────────────────────────────┐  │
+│ │ Diagnostics              │   │ ( ) Switch automatically                                     │  │
+│ │ About                    │   │     Salon plays a sure copy from another of your accounts.   │  │
+│ └──────────────────────────┘   │     It may take a connection another screen is using.        │  │
+│                                └──────────────────────────────────────────────────────────────┘  │
+│                                ╔══════════════════════════════════════════════════════════════╗  │
+│                                ║ (●) Ask me                                                   ║  │
+│                                ║     Salon finds copies in your other accounts and lets you   ║  │
+│                                ║     choose.                                                  ║  │
+│                                ╚══════════════════════════════════════════════════════════════╝  │
+│                                ┌──────────────────────────────────────────────────────────────┐  │
+│                                │ ( ) Do nothing                                               │  │
+│                                │     Salon shows what went wrong and looks nowhere else.      │  │
+│                                └──────────────────────────────────────────────────────────────┘  │
+│                                Audio and subtitles ›                                             │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ Phone · Settings → Playback ────────┐
+│ ‹ Settings        Playback           │
+│ ┌──────────────────────────────────┐ │
+│ │ Autoplay next episode     [ On ] │ │
+│ └──────────────────────────────────┘ │
+│ When a stream fails                  │
+│ ┌──────────────────────────────────┐ │
+│ │ ( ) Switch automatically         │ │
+│ │     Salon plays a sure copy from │ │
+│ │     another of your accounts. It │ │
+│ │     may take a connection        │ │
+│ │     another screen is using.     │ │
+│ ├──────────────────────────────────┤ │
+│ │ (●) Ask me                       │ │
+│ │     Salon finds copies in your   │ │
+│ │     other accounts and lets you  │ │
+│ │     choose.                      │ │
+│ ├──────────────────────────────────┤ │
+│ │ ( ) Do nothing                   │ │
+│ │     Salon shows what went wrong  │ │
+│ │     and looks nowhere else.      │ │
+│ └──────────────────────────────────┘ │
+│ ┌──────────────────────────────────┐ │
+│ │ Audio and subtitles            › │ │
+│ └──────────────────────────────────┘ │
+└──────────────────────────────────────┘
+```
+
+```text
+┌─ Phone · Settings → Accounts ────────┐
+│ ‹ Settings        Accounts           │
+│ ┌──────────────────────────────────┐ │
+│ │ Manage accounts                › │ │
+│ └──────────────────────────────────┘ │
+│ ┌──────────────────────────────────┐ │
+│ │ Live TV from every account [ On ]│ │
+│ │ Under All accounts, Live TV puts │ │
+│ │ every account's channels         │ │
+│ │ together.                        │ │
+│ └──────────────────────────────────┘ │
+└──────────────────────────────────────┘
+```
+
+```text
+┌─ Tablet · Settings → Playback (the Fold 4 unfolded) ─────────────────┐
+│ ┃⌂     ‹ Settings                 Playback                           │
+│ Home   ┌──────────────────────────────────────────────────────────┐  │
+│        │ Autoplay next episode                             [ On ] │  │
+│  ▶     └──────────────────────────────────────────────────────────┘  │
+│ Live   When a stream fails                                           │
+│        ┌──────────────────────────────────────────────────────────┐  │
+│  ▦     │ ( ) Switch automatically                                 │  │
+│Movies  │     Salon plays a sure copy from another of your         │  │
+│        │     accounts. It may take a connection another screen    │  │
+│  ▤     │     is using.                                            │  │
+│Series  ├──────────────────────────────────────────────────────────┤  │
+│        │ (●) Ask me                                               │  │
+│        │     Salon finds copies in your other accounts and lets   │  │
+│        │     you choose.                                          │  │
+│        ├──────────────────────────────────────────────────────────┤  │
+│        │ ( ) Do nothing                                           │  │
+│        │     Salon shows what went wrong and looks nowhere else.  │  │
+│        └──────────────────────────────────────────────────────────┘  │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
 ### 4.13 Diagnostics (S18) and Account status (S08)
 **Purpose:** let the owner see what the device and the account can do, without exposing secrets (US-50, US-52).
 
@@ -1591,7 +2185,9 @@ Settings → Content → **Content languages** opens S20 in its Settings variant
 **Details** shows the technical part for the owner: the condition, an HTTP code, the endpoint name and the time, for example "HTTP 521 · account check · 21:40:13". It never contains credentials or a full stream URL (US-51 AC3).
 
 #### 4.14.2 Words for each condition
-The PRD (US-51) leaves the final wording to UX. These are the v0.1 English strings; the French catalogue covers the same conditions (§7.6 has draft French for the length checks). "Switch account" appears only when another saved account is Active (US-51 AC2). "Receive from phone" appears only in TV mode, from v0.2.
+The PRD (US-51) leaves the final wording to UX. These are the v0.1 English strings; the French catalogue covers the same conditions (§7.6 has draft French for the length checks). "Switch account" appears only when another saved account is Active (US-51 AC2); since OD-15 it opens the account chooser (§4.4). "Receive from phone" appears only in TV mode, from v0.2.
+
+**In the player** (OD-14 item 3, US-51c; amended 2026-12-20, DOC-0020): the panel is compact and sits **above the controls' bottom row**, between the top bar and the row, never over it. The controls stay: a live channel keeps ▲ ▼, List and ◄ Last channel, so a dead channel zaps on without Back; a film or an episode keeps ‹ Close, Full screen and Next episode. Nothing to seek, pause or choose once the stream is gone (no Audio, Subtitles or ⋯ More). The focus starts on the panel's first action; Down reaches the row, Up comes back; Back from the row goes to the panel, whose Back leaves. With two or more saved accounts the panel can grow the offers of §4.11.7 under its actions.
 
 | Condition | Title | Sentence | Actions (first is focused) |
 |---|---|---|---|
@@ -1617,21 +2213,20 @@ The PRD (US-51) leaves the final wording to UX. These are the v0.1 English strin
 | Salon server unreachable (CHiQ launcher, L1) | Can't reach the Salon server | Check that the home server is switched on and that this TV is on the home network. | Try again |
 
 ```text
-┌─ TV · Player error panel (account busy) ─────────────────────────────────────────────────────────┐
-│ ‹ Channel B                                                                                      │
+┌─ TV · Player error panel above the bottom row (live, account busy) ──────────────────────────────┐
+│ ‹ Channel B                                                                             21:40    │
 │                                                                                                  │
+│                                      (no picture)                                                │
 │                                                                                                  │
-│                    ┌──────────────────────────────────────────────────────────┐                  │
-│                    │                          (!)                             │                  │
-│                    │                    Account in use                        │                  │
-│                    │  This account is already playing on another device,      │                  │
-│                    │  and it allows 1 stream at a time. Stop it there,        │                  │
-│                    │  then try again.                                         │                  │
-│                    │                                                          │                  │
-│                    │  ╔═════════════╗  [ Switch account ]  [ Details ]        │                  │
-│                    │  ║  Try again  ║                                         │                  │
-│                    │  ╚═════════════╝                                         │                  │
-│                    └──────────────────────────────────────────────────────────┘                  │
+│              ┌──────────────────────────────────────────────────────────────────┐                │
+│              │ (!) Account in use                                               │                │
+│              │     This account is already playing on another device, and it    │                │
+│              │     allows 1 stream at a time. Stop it there, then try again.    │                │
+│              │ ╔═══════════╗ [ Switch account ]  [ Details ]                    │                │
+│              │ ║ Try again ║                                                    │                │
+│              │ ╚═══════════╝                                                    │                │
+│              └──────────────────────────────────────────────────────────────────┘                │
+│ [ ▲ ]  [ ▼ ]  [ List ]  [ ◄ Last channel ]          (the bottom row stays; Down reaches it)      │
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -1734,6 +2329,9 @@ Empty rows on Home are hidden, never shown empty. Elsewhere, an empty area says 
 | **Update available** (banner on Home only, never during playback) | A new version of Salon is ready. | **Reload now** · ✕ | US-62 AC4 |
 | **Still watching?** | Still watching? Playback stops in 60 s to free the account for other devices. | **Continue** · Stop | US-35 AC3, US-47 AC2 |
 | **Reset to automatic** (Settings → Content languages) | Reset your category choices? The ‹12› categories you changed by hand go back to the automatic choice. The four switches stay as they are. | **Cancel** · Reset | US-63 AC10. Destructive action never focused first |
+| **Other sources** (player ⋯ More, or Other sources… on the failure panel; two or more saved accounts) | Other sources · the title · one block per account | Rows; the first copy is focused; Back closes | §4.11.7, US-65. A side sheet on TV and desktop, a bottom sheet on the phone, the centred sheet on the tablet |
+| **Source switch** (Movies and Series under All accounts) | Show this category from | Rows, ✓ on the account shown, which is focused | §4.7, US-69 |
+| **Choices for** (Settings → Content languages, two or more servers) | Choices for | Rows, ✓ on the server shown, which is focused | §4.17, US-68 |
 | **Home Screen tip** (iPhone Safari, when not opened from the Home Screen; shown once) | Add Salon to your Home Screen: tap Share, then Add to Home Screen. The Home Screen app keeps your accounts and is the supported way to use Salon on iPhone. | **Got it** | US-17 AC1, AC4. A sheet at the bottom, never blocking |
 
 ```text
@@ -1777,6 +2375,76 @@ Empty rows on Home are hidden, never shown empty. Elsewhere, an empty area says 
   - **The review list** (`VirtualList` of `CheckRow`), grouped under three headers with their counts: **Your languages · 98**, **Not sure · 15**, **Other languages · 68**. The group is the classifier's result, not the tick state, so **ticking never moves a row** and the focus stays put. Within a group, rows keep the provider's order. Group headers aren't focusable; an empty group isn't shown.
   - **A row:** a tick box (☑ shown, ☐ hidden; the shape carries the state, and the accessible name says "shown" or "hidden"), the category name (provider text in `<bdi>`, up to two lines, then an ellipsis; the full name is the row's accessible name), the language chips the classifier found (§4.18; "Other languages" rows have none), and **"Changed by you"** in tertiary text when the user overrode the automatic choice (US-63 AC6).
   - At the end of each section, one tertiary line: "Adult categories aren't listed here. See Settings → Content → Show adult categories." (US-49 AC4)
+
+**The account chooser (Settings variant; two or more servers among the saved accounts; US-68, [ADR-0020](adr/0020-several-accounts-together.md) §4.4).** Content-language choices belong to a server (ADR-0019 §3), so another server's categories, hidden from grouped Live TV or the Movies and Series rails, are ticked again here.
+- **Where:** the first control of the choice pane (TV, desktop), or the first row of the phone and tablet screen: **Choices for: ‹names› ▾**. Its list has one row per server, named by the nicknames of its saved accounts in the saved order ("Trial Monday · Backup"), never by the server's address; rows in the saved order of each server's first account; ✓ on the one shown.
+- **It starts on the server of the account in use** (with one account chosen, that account's). Choosing another reloads the switches, the status line, the section counts and the review list for that server; **Reset to automatic** acts on the server shown only.
+- **Under it,** when the server shown has two or more saved accounts: "Accounts on the same server share these choices."
+- **Focus:** the initial focus stays on **Français**; Up from Français reaches the chooser; OK opens its list (a popover on TV and desktop, a sheet on the phone and tablet) with the focus on the server shown. Choosing one closes the list and leaves the focus on the chooser.
+- **Not shown** in the first-run variant (it is for the new server), nor with one server.
+
+| Where | English | Français |
+|---|---|---|
+| The chooser | Choices for: ‹nickname› · ‹nickname› ▾ | Choix pour : ‹nickname› · ‹nickname› ▾ |
+| Its list's title | Choices for | Choix pour |
+| Under it | Accounts on the same server share these choices. | Les comptes du même serveur partagent ces choix. |
+| Status line after a change of server | Showing the choices for “‹nickname›”. | Choix de « ‹nickname› » affichés. |
+
+```text
+┌─ TV · Content languages: the account chooser open (Settings variant) ────────────────────────────┐
+│ ‹ Back   Content languages                                                                       │
+│                                                                                                  │
+│ ┌──────────────────────────────────────────┐  Live 113/181   Movies 61/103   Series 40/67        │
+│ │ ╔══════════════════════════════════════╗ │  ┌──────────────────────────────────────────┐       │
+│ │ ║ Choices for: Trial Monday · Backup ▾ ║ │  │ Choices for                              │       │
+│ │ ╚══════════════════════════════════════╝ │  │ ✓ Trial Monday · Backup                  │       │
+│ │ Accounts on the same server share these  │  │   Spare                                  │       │
+│ │ choices.                                 │  └──────────────────────────────────────────┘       │
+│ │                                          │  ☑ FR | Sports                                      │
+│ │ Français                         [ On ]  │  ☑ FR | Info                                        │
+│ │ العربية                          [ On ]  │  ☐ DE | Sport                                       │
+│ │ English                          [ On ]  │                                                     │
+│ │ Subtitled                        [ On ]  │                                                     │
+│ │                                          │                                                     │
+│ │ [ Reset to automatic ]                   │                                                     │
+│ └──────────────────────────────────────────┘                                                     │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ Phone · Content languages, chooser ─┐
+│ ‹ Back   Content languages           │
+│ ┌──────────────────────────────────┐ │
+│ │ Choices for:                     │ │
+│ │ Trial Monday · Backup          ▾ │ │
+│ └──────────────────────────────────┘ │
+│ Accounts on the same server share    │
+│ these choices.                       │
+│ ┌──────────────────────────────────┐ │
+│ │ Français                  [ On ] │ │
+│ │ العربية                   [ On ] │ │
+│ │ English                   [ On ] │ │
+│ │ Subtitled                 [ On ] │ │
+│ └──────────────────────────────────┘ │
+│ Live 113/181 | Movies 61 | Series 40 │
+└──────────────────────────────────────┘
+```
+
+```text
+┌─ Tablet · Content languages, the chooser sheet ──────────────────────┐
+│ ┃⌂     ‹ Back   Content languages                                    │
+│ Home   ┌────────────────────────────┐  ┌──────────────────────────┐  │
+│        │ Choices for:               │  │              ─────       │  │
+│  ▶     │ Trial Monday · Backup    ▾ │  │ Choices for              │  │
+│ Live   └────────────────────────────┘  │ ✓ Trial Monday · Backup  │  │
+│        Accounts on the same server     │   Spare                  │  │
+│  ▦     share these choices.            └──────────────────────────┘  │
+│Movies  Français                [ On ]                                │
+│        العربية                 [ On ]                                │
+│  ▤     English                 [ On ]                                │
+│Series  Subtitled               [ On ]                                │
+└──────────────────────────────────────────────────────────────────────┘
+```
 
 **Behaviour**
 - **Switches drive the ticks** (US-63 AC6). Turning **Français** off unticks every category ticked only because of Français; turning it on ticks them again, within 300 ms for 350 categories on the reference TV. Rows marked "Changed by you" never follow the switches.
@@ -2062,13 +2730,15 @@ The header is shared by all top-level screens: **Up from the tabs** reaches the 
 | Add account | fields · Show · actions | The first empty field (in replace mode: Username, with the server pre-filled) | Right from Password → Show; Down from the last field → Check account | Previous screen; typed values are kept if the user comes back within the session, except the password |
 | Check card | nickname · actions | **Save account** (or **Replace “…”**) | Up from the actions → Nickname | Back to the form, values kept |
 | Language step (S20, first run) | choice pane (switches, main button) · section tabs · review list | **Save and continue** | Toward inline-end → the list (remembered row) · Up from the first row → tabs · toward inline-start → the choice pane (§4.17) | Review pane → choice pane; choice pane → saves and opens Home |
-| Content languages (S20, Settings) | ‹ Back · choice pane · section tabs · review list | The first switch (**Français**) | Same as the first run | Review pane → choice pane; choice pane → previous screen |
+| Content languages (S20, Settings) | ‹ Back · choice pane (Choices for ▾ with two or more servers, switches, Reset) · section tabs · review list | The first switch (**Français**) | Same as the first run · Up from Français → Choices for ▾ (§4.17) | Review pane → choice pane; choice pane → previous screen |
 | Receive from phone (v0.2) | actions | **Type the details instead** | — | Previous screen; the code is cancelled |
-| Account switcher | list | The **most recently used other account** | — | Closes; focus on the account chip |
+| Account switcher (one saved account) | list | The **most recently used other account** | — | Closes; focus on the account chip |
+| Account chooser (two or more saved accounts, §4.4) | list: All accounts · accounts · Add account · Manage accounts… | One account chosen: **All accounts**. All accounts shown: **the account in use** | — (one list, Up/Down) | Closes; focus on the account chip |
+| Source switch (Movies, Series, §4.7) · Choices for (Content languages, §4.17) | list | The row shown (✓) | — | Closes; focus on the control that opened it |
 | Accounts manager | top actions · rows | The **active account** row | Up from the first row → top actions | Previous screen |
 | Home | banners · rows · tiles | First item of the first row | Up/Down between rows lands on each row's remembered item; Up from the first row → banners → tabs | Leave dialog |
 | Live TV | rail · toolbar · list (+ stars) | Remembered channel, else the first channel of the selected category | Left from the list → rail, on the selected category · Right or OK from the rail → list (remembered channel of that category, else first) · Right on a row → its star · Up from the first row → toolbar → tabs | §5.2 rows 7, 9 |
-| Movies / Series | rail · toolbar · grid | First visit: the rail, first category. Later: the remembered grid item | Right or OK from the rail → grid (remembered item, else first) · toward inline-start from column 1 → rail, on the selected category · Up from grid row 1 → toolbar → tabs | §5.2 rows 7, 9 |
+| Movies / Series | rail · toolbar (count, From ▾ under All accounts, Sort, ⋯) · grid | First visit: the rail, first category. Later: the remembered grid item | Right or OK from the rail → grid (remembered item, else first) · toward inline-start from column 1 → rail, on the selected category · Up from grid row 1 → toolbar → tabs · in the toolbar Left/Right move between From ▾, Sort ▾ and ⋯ | §5.2 rows 7, 9 |
 | Movie details | ‹ Back (pointer) · actions · More | The first action (Play, Resume or Open in VLC) | Down → More (only if the plot was cut) · Up → ‹ Back | Previous screen; focus on the poster it came from |
 | Series details | header actions · seasons · episodes | The main button | Down → **the next episode** (page slides up) · Left from episodes → seasons (selected) · Right from seasons → episodes · Up from the first episode → header | Previous screen |
 | Search (v0.2) | field · result rails | The field (keyboard closed) | Down from the field → the first non-empty rail · Up from the first rail → field · Up from the field → tabs | Results → field; field → Home |
@@ -2077,6 +2747,8 @@ The header is shared by all top-level screens: **Up from the tabs** reaches the 
 | Diagnostics, Status, About | rows · buttons | The main button (Show report, Check now) or the first row | — | Previous screen |
 | Dialog | buttons | The safe default (Stay, Cancel, Continue) | Focus is trapped inside (US-11 AC3) | Close = Cancel |
 | Players | see §4.11.1 and §4.11.3 | Seek bar (VOD) · none (live) | — | §5.2 rows 3–5 |
+| Player, failed (US-51c, §4.14.2) | top bar · panel (actions, then offers, §4.11.7) · bottom row | The panel's first action (Try again where offered) | Down: actions → offers → bottom row · Up back · Left/Right along a row | Bottom row → panel; panel → leaves the player |
+| Other sources sheet (§4.11.7) | one list of account blocks | The first copy, else the first account row | — (one list, Up/Down) | Closes; focus back on ⋯ More or Other sources… |
 
 **Movies and Series zone moves:**
 
@@ -2093,6 +2765,24 @@ flowchart LR
   TB -- "Up" --> TABS
   GRID -- "OK" --> DET["Detail page"]
   DET -- "Back (focus restored)" --> GRID
+```
+
+**A failed playback with other sources (TV, two or more saved accounts, "Ask me"):**
+
+```mermaid
+flowchart TB
+  TOP["Top bar: ‹ title · source line"] -- "Down" --> ACT["Panel actions<br/>Try again (focused) · Next channel or Switch account · Details"]
+  ACT -- "Up" --> TOP
+  ACT -- "Down (once offers have come)" --> OFF["Offers<br/>Play from “Backup” · Play from “Spare” · Other sources…"]
+  OFF -- "Up" --> ACT
+  OFF -- "Down" --> ROW["Bottom row<br/>▲ ▼ List ◄ Last channel (live) · Close, Next episode (film)"]
+  ACT -- "Down (no offers)" --> ROW
+  ROW -- "Up, or Back" --> OFF
+  OFF -- "OK on an offer" --> PLAY["The copy starts: notice 4 s, source line"]
+  OFF -- "OK on Other sources…" --> SHEET["Other sources sheet<br/>(first copy focused)"]
+  SHEET -- "Back" --> OFF
+  SHEET -- "OK on a copy" --> PLAY
+  ACT -- "Back" --> OUT["Leaves the player"]
 ```
 
 **Live player states (TV):**
@@ -2115,7 +2805,8 @@ stateDiagram-v2
 - **What is remembered,** per screen instance (path + parameters): the focused item's **ID** (never its index), each rail's slide position, the grid or list scroll position, the selected category and the active zone. On touch and desktop, Back shows the remembered item at its anchor (§5.3 rule 4), not at the exact pixel offset (`UI-04`, TL).
 - **When it's used:** returning with Back (US-11 AC2), switching back to a tab within the session, and reopening the player's channel list (the playing channel wins).
 - **How long:** for the session, in memory, the 30 most recent screens. A reload restores the screen from its path and starts with default focus.
-- **Cleared:** when the account changes (a different catalogue), and for a category when its contents change so much that the item is gone (the focus then follows rule 8 in §5.3).
+- **Cleared:** when the account changes (a different catalogue), when the chooser's view changes between All accounts and one account (OD-15; [ADR-0020](adr/0020-several-accounts-together.md) §9.8: the rails, lists and Home rows it changes, and Home opens on its first row), and for a category when its contents change so much that the item is gone (the focus then follows rule 8 in §5.3).
+- **Under All accounts:** a grouped rail entry is remembered by its entry (the category across the accounts), not by one account's category; the Movies and Series source switch's account is remembered per entry for the session (§4.7).
 
 ### 5.6 LG Magic Remote pointer
 - **Hover = focus.** Pointing at an element focuses it with the normal ring; there is never a separate hover look, so two elements never look focused (US-13 AC2).
@@ -2142,24 +2833,30 @@ Desktop mode uses the mouse-first layout. To test TV flows on the laptop, open t
 ### 5.8 Touch gestures (phone and tablet)
 | Gesture | Action | Release |
 |---|---|---|
-| Tap | Activate; in the player, show or hide the controls | v0.1 |
+| Tap | Activate; in the player, show or hide the controls (a tap on a side third waits 0.3 s for a second tap) | v0.1 |
 | Vertical scroll | Pages and lists, with momentum | v0.1 |
 | Horizontal scroll | Rails and chip rows, snapping to card edges | v0.1 |
 | Long press on a card or category | Opens its ⋯ menu (always also reachable by a visible ⋯ button) | v0.1 |
 | Edge swipe back | The system's, where it exists. UNVERIFIED (G0-3) for Home Screen apps; the ‹ Back button covers it | v0.1 |
 | Pull to refresh | Not used: content refreshes itself | — |
-| Double-tap the left or right third of the video | −10 / +10 s | Later (`NAV-08`) |
+| Double-tap the left or right third of the video | −10 / +10 s; each further tap within 0.7 s seeks 10 s more on that side; a tap in the middle third ends the run | v0.1 (OD-14 item 2, `NAV-08` lite, US-42c) |
+| Vertical swipe that starts on the right half of the video | The volume: up louder, half the picture's height for the whole range, where the browser lets the page set it (not on the iPhone) | v0.1 (OD-14 item 2, US-42c) |
+| Sideways swipe on live video (a channel with a list) | Left: next channel; right: previous channel, when the finger lifts at least 48 px away | v0.1 (OD-14 item 2, US-42c) |
+| A swipe that starts within 24 px of the left or right edge | Nothing in the player: it is the system's (Android's back gesture) | v0.1 |
 | Swipe down on the player | Close it | Later (`NAV-08`) |
-| Swipe up / down on live video | Next / previous channel | Later (`NAV-08`) |
 | Pinch on the video | Zoom to fill | Later (`PLY-09`) |
 
-Page zoom is never disabled, for accessibility. Only the video surface ignores pinch in v0.1.
+The sides are physical, as the seek bar's: time runs left to right in both writing directions (§7.7). A second finger ends any gesture. Page zoom is never disabled, for accessibility. Only the video surface ignores pinch in v0.1. (amended 2026-12-20, DOC-0020: OD-14 item 2 brought the player gestures forward; the swipe on live is sideways, not up and down, because a vertical swipe on the right half sets the volume.)
 
 ### 5.9 Press budgets (TV, from the first row of a top-level screen)
 | Task | PRD target | Path | Presses |
 |---|---|---|---|
 | Resume the latest film or episode after launch | One press (US-16) | OK on the first Continue watching card | 1 |
 | Switch account | ≤ 4 (US-07) | Up (tabs) · Up (account chip) · OK · OK | 4 (+1 when a banner is shown) |
+| Back to All accounts from one account (two or more saved accounts) | One tap (OD-15, read as one tap in the open list; ADR-0020 open question 5); ≤ 4 (US-69 AC9) | Up (tabs) · Up (account chip) · OK (focus on All accounts) · OK | 4 (+1 with a banner) |
+| Show one account from All accounts | ≤ 4 for the account in use (US-69 AC9) | Up · Up · OK (focus on the account in use) · OK; another account: one Down per row | 4 + n, n the rows between (+1 with a banner) |
+| Play from another account after a failure ("Ask me") | — (US-65) | Down (offers) · OK | 2 |
+| Show another account's category (Movies, Series) | — (US-69) | Up (toolbar, From ▾) · OK · Down to the account · OK | 3 + n |
 | Open Search from Home (v0.2) | ≤ 2 (US-37) | Up (tabs) · Left (Search, selected on focus) | 2 (+1 with a banner) |
 | Favourite the focused channel in Live TV | ≤ 2 (US-25) | Right (star) · OK | 2 |
 | Favourite the playing channel | ≤ 2 (US-25) | Right (info panel, Favourite focused) · OK | 2 |
@@ -2365,10 +3062,12 @@ Components are named as the design system will name them in code. Each lists its
 | `TopNav` | TV (two lines), desktop (one line) | `AccountStrip` (wordmark, clock, `ExpiryChip`, `AccountChip`) + tabs (v0.1: Home, Live TV, Movies, Series, Settings; v0.2 adds Search first); collapses on scroll (§3.2) |
 | `BottomTabBar` | Phone portrait | 4 tabs in v0.1 (Home, Live, Movies, Series), Search joins as the 5th in v0.2; icon + label, 56 px + inset |
 | `SideRail` | Phone landscape (icons), tablet (icons + labels) | 64 / 80 px |
-| `AccountChip` | Header | Nickname + status; opens `AccountSwitcher` (popover on TV and desktop, `Sheet` on phone) |
+| `AccountChip` | Header | Nickname + status; with two or more saved accounts it names the view (◫ All accounts or the nickname). Opens `AccountSwitcher`, which becomes `AccountChooser` with two or more (popover on TV and desktop, `Sheet` on phone and tablet; §4.4) |
+| `AccountChooser` | Header (two or more saved accounts) | `AccountSwitcher`'s list with the All accounts row first; ✓ on the view, "In use", "Left out of All accounts"; initial focus by the view (§4.4) |
 | `ExpiryChip` / `StatusBadge` | Header, account rows, check card | Neutral, warning-filled, danger-filled (§2.3); text always present |
 | `PlayabilityBadge`, `TagChip`, `WatchedBadge` | Cards, detail pages | Solid dark background on art; words, not colour |
 | `LanguageChip` | Cards (top-start, at most 2), the TV focus info line, detail pages, search results (v0.2) | Text only: FR, AR, EN, Sub, Dub AR (French UI: VOST, Doublé AR); `surface-3` fill, `type-label`; fixed order; Dub AR replaces AR; category-wide chips left off in that category's grid; no flags or colour coding (§4.18) |
+| `LibraryChooser` | S20 Settings variant (two or more servers) | "Choices for: ‹nicknames› ▾"; popover or `Sheet`; the hint line (§4.17) |
 | `ContentLanguageStep` | S20, first run and Settings variant | Two panes on TV, one column on the phone: four `Switch`es, a status line (polite live region), the main button, `SegmentedTabs` and a `VirtualList` of `CheckRow`s grouped as Your languages / Not sure / Other languages (§4.17) |
 | `TrackOrderList` | Settings → Audio and subtitles | Three `OrderRow`s per list; Move up / Move down buttons; no drag (§4.12.2) |
 | `ProgressBar` | Cards, episodes, detail, now/next | Accent on surface-3; 6 TV px / 4 px tall |
@@ -2376,7 +3075,8 @@ Components are named as the design system will name them in code. Each lists its
 | `PosterGrid` | Movies, Series, Search "Show all" (phone, v0.2) | Virtualised; anchored rows; `PositionPill`; `FocusInfoLine` (TV) |
 | `VirtualList` | Channels, episodes, categories, accounts | Anchored third slot; only visible rows + one screen rendered (US-56) |
 | `CategoryRail` | Live, Movies, Series (TV, desktop, tablet); a `Sheet` with a filter field on the phone | Select-on-focus with 350 ms pause; Favourites first |
-| `Toolbar` | Above lists and grids | Title + count, `Select` (Sort), ⋯ Options; Later adds Filter |
+| `Toolbar` | Above lists and grids | Title + count, `SourceSwitch` (Movies and Series under All accounts), `Select` (Sort), ⋯ Options; Later adds Filter |
+| `SourceSwitch` | Movies and Series toolbar, under All accounts | "From: ‹nickname› ▾"; plain text when one account has the category; popover or `Sheet` (§4.7) |
 | `Button` family | Everywhere | 64 TV px / 48 px tall; primary uses accent fill with inverse text |
 | `Select` / `OptionsMenu` | Sort, audio, subtitles, ⋯ menus | Popover on TV and desktop, `Sheet` on phone; current value shown in the trigger |
 | `TextField`, `PasteBox` | Login, search, rename | TV two-state editing; `PasteBox` only on touch and desktop |
@@ -2386,7 +3086,11 @@ Components are named as the design system will name them in code. Each lists its
 | `Banner` | Home | Expiry, expired, update; max two |
 | `Toast` | Confirmations | Never focusable on TV; phone may carry Undo |
 | `Notice` | Check card, S20 status line, detail page ("Subtitles may not show on this device"), Search (v0.2) | One line, info icon, non-blocking |
-| `ErrorPanel` | Player, grid area, detail, check card | Icon, title, sentence, actions, **Details** (§4.14) |
+| `ErrorPanel` | Player, grid area, detail, check card | Icon, title, sentence, actions, **Details** (§4.14); in the player, compact, above the bottom row (US-51c), with an optional offers row (§4.11.7) |
+| `SourceOffers` | Player failure panel (two or more saved accounts) | "Looking…" line, up to 3 "Play from" buttons with labels, Other sources…, "Trying…", "Also tried" (§4.11.7) |
+| `OtherSourcesSheet` | Player (⋯ More, the panel) | Side sheet (TV, desktop), bottom sheet (phone), centred sheet (tablet); account blocks with copies and states; foot line (§4.11.7) |
+| `SourceLine` | Player top bar, live banner, phone title | "‹title› · ‹nickname›" with two or more saved accounts (§4.11.1, §4.11.3) |
+| `SourceNotice` | Player | "Now playing from “‹nickname›”", passive, 4 s (§4.11.7) |
 | `EmptyState` | Lists, search | One or two lines, at most one action (§4.15.2) |
 | `Skeleton` | Any loading area | Shapes of the final layout; static on TV |
 | `Spinner` | Inside buttons, status lines | Appears only after 500 ms |

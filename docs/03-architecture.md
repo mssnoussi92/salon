@@ -5,9 +5,9 @@
 | **Stage** | Architecture (planning only, no code) |
 | **Role** | Software Architect |
 | **Date** | 2026-12-07 |
-| **Status** | v2, accepted 2026-12-07 (OD-02 D-11). Amended in place after the owner's decisions ([`decisions-log.md`](decisions-log.md) OD-01 to OD-05) and the CTO review ([`08-cto-review.md`](08-cto-review.md)). §3.4, §3.7 and §6.1 aligned with the `CORE-01` contracts on 2026-12-08 (see §3.4); §3.4.5 with `CORE-01b` (ADR-0020 §6: `PlayOrigin`, `PlayContext.origin`, `ZapEntry.accountId`) on 2026-12-20. §3.1, §3.2, §3.4.1 and §4.4 place the Arabic-aware normaliser in `core/domain/text` (ADR-0019, AM-21, 2026-12-08). §3.4.7 and §3.7 add the `android-browser` family and OD-13's category limits (PLT-03b, 2026-12-19). When documents disagree, the precedence rule in [`adr/README.md`](adr/README.md) applies. |
+| **Status** | v2, accepted 2026-12-07 (OD-02 D-11). Amended in place after the owner's decisions ([`decisions-log.md`](decisions-log.md) OD-01 to OD-05) and the CTO review ([`08-cto-review.md`](08-cto-review.md)). §3.4, §3.7 and §6.1 aligned with the `CORE-01` contracts on 2026-12-08 (see §3.4); §3.4.5 with `CORE-01b` (ADR-0020 §6: `PlayOrigin`, `PlayContext.origin`, `ZapEntry.accountId`) on 2026-12-20. §3.1, §3.2, §3.4.1 and §4.4 place the Arabic-aware normaliser in `core/domain/text` (ADR-0019, AM-21, 2026-12-08). §3.4.7 and §3.7 add the `android-browser` family and OD-13's category limits (PLT-03b, 2026-12-19). §2.3, §3.3, §3.4.4, §3.4.5, §3.5, §3.6, §4.5, §4.9, §4.11, §5.1, §5.2, §6.3, §6.4 and §7.2 add several accounts together: lookup sessions, other sources, grouped Live TV and the "All accounts" view ([ADR-0020](adr/0020-several-accounts-together.md), OD-14, OD-15; DOC-0020, 2026-12-20). When documents disagree, the precedence rule in [`adr/README.md`](adr/README.md) applies. |
 | **Inputs** | [`00-context.md`](00-context.md) and [`decisions-log.md`](decisions-log.md) (owner decisions), [`02-prd.md`](02-prd.md), [`01-discovery/feature-brainstorm.md`](01-discovery/feature-brainstorm.md), [`01-discovery/market-and-api-research.md`](01-discovery/market-and-api-research.md) |
-| **Decisions** | [`adr/`](adr/README.md): ADR-0001 to ADR-0019 |
+| **Decisions** | [`adr/`](adr/README.md): ADR-0001 to ADR-0020 |
 | **Feeds** | Tech lead ([`04-tech-stack.md`](04-tech-stack.md)), UX/UI designer, QA, infrastructure ([`06-infrastructure.md`](06-infrastructure.md)), implementation plan |
 
 **How to read this document**
@@ -319,6 +319,20 @@ flowchart LR
 | Request scheduler | worker | At most 4 concurrent requests per provider, priority lanes, timeouts, backoff (no circuit breakers); the device byte guard per profile | PERF-09, CTO m-11 |
 | Local search | worker | Fallback search over cached categories, with the same matcher the server uses (v0.2) | US-37 AC5 |
 
+**Several accounts together** ([ADR-0020](adr/0020-several-accounts-together.md), rounds 13 and 14). New components, none in the frozen contracts:
+
+| Component | Package (lane) | Job |
+|---|---|---|
+| `SourceSessionPool` | `core/app/sources` (L3) | Opens and closes the worker's sessions by holds (`active`, `play`, `lookup`, `maintenance`); at most 4 lookup sessions; idle ones close after 10 min (ADR-0020 §1) |
+| `PlayHolds` | `core/app/sources` (L3) | Holds the account of each resolve while it plays, then lets it go (§1.4) |
+| `SourceFinder` | `core/app/sources` (L3) | The bounded lookup of an item in another account: its category list, then at most 2 categories by key, never `listAllItems` (§2.4) |
+| Matching | `core/domain/matching` (L3) | Category keys, item facts and levels (`exact`, `likely`, `differs`), with `MATCH_RULES` as data (§2) |
+| Other-sources policy | `core/app/playback` (L7) | Starts a lookup on a trigger failure, by the setting `playback.otherSources`; automatic tries through the lease; out marks and `refuse(ctx)` (§3) |
+| `GroupedLive` | `core/app/sources` (L3) | Grouped Live TV's rail, rows, favourites, hide and now/next across accounts (§4) |
+| `AccountCatalogues` | `core/app/sources` (L3, `CORE-19e`) | `of(accountId)`: `CatalogueService` for the account in use, another account's reader under a `lookup` hold (§12) |
+| `AccountsView` | `core/app/sources` (L3, `CORE-19e`) | The chooser's view, `'all'` or `'one'` (device `Setting` `accounts.view`), and the taking-part accounts (§9) |
+| Screens | `ui/shell/header`, `ui/features/{accounts,home,live,browse,detail,player,settings,languages}` (L5, L6) | The chooser, Home across libraries, the grouped rails, the source switch, the player's offers and sheet (05 §4.4–§4.17) |
+
 ### 2.4 Level 3: components of the companion API (v0.2)
 
 ```mermaid
@@ -473,7 +487,7 @@ salon/                      the GitHub repository (the local checkout folder may
 | `PlaybackController` and engines (they need the `<video>` element) | JSON parsing and normalisation (US-55 AC3: anything over 500 KB) |
 | `salon-library` DB, `SecretStore`, `salon-diag` DB | `salon-cache` DB: categories with their language tags, lists, details, EPG |
 | `CompanionClient` (small JSON calls, v0.2) | Content-language classification; local fallback search (v0.2) |
-| Holds only **compact view items** for the open screen | Holds the active `SourceSession` (credentials in memory, wiped by `closeSession`) |
+| Holds only **compact view items** for the open screen | Holds the active `SourceSession` and, since ADR-0020, up to 4 lookup sessions of other saved accounts (credentials in memory, wiped by `closeSession`; the main thread's `SourceSessionPool` opens and closes them by holds) |
 
 - **Why a worker:** a 5,000-item category is 1–2 MB of JSON. Parsing it on the main thread of a Chromium 79 TV breaks the 200 ms task budget. One scheduler in one place also makes the "4 requests at a time" rule trivially global.
 - **One data runtime per device profile** (ADR-0008 §5): each capability profile declares `dataRuntime: 'worker' | 'main'`, fixed after G0a. If GA-1 passes on both TVs, every profile uses the worker, and the in-process implementation of the Data API is **only a test transport** (unit tests in Node). A profile whose GA-1 fails uses `'main'`; only then does a parity test come back, for that profile. There is no automatic fallback at start-up.
@@ -776,7 +790,30 @@ type EventMap = { accountSwitched: { from?: AccountId; to: AccountId };
   libraryChanged: { store: string; key: string }; error: AppError };
 ```
 
+**Several accounts together** ([ADR-0020](adr/0020-several-accounts-together.md) §1, §4, §9–§12; L3's own services in `core/app/sources`, not contracts; the code is the reference, this is the shape):
+
+```ts
+interface SourceSessionPool {                // §1: the worker's sessions, opened and closed by holds
+  hold(id: AccountId, purpose: 'active' | 'play' | 'lookup' | 'maintenance', op: OperationId): Promise<SessionHold>;
+  readonly open: ReadableStore<readonly AccountId[]>;
+  drop(id: AccountId): Promise<void>;        // removed or replaced
+}
+interface AccountCatalogues {                // §12.1 (CORE-19e)
+  of(id: AccountId): CatalogueService;       // the account in use: CatalogueService itself;
+}                                            // another: DataClient.catalogue(id), each call under a lookup hold
+interface AccountsView {                     // §9 (CORE-19e)
+  readonly view: ReadableStore<'all' | 'one'>;            // Setting accounts.view, 'all' by default
+  readonly takingPart: ReadableStore<readonly AccountId[]>; // §1.5: saved, not out, the account in use first
+  setView(v: 'all' | 'one'): Promise<void>;
+}
+```
+- **`SessionService` runs on the pool:** `activate` moves the `active` hold (§4.9); `refreshStatus(id, 'play-refused')` checks any account, through `checkDraft` for one that isn't active (§6.3).
+- **`CatalogueService` (frozen) still follows only the account in use;** screens that show another account read `AccountCatalogues.of(id)`. `SourceFinder`, `GroupedLive` and `PlayHolds` are listed in §2.3.
+- **`LibraryService` under All accounts** reads every taking-part library, one read per distinct `libraryKey`, and keeps one badge index per library (`CORE-11c`, ADR-0020 §10).
+
 #### 3.4.5 Playback (`core/app/playback` and `platform-*`): ADR-0005
+> **Several accounts ([ADR-0020](adr/0020-several-accounts-together.md) §3, §6):** the contract PR `CORE-01b` (#23) added `PlayOrigin`, `PlayContext.origin` (the item first chosen, when a copy from another account plays) and `ZapEntry.accountId` (a zap list that crosses accounts); the block below carries them. The other-sources policy (`core/app/playback/other-sources.ts`), its `refuse(ctx)` hook in `PlaybackControllerDeps` and the now/next lookup by account are L7's, not contracts.
+
 ```ts
 type ReleaseReason = 'zap' | 'back' | 'hidden' | 'idle-timeout' | 'account-switch' | 'ended' | 'error'
   | 'external'                          // the stream went to another app (PLY-13)
@@ -1146,7 +1183,11 @@ The root also injects what isn't a `Platform` port: the `Clock`, and an `Account
 | Store | Owner | Lifetime | Content |
 |---|---|---|---|
 | `session.accounts`, `session.active` | SessionService | app | Account views without secrets, the active account, its status and countdown |
-| `library.index` | LibraryService | per active `libraryKey` | `Map<ItemKey, { fav, pct, watched }>` loaded on activation, for O(1) badges on grids |
+| `library.index` | LibraryService | per active `libraryKey`; under All accounts one per taking-part library (`CORE-11c`) | `Map<ItemKey, { fav, pct, watched }>` loaded on activation (another library's when first needed), for O(1) badges on grids |
+| `accounts.view`, `accounts.takingPart` | AccountsView (ADR-0020 §9) | app; the view is the device `Setting` `accounts.view` | `'all'` (the default) or `'one'` (the account in use); the accounts that take part, the account in use first |
+| `pool.open` | SourceSessionPool | app | The accounts whose session is open in the worker (Diagnostics) |
+| `groupedLive.enabled`, `.setting` | GroupedLive | app | Grouped Live TV on (view `all`, the setting on, two or more taking part); the setting `live.allAccounts` |
+| `otherSources.state` | Other-sources policy (L7) | per failure | Idle, looking, offers, trying, or none played, with the first failure (ADR-0020 §3) |
 | `contentLanguage.selection`, `.overrides` | ContentLanguageService | per active `libraryKey` | The four switches (null until the first-run step is done on this host) and the per-category overrides: the inputs of the visibility function |
 | `playback.state`, `.position`, `.banner` | PlaybackController | app | The state machine; position at most 4 times a second |
 | `ui.mode`, `ui.dir`, `ui.locale`, `input.mode` | Ui / Input | app | TV / touch / desktop; ltr / rtl; keys / pointer / touch |
@@ -1170,12 +1211,13 @@ The root also injects what isn't a `Platform` port: the `Clock`, and an `Account
 | `#/receive`, `#/send?code=` | Handoff on the TV and on the phone (v0.2) |
 | `#/home` | Home |
 | `#/live`, `#/live/c/:catId` | Live categories and channels |
-| `#/movies`, `#/movies/c/:catId`, `#/movie/:id` | Films |
-| `#/series`, `#/series/c/:catId`, `#/show/:id` | Series |
+| `#/movies`, `#/movies/c/:catId`, `#/movie/:id` | Films (each `:id` route may carry `?acc=`, below) |
+| `#/series`, `#/series/c/:catId`, `#/show/:id` | Series (the same) |
 | `#/search` | Search (v0.2) |
-| `#/play/:kind/:id` | Player. **After a reload this opens the detail page instead**, because playback never restarts by itself (PRD §5.5). |
+| `#/play/:kind/:id` | Player. **After a reload this opens the detail page instead**, because playback never restarts by itself (PRD §5.5). May carry `?acc=` |
 | `#/settings/...` (including `#/settings/languages`), `#/diagnostics` | Settings (with Content languages and "Reset to automatic") and Diagnostics |
 
+- **Another account in a route** ([ADR-0020](adr/0020-several-accounts-together.md) §12.2): `?acc=‹AccountId›` on `#/movie/:id`, `#/show/:id`, `#/play/:kind/:id` and the category routes `#/live/c/:catId`, `#/movies/c/:catId`, `#/series/c/:catId` names the account the screen reads when it isn't the account in use. An `AccountId` is a random ID, not a credential; a route never names a nickname or a host. Absent: the account in use. An account no longer saved opens Home. A grouped rail entry is named by one member (`catId` and `acc`); the screen selects the entry holding it, else its first. Under the view `one`, a detail, series or player route of another saved account still reads it, and a category route drops `acc` (ADR-0020 §12.2). The chooser's view is a setting, never in a route.
 - **One Back pipeline.** Key 461, Android Back, Escape, Backspace outside text fields, the browser's back button and the `popstate` caused by the TV browser all end up as **one** `back` action:
 
 ```mermaid
@@ -1473,6 +1515,8 @@ sequenceDiagram
 
 **Tracks (`PLY-05`, `PLY-06`).** When the engine reports its tracks, the controller applies `TrackPreferences`. A per-item choice made earlier wins (US-44 AC1). Otherwise it picks the first audio track in the audio order (FR → AR → EN), and turns subtitles on, in the order AR → FR → EN, only when the audio is in another language. When tracks carry no language, `PlayContext.langHint` (the category tags) decides. It re-applies when the track list changes (live HLS can add tracks late) unless the user picked a track, and it never reloads the stream on `html5`. What each engine exposes on each device is GA-10.
 
+**After recovery: other sources** ([ADR-0020](adr/0020-several-accounts-together.md) §3; two or more saved accounts). When the same-source recovery above has failed with a trigger code (`FALLBACK_TRIGGERS`: not `DEVICE_OFFLINE`, `UNKNOWN` or a storage code), the other-sources policy looks for the item in the other taking-part accounts through `SourceFinder` (bounded, `user` lane, aborted by a zap, Back or a newer play), by the setting `playback.otherSources`: `ask` (the default) offers up to 3 copies; `auto` starts `exact` copies one after another (at most 2 per account, 3 in all), each a normal `PlaybackController.play` through the same lease with `origin` set; `off` does nothing. A copy's resume points and favourite go to the origin (`origin.itemKey`). Account-wide failures mark the account out for 10 min, and the controller asks the policy's `refuse(ctx)` before each start, so a start from an out account fails at once without a request. A grouped Live TV row's other sources are its candidates with no lookup.
+
 ### 4.6 Resume and favourites (LIB-01/02/03; sync Later)
 
 ```mermaid
@@ -1558,6 +1602,9 @@ flowchart LR
   F --> G["Status check in the background. Expired or unreachable:<br/>status banner with Replace (US-07 AC3)"]
 ```
 
+- **Through the pool** ([ADR-0020](adr/0020-several-accounts-together.md) §1): "close the old session, open the new" is the `active` hold moving from one account to the other. The old account's session stays open while another hold has it (a lookup, a copy playing elsewhere in the flow), and closes when its last hold ends or after the idle delay; the new one may already be open as a lookup session, in which case nothing is opened again.
+- **The chooser** (§9): choosing one account is this switch, then the view `one`; choosing the account in use only sets the view. **Choosing All accounts switches nothing**: no stop, no session closed; the screens re-read their sources (Home's libraries, the grouped rails). Changing the view clears focus memory as a switch does (05 §5.5).
+
 ### 4.10 Content languages: first run, lists and chips (OD-01, PERS-01, MOV-05): ADR-0019
 
 ```mermaid
@@ -1595,6 +1642,33 @@ sequenceDiagram
 
 ---
 
+### 4.11 Several accounts together (OD-14, OD-15): [ADR-0020](adr/0020-several-accounts-together.md)
+Who reads what when two or more accounts are saved:
+
+| Flow | Reads | Bounds |
+|---|---|---|
+| Grouped Live TV's rail | Each taking-part account's live category list (cached 6 h), grouped by category key on the main thread | One list per account; warmed by Home in the `background` lane |
+| Opening a grouped entry | One category per account, side by side through the one scheduler (`visible` lane), under `lookup` holds | The byte guard per category; a failed or too-big member is left out with a foot line |
+| Home under All accounts | Every taking-part library (IndexedDB, one read per `libraryKey`); up-next series details through `AccountCatalogues` (24 h) | No catalogue request for the rows (US-16 AC4) |
+| Movies and Series under All accounts | Each account's film or series category list; **one** category of **one** account in the grid | Non-negotiable 5 unchanged: the source switch loads one category at a time |
+| A detail page, series page or player of another account | `AccountCatalogues.of(id)` under a `lookup` hold; the route's `?acc=` | One session per account; at most 4 lookup sessions |
+| A failure with other sources | `SourceFinder`: a category list, then at most 2 categories per account | Never `listAllItems`; results in memory only (200, 12 h) |
+
+```mermaid
+flowchart LR
+  F["failed (trigger code)<br/>after same-source recovery"] --> M{"playback.otherSources"}
+  M -->|"off"| P0["Panel as US-51c"]
+  M -->|"ask"| L["SourceFinder: other taking-part accounts<br/>(2 at a time, user lane)"] --> O["Panel offers ≤ 3 + Other sources…"]
+  M -->|"auto"| T["Try exact copies in saved order<br/>(≤ 2 per account, ≤ 3 in all)"]
+  O -->|"chosen"| S["PlaybackController.play(copy, origin)<br/>same lease, PlayHolds"]
+  T --> S
+  S -->|"plays"| N["Notice + source line;<br/>library writes go to origin"]
+  S -->|"fails (auto)"| T
+  S -->|"fails (ask): the other offers back"| O
+```
+
+UNVERIFIED: the TVs' cost of grouping a few hundred names and folding a 5,000-item category (tens of milliseconds expected on the Fold 4); the TVs come last (OD-14).
+
 ## 5. Data model
 
 ### 5.1 Identity and namespacing
@@ -1616,6 +1690,8 @@ sequenceDiagram
 | **Library** (≈ the provider host) | `LibraryKey` | Favourites, progress and watched state, the content-language selection and category overrides, sort choices, per-item track choices. **Never a username or password** (US-08 AC5). |
 | **Device** | — | Settings (including track preferences and the UI language), UI mode, learned format failures, logs, perf log, `deviceId` |
 
+**Several accounts together** ([ADR-0020](adr/0020-several-accounts-together.md) §10): under All accounts a screen reads several libraries at once, each by its own `LibraryKey`; nothing is merged in storage. A record's card opens from the account in use when its `libraryKey` matches, else from the first taking-part account with that key. Two subscriptions on one host share one library, so their `ItemKey`s can be equal: comparisons across accounts use `(accountId, itemKey)`.
+
 The catalogue cache is keyed by **account**, not by host. Two accounts on the same host may have different packages of channels, so sharing a cache could show categories the other account can't open. Because "replace in place" keeps the `AccountId`, a replaced trial account opens instantly from its stale cache.
 
 ### 5.2 Entities
@@ -1629,7 +1705,7 @@ The catalogue cache is keyed by **account**, not by host. Two accounts on the sa
 | `CategoryPref` | `libraryKey`, `kind`, `categoryId`, `visibility` (`show` or `hide`), `nameSnapshot` (normalised name, to re-match after renumbering), `reason: 'user'`, `updatedAt`, `deletedAt?` | PERS-01, ADR-0019 §3. Only user overrides are stored; automatic visibility is computed from the tags and the selection. |
 | `SourcePrefs` | `libraryKey`, `contentLanguages?: { fr, ar, en, sub }` (absent = first-run step not done on this host), `sort` per kind, `showAdult`, `updatedAt` | OD-01, US-26 AC3. `contentLanguages` replaces the prefix filter (`allowedPrefixes`, US-48 AC2). |
 | `ItemPrefs` | `itemKey`, `audioTrack?`, `textTrack?`, `updatedAt` | US-44 AC1 |
-| `Setting` | `key`, `value`, `updatedAt` | Device settings: autoplay next, UI mode override, UI language, track preferences (`playback.trackPrefs`, ADR-0019 §6), adult keyword list, warning dismissals |
+| `Setting` | `key`, `value`, `updatedAt` | Device settings: autoplay next, UI mode override, UI language, track preferences (`playback.trackPrefs`, ADR-0019 §6), adult keyword list, warning dismissals; with ADR-0020: `playback.otherSources` (`'auto' \| 'ask' \| 'off'`, default `'ask'`), `live.allAccounts` (boolean, default `true`), `accounts.view` (`'all' \| 'one'`, default `'all'`) |
 | `CapabilityMemo` | `profileId`, `container`, `video`, `audio`, `engine`, `failedAt` | Learned failures (US-28 AC3). Missing codecs are stored as `''`, because IndexedDB keys can't contain `undefined`. |
 | Catalogue cache entries | §5.3 | Disposable; categories carry their language tags |
 | `LogEntry`, `PerfEvent`, `KeyEvent` | §5.3 | Diagnostics, redacted |
@@ -1835,6 +1911,8 @@ flowchart TD
 
 The thresholds and the order of the last two branches are **data** (one profile per provider), tuned after G0-5 and GA-7. The app never sends an extra "probe" request to a stream URL. Such a request could itself take the single connection. Whether a short probe is safe is a Gate 0 decision.
 
+**Several accounts** ([ADR-0020](adr/0020-several-accounts-together.md) §3.3, §3.8): the classifier works on `ctx.accountId`, the account of the stream that failed (a copy's own), so a copy's `ACCOUNT_BUSY` concerns that account only. Its account check is `SessionService.refreshStatus(ctx.accountId, 'play-refused')`, which uses `checkDraft` for an account that isn't active. `PROVIDER_DOWN` marks no account out. UNVERIFIED: html5 sees no status, so a copy's plain network failure on an Active account reads as `ACCOUNT_BUSY` and leaves that account out of automatic tries for 5 min.
+
 ### 6.4 Degradation matrix
 
 | Failure | Still works | Not available | What the user sees |
@@ -1851,6 +1929,9 @@ The thresholds and the order of the last two branches are **data** (one profile 
 | EPG endpoint failing | Everything | Now/next | The programme part is simply left out (US-23 AC3) |
 | Category too large for the device | Every other category | That category, in v0.1 | `CATEGORY_TOO_LARGE`; from v0.2 it opens through the companion |
 | Classifier unsure about a category | Everything | — | The category stays visible and is listed under "Not sure" in the review list |
+| Another saved account doesn't answer (ADR-0020) | The other accounts, grouped or not | That account's channels in grouped entries, its copies | A foot line in grouped Live TV ("“‹nickname›” didn't answer."); "Didn't answer" in the Other sources sheet |
+| Another account expired or disabled (ADR-0020 §1.5) | Every taking-part account | That account under All accounts | The chooser marks it "Left out of All accounts"; Home's banner when it is the account in use |
+| Lookup session limit reached (4) | The account in use and the sessions already open | A fifth account's lookups until one closes | Its rows or copies wait, then "Didn't answer" |
 
 ### 6.5 Storage eviction and quota
 - At start-up the app compares `salon.boot.installId` (localStorage) with `meta.installId` (IndexedDB). If either is missing while the other exists, or the library is empty although `salon.boot` says accounts existed, the app shows the first-launch screen, plus "Import a backup" from v0.2, when export/import exists (PRD §5.5).
@@ -1913,6 +1994,7 @@ flowchart LR
 | Asset or surface | Threat | Mitigation |
 |---|---|---|
 | Credentials on a device | Someone with the unlocked device or developer tools reads storage | **Accepted** (PRD S2). Masked UI, "Remove all"; Later, the APK's Keystore and the PIN. |
+| Credentials of several accounts in the worker (ADR-0020) | More secrets in memory at once | Only while a hold lasts (idle close 10 min; at most 4 lookup sessions); read from the `SecretStore` at open and never kept by the pool; wiped by `closeSession` and on remove or replace (`drop`); routes carry the random `AccountId` only (`?acc=`) |
 | Credentials between device and provider | Sniffing on the internet (plain HTTP) | The provider's choice; out of our scope. Told honestly in Help. |
 | Credentials between device and server | Sniffing or ARP spoofing on the LAN | Accepted on the home LAN. The tailnet is encrypted. **Recommendation: keep guests on the FRITZ!Box guest network**, which is isolated from the LAN. |
 | Credentials on the server | Leaked through logs, disk or crash dumps | Memory only; no body logging; `LimitCORE=0`; index files carry no credentials; QA inspects logs and disk (US-05 AC6) |

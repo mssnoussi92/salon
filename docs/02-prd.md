@@ -5,7 +5,7 @@
 | **Stage** | Requirements (planning only, no code) |
 | **Role** | Product Owner |
 | **Date** | 2026-12-07 (v1); consolidated the same day with owner decisions OD-01 to OD-05 and the CTO review (v2) |
-| **Status** | v2, consolidated. The owner decisions in [`decisions-log.md`](decisions-log.md) outrank this document ([`README.md`](README.md), precedence rule). |
+| **Status** | v2, consolidated. The owner decisions in [`decisions-log.md`](decisions-log.md) outrank this document ([`README.md`](README.md), precedence rule). Amended 2026-12-20 (`DOC-0020`) for OD-14 and OD-15: `ACC-05` moves to v0.1, `ACC-14` gets a v0.1 lite, `NAV-08` a v0.1 lite; new epic E12 (US-65 to US-69); §5.1's CSS row. |
 | **Inputs** | [`00-context.md`](00-context.md), [`decisions-log.md`](decisions-log.md), [`08-cto-review.md`](08-cto-review.md), [`adr/0019-content-languages.md`](adr/0019-content-languages.md), and the historical discovery documents in [`01-discovery/`](01-discovery/) |
 | **Feeds** | Architect, tech lead (stack), UX/UI designer, QA, delivery plan |
 
@@ -299,7 +299,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | ACC-02 | Quick switch | M | v0.1 | ≤ 4 presses; ≤ 3 later with `NAV-07` |
 | ACC-03 | Replace in place | M | v0.1 | |
 | ACC-04 | Expiry countdown | M | v0.1 | |
-| ACC-05 | Switch to another account when one fails | S | Later (was R2) | In v0.1, the messages in `DIAG-03` offer "Switch account". Switching by itself comes later. |
+| ACC-05 | Switch to another account when one fails | S | v0.1 (OD-14; was Later) | (amended 2026-12-20) Other sources: when a stream fails, Salon finds the same film, episode or channel in the other saved accounts and offers it ("Ask me", the default), switches by itself, or does nothing, by a setting (US-65, US-66; [ADR-0020](adr/0020-several-accounts-together.md) §3). The messages in `DIAG-03` still offer "Switch account". |
 | ACC-06 | Accounts health board | C | Later (was R2) | |
 | ACC-07 | Archive expired accounts | C | Later (was R3) | |
 | ACC-08 | Several server URLs per account | C | Later (was R2) | |
@@ -308,7 +308,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | ACC-11 | Local M3U file | C | Later | |
 | ACC-12 | Stalker portal source | W | Later | Needs native HTTP or a server proxy |
 | ACC-13 | Trial journal | W | Later | |
-| ACC-14 | [MOONSHOT] One catalogue across several providers | W | Later | |
+| ACC-14 | [MOONSHOT] One catalogue across several providers | W | v0.1 lite → companion | (amended 2026-12-20, OD-14, OD-15) v0.1 lite: the account chooser with **All accounts** by default, grouped Live TV, Home from every account, one rail across the accounts for Movies and Series (US-67, US-68, US-69; [ADR-0020](adr/0020-several-accounts-together.md)). One card per title and search across accounts wait for the companion (OD-14 step 3). |
 | ACC-15 | Protected credential storage | M | v0.1 → Later | v0.1: the browser's storage for the app's address, with honest limits (§5.6). Later: Android Keystore in a native APK, and a server vault if approved. |
 
 #### Navigation and remote input (NAV)
@@ -321,7 +321,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | NAV-05 | Media keys | S | v0.1 | Where the browser or the `DIST-07` launcher delivers them |
 | NAV-06 | Fast scrolling | S | v0.2 lite → Later | v0.2: scrolling speeds up while a key is held. Later: A–Z letter rail. ("Back jumps to the top" moved to `NAV-02`, US-12 AC5.) |
 | NAV-07 | Global quick menu | C | Later (was R2) | |
-| NAV-08 | Touch gestures | C | Later (was R3) | v0.1 has tapping and normal scrolling only |
+| NAV-08 | Touch gestures | C | v0.1 lite → Later (OD-14 item 2) | (amended 2026-12-20) v0.1 lite: in the player, double-tap to seek, a vertical swipe for the volume, a sideways swipe on live (US-42c). Swipe down to close and pinch stay Later. |
 | NAV-09 | Keyboard shortcuts | C | Later (was R2) | |
 | NAV-10 | Voice input | C | Later | Needs a native shell. iPhone keyboard dictation already works. |
 | NAV-11 | Phone as a remote | C | Later | |
@@ -624,7 +624,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 
 ## 4. User stories with acceptance criteria (v0.1 and v0.2)
 
-The stories are grouped into eleven epics. Every v0.1 and v0.2 feature ID is covered at least once (see Appendix A). **A story is v0.1 unless its heading says v0.2**; where one story spans both, each AC says which. Acceptance criteria (AC) are written as Given/When/Then. "Reference TV" and the budgets are defined in §5.1.
+The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is covered at least once (see Appendix A). **A story is v0.1 unless its heading says v0.2**; where one story spans both, each AC says which. Acceptance criteria (AC) are written as Given/When/Then. "Reference TV" and the budgets are defined in §5.1.
 
 ### E1 — Onboarding and accounts
 
@@ -695,7 +695,7 @@ The stories are grouped into eleven epics. Every v0.1 and v0.2 feature ID is cov
 
 #### US-07 · Quick switch — `ACC-02` (M)
 *As P1, I want to switch accounts in a few presses, so that a dead account doesn't stop the evening.*
-- **AC1** Given I'm on any top-level screen, when I open the menu, then Accounts, then pick an account, then it takes **≤ 4 presses**, and Home shows that account's catalogue within **2 s** (cached) without reloading the page.
+- **AC1** Given I'm on any top-level screen, when I open the menu, then Accounts, then pick an account, then it takes **≤ 4 presses**, and Home shows that account's catalogue within **2 s** (cached) without reloading the page. (With two or more saved accounts, US-69 AC9 amends this.)
 - **AC2** Given something is playing, when I switch, then playback stops and the connection is released **before** the switch (`PLY-27`).
 - **AC3** Given the account I switch to is expired or unreachable, then the switch still happens, and Home shows the status banner with **Replace**. Nothing fails silently.
 
@@ -1207,6 +1207,58 @@ It appears once per provider host, as a step after the first successful login on
 - **AC4** Given a new version is deployed while the app is open, then the app offers **Update available, reload** the next time the user returns to Home. It never does this during playback.
 - **AC5** (v0.2) The companion runs as two instances, production and staging, deployed, promoted and rolled back the same way. Staging never receives household credentials, only the QA account (OD-02 D-8).
 
+
+### E12 — Several accounts together (OD-14, OD-15)
+(new 2026-12-20, `DOC-0020`) The household keeps several provider accounts (a main one, trials, a backup). These stories use them together without a companion. The design is in [ADR-0020](adr/0020-several-accounts-together.md); the screens and words in [`05-ux-design.md`](05-ux-design.md) §4.4–§4.17. With **one saved account** nothing in this epic shows: every screen is as before (US-69 AC8).
+
+#### US-65 · Other sources when a stream fails — `ACC-05` (M)
+*As P1, I want Salon to find what I was watching in my other accounts when it fails, so that a dead channel or an expired trial doesn't end the evening.*
+- **AC1** Given two or more saved accounts and the setting "When a stream fails" on **Ask me** (the default), when a film, an episode or a channel fails with a cause another account can help with (stream failed, title removed, account busy (in use elsewhere), expired, disabled or refused, provider down or unreachable, format not supported here) after the same-account tries (US-24, US-46), then the failure panel says "Looking in your other accounts…" and offers up to **3** "Play from “‹account›”" buttons, sure matches first, others labelled ("Year unknown", "Language not stated", "Other language version"), and **Other sources…**. Nothing plays by itself, and the focus stays on the panel's first action.
+- **AC2** Given the setting on **Switch automatically**, when such a failure happens, then Salon tries sure matches only, in the saved order of the accounts, at most 2 per account and 3 in all, each through the one-stream lease (the failed stream is released before the copy's first request); a copy that plays shows "Now playing from “‹account›”" for 4 s; if none plays, the panel shows the first failure with "Also tried: …", **Try again** and **Other sources…**.
+- **AC3** Given the setting on **Do nothing**, then no other account is asked anything and the panel is US-51c's.
+- **AC4** Given the device is offline (`DEVICE_OFFLINE`) or the failure is unknown, then no other account is searched.
+- **AC5** Given two or more saved accounts, when something plays, then the player's top line names the account playing ("‹title› · ‹account›"), and the player's ⋯ menu has **Other sources** (once playback has failed, ⋯ More is hidden, US-51c, and the panel's **Other sources…** of AC1 and AC2 leads there instead): a sheet listing the source playing, then every other saved account with its copies or its state (Looking…, Not found, Too big for this device, Didn't answer, Expired, Disabled, Login missing, In use elsewhere).
+- **AC6** Given a copy from another account plays, then its resume points and the favourite button belong to the title chosen first, so Continue watching and Resume on the first account keep working; the account in use and the chooser's view don't change.
+- **AC7** The search for a copy reads at most one category list and **2** categories per account, one category at a time through the size guard; it never asks for a whole catalogue (`listAllItems` stays server-only), and a zap, Back or a newer play cancels it.
+- **AC8** Given a cause that concerns the whole account (expired, disabled, login refused, unreachable), then that account is left out of automatic tries for 10 min, and a start from it fails at once without a request, unless the user asks for it (Try again, or choosing it in the list).
+
+#### US-66 · Settings for several accounts — `ACC-05`, `ACC-14` lite (S)
+*As P1, I want to choose what happens when a stream fails and whether Live TV mixes my accounts, so that Salon behaves the way my household likes.*
+- **AC1** Given two or more saved accounts, then Settings → Playback shows **When a stream fails** with **Switch automatically**, **Ask me** (the default) and **Do nothing**, each with a one-line explanation; the choice applies at once and is kept on the device.
+- **AC2** Given two or more saved accounts, then Settings → Accounts shows **Live TV from every account**, on by default; off, Live TV under All accounts shows the account in use's channels with the line "From “‹account›”" (US-67 AC7).
+- **AC3** Given one saved account, then neither row shows.
+- Note (plan): AC1 is built in round 13 (`US-66`); AC2 is built with grouped Live TV (`US-67`, ADR-0020 §8).
+
+#### US-67 · Grouped Live TV — `ACC-14` lite (L)
+*As P2, I want one Live TV with the channels of all our accounts, so that I don't need to know which account has which channel.*
+- **AC1** Given the view **All accounts**, "Live TV from every account" on and two or more accounts taking part, then the Live TV rail has one entry per category across the accounts ("FR | Sports" and "fr - SPORTS" are one entry), Favourites first, then the account in use's categories in its order, then the others.
+- **AC2** Given I open an entry, then one category per account is loaded, side by side, each through the size guard; an account that fails or is too big is left out with one quiet line at the list's foot, and the others show.
+- **AC3** Given two accounts have the same channel with no conflicting language, then it is **one row** with "2 sources"; OK plays the first source (the account in use's first); CH± walks the entry's rows across accounts, and the player names the account playing.
+- **AC4** Given a grouped row fails, then its other sources are offered (or tried) at once under US-65's setting, with no search.
+- **AC5** Given I star a row, then the first source's favourite is set; unstarring clears every source's. Favourites stay saved per server (`LibraryKey`).
+- **AC6** Given I hide a grouped category, then it is hidden on every account that has it, each under its own server's choices; Settings → Content languages can show it again (US-68).
+- **AC7** Given the setting off under All accounts, or only one account taking part, then Live TV is the account in use's as before, with "From “‹account›”" when two or more are saved; given one account chosen, that account's, as before.
+- **AC8** Now/next for a row comes from that row's own account, never from another provider's guide with this channel's ID.
+
+#### US-68 · Content languages for each server — `ACC-14` lite, `PERS-01` (S)
+*As P1, I want to fix the category choices of each of our servers, so that hiding a category in grouped lists can be undone.*
+- **AC1** Given two or more servers among the saved accounts, then Settings → Content languages shows **Choices for: ‹accounts› ▾** above the switches; each entry is a server, named by its accounts' nicknames ("Trial Monday · Backup"), never by its address.
+- **AC2** It starts on the server of the account in use; choosing another reloads the switches, counts and review list for that server, and **Reset to automatic** acts on that server only.
+- **AC3** Given the server shown has two or more saved accounts, then the line "Accounts on the same server share these choices." shows. Given one server, or the first-run step, the chooser doesn't show.
+
+#### US-69 · The account chooser: All accounts or one — `ACC-14` lite, `ACC-02` (M) (OD-15)
+*As P2, I want to see everything from all our accounts by default and to pick one account when I want, so that the family sees one app, not three subscriptions.*
+- **AC1** Given two or more saved accounts, then the header's account chip names the view, **All accounts** (the default) or one account's nickname, and opens the chooser: **All accounts** first, then each saved account in the saved order (status, countdown, "In use" on the account in use), then Add account and Manage accounts….
+- **AC2** Given I choose an account, then Salon shows that account alone and makes it the account in use (US-07: playback stops first when the account changes); given I choose the account in use, only the view changes and playback goes on. Given I choose **All accounts**, then the view changes at once, the account in use stays, and nothing stops.
+- **AC3** Under All accounts: Home's Continue watching, Up next and Favourites come from every taking-part account's library (library reads only, no catalogue request, US-16 AC4); Live TV is grouped (US-67); Movies and Series show one rail across the accounts and one account's category at a time, with a **From: ‹account› ▾** switch when two or more accounts have the category. A card opens its own account's detail page and plays from it.
+- **AC4** The view is kept on the device across reloads and is the same on every screen; it is never in a route or the library.
+- **AC5** Under All accounts, an account that is expired, disabled or past its countdown is left out of the screens and marked "Left out of All accounts" in the chooser; it can still be chosen.
+- **AC6** Under All accounts, the expiry chip shows the soonest-expiring taking-part account within 7 days and names it; Home shows at most two banners: the account in use's when it expired, and the soonest under 6 h, each named, with **Replace**.
+- **AC7** Movies and Series under All accounts never hold more than one category of one account in memory (`CATEGORY_TOO_LARGE` stays on); one card per title across accounts and search across accounts wait for the companion, and the v0.2 search says which account it searches.
+- **AC8** Given one saved account, then there is no All accounts row, no grouping, no account names on screens and no source line: everything is as before. Given two saved accounts of which only one takes part, the screens are that account's.
+- **AC9** (amends US-07 AC1 for two or more saved accounts) From the first row of a top-level screen on TV, going back to All accounts and choosing the account in use each take **≤ 4 presses** (Up, Up, OK, OK: the list's focus starts on All accounts when one account is shown, on the account in use under All accounts); another account takes one Down more per row between. On touch and pointer, All accounts is 2 taps away (the chip, then the row). Whether that meets OD-15 item 2's "comes back with one tap" is open for the owner (ADR-0020 open question 5).
+- **AC10** Changing the view clears focus memory for the lists it changes, and Home opens on its first row.
+
 ---
 
 ## 5. Non-functional requirements
@@ -1240,7 +1292,7 @@ The **reference TV** is the slower of the LG browser and the CHiQ launcher's Web
 | First JavaScript download (shell, Home, focus system, Xtream adapter), compressed | **≤ 150 KB** |
 | Each screen's JavaScript, loaded when needed, compressed | ≤ 60 KB |
 | Playback engine libraries (hls.js and others) | Loaded only on devices that need them; not part of the first download |
-| CSS, compressed | ≤ 30 KB |
+| CSS, compressed | Entry CSS ≤ 15 KB; all CSS ≤ 45 KB (amended 2026-12-20, `DOC-0020`; accepted in [`04-tech-stack.md`](04-tech-stack.md) B6) |
 | Fonts | v0.1 uses the system fonts (0 KB). A bundled Arabic font, only if G0a calls for it (`I18N-06`): ≤ 100 KB, loaded only when Arabic text is on screen. |
 | The app's own icons and images | ≤ 50 KB in total, SVG preferred |
 | First load in total (excluding provider data and posters) | ≤ 400 KB |
@@ -1701,8 +1753,11 @@ If G0b fails, the tech lead and the PO decide the fix before more features are b
 | I18N-06 (conditional) | US-61 AC6 | v0.1 cond. |
 | SRV-01, SRV-20 | US-62 (AC5 in v0.2) | v0.1 |
 | DIST-02, SRV-14 (conditional, D-9) | §9.1 LG go criteria | v0.1 cond. |
+| ACC-05 (OD-14) | US-65, US-66 | v0.1 |
+| ACC-14 lite (OD-14, OD-15) | US-66 AC2, US-67, US-68, US-69 | v0.1 lite |
+| NAV-08 lite (OD-14 item 2) | US-42c | v0.1 lite |
 
-All 85 committed v0.1 IDs, the 10 v0.2 IDs and the conditional items are covered.
+All 85 committed v0.1 IDs, the 10 v0.2 IDs and the conditional items are covered. (amended 2026-12-20) `ACC-05`, `ACC-14` lite and `NAV-08` lite joined v0.1 with OD-14 and OD-15; their rows are above.
 
 ## Appendix B — Changes from the discovery documents and from PRD v1
 
@@ -1730,7 +1785,8 @@ All 85 committed v0.1 IDs, the 10 v0.2 IDs and the conditional items are covered
 | "Back jumps to the top of a grid" | — | US-14 AC3 (Should) | **US-12 AC5 (Must)** | CTO C-15 |
 | US-18 AC1 address | — | `:<port>` in the URL | No port for production; `:8080` for staging only | CTO C-10 |
 | US-62 AC1 compression | — | gzip or brotli | **gzip only** | CTO C-2 |
-| `ACC-05` switch on failure | V1 | R2 automatic; R1 action | Later automatic; v0.1 offers it as an action in `DIAG-03` | Keeps v0.1 small |
+| `ACC-05` switch on failure | V1 | R2 automatic; R1 action | ~~Later automatic; v0.1 offers it as an action in `DIAG-03`~~ **v0.1**: other sources, "Ask me" by default, automatic by a setting (US-65, US-66) | OD-14 (2026-12-19) |
+| `ACC-14` one catalogue across providers | Moonshot | Later | **v0.1 lite**: All accounts by default, grouped Live TV, Home from every account (US-67 to US-69); one card per title with the companion | OD-14, OD-15 |
 | `LIVE-03` number entry | V1 (J3) | R2 | **Later**, with an on-screen pad | LG doesn't deliver the number keys |
 | `PLY-13`, `ACC-04`/`NOTIF-01` | PO opinion: add to V1 | R1 | **v0.1** | High value for little effort |
 | `EPG-01` now/next | V1 | R1 Should, if Gate 0 confirms | **v0.1 Should**, if G0a confirms | Not yet seen working on this provider |
