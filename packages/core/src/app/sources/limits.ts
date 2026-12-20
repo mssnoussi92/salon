@@ -1,6 +1,7 @@
-// The limits and settings of several accounts together (ADR-0020 §1.4, §2.4, §2.5, §4.1), as
-// data. DESIGN PR (ADR-0020-SOURCES): decided values; round 13 builds the services that read them.
-import type { FinderLimits, PoolLimits } from './types.ts';
+// The limits and settings of several accounts together (ADR-0020 §1.4, §2.4, §2.5, §4.1, §9.1),
+// as data. DESIGN PR (ADR-0020-SOURCES): decided values; rounds 13 and 14 build the services that
+// read them.
+import type { AccountsViewMode, FinderLimits, PoolLimits } from './types.ts';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -18,6 +19,15 @@ export const FINDER_LIMITS: FinderLimits = {
   maxResults: 200,
   resultTtlMs: 12 * HOUR,
 };
+
+/**
+ * The device `Setting` record of the account chooser's view (ADR-0020 §9.1; 03 §5.2), next to
+ * `live.allAccounts`. Never in a route or the library (US-69 AC4).
+ */
+export const ACCOUNTS_VIEW_SETTING = 'accounts.view';
+
+/** "All accounts" by default (OD-15 item 1). */
+export const DEFAULT_ACCOUNTS_VIEW: AccountsViewMode = 'all';
 
 /** The device `Setting` record of grouped Live TV (03 §5.2): "Live TV from every account". */
 export const GROUPED_LIVE_SETTING = 'live.allAccounts';

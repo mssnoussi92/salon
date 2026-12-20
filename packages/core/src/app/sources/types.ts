@@ -1,8 +1,9 @@
-// Several accounts together (ADR-0020 §1, §2.4, §4; OD-14 item 4, OD-11 item 2): the session pool,
-// the source finder and grouped Live TV. L3's own shapes (core/app, not contracts). DESIGN PR
+// Several accounts together (ADR-0020 §1, §2.4, §4, §9, §10.4, §12; OD-14 item 4, OD-11 item 2,
+// OD-15): the session pool, the source finder, grouped Live TV, the account chooser's view and
+// another account's catalogue. L3's own shapes (core/app, not contracts). DESIGN PR
 // (ADR-0020-SOURCES): the interfaces, their dependencies and their specifications
-// (sources.test.ts); the implementations are round 13's `CORE-19a` (pool), `CORE-19c` (finder)
-// and `CORE-19d` (grouped Live TV).
+// (sources.test.ts); the implementations are round 13's `CORE-19a` (pool), `CORE-19c` (finder),
+// round 14's `CORE-19d` (grouped Live TV) and `CORE-19e` (the view, `AccountCatalogues`).
 //
 // Keys: sessions, lookups and connection facts by AccountId (two subscriptions on one host share a
 // SourceKey); library records by each account's LibraryKey, as now (OD-11 item 3).
@@ -33,7 +34,9 @@ import type {
   SourceCapabilities,
   Unsubscribe,
 } from '../../ports/index.ts';
-import type { AccountView } from '../accounts/types.ts';
+import type { AccountView, Countdown, SessionService } from '../accounts/types.ts';
+import type { CatalogueService } from '../catalogue.ts';
+import type { ActiveAccount } from '../catalogue-service.ts';
 
 // ---------------------------------------------------------------------------------------------
 // The session pool (ADR-0020 §1; CORE-19a)
@@ -256,6 +259,162 @@ export interface SourceFinderDeps {
   readonly log: Logger;
   readonly limits?: Partial<FinderLimits>;
   readonly rules?: MatchingRules;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The account chooser's view (ADR-0020 §1.5, §9, §10.4; OD-15; CORE-19e)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * What the screens show with two or more saved accounts (ADR-0020 §9.1): `all`, every taking-part
+ * account together (the default, OD-15 item 1), or `one`, the account in use alone, as the app
+ * did before ADR-0020. `one` names no account: it is the account in use (the account whose
+ * `active` hold is open), so the stored setting holds no AccountId.
+ */
+export const ACCOUNTS_VIEWS = ['all', 'one'] as const;
+export type AccountsViewMode = (typeof ACCOUNTS_VIEWS)[number];
+
+/** The header's expiry chip under "All accounts" (ADR-0020 §9.6; 05 §4.4). */
+export interface ExpiryChipFact {
+  readonly accountId: AccountId;
+  /** Within 7 days and not run out, by that provider's clock (US-09 AC3). */
+  readonly countdown: Countdown & { readonly band: 'week' | 'warning' | 'danger' };
+}
+
+/**
+ * One of Home's banners under "All accounts" (ADR-0020 §9.6; 05 §4.5): `expired`, the account in
+ * use has expired (US-07 AC3: its countdown ran out, or its provider says so); `expiring`, the
+ * taking-part account that expires soonest, under 6 h (US-09 AC4).
+ */
+export type ExpiryBannerFact =
+  | { readonly kind: 'expired'; readonly accountId: AccountId }
+  | {
+      readonly kind: 'expiring';
+      readonly accountId: AccountId;
+      readonly countdown: Countdown & { readonly band: 'warning' | 'danger' };
+    };
+
+/** The expiry facts across the taking-part accounts (ADR-0020 §9.6), for "All accounts". */
+export interface AccountsExpiry {
+  /** The taking-part account that expires soonest within 7 days; null when none does. */
+  readonly chip: ExpiryChipFact | null;
+  /**
+   * At most two, most urgent first: the account in use's when it has expired, then the soonest
+   * taking-part account under 6 h. Each names its account; the screen offers Replace for it.
+   */
+  readonly banners: readonly ExpiryBannerFact[];
+}
+
+/**
+ * The account chooser's model (ADR-0020 §9; 03 §3.5 `accounts.view`, `accounts.takingPart`): the
+ * view, who takes part, what each choice in the chooser does, the account a library record plays
+ * from (§10.4) and the expiry facts across accounts (§9.6). Holds no secret, host or nickname:
+ * screens read nicknames from SessionService.accounts.
+ */
+export interface AccountsView {
+  /**
+   * The device `Setting` `accounts.view` (03 §5.2), `all` until one is stored. Kept on the device
+   * across reloads, never in a route or the library. With one saved account it stays stored and
+   * acts again when a second account is added (§9.7): screens read `together`.
+   */
+  readonly view: ReadableStore<AccountsViewMode>;
+  /**
+   * The accounts that take part (§1.5): every saved account but one whose last status is expired,
+   * banned or disabled, or whose countdown has run out (`unknown` takes part, OD-10). The account
+   * in use first, then the saved order (US-06).
+   */
+  readonly takingPart: ReadableStore<readonly AccountId[]>;
+  /**
+   * The screens show the taking-part accounts together: the view `all` and two or more taking part
+   * (§4.1, §9.7, §10.1). False: the account in use's screens, exactly as before ADR-0020; always
+   * with one saved account.
+   */
+  readonly together: ReadableStore<boolean>;
+  /** §9.6: the header chip and Home's banners under "All accounts". */
+  readonly expiry: ReadableStore<AccountsExpiry>;
+  /** Applies at once, then stores; a failed write puts the old view back and rejects, op `save-settings`. */
+  setView(view: AccountsViewMode): Promise<void>;
+  /**
+   * Choosing an account in the chooser (§9.3): shows it alone and makes it the account in use.
+   * When it isn't the account in use already, US-07's switch first (`SessionService.activate`:
+   * playback stops first), then the view `one`; a switch that fails rejects (op `switch-account`)
+   * and keeps the view. When it is, nothing switches and playback goes on: only the view changes.
+   */
+  chooseAccount(id: AccountId): Promise<void>;
+  /** Choosing "All accounts" (§9.3): the view `all`. Nothing switches, no session closes, playback goes on. */
+  chooseAll(): Promise<void>;
+  /**
+   * The Accounts manager's "Use this account" (§9.3): makes the account the account in use (US-07's
+   * switch) and keeps the view; under "All accounts" its channels and films then come first.
+   */
+  use(id: AccountId): Promise<void>;
+  /**
+   * The account a library record opens or plays from (§10.4), by the record's library. Together:
+   * the account in use when its library is the record's, else the first taking-part account in
+   * saved order on that library, else null (every account of that library is out: no card). Not
+   * together: the account in use when its library is the record's, whatever its status (as before
+   * ADR-0020), else null.
+   */
+  playsFrom(libraryKey: LibraryKey): AccountId | null;
+}
+
+/** What the composition root holds. */
+export interface AccountsViewHandle extends AccountsView {
+  /**
+   * Reads the stored view (salon-library open); a `setView` made meanwhile wins. A stored value
+   * that isn't a view is ignored (`all`). Never rejects: a failed read logs its code.
+   */
+  load(): Promise<void>;
+}
+
+export interface AccountsViewDeps {
+  /** The saved accounts in saved order, the account in use (`isActive`), and US-07's switch. */
+  readonly session: Pick<SessionService, 'accounts' | 'activate'>;
+  /** The saved account records: each account's LibraryKey (`AccountView` carries none). */
+  readonly account: (id: AccountId) => Account | undefined;
+  /** `salon-library`, for the `accounts.view` Setting record. */
+  readonly db: Db;
+  readonly clock: Clock;
+  readonly log: Logger;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Another account's catalogue on a screen (ADR-0020 §12.1; CORE-19e)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Any saved account's catalogue reader, of CatalogueService's shape (ADR-0020 §12.1): Home's cards
+ * across accounts, the detail and series pages and the next episode of another account's item.
+ * CatalogueService (frozen) still follows only the account in use.
+ */
+export interface AccountCatalogues {
+  /**
+   * The reader of `accountId`, the same object at each call. It stays that account's across a
+   * switch, decided at each call: while the account is the account in use, each call is
+   * CatalogueService's (so its rule holds: a call still waiting when the account in use changes
+   * rejects with UNKNOWN); for another account, `DataClient.catalogue(accountId)` under a `lookup`
+   * hold, released when the call settles (the pool's idle delay keeps the session between calls).
+   * `onRevalidated` gives that account's events only, under a `lookup` hold while the account
+   * isn't the account in use. Rejections are AppFailures with the method's op: STORAGE_LOST,
+   * UNKNOWN (no such account, or an aborted call), or the call's own.
+   */
+  of(accountId: AccountId): CatalogueService;
+  /** Lets every subscription's hold go and stops following the stores (the root's stop, tests). */
+  dispose(): void;
+}
+
+export interface AccountCataloguesDeps {
+  /** The account in use's catalogue (CORE-10), which follows `active`. */
+  readonly catalogue: CatalogueService;
+  /** SessionService.active: the account CatalogueService follows. */
+  readonly active: ReadableStore<ActiveAccount | null>;
+  /** The account whose `active` hold is open, null during a switch (`AccountServices.activeId`). */
+  readonly activeId: ReadableStore<AccountId | null>;
+  readonly pool: Pick<SourceSessionPool, 'hold'>;
+  readonly data: Pick<DataClient, 'catalogue'>;
+  /** SessionService.accounts: a subscription holds only a saved account. */
+  readonly accounts: ReadableStore<readonly AccountView[]>;
+  readonly log: Logger;
 }
 
 // ---------------------------------------------------------------------------------------------
