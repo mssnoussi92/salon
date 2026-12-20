@@ -46,7 +46,7 @@ import {
   type PlayContext,
   type StreamLease,
 } from '@salon/core/ports';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pageVisibility, type PageVisibility } from '../lifecycle/test-support.ts';
 import { createWebLifecycle, type WebLifecycle } from '../lifecycle/web-lifecycle.ts';
 import { createHlsjsEngineFactory } from './hlsjs-factory.ts';
@@ -54,9 +54,11 @@ import { createHtml5EngineFactory } from './html5-engine.ts';
 import {
   MockClient,
   assertAutoplayRefused,
+  assertNoViolation,
   quietFor,
   realClock,
   testVideo,
+  watchAppMediaPolicy,
   type MockRequest,
   type TestVideo,
 } from './test-support.ts';
@@ -223,6 +225,20 @@ async function connectionsClosed(): Promise<void> {
   }, WAIT);
 }
 
+/** Every CSP violation of the current test, as `<directive> <blocked URI>`. */
+const violations: string[] = [];
+let stopWatching: () => void = () => undefined;
+
+beforeAll(() => {
+  // The app's worker and media policies (03 §7.3): hls.js's worker, the subtitles the track policy
+  // turns on and the films on html5 all play under them (BUG-CSP-VTT-1).
+  stopWatching = watchAppMediaPolicy(violations);
+});
+
+afterAll(() => {
+  stopWatching();
+});
+
 beforeEach(async () => {
   assertAutoplayRefused();
   await mock.reset();
@@ -254,6 +270,8 @@ afterEach(async () => {
   if (text.includes(mock.url) || /USER|PASS|127\.0\.0\.1|tok\d/.test(text)) {
     throw new Error('a log line holds the stream URL, the account, a token or the mock address');
   }
+  // Any CSP violation fails the test that caused it (AGENTS.md rule 11).
+  assertNoViolation(violations);
 });
 
 describe('live goes to hls.js in .m3u8, films stay with html5', () => {

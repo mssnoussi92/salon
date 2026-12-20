@@ -21,7 +21,9 @@
 //   element, so a fatal one also rejects a `play()` under way (the muted start after `blocked`),
 //   as the element's own error does for html5; a release rejects it with `aborted`.
 // - Tracks: hls.js's audio renditions and subtitle tracks (hlsjs-tracks.ts), switched on the same
-//   token; `tracks` fires when hls.js updates or switches them.
+//   token; `tracks` fires when hls.js updates or switches them. hls.js shows the subtitles on
+//   `<track>` nodes the engine makes, whose `src` the CSP keeps (hlsjs-track-nodes.ts,
+//   BUG-CSP-VTT-1).
 // - One element (D8; AGENTS.md rule 4): the element's events reach this engine's listeners only
 //   while it holds a stream, and a release with nothing held leaves another engine's source alone.
 // It never logs, and runs hls.js with `debug: false`: hls.js's logs name the URL, and so the
@@ -41,6 +43,7 @@ import type { ErrorData, HlsConfig } from 'hls.js';
 import workerPath from 'hls.js/dist/hls.worker.js?url';
 import { EngineListeners, showsFrame, whenEmptied, type PendingLoad } from './engine-parts.ts';
 import { hlsFailure } from './hlsjs-errors.ts';
+import { giveTrackNodes } from './hlsjs-track-nodes.ts';
 import { readHlsTracks, selectHlsAudio, selectHlsText } from './hlsjs-tracks.ts';
 import { playFailure } from './media-errors.ts';
 
@@ -60,6 +63,14 @@ const HLS_CONFIG: Partial<HlsConfig> = {
   lowLatencyMode: false,
   // Played media is let go after 30 s, for the TVs' memory over hours of live (UNVERIFIED value).
   backBufferLength: 30,
+  // No ID3, emsg or date-range metadata cues and no CEA-608/708 captions: Salon reads none of them
+  // (the guide comes from the provider's API; the menus list hls.js's subtitle tracks only), and
+  // hls.js would put each on a `<track>` of its own loading `data:,WEBVTT`, which the app's
+  // `media-src` refuses (BUG-CSP-VTT-1, 03 §7.3). Subtitle tracks stay, on the engine's nodes.
+  enableID3MetadataCues: false,
+  enableEmsgMetadataCues: false,
+  enableDateRangeMetadataCues: false,
+  enableCEA708Captions: false,
 };
 
 /** One stream this engine attached, until it lets it go. */
@@ -259,6 +270,10 @@ class HlsjsEngine implements PlayerEngine {
     const { hls } = session;
     const { Events } = this.Hls;
     const mine = (): boolean => this.session === session;
+    // Before hls.js makes its subtitle nodes (MEDIA_ATTACHED, after a media recovery): ours first.
+    hls.on(Events.MEDIA_ATTACHING, () => {
+      giveTrackNodes(this.video, hls.subtitleTracks);
+    });
     hls.on(Events.MEDIA_DETACHING, () => {
       if (!mine()) return;
       // A media recovery: reloading the element refuses a `play()` under way with AbortError.
@@ -278,7 +293,11 @@ class HlsjsEngine implements PlayerEngine {
     };
     hls.on(Events.AUDIO_TRACKS_UPDATED, onTracks);
     hls.on(Events.AUDIO_TRACK_SWITCHED, onTracks);
-    hls.on(Events.SUBTITLE_TRACKS_UPDATED, onTracks);
+    hls.on(Events.SUBTITLE_TRACKS_UPDATED, (_event, data) => {
+      // hls.js makes the group's nodes right after this event: ours first (hlsjs-track-nodes.ts).
+      giveTrackNodes(this.video, data.subtitleTracks);
+      onTracks();
+    });
     hls.on(Events.SUBTITLE_TRACK_SWITCH, onTracks);
   }
 
