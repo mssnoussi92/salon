@@ -6,11 +6,11 @@
 // and its own panel); Try again plays the same channel again; a failed film keeps ‹ Close, Try
 // again and Back. By keys the focus lands on the panel's first action, Down reaches the row and
 // Up the top bar, Back from the row comes back to the panel and Back from the panel leaves.
-// "Reconnecting… (n of 3)" keeps its place in the state chip. ⋯ More stays (US-45d): it hands the
-// failed item to another app, the panel staying, and a closed menu or dialog gives the focus back
-// to its opener, ⋯ or the panel's own Open in another app, never to Try again. The channel list
-// from a failed channel: player-guide.test.tsx; the swipe: player-gestures.test.tsx; Next episode
-// from a failed episode: player-next.test.tsx; the boxes in a real browser:
+// "Reconnecting… (n of 3)" keeps its place in the state chip. ⋯ More (US-45d) goes with the
+// stream, as the track menus do, and comes back with the next one; where another app can help,
+// the panel offers it once, and its dialog gives the focus back to it. The channel list from a
+// failed channel: player-guide.test.tsx; the swipe: player-gestures.test.tsx; Next episode from a
+// failed episode: player-next.test.tsx; the boxes in a real browser:
 // player-failure-layout.browser.test.tsx. Placeholders only (AGENTS.md rule 2).
 import type { BusyRefusal } from '@salon/core/app';
 import { appError, type AppError } from '@salon/core/domain';
@@ -25,7 +25,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { labelFor, wordsFor } from '../errors/test-support.ts';
 import { streamLinkEn } from '../stream-link/messages.en.ts';
-import { streamLinkFr } from '../stream-link/messages.fr.ts';
 import { tracksEn } from '../tracks/messages.en.ts';
 import { playerEn } from './messages.en.ts';
 import { playerFr } from './messages.fr.ts';
@@ -327,18 +326,68 @@ describe('a failed film: Try again, Back and the controls that still make sense'
   });
 });
 
-describe('⋯ More in a failure’s controls (US-45d): the failed item to another app, the panel staying', () => {
+describe('⋯ More under a failure (US-45d): not there, the panel offers another app itself', () => {
   const MORE = playerEn['player.more'];
   const APP = streamLinkEn['link.app'];
   const UNSUPPORTED = appError('FORMAT_UNSUPPORTED', 'play');
   const more = (p: Player): HTMLButtonElement | null =>
     p.host.querySelector<HTMLButtonElement>(`button[aria-label="${MORE}"]`);
   const dialog = (): HTMLElement | null => document.querySelector('[role="dialog"]');
-  const menuItems = (): string[] =>
-    Array.from(document.querySelectorAll('[role="menuitem"]'), (item) => item.textContent ?? '');
 
-  /** The controller's answer for the other app, given when the test says so. */
-  function answerLater(p: Player): (outcome: ExternalOutcome) => void {
+  /** OK on the focused control, as the remote presses it. */
+  async function ok(p: Player): Promise<void> {
+    p.press('ok');
+    p.press('ok', 'up');
+    await settle();
+  }
+
+  it('TV: a failed channel’s row drops ⋯; Down from the panel reaches ▲ ▼; ⋯ is back once the next channel plays', async () => {
+    const { p, ctx } = await channel('tv', { external: ['android-intent'] });
+    expect(more(p)?.closest(`.${styles.liveRow ?? 'none'}`)).not.toBeNull();
+    fail(p, ctx);
+    expect(more(p)).toBeNull();
+    expect(p.focused()).toBe('retry');
+    p.press('down');
+    expect(ROW).toContain(p.focused());
+    p.press('right');
+    p.press('right');
+    expect(ROW).toContain(p.focused());
+    p.press('back');
+    expect(p.focused()).toBe('retry');
+    p.press('channelUp');
+    p.clock.advance(400);
+    p.act(() => p.playback.playing());
+    expect(heading(p)).toContain('Channel 15');
+    expect(more(p)).not.toBeNull();
+  });
+
+  it('desktop: a failed film drops ⋯ with the transport; nothing under the panel, Down stays', async () => {
+    const p = await startPlayer({ uiMode: 'desktop' });
+    p.playback.externalOptions.mockReturnValue(['copy-link']);
+    const ctx = await p.open(FILM);
+    p.act(() => p.playback.playing());
+    expect(more(p)).not.toBeNull();
+    fail(p, ctx);
+    expect(more(p)).toBeNull();
+    expect(byClass(p, 'liveRow')).toBeNull();
+    expect(p.focused()).toBe('retry');
+    p.press('down');
+    expect(p.focused()).toBe('retry');
+  });
+
+  it('touch: the top bar drops ⋯ with the Audio and Subtitles icons, ‹ Close stays; in French', async () => {
+    const { p, ctx } = await channel('touch', { locale: 'fr-FR', external: ['android-intent'] });
+    const label = `button[aria-label="${playerFr['player.more']}"]`;
+    expect(p.host.querySelector(label)?.closest(`.${styles.top ?? 'none'}`)).not.toBeNull();
+    fail(p, ctx);
+    expect(p.host.querySelector(label)).toBeNull();
+    expect(p.button(playerFr['player.close'])).toBeDefined();
+  });
+
+  it('TV: a format this device can’t play: Open in another app once, in the panel; the focus comes back to it once its dialog has gone', async () => {
+    const p = await startPlayer({ uiMode: 'tv' });
+    p.playback.externalOptions.mockReturnValue(['android-intent']);
+    const ctx = await p.open({ ...FILM, container: 'avi' });
     let give: (outcome: ExternalOutcome) => void = () => undefined;
     p.playback.openExternally.mockImplementation(() =>
       p.playback.stop('external').then(
@@ -348,116 +397,11 @@ describe('⋯ More in a failure’s controls (US-45d): the failed item to anothe
           }),
       ),
     );
-    return (outcome) => give(outcome);
-  }
-
-  /** OK on the focused control, as the remote presses it. */
-  async function ok(p: Player): Promise<void> {
-    p.press('ok');
-    p.press('ok', 'up');
-    await settle();
-  }
-
-  it('TV: ⋯ ends a failed channel’s row; Down from the panel reaches ▲ ▼ first; its menu and the other app give the focus back to ⋯, the panel stays', async () => {
-    const { p, ctx } = await channel('tv', { external: ['android-intent'] });
-    const give = answerLater(p);
-    fail(p, ctx);
-    const panel = panelOf(p);
-    const trigger = more(p);
-    if (panel === null || trigger === null) throw new Error('no panel or ⋯');
-    expect(trigger.closest(`.${styles.liveRow ?? 'none'}`)).not.toBeNull();
-    expect(before(panel, trigger)).toBe(true);
-    expect(p.focused()).toBe('retry');
-    // The zap buttons first, there to go on from a dead channel; ⋯ at the row's end.
-    p.press('down');
-    expect(ROW).toContain(p.focused());
-    for (let i = 0; i < 4 && p.focused() !== 'more'; i++) p.press('right');
-    expect(p.focused()).toBe('more');
-    p.press('down');
-    expect(p.focused()).toBe('more');
-    // The menu, closed with Back: the focus comes back to ⋯, not to the panel's Try again.
-    p.press('ok');
-    await settle();
-    expect(menuItems()).toEqual([APP]);
-    expect(p.focused()).toBe('player-more.app');
-    p.press('back');
-    await settle();
-    expect(menuItems()).toEqual([]);
-    expect(p.focused()).toBe('more');
-    // Its entry: the warning, then the failed channel to the other app; the failure stays.
-    p.press('ok');
-    await settle();
-    await ok(p);
-    expect(document.getElementById('link-warning-title')).not.toBeNull();
-    await ok(p);
-    expect(p.playback.openExternally).toHaveBeenCalledExactlyOnceWith('android-intent', ctx);
-    p.act(() => give({ result: 'opened' }));
-    await settle();
-    expect(dialog()).toBeNull();
-    expect(p.text()).toContain(wordsFor(FAILED, { live: true, afterPlay: true }).title);
-    expect(p.text()).not.toContain(playerEn['player.stopped']);
-    expect(p.focused()).toBe('more');
-    // Back from the row still goes to the panel; CH+ zaps on, the panel going at once.
-    p.press('back');
-    expect(p.focused()).toBe('retry');
-    p.press('channelUp');
-    expect(p.banner()).toContain('Channel 15');
-    expect(panelOf(p)).toBeNull();
-  });
-
-  it('desktop: a failed film’s ⋯ ends a row of its own under the panel; Down reaches it, Back goes back to the panel', async () => {
-    const p = await startPlayer({ uiMode: 'desktop' });
-    p.playback.externalOptions.mockReturnValue(['copy-link']);
-    const ctx = await p.open(FILM);
-    p.act(() => p.playback.playing());
-    fail(p, ctx);
-    const panel = panelOf(p);
-    const trigger = more(p);
-    if (panel === null || trigger === null) throw new Error('no panel or ⋯');
-    expect(trigger.closest(`.${styles.bottom ?? 'none'}`)).not.toBeNull();
-    expect(before(panel, trigger)).toBe(true);
-    expect(p.slider()).toBeNull();
-    expect(p.focused()).toBe('retry');
-    p.press('down');
-    expect(p.focused()).toBe('more');
-    p.press('down');
-    expect(p.focused()).toBe('more');
-    p.press('back');
-    expect(p.focused()).toBe('retry');
-    p.act(() => trigger.click());
-    await settle();
-    expect(menuItems()).toEqual([streamLinkEn['link.copy']]);
-  });
-
-  it('touch: ⋯ stays in a failed channel’s top bar, its Sheet with the other app; in French', async () => {
-    const { p, ctx } = await channel('touch', { locale: 'fr-FR', external: ['android-intent'] });
-    fail(p, ctx);
-    const trigger = p.host.querySelector<HTMLButtonElement>(
-      `button[aria-label="${playerFr['player.more']}"]`,
-    );
-    expect(trigger?.closest(`.${styles.top ?? 'none'}`)).not.toBeNull();
-    p.act(() => trigger?.click());
-    await settle();
-    expect(menuItems()).toEqual([streamLinkFr['link.app']]);
-  });
-
-  it('nothing offered (the LG, the iPhone): no ⋯ under the panel', async () => {
-    const { p, ctx } = await channel('tv');
-    fail(p, ctx);
-    expect(more(p)).toBeNull();
-    p.press('down');
-    expect(ROW).toContain(p.focused());
-  });
-
-  it('TV: the panel’s own Open in another app has the focus again once its dialog has gone', async () => {
-    const p = await startPlayer({ uiMode: 'tv' });
-    p.playback.externalOptions.mockReturnValue(['android-intent']);
-    const ctx = await p.open({ ...FILM, container: 'avi' });
-    const give = answerLater(p);
     p.act(() =>
       p.playback.state.set({ s: 'failed', ctx, error: UNSUPPORTED, external: ['android-intent'] }),
     );
     expect(panelButtons(p)[0]).toBe(APP);
+    expect(more(p)).toBeNull();
     expect(p.focused()).toBe('open-external');
     await ok(p);
     expect(document.getElementById('link-warning-title')).not.toBeNull();
@@ -467,6 +411,7 @@ describe('⋯ More in a failure’s controls (US-45d): the failed item to anothe
     await settle();
     expect(dialog()).toBeNull();
     expect(p.text()).toContain(wordsFor(UNSUPPORTED).title);
+    expect(p.text()).not.toContain(playerEn['player.stopped']);
     expect(p.focused()).toBe('open-external');
   });
 });

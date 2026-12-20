@@ -524,9 +524,8 @@ export function createPlayerModel(
   // The view before the state's change: `viewOf` reads it (a reopen, a failure after play). The
   // model listens to `view` for as long as it lives, so this sees every state.
   let shown: PlayerView = STARTING;
-  // Copy stream link from the failure's panel (US-45a), or another app from it or from ⋯ More on a
-  // failure (US-45d, US-51c): the stop it makes first would read "Playback stopped"; the panel
-  // stays until the state moves on (Try again, Next episode, a zap).
+  // Copy stream link from the failure's panel (US-45a): the stop it makes first would read
+  // "Playback stopped"; the panel stays until the state moves on (Try again, Next episode).
   let keepFailure = false;
   // The item that failed here: Copy stream link resolves its link, again on the dialog's Try again.
   let failedOn: PlayContext | null = null;
@@ -542,10 +541,9 @@ export function createPlayerModel(
     [playback.state, settled, playback.banner, onScreen, asking],
     ([state, done, banner, film]) => {
       const mine = live ? zapping.mine(banner) : film.itemKey;
-      // The other app's stop clears a channel's banner first, the state still `failed`, then lets
-      // the stream go (US-51c: ⋯ More on a failed channel); a zap's banner ends it at once.
-      const stopping = state.s === 'idle' || state.s === 'releasing' || state.s === 'failed';
-      if (keepFailure && shown.s === 'failed' && banner === null && stopping) return shown;
+      if (keepFailure && shown.s === 'failed' && (state.s === 'idle' || state.s === 'releasing')) {
+        return shown;
+      }
       keepFailure = false;
       shown = viewOf(state, mine, done && !zapping.aiming(banner), shown);
       if (shown.s !== 'playing' || shown.paused === asked) asked = null;

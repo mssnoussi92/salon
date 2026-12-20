@@ -528,20 +528,15 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
   // the panel after a failure). Under a panel the controls' store no longer moves the focus: a key
   // in a failed channel's row shows them again, and the focus stays in that row (US-51c).
   // A dialog holds it while open too: ⋯ More's other app stops the playback under it (US-45d), and
-  // the panel takes the focus once the dialog has gone (its opener went with the controls). Where
-  // the opener is still there, the shell gave the focus back to it, and it stays: the stopped
-  // panel's action, or a failure's controls' (the panel's Open in another app or Copy stream link,
-  // now in the controls, and ⋯ More; US-51c).
+  // the panel takes the focus once the dialog has gone (its opener went with the controls). Not
+  // when the shell gave it back to the panel's action that opened a dialog: the stopped panel's,
+  // or the failure's (Open in another app, Copy stream link), whose panel is in the controls now.
   const panelUp = phase === 'failed' || phase === 'stopped';
   const controlsUp = panelUp ? null : shown;
   const covered = useStore(useApp().overlays.dialogOpen);
-  const wasCovered = useRef(covered);
   const panelBox = useRef<HTMLDivElement>(null);
-  const controlsBox = useRef<HTMLDivElement>(null);
+  const failureBox = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    // A dialog has just gone: the shell has put the focus back where it was when it opened.
-    const closed = wasCovered.current && !covered;
-    wasCovered.current = covered;
     if (guideOpen || covered) return;
     const at = engine.focused.get()?.id;
     const picture = scoped('picture');
@@ -549,7 +544,7 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
       const opener = document.activeElement;
       const kept =
         panelBox.current?.contains(opener) === true ||
-        (closed && controlsBox.current?.contains(opener) === true);
+        failureBox.current?.contains(opener) === true;
       if (!kept) engine.focus(scoped('panel'));
     } else if (controlsUp === true && phase === 'playing') {
       if (film && (at === picture || at === undefined)) engine.focus(scoped('seek'));
@@ -614,8 +609,13 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
             host={host}
             fullscreen={fullscreen}
             files={picker.rows}
-            failure={failed === null ? undefined : <FailurePanel model={model} view={failed} />}
-            box={controlsBox}
+            failure={
+              failed === null ? undefined : (
+                <div ref={failureBox}>
+                  <FailurePanel model={model} view={failed} />
+                </div>
+              )
+            }
           />
         )}
         <div class={styles.statusBar} role="status">

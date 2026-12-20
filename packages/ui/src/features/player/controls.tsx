@@ -27,15 +27,16 @@
 // stream link (the desktop), where the device offers them.
 // When the playback fails, the controls stay (US-51c; OD-14 item 3): the failure's panel sits
 // between the top bar and the bottom row, just above the row, never over it. A live channel keeps
-// its whole row (▲ ▼, List, Last channel, ⋯ More); a film or an episode keeps ‹ Close, Full screen,
-// Next episode and ⋯ More, the last two in a row of their own on TV and the desktop. Nothing to
-// seek, pause or choose once the stream is gone (the phone's Audio and Subtitles buttons go too),
-// but ⋯ still hands the failed item to another app, the panel staying. By keys the column goes top
+// its row (▲ ▼, List, Last channel); a film or an episode keeps ‹ Close, Full screen and Next
+// episode, in a row of its own. Nothing to seek, pause or choose once the stream is gone: the
+// phone's Audio and Subtitles buttons go, and ⋯ More with them. The panel offers another app where
+// the error table says one can help (a format this device can't play), and after another app the
+// controller has nothing left to zap from, so ▲ ▼ would do nothing. By keys the column goes top
 // bar, panel, row: Up and Down move between them, and Back from the row goes to the panel, whose
 // Back leaves.
 import type { ExternalKind, InputEvent, PlaybackTracks } from '@salon/core/ports';
 import type { ActionResult } from '@salon/focus';
-import type { ComponentChildren, RefObject } from 'preact';
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
 import { TagChip } from '../../components/badges.tsx';
@@ -126,11 +127,6 @@ export interface ControlsProps {
    * has failed, and keeps the controls shown meanwhile.
    */
   readonly failure?: ComponentChildren;
-  /**
-   * The controls' box, the failure's panel in it: the screen asks whether a closed dialog gave the
-   * focus back to its opener there (the panel's Open in another app, ⋯ More; US-45d, US-51c).
-   */
-  readonly box: RefObject<HTMLDivElement>;
 }
 
 /**
@@ -152,17 +148,17 @@ function useRowBelow(model: PlayerModel, fullscreen: FullscreenControl): boolean
   const last = useStore(model.lastWatched) !== null;
   const next = useStore(model.next) !== null;
   return model.live
-    ? hasLiveRow(model, tracks, last, fullscreen)
-    : next || fullscreenBelow(model, fullscreen) || hasRowMore(model);
+    ? hasLiveRow(model, tracks, last, fullscreen, true)
+    : next || fullscreenBelow(model, fullscreen);
 }
 
 export function Controls(props: ControlsProps) {
-  const { model, view, shown, host, fullscreen, files, failure, box } = props;
+  const { model, view, shown, host, fullscreen, files, failure } = props;
   const { t } = useTranslator();
   const film = !model.live;
   const playing = view.s === 'playing' ? view : null;
   return (
-    <div ref={box} class={styles.overlay} data-shown={shown ? '' : undefined}>
+    <div class={styles.overlay} data-shown={shown ? '' : undefined}>
       <FocusZone
         id="controls"
         layout="column"
@@ -180,11 +176,11 @@ export function Controls(props: ControlsProps) {
             onPress={() => model.leave()}
           />
           <Title model={model} />
-          {/* Nothing to choose once the stream is gone (US-51c); ⋯ stays, for the failed item. */}
+          {/* Nothing to choose once the stream is gone (US-51c), ⋯ More neither. */}
           {model.uiMode === 'touch' &&
             failure === undefined &&
             MENUS.map((kind) => <TrackButton key={kind} model={model} kind={kind} files={files} />)}
-          {model.uiMode === 'touch' && <MoreButton model={model} />}
+          {model.uiMode === 'touch' && failure === undefined && <MoreButton model={model} />}
           {model.uiMode !== 'touch' && <FullscreenButton fullscreen={fullscreen} />}
         </FocusZone>
         {failure !== undefined && (
@@ -250,26 +246,29 @@ const hasZapButtons = (model: PlayerModel, last: boolean): boolean =>
   model.canZap || model.guide !== null || last;
 
 /**
- * ⋯ More at the end of a live channel's row, or of a failed film's (TV, desktop; the phone's is in
- * the top bar): the device offers another app or the link for the item (US-45d, US-45a, US-51c).
+ * ⋯ More at the end of a live channel's row (TV, desktop; the phone's is in the top bar): the
+ * device offers another app or the link for the channel (US-45d, US-45a). Not under a failure's
+ * panel (`failed`, US-51c), which offers another app itself where one can help.
  */
-export const hasRowMore = (model: PlayerModel): boolean =>
-  model.uiMode !== 'touch' && model.external.get().length > 0;
+export const hasRowMore = (model: PlayerModel, failed = false): boolean =>
+  !failed && model.uiMode !== 'touch' && model.external.get().length > 0;
 
 /**
  * A live channel's controls have a bottom row: ▲ ▼, the List button, Last channel (`last`: there
- * is one to go back to), the track menus, ⋯ More, or the phone's Full screen.
+ * is one to go back to), the track menus, ⋯ More (not on a failure: `failed`), or the phone's Full
+ * screen.
  */
 export const hasLiveRow = (
   model: PlayerModel,
   tracks: PlaybackTracks,
   last: boolean,
   fullscreen: FullscreenControl,
+  failed = false,
 ): boolean =>
   model.live &&
   (hasZapButtons(model, last) ||
     hasRowActions(model, tracks) ||
-    hasRowMore(model) ||
+    hasRowMore(model, failed) ||
     fullscreenBelow(model, fullscreen));
 
 /**
@@ -277,8 +276,8 @@ export const hasLiveRow = (
  * the List button (US-21) and Last channel (US-22), then, on TV and the desktop, the track menus at
  * the end, Audio first, which Right on the picture reaches (UX-9: the info panel with its actions);
  * the favourite joins it with the info panel (its item is to be named: US-23a's brief §11). Back
- * from it gives the focus back to the picture. Under a failure's panel (`failed`, US-51c), Down
- * from the panel enters it at ▲ ▼ and the list, there to go on from a dead channel, before ⋯.
+ * from it gives the focus back to the picture. Under a failure's panel (`failed`, US-51c), Back
+ * goes to the panel, Down stays, and ⋯ More is not there.
  */
 function LiveRow(props: {
   readonly model: PlayerModel;
@@ -291,7 +290,7 @@ function LiveRow(props: {
   const last = useStore(model.lastWatched) !== null;
   const zap = hasZapButtons(model, last);
   const full = fullscreenBelow(model, fullscreen);
-  const more = hasRowMore(model);
+  const more = hasRowMore(model, failed);
   if (!zap && !actions && !more && !full) return null;
   return (
     <div class={styles.bottom}>
@@ -300,7 +299,7 @@ function LiveRow(props: {
         layout="row"
         class={styles.liveRow}
         order={ORDER.bottom}
-        defaultChild={(failed ? !zap : actions || more) ? 'actions' : 'zap'}
+        defaultChild={actions || more ? 'actions' : 'zap'}
         onAction={(event) => (model.view.get().s === 'failed' ? stayOnDown(event) : undefined)}
         onBack={() => {
           // Back to the picture; to the failure's panel while there is one (US-51c).
@@ -347,10 +346,9 @@ function FailureDock(props: {
 
 /**
  * A failed film's or episode's bottom row (US-51c): Next episode when the episode after it is known
- * (US-36), and on the phone Full screen, at the inline end where the seek row has them; on TV and
- * the desktop ⋯ More after it, as it ends the transport's row (the phone's is in the top bar).
- * Nothing to seek or pause once the stream is gone. None when it would be empty. Back from it goes
- * to the panel above.
+ * (US-36), and on the phone Full screen, at the inline end where the seek row has them; nothing to
+ * seek or pause once the stream is gone, and no ⋯ More (the panel offers another app where one
+ * can help). None when it would be empty. Back from it goes to the panel above.
  */
 function FailedFilmRow(props: {
   readonly model: PlayerModel;
@@ -360,8 +358,7 @@ function FailedFilmRow(props: {
   const { engine, scoped } = useFocusEngine();
   const next = useStore(model.next) !== null;
   const full = fullscreenBelow(model, fullscreen);
-  const more = hasRowMore(model);
-  if (!next && !full && !more) return null;
+  if (!next && !full) return null;
   return (
     <div class={styles.bottom}>
       <FocusZone
@@ -378,7 +375,6 @@ function FailedFilmRow(props: {
         <span class={styles.fullEnd}>
           <NextEpisode model={model} />
           {full && <FullscreenButton fullscreen={fullscreen} />}
-          {more && <MoreButton model={model} />}
         </span>
       </FocusZone>
     </div>
