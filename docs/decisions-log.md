@@ -4,6 +4,55 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 
 ---
 
+## OD-17 · Next and previous film in the category, from the player (2026-12-20)
+Owner decision, given in chat on 2026-12-20, during round 13. The owner then accepted the orchestrator's defaults in item 2, and asked for the swipe as on live TV. Recorded by the orchestrator.
+
+**Why:** today, to watch the next film the person must leave the player, go back to the category and open the next one. The owner wants to move to the next video of the category from the player.
+
+**Decision:**
+1. **Films get a previous and a next, as channels do.** In the player, on a film, "Previous film" and "Next film" open the neighbouring film of the category, without going back.
+   - The order is the one the person came from: the category grid with its sort and filters.
+   - A film opened from elsewhere (Home, Continue watching, search, a favourite) uses its own category, in the provider's order.
+
+   This is a new PRD story, US-70.
+2. **The controls and behaviour,** proposed by the orchestrator and accepted by the owner:
+   - **Controls:** buttons in the player's bottom bar on touch and with a pointer; on a TV remote, the channel up and down keys as on live TV, and the bar where a remote has no such keys.
+   - **The swipe, as on live TV** (asked by the owner): on a film, a horizontal swipe on the video opens the next or previous film, as it changes the channel on live TV (OD-14 item 2), in the same directions. The film left behind keeps its position, so swiping back resumes it where it was.
+   - **Where a film starts:** each film opens where the person left it, as from its detail page.
+   - **At the end of a film:** a "Next film" card offers the next one, and it doesn't start by itself. US-35's autoplay is for episodes.
+   - **Under "All accounts"** (OD-15): the category of the account the film comes from.
+3. **Within the non-negotiables:**
+   - The change goes through the `PlaybackController` lease, as zapping does: the current stream is released before the next one starts (non-negotiable 4).
+   - It uses the category already loaded, never a full catalogue (non-negotiable 5).
+4. **When:** round 14, with US-35 (autoplay of the next episode), so the player has one design for "next" on films and episodes. If it needs a contract change (for example the neighbours in `PlayContext`), a TL contract PR comes first.
+
+---
+
+## OD-16 · Phone-to-TV login, several accounts at once, comes forward to round 14 (2026-12-20)
+Owner decision, given in chat on 2026-12-20 after trying the app in the CHiQ's browser, during round 13. Recorded by the orchestrator.
+
+**Why:** typing a server address, a user name and a password with a TV remote is hard. The owner wants to send the accounts already saved on the phone to the TV, **several at once**, not only one at a time. This is the phone-to-TV handoff that ADR-0012 designs (`SRV-19`, `ONB-05`, US-05), widened to several accounts.
+
+**Decision:**
+1. **The handoff comes forward into round 14.** It runs alongside the rest of the Fold 4 phase (grouped Live TV and the OD-15 account chooser). OD-14 item 1 changes for the handoff only: the companion's first user-facing item starts before the Fold 4 phase ends. The rest of the companion (whole-catalogue search, paged categories, export and import) keeps its place after the Fold 4.
+2. **Several accounts in one handoff.**
+   - On the phone, the person ticks the saved accounts to send, with "All" as a shortcut, and the TV's one code carries them all.
+   - The TV checks each account with the provider and shows one row per account with its result. The person keeps them all or unticks some.
+   - A received account that matches one already saved on the TV (the same server and user name) updates it instead of adding a copy. Nothing saved on the TV is removed without asking.
+   - This widens ADR-0012, whose envelope carries one account and whose TV screen offers **Replace** as the default for that one account. The tech lead amends ADR-0012 in round 14, before the handoff is built: the envelope with a list of accounts, the most accounts per handoff and the body limit, the TV's check and choice screen, and what becomes of **Replace**.
+3. **Round 14 brings the ADR-0012 amendment and the five handoff items** (docs/07 §V2.0–V2.1):
+   - `CMP-01`: the companion skeleton, with `deploy.sh` uploading the companion part.
+   - `CMP-02`: the handoff module.
+   - `CORE-17`: the `HandoffService`.
+   - `US-05a`: receive from the phone (S04, on the TV), one or several accounts.
+   - `US-05b`: send to a TV (S05, on the phone and desktop), one or several saved accounts.
+
+   `QA-15` (the memory benchmark that gates the index builder) and `GZ-02` (the staging QA sink) stay with search.
+4. **The server extension (`INF-7`, O-31) is prepared now.** That covers steps E1 and E2, and step 7 re-run with `SALON_COMPANION=1` (06 §8.5). The window itself is approved separately: the orchestrator proposes a time, and nothing runs as root in CT 110 before the owner agrees to it (OD-02 D-6). Staging gets the companion first. Production follows the usual rule (`GZ-09`, a `buildId` staging has shown).
+5. **Until the handoff ships:** in TV mode too, the account form's server field fills all three fields from a full provider link pasted into it (05 §4.2). A phone remote app with a keyboard can paste that link. This is UNVERIFIED on the CHiQ.
+
+---
+
 ## OD-15 · All accounts together by default, with a choice of one account (2026-12-20)
 Owner decision, given in chat on 2026-12-20 in answer to ADR-0020's open questions, after round 12. Recorded by the orchestrator.
 
