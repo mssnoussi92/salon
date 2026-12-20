@@ -8,7 +8,7 @@
 | Reviewer | A different agent (FE-1 or FE-3) |
 | Design PR first? | no: fixes only; no contract change |
 | Brief written by, date | FE-2 for the orchestrator, 2026-12-20, from the round's task and the four reviews (no row in 07) |
-| Status | In review (PR #31) |
+| Status | In review (PR #32) |
 
 ## 1. Goal
 Six faults the reviews of US-42c (#15), US-45d (#18), UI-06b (#19) and US-51c (#20) left for a follow-up. The owner tests the player on the Fold 4 first, by touch: each fault is one a finger meets. Fix each with a test that fails on main, and look at the player in the three modes.
