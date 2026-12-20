@@ -49,6 +49,7 @@ function stubHost(live = false, canZap = live, hasLast = false) {
     tracks: writable(NO_TRACKS),
     autoLine: writable<AutoChoice | null>(null),
     subtitleFiles: null,
+    touch: null,
     chooseTrack: vi.fn<PlayerModel['chooseTrack']>(),
     press: vi.fn<PlayerModel['press']>(),
     tap: vi.fn<PlayerModel['tap']>(),

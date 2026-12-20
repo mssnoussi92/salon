@@ -65,8 +65,9 @@
 }
 
 /* The picture: a transparent button over the video, the focus target while the controls hide. It
-   draws no ring: the whole screen is the picture. `manipulation`: no double-tap zoom to wait for,
-   so a tap answers at once (UX §5.8). */
+   draws no ring: the whole screen is the picture. `none`: no double-tap zoom to wait for, so a tap
+   answers at once, and no scroll, pull-to-refresh or pinch under a finger, whose gestures are the
+   player's (US-42c; UX §5.8: the video surface ignores pinch). */
 .picture {
   margin: 0;
   padding: 0;
@@ -74,7 +75,7 @@
   background-color: transparent;
   cursor: default;
   /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- desktop Safari has no touch to act on; iOS Safari applies it */
-  touch-action: manipulation;
+  touch-action: none;
 }
 
 .picture:focus {
@@ -320,6 +321,13 @@
   display: flex;
   justify-content: center;
   transform: translateY(-50%);
+}
+
+/* The volume bar in its chip (US-42c), the kit's progress bar made longer and thicker. */
+.level {
+  flex: none;
+  inline-size: 8rem;
+  block-size: var(--space-2);
 }
 
 /* The state chip: under the top bar, in the middle; never focusable, read politely (UX §7.3). */
