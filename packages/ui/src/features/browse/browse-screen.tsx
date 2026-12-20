@@ -36,11 +36,12 @@ import { useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
 import { useHeaderSlide } from '../../shell/header/header.tsx';
 import { defineScreen } from '../../shell/screen.ts';
-import { useMediaQuery } from '../../shell/touch-layout.ts';
+import { useMediaQuery, useTouchLayout, type TouchLayout } from '../../shell/touch-layout.ts';
 import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
 import { CATEGORY_LIST, POSTER_GRID } from '../../virtual/layouts.ts';
+import type { GridLayout } from '../../virtual/geometry.ts';
 import type { TileProps } from '../../virtual/types.ts';
 import { VirtualGrid } from '../../virtual/virtual-grid.tsx';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
@@ -102,6 +103,18 @@ const CATEGORY_SHEET = 'browse-categories';
  * layout's Category ▾ instead. TV scales its whole page with the width (UX-2), so it keeps the rail.
  */
 const RAIL_QUERY = '(min-width: 900px)';
+
+/**
+ * The touch family's poster grids (05 §3.1, PRD §5.3; UI-06b): **3** columns on a phone held
+ * upright, stretched to its width (about 99 px at 344, the Fold's cover screen; 112 at 390); 5–6 on
+ * its side (at least 112 each); 4–6 on a tablet or the Fold opened (at least 140 each). Constants:
+ * a new layout object makes the grid measure again.
+ */
+const TOUCH_GRIDS: Readonly<Record<TouchLayout, GridLayout>> = {
+  phone: { ...POSTER_GRID.touch, columns: { count: 3 } },
+  landscape: POSTER_GRID.touch,
+  tablet: { ...POSTER_GRID.touch, columns: { minTileInline: 140 } },
+};
 
 const categoryKey = (category: Category): string => category.id;
 
@@ -463,6 +476,7 @@ function GridArea(props: {
   const items = useStore(model.items);
   const gridId = useStore(model.gridId);
   const Tile = useMemo(() => posterTile(model), [model]);
+  const touchLayout = useTouchLayout(mode);
   const slide = useHeaderSlide();
   // The TV header follows the grid on screen: a new grid starts at its top (05 §3.2).
   const reported = useRef<{ id: string; scrolled: boolean } | null>(null);
@@ -521,7 +535,7 @@ function GridArea(props: {
           Tile={Tile}
           Placeholder={PosterPlaceholder}
           label={{ labelledBy: titleId }}
-          layout={POSTER_GRID[mode]}
+          layout={touchLayout === null ? POSTER_GRID[mode] : TOUCH_GRIDS[touchLayout]}
           entryIndex={() => model.entryIndex()}
           onScrolled={onScrolled}
           {...(pillText === undefined ? {} : { pillText })}
@@ -770,6 +784,9 @@ function CompactBrowse({ model, mode, restore }: LayoutProps) {
   const entry = useMainEntry(model);
   const gone = useRailGone(model);
   const [sheetOpen, setSheetOpen] = useState(false);
+  // The phone's Category ▾ shows the category alone (05 §4.7 phone: "[ Action ▾ ]"); its name
+  // still says "Category: Action".
+  const phone = useTouchLayout(mode) === 'phone';
   if (gone) {
     return (
       <div class={styles.page}>
@@ -811,6 +828,7 @@ function CompactBrowse({ model, mode, restore }: LayoutProps) {
                 expanded={sheetOpen}
                 onOpen={openSheet}
                 truncate
+                labelHidden={phone}
               />
               {model.canHide(category) && (
                 <div class={styles.moreSlot}>

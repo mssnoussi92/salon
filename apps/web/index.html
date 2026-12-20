@@ -4,7 +4,9 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- viewport-fit=cover (05 §3.5, UI-06b): the page may draw edge to edge, under a camera cut-out
+         or the system bars, and the touch layouts keep clear of them with env(safe-area-inset-*). -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <!-- The only theme is dark (05 §2.2): the browser's own controls and canvas follow it. -->
     <meta name="color-scheme" content="dark" />
     <title>Salon</title>

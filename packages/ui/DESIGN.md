@@ -42,10 +42,16 @@ Every top-level screen shares one header (05 UX-5, §3.2, §4.4, §5.4; 03 §3.6
     (64 px, each named by its label) on a phone on its side (under 500 high), a **side rail of
     icons and labels** (80 px) on a tablet or the Fold opened. Settings on touch is a page of its
     own with its ‹ Back (05 §4.12 phone): no header there.
-  - Every touch layout stays inside the safe area (`--safe-area-*` in `tokens.css`; zero until
-    US-17 sets `viewport-fit=cover`). The shell keeps the tabs' room: `--nav-block-end-size` (the
-    bar) and `--nav-inline-start-size` (a rail) pad the screen, and `--screen-block-size` already
-    takes the bar off.
+  - Every touch layout stays inside the safe area (`--safe-area-*` in `tokens.css`, the
+    browser's insets since `viewport-fit=cover` in `index.html`, UI-06b). The shell keeps the
+    tabs' room: `--nav-block-end-size` (the bar) and `--nav-inline-start-size` (a rail) pad the
+    screen, and `--screen-block-size` already takes the bar off.
+  - A screen picks its own touch layout with `useTouchLayout(mode)` (`'phone' | 'landscape' |
+    'tablet'`, `null` off touch; the header's queries), UI-06b: browse's grid has 3 columns on
+    the phone, at least 140 px each on a tablet, 112 on its side; the category Select shows its
+    value alone on the phone (`labelHidden`, its name still "Category: …"); Accounts' Add is one
+    word. Page tops wrap a long title under ‹ Back under 600 px; ‹ Back (a ghost with the back
+    arrow) puts its arrow on the content edge on touch.
 - **Where it shows:** above any screen whose route names a `section`. Welcome, detail pages, the
   player and the forms name none: no header.
 - **The Staging tag** (FND-07, on the `:8080` origins): beside the wordmark while the header

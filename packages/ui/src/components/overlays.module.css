@@ -44,6 +44,21 @@
   margin-inline-end: var(--space-2);
 }
 
+/* The phone (touch, under 600 wide; UI-06b): the buttons one above the other, each the dialog's
+   width, in their order (the safe one first), rather than two widths wrapped and centred. */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered to max-width at build time (04 §1.6) */
+@media (width <= 599px) {
+  :root[data-ui='touch'] .actions {
+    flex-direction: column;
+    align-self: stretch;
+  }
+
+  :root[data-ui='touch'] .action {
+    margin-inline-start: 0;
+    margin-inline-end: 0;
+  }
+}
+
 /* The sheet sits at the bottom of the viewport, over the shell's scrim. Its left and right (and its
    two top corners) are equal, so either direction works; inset-* and the logical corner radii need
    Chromium 87 and 89. It slides in (300 ms). */

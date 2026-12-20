@@ -6,6 +6,8 @@ export const accountsEn = {
   'accounts.back': 'Back',
   /** 05 §4.4: "Top action: Add account". */
   'accounts.add': 'Add account',
+  /** The phone's top line (05 §4.4 phone: "‹ Back   Accounts   + Add"), under the title Accounts. */
+  'accounts.add.short': 'Add',
   'accounts.intro':
     'The accounts saved on this device. Choose one to use it, replace its details, see its status, rename it or delete it.',
   /** TV: OK on a row opens its menu (05 §4.4 TV wireframe's line under the list). */

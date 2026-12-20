@@ -216,3 +216,19 @@
   border-radius: var(--radius-lg);
   background-color: var(--color-bg-surface-1);
 }
+
+/* The phone (touch, under 600 wide; UI-06b): ‹ Back has the first line and the nickname the next,
+   whole on as many lines as it needs, as on the check card and in Accounts. */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered to max-width at build time (04 §1.6) */
+@media (width <= 599px) {
+  :root[data-ui='touch'] .top {
+    flex-wrap: wrap;
+  }
+
+  :root[data-ui='touch'] .title {
+    flex-basis: 100%;
+    margin-block-start: var(--space-3);
+    overflow-wrap: break-word;
+    white-space: normal;
+  }
+}

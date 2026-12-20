@@ -257,3 +257,35 @@ describe('desktop by keys in a short window: the window scrolls to the focused r
     expectShown(focusedBox(), 'desktop');
   });
 });
+
+describe('touch on the Fold 4 folded (UI-06b): a row’s value never squeezes its label', () => {
+  for (const [locale, width, height] of [
+    ['fr-FR', 344, 882],
+    ['en-GB', 344, 882],
+    ['fr-FR', 412, 915],
+  ] as const) {
+    it(`${locale} ${String(width)}×${String(height)}: every label on at most two lines, its value too`, async () => {
+      await start('touch', locale, width, height);
+      const rows = [...document.querySelectorAll<HTMLElement>('main button')].filter(
+        (row) => row.querySelector('bdi') !== null,
+      );
+      expect(rows.length).toBeGreaterThan(0);
+      const lines = (element: Element): number =>
+        element.getBoundingClientRect().height /
+        Number.parseFloat(getComputedStyle(element).lineHeight);
+      for (const row of rows) {
+        // Before, "Automatique (Français)" kept its one line and "Langue de l’interface" went
+        // one word a line in what was left.
+        const label = row.querySelector('span > span');
+        const value = row.querySelector('bdi');
+        if (label === null || value === null) throw new Error('no label or value');
+        expect(lines(label)).toBeLessThanOrEqual(2.05);
+        expect(lines(value)).toBeLessThanOrEqual(2.05);
+        expect(label.getBoundingClientRect().width).toBeGreaterThanOrEqual(
+          row.getBoundingClientRect().width / 3,
+        );
+        expect(value.getBoundingClientRect().right).toBeLessThanOrEqual(width + 0.5);
+      }
+    });
+  }
+});

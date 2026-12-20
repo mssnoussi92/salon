@@ -85,6 +85,27 @@ function fullscreenElement(): Element | null {
   return element instanceof Element ? element : null;
 }
 
+/**
+ * Landscape while the player is full screen (05 §3.5: "The player always fills the viewport in
+ * landscape"; UI-06b), where the browser lets a page lock the screen's orientation: Chrome on
+ * Android does in full screen. A desktop browser refuses, iOS Safari 16 has no `lock`: nothing
+ * changes there. Screen Orientation is read as a feature (TypeScript's DOM types no longer list
+ * `lock`); it is not a secure-context API. UNVERIFIED on the Fold 4.
+ */
+function lockLandscape(lock: boolean): void {
+  const orientation: unknown =
+    typeof screen === 'object' ? Reflect.get(screen, 'orientation') : null;
+  if (typeof orientation !== 'object' || orientation === null) return;
+  const method: unknown = Reflect.get(orientation, lock ? 'lock' : 'unlock');
+  if (typeof method !== 'function') return;
+  try {
+    const result: unknown = Reflect.apply(method, orientation, lock ? ['landscape'] : []);
+    if (result instanceof Promise) result.catch(ignore);
+  } catch {
+    // Refused at once (not full screen, no permission): the player stays as it is.
+  }
+}
+
 /** The Fullscreen API on `target`, where the browser has it: Chromium, not the iPhone (05 §4.11.4). */
 function useFullscreen(
   target: { readonly current: HTMLElement | null },
@@ -94,12 +115,20 @@ function useFullscreen(
   const [on, setOn] = useState(false);
   useEffect(() => {
     if (!enabled) return undefined;
+    let locked = false;
     const follow = (): void => {
       const element = fullscreenElement();
-      setOn(element !== null && element === target.current);
+      const ours = element !== null && element === target.current;
+      setOn(ours);
+      // In full screen, landscape; out of it, the device's own orientation again.
+      if (ours !== locked) lockLandscape(ours);
+      locked = ours;
     };
     document.addEventListener('fullscreenchange', follow);
-    return () => document.removeEventListener('fullscreenchange', follow);
+    return () => {
+      document.removeEventListener('fullscreenchange', follow);
+      if (locked) lockLandscape(false);
+    };
   }, [enabled, target]);
   return {
     enabled,

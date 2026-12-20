@@ -13,6 +13,11 @@
   padding-inline-end: var(--page-margin-inline);
 }
 
+/* Touch (UI-06b): the first heading a little below the strip's 48 px buttons, not 8 px under them. */
+:root[data-ui='touch'] .page {
+  padding-block-start: var(--space-3);
+}
+
 /* TV: the page is a clipped viewport the size of the screen's box, and its track moves by one
    transform (05 §2.9): the page itself never scrolls. */
 :root[data-ui='tv'] .page {
