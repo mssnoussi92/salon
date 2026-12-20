@@ -390,7 +390,8 @@ export interface PlaybackControllerDeps {
   readonly host: VideoHost;
   readonly external: ExternalPlayerPort;
   /**
-   * `hidden` and `frozen` → `stop('hidden')` (US-47 AC1); `online` for the classifier. The web
+   * `hidden` and `frozen` → `stop('hidden')` (US-47 AC1), and no stream starts until `visible`
+   * (`resumed` after `frozen`; BUG-PLY-12, DESIGN.md §5.4); `online` for the classifier. The web
    * adapter is platform-web's `createWebLifecycle` (PLY-01e).
    */
   readonly lifecycle: Lifecycle;

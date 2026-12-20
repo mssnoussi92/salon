@@ -178,7 +178,7 @@ export const TRANSITIONS: readonly TransitionRow[] = [
     id: 'T20',
     from: 'failed',
     to: 'idle',
-    on: 'stop(): the lease is already free',
+    on: 'stop(), the lease already free, but the page hidden or another app given the item (BUG-PLY-12); a play() of another item while hidden',
     item: 'PLY-01a',
   },
   {

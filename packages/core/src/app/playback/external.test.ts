@@ -2,7 +2,7 @@
 // 12). Every spec of every playback file also ends with ./testing/spec.ts's leak checks.
 import { afterEach, describe, expect, it } from 'vitest';
 import { appError, type ItemSummary } from '../../domain/index.ts';
-import type { ExternalOutcome, PlayContext } from '../../ports/index.ts';
+import type { ExternalOutcome, PlaybackState, PlayContext } from '../../ports/index.ts';
 import { flush } from './testing/fake-clock.ts';
 import { FAKE_ORIGIN } from './testing/fake-source.ts';
 import {
@@ -219,6 +219,157 @@ describe('external players (DESIGN.md §11; US-45, PLY-13)', () => {
     await flush();
     expect(spec.h.external.opened).toEqual([]);
     expect(spec.pc.state.get()).toMatchObject({ s: 'failed', external: ['vlc-ios'] });
+  });
+});
+
+describe('another app from a failure (BUG-PLY-12; DESIGN.md §5.4, §11)', () => {
+  type Failed = Extract<PlaybackState, { readonly s: 'failed' }>;
+
+  /** Channel 1 played, then CH+ to channel 2, which fails to load: the panel's channel. */
+  async function failedAfterZap(spec: Spec): Promise<Failed> {
+    await watching(spec, ch(0));
+    spec.pc.zap(1);
+    await spec.h.time.run(400);
+    spec.h.hlsjs.engine.failLoad({ kind: 'network' });
+    await spec.h.time.run(0);
+    const st = spec.pc.state.get();
+    if (st.s !== 'failed') throw new Error(`state ${st.s}, not failed`);
+    expect(st.ctx.itemKey).toBe(ch(1).itemKey);
+    return st;
+  }
+
+  const requested = (spec: Spec): string[] =>
+    spec.h.meter.requestsSince(Number.NEGATIVE_INFINITY).map((e) => e.target);
+
+  it('Open in another app from a failed channel: the failure, its words and its banner stay; CH+ then plays the next channel', async () => {
+    const spec = specs.open({ externalKinds: ['android-intent'] });
+    const failed = await failedAfterZap(spec);
+    const banner = spec.pc.banner.get();
+    const told = spec.observed.releasing.length;
+    expect(await spec.pc.openExternally('android-intent', failed.ctx)).toEqual({
+      result: 'opened',
+    });
+    // Nothing in-app was held (DESIGN.md §4.1): no release, the same state, the same banner.
+    expect(spec.pc.state.get()).toBe(failed);
+    expect(spec.pc.banner.get()).toBe(banner);
+    expect(spec.observed.releasing).toHaveLength(told);
+    expect(spec.lease.holder.get()).toEqual({ itemKey: failed.ctx.itemKey, via: 'external' });
+    expect(
+      spec.h.external.opened.map((o) => fileOf({ result: 'show-link', source: o.source })),
+    ).toEqual(['102.m3u8']);
+    // CH+ from the failure (US-20; OD-14 item 3): channel 3, the other app's holder let go first.
+    spec.pc.zap(1);
+    expect(spec.pc.banner.get()).toMatchObject({ title: 'Channel 3' });
+    await spec.h.time.run(400);
+    expect(spec.lease.holder.get()).toMatchObject({ via: 'direct', engine: 'hlsjs' });
+    spec.h.hlsjs.engine.firstFrame();
+    await flush();
+    expect(spec.pc.state.get()).toMatchObject({ s: 'playing', ctx: { itemKey: ch(2).itemKey } });
+    expect(requested(spec)).toEqual(['101.m3u8', '102.m3u8', '103.m3u8']);
+    expect(spec.h.meter.maxOpen).toBe(1);
+  });
+
+  it('Copy stream link from a failed channel: the link, the failure kept; CH−, a swipe’s zap, steps from it', async () => {
+    const spec = specs.open({ externalKinds: ['copy-link'] });
+    const failed = await failedAfterZap(spec);
+    const outcome = await spec.pc.openExternally('copy-link', failed.ctx);
+    expect(fileOf(outcome)).toBe('102.m3u8');
+    expect(spec.pc.state.get()).toBe(failed);
+    expect(spec.lease.holder.get()).toBeNull();
+    spec.pc.zap(-1);
+    expect(spec.pc.banner.get()).toMatchObject({ title: 'Channel 1' });
+    await spec.h.time.run(400);
+    spec.h.hlsjs.engine.firstFrame();
+    await flush();
+    expect(spec.pc.state.get()).toMatchObject({ s: 'playing', ctx: { itemKey: ch(0).itemKey } });
+  });
+
+  it('previous channel after another app: back to the channel watched before the failure (US-22)', async () => {
+    const spec = specs.open({ externalKinds: ['android-intent'] });
+    const failed = await failedAfterZap(spec);
+    await spec.pc.openExternally('android-intent', failed.ctx);
+    spec.pc.previousChannel();
+    expect(spec.pc.banner.get()).toMatchObject({ title: 'Channel 1' });
+    await spec.h.time.run(400);
+    spec.h.hlsjs.engine.firstFrame();
+    await flush();
+    expect(spec.pc.state.get()).toMatchObject({ s: 'playing', ctx: { itemKey: ch(0).itemKey } });
+    expect(requested(spec)).toEqual(['101.m3u8', '102.m3u8', '101.m3u8']);
+  });
+
+  it('without ctx, the failed item is the one shown: kept too; Try again starts it, the holder let go', async () => {
+    const spec = specs.open({ externalKinds: ['vlc-ios'] });
+    const failed = await failedAfterZap(spec);
+    expect(await spec.pc.openExternally('vlc-ios')).toEqual({ result: 'opened' });
+    expect(spec.pc.state.get()).toBe(failed);
+    const again = spec.pc.play(failed.ctx);
+    await flush();
+    expect(spec.lease.holder.get()).toMatchObject({ via: 'direct' });
+    spec.h.hlsjs.engine.firstFrame();
+    await again;
+    expect(spec.pc.state.get()).toMatchObject({ s: 'playing', ctx: { itemKey: ch(1).itemKey } });
+  });
+
+  it('another item handed over from a failure: stopped as before (T20)', async () => {
+    const spec = specs.open({ externalKinds: ['vlc-ios'] });
+    await failedAfterZap(spec);
+    expect(await spec.pc.openExternally('vlc-ios', FILM)).toEqual({ result: 'opened' });
+    expect(spec.pc.state.get()).toEqual({ s: 'idle' });
+    expect(spec.pc.banner.get()).toBeNull();
+  });
+
+  it('a zap pressed from the failure and not settled goes; the failed channel is named again', async () => {
+    const spec = specs.open({ externalKinds: ['copy-link'] });
+    const failed = await failedAfterZap(spec);
+    spec.pc.zap(1);
+    expect(spec.pc.banner.get()).toMatchObject({ title: 'Channel 3' });
+    const outcome = await spec.pc.openExternally('copy-link', failed.ctx);
+    expect(outcome.result).toBe('show-link');
+    expect(spec.pc.banner.get()).toMatchObject({ title: 'Channel 2' });
+    await spec.h.time.run(10_000);
+    expect(spec.pc.state.get()).toBe(failed);
+    expect(requested(spec)).toEqual(['101.m3u8', '102.m3u8']);
+  });
+
+  it('the page hidden or a newer start while its URL resolves: no other app, the failure kept or replaced', async () => {
+    const hidden = specs.open({ externalKinds: ['vlc-ios'] });
+    const failed = await failedAfterZap(hidden);
+    hidden.h.provider.hold = true;
+    const opened = hidden.pc.openExternally('vlc-ios', failed.ctx);
+    await flush();
+    hidden.h.lifecycle.fire('hidden');
+    hidden.h.provider.releaseHeld();
+    expect(await opened).toEqual({ result: 'failed' });
+    expect(hidden.h.external.opened).toEqual([]);
+    expect(hidden.pc.state.get()).toBe(failed);
+
+    const retried = specs.open({ externalKinds: ['vlc-ios'] });
+    const before = await failedAfterZap(retried);
+    retried.h.provider.hold = true;
+    const handed = retried.pc.openExternally('vlc-ios', before.ctx);
+    await flush();
+    retried.h.provider.hold = false;
+    const again = retried.pc.play(before.ctx);
+    retried.h.provider.releaseHeld();
+    expect(await handed).toEqual({ result: 'failed' });
+    expect(retried.h.external.opened).toEqual([]);
+    await flush();
+    retried.h.hlsjs.engine.firstFrame();
+    await again;
+    expect(retried.pc.state.get()).toMatchObject({ s: 'playing' });
+  });
+
+  it('a failed film handed over: the failure stays too', async () => {
+    const spec = specs.open({ externalKinds: ['android-intent'] });
+    void spec.pc.play(FILM);
+    await flush();
+    spec.h.html5.engine.failLoad({ kind: 'format' });
+    await spec.h.time.run(0);
+    const failed = spec.pc.state.get();
+    expect(failed).toMatchObject({ s: 'failed' });
+    expect(await spec.pc.openExternally('android-intent', FILM)).toEqual({ result: 'opened' });
+    expect(spec.pc.state.get()).toBe(failed);
+    expect(spec.pc.banner.get()).toBeNull();
   });
 });
 
