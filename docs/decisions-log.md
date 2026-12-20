@@ -4,6 +4,30 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 
 ---
 
+## OD-17 · Next and previous film in the category, from the player (2026-12-20)
+Owner decision, given in chat on 2026-12-20, during round 13. Recorded by the orchestrator.
+
+**Why:** today, to watch the next film the person must leave the player, go back to the category and open the next one. The owner wants to move to the next video of the category from the player.
+
+**Decision:**
+1. **Films get a previous and a next, as channels do.** In the player, on a film, "Previous film" and "Next film" open the neighbouring film of the category, without going back.
+   - The order is the one the person came from: the category grid with its sort and filters.
+   - A film opened from elsewhere (Home, Continue watching, search, a favourite) uses its own category, in the provider's order.
+
+   This is a new PRD story, US-70.
+2. **The orchestrator's defaults,** which the owner may correct (PO and UX choices):
+   - **Controls:** buttons in the player's bottom bar on touch and with a pointer; on a TV remote, the channel up and down keys as on live TV, and the bar where a remote has no such keys.
+   - **No swipe for films for now.** The horizontal swipe changes the channel on live TV only (OD-14 item 2), so an accidental swipe never loses a film.
+   - **Where a film starts:** each film opens where the person left it, as from its detail page.
+   - **At the end of a film:** a "Next film" card offers the next one, and it doesn't start by itself. US-35's autoplay is for episodes.
+   - **Under "All accounts"** (OD-15): the category of the account the film comes from.
+3. **Within the non-negotiables:**
+   - The change goes through the `PlaybackController` lease, as zapping does: the current stream is released before the next one starts (non-negotiable 4).
+   - It uses the category already loaded, never a full catalogue (non-negotiable 5).
+4. **When:** round 14, with US-35 (autoplay of the next episode), so the player has one design for "next" on films and episodes. If it needs a contract change (for example the neighbours in `PlayContext`), a TL contract PR comes first.
+
+---
+
 ## OD-16 · Phone-to-TV login, several accounts at once, comes forward to round 14 (2026-12-20)
 Owner decision, given in chat on 2026-12-20 after trying the app in the CHiQ's browser, during round 13. Recorded by the orchestrator.
 
