@@ -4,6 +4,9 @@
   "private": true,
   "description": "Shell, components, features, styles (Preact 10)",
   "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
   "exports": {
     ".": "./src/index.ts",
     "./styles.css": "./src/styles/index.css"
