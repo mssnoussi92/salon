@@ -36,6 +36,16 @@ export interface StreamCounters {
   readonly rangeRequests: number;
   /** Media bytes written. */
   readonly mediaBytes: number;
+  /**
+   * Every request on a stream's path (its original URL or `/play/`), whatever the answer: a 302, the
+   * media, a refusal, a bad token, a scenario's reply, a hung or dropped request (US-47 AC4: "no
+   * further requests to stream URLs" is this number staying put).
+   */
+  readonly streamRequests: number;
+  /** The mock clock's time of the last of those requests; null before any (US-47). */
+  readonly lastStreamRequestAt: number | null;
+  /** The mock clock's time a `/play/` answer last closed: the provider sees the stream go (US-47 AC1). */
+  readonly lastStreamClosedAt: number | null;
 }
 
 /** One stream: a token and everything asked through it. The token is not a credential. */
@@ -85,6 +95,9 @@ const zero = (): Counts => ({
   maxActiveStreams: 0,
   rangeRequests: 0,
   mediaBytes: 0,
+  streamRequests: 0,
+  lastStreamRequestAt: null,
+  lastStreamClosedAt: null,
 });
 
 export class StreamLedger {
@@ -192,7 +205,14 @@ export class StreamLedger {
       session.closedAt = this.now();
       session.lastSeenAt = session.closedAt;
       this.counts.openConnections -= 1;
+      this.counts.lastStreamClosedAt = session.closedAt;
     });
+  }
+
+  /** A request on a stream's path, before anything else is decided about it (US-47). */
+  asked(): void {
+    this.counts.streamRequests += 1;
+    this.counts.lastStreamRequestAt = this.now();
   }
 
   refused(): void {

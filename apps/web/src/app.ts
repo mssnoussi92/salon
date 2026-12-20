@@ -101,6 +101,7 @@ import {
   createHlsjsEngineFactory,
   createHtml5EngineFactory,
   createIdbStorage,
+  createPointerActivity,
   createVideoHost,
   createWebClock,
   createWebExternalPlayer,
@@ -377,6 +378,9 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     log,
   });
   const stopFlushing = lifecycle.on('hidden', () => void diagnostics.flush());
+  // Taps, clicks and mouse moves, which the InputSource doesn't send: input too for the 4-h
+  // "Still watching?" count and the 30 s watchdog (US-47).
+  const activity = createPointerActivity({ document: doc, clock });
   const video = doc.createElement('video');
   video.setAttribute('playsinline', '');
 
@@ -428,6 +432,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     }),
     lifecycle,
     input,
+    activity,
     lease: createStreamLease({ log }),
     // The orders from Settings → Audio and subtitles (US-44a; the household's defaults FR → AR → EN
     // audio, AR → FR → EN subtitles for another language), read at each choice, and the item's
@@ -744,6 +749,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       await diagnostics.flush();
       diagnostics.dispose();
       input.dispose();
+      activity.dispose();
       lifecycle.dispose();
       doc.removeEventListener('focusin', follow);
       accounts?.dispose();

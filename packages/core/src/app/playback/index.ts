@@ -82,6 +82,7 @@ export {
   START_TIMEOUT_MS,
   STILL_WATCHING_MS,
   WATCHDOG_MS,
+  type ActivitySource,
   type CreatePlaybackController,
   type CreateStreamLease,
   type FailureClassifier,

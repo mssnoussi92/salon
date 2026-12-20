@@ -27,7 +27,7 @@
 // controls do.
 import { writable, type ReadableStore } from '@salon/core/ports';
 import type { ComponentChildren, JSX } from 'preact';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { cx } from '../../components/control.ts';
 import { ProgressBar } from '../../components/badges.tsx';
 import { ErrorPanel, type PanelAction } from '../../components/feedback.tsx';
@@ -63,6 +63,7 @@ import { trackNames } from '../tracks/names.ts';
 import { handleKey, type KeyHost } from './keys.ts';
 import { createPlayerModel, type PlayerModel, type PlayerView } from './player-model.ts';
 import styles from './player.module.css';
+import { useStillWatching } from './still-watching.tsx';
 import type { PlayerTouch, SeekFeedback, VolumeFeedback } from './touch.ts';
 import type { Handoff, PlayerDeps } from './types.ts';
 import type { VolumeMemory } from './volume.ts';
@@ -501,6 +502,9 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
   useVideo(stage);
   const fullscreen = useFullscreen(root, model.uiMode !== 'tv');
   const picker = useSubtitlePicker(model);
+  // "Still watching?" after 4 h of live TV with no input (US-47 AC2).
+  const leave = useCallback(() => model.leave(), [model]);
+  useStillWatching(leave);
   const film = !model.live;
   const phase = view.s;
   useCueLift(root, `${phase} ${String(shown)}`);
@@ -531,26 +535,41 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
   // the panel takes the focus once the dialog has gone (its opener went with the controls). Not
   // when the shell gave it back to the panel's action that opened a dialog: the stopped panel's,
   // or the failure's (Open in another app, Copy stream link), whose panel is in the controls now.
+  // "Still watching?" opens over the picture, which stays: when the controller stops at its
+  // deadline, or a channel fails under it (the failure closes it), the dialog gives the focus back
+  // to the picture after this effect has run (the shell's overlays render after the screen), so
+  // the panel on screen takes it once that has happened (US-47).
   const panelUp = phase === 'failed' || phase === 'stopped';
   const controlsUp = panelUp ? null : shown;
-  const covered = useStore(useApp().overlays.dialogOpen);
+  const { overlays } = useApp();
+  const covered = useStore(overlays.dialogOpen);
+  const wasCovered = useRef(covered);
   const panelBox = useRef<HTMLDivElement>(null);
   const failureBox = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
+    const uncovered = wasCovered.current && !covered;
+    wasCovered.current = covered;
     if (guideOpen || covered) return;
     const at = engine.focused.get()?.id;
     const picture = scoped('picture');
     if (panelUp) {
-      const opener = document.activeElement;
-      const kept =
-        panelBox.current?.contains(opener) === true ||
-        failureBox.current?.contains(opener) === true;
-      if (!kept) engine.focus(scoped('panel'));
+      // The panel on screen: the stopped one in place, or the failure's in the controls (US-51c).
+      const box = panelBox.current ?? failureBox.current;
+      // Not when the shell gave it back to the panel's action that opened a dialog.
+      if (box?.contains(document.activeElement) !== true) engine.focus(scoped('panel'));
+      if (uncovered) {
+        void Promise.resolve().then(() => {
+          // null once the screen or its panel has gone
+          const now = panelBox.current ?? failureBox.current;
+          if (now === null || overlays.dialogOpen.get()) return;
+          if (!now.contains(document.activeElement)) engine.focus(scoped('panel'));
+        });
+      }
     } else if (controlsUp === true && phase === 'playing') {
       if (film && (at === picture || at === undefined)) engine.focus(scoped('seek'));
       else if (!film && at === undefined) engine.focus(picture);
     } else if (at !== picture) engine.focus(picture);
-  }, [engine, scoped, controlsUp, film, phase, panelUp, guideOpen, covered]);
+  }, [engine, scoped, controlsUp, film, phase, panelUp, guideOpen, covered, overlays]);
 
   // The picture: OK on it plays or pauses (keys.ts); a click of the mouse or the LG pointer and a
   // tap show or hide the controls (05 §5.6, §5.8), or turn the sound on after a muted start.

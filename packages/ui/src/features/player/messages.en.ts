@@ -90,4 +90,10 @@ export const playerEn = {
   'player.ended.episode': 'This episode has ended',
   'player.ended.released': 'The stream was let go for other devices.',
   'player.back': 'Back',
+  /** "Still watching?" after 4 h of live TV with no input (US-47 AC2; 05 §4.11.2, §4.16). */
+  'player.still.title': 'Still watching?',
+  'player.still.sentence': (seconds: string) =>
+    `Playback stops in ${seconds} s to free the account for other devices.`,
+  'player.still.continue': 'Continue',
+  'player.still.stop': 'Stop',
 };
