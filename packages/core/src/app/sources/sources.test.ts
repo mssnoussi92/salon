@@ -180,6 +180,9 @@ describe('PlayHolds (ADR-0020 §1.1; CORE-19a)', () => {
     "H7: the hold's `ended` (the account removed or replaced while it plays): forgotten; the next resolve holds again",
   );
   it.todo('H8: dispose releases the hold and stops following the state');
+  it.todo(
+    'H9: activeId names an account only once its `active` hold has opened: a resolve while it is null (a switch running) takes a `play` hold, so it never meets a closed session',
+  );
 });
 
 describe('SourceFinder (ADR-0020 §2.4, §2.5; CORE-19c)', () => {
@@ -264,6 +267,6 @@ describe('GroupedLive (ADR-0020 §4; CORE-19d)', () => {
     'G14: its holds are `lookup`; on the account in use a hold shares the open session, so nothing opens twice',
   );
   it.todo(
-    "G15: nowNext(accountId, channels) reads that account's now/next (another account's under a `lookup` hold); a row's line and the zap banner of a row of account B come from B, never from the account in use's catalogue",
+    "G15: nowNext(accountId, channels) reads that account's now/next (another account's under a `lookup` hold); a row's line and the zap banner of a row of account B come from B, never from the account in use's catalogue; it answers whatever `enabled` says, so a live copy's banner reads it with grouped Live TV off",
   );
 });

@@ -139,7 +139,12 @@ export interface PlayHolds {
 export interface PlayHoldsDeps {
   readonly pool: Pick<SourceSessionPool, 'hold'>;
   readonly data: Pick<DataClient, 'resolvePlayback'>;
-  /** The account in use: its `active` hold keeps its session already. */
+  /**
+   * The account in use, whose `active` hold keeps its session already: its id only once that hold
+   * has opened, null while a switch runs. A resolve for any other account, or while it is null,
+   * takes a `play` hold (on an open session that opens nothing). A switch stops playback first
+   * (03 §4.9), so no resolve should run during one.
+   */
   readonly activeId: ReadableStore<AccountId | null>;
   readonly log: Logger;
 }
@@ -333,7 +338,9 @@ export interface GroupedLive {
    * Now/next of channels of one account (ADR-0020 §4.8), as `CatalogueRepository.nowNext` answers:
    * the account in use's through its open session, another's under a `lookup` hold. For the rows'
    * lines and the zap banner (the controller passes the banner's account to its lookup, PLY-28);
-   * never the account in use's catalogue with another provider's channel ID.
+   * never the account in use's catalogue with another provider's channel ID. It answers whatever
+   * `enabled` says: the root sends every now/next lookup for an account that isn't active here, so
+   * a live copy's banner (ADR-0020 §3) reads it with grouped Live TV off too.
    */
   nowNext(
     accountId: AccountId,

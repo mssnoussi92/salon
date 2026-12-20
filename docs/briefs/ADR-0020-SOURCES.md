@@ -41,7 +41,7 @@ CORE-07c (sessions per account in the runtime), CORE-11a (SessionService), CORE-
 
 ## 7. Test plan
 - **Now (Node, `core`):** the data and limits (`MATCH_RULES` folded and without language words; the setting's default `ask`; the trigger tables are known codes and leave out `DEVICE_OFFLINE`; the limits); the case tables' inputs against CORE-18a's classifier today; the shapes hold no URL, secret, host or nickname (type level).
-- **Round 13:** each `it.todo` (category keys, item facts and levels, episodes and ties; pool P1–P11, play holds H1–H8; finder F1–F15; grouped G1–G15; switching A1–A14, Ask me and Do nothing B1–B7, the list C1–C5, one stream and the library D1–D4, the controller with an origin E1–E8) becomes a test; the controller's spec harness keeps `maxOpen ≤ 1`; the several-accounts mock (`QA-02b`).
+- **Round 13:** each `it.todo` (category keys, item facts and levels, episodes and ties; pool P1–P11, play holds H1–H9; finder F1–F15; grouped G1–G15; switching A1–A15, Ask me and Do nothing B1–B7, the list C1–C5, one stream and the library D1–D4, the controller with an origin E1–E8) becomes a test; the controller's spec harness keeps `maxOpen ≤ 1`; the several-accounts mock (`QA-02b`).
 - **Device checks** (owner, Fold 4, after round 13): two saved accounts, a channel that fails on one; Ask me offers the other; Switch automatically plays it with "Now playing from"; grouped Live TV shows one Sports entry.
 
 ## 8. Budgets
@@ -55,5 +55,5 @@ Any implementation; the contract change itself; the dashboard, merged film and s
 
 ## 11. Open points
 - Owner: ADR-0020's four open questions (accounts that take part, the default "Ask me", Home rows from every account, grouped Live TV on by default).
-- UNVERIFIED: matching cost on the TVs (main thread); how real panels answer a second account's stream while another screen uses it; that two providers' copies of a film share a timeline; whether an html5 start failure read as `ACCOUNT_BUSY` (no status) should mark a copy's account busy (ADR-0020 §3.8).
+- UNVERIFIED: matching cost on the TVs (main thread); how real panels answer a second account's stream while another screen uses it; that two providers' copies of a film share a timeline; whether an html5 start failure read as `ACCOUNT_BUSY` (no status) should mark a copy's account busy (ADR-0020 §3.8); whether a provider that is down should mark its account out, which `PROVIDER_DOWN` doesn't, because one stream's 5xx gives it too (ADR-0020 §3.3 item 8).
 - Plan note for the DL: round 13's items and order are in ADR-0020 §8; PRD rows (`ACC-05` into v0.1, US-65 to US-68) are the PO's.

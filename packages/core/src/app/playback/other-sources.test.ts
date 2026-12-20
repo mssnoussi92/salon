@@ -5,12 +5,14 @@
 // and a fake pool. Placeholders only (AGENTS.md rule 2).
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { ERROR_CODES, type AccountId, type AppError } from '../../domain/index.ts';
-import type {
-  ExternalKind,
-  PlaybackController,
-  PlayContext,
-  ReadableStore,
+import {
+  writable,
+  type ExternalKind,
+  type PlaybackController,
+  type PlayContext,
+  type ReadableStore,
 } from '../../ports/index.ts';
+import { createFailureClassifier } from './classify.ts';
 import {
   ACCOUNT_WIDE_FAILURES,
   DEFAULT_OTHER_SOURCES_MODE,
@@ -24,6 +26,7 @@ import {
   type OtherSourcesState,
   type RefuseStart,
 } from './other-sources.ts';
+import { channelList, liveContext } from './testing/fixtures.ts';
 
 describe('the setting (ADR-0020 §3.1)', () => {
   it('offers Switch automatically, Ask me and Do nothing; Ask me by default', () => {
@@ -68,15 +71,47 @@ describe('what starts it (ADR-0020 §3.2, §3.3 item 8)', () => {
     }
   });
 
-  it("counts five failures as the whole account's, each also a trigger", () => {
+  it("counts four failures as the whole account's, each also a trigger; PROVIDER_DOWN is a trigger only", () => {
     expect(ACCOUNT_WIDE_FAILURES).toEqual([
       'ACCOUNT_EXPIRED',
       'ACCOUNT_DISABLED',
       'AUTH_REFUSED',
-      'PROVIDER_DOWN',
       'PROVIDER_UNREACHABLE',
     ]);
     for (const code of ACCOUNT_WIDE_FAILURES) expect(FALLBACK_TRIGGERS).toContain(code);
+    expect(FALLBACK_TRIGGERS).toContain('PROVIDER_DOWN');
+    expect(ACCOUNT_WIDE_FAILURES).not.toContain('PROVIDER_DOWN');
+  });
+
+  it("marks nothing out for one stream's own answer: after US-24's tries a 404 or a 5xx runs no account check and is no account-wide failure", async () => {
+    const asked: AccountId[] = [];
+    const classify = createFailureClassifier({
+      online: writable(true),
+      check: (accountId) => {
+        asked.push(accountId);
+        return Promise.resolve({ state: 'active' as const });
+      },
+    });
+    const ctx = liveContext(channelList(3), 1);
+    const answers = [
+      [404, 'TITLE_REMOVED'],
+      [500, 'PROVIDER_DOWN'],
+      [502, 'PROVIDER_DOWN'],
+      [503, 'PROVIDER_DOWN'],
+      [520, 'PROVIDER_DOWN'],
+      [599, 'PROVIDER_DOWN'],
+    ] as const;
+    for (const [httpStatus, code] of answers) {
+      const error = await classify(
+        { phase: 'playing', engine: { kind: 'http', httpStatus } },
+        ctx,
+        new AbortController().signal,
+      );
+      expect(error.code).toBe(code);
+      expect(FALLBACK_TRIGGERS).toContain(code);
+      expect(ACCOUNT_WIDE_FAILURES).not.toContain(code);
+    }
+    expect(asked).toEqual([]);
   });
 
   it('tries at most 3 copies, 2 per account; skips a busy account 5 min; an account is out 10 min', () => {
@@ -174,6 +209,9 @@ describe('Switch automatically (ADR-0020 §3.3; PLY-28)', () => {
   );
   it.todo('A9c: ask and off modes mark nothing out: refuse always answers null');
   it.todo(
+    "A9d: a live channel answering 503 to US-24's three tries (hls.js: PROVIDER_DOWN from the stream's status, no account check): its account is not out, refuse answers null; the run for that failure goes on as for any trigger; then CH+ requests the next channel from that account",
+  );
+  it.todo(
     'A10: DEVICE_OFFLINE, UNKNOWN or a failure of another app (VLC, Copy link) start nothing',
   );
   it.todo(
@@ -185,6 +223,9 @@ describe('Switch automatically (ADR-0020 §3.3; PLY-28)', () => {
   it.todo('A13: one account saved: the policy does nothing, whatever the mode');
   it.todo(
     'A14: Try again (retryOrigin) after state none plays the origin (failure.ctx.origin, else failure.ctx) from its own account without an origin; if it fails again, a new run starts as for any failure',
+  );
+  it.todo(
+    "A15: a copy that played fails later (after US-24's tries, or replayed by previous channel): failure.ctx is the copy's; the find goes from ctx.origin, which leaves out the origin's account, with the copy's account in `exclude`; Try again plays the origin (A14)",
   );
 });
 
@@ -242,7 +283,7 @@ describe('the controller with an origin (ADR-0020 §6; PLY-28, after CORE-01b)',
     "E3: the next episode of a copy is read from origin.seriesId through CatalogueService (an episode's origin is the account in use's) and plays from the origin's account with origin.langHint and no origin; an origin of another account gives no next episode; its own failure goes through the policy again",
   );
   it.todo(
-    "E4: a zap from a copy builds the next context from the zap list with no origin, from entry.accountId ?? the list's account (ctx.origin?.accountId ?? ctx.accountId)",
+    "E4: a zap from a copy builds the next context from the zap list with no origin, from entry.accountId ?? the list's account (ctx.origin?.accountId ?? ctx.accountId); CH+ then CH- after the settle delay comes back to the origin's own account (previous channel is no zap: E7)",
   );
   it.todo(
     'E5: a grouped zap list whose entries name other accounts plays each from its own account, each resolve through PlayHolds: a CH+ to a row of account B 15 min after the list was read resolves (H2); previous channel crosses accounts',
@@ -251,9 +292,9 @@ describe('the controller with an origin (ADR-0020 §6; PLY-28, after CORE-01b)',
     'E6: refuse(ctx) answering an error makes a start (play(), a settled zap, previous channel) request nothing (no resolve, no lease, no engine): failed with that error as a resolve failure (T2, T17 or T19), no busy retry; recovery tries, reopens and the busy retry never ask refuse',
   );
   it.todo(
-    "E7: a copy that starts takes its origin's place in the previous-channel history (it compares origin?.itemKey ?? itemKey): previous channel goes to the channel before the failed one, not back to it",
+    "E7: the previous-channel history keeps each live context that reached starting whole, and compares (origin?.accountId ?? accountId, origin?.itemKey ?? itemKey): a copy that starts takes its failed origin's place, so previous channel goes to the channel before the failed one; previous channel back to the copy's channel replays the copy's context whole (its account, its origin), never the failed origin; a burst of presses back to the channel a copy plays requests nothing",
   );
   it.todo(
-    "E8: the banner's now/next for an entry of another account is asked with that account (NowNextLookup gets the account; GroupedLive.nowNext), never from the account in use's catalogue",
+    "E8: the banner's now/next for an entry or a copy of another account is asked with that account (NowNextLookup gets the account; GroupedLive.nowNext, also with grouped Live TV off), never from the account in use's catalogue",
   );
 });

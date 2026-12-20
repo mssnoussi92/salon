@@ -61,13 +61,21 @@ export const FALLBACK_TRIGGERS: readonly ErrorCode[] = [
  * Failures of the whole account, not of one stream (ADR-0020 §3.3 item 8): in `auto` mode the
  * account is "out" for `accountOutMs`, or until a check answers Active or the person asks for it
  * (Try again, a choice in the list). An out account is left out of the tries, and `refuse` fails a
- * later start from it at once.
+ * later start from it at once. Each comes only from the account check or the account's own API (a
+ * hold's open, a resolve), never from one stream's answer (classify.ts).
+ *
+ * Not PROVIDER_DOWN, whatever produced it; it stays a trigger. The classifier gives it for a
+ * stream's own 5xx before the account check, without running it (hls.js sees the status, and the
+ * Fold 4 plays live through hls.js). One dead channel answering 503 to US-24's tries would
+ * otherwise block every start from its account for 10 min, often the account in use, with no check
+ * to end the mark. When a whole provider is down, each later start from it fails once, quickly,
+ * before its run. The frozen `failed` state can't say which path gave the code (both set
+ * `httpStatus`), so marking out only the account check's PROVIDER_DOWN would need a new fact.
  */
 export const ACCOUNT_WIDE_FAILURES: readonly ErrorCode[] = [
   'ACCOUNT_EXPIRED',
   'ACCOUNT_DISABLED',
   'AUTH_REFUSED',
-  'PROVIDER_DOWN',
   'PROVIDER_UNREACHABLE',
 ];
 

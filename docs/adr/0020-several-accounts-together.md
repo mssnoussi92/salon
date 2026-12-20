@@ -23,6 +23,7 @@
      - Before every `resolvePlayback` for an account that isn't the active one, it takes a `play` hold on that account. This covers whatever started the playback: a copy, a grouped Live TV row, a zap or previous channel across accounts, US-24's tries, a reopen, the busy retry, Try again, an external player.
      - So a session that the idle delay or the limit closed opens again before the resolve. (The worker answers a call for a closed session with `UNKNOWN`, which is no fallback trigger.)
      - It keeps one `play` hold, for the account playing. It lets it go when playback leaves that account: the controller's state is `idle`, or names another account. `failed` on that account keeps it, for Try again.
+     - "The active one" is the account whose `active` hold is open now. During a switch that is no account until the new account's hold has opened, so a resolve then takes a `play` hold (a hold on an open session opens nothing). A switch stops playback first (03 §4.9), so no resolve should run during one anyway.
      - The other-sources policy and grouped Live TV take no `play` hold of their own.
    - **Not through the pool:** the page session (`apps/web/src/session.ts`, `createPageSession`: a sign-in kept for the page only, with no saved account) keeps its own one account and its own calls. Several accounts need saved ones, so it takes no part.
    - **A replace** writes the new secrets to the `SecretStore` before the pool drops the account (item 4). So the next hold, clear cache's `maintenance` hold included, opens with them. Today `AccountService.replace` hands the draft's secrets to clear cache; `CORE-19a` keeps the order "secrets first, then drop, then hold" when it moves that onto the pool.
@@ -92,11 +93,17 @@ Pure functions in `core/domain/matching/` (L3), built on CORE-18a: `foldWords` (
       - While a run lasts, the panel words the policy's `failure`, never the controller's `failed` state;
       - Try again plays the origin (`failure.ctx.origin`, or `failure.ctx` when it has none) from its own account, without an origin, and ends that account's out mark. If it fails again, a new run starts, as for any failure;
    7. a zap, Back, a newer play or a stop cancels the run; nothing is requested after it;
-   8. **account-wide failures** (`ACCOUNT_EXPIRED`, `ACCOUNT_DISABLED`, `AUTH_REFUSED`, `PROVIDER_DOWN`, `PROVIDER_UNREACHABLE`) mark the failed account "out" for 10 min. The mark ends sooner when a check answers Active, or when the person asks for that account (Try again, or a choice in the list). In this mode:
+   8. **account-wide failures** (`ACCOUNT_EXPIRED`, `ACCOUNT_DISABLED`, `AUTH_REFUSED`, `PROVIDER_UNREACHABLE`) mark the failed account "out" for 10 min. Each comes only from the account check or the account's own API (a hold's open, a resolve), never from one stream's answer (`classify.ts`). The mark ends sooner when a check answers Active, or when the person asks for that account (Try again, or a choice in the list). In this mode:
       - an out account is left out of the tries (item 1);
       - a later start from it (a zap, previous channel, the next episode, a play from a screen) asks nothing of its provider. The controller asks the policy's `refuse(ctx)` before each start. This is an L7 hook in `PlaybackControllerDeps`, not a contract; recovery tries, reopens and the busy retry don't ask it;
       - `refuse` answers the account's failure. The start fails at once with it, as a resolve failure does: no request, no busy retry, and no 15 s start timeout on an unreachable provider. The run then starts on that `failed` state, so "Looking…" shows at once;
       - why a refusal and not a redirect inside the controller: the controller keeps its one failure path and gets no new waiting state, and the finding stays the policy's.
+
+      **`PROVIDER_DOWN` marks nothing out**, whatever produced it; it stays a trigger (item 2).
+      - The classifier gives it for a stream's own 5xx before the account check, without running it (`classify.ts`; DESIGN.md §6.5 step 4). Only hls.js sees a status, and the Fold 4 plays live channels through hls.js.
+      - So as an account-wide failure, one dead channel answering 503 to US-24's three tries would block every start from its account for 10 min, often the account in use. Each CH±, previous channel or play from it would go to copies on other accounts, taking connections another screen may use (item 1), and no check would run to end the mark early.
+      - The cost when a whole provider is down: each later start from it fails once on its own (a quick 5xx, or the account check's `PROVIDER_DOWN`), then its run goes on as for any trigger. Another run may also spend one of its tries on that account.
+      - Why not mark out only a `PROVIDER_DOWN` that the account check produced: the frozen `failed` state can't say where the code came from (both paths set `httpStatus`), so `PLY-28` would need a new fact from the classifier. One quick failure per start isn't worth that. UNVERIFIED with a real provider down; the owner's device test can reopen it.
 4. **Ask me (`ask`):** the same lookup runs as the failure shows ("Looking in your other accounts…"). The panel offers up to 3 sources as **Play from ‹nickname›** buttons (`exact` first, then `likely` and `differs` with "Year unknown" or "Other language version"), then **Other sources…**. Nothing plays by itself. Nothing found: "Not in your other accounts", no button. A chosen offer that fails brings the other offers back, without it. The failure shown stays the one the run started from (item 3.6).
 5. **Do nothing (`off`):** no lookup on a failure, so no request to another account; the panel is OD-14 item 3's.
 6. **The source is always shown:** with two or more saved accounts, the player's top line names the account playing ("‹title› · ‹nickname›"); with one, nothing changes. The nickname is `AccountView.nickname`, masked as every screen shows it (US-10).
@@ -111,7 +118,11 @@ Pure functions in `core/domain/matching/` (L3), built on CORE-18a: `foldWords` (
    - A copy's resume points are saved under `origin.itemKey`, with the origin's snapshot: `origin.item`, `origin.seriesId` and `origin.langHint`, never the copy's series or tags.
    - The player's favourite button toggles the origin.
    - The next episode comes from `origin.seriesId` in the origin's account, with its own fallback if it fails. An episode's origin is always the account in use's, because series pages read `CatalogueService`.
-   - Previous channel counts a copy as its origin's channel: the history compares `origin?.itemKey ?? itemKey`. So it goes back to the channel before the failed one, not to the failed one.
+   - **Previous channel and a copy.** The history keeps each live context that reached `starting`, whole: after a switch, the copy's, with its origin. It counts a copy as its origin's channel: it compares `(origin?.accountId ?? accountId, origin?.itemKey ?? itemKey)`, the account too, because two subscriptions on one host share a `libraryKey`, so their `ItemKey`s can be equal. So:
+     - a copy that starts takes its failed origin's place: previous channel goes to the channel before the failed one, not back to it;
+     - previous channel back to a channel a copy played replays that copy's context whole: from the copy's account, with its origin. The frozen `zapList` doc already says previous channel keeps the previous context whole. The copy is what last played; the origin failed moments before and would likely fail again. If the copy fails now, its run starts as for any failure (A15);
+     - a zap (CH±) builds its context from the zap list, with no origin (§6, E4), so CH+ then CH− comes back to the origin's own account;
+     - the settle check uses the same comparison: a burst of presses that comes back to the channel a copy plays requests nothing.
    - UNVERIFIED: that two providers' copies of a film share a timeline (±2 s).
 10. **The account in use doesn't change:** the header chip still names it, and playing a copy never calls `SessionService.activate`. "Switch account" stays its own action (`ACC-05`'s v0.1 action in the error panel).
 11. **The words**, proposed here and settled in docs/05 (`DOC-0020`); ‹name› is the account's name as the Accounts manager shows it:
@@ -136,6 +147,7 @@ Pure functions in `core/domain/matching/` (L3), built on CORE-18a: `foldWords` (
    - Zapping walks the entry's rows, each `ZapEntry` naming its account (§6), so CH± and previous channel cross accounts.
    - `PlayHolds` holds the row's account at each resolve (§1.1). So CH+ to a row of an account whose lookup session has closed (10 min after the list was read, or at once for the limit) still plays.
    - Now/next comes from each row's first source, read from that source's account: `GroupedLive.nowNext` reads it under a `lookup` hold, for the rows and for the zap banner. In `PLY-28` the controller passes the banner's account to its now/next lookup (L7's `NowNextLookup`, not a contract). Never the account in use's catalogue with another provider's channel ID.
+   - The same reader serves a live copy's banner (§3), whether grouped Live TV is on or not: the root sends every now/next lookup for an account that isn't active to `GroupedLive.nowNext`, whatever `enabled` says.
 9. **A row that fails:** its other sources are the candidates at once, in its order, under the same setting (§3). No lookup is needed: every account with a matching category is already a member.
 10. **Focus memory** (05 §5.5) is kept by entry key. Phone and TV layouts are docs/05's (below). Nothing here adds a stream or a full list.
 
@@ -191,8 +203,10 @@ export interface PlayContext {
    * `origin` is the chosen item. The library writes under `origin.itemKey` with the origin's
    * snapshot (`origin.item`, `origin.seriesId`, `origin.langHint`: resume points, the player's
    * favourite), and the next episode comes from `origin.seriesId` in the origin's account. A start
-   * with an origin gets no busy retry: the next source is the retry. A zap or previous channel
-   * builds its context from the zap list as before, with no origin.
+   * with an origin gets no busy retry: the next source is the retry. A zap builds its context from
+   * the zap list as before, with no origin, from the entry's account (`ZapEntry.accountId`, else
+   * the list's). Previous channel keeps the previous context whole, a copy's with its origin, so it
+   * plays that copy again from the copy's account (ADR-0020 §3.9).
    */
   readonly origin?: PlayOrigin;
 }
@@ -273,3 +287,4 @@ Answered in the design PR's review; until then the team proceeds as written.
 | Date | Change | Reference |
 |---|---|---|
 | 2026-12-19 | New ADR, Proposed, with the design PR `ADR-0020-SOURCES`. Revised in its review (PLT, round 1): `PlayOrigin` carries the origin's series and tags; `PlayHolds` owns the `play` holds; the policy's state carries the run's failure; the controller's `refuse` hook for an out account; now/next and the history across accounts. | OD-14 item 4, OD-11 item 2 |
+| 2026-12-20 | Revised in its review (PLT, round 2): `PROVIDER_DOWN` stays a trigger but marks no account out (a stream's own 5xx gives it without the account check); previous channel keeps the previous context whole, a copy's with its origin, and the history compares the chosen item's account and key; a live copy's banner reads now/next from its account; "the active one" during a switch. | OD-14 item 4, OD-10 |
