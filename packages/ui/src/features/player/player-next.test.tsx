@@ -8,7 +8,7 @@
 // library the tests answer. Placeholders only.
 import type { CatalogueService, LibraryService, Revalidated } from '@salon/core/app';
 import type { Episode, ItemKey, ItemSummary, SeriesDetail } from '@salon/core/domain';
-import type { PlayContext } from '@salon/core/ports';
+import type { ExternalKind, PlaybackTracks, PlayContext } from '@salon/core/ports';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { labelFor } from '../errors/test-support.ts';
@@ -131,10 +131,17 @@ function fakeCatalogue(initial: SeriesDetail) {
 
 type FakeCatalogue = ReturnType<typeof fakeCatalogue>;
 
-/** Episode `episode` playing, its controls shown; the catalogue and a library with `resume`. */
+/**
+ * Episode `episode` playing, its controls shown; the catalogue and a library with `resume`; the
+ * device offers `external` besides playing here (⋯ More, US-45d), nothing by default.
+ */
 async function watching(
   episode: Episode,
-  options: PlayerOptions & { readonly detail?: SeriesDetail; resume?: Map<ItemKey, number> } = {},
+  options: PlayerOptions & {
+    readonly detail?: SeriesDetail;
+    resume?: Map<ItemKey, number>;
+    readonly external?: readonly ExternalKind[];
+  } = {},
 ): Promise<{ p: Player; catalogue: FakeCatalogue['state'] }> {
   const fake = fakeCatalogue(options.detail ?? ALL);
   const resume = options.resume ?? new Map<ItemKey, number>();
@@ -144,6 +151,7 @@ async function watching(
     ...(options.locale === undefined ? {} : { locale: options.locale }),
     services: { catalogue: fake.service, library },
   });
+  if (options.external !== undefined) p.playback.externalOptions.mockReturnValue(options.external);
   await p.openContext(episodeContext(episode));
   p.act(() => {
     p.playback.position.set({ current: 600, duration: 2700 });
@@ -154,6 +162,19 @@ async function watching(
 }
 
 const NEXT = playerEn['player.next'];
+
+/** Two sounds and one subtitle track: the Audio and Subtitles menus (US-44 AC1, AC2). */
+const TRACKS: PlaybackTracks = {
+  audio: [
+    { id: 'audio-0', kind: 'audio', lang: 'fr', label: 'Français', isDefault: true },
+    { id: 'audio-1', kind: 'audio', lang: 'ar', label: 'العربية', isDefault: false },
+  ],
+  text: [{ id: 'text-0', kind: 'text', lang: 'ar' }],
+  audioId: 'audio-0',
+  textId: null,
+  audioBy: 'auto',
+  textBy: 'auto',
+};
 const has = (p: Player, name: string): boolean =>
   [...p.host.querySelectorAll('button')].some(
     (button) => button.textContent === name || button.getAttribute('aria-label') === name,
@@ -275,6 +296,54 @@ describe('Next episode: just in time, then through the controller (AC2)', () => 
     p.press('ok');
     await settle();
     expect(p.playback.play).toHaveBeenLastCalledWith(episodeContext(ep(1, 3)));
+  });
+
+  it.each(['tv', 'desktop'] as const)(
+    '%s, by keys: the row’s end as drawn, Audio, Subtitles, Next episode, ⋯, though the menus came last (CHORE-PLAYER-12)',
+    async (uiMode) => {
+      const { p } = await watching(ep(1, 2), { uiMode, external: ['copy-link'] });
+      expect(has(p, NEXT)).toBe(true);
+      // The engine reports two sounds and a subtitle track after Next episode and ⋯ showed.
+      p.act(() => p.playback.tracks.set(TRACKS));
+      p.press('down');
+      expect(p.focused()).toBe('toggle');
+      const walked: (string | undefined)[] = [];
+      for (let i = 0; i < 6; i++) {
+        p.press('right');
+        walked.push(p.focused());
+      }
+      expect(walked).toEqual(['forward10', 'audio', 'subtitles', 'next-episode', 'more', 'more']);
+      for (const back of ['next-episode', 'subtitles', 'audio', 'forward10']) {
+        p.press('left');
+        expect(p.focused()).toBe(back);
+      }
+    },
+  );
+
+  it('by keys, Next episode found after the menus showed: still after Subtitles, before ⋯', async () => {
+    const fake = fakeCatalogue(ALL);
+    fake.state.hold();
+    const library = { resumeAt: () => undefined } as unknown as LibraryService;
+    const p = await startPlayer({ uiMode: 'tv', services: { catalogue: fake.service, library } });
+    p.playback.externalOptions.mockReturnValue(['copy-link']);
+    await p.openContext(episodeContext(ep(1, 2)));
+    p.act(() => {
+      p.playback.position.set({ current: 600, duration: 2700 });
+      p.playback.playing();
+      p.playback.tracks.set(TRACKS);
+    });
+    await settle();
+    expect(has(p, NEXT)).toBe(false);
+    fake.state.answer();
+    await settle();
+    expect(has(p, NEXT)).toBe(true);
+    p.press('down');
+    const walked: (string | undefined)[] = [];
+    for (let i = 0; i < 5; i++) {
+      p.press('right');
+      walked.push(p.focused());
+    }
+    expect(walked).toEqual(['forward10', 'audio', 'subtitles', 'next-episode', 'more']);
   });
 
   it('moves to the next episode at once while the details refresh', async () => {

@@ -134,6 +134,9 @@
   font-size: var(--type-title-2-size);
   font-weight: var(--type-title-2-weight);
   line-height: var(--type-title-2-line);
+
+  /* The Live tag ("En direct") stays on one line; the provider's name is the one cut (UX §7.6). */
+  white-space: nowrap;
 }
 
 .number {
@@ -856,4 +859,14 @@
   :root[data-ui='touch'] .pillWord {
     display: none;
   }
+}
+
+/* No control takes a tap once it starts to fade out (CHORE-PLAYER-12): `.overlay` stays visible
+   through its fade, and a tap there would press what is fading. Nor while a side tap that has just
+   shown them may still be doubled (`data-settling`, 0.4 s at most): that second tap is the
+   picture's. Weightier than each `pointer-events: auto` above, and last, as heavy as the heaviest
+   rule above that ends with `*` (Stylelint's order of specificity). Keys move the focus as before. */
+.player .overlay:not([data-shown]) *,
+.player[data-settling] .overlay * {
+  pointer-events: none;
 }

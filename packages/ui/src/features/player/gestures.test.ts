@@ -3,6 +3,8 @@
 // up, and what a second finger, a held press or a cancelled pointer do. A tap never acts at the
 // finger's lift: Chrome picks the click's target after the lift, so a tap that answers at once is
 // the click's (the screen's), and a first tap a later press doesn't double runs inside its click.
+// A slow double-tap (CHORE-PLAYER-12): a second tap on the side within the run window after the
+// first one ran single still seeks, and the sink hears how long it may take.
 import type { Clock } from '@salon/core/ports';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -36,6 +38,8 @@ const LIVE: GestureOffers = { seek: false, volume: 0.5, zap: true };
 
 let offers: GestureOffers;
 let said: string[];
+/** Each recognizer tap's `slowMs`, in order. */
+let slows: number[];
 let gestures: GestureRecognizer;
 let pointer = 0;
 
@@ -43,9 +47,13 @@ beforeEach(() => {
   vi.useFakeTimers();
   offers = FILM;
   said = [];
+  slows = [];
   gestures = createGestureRecognizer(clock, {
     offers: () => offers,
-    tap: () => said.push('tap'),
+    tap(slowMs) {
+      said.push('tap');
+      slows.push(slowMs);
+    },
     seek: (direction) => said.push(`seek ${String(direction)}`),
     volume: (level, phase) => said.push(`volume ${String(level)} ${phase}`),
     zap: (step) => said.push(`zap ${String(step)}`),
@@ -236,13 +244,15 @@ describe('a double-tap (films and episodes)', () => {
     expect(said).toEqual(['seek 1', 'seek -1']);
   });
 
-  it('a second tap too late, or on the other side, is a tap of its own', () => {
+  it('a second tap after the run window, or on the other side, is a tap of its own', () => {
     tap(RIGHT);
-    vi.advanceTimersByTime(DOUBLE_TAP_MS + 50);
+    vi.advanceTimersByTime(SEEK_RUN_MS + 1);
     tap(RIGHT);
     vi.advanceTimersByTime(DOUBLE_TAP_MS);
     expect(said).toEqual(['tap', 'tap']);
     said = [];
+    // Past the last one's window for a slow double-tap.
+    vi.advanceTimersByTime(SEEK_RUN_MS);
     tap(RIGHT);
     vi.advanceTimersByTime(100);
     tap(LEFT);
@@ -279,6 +289,88 @@ describe('a double-tap (films and episodes)', () => {
     expect(said).toEqual(['seek -1', 'tap']);
   });
 
+  it('slow (CHORE-PLAYER-12): a second tap on its side within the run window after the first ran single seeks', () => {
+    tap(RIGHT);
+    vi.advanceTimersByTime(DOUBLE_TAP_MS);
+    // The first one ran single (it showed or hid the controls), and says how long a second one
+    // may still come: the run window from its lift, less the double-tap window it waited.
+    expect(said).toEqual(['tap']);
+    expect(slows).toEqual([SEEK_RUN_MS - DOUBLE_TAP_MS]);
+    // 380 ms between the taps, as a slow finger does.
+    vi.advanceTimersByTime(80);
+    tap(RIGHT);
+    expect(said).toEqual(['tap', 'seek 1']);
+    // Its click was the recognizer's, and the run goes on as after a quick double-tap.
+    vi.advanceTimersByTime(SEEK_RUN_MS - 100);
+    tap(RIGHT);
+    vi.advanceTimersByTime(2_000);
+    expect(said).toEqual(['tap', 'seek 1', 'seek 1']);
+    // Left too, at the window's last moment: the press SEEK_RUN_MS after the first one's lift.
+    said = [];
+    tap(LEFT);
+    vi.advanceTimersByTime(SEEK_RUN_MS - 80);
+    tap(LEFT);
+    expect(said).toEqual(['tap', 'seek -1']);
+  });
+
+  it('slow: none on the other side, after the middle or a swipe, or once held; one chance only', () => {
+    tap(RIGHT);
+    vi.advanceTimersByTime(DOUBLE_TAP_MS + 50);
+    tap(LEFT);
+    vi.advanceTimersByTime(DOUBLE_TAP_MS);
+    expect(said).toEqual(['tap', 'tap']);
+    said = [];
+    // The middle ends it: a right tap after it waits again.
+    vi.advanceTimersByTime(1_000);
+    tap(RIGHT);
+    vi.advanceTimersByTime(DOUBLE_TAP_MS + 20);
+    tap(MIDDLE);
+    tap(RIGHT);
+    expect(said).toEqual(['tap', 'tap']);
+    vi.advanceTimersByTime(DOUBLE_TAP_MS);
+    expect(said).toEqual(['tap', 'tap', 'tap']);
+    said = [];
+    // A swipe in between.
+    vi.advanceTimersByTime(1_000);
+    offers = { ...FILM, zap: true };
+    tap(RIGHT);
+    vi.advanceTimersByTime(DOUBLE_TAP_MS + 20);
+    swipe(MIDDLE, 450, -120, 0);
+    tap(RIGHT);
+    expect(said).toEqual(['tap', 'zap 1']);
+    vi.advanceTimersByTime(DOUBLE_TAP_MS);
+    expect(said).toEqual(['tap', 'zap 1', 'tap']);
+    said = [];
+    offers = FILM;
+    // A held press is no tap and ends it.
+    vi.advanceTimersByTime(1_000);
+    tap(RIGHT);
+    vi.advanceTimersByTime(DOUBLE_TAP_MS);
+    const held = press(RIGHT);
+    vi.advanceTimersByTime(HOLD_MS + 1);
+    held.up();
+    click();
+    expect(said).toEqual(['tap']);
+  });
+
+  it('slow: the taps that run at once, or inside another press’s click, offer no window', () => {
+    // A first tap a middle press didn't double, and one a swipe let through.
+    tap(RIGHT);
+    vi.advanceTimersByTime(100);
+    tap(MIDDLE);
+    tap(LEFT);
+    vi.advanceTimersByTime(100);
+    swipe(RIGHT, 600, 0, -100);
+    expect(said.slice(0, 3)).toEqual(['tap', 'tap', 'tap']);
+    // The middle tap's was the screen's click (pushed by `click`); the recognizer's own said 0.
+    expect(slows).toEqual([0, 0]);
+    // No slow double-tap after them.
+    said = [];
+    tap(LEFT);
+    vi.advanceTimersByTime(DOUBLE_TAP_MS);
+    expect(said).toEqual(['tap']);
+  });
+
   it('none on live: two quick taps are two taps', () => {
     offers = LIVE;
     tap(RIGHT);
@@ -288,6 +380,16 @@ describe('a double-tap (films and episodes)', () => {
 });
 
 describe('the volume (a vertical swipe on the right half)', () => {
+  it('a slow double-tap’s window ends with a swipe’s start', () => {
+    tap(RIGHT);
+    vi.advanceTimersByTime(DOUBLE_TAP_MS);
+    swipe(RIGHT, 600, 0, -100);
+    said = [];
+    tap(RIGHT);
+    vi.advanceTimersByTime(DOUBLE_TAP_MS);
+    expect(said).toEqual(['tap']);
+  });
+
   it('up louder, down quieter: half the picture’s height is the whole range', () => {
     swipe(RIGHT, 600, 0, -BOX.height * 0.25);
     expect(said[0]).toMatch(/^volume 0\.\d+ start$/);

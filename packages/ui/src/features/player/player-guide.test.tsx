@@ -426,6 +426,23 @@ describe('a failed channel (US-51c; OD-14 item 3): the list from its row, with n
     expect(l.playback.stop).not.toHaveBeenCalled();
   });
 
+  it('open over the failure, a tap on the picture closes it and the picture says so; closed, it has no name again (CHORE-PLAYER-12)', async () => {
+    const l = await watching({ uiMode: 'touch' });
+    const picture = l.host.querySelector<HTMLButtonElement>(`.${styles.picture ?? 'none'}`);
+    if (picture === null) throw new Error('no picture');
+    fails(l);
+    expect(picture.getAttribute('aria-hidden')).toBe('true');
+    sync(() => l.button('Channel list').click());
+    await settle();
+    expect(picture.getAttribute('aria-hidden')).toBeNull();
+    expect(picture.getAttribute('aria-label')).toBe('Close the channel list');
+    sync(() => picture.click());
+    expect(guideOpen(l)).toBe(false);
+    expect(picture.getAttribute('aria-hidden')).toBe('true');
+    expect(picture.hasAttribute('aria-label')).toBe(false);
+    expect(l.host.textContent).toContain('This channel isn’t playing');
+  });
+
   it('a channel chosen there plays through the zap path; the panel goes', async () => {
     const l = await watching({ uiMode: 'touch' });
     fails(l);

@@ -254,6 +254,34 @@ describe('a failed live channel: its words above the bottom row, the row still t
     expect(p.playback.play.mock.lastCall?.[0].itemKey).toBe(next.itemKey);
   });
 
+  it('the picture under it has no name to give: out of the accessibility tree, a tap or a key changes nothing (CHORE-PLAYER-12)', async () => {
+    for (const uiMode of ['tv', 'desktop', 'touch'] as const) {
+      const { p, ctx } = await channel(uiMode);
+      const picture = p.picture();
+      expect(picture.getAttribute('aria-hidden')).toBeNull();
+      expect(picture.getAttribute('aria-label')).not.toBeNull();
+      fail(p, ctx);
+      const panel = p.text();
+      expect(picture.getAttribute('aria-hidden')).toBe('true');
+      expect(picture.hasAttribute('aria-label')).toBe(false);
+      // A tap or a click beside the panel, then a key in the row: the name never comes back to
+      // "Show the controls" / "Hide the controls", and nothing on screen changed.
+      p.act(() => picture.click());
+      expect(picture.getAttribute('aria-hidden')).toBe('true');
+      expect(picture.hasAttribute('aria-label')).toBe(false);
+      p.press('down');
+      p.act(() => picture.click());
+      expect(picture.hasAttribute('aria-label')).toBe(false);
+      expect(p.shown()).toBe(true);
+      expect(p.text()).toBe(panel);
+      // Try again: a name again as the next start shows its state.
+      p.act(() => p.button(labelFor('retry')).click());
+      expect(picture.getAttribute('aria-hidden')).toBeNull();
+      expect(picture.getAttribute('aria-label')).not.toBeNull();
+      stopPlayers();
+    }
+  });
+
   it('reconnecting keeps its words in the state chip, the controls as they were, no panel', async () => {
     const { p, ctx } = await channel('tv');
     p.act(() => p.playback.state.set({ s: 'recovering', ctx, attempt: 2 }));
