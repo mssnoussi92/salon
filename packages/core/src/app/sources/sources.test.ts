@@ -5,7 +5,7 @@
 // (`QA-02b`). Placeholders only: provider.example, USER, PASS (AGENTS.md rule 2).
 // CORE-19a: the pool's (P) and the play holds' (H) specifications are real tests, on the fakes of
 // sources.test-support.ts, the account services over the real salon-library (P2, P3, P9) and the
-// real data runtime (P12).
+// real data runtime (P12). CORE-19c: the finder's (F) are in finder.test.ts.
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { failureOf, flush, RecordingLogger, testClock } from '../../data/catalogue.test-support.ts';
 import type { CatalogueRepository, DataClient } from '../../data/index.ts';
@@ -829,45 +829,8 @@ describe('PlayHolds (ADR-0020 §1.1; CORE-19a)', () => {
   });
 });
 
-describe('SourceFinder (ADR-0020 §2.4, §2.5; CORE-19c)', () => {
-  it.todo(
-    "F1: accounts in saved order, without the origin's; expired, banned or disabled ones (last status or countdown) are `skipped`; an `unknown` status is looked at (OD-10)",
-  );
-  it.todo(
-    "F2: per account: its category list of the kind, then at most 2 categories whose key equals an origin category's key, one at a time; never a third, never another category, never listAllItems",
-  );
-  it.todo('F3: no category with a matching key: `not-found`, with no category download');
-  it.todo(
-    "F4: candidates come from compareItems: best level first, then the provider's order; ties stay (Channel A HD and FHD)",
-  );
-  it.todo(
-    'F5: an episode: the series found as a film is, then its detail (one request, cached 24 h), then the same season and number; none: `not-found`',
-  );
-  it.todo(
-    'F6: CATEGORY_TOO_LARGE from the byte guard: that account is `too-large`, its next category is not tried, and the oversize marker stops the next lookup at once',
-  );
-  it.todo(
-    'F7: `first` mode looks at one account after another and stops at the first exact candidate; `all` mode looks at 2 accounts side by side and every account gets a row',
-  );
-  it.todo('F8: requests go in the `user` lane unless `priority` says otherwise');
-  it.todo(
-    'F9: the signal aborts every request of the run; no request follows; `done` still resolves',
-  );
-  it.todo(
-    "F10: results (found, not found, too large) are remembered in memory: the same origin again sends nothing for 12 h, unless that account's categories revalidate with changed: true",
-  );
-  it.todo(
-    "F11: at most 200 results are remembered, the oldest dropped first; forget(id) drops one account's",
-  );
-  it.todo(
-    'F12: no secrets for an account (STORAGE_LOST from the pool): `skipped` with `no-secrets`, logged once per page',
-  );
-  it.todo(
-    'F13: a failed category list or detail: that account is `failed` with the AppError; the others go on',
-  );
-  it.todo('F14: `exclude` leaves those accounts out entirely');
-  it.todo("F15: each account's hold is `lookup` and is released when its part of the run ends");
-});
+// SourceFinder (ADR-0020 §2.4, §2.5; CORE-19c): F1–F15 are real tests in finder.test.ts, over the
+// real data runtime and QA-02b's catalogues.
 
 describe('GroupedLive (ADR-0020 §4; CORE-19d)', () => {
   it.todo(
