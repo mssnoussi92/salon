@@ -347,12 +347,36 @@ describe('"Ask me": the failure panel offers the other accounts\' copies (05 §4
     p.act(() => p.playback.playing());
     await settle();
     expect(p.text()).not.toContain(labelFor('retry'));
+    // The panel goes straight into playing: the focus on the seek bar, never on ‹ Back.
+    expect(p.focused()).toBe('seek');
     expect(plainText(p)).toContain(plain(playerEn['player.sources.notice']('Backup')));
     expect(plain(heading(p))).toContain('Backup');
     expect(p.slider()).not.toBeNull();
     p.act(() => p.clock.advance(4_000));
     expect(plainText(p)).not.toContain(plain(playerEn['player.sources.notice']('Backup')));
     expect(plain(heading(p))).toContain('Backup');
+  });
+
+  it('by keys on TV: OK on an offer, then the copy plays with the focus on the seek bar', async () => {
+    const s = await setup();
+    const { p, finder } = s;
+    finder.give(copyOf(FILM, B));
+    const ctx = await film(s);
+    await fail(p, ctx);
+    p.press('down');
+    expect(p.focused()).toBe('offer-0');
+    p.press('ok');
+    expect(p.playback.last().accountId).toBe(B);
+    expect(plainText(p)).toContain(plain(playerEn['player.sources.trying']('Backup')));
+    // The offer went with "Trying…": the focus stays in the panel, never on ‹ Back.
+    expect(p.focused()).toBe('sources-more');
+    p.act(() => p.playback.playing());
+    await settle();
+    expect(p.focused()).toBe('seek');
+    // OK on the seek bar does not close the film it rescued.
+    p.press('ok');
+    await settle();
+    expect(p.text()).not.toContain(HOME_TITLE);
   });
 
   it('nothing found: "Not in your other accounts", and Other sources… stays', async () => {
@@ -395,6 +419,57 @@ describe('"Switch automatically"', () => {
     expect(plainText(p)).toContain(plain(playerEn['player.sources.tried']('Backup')));
     expect(p.text()).toContain(labelFor('retry'));
     expect(buttons(p)).toContain(playerEn['player.sources.more']);
+  });
+
+  it('a copy plays: the notice, and the focus on the seek bar, not on ‹ Back', async () => {
+    const s = await setup();
+    const { p, finder } = s;
+    finder.give(copyOf(FILM, B));
+    await s.policy().setMode('auto');
+    const ctx = await film(s);
+    await fail(p, ctx);
+    expect(p.playback.last().accountId).toBe(B);
+    expect(p.focused()).toBe('retry');
+    p.act(() => p.playback.playing());
+    await settle();
+    expect(p.text()).not.toContain(labelFor('retry'));
+    expect(plainText(p)).toContain(plain(playerEn['player.sources.notice']('Backup')));
+    expect(p.focused()).toBe('seek');
+  });
+
+  it('a live copy plays: the focus on the picture', async () => {
+    const LIST = liveChannels(4);
+    const s = await setup();
+    const { p, finder } = s;
+    finder.give(copyOf(LIST[1] ?? FILM, B));
+    await s.policy().setMode('auto');
+    const ctx = await p.openContext(zapContextOf(LIST, 1));
+    p.act(() => p.playback.playing());
+    await fail(p, ctx);
+    expect(p.playback.last().accountId).toBe(B);
+    p.act(() => p.playback.playing());
+    await settle();
+    expect(p.focused()).toBe('picture');
+  });
+
+  it("a live copy plays with the focus moved into the channel's bottom row: it stays", async () => {
+    const LIST = liveChannels(4);
+    const s = await setup();
+    const { p, finder } = s;
+    finder.give(copyOf(LIST[1] ?? FILM, B));
+    await s.policy().setMode('auto');
+    const ctx = await p.openContext(zapContextOf(LIST, 1));
+    p.act(() => p.playback.playing());
+    await fail(p, ctx);
+    expect(p.playback.last().accountId).toBe(B);
+    // Down from the panel's actions: Other sources…, then the row's ▼ (US-51c).
+    p.press('down');
+    expect(p.focused()).toBe('sources-more');
+    p.press('down');
+    expect(p.focused()).toBe('channel-down');
+    p.act(() => p.playback.playing());
+    await settle();
+    expect(p.focused()).toBe('channel-down');
   });
 });
 
@@ -508,6 +583,27 @@ describe('the sheet (05 §4.11.7)', () => {
     const again = p.playback.last();
     expect(again.accountId).toBe(A);
     expect(again.origin).toBeUndefined();
+  });
+
+  it("a copy chosen in the panel's sheet plays with the focus on the seek bar", async () => {
+    const s = await setup();
+    const { p, finder } = s;
+    finder.give(copyOf(FILM, B));
+    const ctx = await film(s);
+    await fail(p, ctx);
+    p.press('down');
+    p.press('down');
+    expect(p.focused()).toBe('sources-more');
+    p.press('ok');
+    await settle();
+    expect(p.focused()).toBe('player-sources.copy-0-0');
+    p.press('ok');
+    await settle();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(p.playback.last().accountId).toBe(B);
+    p.act(() => p.playback.playing());
+    await settle();
+    expect(p.focused()).toBe('seek');
   });
 });
 
