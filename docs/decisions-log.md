@@ -4,23 +4,28 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 
 ---
 
-## OD-16 · Phone-to-TV login comes forward, in round 14 (2026-12-20)
+## OD-16 · Phone-to-TV login, several accounts at once, comes forward to round 14 (2026-12-20)
 Owner decision, given in chat on 2026-12-20 after trying the app in the CHiQ's browser, during round 13. Recorded by the orchestrator.
 
-**Why:** typing a server address, a user name and a password with a TV remote is hard. The owner wants to send the accounts already saved on the phone to the TV. This is the phone-to-TV handoff that ADR-0012 designs (`SRV-19`, `ONB-05`, US-05).
+**Why:** typing a server address, a user name and a password with a TV remote is hard. The owner wants to send the accounts already saved on the phone to the TV, **several at once**, not only one at a time. This is the phone-to-TV handoff that ADR-0012 designs (`SRV-19`, `ONB-05`, US-05), widened to several accounts.
 
 **Decision:**
 1. **The handoff comes forward into round 14.** It runs alongside the rest of the Fold 4 phase (grouped Live TV and the OD-15 account chooser). OD-14 item 1 changes for the handoff only: the companion's first user-facing item starts before the Fold 4 phase ends. The rest of the companion (whole-catalogue search, paged categories, export and import) keeps its place after the Fold 4.
-2. **Round 14 brings the five handoff items** (docs/07 §V2.0–V2.1), and ADR-0012's design is unchanged:
+2. **Several accounts in one handoff.**
+   - On the phone, the person ticks the saved accounts to send, with "All" as a shortcut, and the TV's one code carries them all.
+   - The TV checks each account with the provider and shows one row per account with its result. The person keeps them all or unticks some.
+   - A received account that matches one already saved on the TV (the same server and user name) updates it instead of adding a copy. Nothing saved on the TV is removed without asking.
+   - This widens ADR-0012, whose envelope carries one account and whose TV screen offers **Replace** as the default for that one account. The tech lead amends ADR-0012 in round 14, before the handoff is built: the envelope with a list of accounts, the most accounts per handoff and the body limit, the TV's check and choice screen, and what becomes of **Replace**.
+3. **Round 14 brings the ADR-0012 amendment and the five handoff items** (docs/07 §V2.0–V2.1):
    - `CMP-01`: the companion skeleton, with `deploy.sh` uploading the companion part.
    - `CMP-02`: the handoff module.
    - `CORE-17`: the `HandoffService`.
-   - `US-05a`: receive from the phone (S04, on the TV).
-   - `US-05b`: send to a TV (S05, on the phone and desktop).
+   - `US-05a`: receive from the phone (S04, on the TV), one or several accounts.
+   - `US-05b`: send to a TV (S05, on the phone and desktop), one or several saved accounts.
 
    `QA-15` (the memory benchmark that gates the index builder) and `GZ-02` (the staging QA sink) stay with search.
-3. **The server extension (`INF-7`, O-31) is prepared now.** That covers steps E1 and E2, and step 7 re-run with `SALON_COMPANION=1` (06 §8.5). The window itself is approved separately: the orchestrator proposes a time, and nothing runs as root in CT 110 before the owner agrees to it (OD-02 D-6). Staging gets the companion first. Production follows the usual rule (`GZ-09`, a `buildId` staging has shown).
-4. **Until the handoff ships:** in TV mode too, the account form's server field fills all three fields from a full provider link pasted into it (05 §4.2). A phone remote app with a keyboard can paste that link. This is UNVERIFIED on the CHiQ.
+4. **The server extension (`INF-7`, O-31) is prepared now.** That covers steps E1 and E2, and step 7 re-run with `SALON_COMPANION=1` (06 §8.5). The window itself is approved separately: the orchestrator proposes a time, and nothing runs as root in CT 110 before the owner agrees to it (OD-02 D-6). Staging gets the companion first. Production follows the usual rule (`GZ-09`, a `buildId` staging has shown).
+5. **Until the handoff ships:** in TV mode too, the account form's server field fills all three fields from a full provider link pasted into it (05 §4.2). A phone remote app with a keyboard can paste that link. This is UNVERIFIED on the CHiQ.
 
 ---
 
