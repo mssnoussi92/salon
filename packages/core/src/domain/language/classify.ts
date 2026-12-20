@@ -12,6 +12,8 @@
 // Each part of a bilingual name (`French Movies | أفلام فرنسية`) is matched on its own: a phrase
 // never spans two parts, and the tags of all parts are merged. Arabic script alone is never a
 // signal. When no rule fires the result is "not sure": no tag is ever guessed.
+// The words no rule consumed are returned too (`unclaimed`), and `readItemSignals` runs the first
+// two rule kinds alone on an item's name: both feed matching across accounts (ADR-0020 §2; CORE-19b).
 import { LANG_TAGS, type CatalogueKind, type LangTag } from '../catalogue.ts';
 import { foldWords, withoutArticle } from '../text/normalise.ts';
 import type {
@@ -20,6 +22,7 @@ import type {
   LanguagePhrases,
   LanguageRuleKind,
   LanguageRuleMatch,
+  NameWordReading,
 } from './types.ts';
 
 /** The folded feminine ending: ة becomes ه (ADR-0019 §7). */
@@ -114,7 +117,9 @@ function formsOf(word: string): string[] {
   const forms = [word];
   const bare = withoutArticle(word);
   if (bare !== undefined) forms.push(bare);
-  for (const form of forms.slice()) {
+  const count = forms.length;
+  for (let at = 0; at < count; at += 1) {
+    const form = forms[at] as string;
     if (form.length > 2 && form.endsWith(FEMININE)) forms.push(form.slice(0, -1));
   }
   return forms;
@@ -123,8 +128,11 @@ function formsOf(word: string): string[] {
 function splitOn(text: string, separators: readonly string[]): string[] {
   let parts = [text];
   for (const separator of separators) {
-    if (separator === '') continue;
-    parts = parts.flatMap((part) => part.split(separator));
+    // Most names hold no separator: skip the copy (keying a 5,000-item category reads every name).
+    if (separator === '' || text.indexOf(separator) < 0) continue;
+    const next: string[] = [];
+    for (const part of parts) for (const piece of part.split(separator)) next.push(piece);
+    parts = next;
   }
   return parts;
 }
@@ -153,13 +161,16 @@ function hasPrefixWord(name: string, separators: readonly string[]): boolean {
   return false;
 }
 
-function fits(phrase: Phrase, at: number, words: readonly NameWord[], used: boolean[]): boolean {
+/** Per word of the name, the match that consumed it (`undefined`: none yet). */
+type Consumed = (LanguageRuleMatch | undefined)[];
+
+function fits(phrase: Phrase, at: number, words: readonly NameWord[], by: Consumed): boolean {
   const n = phrase.words.length;
   if (at + n > words.length) return false;
   const part = (words[at] as NameWord).part;
   for (let k = 0; k < n; k += 1) {
     const word = words[at + k] as NameWord;
-    if (used[at + k] === true || word.part !== part) return false;
+    if (by[at + k] !== undefined || word.part !== part) return false;
     if (!word.forms.includes(phrase.words[k] as string)) return false;
   }
   return true;
@@ -169,13 +180,13 @@ function longestAt(
   table: PhraseTable,
   at: number,
   words: readonly NameWord[],
-  used: boolean[],
+  by: Consumed,
 ): Phrase | undefined {
   let best: Phrase | undefined;
   for (const form of (words[at] as NameWord).forms) {
     for (const phrase of table.get(form) ?? []) {
       if (best !== undefined && phrase.words.length <= best.words.length) break;
-      if (fits(phrase, at, words, used)) best = phrase;
+      if (fits(phrase, at, words, by)) best = phrase;
     }
   }
   return best;
@@ -186,55 +197,110 @@ function scan(
   rule: LanguageRuleKind,
   table: PhraseTable,
   words: readonly NameWord[],
-  used: boolean[],
+  by: Consumed,
   matched: LanguageRuleMatch[],
 ): void {
   for (let at = 0; at < words.length; at += 1) {
-    if (used[at] === true) continue;
-    const phrase = longestAt(table, at, words, used);
+    if (by[at] !== undefined) continue;
+    const phrase = longestAt(table, at, words, by);
     if (phrase === undefined) continue;
-    for (let k = 0; k < phrase.words.length; k += 1) used[at + k] = true;
-    matched.push({ rule, tag: phrase.tag, phrase: phrase.text });
+    const match: LanguageRuleMatch = { rule, tag: phrase.tag, phrase: phrase.text };
+    for (let k = 0; k < phrase.words.length; k += 1) by[at + k] = match;
+    matched.push(match);
     at += phrase.words.length - 1;
   }
 }
 
+/** The folded word itself: the first of its forms. */
+const wordOf = (word: NameWord): string => word.forms[0] as string;
+
+/** What the rules read in one name. */
+interface Reading {
+  readonly words: readonly NameWord[];
+  readonly by: Consumed;
+  /** Every rule that fired, in the order the rules applied. */
+  readonly matched: LanguageRuleMatch[];
+}
+
 /**
- * Tags one category (ADR-0019 §1): `{ tags, matched, notSure }`. Pure: the same name, kind and rules
- * always give the same result. `rules` is normally `CONTENT_LANGUAGE_RULES`.
+ * Rules 1 and 2 (markers, then the prefix) and, for a category (`all`), rules 3 and 4 (language
+ * words, then country names on live only, when no prefix or language word matched).
+ */
+function read(
+  name: string,
+  kind: CatalogueKind,
+  rules: ContentLanguageRules,
+  all: boolean,
+): Reading {
+  const compiled = compile(rules);
+  const words = nameWords(name, compiled);
+  const by: Consumed = [];
+  const matched: LanguageRuleMatch[] = [];
+
+  scan('marker', compiled.markers, words, by, matched);
+
+  // The table first: most names don't start with a code, and then the separator check (which folds
+  // the start of the name again) is skipped.
+  const first = words[0];
+  const prefix = first === undefined ? undefined : compiled.prefixes.get(wordOf(first));
+  if (
+    prefix !== undefined &&
+    by[0] === undefined &&
+    hasPrefixWord(name, compiled.prefixSeparators)
+  ) {
+    const match: LanguageRuleMatch = { rule: 'prefix', tag: prefix.tag, phrase: prefix.text };
+    by[0] = match;
+    matched.push(match);
+  }
+
+  if (all) {
+    scan('word', compiled.words, words, by, matched);
+    if (kind === 'live' && !matched.some((m) => m.rule === 'prefix' || m.rule === 'word')) {
+      scan('country', compiled.countries, words, by, matched);
+    }
+  }
+  return { words, by, matched };
+}
+
+/**
+ * Tags one category (ADR-0019 §1): `{ tags, matched, notSure, unclaimed }`. Pure: the same name,
+ * kind and rules always give the same result. `rules` is normally `CONTENT_LANGUAGE_RULES`.
  *
  *   classifyCategory('English Sub', 'series', CONTENT_LANGUAGE_RULES).tags      // ['sub']
  *   classifyCategory('Tunisia تونس', 'live', CONTENT_LANGUAGE_RULES).tags       // ['ar']
  *   classifyCategory('Kids', 'movie', CONTENT_LANGUAGE_RULES).notSure          // true
+ *   classifyCategory('FR | Sports News', 'live', CONTENT_LANGUAGE_RULES).unclaimed
+ *   // ['sports', 'news']
  */
 export function classifyCategory(
   name: string,
   kind: CatalogueKind,
   rules: ContentLanguageRules,
 ): CategoryClassification {
-  const compiled = compile(rules);
-  const words = nameWords(name, compiled);
-  const used: boolean[] = [];
-  const matched: LanguageRuleMatch[] = [];
-
-  scan('marker', compiled.markers, words, used, matched);
-
-  const first = words[0];
-  if (first !== undefined && used[0] !== true && hasPrefixWord(name, compiled.prefixSeparators)) {
-    const prefix = compiled.prefixes.get(first.forms[0] as string);
-    if (prefix !== undefined) {
-      used[0] = true;
-      matched.push({ rule: 'prefix', tag: prefix.tag, phrase: prefix.text });
-    }
-  }
-
-  scan('word', compiled.words, words, used, matched);
-
-  if (kind === 'live' && !matched.some((m) => m.rule === 'prefix' || m.rule === 'word')) {
-    scan('country', compiled.countries, words, used, matched);
-  }
-
+  const { words, by, matched } = read(name, kind, rules, true);
   const found = new Set(matched.map((m) => m.tag));
   const tags = LANG_TAGS.filter((tag) => found.has(tag));
-  return { tags, matched, notSure: tags.length === 0 };
+  const unclaimed = words.filter((_, at) => by[at] === undefined).map(wordOf);
+  return { tags, matched, notSure: tags.length === 0, unclaimed };
+}
+
+/**
+ * What an item's name takes from the classifier (ADR-0020 §2.2; CORE-19b): its folded words, each
+ * with the marker or the leading prefix code that consumed it. Language words and country names are
+ * never read here: a title keeps them ("The French Film" keeps "french" and gives no `fr`).
+ *
+ *   readItemSignals('FR: Channel A HD', CONTENT_LANGUAGE_RULES)
+ *   // [{ word: 'fr', match: { rule: 'prefix', tag: 'fr', phrase: 'FR' } }, { word: 'channel' },
+ *   //  { word: 'a' }, { word: 'hd' }]
+ */
+export function readItemSignals(
+  name: string,
+  rules: ContentLanguageRules,
+): readonly NameWordReading[] {
+  // The kind only matters to country names, which an item's name never reads.
+  const { words, by } = read(name, 'movie', rules, false);
+  return words.map((word, at) => {
+    const match = by[at];
+    return match === undefined ? { word: wordOf(word) } : { word: wordOf(word), match };
+  });
 }

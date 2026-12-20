@@ -64,4 +64,18 @@ export interface CategoryClassification {
   readonly matched: readonly LanguageRuleMatch[];
   /** True exactly when no rule fired, so `tags` and `matched` are empty. */
   readonly notSure: boolean;
+  /**
+   * The folded words of the name that no rule consumed, in name order, repeats kept (`foldWords`,
+   * ADR-0019 §7 steps 1–7): what the name says besides its languages. Matching across accounts
+   * builds a category's topic words from them (ADR-0020 §2.1; CORE-19b).
+   */
+  readonly unclaimed: readonly string[];
+}
+
+/** One folded word of a name, and the rule that consumed it, if one did. */
+export interface NameWordReading {
+  /** The word after `foldWords` (ADR-0019 §7 steps 1–7). */
+  readonly word: string;
+  /** The rule that consumed it; a phrase of several words gives each of them the same match. */
+  readonly match?: LanguageRuleMatch;
 }

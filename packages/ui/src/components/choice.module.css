@@ -277,8 +277,9 @@
 
 /* On the TV's white focus fill, the secondary words take the fill's inverse colour too, so a
    Select's "Subtitles:" and an option's "(automatic)" keep their contrast (UX §2.8 focusFill).
-   Two rules, not one list: Lightning CSS writes a list with :global() as :is(…), which Chromium 79
-   doesn't know, so the TVs would drop it. */
+   Two rules or one list, the same since BUG-CSS-IS-1: Lightning CSS's CSS Modules step now has the
+   Chromium 79 targets, so a list with :global() no longer becomes :is(…), which the TVs drop;
+   tools/check-css-floor.ts fails the build if one comes back. */
 
 /* stylelint-disable selector-pseudo-class-no-unknown, selector-class-pattern -- `is-focused` is the focus engine's global class (FOCUS_CLASS in packages/focus), not a CSS Module class */
 :root[data-ui='tv'] :global(.is-focused) .selectLabel {

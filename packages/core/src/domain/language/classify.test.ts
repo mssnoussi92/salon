@@ -3,7 +3,7 @@
 // (content-languages.classify.test.ts); these tests pin each rule on its own.
 import { describe, expect, it } from 'vitest';
 import { LANG_TAGS, type CatalogueKind, type LangTag } from '../catalogue.ts';
-import { classifyCategory } from './classify.ts';
+import { classifyCategory, readItemSignals } from './classify.ts';
 import { CONTENT_LANGUAGE_RULES } from './rules.ts';
 import { LANGUAGE_RULE_KINDS, type ContentLanguageRules } from './types.ts';
 
@@ -51,7 +51,12 @@ describe('US-63 AC4: classifier checks, word for word', () => {
     (kind) => {
       for (const name of ['Kids', 'Anime']) {
         const result = classify(name, kind);
-        expect(result).toEqual({ tags: [], matched: [], notSure: true });
+        expect(result).toEqual({
+          tags: [],
+          matched: [],
+          notSure: true,
+          unclaimed: [name.toLowerCase()],
+        });
         expect(groupOf(result.tags)).toBe('not-sure');
         expect(tickedByDefault(result.tags)).toBe(true);
       }
@@ -208,7 +213,7 @@ describe('"not sure" is a result of its own, never a guess', () => {
       'Example Movies | أفلام مثال',
       'مثال الأطفال',
     ]) {
-      expect(classify(name, 'live'), name).toEqual({ tags: [], matched: [], notSure: true });
+      expect(classify(name, 'live'), name).toMatchObject({ tags: [], matched: [], notSure: true });
     }
   });
 
@@ -316,5 +321,52 @@ describe('speed (loose bound: never flaky)', () => {
     expect(tagged).toBe(351 - Math.ceil((351 - 4) / 6));
     // About 4 ms on the laptop under load; 100× that still passes.
     expect(elapsed).toBeLessThan(400);
+  });
+});
+
+describe('the words no rule consumed, and an item name read for matching (CORE-19b; ADR-0020 §2)', () => {
+  it('unclaimed: the folded words left after every rule, in name order, repeats kept', () => {
+    expect(classify('FR | Example Sports News', 'live').unclaimed).toEqual([
+      'example',
+      'sports',
+      'news',
+    ]);
+    expect(classify('French Movies | أفلام فرنسية').unclaimed).toEqual(['movies', 'افلام']);
+    expect(classify('Turkish Series [مترجم]', 'series').unclaimed).toEqual(['series']);
+    expect(classify('Example Tunisia تونس', 'live').unclaimed).toEqual(['example']);
+    // Country names count on live only: on films they stay.
+    expect(classify('Example Tunisia تونس', 'movie').unclaimed).toEqual([
+      'example',
+      'tunisia',
+      'تونس',
+    ]);
+    expect(classify('Example Example 2', 'movie').unclaimed).toEqual(['example', 'example', '2']);
+    expect(classify('  |  ', 'movie').unclaimed).toEqual([]);
+  });
+
+  it('readItemSignals reads the markers and a leading prefix code only', () => {
+    expect(readItemSignals('FR: Example Channel HD', CONTENT_LANGUAGE_RULES)).toEqual([
+      { word: 'fr', match: { rule: 'prefix', tag: 'fr', phrase: 'FR' } },
+      { word: 'example' },
+      { word: 'channel' },
+      { word: 'hd' },
+    ]);
+    const sub = { rule: 'marker', tag: 'sub', phrase: 'Multi-Sub' };
+    expect(readItemSignals('Example Film Multi-Sub', CONTENT_LANGUAGE_RULES)).toEqual([
+      { word: 'example' },
+      { word: 'film' },
+      { word: 'multi', match: sub },
+      { word: 'sub', match: sub },
+    ]);
+  });
+
+  it('readItemSignals never reads language words or country names: a title keeps them', () => {
+    for (const name of ['The French Film', 'Example Tunisia', 'Example VF', 'فيلم عربي']) {
+      const words = readItemSignals(name, CONTENT_LANGUAGE_RULES);
+      expect(
+        words.every((w) => w.match === undefined),
+        name,
+      ).toBe(true);
+    }
   });
 });
