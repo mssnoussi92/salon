@@ -194,12 +194,12 @@ function SourceRow(props: {
 
 const WORD_KEYS = {
   looking: 'player.sources.word.looking',
-  'not-found': 'player.sources.word.not-found',
-  'too-large': 'player.sources.word.too-large',
-  'no-answer': 'player.sources.word.no-answer',
+  'not-found': 'player.sources.word.notfound',
+  'too-large': 'player.sources.word.toolarge',
+  'no-answer': 'player.sources.word.noanswer',
   expired: 'player.sources.word.expired',
   disabled: 'player.sources.word.disabled',
-  'login-missing': 'player.sources.word.login-missing',
+  'login-missing': 'player.sources.word.loginmissing',
 } as const;
 
 function Rows(props: {

@@ -449,7 +449,7 @@ describe('the sheet (05 §4.11.7)', () => {
     expect(words).toContain('Film 92002 VOSTFR');
     expect(words).toContain(playerEn['player.sources.label.version']);
     expect(words).toContain('Spare');
-    expect(words).toContain(playerEn['player.sources.word.not-found']);
+    expect(words).toContain(playerEn['player.sources.word.notfound']);
     expect(words).toContain(playerEn['player.sources.foot']);
     // The focus on the first copy; OK plays it, the sheet closes.
     expect(p.focused()).toBe('player-sources.copy-0-0');

@@ -121,12 +121,12 @@ export const playerEn = {
   'player.sources.retry': 'Try again',
   /** The sheet: an account's one word when it lists no copy, and "In use elsewhere". */
   'player.sources.word.looking': 'Looking…',
-  'player.sources.word.not-found': 'Not found',
-  'player.sources.word.too-large': 'Too big for this device',
-  'player.sources.word.no-answer': "Didn't answer",
+  'player.sources.word.notfound': 'Not found',
+  'player.sources.word.toolarge': 'Too big for this device',
+  'player.sources.word.noanswer': "Didn't answer",
   'player.sources.word.expired': 'Expired',
   'player.sources.word.disabled': 'Disabled',
-  'player.sources.word.login-missing': 'Login missing',
+  'player.sources.word.loginmissing': 'Login missing',
   'player.sources.busy': 'In use elsewhere',
   'player.sources.foot': 'Salon finds copies by their name. A copy may differ slightly.',
 };
