@@ -19,4 +19,8 @@ export const streamLinkFr = {
   'link.close': 'Fermer',
   'link.failed': 'Impossible d’obtenir le lien. Réessayez.',
   'link.retry': 'Réessayer',
+  'link.app': 'Ouvrir dans une autre app',
+  'link.app.opening': 'Ouverture dans une autre app…',
+  'link.app.hint': 'Si rien ne s’est ouvert, installez un lecteur vidéo comme VLC, puis réessayez.',
+  'link.app.failed': 'Impossible d’ouvrir une autre app. Réessayez.',
 } satisfies typeof streamLinkEn;

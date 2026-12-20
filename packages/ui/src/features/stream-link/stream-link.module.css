@@ -141,16 +141,21 @@
 }
 
 .note > svg,
-.failed > svg {
+.failed > svg,
+.status > :first-child {
   flex: none;
 }
 
 .noteText,
-.failedText {
+.failedText,
+.statusText {
   margin-inline-start: var(--space-2);
 }
 
-.failed {
+/* A failure, and "Open in another app"'s line (US-45d: the spinner while it opens, then the hint
+   with the other-app shape): a shape and the words in the text colour. */
+.failed,
+.status {
   display: flex;
   align-items: center;
   margin-block-start: var(--space-4);

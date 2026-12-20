@@ -32,17 +32,24 @@ import { Icon } from '../../icons/index.ts';
 import { useApp } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine, useFocusItem } from '../../shell/focus/index.ts';
 import { defineScreen } from '../../shell/screen.ts';
-import type { AppContext, ScreenModule, ScreenProps } from '../../shell/types.ts';
+import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
 import { AppErrorPanel } from '../errors/index.ts';
 import { codeOf } from '../series-detail/episodes.ts';
-import { openStreamLink } from '../stream-link/stream-link.tsx';
+import { appKindOf } from '../stream-link/kinds.ts';
 import type { LinkWarning } from '../stream-link/link-warning.ts';
 import { SUBTITLE_FILE_ACCEPT } from '../tracks/subtitle-files.ts';
 import type { FileRows } from '../tracks/track-menu.tsx';
 import { ChannelBannerBar } from './banner.tsx';
-import { Controls, hasLiveActions, hasLiveRow, type FullscreenControl } from './controls.tsx';
+import {
+  Controls,
+  hasLiveActions,
+  hasLiveRow,
+  hasRowMore,
+  type FullscreenControl,
+} from './controls.tsx';
+import { openExternal } from './external.ts';
 import { Guide } from './guide.tsx';
 import type { GesturePoint } from './gestures.ts';
 import type { GuidePanel } from './guide-model.ts';
@@ -311,9 +318,11 @@ function Panel({ model, view }: { readonly model: PlayerModel; readonly view: Pl
   // there, Try again reads "Try here anyway" (US-28 AC4) and the words name the container
   // (US-51b). The account's facts and the offline wait are the panel's (../errors). Next channel
   // (US-24 AC2; 05 §4.14.2 "Try again · Next channel · Back"): a channel opened from a list zaps on
-  // from its panel, as Up does (./keys.ts). The other external kinds (US-45b, c) and Switch account
-  // (US-07) show once their items pass them here.
+  // from its panel, as Up does (./keys.ts). Open in another app in its place on an Android phone
+  // or tablet (US-45d). VLC and the CHiQ's bridge (US-45b, c) and Switch account (US-07) show once
+  // their items pass them here.
   const copyLink = view.external?.includes('copy-link') === true;
+  const external = appKindOf(view.external) ?? (copyLink ? 'copy-link' : undefined);
   const nextChannel = model.canZap ? { 'next-channel': () => model.zap(1, 'button') } : {};
   const on = model.playable
     ? { retry: () => model.retry(), ...nextChannel, back: back.onPress }
@@ -327,20 +336,14 @@ function Panel({ model, view }: { readonly model: PlayerModel; readonly view: Pl
         afterPlay: view.afterPlay === true,
         ...(container === undefined ? {} : { container }),
       }}
-      on={copyLink ? { ...on, 'open-external': () => openLink(model, app) } : on}
-      labels={{ 'open-external': t('link.copy') }}
+      on={
+        external === undefined
+          ? on
+          : { ...on, 'open-external': () => openExternal(model, app, external) }
+      }
+      labels={{ 'open-external': t(external === 'copy-link' ? 'link.copy' : 'link.app') }}
     />
   );
-}
-
-/** Copy stream link from the failure's panel (US-45a): the warning the first time, then the link. */
-function openLink(model: PlayerModel, { overlays, clock }: AppContext): void {
-  openStreamLink(overlays, {
-    title: model.channel.get()?.title ?? model.heading.get(),
-    warning: model.linkWarning,
-    now: () => clock.now(),
-    resolve: () => model.copyLink(),
-  });
 }
 
 type PointerHandler = JSX.PointerEventHandler<HTMLButtonElement>;
@@ -470,7 +473,9 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
         if (film && model.view.get().s === 'playing') engine.focus(scoped('seek'));
       },
       focusActions() {
-        if (!film && model.view.get().s === 'playing' && hasLiveActions(model.tracks.get())) {
+        if (film || model.view.get().s !== 'playing') return;
+        // The track menus, or ⋯ More alone (US-45d).
+        if (hasLiveActions(model.tracks.get()) || hasRowMore(model)) {
           engine.focus(scoped('actions'));
         }
       },
@@ -482,16 +487,24 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
   // once they show while it plays, put it on the seek bar; a live channel's leave it on the picture
   // unless Right moved it into their bottom row; hidden controls leave it on the picture. The
   // channel list holds it while open (a trap), and gives it back to the picture when it closes.
+  // A dialog holds it while open too: ⋯ More's other app stops the playback under it (US-45d), and
+  // the panel takes the focus once the dialog has gone (its opener went with the controls).
+  const covered = useStore(useApp().overlays.dialogOpen);
+  const panelBox = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (guideOpen) return;
+    if (guideOpen || covered) return;
     const at = engine.focused.get()?.id;
     const picture = scoped('picture');
-    if (phase === 'failed' || phase === 'stopped') engine.focus(scoped('panel'));
-    else if (shown && phase === 'playing') {
+    if (phase === 'failed' || phase === 'stopped') {
+      // Not when the shell gave it back to the panel's action that opened a dialog.
+      if (panelBox.current?.contains(document.activeElement) !== true) {
+        engine.focus(scoped('panel'));
+      }
+    } else if (shown && phase === 'playing') {
       if (film && (at === picture || at === undefined)) engine.focus(scoped('seek'));
       else if (!film && at === undefined) engine.focus(picture);
     } else if (at !== picture) engine.focus(picture);
-  }, [engine, scoped, shown, film, phase, guideOpen]);
+  }, [engine, scoped, shown, film, phase, guideOpen, covered]);
 
   // The picture: OK on it plays or pauses (keys.ts); a click of the mouse or the LG pointer and a
   // tap show or hide the controls (05 §5.6, §5.8), or turn the sound on after a muted start.
@@ -559,7 +572,7 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
         {touch !== null && !panel && <SeekBubble feedback={touch.seek} />}
         {touch !== null && !panel && <VolumeBar feedback={touch.volume} />}
         {panel && (
-          <div class={styles.panel}>
+          <div ref={panelBox} class={styles.panel}>
             <Panel model={model} view={view} />
           </div>
         )}

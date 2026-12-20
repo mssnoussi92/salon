@@ -22,8 +22,12 @@
 // menus at the end of the button row on TV and the desktop, at the end of the seek row on the phone.
 // Where the device has a file picker (PLY-07a), a film's or an episode's Subtitles menu is always
 // there, with "Load a subtitle file…" and the file's timing (`files`, ../tracks/track-menu.tsx).
-import type { PlaybackTracks } from '@salon/core/ports';
+// ⋯ More (US-45d; 05 §4.11.1, §4.11.4) ends a film's button row and a live channel's row on TV and
+// the desktop, and the phone's top bar: Open in another app (an Android phone or tablet), Copy
+// stream link (the desktop), where the device offers them.
+import type { ExternalKind, PlaybackTracks } from '@salon/core/ports';
 import type { ComponentChildren } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
 import { TagChip } from '../../components/badges.tsx';
 import { cx } from '../../components/control.ts';
@@ -31,6 +35,7 @@ import { SeekBar } from '../../components/seek-bar.tsx';
 import { ProviderText } from '../../i18n/provider-text.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { Icon, type IconName } from '../../icons/index.ts';
+import { useApp } from '../../shell/context.ts';
 import {
   FocusZone,
   useFocusEngine,
@@ -39,6 +44,7 @@ import {
 } from '../../shell/focus/index.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
+import { openActionMenu } from '../movie-detail/more-menu.tsx';
 import {
   hasMenu,
   TrackSelect,
@@ -46,6 +52,7 @@ import {
   type FileRows,
   type TrackKind,
 } from '../tracks/track-menu.tsx';
+import { openExternal } from './external.ts';
 import { handleKey, type KeyHost } from './keys.ts';
 import type { PlayerModel, PlayerView } from './player-model.ts';
 import styles from './player.module.css';
@@ -61,10 +68,13 @@ interface PlayerButtonProps {
   /** The centre buttons on touch: 64 pt (05 §4.11.4). */
   readonly big?: boolean;
   readonly focus?: FocusItemProps;
+  /** A menu's trigger (⋯ More): whether its menu is open. */
+  readonly expanded?: boolean;
 }
 
 /** A round icon button over the video, at the player's icon size (05 §2.10: 40 TV px). */
-function PlayerButton({ id, icon, label, onPress, big = false, focus }: PlayerButtonProps) {
+function PlayerButton(props: PlayerButtonProps) {
+  const { id, icon, label, onPress, big = false, focus, expanded } = props;
   const ref = useFocusItem(id, focus);
   return (
     <button
@@ -78,6 +88,8 @@ function PlayerButton({ id, icon, label, onPress, big = false, focus }: PlayerBu
         INTERACTION_CLASSES.control,
       )}
       aria-label={label}
+      aria-haspopup={expanded === undefined ? undefined : 'menu'}
+      aria-expanded={expanded === undefined ? undefined : expanded ? 'true' : 'false'}
       onClick={onPress}
     >
       <Icon name={icon} size="feature" />
@@ -127,6 +139,7 @@ export function Controls({ model, view, shown, host, fullscreen, files }: Contro
           <Title model={model} />
           {model.uiMode === 'touch' &&
             MENUS.map((kind) => <TrackButton key={kind} model={model} kind={kind} files={files} />)}
+          {model.uiMode === 'touch' && <MoreButton model={model} />}
           {model.uiMode !== 'touch' && <FullscreenButton fullscreen={fullscreen} />}
         </FocusZone>
         {film && playing !== null && (
@@ -186,8 +199,15 @@ const hasZapButtons = (model: PlayerModel, last: boolean): boolean =>
   model.canZap || model.guide !== null || last;
 
 /**
+ * ⋯ More at the end of a live channel's row (TV, desktop; the phone's is in the top bar): the
+ * device offers another app or the link for the channel (US-45d, US-45a).
+ */
+export const hasRowMore = (model: PlayerModel): boolean =>
+  model.uiMode !== 'touch' && model.external.get().length > 0;
+
+/**
  * A live channel's controls have a bottom row: ▲ ▼, the List button, Last channel (`last`: there
- * is one to go back to), the track menus, or the phone's Full screen.
+ * is one to go back to), the track menus, ⋯ More, or the phone's Full screen.
  */
 export const hasLiveRow = (
   model: PlayerModel,
@@ -198,6 +218,7 @@ export const hasLiveRow = (
   model.live &&
   (hasZapButtons(model, last) ||
     hasRowActions(model, tracks) ||
+    hasRowMore(model) ||
     fullscreenBelow(model, fullscreen));
 
 /**
@@ -214,23 +235,25 @@ function LiveRow(props: { readonly model: PlayerModel; readonly fullscreen: Full
   const last = useStore(model.lastWatched) !== null;
   const zap = hasZapButtons(model, last);
   const full = fullscreenBelow(model, fullscreen);
-  if (!zap && !actions && !full) return null;
+  const more = hasRowMore(model);
+  if (!zap && !actions && !more && !full) return null;
   return (
     <div class={styles.bottom}>
       <FocusZone
         id="live-row"
         layout="row"
         class={styles.liveRow}
-        defaultChild={actions ? 'actions' : 'zap'}
+        defaultChild={actions || more ? 'actions' : 'zap'}
         onBack={() => {
           engine.focus(scoped('picture'));
           return true;
         }}
       >
         {zap && <ZapButtons model={model} last={last} />}
-        {actions && (
+        {(actions || more) && (
           <FocusZone id="actions" layout="row" class={styles.actions}>
-            <TrackMenus model={model} />
+            {actions && <TrackMenus model={model} />}
+            {more && <MoreButton model={model} />}
           </FocusZone>
         )}
         {full && (
@@ -480,9 +503,68 @@ function FilmControls(props: FilmControlsProps) {
         <div class={cx(styles.side, styles.end)}>
           {model.uiMode !== 'touch' && <TrackMenus model={model} files={files} />}
           {model.uiMode !== 'touch' && <NextEpisode model={model} />}
+          {model.uiMode !== 'touch' && <MoreButton model={model} />}
         </div>
       </FocusZone>
     </div>
+  );
+}
+
+/**
+ * ⋯ More (US-45d; 05 §4.11.1 "⋯ More (Open in another app, Copy link, where offered)", §4.11.4
+ * "Audio ⋯"): what this device offers for the item besides playing it here, Open in another app
+ * on an Android phone or tablet and Copy stream link on the desktop, in a menu (the panel on TV
+ * and the desktop, the Sheet on the phone). Only when it holds something: never on the LG or the
+ * iPhone for now. An entry opens its dialog once the menu has gone, within the press (the other
+ * app opens from the user's tap only), so ⋯ is the dialog's opener; the stream stops first and
+ * "Playback stopped" follows, with Play again (the screen gives the panel the focus once the last
+ * dialog has closed).
+ */
+function MoreButton({ model }: { readonly model: PlayerModel }) {
+  const { t } = useTranslator();
+  const app = useApp();
+  const kinds = useStore(model.external);
+  const [expanded, setExpanded] = useState(false);
+  const after = useRef<ExternalKind | null>(null);
+  useEffect(() => {
+    if (expanded) return;
+    const kind = after.current;
+    after.current = null;
+    if (kind !== null) openExternal(model, app, kind);
+  }, [expanded, model, app]);
+  if (kinds.length === 0) return null;
+  const open = (): void => {
+    setExpanded(true);
+    openActionMenu(app.overlays, {
+      id: 'player-more',
+      title: model.channel.get()?.title ?? model.heading.get(),
+      sheet: model.uiMode === 'touch',
+      onClose: () => setExpanded(false),
+      actions: kinds.map((kind) => {
+        const link = kind === 'copy-link';
+        return {
+          key: link ? 'link' : 'app',
+          label: t(link ? 'link.copy' : 'link.app'),
+          icon: link ? 'copy' : 'external-app',
+          onPress: () => {
+            after.current = kind;
+          },
+        };
+      }),
+    });
+  };
+  return (
+    <PlayerButton
+      id="more"
+      icon="more"
+      label={t('player.more')}
+      onPress={open}
+      expanded={expanded}
+      // Last in its row for keys, as drawn. ⋯ is there from the start, but the track menus and
+      // Next episode before it register later, once the engine reports tracks or the next episode
+      // is known; the engine orders siblings by `order` (omitted: 0), then by registration.
+      focus={{ order: 1 }}
+    />
   );
 }
 

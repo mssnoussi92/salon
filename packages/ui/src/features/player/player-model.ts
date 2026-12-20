@@ -38,6 +38,9 @@
 // external kinds, `failed.external`). The controller lets the playback go first (PLY-13) and
 // resolves the link at the moment of the action; the panel stays meanwhile, never "Playback
 // stopped", until something starts again. The link goes to the dialog only, never to a store.
+// Open in another app (US-45d, an Android phone or tablet) goes the same way, and ⋯ More offers
+// both for the item on screen (`external`): there the stream stops first and "Playback stopped"
+// follows, with Play again for when the other app is done.
 // A refused start (US-51b; 03 §6.1 ACCOUNT_BUSY): the controller waits 3 s, then tries once more;
 // the classifier's watch names the item meanwhile, so the screen says the account may be in use
 // elsewhere and that it tries again, until that try plays or fails. A failure's words take the
@@ -72,6 +75,7 @@ import {
 } from '@salon/core/ports';
 import type { MessageKey } from '../../i18n/types.ts';
 import type { AppContext, RouteParams, ScreenModel } from '../../shell/types.ts';
+import { opensApp } from '../stream-link/kinds.ts';
 import { createLinkWarning, type LinkWarning } from '../stream-link/link-warning.ts';
 import { watchAutoChoice, type AutoChoice } from '../tracks/auto-line.ts';
 import {
@@ -289,11 +293,18 @@ export interface PlayerModel extends ScreenModel {
   /** The first-use link warning (US-45a; SEC-04): one per app, its "Don't show this again" kept. */
   readonly linkWarning: LinkWarning;
   /**
-   * Copy stream link from a failure's panel (US-45a): the controller lets the playback go (PLY-13)
-   * and resolves the failed item's link now, each call; the panel stays. `failed` when nothing
-   * failed here.
+   * What ⋯ More offers for the item on screen (US-45d; 05 §4.11.1 "Open in another app, Copy
+   * link, where offered"): the device's external kinds a screen draws, in the route's order; empty
+   * on the LG and the iPhone for now. A live channel's are its mode's (every channel the same).
    */
-  copyLink(): Promise<ExternalOutcome>;
+  readonly external: ReadableStore<readonly ExternalKind[]>;
+  /**
+   * Copy stream link (US-45a) or Open in another app (US-45d): the controller lets the playback go
+   * (PLY-13), then resolves the link of the item that failed here (the failure's panel stays) or
+   * of the item on screen (⋯ More: "Playback stopped" follows), each call. `failed` when there is
+   * none or the screen has gone.
+   */
+  openExternal(kind: ExternalKind): Promise<ExternalOutcome>;
   /**
    * Next episode (US-36): the screen moves to it at once; the series details are read again,
    * fetched first when older than 6 h (AC2), the next episode is worked out from them and played
@@ -459,7 +470,8 @@ function unplayable(uiMode: UiMode, leave: () => void, links: LinkWarning): Play
     retry: leave,
     next: writable<NextUp | null>(null),
     linkWarning: links,
-    copyLink: NO_LINK,
+    external: writable<readonly ExternalKind[]>([]),
+    openExternal: NO_LINK,
     playNext: ignore,
     dispose: ignore,
   };
@@ -503,6 +515,10 @@ export function createPlayerModel(
   const settled = writable(false);
   // The film or episode on screen: the handed-over one, then each next episode (US-36).
   const onScreen = writable<PlayContext>(item);
+  // ⋯ More's kinds (US-45d): Copy stream link and Open in another app, where the device offers them.
+  const external = derived([onScreen], ([film]) =>
+    playback.externalOptions(film).filter((kind) => kind === 'copy-link' || opensApp(kind)),
+  );
   // The view before the state's change: `viewOf` reads it (a reopen, a failure after play). The
   // model listens to `view` for as long as it lives, so this sees every state.
   let shown: PlayerView = STARTING;
@@ -1032,11 +1048,19 @@ export function createPlayerModel(
     playNext,
     retry,
     linkWarning: links,
-    copyLink() {
+    external,
+    openExternal(kind) {
+      if (left) return NO_LINK();
       const failed = failedOn;
-      if (left || failed === null) return NO_LINK();
-      keepFailure = true;
-      return playback.openExternally('copy-link', failed);
+      if (failed !== null) {
+        keepFailure = true;
+        return playback.openExternally(kind, failed);
+      }
+      // ⋯ More: the item the controller shows (after a zap, the channel tuned now); between two
+      // states, a film's or episode's own (a channel's would be a guess).
+      const state = playback.state.get();
+      if (state.s !== 'idle' && state.s !== 'releasing') return playback.openExternally(kind);
+      return live ? NO_LINK() : playback.openExternally(kind, onScreen.get());
     },
     dispose() {
       left = true;

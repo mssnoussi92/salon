@@ -6,6 +6,7 @@ import { appError } from '@salon/core/domain';
 import {
   writable,
   type ChannelBanner,
+  type ExternalKind,
   type InputAction,
   type InputEvent,
   type PlaybackTracks,
@@ -70,7 +71,8 @@ function stubHost(live = false, canZap = live, hasLast = false) {
     next: writable<NextUp | null>(null),
     playNext: vi.fn<PlayerModel['playNext']>(),
     linkWarning: createLinkWarning(),
-    copyLink: vi.fn<PlayerModel['copyLink']>(),
+    external: writable<readonly ExternalKind[]>([]),
+    openExternal: vi.fn<PlayerModel['openExternal']>(),
     dispose: vi.fn<PlayerModel['dispose']>(),
   } satisfies PlayerModel;
   const focusSeek = vi.fn();
