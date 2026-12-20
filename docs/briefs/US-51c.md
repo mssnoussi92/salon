@@ -8,7 +8,7 @@
 | Reviewer | A different agent: FE-1 (the kit's compact panel, the focus order, the CSS budget) or PLT (the lease and the zap path); the TL for the open points |
 | Design PR first? | no: it consumes frozen ports (PlaybackController, the error table) and the player's own zap, guide and retry paths. No contract change |
 | Brief written by, date | FE-2 for the orchestrator, 2026-12-20, from OD-14 item 3 and the round's task; review: PO |
-| Status | In review (PR #n) |
+| Status | In review (PR #20) |
 
 ## 1. Goal
 The owner tests on the Fold 4 first (OD-14). Until now a failed playback replaced the whole player with a panel: to try the next channel the owner had to press Back, then pick it in the list. OD-14 keeps the controls: the failure's words show as a panel above the player's bottom bar, and the bar stays usable, in every UI mode.
