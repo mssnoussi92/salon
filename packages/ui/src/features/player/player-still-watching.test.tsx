@@ -3,9 +3,12 @@
 // (core/app/playback idle.ts and release.test.ts show when), and the player puts the question on
 // screen with Continue focused and Stop, in English and French. Continue and Back answer it, Stop
 // leaves the player, and the controller's own stop at the deadline closes it, "Playback stopped"
-// below. A manual Clock; placeholders only.
+// below. A channel that fails under it closes it too, and the failure's panel in the controls
+// takes the focus (US-51c). A manual Clock; placeholders only.
+import { appError } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
+import { labelFor, wordsFor } from '../errors/test-support.ts';
 import { playerEn } from './messages.en.ts';
 import { playerFr } from './messages.fr.ts';
 import {
@@ -27,6 +30,7 @@ afterEach(() => {
   dom.restore();
 });
 
+const FAILED = appError('STREAM_FAILED', 'play');
 const dialog = (): HTMLElement | null => document.querySelector('[role="dialog"]');
 const button = (text: string): HTMLButtonElement => {
   const found = [...document.querySelectorAll('button')].find(
@@ -97,6 +101,38 @@ describe('"Still watching?" (US-47 AC2; 05 §4.16)', () => {
     expect(p.playback.stop.mock.calls).toEqual([['idle-timeout']]);
     expect(p.text()).toContain(playerEn['player.stopped']);
     expect(p.focused()).toBe('again');
+  });
+
+  it('a channel that fails under it: the failure closes it, and its panel takes the focus (US-51c)', async () => {
+    const p = await asked();
+    expect(p.focused()).toBe('still-watching.continue');
+    // What the controller does: the release, then `failed`, whose `idle.setLive(false)` closes the
+    // question; the shell gives the focus back to the picture after the player's layout effect.
+    const ctx = p.playback.last();
+    p.act(() => p.playback.state.set({ s: 'releasing', reason: 'error' }));
+    p.act(() => {
+      p.playback.state.set({ s: 'failed', ctx, error: FAILED, external: [] });
+      p.playback.stillWatching.set(null);
+    });
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(p.text()).toContain(wordsFor(FAILED, { live: true, afterPlay: true }).title);
+    // On the failure's panel in the controls, not on the picture under it (where Up and Down zap
+    // and OK opens the channel list).
+    expect(p.focused()).toBe('retry');
+    expect(document.activeElement?.textContent).toBe(labelFor('retry'));
+    expect(p.playback.confirmStillWatching).not.toHaveBeenCalled();
+    p.press('up');
+    expect(p.focused()).toBe('close');
+    p.press('down');
+    expect(p.focused()).toBe('retry');
+    expect(p.playback.zap).not.toHaveBeenCalled();
+    // OK on Try again plays the same channel again.
+    p.press('ok');
+    p.press('ok', 'up');
+    await settle();
+    expect(p.playback.play).toHaveBeenCalledTimes(2);
+    expect(p.playback.last().itemKey).toBe(ctx.itemKey);
   });
 
   it('in French', async () => {
