@@ -4,6 +4,10 @@
 // after the finger lifts. A double-tap or a volume swipe hides the controls first, so the feedback
 // shows on a clear picture (YouTube's way); a zap swipe leaves them as the keys do, and the banner
 // names the channel (US-23a). The model makes one in touch mode only.
+// The "+20 s" says how far the head really went (CHORE-PLAYER-12): a double-tap held at the film's
+// start or end adds what it could, and one that moved nothing says nothing. While a slow double-tap
+// may still come after a side tap (./gestures.ts), `settling` is true: the screen keeps the controls
+// that tap showed from taking a tap, so the second tap comes to the picture.
 import { writable, type Clock, type ReadableStore, type Unsubscribe } from '@salon/core/ports';
 import {
   createGestureRecognizer,
@@ -41,6 +45,11 @@ export interface PlayerTouch {
   readonly seek: ReadableStore<SeekFeedback | null>;
   /** The volume bar, from the first volume swipe on; null before. */
   readonly volume: ReadableStore<VolumeFeedback | null>;
+  /**
+   * A side tap ran single and a second tap there may still make a slow double-tap (at most
+   * SEEK_RUN_MS − DOUBLE_TAP_MS, 400 ms): the controls take no tap meanwhile.
+   */
+  readonly settling: ReadableStore<boolean>;
   dispose(): void;
 }
 
@@ -56,9 +65,10 @@ export interface TouchHost {
   tap(): void;
   /**
    * The head moves `deltaSec` through −10 s and +10 s's path (the seek 500 ms after the last tap),
-   * the controls hidden. False when nothing can seek now (and nothing changes).
+   * the controls hidden: the seconds it really moved, kept between the film's start and end. Null
+   * when nothing can seek now (and nothing changes).
    */
-  nudge(deltaSec: number): boolean;
+  nudge(deltaSec: number): number | null;
   /** A new level; `done` when the finger lifts, inside its gesture (the sound may come on). */
   setVolume(level: number, done: boolean): void;
   hideControls(): void;
@@ -70,16 +80,33 @@ export function createPlayerTouch(host: TouchHost): PlayerTouch {
   const { clock } = host;
   const seek = writable<SeekFeedback | null>(null);
   const volume = writable<VolumeFeedback | null>(null);
+  const settling = writable(false);
   let seekTimer: Unsubscribe | undefined;
   let volumeTimer: Unsubscribe | undefined;
+  let settleTimer: Unsubscribe | undefined;
+  /** The controls take no tap for `ms` from now; none at 0. */
+  const settle = (ms: number): void => {
+    settleTimer?.();
+    settleTimer = ms > 0 ? clock.after(ms, () => settling.set(false)) : undefined;
+    settling.set(ms > 0);
+  };
   const gestures = createGestureRecognizer(clock, {
     offers: () => host.offers(),
-    tap: () => host.tap(),
+    tap(slowMs) {
+      // Before the tap shows the controls, so they never take a tap meanwhile.
+      settle(slowMs);
+      host.tap();
+    },
     seek(direction) {
-      if (!host.nudge(direction * SKIP_SEC)) return;
+      settle(0);
+      const moved = host.nudge(direction * SKIP_SEC);
+      if (moved === null) return;
+      // Whole seconds on its side: less than 10 at the film's start or end, 0 there once held.
+      const seconds = Math.max(0, Math.round(moved * direction));
       const now = seek.get();
       const going = now !== null && now.shown && now.direction === direction;
-      seek.set({ direction, seconds: going ? now.seconds + SKIP_SEC : SKIP_SEC, shown: true });
+      if (seconds === 0 && !going) return;
+      seek.set({ direction, seconds: going ? now.seconds + seconds : seconds, shown: true });
       seekTimer?.();
       seekTimer = clock.after(SEEK_RUN_MS, () => {
         const last = seek.get();
@@ -87,7 +114,10 @@ export function createPlayerTouch(host: TouchHost): PlayerTouch {
       });
     },
     volume(level, phase) {
-      if (phase === 'start') host.hideControls();
+      if (phase === 'start') {
+        settle(0);
+        host.hideControls();
+      }
       host.setVolume(level, phase === 'end');
       volume.set({ level, shown: true });
       volumeTimer?.();
@@ -102,9 +132,11 @@ export function createPlayerTouch(host: TouchHost): PlayerTouch {
     gestures,
     seek,
     volume,
+    settling,
     dispose() {
       seekTimer?.();
       volumeTimer?.();
+      settleTimer?.();
       gestures.dispose();
     },
   };

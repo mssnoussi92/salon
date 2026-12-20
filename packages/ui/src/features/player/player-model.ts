@@ -242,7 +242,7 @@ export interface PlayerModel extends ScreenModel {
   /**
    * A tap on the picture, or a click of the mouse or the LG pointer: the sound after a muted start,
    * else show or hide the controls (US-42 AC3; 05 §5.6, §5.8). With the channel list open, beside
-   * it: the list closes.
+   * it: the list closes. Nothing else while a failure or a stop shows its panel.
    */
   tap(): void;
   /**
@@ -696,15 +696,21 @@ export function createPlayerModel(
     commitTimer = clock.after(SEEK_COMMIT_MS, commit);
   };
   const seekable = (): boolean => !live && view.get().s === 'playing';
-  /** The head moves; the controls show with it, or hide for a double-tap's feedback (US-42c). */
-  const moveHead = (deltaSec: number, reveal = true): boolean => {
-    if (!seekable()) return false;
+  /**
+   * The head moves; the controls show with it, or hide for a double-tap's feedback (US-42c). The
+   * seconds it really moved, held at the film's start and end (CHORE-PLAYER-12: the feedback says
+   * so); null when nothing can seek now.
+   */
+  const moveHead = (deltaSec: number, reveal = true): number | null => {
+    if (!seekable()) return null;
     const { current, duration } = playback.position.get();
-    preview.set(clampTo((preview.get() ?? current) + deltaSec, duration));
+    const from = preview.get() ?? current;
+    const to = clampTo(from + deltaSec, duration);
+    preview.set(to);
     if (reveal) show();
     else hide();
     commitLater();
-    return true;
+    return to - from;
   };
 
   // Where a stopped or failed film starts again (US-40 saves it for good with PLY-01b): where it
@@ -889,6 +895,10 @@ export function createPlayerModel(
       guide.close();
       return;
     }
+    // A failure keeps its controls up and a stop its panel (US-51c): a tap beside them changes
+    // nothing, nor the hidden controls' store (CHORE-PLAYER-12).
+    const s = view.get().s;
+    if (s === 'failed' || s === 'stopped') return;
     const now = playingNow();
     if (now?.muted === true) {
       playback.unmute();
