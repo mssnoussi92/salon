@@ -312,6 +312,44 @@ describe('Full screen is a button over the video (CHORE-UI-9; 05 §4.11.4 "⤢")
     expect(exit.querySelector('use')?.getAttribute('href')).toMatch(/#fullscreen-exit$/);
   });
 
+  it('full screen locks landscape where the browser lets a page, and lets it go after (UI-06b)', async () => {
+    const lock = vi.fn(() => Promise.resolve());
+    const unlock = vi.fn();
+    Object.defineProperty(screen, 'orientation', { configurable: true, value: { lock, unlock } });
+    try {
+      const p = await playingFilm('touch');
+      expect(lock).not.toHaveBeenCalled();
+      fullscreenElement = p.host.querySelector('section');
+      p.act(() => void document.dispatchEvent(new Event('fullscreenchange')));
+      expect(lock).toHaveBeenCalledExactlyOnceWith('landscape');
+      fullscreenElement = null;
+      p.act(() => void document.dispatchEvent(new Event('fullscreenchange')));
+      expect(unlock).toHaveBeenCalledOnce();
+      expect(lock).toHaveBeenCalledOnce();
+    } finally {
+      Reflect.deleteProperty(screen, 'orientation');
+    }
+  });
+
+  it('a refused lock, or none to call (iOS Safari 16): full screen as before', async () => {
+    const lock = vi.fn(() => Promise.reject(new Error('NotSupportedError')));
+    Object.defineProperty(screen, 'orientation', { configurable: true, value: { lock } });
+    try {
+      const p = await playingFilm('touch');
+      fullscreenElement = p.host.querySelector('section');
+      p.act(() => void document.dispatchEvent(new Event('fullscreenchange')));
+      await settle();
+      expect(lock).toHaveBeenCalledOnce();
+      expect(roundButton(p, playerEn['player.fullscreen.exit'])).toBeDefined();
+      // Leaving: no unlock to call, nothing thrown.
+      fullscreenElement = null;
+      p.act(() => void document.dispatchEvent(new Event('fullscreenchange')));
+      expect(roundButton(p, playerEn['player.fullscreen'])).toBeDefined();
+    } finally {
+      Reflect.deleteProperty(screen, 'orientation');
+    }
+  });
+
   it('the phone: a film’s at the end of its seek row, a channel’s at the end of its bottom row', async () => {
     const film = await playingFilm('touch');
     const button = roundButton(film, playerEn['player.fullscreen']);

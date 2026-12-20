@@ -419,7 +419,13 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     device,
     engines,
     host: createVideoHost(video),
-    external: createWebExternalPlayer({ profile, engineMajor: device.engine.major }),
+    // US-45d: an `intent:` URL on an Android browser; the hint's wait and the page hidden.
+    external: createWebExternalPlayer({
+      profile,
+      engineMajor: device.engine.major,
+      clock,
+      lifecycle,
+    }),
     lifecycle,
     input,
     lease: createStreamLease({ log }),

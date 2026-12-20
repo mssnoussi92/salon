@@ -21,6 +21,7 @@ export const playerFr = {
   'player.gesture.back': (seconds: string) => `\u2212${seconds}\u00a0s`,
   'player.fullscreen': 'Plein écran',
   'player.fullscreen.exit': 'Quitter le plein écran',
+  'player.more': 'Plus d’actions',
   'player.channel.up': 'Chaîne suivante',
   'player.channel.down': 'Chaîne précédente',
   'player.channel.last': 'Dernière chaîne',

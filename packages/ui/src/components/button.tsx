@@ -88,6 +88,7 @@ function ButtonView(props: Rendered) {
           styles[props.variant ?? 'secondary'],
           iconOnly === true && styles.iconOnly,
           iconOnly === 'touch' && styles.iconOnlyTouch,
+          props.variant === 'ghost' && icon === 'back' && iconOnly !== true && styles.back,
           loading && styles.loading,
           FOCUS_RING_CLASSES.ring,
           FOCUS_RING_CLASSES.fill,

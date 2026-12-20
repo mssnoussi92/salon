@@ -543,6 +543,10 @@ describe('the modes (05 §3.1, §5.8, §8.2)', () => {
     const s = await startAccounts(three(), { uiMode: 'touch', width: 412 });
     const row = s.rows()[0];
     expect(row?.className).toMatch(/stacked/);
+    // Add account in one word beside ‹ Back, so neither wraps at 344 in French (UI-06b).
+    const labels = [...s.host.querySelectorAll('main button')].map((b) => plain(b.textContent));
+    expect(labels).toContain('Add');
+    expect(labels).not.toContain('Add account');
     // Remove all accounts (US-10) full width at the foot, as the phone's other actions.
     expect(s.button('Remove all accounts from this device').className).toMatch(/removeAll/);
     sync(() => row?.click());

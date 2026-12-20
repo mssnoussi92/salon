@@ -3,10 +3,11 @@
 // never covers either; the row and the panel's first action stay on screen, on TV (1920 × 1080),
 // the desktop (1366 × 768), a phone held upright (412 × 915, the Fold's cover screen 344 × 882) and
 // one held sideways (915 × 412, where the panel gives up its icon, takes the width and scrolls
-// rather than push the row off the screen). happy-dom lays nothing out, so player-failure.test.tsx
-// checks the behaviour and this file the boxes. Placeholders only.
+// rather than push the row off the screen). ⋯ More (US-45d), in the phone's top bar or at the end
+// of the row under the panel, stays on screen and clear of the panel. happy-dom lays nothing out,
+// so player-failure.test.tsx checks the behaviour and this file the boxes. Placeholders only.
 import { appError } from '@salon/core/domain';
-import type { UiMode } from '@salon/core/ports';
+import type { ExternalKind, UiMode } from '@salon/core/ports';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page as browser } from 'vitest/browser';
 import baseCss from '../../styles/base.css?raw';
@@ -15,6 +16,7 @@ import statesCss from '../../styles/states.css?raw';
 import tokensCss from '../../styles/tokens.css?raw';
 import { labelFor } from '../errors/test-support.ts';
 import kit from '../../components/feedback.module.css';
+import { playerFr } from './messages.fr.ts';
 import styles from './player.module.css';
 import {
   FILM,
@@ -50,12 +52,22 @@ function part(p: Player, name: string): HTMLElement {
   return found;
 }
 
-/** The player in `mode` at `width` × `height`, its channel (or film) failed. */
-async function failed(mode: UiMode, width: number, height: number, live = true) {
+/**
+ * The player in `mode` at `width` × `height`, its channel (or film) failed; `external`: what the
+ * device offers besides playing here (⋯ More), none by default.
+ */
+async function failed(
+  mode: UiMode,
+  width: number,
+  height: number,
+  live = true,
+  external: readonly ExternalKind[] = [],
+) {
   await browser.viewport(width, height);
   // The root keeps the attribute the stylesheets read in step with the mode (03 §3.4.10).
   document.documentElement.setAttribute('data-ui', mode);
   const p = await startPlayer({ uiMode: mode, locale: 'fr-FR' });
+  p.playback.externalOptions.mockReturnValue(external);
   const ctx = live ? await p.openContext(zapContextOf(liveChannels(6), 3)) : await p.open(FILM);
   p.act(() => p.playback.playing());
   // The controller gives up: the release, then `failed`.
@@ -130,6 +142,34 @@ describe('a failed film: the panel above the safe area’s foot', () => {
       expectOnScreen(panel);
       // The safe area's foot under it (the page margin), not the screen's edge.
       expect(height - panel.bottom).toBeGreaterThanOrEqual(16);
+      expectOnScreen(box(retry));
+    });
+  }
+});
+
+describe('⋯ More in a failure’s controls: on screen, clear of the panel', () => {
+  for (const [mode, width, height, live, kind] of [
+    ['tv', 1920, 1080, true, 'android-intent'],
+    ['desktop', 1366, 768, true, 'copy-link'],
+    ['tv', 1920, 1080, false, 'android-intent'],
+    ['desktop', 1366, 768, false, 'copy-link'],
+    ['touch', 344, 882, true, 'android-intent'],
+    ['touch', 915, 412, false, 'android-intent'],
+  ] as const) {
+    it(`${mode} ${String(width)}×${String(height)}, ${live ? 'a channel' : 'a film'}`, async () => {
+      const { p, card, top, retry } = await failed(mode, width, height, live, [kind]);
+      const more = p.button(playerFr['player.more']);
+      const panel = box(card);
+      const rect = box(more);
+      expectOnScreen(rect);
+      expect(rect.left).toBeGreaterThanOrEqual(-0.5);
+      expect(rect.right).toBeLessThanOrEqual(width + 0.5);
+      // In the phone's top bar, above the panel; in the row under it on TV and the desktop.
+      const holder = mode === 'touch' ? top : part(p, 'liveRow');
+      expect(holder.contains(more)).toBe(true);
+      expect(
+        mode === 'touch' ? rect.bottom <= panel.top + 0.5 : rect.top >= panel.bottom - 0.5,
+      ).toBe(true);
       expectOnScreen(box(retry));
     });
   }

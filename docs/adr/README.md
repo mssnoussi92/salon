@@ -40,8 +40,9 @@ Release names follow the lean plan (OD-03): **Step A** (server setup + G0a devic
 | [0017](0017-build-vs-buy-runtime-pieces.md) | Build vs buy for small runtime pieces | Accepted (2026-12-07) |
 | [0018](0018-https-mode-deferred.md) | HTTPS mode (deferred) | Accepted as deferred (2026-12-07) |
 | [0019](0019-content-languages.md) | Content languages: category classifier, track preferences, Arabic-aware search | Accepted (2026-12-07) |
+| [0020](0020-several-accounts-together.md) | Several accounts together: other sources and grouped Live TV (OD-14 item 4) | Proposed (2026-12-19); accepted when its design PR merges |
 
-**Numbering:** the next free number is **0020**.
+**Numbering:** the next free number is **0021**.
 
 ## How ADRs change
 - **Small amendments are made in place:** the decision text is replaced (never left in two versions), the ADR gets a row in its own "Amendments" section, and the change is listed in the table below and in [`decisions-log.md`](../decisions-log.md).

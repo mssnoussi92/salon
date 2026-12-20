@@ -46,6 +46,14 @@
   color: var(--color-danger);
 }
 
+/* ‹ Back at the start of a page's top line (a ghost button with the back arrow, UI-06b): on the
+   phone and tablet its arrow lines up with the page's content edge instead of sitting a padding
+   inside it; the button keeps its whole target, reaching 8 px into the page margin. */
+:root[data-ui='touch'] .back {
+  margin-inline-start: calc(-1 * var(--space-2));
+  padding-inline-start: var(--space-2);
+}
+
 /* An icon-only button is square and named by its label (UX §2.10). */
 .iconOnly {
   min-inline-size: var(--control-height);

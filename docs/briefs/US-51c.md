@@ -24,7 +24,8 @@ The owner tests on the Fold 4 first (OD-14). Until now a failed playback replace
 ## 3. Contracts and types
 - **Frozen, consumed as is:** `PlaybackController` (`play`, `zap`, `state` with `failed`, `releasing`), the error table (`describeError`: `STREAM_FAILED` → retry, next-channel, back; `ACCOUNT_BUSY` → retry), `BusyRefusal` (US-51b). **No contract change.**
 - **Kit (L5), one optional prop:** `ErrorPanelProps.compact?: boolean` (over another view: less padding; on a short screen no icon and the full width). `AppErrorPanelProps.compact` passes it on.
-- **L6's own:** `ControlsProps.failure?: ComponentChildren` (the panel, placed between the top bar and the bottom row); `PlayerModel.playNext` allowed from `failed`; `offers()` keeps the zap swipe on a failed channel, not the seek or the volume; `handlePanelKey` removed (Up and Down now move between the panel and the row).
+- **L6's own:** `ControlsProps.failure?: ComponentChildren` (the panel, placed between the top bar and the bottom row) and `ControlsProps.box` (the controls' element, for the dialog guard below); `PlayerModel.playNext` allowed from `failed`; `offers()` keeps the zap swipe on a failed channel, not the seek or the volume; `handlePanelKey` removed (Up and Down now move between the panel and the row).
+- **⋯ More (US-45d, merged after this branch was cut) stays in a failure's controls:** the phone's top bar, a failed channel's row and, on TV and the desktop, a failed film's row after Next episode. It hands the failed item to another app and the panel stays (the model keeps the failure through the stop's banner clear). Down from the panel enters a failed channel's row at ▲ ▼ and the list, before ⋯. A closed dialog or menu gives the focus back to its opener when it is still in the controls (⋯, or the panel's own Open in another app / Copy stream link), never to Try again; the stopped panel keeps US-45d's own guard.
 
 ## 4. Doc sections that apply
 decisions-log OD-14 item 3; 05 §4.14.2 (the failure panel; superseded on where it shows), §4.11.1–§4.11.4 (the player's bars, the phone player), §4.11.3 (zap, banner), §2.7 (scrims); US-20, US-21, US-42c, US-51a, US-51b briefs and code.
@@ -55,4 +56,5 @@ The stopped state (a film played to its end, "Playback stopped": CHORE-UI-9) kee
 ## 11. Open points
 - UNVERIFIED on the Fold 4 (folded, unfolded, on its side), the LG and the CHiQ.
 - UX (PO): Down from the panel lands on the row's button nearest the focused action (on TV from Try again: the channel list); the card uses the strong scrim colour with a subtle edge, like the player's menus.
+- UX (PO): on a format this device can't play, the panel's Open in another app and ⋯ More's entry are the same action, offered twice (the panel's as its first answer, ⋯ as everywhere else).
 - docs/05 §4.14.2 still shows the panel in place of the player (OD-14 outranks it): the PO updates it.

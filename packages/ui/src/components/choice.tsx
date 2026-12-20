@@ -201,6 +201,11 @@ export interface SelectProps extends FocusableProps {
    * stays in the button's accessible name, and the menu shows it whole.
    */
   readonly truncate?: boolean;
+  /**
+   * The value alone to the eye ("Action ▾", the phone's Category ▾ in 05 §4.6, §4.7, UI-06b); the
+   * label stays in the button's name for screen readers ("Category: Action"), as `Tab`'s.
+   */
+  readonly labelHidden?: boolean;
 }
 
 /** A select's trigger: "Sort: Provider order ▾", the current value always shown (05 §8.2). */
@@ -219,6 +224,7 @@ export function Select(props: SelectProps) {
           buttonStyles.secondary,
           styles.select,
           props.truncate === true && styles.cut,
+          props.labelHidden === true && styles.labelHidden,
           ...CONTROL,
         )}
         aria-haspopup="menu"
@@ -229,7 +235,14 @@ export function Select(props: SelectProps) {
           if (!disabled) props.onOpen();
         }}
       >
-        <span class={styles.selectLabel}>{t('components.select.label', props.label)}</span>
+        <span
+          class={cx(
+            styles.selectLabel,
+            props.labelHidden === true && UTILITY_CLASSES.visuallyHidden,
+          )}
+        >
+          {t('components.select.label', props.label)}
+        </span>
         <bdi dir="auto" class={styles.selectValue}>
           {props.value}
         </bdi>

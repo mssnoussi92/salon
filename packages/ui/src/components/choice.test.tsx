@@ -241,6 +241,31 @@ describe('Select', () => {
     // An interface value is never cut (05 §3).
     expect(k.item('sort').classList.contains(cls(styles, 'cut'))).toBe(false);
   });
+
+  it('labelHidden: the value alone to the eye, "[ Action ▾ ]"; its name keeps the label (UI-06b)', () => {
+    k = kit();
+    k.show(
+      <>
+        <Select
+          id="category"
+          label="Category"
+          value="Action"
+          onOpen={() => undefined}
+          labelHidden
+        />
+        <Select id="sort" label="Sort" value="Provider order" onOpen={() => undefined} />
+      </>,
+    );
+    const trigger = k.item('category');
+    expect(spokenText(trigger)).toBe('Category: Action');
+    const label = byClass(trigger, styles, 'selectLabel');
+    expect(label?.classList.contains(visuallyHidden)).toBe(true);
+    expect(trigger.classList.contains(cls(styles, 'labelHidden'))).toBe(true);
+    // Without it, the label shows.
+    const sort = byClass(k.item('sort'), styles, 'selectLabel');
+    expect(sort?.classList.contains(visuallyHidden)).toBe(false);
+    expect(k.item('sort').classList.contains(cls(styles, 'labelHidden'))).toBe(false);
+  });
 });
 
 describe('OptionsMenu', () => {

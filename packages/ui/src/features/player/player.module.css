@@ -632,6 +632,41 @@
   background-color: var(--color-bg-canvas);
 }
 
+/* The phone and the tablet edge to edge (`viewport-fit=cover`, UX §3.5; UI-06b): the video still
+   bleeds to the edges, the controls and the live banner keep clear of a camera cut-out and the
+   system bars by the safe-area insets (zero where there are none). */
+:root[data-ui='touch'] .top {
+  padding-block-start: calc(var(--page-margin-block) + var(--space-4) + var(--safe-area-top));
+}
+
+:root[data-ui='touch'] .bottom {
+  padding-block-end: calc(var(--page-margin-block) + var(--space-4) + var(--safe-area-bottom));
+}
+
+:root[data-ui='touch'] .top,
+:root[data-ui='touch'] .bottom,
+:root[data-ui='touch'] .bannerBar {
+  padding-inline-start: calc(var(--page-margin-inline) + var(--safe-area-start));
+  padding-inline-end: calc(var(--page-margin-inline) + var(--safe-area-end));
+}
+
+:root[data-ui='touch'] .bannerBar {
+  bottom: calc(var(--page-margin-block) + var(--space-4) + var(--safe-area-bottom));
+}
+
+/* The chips under the top bar move down with it: a margin adds to each layout's own `top`. */
+:root[data-ui='touch'] .statusBar,
+:root[data-ui='touch'] .autoBar {
+  margin-block-start: var(--safe-area-top);
+}
+
+:root[data-ui='touch'] .bannerBar[data-raised] {
+  bottom: calc(
+    var(--page-margin-block) + var(--space-4) + var(--control-height) + var(--space-6) +
+      var(--safe-area-bottom)
+  );
+}
+
 /* The phone and the tablet (UX §4.11.4): −10 s, play/pause and +10 s in the centre, 64 pt; the
    other targets at least 44 pt (--control-height is 48 px there). `.bottom` isn't positioned, so
    the transport is placed in the overlay. */
@@ -722,6 +757,25 @@
   }
 
   :root[data-ui='touch'] .title + * {
+    margin-inline-start: auto;
+  }
+
+  /* A film's seek bar has the row's whole width above its times (UI-06b): between them and ⤢ it
+     had about 116 px at 344 wide. The elapsed time starts the line under it; the time left, Next
+     episode and ⤢ end it. */
+  :root[data-ui='touch'] .seekRow {
+    flex-wrap: wrap;
+  }
+
+  :root[data-ui='touch'] .seekRow > .seekBar {
+    flex-basis: 100%;
+    order: -1;
+    margin-block-end: var(--space-2);
+    margin-inline-start: 0;
+    margin-inline-end: 0;
+  }
+
+  :root[data-ui='touch'] .seekRow > .remaining {
     margin-inline-start: auto;
   }
 

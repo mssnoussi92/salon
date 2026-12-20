@@ -37,17 +37,24 @@ import { Icon } from '../../icons/index.ts';
 import { useApp } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine, useFocusItem } from '../../shell/focus/index.ts';
 import { defineScreen } from '../../shell/screen.ts';
-import type { AppContext, ScreenModule, ScreenProps } from '../../shell/types.ts';
+import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
 import { AppErrorPanel } from '../errors/index.ts';
 import { codeOf } from '../series-detail/episodes.ts';
-import { openStreamLink } from '../stream-link/stream-link.tsx';
+import { appKindOf } from '../stream-link/kinds.ts';
 import type { LinkWarning } from '../stream-link/link-warning.ts';
 import { SUBTITLE_FILE_ACCEPT } from '../tracks/subtitle-files.ts';
 import type { FileRows } from '../tracks/track-menu.tsx';
 import { ChannelBannerBar } from './banner.tsx';
-import { Controls, hasLiveActions, hasLiveRow, type FullscreenControl } from './controls.tsx';
+import {
+  Controls,
+  hasLiveActions,
+  hasLiveRow,
+  hasRowMore,
+  type FullscreenControl,
+} from './controls.tsx';
+import { openExternal } from './external.ts';
 import { Guide } from './guide.tsx';
 import type { GesturePoint } from './gestures.ts';
 import type { GuidePanel } from './guide-model.ts';
@@ -83,6 +90,27 @@ function fullscreenElement(): Element | null {
   return element instanceof Element ? element : null;
 }
 
+/**
+ * Landscape while the player is full screen (05 §3.5: "The player always fills the viewport in
+ * landscape"; UI-06b), where the browser lets a page lock the screen's orientation: Chrome on
+ * Android does in full screen. A desktop browser refuses, iOS Safari 16 has no `lock`: nothing
+ * changes there. Screen Orientation is read as a feature (TypeScript's DOM types no longer list
+ * `lock`); it is not a secure-context API. UNVERIFIED on the Fold 4.
+ */
+function lockLandscape(lock: boolean): void {
+  const orientation: unknown =
+    typeof screen === 'object' ? Reflect.get(screen, 'orientation') : null;
+  if (typeof orientation !== 'object' || orientation === null) return;
+  const method: unknown = Reflect.get(orientation, lock ? 'lock' : 'unlock');
+  if (typeof method !== 'function') return;
+  try {
+    const result: unknown = Reflect.apply(method, orientation, lock ? ['landscape'] : []);
+    if (result instanceof Promise) result.catch(ignore);
+  } catch {
+    // Refused at once (not full screen, no permission): the player stays as it is.
+  }
+}
+
 /** The Fullscreen API on `target`, where the browser has it: Chromium, not the iPhone (05 §4.11.4). */
 function useFullscreen(
   target: { readonly current: HTMLElement | null },
@@ -92,12 +120,20 @@ function useFullscreen(
   const [on, setOn] = useState(false);
   useEffect(() => {
     if (!enabled) return undefined;
+    let locked = false;
     const follow = (): void => {
       const element = fullscreenElement();
-      setOn(element !== null && element === target.current);
+      const ours = element !== null && element === target.current;
+      setOn(ours);
+      // In full screen, landscape; out of it, the device's own orientation again.
+      if (ours !== locked) lockLandscape(ours);
+      locked = ours;
     };
     document.addEventListener('fullscreenchange', follow);
-    return () => document.removeEventListener('fullscreenchange', follow);
+    return () => {
+      document.removeEventListener('fullscreenchange', follow);
+      if (locked) lockLandscape(false);
+    };
   }, [enabled, target]);
   return {
     enabled,
@@ -319,9 +355,11 @@ function FailurePanel(props: {
   // there, Try again reads "Try here anyway" (US-28 AC4) and the words name the container
   // (US-51b). The account's facts and the offline wait are the panel's (../errors). Next channel
   // (US-24 AC2; 05 §4.14.2 "Try again · Next channel · Back"): a channel opened from a list zaps on
-  // from its panel, as ▲ in the row under it does. The other external kinds (US-45b, c) and Switch
+  // from its panel, as ▲ in the row under it does. Open in another app in Copy stream link's place
+  // on an Android phone or tablet (US-45d). VLC and the CHiQ's bridge (US-45b, c) and Switch
   // account (US-07) show once their items pass them here.
   const copyLink = view.external?.includes('copy-link') === true;
+  const external = appKindOf(view.external) ?? (copyLink ? 'copy-link' : undefined);
   const nextChannel = model.canZap ? { 'next-channel': () => model.zap(1, 'button') } : {};
   const on = model.playable
     ? { retry: () => model.retry(), ...nextChannel, back: leave }
@@ -336,20 +374,14 @@ function FailurePanel(props: {
         afterPlay: view.afterPlay === true,
         ...(container === undefined ? {} : { container }),
       }}
-      on={copyLink ? { ...on, 'open-external': () => openLink(model, app) } : on}
-      labels={{ 'open-external': t('link.copy') }}
+      on={
+        external === undefined
+          ? on
+          : { ...on, 'open-external': () => openExternal(model, app, external) }
+      }
+      labels={{ 'open-external': t(external === 'copy-link' ? 'link.copy' : 'link.app') }}
     />
   );
-}
-
-/** Copy stream link from the failure's panel (US-45a): the warning the first time, then the link. */
-function openLink(model: PlayerModel, { overlays, clock }: AppContext): void {
-  openStreamLink(overlays, {
-    title: model.channel.get()?.title ?? model.heading.get(),
-    warning: model.linkWarning,
-    now: () => clock.now(),
-    resolve: () => model.copyLink(),
-  });
 }
 
 type PointerHandler = JSX.PointerEventHandler<HTMLButtonElement>;
@@ -479,7 +511,9 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
         if (film && model.view.get().s === 'playing') engine.focus(scoped('seek'));
       },
       focusActions() {
-        if (!film && model.view.get().s === 'playing' && hasLiveActions(model.tracks.get())) {
+        if (film || model.view.get().s !== 'playing') return;
+        // The track menus, or ⋯ More alone (US-45d).
+        if (hasLiveActions(model.tracks.get()) || hasRowMore(model)) {
           engine.focus(scoped('actions'));
         }
       },
@@ -493,18 +527,35 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
   // channel list holds it while open (a trap), and gives it back to the picture when it closes (to
   // the panel after a failure). Under a panel the controls' store no longer moves the focus: a key
   // in a failed channel's row shows them again, and the focus stays in that row (US-51c).
+  // A dialog holds it while open too: ⋯ More's other app stops the playback under it (US-45d), and
+  // the panel takes the focus once the dialog has gone (its opener went with the controls). Where
+  // the opener is still there, the shell gave the focus back to it, and it stays: the stopped
+  // panel's action, or a failure's controls' (the panel's Open in another app or Copy stream link,
+  // now in the controls, and ⋯ More; US-51c).
   const panelUp = phase === 'failed' || phase === 'stopped';
   const controlsUp = panelUp ? null : shown;
+  const covered = useStore(useApp().overlays.dialogOpen);
+  const wasCovered = useRef(covered);
+  const panelBox = useRef<HTMLDivElement>(null);
+  const controlsBox = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (guideOpen) return;
+    // A dialog has just gone: the shell has put the focus back where it was when it opened.
+    const closed = wasCovered.current && !covered;
+    wasCovered.current = covered;
+    if (guideOpen || covered) return;
     const at = engine.focused.get()?.id;
     const picture = scoped('picture');
-    if (panelUp) engine.focus(scoped('panel'));
-    else if (controlsUp === true && phase === 'playing') {
+    if (panelUp) {
+      const opener = document.activeElement;
+      const kept =
+        panelBox.current?.contains(opener) === true ||
+        (closed && controlsBox.current?.contains(opener) === true);
+      if (!kept) engine.focus(scoped('panel'));
+    } else if (controlsUp === true && phase === 'playing') {
       if (film && (at === picture || at === undefined)) engine.focus(scoped('seek'));
       else if (!film && at === undefined) engine.focus(picture);
     } else if (at !== picture) engine.focus(picture);
-  }, [engine, scoped, controlsUp, film, phase, panelUp, guideOpen]);
+  }, [engine, scoped, controlsUp, film, phase, panelUp, guideOpen, covered]);
 
   // The picture: OK on it plays or pauses (keys.ts); a click of the mouse or the LG pointer and a
   // tap show or hide the controls (05 §5.6, §5.8), or turn the sound on after a muted start.
@@ -564,6 +615,7 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
             fullscreen={fullscreen}
             files={picker.rows}
             failure={failed === null ? undefined : <FailurePanel model={model} view={failed} />}
+            box={controlsBox}
           />
         )}
         <div class={styles.statusBar} role="status">
@@ -575,7 +627,7 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
         {touch !== null && !panelUp && <SeekBubble feedback={touch.seek} />}
         {touch !== null && !panelUp && <VolumeBar feedback={touch.volume} />}
         {stopped !== null && (
-          <div class={styles.panel}>
+          <div ref={panelBox} class={styles.panel}>
             <StoppedPanel
               model={model}
               ended={stopped.ended === true}

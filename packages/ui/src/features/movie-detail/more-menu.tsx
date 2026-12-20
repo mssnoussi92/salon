@@ -4,7 +4,8 @@
 // on touch; the focus starts on the first action and stays inside (US-11 AC3); Back and ✕ close
 // it, and the focus goes back to its opener. An action closes it first, then acts.
 // US-40 puts "Remove from Continue watching" in it, US-45a "Copy stream link" before it on the
-// desktop; US-45b adds "Open in another app".
+// desktop, US-45d "Open in another app" first on an Android phone or tablet; the player's ⋯ More
+// (US-45d) opens the same menu (`openActionMenu`).
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
 import { cx, useControl } from '../../components/control.ts';
@@ -117,9 +118,11 @@ interface MoreProps {
   /** The first action's ID (Resume, then Play): where the focus goes once the record is gone. */
   readonly first: string;
   /**
-   * "Copy stream link" (US-45a), first in the menu (05 §4.8: "Open in another app (CHiQ) or Copy
-   * stream link (desktop), Remove from Continue watching"), where the device offers it.
+   * "Open in another app" (US-45d, an Android phone or tablet) and "Copy stream link" (US-45a, the
+   * desktop), first in the menu (05 §4.8: "Open in another app (CHiQ) or Copy stream link
+   * (desktop), Remove from Continue watching"), where the device offers them.
    */
+  readonly openApp?: () => void;
   readonly copyLink?: () => void;
   /** Takes the item out of Continue watching (US-40 AC4); resolves with whether it went. */
   readonly remove?: () => Promise<boolean>;
@@ -131,8 +134,9 @@ interface MoreProps {
 const MORE_ID = 'options';
 
 /**
- * A detail page's ⋯ More (05 §4.8, §4.9 `[ ⋯ ]`), named "More actions": "Copy stream link"
- * (US-45a) and "Remove from Continue watching" (US-40 AC4), a panel on TV and desktop, the Sheet on
+ * A detail page's ⋯ More (05 §4.8, §4.9 `[ ⋯ ]`), named "More actions": "Open in another app"
+ * (US-45d), "Copy stream link" (US-45a) and "Remove from Continue watching" (US-40 AC4), a panel on
+ * TV and desktop, the Sheet on
  * touch (05 §8.2). Once the record is gone, ↺ Start over leaves with it, and ⋯ too when it held
  * nothing else; then the focus goes to the first action if it was still on ⋯ or the engine had
  * rescued it to ☆ Favourite (anywhere else, the user moved it). Not sooner: the menu's trap holds
@@ -144,9 +148,10 @@ export function MoreButton(props: MoreProps) {
   const { engine, scoped } = useFocusEngine();
   const mode = useUiMode();
   const [expanded, setExpanded] = useState(false);
-  const { copyLink, remove } = props;
-  // Copy stream link opens its dialog once the menu has gone, so ⋯ is the dialog's opener and
-  // takes the focus back when it closes (the menu's item would be gone by then).
+  const { openApp, copyLink, remove } = props;
+  // Open in another app and Copy stream link open their dialogs once the menu has gone (within the
+  // press: the other app opens from the user's tap only), so ⋯ is the dialog's opener and takes the
+  // focus back when it closes (the menu's item would be gone by then).
   const afterMenu = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (expanded) return;
@@ -154,14 +159,25 @@ export function MoreButton(props: MoreProps) {
     afterMenu.current = null;
     act?.();
   }, [expanded]);
+  const stays = openApp !== undefined || copyLink !== undefined;
   const refocus = (gone: boolean): void => {
     const at = engine.focused.get()?.id;
-    // ⋯ stays while it still holds Copy stream link: the focus stays on it.
-    if (gone && copyLink === undefined && (at === scoped(MORE_ID) || at === scoped('favourite'))) {
+    // ⋯ stays while it still holds another app or the link: the focus stays on it.
+    if (gone && !stays && (at === scoped(MORE_ID) || at === scoped('favourite'))) {
       engine.focus(scoped(props.first));
     }
   };
   const actions: MenuAction[] = [];
+  if (openApp !== undefined) {
+    actions.push({
+      key: 'app',
+      label: t('link.app'),
+      icon: 'external-app',
+      onPress: () => {
+        afterMenu.current = openApp;
+      },
+    });
+  }
   if (copyLink !== undefined) {
     actions.push({
       key: 'link',

@@ -135,6 +135,39 @@ describe('external players (DESIGN.md §11; US-45, PLY-13)', () => {
     expect(await throwing.pc.openExternally('vlc-ios', FILM)).toEqual({ result: 'failed' });
   });
 
+  it('android-intent (US-45d): the channel playing is let go, no stream open and the lease the other app’s, before the port opens it', async () => {
+    const spec = specs.open({ externalKinds: ['android-intent'] });
+    await watching(spec, ch(0));
+    expect(spec.h.meter.openCount).toBe(1);
+    const atOpen: { open: number; holder: unknown; state: string }[] = [];
+    const { port } = spec.h.external;
+    const open = port.open.bind(port);
+    port.open = (kind, source, meta) => {
+      atOpen.push({
+        open: spec.h.meter.openCount,
+        holder: spec.lease.holder.get(),
+        state: spec.pc.state.get().s,
+      });
+      return open(kind, source, meta);
+    };
+    spec.h.external.result = 'unknown';
+    expect(await spec.pc.openExternally('android-intent', FILM)).toEqual({ result: 'unknown' });
+    // Salon's stream was closed before the other app was asked: one stream per screen. The
+    // external holder is taken just before the port is called (Diagnostics, L6).
+    expect(atOpen).toEqual([
+      { open: 0, holder: { itemKey: FILM.itemKey, via: 'external' }, state: 'idle' },
+    ]);
+    expect(spec.h.meter.maxOpen).toBe(1);
+    expect(spec.observed.releasing.map((r) => r.reason)).toEqual(['external']);
+    expect(
+      spec.h.external.opened.map((o) => [
+        o.kind,
+        fileOf({ result: 'show-link', source: o.source }),
+      ]),
+    ).toEqual([['android-intent', '201.mkv']]);
+    expect(spec.h.logger.text()).not.toContain('PASS');
+  });
+
   it('records an external lease holder that the next play() lets go at once', async () => {
     const spec = specs.open({ externalKinds: ['vlc-ios'] });
     await spec.pc.openExternally('vlc-ios', FILM);

@@ -35,7 +35,7 @@ import { useTranslator } from '../../i18n/use-translator.ts';
 import { useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
 import { defineScreen } from '../../shell/screen.ts';
-import { useMediaQuery } from '../../shell/touch-layout.ts';
+import { useMediaQuery, useTouchLayout } from '../../shell/touch-layout.ts';
 import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { LIST_ANCHOR, type ListLayout } from '../../virtual/geometry.ts';
@@ -423,6 +423,9 @@ function AccountsView({ model }: ScreenProps<AccountsModel>) {
   const accounts = useStore(model.accounts);
   const titleId = useFocusEngine().scoped('title');
   const any = accounts.length > 0;
+  // The phone's first line holds ‹ Back and "+ Add" (05 §4.4 phone, UI-06b): "Ajouter un compte"
+  // beside "Retour" is wider than the Fold's 344 px cover screen; the title Accounts says what.
+  const phone = useTouchLayout(mode) === 'phone';
   return (
     <div class={cx(styles.page, mode === 'touch' && styles.touch)}>
       <FocusZone id="page" layout="column" defaultChild={any ? LIST_ID : 'top'} class={styles.zone}>
@@ -445,7 +448,7 @@ function AccountsView({ model }: ScreenProps<AccountsModel>) {
           <div class={styles.addSlot}>
             <Button
               id="add"
-              label={t('accounts.add')}
+              label={t(phone ? 'accounts.add.short' : 'accounts.add')}
               icon="account"
               variant={any ? 'secondary' : 'primary'}
               onPress={() => model.add()}

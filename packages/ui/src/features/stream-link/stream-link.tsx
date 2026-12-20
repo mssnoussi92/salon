@@ -12,6 +12,7 @@
 //   A skeleton holds the field's place meanwhile, so nothing jumps. **Select all** · Close.
 // - Keys: the actions first; Up reaches the field (OK on it selects it all) and the check box. The
 //   mouse and a finger: a click or a tap in the field selects it all too.
+// "Open in another app" (US-45d, ./open-in-app.tsx) shows the same warning first (`afterWarning`).
 import type { ExternalOutcome, PlaybackSource } from '@salon/core/ports';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { cx, useControl } from '../../components/control.ts';
@@ -34,13 +35,17 @@ const LINK_ID = 'stream-link';
 const WARNING_TITLE = `${WARNING_ID}-title`;
 const LINK_TITLE = `${LINK_ID}-title`;
 
-export interface StreamLinkSpec {
-  /** The item's name (provider text), under the link dialog's title. */
+/** What the warning step needs, before the link and before another app (US-45d). */
+export interface WarnedSpec {
+  /** The item's name (provider text), under the second dialog's title. */
   readonly title: string;
   /** "Don't show this again" (US-45 AC4): one per app. */
   readonly warning: LinkWarning;
   /** Epoch ms, for the dismissal's record. */
   readonly now: () => number;
+}
+
+export interface StreamLinkSpec extends WarnedSpec {
   /**
    * Asks for the link now, never from a copy: `openExternally('copy-link', ctx)`, which lets the
    * account's stream go first (PLY-13). Called once per open, and again on Try again.
@@ -274,18 +279,13 @@ function LinkDialog(props: { readonly spec: StreamLinkSpec; readonly close: () =
 }
 
 /**
- * Opens "Copy stream link": the warning while it is due on this device, then the link. The focus
- * goes back to what opened it when the last dialog closes.
+ * The warning while it is due on this device (US-45 AC4, SEC-04), then `next`, which opens the
+ * second dialog within the same press (Continue): another app opens from the user's tap only
+ * (US-45d). Cancel and Back end the flow.
  */
-export function openStreamLink(overlays: Overlays, spec: StreamLinkSpec): void {
-  const showLink = (): void => {
-    overlays.openDialog({
-      labelledBy: LINK_TITLE,
-      render: (close) => <LinkDialog spec={spec} close={close} />,
-    });
-  };
+export function afterWarning(overlays: Overlays, spec: WarnedSpec, next: () => void): void {
   if (!spec.warning.due()) {
-    showLink();
+    next();
     return;
   }
   overlays.openDialog({
@@ -296,9 +296,22 @@ export function openStreamLink(overlays: Overlays, spec: StreamLinkSpec): void {
         go={(again) => {
           if (again) spec.warning.dismiss(spec.now());
           close();
-          showLink();
+          next();
         }}
       />
     ),
+  });
+}
+
+/**
+ * Opens "Copy stream link": the warning while it is due on this device, then the link. The focus
+ * goes back to what opened it when the last dialog closes.
+ */
+export function openStreamLink(overlays: Overlays, spec: StreamLinkSpec): void {
+  afterWarning(overlays, spec, () => {
+    overlays.openDialog({
+      labelledBy: LINK_TITLE,
+      render: (close) => <LinkDialog spec={spec} close={close} />,
+    });
   });
 }
