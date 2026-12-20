@@ -4,6 +4,22 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 
 ---
 
+## OD-15 · All accounts together by default, with a choice of one account (2026-12-20)
+Owner decision, given in chat on 2026-12-20 in answer to ADR-0020's open questions, after round 12. Recorded by the orchestrator.
+
+**Decision:**
+1. **"All accounts" is the default view.** With two or more saved accounts, Salon shows them grouped, without the person asking:
+   - Live TV is grouped across the accounts (ADR-0020 §4). The setting stays on by default; this answers ADR-0020 open question 4.
+   - Home's Favourites and Continue watching come from every account. They are library data, so they need no companion and come with round 13. This is the orchestrator's reading of "grouped by default" for ADR-0020 open question 3; the owner may correct it.
+   - Movies and Series with one card per title across the accounts still come with the companion (OD-14 item 4.3). Until then, the ADR-0020 amendment decides what Movies and Series show under "All accounts", within non-negotiable 5 (one category at a time per account, never a full catalogue).
+2. **The person can choose one account instead.** An account chooser offers "All accounts" first, then each saved account. With one account chosen, Live TV, Home, Movies and Series show only that account, as the app does today. The choice is kept on the device, and "All accounts" comes back with one tap.
+3. **Every saved account takes part** in "All accounts" and in other sources, except the expired or disabled ones (ADR-0020 §1.5). Choosing one account is how to see one alone, so no per-account "take part" switch is added now. This answers ADR-0020 open question 1.
+4. **Not answered yet:** the default for "When a stream fails" (ADR-0020 open question 2). ADR-0020's default, "Ask me", holds until the owner says otherwise. The person can change it in Settings.
+
+The tech lead amends ADR-0020 for items 1 and 2 (the chooser, where it sits, what it changes on each screen, and Movies and Series before the companion) in round 13, before the screens are built.
+
+---
+
 ## OD-14 · The Fold 4 first; touch gestures and controls that stay when playback fails; several accounts together, brought forward (2026-12-19)
 Owner decision, given in chat on 2026-12-19 after testing round 10 on the Fold 4 (Android phone, Chrome, French interface). Recorded by the orchestrator.
 
