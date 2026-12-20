@@ -8,7 +8,7 @@
 | Reviewer | A different agent; the tech lead accepts the `sideEffects` declarations |
 | Design PR first? | no |
 | Brief written by, date | FE-1 for the orchestrator, 2026-12-20 |
-| Status | In review (PR #n) |
+| Status | In review (PR #37) |
 
 ## 1. Goal
 The first-download JS stands at 148.0 / 150 KB on `main` (ef6c460), and this round adds the account chooser, grouped Live TV, the handoff screens and next film. Measure what the first download holds and why, move out what the first screen doesn't use, with no change in behaviour and no higher budget. Also give `app.test.ts`'s CompanionClient waits an explicit timeout (round 13's flaky run).
