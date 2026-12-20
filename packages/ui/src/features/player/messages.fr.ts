@@ -64,4 +64,9 @@ export const playerFr = {
   'player.ended.episode': 'Cet épisode est terminé',
   'player.ended.released': 'Le flux a été libéré pour les autres appareils.',
   'player.back': 'Retour',
+  'player.still.title': 'Vous regardez toujours ?',
+  'player.still.sentence': (seconds: string) =>
+    `La lecture s’arrête dans ${seconds} s pour libérer le compte pour les autres appareils.`,
+  'player.still.continue': 'Continuer',
+  'player.still.stop': 'Arrêter',
 } satisfies typeof playerEn;

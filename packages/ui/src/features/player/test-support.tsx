@@ -34,6 +34,7 @@ import {
   type PlaybackTracks,
   type PlayContext,
   type ReadableStore,
+  type StillWatching,
   type UiMode,
   type WritableStore,
 } from '@salon/core/ports';
@@ -173,6 +174,9 @@ export interface FakePlayback extends PlaybackController, OutsideSubtitlesContro
   readonly banner: WritableStore<ChannelBanner | null>;
   readonly zap: Mock<PlaybackController['zap']>;
   readonly previousChannel: Mock<PlaybackController['previousChannel']>;
+  /** "Still watching?" (US-47 AC2): the test asks; an answer closes it, as the controller does. */
+  readonly stillWatching: WritableStore<StillWatching | null>;
+  readonly confirmStillWatching: Mock<PlaybackController['confirmStillWatching']>;
   /** The external kinds offered (US-45): none unless the test gives some. */
   readonly externalOptions: Mock<PlaybackController['externalOptions']>;
   /**
@@ -219,6 +223,7 @@ export function fakePlayback(clock?: Clock): FakePlayback {
   const banner = writable<ChannelBanner | null>(null);
   const tracks = writable(NO_TRACKS);
   const outsideText = writable<OutsideTextState | null>(null);
+  const stillWatching = writable<StillWatching | null>(null);
   const tuned: PlayContext[] = [];
   let pending: PlayContext | null = null;
   let settle: (() => void) | null = null;
@@ -255,7 +260,7 @@ export function fakePlayback(clock?: Clock): FakePlayback {
     banner,
     tuned,
     tracks,
-    stillWatching: writable(null),
+    stillWatching,
     outsideText,
     addSubtitles: vi.fn<OutsideSubtitlesControl['addSubtitles']>((subtitles) => {
       const kind = playback.play.mock.lastCall?.[0].item.kind;
@@ -297,7 +302,9 @@ export function fakePlayback(clock?: Clock): FakePlayback {
     seekTo: vi.fn<PlaybackController['seekTo']>(),
     selectAudio: vi.fn<PlaybackController['selectAudio']>(),
     selectText: vi.fn<PlaybackController['selectText']>(),
-    confirmStillWatching: ignore,
+    confirmStillWatching: vi.fn<PlaybackController['confirmStillWatching']>(() => {
+      stillWatching.set(null);
+    }),
     externalOptions: vi.fn<PlaybackController['externalOptions']>(() => []),
     openExternally: vi.fn<PlaybackController['openExternally']>(() =>
       playback.stop('external').then(() => ({ result: 'failed' as const })),
@@ -307,6 +314,7 @@ export function fakePlayback(clock?: Clock): FakePlayback {
       settle = null;
       pending = null;
       banner.set(null);
+      stillWatching.set(null);
       state.set({ s: 'idle' });
       return Promise.resolve();
     }),

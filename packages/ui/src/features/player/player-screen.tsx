@@ -22,7 +22,7 @@
 // controls do.
 import { writable, type ReadableStore } from '@salon/core/ports';
 import type { ComponentChildren, JSX } from 'preact';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { cx } from '../../components/control.ts';
 import { ProgressBar } from '../../components/badges.tsx';
 import { ErrorPanel, type PanelAction } from '../../components/feedback.tsx';
@@ -58,6 +58,7 @@ import { trackNames } from '../tracks/names.ts';
 import { handleKey, handlePanelKey, type KeyHost } from './keys.ts';
 import { createPlayerModel, type PlayerModel, type PlayerView } from './player-model.ts';
 import styles from './player.module.css';
+import { useStillWatching } from './still-watching.tsx';
 import type { PlayerTouch, SeekFeedback, VolumeFeedback } from './touch.ts';
 import type { Handoff, PlayerDeps } from './types.ts';
 import type { VolumeMemory } from './volume.ts';
@@ -492,6 +493,9 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
   useVideo(stage);
   const fullscreen = useFullscreen(root, model.uiMode !== 'tv');
   const picker = useSubtitlePicker(model);
+  // "Still watching?" after 4 h of live TV with no input (US-47 AC2).
+  const leave = useCallback(() => model.leave(), [model]);
+  useStillWatching(leave);
   const film = !model.live;
   const phase = view.s;
   useCueLift(root, `${phase} ${String(shown)}`);
@@ -518,9 +522,17 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
   // channel list holds it while open (a trap), and gives it back to the picture when it closes.
   // A dialog holds it while open too: ⋯ More's other app stops the playback under it (US-45d), and
   // the panel takes the focus once the dialog has gone (its opener went with the controls).
-  const covered = useStore(useApp().overlays.dialogOpen);
+  // "Still watching?" opens over the picture, which stays: when the controller stops at its
+  // deadline, the dialog gives the focus back to the picture after this effect has run (the
+  // shell's overlays render after the screen), so the panel takes it once that has happened
+  // (US-47).
+  const { overlays } = useApp();
+  const covered = useStore(overlays.dialogOpen);
+  const wasCovered = useRef(covered);
   const panelBox = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
+    const uncovered = wasCovered.current && !covered;
+    wasCovered.current = covered;
     if (guideOpen || covered) return;
     const at = engine.focused.get()?.id;
     const picture = scoped('picture');
@@ -529,11 +541,18 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
       if (panelBox.current?.contains(document.activeElement) !== true) {
         engine.focus(scoped('panel'));
       }
+      if (uncovered) {
+        void Promise.resolve().then(() => {
+          const box = panelBox.current; // null once the screen or its panel has gone
+          if (box === null || overlays.dialogOpen.get()) return;
+          if (!box.contains(document.activeElement)) engine.focus(scoped('panel'));
+        });
+      }
     } else if (shown && phase === 'playing') {
       if (film && (at === picture || at === undefined)) engine.focus(scoped('seek'));
       else if (!film && at === undefined) engine.focus(picture);
     } else if (at !== picture) engine.focus(picture);
-  }, [engine, scoped, shown, film, phase, guideOpen, covered]);
+  }, [engine, scoped, shown, film, phase, guideOpen, covered, overlays]);
 
   // The picture: OK on it plays or pauses (keys.ts); a click of the mouse or the LG pointer and a
   // tap show or hide the controls (05 §5.6, §5.8), or turn the sound on after a muted start.

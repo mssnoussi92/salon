@@ -451,3 +451,48 @@ describe('one connection per account (ADR-0005 §1, 03 §8.3)', () => {
     expect((await send(mock.streamUrl('live', '101', 'ts'))).status).toBe(302);
   });
 });
+
+describe('every request on a stream’s path, counted (US-47 AC4)', () => {
+  it('whatever the answer, with the time of the last one and of the last stream answer that closed', async () => {
+    const start = clock.now;
+    try {
+      expect(mock.counters()).toMatchObject({
+        streamRequests: 0,
+        lastStreamRequestAt: null,
+        lastStreamClosedAt: null,
+      });
+      clock.now = start + 1_000;
+      // The 302, then the stream itself on `/play/`.
+      const live = await liveStream();
+      expect(mock.counters()).toMatchObject({
+        streamRequests: 2,
+        lastStreamRequestAt: start + 1_000,
+        lastStreamClosedAt: null,
+      });
+      clock.now = start + 2_000;
+      // Refused (the connection is taken), and a token the mock never gave out.
+      expect((await send(mock.streamUrl('live', '102', 'ts'))).status).toBe(403);
+      expect((await send(`${mock.url}/play/tokzzzzzz/101.ts`)).status).toBe(403);
+      clock.now = start + 3_000;
+      await closed(live);
+      // Panel calls and the control API are no stream requests.
+      expect((await send(mock.apiUrl({ action: 'get_live_categories' }))).status).toBe(200);
+      expect(mock.counters()).toMatchObject({
+        streamRequests: 4,
+        streamStarts: 1,
+        streamRefusals: 1,
+        badTokens: 1,
+        lastStreamRequestAt: start + 2_000,
+        lastStreamClosedAt: start + 3_000,
+      });
+      mock.reset();
+      expect(mock.counters()).toMatchObject({
+        streamRequests: 0,
+        lastStreamRequestAt: null,
+        lastStreamClosedAt: null,
+      });
+    } finally {
+      clock.now = start;
+    }
+  });
+});
