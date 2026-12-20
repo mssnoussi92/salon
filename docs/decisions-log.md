@@ -5,7 +5,7 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 ---
 
 ## OD-17 · Next and previous film in the category, from the player (2026-12-20)
-Owner decision, given in chat on 2026-12-20, during round 13. Recorded by the orchestrator.
+Owner decision, given in chat on 2026-12-20, during round 13. The owner then accepted the orchestrator's defaults in item 2, and asked for the swipe as on live TV. Recorded by the orchestrator.
 
 **Why:** today, to watch the next film the person must leave the player, go back to the category and open the next one. The owner wants to move to the next video of the category from the player.
 
@@ -15,9 +15,9 @@ Owner decision, given in chat on 2026-12-20, during round 13. Recorded by the or
    - A film opened from elsewhere (Home, Continue watching, search, a favourite) uses its own category, in the provider's order.
 
    This is a new PRD story, US-70.
-2. **The orchestrator's defaults,** which the owner may correct (PO and UX choices):
+2. **The controls and behaviour,** proposed by the orchestrator and accepted by the owner:
    - **Controls:** buttons in the player's bottom bar on touch and with a pointer; on a TV remote, the channel up and down keys as on live TV, and the bar where a remote has no such keys.
-   - **No swipe for films for now.** The horizontal swipe changes the channel on live TV only (OD-14 item 2), so an accidental swipe never loses a film.
+   - **The swipe, as on live TV** (asked by the owner): on a film, a horizontal swipe on the video opens the next or previous film, as it changes the channel on live TV (OD-14 item 2), in the same directions. The film left behind keeps its position, so swiping back resumes it where it was.
    - **Where a film starts:** each film opens where the person left it, as from its detail page.
    - **At the end of a film:** a "Next film" card offers the next one, and it doesn't start by itself. US-35's autoplay is for episodes.
    - **Under "All accounts"** (OD-15): the category of the account the film comes from.
