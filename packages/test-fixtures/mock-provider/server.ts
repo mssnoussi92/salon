@@ -25,9 +25,23 @@
 //   the last one and of the last `/play/` answer that closed (US-47: released, nothing after).
 // - The control API (`/__mock/state`, `/__mock/use`, `/__mock/config`, `/__mock/reset`) lets a
 //   browser test or another process do what `use()`, `configure()` and `counters()` do.
+// - Several accounts (QA-02b; ADR-0020 §8): one mock per account, each on its own loopback port
+//   with its own `catalogue` (`a`, `b`, `c`: overlapping placeholder catalogues, accounts/) and its
+//   own placeholder account (`USER`/`PASS`, `USER2`/`PASS2`, `USER3`/`PASS3`); `startMockAccounts()`
+//   or `pnpm mock:provider --accounts a,b,c` starts them. Each counts its own connections, and its
+//   own control API sets its account's `busy`, `accountState` (`expired`, …) and `failStreams`. With
+//   a catalogue, a stream ID it doesn't have answers 404. The standard catalogue (the default) is
+//   the hand-written fixtures and QA-04's. README.md has the browser-check recipe.
 // It keeps no URL: the request log holds the call and its query without `username`/`password`.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import {
+  MOCK_ACCOUNT_CATALOGUES,
+  isMockCatalogueName,
+  type MockCatalogueName,
+} from '../accounts/catalogues.ts';
+import { accountFixtureStore } from '../accounts/store.ts';
+import { hasStream } from '../accounts/xtream.ts';
 import {
   FIXTURE_PASSWORD,
   FIXTURE_USERNAME,
@@ -49,6 +63,7 @@ import {
   type FixtureScenario,
   type FixtureStore,
   type FixtureTarget,
+  type PanelAccount,
   type UseOptions,
 } from '../src/xtream/responder.ts';
 import { DEFAULT_CONFIG, parseConfigPatch, parseUse, type MockConfig } from './config.ts';
@@ -66,7 +81,20 @@ export type MockHost = (typeof MOCK_HOSTS)[number];
 /** The CLI's port (04 §6.4). Tests take an ephemeral one. */
 export const MOCK_DEFAULT_PORT = 8899;
 
+/**
+ * What a mock serves: `standard` (the hand-written fixtures and QA-04's catalogue, account `USER`
+ * / `PASS`), or one of the several-accounts catalogues (QA-02b, accounts/catalogues.ts).
+ */
+export const MOCK_PROVIDER_CATALOGUES = ['standard', 'a', 'b', 'c'] as const;
+export type MockProviderCatalogue = (typeof MOCK_PROVIDER_CATALOGUES)[number];
+
+export function isMockProviderCatalogue(value: string | undefined): value is MockProviderCatalogue {
+  return value === 'standard' || isMockCatalogueName(value);
+}
+
 export interface MockProviderOptions extends Partial<MockConfig>, NodeFixtureStoreOptions {
+  /** `standard` (default) or an account catalogue, with its own account (QA-02b). */
+  readonly catalogue?: MockProviderCatalogue;
   /** 0 (default): an ephemeral port. */
   readonly port?: number;
   readonly host?: MockHost;
@@ -229,7 +257,12 @@ export class MockProvider {
   /** `http://127.0.0.1:<port>`: the server address as a user types it. */
   readonly url: string;
   readonly port: number;
+  readonly catalogue: MockProviderCatalogue;
+  /** The account this panel serves: placeholders only (`USER` / `PASS`, `USER2` / `PASS2`, …). */
+  readonly credentials: PanelAccount;
   private readonly server: Server;
+  /** The account catalogue's stream IDs check; undefined for the standard catalogue (any ID). */
+  private readonly knownStream: ((kind: string, id: string) => boolean) | undefined;
   private readonly store: FixtureStore;
   private readonly rules: FixtureRules;
   private readonly library: MediaLibrary;
@@ -249,10 +282,21 @@ export class MockProvider {
     this.server = server;
     this.url = url;
     this.port = port;
-    this.store = nodeFixtureStore(options);
+    this.now = options.now ?? Date.now;
+    this.catalogue = options.catalogue ?? 'standard';
+    const name = this.catalogue === 'standard' ? undefined : this.catalogue;
+    if (name === undefined) {
+      this.store = nodeFixtureStore(options);
+      this.credentials = { username: FIXTURE_USERNAME, password: FIXTURE_PASSWORD };
+      this.knownStream = undefined;
+    } else {
+      const catalogue = MOCK_ACCOUNT_CATALOGUES[name];
+      this.store = accountFixtureStore(name, { base: nodeFixtureStore(options), now: this.now });
+      this.credentials = catalogue.credentials;
+      this.knownStream = (kind, id) => hasStream(catalogue, kind, id);
+    }
     this.rules = new FixtureRules(this.store);
     this.library = new MediaLibrary(options.mediaDir);
-    this.now = options.now ?? Date.now;
     this.ledger = new StreamLedger(this.now);
     this.startConfig = { ...DEFAULT_CONFIG, ...parseConfigPatch(configOf(options)) };
     this.settings = this.startConfig;
@@ -272,6 +316,9 @@ export class MockProvider {
     if (options.scenario !== undefined && !isFixtureScenario(options.scenario)) {
       throw new RangeError('unknown scenario');
     }
+    if (options.catalogue !== undefined && !isMockProviderCatalogue(options.catalogue)) {
+      throw new RangeError('unknown catalogue');
+    }
     const server = createServer();
     await new Promise<void>((resolve, reject) => {
       server.once('error', reject);
@@ -290,16 +337,18 @@ export class MockProvider {
     }
   }
 
-  /** A `player_api.php` URL with the placeholder account (`USER` / `PASS`). */
+  /** A `player_api.php` URL with this panel's placeholder account (`USER` / `PASS`, …). */
   apiUrl(params: FixtureParams = {}): string {
-    const query = new URLSearchParams({ username: FIXTURE_USERNAME, password: FIXTURE_PASSWORD });
+    const { username, password } = this.credentials;
+    const query = new URLSearchParams({ username, password });
     for (const key of Object.keys(params)) query.set(key, params[key] ?? '');
     return `${this.url}/player_api.php?${query.toString()}`;
   }
 
-  /** A stream URL with the placeholder account, as `resolvePlayback` builds it (research §2.4). */
+  /** A stream URL with this panel's account, as `resolvePlayback` builds it (research §2.4). */
   streamUrl(kind: 'live' | 'movie' | 'series', id: string, ext: string): string {
-    return `${this.url}/${kind}/${FIXTURE_USERNAME}/${FIXTURE_PASSWORD}/${id}.${ext}`;
+    const { username, password } = this.credentials;
+    return `${this.url}/${kind}/${username}/${password}/${id}.${ext}`;
   }
 
   /** Adds a scenario or a custom reply (as `FixtureTransport.use`); the newest matching one answers first. */
@@ -403,7 +452,7 @@ export class MockProvider {
     }
     const target: FixtureTarget =
       play === null
-        ? classifyPanelPath(url.pathname, query)
+        ? classifyPanelPath(url.pathname, query, this.credentials)
         : {
             call: 'stream',
             params: { token: play[1] ?? '', file: play[2] ?? '' },
@@ -476,7 +525,12 @@ export class MockProvider {
       await this.send(exchange, reply.status, headers, this.rules.pieces(reply.source), body);
       return;
     }
-    if (target.api) {
+    const { accountState } = this.settings;
+    if (target.api && target.credentialsOk && accountState !== 'active') {
+      // The account block answers every call of an account the panel no longer serves (QA-02b).
+      const pieces = this.rules.pieces({ from: 'file', path: `account/${accountState}.json` });
+      await this.send(exchange, 200, { 'Content-Type': JSON_TYPE }, pieces, body);
+    } else if (target.api) {
       const answer = apiAnswer(this.store, target, () => undefined);
       await this.send(
         exchange,
@@ -531,13 +585,16 @@ export class MockProvider {
    * start now; if not, the refusal is sent (or the request hangs).
    */
   private admit(exchange: Exchange, mine?: StreamSession): boolean {
-    const { secondStream, holdMs, maxConnections, connectionsPer } = this.settings;
-    if (secondStream === 'allow') return true;
-    const taken =
-      connectionsPer === 'request'
-        ? this.ledger.requestCount(holdMs, mine)
-        : this.ledger.activeCount(holdMs, mine);
-    if (taken < maxConnections) return true;
+    const { secondStream, holdMs, maxConnections, connectionsPer, busy } = this.settings;
+    // `busy` (QA-02b): another screen holds every connection, so none is free, `allow` or not.
+    if (!busy) {
+      if (secondStream === 'allow') return true;
+      const taken =
+        connectionsPer === 'request'
+          ? this.ledger.requestCount(holdMs, mine)
+          : this.ledger.activeCount(holdMs, mine);
+      if (taken < maxConnections) return true;
+    }
     this.ledger.refused();
     if (secondStream === 'hang') this.hang(exchange.res);
     else {
@@ -556,10 +613,29 @@ export class MockProvider {
       void this.send(exchange, 401, { 'Content-Type': HTML_TYPE }, [''], body);
       return;
     }
+    const unknown = this.knownStream !== undefined && !this.knownStream(stream.kind, stream.id);
+    if (this.refuseStream(exchange, stream.id, unknown)) return;
     if (!this.admit(exchange)) return;
     const session = this.ledger.start(stream.kind, stream.id, stream.ext);
     const location = `http://${this.redirectAuthority(exchange.req)}/play/${session.token}/${stream.id}.${stream.ext}`;
     void this.send(exchange, 302, { Location: location, 'Content-Type': HTML_TYPE }, [''], body);
+  }
+
+  /**
+   * Refuses a stream or token request without a connection being in question (QA-02b), and says
+   * so: 403 while the account isn't Active, `failStatus` for a `failStreams` ID, 404 for an ID the
+   * account catalogue doesn't have (`unknown`).
+   */
+  private refuseStream(exchange: Exchange, id: string, unknown: boolean): boolean {
+    const { accountState, failStreams, failStatus } = this.settings;
+    let status: number | undefined;
+    if (accountState !== 'active') status = 403;
+    else if (failStreams.includes(id)) status = failStatus;
+    else if (unknown) status = 404;
+    if (status === undefined) return false;
+    this.ledger.failed();
+    void this.send(exchange, status, { 'Content-Type': HTML_TYPE }, [''], NO_BODY);
+    return true;
   }
 
   private redirectAuthority(req: IncomingMessage): string {
@@ -583,6 +659,7 @@ export class MockProvider {
       await this.send(exchange, 403, { 'Content-Type': HTML_TYPE }, [''], body);
       return;
     }
+    if (this.refuseStream(exchange, session.id, false)) return;
     // Per stream, the stream's own connection serves its byte ranges; per request, each needs one.
     const holds = connectionsPer === 'stream' && this.ledger.isActive(session, holdMs);
     if (!holds && !this.admit(exchange, session)) return;
@@ -857,4 +934,33 @@ function configOf(options: MockProviderOptions): Partial<MockConfig> {
 /** Starts a mock provider (see MockProvider.start). */
 export function startMockProvider(options: MockProviderOptions = {}): Promise<MockProvider> {
   return MockProvider.start(options);
+}
+
+/**
+ * Starts one mock provider per account catalogue (QA-02b), in the order given, each with `options`
+ * and its own catalogue and account: on free ports with `port` 0 (the default), else on `port`,
+ * `port + 1`, … If one can't start, those already started are closed.
+ *
+ *   const [a, b, c] = await startMockAccounts(['a', 'b', 'c']);
+ *   b.configure({ busy: true });          // account b: in use on another screen
+ */
+export async function startMockAccounts(
+  names: readonly MockCatalogueName[],
+  options: Omit<MockProviderOptions, 'catalogue'> = {},
+): Promise<MockProvider[]> {
+  if (names.length === 0 || new Set(names).size !== names.length) {
+    throw new RangeError('give each account catalogue once');
+  }
+  const base = options.port ?? 0;
+  const started: MockProvider[] = [];
+  try {
+    for (const [index, catalogue] of names.entries()) {
+      const port = base === 0 ? 0 : base + index;
+      started.push(await MockProvider.start({ ...options, port, catalogue }));
+    }
+  } catch (error) {
+    await Promise.all(started.map((mock) => mock.close()));
+    throw error;
+  }
+  return started;
 }
