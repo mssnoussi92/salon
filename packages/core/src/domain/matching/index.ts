@@ -1,0 +1,24 @@
+// Matching across saved accounts in the domain (CORE-19b; ADR-0020 §2): category keys, item facts
+// and levels, with the matching rules as data. The finder and grouped Live TV that use them are in
+// core/app/sources.
+export { categoryKeyOf } from './category-key.ts';
+export { compareEpisodeCopies, compareItems, rankCandidates } from './compare.ts';
+export { itemFactsOf } from './item-facts.ts';
+export { MATCH_RULES, MATCHING_RULES } from './rules.ts';
+export {
+  MATCH_LEVELS,
+  type CategoryKeyInput,
+  type CategoryKeyOf,
+  type CategoryMatchKey,
+  type CompareEpisodeCopies,
+  type CompareItems,
+  type EpisodeMatchFacts,
+  type ItemFactsInput,
+  type ItemFactsOf,
+  type ItemMatchFacts,
+  type MatchingRules,
+  type MatchLevel,
+  type MatchRules,
+  type RankCandidates,
+  type RankedCandidate,
+} from './types.ts';

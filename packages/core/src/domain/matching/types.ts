@@ -1,7 +1,7 @@
 // Matching across saved accounts (ADR-0020 §2; OD-14 item 4, OD-11 item 2): category keys for
 // grouped Live TV, item facts and match levels for other sources. L3's own shapes, not contracts.
-// DESIGN PR (ADR-0020-SOURCES): the shapes and the rules as data; the functions are round 13's
-// `CORE-19b`, written to the types below and to the specifications in matching.test.ts.
+// The design PR (ADR-0020-SOURCES) wrote the shapes and the rules as data; `CORE-19b` wrote the
+// functions (category-key.ts, item-facts.ts, compare.ts) and the episode and ranking shapes below.
 //
 // Pure, like the rest of core/domain: built on the text normaliser's `foldWords` (ADR-0019 §7
 // steps 1–7) and the content-language rules (ADR-0019 §1). Exact keys only: a match is never
@@ -98,8 +98,9 @@ export interface ItemMatchFacts {
 export type ItemFactsInput = Pick<ItemSummary, 'kind' | 'name' | 'year'>;
 
 /**
- * `CORE-19b`'s `itemFactsOf`: null when no title word is left. `categoryTags` are the tags of the
- * category the item was read from (`[]` for an untagged one, or none known).
+ * `CORE-19b`'s `itemFactsOf`: null when no title word is left, and for an episode, which is found
+ * through its series and its place, never by its title (`compareEpisodeCopies`). `categoryTags`
+ * are the tags of the category the item was read from (`[]` for an untagged one, or none known).
  */
 export type ItemFactsOf = (
   item: ItemFactsInput,
@@ -109,3 +110,40 @@ export type ItemFactsOf = (
 
 /** `CORE-19b`'s `compareItems`: the level of a candidate against an origin of the same kind. */
 export type CompareItems = (origin: ItemMatchFacts, candidate: ItemMatchFacts) => MatchLevel | null;
+
+/**
+ * An episode, for matching (ADR-0020 §2.3, §2.4): its series' facts and its place. Its own title is
+ * not part of it: episode titles are written many ways and never compared.
+ */
+export interface EpisodeMatchFacts {
+  /** The series' facts (`itemFactsOf` of the series' summary, kind `series`). */
+  readonly series: ItemMatchFacts;
+  readonly season: number;
+  readonly number: number;
+}
+
+/**
+ * `CORE-19b`'s `compareEpisodeCopies`: the series' level when both episodes sit at the same season
+ * and number; null for another place, whatever the titles say.
+ */
+export type CompareEpisodeCopies = (
+  origin: EpisodeMatchFacts,
+  candidate: EpisodeMatchFacts,
+) => MatchLevel | null;
+
+/** A candidate with its level. */
+export interface RankedCandidate<T> {
+  readonly candidate: T;
+  readonly level: MatchLevel;
+}
+
+/**
+ * `CORE-19b`'s `rankCandidates`: the candidates that match, best level first, then the order they
+ * came in (the provider's). Ties stay: two `exact` copies of one account (`Channel A HD`,
+ * `Channel A FHD`) are both kept; none is dropped or chosen. Candidates without facts or level go.
+ */
+export type RankCandidates = <T>(
+  origin: ItemMatchFacts,
+  candidates: readonly T[],
+  factsOf: (candidate: T) => ItemMatchFacts | null,
+) => RankedCandidate<T>[];
