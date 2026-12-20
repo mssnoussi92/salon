@@ -14,6 +14,7 @@ import {
   chosenOf,
   sameChosen,
   type AccountView,
+  type lineOf,
   type FailedPlay,
   type OtherSourcesList,
   type OtherSourcesState,
@@ -39,6 +40,8 @@ export interface PlayerSourcesModel {
   readonly notice: ReadableStore<string | null>;
   /** The saved accounts, for the offers' and the sheet's nicknames (US-10). */
   readonly accounts: ReadableStore<readonly AccountView[]>;
+  /** The panel's line for a run (the policy's `lineOf`). */
+  readonly lineOf: typeof lineOf;
   /**
    * The sheet's model (ADR-0020 §3.7): a find over every other account, aborted by `signal` (the
    * sheet closed). Null when nothing plays or failed.

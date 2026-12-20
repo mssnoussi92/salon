@@ -5,8 +5,11 @@
 //   that account;
 // - the SourceFinder (CORE-19c): an item's copies in the other saved accounts, one category at a
 //   time (AGENTS.md rule 5), its results forgotten for an account removed or given another host;
-// - PLY-28's policy over the controller (every try is `play()`, through the one lease), its
-//   setting read from salon-library. An episode's place in its series is read from the series
+// - PLY-28's policy over the controller (every try is `play()`, through the one lease). Its
+//   setting is Settings' (US-66, ./other-sources-setting.ts), which holds and writes the choice:
+//   the policy reads the same record at its load, then follows the store, so a choice made in
+//   Settings while the policy lives applies at once (its setMode writes the same value again).
+//   An episode's place in its series is read from the series
 //   details of the account in use only (the CatalogueService follows it; ADR-0020 §12 adds the
 //   others later): an episode playing from another account is found nowhere else.
 // Nothing here logs a nickname, a host, a title, an AccountId or a URL.
@@ -14,9 +17,11 @@ import {
   createOtherSources,
   createPlayHolds,
   createSourceFinder,
+  lineOf,
   type AccountServices,
   type AccountView,
   type CatalogueService,
+  type OtherSourcesMode,
   type PlaybackControllerHandle,
   type PlaybackResolver,
   type RefuseStart,
@@ -35,7 +40,9 @@ export interface SourcesPartsDeps {
   /** The account in use's catalogue (an episode's place, `episodePlace`). */
   readonly catalogue: Pick<CatalogueService, 'seriesDetail'>;
   readonly active: ReadableStore<{ readonly id: AccountId } | null>;
-  /** salon-library: the policy's setting. */
+  /** Settings → Playback → When a stream fails (US-66): the choice the policy follows. */
+  readonly mode: ReadableStore<OtherSourcesMode>;
+  /** salon-library: the policy's setting record. */
   readonly db: Db;
   readonly clock: Clock;
   readonly log: Logger;
@@ -50,7 +57,7 @@ export interface SourcesParts {
 }
 
 export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
-  const { playback, data, services, accounts, catalogue, active, db, clock, log } = deps;
+  const { playback, data, services, accounts, catalogue, active, mode, db, clock, log } = deps;
   const holds = createPlayHolds({ pool: services.pool, data, activeId: services.activeId, log });
   const unfollow = holds.follow(playback.state);
   const finder = createSourceFinder({
@@ -90,6 +97,12 @@ export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
     clock,
     log,
   });
+  // The policy reads the record itself; a choice made in Settings after that applies at once. Never
+  // the other way: a store that couldn't read the record (Ask me) doesn't write over it. A failed
+  // write is the policy's to log; its mode goes back, as Settings' does.
+  const stopMode = mode.subscribe((next) => {
+    if (policy.mode.get() !== next) policy.setMode(next).catch(() => undefined);
+  });
   void policy.load();
   return {
     resolver: holds.resolver,
@@ -98,11 +111,13 @@ export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
       state: policy.state,
       notice: policy.notice,
       accounts,
+      lineOf,
       list: (signal) => policy.list(signal),
       choose: (candidate) => policy.choose(candidate),
       retryOrigin: () => policy.retryOrigin(),
     },
     dispose() {
+      stopMode();
       stopAccounts();
       policy.dispose();
       unfollow();

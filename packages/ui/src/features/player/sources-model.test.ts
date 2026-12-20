@@ -61,6 +61,13 @@ function copy(
   };
 }
 
+/** `candidate` with its item's year left out (exactOptionalPropertyTypes: no key, not undefined). */
+function yearless(candidate: SourceCandidate): SourceCandidate {
+  const item = { ...candidate.item };
+  Reflect.deleteProperty(item, 'year');
+  return { ...candidate, item };
+}
+
 /** A copy from `copyOf` playing for `origin`. */
 const copyContext = (candidate: SourceCandidate, origin: PlayContext): PlayContext => ({
   accountId: candidate.accountId,
@@ -91,15 +98,15 @@ describe('copyLabel: why a copy is not a sure match (05 §4.11.7 "The labels")',
   });
 
   it('likely: "Year unknown" when one side has no year, else "Language not stated"', () => {
-    const noYear = copy(B, 'likely', { name: 'The Long Film Title', year: undefined });
+    const noYear = yearless(copy(B, 'likely', { name: 'The Long Film Title' }));
     expect(copyLabel(noYear, origin)).toBe('year');
     const noLanguage = copy(B, 'likely', {}, []);
     expect(copyLabel(noLanguage, origin)).toBe('language');
   });
 
   it('an episode\'s facts are its series\': "Language not stated"', () => {
-    const episode: ItemSummary = { ...FILM, kind: 'episode', name: 'Episode 1', year: undefined };
-    expect(copyLabel(copy(B, 'likely', episode), { item: episode })).toBe('language');
+    const episode = yearless(copy(B, 'likely', { kind: 'episode', name: 'Episode 1' }));
+    expect(copyLabel(episode, { item: episode.item })).toBe('language');
   });
 });
 
@@ -145,10 +152,8 @@ describe("pressAccount: the account a zap's target plays from, while it waits", 
     itemKey: own(A, item).itemKey,
     ...(i === 2 ? { accountId: C } : {}),
   }));
-  const base: PlayContext = {
-    ...own(A, channels[0] ?? FILM),
-    zapList: { listId: 'category:1', entries, index: 0 },
-  };
+  const zapList = { listId: 'category:1', entries, index: 0 };
+  const base: PlayContext = { ...own(A, channels[0] ?? FILM), zapList };
 
   it("its entry's account, else the list's; null when it is not in the list", () => {
     const [, second, third] = entries;
@@ -163,7 +168,7 @@ describe("pressAccount: the account a zap's target plays from, while it waits", 
     if (second === undefined) throw new Error('no entry');
     const fromCopy: PlayContext = {
       ...copyContext(copy(B, 'exact'), base),
-      zapList: base.zapList,
+      zapList,
     };
     expect(pressAccount(bannerOf(second), fromCopy)).toBe(A);
   });
@@ -171,7 +176,7 @@ describe("pressAccount: the account a zap's target plays from, while it waits", 
 
 describe('sheetRows: the sheet top to bottom (05 §4.11.7)', () => {
   const origin = own(A);
-  const likely = copy(B, 'likely', { name: 'The Long Film Title', year: undefined });
+  const likely = yearless(copy(B, 'likely', { name: 'The Long Film Title' }));
   const exact = { ...copy(B, 'exact'), itemKey: itemKeyOf(libraryOf(B), 'movie', 'hd') };
 
   it('the first source, then each account with its copies or its word; the one playing marked', () => {

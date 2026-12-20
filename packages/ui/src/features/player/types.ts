@@ -1,6 +1,6 @@
 // What the player feature takes and gives (US-42). In their own file so the feature's entry
 // (index.ts, in the first download) and its lazy screen share them without an import cycle.
-import type { AccountView, BusyRefusal, OtherSources } from '@salon/core/app';
+import type { AccountView, BusyRefusal, lineOf, OtherSources } from '@salon/core/app';
 import type { PlayContext, ReadableStore, UiMode } from '@salon/core/ports';
 import type { Navigation } from '../../shell/types.ts';
 import type { LinkWarning } from '../stream-link/link-warning.ts';
@@ -48,6 +48,11 @@ export interface PlayerSources extends Pick<
 > {
   /** SessionService.accounts: the saved order, each nickname; two or more show the source line. */
   readonly accounts: ReadableStore<readonly AccountView[]>;
+  /**
+   * The policy's `lineOf`, handed over with it: the player's chunk then needs nothing of the
+   * policy's module, which loads only with two saved accounts or more (04 B7).
+   */
+  readonly lineOf: typeof lineOf;
 }
 
 /** What a list, a detail page or Home calls to play an item. */

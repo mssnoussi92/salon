@@ -1071,6 +1071,7 @@ export function createPlayerModel(
             id === null ? null : nicknameOf(views, id) || null,
           ),
           accounts: sources.accounts,
+          lineOf: sources.lineOf,
           list: (signal) => (left ? null : sources.list(signal)),
           choose(candidate) {
             if (!left) begin(() => sources.choose(candidate));

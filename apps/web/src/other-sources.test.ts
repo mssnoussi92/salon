@@ -3,8 +3,16 @@
 // exist; the parts are made only when the player opens with two or more saved accounts, once, and
 // a chunk that didn't load leaves the player as with one account (and is tried again). The parts
 // over stand-ins: the account in use resolves without a hold, another account's copy holds its
-// session first, and the player reads the policy. Placeholders only (AGENTS.md rule 2).
-import { type AccountView, type PlaybackControllerHandle, type SessionHold } from '@salon/core/app';
+// session first, the player reads the policy, and the policy follows Settings' choice (US-66).
+// Placeholders only (AGENTS.md rule 2).
+import {
+  LIBRARY_STORES,
+  OTHER_SOURCES_SETTING,
+  type AccountView,
+  type OtherSourcesMode,
+  type PlaybackControllerHandle,
+  type SessionHold,
+} from '@salon/core/app';
 import { accountIdFromBytes, appError, type AccountId } from '@salon/core/domain';
 import {
   writable,
@@ -88,6 +96,7 @@ function deps(count: number): SourcesPartsDeps & { readonly hold: ReturnType<typ
     accounts: writable([view(A, 1), view(B, 2)].slice(0, count)),
     catalogue: { seriesDetail: vi.fn() as never },
     active: writable({ id: A }),
+    mode: writable<OtherSourcesMode>('ask'),
     db: db as Db,
     clock,
     log,
@@ -188,6 +197,40 @@ describe('the parts', () => {
     expect(parts.refuse({ accountId: B } as PlayContext)).toBeNull();
     // Nothing plays: nothing to list.
     expect(parts.player.list(new AbortController().signal)).toBeNull();
+    parts.dispose();
+  });
+
+  it("the policy follows Settings' choice: the record read first, then each change, until dispose", async () => {
+    const put = vi.fn(() => Promise.resolve());
+    const stored = { key: OTHER_SOURCES_SETTING, value: 'auto', updatedAt: 0 };
+    const mode = writable<OtherSourcesMode>('auto');
+    const parts = createSourcesParts({
+      ...deps(2),
+      mode,
+      db: { get: () => Promise.resolve(stored), put } as unknown as Db,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    // The record and Settings agree: nothing to write.
+    expect(put).not.toHaveBeenCalled();
+    mode.set('off');
+    parts.dispose();
+    mode.set('ask');
+    expect(put).toHaveBeenCalledExactlyOnceWith(
+      LIBRARY_STORES.settings,
+      expect.objectContaining({ key: OTHER_SOURCES_SETTING, value: 'off' }),
+    );
+  });
+
+  it("Settings' store that couldn't read the record (Ask me) doesn't write over it", async () => {
+    const put = vi.fn(() => Promise.resolve());
+    const stored = { key: OTHER_SOURCES_SETTING, value: 'auto', updatedAt: 0 };
+    const parts = createSourcesParts({
+      ...deps(2),
+      mode: writable<OtherSourcesMode>('ask'),
+      db: { get: () => Promise.resolve(stored), put } as unknown as Db,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(put).not.toHaveBeenCalled();
     parts.dispose();
   });
 });

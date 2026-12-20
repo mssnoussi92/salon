@@ -20,7 +20,6 @@
 //   holds the saved accounts (a household's handful) and their few copies, never a catalogue.
 // Choosing a copy closes the sheet, then plays it through the policy (the lease lets the playing
 // or failed stream go first); the notice and the source line follow.
-import { lineOf } from '@salon/core/app';
 import { writable, type ReadableStore } from '@salon/core/ports';
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
@@ -69,7 +68,7 @@ export function SourceOffers(props: {
   const { t } = useTranslator();
   const run = useStore(sources.run);
   const accounts = useStore(sources.accounts);
-  const line = lineOf(run);
+  const line = sources.lineOf(run);
   if (run.s === 'idle' || line === null) return null;
   const name = (id: (typeof line.accounts)[number]): string => nicknameOf(accounts, id);
   const offers = run.s === 'offers' ? run.offers : [];

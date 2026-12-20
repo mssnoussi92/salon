@@ -1,10 +1,10 @@
 // Settings → Playback → When a stream fails (US-66; ADR-0020 §3.1; 03 §5.2 `Setting`): the
-// other-sources policy's device setting (PLY-28, `playback.otherSources`) on its own, until US-65
-// wires the policy (`createOtherSources`) in this root. Its record is read and written as the
+// other-sources policy's device setting (PLY-28, `playback.otherSources`), held here from the
+// start, because the policy is made later, in the player's lazy parts, and only with two saved
+// accounts or more (US-65, ./other-sources-parts.ts). Its record is read and written as the
 // policy's `load` and `setMode` do (core/app/playback/other-sources.ts), with the same key, values
-// and default, so the policy reads the choice made here once it is wired. US-65 then gives
-// Settings the policy handle in its place (the same `mode`, `setMode` and `load`) and deletes this
-// file: one store for the setting, never two. A mode only, never an account; logs carry codes.
+// and default; the policy reads it at its load, then follows this store's `mode`. A mode only,
+// never an account; logs carry codes.
 import {
   DEFAULT_OTHER_SOURCES_MODE,
   LIBRARY_STORES,

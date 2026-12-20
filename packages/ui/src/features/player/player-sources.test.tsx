@@ -8,6 +8,7 @@
 // provider.example.
 import {
   createOtherSources,
+  lineOf,
   type AccountSearch,
   type AccountView,
   type FindOpts,
@@ -84,6 +85,13 @@ function view(id: AccountId, order: number, nickname: string): AccountView {
 
 const THREE = [view(A, 1, 'Trial Monday'), view(B, 2, 'Backup'), view(C, 3, 'Spare')];
 
+/** `item` with no year: the key left out (exactOptionalPropertyTypes), not undefined. */
+function yearless(item: ItemSummary): ItemSummary {
+  const out = { ...item };
+  Reflect.deleteProperty(out, 'year');
+  return out;
+}
+
 /** Account `id`'s copy of `item` (its own port on provider.example), at `level`. */
 function copyOf(
   item: ItemSummary,
@@ -114,7 +122,10 @@ class Finder {
   readonly signals: AbortSignal[] = [];
   holding = false;
   private held: (() => void)[] = [];
-  constructor(private readonly order: () => readonly AccountId[]) {}
+  private readonly order: () => readonly AccountId[];
+  constructor(order: () => readonly AccountId[]) {
+    this.order = order;
+  }
 
   give(...candidates: SourceCandidate[]): void {
     for (const c of candidates) {
@@ -239,6 +250,7 @@ async function setup(
         state: policy.state,
         notice: policy.notice,
         accounts,
+        lineOf,
         list: (signal) => policy.list(signal),
         choose: (candidate) => policy.choose(candidate),
         retryOrigin: () => policy.retryOrigin(),
@@ -285,10 +297,7 @@ describe('"Ask me": the failure panel offers the other accounts\' copies (05 §4
   it("looks, then offers each account's best copy, sure matches first, the others labelled", async () => {
     const s = await setup();
     const { p, finder } = s;
-    finder.give(
-      copyOf({ ...FILM, year: 2019 }, C, 'likely', { year: undefined }),
-      copyOf({ ...FILM, year: 2019 }, B),
-    );
+    finder.give(copyOf(yearless(FILM), C, 'likely'), copyOf({ ...FILM, year: 2019 }, B));
     finder.holding = true;
     const ctx = await film(s);
     await fail(p, ctx);

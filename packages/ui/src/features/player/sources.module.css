@@ -169,6 +169,7 @@
   flex: none;
   align-items: center;
   min-block-size: var(--control-height);
+
   /* The rows' own start (the body's room plus a row's), so the title lines up with them. */
   padding-inline-start: calc(var(--space-4) + var(--space-2));
   padding-inline-end: var(--space-4);
