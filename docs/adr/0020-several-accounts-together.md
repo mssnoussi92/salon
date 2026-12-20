@@ -1,7 +1,7 @@
-# ADR-0020: Several accounts together: other sources and grouped Live TV
+# ADR-0020: Several accounts together: other sources, grouped Live TV and "All accounts"
 
-- **Status:** Proposed (2026-12-19), design PR `ADR-0020-SOURCES` (#16). It becomes Accepted when that PR merges: the owner decides the household's side (the setting's default, what is grouped), the TL the technical side. Round 13 builds it (§8).
-- **Related:** decisions log OD-14 item 4, OD-11 items 2 and 3, OD-10 (try first), OD-09 item 6, OD-08; PRD `ACC-05` (brought into v0.1 by OD-14), US-19, US-20, US-22, US-24, US-25, US-40, US-46, US-63; ADR-0004 §5, §7 (one category at a time, the byte guard); ADR-0005 §1 (the lease); ADR-0007 (scopes); ADR-0008 §4 (credentials in the worker); ADR-0011 (one resident index); ADR-0019 (classifier, normaliser, visibility); 03 §3.3, §3.4.3–§3.4.5, §4.5, §4.9, §5.1, §6.3; [ideas list](../ideas-beyond-the-provider.md) "Several accounts together"
+- **Status:** Accepted (2026-12-20). Proposed on 2026-12-19 in the design PR `ADR-0020-SOURCES` (#16); the owner answered its open questions in OD-15 (2026-12-20), and `DOC-0020` (PR #24) amended it for them: the account chooser and the "All accounts" view (§9), Home across accounts (§10), Movies and Series before the companion (§11), another account's catalogue on a screen (§12). Round 13 builds step 1 (other sources) and its foundations; round 14 grouped Live TV, the chooser and Home across accounts (§8).
+- **Related:** decisions log OD-15, OD-14 item 4, OD-11 items 2 and 3, OD-10 (try first), OD-09 item 6, OD-08; PRD `ACC-05` (brought into v0.1 by OD-14), `ACC-14` lite, US-65 to US-69 (DOC-0020), US-07, US-16, US-19, US-20, US-22, US-24, US-25, US-26, US-32, US-40, US-46, US-63; ADR-0004 §5, §7 (one category at a time, the byte guard); ADR-0005 §1 (the lease); ADR-0007 (scopes); ADR-0008 §4 (credentials in the worker); ADR-0011 (one resident index); ADR-0019 (classifier, normaliser, visibility); 03 §3.3, §3.4.3–§3.4.5, §3.6, §4.5, §4.9, §4.11, §5.1, §6.3; 05 §4.4–§4.7, §4.11.7, §4.12, §4.17; [ideas list](../ideas-beyond-the-provider.md) "Several accounts together"
 
 ## Context
 - **OD-14 item 4** brings "several accounts together" forward, design first, in three steps: (1) **other sources**: when a channel or a film fails, Salon looks for the same title in the household's other saved accounts, automatically or by the person's choice, and the player's menu offers a source change at any time; (2) **grouped Live TV**: categories with the same name across accounts become one, with one row per channel and its sources; (3) **one dashboard** for every account, with the companion. Its rules: OD-10's "try first"; one stream per screen, released before another account's stream opens, each account counting its own connections; never a full catalogue, one category at a time per account; matching by normalised name, and the source in use always shown.
@@ -12,6 +12,7 @@
   - **A `SourceKey` names a host, not an account.** Two subscriptions on one panel share a `sourceKey` and a `libraryKey` but have their own credentials, packages of channels and connection counts. So sessions, lookups and connection facts are keyed by `AccountId` here; library records stay keyed by `libraryKey` (the account's `sourceKey` at creation, OD-11 item 3).
   - Names differ across providers: prefixes (`FR:`, `|FR|`), quality tags (`HD`, `FHD`, `4K`), years in brackets, version tags (`MULTI`, `VOSTFR`); category names too (`FR | Sports`, `fr - SPORTS`, `French Sports`, and on live `France Sports`). CORE-18a's normaliser and classifier already fold the spellings and read the language parts.
   - US-24 (live auto-reconnect) and US-46 (film recovery) retry the same source three times before a failure shows. OD-14 item 3 (round 12) shows a failure as a panel above the player's bottom bar, with the controls still usable: the other-source offers go into that panel.
+- **OD-15** (2026-12-20) answers the open questions and adds a view: with two or more saved accounts, **"All accounts"** is the default (Live TV grouped, Home's Favourites and Continue watching from every account), and an **account chooser** offers "All accounts" first, then each saved account; one account chosen shows only that account, as the app does today; the choice is kept on the device. Every saved account takes part except the expired or disabled ones, with no per-account switch. Movies and Series with one card per title still wait for the companion; this ADR decides what they show under "All accounts" before it. "Ask me" stays the default when a stream fails until the owner says otherwise.
 
 ## Decision
 
@@ -32,10 +33,13 @@
    - its own `SourceProvider`, with `role: 'device'` and the profile's `maxCategoryBytes` (the byte guard per request);
    - its own `CatalogueRepository`: cache entries under its `AccountId`, the usual TTLs and oversize markers, counted against its `sourceKey`'s 50 MB budget like any session's;
    - the runtime's one `RequestScheduler`, shared (4 requests at a time, 03 §3.3). A scheduler per account would let a TV parse twice as much at once; lookups are few and bounded (§2.4).
-   - "Read-only" is a rule on who uses it: only the finder, grouped Live TV and the other-sources policy read another account (categories, items, details, now/next, and the stream of a copy). `CatalogueService` (frozen) still follows only the account in use, so no existing screen shows another account's data by accident.
+   - "Read-only" is a rule on who uses it: only the finder, grouped Live TV, the other-sources policy and, under "All accounts", `AccountCatalogues` (§12: Home, the Movies and Series screens, the detail and series pages, the next episode) read another account (categories, items, details, now/next, and the stream of a copy). `CatalogueService` (frozen) still follows only the account in use, so no existing screen shows another account's data by accident.
 3. **Credentials** come only from the `SecretStore`, read at the open and not kept by the pool. They stay in the worker's memory while a hold or the idle delay lasts; the worker's redactor already gets every secret it holds. Never in a route, a log, the library or a report. An account whose secrets are gone (`STORAGE_LOST`) is left out of lookups, logged once per page with its code only.
 4. **Limits.** At most 4 lookup sessions besides the active one: past that, the least recently used session with only `lookup` holds closes. A session with a `play` hold never closes. Every session of an account closes at once when the account is removed or replaced; a replaced account opens again with its new secrets at its next hold. Remove all accounts and Reset close them all. Logs carry the purpose and a code, never a nickname, a host or an `AccountId`.
-5. **Which accounts take part:** every saved account, in the Accounts manager's order (US-06), except one whose last status is expired, banned or disabled, or whose countdown has run out. An account whose status is `unknown` takes part (OD-10: try first). A per-account "use as another source" switch is not offered in this step (open question 1).
+5. **Which accounts take part** (OD-15 item 3): every saved account, in the Accounts manager's order (US-06), in "All accounts" (§9) and in other sources (§3), except one whose last status is expired, banned or disabled, or whose countdown has run out. An account whose status is `unknown` takes part (OD-10: try first).
+   - No per-account "take part" switch: choosing one account in the chooser is how to see one alone (§9).
+   - The chooser narrows what the screens list, not where a failed stream looks: with one account chosen, other sources still look in every taking-part account, under their own setting (§3.1). This reads OD-15 item 3 ("every saved account takes part … in other sources"); the owner may correct it.
+   - An account that is out is still listed in the chooser, marked, and can still be chosen alone (US-07 AC3: an expired account still switches, and Home shows its banner).
 
 ### 2. Matching across accounts
 Pure functions in `core/domain/matching/` (L3), built on CORE-18a: `foldWords` (ADR-0019 §7 steps 1–7) and the content-language rules. Their own words and limits are data (`MATCH_RULES`, with a `dataVersion`), tuned in data PRs with fixture tests. **Exact keys only:** a match is never guessed, partial names never merge, and every candidate says how sure it is.
@@ -77,6 +81,7 @@ Pure functions in `core/domain/matching/` (L3), built on CORE-18a: `foldWords` (
 ### 3. Other sources in the player
 1. **The setting `playback.otherSources`** (a device `Setting`, 03 §5.2; Settings → Playback, shown with two or more saved accounts): "When a stream fails": **Switch automatically** (`auto`) · **Ask me** (`ask`, the default) · **Do nothing** (`off`).
    - **Why "Ask me" by default:** switching by itself opens a stream on an account another screen of the household may be using. v0.1 can't see the other screens (heartbeats are v0.2, OD-10 item 3), and a panel may cut the older stream instead of refusing the new one (OD-10; UNVERIFIED on real panels). Matching by name can't be perfect either, so the household should first see what was matched. "Ask me" is one tap away from automatic. The default is revisited with the companion's heartbeats (§5).
+   - OD-15 item 4 leaves this default to the owner: "Ask me" holds until the owner says otherwise. The setting is a device setting; the chooser's view (§9) doesn't change it.
 2. **What starts it:** the `failed` state with a code in `FALLBACK_TRIGGERS` (data): `STREAM_FAILED`, `TITLE_REMOVED`, `ACCOUNT_BUSY`, `ACCOUNT_EXPIRED`, `ACCOUNT_DISABLED`, `AUTH_REFUSED`, `PROVIDER_DOWN`, `PROVIDER_UNREACHABLE`, `FORMAT_UNSUPPORTED` (another provider's copy may have another container). Never `DEVICE_OFFLINE` (no account helps), `UNKNOWN` or a storage code. It runs after the same-source recovery (US-24's three tries, US-46's), which comes first because the person chose that account. Never for another app (VLC, Copy link).
 3. **Switch automatically (`auto`):**
    1. **order:** the accounts of §1.5 in saved order, without the failed one, without one that is out (item 8), and without one that answered `ACCOUNT_BUSY` in the last 5 min (in use elsewhere). The list still offers both;
@@ -107,7 +112,7 @@ Pure functions in `core/domain/matching/` (L3), built on CORE-18a: `foldWords` (
 4. **Ask me (`ask`):** the same lookup runs as the failure shows ("Looking in your other accounts…"). The panel offers up to 3 sources as **Play from ‹nickname›** buttons (`exact` first, then `likely` and `differs` with "Year unknown" or "Other language version"), then **Other sources…**. Nothing plays by itself. Nothing found: "Not in your other accounts", no button. A chosen offer that fails brings the other offers back, without it. The failure shown stays the one the run started from (item 3.6).
 5. **Do nothing (`off`):** no lookup on a failure, so no request to another account; the panel is OD-14 item 3's.
 6. **The source is always shown:** with two or more saved accounts, the player's top line names the account playing ("‹title› · ‹nickname›"); with one, nothing changes. The nickname is `AccountView.nickname`, masked as every screen shows it (US-10).
-7. **The manual list, at any time:** the player's ⋯ menu gains **Other sources** (films, episodes and live, with two or more saved accounts). A sheet lists the source playing ("In use"), then every other account in saved order with its state: its candidates with their level and the copy's own name (so `HD` or `VOSTFR` shows), "Looking…", "Not found", "Too big for this device", "Didn't answer", "Expired", or "In use elsewhere" (a recent `ACCOUNT_BUSY`; still selectable: try first).
+7. **The manual list, at any time:** the player's ⋯ menu gains **Other sources** (films, episodes and live, with two or more saved accounts). A sheet lists the source playing ("Playing": not "In use", which the chooser keeps for the account in use, §9), then every other account in saved order with its state: its candidates with their level and the copy's own name (so `HD` or `VOSTFR` shows), "Looking…", "Not found", "Too big for this device", "Didn't answer", "Expired", or "In use elsewhere" (a recent `ACCOUNT_BUSY`; still selectable: try first).
    - Choosing a candidate plays it like an automatic try, and ends its account's out mark (the person asked for it).
    - Choosing the origin's own account is Try again: the origin plays again, without an origin.
    - On a grouped Live TV row, the sheet lists the row's sources (§4.9), with no find. An account with no source in the row says what the entry's notes say ("Didn't answer", "Too big for this device"), else "Not found".
@@ -117,29 +122,23 @@ Pure functions in `core/domain/matching/` (L3), built on CORE-18a: `foldWords` (
 9. **The library follows the chosen item** (`origin`, §6). So Resume and Continue watching on the account in use keep working.
    - A copy's resume points are saved under `origin.itemKey`, with the origin's snapshot: `origin.item`, `origin.seriesId` and `origin.langHint`, never the copy's series or tags.
    - The player's favourite button toggles the origin.
-   - The next episode comes from `origin.seriesId` in the origin's account, with its own fallback if it fails. An episode's origin is always the account in use's, because series pages read `CatalogueService`.
+   - The next episode comes from `origin.seriesId` in the origin's account, with its own fallback if it fails. An episode's origin is the account its series page reads: the account in use's through `CatalogueService` in round 13; under "All accounts" (round 14) the account of the card the page came from, so the next episode reads the origin's account through `AccountCatalogues.of(origin.accountId)` (§12).
    - **Previous channel and a copy.** The history keeps each live context that reached `starting`, whole: after a switch, the copy's, with its origin. It counts a copy as its origin's channel: it compares `(origin?.accountId ?? accountId, origin?.itemKey ?? itemKey)`, the account too, because two subscriptions on one host share a `libraryKey`, so their `ItemKey`s can be equal. So:
      - a copy that starts takes its failed origin's place: previous channel goes to the channel before the failed one, not back to it;
      - previous channel back to a channel a copy played replays that copy's context whole: from the copy's account, with its origin. The frozen `zapList` doc already says previous channel keeps the previous context whole. The copy is what last played; the origin failed moments before and would likely fail again. If the copy fails now, its run starts as for any failure (A15);
      - a zap (CH±) builds its context from the zap list, with no origin (§6, E4), so CH+ then CH− comes back to the origin's own account;
      - the settle check uses the same comparison: a burst of presses that comes back to the channel a copy plays requests nothing.
    - UNVERIFIED: that two providers' copies of a film share a timeline (±2 s).
-10. **The account in use doesn't change:** the header chip still names it, and playing a copy never calls `SessionService.activate`. "Switch account" stays its own action (`ACC-05`'s v0.1 action in the error panel).
-11. **The words**, proposed here and settled in docs/05 (`DOC-0020`); ‹name› is the account's name as the Accounts manager shows it:
-
-    | Where | English | Français |
-    |---|---|---|
-    | Settings → Playback | When a stream fails: Switch automatically · Ask me · Do nothing | Quand une lecture échoue : Changer automatiquement · Me demander · Ne rien faire |
-    | The failure panel | Looking in your other accounts… · Trying ‹name›… · Play from ‹name› · Other sources… · Not in your other accounts · Also tried: ‹name›, ‹name› | Recherche dans vos autres comptes… · Essai avec « ‹name› »… · Lire depuis « ‹name› » · Autres sources… · Introuvable dans vos autres comptes · Essayé aussi : « ‹name› », « ‹name› » |
-    | After a switch | Now playing from ‹name› | Lecture depuis « ‹name› » |
-    | The player's ⋯ menu and its sheet | Other sources · In use · Year unknown · Other language version · Not found · Too big for this device · Didn't answer · Expired · In use elsewhere | Autres sources · Utilisé · Année inconnue · Autre version linguistique · Introuvable · Trop volumineuse pour cet appareil · Pas de réponse · Expiré · Utilisé ailleurs |
-    | Settings → Accounts; a Live TV row | Live TV from every account · 2 sources | TV en direct de tous les comptes · 2 sources |
+10. **The account in use doesn't change:** the header chip still names the view (§9), and playing a copy never calls `SessionService.activate` nor changes the view. "Switch account" stays its own action (`ACC-05`'s v0.1 action in the error panel); since §9 it opens the account chooser.
+11. **The words** are settled in docs/05 (`DOC-0020`), English and French side by side: the panel's offers and the notice in §4.11.7 and §4.14.2, the sheet in §4.11.7, the source line in §4.11.1 and §4.11.3, the settings in §4.12, grouped Live TV in §4.6, the chooser in §4.4. ‹name› is the account's nickname as the Accounts manager shows it (US-10). Where this ADR's earlier wording differs, docs/05 wins.
 
 ### 4. Grouped Live TV
-1. **When:** the setting `live.allAccounts` ("Live TV from every account", Settings → Accounts, shown with two or more saved accounts) is on, which is the default, and at least two accounts take part (§1.5). Otherwise Live TV is exactly as today. On by default because OD-14 asks for it and its cost is bounded: one cached category list per account, one category per account for each entry opened.
+1. **When:** the chooser's view is "All accounts" (§9), the setting `live.allAccounts` ("Live TV from every account", Settings → Accounts, shown with two or more saved accounts) is on, which is the default, and at least two accounts take part (§1.5). Otherwise Live TV is exactly as today: with one account chosen, that account's; under "All accounts" with the setting off, the account in use's, named on the screen (05 §4.6). On by default because OD-14 and OD-15 item 1 ask for it (open question 4) and its cost is bounded: one cached category list per account, one category per account for each entry opened. `GroupedLive.enabled` (L3's shape) takes the view as a third input in `CORE-19d`.
 2. **The rail:** one entry per category key (§2.1) across the accounts. An entry holds every member category of every account, several of one account when their names fold the same. Favourites first. Then the entries with a member of the account in use, in its order; then the others, account by account in saved order, each in its own order.
 3. **Visibility per member, under its own library** (ADR-0019 §2): the adult flag and that host's adult switch, its override, its tags against that host's selection. An entry shows when one member is visible; a hidden member gives no channels.
-4. **Hiding and showing:** "Hide this category" (⋯ Category options) writes a `hide` override for every visible member, each in its own library (`libraryKey`, `categoryId`, `nameSnapshot` as now). Showing stays in Settings → Content languages (05 §4.12: no Hidden categories row), which gains an **account chooser** with two or more taking part, starting on the account in use, so another host's categories can be ticked again. An entry hidden in two libraries is shown again in each.
+4. **Hiding and showing:** "Hide this category" (⋯ Category options) writes a `hide` override for every visible member, each in its own library (`libraryKey`, `categoryId`, `nameSnapshot` as now). Showing stays in Settings → Content languages (05 §4.12: no Hidden categories row), which gains an **account chooser** with two or more taking part, so another host's categories can be ticked again. An entry hidden in two libraries is shown again in each.
+   - Its entries are libraries, not accounts: the content-language choices belong to a host (ADR-0019 §3), so two accounts on one server share one entry, named by their nicknames ("Trial Monday · Backup"), never by the host. Order: the saved order of each library's first account.
+   - It starts on the library of the account in use (with one account chosen, that account's). Its words and frames: 05 §4.17.
 5. **Opening an entry** reads each visible member's items, one category per account, in the `visible` lane, accounts side by side through the one scheduler. A member that fails or is too big is left out with a quiet line at the list's foot ("‹nickname› didn't answer", "too big for this device"); the others show.
 6. **Rows:** channels with equal item keys (§2.2) whose language facts don't conflict become one row with its **sources**: the account in use first, then saved order; within an account, provider order. Row order: the first member's channel order, then the channels only in later members, member by member. A row shows its first source's number, logo and name, and "2 sources" when it has more.
 7. **Favourites and the library** stay keyed by each source's account library (OD-11 item 3). A row is a favourite when one of its sources is; the star sets the first source's favourite, or clears every source's. The Favourites entry gathers the live favourites of every taking-part account's library (library reads only, no catalogue), merged into rows the same way. Live creates no progress (US-40 AC5).
@@ -152,9 +151,9 @@ Pure functions in `core/domain/matching/` (L3), built on CORE-18a: `foldWords` (
 10. **Focus memory** (05 §5.5) is kept by entry key. Phone and TV layouts are docs/05's (below). Nothing here adds a stream or a full list.
 
 ### 5. What waits for the companion (OD-14 step 3)
-- **One dashboard:** one Home, and Movies and Series rails over every account with one card per title. Merging film and series categories on a device means N large downloads per screen held in the main thread; the companion's per-account indexes serve pages instead.
-- **Search across accounts:** ADR-0011 keeps one resident index per companion; several indexes are that step's ADR change.
-- **Favourites, Continue watching and Up next from every account on Home.** They are library data, so they could come earlier without the companion (open question 3).
+- **One dashboard:** Movies, Series and Home with **one card per title** across the accounts. Merging film and series categories on a device means N large downloads per screen held in the main thread; the companion's per-account indexes serve pages instead. Before it, "All accounts" shows one rail across the accounts and one account's grid at a time (§11).
+- **Search across accounts:** ADR-0011 keeps one resident index per companion; several indexes are that step's ADR change. Until then the v0.2 search covers the account in use and says so (§9.6).
+- ~~Favourites, Continue watching and Up next from every account on Home~~: brought forward by OD-15 item 1 (open question 3). They are library data and need no companion: §10, round 14.
 - **The link map** with TMDB ids and "Not this film?" (ideas list), which lifts film matches above names.
 - **Heartbeats:** which screen plays on which account, so automatic switching skips an account in use and its default can become `auto`.
 - **Paged categories** (OD-13 item 4) for a member too big for the device.
@@ -218,38 +217,138 @@ Nothing else changes: not the Data API, `CatalogueService`, the domain types, th
 | Module | Lane | What it holds |
 |---|---|---|
 | `core/domain/matching/` | L3 BE-2 | `MATCH_RULES` (data), category keys, item facts, levels; the classifier's `unclaimed` words in `core/domain/language/` |
-| `core/app/sources/` | L3 BE-2 | `SourceSessionPool`, `PlayHolds` (the `play` holds, around the controller's resolver), `SourceFinder`, `GroupedLive` (and the `live.allAccounts` setting, now/next of any account); `SessionService`, `AccountService` and `ContentLanguageService` (another host's choices for the account chooser) moved onto the pool |
-| `core/app/playback/other-sources.ts` and the controller | L7 PLT | The `playback.otherSources` setting, the trigger tables, automatic, Ask me and the manual list, the out marks and `refuse`. In the controller (L7's own types, not contracts): `origin` and `ZapEntry.accountId`; the `refuse` hook before a start (§3.3 item 8); the banner's account passed to `NowNextLookup` (§4.8); the previous-channel history by the chosen item (§3.9) |
-| `ui/features/player`, `live`, `settings`, `languages` | L6 FE-2, FE-3 | The panel's offers, the Other sources sheet, the source line; grouped rail and rows; the two setting rows; the account chooser |
-| `apps/web/src/app.ts` | L5 FE-1 (a few lines, by the item that needs them) | The pool, `PlayHolds` around the controller's resolver, the finder, grouped Live TV and the policy (bound to the controller's `refuse`) wired once |
+| `core/app/sources/` | L3 BE-2 | `SourceSessionPool`, `PlayHolds` (the `play` holds, around the controller's resolver), `SourceFinder`, `GroupedLive` (and the `live.allAccounts` setting, now/next of any account), the grouped film and series rails (§11); the view (`accounts.view`, §9) and `AccountCatalogues` (§12); `SessionService`, `AccountService` and `ContentLanguageService` (another host's choices for the account chooser) moved onto the pool |
+| `core/app/library/` | L3 BE-2 | `LibraryService` across the taking-part libraries (§10): merged rows, a badge index per library |
+| `core/app/playback/other-sources.ts` and the controller | L7 PLT | The `playback.otherSources` setting, the trigger tables, automatic, Ask me and the manual list, the out marks and `refuse`. In the controller (L7's own types, not contracts): `origin` and `ZapEntry.accountId`; the `refuse` hook before a start (§3.3 item 8); the banner's account passed to `NowNextLookup` (§4.8); the previous-channel history by the chosen item (§3.9); the next episode read from the origin's account (§3.9, §12) |
+| `ui/features/player`, `live`, `settings`, `languages` | L6 FE-2, FE-3 | The panel's offers, the Other sources sheet, the source line; grouped rail and rows; the two setting rows; Content languages' account chooser |
+| `ui/features/accounts`, `home`, `browse`, `movie-detail`, `series-detail` | L6 FE-2, FE-3 | The account chooser (US-07's switcher grown, §9); Home across accounts (§10); the rails across accounts and the source switch (§11); detail and series pages of the route's account (§12) |
+| `ui/shell/header` | L5 FE-1 (a listed edit by `US-69a`) | The chip names the view; the expiry chip under "All accounts" (§9.6) |
+| `apps/web/src/app.ts` | L5 FE-1 (a few lines, by the item that needs them) | The pool, `PlayHolds` around the controller's resolver, the finder, grouped Live TV, `AccountCatalogues` and the policy (bound to the controller's `refuse`) wired once |
 | `packages/test-fixtures` (mock provider) | L2 BE-1 | Two or three mock accounts on their own ports with overlapping catalogues (placeholder names), busy and expired modes |
 
-This design PR adds the shapes and their specifications only: `core/domain/matching/{types,rules,matching.test}.ts`, `core/app/sources/{types,limits,sources.test}.ts`, `core/app/playback/{other-sources,other-sources.test}.ts`. No implementation and no contract file.
+The design PR (#16) added the shapes and their specifications only: `core/domain/matching/{types,rules,matching.test}.ts`, `core/app/sources/{types,limits,sources.test}.ts`, `core/app/playback/{other-sources,other-sources.test}.ts`. No implementation and no contract file. `DOC-0020` changes documents only; §9–§12's new shapes (`accounts.view`, `AccountCatalogues`, the view as an input of `GroupedLive.enabled`) are written by `CORE-19e` and `CORE-19d`.
 
-### 8. Round 13: the work items
+### 8. Rounds 13 and 14: the work items
 Sizes as 07 §4.0 (S ≈ 0.5, M ≈ 1.5, L ≈ 3.5 agent-days). An L is split into PRs of about 400 lines.
+
+**Round 13: step 1 (other sources) and its foundations.**
 
 | Order | ID | Item | Lane, role | Size | Needs |
 |---|---|---|---|---|---|
 | 1 | `CORE-01b` | Contract PR: `PlayOrigin`, `PlayContext.origin`, `ZapEntry.accountId` (§6); 03 §3.4.5 | Contracts, TL (+PLT, FE review) | S | This ADR accepted |
-| 1 | `DOC-0020` | docs/05 sections for the offers, the sheet, the source line, grouped Live TV, the settings and the chooser, EN and FR words; docs/03 sections (below); this ADR's status, here and in the ADR README | TL with FE-1 | M | This ADR |
+| 1 | `DOC-0020` | This ADR accepted and amended for OD-15 (§9–§12, this table); docs/05 sections for the offers, the sheet, the source line, grouped Live TV, the settings and both choosers, EN and FR words; docs/03 sections; PRD rows (`ACC-05` into v0.1, US-65 to US-69) | TL with FE-1 and the PO's rows | M | This ADR, OD-15 |
 | 1 | `CORE-19a` | `SourceSessionPool` and `PlayHolds`; `SessionService` and `AccountService` through it | L3 BE-2 | M | none |
 | 1 | `QA-02b` | Mock provider: several accounts, overlapping placeholder catalogues, busy and expired per account | L2 BE-1 | M | none |
 | 2 | `CORE-19b` | Matching: `MATCH_RULES`, keys, facts, levels; the classifier's `unclaimed` | L3 BE-2 | M | none (BE-2 after 19a) |
 | 3 | `CORE-19c` | `SourceFinder` (bounded lookup, memory cache) | L3 BE-2 | M | 19a, 19b |
 | 3 | `PLY-28` | Other sources: the setting, automatic, Ask me, the manual list's model, the out marks; in the controller `origin`, `ZapEntry.accountId`, `refuse`, now/next by account, the history by the chosen item | L7 PLT | L | `CORE-01b`; 19a (`PlayHolds`); 19c (a fake finder until then) |
 | 4 | `US-65` | Player: the panel's offers, Other sources sheet, "Now playing from", the source line | L6 FE-2 | M | `PLY-28`, `DOC-0020`, OD-14 item 3's panel (round 12) |
-| 4 | `US-66` | Settings: "When a stream fails", "Live TV from every account" | L6 FE-3 | S | `PLY-28`, 19d's setting |
-| 4 | `CORE-19d` | `GroupedLive`: groups, rows, per-library visibility, favourites across libraries; another host's content-language choices | L3 BE-2 | L | 19a, 19b |
-| 5 | `US-67` | Grouped Live TV screen: rail, rows with sources, zapping across accounts, hide | L6 FE-3 | L | 19d, `CORE-01b`, `DOC-0020` |
-| 5 | `US-68` | Content languages: the account chooser | L6 FE-3 (or FE-2) | S | 19d |
+| 4 | `US-66` | Settings → Playback: "When a stream fails" (the row "Live TV from every account" moves to `US-67`) | L6 FE-3 | S | `PLY-28` |
 
-About 17 agent-days. Steps 1 and 2 of OD-14 can ship separately: other sources (`CORE-19a`–`c`, `PLY-28`, `US-65`, `US-66`'s first row) does not wait for grouped Live TV. The PRD rows (`ACC-05` into v0.1, new stories US-65 to US-68) are the PO's; the plan rows in 07 are the orchestrator's.
+About 13.5 agent-days. It ships alone: other sources don't wait for grouped Live TV or the chooser.
 
-**Docs to update in round 13** (kept as they are in this PR):
-- **03:** §2.3 (the new components), §3.3 (the worker holds the active session and lookups), §3.4.4 (the pool and `PlayHolds`, the finder, grouped Live TV; the session services on the pool; `CatalogueService` still the active account's), §3.4.5 (`origin`, `ZapEntry.accountId`, the policy, no busy retry with an origin), §4.5 (the fallback after recovery), §4.9 (the switch through the pool), a new §4.11 "Several accounts together", §5.1 (keyed by `AccountId`, library by origin), §5.2 (the two `Setting` keys), §6.3 (the classifier for a copy), §6.4 (degradation rows), §7.2 (credentials of several accounts in the worker's memory).
-- **05:** §4.6 (grouped rail and rows, "2 sources", the foot lines), §4.11.1, §4.11.3, §4.11.4 (⋯ Other sources, the source line), §4.11.6 (Looking, Trying), §4.12 (the two rows), §4.14.2 (the words), §4.16 (the Other sources sheet), §4.17 (the account chooser), §5.4 (focus maps of the panel's offers and the sheet), §5.8 (touch).
-- **02:** `ACC-05` (Later → v0.1, OD-14) and the new stories.
+**Round 14: grouped Live TV, the account chooser and "All accounts" (OD-14 step 2, OD-15).**
+
+| Order | ID | Item | Lane, role | Size | Needs |
+|---|---|---|---|---|---|
+| 1 | `CORE-19e` | The view (`accounts.view`, §9.1), what each choice does (§9.3), the account a library record plays from (§10.4), `AccountCatalogues` (§12.1); the expiry facts across accounts (§9.6) | L3 BE-2 | M | 19a |
+| 1 | `CORE-19d` | `GroupedLive`: groups, rows, per-library visibility, favourites across libraries; another host's content-language choices; `enabled` follows the view | L3 BE-2 | L | 19a, 19b, 19e |
+| 2 | `CORE-19f` | Grouped film and series rails (§11.1): the same keys and member rules for `movie` and `series`, Favourites across libraries | L3 BE-2 | S | 19b, 19d's grouping |
+| 2 | `CORE-11c` | `LibraryService` across the taking-part libraries: merged Continue watching, Up next's records and favourites, a badge index per library (§10) | L3 BE-2 | M | 19e |
+| 2 | `US-69a` | The account chooser (05 §4.4): the chip names the view, "All accounts" first, the choices, the focus rules; the expiry chip and Home's banner under "All accounts"; routes with `acc` and the detail, series and player screens of the route's account (§12.2) | L6 FE-2 (+ a listed edit in FE-1's header) | M | 19e |
+| 3 | `US-67` | Grouped Live TV screen: rail, rows with sources, zapping across accounts, hide; Settings → Accounts "Live TV from every account" | L6 FE-3 | L | 19d, `CORE-01b`, `DOC-0020`, `US-69a` |
+| 3 | `US-68` | Content languages: the account chooser (by library) | L6 FE-3 (or FE-2) | S | 19d |
+| 3 | `US-69b` | Home across accounts (05 §4.5): the rows from every library, cards opening their account, the live categories warmed | L6 FE-2 | M | `CORE-11c`, 19e, 19d (favourite channels merged) |
+| 4 | `US-69c` | Movies and Series under "All accounts" (05 §4.7): the rail across accounts, one account's grid, the source switch, cards opening their account | L6 FE-3 | M | 19f, `CORE-11c`, `US-69a` |
+
+About 15.5 agent-days; both rounds about 29. Grouped Live TV (`CORE-19d`, `US-67`, `US-68`) can ship before Home and Movies across accounts, after `US-69a` (the view decides when Live TV groups). The plan rows in 07 are the orchestrator's.
+
+**Docs updated by `DOC-0020`** (PR #24):
+- **03:** §2.3, §3.3, §3.4.4, §3.4.5 (a note: the block changes with `CORE-01b`), §3.5, §3.6 (routes with `acc`), §4.5, §4.9, the new §4.11 "Several accounts together", §5.1, §5.2, §6.3, §6.4, §7.2.
+- **05:** §0.2, §4.0, §4.4 (the chooser), §4.5 (Home), §4.6 (grouped rail and rows), §4.7 (the source switch), §4.8 and §4.9 (the account in the meta line), §4.11.1, §4.11.3, §4.11.4 (gestures, ⋯ Other sources, the source line), §4.11.6, the new §4.11.7 (other sources), §4.12 and the new §4.12.4 (the two rows), §4.14.2 (the panel above the bottom row, the words), §4.16 (the sheet), §4.17 (Content languages' chooser), §5.4, §5.5, §5.8, §5.9, §8.2.
+- **02:** `ACC-05` (Later → v0.1), `ACC-14` lite, `NAV-08` lite (OD-14 item 2), the epic E12 with US-65 to US-69, §5.1's CSS row, Appendices A and B.
+- **04:** B6's two CSS lines accepted by the tech lead.
+
+### 9. The account chooser and the "All accounts" view (OD-15)
+1. **The view.** With two or more saved accounts, Salon shows either **All accounts** (the default, OD-15 item 1) or **one account** (item 2).
+   - "All accounts" groups the taking-part accounts (§1.5): Live TV (§4), Home's rows (§10), the Movies and Series rails (§11).
+   - "One account" shows only that account, exactly as the app does before this ADR: its Live TV, Home, Movies and Series, through `CatalogueService` and its library.
+   - The view is a device `Setting`, `accounts.view`: `'all'` (the default) or `'one'`. The one account is the account in use (the account whose `active` hold is open, §1.1, 03 §4.9), so the setting holds no `AccountId`. It is kept on the device across reloads, like the UI mode, and never in a route or the library.
+2. **Where it sits: the header's account chip** and the list it opens. US-07's switcher becomes the chooser; there is no second control.
+   - With one saved account the chip and its list are as today: the nickname; the account, Add account and Manage accounts….
+   - With two or more, the chip names the view ("All accounts", or the account's nickname). The list starts with **All accounts**, then every saved account in the saved order (US-06), then Add account and Manage accounts… (and Settings on the phone's sheet). A check mark marks the view, "In use" the account in use, and "Left out of All accounts" an account that is out (§1.5). Words, frames and focus: 05 §4.4.
+   - Why the chip: it already names the account on every top-level screen, in every mode, and opens its list in 4 presses (US-07). Two controls (one for the view, one for the account in use) would split one question, "whose channels and films am I seeing?", in two.
+3. **Choosing in the list:**
+   - **an account:** shows it alone and makes it the account in use. When it isn't the account in use already, that is US-07's switch (`SessionService.activate`: playback stops first, US-07 AC2), then the view `one`. When it is, nothing switches: only the view changes, and playback goes on.
+   - **All accounts:** the view `all`. The account in use stays as it is: no switch, no session closed, playback goes on.
+   - So "switch account" (US-07, the error panel's and the expiry banner's Switch account) is choosing one account in the chooser, which those buttons open.
+   - The Accounts manager's **Use this account** makes an account the account in use and keeps the view: under "All accounts" its channels and films then come first. It is the one way to change the account in use without leaving "All accounts".
+4. **The account in use under "All accounts"** keeps its jobs. `CatalogueService` (frozen) follows it, and so does the v0.2 search. It comes first in every grouped order (§4.2, §4.6, §11.1) and is the member a Movies or Series entry shows first (§11.2). Adding or removing another account doesn't change it; removing it moves it as today (US-06: the next account in the saved order). Playing another account's item never changes it (§3.10).
+5. **Initial focus in the list** (TV and the desktop's keys): with the view `one`, **All accounts**, so the way back from a screen's first row is Up, Up, OK, OK (OD-15: "'All accounts' comes back with one tap"); with the view `all`, the account in use's row. Another account is one Down per row further: US-07 AC1's "≤ 4 presses" holds for those two targets, and PRD US-69 AC9 records the rest. Touch and pointer: one tap or click on the row.
+6. **What the view changes on each screen** (with two or more saved accounts):
+
+   | Where | All accounts (the default) | One account chosen |
+   |---|---|---|
+   | Header | The chip reads "All accounts". The expiry chip shows the soonest-expiring taking-part account within 7 days, named in its accessible name; none when none expires within 7 days | The chip names the account; its expiry chip, as today (US-09) |
+   | Home | The rows from every taking-part library (§10). Banners (US-09 AC4, at most two): the account in use's when it expired (US-07 AC3), and the soonest taking-part account under 6 h; each names its account, with **Replace** for it; no Switch account (the others already show) | That account's library and banners, as today |
+   | Live TV | Grouped (§4) when "Live TV from every account" is on and two or more take part; with the setting off, the account in use's channels, with the line "From ‹name›" | That account, as today |
+   | Movies, Series | One rail across the accounts, one account's grid at a time, with a source switch (§11) | That account, as today |
+   | Detail and series pages, the player | The account of the card or row they came from (§12): the detail page names it in its meta line; the player's source line names the account playing (§3.6) | The account in use; the source line still names it (§3.6: two or more saved accounts) |
+   | Other sources (§3) | Every taking-part account but the failed one | The same: the view doesn't narrow where a failed stream looks (§1.5) |
+   | Search (v0.2) | The account in use's index, with the line "Searching ‹name›" until the companion's step 3 (§5) | That account |
+   | Settings → Content languages | Its chooser starts on the account in use's library (§4.4) | Starts on the chosen account's library |
+   | Settings → Accounts | "Live TV from every account" (§4.1) | The same row; it acts under "All accounts" only |
+
+7. **One saved account looks exactly as today:** no "All accounts" row, no grouping, no account names on screens, no source line, no setting rows for several accounts; `accounts.view` stays stored and acts again when a second account is added. With two saved accounts of which only one takes part, the screens are that account's as today; only the chooser's list differs (both rows, the out one marked).
+8. **The view and focus memory:** changing the view is like an account switch for focus memory (05 §5.5): remembered items of the lists it changes are cleared, and Home opens on its first row.
+
+### 10. Home across accounts (OD-15 item 1)
+1. **What reads every library:** with the view `all` and two or more taking part, Home's **Continue watching**, **Up next**, **Favourite channels**, **Favourite films** and **Favourite series** read every taking-part account's library: one read per distinct `libraryKey` (two subscriptions on one host share one library, OD-11 item 3). Library reads only: no catalogue request for the rows (US-16 AC4 holds). Up next's series details, which Home reads in the background today, come from each card's account (§10.4) through `AccountCatalogues` (§12.1), cached 24 h.
+2. **Merging:**
+   - Continue watching: every library's records in progress, newest first, at most 20 in all (US-40 AC4).
+   - Up next: from those records' series, by today's rule (US-34), newest first.
+   - Favourite films and series: every library's, by `addedAt` (US-25 AC2), not merged across libraries: two hosts' records of one film are two cards (one card per title is the companion's step, §5). The card's accessible name and its detail page name the account.
+   - Favourite channels: merged into rows as grouped Live TV's Favourites entry (§4.7), one tile per row, the row's first source playing.
+3. **Visibility:** each record under its own library's rules (ADR-0019 §2: that host's adult switch, overrides and selection), as US-63 AC8 says for one library.
+4. **The account a card opens or plays from.** A library record names a library, not an account: the account in use when its `libraryKey` is the record's; else the first taking-part account in saved order with that `libraryKey`. A library with no taking-part account (each of its accounts out) gives no card under "All accounts"; its records stay saved and come back with the account, as a favourite that left the catalogue does (US-39 AC3).
+5. **Badges and writes stay per library:** the watched tick and the bar come from that library's badge index (`CORE-11c` keeps one per taking-part library, loaded when first needed); removing from Continue watching, the favourite star and resume points write to the record's own library, as today.
+6. **Warm-up:** Home loads the live category list of each taking-part account in the `background` lane (one list per account, `lookup` holds), as it loads the account in use's today, so grouped Live TV opens on cached data.
+7. **One account chosen:** Home as today, that account's library only.
+8. **Cost:** N indexed IndexedDB reads (at most 20 records per row and library), N background category lists, and the up-next details already read today. UNVERIFIED on the TVs, which come last (OD-14).
+
+### 11. Movies and Series under "All accounts", before the companion
+**Decision: one rail across the accounts, one account's grid at a time.**
+1. **The rail:** one entry per category key (§2.1) over each taking-part account's film (or series) category list, by grouped Live TV's rules (§4.2–§4.4):
+   - Favourites first: every library's favourite films (or series), by `addedAt`, not merged; each card opens its own account (§10.4);
+   - then the entries with a member in the account in use, in its order; then the others, account by account in saved order;
+   - visibility per member under its own library; "Hide this category" hides every visible member; a category with no key is an entry of its own, never grouped.
+2. **The grid shows one member at a time:** the account in use's member, else the first member.
+   - When the entry has members in two or more accounts, the toolbar gains a **source switch** ("From: ‹name› ▾"; 05 §4.7). It lists the members ("‹name›", or "‹name› · ‹category›" when one account has two).
+   - Choosing another member drops the list on screen and loads that one category, through the byte guard. One category of one account is in memory and on the wire, as today (non-negotiable 5).
+   - The member shown is remembered per entry for the session (05 §5.5); the route names it (§12.2).
+3. **Cards open their member's account:** the detail page, the series page and the player read that account (§12); badges come from its library (§10.5). Sort stays per device and kind (US-26 AC3).
+4. **Cost:** one category list per account and kind (cached 6 h, the finder reads the same lists), grouped on the main thread (a few hundred names); the grid loads what it loads today. UNVERIFIED on the TVs.
+5. **Why this one:**
+   - It keeps non-negotiable 5 to the letter and adds nothing to the device's memory: one category of one account at a time, as today, and the rail costs one small list per account.
+   - "All accounts" still means something here: a category that only another account has is in the rail, and every account's copy of a category is one choice away, which the household sees named.
+   - One set of rules for the three sections: Live TV, Movies and Series group their rails the same way (§2.1, §4.3, §4.4), and the same code builds them (`CORE-19d`, `CORE-19f`).
+   - Home across accounts (§10) needs another account's detail pages anyway (a favourite film's card), so the source switch adds only the toolbar control.
+6. **Alternatives rejected:**
+   - **The account in use only, labelled:** the cheapest, but a category only another account has disappears under "All accounts", and a film there takes two switches. It would contradict OD-15's grouped default on two of the four sections.
+   - **One section per account inside an entry** (grids stacked): N categories at once per entry, each up to the device's limit (12 MB on a TV, 32 MB on a phone), and a new sectioned virtual grid; the second account's section sits after thousands of cards of the first.
+   - **One card per title:** needs every account's whole film list matched on the device (non-negotiable 5): the companion's step (§5).
+7. **One account chosen:** Movies and Series as today.
+
+### 12. Another account's catalogue on a screen
+1. **`AccountCatalogues`** (L3, `core/app/sources`, `CORE-19e`): `of(accountId)` returns that account's catalogue reader, of `CatalogueService`'s shape (`Pick<CatalogueRepository, 'categories' | 'items' | 'movieDetail' | 'seriesDetail' | 'nowNext' | 'onRevalidated'>`).
+   - For the account in use it is `CatalogueService` itself.
+   - For another account it is `DataClient.catalogue(accountId)`, each call under a `lookup` hold (§1.1), and a subscription to `onRevalidated` under one for as long as it lasts. The pool's idle delay keeps the session open between calls.
+   - `CatalogueService` (frozen) still follows only the account in use. No contract changes: the type is an existing one, the service is L3's own.
+2. **Routes name the account** when it isn't the account in use: `#/movie/:id?acc=‹AccountId›`, `#/show/:id?acc=…`, `#/play/:kind/:id?acc=…`, and the member a rail entry shows, `#/live/c/:catId?acc=…`, `#/movies/c/:catId?acc=…`, `#/series/c/:catId?acc=…`.
+   - An `AccountId` is a random ID, not a credential (03 §3.6); routes never name a nickname or a host. Absent: the account in use.
+   - A route naming an account that is no longer saved opens Home, as a reload of a removed account's screen would.
+3. **Playing and the library:** an item of another account plays with `PlayContext.accountId` set to that account and no `origin` (the person chose it; §3 sets `origin` only for a copy). `PlayHolds` holds the session (§1.1). Its library records go under its own `ItemKey`, whose `libraryKey` is that account's library, as today.
+4. **The next episode** of an episode from another account's series page reads `origin.seriesId` (or `seriesId`) through `AccountCatalogues.of(…)` of that account (§3.9).
 
 ## Consequences
 - **Positive:**
@@ -257,11 +356,16 @@ About 17 agent-days. Steps 1 and 2 of OD-14 can ship separately: other sources (
   - No contract change beyond two optional fields; the worker, the cache and the byte guard work as they are.
   - The library stays where it was: favourites and progress keep their keys, Resume and Continue watching keep working after a switch.
   - Every match says how sure it is, and automatic switching never acts on a guess.
+  - "All accounts" (OD-15) shows every account's Live TV, Home rows and film and series categories without a second runtime or a full list: the same sessions, one category of one account at a time, the library where it was.
+  - One saved account, or one account chosen, is exactly the app before this ADR.
 - **Negative:**
   - Exact names miss some copies (`Sports` against `Sport`, a film in categories of other names). The finder says "not found" rather than scanning: non-negotiable 5 wins. The rules can be tuned as data; the companion's indexes and the link map do better (§5).
   - More credentials in the worker's memory at once (up to 5 accounts), and more calls to other providers when Live TV is grouped.
   - Grouped Live TV merges lists on the main thread; UNVERIFIED on the TVs, which come last (OD-14).
   - A category hidden on two hosts is shown again in each host's review list.
+  - Under "All accounts", Movies and Series still show one account's grid at a time, and Home may show one film twice when two hosts have it (§10.2, §11): one card per title waits for the companion.
+  - The account in use matters less to the household under "All accounts" but still decides orders and the v0.2 search; changing it without leaving "All accounts" is the Accounts manager's Use this account (§9.3).
+  - Home reads every taking-part library and warms every account's live categories: more IndexedDB reads and provider calls at start-up. UNVERIFIED on the TVs.
 - **Follow-up:** the owner's device test on the Fold 4 with two accounts (what was found, what wasn't); the default of `playback.otherSources` once heartbeats exist; a worker-side lookup if a TV is slow.
 
 ## Alternatives considered
@@ -275,16 +379,21 @@ About 17 agent-days. Steps 1 and 2 of OD-14 can ship separately: other sources (
 - **Saving a copy's progress under its own `ItemKey`:** rejected. Continue watching on the account in use would lose the film.
 - **Grouping in the worker:** it would need a Data API call across sessions; for live lists the merge is small.
 - **Grouped Live TV off by default:** rejected. The owner asked for it and its cost is bounded.
+- **The view apart from the account in use** (a "Show" control beside the account chip, or the view in Settings): rejected (§9.2). Two controls for one question; choosing one account is already "use this account" in US-07.
+- **"All accounts" as a separate Home only** (the other sections per account): rejected. OD-15 makes "All accounts" the default view of Live TV, Home, Movies and Series.
+- **A per-account "take part" switch:** not offered (OD-15 item 3); choosing one account is how to see one alone.
+- **Movies and Series under "All accounts":** the account in use only, stacked sections per account, and one card per title were weighed and rejected (§11.6).
 
 ## Open questions for the owner
-Answered in the design PR's review; until then the team proceeds as written.
-1. **Every saved account takes part** in other sources and grouped Live TV (§1.5). Is there an account you would rather keep out (a trial you test with, say)? If so, a "use as another source" switch per account goes into round 13.
-2. **"Ask me" is the default** when a stream fails (§3.1). Would you rather have "Switch automatically" from the start, knowing it may take a connection another screen uses? The setting also has a third choice OD-14 doesn't name, **"Do nothing"** (no request to another account at all): keep it?
-3. **Favourites and Continue watching from every account on Home** need no companion (§5). Bring them into round 13, or keep them for the companion's step?
-4. **Grouped Live TV is on by default** with two or more accounts (§4.1). Keep it on?
+Asked in the design PR (#16); the owner answered on 2026-12-20 in OD-15.
+1. ~~**Every saved account takes part** in other sources and grouped Live TV (§1.5). Is there an account you would rather keep out?~~ **Answered (OD-15 item 3):** every saved account takes part except the expired or disabled ones; no per-account switch; choosing one account is how to see one alone (§1.5, §9).
+2. **"Ask me" is the default** when a stream fails (§3.1). Would you rather have "Switch automatically" from the start, knowing it may take a connection another screen uses? **Not answered yet (OD-15 item 4):** "Ask me" holds until the owner says otherwise. "Do nothing" stays as the third choice (no objection was raised).
+3. ~~**Favourites and Continue watching from every account on Home**: bring them forward?~~ **Answered (OD-15 item 1, the orchestrator's reading; the owner may correct it):** yes, with grouping by default, in round 14 (§10).
+4. ~~**Grouped Live TV is on by default** with two or more accounts (§4.1). Keep it on?~~ **Answered (OD-15 item 1):** on by default; the setting stays (§4.1). OD-15 adds the chooser (§9).
 
 ## Amendments
 | Date | Change | Reference |
 |---|---|---|
 | 2026-12-19 | New ADR, Proposed, with the design PR `ADR-0020-SOURCES`. Revised in its review (PLT, round 1): `PlayOrigin` carries the origin's series and tags; `PlayHolds` owns the `play` holds; the policy's state carries the run's failure; the controller's `refuse` hook for an out account; now/next and the history across accounts. | OD-14 item 4, OD-11 item 2 |
 | 2026-12-20 | Revised in its review (PLT, round 2): `PROVIDER_DOWN` stays a trigger but marks no account out (a stream's own 5xx gives it without the account check); previous channel keeps the previous context whole, a copy's with its origin, and the history compares the chosen item's account and key; a live copy's banner reads now/next from its account; "the active one" during a switch. | OD-14 item 4, OD-10 |
+| 2026-12-20 | **Accepted**, and amended for OD-15 by `DOC-0020` (PR #24): §9 the account chooser and the "All accounts" view (the header's chip, the account in use, kept per device, each screen, one account as today); §10 Home across accounts; §11 Movies and Series before the companion (one rail across the accounts, one account's grid at a time); §12 another account's catalogue on a screen (`AccountCatalogues`, routes with `acc`). §1.2, §1.5, §3.1, §3.7, §3.9–§3.11, §4.1, §4.4, §5, §7, the consequences, the alternatives and the open questions follow. §8 splits round 13 (other sources) from round 14 (grouped Live TV, the chooser, Home and Movies across accounts) and adds round 14's items with sizes. | OD-15, OD-14 item 4 |

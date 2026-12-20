@@ -40,7 +40,7 @@ Release names follow the lean plan (OD-03): **Step A** (server setup + G0a devic
 | [0017](0017-build-vs-buy-runtime-pieces.md) | Build vs buy for small runtime pieces | Accepted (2026-12-07) |
 | [0018](0018-https-mode-deferred.md) | HTTPS mode (deferred) | Accepted as deferred (2026-12-07) |
 | [0019](0019-content-languages.md) | Content languages: category classifier, track preferences, Arabic-aware search | Accepted (2026-12-07) |
-| [0020](0020-several-accounts-together.md) | Several accounts together: other sources and grouped Live TV (OD-14 item 4) | Proposed (2026-12-19); accepted when its design PR merges |
+| [0020](0020-several-accounts-together.md) | Several accounts together: other sources, grouped Live TV and "All accounts" (OD-14 item 4, OD-15) | Accepted (2026-12-20); proposed 2026-12-19, amended for OD-15 (AM-23) |
 
 **Numbering:** the next free number is **0021**.
 
@@ -76,6 +76,7 @@ AM-01 to AM-20 are dated 2026-12-07, after the owner's answers (OD-01 to OD-05) 
 | AM-20 | 0009 | CHiQ launcher: cleartext allowed for every host (`base-config`), because the provider's API, stream hosts and posters are plain HTTP on hosts the user types; the origin rule is enforced in code (`shouldOverrideUrlLoading`, `SalonHost` only on the stored origin); the stored address is production for the household and staging for G0b and QA. §4: the production site refuses `/r/*/index.html`, so a test-mode build can't be opened on a production origin | Tech-lead review; M-6; D-8 |
 | AM-21 | 0019, 0011 | 2026-12-08. The Arabic-aware normaliser moves from `core/search/normalise.ts` to `core/domain/text/normalise.ts`, because the classifier in `core/domain/language/` calls it and `domain` imports nothing outside itself (03 §3.1 rule 1). `core/search` keeps the matching and the ranking and imports the normaliser from `core/domain`. No dependency-cruiser exception. ADR-0011 decision 3 and its benchmark trigger follow | BE-1/BE-2 review of PR #13, nit 8 (TL ruling) |
 | AM-22 | 0017 | 2026-12-09. lucide-static leaves the "Bought" table: the 45 icons are self-drawn in `packages/ui/src/icons` (`UI-02a`), so the icon sprite is listed under "Built in house" and no build-time sprite tool (`tools/build-icons.ts`) is needed. The catalog entry and the `toolchain-lock.md` pin go in the same PR. The `Icon` names stay; bringing Lucide back needs a new pin under ADR-0015 §1 and a TL review. Drafted by OPS in `CHORE-M1a`; accepted when the TL approves that PR | PR #35 (`UI-02a`); BE-2 review of PR #46, note 6 |
+| AM-23 | 0020 | 2026-12-20. Accepted, and amended for the owner's answers (OD-15): the account chooser on the header's chip with "All accounts" first and the default, one account chosen = that account in use, the view kept per device (§9); Home's rows from every taking-part library (§10); Movies and Series before the companion as one rail across the accounts and one account's grid at a time (§11); another account's catalogue through `AccountCatalogues` and routes with `acc` (§12). Open questions 1, 3 and 4 closed; 2 ("Ask me") stays open. §8 adds round 14's items. `DOC-0020` | OD-15; ADR-0020 open questions |
 
 ## Template
 ```markdown
