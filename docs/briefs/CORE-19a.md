@@ -8,7 +8,7 @@
 | Reviewer | A different agent: PLT (PLY-28 wires and uses `PlayHolds`) or BE-1 (the data runtime's sessions); the TL for the open points |
 | Design PR first? | no: the design PR was ADR-0020-SOURCES (#16): the interfaces and `it.todo` specs in `core/app/sources/` |
 | Brief written by, date | BE-2 for the orchestrator, 2026-12-20, from ADR-0020 §1 and §8 (07 has no row for it yet); review: TL |
-| Status | In review (PR #n) |
+| Status | In review (PR #25) |
 
 ## 1. Goal
 One owner for the saved accounts' data sessions, so the household's other accounts can be read (the finder, CORE-19c; grouped Live TV, CORE-19d) and played (PLY-28) while one account is in use, without a switch, a cache clear or a lookup closing a session another part needs. The account services move onto it and do exactly what they did for one account.
