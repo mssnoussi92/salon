@@ -8,7 +8,7 @@
 | Reviewer | A different agent: PLT (PLY-28's policy calls `find`) or BE-1 (the data runtime, the cache and the byte guard it reads through); the TL for the open points |
 | Design PR first? | no: the design PR was ADR-0020-SOURCES (#16): `SourceFinder`, its deps, `FINDER_LIMITS` and the `it.todo` specs F1–F15 in `core/app/sources/` |
 | Brief written by, date | BE-2 for the orchestrator, 2026-12-20, from ADR-0020 §1.5, §2.4, §2.5 and §8 (07 has no row for it yet); review: TL |
-| Status | In review (PR #31) |
+| Status | In review (PR #33) |
 
 ## 1. Goal
 When a stream fails, or the person opens Other sources, PLY-28 needs the same channel, film or episode in the household's other saved accounts, each copy with how sure it is. This item builds that lookup on CORE-19a's pool and CORE-19b's matching, bounded so a device never reads more than one category list and two categories per account (non-negotiable 5), remembered in memory only, and cancelled by a zap or Back.
