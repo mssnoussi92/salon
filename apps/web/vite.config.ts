@@ -10,7 +10,7 @@ import { preact } from '@preact/preset-vite';
 import { gitShortSha } from '@salon/tools/build-id';
 import { licences } from '@salon/tools/licences';
 import { strictBuild } from '@salon/tools/strict-build';
-import { viteTargets } from '@salon/tools/targets';
+import { toLightningCssTargets, viteTargets } from '@salon/tools/targets';
 import { buildStamp, versionJson } from '@salon/tools/version-json';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -37,6 +37,8 @@ export default defineConfig(({ command }) => {
   const strict = strictBuild();
   // US-54: the npm packages the app's and the data worker's bundles hold, with their licences.
   const listed = licences();
+  // B1: from .browserslistrc, for the JS, the CSS minifier and the CSS Modules step alike.
+  const targets = viteTargets();
 
   return {
     root: appRoot,
@@ -47,12 +49,15 @@ export default defineConfig(({ command }) => {
       preact({ reactAliasesEnabled: false }),
       ...(stamp === undefined ? [] : [versionJson(stamp), listed.plugin, strict.plugin]),
     ],
-    css: { transformer: 'lightningcss' },
+    // Vite gives Lightning CSS `build.cssTarget` only when it minifies; the CSS Modules step reads
+    // `css.lightningcss.targets` (Chrome 111 by default), where a selector list holding :global()
+    // became :is(…), which Chromium 79 drops (BUG-CSS-IS-1). tools/check-css-floor.ts checks it.
+    css: { transformer: 'lightningcss', lightningcss: { targets: toLightningCssTargets(targets) } },
     build: {
       outDir: `${repoRoot}dist/web`,
       emptyOutDir: true,
       // B1: from .browserslistrc; also the CSS target. Oxc lowers the syntax to Chromium 79.
-      target: viteTargets(),
+      target: targets,
       // B6: tools/check-budgets.ts reads it (dist/web/.vite/manifest.json).
       manifest: true,
       // Not yet: maps would ship dependency sources and comments, and SEC-08 would have to scan

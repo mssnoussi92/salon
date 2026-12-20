@@ -1,7 +1,9 @@
 // tools/targets: the web build targets, read from .browserslistrc (docs/04 §1.5 B1; ADR-0013 §4;
 // FND-07). .browserslistrc is the only place the targets are written; this module turns it into
 // Vite's `build.target` (engine names such as 'chrome79', which Vite also uses for
-// `build.cssTarget`). When the G0a probe reports the real LG engine, only .browserslistrc changes.
+// `build.cssTarget`) and into Lightning CSS's `targets` for Vite's CSS Modules step
+// (`css.lightningcss.targets`, BUG-CSS-IS-1). When the G0a probe reports the real LG engine, only
+// .browserslistrc changes.
 //
 //   node tools/targets.ts      prints the resolved targets
 import browserslist from 'browserslist';
@@ -75,6 +77,42 @@ export function toViteTargets(browsers: readonly string[]): string[] {
 export function viteTargets(configFile: string = BROWSERSLISTRC): string[] {
   const queries = browserslist.parseConfig(readFileSync(configFile, 'utf8'))['defaults'];
   return toViteTargets(browserslist(queries));
+}
+
+/** Vite engine name → the browser key of Lightning CSS's `targets`. */
+const LIGHTNING_CSS_BROWSERS: Readonly<Record<string, string>> = {
+  chrome: 'chrome',
+  edge: 'edge',
+  firefox: 'firefox',
+  safari: 'safari',
+  ios: 'ios_saf',
+  opera: 'opera',
+};
+
+/** Lightning CSS's `targets`: each browser's oldest version as major << 16 | minor << 8 | patch. */
+export type LightningCssTargets = Readonly<Record<string, number>>;
+
+/**
+ * Vite targets ('chrome79', 'ios16', 'safari16.4') as Lightning CSS's `targets`, for Vite's
+ * `css.lightningcss.targets` (BUG-CSS-IS-1). Vite hands `build.cssTarget` to Lightning CSS only when
+ * it minifies; the step that compiles CSS Modules reads `css.lightningcss.targets`, which defaults
+ * to Baseline widely available (Chrome 111). There a selector list holding `:global()` became
+ * `:is(…)`, which Chromium 79 drops with the whole rule. The same targets for both steps.
+ */
+export function toLightningCssTargets(targets: readonly string[]): LightningCssTargets {
+  const result: Record<string, number> = {};
+  for (const target of targets) {
+    const [, engine = '', versionText = ''] = /^([a-z]+)(\d+(?:\.\d+){0,2})$/.exec(target) ?? [];
+    const browser = LIGHTNING_CSS_BROWSERS[engine];
+    if (browser === undefined) {
+      throw new Error(`tools/targets: "${target}" has no Lightning CSS browser (BUG-CSS-IS-1)`);
+    }
+    const [major = 0, minor = 0, patch = 0] = versionText.split('.').map(Number);
+    const version = (major << 16) | (minor << 8) | patch;
+    const seen = result[browser];
+    if (seen === undefined || version < seen) result[browser] = version;
+  }
+  return result;
 }
 
 /** The command line: prints the targets, one per line. */
