@@ -4,6 +4,26 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 
 ---
 
+## OD-16 · Phone-to-TV login comes forward, in round 14 (2026-12-20)
+Owner decision, given in chat on 2026-12-20 after trying the app in the CHiQ's browser, during round 13. Recorded by the orchestrator.
+
+**Why:** typing a server address, a user name and a password with a TV remote is hard. The owner wants to send the accounts already saved on the phone to the TV. This is the phone-to-TV handoff that ADR-0012 designs (`SRV-19`, `ONB-05`, US-05).
+
+**Decision:**
+1. **The handoff comes forward into round 14.** It runs alongside the rest of the Fold 4 phase (grouped Live TV and the OD-15 account chooser). OD-14 item 1 changes for the handoff only: the companion's first user-facing item starts before the Fold 4 phase ends. The rest of the companion (whole-catalogue search, paged categories, export and import) keeps its place after the Fold 4.
+2. **Round 14 brings the five handoff items** (docs/07 §V2.0–V2.1), and ADR-0012's design is unchanged:
+   - `CMP-01`: the companion skeleton, with `deploy.sh` uploading the companion part.
+   - `CMP-02`: the handoff module.
+   - `CORE-17`: the `HandoffService`.
+   - `US-05a`: receive from the phone (S04, on the TV).
+   - `US-05b`: send to a TV (S05, on the phone and desktop).
+
+   `QA-15` (the memory benchmark that gates the index builder) and `GZ-02` (the staging QA sink) stay with search.
+3. **The server extension (`INF-7`, O-31) is prepared now.** That covers steps E1 and E2, and step 7 re-run with `SALON_COMPANION=1` (06 §8.5). The window itself is approved separately: the orchestrator proposes a time, and nothing runs as root in CT 110 before the owner agrees to it (OD-02 D-6). Staging gets the companion first. Production follows the usual rule (`GZ-09`, a `buildId` staging has shown).
+4. **Until the handoff ships:** in TV mode too, the account form's server field fills all three fields from a full provider link pasted into it (05 §4.2). A phone remote app with a keyboard can paste that link. This is UNVERIFIED on the CHiQ.
+
+---
+
 ## OD-15 · All accounts together by default, with a choice of one account (2026-12-20)
 Owner decision, given in chat on 2026-12-20 in answer to ADR-0020's open questions, after round 12. Recorded by the orchestrator.
 
