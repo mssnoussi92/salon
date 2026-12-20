@@ -560,6 +560,10 @@ function MoreButton({ model }: { readonly model: PlayerModel }) {
       label={t('player.more')}
       onPress={open}
       expanded={expanded}
+      // Last in its row for keys, as drawn. ⋯ is there from the start, but the track menus and
+      // Next episode before it register later, once the engine reports tracks or the next episode
+      // is known; the engine orders siblings by `order` (omitted: 0), then by registration.
+      focus={{ order: 1 }}
     />
   );
 }

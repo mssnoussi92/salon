@@ -6,7 +6,12 @@
 // stopped" under the dialog and the panel focused once it has gone; Copy stream link on the
 // desktop; the failure panel's button. Placeholder URLs only.
 import { appError } from '@salon/core/domain';
-import type { ExternalKind, ExternalOutcome, PlaybackSource } from '@salon/core/ports';
+import type {
+  ExternalKind,
+  ExternalOutcome,
+  PlaybackSource,
+  PlaybackTracks,
+} from '@salon/core/ports';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { wordsFor } from '../errors/test-support.ts';
@@ -33,6 +38,19 @@ const source: PlaybackSource = {
   url: 'http://provider.example:8080/movie/USER/PASS/92002.avi',
   mode: 'vod',
   container: 'avi',
+};
+
+/** Two sounds and one subtitle track: the Audio and Subtitles menus (US-44 AC1, AC2). */
+const TRACKS: PlaybackTracks = {
+  audio: [
+    { id: 'audio-0', kind: 'audio', lang: 'fr', label: 'Français', isDefault: true },
+    { id: 'audio-1', kind: 'audio', lang: 'ar', label: 'العربية', isDefault: false },
+  ],
+  text: [{ id: 'text-0', kind: 'text', lang: 'ar' }],
+  audioId: 'audio-0',
+  textId: null,
+  audioBy: 'auto',
+  textBy: 'auto',
 };
 
 const dialog = (): HTMLElement | null => document.querySelector('[role="dialog"]');
@@ -175,6 +193,45 @@ describe('⋯ More on TV and the desktop (05 §4.11.1)', () => {
     expect(p.focused()).toBe('more');
     p.press('back');
     expect(p.focused()).toBe('picture');
+  });
+
+  it.each([
+    ['tv', 'android-intent'],
+    ['desktop', 'copy-link'],
+  ] as const)(
+    '%s: a live channel whose tracks come after ⋯: ⋯ stays at the end of the row, after Audio and Subtitles',
+    async (uiMode, kind) => {
+      const p = await playing({ uiMode, item: CHANNEL, external: [kind] });
+      // The engine reports the tracks once the stream plays: the menus register after ⋯.
+      p.act(() => p.playback.tracks.set(TRACKS));
+      p.press('right');
+      expect(p.focused()).toBe('audio');
+      p.press('right');
+      expect(p.focused()).toBe('subtitles');
+      p.press('right');
+      expect(p.focused()).toBe('more');
+      p.press('right');
+      expect(p.focused()).toBe('more');
+      p.press('left');
+      expect(p.focused()).toBe('subtitles');
+      p.press('left');
+      expect(p.focused()).toBe('audio');
+    },
+  );
+
+  it('a film whose Audio menu comes after ⋯: Right walks the row in the order drawn, ⋯ last', async () => {
+    const p = await playing({ uiMode: 'tv' });
+    p.act(() => p.playback.tracks.set(TRACKS));
+    p.press('down');
+    expect(p.focused()).toBe('toggle');
+    const walked: (string | undefined)[] = [];
+    for (let i = 0; i < 5; i++) {
+      p.press('right');
+      walked.push(p.focused());
+    }
+    expect(walked).toEqual(['forward10', 'audio', 'subtitles', 'more', 'more']);
+    p.press('left');
+    expect(p.focused()).toBe('subtitles');
   });
 
   it('the desktop: ⋯ holds Copy stream link; the warning, then the link', async () => {
