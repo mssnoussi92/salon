@@ -8,7 +8,7 @@
 | Reviewer | A different agent; PLT (L7, the controller and the zapper) and FE (L6, `features/player`, `features/live`) read the consumers' side |
 | Design PR first? | No: ADR-0020 (design PR #16) is the design; this PR writes its §6 |
 | Brief written by, date | TL for the orchestrator, 2026-12-20, from ADR-0020 §3, §4, §6, §8, OD-14 item 4 and OD-15 |
-| Status | In review (PR #?) |
+| Status | In review (PR #23) |
 
 ## 1. Goal
 Add the two optional fields ADR-0020 needs to play another saved account's copy of what the person chose, and to zap across accounts in grouped Live TV, so `PLY-28`, `US-65` and `US-67` can build on a frozen contract. Nothing behaves differently yet: no caller sets the fields, and the controller, the zapper and the UI ignore them until `PLY-28`.
