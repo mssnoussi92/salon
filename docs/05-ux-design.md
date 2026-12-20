@@ -662,7 +662,7 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 ### 4.4 Account chooser and switcher (S06) and Accounts manager (S07)
 **Purpose:** see every account's health at a glance, choose between **All accounts** and one account (US-69, OD-15), switch in at most 4 presses (US-07), replace an expiring one in place (US-08).
 
-**Account chip (header).** With one saved account: nickname + status. With two or more (OD-15, [ADR-0020](adr/0020-several-accounts-together.md) §9): it names the **view**, either **◫ All accounts** (the default) or the chosen account's nickname. The expiry chip from §2.3 sits next to it when the account expires within 7 days; nothing when there's no expiry (US-09 AC2). Under All accounts the expiry chip follows the **soonest-expiring taking-part account** within 7 days, and its accessible name names it ("“Backup” expires in 3 d 4 h"). The countdown corrects for a wrong device clock (US-09 AC3).
+**Account chip (header).** With one saved account: nickname + status. With two or more (OD-15, [ADR-0020](adr/0020-several-accounts-together.md) §9): it names the **view**, either **◫ All accounts** (the default) or the chosen account's nickname. The expiry chip from §2.3 sits next to it when the account expires within 7 days; nothing when there's no expiry (US-09 AC2). Under All accounts the expiry chip follows the **soonest-expiring taking-part account** within 7 days, and its accessible name names it ("“Trial Monday” expires in 23 h 41 min" in the frames below, where Trial Monday expires before Backup). The chip carries no status dot under All accounts: no single status applies, and each account's status is in the list. The countdown corrects for a wrong device clock (US-09 AC3).
 
 **Switcher rules** (one saved account; with two or more, the same list becomes the chooser below)
 - TV: Up from the tabs reaches the account chip; OK opens a popover under it. **The focus starts on the most recently used other account**, the likely target, so the switch is Up, Up, OK, OK from the first row of any top-level screen. The active account carries a check mark and "In use".
@@ -676,12 +676,14 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 - **Choosing an account** shows it alone and makes it the account in use: the switch above (playback stops first, "Switching…" on the row, then that account's Home). Choosing the account in use while the view is All accounts only changes the view: nothing stops.
 - **Choosing All accounts** changes the view at once. The account in use and anything playing stay; the list closes, the screen behind re-forms (Home's rows, the Live TV, Movies and Series rails; the focus goes to the screen's first item, §5.5) and a toast says "Showing all accounts."
 - **Initial focus:** with one account chosen, **All accounts**; under All accounts, **the account in use**. Both ways are Up, Up, OK, OK from a screen's first row; another account is one Down per row further (§5.9).
+- **"Comes back with one tap" (OD-15 item 2)** is read here as one tap, or one OK, in the open list: from one account, All accounts is 2 taps on touch (the chip, then the first row) and 4 presses on TV. Whether that is what the owner meant is [ADR-0020](adr/0020-several-accounts-together.md) open question 5; a single tap from any screen would need a control this section doesn't design.
 - **Kept on the device:** the view survives a reload and is the same on every screen (US-69 AC4). The Accounts manager's **Use this account** changes the account in use and keeps the view.
 - **One saved account:** none of this shows; the chip and the list are as in the switcher rules.
 
 | Where | English | Français |
 |---|---|---|
 | The chip (view) | All accounts · ‹nickname› | Tous les comptes · ‹nickname› |
+| The chip on the phone's header (short; its accessible name stays the long one) | All | Tous |
 | The chip's accessible name | Showing: All accounts · Showing: ‹nickname› | Affichage : Tous les comptes · Affichage : ‹nickname› |
 | The first row | All accounts / Every saved account together | Tous les comptes / Tous les comptes enregistrés ensemble |
 | The account in use | In use | Utilisé |
@@ -752,7 +754,7 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 
 ```text
 ┌─ TV · Account chooser (two or more accounts; view: All accounts) ────────────────────────────────┐
-│ Salon                                         21:40   ◷ 3 d 4 h   ╔ ● ◫ All accounts ▾ ╗         │
+│ Salon                                     21:40   ◷ 23 h 41 min   ╔ ◫ All accounts ▾ ╗           │
 │ ┃Home   Live TV   Movies   Series                                        ⚙ Settings              │
 │                                                            ┌───────────────────────────────────┐ │
 │ Continue watching                                          │ Accounts                          │ │
@@ -794,7 +796,7 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 
 ```text
 ┌─ Tablet · Account chooser (the Fold 4 unfolded; sheet over Home) ────┐
-│ ┃⌂     Home                         ◷ 3 d 4 h  ◫ All accounts ▾  ⚙   │
+│ ┃⌂     Home                     ◷ 23 h 41 min  ◫ All accounts ▾  ⚙   │
 │ Home                                                                 │
 │        Continue watching   ┌──────────────────────────────────────┐  │
 │  ▶     ┌──────┐ ┌──────┐ ┌─│              ─────                   │  │
@@ -944,7 +946,7 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 
 ```text
 ┌─ TV · Home under All accounts (Backup expires in 5 h) ───────────────────────────────────────────┐
-│ Salon                                    21:40   (!) 5 h 12 min   ● ◫ All accounts ▾             │
+│ Salon                                    21:40   (!) 5 h 12 min   ◫ All accounts ▾               │
 │ ┃Home   Live TV   Movies   Series                                         ⚙ Settings             │
 │ ┌───────────────────────────────────────────────────────────────────────────────────────┐        │
 │ │ (!) “Backup” expires in 5 h 12 min.                             [ Replace ]   ✕       │        │
@@ -1012,7 +1014,7 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 - Phone: a **category button** ("Favourites ▾") opens a full-height sheet with the category list and a filter field, because providers can have hundreds of categories. Tapping a channel opens the live player with the list underneath (§4.11).
 
 **Grouped Live TV** (US-67, [ADR-0020](adr/0020-several-accounts-together.md) §4). It shows when the view is **All accounts** (§4.4), **Live TV from every account** is on (§4.12, the default) and two or more accounts take part. The layout stays the three columns above; what changes:
-- **The rail:** one entry per category across the accounts (names folded the same way: "Sports", "SPORTS" and "FR | Sports" become one entry). The entry's name is its first member's, the account in use's when it has one. Order: **★ Favourites** (every taking-part account's favourite channels), then the entries the account in use has, in its order, then the others, account by account in the saved order. No account names on the rail.
+- **The rail:** one entry per category across the accounts, by the category key of [ADR-0020](adr/0020-several-accounts-together.md) §2.1 (the same language tags and the same topic words): "FR | Sports", "fr - SPORTS" and "French Sports" become one entry; "Sports" and "Sports HD" stay apart, and so do "Sports" and "FR | Sports" (an untagged category matches only an untagged one). The entry's name is its first member's, the account in use's when it has one. Order: **★ Favourites** (every taking-part account's favourite channels), then the entries the account in use has, in its order, then the others, account by account in the saved order. No account names on the rail.
 - **The toolbar** adds how many accounts the entry spans, when more than one: "Sports · 124 channels · 2 accounts".
 - **Rows:** one row per channel, even when two accounts have it. A row shows its first source's number, logo and name (the account in use's first); a row with more than one source shows "**2 sources**" in tertiary text at the end of its second line, and its accessible name ends "…, also on Backup".
 - **The information column** adds **Sources**, in the order they play: the first marked "(plays first)". Now/next comes from the first source's account.
@@ -1025,6 +1027,7 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 | Where | English | Français |
 |---|---|---|
 | Toolbar, an entry across accounts | Sports · 124 channels · 2 accounts | Sports · 124 chaînes · 2 comptes |
+| The same on the phone (short; the accessible name stays the long one) | 124 channels · 2 acc. | 124 chaînes · 2 cptes |
 | A row with more than one source | 2 sources | 2 sources |
 | A row's accessible name, end | …, also on ‹nickname› | …, aussi sur ‹nickname› |
 | Information column | Sources · ‹nickname› (plays first) · ‹nickname› | Sources · ‹nickname› (lue en premier) · ‹nickname› |
@@ -1082,10 +1085,10 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 
 ```text
 ┌─ TV · Live TV grouped (All accounts; three accounts take part) ──────────────────────────────────┐
-│ Salon                                    21:40   ◷ 3 d 4 h   ● ◫ All accounts ▾                  │
+│ Salon                                    21:40   ◷ 23 h 41 min   ◫ All accounts ▾                │
 │  Home  ┃Live TV   Movies   Series                                         ⚙ Settings             │
 │                                                                                                  │
-│ ┌────────────────┐  Sports · 124 channels · 2 accounts  [ ⋯ ]  ┌──────────────────────────────┐  │
+│ ┌────────────────┐  Sports · 124 channels · 2 accounts [ ⋯ ]  ┌──────────────────────────────┐   │
 │ │ ★ Favourites   │  ┌──────────────────────────────────────┐  │           {logo}             │   │
 │ ├────────────────┤  │ 10 {logo} Channel A               ☆  │  │                              │   │
 │ │ News           │  │           Match: Team X…   2 sources │  │  11  Channel B               │   │
@@ -1098,8 +1101,8 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 │ │ Radio          │  │ 12 {logo} Channel C               ☆  │  │  Trial Monday (plays first)  │   │
 │ │ Cinema         │  │           Studio Show                │  │  Backup                      │   │
 │ │ …              │  └──────────────────────────────────────┘  │                              │   │
-│ └────────────────┘  “Spare” didn't answer.                     │  ★ In Favourites             │  │
-│                     (Cinema: only Backup has it)               └──────────────────────────────┘  │
+│ └────────────────┘  “Spare” didn't answer.                    │  ★ In Favourites             │   │
+│                     (Cinema: only Backup has it)              └──────────────────────────────┘   │
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -1129,7 +1132,7 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 
 ```text
 ┌─ Tablet · Live TV grouped (the Fold 4 unfolded) ─────────────────────┐
-│ ┃⌂     Live TV                       ◷ 3 d 4 h  ◫ All accounts ▾  ⚙  │
+│ ┃⌂     Live TV                   ◷ 23 h 41 min  ◫ All accounts ▾  ⚙  │
 │ Home   [ Sports ▾ ]   124 channels · 2 accounts                  ⋯   │
 │        ┌──────────────────────────────────────────────────────────┐  │
 │  ▶     │ 10 {logo} Channel A                                   ☆  │  │
@@ -1166,7 +1169,7 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 **Under All accounts** (US-69, [ADR-0020](adr/0020-several-accounts-together.md) §11): **one rail across the accounts, one account's grid at a time.**
 - **The rail** is grouped as grouped Live TV's (§4.6): one entry per category across the taking-part accounts; ★ Favourites first (every account's favourite films or series, not merged: two servers' records of one film are two cards); then the entries the account in use has, in its order; then the others, account by account in the saved order.
 - **The grid shows one account's category:** the account in use's when it has the category, else the first account that does. The toolbar's count is that category's.
-- **The source switch** ("From: ‹nickname› ▾") sits in the toolbar between the count and **Sort ▾** when two or more accounts have the category. OK opens a popover (TV, desktop) or a sheet (phone, tablet) listing them, the one shown checked and focused; a row reads "‹nickname›", or "‹nickname› · ‹category›" when one account has two categories of that name. Choosing another drops the grid and loads that one category, skeleton first (§4.15), through the same size guard: one account's category in memory at a time, as with one account. The focus stays on the switch; Down enters the new grid.
+- **The source switch** ("From: ‹nickname› ▾") sits in the toolbar between the count and **Sort ▾** when two or more accounts have the category. OK opens a popover (TV, desktop) or a sheet (phone, tablet) listing them, the one shown checked and focused; a row reads "‹nickname›", or "‹nickname› · ‹category›" when one account has two categories whose names fold the same ("Action" and "ACTION"; "Action HD" is another entry, [ADR-0020](adr/0020-several-accounts-together.md) §2.1). Choosing another drops the grid and loads that one category, skeleton first (§4.15), through the same size guard: one account's category in memory at a time, as with one account. The focus stays on the switch; Down enters the new grid.
 - **When only another account has the category,** the toolbar shows "From: ‹nickname›" as plain text, not focusable.
 - **Cards open their account:** the detail page, the series page and the player read the account of the category shown; ticks and bars come from that account's library.
 - **Remembered:** the account shown, per entry, for the session (§5.5); the route names it (`?acc=`, 03 §3.6), so Back and a reload come back to it.
@@ -1177,7 +1180,7 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 | The source switch | From: ‹nickname› ▾ | Depuis : ‹nickname› ▾ |
 | Its accessible name | Source: ‹nickname›. ‹2› accounts have this category. | Source : ‹nickname›. ‹2› comptes ont cette catégorie. |
 | Its list's title | Show this category from | Afficher cette catégorie depuis |
-| A row, two categories of one name | ‹nickname› · ‹category› | ‹nickname› · ‹category› |
+| A row, two categories whose names fold the same | ‹nickname› · ‹category› | ‹nickname› · ‹category› |
 | Loading another account's category | Loading Action from “‹nickname›”… | Chargement d'Action depuis « ‹nickname› »… |
 | Only another account has it | From: ‹nickname› | Depuis : ‹nickname› |
 
@@ -1226,7 +1229,7 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 
 ```text
 ┌─ TV · Movies under All accounts (the source switch open) ────────────────────────────────────────┐
-│ Salon                                    21:40   ◷ 3 d 4 h   ● ◫ All accounts ▾                  │
+│ Salon                                    21:40   ◷ 23 h 41 min   ◫ All accounts ▾                │
 │  Home   Live TV  ┃Movies   Series                                         ⚙ Settings             │
 │                                                                                                  │
 │ ┌────────────────┐  Action · 1,240 films ╔ From: Trial Monday ▾ ╗ [ Sort: Provider order ▾ ] [⋯] │
@@ -1235,8 +1238,8 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 │ ┃ Action         ┃  │Sub      │ │      M │ from                 │  │ │FR  +1   │ │         │     │
 │ │ Comedy         │  │         │ │        │ ✓ Trial Monday       │  │ │         │ │         │     │
 │ │ Drama          │  │         │ │        │   Backup             │  │ │         │ │         │     │
-│ │ Family         │  │▓▓▓▓░░░░░│ │        │   Spare · Action HD  │  │ │         │ │         │     │
-│ │ Horror         │  └─────────┘ └─────── │   Spare · Action     │ ─┘ └─────────┘ └─────────┘     │
+│ │ Family         │  │▓▓▓▓░░░░░│ │        │   Spare · Action     │  │ │         │ │         │     │
+│ │ Horror         │  └─────────┘ └─────── │   Spare · ACTION     │ ─┘ └─────────┘ └─────────┘     │
 │ │ Sci-Fi         │  The L… 2019 Titl… 20 └──────────────────────┘ 20 Titl… 2022 Titl… 2017       │
 │ │ Westerns       │  ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐      │
 │ │ …              │  │         │ │         │ │         │ │         │ │         │ │         │      │
@@ -1261,8 +1264,8 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 │ │ Show this category from          │ │
 │ │ ✓ Trial Monday                   │ │
 │ │   Backup                         │ │
-│ │   Spare · Action HD              │ │
 │ │   Spare · Action                 │ │
+│ │   Spare · ACTION                 │ │
 │ └──────────────────────────────────┘ │
 └──────────────────────────────────────┘
 ```
@@ -1698,12 +1701,12 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
 **Purpose:** when a film, an episode or a channel fails on one account, play it from another saved account, with the household seeing which (US-65, OD-14 item 1, [ADR-0020](adr/0020-several-accounts-together.md) §3). Settings → Playback → **When a stream fails** chooses how (§4.12): **Ask me** (the default), **Switch automatically** or **Do nothing**. Nothing here shows with one saved account, or for another app (VLC, Copy link).
 
 **Rules**
-- **It starts after the same-account tries** (US-24's three, US-46's), on the failures another account can help with: the stream failed, the title was removed, the account is in use, expired, disabled or refused, the provider is down or unreachable, the format can't play here. Never when this device is offline.
+- **It starts after the same-account tries** (US-24's three, US-46's), on the failures another account can help with: the stream failed, the title was removed, the account is busy (in use elsewhere), expired, disabled or refused, the provider is down or unreachable, the format can't play here. Never when this device is offline.
 - **Ask me:** the failure panel (§4.14.2, above the bottom row) shows its title, sentence and actions as always; under them "Looking in your other accounts…", then **up to 3 offers**, "Play from “‹nickname›”", sure matches first, then the others labelled ("Year unknown", "Language not stated", "Other language version"), and **Other sources…**. Nothing plays by itself. Nothing found: "Not in your other accounts", no offer; Other sources… stays, to say why. An offer that fails brings the others back without it; the panel keeps the first failure's words.
 - **Switch automatically:** the panel says "Trying “‹nickname›”…" while copies are tried one after another (sure matches only, at most 3). A copy that plays removes the panel and shows the **notice**, "Now playing from “‹nickname›”", for 4 s at the top, passive; the source line changes. None plays: the panel keeps the first failure's words, adds "Also tried: ‹nickname›, ‹nickname›", and offers **Try again** and **Other sources…**.
 - **Do nothing:** the panel as §4.14.2, no lookup, no offer.
 - **Try again** always plays the first source again, from its own account.
-- **The sheet** (⋯ More → **Other sources** at any time, or **Other sources…** on the panel): the title, then the source playing ("Playing") or the one that failed ("Try again"), then every other saved account in the user's order with its state: its copies, each under the copy's own name (so "HD" or "VOSTFR" shows) with its label when it isn't a sure match, or one word for the account ("Looking…", "Not found", "Too big for this device", "Didn't answer", "Expired", "Disabled", "Login missing", "In use elsewhere"). "In use elsewhere" (another screen refused it a few minutes ago) can still be chosen: try first. The foot line says how copies are found. Results fill in as they come, two accounts at a time.
+- **The sheet** (⋯ More → **Other sources** while something starts or plays, or **Other sources…** on the panel; ⋯ More is hidden once playback has failed, §4.14.2, so under **Do nothing** a failure has no way to the sheet): the title, then the source playing ("Playing") or the one that failed ("Try again"), then every other saved account in the user's order with its state: its copies, each under the copy's own name (so "HD" or "VOSTFR" shows) with its label when it isn't a sure match, or one word for the account ("Looking…", "Not found", "Too big for this device", "Didn't answer", "Expired", "Disabled", "Login missing", "In use elsewhere"). "In use elsewhere" (another screen refused it a few minutes ago) can still be chosen: try first. The foot line says how copies are found. Results fill in as they come, two accounts at a time.
 - **Choosing a copy** plays it as an offer does: the playing or failed stream stops first (one stream per screen), and the notice and the source line follow. Choosing the first source's row is Try again.
 - **On a grouped Live TV row** (§4.6), the sheet lists the row's sources at once, with no search.
 - **Where it shows:** TV and desktop: the panel's offers are a row of buttons under its actions; the sheet is a side sheet at the inline end, 480 px, over the video. Phone: the offers are full-width buttons under the video (portrait) or the panel's last lines (landscape); the sheet is a bottom sheet, 90 % high. Tablet: the phone's offers; the sheet is the 480 px centred sheet of §4.4.
@@ -2024,7 +2027,7 @@ Both rows show only with **two or more saved accounts** ([ADR-0020](adr/0020-sev
 
 ```text
 ┌─ TV · Settings → Playback (two or more saved accounts) ──────────────────────────────────────────┐
-│ Salon                                    21:40   ◷ 3 d 4 h   ● ◫ All accounts ▾                  │
+│ Salon                                    21:40   ◷ 23 h 41 min   ◫ All accounts ▾                │
 │  Home   Live TV   Movies   Series                                        ┃⚙ Settings             │
 │                                                                                                  │
 │ ┌──────────────────────────┐   Playback                                                          │
@@ -2217,7 +2220,7 @@ The PRD (US-51) leaves the final wording to UX. These are the v0.1 English strin
 │                                                                                                  │
 │              ┌──────────────────────────────────────────────────────────────────┐                │
 │              │ (!) Account in use                                               │                │
-│              │     This account is already playing on another device, and it   │                 │
+│              │     This account is already playing on another device, and it    │                │
 │              │     allows 1 stream at a time. Stop it there, then try again.    │                │
 │              │ ╔═══════════╗ [ Switch account ]  [ Details ]                    │                │
 │              │ ║ Try again ║                                                    │                │
@@ -2850,7 +2853,7 @@ The sides are physical, as the seek bar's: time runs left to right in both writi
 |---|---|---|---|
 | Resume the latest film or episode after launch | One press (US-16) | OK on the first Continue watching card | 1 |
 | Switch account | ≤ 4 (US-07) | Up (tabs) · Up (account chip) · OK · OK | 4 (+1 when a banner is shown) |
-| Back to All accounts from one account (two or more saved accounts) | One tap (OD-15); ≤ 4 (US-69 AC9) | Up (tabs) · Up (account chip) · OK (focus on All accounts) · OK | 4 (+1 with a banner) |
+| Back to All accounts from one account (two or more saved accounts) | One tap (OD-15, read as one tap in the open list; ADR-0020 open question 5); ≤ 4 (US-69 AC9) | Up (tabs) · Up (account chip) · OK (focus on All accounts) · OK | 4 (+1 with a banner) |
 | Show one account from All accounts | ≤ 4 for the account in use (US-69 AC9) | Up · Up · OK (focus on the account in use) · OK; another account: one Down per row | 4 + n, n the rows between (+1 with a banner) |
 | Play from another account after a failure ("Ask me") | — (US-65) | Down (offers) · OK | 2 |
 | Show another account's category (Movies, Series) | — (US-69) | Up (toolbar, From ▾) · OK · Down to the account · OK | 3 + n |

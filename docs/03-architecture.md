@@ -1217,7 +1217,7 @@ The root also injects what isn't a `Platform` port: the `Clock`, and an `Account
 | `#/play/:kind/:id` | Player. **After a reload this opens the detail page instead**, because playback never restarts by itself (PRD §5.5). May carry `?acc=` |
 | `#/settings/...` (including `#/settings/languages`), `#/diagnostics` | Settings (with Content languages and "Reset to automatic") and Diagnostics |
 
-- **Another account in a route** ([ADR-0020](adr/0020-several-accounts-together.md) §12.2): `?acc=‹AccountId›` on `#/movie/:id`, `#/show/:id`, `#/play/:kind/:id` and the category routes `#/live/c/:catId`, `#/movies/c/:catId`, `#/series/c/:catId` names the account the screen reads when it isn't the account in use. An `AccountId` is a random ID, not a credential; a route never names a nickname or a host. Absent: the account in use. An account no longer saved opens Home. The chooser's view is a setting, never in a route.
+- **Another account in a route** ([ADR-0020](adr/0020-several-accounts-together.md) §12.2): `?acc=‹AccountId›` on `#/movie/:id`, `#/show/:id`, `#/play/:kind/:id` and the category routes `#/live/c/:catId`, `#/movies/c/:catId`, `#/series/c/:catId` names the account the screen reads when it isn't the account in use. An `AccountId` is a random ID, not a credential; a route never names a nickname or a host. Absent: the account in use. An account no longer saved opens Home. A grouped rail entry is named by one member (`catId` and `acc`); the screen selects the entry holding it, else its first. Under the view `one`, a detail, series or player route of another saved account still reads it, and a category route drops `acc` (ADR-0020 §12.2). The chooser's view is a setting, never in a route.
 - **One Back pipeline.** Key 461, Android Back, Escape, Backspace outside text fields, the browser's back button and the `popstate` caused by the TV browser all end up as **one** `back` action:
 
 ```mermaid
@@ -1663,7 +1663,8 @@ flowchart LR
   O -->|"chosen"| S["PlaybackController.play(copy, origin)<br/>same lease, PlayHolds"]
   T --> S
   S -->|"plays"| N["Notice + source line;<br/>library writes go to origin"]
-  S -->|"fails"| T
+  S -->|"fails (auto)"| T
+  S -->|"fails (ask): the other offers back"| O
 ```
 
 UNVERIFIED: the TVs' cost of grouping a few hundred names and folding a 5,000-item category (tens of milliseconds expected on the Fold 4); the TVs come last (OD-14).
