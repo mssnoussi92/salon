@@ -8,7 +8,7 @@
 | Reviewer | A different agent: BE-2's next item reads it (CORE-19c), so PLT (PLY-28 uses the levels) or BE-1 (the classifier runs in the data worker); the TL for the open points |
 | Design PR first? | no: the design PR was ADR-0020-SOURCES (#16): the shapes, `MATCH_RULES` v1 and the `it.todo` specs in `core/domain/matching/` |
 | Brief written by, date | BE-2 for the orchestrator, 2026-12-20, from ADR-0020 §2 and §8 (07 has no row for it yet); review: TL |
-| Status | In review (PR #29) |
+| Status | In review (PR #30) |
 
 ## 1. Goal
 The pure functions other sources (CORE-19c, PLY-28) and grouped Live TV (CORE-19d) stand on: which categories of two accounts are "the same" (a category key), what an item is once its prefixes, tags and year are set aside (item facts), and how sure a copy is (`exact`, `likely`, `differs`). Exact keys only: a match is never guessed, partial names never merge, every candidate says how sure it is.
