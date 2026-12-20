@@ -16,6 +16,7 @@ import tokensCss from '../../styles/tokens.css?raw';
 import {
   fakeAdult,
   fakeData,
+  fakeOtherSources,
   LICENCES_BODY,
   settle,
   startSettings,
@@ -69,6 +70,8 @@ async function start(mode: UiMode, locale: Locale, width: number, height: number
       diagnostics: stubPage('Diagnostics'),
     },
     adult: fakeAdult(),
+    // When a stream fails (US-66): two saved accounts, so Playback has its group.
+    otherSources: fakeOtherSources(),
     data: fakeData(),
     // The header, fixed over the screen's top (no account chip: it changes nothing in its height).
     header: { account: { active: writable(null) } },
@@ -288,4 +291,72 @@ describe('touch on the Fold 4 folded (UI-06b): a row’s value never squeezes it
       }
     });
   }
+});
+
+/** When a stream fails' three rows: inside the page, never cut, each help line under its name. */
+function expectChoicesWhole(width: number): void {
+  const radios = [...document.querySelectorAll<HTMLElement>('[role="radio"]')];
+  expect(radios).toHaveLength(3);
+  const byId = (id: string | null): DOMRect => {
+    const element = id === null ? null : document.getElementById(id);
+    if (element === null) throw new Error(`no #${String(id)}`);
+    return element.getBoundingClientRect();
+  };
+  for (const radio of radios) {
+    const box = radio.getBoundingClientRect();
+    const circle = radio.querySelector('[aria-hidden="true"]')?.getBoundingClientRect();
+    const name = byId(radio.getAttribute('aria-labelledby'));
+    const help = byId(radio.getAttribute('aria-describedby'));
+    if (circle === undefined) throw new Error('no circle');
+    // Inside the page, never cut: the help line wraps within its row.
+    expect(box.left).toBeGreaterThanOrEqual(-0.5);
+    expect(box.right).toBeLessThanOrEqual(width + 0.5);
+    expect(help.right).toBeLessThanOrEqual(box.right + 0.5);
+    expect(help.bottom).toBeLessThanOrEqual(box.bottom + 0.5);
+    // A round circle before the name; the help under the name, lined up with it.
+    expect(Math.abs(circle.width - circle.height)).toBeLessThan(0.5);
+    expect(name.left).toBeGreaterThan(circle.right);
+    expect(Math.abs(help.left - name.left)).toBeLessThan(0.5);
+    expect(help.top).toBeGreaterThanOrEqual(name.bottom - 0.5);
+  }
+}
+
+describe('When a stream fails (US-66; 05 §4.12.4): each choice whole, its help under its name', () => {
+  for (const [width, height] of [
+    [344, 882],
+    [412, 915],
+    [884, 1104],
+  ] as const) {
+    it(`touch fr-FR ${String(width)}×${String(height)}: the grouped list`, async () => {
+      await start('touch', 'fr-FR', width, height);
+      expectChoicesWhole(width);
+    });
+  }
+
+  for (const [mode, locale, width, height] of [
+    ['tv', 'fr-FR', 1920, 1080],
+    ['desktop', 'en-GB', 1366, 768],
+  ] as const) {
+    it(`${mode} ${locale} ${String(width)}×${String(height)}: the Playback pane, by keys`, async () => {
+      const s = await start(mode, locale, width, height);
+      await pressTo(s, 'down', 'section.playback');
+      s.press('right');
+      await still();
+      expect(s.focused()).toBe('row.other-sources.ask');
+      expectShown(focusedBox(), mode);
+      expectChoicesWhole(width);
+    });
+  }
+
+  it('TV: on the white focus fill the chosen dot takes the row’s inverse colour (05 §2.8)', async () => {
+    const s = await start('tv', 'en-GB', 1920, 1080);
+    await pressTo(s, 'down', 'section.playback');
+    s.press('right');
+    await still();
+    const focused = document.activeElement as HTMLElement;
+    const dot = focused.querySelector('[aria-hidden="true"] > span');
+    if (dot === null) throw new Error('no dot');
+    expect(getComputedStyle(dot).visibility).toBe('visible');
+    expect(getComputedStyle(dot).backgroundColor).toBe(getComputedStyle(focused).color);
+  });
 });

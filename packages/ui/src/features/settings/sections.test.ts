@@ -2,8 +2,9 @@
 import { writable } from '@salon/core/ports';
 import { describe, expect, it } from 'vitest';
 import { defineScreen } from '../../shell/screen.ts';
+import { account, fakeAccounts } from '../accounts/test-support.tsx';
 import { visibleSections } from './sections.ts';
-import { fakeData } from './test-support.tsx';
+import { fakeData, fakeOtherSources } from './test-support.tsx';
 import type { SettingsDeps } from './types.ts';
 
 const page = () =>
@@ -58,5 +59,35 @@ describe('visibleSections', () => {
       'data',
       'about',
     ]);
+  });
+
+  describe('Playback → When a stream fails (US-66 AC1, AC3; ADR-0020 §3.1)', () => {
+    const tracks = { pages: { tracks: page } };
+
+    it('shows with two or more saved accounts, before Audio and subtitles', () => {
+      expect(visibleSections({ ...tracks, otherSources: fakeOtherSources() })[0]).toEqual({
+        id: 'playback',
+        rows: ['other-sources', 'tracks'],
+      });
+      const three = fakeAccounts([account(1), account(2), account(3)]);
+      expect(visibleSections({ otherSources: fakeOtherSources(three) })[0]).toEqual({
+        id: 'playback',
+        rows: ['other-sources'],
+      });
+    });
+
+    it('is hidden with one saved account or none, and without the setting', () => {
+      const one = fakeOtherSources(fakeAccounts([account(1, { isActive: true })]));
+      expect(visibleSections({ ...tracks, otherSources: one })[0]).toEqual({
+        id: 'playback',
+        rows: ['tracks'],
+      });
+      const none = fakeOtherSources(fakeAccounts([]));
+      expect(visibleSections({ otherSources: none }).map((s) => s.id)).toEqual([
+        'display',
+        'about',
+      ]);
+      expect(visibleSections(tracks)[0]).toEqual({ id: 'playback', rows: ['tracks'] });
+    });
   });
 });
