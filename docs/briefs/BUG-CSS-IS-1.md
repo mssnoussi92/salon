@@ -8,7 +8,7 @@
 | Reviewer | A different agent; the TL for the build configuration and the new gate |
 | Design PR first? | no |
 | Brief written by, date | FE-1 for the orchestrator, 2026-12-20 |
-| Status | In review (PR #n) |
+| Status | In review (PR #29) |
 
 ## 1. Goal
 On the TVs (Chromium 79), a focused episode row, channel row, account row, order row and Diagnostics log row should show all their words in the inverse colour on the white focus fill (05 §2.8). They didn't: the secondary words stayed grey on white, nearly unreadable. Lightning CSS wrote those four rules' selector lists as `:is(…)`, which Chromium 79 can't read, so it dropped each whole rule. Fix the cause in the build, and add a gate so the built CSS can never again hold a selector the floor drops.
