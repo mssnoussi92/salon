@@ -1,0 +1,82 @@
+// Other sources (US-65; ADR-0020 §3): the composition root's part, in the first download. It is a
+// slot only: the controller's resolver and `refuse` hook go through the parts once they are made
+// (until then, the data runtime's resolve, and no refusal), and the player's `sources` dep makes
+// them. The parts themselves (CORE-19a's PlayHolds around the resolver, CORE-19c's SourceFinder,
+// PLY-28's policy) are a lazy chunk (./other-sources-parts.ts, 04 B7: the first download is near
+// its budget), made the first time the player opens with two or more saved accounts. With one, or
+// with no saved account (the page's session), nothing loads and the player is as before.
+import type { PlayerSources } from '@salon/ui';
+import type { PlaybackResolver, RefuseStart } from '@salon/core/app';
+import type { SourcesParts, SourcesPartsDeps } from './other-sources-parts.ts';
+
+export interface SourcesSlot {
+  /** The controller's resolver (PlaybackControllerDeps.resolver): the holds' once the parts exist. */
+  readonly resolver: PlaybackResolver;
+  /** The controller's `refuse` hook: the policy's once it exists; never before. */
+  readonly refuse: RefuseStart;
+  /** Step 7, with saved accounts: what the parts are made from. */
+  connect(deps: SourcesPartsDeps): void;
+  /**
+   * The player's `sources` dep: the parts with two or more saved accounts, made once and kept;
+   * null otherwise, or when they couldn't load. Never rejects.
+   */
+  load(): Promise<PlayerSources | null>;
+  /** The root's stop: the policy and the holds let go. */
+  dispose(): void;
+}
+
+/** The chunk's loader; a test gives its own. */
+export type LoadSourcesParts = () => Promise<{
+  readonly createSourcesParts: (deps: SourcesPartsDeps) => SourcesParts;
+}>;
+
+const loadParts: LoadSourcesParts = () => import('./other-sources-parts.ts');
+
+export function createSourcesSlot(
+  data: PlaybackResolver,
+  load: LoadSourcesParts = loadParts,
+): SourcesSlot {
+  let deps: SourcesPartsDeps | null = null;
+  let parts: SourcesParts | null = null;
+  let making: Promise<PlayerSources | null> | null = null;
+  let disposed = false;
+  return {
+    resolver: {
+      resolvePlayback: (accountId, target, prefs) =>
+        (parts?.resolver ?? data).resolvePlayback(accountId, target, prefs),
+    },
+    refuse: (ctx) => parts?.refuse(ctx) ?? null,
+    connect(next) {
+      deps = next;
+    },
+    load() {
+      if (parts !== null) return Promise.resolve(parts.player);
+      const given = deps;
+      if (disposed || given === null || given.accounts.get().length < 2) {
+        return Promise.resolve(null);
+      }
+      making ??= load().then(
+        (chunk) => {
+          if (disposed) return null;
+          parts = chunk.createSourcesParts(given);
+          return parts.player;
+        },
+        (caught: unknown) => {
+          // A chunk that didn't load (the server updated, the network): the player as with one
+          // account; the next opening tries again.
+          making = null;
+          given.log.warn('other sources: the parts did not load', {
+            kind: caught instanceof Error ? caught.name : typeof caught,
+          });
+          return null;
+        },
+      );
+      return making;
+    },
+    dispose() {
+      disposed = true;
+      parts?.dispose();
+      parts = null;
+    },
+  };
+}

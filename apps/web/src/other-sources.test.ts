@@ -1,0 +1,236 @@
+// Other sources in the composition root (US-65; ./other-sources.ts, ./other-sources-parts.ts): the
+// slot in the first download goes through the data runtime and refuses nothing until the parts
+// exist; the parts are made only when the player opens with two or more saved accounts, once, and
+// a chunk that didn't load leaves the player as with one account (and is tried again). The parts
+// over stand-ins: the account in use resolves without a hold, another account's copy holds its
+// session first, the player reads the policy, and the policy follows Settings' choice (US-66).
+// Placeholders only (AGENTS.md rule 2).
+import {
+  LIBRARY_STORES,
+  OTHER_SOURCES_SETTING,
+  type AccountView,
+  type OtherSourcesMode,
+  type PlaybackControllerHandle,
+  type SessionHold,
+} from '@salon/core/app';
+import { accountIdFromBytes, appError, type AccountId } from '@salon/core/domain';
+import {
+  writable,
+  type Clock,
+  type Db,
+  type Logger,
+  type PlaybackState,
+  type PlayContext,
+} from '@salon/core/ports';
+import { describe, expect, it, vi } from 'vitest';
+import { createSourcesSlot, type LoadSourcesParts } from './other-sources.ts';
+import {
+  createSourcesParts,
+  type SourcesParts,
+  type SourcesPartsDeps,
+} from './other-sources-parts.ts';
+
+const idOf = (byte: number): AccountId => accountIdFromBytes(new Array<number>(16).fill(byte));
+const A = idOf(1);
+const B = idOf(2);
+
+function view(id: AccountId, order: number): AccountView {
+  return {
+    id,
+    sourceType: 'xtream',
+    nickname: `Example ${String(order)}`,
+    maskedHost: 'http://pro•••:8080',
+    order,
+    isActive: order === 1,
+    status: { state: 'active', checkedAt: 0 },
+    countdown: { band: 'never', minutesLeft: null },
+    checkError: null,
+    checking: false,
+  };
+}
+
+const clock: Clock = { now: () => 0, monotonic: () => 0, after: () => () => undefined };
+const warnings: string[] = [];
+const log: Logger = {
+  debug() {},
+  info() {},
+  warn(message) {
+    warnings.push(message);
+  },
+  error() {},
+};
+const db: Pick<Db, 'get' | 'put'> = {
+  get: () => Promise.resolve(undefined),
+  put: () => Promise.resolve(),
+};
+
+const RESOLVED = { url: 'http://provider.example:8080/stream', kind: 'progressive' } as never;
+
+function deps(count: number): SourcesPartsDeps & { readonly hold: ReturnType<typeof vi.fn> } {
+  const state = writable<PlaybackState>({ s: 'idle' });
+  const playback: Pick<PlaybackControllerHandle, 'state' | 'position' | 'play' | 'intents'> = {
+    state,
+    position: writable({ current: 0 }),
+    play: vi.fn(() => Promise.resolve()),
+    intents: writable(0),
+  };
+  const held = {
+    accountId: B,
+    purpose: 'play',
+    ended: new AbortController().signal,
+    release: vi.fn(),
+  } as unknown as SessionHold;
+  const hold = vi.fn(() => Promise.resolve(held));
+  return {
+    hold,
+    playback,
+    data: {
+      resolvePlayback: vi.fn(() => Promise.resolve(RESOLVED)),
+      catalogue: vi.fn() as never,
+    },
+    services: {
+      pool: { hold } as never,
+      activeId: writable<AccountId | null>(A),
+      account: () => undefined,
+    },
+    accounts: writable([view(A, 1), view(B, 2)].slice(0, count)),
+    catalogue: { seriesDetail: vi.fn() as never },
+    active: writable({ id: A }),
+    mode: writable<OtherSourcesMode>('ask'),
+    db: db as Db,
+    clock,
+    log,
+  };
+}
+
+/** A loader of stand-in parts, counting its calls. */
+function fakeLoader() {
+  const made: SourcesPartsDeps[] = [];
+  const dispose = vi.fn();
+  const resolvePlayback = vi.fn(() => Promise.resolve(RESOLVED));
+  const whole: SourcesParts = {
+    resolver: { resolvePlayback },
+    refuse: () => appError('ACCOUNT_EXPIRED', 'play'),
+    player: {} as SourcesParts['player'],
+    dispose,
+  };
+  const load = vi.fn<LoadSourcesParts>(() =>
+    Promise.resolve({
+      createSourcesParts: (given: SourcesPartsDeps) => {
+        made.push(given);
+        return whole;
+      },
+    }),
+  );
+  return { load, made, whole, dispose, resolvePlayback };
+}
+
+const ctx = { accountId: B } as PlayContext;
+
+describe('the slot in the first download', () => {
+  it('before the parts: the data runtime resolves, nothing is refused, nothing loads with one account', async () => {
+    const data = { resolvePlayback: vi.fn(() => Promise.resolve(RESOLVED)) };
+    const loader = fakeLoader();
+    const slot = createSourcesSlot(data, loader.load);
+    await slot.resolver.resolvePlayback(A, { kind: 'movie', id: '1' } as never, {} as never);
+    expect(data.resolvePlayback).toHaveBeenCalledOnce();
+    expect(slot.refuse(ctx)).toBeNull();
+    // No saved account yet (the page's session): null.
+    expect(await slot.load()).toBeNull();
+    slot.connect(deps(1));
+    expect(await slot.load()).toBeNull();
+    expect(loader.load).not.toHaveBeenCalled();
+  });
+
+  it('two saved accounts: the parts are made once, then resolve and refuse; dispose lets them go', async () => {
+    const data = { resolvePlayback: vi.fn(() => Promise.resolve(RESOLVED)) };
+    const loader = fakeLoader();
+    const slot = createSourcesSlot(data, loader.load);
+    slot.connect(deps(2));
+    const [first, second] = await Promise.all([slot.load(), slot.load()]);
+    expect(first).toBe(loader.whole.player);
+    expect(second).toBe(first);
+    expect(await slot.load()).toBe(first);
+    expect(loader.load).toHaveBeenCalledOnce();
+    expect(loader.made).toHaveLength(1);
+    await slot.resolver.resolvePlayback(B, { kind: 'movie', id: '1' } as never, {} as never);
+    expect(loader.resolvePlayback).toHaveBeenCalledOnce();
+    expect(data.resolvePlayback).not.toHaveBeenCalled();
+    expect(slot.refuse(ctx)?.code).toBe('ACCOUNT_EXPIRED');
+    slot.dispose();
+    expect(loader.dispose).toHaveBeenCalledOnce();
+    expect(slot.refuse(ctx)).toBeNull();
+    expect(await slot.load()).toBeNull();
+  });
+
+  it('a chunk that did not load: null, a warning with no detail, and the next opening tries again', async () => {
+    warnings.length = 0;
+    const loader = fakeLoader();
+    loader.load.mockImplementationOnce(() => Promise.reject(new TypeError('offline')));
+    const slot = createSourcesSlot({ resolvePlayback: vi.fn() }, loader.load);
+    slot.connect(deps(2));
+    expect(await slot.load()).toBeNull();
+    expect(warnings).toEqual(['other sources: the parts did not load']);
+    expect(await slot.load()).toBe(loader.whole.player);
+    expect(loader.load).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('the parts', () => {
+  it('the account in use resolves without a hold; another account holds its session first', async () => {
+    const given = deps(2);
+    const parts = createSourcesParts(given);
+    await parts.resolver.resolvePlayback(A, { kind: 'movie', id: '1' } as never, {} as never);
+    expect(given.hold).not.toHaveBeenCalled();
+    await parts.resolver.resolvePlayback(B, { kind: 'movie', id: '2' } as never, {} as never);
+    expect(given.hold).toHaveBeenCalledWith(B, 'play', 'play');
+    expect(given.data.resolvePlayback).toHaveBeenCalledTimes(2);
+    parts.dispose();
+  });
+
+  it('the player reads the policy: idle, nothing to notice, the saved accounts', () => {
+    const given = deps(2);
+    const parts = createSourcesParts(given);
+    expect(parts.player.state.get()).toEqual({ s: 'idle' });
+    expect(parts.player.notice.get()).toBeNull();
+    expect(parts.player.accounts).toBe(given.accounts);
+    expect(parts.refuse({ accountId: B } as PlayContext)).toBeNull();
+    // Nothing plays: nothing to list.
+    expect(parts.player.list(new AbortController().signal)).toBeNull();
+    parts.dispose();
+  });
+
+  it("the policy follows Settings' choice: the record read first, then each change, until dispose", async () => {
+    const put = vi.fn(() => Promise.resolve());
+    const stored = { key: OTHER_SOURCES_SETTING, value: 'auto', updatedAt: 0 };
+    const mode = writable<OtherSourcesMode>('auto');
+    const parts = createSourcesParts({
+      ...deps(2),
+      mode,
+      db: { get: () => Promise.resolve(stored), put } as unknown as Db,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    // The record and Settings agree: nothing to write.
+    expect(put).not.toHaveBeenCalled();
+    mode.set('off');
+    parts.dispose();
+    mode.set('ask');
+    expect(put).toHaveBeenCalledExactlyOnceWith(
+      LIBRARY_STORES.settings,
+      expect.objectContaining({ key: OTHER_SOURCES_SETTING, value: 'off' }),
+    );
+  });
+
+  it("Settings' store that couldn't read the record (Ask me) doesn't write over it", async () => {
+    const put = vi.fn(() => Promise.resolve());
+    const stored = { key: OTHER_SOURCES_SETTING, value: 'auto', updatedAt: 0 };
+    const parts = createSourcesParts({
+      ...deps(2),
+      mode: writable<OtherSourcesMode>('ask'),
+      db: { get: () => Promise.resolve(stored), put } as unknown as Db,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(put).not.toHaveBeenCalled();
+    parts.dispose();
+  });
+});

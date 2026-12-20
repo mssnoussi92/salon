@@ -96,4 +96,37 @@ export const playerEn = {
     `Playback stops in ${seconds} s to free the account for other devices.`,
   'player.still.continue': 'Continue',
   'player.still.stop': 'Stop',
+
+  /**
+   * Other sources (US-65; 05 §4.11.7; ADR-0020 §3), with two or more saved accounts. Nicknames are
+   * the user's words (US-10): each is isolated. The failure panel's line while the policy looks,
+   * an offer, its label when it isn't a sure match, the way to the sheet, nothing found, a try
+   * ("Switch automatically", or an offer chosen), and none played.
+   */
+  'player.sources.looking': 'Looking in your other accounts…',
+  'player.sources.offer': (nickname: string) => `Play from “${isolate(nickname)}”`,
+  'player.sources.label.year': 'Year unknown',
+  'player.sources.label.language': 'Language not stated',
+  'player.sources.label.version': 'Other language version',
+  'player.sources.more': 'Other sources…',
+  'player.sources.none': 'Not in your other accounts',
+  'player.sources.trying': (nickname: string) => `Trying “${isolate(nickname)}”…`,
+  'player.sources.tried': (nicknames: string) => `Also tried: ${nicknames}`,
+  /** The notice once a copy plays, 4 s, passive (05 §4.11.7). */
+  'player.sources.notice': (nickname: string) => `Now playing from “${isolate(nickname)}”`,
+  /** ⋯ More's entry and the sheet's title. */
+  'player.sources.title': 'Other sources',
+  /** The sheet: the source playing, or the one that failed (choosing it is Try again). */
+  'player.sources.playing': 'Playing',
+  'player.sources.retry': 'Try again',
+  /** The sheet: an account's one word when it lists no copy, and "In use elsewhere". */
+  'player.sources.word.looking': 'Looking…',
+  'player.sources.word.notfound': 'Not found',
+  'player.sources.word.toolarge': 'Too big for this device',
+  'player.sources.word.noanswer': "Didn't answer",
+  'player.sources.word.expired': 'Expired',
+  'player.sources.word.disabled': 'Disabled',
+  'player.sources.word.loginmissing': 'Login missing',
+  'player.sources.busy': 'In use elsewhere',
+  'player.sources.foot': 'Salon finds copies by their name. A copy may differ slightly.',
 };

@@ -29,6 +29,8 @@
 // the picture's.
 // While a failure or a stop shows its panel, a tap on the picture does nothing, and the picture is
 // out of the accessibility tree: its name no longer follows the hidden controls (CHORE-PLAYER-12).
+// Other sources (US-65, ./sources.tsx), with two or more saved accounts: the failure panel's
+// offers under its actions, in its card; the notice above the state chip, at the top.
 import { writable, type ReadableStore } from '@salon/core/ports';
 import type { ComponentChildren, JSX } from 'preact';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -67,9 +69,10 @@ import { trackNames } from '../tracks/names.ts';
 import { handleKey, type KeyHost } from './keys.ts';
 import { createPlayerModel, type PlayerModel, type PlayerView } from './player-model.ts';
 import styles from './player.module.css';
+import { openSourcesSheet, SourceNotice, SourceOffers } from './sources.tsx';
 import { useStillWatching } from './still-watching.tsx';
 import type { PlayerTouch, SeekFeedback, VolumeFeedback } from './touch.ts';
-import type { Handoff, PlayerDeps } from './types.ts';
+import type { Handoff, PlayerDeps, PlayerSources } from './types.ts';
 import type { VolumeMemory } from './volume.ts';
 
 const ignore = (): void => undefined;
@@ -502,6 +505,12 @@ function pictureLabel(view: PlayerView, shown: boolean, guide: boolean) {
   return shown ? ('player.picture.hide' as const) : ('player.picture.show' as const);
 }
 
+/** Whether the focus zone `zoneId` under `root` holds the DOM focus (the engine keeps them in step). */
+function holdsFocus(root: HTMLElement | null, zoneId: string): boolean {
+  const zone = root?.querySelector(`[data-focus-id="${zoneId}"]`);
+  return zone?.contains(document.activeElement) === true;
+}
+
 function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
   const { t } = useTranslator();
   const { engine, scoped } = useFocusEngine();
@@ -550,19 +559,31 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
   // deadline, or a channel fails under it (the failure closes it), the dialog gives the focus back
   // to the picture after this effect has run (the shell's overlays render after the screen), so
   // the panel on screen takes it once that has happened (US-47).
+  // A copy from another account that plays goes from the failure's panel straight into playing,
+  // with no "starting" step between (US-65: the panel stays through the policy's tries): what had
+  // the focus went with the panel, and the engine fell back to ‹ Close, which one OK would press.
+  // So the first state after a panel puts it where a start would: a film's seek bar while its
+  // controls show, else the picture; a live channel's picture, unless the focus is in its bottom
+  // row, which stays (05 §4.11.6).
   const panelUp = phase === 'failed' || phase === 'stopped';
   const controlsUp = panelUp ? null : shown;
   const { overlays } = useApp();
   const covered = useStore(overlays.dialogOpen);
   const wasCovered = useRef(covered);
+  const afterPanel = useRef(false);
   const panelBox = useRef<HTMLDivElement>(null);
   const failureBox = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const uncovered = wasCovered.current && !covered;
     wasCovered.current = covered;
+    // Kept until a state after the panel is handled here (a dialog or the list may hold it first).
+    if (panelUp) afterPanel.current = true;
     if (guideOpen || covered) return;
+    const fromPanel = afterPanel.current && !panelUp;
+    if (!panelUp) afterPanel.current = false;
     const at = engine.focused.get()?.id;
     const picture = scoped('picture');
+    const row = scoped('live-row');
     if (panelUp) {
       // The panel on screen: the stopped one in place, or the failure's in the controls (US-51c).
       const box = panelBox.current ?? failureBox.current;
@@ -577,8 +598,10 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
         });
       }
     } else if (controlsUp === true && phase === 'playing') {
-      if (film && (at === picture || at === undefined)) engine.focus(scoped('seek'));
-      else if (!film && at === undefined) engine.focus(picture);
+      if (film && (fromPanel || at === picture || at === undefined)) engine.focus(scoped('seek'));
+      else if (!film && (at === undefined || (fromPanel && !holdsFocus(root.current, row)))) {
+        engine.focus(picture);
+      }
     } else if (at !== picture) engine.focus(picture);
   }, [engine, scoped, controlsUp, film, phase, panelUp, guideOpen, covered, overlays]);
 
@@ -647,12 +670,19 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
               failed === null ? undefined : (
                 <div ref={failureBox}>
                   <FailurePanel model={model} view={failed} />
+                  {model.sources !== null && (
+                    <SourceOffers
+                      sources={model.sources}
+                      openSheet={() => openSourcesSheet(overlays, model)}
+                    />
+                  )}
                 </div>
               )
             }
           />
         )}
         <div class={styles.statusBar} role="status">
+          {model.sources !== null && <SourceNotice sources={model.sources} />}
           <StatusChip model={model} view={view} />
         </div>
         <div class={styles.autoBar} role="status">
@@ -688,6 +718,8 @@ export function playerScreen(
   hints: KeyHintCount,
   links: LinkWarning,
   volume: VolumeMemory = { level: null },
+  /** Other sources (US-65): null with one saved account. */
+  sources: PlayerSources | null = null,
 ): ScreenModule {
   return defineScreen({
     createModel: (ctx, params) =>
@@ -701,6 +733,7 @@ export function playerScreen(
         links,
         deps.busyRetry,
         volume,
+        sources,
       ),
     View: PlayerScreenView,
   });

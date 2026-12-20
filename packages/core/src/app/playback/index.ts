@@ -30,11 +30,8 @@ export {
 } from './next-episode.ts';
 export {
   ACCOUNT_WIDE_FAILURES,
-  DEFAULT_OTHER_SOURCES_MODE,
   FALLBACK_TRIGGERS,
   OTHER_SOURCES_LIMITS,
-  OTHER_SOURCES_MODES,
-  OTHER_SOURCES_SETTING,
   createOtherSources,
   lineOf,
   type FailedPlay,
@@ -44,11 +41,16 @@ export {
   type OtherSourcesLimits,
   type OtherSourcesLine,
   type OtherSourcesList,
-  type OtherSourcesMode,
   type OtherSourcesState,
   type SourceAccountRow,
   type SourceWord,
 } from './other-sources.ts';
+export {
+  DEFAULT_OTHER_SOURCES_MODE,
+  OTHER_SOURCES_MODES,
+  OTHER_SOURCES_SETTING,
+  type OtherSourcesMode,
+} from './other-sources-setting.ts';
 export { outsideSubtitlesOf } from './outside-text.ts';
 export { createResumeSaver, type ResumeSaverDeps } from './resume.ts';
 export {

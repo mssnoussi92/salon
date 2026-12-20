@@ -172,6 +172,7 @@ import {
 } from './session.ts';
 import { bootLanguage, connectLanguageSetting } from './interface-language.ts';
 import { fetchLicences } from './licences.ts';
+import { createSourcesSlot } from './other-sources.ts';
 import { createOtherSourcesSetting } from './other-sources-setting.ts';
 import { isStagingOrigin } from './staging.ts';
 import { showStartFailure } from './start-failure.tsx';
@@ -358,8 +359,8 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     ...(stored === undefined ? {} : { db: stored.db }),
   });
   void trackService.load();
-  // Settings → Playback → When a stream fails (US-66): the other-sources policy's setting alone,
-  // until US-65 wires the policy here and hands it to Settings instead (other-sources-setting.ts).
+  // Settings → Playback → When a stream fails (US-66): the choice, held and written here; the
+  // other-sources policy, made later with the player (US-65), reads it and follows it.
   const otherSources = createOtherSourcesSetting({
     clock,
     log,
@@ -424,10 +425,14 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   // The classifier watched (US-51b): a refused start names its item while the controller waits
   // its 3 s and tries once more, so the player says why.
   const busy = watchBusyRetry();
+  // Other sources (US-65): the resolver holds a copy's account session, and the policy refuses a
+  // start from an account it holds out, once its lazy parts are made (./other-sources.ts).
+  const sources = createSourcesSlot(data);
   const playback = (parts.createPlaybackController ?? createPlaybackController)({
     clock,
     log,
-    resolver: data,
+    resolver: sources.resolver,
+    refuse: sources.refuse,
     routes,
     profile,
     device,
@@ -463,7 +468,8 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       createResumeSaver({ library: () => late.library }),
       playDiagnostics.observer,
     ),
-    nowNext: (channel, signal) => late.nowNext?.(channel, signal) ?? Promise.resolve([]),
+    nowNext: (channel, signal, accountId) =>
+      late.nowNext?.(channel, signal, accountId) ?? Promise.resolve([]),
   });
   const unwatchPlayback = playDiagnostics.watch(playback.state);
 
@@ -501,8 +507,27 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
             : { settings: stored.db, details: { db: stored.db, secrets: stored.secrets } }),
         });
   const catalogue = createCatalogueService({ data, active: session.active, log });
-  // The banner asks for the channel of each press once it has stayed 300 ms (US-23 AC4).
-  late.nowNext = channelProgrammes({ catalogue, clock });
+  // The banner asks for the channel of each press once it has stayed 300 ms (US-23 AC4), from the
+  // account in use: a copy from another account has no programmes for now (ADR-0020 §4.8).
+  const programmes = channelProgrammes({ catalogue, clock });
+  late.nowNext = (channel, signal, accountId) =>
+    accountId === undefined || accountId === session.active.get()?.id
+      ? programmes(channel, signal)
+      : Promise.resolve([]);
+  if (accounts !== undefined && stored !== undefined) {
+    sources.connect({
+      playback,
+      data,
+      services: accounts.services,
+      accounts: accounts.services.session.accounts,
+      catalogue,
+      active: session.active,
+      mode: otherSources.mode,
+      db: stored.db,
+      clock,
+      log,
+    });
+  }
   // The active host's choices and library: for the page only when salon-library didn't open.
   const keep = stored === undefined ? {} : { library: stored.library };
   const languages = createContentLanguageService({
@@ -571,6 +596,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     ...(stored === undefined ? {} : { settings: stored.db }),
     links,
     busyRetry: busy.refused,
+    sources: () => sources.load(),
   });
   // A chosen film opens its detail page (US-27), whose Play hands it to the player.
   const movieDetail = movieDetailFeature({ session, player, links });
@@ -751,6 +777,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       imageScreen.dispose();
       unbindUi();
       await playback.stop('back');
+      sources.dispose();
       playback.dispose();
       // The positions still paced are stored before the library closes.
       await library.flush();

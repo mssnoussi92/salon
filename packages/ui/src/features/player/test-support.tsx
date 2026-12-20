@@ -48,7 +48,7 @@ import { createUiMode } from '../../shell/ui-mode.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { settle, warmUp } from '../../shell/test-support.tsx';
 import type { AppServices, FeatureModule } from '../../shell/types.ts';
-import { playerFeature, type PlayerFeature } from './index.ts';
+import { playerFeature, type PlayerFeature, type PlayerSources } from './index.ts';
 import styles from './player.module.css';
 
 export { settle };
@@ -392,6 +392,11 @@ export interface PlayerOptions {
   readonly subtitleFiles?: boolean;
   /** The starts the classifier found refused (US-51b: `PlayerDeps.busyRetry`). Default: none. */
   readonly busyRetry?: ReadableStore<BusyRefusal | null>;
+  /**
+   * Other sources (US-65: `PlayerDeps.sources`), made over the stand-in controller before the
+   * player opens, as the root makes the policy. Default: none (one saved account).
+   */
+  readonly sources?: (playback: FakePlayback, clock: ManualClock) => PlayerSources | null;
 }
 
 /** The shell at `/home` with the player feature, the composition root's way. */
@@ -404,10 +409,12 @@ export async function startPlayer(options: PlayerOptions = {}): Promise<Player> 
   const writes: string[] = [];
   const host = document.createElement('div');
   document.body.append(host);
+  const sources = options.sources?.(playback, clock) ?? null;
   const feature = playerFeature({
     uiMode: options.uiMode ?? 'desktop',
     ...(options.subtitleFiles === undefined ? {} : { subtitleFiles: options.subtitleFiles }),
     ...(options.busyRetry === undefined ? {} : { busyRetry: options.busyRetry }),
+    ...(sources === null ? {} : { sources: () => Promise.resolve(sources) }),
   });
   const shell = createShell({
     env: { staging: false },

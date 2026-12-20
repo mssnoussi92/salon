@@ -138,6 +138,20 @@ function lastOf(on: ChannelBanner | null, history: History): ChannelBanner | nul
   return target === null ? null : bannerOf(target);
 }
 
+/** A copy from another account as the channel it stands for (its origin), with its list. */
+function chosenChannel(ctx: PlayContext): PlayContext {
+  const { origin } = ctx;
+  if (origin === undefined) return ctx;
+  const { accountId, itemKey, item, langHint } = origin;
+  return {
+    accountId,
+    itemKey,
+    item,
+    ...(langHint === undefined ? {} : { langHint }),
+    ...(ctx.zapList === undefined ? {} : { zapList: ctx.zapList }),
+  };
+}
+
 export function createZapping(deps: {
   readonly playback: PlaybackController;
   readonly clock: Clock;
@@ -180,8 +194,9 @@ export function createZapping(deps: {
     const ctx = tuned(state);
     if (!live || ctx === null || ctx.itemKey !== mine(playback.banner.get())) return;
     current = ctx;
-    // Live TV lands on it after Back (05 §4.11.3).
-    handoff.channel = ctx;
+    // Live TV lands on it after Back (05 §4.11.3): on the channel the person chose, a copy's
+    // origin (US-65), which is in Live TV's own lists.
+    handoff.channel = chosenChannel(ctx);
   });
 
   // The passive banner: on at a press or a start, off 4 s later, never while the channel starts.

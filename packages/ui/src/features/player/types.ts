@@ -1,6 +1,6 @@
 // What the player feature takes and gives (US-42). In their own file so the feature's entry
 // (index.ts, in the first download) and its lazy screen share them without an import cycle.
-import type { BusyRefusal } from '@salon/core/app';
+import type { AccountView, BusyRefusal, lineOf, OtherSources } from '@salon/core/app';
 import type { PlayContext, ReadableStore, UiMode } from '@salon/core/ports';
 import type { Navigation } from '../../shell/types.ts';
 import type { LinkWarning } from '../stream-link/link-warning.ts';
@@ -30,6 +30,29 @@ export interface PlayerDeps {
    * while the controller waits its 3 s and tries once more, the player says so. Absent: "Starting…".
    */
   readonly busyRetry?: ReadableStore<BusyRefusal | null>;
+  /**
+   * Other sources (US-65; ADR-0020 §3): the policy the root made, once it is loaded (a lazy chunk,
+   * made with two or more saved accounts). The route's load waits for it, so each screen has it
+   * from its start; null (or absent) with one saved account, and the player is as before.
+   */
+  readonly sources?: () => Promise<PlayerSources | null>;
+}
+
+/**
+ * What the player reads of the other-sources policy (PLY-28, core/app/playback/other-sources.ts)
+ * and the saved accounts, for the nicknames (US-10: masked as every screen shows them).
+ */
+export interface PlayerSources extends Pick<
+  OtherSources,
+  'state' | 'notice' | 'list' | 'choose' | 'retryOrigin'
+> {
+  /** SessionService.accounts: the saved order, each nickname; two or more show the source line. */
+  readonly accounts: ReadableStore<readonly AccountView[]>;
+  /**
+   * The policy's `lineOf`, handed over with it: the player's chunk then needs nothing of the
+   * policy's module, which loads only with two saved accounts or more (04 B7).
+   */
+  readonly lineOf: typeof lineOf;
 }
 
 /** What a list, a detail page or Home calls to play an item. */

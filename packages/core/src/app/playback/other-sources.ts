@@ -47,7 +47,7 @@ import {
   type Unsubscribe,
 } from '../../ports/index.ts';
 import type { AccountView } from '../accounts/types.ts';
-import { LIBRARY_STORES } from '../library/library-db.ts';
+import type { LIBRARY_STORES } from '../library/library-db.ts';
 import type {
   AccountSearch,
   FindOpts,
@@ -57,26 +57,24 @@ import type {
   SourceFinder,
 } from '../sources/types.ts';
 import type { RefuseStart } from './types.ts';
+import {
+  DEFAULT_OTHER_SOURCES_MODE,
+  OTHER_SOURCES_MODES,
+  OTHER_SOURCES_SETTING,
+  type OtherSourcesMode,
+} from './other-sources-setting.ts';
 import { sameChosen } from './zap.ts';
 
 export type { RefuseStart } from './types.ts';
 
-/**
- * "When a stream fails" (ADR-0020 §3.1; Settings → Playback, shown with two or more saved
- * accounts): `auto` "Switch automatically", `ask` "Ask me", `off` "Do nothing".
- */
-export const OTHER_SOURCES_MODES = ['auto', 'ask', 'off'] as const;
-export type OtherSourcesMode = (typeof OTHER_SOURCES_MODES)[number];
-
-/** The device `Setting` record (03 §5.2), next to `playback.trackPrefs`. */
-export const OTHER_SOURCES_SETTING = 'playback.otherSources';
-
-/**
- * "Ask me" (ADR-0020 §3.1): switching by itself would open a stream on an account another screen
- * may be using, which v0.1 can't see (heartbeats are v0.2), and matching by name can't be perfect.
- * Revisited with the companion's heartbeats. OD-15 item 4 leaves it to the owner.
- */
-export const DEFAULT_OTHER_SOURCES_MODE: OtherSourcesMode = 'ask';
+// The setting's names live apart (./other-sources-setting.ts), so Settings reads them without the
+// policy in the first download (US-65); re-exported here unchanged.
+export {
+  DEFAULT_OTHER_SOURCES_MODE,
+  OTHER_SOURCES_MODES,
+  OTHER_SOURCES_SETTING,
+  type OtherSourcesMode,
+} from './other-sources-setting.ts';
 
 /**
  * The failures another account may cure (ADR-0020 §3.2), read on the `failed` state after the
@@ -381,6 +379,14 @@ interface OutMark {
   /** The account's last answered check when it was marked: a newer one answering Active ends it. */
   readonly checkedAt: number;
 }
+
+/**
+ * salon-library's `settings` store. Named here and checked against `LIBRARY_STORES` by its type
+ * only: with a runtime import of library-db.ts, the bundler (rolldown 1.2) put this whole module
+ * in the first download, though only the player's lazy chunks use it (US-65; observed, the cause
+ * UNVERIFIED). A rename of the store fails the type check here.
+ */
+const SETTINGS_STORE: typeof LIBRARY_STORES.settings = 'settings';
 
 const LEVEL_ORDER: Readonly<Record<MatchLevel, number>> = { exact: 0, likely: 1, differs: 2 };
 
@@ -1000,7 +1006,7 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
 
     async load() {
       try {
-        const record = await db.get<SettingRecord>(LIBRARY_STORES.settings, OTHER_SOURCES_SETTING);
+        const record = await db.get<SettingRecord>(SETTINGS_STORE, OTHER_SOURCES_SETTING);
         const value = record?.value;
         if (!chosen && isMode(value)) mode.set(value);
       } catch (caught) {
@@ -1020,7 +1026,7 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
         updatedAt: clock.now(),
       };
       return new Promise<void>((resolve) => {
-        resolve(db.put<SettingRecord>(LIBRARY_STORES.settings, record));
+        resolve(db.put<SettingRecord>(SETTINGS_STORE, record));
       }).then(
         () => undefined,
         (caught: unknown) => {
