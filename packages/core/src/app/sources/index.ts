@@ -1,0 +1,37 @@
+// Several accounts together (ADR-0020; CORE-19a): the play holds around the controller's resolver,
+// the limits, and the shapes of the pool, the finder and grouped Live TV. The pool itself is made
+// once, by the account services (`AccountServices.pool`), so it has one owner.
+export {
+  DEFAULT_GROUPED_LIVE,
+  FINDER_LIMITS,
+  GROUPED_LIVE_SETTING,
+  POOL_LIMITS,
+} from './limits.ts';
+export { createPlayHolds } from './play-holds.ts';
+export { HOLD_PURPOSES } from './types.ts';
+export type {
+  AccountSearch,
+  ChannelSource,
+  FinderLimits,
+  FindOpts,
+  FindOrigin,
+  FindRun,
+  GroupedChannel,
+  GroupedChannels,
+  GroupedLive,
+  GroupedLiveDeps,
+  GroupedRail,
+  GroupNote,
+  HoldPurpose,
+  LiveGroup,
+  LiveGroupMember,
+  PlayHolds,
+  PlayHoldsDeps,
+  PoolLimits,
+  SessionHold,
+  SourceCandidate,
+  SourceFinder,
+  SourceFinderDeps,
+  SourceSessionPool,
+  SourceSessionPoolDeps,
+} from './types.ts';
