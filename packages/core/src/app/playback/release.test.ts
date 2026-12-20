@@ -7,7 +7,8 @@
 // watching?" open, failed), the page hidden or frozen and Back each let the stream go within the
 // call (well inside AC1's 2 s), a film's or an episode's position kept first; nothing is asked
 // afterwards, for hours, the page shown again included, and no timer is left that could ask; only
-// a new play() asks again, for a fresh URL (AC3). 4 h of live TV with no input opens "Still
+// a new play() asks again, for a fresh URL (AC3). A failure holds no stream: the page hidden keeps
+// its words on screen (BUG-PLY-12). 4 h of live TV with no input opens "Still
 // watching?", and 60 s with no answer lets the stream go (AC2); a tap or a mouse move is input
 // (`deps.activity`, US-47). The watchdog lets a stream go when the page says nothing (GA-4). Every
 // spec ends with ./testing/spec.ts's checks: never two streams open, nothing open or asked after
@@ -77,6 +78,11 @@ interface Moment {
   readonly told: boolean;
   /** The film's place the release keeps (AC1: "a film or episode position is saved first"). */
   readonly keeps?: number;
+  /**
+   * A failure on screen: nothing is held, and the page hidden or frozen keeps its words, its
+   * banner and its channel to zap from (BUG-PLY-12; DESIGN.md §5.4). Back still ends it (T20).
+   */
+  readonly failure?: true;
 }
 
 const MOMENTS: readonly Moment[] = [
@@ -258,6 +264,7 @@ const MOMENTS: readonly Moment[] = [
       return spec;
     },
     told: false,
+    failure: true,
   },
 ];
 
@@ -284,17 +291,21 @@ describe.each(EXITS)('AC1, AC3, AC4: %s at every moment', (exit) => {
       const slow = engine.releasing;
       const toldBefore = reasons(spec).slice(-1);
       const savedBefore = spec.observed.positions.length;
+      const kept = moment.failure === true && exit !== 'back';
+      const shown = { state: pc.state.get(), banner: pc.banner.get() };
+      const after = kept ? shown.state : { s: 'idle' };
 
       leave(spec, exit);
       // Within the call (G6): the stream the controller held is let go before it returns, and the
       // state says why; nothing waits for a timer or a promise (03 §4.5, AC1's 2 s).
       const letGo = slow ? engine.releasing : h.meter.openCount === 0;
       expect(letGo).toBe(true);
-      expect(['idle', `releasing(${reason})`]).toContain(
+      // BUG-PLY-12: a failure holds nothing; hidden, its words and its channel stay on screen.
+      expect(kept ? ['failed'] : ['idle', `releasing(${reason})`]).toContain(
         pc.state.get().s === 'releasing' ? `releasing(${reason})` : pc.state.get().s,
       );
+      expect(pc.banner.get()).toBe(kept ? shown.banner : null);
       expect(pc.stillWatching.get()).toBeNull();
-      expect(pc.banner.get()).toBeNull();
       // Told why (a zap on its way was told already, as `zap`), and a film's place saved first.
       expect(reasons(spec).slice(-1)).toEqual(moment.told ? [reason] : toldBefore);
       expect(
@@ -309,7 +320,7 @@ describe.each(EXITS)('AC1, AC3, AC4: %s at every moment', (exit) => {
       engine.releaseMode = 'now';
       engine.finishRelease();
       await h.time.run(0);
-      expect(pc.state.get()).toEqual({ s: 'idle' });
+      expect(pc.state.get()).toEqual(after);
       expect(spec.lease.holder.get()).toBeNull();
       expect(h.meter.openCount).toBe(0);
       // No timer is left that could ask again: not the settle, a retry, a try or the watchdog.
@@ -321,7 +332,7 @@ describe.each(EXITS)('AC1, AC3, AC4: %s at every moment', (exit) => {
       await h.time.run(LATER);
       expect(requests(spec)).toBe(asked);
       expect(h.provider.calls).toHaveLength(resolved);
-      expect(pc.state.get()).toEqual({ s: 'idle' });
+      expect(pc.state.get()).toEqual(after);
 
       // AC3: only Play again asks, for a fresh URL (the original target resolved again).
       const again = pc.play(moment.ctx);

@@ -74,9 +74,9 @@ describe('construction and wiring (DESIGN.md §3)', () => {
     expect(pc.stillWatching.get()).toBeNull();
   });
 
-  it('subscribes once to Lifecycle hidden and frozen, and once to InputSource', () => {
+  it('subscribes once to each Lifecycle event (hidden and frozen stop; visible and resumed let a start come, BUG-PLY-12), and once to InputSource', () => {
     const { h } = specs.open();
-    expect(h.lifecycle.listenerCount()).toBe(2);
+    expect(h.lifecycle.listenerCount()).toBe(4);
     expect(h.input.listenerCount()).toBe(1);
   });
 

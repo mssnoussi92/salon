@@ -10,6 +10,7 @@
 | Implementation PR | The files below §2's line, the specs (§12), and `testing/spec.ts` |
 | PLY-01b | No design PR: it fills the seams this design left (§4.2 T9–T13, §6.5, §7.1–§7.3); brief `docs/briefs/PLY-01b.md` |
 | US-47 | The release acceptance (`docs/briefs/US-47.md`): `release.test.ts` and platform-web's `controller-release.test.ts` (§12); the `activity` seam (§3, §9) |
+| BUG-PLY-12 | Round 12's three defects (`docs/briefs/BUG-PLY-12.md`): no stream starts while the page is hidden, a failure stays through the page hidden and through another app given its item (§5.4, §11); `page-hidden.test.ts` |
 
 ## 1. What the controller is
 One object per app, on the main thread (ADR-0005 §1), and the only code that loads a stream. It owns the US-47 state machine (§4), the connection lease (§5; AGENTS.md rule 4), zapping (§8), the live idle timeout (§9), the GA-4 watchdog (§9.1), muted start, pause, seek, tracks and position (§10), and handing a stream to another app (§11). It knows no screen, route or focus, and never stores or logs a URL (§13).
@@ -75,7 +76,7 @@ Who calls `stop(reason)`:
 | Reason | Caller |
 |---|---|
 | `back` | The player feature, on Back or Stop (US-47 AC3) |
-| `hidden` | The controller, on `Lifecycle` `hidden` or `frozen` (US-47 AC1) |
+| `hidden` | The controller, on `Lifecycle` `hidden` or `frozen` (US-47 AC1); from `failed` it keeps the failure (§5.4) |
 | `idle-timeout` | The controller, at the "Still watching?" deadline (§9) |
 | `account-switch` | `SessionService` (CORE-11a), awaited before `closeSession` (03 §4.9) |
 | `zap`, `ended`, `error`, `external` | The controller itself (§5.2) |
@@ -90,7 +91,7 @@ Who calls `stop(reason)`:
 | `playing` | Held | The video | `paused`, `muted` mirror the engine (§7, §10) |
 | `recovering` | Held during a try only: released at the start of each wait (§4.3) | "Reconnecting… (n of 3)" | `attempt` is the try (§7.1); the position shows the last one known |
 | `releasing` | Being detached | The last picture | `reason` |
-| `failed` | Free | DIAG-03 message, `external` | Entered only after the release (03 §6.3) |
+| `failed` | Free (an external holder may hold, §11) | DIAG-03 message, `external` | Entered only after the release (03 §6.3); the page hidden and another app given its item keep it (§5.4) |
 
 ### 4.2 Transitions
 Source of truth: `transitions.ts` (`TRANSITIONS`, `canTransition`), table-tested.
@@ -116,7 +117,7 @@ Source of truth: `transitions.ts` (`TRANSITIONS`, `canTransition`), table-tested
 | T17 | releasing → failed | released for an error, then classified; or the newer attempt found no URL or route | 01a |
 | T18 | failed → starting | `play()`, Retry, a settled zap (Next channel, US-24 AC2) | 01a |
 | T19 | failed → failed | `play()` found no URL or no in-app route again | 01a |
-| T20 | failed → idle | `stop()`: the lease is already free | 01a |
+| T20 | failed → idle | `stop()`: the lease is already free. Not the page hidden, nor another app given the failed item: both keep `failed`, with no write (§5.4). A `play()` of another item while the page is hidden (§5.4) | 01a |
 | T21 | starting → recovering | a reopen (a far seek's, the long pause's) gave no first frame: recovery's tries at its place (§7.3) | BUG-SEEK-1, US-46 |
 
 Refused, and tested: `failed` from `starting`, `playing` or `recovering` (release first); `idle` from those three; `playing` from anything but `starting`, `recovering`, `playing`; `recovering` from anything but `playing`, `recovering` and (T21) `starting`; `releasing` from `idle` or `failed`; `releasing('ended')` from anything but `playing` (so a `stop('ended')` during a release keeps the reason under way).
@@ -125,7 +126,7 @@ Refused, and tested: `failed` from `starting`, `playing` or `recovering` (releas
 - One writer (`StateCell.write(next, gen)`): a write from a superseded attempt is dropped; one `canTransition` refuses is a bug. With `deps.strict` (the test harness sets it) the write throws; without it (production) it logs an error and keeps the old state. The core has no build flag, so the dep is the switch.
 - A generation number is bumped by `play()`, a committed zap, `stop()`, a zap press that aborts an unwatched attempt (§8.2) and `openExternally`. Every continuation (resolve, engine creation, lease grant, load, timers, engine events) checks its generation first.
 - Every write is a new object; `playing → playing` is written only on a real change.
-- `play()`'s promise resolves at T5, on reaching `failed`, or when superseded; it never rejects.
+- `play()`'s promise resolves at T5, on reaching `failed`, when superseded, or at once when refused while the page is hidden (§5.4); it never rejects.
 - **Internal re-acquisitions** do not pass through the `releasing` state, and call no `observer.releasing` and no `playbackEnded`. T4's fallback and muted retry: the next `acquire` detaches the previous grant. PLY-01b's tries: the grant is released at the start of each 1, 2 or 4 s wait (03 §4.5), so the provider has the wait to free the slot (U5), and the try acquires a fresh grant; the long-pause reload (T10) acquires again as T4 does. Between two tries nothing is held and the state stays `recovering`: a stop, a zap press or a newer `play()` then takes T13 with nothing to detach, and `observer.releasing` still hears it, with the last position (§7.1).
 
 ## 5. The lease and the `release()` guarantees
@@ -149,11 +150,11 @@ Refused, and tested: `failed` from `starting`, `playing` or `recovering` (releas
 | Stop, Back | `stop('back')` | Cancel a pending zap, abort the attempt, close "Still watching?", banner null, `observer.releasing` with the position |
 | Zap, newer `play()` | the next attempt's `acquire` (state `releasing('zap')`) | The old channel plays until then (§8.1) |
 | Error | `releasing('error')`, detach, **then** classify (03 §6.3) | Abort the load |
-| Page hidden or frozen | `stop('hidden')` | Read the position, synchronously |
+| Page hidden or frozen | `stop('hidden')` | Read the position, synchronously. From `failed`, nothing to let go: the failure stays (§5.4) |
 | Account switch | `SessionService` awaits `stop('account-switch')` | As stop |
 | Idle timeout | the deadline calls `stop('idle-timeout')` | As stop |
 | Ended (VOD) | `stop` path with `ended` → `idle` | As stop |
-| External | `openExternally` calls `stop('external')` before resolving | As stop |
+| External | `openExternally` calls `stop('external')` before resolving | As stop. From the failure of the same item, nothing is held: the failure stays (§5.4) |
 | Handoff (v0.2) | `stop('handoff')` | As stop |
 
 Every row calls `observer.releasing` (kind and ID, the reason, the position) synchronously as the state enters `releasing`, so resume saving (PLY-01b) and `playbackEnded` see every end, zaps included.
@@ -172,6 +173,15 @@ The html5 engine (PLY-01c, `platform-web/src/engines/`), as its contract test sh
 - `setOutsideText(track | null)` (PLY-07a; `OutsideTextEngine` in `types.ts`, the same kind of L7 extension): the subtitles from outside the stream as a `<track kind="subtitles">` of their own, from a `blob:` URL of the WebVTT text (`OutsideTrack`), only while a source is attached; off is the `hidden` mode, a new text replaces the element and revokes the old URL, `null` and the release remove it. The source's tracks leave it out and never count it in their place-based ids (a `<track>` element comes first in `textTracks`), and picking or turning off the source's subtitles leaves its mode alone. An engine without the method (hls.js: films never route there) is offered no file (§10.2).
 
 The controller never relies on `load()` replacing a source: before every `load()` it has released the previous one through the lease (L2, G1), on the same engine as on another. The fake engine (§12) holds it to that: it counts requests, not engines, so a `load()` while the engine still has a stream open, or has a release in flight, is a second open stream, and `maxOpen` shows it.
+
+### 5.4 The page hidden, and a failure kept (BUG-PLY-12)
+- **What the page is.** The controller keeps what the `Lifecycle` said last: hidden from `hidden` to `visible`; frozen from `frozen` to `resumed` (a page unfrozen may still be hidden, as the Page Lifecycle has it) or `visible`. The frozen port gives no way to read it now, so a page that loads hidden counts as shown until its first `hidden`; nothing starts a stream at boot.
+- **Nothing starts while the page is hidden or frozen** (US-47 AC1, AC4; 05 §4.11.6 "Released (page hidden): nothing plays"). `play()` is refused: logged `playback: not started, the page is hidden` (kind, id), no resolve, no request, no banner, and its promise settles at once. The state stays as the hidden stop left it: `idle`, which the player shows as "Playback stopped" with Play again, or the failure of that same item. Under the failure of another item (Next episode from a failed episode, its details late), the failure ends first (T20), so its words don't stay under the item the screen moved to. `zap()` and `previousChannel()` do nothing: no banner, no settle timer. Every other way to a stream is ended by the hidden stop itself (the settle, the busy retry, recovery's waits).
+- **Refused, not deferred** (decided by BUG-PLY-12). A start kept until `visible` would play when the person comes back, without a press: US-47 AC1 and AC3 and 05 §4.11.6 rule that out ("nothing plays"; the page shown again doesn't restart live TV, §15), and the household's other screens could lose the account's one stream meanwhile (OD-10). Play again is one press.
+- **Input shows the page.** An `InputSource` event or an `activity` report (a tap, a click) while the page counts as hidden means someone sees it: the controller takes it as shown, logged once (`playback: input while hidden, the page is taken as shown`). So an adapter that misses `visible` on a device nobody tested (GA-4) can't block playback for good, and the person's Play still starts: the key reaches the controller before the screen's handler (§15, input order), the pointer's `pointerdown` before its `click`. User-driven calls don't count: a late `play()` is exactly what the rule refuses.
+- **A failure stays through the page hidden.** `failed` holds nothing in-app (§4.1), so `stop('hidden')` from `failed` (the page hidden or frozen) has nothing to let go: no T20, no new generation, no write. A zap pressed from the failure and not settled is dropped, and the banner names the failed channel again; an external holder goes, as with any stop. The failure's words, its banner (the player names the channel from it) and its attempt stay: on return the panel is as it was, and CH+/CH−, a swipe, previous channel and Try again work from it. Logged `playback: failure kept` (kind, id, reason). Before BUG-PLY-12, T20 showed "Playback stopped" in place of the failure's words.
+- **Another app from a failure** (`openExternally` for the failed item: the panel's Open in another app or Copy stream link): the same keep, in place of `stop('external')`. PLY-13 still holds, as no in-app stream is held. Before BUG-PLY-12 the stop moved the generation on, so `zap()` and `previousChannel()` had no base, and it cleared the banner while the state was still `failed`, which ended the player's `keepFailure` and showed "Playback stopped". Another item handed over from a failure still stops (T20). The page hidden while the URL resolves supersedes the hand-over (`hidings`), as the stop's new generation did.
+- **Unchanged:** a failure still being let go (`releasing('error')`, or being classified) when the page goes ends `idle` (T14, T15); Back, an account switch, the idle timeout and every other stop from `failed` take T20.
 
 ## 6. A start attempt (`controller.ts`)
 ### 6.1 Steps
@@ -269,7 +279,7 @@ After a release nothing is handled: the listeners are gone and the generation is
 
 ## 8. Zapping (US-20, US-22, US-23)
 ### 8.1 Settle delay
-`zap(step)`: note input; the base is the pending target, else the current attempt's context (`starting`, `playing`, `recovering`, `failed`); none (idle) or no list → no-op. `zapTarget(base, step)`; the banner is set synchronously (≤ 100 ms, AC3); the settle timer (`settleMs`, 400) restarts. When it fires: if the target is the channel playing now, nothing (the burst came back); else an attempt starts with marks `{ input: last press, settled: now }`. Only the last target's stream is requested (AC3). While the newest attempt is `playing`, its channel plays until then (03 §4.5).
+`zap(step)`: note input; the base is the pending target, else the current attempt's context (`starting`, `playing`, `recovering`, `failed`, a failure kept through the page hidden or another app included, §5.4); none (idle), no list or the page hidden (§5.4) → no-op. `zapTarget(base, step)`; the banner is set synchronously (≤ 100 ms, AC3); the settle timer (`settleMs`, 400) restarts. When it fires: if the target is the channel playing now, nothing (the burst came back); else an attempt starts with marks `{ input: last press, settled: now }`. Only the last target's stream is requested (AC3). While the newest attempt is `playing`, its channel plays until then (03 §4.5).
 
 ### 8.2 A press while nothing is watched yet
 Until the newest attempt reaches its first frame, a zap or previous-channel press aborts it at once (then T15): it isn't watched yet, and freeing the slot early helps a provider slow to free it (U5). The state may then be `idle` with a banner until the settle ends.
@@ -343,7 +353,8 @@ Chrome plays a film's picture and sound but shows none of the subtitle tracks in
 | `openExternally(option, ctx?)` | Outcome |
 |---|---|
 | No `ctx` and nothing playing, or `option` not in `externalOptions(ctx)` | `{ result: 'failed' }`, logged |
-| Otherwise | `stop('external')` first, always (PLY-13), then resolve the URL (`op: 'open-external'`) |
+| Otherwise | `stop('external')` first, always (PLY-13); from the failure of the same item, the failure kept instead, as nothing in-app is held (§5.4). Then resolve the URL (`op: 'open-external'`) |
+| A newer start, or the page hidden, while it resolves | `{ result: 'failed' }`, logged `external: superseded` |
 | Resolve fails | `{ result: 'failed' }`, logged by code |
 | `copy-link` | `{ result: 'show-link', source }`, for a selectable field; never stored or logged (US-45 AC3) |
 | `vlc-ios`, `android-intent`, `launcher-bridge` | An external lease holder for Diagnostics (L6), then `external.open()` → `opened`, `unknown` (the hint after 2 s, AC1) or `failed` |
@@ -362,7 +373,8 @@ Chrome plays a film's picture and sound but shows none of the subtitle tracks in
   - `idle.test.ts`: §9;
   - `watchdog.test.ts`: §9.1 (PLY-01e);
   - `media.test.ts`: §7, §10;
-  - `external.test.ts`: §11;
+  - `external.test.ts`: §11, and (BUG-PLY-12) another app from a failure: Open in another app, Copy stream link and no `ctx`, the failure, its banner and its holder-free state kept, then CH+, CH− and previous channel from it, Try again, another item handed over (T20), a zap not settled dropped, the page hidden or a newer start while the URL resolves, a failed film;
+  - `page-hidden.test.ts` (BUG-PLY-12): §5.4, a late Next episode, a channel during the hidden stop's slow release, frozen then resumed while hidden, frozen alone, zaps while hidden, a late play() under a failure of the same item and of another, a key and a tap while the page counts as hidden; a failed channel, the page hidden or frozen, then CH+ and Try again on return, a zap not settled, a failed episode, Back still T20 and a failure still being let go still `idle`;
   - `parts.test.ts`: the paths the controller hardly reaches (engine slot, a port that throws, a selector that can't remember or forget);
   - `route-selector.test.ts` (US-43): §17 on the v1 table per device family, the learned failures on the real `salon-library` (in memory), and the controller playing through the selector on the fakes;
   - `track-langs.test.ts`, `track-policy.test.ts`: §10.1 (PLY-01f), the policy alone and inside the controller on the fake engines (tracks that arrive late, a remembered choice on the next play);
@@ -373,7 +385,7 @@ Chrome plays a film's picture and sound but shows none of the subtitle tracks in
   - `film-recovery.test.ts` (US-46): the story's acceptance for a film and an episode: the 10-s stall to the millisecond, a network error, a media error and a refused range at once, the tries at 1, 2 and 4 s with the stream log, each loading where the film stopped (±2 s; the fakes load exactly there), "This video stopped" with Try again and Back after the third (the root's classifier, an Active account), nothing more by itself, a later stall from its own place; Play after 5 min and 1 ms paused (exactly 5 min plays on), at once, never a `play()` of the old stream; Play/Pause and a seek while the old stream is still let go (one reload, ending as asked last); a reload that fails or times out going on as recovery, never "Account in use"; a try asking only after a slow release; Back and the page hidden during the 10-s count, the wait, a try's resolve, a try's load and the long pause's reload (idle at once, nothing asked after, the place kept), and Back while the engine is slow to let go.
   - `live-reconnect.test.ts` (US-24): the story's acceptance on live: the 8-s stall to the millisecond, the tries at 1, 2 and 4 s with the stream log (each request after the previous detach), the panel after the third (read through the error table, with the root's classifier and an Active account), Next channel and Try again from it, a zap during each wait and each try's load, during a slow release and during the third failure's account check, Last channel, a burst that comes back, Stop, and a refused try.
   - `next-episode.test.ts` (US-36): §16, on a catalogue the test answers, then on the real CatalogueRepository (CORE-07b's fakes) with this controller on the harness.
-  - `release.test.ts` (US-47): the story's acceptance on the fakes. The page `hidden`, `frozen` and Back at 16 moments (a channel, a film, an episode playing, a film the user paused, the URL resolving, the engine loading, the first frame awaited, a reconnect's wait and its try's load, the far seek's reopen, the long-pause reload, a zap pressed and on its way behind a slow release, a refused start waiting for its retry, "Still watching?" open, a failed channel): released within the call (a slow engine warns at 2 s and keeps the lease until it lets go), the place kept, no timer left, nothing asked for 6 h after `resumed` and `visible`, one request on Play again. "Still watching?" at exactly 4 h, the 60-s deadline, Continue at its last moment, the count restarted by a key, a zap, a channel from the list and an `activity` tap (not by a timeupdate, and a tap doesn't answer an open question), the deadline during a reconnect, never for VOD. Back before the next screen: `engine.release()` within `stop('back')` and the next film's request only after the detach. The 30-s watchdog: released as hidden, a platform-paused film with its place, an `activity` tap keeping a still picture.
+  - `release.test.ts` (US-47): the story's acceptance on the fakes. The page `hidden`, `frozen` and Back at 16 moments (a channel, a film, an episode playing, a film the user paused, the URL resolving, the engine loading, the first frame awaited, a reconnect's wait and its try's load, the far seek's reopen, the long-pause reload, a zap pressed and on its way behind a slow release, a refused start waiting for its retry, "Still watching?" open, a failed channel, which the page hidden or frozen keeps on screen since BUG-PLY-12): released within the call (a slow engine warns at 2 s and keeps the lease until it lets go), the place kept, no timer left, nothing asked for 6 h after `resumed` and `visible`, one request on Play again. "Still watching?" at exactly 4 h, the 60-s deadline, Continue at its last moment, the count restarted by a key, a zap, a channel from the list and an `activity` tap (not by a timeupdate, and a tap doesn't answer an open question), the deadline during a reconnect, never for VOD. Back before the next screen: `engine.release()` within `stop('back')` and the next film's request only after the detach. The 30-s watchdog: released as hidden, a platform-paused film with its place, an `activity` tap keeping a still picture.
   - `subtitles.test.ts`, `subtitle-file.test.ts`, `outside-text.test.ts` (PLY-07a): §10.2, the parser and the encodings alone (the code pages' bytes from their own tables), then the controller on the fake engine (`setOutsideText` logged in `calls` by label, never by text): added, picked, turned off, shifted, kept across the far seek's reopen, recovery, the long-pause reload and a stop by the page hidden, dropped for another item and on Back, never touched by the policy.
 - **After every spec** (`testing/spec.ts`, `afterEach(specs.verify)`, itself tested by `spec.test.ts`): stop, then no open stream, `maxOpen ≤ 1`, no request after the stop, `idle`, no timer left after `dispose()`, no `provider.example`, `USER` or `PASS` in a log line, no `USER` or `PASS` in a store value or observer payload.
 - **Done in the design PR:** `transitions.test.ts`, `zap.test.ts`, `types.test.ts` (type-level), `fakes.test.ts`.
@@ -406,8 +418,8 @@ On 4: the PRD's Starting → Failed and Recovering → Failed pass through a sho
 - **After recovery's tries** (US-24, §6.5): only a 403 reads as busy; which status a real panel gives a stream past its connections, and whether it ever cuts the older stream instead (OD-10), is UNVERIFIED (GA-7, G0-5).
 - **Recovery timings** (PLY-01b): the PRD's 8 s and 10 s stalls, the 1, 2, 4 s waits, the 5 min long pause and the 3 s busy retry are timings the root can change; whether a real provider frees a slot within the first wait, and how long its tokens live, is UNVERIFIED (G0-5, GA-7, OD-08).
 - **The busy retry's place** (PLY-01b, TL): the controller retries (03 §6.1); 07 row 46 also lists it under US-51b, which keeps the message.
-- **The page hidden while a panel shows** (US-47): `failed` goes to `idle` (T20), so the player shows "Playback stopped" with Play again instead of the failure's words. By design; whether the owner prefers the failure kept is open.
-- **A `play()` after the page went hidden** (US-47): the controller doesn't gate `play()` on visibility. Nothing in the app calls it then that the tests know of; a Next episode whose details arrive after the screen went off would start a stream. Open: gate it on `Lifecycle` (a design change), or leave it to the callers.
+- **The page hidden while a panel shows** (US-47; decided by BUG-PLY-12): the failure stays, with its words and its channel to zap from (§5.4). Before, `failed` went to `idle` (T20) and the player showed "Playback stopped".
+- **A `play()` after the page went hidden** (US-47; decided by BUG-PLY-12): the controller gates it on the `Lifecycle` and refuses it, never defers it (§5.4). UNVERIFIED on the devices: that every one fires `visible` when it shows the page again; a key or a tap counts as shown anyway.
 - **The page shown again** doesn't restart live TV (05 §4.11.6, US-47 AC1: until the person presses Play).
 - **A long user pause keeps its connection** until Play (PLY-01e's open point): letting it go after 5 min would need a state for "paused, nothing held".
 - **"More than 5 min"** (US-46): the PRD's AC2 and this design reload after a pause longer than `longPauseMs`; a pause of exactly 5 min plays the same stream. The round's task said "5 minutes or more"; the PRD wins (AGENTS.md precedence), and the difference is one millisecond.
