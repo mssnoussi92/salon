@@ -116,6 +116,120 @@
   line-height: var(--type-secondary-line);
 }
 
+/* ---- Playback → When a stream fails (US-66; 05 §4.12.4): the title, then three radio rows, each
+   with its help line under its name. TV and desktop: three boxes; touch: one card (the frames) ---- */
+.sourcesTitle {
+  margin-block-start: 0;
+  margin-block-end: var(--space-2);
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-4);
+  font-size: var(--type-body-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--type-body-line);
+}
+
+.choice {
+  display: block;
+  inline-size: 100%;
+  min-block-size: var(--control-height);
+  padding-block-start: var(--space-3);
+  padding-block-end: var(--space-3);
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-surface-1);
+  color: var(--color-text-primary);
+  text-align: start;
+  cursor: pointer;
+}
+
+.choice + .choice {
+  margin-block-start: var(--space-2);
+}
+
+.choiceLine {
+  display: flex;
+  align-items: center;
+}
+
+/* The circle: an outline, filled at its middle when chosen (the state's carrier); the accent
+   colours the chosen one too, never alone. */
+.radio {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--icon-size-control);
+  block-size: var(--icon-size-control);
+  margin-inline-end: var(--space-4);
+  border: calc(var(--icon-size-control) / 10) solid var(--color-line-strong);
+  border-radius: var(--radius-pill);
+}
+
+.dot {
+  visibility: hidden;
+  inline-size: 50%;
+  block-size: 50%;
+  border-radius: var(--radius-pill);
+  background-color: currentcolor;
+}
+
+.chosen .radio {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.chosen .dot {
+  visibility: visible;
+}
+
+.choiceName {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+/* Under the name, lined up with it past the circle. */
+.choiceHelp {
+  display: block;
+  margin-block-start: var(--space-1);
+  margin-inline-start: calc(var(--icon-size-control) + var(--space-4));
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+/* On the TV's white focus fill the circle, its dot and the help line take the inverse colour, like
+   the name (05 §2.8): the accent and the secondary grey are unreadable on white. */
+/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern -- `is-focused` is the focus engine's global class (FOCUS_CLASS in packages/focus), not a CSS Module class */
+:root[data-ui='tv'] .choice:global(.is-focused) .radio {
+  border-color: currentcolor;
+  color: inherit;
+}
+
+/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern -- see above */
+:root[data-ui='tv'] .choice:global(.is-focused) .choiceHelp {
+  color: inherit;
+}
+
+/* Touch: one card, a line between the rows (05 §4.12.4 phone frame); the outer corners rounded. */
+:root[data-ui='touch'] .choice {
+  border-radius: 0;
+}
+
+:root[data-ui='touch'] .choice + .choice {
+  margin-block-start: 0;
+  border-block-start: 1px solid var(--color-line-subtle);
+}
+
+:root[data-ui='touch'] .choice:first-child {
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+}
+
+:root[data-ui='touch'] .choice:last-child {
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+}
+
 /* ---- Touch: a grouped list (05 §4.12 phone wireframe) ---- */
 .groups {
   max-inline-size: 40rem;

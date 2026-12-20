@@ -42,6 +42,22 @@ export const settingsEn = {
   'settings.adult.off': 'Adult categories are hidden.',
   'settings.adult.failed': 'That didn’t change: this device couldn’t keep the choice. Try again.',
 
+  /**
+   * Playback → When a stream fails (US-66; 05 §4.12.4's words; ADR-0020 §3.1): shown with two or
+   * more saved accounts. Each choice has its help line under its name.
+   */
+  'settings.sources': 'When a stream fails',
+  'settings.sources.auto': 'Switch automatically',
+  'settings.sources.auto.help':
+    'Salon plays a sure copy from another of your accounts. It may take a connection another screen is using.',
+  'settings.sources.ask': 'Ask me',
+  'settings.sources.ask.help': 'Salon finds copies in your other accounts and lets you choose.',
+  'settings.sources.off': 'Do nothing',
+  'settings.sources.off.help': 'Salon shows what went wrong and looks nowhere else.',
+  /** Announced once the choice is kept (05 §4.12: "The new state is announced"). */
+  'settings.sources.changed': (choice: string) => `When a stream fails: ${choice}`,
+  'settings.sources.failed': 'That didn’t change: this device couldn’t keep the choice. Try again.',
+
   /** Display (05 §4.12.3). A language's name is written in its own language, in both catalogues. */
   'settings.language': 'Interface language',
   'settings.language.auto': (name: string) => `Automatic (${name})`,

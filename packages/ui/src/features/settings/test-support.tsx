@@ -1,9 +1,10 @@
 // Test support for Settings' component tests (UI-08): the real shell, focus engine, kit and UI
 // mode (US-15), with Settings on top of a stand-in Home (Back from a top-level section goes there),
 // a stand-in Accounts manager behind Accounts, and fakes for the Settings record, `/version.json`,
-// the build's licence list (US-54), the adult switch (US-49) and Data and privacy's actions
-// (US-53). Imported by tests only: happy-dom's (settings.test.tsx and the others) and a real
+// the build's licence list (US-54), the adult switch (US-49), When a stream fails (US-66) and Data
+// and privacy's actions (US-53). Imported by tests only: happy-dom's (settings.test.tsx and the others) and a real
 // Chromium's (settings-layout.browser.test.tsx, which leaves out `width`).
+import { DEFAULT_OTHER_SOURCES_MODE, type OtherSourcesMode } from '@salon/core/app';
 import type { AppError } from '@salon/core/domain';
 import { writable, type InputAction, type InputEvent, type UiMode } from '@salon/core/ports';
 import { createFocusEngine, type FocusEngine } from '@salon/focus';
@@ -26,7 +27,7 @@ import type {
 import { createUiMode, type UiModeHandle } from '../../shell/ui-mode.ts';
 import { account, fakeAccounts, type FakeAccounts } from '../accounts/test-support.tsx';
 import { settingsFeature } from './index.ts';
-import type { SettingsAdult, SettingsData, SettingsPages } from './types.ts';
+import type { SettingsAdult, SettingsData, SettingsOtherSources, SettingsPages } from './types.ts';
 
 export { settle };
 
@@ -77,6 +78,46 @@ export function fakeAdult(on = false): FakeAdult {
       if (!fake.failing) return Promise.resolve();
       showAdult.set(before);
       return Promise.reject(new Error('the library refused the write'));
+    },
+  };
+  return fake;
+}
+
+/** When a stream fails as the root gives it (US-66): the policy's setting, the saved accounts. */
+export interface FakeOtherSources extends SettingsOtherSources {
+  readonly accounts: FakeAccounts;
+  readonly calls: Mock<(mode: OtherSourcesMode) => void>;
+  /** The next writes fail: the old choice comes back and the call rejects, as PLY-28's does. */
+  failing: boolean;
+}
+
+/**
+ * Ask me (the policy's default) and two saved accounts by default ("Trial Monday" in use, then
+ * "Backup": made-up nicknames); a choice applies at once, as `OtherSources.setMode` does.
+ */
+export function fakeOtherSources(
+  accounts: FakeAccounts = fakeAccounts([
+    account(1, { nickname: 'Trial Monday', isActive: true }),
+    account(2, { nickname: 'Backup' }),
+  ]),
+  mode: OtherSourcesMode = DEFAULT_OTHER_SOURCES_MODE,
+): FakeOtherSources {
+  const store = writable<OtherSourcesMode>(mode);
+  const calls = vi.fn<(mode: OtherSourcesMode) => void>();
+  const fake: FakeOtherSources = {
+    accounts,
+    calls,
+    failing: false,
+    setting: {
+      mode: store,
+      setMode(next) {
+        calls(next);
+        const before = store.get();
+        store.set(next);
+        if (!fake.failing) return Promise.resolve();
+        store.set(before);
+        return Promise.reject(new Error('the library refused the write'));
+      },
     },
   };
   return fake;
@@ -172,6 +213,8 @@ export interface SettingsOptions {
   readonly accounts?: string | null;
   /** Show adult categories (US-49); absent: no switch. */
   readonly adult?: SettingsAdult;
+  /** When a stream fails (US-66); absent: no group. */
+  readonly otherSources?: SettingsOtherSources;
   readonly version?: () => Promise<unknown>;
   /** The build's licence list (US-54); absent: no Open-source licences row. */
   readonly licences?: () => Promise<unknown>;
@@ -254,6 +297,7 @@ export async function startSettings(options: SettingsOptions = {}): Promise<Sett
         version,
         ...(options.accounts === null ? {} : { accounts: options.accounts ?? '/accounts' }),
         ...(options.adult === undefined ? {} : { adult: options.adult }),
+        ...(options.otherSources === undefined ? {} : { otherSources: options.otherSources }),
         ...(options.licences === undefined ? {} : { licences: options.licences }),
         ...(options.pages === undefined ? {} : { pages: options.pages }),
         ...(options.data === undefined ? {} : { data: options.data }),

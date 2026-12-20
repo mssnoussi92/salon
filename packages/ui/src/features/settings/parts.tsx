@@ -22,11 +22,13 @@ import { UTILITY_CLASSES } from '../../styles/index.ts';
 import {
   LANGUAGE_NAME,
   MODE_NAME,
+  OTHER_SOURCES_CHOICES,
   type SettingsBaseModel,
   type SettingsModel,
 } from './settings-model.ts';
 import { DataRow } from './data-rows.tsx';
 import type { LanguagesSummary, SummarySwitch } from './languages-summary.ts';
+import { choiceFocusId, OtherSourcesGroup } from './other-sources-row.tsx';
 import styles from './settings.module.css';
 import type { RowId, SectionId } from './types.ts';
 
@@ -42,6 +44,17 @@ export const SECTION_TITLE = {
 
 /** The focus ID of a row: the same in both layouts, so a mode switch finds it again. */
 export const rowFocusId = (row: RowId): string => `row.${row}`;
+
+/**
+ * What takes the focus in a row: the row itself, or the choices of When a stream fails (US-66),
+ * whose row is their zone.
+ */
+export function focusIdsOf(row: RowId): readonly string[] {
+  const id = rowFocusId(row);
+  return row === 'other-sources'
+    ? OTHER_SOURCES_CHOICES.map((mode) => choiceFocusId(id, mode))
+    : [id];
+}
 
 /** About's own controls: Try again (the version), Open-source licences (US-54). */
 export const ABOUT_RETRY = 'about.retry';
@@ -304,6 +317,8 @@ export function RowView({ model, row }: { readonly model: SettingsModel; readonl
   switch (row) {
     case 'accounts':
       return <AccountsRow model={model} />;
+    case 'other-sources':
+      return <OtherSourcesGroup model={model} id={rowFocusId(row)} />;
     case 'tracks':
     case 'diagnostics':
       return <PageRowView model={model} row={row} />;

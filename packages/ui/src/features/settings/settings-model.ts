@@ -5,8 +5,11 @@
 // announced with a toast in the language they are made in (05 §4.12 "Switches change at once";
 // §4.12.3 "announced in the new language"). Show adult categories (US-49) is the library's switch
 // for the active provider host: it flips at once, and the toast says so once it is stored. The
-// Content languages row carries its summary (US-63b; 05 §4.12), read while Settings shows. Data and
-// privacy's actions are their own model (US-53, data-model.ts).
+// Content languages row carries its summary (US-63b; 05 §4.12), read while Settings shows. When a
+// stream fails (US-66) is the other-sources policy's device setting: the choice moves at once, and
+// the toast says so once it is stored (05 §4.12 "The new state is announced"). Data and privacy's
+// actions are their own model (US-53, data-model.ts).
+import { DEFAULT_OTHER_SOURCES_MODE, type OtherSourcesMode } from '@salon/core/app';
 import { AppFailure } from '@salon/core/domain';
 import { writable, type ReadableStore, type UiMode } from '@salon/core/ports';
 import type { MessageKey } from '../../i18n/types.ts';
@@ -32,6 +35,21 @@ export const MODE_NAME = {
 
 /** The adult switch's value without the switch (a test's shell): never on. */
 const OFF: ReadableStore<boolean> = writable(false);
+
+/** When a stream fails, in 05 §4.12.4's order. */
+export const OTHER_SOURCES_CHOICES: readonly OtherSourcesMode[] = ['auto', 'ask', 'off'];
+
+/** Each choice's name and help line (05 §4.12.4). */
+export const OTHER_SOURCES_WORDS = {
+  auto: { name: 'settings.sources.auto', help: 'settings.sources.auto.help' },
+  ask: { name: 'settings.sources.ask', help: 'settings.sources.ask.help' },
+  off: { name: 'settings.sources.off', help: 'settings.sources.off.help' },
+} as const satisfies Readonly<
+  Record<OtherSourcesMode, { readonly name: MessageKey; readonly help: MessageKey }>
+>;
+
+/** Without the group (a test's shell): the policy's default. */
+const ASK: ReadableStore<OtherSourcesMode> = writable(DEFAULT_OTHER_SOURCES_MODE);
 
 /** No Content languages row: no summary to read. */
 const NO_SUMMARY: ReadableStore<LanguagesSummary | null> = writable(null);
@@ -68,6 +86,10 @@ export interface SettingsModel extends SettingsBaseModel {
   readonly showAdult: ReadableStore<boolean>;
   /** Shows or hides adult categories everywhere at once (PAR-02 lite), for the active host. */
   setShowAdult(on: boolean): void;
+  /** Playback → When a stream fails (US-66): the policy's choice, Ask me until changed. */
+  readonly otherSources: ReadableStore<OtherSourcesMode>;
+  /** Applies the choice at once and keeps it on this device; announced once it is stored. */
+  chooseOtherSources(mode: OtherSourcesMode): void;
   /**
    * Content → Content languages' summary (US-63b; 05 §4.12): the switches on and the categories
    * shown over listed. Null without the row or the service: the row keeps its hint.
@@ -129,12 +151,17 @@ export function createSettingsModel(ctx: AppContext, shared: SettingsShared): Se
   const words = () => ctx.i18n.translator.get();
   const announce = (text: string): void => void ctx.overlays.showToast({ text });
   const { adult } = shared;
-  /** The adult switch's last toast: a new one replaces it, so quick presses leave one line. */
-  let adultToast: (() => void) | undefined;
-  const sayAdult = (key: MessageKey & `settings.adult.${string}`): void => {
-    adultToast?.();
-    adultToast = ctx.overlays.showToast({ text: words().t(key) });
+  const sources = shared.otherSources?.setting;
+  /**
+   * The last toast of a switch or a group (the adult switch, When a stream fails): a new one
+   * replaces it, so quick presses leave one line.
+   */
+  let lastToast: (() => void) | undefined;
+  const say = (text: string): void => {
+    lastToast?.();
+    lastToast = ctx.overlays.showToast({ text });
   };
+  const sayAdult = (key: MessageKey & `settings.adult.${string}`): void => say(words().t(key));
 
   return {
     ...base,
@@ -195,6 +222,20 @@ export function createSettingsModel(ctx: AppContext, shared: SettingsShared): Se
       adult.setShowAdult(on).then(
         () => sayAdult(on ? 'settings.adult.on' : 'settings.adult.off'),
         () => sayAdult('settings.adult.failed'),
+      );
+    },
+    otherSources: sources?.mode ?? ASK,
+    chooseOtherSources(mode) {
+      if (sources === undefined || sources.mode.get() === mode) return;
+      // The circle moves at once (the policy applies the choice before writing it); the toast
+      // confirms once it is stored, in the words of the choice. A failed write has put the old
+      // choice back: say so.
+      sources.setMode(mode).then(
+        () => {
+          const { t } = words();
+          say(t('settings.sources.changed', t(OTHER_SOURCES_WORDS[mode].name)));
+        },
+        () => say(words().t('settings.sources.failed')),
       );
     },
     languagesSummary: summary?.summary ?? NO_SUMMARY,
