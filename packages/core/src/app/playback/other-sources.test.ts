@@ -415,6 +415,8 @@ const controllerCtx = (t: Setup): PlayContext | null => {
 };
 const lastLoad = (engine: FakePlayerEngine): string | undefined =>
   lastOf(engine.calls.filter((call) => call.startsWith('load ')));
+/** A load's place as the fake engine logs it: ` at=600`, or ` at=-` from the start. */
+const loadsAt = (sec: number | undefined): RegExp => new RegExp(` at=${String(sec ?? '-')}$`);
 
 /**
  * A pool with accounts 1 (active, held) and 2 of sources.test-support.ts, and PlayHolds over it:
@@ -706,7 +708,91 @@ describe('Switch automatically (ADR-0020 §3.3; PLY-28)', () => {
     await copyPlays(t, t.vod);
   });
 
-  it('A4: the copy answers ACCOUNT_BUSY: no busy retry (the context has an origin), the next candidate at once; that account is in `busy` for 5 min and left out of automatic tries', async () => {
+  describe('A3b: the position is the failed play’s own (§3.3 item 3): a film watched to 42:10 and stopped, then started again, fails before its first frame; the copy and Try again (retryOrigin) start where this play started, never at the old 42:10', () => {
+    for (const [how, startAt] of [
+      ['Start over (no startAtSec)', undefined],
+      ['Resume from 10:00 (startAtSec 600)', 600],
+    ] as const) {
+      it(how, async () => {
+        const t = await setup({ mode: 'auto' });
+        const item = film();
+        t.finder.give(item, copyOf(item, B));
+        await playing(t, vodContext(item, 2_530));
+        expect(t.pc.position.get().current).toBe(2_530);
+        await t.pc.stop('back');
+        await settle();
+
+        const again = vodContext(item, startAt);
+        await failsToStart(t, again);
+        expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: B, failure: { ctx: again } });
+        expect(controllerCtx(t)).toMatchObject({ accountId: B, origin: { accountId: A } });
+        expect(controllerCtx(t)?.startAtSec).toBe(startAt);
+        expect(lastLoad(t.vod)).toMatch(loadsAt(startAt));
+        await copyFails(t, t.vod);
+        expect(stateOf(t)).toMatchObject({ s: 'none', tried: [B] });
+
+        void t.policy.retryOrigin();
+        await settle();
+        expect(controllerCtx(t)).toEqual({
+          accountId: A,
+          item,
+          itemKey: again.itemKey,
+          ...(startAt === undefined ? {} : { startAtSec: startAt }),
+        });
+        expect(lastLoad(t.vod)).toMatch(loadsAt(startAt));
+        await copyPlays(t, t.vod);
+      });
+    }
+
+    it('the very same context played again after a stop (Start over twice)', async () => {
+      const t = await setup({ mode: 'auto' });
+      const item = film();
+      t.finder.give(item, copyOf(item, B));
+      const startOver = vodContext(item);
+      await playing(t, startOver);
+      await t.spec.h.time.run(1_000);
+      t.vod.emit('timeupdate', 2_530);
+      await flush();
+      expect(t.pc.position.get().current).toBe(2_530);
+      await t.pc.stop('back');
+      await settle();
+
+      await failsToStart(t, startOver);
+      expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: B });
+      expect(controllerCtx(t)?.startAtSec).toBeUndefined();
+      expect(lastLoad(t.vod)).toMatch(/ at=-$/);
+      await copyFails(t, t.vod);
+      void t.policy.retryOrigin();
+      await settle();
+      expect(controllerCtx(t)?.startAtSec).toBeUndefined();
+      await copyPlays(t, t.vod);
+    });
+
+    it('while one play lasts, its position carries: watched on to 45:00 after a Resume from 42:10, it breaks; the copy and Try again start at 45:00', async () => {
+      const t = await setup({ mode: 'auto' });
+      const item = film();
+      t.finder.give(item, copyOf(item, B));
+      const origin = vodContext(item, 2_530);
+      await playing(t, origin);
+      await t.spec.h.time.run(1_000);
+      t.vod.emit('timeupdate', 2_700);
+      await flush();
+      await breaksAfterTries(t, t.vod);
+      expect(controllerCtx(t)).toMatchObject({ accountId: B, startAtSec: 2_700 });
+      await copyFails(t, t.vod);
+      void t.policy.retryOrigin();
+      await settle();
+      expect(controllerCtx(t)).toEqual({
+        accountId: A,
+        item,
+        itemKey: origin.itemKey,
+        startAtSec: 2_700,
+      });
+      await copyPlays(t, t.vod);
+    });
+  });
+
+  it('A4:the copy answers ACCOUNT_BUSY: no busy retry (the context has an origin), the next candidate at once; that account is in `busy` for 5 min and left out of automatic tries', async () => {
     const t = await setup({ mode: 'auto' });
     t.answers.set(B, 'ACCOUNT_BUSY');
     t.finder.give(channel(1), copyOf(channel(1), B), copyOf(channel(1), B, { n: 1 }));
@@ -1208,6 +1294,50 @@ describe('Ask me and Do nothing (ADR-0020 §3.4, §3.5)', () => {
     await chosen;
     expect(stateOf(t)).toEqual({ s: 'idle' });
     expect(t.policy.notice.get()).toBe(B);
+  });
+
+  describe('B3b: ask: the chosen offer and Try again start where the failed play started (§3.3 item 3), not where an earlier play of the same film was (A3b)', () => {
+    for (const [how, startAt] of [
+      ['Start over (no startAtSec)', undefined],
+      ['Resume from 10:00 (startAtSec 600)', 600],
+    ] as const) {
+      it(how, async () => {
+        const t = await setup();
+        const item = film();
+        const offer = copyOf(item, B);
+        t.finder.give(item, offer);
+        await playing(t, vodContext(item, 2_530));
+        await t.pc.stop('back');
+        await settle();
+
+        const again = vodContext(item, startAt);
+        await failsToStart(t, again);
+        expect(stateOf(t)).toMatchObject({ s: 'offers', offers: [offer] });
+        void t.policy.choose(offer);
+        await settle();
+        expect(controllerCtx(t)).toEqual({
+          accountId: B,
+          item: offer.item,
+          itemKey: offer.itemKey,
+          langHint: offer.langHint,
+          ...(startAt === undefined ? {} : { startAtSec: startAt }),
+          origin: { accountId: A, itemKey: again.itemKey, item },
+        });
+        await copyFails(t, t.vod);
+        expect(stateOf(t)).toMatchObject({ s: 'none', tried: [B] });
+
+        void t.policy.retryOrigin();
+        await settle();
+        expect(controllerCtx(t)).toEqual({
+          accountId: A,
+          item,
+          itemKey: again.itemKey,
+          ...(startAt === undefined ? {} : { startAtSec: startAt }),
+        });
+        expect(lastLoad(t.vod)).toMatch(loadsAt(startAt));
+        await copyPlays(t, t.vod);
+      });
+    }
   });
 
   it('B4: off: no find on a failure, so no request to another account; state stays idle', async () => {

@@ -353,7 +353,10 @@ interface Run {
   readonly origin: PlayOrigin;
   /** Aborts the run's finds (a zap, Back, a newer play, a stop, a newer failure). */
   readonly ac: AbortController;
-  /** Where a film's copy starts: where it was, else where it was started (ADR-0020 §3.3 item 3). */
+  /**
+   * Where a film's copy and Try again start: where the failed play was, else where it was started
+   * (ADR-0020 §3.3 item 3). Read once, when the run starts.
+   */
   readonly startAt: number | undefined;
   /** Accounts tried, in order, once each: "Also tried". */
   readonly tried: AccountId[];
@@ -462,7 +465,11 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
   /** The copy the notice names, until another context shows or `noticeMs` ends. */
   let noticeCtx: PlayContext | null = null;
   let noticeTimer: Unsubscribe | null = null;
-  /** A film's last position seen while it played, for the copy's start (ADR-0020 §3.3 item 3). */
+  /**
+   * A film's last position seen while this play lasts, for the copy's start and Try again
+   * (ADR-0020 §3.3 item 3: where the play that failed was). `forgetPosition` drops it when that
+   * play ends.
+   */
   let lastAt: { readonly ctx: PlayContext; readonly sec: number } | null = null;
 
   const set = (next: OtherSourcesState): void => {
@@ -562,12 +569,16 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
     if (state.get().s !== 'idle') set({ s: 'idle' });
   }
 
-  /** Where a film goes on from: where it was seen playing, else where it was started. */
+  /** Where a film goes on from: where this play was seen, else where it was started. */
   function placeOf(ctx: PlayContext): number | undefined {
     if (ctx.item.kind === 'live') return undefined;
     if (lastAt !== null && sameChosen(lastAt.ctx, ctx)) return lastAt.sec;
     return ctx.startAtSec;
   }
+
+  /** The place of the failure in hand: the run's, else where `base` (the play now) is. */
+  const placeNow = (base: PlayContext): number | undefined =>
+    run === null ? placeOf(base) : run.startAt;
 
   /** A copy's context (ADR-0020 §3.3 item 3): the candidate's item, the base's list, the origin. */
   function copyContext(
@@ -865,7 +876,21 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
 
   // --- listening -------------------------------------------------------------------------------
 
+  /**
+   * A film's position belongs to one play (`lastAt`). It goes when nothing plays (a stop), and on
+   * any state of a play that is neither the one it was seen in nor the policy's try under way:
+   * another item, or the same film started again (Start over, a Resume elsewhere, a start refused
+   * at once). Such a play starts at its own `startAtSec`. A recovery and a reopen keep their
+   * context, and a copy's try is `pending` while the failed play's position is still the one to
+   * use (a chosen copy that fails goes on from it).
+   */
+  function forgetPosition(st: PlaybackState): void {
+    if (lastAt === null || st.s === 'releasing') return;
+    if (st.s === 'idle' || (st.ctx !== lastAt.ctx && st.ctx !== pending?.ctx)) lastAt = null;
+  }
+
   function onState(st: PlaybackState): void {
+    forgetPosition(st);
     if (st.s === 'releasing') return;
     if (st.s === 'failed') noteFailure(st);
     if (noticeCtx !== null && (st.s === 'idle' || st.ctx !== noticeCtx)) clearNotice();
@@ -936,7 +961,7 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
     const base = baseContext();
     if (base === null) return Promise.resolve();
     const origin = originOf(base);
-    const startAt = placeOf(base);
+    const startAt = placeNow(base);
     endOut(origin.accountId);
     clearNotice();
     cancelRun();
@@ -962,7 +987,7 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
     const r = run;
     const s = state.get().s;
     if (r !== null && (s === 'offers' || s === 'none')) return chooseInRun(r, candidate);
-    const startAt = placeOf(base);
+    const startAt = placeNow(base);
     cancelRun();
     return chooseAlone(copyContext(base, candidate, origin, startAt));
   }
