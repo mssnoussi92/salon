@@ -8,7 +8,7 @@
 | Reviewer | A different agent: FE-2 (US-65 builds the UI on it) or BE-2 (`PlayHolds`, the finder); the TL for the open points |
 | Design PR first? | no: the design PR was ADR-0020-SOURCES (#16): `other-sources.ts` (the setting, the tables, the interface) and the `it.todo` specs |
 | Brief written by, date | PLT for the orchestrator, 2026-12-20, from ADR-0020 §3, §6, §8 (07 has no row for it yet); review: TL |
-| Status | In review (PR #n) |
+| Status | In review (PR #31) |
 
 ## 1. Goal
 When a channel or a film fails on one saved account, Salon looks for the same title in the household's other saved accounts: by itself ("Switch automatically") or by the person's choice ("Ask me", the default), never under "Do nothing". This item builds the policy and the controller's side of it, with no UI: US-65 (the panel's offers, the sheet, the notice, the source line) and US-66 (the setting row) read its stores.
