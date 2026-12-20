@@ -4,9 +4,16 @@
 // categories, another category's channels and a choice there (the next zaps walk that list), the
 // star, Back one panel at a time, the 10-s count, CH± a page, Stop, the List button by click and
 // tap, one panel at a time on touch, Back to Live TV on the category and channel chosen, the
-// programme on now under each row's name (US-23b), French. Placeholders only: made-up IDs and names.
+// programme on now under each row's name (US-23b), French; from a failed channel's row (US-51c).
+// Placeholders only: made-up IDs and names.
 import type { Cached } from '@salon/core/app';
-import { itemKeyOf, type Category, type ItemSummary, type Programme } from '@salon/core/domain';
+import {
+  appError,
+  itemKeyOf,
+  type Category,
+  type ItemSummary,
+  type Programme,
+} from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import {
@@ -382,6 +389,55 @@ describe('now and next on the rows (US-23b; 05 §4.11.3)', () => {
       );
     expect(rowsCss).toMatch(inverse('number'));
     expect(rowsCss).toMatch(inverse('secondary'));
+  });
+});
+
+describe('a failed channel (US-51c; OD-14 item 3): the list from its row, with no Back first', () => {
+  /** The channel on screen fails: its panel in the controls, over the row. */
+  function fails(l: Live): void {
+    const ctx = lastPlayed(l);
+    if (ctx === undefined) throw new Error('nothing played');
+    sync(() => l.playback.state.set({ s: 'releasing', reason: 'error' }));
+    sync(() =>
+      l.playback.state.set({
+        s: 'failed',
+        ctx,
+        error: appError('STREAM_FAILED', 'play'),
+        external: [],
+      }),
+    );
+  }
+
+  it('TV: Down reaches List; OK opens the list over the video; Back gives the focus to the panel', async () => {
+    const l = await watching();
+    fails(l);
+    expect(l.focused()).toBe('retry');
+    l.press('down');
+    expect(l.focused()).toBe('guide-open');
+    l.press('ok');
+    await settle();
+    expect(guideOpen(l)).toBe(true);
+    expect(l.focused()).toBe('guide-list');
+    // The controls and the panel make way for it.
+    expect(l.host.querySelector('[data-shown]')).toBeNull();
+    l.press('back');
+    expect(guideOpen(l)).toBe(false);
+    expect(l.focused()).toBe('retry');
+    expect(l.playback.stop).not.toHaveBeenCalled();
+  });
+
+  it('a channel chosen there plays through the zap path; the panel goes', async () => {
+    const l = await watching({ uiMode: 'touch' });
+    fails(l);
+    expect(l.host.textContent).toContain('This channel isn’t playing');
+    sync(() => l.button('Channel list').click());
+    await settle();
+    expect(guideOpen(l)).toBe(true);
+    sync(() => (rowsOf(l, 'guide-list')[3] as HTMLElement).click());
+    expect(lastPlayed(l)).toMatchObject({ item: { id: '4' } });
+    expect(guideOpen(l)).toBe(false);
+    expect(banner(l)).toContain('Channel 4');
+    expect(l.host.textContent).not.toContain('This channel isn’t playing');
   });
 });
 

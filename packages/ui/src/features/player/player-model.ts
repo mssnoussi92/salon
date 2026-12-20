@@ -49,6 +49,8 @@
 // of a film moves the head 10 s through the skip buttons' path, the controls hidden; a vertical
 // swipe on the right half sets the volume where the page can (the level kept for the session, the
 // sound of a muted start on at the finger's lift); a sideways swipe on a live channel zaps.
+// When the playback fails, the controls stay (US-51c; OD-14 item 3): a failed channel still zaps,
+// by the swipe too, and a failed episode still goes on to the next one.
 import {
   chooseTrack as pickTrack,
   outsideSubtitlesOf,
@@ -310,7 +312,7 @@ export interface PlayerModel extends ScreenModel {
    * fetched first when older than 6 h (AC2), the next episode is worked out from them and played
    * through the controller, whose lease lets the one on screen go first (AGENTS.md rule 4). When
    * the details no longer have one, the screen goes back. Nothing while none is known, while one is
-   * on its way, or unless the episode plays or has stopped.
+   * on its way, or unless the episode plays, has stopped or has failed (US-51c).
    */
   playNext(): void;
 }
@@ -813,7 +815,8 @@ export function createPlayerModel(
     const known = episodes?.next.get() ?? null;
     const phase = view.get().s;
     if (left || moving || episodes === null || known === null) return;
-    if (phase !== 'playing' && phase !== 'stopped') return;
+    // A failed episode too (US-51c): its bottom row keeps Next episode.
+    if (phase !== 'playing' && phase !== 'stopped' && phase !== 'failed') return;
     const from = onScreen.get();
     const before = { view: view.get(), position: lastPosition };
     moving = true;
@@ -899,16 +902,19 @@ export function createPlayerModel(
   const element = ctx.video.element;
   const sound = uiMode === 'touch' && element !== null && settableVolume(element) ? element : null;
   if (sound !== null && volumeMemory.level !== null) sound.volume = volumeMemory.level;
-  /** Nothing over the picture (the channel list, a menu, a dialog) and something on it. */
+  /**
+   * Nothing over the picture (the channel list, a menu, a dialog) and something on it; a failed
+   * channel still zaps (US-51c: its panel sits above the row, the picture around it).
+   */
   const offers = (): GestureOffers => {
     const now = view.get();
-    const clear =
-      !left && !guideOpen() && !covered.get() && now.s !== 'failed' && now.s !== 'stopped';
+    const open = !left && !guideOpen() && !covered.get() && now.s !== 'stopped';
+    const clear = open && now.s !== 'failed';
     return {
       // Not while muted: a tap there turns the sound on at once, inside its gesture.
       seek: clear && !live && now.s === 'playing' && !now.muted,
       volume: clear && sound !== null ? sound.volume : null,
-      zap: clear && zapping.canZap,
+      zap: open && zapping.canZap,
     };
   };
   const touch =

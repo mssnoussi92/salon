@@ -1,7 +1,8 @@
 // The next episode in the player (US-36, SER-10; 05 §4.11.1, §4.11.4): the episode after the one
 // on screen worked out from the series details already loaded, with no stream asked for (AC1);
-// Next episode in the controls (TV and desktop at the end of the button row, the phone's seek row)
-// and on the panel once an episode ended; the details read again first, no older than 6 h (AC2),
+// Next episode in the controls (TV and desktop at the end of the button row, the phone's seek row,
+// a failed episode's row under its panel: US-51c) and on the panel once an episode ended; the
+// details read again first, no older than 6 h (AC2),
 // then the next episode played through the controller (the stand-in here: the real lease is
 // core's next-episode.test.ts). The real shell and focus engine, a manual Clock, a catalogue and a
 // library the tests answer. Placeholders only.
@@ -322,6 +323,58 @@ describe('Next episode: just in time, then through the controller (AC2)', () => 
     catalogue.answer();
     await settle();
     expect(p.playback.play).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a failed episode keeps Next episode, in a row under its panel (US-51c)', () => {
+  /** The episode on screen fails after its first frame. */
+  function fails(p: Player): void {
+    p.act(() =>
+      p.playback.state.set({
+        s: 'failed',
+        ctx: episodeContext(ep(1, 2)),
+        error: { code: 'STREAM_FAILED', op: 'play' },
+        external: [],
+      }),
+    );
+  }
+
+  it('by keys: Try again focused, Down to Next episode, OK plays the next one', async () => {
+    const { p } = await watching(ep(1, 2), { uiMode: 'tv' });
+    fails(p);
+    expect(p.focused()).toBe('retry');
+    expect(p.button(NEXT).closest(`.${styles.liveRow ?? 'none'}`)).not.toBeNull();
+    p.press('down');
+    expect(p.focused()).toBe('next-episode');
+    // Back from the row comes back to the panel; Down again, then OK.
+    p.press('back');
+    expect(p.focused()).toBe('retry');
+    p.press('down');
+    p.press('ok');
+    await settle();
+    expect(p.playback.play).toHaveBeenLastCalledWith(episodeContext(ep(1, 3)));
+    expect(heading(p)).toBe('Example Series · S01E03');
+    expect(p.text()).not.toContain(labelFor('retry'));
+  });
+
+  it('touch: a tap on Next episode in the row plays the next one; none for the last episode', async () => {
+    const { p } = await watching(ep(1, 2), { uiMode: 'touch' });
+    fails(p);
+    p.act(() => p.button(NEXT).click());
+    await settle();
+    expect(p.playback.play).toHaveBeenLastCalledWith(episodeContext(ep(1, 3)));
+    stopPlayers();
+    const last = await watching(ep(2, 1), { uiMode: 'tv' });
+    last.p.act(() =>
+      last.p.playback.state.set({
+        s: 'failed',
+        ctx: episodeContext(ep(2, 1)),
+        error: { code: 'STREAM_FAILED', op: 'play' },
+        external: [],
+      }),
+    );
+    expect(has(last.p, NEXT)).toBe(false);
+    expect(last.p.host.querySelector(`.${styles.liveRow ?? 'none'}`)).toBeNull();
   });
 });
 

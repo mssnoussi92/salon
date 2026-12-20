@@ -37,6 +37,8 @@ export interface AppErrorPanelProps {
   readonly prefix?: string;
   /** `role="alert"` (05 §7.3); default true. */
   readonly alert?: boolean;
+  /** The kit's compact panel, over another view (US-51c: above the player's bottom row). */
+  readonly compact?: boolean;
 }
 
 const twoDigits = (n: number): string => (n < 10 ? `0${String(n)}` : String(n));
@@ -125,6 +127,7 @@ export function AppErrorPanel(props: AppErrorPanelProps) {
       actions={actions}
       details={`${description.details} · ${clockTime(at)}`}
       {...(props.alert === undefined ? {} : { alert: props.alert })}
+      {...(props.compact === true ? { compact: true } : {})}
     />
   );
 }

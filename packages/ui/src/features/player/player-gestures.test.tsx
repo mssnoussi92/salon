@@ -4,8 +4,9 @@
 // tap still shows or hides the controls, inside the browser's click and never at the finger's lift
 // (a control shown under the finger would take that click); a vertical swipe on the right half sets the volume with its
 // bar, turns a muted start's sound on at the lift, does nothing where the volume is read-only, and
-// the level comes back on the next screen; a sideways swipe on live zaps with the banner. TV and the
-// desktop ignore the same touch events. Placeholders only.
+// the level comes back on the next screen; a sideways swipe on live zaps with the banner, a failed
+// channel's too (US-51c). TV and the desktop ignore the same touch events. Placeholders only.
+import { appError } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { DOUBLE_TAP_MS, SEEK_RUN_MS } from './gestures.ts';
@@ -404,6 +405,27 @@ describe('zapping (a sideways swipe on live, touch)', () => {
     swipe(p, 10, 450, 200, 0);
     p.clock.advance(1_000);
     expect(p.playback.zap).not.toHaveBeenCalled();
+  });
+
+  it('a failed channel zaps on too, its panel over the row (US-51c); no seek, no volume', async () => {
+    const p = await live();
+    const ctx = p.playback.last();
+    p.act(() =>
+      p.playback.state.set({
+        s: 'failed',
+        ctx,
+        error: appError('STREAM_FAILED', 'play'),
+        external: [],
+      }),
+    );
+    p.video.volume = 0.5;
+    swipe(p, RIGHT, 600, 0, -200);
+    expect(p.video.volume).toBe(0.5);
+    expect(volumeShown(p)).toBe(false);
+    swipe(p, MIDDLE, 300, -150, 10);
+    expect(p.banner()).toContain('Channel 15');
+    p.clock.advance(400);
+    expect(p.playback.tuned.map((tuned) => tuned.item.title)).toEqual(['Channel 15']);
   });
 });
 

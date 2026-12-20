@@ -3,7 +3,8 @@
 // overlay never takes the focus), on the film's seek bar, or on another control. The controller
 // has seen the key already (it counts input for "Still watching?", playback DESIGN.md §15).
 // Zapping (US-20): Up/Down on a live picture and CH± (PageUp/PageDown on the laptop) wherever the
-// focus is; on a failed channel's panel too, so a dead channel doesn't end the zapping. OK on a
+// focus is; on a failed channel too, whose panel sits in the controls over their row (US-51c), so a
+// dead channel doesn't end the zapping: there Up and Down move between the panel and ▲ ▼. OK on a
 // live picture opens the channel list over it (US-21, through `press`), whose own keys are its
 // (./guide.tsx); Left on it goes back to the last channel watched (US-22, through `zapBack`), once
 // per press: held, it would flip between the two. With none to go back to, it shows the overlay, as
@@ -138,14 +139,4 @@ export function handleKey(host: KeyHost, event: InputEvent, place: KeyPlace): Ac
       // The picture keeps every key: nothing behind it moves.
       return true;
   }
-}
-
-/**
- * A key on the panel of a failed channel (05 §4.11.6): its buttons sit in a row, so Up/Down and
- * CH± zap on to the next channel (the controller zaps from `failed`, DESIGN.md §8.1). Anything
- * else is the panel's.
- */
-export function handlePanelKey(model: PlayerModel, event: InputEvent): ActionResult {
-  if (model.view.get().s !== 'failed') return undefined;
-  return zapKey(model, event, true);
 }

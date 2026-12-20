@@ -116,6 +116,16 @@ describe('ErrorPanel', () => {
     k.show(view(vi.fn(), null));
     expect(k.host.querySelector('[data-focus-id="k/err.details"]')).toBeNull();
   });
+
+  it('compact (US-51c: over another view) only where asked; the same parts and focus', () => {
+    k = kit();
+    k.show(view());
+    expect(byClass(k.host, styles, 'compact')).toBeNull();
+    k.show(<ErrorPanel id="err" title="T" sentence="S." actions={[]} compact />);
+    const panel = byClass(k.host, styles, 'panel');
+    expect(panel?.classList.contains(cls(styles, 'compact'))).toBe(true);
+    expect(panel?.querySelector('h2')?.textContent).toBe('T');
+  });
 });
 
 describe('Banner', () => {
