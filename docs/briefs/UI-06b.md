@@ -8,7 +8,7 @@
 | Reviewer | A different agent: FE-1 (the kit's Button, Select, rows and dialog; `index.html`) or FE-2 (the screens) |
 | Design PR first? | no: it applies 05 §3.1, §3.3, §3.5, §4.4, §4.7, §4.11.4 to what is built; no contract change |
 | Brief written by, date | FE-3 for the orchestrator, 2026-12-20, from 07 §4.7 row 1, OD-14, PRD §5.3, 05 §3, §5.8 and the round's task |
-| Status | In review (PR #n) |
+| Status | In review (PR #19) |
 
 ## 1. Goal
 The owner tests on the Fold 4 first (OD-14): Chrome, French, folded (about 344 × 882), on its side (882 × 344) and unfolded (884 × 1104, 1104 × 884). UI-06a gave the touch family its tab bar, rails and sheets; looking at every screen at those sizes, in English and French, showed what is still unfinished: words cut or stacked one per line, a grid of two columns where 05 draws three, sheets and dialogs that don't sit right, the player's seek bar squeezed between its times, no safe areas once the page draws edge to edge. This item fixes them. Layout only: no feature change, no gesture (US-42c).
