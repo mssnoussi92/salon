@@ -14,8 +14,12 @@
 //   holds another server's lists. On the same host the cache is kept, so the TV shows something
 //   at once while it revalidates.
 // - Removing an account deletes its secrets, its record and its catalogue cache; its library stays
-//   (US-06 AC3). The cache of an account that isn't active is cleared through a short session
-//   opened with its stored secrets (CORE-07c: the runtime clears only through an open session).
+//   (US-06 AC3). The cache of an account that isn't active is cleared under a `maintenance` hold
+//   of the pool (CORE-19a): a session open already, or a short one opened with its stored secrets
+//   (CORE-07c: the runtime clears only through an open session). Then the pool drops the account:
+//   every session of it closes, a lookup's included (ADR-0020 §1.4).
+// - A replace writes the new secrets first, then the pool drops the account, then the next hold
+//   (the active one's, clear cache's) opens with them (ADR-0020 §1.1).
 // - "Clear catalogue cache" (US-53) clears every account's cache the same way, and nothing else.
 // - Every change runs in the session's queue, one at a time. Logs carry codes and ops only.
 import { accountIdFromBytes, fail, libraryKeyOf } from '../../domain/index.ts';
@@ -165,9 +169,11 @@ export function createAccountService(deps: AccountServicesDeps, core: SessionCor
     // The new credentials count from the check just made.
     pacer.seed(id, made);
     state.publish();
-    // 03 §4.2: the worker session is closed and opened again with the new secrets.
-    if (wasActive) await core.reopen(next, draft.secrets, op);
-    if (!sameHost) await core.clearCache(next, 'account', draft.secrets);
+    // 03 §4.2: the worker session is closed and opened again with the new secrets; an account
+    // that isn't active loses any session on the old ones (ADR-0020 §1.1: secrets, drop, hold).
+    if (wasActive) await core.reopen(next, op);
+    else await core.pool.drop(id);
+    if (!sameHost) await core.clearCache(next, 'account');
     state.publish();
     log.info('accounts: account replaced', { sameHost });
   }
@@ -196,9 +202,9 @@ export function createAccountService(deps: AccountServicesDeps, core: SessionCor
     pacer.forget(id);
     const wasActive = state.activeId() === id;
     if (wasActive) await playback.stop('account-switch');
-    const stored = await deps.secrets.get(id).catch(() => undefined);
-    await core.clearCache(account, 'account', stored);
-    if (wasActive) await core.leave();
+    await core.clearCache(account, 'account');
+    if (wasActive) core.leave();
+    await core.pool.drop(id);
     try {
       await deps.secrets.delete(id);
       await records.delete(id);
@@ -223,14 +229,19 @@ export function createAccountService(deps: AccountServicesDeps, core: SessionCor
     if (opener !== undefined) {
       await core.clearCache(opener, 'all');
     } else {
+      // The first account with stored secrets; a failure is logged, as `clearCache` does.
       for (const account of accounts) {
-        const stored = await deps.secrets.get(account.id).catch(() => undefined);
-        if (stored === undefined) continue;
-        await core.clearCache(account, 'all', stored);
-        break;
+        const tried = await core.clearCacheNow(account, 'all').catch((caught: unknown) => {
+          log.warn('accounts: cache not cleared', {
+            code: failAs(caught, 'clear-cache').error.code,
+          });
+          return true;
+        });
+        if (tried) break;
       }
     }
-    await core.leave();
+    core.leave();
+    await core.pool.dropAll();
     try {
       await deps.secrets.clear();
       await records.clear();
@@ -247,8 +258,8 @@ export function createAccountService(deps: AccountServicesDeps, core: SessionCor
   }
 
   async function clearCache(): Promise<void> {
-    // One session clears every account's entries: the active one's, else a short one opened with
-    // the first stored secrets. Nothing else is touched: no record, secret or library (ADR-0007).
+    // One session clears every account's entries: the active one's, else one opened with the
+    // first stored secrets. Nothing else is touched: no record, secret or library (ADR-0007).
     const activeId = state.activeId();
     const opener = activeId === null ? undefined : state.get(activeId);
     if (opener !== undefined && (await core.clearCacheNow(opener, 'all'))) {
@@ -257,8 +268,7 @@ export function createAccountService(deps: AccountServicesDeps, core: SessionCor
     }
     for (const account of state.list()) {
       if (account.id === activeId) continue;
-      const stored = await deps.secrets.get(account.id).catch(() => undefined);
-      if (await core.clearCacheNow(account, 'all', stored)) {
+      if (await core.clearCacheNow(account, 'all')) {
         log.info('accounts: catalogue cache cleared');
         return;
       }

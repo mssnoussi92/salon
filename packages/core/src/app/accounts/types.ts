@@ -121,7 +121,8 @@ export interface SessionService {
   start(): Promise<ActiveSession | null>;
   /**
    * The quick switch (US-07; 03 §4.9): stops playback and waits for the release, closes the old
-   * session, opens the new one with its stored secrets, then checks its status in the background.
+   * session (unless the pool still holds it for a lookup or a play, CORE-19a), opens the new one
+   * with its stored secrets (unless open already), then checks its status in the background.
    * An expired or unreachable account still becomes active (US-07 AC3). Rejects with an
    * AppFailure, op `switch-account` (STORAGE_LOST when its secrets are gone).
    */
