@@ -461,7 +461,8 @@ export async function startPlayer(options: PlayerOptions = {}): Promise<Player> 
       return found;
     },
     slider: () => host.querySelector<HTMLElement>('[role="slider"]'),
-    shown: () => host.querySelector('[data-shown]') !== null,
+    // The controls' layer: the touch gestures' feedback fades in and out as they do (US-42c).
+    shown: () => host.querySelector(`[data-shown] > .${styles.controls ?? 'none'}`) !== null,
     focused() {
       const id = engine.focused.get()?.id;
       return id?.slice(id.indexOf('/') + 1);
