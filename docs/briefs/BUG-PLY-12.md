@@ -8,7 +8,7 @@
 | Reviewer | A different agent; the TL for DESIGN.md §5.4 (a decided design point) |
 | Design PR first? | no: three fixes inside the controller, no contract change |
 | Brief written by, date | PLT for the orchestrator, 2026-12-20; review: TL |
-| Status | In review (PR #n) |
+| Status | In review (PR #27) |
 
 ## 1. Goal
 Three PlaybackController defects that round 12 found (PR #20's and PR #21's open issues). The owner tests on the Fold 4: a failed channel handed to another app, or left while the phone switched apps, must come back with its words and its channel to zap from; and nothing may start a stream while the page is hidden.
