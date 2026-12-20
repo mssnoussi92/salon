@@ -8,7 +8,7 @@
 | Reviewer | A different agent; PLT and BE-2 (the first consumers: `PLY-28`, `CORE-19b`, `CORE-19c`) |
 | Design PR first? | no |
 | Brief written by, date | BE-1 for the orchestrator, 2026-12-20, from ADR-0020 §7–§8 and the round's task |
-| Status | In review (PR #TBD) |
+| Status | In review (PR #26) |
 
 ## 1. Goal
 The several-accounts work (other sources, grouped Live TV) needs providers to test against: two or three accounts whose catalogues hold the same channels, films and series written differently, and whose state (busy, expired, a dead stream) each test or browser check sets on its own. QA-02's mock serves one account; this item makes it serve several, without changing what it serves by default.
