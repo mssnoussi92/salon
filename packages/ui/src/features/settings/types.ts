@@ -1,5 +1,6 @@
 // What the Settings feature takes and shares (UI-08; 05 §4.12). In their own file so the feature's
 // entry (index.ts, in the first download) and its lazy screens share them without an import cycle.
+import type { OtherSources } from '@salon/core/app';
 import type { AppError } from '@salon/core/domain';
 import type { ReadableStore } from '@salon/core/ports';
 import type { ScreenModule } from '../../shell/types.ts';
@@ -30,6 +31,21 @@ export interface SettingsAdult {
    * and rejects.
    */
   setShowAdult(on: boolean): Promise<void>;
+}
+
+/**
+ * Playback → When a stream fails (US-66; ADR-0020 §3.1, 05 §4.12.4): the other-sources policy's
+ * device setting (PLY-28, `playback.otherSources`): Switch automatically, Ask me (the default) or
+ * Do nothing. The group shows with two or more saved accounts (US-66 AC1, AC3).
+ */
+export interface SettingsOtherSources {
+  /**
+   * The policy's own store and setter: the choice applies at once, then is stored on this device;
+   * a write that fails puts the old choice back and rejects.
+   */
+  readonly setting: Pick<OtherSources, 'mode' | 'setMode'>;
+  /** Every saved account (OD-11), read when Settings opens: two or more show the group. */
+  readonly accounts: Pick<SavedAccounts, 'list'>;
 }
 
 /**
@@ -77,6 +93,8 @@ export interface SettingsDeps {
   readonly accounts?: string;
   /** Absent: no library service (a test's shell), and the switch is hidden. */
   readonly adult?: SettingsAdult;
+  /** Playback → When a stream fails (US-66). Absent: the group is hidden. */
+  readonly otherSources?: SettingsOtherSources;
   /**
    * `/version.json`'s body (FND-07), parsed as JSON: the About pane checks it field by field.
    * Default: `fetchVersionJson`, the page's own server. Tests give their own.
@@ -100,6 +118,7 @@ export type SectionId =
 /** The rows Settings can show. A section's pane lists its rows in this order. */
 export type RowId =
   | 'accounts'
+  | 'other-sources'
   | 'tracks'
   | 'languages'
   | 'adult'

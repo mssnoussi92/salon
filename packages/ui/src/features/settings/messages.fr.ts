@@ -41,6 +41,19 @@ export const settingsFr = {
   'settings.adult.failed':
     'Rien n’a changé\u202F: cet appareil n’a pas pu enregistrer ce choix. Réessayez.',
 
+  'settings.sources': 'Quand une lecture échoue',
+  'settings.sources.auto': 'Changer automatiquement',
+  'settings.sources.auto.help':
+    'Salon lit une copie sûre depuis un autre de vos comptes. Elle peut prendre une connexion qu’un autre écran utilise.',
+  'settings.sources.ask': 'Me demander',
+  'settings.sources.ask.help':
+    'Salon cherche des copies dans vos autres comptes et vous laisse choisir.',
+  'settings.sources.off': 'Ne rien faire',
+  'settings.sources.off.help': 'Salon affiche le problème et ne cherche nulle part ailleurs.',
+  'settings.sources.changed': (choice: string) => `Quand une lecture échoue\u202F: ${choice}`,
+  'settings.sources.failed':
+    'Rien n’a changé\u202F: cet appareil n’a pas pu enregistrer ce choix. Réessayez.',
+
   'settings.language': 'Langue de l’interface',
   'settings.language.auto': (name: string) => `Automatique (${name})`,
   'settings.language.en': 'English',

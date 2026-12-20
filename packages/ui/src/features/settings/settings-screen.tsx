@@ -29,6 +29,7 @@ import {
   ABOUT_LICENCES,
   ABOUT_RETRY,
   AboutContent,
+  focusIdsOf,
   PageTop,
   RowView,
   rowFocusId,
@@ -57,7 +58,7 @@ const sectionFocusId = (id: SectionId): string => `section.${id}`;
 
 /** What stands for a section: its entry in the list (two panes), its rows (the grouped list). */
 const sectionFocusIds = (section: Section): readonly string[] => [sectionFocusId(section.id)];
-const rowFocusIds = (section: Section): readonly string[] => section.rows.map(rowFocusId);
+const rowFocusIds = (section: Section): readonly string[] => section.rows.flatMap(focusIdsOf);
 
 /**
  * Selects the section of what takes the focus: `focusIds` gives, for the model's sections, the
@@ -271,10 +272,10 @@ function landingIn(
     to.set(scoped(list), layout.grouped ? `group.${section.id}` : list);
     for (const row of section.rows) {
       const inPane = section.id === selected && row !== 'about';
-      to.set(
-        scoped(rowFocusId(row)),
-        layout.grouped || inPane ? rowFocusId(row) : sectionFocusId(selected),
-      );
+      // A group's choices (When a stream fails, US-66) each land on themselves.
+      for (const id of focusIdsOf(row)) {
+        to.set(scoped(id), layout.grouped || inPane ? id : sectionFocusId(selected));
+      }
     }
   }
   return to;

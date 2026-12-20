@@ -12,7 +12,8 @@
 //      (CORE-08; accounts.ts); if the library doesn't open, the login keeps the account for the
 //      page only (03 §6.4); the UI mode's and the interface language's Settings records, which
 //      replace salon.boot's copies (UI-09: the stored language loads before the shell mounts); the
-//      track preferences (US-44a: `playback.trackPrefs`, read in the background);
+//      track preferences (US-44a: `playback.trackPrefs`, read in the background) and When a stream
+//      fails (US-66: `playback.otherSources`, read in the background);
 //   5. the input source (US-11b: the device's key map, key phases, data-input and data-key-repeat,
 //      the key log, kept by Diagnostics; US-12: the history trap, so the browser's Back and the
 //      Android back gesture stay in Salon) and the page lifecycle (PLY-01e: `hidden` also writes
@@ -171,6 +172,7 @@ import {
 } from './session.ts';
 import { bootLanguage, connectLanguageSetting } from './interface-language.ts';
 import { fetchLicences } from './licences.ts';
+import { createOtherSourcesSetting } from './other-sources-setting.ts';
 import { isStagingOrigin } from './staging.ts';
 import { showStartFailure } from './start-failure.tsx';
 import { connectUiModeSetting, startUiMode } from './ui-mode.ts';
@@ -356,6 +358,14 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     ...(stored === undefined ? {} : { db: stored.db }),
   });
   void trackService.load();
+  // Settings → Playback → When a stream fails (US-66): the other-sources policy's setting alone,
+  // until US-65 wires the policy here and hands it to Settings instead (other-sources-setting.ts).
+  const otherSources = createOtherSourcesSetting({
+    clock,
+    log,
+    ...(stored === undefined ? {} : { db: stored.db }),
+  });
+  void otherSources.load();
 
   // 5. Input, lifecycle, and the one `<video>` (AGENTS.md rule 4): `playsinline` for the iPhone.
   // The key map is PLT-03's data for this device; focus imports ports only, so the lookup is
@@ -633,6 +643,8 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       settingsFeature({
         accounts: ACCOUNTS_PATH,
         adult: library,
+        // Playback → When a stream fails (US-66): shown with two or more saved accounts.
+        otherSources: { setting: otherSources, accounts: session.saved },
         // About → Open-source licences (US-54): the build's own list, read when the page opens.
         licences: fetchLicences,
         pages: {

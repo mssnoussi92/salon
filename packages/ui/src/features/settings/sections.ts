@@ -1,8 +1,11 @@
 // Which sections and rows Settings shows (UI-08; 05 §4.12, P6). Pure: the deps say what is built.
 // A row whose feature isn't built yet is hidden, never shown greyed out with nothing behind it,
 // and a section left with no row is hidden too (05 P6: "Empty menus are never shown"). About always
-// shows. Accounts opens the Accounts manager (US-06); Data and privacy holds US-53's four actions.
-// Rows still to come, with the item that adds them: Autoplay next episode (US-35), Adult keywords
+// shows. Accounts opens the Accounts manager (US-06); Data and privacy holds US-53's four actions;
+// Playback's When a stream fails (US-66) shows with two or more saved accounts, counted when
+// Settings opens: the count changes only on other screens (the Accounts manager, the form,
+// Welcome), and Settings is built again each time it opens. Rows still to come, with the item that
+// adds them: Autoplay next episode (US-35), Live TV from every account (US-67), Adult keywords
 // (US-49's open point: the keyword editor), Export and Import library (LIB-08, v0.2).
 import type { DataRowId, RowId, Section, SectionId, SettingsDeps } from './types.ts';
 
@@ -25,13 +28,22 @@ const ORDER: readonly SectionId[] = [
   'about',
 ];
 
+/** When a stream fails shows with two or more saved accounts (US-66 AC1, AC3; ADR-0020 §3.1). */
+function severalAccounts(deps: SettingsDeps): boolean {
+  return (deps.otherSources?.accounts.list.get().length ?? 0) >= 2;
+}
+
 function rowsOf(id: SectionId, deps: SettingsDeps): RowId[] {
   const pages = deps.pages ?? {};
   switch (id) {
     case 'accounts':
       return deps.accounts === undefined ? [] : ['accounts'];
     case 'playback':
-      return pages.tracks === undefined ? [] : ['tracks'];
+      // When a stream fails (US-66), then Audio and subtitles (US-44a), as 05 §4.12 lists them.
+      return [
+        ...(severalAccounts(deps) ? (['other-sources'] as const) : []),
+        ...(pages.tracks === undefined ? [] : (['tracks'] as const)),
+      ];
     case 'content':
       // Content languages (US-63b), then Show adult categories (US-49), as 05 §4.12 lists them.
       return [
