@@ -35,12 +35,36 @@ export const RELEASE_REASONS = [
 ] as const;
 export type ReleaseReason = (typeof RELEASE_REASONS)[number];
 
+/**
+ * The item the person chose, when another saved account's copy of it plays instead (ADR-0020 §3).
+ */
+export interface PlayOrigin {
+  readonly accountId: AccountId;
+  readonly itemKey: ItemKey;
+  readonly item: ItemSummary;
+  /**
+   * An episode's series, in the origin's account: the progress record's `seriesId` and snapshot,
+   * and the next episode. Never the copy's (`PlayContext.seriesId` is the copy's own).
+   */
+  readonly seriesId?: string;
+  /**
+   * The origin's category tags: the progress record's snapshot. The copy's own are
+   * `PlayContext.langHint`.
+   */
+  readonly langHint?: readonly LangTag[];
+}
+
 /** One channel of a zap list: what the banner shows and the next PlayContext needs, at once. */
 export interface ZapEntry {
   readonly itemKey: ItemKey;
   readonly item: ItemSummary;
   /** Its category's tags; per entry, because Favourites mix categories (ADR-0019 §6). */
   readonly langHint?: readonly LangTag[];
+  /**
+   * The account this entry plays from (grouped Live TV, ADR-0020 §4). Absent: the list's account,
+   * `ctx.origin?.accountId ?? ctx.accountId` of the context that holds the list.
+   */
+  readonly accountId?: AccountId;
 }
 
 export interface PlayContext {
@@ -61,6 +85,19 @@ export interface PlayContext {
   readonly startAtSec?: number;
   /** The item's category tags: the hint when tracks carry no language (ADR-0019 §6). */
   readonly langHint?: readonly LangTag[];
+  /**
+   * Present when this context plays another saved account's copy of what the person chose
+   * (ADR-0020 §3). `accountId`, `item`, `itemKey`, `seriesId` and `langHint` are the copy's
+   * (resolve, lease, classifier, PlayInfo, banner, track hints); `zapList` stays the origin's;
+   * `origin` is the chosen item. The library writes under `origin.itemKey` with the origin's
+   * snapshot (`origin.item`, `origin.seriesId`, `origin.langHint`: resume points, the player's
+   * favourite), and the next episode comes from `origin.seriesId` in the origin's account. A start
+   * with an origin gets no busy retry: the next source is the retry. A zap builds its context from
+   * the zap list as before, with no origin, from the entry's account (`ZapEntry.accountId`, else
+   * the list's). Previous channel keeps the previous context whole, a copy's with its origin, so it
+   * plays that copy again from the copy's account (ADR-0020 §3.9).
+   */
+  readonly origin?: PlayOrigin;
 }
 
 /** The US-47 state machine. */
