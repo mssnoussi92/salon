@@ -88,9 +88,6 @@ export function createSourceSessionPool(deps: SourceSessionPoolDeps): SourceSess
     entry.timer?.();
     entry.timer = undefined;
     if (entries.get(entry.id) === entry) entries.delete(entry.id);
-    entry.ended.abort();
-    publish();
-    log.info('pool: session closed', { why });
     // An open still waiting is closed once it answers: closing now would come before it.
     const closed =
       entry.capabilities === null
@@ -99,7 +96,12 @@ export function createSourceSessionPool(deps: SourceSessionPoolDeps): SourceSess
     const done: Promise<void> = closed.catch(noop).then(() => {
       if (closing.get(entry.id) === done) closing.delete(entry.id);
     });
+    // Known before the holders are told: one that holds again from `ended` (or a subscriber of
+    // `open`) opens only once this close has answered.
     closing.set(entry.id, done);
+    entry.ended.abort();
+    publish();
+    log.info('pool: session closed', { why });
     return done;
   }
 
@@ -108,7 +110,8 @@ export function createSourceSessionPool(deps: SourceSessionPoolDeps): SourceSess
     for (;;) {
       const counted = [...entries.values()].filter(lookupOnly);
       if (counted.length <= limits.maxLookupSessions) return;
-      // An open still waiting is counted, never closed.
+      // An open still waiting is counted, never closed. Opens waiting side by side can go past the
+      // limit once they answer: it isn't checked then, but at the next release (P5).
       const victim = counted.filter((entry) => entry.capabilities !== null).sort(byUse)[0];
       if (victim === undefined) return;
       void close(victim, 'limit');

@@ -69,28 +69,35 @@ export function contextOf(accountId: AccountId): PlayContext {
 /**
  * The data runtime's session half, as the worker answers it: sessions by account, and a resolve
  * for an account with no open session rejects with UNKNOWN (CORE-07c). Calls are written to
- * `events` as `open:<n>`, `close:<n>`, `resolve:<n>`, `n` being the account's number.
+ * `events` as `open:<n>`, `close:<n>`, `resolve:<n>`, `n` being the account's number; with
+ * `answers` on, an open and a close that answer also write `opened:<n>` and `closed:<n>`.
  */
 class FakeSessions implements Pick<DataClient, 'openSession' | 'closeSession' | 'resolvePlayback'> {
   readonly events: string[] = [];
   readonly open = new Map<AccountId, OpenSessionRequest>();
   /** The next opens wait for it. */
   gate: Promise<void> | null = null;
+  /** The next closes wait for it before they answer. */
+  closeGate: Promise<void> | null = null;
   /** The next opens reject with it. */
   failure: Error | null = null;
+  /** Also writes when an open or a close answers, for the order of calls and answers. */
+  answers = false;
 
   async openSession(request: OpenSessionRequest): Promise<typeof CAPABILITIES> {
     this.events.push(`open:${nameOf(request.accountId)}`);
     if (this.gate !== null) await this.gate;
     if (this.failure !== null) throw this.failure;
     this.open.set(request.accountId, request);
+    if (this.answers) this.events.push(`opened:${nameOf(request.accountId)}`);
     return CAPABILITIES;
   }
 
-  closeSession(accountId: AccountId): Promise<void> {
+  async closeSession(accountId: AccountId): Promise<void> {
     this.events.push(`close:${nameOf(accountId)}`);
     this.open.delete(accountId);
-    return Promise.resolve();
+    if (this.closeGate !== null) await this.closeGate;
+    if (this.answers) this.events.push(`closed:${nameOf(accountId)}`);
   }
 
   resolvePlayback(accountId: AccountId, target: PlayTarget): Promise<PlaybackSource> {
@@ -168,5 +175,12 @@ export function setupPool(limits?: Partial<PoolLimits>): TestPool {
 export function holdOpens(t: TestPool): Deferred<void> {
   const gate = deferred<void>();
   t.data.gate = gate.promise;
+  return gate;
+}
+
+/** A promise the test settles, for a close whose answer it holds back. */
+export function holdCloses(t: TestPool): Deferred<void> {
+  const gate = deferred<void>();
+  t.data.closeGate = gate.promise;
   return gate;
 }

@@ -39,6 +39,7 @@ import {
   CAPABILITIES,
   contextOf,
   deferred,
+  holdCloses,
   holdOpens,
   IDLE,
   MINUTE,
@@ -207,12 +208,16 @@ describe('SourceSessionPool (ADR-0020 §1; CORE-19a)', () => {
     const b = await saveAccount(t, 'Backup', OTHER_SERVER);
     await flush();
     expect(t.activeId.get()).toBe(b);
+    // A lookup read the account in use a minute ago: its idle delay still runs at the switch.
+    (await t.pool.hold(b, 'lookup', LOOKUP)).release();
+    t.clock.advance(MINUTE);
     t.events.length = 0;
     const gate = deferred<void>();
     t.data.openGate = gate.promise;
     const switching = t.session.activate(a);
     await flush();
-    // The old account's session closed before the new one opens; no account held as active.
+    // The old account's session closed at once (that delay doesn't keep it) and before the new one
+    // opens; no account held as active.
     expect(t.events).toEqual(['stop:account-switch', `close:${b}`, `open:${a}`]);
     expect(t.data.open.has(b)).toBe(false);
     expect(t.activeId.get()).toBeNull();
@@ -279,6 +284,24 @@ describe('SourceSessionPool (ADR-0020 §1; CORE-19a)', () => {
     (await t.pool.hold(t.id(2), 'active', 'start')).release();
     (await t.pool.hold(t.id(3), 'maintenance', 'clear-cache')).release();
     expect(t.events).toEqual(['open:2', 'close:2', 'open:3', 'close:3']);
+    // `active` going last closes at once even within the idle delay of a `lookup` or `play` hold
+    // released before it: a switch wipes the old account's credentials at once (03 §4.9).
+    t.events.length = 0;
+    for (const [n, purpose] of [
+      [4, 'lookup'],
+      [5, 'play'],
+    ] as const) {
+      (await t.pool.hold(t.id(n), purpose, LOOKUP)).release();
+      t.clock.advance(MINUTE);
+      const active = await t.pool.hold(t.id(n), 'active', 'switch-account');
+      active.release();
+      expect(t.events.slice(-1)).toEqual([`close:${String(n)}`]);
+      expect(active.ended.aborted).toBe(true);
+    }
+    expect(t.events).toEqual(['open:4', 'close:4', 'open:5', 'close:5']);
+    // Nothing was left to close when those delays end.
+    t.clock.advance(IDLE);
+    expect(t.events).toHaveLength(4);
   });
 
   it('P5: a fifth lookup-only session closes the least recently used one first; a session with a `play` hold or the active one never closes for the limit', async () => {
@@ -311,6 +334,26 @@ describe('SourceSessionPool (ADR-0020 §1; CORE-19a)', () => {
     expect(t.data.open.has(active)).toBe(true);
     expect(t.data.open.has(played)).toBe(true);
     expect([...t.pool.open.get()].sort()).toEqual([active, played, c, d, e, f].sort());
+
+    // An open still waiting is counted but never closed for the limit; opens waiting side by side
+    // may go past it once they answer, until the next release closes the idle one.
+    const w = setupPool({ maxLookupSessions: 1 });
+    const gate = holdOpens(w);
+    const first = w.pool.hold(w.id(1), 'lookup', LOOKUP);
+    await flush();
+    w.clock.advance(1_000);
+    const second = w.pool.hold(w.id(2), 'lookup', LOOKUP);
+    await flush();
+    expect(w.events).toEqual(['open:1', 'open:2']);
+    w.data.gate = null;
+    gate.resolve();
+    const [one, two] = await Promise.all([first, second]);
+    expect(w.events).toEqual(['open:1', 'open:2']);
+    expect([one.ended.aborted, two.ended.aborted]).toEqual([false, false]);
+    expect(w.pool.open.get()).toEqual([w.id(1), w.id(2)]);
+    two.release();
+    expect(w.events).toEqual(['open:1', 'open:2', 'close:2']);
+    expect(one.ended.aborted).toBe(false);
   });
 
   it("P6: drop (removed or replaced account) closes at once and aborts every hold's `ended`; a replaced account opens again with its new secrets at its next hold", async () => {
@@ -331,22 +374,55 @@ describe('SourceSessionPool (ADR-0020 §1; CORE-19a)', () => {
     t.secrets.set(a, { username: 'USER', password: 'PASS2' });
     await t.pool.hold(a, 'lookup', LOOKUP);
     expect(t.data.open.get(a)?.secrets).toEqual({ username: 'USER', password: 'PASS2' });
-    // Dropped while an open waits: closed once it answers, and the holder holds again, with the
-    // secrets stored then.
+    // Dropped while an open waits: closed only once it answers (a close sent before it would come
+    // first in the worker), and the holder holds again, with the secrets stored then.
     await t.pool.drop(a);
+    t.data.answers = true;
     t.events.length = 0;
     const gate = holdOpens(t);
     const waiting = t.pool.hold(a, 'lookup', LOOKUP);
     await flush();
     t.secrets.set(a, { username: 'USER', password: 'PASS3' });
     const dropped = t.pool.drop(a);
+    await flush();
+    expect(t.events).toEqual(['open:1']);
     t.data.gate = null;
     gate.resolve();
     await dropped;
     const held = await waiting;
-    expect(t.events).toEqual(['open:1', 'close:1', 'open:1']);
+    expect(t.events).toEqual(['open:1', 'opened:1', 'close:1', 'closed:1', 'open:1', 'opened:1']);
     expect(t.data.open.get(a)?.secrets).toEqual({ username: 'USER', password: 'PASS3' });
     expect(held.ended.aborted).toBe(false);
+    // An open waits for a close of the same account still running: no open is sent before that
+    // close has answered, so the close never wipes the newer session.
+    t.events.length = 0;
+    const closes = holdCloses(t);
+    const dropping = t.pool.drop(a);
+    const next = t.pool.hold(a, 'lookup', LOOKUP);
+    await flush();
+    expect(t.events).toEqual(['close:1']);
+    t.data.closeGate = null;
+    closes.resolve();
+    await dropping;
+    const reheld = await next;
+    expect(t.events).toEqual(['close:1', 'closed:1', 'open:1', 'opened:1']);
+    // A holder that holds again as soon as its `ended` fires waits for that close too.
+    t.events.length = 0;
+    let again: Promise<SessionHold> | undefined;
+    reheld.ended.addEventListener('abort', () => {
+      again = t.pool.hold(a, 'lookup', LOOKUP);
+    });
+    const closesAgain = holdCloses(t);
+    const droppingAgain = t.pool.drop(a);
+    await flush();
+    expect(again).toBeDefined();
+    expect(t.events).toEqual(['close:1']);
+    t.data.closeGate = null;
+    closesAgain.resolve();
+    await droppingAgain;
+    expect(await again).toMatchObject({ accountId: a, purpose: 'lookup' });
+    expect(t.events).toEqual(['close:1', 'closed:1', 'open:1', 'opened:1']);
+    expect(t.pool.open.get()).toEqual([a]);
   });
 
   it('P7: dropAll (Remove all accounts, Reset) closes every session', async () => {
@@ -584,6 +660,14 @@ describe('PlayHolds (ADR-0020 §1.1; CORE-19a)', () => {
     await t.resolve(1);
     expect(t.events).toEqual(['open:1', 'open:2', 'resolve:2', 'resolve:1']);
     expect(t.holds).toEqual(['play:2']);
+    // That resolve let account 2's hold go (nothing follows the state here): its session closes
+    // the idle delay after.
+    await flush();
+    t.clock.advance(IDLE - 1);
+    expect(t.data.open.has(t.id(2))).toBe(true);
+    t.clock.advance(1);
+    expect(t.data.open.has(t.id(2))).toBe(false);
+    expect(t.events.slice(-1)).toEqual(['close:2']);
   });
 
   it("H2: a CH+ to a grouped Live TV row of account B, 15 min after the list was read (B's lookup session closed by the idle delay, or at once by the limit): the hold opens B's session again and the resolve succeeds, never UNKNOWN", async () => {
