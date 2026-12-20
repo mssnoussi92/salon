@@ -30,7 +30,7 @@ import {
 import { createSourceSessionPool } from './pool.ts';
 import type { PoolLimits, SourceSessionPool } from './types.ts';
 
-export { ACTIVE, CAPABILITIES, deferred, type Deferred };
+export { CAPABILITIES, deferred, type Deferred };
 
 export const MINUTE = 60_000;
 export const IDLE = 10 * MINUTE;
@@ -71,10 +71,7 @@ export function contextOf(accountId: AccountId): PlayContext {
  * for an account with no open session rejects with UNKNOWN (CORE-07c). Calls are written to
  * `events` as `open:<n>`, `close:<n>`, `resolve:<n>`, `n` being the account's number.
  */
-export class FakeSessions implements Pick<
-  DataClient,
-  'openSession' | 'closeSession' | 'resolvePlayback'
-> {
+class FakeSessions implements Pick<DataClient, 'openSession' | 'closeSession' | 'resolvePlayback'> {
   readonly events: string[] = [];
   readonly open = new Map<AccountId, OpenSessionRequest>();
   /** The next opens wait for it. */
