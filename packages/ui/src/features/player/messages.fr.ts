@@ -17,6 +17,8 @@ export const playerFr = {
   'player.pause': 'Pause',
   'player.back10': 'Reculer de 10 secondes',
   'player.forward10': 'Avancer de 10 secondes',
+  'player.gesture.forward': (seconds: string) => `+${seconds}\u00a0s`,
+  'player.gesture.back': (seconds: string) => `\u2212${seconds}\u00a0s`,
   'player.fullscreen': 'Plein écran',
   'player.fullscreen.exit': 'Quitter le plein écran',
   'player.more': 'Plus d’actions',

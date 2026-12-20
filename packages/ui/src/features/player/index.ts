@@ -6,6 +6,7 @@ import type { FeatureModule, RouteParams } from '../../shell/types.ts';
 import { createLinkWarning } from '../stream-link/link-warning.ts';
 import { createKeyHintCount } from './hint-count.ts';
 import type { Handoff, LiveLauncher, PlayerDeps } from './types.ts';
+import type { VolumeMemory } from './volume.ts';
 
 export type { PlayerDeps, PlayerLauncher } from './types.ts';
 
@@ -30,6 +31,8 @@ export function playerFeature(deps: PlayerDeps): PlayerFeature {
   const hints = createKeyHintCount(deps.settings);
   // The first-use link warning before Copy stream link (US-45a): the app's, or one for the page.
   const links = deps.links ?? createLinkWarning();
+  // The volume a touch swipe chose (US-42c): kept for the page's session, from screen to screen.
+  const volume: VolumeMemory = { level: null };
   return {
     id: 'player',
     routes: [
@@ -37,7 +40,9 @@ export function playerFeature(deps: PlayerDeps): PlayerFeature {
         pattern: '/play/:kind/:id',
         reload: reloadPathOf,
         load: () =>
-          import('./player-screen.tsx').then((m) => m.playerScreen(deps, handoff, hints, links)),
+          import('./player-screen.tsx').then((m) =>
+            m.playerScreen(deps, handoff, hints, links, volume),
+          ),
       },
     ],
     // `nav`, not `navigation`: that name is the browser's Navigation API to the compat lint.

@@ -13,12 +13,22 @@
 // before (US-22, the model); the banner rises above that row whenever it shows.
 // Where the device has a file picker (PLY-07a), a film's Subtitles menu loads a subtitle file: the
 // screen holds the hidden `<input type="file">`, which the menu's row opens within its press.
-import { writable } from '@salon/core/ports';
+// In touch mode the picture also reads the finger's gestures (US-42c, ./touch.ts): its touch
+// pointers go to the model's recognizer, which seeks, sets the volume or zaps. A tap still shows the
+// controls inside the browser's click, never at the finger's lift: Chrome picks the click's target
+// after the lift, and a control shown under the finger would take it. The click after a lift the
+// recognizer read itself (a side tap that waits, a double-tap) is not a second tap. The double-tap's
+// "+10 s" on its side and the volume bar in the middle fade in and out over the picture, as the
+// controls do.
+import { writable, type ReadableStore } from '@salon/core/ports';
+import type { ComponentChildren, JSX } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { cx } from '../../components/control.ts';
+import { ProgressBar } from '../../components/badges.tsx';
 import { ErrorPanel, type PanelAction } from '../../components/feedback.tsx';
 import { Spinner } from '../../components/spinner.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
+import { Icon } from '../../icons/index.ts';
 import { useApp } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine, useFocusItem } from '../../shell/focus/index.ts';
 import { defineScreen } from '../../shell/screen.ts';
@@ -41,13 +51,16 @@ import {
 } from './controls.tsx';
 import { openExternal } from './external.ts';
 import { Guide } from './guide.tsx';
+import type { GesturePoint } from './gestures.ts';
 import type { GuidePanel } from './guide-model.ts';
 import type { KeyHintCount } from './hint-count.ts';
 import { trackNames } from '../tracks/names.ts';
 import { handleKey, handlePanelKey, type KeyHost } from './keys.ts';
 import { createPlayerModel, type PlayerModel, type PlayerView } from './player-model.ts';
 import styles from './player.module.css';
+import type { PlayerTouch, SeekFeedback, VolumeFeedback } from './touch.ts';
 import type { Handoff, PlayerDeps } from './types.ts';
+import type { VolumeMemory } from './volume.ts';
 
 const ignore = (): void => undefined;
 
@@ -333,6 +346,105 @@ function Panel({ model, view }: { readonly model: PlayerModel; readonly view: Pl
   );
 }
 
+type PointerHandler = JSX.PointerEventHandler<HTMLButtonElement>;
+
+/** A click's `pointerType` where it has one: Chrome 92 and later send clicks as pointer events. */
+const pointerTypeOf = (event: MouseEvent): string | undefined =>
+  'pointerType' in event && typeof event.pointerType === 'string' ? event.pointerType : undefined;
+
+const pointOf = (event: PointerEvent): GesturePoint => ({
+  id: event.pointerId,
+  x: event.clientX,
+  y: event.clientY,
+});
+
+/**
+ * The picture's touch pointers, to the recognizer (US-42c); a mouse's and a pen's are not its. The
+ * picture is `touch-action: none` (player.module.css), so the browser neither scrolls nor zooms
+ * under a finger, and every move comes here.
+ */
+function touchHandlers(touch: PlayerTouch | null) {
+  if (touch === null) return {};
+  const { gestures } = touch;
+  const down: PointerHandler = (event) => {
+    if (event.pointerType !== 'touch') return;
+    const box = event.currentTarget.getBoundingClientRect();
+    gestures.down(pointOf(event), {
+      left: box.left,
+      top: box.top,
+      width: box.width,
+      height: box.height,
+    });
+  };
+  const move: PointerHandler = (event) => {
+    if (event.pointerType === 'touch') gestures.move(pointOf(event));
+  };
+  const up: PointerHandler = (event) => {
+    if (event.pointerType === 'touch') gestures.up(pointOf(event));
+  };
+  const cancel: PointerHandler = (event) => {
+    if (event.pointerType === 'touch') gestures.cancel(pointOf(event));
+  };
+  return { onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: cancel };
+}
+
+/** A third of the picture's width from the other side: the feedback sits in the side tapped. */
+const THIRD = '66.667%';
+
+/**
+ * A layer over the picture that fades in and out as the controls do (`.overlay`), never a target
+ * and hidden from screen readers: the buttons and the seek bar say the same.
+ */
+function FadeLayer(props: {
+  readonly shown: boolean;
+  readonly side?: 1 | -1;
+  readonly children: ComponentChildren;
+}) {
+  const { side } = props;
+  const place = side === undefined ? undefined : side < 0 ? { right: THIRD } : { left: THIRD };
+  return (
+    <div class={styles.overlay} data-shown={props.shown ? '' : undefined} aria-hidden="true">
+      <div class={styles.centre} style={place}>
+        {props.children}
+      </div>
+    </div>
+  );
+}
+
+/** The double-tap's "+20 s" on the side tapped, with the skip button's icon (US-42c). */
+function SeekBubble({ feedback }: { readonly feedback: ReadableStore<SeekFeedback | null> }) {
+  const { t, format } = useTranslator();
+  const now = useStore(feedback);
+  const back = now?.direction === -1;
+  return (
+    <FadeLayer shown={now?.shown === true} side={back ? -1 : 1}>
+      {now !== null && (
+        <p class={styles.status}>
+          <Icon name={back ? 'skip-back-10' : 'skip-forward-10'} size="feature" />
+          <span class={UTILITY_CLASSES.tabularNums}>
+            {t(back ? 'player.gesture.back' : 'player.gesture.forward', format.number(now.seconds))}
+          </span>
+        </p>
+      )}
+    </FadeLayer>
+  );
+}
+
+/** The volume bar in the middle of the picture while a swipe sets it (US-42c). */
+function VolumeBar({ feedback }: { readonly feedback: ReadableStore<VolumeFeedback | null> }) {
+  const now = useStore(feedback);
+  return (
+    <FadeLayer shown={now?.shown === true}>
+      {now !== null && (
+        <p class={styles.status}>
+          <Icon name="audio" size="feature" />
+          <ProgressBar value={now.level} class={styles.level} />
+        </p>
+      )}
+    </FadeLayer>
+  );
+}
+
 /** What a tap or a click on the picture does now, as its accessible name. */
 function pictureLabel(view: PlayerView, shown: boolean, guide: boolean) {
   if (guide) return 'player.guide.close' as const;
@@ -403,6 +515,7 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
   const tracks = useStore(model.tracks);
   const last = useStore(model.lastWatched) !== null;
   const raised = !panel && shown && hasLiveRow(model, tracks, last, fullscreen);
+  const { touch } = model;
   return (
     <section
       ref={root}
@@ -433,7 +546,12 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
           tabIndex={-1}
           class={styles.picture}
           aria-label={t(pictureLabel(view, shown, guideOpen))}
-          onClick={() => model.tap()}
+          onClick={(event) => {
+            // After a finger's lift, the recognizer runs the taps it owes and says whether this
+            // click is a tap of its own (US-42c).
+            if (touch?.gestures.takeClick(pointerTypeOf(event)) !== true) model.tap();
+          }}
+          {...touchHandlers(touch)}
         />
         {!panel && (
           <Controls
@@ -451,6 +569,8 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
         <div class={styles.autoBar} role="status">
           <AutoLine model={model} />
         </div>
+        {touch !== null && !panel && <SeekBubble feedback={touch.seek} />}
+        {touch !== null && !panel && <VolumeBar feedback={touch.volume} />}
         {panel && (
           <div ref={panelBox} class={styles.panel}>
             <Panel model={model} view={view} />
@@ -472,6 +592,7 @@ export function playerScreen(
   handoff: Handoff,
   hints: KeyHintCount,
   links: LinkWarning,
+  volume: VolumeMemory = { level: null },
 ): ScreenModule {
   return defineScreen({
     createModel: (ctx, params) =>
@@ -484,6 +605,7 @@ export function playerScreen(
         deps.subtitleFiles === true,
         links,
         deps.busyRetry,
+        volume,
       ),
     View: PlayerScreenView,
   });

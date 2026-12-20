@@ -45,6 +45,10 @@
 // the classifier's watch names the item meanwhile, so the screen says the account may be in use
 // elsewhere and that it tries again, until that try plays or fails. A failure's words take the
 // item's container ("This video is MKV").
+// Touch gestures (US-42c; OD-14 item 2), in touch mode only (./touch.ts): a double-tap on a side
+// of a film moves the head 10 s through the skip buttons' path, the controls hidden; a vertical
+// swipe on the right half sets the volume where the page can (the level kept for the session, the
+// sound of a muted start on at the finger's lift); a sideways swipe on a live channel zaps.
 import {
   chooseTrack as pickTrack,
   outsideSubtitlesOf,
@@ -79,12 +83,15 @@ import {
   type PickedFile,
   type SubtitleFileNews,
 } from '../tracks/subtitle-files.ts';
+import type { GestureOffers } from './gestures.ts';
 import { createChannelGuide, type ChannelGuide } from './guide-model.ts';
 import { createKeyHintCount, type KeyHintCount } from './hint-count.ts';
 import { createEpisodeNext } from './next-episode.ts';
 import { clampTo, CONTROLS_HIDE_MS, SEEK_COMMIT_MS, stepFor } from './seek.ts';
 import { bufferedEnd } from './time.ts';
+import { createPlayerTouch, type PlayerTouch } from './touch.ts';
 import type { Handoff } from './types.ts';
+import { settableVolume, type VolumeMemory } from './volume.ts';
 import { createZapping } from './zapping.ts';
 
 /** What the screen shows, from the controller's state as this screen's item sees it. */
@@ -209,6 +216,11 @@ export interface PlayerModel extends ScreenModel {
    * picker (capability data) and the controller takes them; null otherwise (live, the TVs).
    */
   readonly subtitleFiles: PlayerSubtitleFiles | null;
+  /**
+   * The finger's gestures on the picture (US-42c): double-tap to seek, swipe for the volume, swipe
+   * to zap, and their feedback. Touch mode only: null on TV and the desktop.
+   */
+  readonly touch: PlayerTouch | null;
   /**
    * A track from a menu, or null for Subtitles: Off: applied on the same stream, it ends the
    * automatic choice for this playback and is remembered for the item (US-44 AC1, AC2, AC7).
@@ -439,6 +451,7 @@ function unplayable(uiMode: UiMode, leave: () => void, links: LinkWarning): Play
     tracks: writable(NO_TRACKS),
     autoLine: writable<AutoChoice | null>(null),
     subtitleFiles: null,
+    touch: null,
     chooseTrack: ignore,
     press: ignore,
     openGuide: ignore,
@@ -477,6 +490,8 @@ export function createPlayerModel(
   links: LinkWarning = createLinkWarning(),
   /** The starts found refused (US-51b; `PlayerDeps.busyRetry`). */
   refused: ReadableStore<BusyRefusal | null> = NO_REFUSAL,
+  /** The volume a touch swipe chose, kept for the page's session (US-42c; the feature's). */
+  volumeMemory: VolumeMemory = { level: null },
 ): PlayerModel {
   const playback = playbackOf(ctx);
   const { clock } = ctx;
@@ -679,12 +694,15 @@ export function createPlayerModel(
     commitTimer = clock.after(SEEK_COMMIT_MS, commit);
   };
   const seekable = (): boolean => !live && view.get().s === 'playing';
-  const moveHead = (deltaSec: number): void => {
-    if (!seekable()) return;
+  /** The head moves; the controls show with it, or hide for a double-tap's feedback (US-42c). */
+  const moveHead = (deltaSec: number, reveal = true): boolean => {
+    if (!seekable()) return false;
     const { current, duration } = playback.position.get();
     preview.set(clampTo((preview.get() ?? current) + deltaSec, duration));
-    show();
+    if (reveal) show();
+    else hide();
     commitLater();
+    return true;
   };
 
   // Where a stopped or failed film starts again (US-40 saves it for good with PLY-01b): where it
@@ -863,6 +881,56 @@ export function createPlayerModel(
     hide();
     guide.open();
   };
+  const tap = (): void => {
+    if (guide !== null && guideOpen()) {
+      guide.close();
+      return;
+    }
+    const now = playingNow();
+    if (now?.muted === true) {
+      playback.unmute();
+      show();
+    } else if (controls.get()) hide();
+    else show();
+  };
+
+  // The finger's gestures (US-42c), touch mode only. The volume where the page can set it (not
+  // iOS Safari): the session's level goes back on the one <video> as the screen opens.
+  const element = ctx.video.element;
+  const sound = uiMode === 'touch' && element !== null && settableVolume(element) ? element : null;
+  if (sound !== null && volumeMemory.level !== null) sound.volume = volumeMemory.level;
+  /** Nothing over the picture (the channel list, a menu, a dialog) and something on it. */
+  const offers = (): GestureOffers => {
+    const now = view.get();
+    const clear =
+      !left && !guideOpen() && !covered.get() && now.s !== 'failed' && now.s !== 'stopped';
+    return {
+      // Not while muted: a tap there turns the sound on at once, inside its gesture.
+      seek: clear && !live && now.s === 'playing' && !now.muted,
+      volume: clear && sound !== null ? sound.volume : null,
+      zap: clear && zapping.canZap,
+    };
+  };
+  const touch =
+    uiMode === 'touch'
+      ? createPlayerTouch({
+          clock,
+          offers,
+          tap,
+          nudge: (deltaSec) => moveHead(deltaSec, false),
+          setVolume(level, done) {
+            if (sound === null || left) return;
+            sound.volume = level;
+            volumeMemory.level = level;
+            // The finger's lift is a user gesture: the sound of a muted start may come on now.
+            if (done && level > 0 && playingNow()?.muted === true) playback.unmute();
+          },
+          hideControls: hide,
+          zap(step) {
+            if (!left) zapping.zap(step);
+          },
+        })
+      : null;
 
   return {
     playable: true,
@@ -887,6 +955,7 @@ export function createPlayerModel(
     tracks: playback.tracks,
     autoLine: autoLine.line,
     subtitleFiles,
+    touch,
     chooseTrack(track) {
       show();
       pickTrack(playback, track);
@@ -912,18 +981,7 @@ export function createPlayerModel(
       if (now.muted) playback.unmute();
       else if (!live || now.paused) togglePlayback(now);
     },
-    tap() {
-      if (guide !== null && guideOpen()) {
-        guide.close();
-        return;
-      }
-      const now = playingNow();
-      if (now?.muted === true) {
-        playback.unmute();
-        show();
-      } else if (controls.get()) hide();
-      else show();
-    },
+    tap,
     togglePause() {
       const now = playingNow();
       // No pause on live (LIVE-20 is Later): the banner, unless the platform paused it.
@@ -957,7 +1015,9 @@ export function createPlayerModel(
       // One seek, 500 ms after the release (05 §6.3).
       else if (preview.get() !== null) commitLater();
     },
-    skip: moveHead,
+    skip(deltaSec) {
+      moveHead(deltaSec);
+    },
     zap(step, by) {
       if (left || !zapping.zap(step)) return;
       if (by === 'button') show();
@@ -1013,6 +1073,7 @@ export function createPlayerModel(
       episodes?.dispose();
       autoLine.dispose();
       guide?.dispose();
+      touch?.dispose();
       zapping.dispose();
       // Back, Close, Stop or any other way off the screen: the lease is released (US-47 AC3).
       void playback.stop('back');

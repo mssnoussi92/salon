@@ -23,6 +23,12 @@ export const playerEn = {
   'player.pause': 'Pause',
   'player.back10': 'Back 10 seconds',
   'player.forward10': 'Forward 10 seconds',
+  /**
+   * A double-tap on a side of the picture (US-42c; touch): "+20 s" on that side, the seconds of the
+   * run so far, in the interface's digits.
+   */
+  'player.gesture.forward': (seconds: string) => `+${seconds}\u00a0s`,
+  'player.gesture.back': (seconds: string) => `\u2212${seconds}\u00a0s`,
   'player.fullscreen': 'Full screen',
   'player.fullscreen.exit': 'Exit full screen',
   /** ⋯ More (US-45d; 05 §4.11.1): Open in another app, Copy stream link. */
