@@ -6,7 +6,9 @@
 // positions resume saving keeps, (BUG-SEEK-1) the far seek that opens the stream again at its
 // place, (PLY-07a) subtitles from outside the stream, put back on each reload of their item, and
 // (BUG-PLY-12) no stream started while the page is hidden, and a failure kept through the page
-// hidden and through another app given its item. The web Lifecycle adapter is platform-web's
+// hidden and through another app given its item, and (PLY-28, ADR-0020 §3) a start asked of the
+// `refuse` hook first, no busy retry for a copy from another account (`PlayContext.origin`), and
+// the `intents` count the other-sources policy reads. The web Lifecycle adapter is platform-web's
 // (PLY-01e); track preferences are PLY-01f; the classifier's rules are `classify.ts`.
 //
 // How an attempt keeps to the rules:
@@ -43,6 +45,7 @@ import {
   type PlayTarget,
   type ReleaseReason,
   type Unsubscribe,
+  writable,
 } from '../../ports/index.ts';
 import { createFailureClassifier } from './classify.ts';
 import { createEngineSlot } from './engines.ts';
@@ -288,6 +291,15 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
       void start(ctx, marks);
     },
   });
+
+  /**
+   * PLY-28: every `play()`, `zap()`, `previousChannel()` and `stop()` bumps it at once, before
+   * anything is resolved (PlaybackControllerHandle.intents).
+   */
+  const intents = writable(0);
+  const intended = (): void => {
+    intents.update((n) => n + 1);
+  };
 
   /** The newest attempt. Older ones are aborted when it starts. */
   let attempt: Run | null = null;
@@ -696,7 +708,13 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
       error = toAppError(caught, 'play');
     }
     if (!isCurrent(run)) return;
-    if (error.code === 'ACCOUNT_BUSY' && failure.phase === 'start' && !run.busyRetried) {
+    // A copy from another account (PLY-28, E1) gets no busy retry: the next source is the retry.
+    if (
+      error.code === 'ACCOUNT_BUSY' &&
+      failure.phase === 'start' &&
+      !run.busyRetried &&
+      run.ctx.origin === undefined
+    ) {
       run.busyRetried = true;
       const ms = error.retryAfterMs ?? timings.busyRetryMs;
       log.info('playback: account busy, one retry', { ...about(run.ctx), afterMs: ms });
@@ -1031,6 +1049,40 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
     }
   }
 
+  /**
+   * PLY-28 (ADR-0020 §3.3 item 8): the `refuse` hook's answer for a start, null to go on. A hook
+   * that throws refuses nothing: it is logged, and the start goes on.
+   */
+  function refusal(ctx: PlayContext): AppError | null {
+    const ask = deps.refuse;
+    if (ask === undefined) return null;
+    try {
+      return ask(ctx);
+    } catch {
+      log.error('playback: refuse hook failed', about(ctx));
+      return null;
+    }
+  }
+
+  /**
+   * A start the `refuse` hook answered (PLY-28; E6): it fails at once with that error, as a
+   * resolve failure does (T2, T17 or T19): no resolve, no lease, no engine, no busy retry.
+   */
+  async function refused(run: Run, error: AppError): Promise<void> {
+    try {
+      log.info('playback: start refused', { ...about(run.ctx), code: error.code });
+      await fail(run, { phase: 'resolve', error });
+    } catch (caught) {
+      log.error('playback: attempt failed unexpectedly', about(run.ctx));
+      run.settle();
+      if (deps.strict === true) throw caught;
+    }
+  }
+
+  /**
+   * `play()`, a settled zap or previous channel. The `refuse` hook is asked here only: recovery's
+   * tries, a reopen and the busy retry run `execute` again without it (PLY-28, E6).
+   */
   function start(ctx: PlayContext, marks: InputMarks): Promise<void> {
     const gen = cell.next();
     attempt?.abort();
@@ -1038,7 +1090,8 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
     subtitles.follow(ctx);
     const run = createRun(gen, ctx, marks, startsMuted);
     attempt = run;
-    void execute(run);
+    const error = refusal(ctx);
+    void (error === null ? execute(run) : refused(run, error));
     return run.done;
   }
 
@@ -1099,6 +1152,7 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
   }
 
   function stop(reason: ReleaseReason): Promise<void> {
+    intended();
     const st = cell.store.get();
     if (reason === 'hidden' && st.s === 'failed') return keepFailure(reason, st.ctx);
     zapper.cancel();
@@ -1121,7 +1175,7 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
    * or the failure of this same item. Another item's failure goes first (T20), so its words don't
    * stay under the item the screen moved to.
    */
-  function refuse(ctx: PlayContext): Promise<void> {
+  function refuseHidden(ctx: PlayContext): Promise<void> {
     log.info('playback: not started, the page is hidden', about(ctx));
     const st = cell.store.get();
     if (st.s === 'failed' && !sameChannel(st.ctx, ctx)) {
@@ -1132,7 +1186,8 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
   }
 
   function play(ctx: PlayContext): Promise<void> {
-    if (away()) return refuse(ctx);
+    intended();
+    if (away()) return refuseHidden(ctx);
     const now = clock.monotonic();
     sawInput(now);
     zapper.cancel();
@@ -1374,6 +1429,7 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
 
   return {
     state: cell.store,
+    intents,
     position: position.store,
     banner: zapper.banner,
     tracks: tracks.store,
@@ -1381,12 +1437,14 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
     play,
     // Hidden or frozen, a zap would start a stream (§5.4): nothing, not even a banner.
     zap(step) {
+      intended();
       if (away()) return;
       const now = clock.monotonic();
       sawInput(now);
       zapper.step(step, now);
     },
     previousChannel() {
+      intended();
       if (away()) return;
       const now = clock.monotonic();
       sawInput(now);

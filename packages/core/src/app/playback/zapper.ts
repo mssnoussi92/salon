@@ -1,14 +1,21 @@
 // Zapping (DESIGN.md §8; US-20, US-22, US-23): the banner, set synchronously on each press; the
 // settle delay, so only the last target is tuned; the previous-channel history. The zapper never
 // loads anything itself: when the delay ends it hands the target to the controller (`commit`).
+// PLY-28 (ADR-0020 §3.9, §4.8): the history and the settle check compare the item the person chose
+// (`sameChosen`), so a copy from another account takes its origin's place; the banner's now/next is
+// asked with the account the channel plays from.
 import { toAppError, type Programme } from '../../domain/index.ts';
 import type { ChannelBanner, Clock, Logger, PlayContext, Unsubscribe } from '../../ports/index.ts';
 import { writable } from '../../ports/index.ts';
 import type { Zapper, ZapperDeps } from './internal.ts';
 import type { NowNextLookup } from './types.ts';
-import { bannerOf, zapTarget } from './zap.ts';
+import { bannerOf, sameChosen, zapTarget } from './zap.ts';
 
-/** The same channel of the same account: ItemKey names the library, so that is enough. */
+/**
+ * The same channel of the same account: ItemKey names the library, so that is enough. The
+ * controller's same-channel adopt (DESIGN.md §8.5) and the hidden page's refusal use it: a
+ * context's own account and key, never its origin's (PR #16's PLT note; ADR-0020 §3.9).
+ */
 export const sameChannel = (a: PlayContext, b: PlayContext): boolean =>
   a.accountId === b.accountId && a.itemKey === b.itemKey;
 
@@ -45,7 +52,7 @@ export function createZapper(
     const ask = new AbortController();
     lookup = ask;
     new Promise<readonly Programme[]>((resolve) => {
-      resolve(nowNext(ctx.item, ask.signal));
+      resolve(nowNext(ctx.item, ask.signal, ctx.accountId));
     }).then(
       (programmes) => {
         if (banner.get() === shown && programmes.length > 0) {
@@ -70,8 +77,9 @@ export function createZapper(
     settle = null;
     pending = null;
     const playing = deps.playing();
-    // A burst that came back to the channel playing: nothing to request (US-20 AC3).
-    if (playing !== null && sameChannel(playing, target)) return;
+    // A burst that came back to the channel playing: nothing to request (US-20 AC3), a copy from
+    // another account included (ADR-0020 §3.9).
+    if (playing !== null && sameChosen(playing, target)) return;
     deps.commit(target, { input: lastPress, settled: clock.monotonic() });
   }
 
@@ -99,14 +107,15 @@ export function createZapper(
     previous(at) {
       const base = pending ?? deps.current();
       if (base === null || !isLive(base)) return false;
-      const target = current !== null && sameChannel(base, current) ? previous : current;
+      const target = current !== null && sameChosen(base, current) ? previous : current;
       if (target === null) return false;
       aim(target, at);
       return true;
     },
     tuned(ctx) {
       if (!isLive(ctx)) return;
-      if (current === null || !sameChannel(current, ctx)) previous = current;
+      // Kept whole; a copy that starts takes its failed origin's place (ADR-0020 §3.9, E7).
+      if (current === null || !sameChosen(current, ctx)) previous = current;
       current = ctx;
     },
     cancel() {

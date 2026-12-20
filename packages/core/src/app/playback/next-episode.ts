@@ -9,10 +9,14 @@
 // caller plays the answer through the PlaybackController, whose lease lets the episode playing go
 // before the next one's stream is asked for (AGENTS.md rule 4), so the next episode's URL is first
 // asked for when it starts (AC1). No log line: a read that fails is the repository's to log.
+// A copy from another account (PLY-28, ADR-0020 §3.9) goes on from the episode the person chose:
+// its series (`origin.seriesId`) in the origin's account, which the next episode plays from, with
+// the origin's tags and no origin of its own.
 import {
   episodeAfter,
   itemKeyOf,
   splitItemKey,
+  type AccountId,
   type Episode,
   type EpisodePlace,
   type ItemKey,
@@ -40,6 +44,13 @@ export interface NextEpisodeDeps {
   readonly itemOf: (episode: Episode, detail: SeriesDetail, current: PlayContext) => ItemSummary;
   /** Where an episode started before goes on from (`LibraryService.resumeAt`, US-40). */
   readonly resumeAt?: (itemKey: ItemKey) => number | undefined;
+  /**
+   * The account `catalogue` reads (the account in use, for the CatalogueService), when known: an
+   * episode chosen in another account (a copy's origin, or a play from another account's page)
+   * then has no next episode here rather than one read from the wrong catalogue (PLY-28, E3).
+   * Absent: no such check, as before.
+   */
+  readonly catalogueAccount?: () => AccountId | null;
   /** Tests only; default `NEXT_EPISODE_MAX_AGE_MS`. */
   readonly maxAgeMs?: number;
 }
@@ -60,6 +71,23 @@ export interface NextEpisodes {
   resolve(current: PlayContext, signal?: AbortSignal): Promise<NextUp | null>;
 }
 
+/**
+ * The episode the person chose, as a context of its own account with no origin: the context
+ * itself, or a copy's origin (PLY-28, E3). The next episode is worked out from it and plays from
+ * its account, with its tags.
+ */
+function chosenEpisode(current: PlayContext): PlayContext {
+  const origin = current.origin;
+  if (origin === undefined) return current;
+  return {
+    accountId: origin.accountId,
+    item: origin.item,
+    itemKey: origin.itemKey,
+    ...(origin.seriesId === undefined ? {} : { seriesId: origin.seriesId }),
+    ...(origin.langHint === undefined ? {} : { langHint: origin.langHint }),
+  };
+}
+
 /** An episode of a series: its series' ID and the library its keys belong to. */
 function seriesOf(current: PlayContext) {
   const parts = splitItemKey(current.itemKey);
@@ -72,7 +100,7 @@ function seriesOf(current: PlayContext) {
 const aborted = (signal: AbortSignal | undefined): boolean => signal?.aborted === true;
 
 export function createNextEpisodes(deps: NextEpisodeDeps): NextEpisodes {
-  const { catalogue, itemOf, resumeAt } = deps;
+  const { catalogue, itemOf, resumeAt, catalogueAccount } = deps;
   const maxAgeMs = deps.maxAgeMs ?? NEXT_EPISODE_MAX_AGE_MS;
   // Where the episode playing sits, as the last details read placed it: a refresh that no longer
   // lists it (the provider took it down) still finds what came after it.
@@ -102,12 +130,14 @@ export function createNextEpisodes(deps: NextEpisodeDeps): NextEpisodes {
   }
 
   async function read(
-    current: PlayContext,
+    playing: PlayContext,
     opts: { readonly priority: 'background' | 'user'; readonly maxAgeMs?: number },
     signal: AbortSignal | undefined,
   ): Promise<NextUp | null> {
+    const current = chosenEpisode(playing);
     const series = seriesOf(current);
     if (series === null || aborted(signal)) return null;
+    if (catalogueAccount !== undefined && catalogueAccount() !== current.accountId) return null;
     try {
       const cached = await catalogue.seriesDetail(series.seriesId, {
         ...opts,

@@ -5,7 +5,9 @@
 // `canPlayType` and the learned failures; also the screens' playability answer), `createTrackPolicy`
 // for the track preferences (PLY-01f), and (PLY-01b) `createFailureClassifier` (03 §6.3 as data)
 // and `createResumeSaver` (positions into the LibraryService). The player builds `createNextEpisodes` (US-36): the episode after the one playing,
-// worked out just in time from the series details.
+// worked out just in time from the series details. PLY-28 (ADR-0020 §3): `createOtherSources`, the
+// policy for a stream that fails when another saved account has the same title, made next to the
+// controller and bound to its `refuse` hook and `intents`; its screens are US-65's and US-66's.
 // Also here: the seams later items fill, the US-47 state machine as data, the pure zap helpers and
 // `chooseTrack`, the audio and subtitle menus' call, and the TrackService (US-44a: the device's
 // track preferences, Settings → Audio and subtitles, and US-44 AC9's notice). `core/app/index.ts`
@@ -26,6 +28,27 @@ export {
   type NextEpisodes,
   type NextUp,
 } from './next-episode.ts';
+export {
+  ACCOUNT_WIDE_FAILURES,
+  DEFAULT_OTHER_SOURCES_MODE,
+  FALLBACK_TRIGGERS,
+  OTHER_SOURCES_LIMITS,
+  OTHER_SOURCES_MODES,
+  OTHER_SOURCES_SETTING,
+  createOtherSources,
+  lineOf,
+  type FailedPlay,
+  type OtherSources,
+  type OtherSourcesDeps,
+  type OtherSourcesHandle,
+  type OtherSourcesLimits,
+  type OtherSourcesLine,
+  type OtherSourcesList,
+  type OtherSourcesMode,
+  type OtherSourcesState,
+  type SourceAccountRow,
+  type SourceWord,
+} from './other-sources.ts';
 export { outsideSubtitlesOf } from './outside-text.ts';
 export { createResumeSaver, type ResumeSaverDeps } from './resume.ts';
 export {
@@ -99,6 +122,7 @@ export {
   type PlaybackResolver,
   type PlaybackTimings,
   type PositionSnapshot,
+  type RefuseStart,
   type ResumeMoment,
   type SeekInPlace,
   type StartFailure,
@@ -108,4 +132,4 @@ export {
   type TrackLists,
   type TrackPolicy,
 } from './types.ts';
-export { bannerOf, contextAt, wrapIndex, zapTarget } from './zap.ts';
+export { bannerOf, chosenOf, contextAt, sameChosen, wrapIndex, zapTarget } from './zap.ts';

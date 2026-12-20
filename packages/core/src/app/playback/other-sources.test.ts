@@ -1,18 +1,55 @@
-// Specifications of other sources in the player (ADR-0020 §3, §6). DESIGN PR ADR-0020-SOURCES: the
-// setting, the trigger tables and the limits are checked now; each `it.todo` becomes a real test in
-// round 13's `PLY-28` (after the contract PR `CORE-01b`), on the controller's spec harness
-// (testing/spec.ts: a fake engine, a fake clock, `maxOpen ≤ 1` after every spec), a fake finder
-// and a fake pool. Placeholders only (AGENTS.md rule 2).
-import { describe, expect, expectTypeOf, it } from 'vitest';
-import { ERROR_CODES, type AccountId, type AppError } from '../../domain/index.ts';
+// Specifications of other sources in the player (ADR-0020 §3, §6; PLY-28). The design PR
+// ADR-0020-SOURCES checked the setting, the trigger tables and the limits; PLY-28 turns every
+// `it.todo` into a test, IDs kept, on the controller's spec harness (testing/spec.ts: fake engines,
+// a fake clock, `maxOpen ≤ 1`, no URL or secret in a log line or a store value, no timer left after
+// each spec), a fake finder (CORE-19c builds the real one), an in-memory Db and the accounts as a
+// store. D2 and E5 run over the real `PlayHolds` and the pool's test support (CORE-19a); D3 and
+// A9d over the real classifier. Placeholders only (AGENTS.md rule 2).
+import { afterEach, describe, expect, expectTypeOf, it } from 'vitest';
+import {
+  ERROR_CODES,
+  accountIdFromBytes,
+  appError,
+  fail,
+  itemKeyOf,
+  libraryKeyOf,
+  sourceKeyOf,
+  type AccountId,
+  type AppError,
+  type Episode,
+  type ErrorCode,
+  type ItemSummary,
+  type LangTag,
+  type LibraryKey,
+  type Programme,
+  type SeriesDetail,
+} from '../../domain/index.ts';
+import type { MatchLevel } from '../../domain/matching/types.ts';
 import {
   writable,
+  type Db,
   type ExternalKind,
   type PlaybackController,
   type PlayContext,
   type ReadableStore,
+  type WritableStore,
+  type ZapEntry,
 } from '../../ports/index.ts';
+import type { AccountView } from '../accounts/types.ts';
+import { LIBRARY_STORES } from '../library/library-db.ts';
+import { itemSnapshotOf } from '../library/snapshot.ts';
+import { createPlayHolds } from '../sources/play-holds.ts';
+import { IDLE, setupPool, type TestPool } from '../sources/sources.test-support.ts';
+import type {
+  AccountSearch,
+  FindOpts,
+  FindOrigin,
+  FindRun,
+  SourceCandidate,
+  SourceFinder,
+} from '../sources/types.ts';
 import { createFailureClassifier } from './classify.ts';
+import { createNextEpisodes } from './next-episode.ts';
 import {
   ACCOUNT_WIDE_FAILURES,
   DEFAULT_OTHER_SOURCES_MODE,
@@ -20,13 +57,409 @@ import {
   OTHER_SOURCES_LIMITS,
   OTHER_SOURCES_MODES,
   OTHER_SOURCES_SETTING,
+  createOtherSources,
+  lineOf,
   type FailedPlay,
   type OtherSources,
   type OtherSourcesDeps,
+  type OtherSourcesHandle,
+  type OtherSourcesMode,
   type OtherSourcesState,
   type RefuseStart,
 } from './other-sources.ts';
-import { channelList, liveContext } from './testing/fixtures.ts';
+import { createResumeSaver, progressInputOf } from './resume.ts';
+import { flush } from './testing/fake-clock.ts';
+import type { FakePlayerEngine } from './testing/fake-engine.ts';
+import {
+  ACCOUNT,
+  channel,
+  channelList,
+  episode,
+  film,
+  keyOf,
+  liveContext,
+  vodContext,
+} from './testing/fixtures.ts';
+import { createSpecs, type Spec, type SpecOptions } from './testing/spec.ts';
+import { RECOVERY_WAITS_MS, type FailureClassifier } from './types.ts';
+import { contextAt } from './zap.ts';
+
+const specs = createSpecs();
+const policies: OtherSourcesHandle[] = [];
+afterEach(async () => {
+  // The policies first: their timers run on the harness's clock, which the checks find empty.
+  for (const policy of policies.splice(0)) policy.dispose();
+  await specs.verify();
+});
+
+// ---------------------------------------------------------------------------------------------
+// Placeholders: accounts, copies, the fake finder, the Db
+// ---------------------------------------------------------------------------------------------
+
+/** Account A is the harness's (its channels: fixtures.ts); B, C, D and E are other saved accounts. */
+const A: AccountId = ACCOUNT;
+const idOf = (byte: number): AccountId => accountIdFromBytes(new Array<number>(16).fill(byte));
+const B = idOf(2);
+const C = idOf(3);
+const D = idOf(4);
+const E = idOf(5);
+
+/** Each account's library: a port of its own on provider.example, from its id's last byte. */
+const libraryOfAccount = (id: AccountId): LibraryKey =>
+  libraryKeyOf(
+    sourceKeyOf('xtream', {
+      scheme: 'http',
+      host: 'provider.example',
+      port: 9000 + parseInt(id.slice(-2), 16),
+    }),
+  );
+
+const entries = channelList(4);
+/** Account A's Channel `index + 1`, from its category of four (a fresh object each call). */
+const ch = (index: number): PlayContext => liveContext(entries, index);
+
+/** One account's view as SessionService gives it: Active, no expiry, in saved order `order`. */
+function view(id: AccountId, order: number, extra: Partial<AccountView> = {}): AccountView {
+  return {
+    id,
+    sourceType: 'xtream',
+    nickname: `Example ${String(order)}`,
+    maskedHost: 'http://pro•••:8080',
+    order,
+    isActive: order === 1,
+    status: { state: 'active', checkedAt: 0 },
+    countdown: { band: 'never', minutesLeft: null },
+    checkError: null,
+    checking: false,
+    ...extra,
+  };
+}
+
+const ABC = (): AccountView[] => [view(A, 1), view(B, 2), view(C, 3)];
+const ABCD = (): AccountView[] => [...ABC(), view(D, 4)];
+
+/** Account `account`'s copy number `n` of `item`, as the finder answers it. */
+function copyOf(
+  item: ItemSummary,
+  account: AccountId,
+  o: {
+    readonly n?: number;
+    readonly level?: MatchLevel;
+    readonly langHint?: readonly LangTag[];
+    readonly seriesId?: string;
+  } = {},
+): SourceCandidate {
+  const id = `${item.id}-${account.slice(-1)}${String(o.n ?? 0)}`;
+  const copy: ItemSummary = { ...item, id, name: `${item.name} HD`, title: `${item.title} HD` };
+  return {
+    accountId: account,
+    item: copy,
+    itemKey: itemKeyOf(libraryOfAccount(account), item.kind, id),
+    level: o.level ?? 'exact',
+    langHint: o.langHint ?? ['fr'],
+    ...(o.seriesId === undefined ? {} : { seriesId: o.seriesId }),
+  };
+}
+
+/** The candidate's item played from its own account, with no origin. */
+const ownContext = (candidate: SourceCandidate): PlayContext => ({
+  accountId: candidate.accountId,
+  item: candidate.item,
+  itemKey: candidate.itemKey,
+  langHint: candidate.langHint,
+});
+
+/**
+ * The finder as CORE-19c's interface answers: every saved account but the origin's and those in
+ * `exclude`, in saved order; `first` stops at the first account with an exact candidate (the rest
+ * `waiting`), `all` answers every account. Copies are given per origin item and account.
+ */
+class FakeFinder implements Pick<SourceFinder, 'find'> {
+  readonly calls: { readonly origin: FindOrigin; readonly opts: FindOpts }[] = [];
+  /** While true, each find's `done` waits for `releaseHeld()` (a slow lookup). */
+  hold = false;
+  private readonly copies = new Map<string, SourceCandidate[]>();
+  private readonly rows = new Map<AccountId, AccountSearch>();
+  private held: (() => void)[] = [];
+
+  private readonly order: () => readonly AccountId[];
+
+  constructor(order: () => readonly AccountId[]) {
+    this.order = order;
+  }
+
+  /** Other accounts' copies of `origin`. */
+  give(origin: ItemSummary, ...candidates: SourceCandidate[]): void {
+    for (const candidate of candidates) {
+      const key = `${origin.id}@${candidate.accountId}`;
+      this.copies.set(key, [...(this.copies.get(key) ?? []), candidate]);
+    }
+  }
+
+  /** An account's answer whatever is asked: too large, failed, skipped. */
+  answer(row: AccountSearch): void {
+    this.rows.set(row.accountId, row);
+  }
+
+  releaseHeld(): void {
+    const held = this.held;
+    this.held = [];
+    for (const go of held) go();
+  }
+
+  find(origin: FindOrigin, opts: FindOpts): FindRun {
+    this.calls.push({ origin, opts });
+    const ids = this.order().filter(
+      (id) => id !== origin.accountId && !(opts.exclude ?? []).includes(id),
+    );
+    const rows: AccountSearch[] = [];
+    let stopped = false;
+    for (const id of ids) {
+      const row = this.rows.get(id);
+      const found = this.copies.get(`${origin.item.id}@${id}`) ?? [];
+      if (stopped) rows.push({ state: 'waiting', accountId: id });
+      else if (row !== undefined) rows.push(row);
+      else if (found.length === 0) rows.push({ state: 'not-found', accountId: id });
+      else {
+        rows.push({ state: 'found', accountId: id, candidates: found });
+        if (opts.mode === 'first' && found.some((c) => c.level === 'exact')) stopped = true;
+      }
+    }
+    const results = writable<readonly AccountSearch[]>(
+      ids.map((id) => ({ state: 'looking', accountId: id })),
+    );
+    const answer = (): readonly AccountSearch[] => {
+      results.set(rows);
+      return rows;
+    };
+    const done = this.hold
+      ? new Promise<readonly AccountSearch[]>((resolve) => {
+          this.held.push(() => {
+            resolve(answer());
+          });
+        })
+      : Promise.resolve().then(answer);
+    return { results, done };
+  }
+}
+
+interface MemoryDb {
+  readonly db: Db;
+  readonly rows: Map<string, unknown>;
+  /** Every write rejects with STORAGE_FULL while true. */
+  failWrites: boolean;
+}
+
+/** `salon-library`'s settings store in memory, keyed `<store>/<key>`. */
+function memoryDb(): MemoryDb {
+  const rows = new Map<string, unknown>();
+  const box = { rows, failWrites: false };
+  const db: Pick<Db, 'get' | 'put'> = {
+    get: <T>(store: string, key: unknown) =>
+      Promise.resolve(rows.get(`${store}/${String(key)}`) as T | undefined),
+    put: <T>(store: string, value: T) => {
+      if (box.failWrites) return Promise.reject(fail('STORAGE_FULL', 'save-settings'));
+      rows.set(`${store}/${(value as { readonly key: string }).key}`, value);
+      return Promise.resolve();
+    },
+  };
+  return Object.assign(box, { db: db as Db });
+}
+
+/** The classifier as the specs script it: a resolve failure keeps its code, else by account. */
+function scripted(answers: ReadonlyMap<AccountId, ErrorCode>): FailureClassifier {
+  return (failure, ctx) =>
+    Promise.resolve(
+      failure.error !== undefined
+        ? { ...failure.error, op: 'play' as const }
+        : appError(answers.get(ctx.accountId) ?? 'STREAM_FAILED', 'play'),
+    );
+}
+
+interface Setup {
+  readonly spec: Spec;
+  readonly pc: Spec['pc'];
+  readonly policy: OtherSourcesHandle;
+  readonly finder: FakeFinder;
+  readonly accounts: WritableStore<readonly AccountView[]>;
+  readonly db: MemoryDb;
+  /** The scripted classifier's answers by account (default STREAM_FAILED). */
+  readonly answers: Map<AccountId, ErrorCode>;
+  /** The live engine (hls.js) and the VOD one (html5), as the harness routes them. */
+  readonly live: FakePlayerEngine;
+  readonly vod: FakePlayerEngine;
+  /** Every state of the policy, by name, from its first. */
+  readonly seen: string[];
+}
+
+interface SetupOptions {
+  readonly mode?: OtherSourcesMode;
+  readonly accounts?: readonly AccountView[];
+  readonly deps?: Partial<OtherSourcesDeps>;
+  readonly spec?: SpecOptions;
+}
+
+/**
+ * A controller on the harness, then the policy, whose `refuse` the controller asks as the root
+ * binds it (the policy is made after the controller).
+ */
+async function setup(o: SetupOptions = {}): Promise<Setup> {
+  const answers = new Map<AccountId, ErrorCode>();
+  const late: { refuse: RefuseStart | null } = { refuse: null };
+  const spec = specs.open({
+    ...o.spec,
+    timings: { watchdogMs: 0, ...o.spec?.timings },
+    deps: {
+      classify: scripted(answers),
+      refuse: (ctx) => (late.refuse === null ? null : late.refuse(ctx)),
+      ...o.spec?.deps,
+    },
+  });
+  const accounts = writable<readonly AccountView[]>(o.accounts ?? ABC());
+  const finder = new FakeFinder(() =>
+    [...accounts.get()].sort((a, b) => a.order - b.order).map((v) => v.id),
+  );
+  const db = memoryDb();
+  const policy = createOtherSources({
+    playback: spec.pc,
+    intents: spec.pc.intents,
+    finder,
+    accounts,
+    db: db.db,
+    clock: spec.h.deps.clock,
+    log: spec.h.deps.log,
+    ...o.deps,
+  });
+  policies.push(policy);
+  late.refuse = policy.refuse;
+  const seen: string[] = [policy.state.get().s];
+  policy.state.subscribe((st) => seen.push(st.s));
+  if (o.mode !== undefined && o.mode !== policy.mode.get()) await policy.setMode(o.mode);
+  return {
+    spec,
+    pc: spec.pc,
+    policy,
+    finder,
+    accounts,
+    db,
+    answers,
+    live: spec.h.hlsjs.engine,
+    vod: spec.h.html5.engine,
+    seen,
+  };
+}
+
+/** Lets the policy and the controller settle: finds, resolves, lease grants, classifications. */
+const settle = (): Promise<void> => flush(150);
+
+const engineOf = (t: Setup, ctx: PlayContext): FakePlayerEngine =>
+  ctx.item.kind === 'live' ? t.live : t.vod;
+
+/** `ctx` plays: its first frame. */
+async function playing(t: Setup, ctx: PlayContext): Promise<void> {
+  const done = t.pc.play(ctx);
+  await flush();
+  engineOf(t, ctx).firstFrame();
+  await done;
+  expect(t.pc.state.get()).toMatchObject({ s: 'playing', ctx: { itemKey: ctx.itemKey } });
+}
+
+/** `ctx` fails before its first frame (a refused or a broken stream). */
+async function failsToStart(t: Setup, ctx: PlayContext): Promise<void> {
+  void t.pc.play(ctx);
+  await flush();
+  engineOf(t, ctx).failLoad({ kind: 'network' });
+  await settle();
+}
+
+/** The stream playing breaks, then US-24's (or US-46's) three tries fail too. */
+async function breaksAfterTries(
+  t: Setup,
+  engine = t.live,
+  error: { readonly kind: 'network' } | { readonly kind: 'http'; readonly httpStatus: number } = {
+    kind: 'network',
+  },
+): Promise<void> {
+  engine.emit('error', error);
+  for (const wait of RECOVERY_WAITS_MS) {
+    await t.spec.h.time.run(wait);
+    engine.failLoad(error);
+    await flush();
+  }
+  await settle();
+}
+
+/** The try under way gets its first frame. */
+async function copyPlays(t: Setup, engine = t.live): Promise<void> {
+  expect(engine.loading).toBe(true);
+  engine.firstFrame();
+  await settle();
+}
+
+/** The try under way fails before its first frame. */
+async function copyFails(t: Setup, engine = t.live): Promise<void> {
+  expect(engine.loading).toBe(true);
+  engine.failLoad({ kind: 'network' });
+  await settle();
+}
+
+/** The last element (ES2020: no `Array.prototype.at`). */
+const lastOf = <T>(items: readonly T[]): T | undefined => items[items.length - 1];
+
+const stateOf = (t: Setup): OtherSourcesState => t.policy.state.get();
+const resolvedAccounts = (t: Setup): AccountId[] => t.spec.h.accounts;
+const resolvedIds = (t: Setup): string[] => t.spec.h.provider.calls.map((c) => c.target.id);
+const controllerCtx = (t: Setup): PlayContext | null => {
+  const st = t.pc.state.get();
+  return st.s === 'idle' || st.s === 'releasing' ? null : st.ctx;
+};
+const lastLoad = (engine: FakePlayerEngine): string | undefined =>
+  lastOf(engine.calls.filter((call) => call.startsWith('load ')));
+/** A load's place as the fake engine logs it: ` at=600`, or ` at=-` from the start. */
+const loadsAt = (sec: number | undefined): RegExp => new RegExp(` at=${String(sec ?? '-')}$`);
+/** A film played earlier started again (A3b, B3b): Start over, or a Resume at another place. */
+const STARTED_AGAIN: [string, number | undefined][] = [
+  ['Start over (no startAtSec)', undefined],
+  ['Resume from 10:00 (startAtSec 600)', 600],
+];
+
+/**
+ * A pool with accounts 1 (active, held) and 2 of sources.test-support.ts, and PlayHolds over it:
+ * its resolver is the controller's, as the root passes it (ADR-0020 §1.1).
+ */
+async function heldPool(): Promise<{
+  readonly pool: TestPool;
+  readonly a: AccountId;
+  readonly b: AccountId;
+  readonly holds: ReturnType<typeof createPlayHolds>;
+  readonly done: () => void;
+}> {
+  const pool = setupPool();
+  const a = pool.id(1);
+  const b = pool.id(2);
+  const active = await pool.pool.hold(a, 'active', 'switch-account');
+  const holds = createPlayHolds({
+    pool: pool.pool,
+    data: pool.data,
+    activeId: writable<AccountId | null>(a),
+    log: pool.log,
+  });
+  return {
+    pool,
+    a,
+    b,
+    holds,
+    done() {
+      holds.dispose();
+      active.release();
+      pool.pool.dispose();
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// The design PR's checks
+// ---------------------------------------------------------------------------------------------
 
 describe('the setting (ADR-0020 §3.1)', () => {
   it('offers Switch automatically, Ask me and Do nothing; Ask me by default', () => {
@@ -173,128 +606,1455 @@ describe('the shapes PLY-28 writes to (ADR-0020 §3)', () => {
     expectTypeOf<RefuseStart>().returns.toEqualTypeOf<AppError | null>();
     expect(true).toBe(true);
   });
+
+  it("the panel's line as a key for US-65's words (05 §4.11.7)", () => {
+    const failure: FailedPlay = {
+      ctx: ch(0),
+      error: appError('STREAM_FAILED', 'play'),
+      external: [],
+    };
+    const offer = copyOf(channel(1), B);
+    expect(lineOf({ s: 'idle' })).toBeNull();
+    expect(lineOf({ s: 'looking', failure })).toEqual({ line: 'looking', accounts: [] });
+    expect(lineOf({ s: 'trying', failure, accountId: B, attempt: 1 })).toEqual({
+      line: 'trying',
+      accounts: [B],
+    });
+    expect(lineOf({ s: 'offers', failure, offers: [offer] })).toEqual({
+      line: 'offers',
+      accounts: [B],
+    });
+    expect(lineOf({ s: 'none', failure, tried: [] })).toEqual({ line: 'not-found', accounts: [] });
+    expect(lineOf({ s: 'none', failure, tried: [B, C] })).toEqual({
+      line: 'also-tried',
+      accounts: [B, C],
+    });
+  });
 });
+
+// ---------------------------------------------------------------------------------------------
+// Switch automatically
+// ---------------------------------------------------------------------------------------------
 
 describe('Switch automatically (ADR-0020 §3.3; PLY-28)', () => {
-  it.todo(
-    "A1: a live channel fails after US-24's three tries (STREAM_FAILED): looking, then trying the first exact copy of the next account in saved order; it plays: the notice names that account for 4 s, state idle",
-  );
-  it.todo(
-    "A2: the try is PlaybackController.play: accountId, item, itemKey, seriesId and langHint are the candidate's (the copy's series in its own account, the copy's category tags); zapList is the origin's (same entries and index); origin = the chosen item's accountId, itemKey, item, seriesId and langHint",
-  );
-  it.todo(
-    "A3: a film fails at 42:10: the copy starts at 42:10 (startAtSec), the origin's resume point is saved first",
-  );
-  it.todo(
-    'A4: the copy answers ACCOUNT_BUSY: no busy retry (the context has an origin), the next candidate at once; that account is in `busy` for 5 min and left out of automatic tries',
-  );
-  it.todo(
-    "A5: at most 2 tries per account and 3 per failure; then state none with the tried accounts and `failure` = the origin's failed state (ctx, error, external) recorded when the run started, while the controller's failed state holds the last copy's (account C's ACCOUNT_BUSY)",
-  );
-  it.todo(
-    "A5b: looking, trying and offers carry the same `failure` from the run's start to its end; a copy's failure during the run never replaces it",
-  );
-  it.todo('A6: only exact candidates are tried; likely and differs are left to the list');
-  it.todo(
-    'A7: accounts expired, banned or disabled by their last status are not tried; an unknown status is (OD-10)',
-  );
-  it.todo(
-    'A8: a zap, Back, a newer play or stop during looking or a try cancels the run: no request and no play follow, state idle',
-  );
-  it.todo(
-    "A9: ACCOUNT_EXPIRED on the origin marks its account out for 10 min: refuse(ctx) of that account answers ACCOUNT_EXPIRED, so the next zap from it requests nothing from its provider (E6) and the run starts on that failed state at once; an out account is left out of other runs' tries",
-  );
-  it.todo(
-    'A9b: the out mark ends after 10 min, when a check answers Active, on retryOrigin() for that account, or on choose() of one of its candidates; refuse then answers null',
-  );
-  it.todo('A9c: ask and off modes mark nothing out: refuse always answers null');
-  it.todo(
-    "A9d: a live channel answering 503 to US-24's three tries (hls.js: PROVIDER_DOWN from the stream's status, no account check): its account is not out, refuse answers null; the run for that failure goes on as for any trigger; then CH+ requests the next channel from that account",
-  );
-  it.todo(
-    'A10: DEVICE_OFFLINE, UNKNOWN or a failure of another app (VLC, Copy link) start nothing',
-  );
-  it.todo(
-    'A11: a failure during US-24 or US-46 recovery tries starts nothing; only the failed state after them does',
-  );
-  it.todo(
-    "A12: a grouped Live TV row: its other sources (sourcesOf) are tried at once, in the row's order, with no lookup",
-  );
-  it.todo('A13: one account saved: the policy does nothing, whatever the mode');
-  it.todo(
-    'A14: Try again (retryOrigin) after state none plays the origin (failure.ctx.origin, else failure.ctx) from its own account without an origin; if it fails again, a new run starts as for any failure',
-  );
-  it.todo(
-    "A15: a copy that played fails later (after US-24's tries, or replayed by previous channel): failure.ctx is the copy's; the find goes from ctx.origin, which leaves out the origin's account, with the copy's account in `exclude`; Try again plays the origin (A14)",
-  );
+  it("A1: a live channel fails after US-24's three tries (STREAM_FAILED): looking, then trying the first exact copy of the next account in saved order; it plays: the notice names that account for 4 s, state idle", async () => {
+    const t = await setup({ mode: 'auto' });
+    t.finder.give(channel(1), copyOf(channel(1), C), copyOf(channel(1), B));
+    await playing(t, ch(0));
+    await breaksAfterTries(t);
+    expect(t.seen).toEqual(['idle', 'looking', 'trying']);
+    expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: B, attempt: 1 });
+    expect(controllerCtx(t)).toMatchObject({ accountId: B });
+    await copyPlays(t);
+    expect(stateOf(t)).toEqual({ s: 'idle' });
+    expect(t.policy.notice.get()).toBe(B);
+    await t.spec.h.time.run(3_999);
+    expect(t.policy.notice.get()).toBe(B);
+    await t.spec.h.time.run(1);
+    expect(t.policy.notice.get()).toBeNull();
+    expect(resolvedAccounts(t)).toEqual([A, A, A, A, B]);
+  });
+
+  it("A2: the try is PlaybackController.play: accountId, item, itemKey, seriesId and langHint are the candidate's (the copy's series in its own account, the copy's category tags); zapList is the origin's (same entries and index); origin = the chosen item's accountId, itemKey, item, seriesId and langHint", async () => {
+    const live = await setup({ mode: 'auto' });
+    const copy = copyOf(channel(2), B, { langHint: ['ar'] });
+    live.finder.give(channel(2), copy);
+    const origin: PlayContext = { ...ch(1), langHint: ['fr'] };
+    await failsToStart(live, origin);
+    const tried = controllerCtx(live);
+    expect(tried).toEqual({
+      accountId: B,
+      item: copy.item,
+      itemKey: copy.itemKey,
+      langHint: ['ar'],
+      zapList: origin.zapList,
+      origin: { accountId: A, itemKey: origin.itemKey, item: origin.item, langHint: ['fr'] },
+    });
+    expect(tried?.zapList?.entries).toBe(entries);
+    expect(tried?.zapList?.index).toBe(1);
+    await copyPlays(live);
+
+    const ep = episode('301');
+    const vod = await setup({
+      mode: 'auto',
+      deps: { episodePlace: () => Promise.resolve({ season: 1, number: 2 }) },
+    });
+    const epCopy = copyOf(ep, B, { seriesId: '90', langHint: ['en'] });
+    vod.finder.give(ep, epCopy);
+    const chosen: PlayContext = { ...vodContext(ep), seriesId: '50', langHint: ['ar'] };
+    await failsToStart(vod, chosen);
+    expect(vod.finder.calls[0]?.origin).toEqual({
+      accountId: A,
+      item: ep,
+      episode: { seriesId: '50', season: 1, number: 2 },
+    });
+    expect(controllerCtx(vod)).toEqual({
+      accountId: B,
+      item: epCopy.item,
+      itemKey: epCopy.itemKey,
+      seriesId: '90',
+      langHint: ['en'],
+      origin: { accountId: A, itemKey: chosen.itemKey, item: ep, seriesId: '50', langHint: ['ar'] },
+    });
+    await copyPlays(vod, vod.vod);
+  });
+
+  it('A3: a film fails at 42:10: the copy starts at 42:10 (startAtSec), the origin’s resume point is saved first', async () => {
+    const t = await setup({ mode: 'auto' });
+    const item = film();
+    t.finder.give(item, copyOf(item, B));
+    const origin = vodContext(item, 2_530);
+    await playing(t, origin);
+    await breaksAfterTries(t, t.vod);
+    const saved = t.spec.observed.positions.filter((p) => p.ctx === origin);
+    expect(saved.map((p) => [p.moment, p.at.current])).toContainEqual(['recovering', 2_530]);
+    expect(controllerCtx(t)).toMatchObject({ accountId: B, startAtSec: 2_530 });
+    expect(lastLoad(t.vod)).toMatch(/ at=2530$/);
+    await copyPlays(t, t.vod);
+  });
+
+  describe('A3b: the position is the failed play’s own (§3.3 item 3): a film watched to 42:10 and stopped, then started again, fails before its first frame; the copy and Try again (retryOrigin) start where this play started, never at the old 42:10', () => {
+    it.each(STARTED_AGAIN)('%s', async (_, startAt) => {
+      const t = await setup({ mode: 'auto' });
+      const item = film();
+      t.finder.give(item, copyOf(item, B));
+      await playing(t, vodContext(item, 2_530));
+      expect(t.pc.position.get().current).toBe(2_530);
+      await t.pc.stop('back');
+      await settle();
+
+      const again = vodContext(item, startAt);
+      await failsToStart(t, again);
+      expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: B, failure: { ctx: again } });
+      expect(controllerCtx(t)).toMatchObject({ accountId: B, origin: { accountId: A } });
+      expect(controllerCtx(t)?.startAtSec).toBe(startAt);
+      expect(lastLoad(t.vod)).toMatch(loadsAt(startAt));
+      await copyFails(t, t.vod);
+      expect(stateOf(t)).toMatchObject({ s: 'none', tried: [B] });
+
+      void t.policy.retryOrigin();
+      await settle();
+      expect(controllerCtx(t)).toEqual({
+        accountId: A,
+        item,
+        itemKey: again.itemKey,
+        ...(startAt === undefined ? {} : { startAtSec: startAt }),
+      });
+      expect(lastLoad(t.vod)).toMatch(loadsAt(startAt));
+      await copyPlays(t, t.vod);
+    });
+
+    it('the very same context played again after a stop (Start over twice)', async () => {
+      const t = await setup({ mode: 'auto' });
+      const item = film();
+      t.finder.give(item, copyOf(item, B));
+      const startOver = vodContext(item);
+      await playing(t, startOver);
+      await t.spec.h.time.run(1_000);
+      t.vod.emit('timeupdate', 2_530);
+      await flush();
+      expect(t.pc.position.get().current).toBe(2_530);
+      await t.pc.stop('back');
+      await settle();
+
+      await failsToStart(t, startOver);
+      expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: B });
+      expect(controllerCtx(t)?.startAtSec).toBeUndefined();
+      expect(lastLoad(t.vod)).toMatch(/ at=-$/);
+      await copyFails(t, t.vod);
+      void t.policy.retryOrigin();
+      await settle();
+      expect(controllerCtx(t)?.startAtSec).toBeUndefined();
+      await copyPlays(t, t.vod);
+    });
+
+    it('while one play lasts, its position carries: watched on to 45:00 after a Resume from 42:10, it breaks; the copy and Try again start at 45:00', async () => {
+      const t = await setup({ mode: 'auto' });
+      const item = film();
+      t.finder.give(item, copyOf(item, B));
+      const origin = vodContext(item, 2_530);
+      await playing(t, origin);
+      await t.spec.h.time.run(1_000);
+      t.vod.emit('timeupdate', 2_700);
+      await flush();
+      await breaksAfterTries(t, t.vod);
+      expect(controllerCtx(t)).toMatchObject({ accountId: B, startAtSec: 2_700 });
+      await copyFails(t, t.vod);
+      void t.policy.retryOrigin();
+      await settle();
+      expect(controllerCtx(t)).toEqual({
+        accountId: A,
+        item,
+        itemKey: origin.itemKey,
+        startAtSec: 2_700,
+      });
+      await copyPlays(t, t.vod);
+    });
+  });
+
+  it('A4:the copy answers ACCOUNT_BUSY: no busy retry (the context has an origin), the next candidate at once; that account is in `busy` for 5 min and left out of automatic tries', async () => {
+    const t = await setup({ mode: 'auto' });
+    t.answers.set(B, 'ACCOUNT_BUSY');
+    t.finder.give(channel(1), copyOf(channel(1), B), copyOf(channel(1), B, { n: 1 }));
+    t.finder.give(channel(1), copyOf(channel(1), C));
+    await failsToStart(t, ch(0));
+    expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: B });
+    await copyFails(t);
+    // No wait and no second copy of B: the next account's copy at once.
+    expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: C, attempt: 2 });
+    expect(resolvedAccounts(t)).toEqual([A, B, C]);
+    expect(t.policy.busy.get()).toEqual([B]);
+    expect(lastOf(t.finder.calls)?.opts.exclude).toContain(B);
+    await copyPlays(t);
+    await t.spec.h.time.run(OTHER_SOURCES_LIMITS.busySkipMs - 1);
+    expect(t.policy.busy.get()).toEqual([B]);
+    await t.spec.h.time.run(1);
+    expect(t.policy.busy.get()).toEqual([]);
+  });
+
+  it("A5: at most 2 tries per account and 3 per failure; then state none with the tried accounts and `failure` = the origin's failed state (ctx, error, external) recorded when the run started, while the controller's failed state holds the last copy's (account C's ACCOUNT_BUSY)", async () => {
+    const t = await setup({ mode: 'auto', accounts: ABCD() });
+    t.answers.set(A, 'TITLE_REMOVED');
+    t.answers.set(C, 'ACCOUNT_BUSY');
+    t.finder.give(channel(1), copyOf(channel(1), B), copyOf(channel(1), B, { n: 1 }));
+    t.finder.give(channel(1), copyOf(channel(1), B, { n: 2 }));
+    t.finder.give(channel(1), copyOf(channel(1), C), copyOf(channel(1), C, { n: 1 }));
+    t.finder.give(channel(1), copyOf(channel(1), D));
+    await failsToStart(t, ch(0));
+    await copyFails(t);
+    await copyFails(t);
+    await copyFails(t);
+    expect(stateOf(t)).toEqual({
+      s: 'none',
+      failure: { ctx: ch(0), error: appError('TITLE_REMOVED', 'play'), external: ['copy-link'] },
+      tried: [B, C],
+    });
+    expect(t.pc.state.get()).toMatchObject({
+      s: 'failed',
+      ctx: { accountId: C },
+      error: { code: 'ACCOUNT_BUSY' },
+    });
+    expect(resolvedAccounts(t)).toEqual([A, B, B, C]);
+    expect(t.live.loading).toBe(false);
+  });
+
+  it("A5b: looking, trying and offers carry the same `failure` from the run's start to its end; a copy's failure during the run never replaces it", async () => {
+    const auto = await setup({ mode: 'auto' });
+    const failures: FailedPlay[] = [];
+    auto.policy.state.subscribe((st) => {
+      if (st.s !== 'idle') failures.push(st.failure);
+    });
+    auto.finder.give(channel(1), copyOf(channel(1), B), copyOf(channel(1), C));
+    await failsToStart(auto, ch(0));
+    await copyFails(auto);
+    await copyFails(auto);
+    // looking, trying B, trying C, none.
+    expect(auto.seen).toEqual(['idle', 'looking', 'trying', 'trying', 'none']);
+    expect(failures).toHaveLength(4);
+    expect(new Set(failures).size).toBe(1);
+    expect(failures[0]?.ctx.itemKey).toBe(ch(0).itemKey);
+    expect(auto.pc.state.get()).toMatchObject({ s: 'failed', ctx: { accountId: C } });
+
+    const ask = await setup();
+    const asked: FailedPlay[] = [];
+    ask.policy.state.subscribe((st) => {
+      if (st.s !== 'idle') asked.push(st.failure);
+    });
+    const fromB = copyOf(channel(1), B);
+    const fromC = copyOf(channel(1), C);
+    ask.finder.give(channel(1), fromB, fromC);
+    await failsToStart(ask, ch(0));
+    void ask.policy.choose(fromB);
+    await settle();
+    await copyFails(ask);
+    expect(stateOf(ask)).toMatchObject({ s: 'offers', offers: [fromC] });
+    // looking, offers, trying B, offers.
+    expect(ask.seen).toEqual(['idle', 'looking', 'offers', 'trying', 'offers']);
+    expect(asked).toHaveLength(4);
+    expect(new Set(asked).size).toBe(1);
+  });
+
+  it('A6: only exact candidates are tried; likely and differs are left to the list', async () => {
+    const t = await setup({ mode: 'auto' });
+    t.finder.give(
+      channel(1),
+      copyOf(channel(1), B, { level: 'likely' }),
+      copyOf(channel(1), B, { n: 1, level: 'differs' }),
+    );
+    t.finder.give(channel(1), copyOf(channel(1), C));
+    await failsToStart(t, ch(0));
+    expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: C, attempt: 1 });
+    await copyFails(t);
+    expect(stateOf(t)).toMatchObject({ s: 'none', tried: [C] });
+    expect(resolvedAccounts(t)).toEqual([A, C]);
+  });
+
+  it('A7: accounts expired, banned or disabled by their last status are not tried; an unknown status is (OD-10)', async () => {
+    const t = await setup({
+      mode: 'auto',
+      accounts: [
+        view(A, 1),
+        view(B, 2, { status: { state: 'expired', checkedAt: 0 } }),
+        view(C, 3, { status: { state: 'banned', checkedAt: 0 } }),
+        view(D, 4, { countdown: { band: 'expired', minutesLeft: 0 } }),
+      ],
+    });
+    for (const id of [B, C, D]) t.finder.give(channel(1), copyOf(channel(1), id));
+    await failsToStart(t, ch(0));
+    expect(stateOf(t)).toMatchObject({ s: 'none', tried: [] });
+    expect(resolvedAccounts(t)).toEqual([A]);
+
+    const u = await setup({
+      mode: 'auto',
+      accounts: [
+        view(A, 1),
+        view(B, 2, { status: { state: 'disabled', checkedAt: 0 } }),
+        view(C, 3, { status: { state: 'unknown', checkedAt: 0 } }),
+      ],
+    });
+    for (const id of [B, C]) u.finder.give(channel(1), copyOf(channel(1), id));
+    await failsToStart(u, ch(0));
+    expect(stateOf(u)).toMatchObject({ s: 'trying', accountId: C });
+    expect(u.finder.calls[0]?.opts.exclude).toContain(B);
+    await copyPlays(u);
+  });
+
+  describe('A8: a zap, Back, a newer play or stop during looking or a try cancels the run: no request and no play follow, state idle', () => {
+    it('a zap press while it looks', async () => {
+      const t = await setup({ mode: 'auto' });
+      t.finder.give(channel(1), copyOf(channel(1), B));
+      t.finder.hold = true;
+      await failsToStart(t, ch(0));
+      expect(stateOf(t).s).toBe('looking');
+      t.pc.zap(1);
+      expect(stateOf(t)).toEqual({ s: 'idle' });
+      expect(t.finder.calls[0]?.opts.signal?.aborted).toBe(true);
+      t.finder.releaseHeld();
+      await settle();
+      expect(resolvedAccounts(t)).toEqual([A]);
+      await t.spec.h.time.run(400);
+      expect(resolvedIds(t)).toEqual(['101', '102']);
+      expect(resolvedAccounts(t)).toEqual([A, A]);
+      expect(stateOf(t)).toEqual({ s: 'idle' });
+    });
+
+    it('Back while it looks', async () => {
+      const t = await setup({ mode: 'auto' });
+      t.finder.give(channel(1), copyOf(channel(1), B));
+      t.finder.hold = true;
+      await failsToStart(t, ch(0));
+      expect(stateOf(t).s).toBe('looking');
+      await t.pc.stop('back');
+      expect(stateOf(t)).toEqual({ s: 'idle' });
+      t.finder.releaseHeld();
+      await settle();
+      expect(resolvedAccounts(t)).toEqual([A]);
+      expect(t.pc.state.get()).toEqual({ s: 'idle' });
+    });
+
+    it('a newer play during a try', async () => {
+      const t = await setup({ mode: 'auto' });
+      t.finder.give(channel(1), copyOf(channel(1), B), copyOf(channel(1), C));
+      await failsToStart(t, ch(0));
+      expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: B });
+      void t.pc.play(ch(2));
+      expect(stateOf(t)).toEqual({ s: 'idle' });
+      await settle();
+      expect(controllerCtx(t)).toMatchObject({ accountId: A, itemKey: ch(2).itemKey });
+      t.live.failLoad({ kind: 'network' });
+      await settle();
+      // Its own failure runs on its own; the old run's next copy (C's) was never tried.
+      expect(resolvedAccounts(t)).toEqual([A, B, A]);
+      expect(stateOf(t)).toMatchObject({ s: 'none', failure: { ctx: { itemKey: ch(2).itemKey } } });
+    });
+
+    it('a stop during a try', async () => {
+      const t = await setup({ mode: 'auto' });
+      t.finder.give(channel(1), copyOf(channel(1), B), copyOf(channel(1), C));
+      await failsToStart(t, ch(0));
+      expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: B });
+      await t.pc.stop('back');
+      await settle();
+      expect(stateOf(t)).toEqual({ s: 'idle' });
+      expect(resolvedAccounts(t)).toEqual([A, B]);
+      expect(t.spec.h.meter.openCount).toBe(0);
+    });
+  });
+
+  it("A9: ACCOUNT_EXPIRED on the origin marks its account out for 10 min: refuse(ctx) of that account answers ACCOUNT_EXPIRED, so the next zap from it requests nothing from its provider (E6) and the run starts on that failed state at once; an out account is left out of other runs' tries", async () => {
+    const t = await setup({ mode: 'auto' });
+    t.answers.set(A, 'ACCOUNT_EXPIRED');
+    t.finder.give(channel(1), copyOf(channel(1), B));
+    t.finder.give(channel(2), copyOf(channel(2), B));
+    await failsToStart(t, ch(0));
+    await copyPlays(t);
+    expect(t.policy.refuse(ch(1))).toEqual(appError('ACCOUNT_EXPIRED', 'play'));
+    expect(t.policy.refuse(ownContext(copyOf(channel(1), B)))).toBeNull();
+
+    // CH+ from the copy: Channel 2 of account A (the list's), refused, so nothing is asked of A.
+    t.pc.zap(1);
+    await t.spec.h.time.run(400);
+    await settle();
+    expect(resolvedIds(t)).not.toContain('102');
+    expect(stateOf(t)).toMatchObject({
+      s: 'trying',
+      accountId: B,
+      failure: {
+        ctx: { accountId: A, itemKey: ch(1).itemKey },
+        error: { code: 'ACCOUNT_EXPIRED' },
+      },
+    });
+    await copyPlays(t);
+    expect(resolvedAccounts(t)).toEqual([A, B, B]);
+
+    // A run on another account's failure leaves the out account out.
+    const bChannel = copyOf(channel(3), B);
+    t.finder.give(bChannel.item, copyOf(channel(3), A), copyOf(channel(3), C));
+    await failsToStart(t, ownContext(bChannel));
+    expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: C });
+    expect(lastOf(t.finder.calls)?.opts.exclude).toContain(A);
+    await copyPlays(t);
+    expect(resolvedAccounts(t)).toEqual([A, B, B, B, C]);
+  });
+
+  describe('A9b: the out mark ends after 10 min, when a check answers Active, on retryOrigin() for that account, or on choose() of one of its candidates; refuse then answers null', () => {
+    /** Account A out: its channel failed ACCOUNT_EXPIRED, and no other account has it. */
+    async function outA(): Promise<Setup> {
+      const t = await setup({ mode: 'auto' });
+      t.answers.set(A, 'ACCOUNT_EXPIRED');
+      await failsToStart(t, ch(0));
+      expect(stateOf(t)).toMatchObject({ s: 'none', tried: [] });
+      expect(t.policy.refuse(ch(1))?.code).toBe('ACCOUNT_EXPIRED');
+      return t;
+    }
+
+    it('after 10 min', async () => {
+      const t = await outA();
+      await t.spec.h.time.run(OTHER_SOURCES_LIMITS.accountOutMs - 1);
+      expect(t.policy.refuse(ch(1))?.code).toBe('ACCOUNT_EXPIRED');
+      await t.spec.h.time.run(1);
+      expect(t.policy.refuse(ch(1))).toBeNull();
+    });
+
+    it('a newer check answering Active (any refresh: start, timer, play-refused, Check now)', async () => {
+      const t = await outA();
+      // A newer check answering expired: still out.
+      t.accounts.set([
+        view(A, 1, { status: { state: 'expired', checkedAt: 5 } }),
+        view(B, 2),
+        view(C, 3),
+      ]);
+      expect(t.policy.refuse(ch(1))?.code).toBe('ACCOUNT_EXPIRED');
+      t.accounts.set([
+        view(A, 1, { status: { state: 'active', checkedAt: 9 } }),
+        view(B, 2),
+        view(C, 3),
+      ]);
+      expect(t.policy.refuse(ch(1))).toBeNull();
+    });
+
+    it('Try again (retryOrigin) of that account', async () => {
+      const t = await outA();
+      t.answers.delete(A);
+      void t.policy.retryOrigin();
+      expect(t.policy.refuse(ch(1))).toBeNull();
+      await settle();
+      expect(controllerCtx(t)).toMatchObject({ accountId: A, itemKey: ch(0).itemKey });
+      expect(resolvedAccounts(t)).toEqual([A, A]);
+      await copyPlays(t);
+    });
+
+    it('a choice of one of its candidates', async () => {
+      const t = await outA();
+      const bChannel = copyOf(channel(3), B);
+      const aCopy = copyOf(channel(3), A);
+      t.finder.give(bChannel.item, aCopy);
+      await failsToStart(t, ownContext(bChannel));
+      // A is out: the run leaves its copy to the person.
+      expect(stateOf(t)).toMatchObject({ s: 'none', tried: [] });
+      void t.policy.choose(aCopy);
+      expect(t.policy.refuse(ch(1))).toBeNull();
+      await settle();
+      expect(controllerCtx(t)).toMatchObject({ accountId: A, itemKey: aCopy.itemKey });
+      await copyPlays(t);
+      expect(t.policy.notice.get()).toBe(A);
+    });
+  });
+
+  it('A9c: ask and off modes mark nothing out: refuse always answers null', async () => {
+    const t = await setup({ mode: 'ask' });
+    t.answers.set(A, 'ACCOUNT_EXPIRED');
+    await failsToStart(t, ch(0));
+    expect(t.policy.refuse(ch(1))).toBeNull();
+    await t.policy.setMode('off');
+    await failsToStart(t, ch(1));
+    expect(t.policy.refuse(ch(2))).toBeNull();
+    // Back to auto: nothing was marked meanwhile.
+    await t.policy.setMode('auto');
+    expect(t.policy.refuse(ch(2))).toBeNull();
+    expect(resolvedAccounts(t)).toEqual([A, A]);
+  });
+
+  it("A9d: a live channel answering 503 to US-24's three tries (hls.js: PROVIDER_DOWN from the stream's status, no account check): its account is not out, refuse answers null; the run for that failure goes on as for any trigger; then CH+ requests the next channel from that account", async () => {
+    const asked: AccountId[] = [];
+    const classify = createFailureClassifier({
+      online: writable(true),
+      check: (id) => {
+        asked.push(id);
+        return Promise.resolve({ state: 'active' as const });
+      },
+    });
+    const t = await setup({ mode: 'auto', spec: { deps: { classify } } });
+    t.finder.give(channel(1), copyOf(channel(1), B));
+    await playing(t, ch(0));
+    await breaksAfterTries(t, t.live, { kind: 'http', httpStatus: 503 });
+    expect(stateOf(t)).toMatchObject({
+      s: 'trying',
+      accountId: B,
+      failure: { error: { code: 'PROVIDER_DOWN' } },
+    });
+    expect(asked).toEqual([]);
+    expect(t.policy.refuse(ch(1))).toBeNull();
+    await copyPlays(t);
+    t.pc.zap(1);
+    await t.spec.h.time.run(400);
+    expect(lastOf(resolvedAccounts(t))).toBe(A);
+    expect(lastOf(resolvedIds(t))).toBe('102');
+    await copyPlays(t);
+  });
+
+  it('A10: DEVICE_OFFLINE, UNKNOWN or a failure of another app (VLC, Copy link) start nothing', async () => {
+    const t = await setup({ mode: 'auto' });
+    t.finder.give(channel(1), copyOf(channel(1), B));
+    for (const code of ['DEVICE_OFFLINE', 'UNKNOWN'] as const) {
+      t.answers.set(A, code);
+      await failsToStart(t, ch(0));
+      expect(t.pc.state.get()).toMatchObject({ s: 'failed', error: { code } });
+      expect(stateOf(t)).toEqual({ s: 'idle' });
+    }
+    await t.pc.stop('back');
+    t.spec.h.provider.failNext(appError('STREAM_FAILED', 'open-external'));
+    await expect(t.pc.openExternally('copy-link', ch(0))).resolves.toEqual({ result: 'failed' });
+    await settle();
+    expect(stateOf(t)).toEqual({ s: 'idle' });
+    expect(t.finder.calls).toEqual([]);
+    expect(resolvedAccounts(t)).not.toContain(B);
+  });
+
+  it('A11: a failure during US-24 or US-46 recovery tries starts nothing; only the failed state after them does', async () => {
+    const t = await setup({ mode: 'auto' });
+    t.finder.give(channel(1), copyOf(channel(1), B));
+    await playing(t, ch(0));
+    t.live.emit('error', { kind: 'network' });
+    for (const wait of RECOVERY_WAITS_MS.slice(0, 2)) {
+      await t.spec.h.time.run(wait);
+      t.live.failLoad({ kind: 'network' });
+      await settle();
+      expect(t.pc.state.get().s).toBe('recovering');
+      expect(stateOf(t)).toEqual({ s: 'idle' });
+    }
+    expect(t.finder.calls).toEqual([]);
+    await t.spec.h.time.run(RECOVERY_WAITS_MS[2] ?? 0);
+    t.live.failLoad({ kind: 'network' });
+    await settle();
+    expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: B });
+    await copyPlays(t);
+  });
+
+  it("A12: a grouped Live TV row: its other sources (sourcesOf) are tried at once, in the row's order, with no lookup", async () => {
+    const own: SourceCandidate = {
+      ...copyOf(channel(1), A),
+      item: channel(1),
+      itemKey: ch(0).itemKey,
+    };
+    const sources = [own, copyOf(channel(1), C), copyOf(channel(1), B)];
+    const t = await setup({ mode: 'auto', deps: { sourcesOf: () => sources } });
+    await failsToStart(t, ch(0));
+    expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: C });
+    await copyFails(t);
+    expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: B, attempt: 2 });
+    await copyPlays(t);
+    expect(t.finder.calls).toEqual([]);
+    expect(resolvedAccounts(t)).toEqual([A, C, B]);
+  });
+
+  it('A13: one account saved: the policy does nothing, whatever the mode', async () => {
+    for (const mode of OTHER_SOURCES_MODES) {
+      const t = await setup({ mode, accounts: [view(A, 1)] });
+      t.answers.set(A, 'ACCOUNT_EXPIRED');
+      await failsToStart(t, ch(0));
+      expect(t.seen).toEqual(['idle']);
+      expect(t.policy.refuse(ch(1))).toBeNull();
+      expect(t.policy.busy.get()).toEqual([]);
+      expect(t.policy.list(new AbortController().signal)).toBeNull();
+      expect(t.finder.calls).toEqual([]);
+    }
+  });
+
+  it('A14: Try again (retryOrigin) after state none plays the origin (failure.ctx.origin, else failure.ctx) from its own account without an origin; if it fails again, a new run starts as for any failure', async () => {
+    const t = await setup({ mode: 'auto' });
+    await failsToStart(t, ch(0));
+    expect(stateOf(t)).toMatchObject({ s: 'none', tried: [] });
+    void t.policy.retryOrigin();
+    expect(stateOf(t)).toEqual({ s: 'idle' });
+    await settle();
+    const again = controllerCtx(t);
+    expect(again).toEqual({
+      accountId: A,
+      item: ch(0).item,
+      itemKey: ch(0).itemKey,
+      zapList: ch(0).zapList,
+    });
+    expect(again?.origin).toBeUndefined();
+    t.live.failLoad({ kind: 'network' });
+    await settle();
+    expect(t.finder.calls).toHaveLength(2);
+    expect(stateOf(t)).toMatchObject({ s: 'none', failure: { ctx: again } });
+  });
+
+  it("A15: a copy that played fails later (after US-24's tries, or replayed by previous channel): failure.ctx is the copy's; the find goes from ctx.origin, which leaves out the origin's account, with the copy's account in `exclude`; Try again plays the origin (A14)", async () => {
+    const t = await setup({ mode: 'auto' });
+    t.finder.give(channel(1), copyOf(channel(1), B));
+    await failsToStart(t, ch(0));
+    await copyPlays(t);
+    const copy = controllerCtx(t);
+    await breaksAfterTries(t);
+    expect(stateOf(t)).toMatchObject({ s: 'none', failure: { ctx: copy } });
+    expect(lastOf(t.finder.calls)?.origin).toEqual({ accountId: A, item: channel(1) });
+    expect(lastOf(t.finder.calls)?.opts.exclude).toContain(B);
+    void t.policy.retryOrigin();
+    await settle();
+    expect(controllerCtx(t)).toEqual({
+      accountId: A,
+      item: channel(1),
+      itemKey: ch(0).itemKey,
+      zapList: ch(0).zapList,
+    });
+    await copyPlays(t);
+  });
 });
+
+// ---------------------------------------------------------------------------------------------
+// Ask me and Do nothing
+// ---------------------------------------------------------------------------------------------
 
 describe('Ask me and Do nothing (ADR-0020 §3.4, §3.5)', () => {
-  it.todo(
-    'B1: ask: on a trigger, looking, then offers with up to 3 candidates (exact first, then likely, then differs); nothing plays by itself',
-  );
-  it.todo('B2: ask: nothing found: state none with no tried account');
-  it.todo('B3: ask: choose(offer) plays it like an automatic try (lease, origin, position)');
-  it.todo('B4: off: no find on a failure, so no request to another account; state stays idle');
-  it.todo(
-    'B5: setMode applies at once and stores the Setting; a failed write restores and rejects',
-  );
-  it.todo("B6: a stored value that isn't a mode is ignored: Ask me");
-  it.todo(
-    "B7: ask: a chosen offer that fails brings state offers back without it, with the run's `failure` unchanged; no new find starts",
-  );
+  it('B1: ask: on a trigger, looking, then offers with up to 3 candidates (exact first, then likely, then differs); nothing plays by itself', async () => {
+    const t = await setup({ accounts: [...ABCD(), view(E, 5)] });
+    expect(t.policy.mode.get()).toBe('ask');
+    const likely = copyOf(channel(1), B, { level: 'likely' });
+    const exact = copyOf(channel(1), C);
+    const second = copyOf(channel(1), C, { n: 1 });
+    const differs = copyOf(channel(1), D, { level: 'differs' });
+    const last = copyOf(channel(1), E, { level: 'differs' });
+    t.finder.give(channel(1), likely, exact, second, differs, last);
+    await failsToStart(t, ch(0));
+    expect(t.seen).toEqual(['idle', 'looking', 'offers']);
+    expect(t.finder.calls[0]?.opts.mode).toBe('all');
+    // One "Play from" per account, its best copy.
+    expect(stateOf(t)).toMatchObject({ s: 'offers', offers: [exact, likely, differs] });
+    await t.spec.h.time.run(60_000);
+    expect(resolvedAccounts(t)).toEqual([A]);
+    expect(t.pc.state.get().s).toBe('failed');
+  });
+
+  it('B2: ask: nothing found: state none with no tried account', async () => {
+    const t = await setup();
+    await failsToStart(t, ch(0));
+    expect(stateOf(t)).toEqual({
+      s: 'none',
+      failure: { ctx: ch(0), error: appError('STREAM_FAILED', 'play'), external: ['copy-link'] },
+      tried: [],
+    });
+    expect(lineOf(stateOf(t))).toEqual({ line: 'not-found', accounts: [] });
+  });
+
+  it('B3: ask: choose(offer) plays it like an automatic try (lease, origin, position)', async () => {
+    const t = await setup();
+    const item = film();
+    const offer = copyOf(item, B);
+    t.finder.give(item, offer);
+    const origin = vodContext(item, 2_530);
+    await playing(t, origin);
+    await breaksAfterTries(t, t.vod);
+    expect(stateOf(t)).toMatchObject({ s: 'offers', offers: [offer] });
+    const chosen = t.policy.choose(offer);
+    expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: B, attempt: 1 });
+    await settle();
+    expect(controllerCtx(t)).toEqual({
+      accountId: B,
+      item: offer.item,
+      itemKey: offer.itemKey,
+      langHint: offer.langHint,
+      startAtSec: 2_530,
+      origin: { accountId: A, itemKey: origin.itemKey, item },
+    });
+    expect(t.spec.h.meter.maxOpen).toBe(1);
+    await copyPlays(t, t.vod);
+    await chosen;
+    expect(stateOf(t)).toEqual({ s: 'idle' });
+    expect(t.policy.notice.get()).toBe(B);
+  });
+
+  describe('B3b: ask: the chosen offer and Try again start where the failed play started (§3.3 item 3), not where an earlier play of the same film was (A3b)', () => {
+    it.each(STARTED_AGAIN)('%s', async (_, startAt) => {
+      const t = await setup();
+      const item = film();
+      const offer = copyOf(item, B);
+      t.finder.give(item, offer);
+      await playing(t, vodContext(item, 2_530));
+      await t.pc.stop('back');
+      await settle();
+
+      const again = vodContext(item, startAt);
+      await failsToStart(t, again);
+      expect(stateOf(t)).toMatchObject({ s: 'offers', offers: [offer] });
+      void t.policy.choose(offer);
+      await settle();
+      expect(controllerCtx(t)).toEqual({
+        accountId: B,
+        item: offer.item,
+        itemKey: offer.itemKey,
+        langHint: offer.langHint,
+        ...(startAt === undefined ? {} : { startAtSec: startAt }),
+        origin: { accountId: A, itemKey: again.itemKey, item },
+      });
+      await copyFails(t, t.vod);
+      expect(stateOf(t)).toMatchObject({ s: 'none', tried: [B] });
+
+      void t.policy.retryOrigin();
+      await settle();
+      expect(controllerCtx(t)).toEqual({
+        accountId: A,
+        item,
+        itemKey: again.itemKey,
+        ...(startAt === undefined ? {} : { startAtSec: startAt }),
+      });
+      expect(lastLoad(t.vod)).toMatch(loadsAt(startAt));
+      await copyPlays(t, t.vod);
+    });
+  });
+
+  it('B4: off: no find on a failure, so no request to another account; state stays idle', async () => {
+    const t = await setup({ mode: 'off' });
+    t.finder.give(channel(1), copyOf(channel(1), B));
+    await failsToStart(t, ch(0));
+    expect(t.seen).toEqual(['idle']);
+    expect(t.finder.calls).toEqual([]);
+    expect(resolvedAccounts(t)).toEqual([A]);
+  });
+
+  it('B5: setMode applies at once and stores the Setting; a failed write restores and rejects', async () => {
+    const t = await setup();
+    const saving = t.policy.setMode('auto');
+    expect(t.policy.mode.get()).toBe('auto');
+    await saving;
+    expect(t.db.rows.get(`${LIBRARY_STORES.settings}/${OTHER_SOURCES_SETTING}`)).toEqual({
+      key: OTHER_SOURCES_SETTING,
+      value: 'auto',
+      updatedAt: t.spec.h.deps.clock.now(),
+    });
+    t.db.failWrites = true;
+    const failing = t.policy.setMode('off');
+    expect(t.policy.mode.get()).toBe('off');
+    await expect(failing).rejects.toMatchObject({ error: { code: 'STORAGE_FULL' } });
+    expect(t.policy.mode.get()).toBe('auto');
+  });
+
+  it("B6: a stored value that isn't a mode is ignored: Ask me", async () => {
+    const key = `${LIBRARY_STORES.settings}/${OTHER_SOURCES_SETTING}`;
+    const t = await setup();
+    t.db.rows.set(key, { key: OTHER_SOURCES_SETTING, value: 'sometimes', updatedAt: 0 });
+    await t.policy.load();
+    expect(t.policy.mode.get()).toBe('ask');
+    t.db.rows.set(key, { key: OTHER_SOURCES_SETTING, value: 'off', updatedAt: 0 });
+    await t.policy.load();
+    expect(t.policy.mode.get()).toBe('off');
+
+    // A choice made before the read ends wins over it.
+    const u = await setup();
+    u.db.rows.set(key, { key: OTHER_SOURCES_SETTING, value: 'off', updatedAt: 0 });
+    const reading = u.policy.load();
+    await u.policy.setMode('auto');
+    await reading;
+    expect(u.policy.mode.get()).toBe('auto');
+  });
+
+  it("B7: ask: a chosen offer that fails brings state offers back without it, with the run's `failure` unchanged; no new find starts", async () => {
+    const t = await setup();
+    const fromB = copyOf(channel(1), B);
+    const secondB = copyOf(channel(1), B, { n: 1, level: 'likely' });
+    const fromC = copyOf(channel(1), C);
+    t.finder.give(channel(1), fromB, secondB, fromC);
+    await failsToStart(t, ch(0));
+    const before = stateOf(t);
+    expect(before).toMatchObject({ s: 'offers', offers: [fromB, fromC] });
+    const failure = before.s === 'offers' ? before.failure : null;
+    void t.policy.choose(fromB);
+    await settle();
+    await copyFails(t);
+    expect(stateOf(t)).toEqual({ s: 'offers', failure, offers: [fromC, secondB] });
+    expect(t.finder.calls).toHaveLength(1);
+    void t.policy.choose(fromC);
+    await settle();
+    await copyFails(t);
+    void t.policy.choose(secondB);
+    await settle();
+    await copyFails(t);
+    expect(stateOf(t)).toEqual({ s: 'none', failure, tried: [B, C] });
+    expect(t.finder.calls).toHaveLength(1);
+  });
 });
+
+// ---------------------------------------------------------------------------------------------
+// The manual list
+// ---------------------------------------------------------------------------------------------
 
 describe('the manual list (ADR-0020 §3.7)', () => {
-  it.todo(
-    "C1: list(signal) while a copy or the origin plays runs an `all` find for the origin; the sheet's close aborts it",
-  );
-  it.todo('C2: list() is null while nothing plays or failed');
-  it.todo(
-    "C3: choose(row) plays the copy from where the film is and ends its account's out mark; choosing the origin's own account is retryOrigin(): the origin without an origin",
-  );
-  it.todo('C4: a busy account is still offered (try first); its row says In use elsewhere');
-  it.todo(
-    "C5: list() on a grouped Live TV row gives the row's sources (sourcesOf) as found rows, with no find",
-  );
+  it("C1: list(signal) while a copy or the origin plays runs an `all` find for the origin; the sheet's close aborts it", async () => {
+    const t = await setup({ mode: 'auto' });
+    const copy = copyOf(channel(1), B);
+    t.finder.give(channel(1), copy);
+    t.finder.answer({ state: 'too-large', accountId: C });
+    await playing(t, ch(0));
+    const sheet = new AbortController();
+    const list = t.policy.list(sheet.signal);
+    expect(list?.origin).toEqual({ accountId: A, itemKey: ch(0).itemKey, item: channel(1) });
+    expect(list?.playing).toEqual({ accountId: A, itemKey: ch(0).itemKey });
+    expect(list?.rows.get().map((row) => row.word)).toEqual(['looking', 'looking']);
+    await expect(list?.done).resolves.toEqual([
+      { accountId: B, copies: [copy], word: null, busy: false },
+      { accountId: C, copies: [], word: 'too-large', busy: false },
+    ]);
+    expect(t.finder.calls[0]?.origin).toEqual({ accountId: A, item: channel(1) });
+    expect(t.finder.calls[0]?.opts).toEqual({ mode: 'all', signal: sheet.signal });
+    sheet.abort();
+    expect(t.finder.calls[0]?.opts.signal?.aborted).toBe(true);
+
+    // A copy playing: the same origin, the copy marked as the one playing.
+    await breaksAfterTries(t);
+    await copyPlays(t);
+    const again = t.policy.list(new AbortController().signal);
+    expect(again?.origin.accountId).toBe(A);
+    expect(again?.playing).toEqual({ accountId: B, itemKey: copy.itemKey });
+    await again?.done;
+    expect(lastOf(t.finder.calls)?.origin).toEqual({ accountId: A, item: channel(1) });
+    expect(lastOf(t.finder.calls)?.opts.mode).toBe('all');
+  });
+
+  it('C2: list() is null while nothing plays or failed', async () => {
+    const t = await setup();
+    expect(t.policy.list(new AbortController().signal)).toBeNull();
+    await playing(t, ch(0));
+    expect(t.policy.list(new AbortController().signal)).not.toBeNull();
+    await t.pc.stop('back');
+    expect(t.policy.list(new AbortController().signal)).toBeNull();
+    await settle();
+  });
+
+  it("C3: choose(row) plays the copy from where the film is and ends its account's out mark; choosing the origin's own account is retryOrigin(): the origin without an origin", async () => {
+    const t = await setup({ mode: 'auto' });
+    // B out: one of its own channels failed ACCOUNT_EXPIRED.
+    t.answers.set(B, 'ACCOUNT_EXPIRED');
+    await failsToStart(t, ownContext(copyOf(channel(4), B)));
+    const item = film();
+    const row = copyOf(item, B);
+    expect(t.policy.refuse(ownContext(row))?.code).toBe('ACCOUNT_EXPIRED');
+    t.answers.delete(B);
+    t.finder.give(item, row);
+    const origin = vodContext(item, 2_530);
+    await playing(t, origin);
+    await t.policy.list(new AbortController().signal)?.done;
+    void t.policy.choose(row);
+    expect(t.policy.refuse(ownContext(row))).toBeNull();
+    await settle();
+    expect(controllerCtx(t)).toMatchObject({
+      accountId: B,
+      startAtSec: 2_530,
+      origin: { accountId: A, itemKey: origin.itemKey },
+    });
+    expect(lastLoad(t.vod)).toMatch(/ at=2530$/);
+    await copyPlays(t, t.vod);
+    expect(t.policy.notice.get()).toBe(B);
+
+    // The origin's own row: Try again, the origin itself.
+    void t.policy.choose({ ...row, accountId: A, itemKey: origin.itemKey, item });
+    await settle();
+    expect(controllerCtx(t)).toEqual({
+      accountId: A,
+      item,
+      itemKey: origin.itemKey,
+      startAtSec: 2_530,
+    });
+    expect(t.policy.notice.get()).toBeNull();
+    await copyPlays(t, t.vod);
+  });
+
+  it('C4: a busy account is still offered (try first); its row says In use elsewhere', async () => {
+    const t = await setup();
+    t.answers.set(B, 'ACCOUNT_BUSY');
+    // One of B's own channels: refused, then refused again by the busy retry (03 §6.1).
+    void t.pc.play(ownContext(copyOf(channel(4), B)));
+    await flush();
+    t.live.failLoad({ kind: 'network' });
+    await settle();
+    await t.spec.h.time.run(3_000);
+    t.live.failLoad({ kind: 'network' });
+    await settle();
+    expect(t.pc.state.get()).toMatchObject({ s: 'failed', error: { code: 'ACCOUNT_BUSY' } });
+    expect(t.policy.busy.get()).toEqual([B]);
+    const copy = copyOf(channel(1), B);
+    t.finder.give(channel(1), copy);
+    await playing(t, ch(0));
+    const list = t.policy.list(new AbortController().signal);
+    await expect(list?.done).resolves.toEqual([
+      { accountId: B, copies: [copy], word: null, busy: true },
+      { accountId: C, copies: [], word: 'not-found', busy: false },
+    ]);
+    await t.spec.h.time.run(OTHER_SOURCES_LIMITS.busySkipMs);
+    expect(list?.rows.get()[0]).toMatchObject({ accountId: B, busy: false });
+  });
+
+  it("C5: list() on a grouped Live TV row gives the row's sources (sourcesOf) as found rows, with no find", async () => {
+    const fromC = copyOf(channel(1), C);
+    const t = await setup({
+      accounts: [...ABCD(), view(E, 5, { status: { state: 'expired', checkedAt: 0 } })],
+      deps: { sourcesOf: () => [fromC] },
+    });
+    await playing(t, ch(0));
+    const list = t.policy.list(new AbortController().signal);
+    await expect(list?.done).resolves.toEqual([
+      { accountId: B, copies: [], word: 'not-found', busy: false },
+      { accountId: C, copies: [fromC], word: null, busy: false },
+      { accountId: D, copies: [], word: 'not-found', busy: false },
+      { accountId: E, copies: [], word: 'expired', busy: false },
+    ]);
+    expect(t.finder.calls).toEqual([]);
+  });
+
+  it("the sheet's words: Didn't answer, Disabled, Login missing; an episode with no known place is found nowhere, with no find", async () => {
+    const t = await setup({
+      accounts: ABCD(),
+      deps: { episodePlace: () => Promise.resolve(null) },
+    });
+    t.finder.answer({
+      state: 'failed',
+      accountId: B,
+      error: appError('PROVIDER_DOWN', 'load-category'),
+    });
+    t.finder.answer({ state: 'skipped', accountId: C, why: 'disabled' });
+    t.finder.answer({ state: 'skipped', accountId: D, why: 'no-secrets' });
+    await playing(t, ch(0));
+    const words = await t.policy.list(new AbortController().signal)?.done;
+    expect(words?.map((row) => row.word)).toEqual(['no-answer', 'disabled', 'login-missing']);
+    await playing(t, { ...vodContext(episode('301')), seriesId: '50' });
+    const none = await t.policy.list(new AbortController().signal)?.done;
+    expect(none?.map((row) => row.word)).toEqual(['not-found', 'not-found', 'not-found']);
+    expect(t.finder.calls).toHaveLength(1);
+  });
 });
+
+// ---------------------------------------------------------------------------------------------
+// One stream and the library
+// ---------------------------------------------------------------------------------------------
 
 describe('one stream and the library (ADR-0020 §3.8, §3.9)', () => {
-  it.todo(
-    "D1: after every scenario maxOpen ≤ 1: the failed or playing stream is detached before the copy's first request (G1)",
-  );
-  it.todo(
-    "D2: the policy takes no hold: a copy's session is held by PlayHolds at each resolve (sources.test.ts H1-H4), released when playback leaves that account",
-  );
-  it.todo(
-    "D3: the classifier checks the copy's account (ctx.accountId) through SessionService.refreshStatus(id, 'play-refused')",
-  );
-  it.todo(
-    'D4: logs carry tries and codes only: no nickname, host, title, AccountId, provider.example, USER or PASS',
-  );
+  it("D1: after every scenario maxOpen ≤ 1: the failed or playing stream is detached before the copy's first request (G1)", async () => {
+    const t = await setup({ mode: 'auto' });
+    t.finder.give(channel(1), copyOf(channel(1), B), copyOf(channel(1), B, { n: 1 }));
+    t.finder.give(channel(1), copyOf(channel(1), C));
+    await playing(t, ch(0));
+    await breaksAfterTries(t);
+    await copyFails(t);
+    await copyFails(t);
+    await copyPlays(t);
+    const log = t.spec.h.meter.events;
+    // Every request after the first comes right after the detach of the stream before it.
+    const before = log.flatMap((e, i) => (e.type === 'request' && i > 0 ? [log[i - 1]?.type] : []));
+    expect(before).toEqual(new Array<string>(6).fill('detached'));
+    expect(log.filter((e) => e.type === 'request')).toHaveLength(7);
+    expect(t.spec.h.meter.maxOpen).toBe(1);
+    expect(t.spec.h.meter.openCount).toBe(1);
+  });
+
+  it("D2: the policy takes no hold: a copy's session is held by PlayHolds at each resolve (sources.test.ts H1-H4), released when playback leaves that account", async () => {
+    const p = await heldPool();
+    const t = await setup({
+      mode: 'auto',
+      accounts: [view(p.a, 1), view(p.b, 2)],
+      spec: { deps: { resolver: p.holds.resolver } },
+    });
+    const stop = p.holds.follow(t.pc.state);
+    t.finder.give(channel(1), copyOf(channel(1), p.b));
+    await failsToStart(t, { ...ch(0), accountId: p.a });
+    // Account 2's session opened before its copy's resolve.
+    expect(p.pool.events).toEqual(['open:1', 'resolve:1', 'open:2', 'resolve:2']);
+    await copyPlays(t);
+    expect(p.pool.pool.open.get()).toContain(p.b);
+    await t.pc.stop('back');
+    await settle();
+    p.pool.clock.advance(IDLE);
+    await settle();
+    expect(p.pool.events).toEqual(['open:1', 'resolve:1', 'open:2', 'resolve:2', 'close:2']);
+    stop();
+    p.done();
+  });
+
+  it("D3: the classifier checks the copy's account (ctx.accountId) through SessionService.refreshStatus(id, 'play-refused')", async () => {
+    const asked: AccountId[] = [];
+    // The root's check is SessionService.refreshStatus(id, 'play-refused'); this one records it.
+    const refreshStatus = (id: AccountId, reason: 'play-refused') => {
+      asked.push(id);
+      expect(reason).toBe('play-refused');
+      return Promise.resolve({ state: id === B ? ('expired' as const) : ('active' as const) });
+    };
+    const classify = createFailureClassifier({
+      online: writable(true),
+      check: (id) => refreshStatus(id, 'play-refused'),
+    });
+    const t = await setup({ mode: 'auto', spec: { deps: { classify } } });
+    t.finder.give(channel(1), copyOf(channel(1), B));
+    void t.pc.play(ch(0));
+    await flush();
+    t.live.failLoad({ kind: 'http', httpStatus: 404 });
+    await settle();
+    expect(stateOf(t)).toMatchObject({
+      s: 'trying',
+      failure: { error: { code: 'TITLE_REMOVED' } },
+    });
+    expect(asked).toEqual([]);
+    await copyFails(t);
+    expect(asked).toEqual([B]);
+    expect(t.pc.state.get()).toMatchObject({ s: 'failed', error: { code: 'ACCOUNT_EXPIRED' } });
+    expect(t.policy.refuse(ownContext(copyOf(channel(2), B)))?.code).toBe('ACCOUNT_EXPIRED');
+  });
+
+  it('D4: logs carry tries and codes only: no nickname, host, title, AccountId, provider.example, USER or PASS', async () => {
+    const t = await setup({ mode: 'auto' });
+    t.answers.set(B, 'ACCOUNT_BUSY');
+    t.finder.give(channel(1), copyOf(channel(1), B), copyOf(channel(1), C));
+    await playing(t, ch(0));
+    await breaksAfterTries(t);
+    await copyFails(t);
+    await copyPlays(t);
+    await t.policy.setMode('ask');
+    const text = t.spec.h.logger.text();
+    expect(text).toContain('other sources: trying');
+    expect(text).toContain('other sources: switched');
+    for (const leak of [
+      'Example',
+      'provider.example',
+      'pro•••',
+      'Channel',
+      'USER',
+      'PASS',
+      A,
+      B,
+      C,
+    ]) {
+      expect(text).not.toContain(leak);
+    }
+  });
 });
 
+// ---------------------------------------------------------------------------------------------
+// The controller with an origin
+// ---------------------------------------------------------------------------------------------
+
 describe('the controller with an origin (ADR-0020 §6; PLY-28, after CORE-01b)', () => {
-  it.todo('E1: a start whose context has an origin gets no busy retry (DESIGN.md §6.5)');
-  it.todo(
-    "E2: while a copy plays the resume saver writes under origin.itemKey (its libraryKey, origin.item.kind), seriesId = origin.seriesId, snapshot of origin.item with origin.langHint and origin.seriesId; never the copy's series ID or tags",
-  );
-  it.todo(
-    "E3: the next episode of a copy is read from origin.seriesId through CatalogueService (an episode's origin is the account in use's) and plays from the origin's account with origin.langHint and no origin; an origin of another account gives no next episode; its own failure goes through the policy again",
-  );
-  it.todo(
-    "E4: a zap from a copy builds the next context from the zap list with no origin, from entry.accountId ?? the list's account (ctx.origin?.accountId ?? ctx.accountId); CH+ then CH- after the settle delay comes back to the origin's own account (previous channel is no zap: E7)",
-  );
-  it.todo(
-    'E5: a grouped zap list whose entries name other accounts plays each from its own account, each resolve through PlayHolds: a CH+ to a row of account B 15 min after the list was read resolves (H2); previous channel crosses accounts',
-  );
-  it.todo(
-    'E6: refuse(ctx) answering an error makes a start (play(), a settled zap, previous channel) request nothing (no resolve, no lease, no engine): failed with that error as a resolve failure (T2, T17 or T19), no busy retry; recovery tries, reopens and the busy retry never ask refuse',
-  );
-  it.todo(
-    "E7: the previous-channel history keeps each live context that reached starting whole, and compares (origin?.accountId ?? accountId, origin?.itemKey ?? itemKey): a copy that starts takes its failed origin's place, so previous channel goes to the channel before the failed one; previous channel back to the copy's channel replays the copy's context whole (its account, its origin), never the failed origin; a burst of presses back to the channel a copy plays requests nothing",
-  );
-  it.todo(
-    "E8: the banner's now/next for an entry or a copy of another account is asked with that account (NowNextLookup gets the account; GroupedLive.nowNext, also with grouped Live TV off), never from the account in use's catalogue",
-  );
+  it('E1: a start whose context has an origin gets no busy retry (DESIGN.md §6.5)', async () => {
+    const t = await setup({ mode: 'off' });
+    t.answers.set(B, 'ACCOUNT_BUSY');
+    const copy = copyOf(channel(1), B);
+    const withOrigin: PlayContext = {
+      ...ownContext(copy),
+      origin: { accountId: A, itemKey: ch(0).itemKey, item: channel(1) },
+    };
+    await failsToStart(t, withOrigin);
+    expect(t.pc.state.get()).toMatchObject({ s: 'failed', error: { code: 'ACCOUNT_BUSY' } });
+    expect(resolvedAccounts(t)).toEqual([B]);
+    // Without an origin: one retry, 3 s later (03 §6.1).
+    await failsToStart(t, ownContext(copy));
+    expect(t.pc.state.get().s).not.toBe('failed');
+    await t.spec.h.time.run(3_000);
+    expect(resolvedAccounts(t)).toEqual([B, B, B]);
+    t.live.failLoad({ kind: 'network' });
+    await settle();
+    expect(t.pc.state.get()).toMatchObject({ s: 'failed', error: { code: 'ACCOUNT_BUSY' } });
+  });
+
+  it("E2: while a copy plays the resume saver writes under origin.itemKey (its libraryKey, origin.item.kind), seriesId = origin.seriesId, snapshot of origin.item with origin.langHint and origin.seriesId; never the copy's series ID or tags", () => {
+    const chosen = episode('301');
+    const copy = copyOf(chosen, B, { seriesId: '90', langHint: ['en'] });
+    const ctx: PlayContext = {
+      ...ownContext(copy),
+      seriesId: '90',
+      origin: {
+        accountId: A,
+        itemKey: keyOf(chosen),
+        item: chosen,
+        seriesId: '50',
+        langHint: ['ar'],
+      },
+    };
+    const at = { current: 600, duration: 2_400 };
+    const expected = {
+      itemKey: keyOf(chosen),
+      libraryKey: progressInputOf(vodContext(chosen), at)?.libraryKey,
+      kind: 'episode',
+      positionSec: 600,
+      durationSec: 2_400,
+      seriesId: '50',
+      snapshot: itemSnapshotOf(chosen, { langTags: ['ar'], seriesId: '50', durationSec: 2_400 }),
+    };
+    expect(progressInputOf(ctx, at)).toEqual(expected);
+    const recorded: unknown[] = [];
+    const saver = createResumeSaver({
+      library: () => ({
+        recordProgress: (input) => {
+          recorded.push(input);
+        },
+        flush: () => Promise.resolve(),
+      }),
+    });
+    saver.position?.(ctx, at, 'pause');
+    expect(recorded).toEqual([expected]);
+    expect(JSON.stringify(recorded)).not.toContain('"90"');
+    expect(JSON.stringify(recorded)).not.toContain('"en"');
+  });
+
+  it("E3: the next episode of a copy is read from origin.seriesId through CatalogueService (an episode's origin is the account in use's) and plays from the origin's account with origin.langHint and no origin; an origin of another account gives no next episode; its own failure goes through the policy again", async () => {
+    const ep = (id: string, number: number): Episode => ({
+      id,
+      seriesId: '50',
+      season: 1,
+      number,
+      container: 'mkv',
+    });
+    const detail: SeriesDetail = {
+      id: '50',
+      seasons: [{ number: 1 }],
+      episodes: [ep('511', 1), ep('512', 2)],
+      fetchedAt: 1,
+    };
+    const reads: string[] = [];
+    const catalogue = {
+      seriesDetail(id: string) {
+        reads.push(id);
+        return Promise.resolve({
+          data: detail,
+          fetchedAt: 1,
+          stale: false,
+          origin: 'cache' as const,
+        });
+      },
+    };
+    const itemOf = (e: Episode, _d: SeriesDetail, current: PlayContext): ItemSummary => ({
+      kind: 'episode',
+      id: e.id,
+      name: `Episode ${String(e.number)}`,
+      title: `Episode ${String(e.number)}`,
+      categoryIds: current.item.categoryIds,
+      container: e.container,
+    });
+    const chosen = episode('511');
+    const copy = copyOf(chosen, B, { seriesId: '90', langHint: ['en'] });
+    const current: PlayContext = {
+      ...ownContext(copy),
+      seriesId: '90',
+      origin: {
+        accountId: A,
+        itemKey: keyOf(chosen),
+        item: chosen,
+        seriesId: '50',
+        langHint: ['ar'],
+      },
+    };
+    const here = createNextEpisodes({ catalogue, itemOf, catalogueAccount: () => A });
+    const next = await here.resolve(current);
+    expect(reads).toEqual(['50']);
+    expect(next?.ctx).toEqual({
+      accountId: A,
+      item: itemOf(ep('512', 2), detail, vodContext(chosen)),
+      itemKey: keyOf(episode('512')),
+      seriesId: '50',
+      langHint: ['ar'],
+    });
+    // An origin of another account than the catalogue's: no next episode, nothing read.
+    const elsewhere = createNextEpisodes({ catalogue, itemOf, catalogueAccount: () => C });
+    await expect(elsewhere.peek(current)).resolves.toBeNull();
+    expect(reads).toEqual(['50']);
+
+    // Its own failure: a run as for any failure.
+    const t = await setup();
+    const nextCtx = next?.ctx ?? vodContext(chosen);
+    await failsToStart(t, nextCtx);
+    expect(stateOf(t)).toMatchObject({ s: 'none', failure: { ctx: nextCtx } });
+  });
+
+  it('E4: a zap from a copy builds the next context from the zap list with no origin, from entry.accountId ?? the list’s account (ctx.origin?.accountId ?? ctx.accountId); CH+ then CH- after the settle delay comes back to the origin’s own account (previous channel is no zap: E7)', async () => {
+    const copy = copyOf(channel(2), B);
+    const base: PlayContext = {
+      ...ownContext(copy),
+      zapList: { listId: 'live:1', entries, index: 1 },
+      origin: { accountId: A, itemKey: ch(1).itemKey, item: channel(2) },
+    };
+    expect(contextAt(base, 2)).toEqual({
+      accountId: A,
+      item: channel(3),
+      itemKey: ch(2).itemKey,
+      zapList: { listId: 'live:1', entries, index: 2 },
+    });
+    const named: readonly ZapEntry[] = entries.map((entry, i) =>
+      i === 2 ? { ...entry, accountId: C } : entry,
+    );
+    const fromNamed: PlayContext = {
+      ...base,
+      zapList: { listId: 'live:1', entries: named, index: 1 },
+    };
+    expect(contextAt(fromNamed, 2)?.accountId).toBe(C);
+
+    const t = await setup({ mode: 'auto' });
+    t.finder.give(channel(2), copy);
+    await failsToStart(t, ch(1));
+    await copyPlays(t);
+    t.pc.zap(1);
+    await t.spec.h.time.run(400);
+    expect(controllerCtx(t)).toEqual({
+      accountId: A,
+      item: channel(3),
+      itemKey: ch(2).itemKey,
+      zapList: { listId: 'live:1', entries, index: 2 },
+    });
+    await copyPlays(t);
+    t.pc.zap(-1);
+    await t.spec.h.time.run(400);
+    expect(controllerCtx(t)).toEqual({
+      accountId: A,
+      item: channel(2),
+      itemKey: ch(1).itemKey,
+      zapList: { listId: 'live:1', entries, index: 1 },
+    });
+    await copyPlays(t);
+    expect(resolvedAccounts(t)).toEqual([A, B, A, A]);
+  });
+
+  it('E5: a grouped zap list whose entries name other accounts plays each from its own account, each resolve through PlayHolds: a CH+ to a row of account B 15 min after the list was read resolves (H2); previous channel crosses accounts', async () => {
+    const p = await heldPool();
+    const t = await setup({
+      accounts: [view(p.a, 1), view(p.b, 2)],
+      spec: { deps: { resolver: p.holds.resolver } },
+    });
+    const stop = p.holds.follow(t.pc.state);
+    const bRow = copyOf(channel(2), p.b);
+    const grouped: readonly ZapEntry[] = [
+      { itemKey: ch(0).itemKey, item: channel(1) },
+      { itemKey: bRow.itemKey, item: bRow.item, accountId: p.b },
+    ];
+    // Grouped Live TV read account 2's list under a lookup hold, then let it go; 15 min pass.
+    (await p.pool.pool.hold(p.b, 'lookup', 'load-category')).release();
+    p.pool.clock.advance(15 * 60_000);
+    await settle();
+    expect(p.pool.events).toEqual(['open:1', 'open:2', 'close:2']);
+    const start: PlayContext = {
+      accountId: p.a,
+      item: channel(1),
+      itemKey: ch(0).itemKey,
+      zapList: { listId: 'grouped:1', entries: grouped, index: 0 },
+    };
+    await playing(t, start);
+    t.pc.zap(1);
+    await t.spec.h.time.run(400);
+    expect(controllerCtx(t)).toMatchObject({ accountId: p.b, itemKey: bRow.itemKey });
+    await copyPlays(t);
+    t.pc.previousChannel();
+    await t.spec.h.time.run(400);
+    expect(controllerCtx(t)).toBe(start);
+    await copyPlays(t);
+    t.pc.previousChannel();
+    await t.spec.h.time.run(400);
+    expect(controllerCtx(t)).toMatchObject({ accountId: p.b, itemKey: bRow.itemKey });
+    await copyPlays(t);
+    expect(p.pool.events).toEqual([
+      'open:1',
+      'open:2',
+      'close:2',
+      'resolve:1',
+      'open:2',
+      'resolve:2',
+      'resolve:1',
+      'resolve:2',
+    ]);
+    await t.pc.stop('back');
+    stop();
+    p.done();
+  });
+
+  it('E6: refuse(ctx) answering an error makes a start (play(), a settled zap, previous channel) request nothing (no resolve, no lease, no engine): failed with that error as a resolve failure (T2, T17 or T19), no busy retry; recovery tries, reopens and the busy retry never ask refuse', async () => {
+    const asked: string[] = [];
+    let out: AccountId | null = null;
+    const refuse: RefuseStart = (ctx) => {
+      asked.push(ctx.item.id);
+      return ctx.accountId === out ? appError('ACCOUNT_DISABLED', 'play') : null;
+    };
+    const answers = new Map<AccountId, ErrorCode>();
+    const spec = specs.open({
+      timings: { watchdogMs: 0 },
+      deps: { refuse, classify: scripted(answers) },
+    });
+    const trace: string[] = [];
+    spec.pc.state.subscribe((st) => {
+      trace.push(st.s === 'releasing' ? `releasing(${st.reason})` : st.s);
+    });
+    const live = spec.h.hlsjs.engine;
+    const vod = spec.h.html5.engine;
+    // T2: idle → failed, by play().
+    out = A;
+    await spec.pc.play(ch(0));
+    expect(spec.pc.state.get()).toMatchObject({
+      s: 'failed',
+      error: { code: 'ACCOUNT_DISABLED', op: 'play' },
+    });
+    // T19: failed → failed, by a settled zap.
+    spec.pc.zap(1);
+    await spec.h.time.run(400);
+    expect(spec.pc.state.get()).toMatchObject({ s: 'failed', ctx: { itemKey: ch(1).itemKey } });
+    expect(spec.h.provider.calls).toEqual([]);
+    expect(spec.h.meter.events).toEqual([]);
+    expect(spec.h.hlsjs.created).toBe(0);
+    expect(trace).toEqual(['failed', 'failed']);
+    // T17: playing → releasing → failed, by previous channel.
+    out = null;
+    for (const ctx of [ch(0), ch(3)]) {
+      const done = spec.pc.play(ctx);
+      await flush();
+      live.firstFrame();
+      await done;
+    }
+    out = A;
+    spec.pc.previousChannel();
+    await spec.h.time.run(400);
+    expect(trace.slice(-3)).toEqual(['playing', 'releasing(zap)', 'failed']);
+    expect(spec.pc.state.get()).toMatchObject({
+      s: 'failed',
+      ctx: { itemKey: ch(0).itemKey },
+      error: { code: 'ACCOUNT_DISABLED' },
+    });
+    expect(spec.h.provider.calls.map((c) => c.target.id)).toEqual(['101', '104']);
+    expect(spec.h.meter.openCount).toBe(0);
+
+    // Recovery's tries, a reopen and the busy retry never ask it.
+    out = null;
+    asked.length = 0;
+    const started = spec.pc.play(vodContext(film()));
+    await flush();
+    vod.firstFrame();
+    await started;
+    vod.emit('error', { kind: 'network' });
+    await spec.h.time.run(RECOVERY_WAITS_MS[0] ?? 0);
+    vod.firstFrame();
+    await flush();
+    expect(spec.pc.state.get().s).toBe('playing');
+    vod.held = [[0, 10]];
+    spec.pc.seekTo(1_000);
+    await flush();
+    expect(vod.loading).toBe(true);
+    vod.firstFrame();
+    await flush();
+    expect(spec.pc.state.get().s).toBe('playing');
+    answers.set(A, 'ACCOUNT_BUSY');
+    void spec.pc.play(ch(2));
+    await flush();
+    live.failLoad({ kind: 'network' });
+    await flush(100);
+    await spec.h.time.run(3_000);
+    live.firstFrame();
+    await flush();
+    expect(spec.pc.state.get()).toMatchObject({ s: 'playing', ctx: { itemKey: ch(2).itemKey } });
+    expect(asked).toEqual([film().id, '103']);
+  });
+
+  it('a refuse hook that throws refuses nothing: the start goes on, and the throw is logged', async () => {
+    const spec = specs.open({
+      timings: { watchdogMs: 0 },
+      deps: {
+        refuse: () => {
+          throw new Error('hook broke');
+        },
+      },
+    });
+    const done = spec.pc.play(ch(0));
+    await flush();
+    spec.h.hlsjs.engine.firstFrame();
+    await done;
+    expect(spec.pc.state.get()).toMatchObject({ s: 'playing', ctx: { itemKey: ch(0).itemKey } });
+    expect(spec.h.logger.text()).toContain('playback: refuse hook failed');
+  });
+
+  it("E7: the previous-channel history keeps each live context that reached starting whole, and compares (origin?.accountId ?? accountId, origin?.itemKey ?? itemKey): a copy that starts takes its failed origin's place, so previous channel goes to the channel before the failed one; previous channel back to the copy's channel replays the copy's context whole (its account, its origin), never the failed origin; a burst of presses back to the channel a copy plays requests nothing", async () => {
+    const t = await setup({ mode: 'auto' });
+    t.finder.give(channel(2), copyOf(channel(2), B));
+    const first = ch(0);
+    await playing(t, first);
+    await failsToStart(t, ch(1));
+    await copyPlays(t);
+    const copy = controllerCtx(t);
+    expect(copy).toMatchObject({ accountId: B, origin: { itemKey: ch(1).itemKey } });
+    // Back goes to Channel 1, the channel before the failed one.
+    t.pc.previousChannel();
+    await t.spec.h.time.run(400);
+    expect(controllerCtx(t)).toBe(first);
+    await copyPlays(t);
+    // Back again: the copy's context whole, from B, with its origin.
+    t.pc.previousChannel();
+    await t.spec.h.time.run(400);
+    expect(controllerCtx(t)).toBe(copy);
+    await copyPlays(t);
+    // A burst that comes back to the copy's channel (from the list: account A, no origin).
+    const calls = resolvedIds(t).length;
+    t.pc.zap(1);
+    t.pc.zap(-1);
+    await t.spec.h.time.run(400);
+    expect(resolvedIds(t)).toHaveLength(calls);
+    expect(controllerCtx(t)).toBe(copy);
+    expect(t.pc.state.get().s).toBe('playing');
+    expect(resolvedAccounts(t)).toEqual([A, A, B, A, B]);
+  });
+
+  it("E8: the banner's now/next for an entry or a copy of another account is asked with that account (NowNextLookup gets the account; GroupedLive.nowNext, also with grouped Live TV off), never from the account in use's catalogue", async () => {
+    const asked: { readonly id: string; readonly accountId: AccountId | undefined }[] = [];
+    const programmes: readonly Programme[] = [];
+    const t = await setup({
+      mode: 'auto',
+      spec: {
+        deps: {
+          nowNext: (item, _signal, accountId) => {
+            asked.push({ id: item.id, accountId });
+            return Promise.resolve(programmes);
+          },
+        },
+      },
+    });
+    const copy = copyOf(channel(1), B);
+    t.finder.give(channel(1), copy);
+    await failsToStart(t, ch(0));
+    await copyPlays(t);
+    expect(asked).toEqual([
+      { id: '101', accountId: A },
+      { id: copy.item.id, accountId: B },
+    ]);
+    const named: readonly ZapEntry[] = entries.map((entry, i) =>
+      i === 1 ? { ...entry, accountId: C } : entry,
+    );
+    void t.pc.play({ ...ch(0), zapList: { listId: 'favourites', entries: named, index: 0 } });
+    await flush();
+    t.pc.zap(1);
+    expect(asked.slice(2)).toEqual([
+      { id: '101', accountId: A },
+      { id: '102', accountId: C },
+    ]);
+    await t.spec.h.time.run(400);
+    expect(lastOf(resolvedAccounts(t))).toBe(C);
+    await copyPlays(t);
+  });
 });
