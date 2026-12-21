@@ -8,7 +8,7 @@
 | Reviewer | A different agent; the TL also reviews (security: the guards; the first server dependencies) |
 | Design PR first? | no: ADR-0010 and ADR-0016 fix the design |
 | Brief written by, date | BE-1 for the orchestrator, 2026-12-21, from 07 §5 row 2, ADR-0010, ADR-0011 §6, ADR-0016, 06 §3.5, §3.9, §5.2, §8.5 and OD-16; review: TL |
-| Status | In review (PR #TBD) |
+| Status | In review (PR #43) |
 
 ## 1. Goal
 The Node server that the phone-to-TV login (`CMP-02`) and later the search index are added to: every
