@@ -5,7 +5,7 @@
 | **Stage** | Requirements (planning only, no code) |
 | **Role** | Product Owner |
 | **Date** | 2026-12-07 (v1); consolidated the same day with owner decisions OD-01 to OD-05 and the CTO review (v2) |
-| **Status** | v2, consolidated. The owner decisions in [`decisions-log.md`](decisions-log.md) outrank this document ([`README.md`](README.md), precedence rule). Amended 2026-12-20 (`DOC-0020`) for OD-14 and OD-15: `ACC-05` moves to v0.1, `ACC-14` gets a v0.1 lite, `NAV-08` a v0.1 lite; new epic E12 (US-65 to US-69); §5.1's CSS row. |
+| **Status** | v2, consolidated. The owner decisions in [`decisions-log.md`](decisions-log.md) outrank this document ([`README.md`](README.md), precedence rule). Amended 2026-12-20 (`DOC-0020`) for OD-14 and OD-15: `ACC-05` moves to v0.1, `ACC-14` gets a v0.1 lite, `NAV-08` a v0.1 lite; new epic E12 (US-65 to US-69); §5.1's CSS row. Amended 2026-12-21 (`DOC-0012b`) for OD-16 and OD-17: the phone-to-TV handoff comes forward to round 14 with several accounts at once (`ONB-05`, `SRV-19`, J2, US-05, US-08, US-09); new story US-70, previous and next film (`MOV-14`). |
 | **Inputs** | [`00-context.md`](00-context.md), [`decisions-log.md`](decisions-log.md), [`08-cto-review.md`](08-cto-review.md), [`adr/0019-content-languages.md`](adr/0019-content-languages.md), and the historical discovery documents in [`01-discovery/`](01-discovery/) |
 | **Feeds** | Architect, tech lead (stack), UX/UI designer, QA, delivery plan |
 
@@ -156,23 +156,24 @@ flowchart LR
 
 **J2 in v0.1: replace in place** (`ACC-03`, `LIB-05`). Accounts → the expiring account → **Replace details**. On a TV the new details are typed with the system keyboard; on the phone or laptop they're pasted. The account check runs, and on the same host the nickname, favourites, resume points and language choices all stay.
 
-**J2 in v0.2: the phone sends the account to the TV** (`ONB-05`, `SRV-19`, `ACC-03`)
+**J2 with the companion: the phone sends its accounts to the TV** (round 14, OD-16; `ONB-05`, `SRV-19`, `ACC-03`)
 ```mermaid
 sequenceDiagram
   participant TV as TV (Salon)
-  participant S as M920q companion (v0.2)
-  participant P as iPhone (Salon)
-  participant X as Provider
-  TV->>S: Ask for a pairing code (Accounts, Receive from phone)
+  participant S as M920q companion
+  participant P as Phone (Salon)
+  participant X as Providers
+  TV->>S: Ask for a code (Receive from my phone)
   S-->>TV: Code 482913, valid 10 min
-  P->>X: Check the new credentials (user_info)
-  X-->>P: Active, expires in 24 h
-  P->>S: Send the account with code 482913
+  P->>P: Accounts, Send to TV: tick Trial Tuesday, Backup and Spare (or All)
+  P->>S: Send the three accounts with code 482913
   TV->>S: Poll for code 482913 (every 2 s)
-  S-->>TV: Account (read once, then deleted from memory)
-  TV->>X: Check the credentials (user_info)
-  TV->>TV: Same host, so replace Trial Monday in place (library and language choices kept)
+  S-->>TV: The accounts (read once, then deleted from memory)
+  TV->>X: Check each account (user_info)
+  TV->>TV: One row per account with its result: Trial Tuesday new, Backup already here, Spare new
+  TV->>TV: Keep 3 accounts: two saved, Backup updated in place
 ```
+When a new trial comes for the server of an expired one, its row offers to take the old account's place, so the household doesn't collect dead accounts (US-05 AC10).
 
 **J3 on LG:** zap with Up/Down while the player is showing and no overlay is open. OK opens the channel list. Left goes back to the previous channel. There's no number entry until Later, when an on-screen number pad arrives.
 
@@ -240,7 +241,7 @@ flowchart LR
 ### 3.4 Explicitly out of v0.1
 **In v0.2, not v0.1** (OD-03):
 - the companion service: no Node process on the server in v0.1
-- logging in on the TV from the phone (`ONB-05`, `SRV-19`)
+- logging in on the TV from the phone (`ONB-05`, `SRV-19`): built in round 14, before the rest of the companion (OD-16)
 - search (`SRCH-01`, `SRCH-02`, `SRCH-03` lite, `SRCH-10`, `SRV-07` lite)
 - export and import of the library (`LIB-08`)
 - faster scrolling while a key is held (`NAV-06`)
@@ -285,8 +286,8 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | ONB-01 | Content-free welcome | M | v0.1 | |
 | ONB-02 | Xtream login form | M | v0.1 | Cleans up the URL that was typed in |
 | ONB-03 | Smart paste | M | v0.1 | Manual paste only: reading the clipboard automatically isn't possible over HTTP |
-| ONB-04 | Remote-friendly keyboard | C | Later (was R3) | v0.1 uses the system keyboard; v0.2 adds `ONB-05` |
-| ONB-05 | Log in on the TV with your phone | M | v0.2 | **Narrowed:** a one-time code through `SRV-19`, kept in memory only. Doesn't need sync. **First item of v0.2** (OD-03): replacing the daily trial account on a TV is the biggest remaining pain. |
+| ONB-04 | Remote-friendly keyboard | C | Later (was R3) | v0.1 uses the system keyboard; `ONB-05` (round 14) avoids typing |
+| ONB-05 | Log in on the TV with your phone, with one or several saved accounts | M | v0.2, **round 14** (OD-16) | **Narrowed:** a one-time code through `SRV-19`, kept in memory only. Doesn't need sync. **The companion's first item** (OD-03): typing accounts on a TV is the biggest remaining pain. (amended 2026-12-21, OD-16) The phone ticks the saved accounts to send, with "All"; the TV checks each one and the person keeps all or some; a known account is updated, not copied (US-05). |
 | ONB-06 | Account check before saving | M | v0.1 | |
 | ONB-07 | Guided first-run setup | C | Later (was R2) | The content-language step (US-63) is the only first-run step in v0.1 |
 | ONB-08 | Remote cheat-sheet | S | Later (was R2) | |
@@ -405,6 +406,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | MOV-11 | Cast browsing | W | Later | |
 | MOV-12 | Similar titles | W | Later | |
 | MOV-13 | [DECIDE] Download for offline | W | Later | Parked |
+| **MOV-14** (new) | **Previous and next film from the player** | S | v0.1, round 14 | OD-17: the neighbours in the list the film was opened from; buttons, channel keys, sideways swipe; the end card names the next film and waits (US-70) |
 
 #### Series (SER)
 | ID | Feature | Pri | Release | Notes |
@@ -600,7 +602,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | SRV-16 | API caching proxy | C | Later (was R3) | |
 | SRV-17 | [MOONSHOT] Own-media source | W | Later | |
 | SRV-18 | [MOONSHOT] Home automation hooks | W | Later | |
-| **SRV-19** (new) | **Account handoff relay:** a one-time 6-digit code; the account is kept in memory only, read once, and deleted after 10 minutes at most | M | v0.2 | Makes `ONB-05` possible. Runs in the companion (production and staging instances). |
+| **SRV-19** (new) | **Account handoff relay:** a one-time 6-digit code; 1 to 20 accounts kept in memory only, read once, and deleted after 10 minutes at most | M | v0.2, **round 14** (OD-16) | Makes `ONB-05` possible. Runs in the companion (production and staging instances). |
 | **SRV-20** (new) | **Updates with no device action:** deploy and roll back with one command; devices get the new version at their next load | M | v0.1 | Deploy to staging, promote the same build to production, and roll back: one command each |
 | SEC-01 | No third-party telemetry | M | v0.1 | |
 | SEC-02 | Credentials hidden everywhere | M | v0.1 | |
@@ -618,7 +620,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | **DIST-06** (new) | **Opening the app on the TVs, at a fixed address:** a stable LAN address and tailnet name, a shortcut on each TV, and setup notes | M | v0.1 | |
 | **DIST-07** (new) | **CHiQ WebView launcher:** a tiny APK that opens one Salon address, entered once (the production address for the household; the staging address for G0b and QA), in a full-screen WebView and never navigates the page anywhere else. It passes remote keys and Back to the page, hands streams to other apps (VLC), shows a "server unreachable" screen and has a launcher banner. It bundles no app code, no address and no native player. | M | v0.1 | **The default CHiQ route** (OD-02 D-2). The unsigned APK is built in GitHub Actions (D-3) and signed on the laptop (needs a JDK, OD-05; two offline copies of the keystore). A TV browser becomes the fallback only if G0a shows one passes every CHiQ check. About 2 days. |
 
-**Sizes.** **v0.1:** 85 IDs (69 Must, 16 Should), plus `I18N-06` if G0a calls for it, and `DIST-02` with `SRV-14` if the LG browser fails a go criterion (D-9). About 30 of them are enablers backed by the non-functional requirements (PERF, SEC, A11Y, I18N, SRV) or take a day or less each. **v0.2:** 10 IDs (7 Must, 3 Should). (amended, OD-03) The old R1 had 91 IDs: search, the phone handoff, export/import, fast scrolling and the device report moved to v0.2, while the language work (OD-01), the French menus and the CHiQ launcher moved in.
+**Sizes.** **v0.1:** 85 IDs (69 Must, 16 Should), plus `I18N-06` if G0a calls for it, and `DIST-02` with `SRV-14` if the LG browser fails a go criterion (D-9). About 30 of them are enablers backed by the non-functional requirements (PERF, SEC, A11Y, I18N, SRV) or take a day or less each. **v0.2:** 10 IDs (7 Must, 3 Should). (amended 2026-12-21, OD-16, OD-17) `ONB-05` and `SRV-19` are built in round 14, and `MOV-14` (Should) is new in v0.1. (amended, OD-03) The old R1 had 91 IDs: search, the phone handoff, export/import, fast scrolling and the device report moved to v0.2, while the language work (OD-01), the French menus and the CHiQ launcher moved in.
 
 ---
 
@@ -630,7 +632,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 
 #### US-01 · Content-free first launch — `ONB-01` (M)
 *As a new user (P1), I want a clean "add your account" screen, so that I know what to do and can see that the app contains nothing of its own.*
-- **AC1** Given no account is saved on this device, when the app opens, then the only actions are **Add account** and **About**; from v0.2, also **Receive from phone** (TV mode, only when the companion answers). No channel, poster, logo, provider name or working URL appears.
+- **AC1** Given no account is saved on this device, when the app opens, then the only actions are **Add account** and **About**; with the companion, also **Receive from my phone** (TV mode, only when the companion answers; round 14). No channel, poster, logo, provider name or working URL appears.
 - **AC2** Given the welcome screen, then a one-line note says that Salon is a player with no channels or videos and that you add your own account. It links to About (`SET-05`). The final wording is up to UX.
 - **AC3** Given the server field, then its placeholder text uses only the reserved example domain (`http://provider.example:8080`).
 
@@ -667,19 +669,23 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 - **AC6** Given `allowed_output_formats` doesn't include `m3u8`, then a warning says "Live TV may not play in this version" (live TV plays as HLS only).
 - **AC7** Given I press **Save** on a provider host with no content-language choice yet, then the language step opens (US-63 AC1); otherwise Home opens.
 
-#### US-05 · Receive an account from my phone — `ONB-05`, `SRV-19` (M, v0.2)
-**The first v0.2 item** (OD-03). v0.1 has no companion, so the TV gets accounts by typing (US-02).
-*As P1 on the couch, I want to send the account details from my phone or laptop to the TV, so that I never type a password with a remote.*
-- **AC1** Given TV mode and the companion API can be reached, when I choose **Receive from phone** (from the welcome screen, the Accounts screen or the expiry banner), then the TV shows a 6-digit code, a QR code linking to the app's "send" page with the code filled in, and how long the code stays valid (10 min).
-- **AC2** Given the code, when I send an account from my phone (Accounts, then a saved account, then **Send to TV**; or new details through the QR page) and enter the code, then:
-  - the phone runs `ONB-06` before sending
-  - the TV receives the account within **3 s**, checks it again and shows the check card
-- **AC3** Given the received account's host matches an account already saved on the TV, then the TV offers **Replace "‹nickname›"** (`ACC-03`) as the default and **Add as new** as the alternative.
-- **AC4** Given a code has been used once, or 10 min have passed, then the server has deleted the account. Using the code again shows "Code expired".
+#### US-05 · Receive accounts from my phone — `ONB-05`, `SRV-19` (M, round 14)
+(rewritten 2026-12-21, `DOC-0012b`: OD-16 brings the handoff forward and lets it carry several accounts; [ADR-0012](adr/0012-phone-to-tv-account-handoff.md) amended) Without the companion, the TV gets accounts by typing (US-02).
+*As P1 on the couch, I want to send the accounts saved on my phone or laptop to the TV, all at once if I like, so that I never type a password with a remote.*
+- **AC1** (amended) Given TV mode and a companion that offers the handoff, when I choose **Receive from my phone** (on the welcome screen, in the account form, next to **Add account** in Accounts, or on the expiry banner), then the TV shows a 6-digit code, a QR code linking to the app's "send" page with the code filled in, and how long the code stays valid (10 min).
+- **AC2** (amended) Given the code, when I open Accounts, then **Send to TV** on my phone or laptop, then:
+  - my saved accounts show with a checkbox each, and **All** first; I tick one, several or all of them (20 at most), enter the code and send. An expired, disabled or refused account can't be ticked. Opened from one account's menu, that account comes ticked
+  - new details can be sent too, from there or from the QR page: the phone runs `ONB-06` on them first
+  - the TV receives the accounts within **3 s** and lists them (AC9)
+- **AC3** (amended; **Replace** was the default before OD-16) Given a received account has the same server and the same user name as an account saved on the TV, then keeping it **updates** that account in place: its name, place, favourites, progress and language choices stay, and no copy is added. If its check fails or gets no answer, the saved account stays as it was.
+- **AC4** Given a code has been used once, or 10 min have passed, then the server has deleted the accounts. Using the code again says it doesn't work any more.
 - **AC5** Given 5 wrong codes from the same address within a minute, then the server refuses further attempts from that address for 1 minute.
-- **AC6** Given an account in transit, then the server keeps it **in memory only**. It's never written to disk or to any log. QA checks the logs and the disk after a transfer.
-- **AC7** Given the companion API can't be reached, then **Receive from phone** is disabled with a short explanation, and typing the details by hand still works.
+- **AC6** Given accounts in transit, then the server keeps them **in memory only**. They're never written to disk or to any log. QA checks the logs and the disk after a transfer.
+- **AC7** (amended) Given no companion answers, or it doesn't offer the handoff, then **nothing of it shows** on any device (no disabled button), and typing the details by hand works as without it. If the companion stops answering while a handoff screen is open, that screen says so and offers to type the details. On the phone, a send that got no answer never says that nothing was sent: it says to look at the TV first.
 - **AC8** (amended, A3 / OD-02 D-11) End-to-end encryption with a key pair generated on the TV is **not built now**: the same server receives the same credentials in plain form to build the search index, and serves the app's code. The message format is versioned, so encryption can be added later (ADR-0012).
+- **AC9** (new) **The TV checks, then I choose.** Given accounts have arrived, then the TV shows one row per account and checks each one with its provider (`ONB-06`, 10 s, never retried). Each row shows its result. Active accounts are ticked; an expired, disabled or refused one can't be kept and says why; a new one whose provider didn't answer can be ticked by hand. I press **Keep ‹n› accounts**, focused on arrival, or untick some first. **Nothing is saved before that press,** and leaving asks first.
+- **AC10** (new) **Nothing saved goes without asking.** Given a received account is new and **its check answered Active**, and the TV has a saved account on the same server that is expired, disabled or refused, or has under 6 h left, then its row offers **Replace “‹nickname›” with this account**, not ticked. Ticked, it takes that account's place (US-08). Unticked, both are kept. A saved account that a received account matches (AC3) is never offered, and each saved account is offered on one row only: the first such new account, in the phone's order.
+- **AC11** (new) After **Keep**, a toast says how many accounts were saved and updated. The account in use stays the same; if there was none, or it is **still out after the ticked accounts are saved**, the first account kept as Active is used. So an account in use that was just updated or replaced stays in use (US-08 AC1). The language step (US-63) opens once at most, for that account's server.
 
 #### US-06 · Several saved accounts — `ACC-01` (M)
 *As P1, I want to keep several accounts, so that I can use the one that works today.*
@@ -701,7 +707,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 
 #### US-08 · Replace an expiring account in place — `ACC-03`, `LIB-05` (M)
 *As P1, I want to drop new trial details into my existing account, so that my favourites and progress stay.*
-- **AC1** Given a saved account "Trial Monday", when I choose **Replace** and type or paste new credentials (or, from v0.2, receive them from the phone) that pass the check, then the nickname, the account's place in the list and whether it's active all stay the same, and the old credentials are deleted.
+- **AC1** Given a saved account "Trial Monday", when I choose **Replace** and type or paste new credentials that pass the check (or receive them from the phone and tick **Replace “Trial Monday”**, US-05 AC10), then the nickname, the account's place in the list and whether it's active all stay the same, and the old credentials are deleted.
 - **AC2** Given the new credentials use the **same host** (same scheme, host and port), then favourites, resume points, watched states, the content-language choices and my category ticks (US-63) all stay and work, with no action needed.
 - **AC3** Given a **different host**, then a warning says "Different server: favourites and progress from ‹old host› won't match". It offers **Save as a new account** (the default) and **Replace anyway**.
 - **AC4** Given the new credentials fail the check, then the old credentials are kept, unchanged.
@@ -713,7 +719,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 - **AC1** Given the active account expires within 7 days, then the header shows a chip such as "Expires in 3 d 4 h" or "23 h 41 min". It turns amber under 6 h and red under 1 h, and always has an icon and text, never colour alone.
 - **AC2** Given `exp_date` is `null`, then Accounts shows "No expiry" and the header shows no chip.
 - **AC3** The countdown corrects for a wrong device clock. At each check, the app stores the difference between `server_info.timestamp_now` and the device's time. The countdown is then within ±1 min of the truth.
-- **AC4** (`NOTIF-01`) Given the active account has less than 6 h left, when the app starts or the 6 h mark passes, then a banner offers **Replace**, **Receive from phone** (TV mode, from v0.2) and **Switch account**. **Dismiss** hides it until the next start, or until the 1 h mark.
+- **AC4** (`NOTIF-01`) Given the active account has less than 6 h left, when the app starts or the 6 h mark passes, then a banner offers **Replace**, **Receive from my phone** (TV mode, with the companion, round 14) and **Switch account**. **Dismiss** hides it until the next start, or until the 1 h mark.
 - **AC5** Given the account expires while the app is open, then the expired state shows at the next play or at the next status refresh (at least every 30 min).
 
 #### US-10 · Credential storage — `ACC-15` (M)
@@ -892,6 +898,20 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 - **AC1** A poster shows a progress bar when more than 60 s and less than 95 % has been watched. It shows a **Watched** tick (an icon with an accessible label) at 95 % or more, or when playback reached the end.
 - **AC2** The same markers appear on episodes (`SER-02`).
 
+#### US-70 · Previous and next film from the player — `MOV-14` (S) (OD-17, round 14)
+(new 2026-12-21, `DOC-0012b`) The screens and the words are in [`05-ux-design.md`](05-ux-design.md) §4.11.2 and §4.11.8.
+*As P2, I want to go to the next film of the category without leaving the player, so that looking for something to watch works as on live TV.*
+- **AC1** **The controls.** Given a film is open in the player and its list has a film after or before it, then the bottom bar has **Next film** and **Previous film** on touch, with a pointer and on TV. On a TV remote with channel keys, CH+ opens the next film and CH− the previous one; on the desktop, PageUp and PageDown do.
+- **AC2** **The order.** The list is the grid the film was opened from, in its category, with its sort and its filters. A film opened from elsewhere (Home, Continue watching, search, a favourite, a reload) uses its own category, in the provider's order, **with the same visibility rule as the Movies grid**: an item marked adult isn't in it while **Show adult categories** is off (US-49 AC1), so Next film, Previous film and the swipe never open a film that Movies hides. If the film playing is itself hidden, there's no list (AC8). Under All accounts it's the category of the account the film comes from (US-69).
+- **AC3** **The swipe.** On a film, a sideways swipe on the picture opens the next film (to the left) or the previous one (to the right), as it changes the channel on live TV (US-42c).
+- **AC4** **Where a film starts.** The film left behind keeps its position (US-40), and each film opens where I left it, as from its page. So swiping back resumes the first film where it was.
+- **AC5** **One stream.** The change goes through the player's one-stream lease: the current stream is released before the next one is asked for. The new title shows within **100 ms** of the press; after several quick presses only the last film is opened, **400 ms** after the last one. Nothing is asked for in advance: no stream URL, no second category.
+- **AC6** **At the end of a film,** a card names the next film, with **Play next film** (focused), **Play again** and **Back**. **It never starts by itself**; autoplay is for episodes (US-35). The stream is already released.
+- **AC7** **At the ends of the list** there's no Next film on the last one and no Previous film on the first one; the keys and the swipe say so and nothing stops. A list doesn't start over.
+- **AC8** **With no list** (a category too big for this device, `CATEGORY_TOO_LARGE`, or one that didn't load), the player is as without this story: no buttons, no card. The device never loads more than the film's own category for this.
+- **AC9** Given the film fails to play, then **Previous film** and **Next film** stay in the bottom row (US-51c), so a film this device can't play can be passed.
+- **AC10** Back leaves the player for the page of the film now playing.
+
 ### E5 — Series
 
 #### US-32 · Series categories — `SER-01` (M)
@@ -917,7 +937,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 
 #### US-35 · Autoplay next and "Still watching?" — `SER-04`, `SER-05` (S)
 - **AC1** In the last 15 s of an episode (when the duration is known), or when it ends, a card shows "Next: S02E05 in 10 s" with **Play now** (focused) and **Cancel**. At zero it plays the next episode. **Cancel** or Back stays on the episode that ended.
-- **AC2** A Settings switch, **Autoplay next episode** (on by default), turns this off.
+- **AC2** A Settings switch, **Autoplay next episode** (on by default), turns this off. This story is for episodes only: a film never starts by itself (US-70 AC6).
 - **AC3** After **3 episodes autoplayed in a row with no input**, the next autoplay is replaced by "Still watching?" with **Continue** and **Stop**. If nobody answers within **60 s**, playback stops and the connection is released.
 - **AC4** The next episode's details are already loaded (`SER-10`). Its stream URL is requested only when it starts.
 
@@ -1118,7 +1138,7 @@ It appears once per provider host, as a step after the first successful login on
 | Condition | How it's detected | Message (EN, wording by UX) | Actions |
 |---|---|---|---|
 | Wrong login | `auth = 0`, HTTP 401 or 403 on the account check | "Username or password was refused." | Replace, Switch account |
-| Expired | `status = Expired` or `exp_date` in the past | "This account expired on ‹date›." | Replace, Receive from phone (TV, v0.2), Switch account |
+| Expired | `status = Expired` or `exp_date` in the past | "This account expired on ‹date›." | Replace, Receive from my phone (TV, with the companion), Switch account |
 | Banned / disabled | `status` | "The provider has disabled this account." | Replace, Switch account |
 | **Account busy** (connection limit) | The stream is refused while the account check says Active (the start-failure classifier, architecture §6.3). `active_cons` is not used: Diagnostics shows it for information only, because it can be wrong (decisions-log OD-08). UNVERIFIED (U5): exactly how the provider signals this. | "This account is already playing on another device. It allows 1 stream at a time." | Retry (one automatic retry after 3 s first), Switch account |
 | Provider unreachable | Timeout, DNS failure, connection refused | "Can't reach the provider. Check the internet connection or try again later." | Retry |
@@ -1282,7 +1302,7 @@ The **reference TV** is the slower of the LG browser and the CHiQ launcher's Web
 | Opening a category not yet cached | 3 s | 6 s |
 | Search results after typing stops (v0.2) | 0.6 s | 1 s |
 | Switching account until Home is usable | 2 s | 4 s |
-| Receiving an account from the phone, v0.2 (code entered to check card shown) | 3 s | 5 s |
+| Receiving accounts from the phone (**Send** pressed to the TV's list shown) | 3 s | 5 s |
 | Language step usable after **Save** (US-63 AC12), categories cached / not cached | 2 s | 5 s |
 
 **Resource budgets**
@@ -1352,7 +1372,7 @@ Each device needs a minimum browser version. "Secure context" means a page serve
 | Magic Remote pointer | LG | Every feature also works with the pointer alone (US-13) |
 | Touch | iPhone, tablets | Every feature works by touch. No action needs hovering, a long press only, or a gesture only. |
 | Keyboard and mouse | Desktop | The keyboard works as a D-pad (US-11). PageUp/PageDown change channel. Space plays and pauses. |
-| Text | All | The system keyboard. On TVs, the phone handoff (`ONB-05`, v0.2) becomes the recommended way. |
+| Text | All | The system keyboard. On TVs, the phone handoff (`ONB-05`, round 14, with the companion) becomes the recommended way. |
 
 **Default key map in TV mode.** UX may refine it, but must keep "every action works with the arrows, OK and Back alone".
 
@@ -1365,6 +1385,7 @@ Each device needs a minimum browser version. "Secure context" means a page serve
 | Live player, nothing open | Left / Right | Previous channel / show the info banner |
 | Film or episode player | OK, Play/Pause | Play or pause, and show the controls |
 | Film or episode player | Left / Right | −10 / +10 s, faster while held |
+| Film player | CH+ and CH− (PageUp and PageDown) | Next / previous film (US-70, round 14) |
 | Any player | Back | Hide the controls, then leave the player |
 | v0.1 and v0.2 | Colour keys, number keys | Not used (they come Later with `NAV-04` and `LIVE-03`) |
 
@@ -1377,7 +1398,7 @@ Each device needs a minimum browser version. "Secure context" means a page serve
 | **Slow provider** | Cached data shows immediately. A spinner appears only after 500 ms. Timeouts: **10 s** for the account check and categories, **30 s** for a category list, **15 s** for a stream to start. Every wait can be cancelled. The screen never freezes. |
 | **Provider down** | A message is shown; browsing from the cache keeps working. No bursts of retries. |
 | **Device offline** | Cached browsing works; Play shows the offline message. |
-| **Companion API down** (v0.2; static files still served) | Search falls back to cached categories and the handoff is disabled. Nothing else changes. |
+| **Companion API down** (v0.2; static files still served) | Search falls back to cached categories and the handoff isn't offered. Nothing else changes. |
 | **API calls while a stream plays** | If G0a shows that an API call can break a running stream (G0-14), the playing device skips its background account checks while it plays. |
 | **M920q off** | The app can't load: there's no offline copy over HTTP. Mitigations: the container starts automatically, and the CHiQ launcher shows "Can't reach the Salon server" with **Try again**. A native APK (Later) removes this on the CHiQ. Accepted by the owner (Q13). |
 | **Stalls** | `LIVE-08` and `PLY-14`. Redirected URLs are never stored. |
@@ -1394,7 +1415,7 @@ Each device needs a minimum browser version. "Secure context" means a page serve
 | Destination | When | Stored? |
 |---|---|---|
 | The provider host the user entered | Every API call and stream. The credentials are in the query string or the URL path, because that's how Xtream works. Over plain HTTP they cross the internet unencrypted; that's the provider's choice and we can't fix it. | n/a |
-| The owner's M920q (**v0.2**; in v0.1 the server never receives a credential) | Handoff (`SRV-19`) and building the search index (`SRV-07` lite) | **Memory only** (OD-02 D-10): ≤ 10 min for a handoff, the length of the build for the index. **Never on disk and never in logs.** Stored encrypted only Later, and only if the owner approves `SRV-11` (Q5). |
+| The owner's M920q (**with the companion**; before it, the server never receives a credential) | Handoff (`SRV-19`, the accounts the person ticked) and building the search index (`SRV-07` lite) | **Memory only** (OD-02 D-10): ≤ 10 min for a handoff, the length of the build for the index. **Never on disk and never in logs.** Stored encrypted only Later, and only if the owner approves `SRV-11` (Q5). |
 | Staging origins (`:8080`) | Testing a build before promotion | Only the dedicated QA account, never the household's (OD-02 D-8) |
 | An external player (VLC) | Only when the user explicitly asks, after the `SEC-04` warning | That app's own history |
 | **Anywhere else** | **Never**: no analytics, no crash reporting, no CDNs, no third-party APIs | — |
@@ -1490,7 +1511,7 @@ Legend: ✓ works · **✓?** expected but UNVERIFIED (checked at G0a) · ⚠ pa
 | Colour keys | ? (Later) | ? (Later) | — | — | — |
 | Media keys | ? | ✓? (the launcher forwards them) | system controls | ✓ | ✓ |
 | Typing text | ✓? system keyboard (a password-field bug is reported, UNVERIFIED) | system keyboard | ✓ | ✓ | ✓ |
-| Phone handoff (`ONB-05`, **v0.2**) | receives | receives | sends | sends / receives | sends / receives |
+| Phone handoff (`ONB-05`, **round 14**, with the companion) | receives | receives | sends | sends | sends |
 | **Live TV (HLS)** | ✓? built-in | ✓? built-in or hls.js | ✓ built-in | ✓? hls.js, **needs CORS on the stream chain (G0-4)**; else ✗ (copy link) | ✓? hls.js, same condition |
 | **Films MP4 H.264/AAC (73 %)** | ✓ | ✓ | ✓ | ✓ | ✓ |
 | **Films MKV (≈27 %)** | ✓? | ⚠ ✓? for H.264/AAC; AC-3 audio ✗ (VLC via Android) | ✗ (**Open in VLC**) | ⚠ ✓?, not officially supported (copy link) | ✓ Firefox 145+ |
@@ -1691,7 +1712,7 @@ If G0b fails, the tech lead and the PO decide the fix before more features are b
 | ONB-02 | US-02 | v0.1 |
 | ONB-03 | US-03 | v0.1 |
 | ONB-06 | US-04 | v0.1 |
-| ONB-05, SRV-19 | US-05 | v0.2 |
+| ONB-05, SRV-19 | US-05 | v0.2, round 14 (OD-16) |
 | ACC-01 | US-06 | v0.1 |
 | ACC-02 | US-07 | v0.1 |
 | ACC-03, LIB-05 | US-08 | v0.1 |
@@ -1719,6 +1740,7 @@ If G0b fails, the tech lead and the PO decide the fix before more features are b
 | MOV-05 | US-29 (AC5 in v0.2) | v0.1 |
 | MOV-06 | US-30 | v0.1 |
 | MOV-10 | US-31 | v0.1 |
+| MOV-14 (OD-17) | US-70 | v0.1, round 14 |
 | SER-01 | US-32 | v0.1 |
 | SER-02 | US-33 | v0.1 |
 | SER-03 | US-34 | v0.1 |
@@ -1757,7 +1779,7 @@ If G0b fails, the tech lead and the PO decide the fix before more features are b
 | ACC-14 lite (OD-14, OD-15) | US-66 AC2, US-67, US-68, US-69 | v0.1 lite |
 | NAV-08 lite (OD-14 item 2) | US-42c | v0.1 lite |
 
-All 85 committed v0.1 IDs, the 10 v0.2 IDs and the conditional items are covered. (amended 2026-12-20) `ACC-05`, `ACC-14` lite and `NAV-08` lite joined v0.1 with OD-14 and OD-15; their rows are above.
+All 85 committed v0.1 IDs, the 10 v0.2 IDs and the conditional items are covered. (amended 2026-12-20) `ACC-05`, `ACC-14` lite and `NAV-08` lite joined v0.1 with OD-14 and OD-15; their rows are above. (amended 2026-12-21) So did `MOV-14` with OD-17; `ONB-05` and `SRV-19` come forward with OD-16.
 
 ## Appendix B — Changes from the discovery documents and from PRD v1
 
@@ -1768,7 +1790,7 @@ All 85 committed v0.1 IDs, the 10 v0.2 IDs and the conditional items are covered
 | `DIST-01` Android TV APK, `PLY-02` Media3 | V1 enablers (brainstorm §6.2) | R2 | **Later** | The owner's web-first decision (`00-context.md` §6) |
 | `DIST-07` CHiQ WebView launcher | — | R1, conditional fallback | **v0.1, Must, the default CHiQ route** | OD-02 D-2, CTO M-6 |
 | Server in the first release | — | Static files + companion | **Caddy only in v0.1; the companion in v0.2** | OD-03 |
-| `ONB-05` login on the TV with the phone | Needs `srv:sync`, effort L | R1, narrowed to a one-time code (`SRV-19`) | **v0.2, its first item** | Daily trial replacement on a TV is the biggest remaining pain; the companion arrives in v0.2 |
+| `ONB-05` login on the TV with the phone | Needs `srv:sync`, effort L | R1, narrowed to a one-time code (`SRV-19`) | **Round 14, before the rest of v0.2,** with one or several accounts per code | Typing accounts on a TV is the biggest remaining pain (OD-03, OD-16) |
 | `SRCH-*`, `SRV-07` search | One option among two | R1 lite | **v0.2 lite** | OD-03 |
 | `SRCH-10` Arabic-aware matching | Not in V1 | R2 | **v0.2, Must, with search** | OD-01 |
 | `HOME-02` language filter, `PERS-01` hide categories | PO opinion: debate for V1 | R2; R1 had bulk hiding by prefix | **v0.1, Must, merged into US-63 "What does your family watch?"** | OD-01: this provider's names follow no single prefix scheme |
@@ -1787,6 +1809,7 @@ All 85 committed v0.1 IDs, the 10 v0.2 IDs and the conditional items are covered
 | US-62 AC1 compression | — | gzip or brotli | **gzip only** | CTO C-2 |
 | `ACC-05` switch on failure | V1 | R2 automatic; R1 action | ~~Later automatic; v0.1 offers it as an action in `DIAG-03`~~ **v0.1**: other sources, "Ask me" by default, automatic by a setting (US-65, US-66) | OD-14 (2026-12-19) |
 | `ACC-14` one catalogue across providers | Moonshot | Later | **v0.1 lite**: All accounts by default, grouped Live TV, Home from every account (US-67 to US-69); one card per title with the companion | OD-14, OD-15 |
+| `MOV-14` previous and next film from the player | — | — | **v0.1, Should** (US-70) | OD-17 |
 | `LIVE-03` number entry | V1 (J3) | R2 | **Later**, with an on-screen pad | LG doesn't deliver the number keys |
 | `PLY-13`, `ACC-04`/`NOTIF-01` | PO opinion: add to V1 | R1 | **v0.1** | High value for little effort |
 | `EPG-01` now/next | V1 | R1 Should, if Gate 0 confirms | **v0.1 Should**, if G0a confirms | Not yet seen working on this provider |
