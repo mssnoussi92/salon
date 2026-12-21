@@ -14,6 +14,9 @@ export type ApiErrorCode =
   | 'not-found'
   | 'body-too-large'
   | 'rate-limited'
+  | 'unknown-code'
+  | 'code-used'
+  | 'too-many-codes'
   | 'internal';
 
 export interface ErrorBody {

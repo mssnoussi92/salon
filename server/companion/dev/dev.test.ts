@@ -56,6 +56,32 @@ describe('pnpm companion:dev', () => {
     expect((await fetch(`${origins[0]}/api/v1/capabilities`, { headers })).status).toBe(403);
   });
 
+  it('carries a handoff from one origin to the other (CMP-02)', async () => {
+    const [tv, phone] = (await serve(true)).origins;
+    const headers = { 'content-type': 'application/json' };
+    const sessions = '/api/v1/handoff/sessions';
+    const opened = await fetch(tv + sessions, { method: 'POST', headers, body: '{}' });
+    const { code, pollToken } = (await opened.json()) as { code: string; pollToken: string };
+    const poll = () =>
+      fetch(`${tv}${sessions}/${code}`, { headers: { 'x-poll-token': pollToken } });
+    expect((await poll()).status).toBe(204);
+
+    const secrets = { username: 'USER', password: 'PASS' };
+    const config = { baseUrl: 'http://provider.example:8080' };
+    const accounts = ['One', 'Two'].map((nickname) => {
+      return { sourceType: 'xtream', nickname, config, secrets };
+    });
+    const body = JSON.stringify({ v: 2, enc: 'none', accounts });
+    const sent = await fetch(`${phone}${sessions}/${code}`, {
+      method: 'PUT',
+      headers: { ...headers, origin: phone },
+      body,
+    });
+    expect(sent.status).toBe(204);
+    expect(await (await poll()).text()).toBe(body);
+    expect((await poll()).status).toBe(404);
+  });
+
   it('answers 404 to /api/* without a companion, like static staging', async () => {
     const [origin] = (await serve(false)).origins;
     expect((await fetch(`${origin}/api/v1/capabilities`)).status).toBe(404);

@@ -2,7 +2,7 @@
   "name": "@salon/companion",
   "version": "0.0.0",
   "private": true,
-  "description": "The companion server: health and capabilities behind the household guards (ADR-0010, ADR-0016)",
+  "description": "The companion server: health, capabilities and the phone-to-TV handoff behind the household guards (ADR-0010, ADR-0016)",
   "type": "module",
   "engines": {
     "node": ">=26.13.1 <27"
@@ -17,6 +17,7 @@
   "devDependencies": {
     "@salon/core": "workspace:*",
     "@types/node": "catalog:",
-    "rolldown": "catalog:"
+    "rolldown": "catalog:",
+    "valibot": "catalog:"
   }
 }

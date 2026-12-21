@@ -3,7 +3,7 @@ import type { HttpTransport, Logger } from '@salon/core/ports';
 import { HandoffEnvelopeSchema, ServerCapabilitiesSchema, parseWith } from '@salon/core/schemas';
 import type { FastifyInstance } from 'fastify';
 import { describe, expect, it } from 'vitest';
-import { appOriginsOf } from './modules/capabilities.ts';
+import { appOriginsOf, capabilities } from './modules/capabilities.ts';
 import { loadConfig } from './config.ts';
 import { BODY_LIMIT, REQUESTS_PER_MINUTE } from './limits.ts';
 import type { CompanionModule } from './modules/module.ts';
@@ -19,7 +19,7 @@ import {
 
 const JSON_TYPE = { 'content-type': 'application/json' };
 
-/** Stands for a later module: a body with a schema, a bigger limit, a failure. */
+/** Stands for a module: a body with a schema, a bigger limit, a failure. */
 const later: CompanionModule = {
   name: 'handoff',
   feature: 'handoff',
@@ -53,13 +53,14 @@ describe('GET /api/v1/health', () => {
         rssBytes: expect.any(Number) as number,
         heapUsedBytes: expect.any(Number) as number,
       },
+      counts: { handoffCodes: 0 },
     });
     expect(answer.body).not.toContain('192.0.2');
   });
 });
 
 describe('GET /api/v1/capabilities', () => {
-  it('is what the app reads (CORE-12), with every feature off', async () => {
+  it('is what the app reads (CORE-12), with the features of this build on', async () => {
     const { app } = await testApp({ now: () => 1_797_000_000_000 });
     const answer = await ask(app, { url: '/api/v1/capabilities' });
     expect(answer.statusCode).toBe(200);
@@ -69,7 +70,7 @@ describe('GET /api/v1/capabilities', () => {
       buildId: BUILD.buildId,
       serverTime: 1_797_000_000_000,
       features: {
-        handoff: false,
+        handoff: true,
         searchIndex: false,
         relay: false,
         sync: false,
@@ -91,18 +92,20 @@ describe('GET /api/v1/capabilities', () => {
     await client.start();
     expect(client.capabilities.get()).toMatchObject({
       buildId: BUILD.buildId,
-      features: { handoff: false },
+      features: { handoff: true },
     });
   });
 
-  it('turns a feature on with the module that brings it', async () => {
-    const { app } = await testApp({
-      modules: [later, ...(await import('./modules/index.ts')).MODULES],
-    });
-    const { features } = (await ask(app, { url: '/api/v1/capabilities' })).json<{
-      features: Record<string, boolean>;
-    }>();
-    expect(Object.keys(features).filter((name) => features[name])).toEqual(['handoff']);
+  it('turns a feature on with the module that brings it, and off without', async () => {
+    const featuresWith = async (...modules: CompanionModule[]) => {
+      const { app } = await testApp({ modules: [capabilities, ...modules] });
+      const { features } = (await ask(app, { url: '/api/v1/capabilities' })).json<{
+        features: Record<string, boolean>;
+      }>();
+      return Object.keys(features).filter((name) => features[name]);
+    };
+    expect(await featuresWith(later)).toEqual(['handoff']);
+    expect(await featuresWith()).toEqual([]);
   });
 
   it('finds the two addresses of the channel among its origins', () => {
@@ -121,15 +124,19 @@ describe('GET /api/v1/capabilities', () => {
 });
 
 describe('what is not a route', () => {
-  it.each(['/api/v1', '/api/v1/handoff/sessions/123456', '/api/v1/health/', '/', '/api/v2/health'])(
-    'answers 404 to %s',
-    async (url) => {
-      const { app } = await testApp();
-      const answer = await ask(app, { url });
-      expect(answer.statusCode).toBe(404);
-      expect(answer.json()).toEqual({ error: 'not-found' });
-    },
-  );
+  it.each([
+    '/api/v1',
+    '/api/v1/handoff',
+    '/api/v1/handoff/session',
+    '/api/v1/health/',
+    '/',
+    '/api/v2/health',
+  ])('answers 404 to %s', async (url) => {
+    const { app } = await testApp();
+    const answer = await ask(app, { url });
+    expect(answer.statusCode).toBe(404);
+    expect(answer.json()).toEqual({ error: 'not-found' });
+  });
 
   it('refuses a URL it cannot read, without quoting it, whoever asks', async () => {
     const { app } = await testApp();
