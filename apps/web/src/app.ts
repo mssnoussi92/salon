@@ -51,6 +51,7 @@
 // PLT's `createWebPlatform()` (it takes over the SecretStore line and `exit`) replaces parts of it.
 import {
   adultCategoryRule,
+  createAccountCatalogues,
   createCatalogueService,
   createCatalogueTiming,
   createCompanionClient,
@@ -507,13 +508,26 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
             : { settings: stored.db, details: { db: stored.db, secrets: stored.secrets } }),
         });
   const catalogue = createCatalogueService({ data, active: session.active, log });
+  // Any saved account's catalogue (CORE-19e); the page session has the one account in use.
+  const catalogues =
+    accounts === undefined
+      ? undefined
+      : createAccountCatalogues({
+          catalogue,
+          active: accounts.services.session.active,
+          activeId: accounts.services.activeId,
+          pool: accounts.services.pool,
+          data,
+          accounts: accounts.services.session.accounts,
+          log,
+        });
   // The banner asks for the channel of each press once it has stayed 300 ms (US-23 AC4), from the
-  // account in use: a copy from another account has no programmes for now (ADR-0020 §4.8).
-  const programmes = channelProgrammes({ catalogue, clock });
-  late.nowNext = (channel, signal, accountId) =>
-    accountId === undefined || accountId === session.active.get()?.id
-      ? programmes(channel, signal)
-      : Promise.resolve([]);
+  // account it plays from: a row of grouped Live TV and a copy have their own provider's channel
+  // ID, which is another channel in the account in use (ADR-0020 §4.8).
+  late.nowNext = (channel, signal, accountId) => {
+    const reader = accountId === undefined ? undefined : catalogues?.of(accountId);
+    return channelProgrammes({ catalogue: reader ?? catalogue, clock })(channel, signal);
+  };
   if (accounts !== undefined && stored !== undefined) {
     sources.connect({
       playback,
@@ -779,6 +793,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       await playback.stop('back');
       sources.dispose();
       playback.dispose();
+      catalogues?.dispose();
       // The positions still paced are stored before the library closes.
       await library.flush();
       library.dispose();

@@ -1,15 +1,15 @@
-// Grouped Live TV's specifications, part 1 (CORE-19d1; ADR-0020 §4; OD-15 item 1): G1–G8 and
-// G11–G14, the design PR's `it.todo` (formerly in sources.test.ts) with their IDs kept, and the cases
-// its build added. They run against the real data runtime behind the in-process RPC under CORE-19a's
-// pool, AccountsView, and a real salon-library (grouped-live.test-support.ts). The panels answer from
-// QA-02b's three overlapping catalogues: account 1 is catalogue a (the account in use), 2 is b, 3 is
-// c. The rows' rules themselves are grouping.test.ts's. Placeholders only (AGENTS.md rule 2).
+// Grouped Live TV's specifications (CORE-19d; ADR-0020 §4; OD-15 item 1): G2–G8, G11, G12 and G14,
+// the design PR's `it.todo` (formerly in sources.test.ts) with their IDs kept, and the cases its
+// build added. G1 and G13 are grouped-live-setting.test.ts's; G9, G10 and G15 are
+// grouped-live-favourites.test.ts's. They run against the real data runtime behind the in-process RPC
+// under CORE-19a's pool, AccountsView, and a real salon-library (grouped-live.test-support.ts). The
+// panels answer from QA-02b's three overlapping catalogues: account 1 is catalogue a (the account in
+// use), 2 is b, 3 is c. The rows' rules themselves are grouping.test.ts's. Placeholders only
+// (AGENTS.md rule 2).
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { failureOf, flush, NOW } from '../../data/catalogue.test-support.ts';
 import { fail, libraryKeyOf, sourceKeyOf, type SourcePrefs } from '../../domain/index.ts';
-import type { Db } from '../../ports/index.ts';
 import { ACTIVE, HOUR } from '../accounts/accounts.test-support.ts';
-import { LIBRARY_STORES } from '../library/library-db.ts';
 import { EXPIRED } from './finder.test-support.ts';
 import {
   notesIn,
@@ -20,7 +20,6 @@ import {
   type TestGrouped,
 } from './grouped-live.test-support.ts';
 import { zapEntriesOfRows } from './grouping.ts';
-import { GROUPED_LIVE_SETTING } from './limits.ts';
 import type { GroupedChange, GroupedChannels, GroupedRail, LiveGroup } from './types.ts';
 
 interface FixtureCategory {
@@ -102,14 +101,14 @@ function entry(t: TestGrouped, rail: GroupedRail, n: number, categoryId: string)
   return found;
 }
 
-/** What `onChanged` said, `rail` or `<n>:<categoryId>`. */
+/** What `onChanged` said, `rail`, `favourites` or `<n>:<categoryId>`. */
 function changesOf(t: TestGrouped): { readonly seen: string[]; readonly stop: () => void } {
   const seen: string[] = [];
   const stop = t.grouped.onChanged((change: GroupedChange) => {
     seen.push(
-      change.what === 'rail'
-        ? 'rail'
-        : `${String(t.number(change.accountId))}:${change.categoryId}`,
+      change.what === 'channels'
+        ? `${String(t.number(change.accountId))}:${change.categoryId}`
+        : change.what,
     );
   });
   return { seen, stop };
@@ -139,93 +138,6 @@ const ADULT: FixtureCategory = {
   name: 'Example 18+',
   items: [{ id: 611901, name: 'Example Night' }],
 };
-
-describe('when Live TV is grouped, and its setting (ADR-0020 §4.1)', () => {
-  it('G1: enabled under the view all, with the setting on and two accounts or more taking part', async () => {
-    const t = await setup();
-    const seen: boolean[] = [];
-    t.grouped.enabled.subscribe((on) => seen.push(on));
-    expect(t.grouped.enabled.get()).toBe(true);
-    await t.view.setView('one');
-    await t.view.setView('all');
-    await t.grouped.setSetting(false);
-    await t.grouped.setSetting(true);
-    // Two of the three accounts out: the one left is alone.
-    t.views.update((views) =>
-      views.map((view) => (view.isActive ? view : { ...view, status: EXPIRED })),
-    );
-    expect(seen).toEqual([false, true, false, true, false]);
-  });
-
-  it('G1: with one saved account it is never enabled', async () => {
-    const t = await setup({ accounts: [1] });
-    expect(t.grouped.setting.get()).toBe(true);
-    expect(t.grouped.enabled.get()).toBe(false);
-  });
-
-  it('G13: setSetting applies at once and stores the Setting record, which load reads', async () => {
-    const t = await setup();
-    const saved = t.grouped.setSetting(false);
-    expect(t.grouped.setting.get()).toBe(false);
-    await saved;
-    expect(await t.library.db.get(LIBRARY_STORES.settings, GROUPED_LIVE_SETTING)).toEqual({
-      key: 'live.allAccounts',
-      value: false,
-      updatedAt: NOW,
-    });
-
-    const seeded = await setup({
-      seed: ({ library }) =>
-        library.db.put(LIBRARY_STORES.settings, { key: GROUPED_LIVE_SETTING, value: false }),
-    });
-    expect(seeded.grouped.setting.get()).toBe(true);
-    await seeded.grouped.load();
-    expect(seeded.grouped.setting.get()).toBe(false);
-  });
-
-  it('G13: a failed write puts the stored value back and rejects; a newer choice stays', async () => {
-    const refused: (() => void)[] = [];
-    const t = await setup({
-      db: (db): Db => ({
-        ...db,
-        put: () =>
-          new Promise((_, reject) => {
-            refused.push(() => reject(fail('STORAGE_FULL', 'save-settings')));
-          }),
-      }),
-    });
-    const older = failureOf(t.grouped.setSetting(false));
-    const newer = failureOf(t.grouped.setSetting(false));
-    refused[0]?.();
-    expect(await older).toMatchObject({ code: 'STORAGE_FULL', op: 'save-settings' });
-    expect(t.grouped.setting.get()).toBe(false);
-    refused[1]?.();
-    await newer;
-    expect(t.grouped.setting.get()).toBe(true);
-  });
-
-  it('load: a choice made meanwhile wins; an odd value and a failed read leave it on', async () => {
-    const stored = { key: GROUPED_LIVE_SETTING, value: false };
-    const t = await setup({ seed: ({ library }) => library.db.put('settings', stored) });
-    const loading = t.grouped.load();
-    await t.grouped.setSetting(true);
-    await loading;
-    expect(t.grouped.setting.get()).toBe(true);
-
-    const odd = await setup({
-      seed: ({ library }) => library.db.put('settings', { ...stored, value: 'no' }),
-    });
-    await odd.grouped.load();
-    expect(odd.grouped.setting.get()).toBe(true);
-
-    const broken = await setup({
-      db: (db): Db => ({ ...db, get: () => Promise.reject(fail('STORAGE_LOST', 'load-library')) }),
-    });
-    await broken.grouped.load();
-    expect(broken.grouped.setting.get()).toBe(true);
-    expect(broken.log.lines.map(({ fields }) => fields)).toEqual([{ code: 'STORAGE_LOST' }]);
-  });
-});
 
 describe('the rail (ADR-0020 §4.2, §4.3)', () => {
   it('G2, G4: one entry per category key: the account in use has it first, in its order, then account by account', async () => {

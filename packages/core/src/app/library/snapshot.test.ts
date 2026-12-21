@@ -1,9 +1,9 @@
 // What a library record keeps of an item, and the adult category rule (CORE-11b). Placeholders
 // only.
 import { describe, expect, it } from 'vitest';
-import { itemKeyOf, type Category, type ItemSummary } from '../../domain/index.ts';
+import { itemKeyOf, type Category, type ItemKey, type ItemSummary } from '../../domain/index.ts';
 import { LIBRARY } from './library.test-support.ts';
-import { adultCategoryRule, itemSnapshotOf, librarySnapshotOf } from './snapshot.ts';
+import { adultCategoryRule, itemOfRecord, itemSnapshotOf, librarySnapshotOf } from './snapshot.ts';
 
 const film: ItemSummary = {
   kind: 'movie',
@@ -86,6 +86,49 @@ describe('librarySnapshotOf (LIB-05)', () => {
       snapshot: itemSnapshotOf(film, { langTags: ['fr'] }),
     });
     expect(made.snapshot.langTags).toEqual(['fr']);
+  });
+});
+
+describe('itemOfRecord (US-25 AC3)', () => {
+  it('gives back what the snapshot keeps, its name the clean title: what a row shows and plays', () => {
+    expect(itemOfRecord(librarySnapshotOf(LIBRARY, film))).toEqual({
+      kind: 'movie',
+      id: '42',
+      name: 'Example Film',
+      title: 'Example Film',
+      year: 2020,
+      image: 'http://img.example/42.jpg',
+      categoryIds: ['10', '11'],
+      container: 'mkv',
+    });
+    const channel: ItemSummary = {
+      kind: 'live',
+      id: 'a|b',
+      name: 'FR: Example TV',
+      title: 'FR: Example TV',
+      num: 12,
+      adult: true,
+      categoryIds: ['1'],
+    };
+    expect(itemOfRecord(librarySnapshotOf(LIBRARY, channel))).toEqual(channel);
+  });
+
+  it('an old record without its details still shows; a damaged key gives none', () => {
+    const itemKey = itemKeyOf(LIBRARY, 'live', '5');
+    const record = {
+      itemKey,
+      libraryKey: LIBRARY,
+      kind: 'live',
+      snapshot: { title: 'Example' },
+    } as const;
+    expect(itemOfRecord(record)).toEqual({
+      kind: 'live',
+      id: '5',
+      name: 'Example',
+      title: 'Example',
+      categoryIds: [],
+    });
+    expect(itemOfRecord({ ...record, itemKey: 'damaged' as ItemKey })).toBeNull();
   });
 });
 
