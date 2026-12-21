@@ -409,6 +409,164 @@ describe('AccountService.replace (ACC-03, US-08; 03 §4.2)', () => {
   });
 });
 
+describe('AccountService.keepAll (CORE-17; ADR-0012 §8, US-05 AC11)', () => {
+  /** A checked draft of `username`, as the handoff's rows hold them. */
+  async function checked(
+    t: TestAccounts,
+    username: string,
+    { server = SERVER, status = ACTIVE }: { server?: string; status?: AccountStatus } = {},
+  ): Promise<{ draft: AccountDraft; status: AccountStatus; nickname: string }> {
+    const made = t.accounts.draft('xtream', form(server, username, `PASS-${username}`));
+    if (!made.ok) throw new Error('bad placeholder form');
+    t.data.answer = () => Promise.resolve(status);
+    const answer = await t.accounts.validate(made.value);
+    t.events.length = 0;
+    return { draft: made.value, status: answer, nickname: `Trial ${username.slice(4)}` };
+  }
+  const nicknames = (t: TestAccounts) => t.session.accounts.get().map((view) => view.nickname);
+
+  it('saves new accounts after the others, in order, and leaves the one in use alone', async () => {
+    const t = await setupAccounts();
+    const { a, b } = await savedAndBack(t);
+    const one = await checked(t, 'USER1');
+    const two = await checked(t, 'USER2', { server: OTHER_SERVER });
+    const done = await t.accounts.keepAll([one, two]);
+    await flush();
+    const ids = done.kept.map((each) => (each.ok ? each.value : null));
+    expect(t.session.accounts.get().map((view) => view.id)).toEqual([a, b, ...ids]);
+    expect(nicknames(t).slice(2)).toEqual(['Trial 1', 'Trial 2']);
+    expect(record(t, ids[0] as AccountId)).toMatchObject({ order: 2, isActive: false });
+    expect((await t.secretStore.get(ids[1] as AccountId))?.password).toBe('PASS-USER2');
+    // Nothing opened, nothing stopped, nobody asked again.
+    expect(t.events).toEqual([]);
+    expect(done).toMatchObject({ opened: null, openError: null });
+    expect(t.session.active.get()?.id).toBe(a);
+  });
+
+  it('updates a saved account in place, and it stays the one in use though it was out', async () => {
+    const t = await setupAccounts();
+    const { a } = await savedAndBack(t);
+    t.data.answer = () => Promise.resolve({ ...ACTIVE, state: 'expired' });
+    t.clock.advance(STATUS_MIN_INTERVAL_MS);
+    await t.session.refreshStatus(a, 'user');
+    const other = await checked(t, 'USER1');
+    const same = await checked(t, 'USER');
+    const before = record(t, a);
+    const done = await t.accounts.keepAll([other, { ...same, into: a }]);
+    await flush();
+    expect(done.kept[1]).toEqual({ ok: true, value: a });
+    expect(done.opened).toBeNull();
+    // US-08 AC1: its name, place and library stay; its session opens again with the new login.
+    expect(record(t, a)).toMatchObject({
+      nickname: before.nickname,
+      order: before.order,
+      libraryKey: before.libraryKey,
+      status: ACTIVE,
+    });
+    expect(t.data.open.get(a)?.secrets).toEqual({ username: 'USER', password: 'PASS-USER' });
+    expect(t.session.active.get()).toMatchObject({ id: a, status: ACTIVE });
+  });
+
+  it('opens the first one kept as Active when none is in use', async () => {
+    const t = await setupAccounts();
+    const anyway = { ...(await checked(t, 'USER1')), status: UNCHECKED };
+    const two = await checked(t, 'USER2');
+    const three = await checked(t, 'USER3');
+    const done = await t.accounts.keepAll([anyway, two, three]);
+    await flush();
+    const [, second] = done.kept;
+    expect(second).toEqual({ ok: true, value: done.opened });
+    expect(t.session.active.get()?.nickname).toBe('Trial 2');
+    // The check just made counts: opening it doesn't ask again.
+    expect(t.events).toEqual(['stop:account-switch', `open:${String(done.opened)}`]);
+    expect(t.noted).toContain(true);
+  });
+
+  it('opens an unchecked one only when none is in use and none is Active', async () => {
+    const t = await setupAccounts();
+    const anyway = { ...(await checked(t, 'USER1')), status: UNCHECKED };
+    const first = await t.accounts.keepAll([anyway]);
+    expect(first.opened).not.toBeNull();
+    const { opened } = await t.accounts.keepAll([
+      { ...(await checked(t, 'USER2')), status: UNCHECKED },
+    ]);
+    expect(opened).toBeNull();
+    expect(t.session.active.get()?.id).toBe(first.opened);
+  });
+
+  it.each([
+    ['expired', () => Promise.resolve<AccountStatus>({ ...ACTIVE, state: 'expired' })],
+    ['disabled', () => Promise.resolve<AccountStatus>({ ...ACTIVE, state: 'banned' })],
+    ['refused', () => Promise.reject(fail('AUTH_REFUSED', 'check-account'))],
+  ] as const)('leaves an account in use that is still %s for an Active one', async (_, answer) => {
+    const t = await setupAccounts();
+    const { a } = await savedAndBack(t);
+    t.clock.advance(STATUS_MIN_INTERVAL_MS);
+    t.data.answer = answer;
+    await t.session.refreshStatus(a, 'user').catch(() => undefined);
+    const done = await t.accounts.keepAll([await checked(t, 'USER1')]);
+    await flush();
+    expect(done.kept).toEqual([{ ok: true, value: done.opened }]);
+    expect(t.session.active.get()?.id).toBe(done.opened);
+    // Kept, not removed: only the one in use changed (OD-16 item 2).
+    expect(t.session.accounts.get().map((view) => view.id)).toContain(a);
+  });
+
+  it('keeps the others when one can’t be written, and says which', async () => {
+    const t = await setupAccounts();
+    const one = await checked(t, 'USER1');
+    const two = await checked(t, 'USER2');
+    const three = await checked(t, 'USER3', { status: { ...ACTIVE, state: 'expired' } });
+    const set = t.secretStore.set.bind(t.secretStore);
+    vi.spyOn(t.secretStore, 'set').mockImplementation((id, secrets) =>
+      secrets.username === 'USER1'
+        ? Promise.reject(fail('STORAGE_FULL', 'save-library'))
+        : set(id, secrets),
+    );
+    const gone = '0'.repeat(32) as AccountId;
+    const done = await t.accounts.keepAll([one, two, three, { ...one, into: gone }]);
+    expect(done.kept).toMatchObject([
+      { ok: false, error: { code: 'STORAGE_FULL', op: 'save-account' } },
+      { ok: true },
+      { ok: false, error: { code: 'ACCOUNT_EXPIRED', op: 'save-account' } },
+      { ok: false, error: { code: 'UNKNOWN', op: 'replace-account' } },
+    ]);
+    expect(nicknames(t)).toEqual(['Trial 2']);
+    expect(JSON.stringify(t.log.lines)).not.toMatch(/PASS|Trial|provider\.example/);
+  });
+
+  it('brings the account in use back when the new one doesn’t open', async () => {
+    const t = await setupAccounts();
+    const { a } = await savedAndBack(t);
+    t.clock.advance(STATUS_MIN_INTERVAL_MS);
+    t.data.answer = () => Promise.resolve({ ...ACTIVE, state: 'expired' });
+    await t.session.refreshStatus(a, 'user');
+    const one = await checked(t, 'USER1');
+    const open = t.data.openSession.bind(t.data);
+    vi.spyOn(t.data, 'openSession').mockImplementation((request) =>
+      request.accountId === a ? open(request) : Promise.reject(fail('UNKNOWN', 'start')),
+    );
+    const done = await t.accounts.keepAll([one]);
+    expect(done).toMatchObject({
+      kept: [{ ok: true }],
+      opened: null,
+      openError: { code: 'UNKNOWN', op: 'switch-account' },
+    });
+    expect(t.session.active.get()?.id).toBe(a);
+  });
+
+  it('counts an update as made when only its session doesn’t open again', async () => {
+    const t = await setupAccounts();
+    const { a } = await savedAndBack(t);
+    const same = await checked(t, 'USER');
+    t.data.openFailure = fail('UNKNOWN', 'start');
+    const done = await t.accounts.keepAll([{ ...same, into: a }]);
+    expect(done).toMatchObject({ kept: [{ ok: true, value: a }], opened: null });
+    expect(done.openError).not.toBeNull();
+    expect((await t.secretStore.get(a))?.password).toBe('PASS-USER');
+  });
+});
+
 describe('AccountService.hostChange (US-08 AC3)', () => {
   it('names both hosts, partly hidden, only when the server changes', async () => {
     const t = await setupAccounts();
