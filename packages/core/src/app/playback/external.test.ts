@@ -501,7 +501,7 @@ describe('another app from a channel playing (BUG-PLY-13; DESIGN.md §8.1, §11)
       expect(spec.h.external.opened).toEqual([]);
       const playing = await settles(spec);
       expect(playing).toBe(plays ?? undefined);
-      if (plays === null) expect(spec.lease.holder.get()).toBeNull();
+      expect(spec.lease.holder.get()?.via ?? null).toBe(plays === null ? null : 'direct');
     },
   );
 

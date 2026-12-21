@@ -38,7 +38,7 @@ import type { ComponentChildren, JSX } from 'preact';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { cx } from '../../components/control.ts';
 import { ProgressBar } from '../../components/badges.tsx';
-import { ErrorPanel, type PanelAction } from '../../components/feedback.tsx';
+import { ErrorPanel } from '../../components/feedback.tsx';
 import { Spinner } from '../../components/spinner.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { Icon } from '../../icons/index.ts';
