@@ -576,7 +576,7 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 | 26 | BUG-PLY-13 | Playback fixes left by round 13's reviews (the list is in its brief) | PLY-28, US-65 | M | S | 14, 18 | PLT | Round 14 |
 | 27 | US-70 | Previous and next film from the player, and the end card; with `US-35` (§4.3 row 52), so "next" has one design for films and episodes | US-70, US-35, OD-17, UX §4.11.2, §4.11.8 | S | M | US-36, US-42c, US-51c | FE-2 + PLT | Round 14 |
 | 28 | CHORE-PLAYER-13 | The player's follow-ups from round 13 (the list is in its brief) | US-42, US-65 | M | S | 18 | FE-2 | Round 14 |
-| 29 | DOC-0012b | ADR-0012 amended for several accounts; US-05 and US-70 in 02; S04, S05 and the player's "next" in 05; 03 §4.7; this section | OD-16, OD-17 | M | M | OD-16, OD-17 | TL | Round 14, in review |
+| 29 | DOC-0012b | ADR-0012 amended for several accounts; US-05 and US-70 in 02; S04, S05 and the player's "next" in 05; 03 §4.7; this section | OD-16, OD-17 | M | M | OD-16, OD-17 | TL | Round 14, in review (#39) |
 | 30 | CORE-01c (proposed ID) | Contract PR: `HandoffEnvelope` v2 with a list of accounts, and its schema | ADR-0012 §3 | M | S | 29 | TL | Round 14, before rows 32 and 33 |
 | 31 | CMP-01 | Companion skeleton (§5 row 2), without the server: `capabilities` answers `handoff: false` until row 32 | §5 row 2 | M | M | CORE-01 | BE-1 | Round 14 |
 | 32 | CMP-02 | Handoff module (§5 row 5): 1 to 20 accounts, 32 KB, 16 codes | §5 row 5, ADR-0012 | M | M | 30, 31 | BE-2 | Round 14 |
