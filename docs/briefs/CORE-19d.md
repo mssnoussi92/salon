@@ -50,8 +50,8 @@ ADR-0020 §1.1 (holds), §1.5 (taking part), §2.1–§2.3 (keys, levels), §4, 
 
 ## 5. Files and lane
 - **May write:** `packages/core/src/app/sources/**`: `grouping.ts` (pure), `grouped-live.ts`, `grouped-live-setting.ts`, `library-favourites.ts` (one `LibraryService` per server, internal), `library-languages.ts`, `turns.ts`, their specs and `grouped-live.test-support.ts`; `types.ts`, `index.ts`, `sources.test.ts`, `finder.test-support.ts`; `core/app/library/snapshot.ts` (`itemOfRecord`); this brief.
-- **Outside the lane (part 2):** `apps/web/src/app.ts` and its spec, the banner's lookup only.
-- **Must not touch:** the frozen contracts; `core/app/playback`; `packages/ui`; docs/03, docs/05, docs/07. US-67a wires `GroupedLive` and its setting.
+- **Outside the lane (part 2):** `apps/web/src/app.ts` and its spec, the banner's lookup only, through US-69a's `several.catalogues`; the comment on `NowNextLookup` (`core/app/playback/types.ts`), as its L7 reviewer proposed.
+- **Must not touch:** the frozen contracts; the rest of `core/app/playback`; `packages/ui`; docs/03, docs/05, docs/07. US-67a wires `GroupedLive` and its setting.
 
 ## 6. Dependencies
 CORE-19a (pool), CORE-19b (keys, levels), CORE-19e (`takingPart`, `together`, `AccountCatalogues`), CORE-11b, CORE-18b, QA-02b, all merged. US-67a, US-67b, US-68 and US-69b need this item; CORE-19f reuses `groupCategories`.
@@ -68,7 +68,7 @@ CORE-19a (pool), CORE-19b (keys, levels), CORE-19e (`takingPart`, `together`, `A
 - **Device checks:** none alone (no screen); the owner's pass covers US-67.
 
 ## 8. Budgets
-First download: `AccountCatalogues` only, for the banner (US-69a needs it there too). The rest is imported by nobody until US-67a, whose Live TV chunk takes the lists; the setting is small enough for the root. Requests: one category list per account (cached 6 h), one category per account at a time for the entry opened; 4 in flight in all (03 §3.3). UNVERIFIED on the TVs: keys and rows of three large categories on the main thread.
+First download: nothing new; the banner uses the `AccountCatalogues` US-69a put there. The model is imported by nobody until US-67a, whose Live TV chunk takes the lists; the setting is small enough for the root. Requests: one category list per account (cached 6 h), one category per account at a time for the entry opened; 4 in flight in all (03 §3.3). UNVERIFIED on the TVs: keys and rows of three large categories on the main thread.
 
 ## 9. Privacy and safety notes
 No secret, URL, host or nickname in a shape or a log (codes and ops only; a spec checks it). Non-negotiables at risk: 5 (never a full list: only the opened entry's members, each through the byte guard), 4 (nothing plays here).
