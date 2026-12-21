@@ -6,8 +6,10 @@
 //   opened entry its visible members' categories, one per account at a time, through the byte
 //   guard; never another category, never `listAllItems`. Each call is under a `lookup` hold, the
 //   account in use's too (on its open session that opens nothing).
-// - An account that fails is left out with a note, and holds nobody back: what is in so far goes to
-//   `onPartial` as each account answers.
+// - At most as many accounts at once as the pool keeps lookup sessions (./turns.ts): four. A fifth
+//   waits for one to answer or fail, so four that are down keep it waiting; never the account in use.
+// - An account that fails is left out with a note; what is in so far goes to `onPartial` as each
+//   account answers.
 // - Who is shown, and in which order: AccountsView's taking-part accounts, the account in use first.
 //   Each account's categories are judged by its own library's choices (./library-languages.ts,
 //   ADR-0019 §2), and an adult item of a category that isn't goes with that library's adult switch
@@ -35,7 +37,8 @@ import { failAs } from '../accounts/rules.ts';
 import type { LIBRARY_STORES } from '../library/library-db.ts';
 import { adultCategoryRule } from '../library/snapshot.ts';
 import { groupCategories, rowsOf, type AccountCategories, type MemberItems } from './grouping.ts';
-import { DEFAULT_GROUPED_LIVE, GROUPED_LIVE_SETTING } from './limits.ts';
+import { DEFAULT_GROUPED_LIVE, GROUPED_LIVE_SETTING, POOL_LIMITS } from './limits.ts';
+import { createTurns } from './turns.ts';
 import type {
   GroupedChange,
   GroupedLiveDeps,
@@ -93,6 +96,10 @@ export function createGroupedLive(deps: GroupedLiveDeps): GroupedLiveHandle {
   const memos = new Map<AccountId, Memo>();
   /** The last code logged for an account that was left out: once until it answers. */
   const logged = new Map<AccountId, AppError['code']>();
+  /** Shared by `rail` and `channels`: an entry can open while the rail is still being read. */
+  const turns = createTurns(POOL_LIMITS.maxLookupSessions, (id) =>
+    deps.accounts.get().some((one) => one.isActive && one.id === id),
+  );
 
   /** One call to an account's catalogue, under a `lookup` hold. */
   async function read<T>(
@@ -107,7 +114,9 @@ export function createGroupedLive(deps: GroupedLiveDeps): GroupedLiveHandle {
       try {
         return await call(data.catalogue(id));
       } catch (caught) {
-        // Replaced under the call: once more, on the session its new credentials open.
+        // Its session ended under the call: the account was replaced, or another service's lookup
+        // needed the room (the pool's limit, §1.4; `turns` keeps this one's own calls within it).
+        // Once more, on the session a new hold opens.
         if (tries > 0 || !hold.ended.aborted) throw caught;
       } finally {
         hold.release();
@@ -116,8 +125,8 @@ export function createGroupedLive(deps: GroupedLiveDeps): GroupedLiveHandle {
   }
 
   /**
-   * Reads the parts, one of an account at a time and the accounts side by side, and builds the
-   * answer from those that are in, in the order given: so far, then at the end.
+   * Reads the parts, one of an account at a time and the accounts side by side, as many as `turns`
+   * lets, and builds the answer from those that are in, in the order given: so far, then at the end.
    */
   async function gather<T, R>(
     op: OperationId,
@@ -164,7 +173,7 @@ export function createGroupedLive(deps: GroupedLiveDeps): GroupedLiveHandle {
       }
     }
 
-    await Promise.all(accounts.map(lane));
+    await Promise.all(accounts.map((id) => turns.run(id, o.signal, () => lane(id))));
     if (aborted()) throw fail('UNKNOWN', op);
     const first = parts.map((part) => failed.get(part)).find((error) => error !== undefined);
     if (loaded.size === 0 && first !== undefined) throw new AppFailure(first);

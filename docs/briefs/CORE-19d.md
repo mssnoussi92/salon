@@ -18,7 +18,7 @@ Under "All accounts", Live TV is one rail and one list of channels over every ta
 - **G1** (§4.1): enabled only under the view `all`, with `live.allAccounts` on (the default) and two or more accounts taking part. **G13:** `setSetting` applies at once and stores the record; a failed write restores and rejects.
 - **G2, G4** (§4.2): one entry per category key across the accounts, several categories of one account included. First the entries the account in use has, in its order; then the others, account by account in saved order. A category with no key is an entry of its own.
 - **G3** (§4.3): "Visibility per member, under its own library: the adult flag and that host's adult switch, its override, its tags against that host's selection. An entry shows when one member is visible; a hidden member gives no channels."
-- **G5, G6** (§4.5): opening an entry reads each visible member's items, one category per account at a time, in the `visible` lane, accounts side by side, through the byte guard. "A member that fails or is too big is left out with a quiet line"; the others show.
+- **G5, G6** (§4.5): opening an entry reads each visible member's items, one category per account at a time, in the `visible` lane, accounts side by side, through the byte guard. At most four accounts at once, `rail` and `channels` together: the pool keeps four lookup sessions (§1.4), and a fifth would close one in use. "A member that fails or is too big is left out with a quiet line"; the others show.
 - **G7, G8** (§4.6): one row per channel with its sources: the account in use first, then saved order, then provider order; rows in the first member's order, then what only later members have. Task: "exact matches only group a row".
 - **§4.8, §6:** the zap order is one `ZapEntry` per row, its first source, naming its account.
 - **G11** (§4.4): "'Hide this category' writes a `hide` override for every visible member, each in its own library."
@@ -45,14 +45,14 @@ Under "All accounts", Live TV is one rail and one list of channels over every ta
 ADR-0020 §1.1 (holds), §1.5 (taking part), §2.1–§2.3 (keys, levels), §4, §12.2 (an entry's route); ADR-0019 §2, §3; PRD US-67, US-68; 05 §4.6 (the screen's words), §4.17 (part 2).
 
 ## 5. Files and lane
-- **May write:** `packages/core/src/app/sources/**`: new `grouping.ts` (pure), `grouped-live.ts`, `library-languages.ts`, their specs and `grouped-live.test-support.ts`; `types.ts`, `index.ts`, `sources.test.ts`; `finder.test-support.ts` (`release(n)`); this brief.
+- **May write:** `packages/core/src/app/sources/**`: new `grouping.ts` (pure), `grouped-live.ts`, `turns.ts` (whose turn it is to be read), `library-languages.ts`, their specs and `grouped-live.test-support.ts`; `types.ts`, `index.ts`, `sources.test.ts`; `finder.test-support.ts` (`release(n)`, `slowSecrets`); this brief.
 - **Must not touch:** the frozen contracts; `core/app/playback`; `packages/ui`; `apps/web/src/app.ts` (US-67a wires it); docs/03, docs/05, docs/07.
 
 ## 6. Dependencies
 CORE-19a (pool), CORE-19b (keys, levels), CORE-19e (`takingPart`, `together`), QA-02b, all merged. US-67a and US-67b need part 1; the grouped screen's star and now/next, and US-68, need part 2; CORE-19f reuses `groupCategories`.
 
 ## 7. Test plan
-- **Unit (Node, `core`):** `grouping.test.ts`: the rules, pure, over QA-02b's catalogues a, b and c (the tie of b's two "Info", "+1" apart, the ambiguous pair kept in two rows) and hand-written names. `grouped-live.test.ts`: G1–G8, G11–G14 over the real data runtime behind the RPC, the pool, AccountsView and a real salon-library, with three accounts, two on one server, switches, replaces, failures and aborts; every spec checks that no whole catalogue was listed. `library-languages.test.ts`: one service per library across a switch.
+- **Unit (Node, `core`):** `grouping.test.ts`: the rules, pure, over QA-02b's catalogues a, b and c (the tie of b's two "Info", "+1" apart, the ambiguous pair kept in two rows) and hand-written names. `grouped-live.test.ts`: G1–G8, G11–G14 over the real data runtime behind the RPC, the pool, AccountsView and a real salon-library, with three accounts, two on one server, switches, replaces, failures and aborts, and with 5 to 9 accounts (each read once, none left out); every spec checks that no whole catalogue was listed. `library-languages.test.ts`: one service per library across a switch.
 - **Device checks:** none alone (no screen); the owner's pass covers US-67.
 
 ## 8. Budgets
@@ -70,3 +70,4 @@ The screen, its words and the settings row (US-67a), playing and zapping (US-67b
 3. **TL:** when no account answers, `rail` and `channels` reject with the first one's failure, so the screen's error panel is today's; the design had no word for it.
 4. **TL:** a category is adult by its panel's flag or by its name (US-49 AC1), in the key too. The finder's keys read the flag only, so a copy in a category one panel flags and another only names is grouped here and not found there.
 5. **docs/03 §2.3 and §3.4.4** don't list `LibraryLanguages` (TL).
+6. **TL:** the four-at-once limit covers grouped Live TV's own reads. Another service's lookups at the same moment (the finder: two accounts at once) still count in the pool, which closes a session in use past the limit; `read` then tries once more. Only with six or more accounts; a lasting fix is the pool's: wait for room rather than close a session in use (ADR-0020 §1.4).

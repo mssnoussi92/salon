@@ -504,6 +504,96 @@ describe('an entry (ADR-0020 §4.5, §4.6, §4.8)', () => {
   });
 });
 
+describe('more accounts than the pool keeps lookup sessions (ADR-0020 §1.4)', () => {
+  /** Accounts 1 to `count`, on catalogues a, b, c, a, …, with their requests held. */
+  async function many(count: number): Promise<{ t: TestGrouped; all: readonly string[] }> {
+    const accounts = Array.from({ length: count }, (_, i) => i + 1);
+    const t = await setup({ accounts, slowSecrets: true });
+    const { a, b, c } = fixtures.MOCK_ACCOUNT_CATALOGUES;
+    for (const n of accounts) catalogues.set(n, [c, a, b][n % 3] ?? a);
+    t.transport.holding = true;
+    return { t, all: accounts.map(String) };
+  }
+
+  /** Answers what the panels hold, one round after the other, until it settles. */
+  async function answered<T>(t: TestGrouped, asked: Promise<T>): Promise<T> {
+    let settled = false;
+    const end = (): void => {
+      settled = true;
+    };
+    asked.then(end, end);
+    for (let rounds = 0; !settled && rounds < 50; rounds += 1) {
+      await flush();
+      t.transport.release();
+    }
+    return asked;
+  }
+
+  /** The requests as `<n>`, or `<n> aborted`. */
+  const requests = (t: TestGrouped): string[] =>
+    t.transport.requests.map(({ n, aborted }) => `${String(n)}${aborted ? ' aborted' : ''}`).sort();
+
+  it.each([5, 6, 7, 9])(
+    '%i accounts: the rail, then an entry, read each one once and leave none out',
+    async (count) => {
+      const { t, all } = await many(count);
+      const rail = await answered(t, t.grouped.rail());
+      expect(notesIn(t, rail)).toEqual([]);
+      // The account in use's list is in already (setupFinder).
+      expect(requests(t)).toEqual(all.slice(1));
+      const news = entry(t, rail, 1, '6110');
+      expect(news.members.map(({ accountId }) => String(t.number(accountId)))).toEqual(all);
+
+      t.clear();
+      const opened = await answered(t, t.grouped.channels(news));
+      expect(notesIn(t, opened)).toEqual([]);
+      expect(requests(t)).toEqual(all);
+      const from = opened.rows[0]?.sources.map(({ accountId }) => String(t.number(accountId)));
+      expect([...new Set(from)]).toEqual(all);
+    },
+  );
+
+  it.each([6, 9])(
+    '%i accounts: an entry opened while the rail is being read cuts none of its reads off',
+    async (count) => {
+      const { t, all } = await many(count);
+      const news = entry(t, await answered(t, t.grouped.rail()), 1, '6110');
+      t.clear();
+      const rail = t.grouped.rail({ forceRefresh: true });
+      await flush();
+      const opened = t.grouped.channels(news);
+      await flush();
+      // Two of the rail's accounts answer: it goes on to the next ones, the entry still reads.
+      for (const n of [2, 1]) {
+        t.transport.release(n);
+        await flush();
+      }
+      const [again, channels] = await answered(t, Promise.all([rail, opened]));
+      expect([...notesIn(t, again), ...notesIn(t, channels)]).toEqual([]);
+      expect(requests(t)).toEqual([...all, ...all].sort());
+    },
+  );
+
+  it('an abort: the accounts still waiting are never held, and the next call reads them all', async () => {
+    const { t, all } = await many(7);
+    const away = new AbortController();
+    const rail = failureOf(t.grouped.rail({ signal: away.signal }));
+    await flush();
+    away.abort();
+    expect(await rail).toMatchObject({ code: 'UNKNOWN', op: 'load-categories' });
+    await flush();
+    const held = t.holds.filter((hold) => hold.startsWith('hold'));
+    // Account 1's list needs no request: it answered, and account 5 took its turn.
+    expect(held.sort()).toEqual([1, 2, 3, 4, 5].map((n) => `hold:lookup:${String(n)}`));
+    expect(t.holds.filter((hold) => hold.startsWith('release'))).toHaveLength(held.length);
+
+    t.clear();
+    const again = await answered(t, t.grouped.rail());
+    expect(notesIn(t, again)).toEqual([]);
+    expect(requests(t)).toEqual(all.slice(1));
+  });
+});
+
 describe('hide this category (ADR-0020 §4.4)', () => {
   it('G11: a `hide` override for every visible member in its own library, and one change', async () => {
     const t = await setup();

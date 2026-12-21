@@ -584,7 +584,8 @@ export interface GroupedLive {
   /** Applies at once, then stores it; a failed write puts the old value back and rejects. */
   setSetting(on: boolean): Promise<void>;
   /**
-   * The rail: each taking-part account's live category list, side by side. Cached lists at once,
+   * The rail: each taking-part account's live category list, side by side, at most
+   * `PoolLimits.maxLookupSessions` accounts at once (`channels` included). Cached lists at once,
    * revalidated behind (`onChanged`). Rejects when aborted, and with the first account's failure
    * when none answered; an account that failed is a note otherwise.
    */
