@@ -4,7 +4,9 @@
 // row (TV, desktop) and the phone's top bar, only where the device offers something; its entry
 // shows the warning, then hands the item over, the stream let go first (PLY-13), "Playback
 // stopped" under the dialog and the panel focused once it has gone; Copy stream link on the
-// desktop; the failure panel's button. Placeholder URLs only.
+// desktop; a channel handed over while it played still zaps from "Playback stopped", by CH±, ▲ ▼,
+// Last channel and the swipe (BUG-PLY-13; the swipe in player-gestures.test.tsx); the failure
+// panel's button. Placeholder URLs only.
 import { appError } from '@salon/core/domain';
 import type {
   ExternalKind,
@@ -19,7 +21,18 @@ import { streamLinkEn } from '../stream-link/messages.en.ts';
 import { streamLinkFr } from '../stream-link/messages.fr.ts';
 import { playerEn } from './messages.en.ts';
 import { playerFr } from './messages.fr.ts';
-import { CHANNEL, FILM, settle, startPlayer, stopPlayers, type Player } from './test-support.tsx';
+import styles from './player.module.css';
+import {
+  CHANNEL,
+  FILM,
+  HOME_TITLE,
+  liveChannels,
+  settle,
+  startPlayer,
+  stopPlayers,
+  zapContextOf,
+  type Player,
+} from './test-support.tsx';
 
 let dom: Dom;
 beforeEach(() => {
@@ -253,6 +266,162 @@ describe('⋯ More on TV and the desktop (05 §4.11.1)', () => {
   it.each(['tv', 'desktop'] as const)('%s: nothing offered, no ⋯', async (uiMode) => {
     const p = await playing({ uiMode, external: [] });
     expect(more(p)).toBeNull();
+  });
+});
+
+describe('a channel handed over while it played: it still zaps (BUG-PLY-13; DESIGN.md §8.1)', () => {
+  const LIST = liveChannels(6);
+  const byClass = (p: Player, name: string): HTMLElement | null =>
+    p.host.querySelector<HTMLElement>(`.${styles[name] ?? 'none'}`);
+  const heading = (p: Player): string => p.host.querySelector('h1')?.textContent ?? '';
+
+  /** Channel 13, then Channel 14, playing; ⋯ More's `kind` pressed and its dialog closed. */
+  async function handedOver(
+    uiMode: 'tv' | 'desktop' | 'touch',
+    kind: 'android-intent' | 'copy-link',
+    locale?: 'fr-FR',
+  ): Promise<Player> {
+    const p = await startPlayer({ uiMode, ...(locale === undefined ? {} : { locale }) });
+    const link = locale === undefined ? streamLinkEn : streamLinkFr;
+    const words = locale === undefined ? playerEn : playerFr;
+    p.playback.externalOptions.mockReturnValue([kind]);
+    p.playback.openExternally.mockImplementation(() =>
+      p.playback
+        .stop('external')
+        .then((): ExternalOutcome =>
+          kind === 'copy-link' ? { result: 'show-link', source } : { result: 'opened' },
+        ),
+    );
+    await p.openContext(zapContextOf(LIST, 2));
+    p.act(() => p.playback.playing());
+    p.press('channelUp');
+    p.clock.advance(400);
+    p.act(() => p.playback.playing());
+    p.act(() => button(words['player.more']).click());
+    await settle();
+    p.act(() => button(link[kind === 'copy-link' ? 'link.copy' : 'link.app']).click());
+    await settle();
+    p.act(() => button(link['link.warning.continue']).click());
+    await settle();
+    if (kind === 'copy-link') {
+      p.act(() => button(link['link.close']).click());
+      await settle();
+    }
+    expect(dialog()).toBeNull();
+    expect(p.playback.stop.mock.calls).toEqual([['external']]);
+    p.playback.tuned.length = 0;
+    p.playback.play.mockClear();
+    return p;
+  }
+
+  /** The channel zapped to: named by the banner at once, tuned 400 ms later, the panel gone. */
+  function expectZapped(p: Player, title: string): void {
+    expect(p.banner()).toContain(title);
+    expect(p.text()).not.toContain(playerEn['player.stopped']);
+    p.clock.advance(400);
+    expect(p.playback.tuned.map((ctx) => ctx.item.title)).toEqual([title]);
+    p.act(() => p.playback.playing());
+    expect(heading(p)).toContain(title);
+    expect(p.focused()).toBe('picture');
+  }
+
+  const devices = [
+    ['tv', 'android-intent'],
+    ['desktop', 'copy-link'],
+  ] as const;
+
+  it.each(devices)(
+    '%s (%s): "Playback stopped" sits over the row, the focus on Play again; ⋯ More is gone',
+    async (uiMode, kind) => {
+      const p = await handedOver(uiMode, kind);
+      expect(p.text()).toContain(playerEn['player.stopped']);
+      expect(p.focused()).toBe('again');
+      expect(p.shown()).toBe(true);
+      expect(byClass(p, 'panel')).toBeNull();
+      expect(byClass(p, 'failure')?.textContent).toContain(playerEn['player.stopped']);
+      expect(heading(p)).toContain('Channel 14');
+      expect(p.banner()).toBeNull();
+      expect(more(p)).toBeNull();
+      // By keys: the row under the panel and back, the top bar over it; Back leaves.
+      p.press('down');
+      expect(byClass(p, 'liveRow')?.contains(document.activeElement)).toBe(true);
+      p.press('down');
+      expect(byClass(p, 'liveRow')?.contains(document.activeElement)).toBe(true);
+      p.press('back');
+      expect(p.focused()).toBe('again');
+      p.press('up');
+      expect(p.focused()).toBe('close');
+      p.press('down');
+      expect(p.playback.zap).toHaveBeenCalledTimes(1); // The CH+ that brought Channel 14.
+      p.press('back');
+      await settle();
+      expect(p.text()).toContain(HOME_TITLE);
+    },
+  );
+
+  it.each(devices)('%s (%s): CH+ and CH− step from it', async (uiMode, kind) => {
+    const up = await handedOver(uiMode, kind);
+    expect(up.press('channelUp')).toBe(true);
+    expectZapped(up, 'Channel 15');
+    expect(more(up)).not.toBeNull();
+    stopPlayers();
+    const down = await handedOver(uiMode, kind);
+    expect(down.press('channelDown')).toBe(true);
+    expectZapped(down, 'Channel 13');
+  });
+
+  it.each(devices)('%s (%s): ▲ and Last channel in the row too', async (uiMode, kind) => {
+    const up = await handedOver(uiMode, kind);
+    up.act(() => up.button(playerEn['player.channel.up']).click());
+    expectZapped(up, 'Channel 15');
+    stopPlayers();
+    const last = await handedOver(uiMode, kind);
+    last.act(() =>
+      last.host.querySelector<HTMLElement>('[data-focus-id$="last-channel"]')?.click(),
+    );
+    expect(last.playback.previousChannel).toHaveBeenCalledOnce();
+    expectZapped(last, 'Channel 13');
+  });
+
+  it('Play again starts the same channel; Space on the laptop presses it, as on any button', async () => {
+    const p = await handedOver('desktop', 'copy-link');
+    // Not consumed: the browser clicks the focused button on Space, and the app takes no pause.
+    expect(p.press('playPause')).toBe(false);
+    expect(p.playback.togglePause).not.toHaveBeenCalled();
+    p.press('ok');
+    expect(p.playback.last().item.title).toBe('Channel 14');
+    expect(p.text()).not.toContain(playerEn['player.stopped']);
+  });
+
+  it('touch, in French: its row and its words', async () => {
+    const p = await handedOver('touch', 'android-intent', 'fr-FR');
+    expect(p.text()).toContain(playerFr['player.stopped']);
+    p.act(() => p.button(playerFr['player.channel.down']).click());
+    expect(p.banner()).toContain('Channel 13');
+    p.clock.advance(400);
+    expect(p.playback.tuned.map((ctx) => ctx.item.title)).toEqual(['Channel 13']);
+  });
+
+  it('a press not settled when the page goes: the channel that played is named again, and the one to step from', async () => {
+    const p = await startPlayer({ uiMode: 'tv' });
+    await p.openContext(zapContextOf(LIST, 2));
+    p.act(() => p.playback.playing());
+    p.press('channelUp');
+    expect(heading(p)).toContain('Channel 14');
+    p.act(() => void p.playback.stop('hidden'));
+    expect(p.text()).toContain(playerEn['player.stopped']);
+    expect(heading(p)).toContain('Channel 13');
+    p.press('channelDown');
+    expect(p.banner()).toContain('Channel 12');
+  });
+
+  it('a film stopped keeps its panel in place of the picture, with nothing to zap', async () => {
+    const p = await playing({ uiMode: 'tv' });
+    p.act(() => void p.playback.stop('hidden'));
+    expect(byClass(p, 'panel')?.textContent).toContain(playerEn['player.stopped']);
+    expect(byClass(p, 'controls')).toBeNull();
+    p.press('channelUp');
+    expect(p.playback.zap).not.toHaveBeenCalled();
   });
 });
 

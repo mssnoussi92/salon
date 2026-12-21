@@ -50,7 +50,9 @@
 // swipe on the right half sets the volume where the page can (the level kept for the session, the
 // sound of a muted start on at the finger's lift); a sideways swipe on a live channel zaps.
 // When the playback fails, the controls stay (US-51c; OD-14 item 3): a failed channel still zaps,
-// by the swipe too, and a failed episode still goes on to the next one.
+// by the swipe too, and a failed episode still goes on to the next one. So does a channel that was
+// stopped (BUG-PLY-13): another app opened or its link copied while it played, the page hidden,
+// "Still watching?"; the controller keeps it as the one to step from (DESIGN.md §8.1).
 // Other sources (US-65; 05 §4.11.7), with two or more saved accounts (`sources`, PLY-28's policy):
 // while the policy handles a failure of this screen's item, the panel keeps that failure's words
 // through every try (a copy's own failure, its release and its start included), and Try again
@@ -351,6 +353,9 @@ const NO_TRACKS: PlaybackTracks = {
 };
 const STOPPED: PlayerView = { s: 'stopped' };
 const ENDED: PlayerView = { s: 'stopped', ended: true };
+
+/** A panel is on screen, a failure's or a stop's: nothing plays, nothing is on its way. */
+export const panelUp = (view: PlayerView): boolean => view.s === 'failed' || view.s === 'stopped';
 
 /** This screen's item showed a frame since its last start: it plays, or recovery tries again. */
 const playedBefore = (view: PlayerView): boolean =>
@@ -993,8 +998,7 @@ export function createPlayerModel(
     }
     // A failure keeps its controls up and a stop its panel (US-51c): a tap beside them changes
     // nothing, nor the hidden controls' store (CHORE-PLAYER-12).
-    const s = view.get().s;
-    if (s === 'failed' || s === 'stopped') return;
+    if (panelUp(view.get())) return;
     const now = playingNow();
     if (now?.muted === true) {
       playback.unmute();
@@ -1009,13 +1013,14 @@ export function createPlayerModel(
   const sound = uiMode === 'touch' && element !== null && settableVolume(element) ? element : null;
   if (sound !== null && volumeMemory.level !== null) sound.volume = volumeMemory.level;
   /**
-   * Nothing over the picture (the channel list, a menu, a dialog) and something on it; a failed
-   * channel still zaps (US-51c: its panel sits above the row, the picture around it).
+   * Nothing over the picture (the channel list, a menu, a dialog) and something on it; a failed or
+   * a stopped channel still zaps (US-51c, BUG-PLY-13: its panel sits above the row, the picture
+   * around it).
    */
   const offers = (): GestureOffers => {
     const now = view.get();
-    const open = !left && !guideOpen() && !covered.get() && now.s !== 'stopped';
-    const clear = open && now.s !== 'failed';
+    const open = !left && !guideOpen() && !covered.get();
+    const clear = open && !panelUp(now);
     return {
       // Not while muted: a tap there turns the sound on at once, inside its gesture.
       seek: clear && !live && now.s === 'playing' && !now.muted,
@@ -1117,16 +1122,9 @@ export function createPlayerModel(
     },
     press() {
       const now = playingNow();
-      const s = view.get().s;
       // A live channel playing, or on its way: the list over it (a muted start or a platform pause
       // takes OK first, as before).
-      if (
-        guide !== null &&
-        s !== 'failed' &&
-        s !== 'stopped' &&
-        now?.muted !== true &&
-        now?.paused !== true
-      ) {
+      if (guide !== null && !panelUp(view.get()) && now?.muted !== true && now?.paused !== true) {
         openGuide();
         return;
       }

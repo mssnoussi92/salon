@@ -34,7 +34,7 @@ import {
   type UiMode,
   type WritableStore,
 } from '@salon/core/ports';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { labelFor } from '../errors/test-support.ts';
 import { playerEn } from './messages.en.ts';
@@ -420,6 +420,33 @@ describe('"Switch automatically"', () => {
     expect(p.text()).toContain(labelFor('retry'));
     expect(buttons(p)).toContain(playerEn['player.sources.more']);
   });
+
+  it.each(['looking', 'trying'] as const)(
+    'Try again while the policy is %s asks it for the first source (`retryOrigin()`), which plays from its own account; the copies give way',
+    async (step) => {
+      const s = await setup();
+      const { p, finder } = s;
+      finder.give(copyOf(FILM, B));
+      finder.holding = step === 'looking';
+      await s.policy().setMode('auto');
+      const retryOrigin = vi.spyOn(s.policy(), 'retryOrigin');
+      const ctx = await film(s);
+      await fail(p, ctx);
+      expect(s.policy().state.get().s).toBe(step);
+      expect(p.playback.last().accountId).toBe(step === 'looking' ? A : B);
+      p.playback.play.mockClear();
+      // The panel stays through the run, Try again with it (05 §4.11.7).
+      p.act(() => p.button(labelFor('retry')).click());
+      await settle();
+      expect(retryOrigin).toHaveBeenCalledOnce();
+      expect(p.playback.play).toHaveBeenCalledOnce();
+      expect(p.playback.last()).toMatchObject({ accountId: A, itemKey: ctx.itemKey });
+      expect(p.playback.last().origin).toBeUndefined();
+      expect(s.policy().state.get().s).toBe('idle');
+      p.act(() => p.playback.playing());
+      expect(p.text()).not.toContain(labelFor('retry'));
+    },
+  );
 
   it('a copy plays: the notice, and the focus on the seek bar, not on ‹ Back', async () => {
     const s = await setup();

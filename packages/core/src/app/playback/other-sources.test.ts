@@ -812,6 +812,43 @@ describe('Switch automatically (ADR-0020 §3.3; PLY-28)', () => {
     expect(t.policy.busy.get()).toEqual([]);
   });
 
+  it('A4b: a copy html5 can’t play says nothing of its account (BUG-PLY-13): never `busy`, no retry of its own, the next candidate at once', async () => {
+    // The real classifier, every account Active: a film's failure has no status to read.
+    const t = await setup({
+      mode: 'auto',
+      spec: {
+        deps: {
+          classify: createFailureClassifier({
+            online: writable(true),
+            check: () => Promise.resolve({ state: 'active' }),
+          }),
+        },
+      },
+    });
+    const broken = { kind: 'network', mediaErrorCode: 4 } as const;
+    t.finder.give(film(), copyOf(film(), B), copyOf(film(), C));
+    void t.pc.play(vodContext(film()));
+    await settle();
+    t.vod.failLoad(broken);
+    await settle();
+    // The film's own start: one quiet retry (the slot may not be free yet), then its failure.
+    expect(stateOf(t)).toEqual({ s: 'idle' });
+    await t.spec.h.time.run(3_000);
+    t.vod.failLoad(broken);
+    await settle();
+    expect(stateOf(t)).toMatchObject({
+      s: 'trying',
+      accountId: B,
+      failure: { error: appError('STREAM_FAILED', 'play') },
+    });
+    t.vod.failLoad(broken);
+    await settle();
+    expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: C, attempt: 2 });
+    expect(resolvedAccounts(t)).toEqual([A, A, B, C]);
+    expect(t.policy.busy.get()).toEqual([]);
+    await copyPlays(t, t.vod);
+  });
+
   it("A5: at most 2 tries per account and 3 per failure; then state none with the tried accounts and `failure` = the origin's failed state (ctx, error, external) recorded when the run started, while the controller's failed state holds the last copy's (account C's ACCOUNT_BUSY)", async () => {
     const t = await setup({ mode: 'auto', accounts: ABCD() });
     t.answers.set(A, 'TITLE_REMOVED');

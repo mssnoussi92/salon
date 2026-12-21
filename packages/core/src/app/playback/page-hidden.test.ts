@@ -71,6 +71,67 @@ function withTaps(options: SpecOptions = {}): { spec: Spec; tap: () => void } {
   };
 }
 
+describe('a channel stopped by the page hidden is the one to zap from (BUG-PLY-13; DESIGN.md §8.1)', () => {
+  it('playing, then hidden and shown again: CH+ plays the next one, and previous channel the one before', async () => {
+    for (const [press, target] of [
+      [(spec: Spec) => spec.pc.zap(1), 2],
+      [(spec: Spec) => spec.pc.previousChannel(), 0],
+    ] as const) {
+      const spec = specs.open();
+      await play(spec, ch(0));
+      await play(spec, ch(1));
+      spec.h.lifecycle.fire('hidden');
+      await spec.h.time.run(0);
+      expect(spec.pc.state.get()).toEqual({ s: 'idle' });
+      expect(spec.pc.banner.get()).toBeNull();
+      spec.h.lifecycle.fire('visible');
+      press(spec);
+      await spec.h.time.run(400);
+      spec.h.hlsjs.engine.firstFrame();
+      await flush();
+      expect(spec.pc.state.get()).toMatchObject({ s: 'playing', ctx: ch(target) });
+    }
+  });
+
+  it('a zap whose channel was still starting when the next press came, then hidden: from the last channel tuned', async () => {
+    const spec = specs.open();
+    await play(spec, ch(0));
+    spec.pc.zap(1);
+    await spec.h.time.run(400);
+    expect(spec.pc.state.get()).toMatchObject({ s: 'starting', ctx: ch(1) });
+    spec.pc.zap(1); // The press frees the slot at once (§8.2); channel 3 waits for the settle.
+    spec.h.lifecycle.fire('hidden');
+    await spec.h.time.run(0);
+    spec.h.lifecycle.fire('visible');
+    expect(spec.pc.state.get()).toEqual({ s: 'idle' });
+    spec.pc.zap(-1);
+    expect(spec.pc.banner.get()).toMatchObject({ title: 'Channel 1' });
+  });
+
+  it('while reconnecting, between two tries: from the channel reconnecting', async () => {
+    const spec = specs.open();
+    await play(spec, ch(1));
+    spec.h.hlsjs.engine.emit('error', { kind: 'network' });
+    await flush();
+    expect(spec.pc.state.get()).toMatchObject({ s: 'recovering' });
+    spec.h.lifecycle.fire('hidden');
+    await spec.h.time.run(0);
+    spec.h.lifecycle.fire('visible');
+    spec.pc.zap(1);
+    expect(spec.pc.banner.get()).toMatchObject({ title: 'Channel 3' });
+  });
+
+  it('a play() refused while hidden: from the channel the screen moved to', async () => {
+    const spec = specs.open();
+    await play(spec, ch(0));
+    spec.h.lifecycle.fire('hidden');
+    await spec.pc.play(ch(2));
+    spec.h.lifecycle.fire('visible');
+    spec.pc.zap(1);
+    expect(spec.pc.banner.get()).toMatchObject({ title: 'Channel 4' });
+  });
+});
+
 describe('no stream starts while the page is hidden (BUG-PLY-12 item 2)', () => {
   it('a Next episode whose details come after the page went: nothing resolved or asked, settled at once, still idle; shown again, Play asks once', async () => {
     const spec = specs.open();

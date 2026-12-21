@@ -2105,6 +2105,7 @@ One card design for both (OD-17, round 14): it says what comes next, at the bott
 | Ended | An episode: the next episode's card, then it starts (§4.11.2). A film: the card with the next film, which waits | **Play now** · **Play next film** |
 | Looking (failed, "Ask me", two or more saved accounts) | The panel adds "Looking in your other accounts…" under its actions, then up to 3 offers (§4.11.7) | Unchanged: the panel's first action; offers never take it |
 | Trying ("Switch automatically") | The panel adds "Trying “‹nickname›”…" with a spinner; a copy that plays removes the panel and shows the notice (§4.11.7) | Unchanged; zap, Back or Stop cancels the run |
+| Stopped (a channel, the player still open: another app, a copied link, the page hidden, "Still watching?") | "Playback stopped" with **Play again** in the failed panel's place, over the controls' bottom row, which stays; CH+/CH−, a swipe and Last channel zap from that channel (`BUG-PLY-13`) | Play again |
 | Released (page hidden) | Nothing plays; on return, the detail page or Live list shows, with **Resume** focused | — |
 
 
