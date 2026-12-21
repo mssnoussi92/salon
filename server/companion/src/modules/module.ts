@@ -15,6 +15,8 @@ export interface ModuleContext {
   readonly now: () => number;
   /** The features of the modules that run in this process. */
   readonly features: ReadonlySet<FeatureName>;
+  /** What `health` counts (03 §6.7): a module adds its own number, and only a number, by name. */
+  readonly counts: Map<string, () => number>;
 }
 
 export interface CompanionModule {
