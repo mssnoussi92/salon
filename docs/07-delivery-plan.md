@@ -571,7 +571,7 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 | 21 | US-69a | The account chooser: the chip names the view, "All accounts" first; routes with `acc` | US-69, UX §4.4 | M | M | 19 | FE-2 | Round 14 |
 | 22 | US-67 | Grouped Live TV; Settings → Accounts, "Live TV from every account" | US-67, US-66 AC2, UX §4.6 | M | L | 7, 20, 21 | FE-3 | Round 14 |
 | 23 | US-68 | Content languages: choices for each server | US-68, UX §4.17 | S | S | 20 | FE-3 | Round 14 |
-| 24 | CHORE-BUDGET-2 | The first download 148.0 → 134.0 KB: the `ui` and `core` packages declare their side effects | 04 B6 | E | S | — | FE-1 | Round 14, in review (#37) |
+| 24 | CHORE-BUDGET-2 | The first download 148.0 → 134.0 KB: the `ui` and `core` packages declare their side effects | 04 B6 | E | S | — | FE-1 | Merged (#37) |
 | 25 | BUG-CSP-VTT-1 | hls.js's subtitle tracks without the `data:` loads the CSP refuses | 03 §7.3 | M | S | PLY-01d | PLT | Round 14, in review (#38) |
 | 26 | BUG-PLY-13 | Playback fixes left by round 13's reviews (the list is in its brief) | PLY-28, US-65 | M | S | 14, 18 | PLT | Round 14 |
 | 27 | US-70 | Previous and next film from the player, and the end card; with `US-35` (§4.3 row 52), so "next" has one design for films and episodes | US-70, US-35, OD-17, UX §4.11.2, §4.11.8 | S | M | US-36, US-42c, US-51c | FE-2 + PLT | Round 14 |
