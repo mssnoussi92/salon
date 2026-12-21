@@ -1694,6 +1694,7 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
 | Failed | Error panel above the controls' bottom row (§4.14.2, US-51c); the controls stay | The panel's first action |
 | Looking (failed, "Ask me", two or more saved accounts) | The panel adds "Looking in your other accounts…" under its actions, then up to 3 offers (§4.11.7) | Unchanged: the panel's first action; offers never take it |
 | Trying ("Switch automatically") | The panel adds "Trying “‹nickname›”…" with a spinner; a copy that plays removes the panel and shows the notice (§4.11.7) | Unchanged; zap, Back or Stop cancels the run |
+| Stopped (a channel, the player still open: another app, a copied link, the page hidden, "Still watching?") | "Playback stopped" with **Play again** in the failed panel's place, over the controls' bottom row, which stays; CH+/CH−, a swipe and Last channel zap from that channel (`BUG-PLY-13`) | Play again |
 | Released (page hidden) | Nothing plays; on return, the detail page or Live list shows, with **Resume** focused | — |
 
 

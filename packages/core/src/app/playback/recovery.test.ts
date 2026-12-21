@@ -9,7 +9,7 @@ import { flush } from './testing/fake-clock.ts';
 import type { FakePlayerEngine } from './testing/fake-engine.ts';
 import { channelList, film, liveContext, vodContext } from './testing/fixtures.ts';
 import { createSpecs, type Spec, type SpecOptions } from './testing/spec.ts';
-import { LONG_PAUSE_MS } from './types.ts';
+import { LONG_PAUSE_MS, type FailureClassifier } from './types.ts';
 
 const specs = createSpecs();
 afterEach(specs.verify);
@@ -510,6 +510,36 @@ describe('the busy retry (03 §6.1 ACCOUNT_BUSY; PRD §5.5 "1-connection limit")
     engine.failLoad({ kind: 'network' });
     await done;
     expect(errorOf(spec)).toEqual({ code: 'ACCOUNT_BUSY', op: 'play', retryAfterMs: 5_000 });
+    await spec.h.time.run(30_000);
+    expect(spec.h.provider.calls).toHaveLength(2);
+  });
+
+  it('a start that may have been refused (no status to say so, BUG-PLY-13): one quiet retry too, then its own code; the hint is in no state', async () => {
+    const classify: FailureClassifier = () =>
+      Promise.resolve({ ...appError('STREAM_FAILED', 'play'), maybeRefused: true });
+    const spec = specs.open({ deps: { classify } });
+    const engine = spec.h.html5.engine;
+    const seen = trace(spec);
+    const done = spec.pc.play(FILM);
+    await flush();
+    engine.failLoad({ kind: 'network', mediaErrorCode: 4 });
+    await spec.h.time.run(2_999);
+    expect(spec.h.provider.calls).toHaveLength(1);
+    await spec.h.time.run(1);
+    expect(spec.h.provider.calls).toHaveLength(2);
+    engine.failLoad({ kind: 'network', mediaErrorCode: 4 });
+    await done;
+    expect(errorOf(spec)).toEqual(appError('STREAM_FAILED', 'play'));
+    expect(seen).toEqual([
+      'starting',
+      'releasing(error)',
+      'starting',
+      'releasing(error)',
+      'failed',
+    ]);
+    const messages = spec.h.logger.entries.map((e) => e.message);
+    expect(messages.filter((m) => m === 'playback: failed, one retry')).toHaveLength(1);
+    expect(messages).not.toContain('playback: account busy, one retry');
     await spec.h.time.run(30_000);
     expect(spec.h.provider.calls).toHaveLength(2);
   });

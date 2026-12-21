@@ -247,17 +247,29 @@ export interface StartFailure {
   readonly error?: AppError;
 }
 
+/** What the classifier found: the AppError the `failed` state shows, and a hint for the start. */
+export interface ClassifiedFailure extends AppError {
+  /**
+   * A start of an Active account that failed with no HTTP status the engine could see (BUG-PLY-13;
+   * html5 never sees one, 03 §6.3): a slot the provider hasn't freed yet looks the same as a title
+   * that doesn't play. The start gets the refusal's one automatic retry, and nothing says "busy".
+   * The controller drops the hint: it is in no state.
+   */
+  readonly maybeRefused?: true;
+}
+
 /**
  * Turns a failure into the AppError the `failed` state shows. Called only after the lease is free
  * (03 §6.3: "never diagnose while a stream is open"), and never sends a request to a stream URL.
  * `createFailureClassifier` is 03 §6.3's flow as data (PLY-01b; DESIGN.md §6.5). `ACCOUNT_BUSY`
- * on a start gets one automatic retry, after its `retryAfterMs` or `busyRetryMs`.
+ * on a start gets one automatic retry, after its `retryAfterMs` or `busyRetryMs`, and so does a
+ * start that may have been refused (`maybeRefused`).
  */
 export type FailureClassifier = (
   failure: StartFailure,
   ctx: PlayContext,
   signal: AbortSignal,
-) => Promise<AppError>;
+) => Promise<ClassifiedFailure>;
 
 /** `Clock.monotonic()` marks of one start, for DIAG-10 (app share and network share, A1). */
 export interface StartMarks {
