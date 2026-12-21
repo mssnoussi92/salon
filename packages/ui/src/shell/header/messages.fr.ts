@@ -15,6 +15,10 @@ export const headerFr = {
   'header.expired': 'Expiré',
 
   'header.account': (name: string) => `Compte : ${name}`,
+  'header.view.all': 'Tous les comptes',
+  'header.view.all.short': 'Tous',
+  'header.view.showing': (view: string) => `Affichage : ${view}`,
+  'header.expiry.of': (name: string) => `« ${name} » expire dans`,
   'header.status.active': 'Actif',
   'header.status.expired': 'Expiré',
   'header.status.banned': 'Banni',

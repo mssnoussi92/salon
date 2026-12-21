@@ -88,10 +88,19 @@ export const accountsFr = {
 
   'accounts.switcher.manage': 'Gérer les comptes…',
 
+  'accounts.chooser.all': 'Tous les comptes',
+  'accounts.chooser.all.line': 'Tous les comptes enregistrés ensemble',
+  'accounts.chooser.shown': 'affiché',
+  'accounts.chooser.out': 'Exclu de Tous les comptes',
+
   'accounts.banner.expiring': (left: string) => `Ce compte expire dans ${left}.`,
   'accounts.banner.expiring.short': (left: string) => `Expire dans ${left}.`,
   'accounts.banner.expired': (when: string) => `Ce compte a expiré le ${when}.`,
   'accounts.banner.expired.unknown': 'Le fournisseur indique que ce compte a expiré.',
+  'accounts.banner.expiring.named': (name: string, left: string) =>
+    `« ${name} » expire dans ${left}.`,
+  'accounts.banner.expired.named': (name: string) =>
+    `« ${name} » a expiré. Ses chaînes et ses films sont exclus jusqu’à ce que vous remplaciez ses identifiants.`,
   'accounts.banner.replace': 'Remplacer',
   'accounts.banner.switch': 'Changer de compte',
   'accounts.banner.switch.short': 'Changer',
@@ -99,6 +108,7 @@ export const accountsFr = {
   'accounts.error.ok': 'OK',
 
   'accounts.toast.using': (name: string) => `Compte utilisé : « ${name} ».`,
+  'accounts.toast.all': 'Affichage de tous les comptes.',
   'accounts.toast.renamed': 'Compte renommé.',
   'accounts.toast.deleted': (name: string) => `« ${name} » supprimé.`,
   'accounts.toast.deleted.using': (name: string, next: string) =>

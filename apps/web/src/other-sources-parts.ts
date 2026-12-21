@@ -9,25 +9,24 @@
 //   setting is Settings' (US-66, ./other-sources-setting.ts), which holds and writes the choice:
 //   the policy reads the same record at its load, then follows the store, so a choice made in
 //   Settings while the policy lives applies at once (its setMode writes the same value again).
-//   An episode's place in its series is read from the series
-//   details of the account in use only (the CatalogueService follows it; ADR-0020 §12 adds the
-//   others later): an episode playing from another account is found nowhere else.
+//   An episode's place in its series is read from the series details of its own account, the one
+//   in use or another (US-69: AccountCatalogues, ADR-0020 §12.4).
 // Nothing here logs a nickname, a host, a title, an AccountId or a URL.
 import {
   createOtherSources,
   createPlayHolds,
   createSourceFinder,
   lineOf,
+  type AccountCatalogues,
   type AccountServices,
   type AccountView,
-  type CatalogueService,
   type OtherSourcesMode,
   type PlaybackControllerHandle,
   type PlaybackResolver,
   type RefuseStart,
 } from '@salon/core/app';
 import type { DataClient } from '@salon/core/data';
-import type { AccountId, EpisodePlace } from '@salon/core/domain';
+import type { EpisodePlace } from '@salon/core/domain';
 import type { Clock, Db, Logger, PlayOrigin, ReadableStore } from '@salon/core/ports';
 import type { PlayerSources } from '@salon/ui';
 
@@ -37,9 +36,8 @@ export interface SourcesPartsDeps {
   readonly services: Pick<AccountServices, 'pool' | 'activeId' | 'account'>;
   /** SessionService.accounts: the saved accounts in the user's order, as screens show them. */
   readonly accounts: ReadableStore<readonly AccountView[]>;
-  /** The account in use's catalogue (an episode's place, `episodePlace`). */
-  readonly catalogue: Pick<CatalogueService, 'seriesDetail'>;
-  readonly active: ReadableStore<{ readonly id: AccountId } | null>;
+  /** Any saved account's catalogue (an episode's place, `episodePlace`). */
+  readonly catalogues: Pick<AccountCatalogues, 'of'>;
   /** Settings → Playback → When a stream fails (US-66): the choice the policy follows. */
   readonly mode: ReadableStore<OtherSourcesMode>;
   /** salon-library: the policy's setting record. */
@@ -57,7 +55,7 @@ export interface SourcesParts {
 }
 
 export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
-  const { playback, data, services, accounts, catalogue, active, mode, db, clock, log } = deps;
+  const { playback, data, services, accounts, catalogues, mode, db, clock, log } = deps;
   const holds = createPlayHolds({ pool: services.pool, data, activeId: services.activeId, log });
   const unfollow = holds.follow(playback.state);
   const finder = createSourceFinder({
@@ -82,7 +80,8 @@ export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
     signal: AbortSignal,
   ): Promise<EpisodePlace | null> => {
     const { seriesId } = origin;
-    if (seriesId === undefined || origin.accountId !== active.get()?.id) return null;
+    if (seriesId === undefined) return null;
+    const catalogue = catalogues.of(origin.accountId);
     const { data: series } = await catalogue.seriesDetail(seriesId, { signal, priority: 'user' });
     const episode = series.episodes.find((one) => one.id === origin.item.id);
     return episode === undefined ? null : { season: episode.season, number: episode.number };

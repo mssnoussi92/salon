@@ -7,6 +7,8 @@ export const ICON_NAMES = [
   'series',
   'settings',
   'account',
+  // The accounts chooser's view "All accounts" (US-69; UX §2.10 draws it as a split square).
+  'all-accounts',
   'clock',
   'warning',
   'alert',

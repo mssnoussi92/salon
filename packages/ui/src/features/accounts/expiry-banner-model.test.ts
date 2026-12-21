@@ -34,7 +34,8 @@ function setup(accounts: readonly ManagedAccount[]) {
   const list = writable(savedAt(now, saved));
   const model = createExpiryBanner({ list });
   const seen: (ExpiryNotice | null)[] = [];
-  model.notice.subscribe((notice) => seen.push(notice));
+  const first = (notices: readonly ExpiryNotice[]): ExpiryNotice | null => notices[0] ?? null;
+  model.notices.subscribe((notices) => seen.push(first(notices)));
   return {
     model,
     seen,
@@ -49,7 +50,8 @@ function setup(accounts: readonly ManagedAccount[]) {
       saved = next;
       list.set(savedAt(now, saved));
     },
-    notice: () => model.notice.get(),
+    /** The one banner: the account in use's. */
+    notice: () => first(model.notices.get()),
   };
 }
 
@@ -119,17 +121,17 @@ describe('✕ (US-09 AC4: "Dismiss hides it until the next start, or until the 1
   it('hides the warning until the 1 h mark, the danger until the expiry, the expired for good', () => {
     const s = setup([inUse(1)]);
     s.at(2 * HOUR);
-    s.model.dismiss();
+    s.model.dismiss(idOf(1));
     expect(s.notice()).toBeNull();
     s.at(5 * HOUR);
     expect(s.notice()).toBeNull();
     s.at(5 * HOUR + 31 * MINUTE); // the 1 h mark has passed
     expect(s.notice()).toMatchObject({ kind: 'expiring', countdown: { band: 'danger' } });
-    s.model.dismiss();
+    s.model.dismiss(idOf(1));
     expect(s.notice()).toBeNull();
     s.at(6 * HOUR + 30 * MINUTE);
     expect(s.notice()).toMatchObject({ kind: 'expired' });
-    s.model.dismiss();
+    s.model.dismiss(idOf(1));
     s.at(30 * HOUR);
     expect(s.notice()).toBeNull();
   });
@@ -138,7 +140,7 @@ describe('✕ (US-09 AC4: "Dismiss hides it until the next start, or until the 1
     const accounts = [inUse(1)];
     const first = setup(accounts);
     first.at(2 * HOUR);
-    first.model.dismiss();
+    first.model.dismiss(idOf(1));
     expect(first.notice()).toBeNull();
     const next = setup(accounts);
     next.at(2 * HOUR);
@@ -148,7 +150,7 @@ describe('✕ (US-09 AC4: "Dismiss hides it until the next start, or until the 1
   it('new details with another date (US-08’s Replace keeps the ID) are news of their own', () => {
     const s = setup([inUse(1)]);
     s.at(2 * HOUR);
-    s.model.dismiss();
+    s.model.dismiss(idOf(1));
     // Replaced by a trial that also ends today, 1 h after the old one: 5 h 30 min left.
     s.change([inUse(1, { status: status({ expiresAt: EXPIRES + HOUR }) })]);
     expect(s.notice()).toMatchObject({ kind: 'expiring', id: idOf(1) });
@@ -156,7 +158,7 @@ describe('✕ (US-09 AC4: "Dismiss hides it until the next start, or until the 1
 
   it('does nothing when there is nothing to hide', () => {
     const s = setup([inUse(1)]);
-    s.model.dismiss();
+    s.model.dismiss(idOf(1));
     s.at(2 * HOUR);
     expect(s.notice()).toMatchObject({ kind: 'expiring' });
   });
@@ -168,7 +170,7 @@ describe('several saved accounts (OD-11)', () => {
     const s = setup([inUse(1), second]);
     s.at(2 * HOUR);
     expect(s.notice()).toMatchObject({ id: idOf(1), countdown: { band: 'warning' } });
-    s.model.dismiss();
+    s.model.dismiss(idOf(1));
     // Switch to the second, already expired by now.
     s.change([account(1, { status: status() }), { ...second, isActive: true }]);
     expect(s.notice()).toEqual({ kind: 'expired', id: idOf(2), expiresAt: NOW + 30 * MINUTE });

@@ -1,9 +1,12 @@
 // The player feature's entry (US-42): its route, where a reload of it opens (never a playback by
 // itself, 03 §3.6), and the launcher's hand-over.
+import { accountIdFromBytes, libraryKeyOf, sourceKeyOf } from '@salon/core/domain';
+import { writable } from '@salon/core/ports';
 import { describe, expect, it, vi } from 'vitest';
-import type { Navigation } from '../../shell/types.ts';
+import type { Navigation, PageAccount } from '../../shell/types.ts';
 import { playerFeature, reloadPathOf } from './index.ts';
 import { CHANNEL, contextOf, FILM } from './test-support.tsx';
+import type { PlayerSources } from './types.ts';
 
 describe('the player feature', () => {
   it('a reload opens Live TV, the film’s page, or Home', () => {
@@ -23,5 +26,43 @@ describe('the player feature', () => {
       feature.play(navigation, { ...contextOf(CHANNEL), item: { ...CHANNEL, id: '5/1' } }),
     ).toBe(true);
     expect(navigate.mock.calls).toEqual([['/play/movie/92002'], ['/play/live/5%2F1']]);
+  });
+
+  it('names another saved account’s item in the route, never the account in use (US-69; ADR-0020 §12.2)', () => {
+    const film = contextOf(FILM);
+    const active = writable<PageAccount | null>({
+      id: film.accountId,
+      libraryKey: libraryKeyOf(
+        sourceKeyOf('xtream', { scheme: 'http', host: 'provider.example', port: 8080 }),
+      ),
+    });
+    const feature = playerFeature({ uiMode: 'tv', session: { active } });
+    const navigate = vi.fn(() => true);
+    const navigation = { navigate } as unknown as Navigation;
+    feature.play(navigation, film);
+    const other = accountIdFromBytes(new Array<number>(16).fill(9));
+    feature.play(navigation, { ...film, accountId: other });
+    expect(navigate.mock.calls).toEqual([
+      ['/play/movie/92002'],
+      [`/play/movie/92002?acc=${other}`],
+    ]);
+    // A reload opens that account's film page.
+    expect(reloadPathOf({ kind: 'movie', id: '92002', acc: other })).toBe(
+      `/movie/92002?acc=${other}`,
+    );
+  });
+
+  it('a player loaded without other sources loads again once a second account is saved', async () => {
+    let saved = 1;
+    const sources = vi.fn(() => Promise.resolve(saved < 2 ? null : ({} as PlayerSources)));
+    const feature = playerFeature({ uiMode: 'tv', sources, several: () => saved >= 2 });
+    const [route] = feature.routes ?? [];
+    expect(route?.stale?.()).toBe(false);
+    await route?.load();
+    expect(route?.stale?.()).toBe(false);
+    saved = 2;
+    expect(route?.stale?.()).toBe(true);
+    await route?.load();
+    expect(route?.stale?.()).toBe(false);
   });
 });

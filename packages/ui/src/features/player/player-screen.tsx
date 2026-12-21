@@ -44,8 +44,8 @@ import { useTranslator } from '../../i18n/use-translator.ts';
 import { Icon } from '../../icons/index.ts';
 import { useApp } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine, useFocusItem } from '../../shell/focus/index.ts';
-import { defineScreen } from '../../shell/screen.ts';
-import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
+import { accountScreen } from '../../shell/account-page.tsx';
+import type { PageAccount, ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
 import { AppErrorPanel } from '../errors/index.ts';
@@ -713,7 +713,13 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
   );
 }
 
-/** The player screen of one player feature. */
+/** No session given (a test's shell). */
+const NO_ACCOUNT: ReadableStore<PageAccount | null> = writable(null);
+
+/**
+ * The player screen of one player feature: over its route's account when it names one (US-69), so
+ * the next episode, the channel list and an error's Replace details are that account's.
+ */
 export function playerScreen(
   deps: PlayerDeps,
   handoff: Handoff,
@@ -723,7 +729,8 @@ export function playerScreen(
   /** Other sources (US-65): null with one saved account. */
   sources: PlayerSources | null = null,
 ): ScreenModule {
-  return defineScreen({
+  return accountScreen({
+    inUse: deps.session?.active ?? NO_ACCOUNT,
     createModel: (ctx, params) =>
       createPlayerModel(
         ctx,

@@ -9,27 +9,37 @@
 // - Keys (05 §5.4 table): the focus starts on the most recently used other account, so the switch
 //   from the first row of any top-level screen is Up, Up, OK, OK (US-07 AC1); with no other one, on
 //   Add account. Back closes it and the focus goes back to the chip (the dialog layer's).
+// With two or more saved accounts it is the account chooser (US-69; ADR-0020 §9; 05 §4.4): **All
+// accounts** first ("Every saved account together"), ✓ and the bar on the view shown, "In use" on the
+// account in use, "Left out of All accounts" on one that is out; the focus starts on All accounts when
+// one account is shown, else on the account in use.
 // - OK, a click or a tap on a row: the switch (playback stops first, US-07 AC2), "Switching…" on the
 //   row meanwhile, then that account's Home; a switch that failed closes the switcher and shows the
 //   error table's words in a dialog (the Accounts manager's).
 import type { UiMode } from '@salon/core/ports';
 import { createContext } from 'preact';
 import { useContext, useMemo, useState } from 'preact/hooks';
+import { cx } from '../../components/control.ts';
 import { Sheet } from '../../components/overlays.tsx';
 import { AccountRow, SettingsRow } from '../../components/rows.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
+import { Icon } from '../../icons/index.ts';
 import { useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
 import type { AppContext, SwitcherOpening } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
+import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
 import { LIST_ANCHOR, type ListLayout } from '../../virtual/geometry.ts';
 import type { TileProps } from '../../virtual/types.ts';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
 import styles from './accounts.module.css';
 import { showError } from './error-dialog.tsx';
 import { rowWords } from './row-words.ts';
-import { createSwitcherModel, type SwitcherModel } from './switcher-model.ts';
-import type { AccountsDeps, ManagedAccount } from './types.ts';
+import { createSwitcherModel, type SwitcherModel, type SwitcherRow } from './switcher-model.ts';
+import type { AccountsDeps } from './types.ts';
+
+const CONTROL = [FOCUS_RING_CLASSES.ring, FOCUS_RING_CLASSES.fill, INTERACTION_CLASSES.control];
+const { truncate, visuallyHidden } = UTILITY_CLASSES;
 
 /** The trap and its parts (the dialog layer is outside every screen's scope). */
 const SWITCHER_ID = 'account-switcher';
@@ -74,41 +84,83 @@ const ROWS: Readonly<Record<UiMode, ListLayout>> = {
   },
 };
 
-/** As tall as its rows, at most half the screen: the virtualiser needs a set size. */
+/** As tall as its rows; the CSS caps it by the screen (`.switcherList`): UI-04 needs a set size. */
 function listRem(count: number, layout: ListLayout): number {
   const rows = count * layout.tileSize + Math.max(0, count - 1) * layout.gap;
   return (layout.padding.start + rows + layout.padding.end) / 16;
 }
 
-const accountKey = (account: ManagedAccount): string => account.id;
+const rowKey = (row: SwitcherRow): string => (row.kind === 'all' ? 'all' : row.account.id);
 
 /** What every row reads: the model, and what OK on it does. */
 interface RowContext {
   readonly model: SwitcherModel;
-  readonly pick: (account: ManagedAccount) => void;
+  readonly pick: (row: SwitcherRow) => void;
 }
 
 const Rows = createContext<RowContext | null>(null);
 
 /** A row (module level, so it keeps its identity, UI-04 DESIGN.md §9). */
-function SwitcherTile({ item, control }: TileProps<ManagedAccount>) {
+function SwitcherTile({ item, control }: TileProps<SwitcherRow>) {
   const context = useContext(Rows);
   if (context === null) throw new Error('SwitcherTile: outside the account switcher');
   const translator = useTranslator();
+  const { t } = translator;
   const working = useStore(context.model.working);
-  const words = rowWords(item, working, translator);
+  const onSelect = (): void => context.pick(item);
+  if (item.kind === 'all') {
+    return <AllAccountsRow control={control} shown={item.shown} onSelect={onSelect} />;
+  }
+  const { account, shown, out } = item;
+  const words = rowWords(account, working, translator);
+  const note = out && working?.id !== account.id ? t('accounts.chooser.out') : words.note;
   return (
     <AccountRow
       control={control}
-      nickname={item.nickname}
-      host={item.maskedHost}
+      nickname={account.nickname}
+      host={account.maskedHost}
       status={words.status}
-      inUse={item.isActive}
+      inUse={account.isActive}
       stacked
-      onSelect={() => context.pick(item)}
+      onSelect={onSelect}
+      {...(shown === null ? {} : { view: { shown, word: t('accounts.chooser.shown') } })}
       {...(words.expiry === undefined ? {} : { expiry: words.expiry })}
-      {...(words.note === undefined ? {} : { note: words.note })}
+      {...(note === undefined ? {} : { note })}
     />
+  );
+}
+
+/** The chooser's first row (US-69; 05 §4.4): "◫ All accounts", "Every saved account together". */
+function AllAccountsRow(props: {
+  readonly control: TileProps<SwitcherRow>['control'];
+  readonly shown: boolean;
+  readonly onSelect: () => void;
+}) {
+  const { t } = useTranslator();
+  const { shown } = props;
+  return (
+    <button
+      {...props.control}
+      type="button"
+      class={cx(styles.allRow, ...CONTROL)}
+      aria-current={shown ? 'true' : undefined}
+      onClick={props.onSelect}
+    >
+      <span class={styles.allBar} aria-hidden="true" />
+      <span class={styles.allIcon}>
+        <Icon name="all-accounts" />
+      </span>
+      <span class={styles.allWords}>
+        <span class={cx(styles.allName, truncate)}>{t('accounts.chooser.all')}</span>
+        <span class={styles.allLine}>{t('accounts.chooser.all.line')}</span>
+      </span>
+      {shown && (
+        <span class={styles.allMark}>
+          <Icon name="check" />
+          <span class={visuallyHidden}>{t('accounts.chooser.shown')}</span>
+        </span>
+      )}
+    </button>
   );
 }
 
@@ -117,41 +169,44 @@ function SwitcherBody({ model }: { readonly model: SwitcherModel }) {
   const { overlays } = useApp();
   const mode = useUiMode();
   const { engine } = useFocusEngine();
-  const accounts = useStore(model.accounts);
+  const rows = useStore(model.rows);
   const context = useMemo<RowContext>(
     () => ({
       model,
-      pick: (account) => void model.pick(account.id).then((error) => showError(overlays, error)),
+      pick(row) {
+        const done = row.kind === 'all' ? model.pickAll() : model.pick(row.account.id);
+        void done.then((error) => showError(overlays, error));
+      },
     }),
     [model, overlays],
   );
   const layout = ROWS[mode];
   // The focus enters on the row it left (within this opening), else the likely target (05 §5.4).
   const entryIndex = (): number => {
-    const now = model.accounts.get();
+    const now = model.rows.get();
     const remembered = engine.remembered(LIST_ID);
     if (remembered !== undefined && 'index' in remembered) {
       const at =
         remembered.key === undefined
           ? remembered.index
-          : now.findIndex((account) => account.id === remembered.key);
+          : now.findIndex((row) => rowKey(row) === remembered.key);
       if (at >= 0 && at < now.length) return at;
     }
     return Math.max(0, model.entry());
   };
   return (
     <>
-      {accounts.length > 0 && (
+      {rows.length > 0 && (
         <div
           class={styles.switcherList}
-          style={{ blockSize: `min(50vh, ${String(listRem(accounts.length, layout))}rem)` }}
+          style={{ blockSize: `${String(listRem(rows.length, layout))}rem` }}
         >
           <div class={styles.fill}>
             <Rows.Provider value={context}>
               <VirtualList
                 id={LIST_ID}
-                items={accounts}
-                itemKey={accountKey}
+                items={rows}
+                itemKey={rowKey}
                 Tile={SwitcherTile}
                 label={t('accounts.list')}
                 layout={layout}

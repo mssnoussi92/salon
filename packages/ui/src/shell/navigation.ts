@@ -5,6 +5,7 @@
 import { writable } from '@salon/core/app';
 import type { ReadableStore } from '@salon/core/ports';
 import type { ComponentType } from 'preact';
+import { sectionDef } from './header/sections.ts';
 import { createRouteTable, type RouteMatch } from './router.ts';
 import type {
   AddressBar,
@@ -87,6 +88,11 @@ export interface NavigationOptions {
    * answers, so the panel shows once, with the right action.
    */
   readonly recover?: () => Promise<boolean>;
+  /**
+   * Where a route opens instead, asked each time one is about to show, on Back too: one naming an
+   * account that is gone, or that the view can't show (US-69; account-routes.ts). Null: as it is.
+   */
+  readonly redirect?: (match: RouteMatch) => string | null;
 }
 
 interface Entry {
@@ -183,13 +189,14 @@ export function createNavigation(options: NavigationOptions): NavigationControll
 
   function enter(entry: Entry): void {
     shown = entry;
-    const module = loaded.get(entry.match.route);
+    const { route } = entry.match;
+    const module = route.stale?.() === true ? undefined : loaded.get(route);
     if (module !== undefined) {
       materialise(entry, module);
       return;
     }
     screen.set({ status: 'loading', key: entry.key });
-    void load(entry.match.route).then(
+    void load(route).then(
       (m) => {
         if (shown === entry && model === undefined) materialise(entry, m);
       },
@@ -237,6 +244,12 @@ export function createNavigation(options: NavigationOptions): NavigationControll
     enter(target);
   }
 
+  /** The route `match` opens (NavigationOptions.redirect): its own, or the one in its place. */
+  function resolved(match: RouteMatch): RouteMatch {
+    const elsewhere = options.redirect?.(match) ?? null;
+    return elsewhere === null ? match : (table.match(elsewhere) ?? match);
+  }
+
   return {
     screen,
     depth,
@@ -247,6 +260,7 @@ export function createNavigation(options: NavigationOptions): NavigationControll
       let first = table.match(options.address.read());
       const reload = first?.route.reload;
       if (first !== null && reload !== undefined) first = table.match(reload(first.params));
+      if (first !== null) first = resolved(first);
       const bottom = entryFor(rootMatch);
       commit(
         first === null || first.path === rootMatch.path ? [bottom] : [bottom, entryFor(first)],
@@ -254,8 +268,9 @@ export function createNavigation(options: NavigationOptions): NavigationControll
     },
 
     navigate(target, navigateOptions) {
-      const match = table.match(target);
-      if (match === null) return false;
+      const asked = table.match(target);
+      if (asked === null) return false;
+      const match = resolved(asked);
       const current = top();
       if (current === undefined) return false; // not started
       if (current.match.path === match.path) return true;
@@ -274,8 +289,14 @@ export function createNavigation(options: NavigationOptions): NavigationControll
     },
 
     back() {
-      if (stack.length <= 1) return false;
-      commit(stack.slice(0, -1));
+      const below = stack[stack.length - 2];
+      const bottom = stack[0];
+      if (below === undefined || bottom === undefined) return false;
+      const match = resolved(below.match);
+      const under = stack.slice(0, -2);
+      if (match === below.match) commit([...under, below]);
+      else if (match.path === bottom.match.path) commit([bottom]);
+      else commit([...under, entryFor(match)]);
       return true;
     },
 
@@ -284,6 +305,23 @@ export function createNavigation(options: NavigationOptions): NavigationControll
       if (match === null) return false;
       commit([entryFor(match)]);
       return true;
+    },
+
+    reopen() {
+      const current = top();
+      const bottom = stack[0];
+      if (current === undefined || bottom === undefined) return;
+      const { section: within } = current.match.route;
+      const again =
+        (within === undefined ? null : table.match(sectionDef(within).path)) ?? current.match;
+      // The live model first: what it keeps for the next visit as it goes is dropped with the rest.
+      leave(false);
+      for (const route of options.routes) route.forget?.();
+      commit(
+        again.path === bottom.match.path
+          ? [entryFor(bottom.match)]
+          : [entryFor(bottom.match), entryFor(again)],
+      );
     },
 
     screenShown(key, element) {
