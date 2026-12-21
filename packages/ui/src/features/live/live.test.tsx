@@ -227,6 +227,19 @@ describe('keys (05 §5.4)', () => {
     expect(l.index()).toBe(2);
   });
 
+  it('the accounts’ view changed: Live TV opens as on a first visit (US-69 AC10)', async () => {
+    const l = await startLive({ setup: standard, open: '/live/c/102' });
+    l.press('down');
+    sync(() => {
+      l.shell.context.navigation.reopen();
+    });
+    await settle();
+    expect(l.writes[l.writes.length - 1]).toBe('#/live');
+    expect(l.heading()).toBe('Category 1 · 5 channels');
+    expect(l.focused()).toBe('channels-100');
+    expect(l.index()).toBe(0);
+  });
+
   it('a tab switch and back: the same category and row (05 §5.5)', async () => {
     const l = await startLive({ setup: standard, open: '/live/c/102' });
     l.press('down');

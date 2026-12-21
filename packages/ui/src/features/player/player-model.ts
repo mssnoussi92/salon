@@ -84,6 +84,7 @@ import {
   type Unsubscribe,
 } from '@salon/core/ports';
 import type { MessageKey } from '../../i18n/types.ts';
+import { ACCOUNT_PARAM } from '../../shell/account-routes.ts';
 import type { AppContext, RouteParams, ScreenModel } from '../../shell/types.ts';
 import { opensApp } from '../stream-link/kinds.ts';
 import { createLinkWarning, type LinkWarning } from '../stream-link/link-warning.ts';
@@ -543,6 +544,11 @@ export function createPlayerModel(
   const handed = handoff.ctx;
   // The route holds IDs only (03 §3.6): the item comes from the launcher, for this route only.
   if (handed === null || handed.item.kind !== params['kind'] || handed.item.id !== params['id']) {
+    return unplayable(uiMode, leave, links);
+  }
+  // Another account's item may have the same ID (US-69): a route that names its account wants that one.
+  const account = params[ACCOUNT_PARAM];
+  if (account !== undefined && account !== handed.accountId) {
     return unplayable(uiMode, leave, links);
   }
   const item: PlayContext = handed;

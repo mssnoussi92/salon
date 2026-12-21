@@ -31,10 +31,12 @@ export interface BrowseAccount {
 
 /**
  * What choosing a poster does when it isn't playing it: US-27's film detail and US-33's series
- * detail open their page with the item the list already knows (US-27 AC1). False: nothing opened.
+ * detail open their page with the item the list already knows (US-27 AC1). `account`: the account
+ * the item comes from, which the page's route names when it isn't the one in use (US-69; ADR-0020
+ * §12.2); absent, the account in use. False: nothing opened.
  */
 export interface ItemOpener {
-  open(navigation: Navigation, item: ItemSummary): boolean;
+  open(navigation: Navigation, item: ItemSummary, account?: AccountId): boolean;
 }
 
 /**

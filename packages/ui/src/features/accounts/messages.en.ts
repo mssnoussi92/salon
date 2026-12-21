@@ -120,6 +120,16 @@ export const accountsEn = {
   'accounts.switcher.manage': 'Manage accounts…',
 
   /**
+   * The account chooser (US-69; 05 §4.4), with two or more saved accounts: the first row and the
+   * line under it, the mark of the view shown (read after "In use" or the row's name) and an
+   * account that takes no part under All accounts.
+   */
+  'accounts.chooser.all': 'All accounts',
+  'accounts.chooser.all.line': 'Every saved account together',
+  'accounts.chooser.shown': 'shown',
+  'accounts.chooser.out': 'Left out of All accounts',
+
+  /**
    * The expiry banner at the top of Home (US-09 AC4, US-07 AC3; 05 §4.5 wireframes, §4.14.2
    * "Expired"): the countdown in the header chip's words, "5 h 12 min"; the phone's is shorter.
    */
@@ -129,6 +139,10 @@ export const accountsEn = {
   'accounts.banner.expired': (when: string) => `This account expired on ${when}.`,
   /** The provider said Expired and gave no date. */
   'accounts.banner.expired.unknown': 'The provider says this account has expired.',
+  /** Under All accounts (US-69 AC6; 05 §4.5): each names its account, on every screen size. */
+  'accounts.banner.expiring.named': (name: string, left: string) => `“${name}” expires in ${left}.`,
+  'accounts.banner.expired.named': (name: string) =>
+    `“${name}” has expired. Its channels and films are left out until you replace its details.`,
   'accounts.banner.replace': 'Replace',
   'accounts.banner.switch': 'Switch account',
   /** The phone's (05 §4.5 phone wireframe: "[ Replace ] [ Switch ]"). */
@@ -139,6 +153,7 @@ export const accountsEn = {
 
   /** Toasts (05 §4.14.1): confirmations only. */
   'accounts.toast.using': (name: string) => `Now using “${name}”.`,
+  'accounts.toast.all': 'Showing all accounts.',
   'accounts.toast.renamed': 'Account renamed.',
   'accounts.toast.deleted': (name: string) => `“${name}” deleted.`,
   'accounts.toast.deleted.using': (name: string, next: string) =>

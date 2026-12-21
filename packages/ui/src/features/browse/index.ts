@@ -35,10 +35,14 @@ export function browseFeature(section: BrowseSection, deps: BrowseDeps): Feature
     visits: {},
   };
   const load = () => import('./browse-screen.tsx').then((m) => m.browseScreen(shared, section));
+  /** The accounts' view changed (US-69): the section opens as on a first visit. */
+  const forget = (): void => {
+    delete shared.visits[section.kind];
+  };
   return {
     id: section.section,
     routes: [
-      { pattern: section.path, topLevel: true, section: section.section, load },
+      { pattern: section.path, topLevel: true, section: section.section, load, forget },
       { pattern: `${section.path}/c/:catId`, section: section.section, load },
     ],
   };

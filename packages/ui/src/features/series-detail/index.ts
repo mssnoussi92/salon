@@ -4,6 +4,7 @@
 // holds the route and the hand-over. Home's favourite series (US-16) open the same route by its
 // path alone.
 import type { ItemOpener } from '../browse/types.ts';
+import { accountPath } from '../../shell/account-routes.ts';
 import type { FeatureModule } from '../../shell/types.ts';
 import type { Handoff, SeriesDetailDeps } from './types.ts';
 
@@ -27,10 +28,11 @@ export function seriesDetailFeature(deps: SeriesDetailDeps): SeriesDetailFeature
       },
     ],
     // `nav`, not `navigation`: that name is the browser's Navigation API to the compat lint.
-    open(nav, item) {
+    open(nav, item, account) {
       if (item.kind !== 'series') return false;
       handoff.item = item;
-      return nav.navigate(showPath(item.id));
+      handoff.account = account;
+      return nav.navigate(accountPath(showPath(item.id), account, deps.session.active.get()?.id));
     },
   };
 }

@@ -114,6 +114,8 @@ async function start(
   countdown: Countdown,
   mode: UiMode = 'desktop',
   root = '/home',
+  /** Two or more saved accounts: the view the chip names (US-69). */
+  several: 'all' | 'one' | null = null,
 ): Promise<HTMLElement> {
   const element = document.createElement('div');
   document.body.append(element);
@@ -135,7 +137,17 @@ async function start(
     features,
     root,
     header: {
-      account: { active: writable(account) },
+      account: {
+        active: writable(account),
+        ...(several === null
+          ? {}
+          : {
+              several: writable({
+                view: several,
+                expiry: several === 'all' ? { nickname: NICKNAME, countdown } : null,
+              }),
+            }),
+      },
     },
     address: { read: () => '', write: () => undefined },
     engine,
@@ -179,9 +191,12 @@ function boxes(element: HTMLElement): Boxes {
 }
 
 /** The strip on one line and the header within its room at `width` (see the file's comment). */
-async function expectStripHolds(width: number): Promise<void> {
+async function expectStripHolds(
+  width: number,
+  several: 'all' | 'one' | null = null,
+): Promise<void> {
   await page.viewport(width, 800);
-  const element = await start(true, WARNING);
+  const element = await start(true, WARNING, 'desktop', '/home', several);
   const at = boxes(element);
   // The strip is one line: the chips beside the wordmark, the tabs right under them.
   expect(Math.round(at.status.top)).toBe(Math.round(at.brand.top));
@@ -206,6 +221,16 @@ describe('the narrow desktop header keeps two lines (UI-06a)', () => {
   for (const width of [1023, 800, 700, 600, 599, 460, 440, 412, 360, 320]) {
     it(`${width} px: the strip on one line, the tabs under it, the screen below both`, async () => {
       await expectStripHolds(width);
+    });
+  }
+
+  // Two or more saved accounts (US-69): under 600 px the chip has words too.
+  for (const width of [1023, 600, 599, 412, 360, 320]) {
+    it(`${width} px with several accounts: the same, whichever view the chip names`, async () => {
+      await expectStripHolds(width, 'all');
+      sync(() => shell?.unmount());
+      document.body.replaceChildren();
+      await expectStripHolds(width, 'one');
     });
   }
 
@@ -238,6 +263,46 @@ describe('the narrow desktop header keeps two lines (UI-06a)', () => {
     expect(chip?.getAttribute('aria-label')).toBe(`Account: ${NICKNAME}`);
     expect(Math.round(chip?.getBoundingClientRect().width ?? 0)).toBe(40);
   });
+});
+
+describe('the phone’s strip with several accounts (US-69; 05 §4.4, §4.5)', () => {
+  const inside = (outer: DOMRect, inner: DOMRect): boolean =>
+    inner.left >= outer.left - 0.5 && inner.right <= outer.right + 0.5;
+
+  for (const width of [412, 360, 344, 320]) {
+    it(`${width} px, with Staging and the expiry chip: one line, nothing over another`, async () => {
+      for (const view of ['all', 'one'] as const) {
+        await page.viewport(width, 800);
+        const element = await start(true, WARNING, 'touch', '/home', view);
+        const box = (selector: string): DOMRect => {
+          const found = element.querySelector(selector);
+          if (found === null) throw new Error(`no ${selector}`);
+          return found.getBoundingClientRect();
+        };
+        const chip = box('header [aria-haspopup="dialog"]');
+        const name = box(`header .${styles['chipName'] ?? 'none'}`);
+        const brand = box(`header .${styles['brand'] ?? 'none'}`);
+        const place = box(`header .${styles['brand'] ?? 'none'} > :first-child`);
+        const expiry = box(`header .${styles['expiry'] ?? 'none'}`);
+        const settings = box('header [aria-label="Settings"]');
+        expect(box('header').height).toBe(56);
+        expect(settings.right).toBeLessThanOrEqual(width - 16 + 0.5);
+        expect(chip.right).toBeLessThanOrEqual(settings.left);
+        expect(expiry.right).toBeLessThanOrEqual(chip.left);
+        expect(brand.right).toBeLessThanOrEqual(expiry.left + 0.5);
+        // The section's name and the view's words within their boxes, a target of 44 px at least.
+        expect(inside(brand, place)).toBe(true);
+        expect(inside(chip, name)).toBe(true);
+        expect(chip.width).toBeGreaterThanOrEqual(44);
+        // "All" is never cut; a long nickname may be, and "All" only narrower than any phone.
+        const text = element.querySelector(`header .${styles['chipName'] ?? 'none'}`);
+        const cut = (text?.scrollWidth ?? 0) > (text?.clientWidth ?? 0);
+        expect(cut && view === 'all' && width >= 344).toBe(false);
+        sync(() => shell?.unmount());
+        document.body.replaceChildren();
+      }
+    });
+  }
 });
 
 describe('the wide desktop header keeps one line (CHORE-UI-8)', () => {

@@ -2,10 +2,10 @@
 // Status (US-50) tests: the real shell, focus engine, kit and UI mode (US-15); the manager (or a
 // Status) on top of a stand-in Home, or the header and the switcher over a Home with a row;
 // stand-ins for Welcome, Settings and the account form; and a fake of the root's saved accounts
-// that keeps its list in a store. Placeholders only: `pro•••`-style hosts, `US•••`, made-up
+// that keeps its list in a store, and of the accounts' view the chooser changes (US-69). Placeholders only: `pro•••`-style hosts, `US•••`, made-up
 // nicknames. Imported by tests only.
 import type { AccountId, AccountStatus, AppError } from '@salon/core/domain';
-import { accountIdFromBytes, appError } from '@salon/core/domain';
+import { accountIdFromBytes, AppFailure, appError } from '@salon/core/domain';
 import {
   derived,
   writable,
@@ -34,11 +34,13 @@ import {
   accountStatusPath,
   accountSwitcher,
   expiryBanner,
+  headerAccountsView,
 } from './index.ts';
 import type {
   AccountChange,
   AccountRemoval,
   AccountsDeps,
+  ChooserView,
   ManagedAccount,
   SavedAccounts,
 } from './types.ts';
@@ -138,6 +140,47 @@ export function fakeAccounts(
   };
 }
 
+/** The accounts' view (CORE-19e's `AccountsView`), faked over the fake accounts. */
+export interface FakeView extends ChooserView {
+  readonly view: WritableStore<'all' | 'one'>;
+  readonly expiry: WritableStore<ExpiryFacts>;
+  readonly chooseAccount: Mock<(id: AccountId) => Promise<void>>;
+  readonly chooseAll: Mock<() => Promise<void>>;
+}
+
+type ExpiryFacts = ReturnType<ChooserView['expiry']['get']>;
+
+/**
+ * As CORE-19e's: `chooseAccount` switches to an account not in use (its failure rejects, the view
+ * kept), then the view shows it alone; every saved account takes part but the expired and disabled
+ * ones; `together` with All accounts and two or more taking part.
+ */
+export function fakeView(accounts: FakeAccounts, initial: 'all' | 'one' = 'all'): FakeView {
+  const view = writable(initial);
+  const takingPart = derived([accounts.list], ([list]) =>
+    list
+      .filter(({ status, countdown }) => status.state === 'active' && countdown.band !== 'expired')
+      .map(({ id }) => id),
+  );
+  return {
+    view,
+    takingPart,
+    together: derived([view, takingPart], ([now, taking]) => now === 'all' && taking.length >= 2),
+    expiry: writable<ExpiryFacts>({ chip: null, banners: [] }),
+    chooseAccount: vi.fn(async (id: AccountId) => {
+      if (accounts.list.get().find((each) => each.id === id)?.isActive !== true) {
+        const change = await accounts.activate(id);
+        if (change.kind === 'failed') throw new AppFailure(change.error);
+      }
+      view.set('one');
+    }),
+    chooseAll: vi.fn(() => {
+      view.set('all');
+      return Promise.resolve();
+    }),
+  };
+}
+
 /** A page with a heading: Home, Welcome, the account form. */
 function page(title: string): ScreenModule {
   return defineScreen({
@@ -216,8 +259,9 @@ export function stopAccounts(): void {
 }
 
 /** The deps the root hands to the manager and the switcher, over the fake accounts. */
-const depsOf = (accounts: FakeAccounts): AccountsDeps => ({
+const depsOf = (accounts: FakeAccounts, view?: ChooserView): AccountsDeps => ({
   accounts,
+  ...(view === undefined ? {} : { view }),
   add: '/add',
   replace: (id) => `/replace/${id}`,
   home: '/home',
@@ -356,7 +400,7 @@ function pageWithRow(title: string, buttons: readonly string[]): ScreenModule {
   });
 }
 
-/** The screens around the switcher: Home and Settings as sections, Welcome, the account form. */
+/** The screens around the switcher: Home, Movies and Settings as sections, Welcome, the form. */
 const SECTIONS: FeatureModule = {
   id: 'stand-ins',
   routes: [
@@ -365,6 +409,12 @@ const SECTIONS: FeatureModule = {
       topLevel: true,
       section: 'home',
       load: () => Promise.resolve(pageWithRow('Home', ['First', 'Second'])),
+    },
+    {
+      pattern: '/movies',
+      topLevel: true,
+      section: 'movies',
+      load: () => Promise.resolve(pageWithRow('Movies', ['Film', 'Another'])),
     },
     {
       pattern: '/settings',
@@ -383,6 +433,10 @@ export interface SwitcherExtras {
   /** The root's expiry banner over the same deps (`expiryBanner`). */
   readonly banner?: boolean;
   readonly updates?: ShellOptions['updates'];
+  /** The accounts' view (US-69): with two or more accounts, the switcher is the chooser. */
+  readonly view?: ChooserView;
+  /** FND-07's Staging badge. */
+  readonly staging?: boolean;
 }
 
 export interface SwitcherHarness extends AccountsHarness {
@@ -402,7 +456,7 @@ export async function startSwitcher(
   options: AccountsOptions = {},
   extras: SwitcherExtras = {},
 ): Promise<SwitcherHarness> {
-  const deps = depsOf(accounts);
+  const deps = depsOf(accounts, extras.view);
   const active = derived([accounts.list], ([list]): HeaderAccountView | null => {
     const now = list.find((each) => each.isActive);
     if (now === undefined) return null;
@@ -412,7 +466,8 @@ export async function startSwitcher(
   const harness = await mountShell(accounts, options, {
     features: [SECTIONS, accountsFeature(deps)],
     extra: {
-      header: { account: { active } },
+      header: { account: { active, several: headerAccountsView(deps) } },
+      ...(extras.staging === true ? { env: { staging: true } } : {}),
       switcher: accountSwitcher(deps),
       ...(extras.banner === true ? { banner: expiryBanner(deps) } : {}),
       ...(extras.updates === undefined ? {} : { updates: extras.updates }),

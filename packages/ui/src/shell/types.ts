@@ -10,7 +10,7 @@ import type {
   TrackService,
   UpdateService,
 } from '@salon/core/app';
-import type { AccountStatus } from '@salon/core/domain';
+import type { AccountId, AccountStatus, LibraryKey } from '@salon/core/domain';
 import type { Clock, PlaybackController, Platform, ReadableStore, UiMode } from '@salon/core/ports';
 import type { ComponentChildren, ComponentType } from 'preact';
 import type { ImagePipeline } from '../components/image-pipeline.ts';
@@ -62,6 +62,16 @@ export interface RouteDef {
    * header (`/live/c/:catId`, 05 §4.6, §4.7) name it; detail pages, the player and the forms don't.
    */
   readonly section?: TopSection;
+  /**
+   * The accounts' view changed (US-69; ADR-0020 §9.8, 05 §5.5): drops what the feature remembers
+   * of this screen from one visit to the next (its category, its place in the list).
+   */
+  readonly forget?: () => void;
+  /**
+   * What `load` gave no longer holds: it runs again at the next opening (the player's other
+   * sources, once a second account is saved in this page). Default: a loaded screen is kept.
+   */
+  readonly stale?: () => boolean;
 }
 
 /**
@@ -155,6 +165,12 @@ export interface Navigation {
   back(): boolean;
   /** Starts a new stack with `path` alone (after the first login, after removing the last account). */
   reset(path: string): boolean;
+  /**
+   * The accounts' view changed under the current section (US-69; ADR-0020 §9.8): it opens again as
+   * on a first visit, a category's screen as its section's own, above the bottom entry; nothing any
+   * screen remembered is kept, and the focus goes to the screen's first item (05 §4.4, §5.5).
+   */
+  reopen(): void;
 }
 
 /** `action`: the dialog's own button; `back`: the Back key (= Cancel, 05 §4.16); `navigation`: the screen changed. */
@@ -253,6 +269,57 @@ export interface HeaderAccountView {
  */
 export interface HeaderAccount {
   readonly active: ReadableStore<HeaderAccountView | null>;
+  /**
+   * With two or more saved accounts, the view the chip names (US-69 AC1; ADR-0020 §9.2); null with
+   * one, whose header is as before. Absent: one account at most (a page session, a test's shell).
+   */
+  readonly several?: ReadableStore<HeaderAccountsView | null>;
+}
+
+/** The accounts' view as the header names it, with two or more saved accounts (US-69; 05 §4.4). */
+export interface HeaderAccountsView {
+  /** `all`: "All accounts". `one`: the account in use, by its nickname. */
+  readonly view: 'all' | 'one';
+  /**
+   * Under All accounts, the taking-part account that expires soonest within 7 days (US-69 AC6): its
+   * countdown is the expiry chip's, its nickname in the chip's accessible name. Null when none does.
+   */
+  readonly expiry: { readonly nickname: string; readonly countdown: Countdown } | null;
+}
+
+/** A saved account as a page reads it (CORE-11a's `ActiveSession` fits). */
+export interface PageAccount {
+  readonly id: AccountId;
+  readonly libraryKey: LibraryKey;
+}
+
+/**
+ * The saved accounts for a route that names one (`?acc=‹AccountId›`; US-69, ADR-0020 §12; 03 §3.6)
+ * and for the pages that name the account they read (05 §4.8, §4.9). The root's, over CORE-11a and
+ * CORE-19e; no secret and no host.
+ */
+export interface AccountPages {
+  /** Every saved account in the user's order, by the nickname every screen shows (US-10). */
+  readonly list: ReadableStore<
+    readonly {
+      readonly id: AccountId;
+      readonly nickname: string;
+      readonly status: AccountStatus;
+      readonly isActive: boolean;
+    }[]
+  >;
+  /**
+   * The screens show the taking-part accounts together (CORE-19e `AccountsView.together`): only then
+   * can a category's route name another account (ADR-0020 §12.2).
+   */
+  readonly together: ReadableStore<boolean>;
+  /** The saved account a route's `acc` names; null when it is no longer saved. */
+  find(id: string): PageAccount | null;
+  /** That account's catalogue (CORE-19e `AccountCatalogues.of`), whichever account is in use. */
+  catalogue(id: AccountId): CatalogueService;
+  /** Its replace form (US-08) and its Status (US-50), for an error about it. */
+  readonly replace: (id: AccountId) => string;
+  readonly status: (id: AccountId) => string;
 }
 
 /**
@@ -291,15 +358,19 @@ export type ShellUpdates = Pick<UpdateService, 'banner' | 'chunkFailed' | 'dismi
 
 /**
  * A banner a feature puts at the top of Home (05 §4.5 item 1, §4.14.1 "Banner", §8.2 `Banner`):
- * the account in use's expiry (US-09 AC4, US-07 AC3; the accounts feature's `expiryBanner`). The
- * shell draws it above "Update available", most urgent first, so two at most; in the banner scope
+ * the account in use's expiry (US-09 AC4, US-07 AC3; the accounts feature's `expiryBanner`), or
+ * under All accounts up to two, each naming its account (US-69 AC6). The shell draws it above
+ * "Update available", most urgent first, two at most in all; in the banner scope
  * between the header and the screen, while Home is the top screen. The feature decides whether it
  * has anything to say; the banner never takes the focus (Up from Home's first row reaches it).
  */
 export interface HomeBanner {
-  /** Something to say now: the view is drawn while it's true and Home is open. */
-  readonly shown: ReadableStore<boolean>;
-  /** The kit's `Banner`, with a focus ID of its own inside the banner scope. */
+  /**
+   * How many banners the view draws now, most urgent first: 0 or 1, and up to 2 under All accounts
+   * (US-69 AC6). The view is drawn while it's above 0 and Home is open.
+   */
+  readonly count: ReadableStore<number>;
+  /** The kit's `Banner`s, each with a focus ID of its own inside the banner scope. */
   readonly View: ComponentType;
 }
 
@@ -336,6 +407,11 @@ export interface AppContext {
   readonly header?: HeaderControl;
   /** The account switcher (US-07): the header's chip and an error's Switch account open it. */
   readonly switcher?: AccountSwitcher;
+  /**
+   * The saved accounts, for a route that names one and a page that names its own (US-69). Absent
+   * when the browser keeps no account, and in a test's shell: the account in use alone.
+   */
+  readonly accounts?: AccountPages;
   /**
    * The replace form of the account in use (US-08; 05 §4.2 `#/accounts/:id/replace`): an error
    * about that account offers it as Replace details (05 §4.14.2: refused, expired, disabled). Null

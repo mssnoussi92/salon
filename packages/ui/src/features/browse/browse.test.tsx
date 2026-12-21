@@ -158,6 +158,25 @@ describe('the rail and the grid', () => {
     expect(b.index()).toBe(0);
   });
 
+  it('the accounts’ view changed: Movies opens as on a first visit (US-69 AC10)', async () => {
+    const b = await startBrowse({ catalogue: lists(categories(3), films(12)), root: '/home' });
+    await b.open('/movies');
+    b.press('down');
+    b.press('ok');
+    await settle();
+    b.press('right');
+    // From another tab too: what Movies remembers goes with the view it was made under.
+    await b.open('/home');
+    sync(() => {
+      b.shell.context.navigation.reopen();
+    });
+    await settle();
+    await b.open('/movies');
+    expect(b.rows()[0]?.getAttribute('aria-current')).toBe('true');
+    expect(b.focused()).toBe('rail');
+    expect(b.index()).toBe(0);
+  });
+
   it('back on the tab: the category and the poster where it was left (05 §5.5)', async () => {
     const catalogue = lists(categories(3), films(12));
     const b = await startBrowse({ catalogue, root: '/home' });

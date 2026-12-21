@@ -33,7 +33,7 @@ export interface ShellViewProps {
   readonly header?: HeaderModel;
   /** The UpdateService (CORE-13): the banner at the top of Home, Reload now on a failed screen. */
   readonly updates?: ShellUpdates;
-  /** The account in use's banner at the top of Home (US-09), above "Update available". */
+  /** The accounts' banners at the top of Home (US-09, US-69), above "Update available". */
   readonly banner?: HomeBanner;
 }
 
@@ -70,7 +70,7 @@ export function ShellView(props: ShellViewProps) {
 const NO_OFFER: ReadableStore<null> = { get: () => null, subscribe: () => () => undefined };
 
 /** No account banner (a test's shell): nothing to say. */
-const NOTHING: ReadableStore<boolean> = { get: () => false, subscribe: () => () => undefined };
+const NOTHING: ReadableStore<number> = { get: () => 0, subscribe: () => () => undefined };
 
 /** The room each header layout takes besides its top lines (UI-06a): a bottom bar or a side rail. */
 const LAYOUT_CLASS: Readonly<Record<HeaderLayout, string | undefined>> = {
@@ -89,9 +89,9 @@ const LAYOUT_CLASS: Readonly<Record<HeaderLayout, string | undefined>> = {
  * it while it is collapsed. The Staging badge goes into the header while it shows (it would sit on
  * the header's tabs); otherwise it hangs from the top edge, above every screen's first control.
  * The banners at the top of Home sit between the header and the screen, in the page's flow, and
- * slide away with the header in TV mode: the account's (US-09) while it has something to say and
- * Home is the top screen, then "Update available" (CORE-13) when the UpdateService offers it (on
- * Home only); most urgent first, two at most (05 §4.5).
+ * slide away with the header in TV mode: the accounts' (US-09; US-69: up to two under All accounts)
+ * while they have something to say and Home is the top screen, then "Update available" (CORE-13)
+ * when the UpdateService offers it (on Home only); most urgent first, two at most (05 §4.5).
  */
 function HeaderFrame(props: {
   readonly header: HeaderModel;
@@ -104,14 +104,16 @@ function HeaderFrame(props: {
   const section = useStore(props.header.section);
   const collapsed = useStore(props.header.collapsed);
   const offer = useStore(props.updates?.banner ?? NO_OFFER);
-  const said = useStore(props.banner?.shown ?? NOTHING);
+  const said = useStore(props.banner?.count ?? NOTHING);
   const covered = useStore(props.covered);
   const frame = useRef<HTMLDivElement>(null);
   const layout = useHeaderLayout(useUiMode(), frame);
   const shown = headerShows(section, layout);
-  const account = shown && section === 'home' && said ? props.banner : undefined;
-  const update = shown && offer !== null ? props.updates : undefined;
-  const banners = (account === undefined ? 0 : 1) + (update === undefined ? 0 : 1);
+  const accounts = shown && section === 'home' ? said : 0;
+  const account = accounts > 0 ? props.banner : undefined;
+  // At most two in all (05 §4.5): with two accounts' under All accounts, the update waits.
+  const update = shown && offer !== null && accounts < 2 ? props.updates : undefined;
+  const banners = accounts + (update === undefined ? 0 : 1);
   return (
     <div
       ref={frame}

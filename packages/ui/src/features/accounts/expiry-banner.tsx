@@ -10,10 +10,14 @@
 //   phone) opens the account switcher (US-07), or the Accounts manager where there is none, while
 //   another saved account is Active; ✕ hides it until the next start or the 1 h mark
 //   (expiry-banner-model.ts). **Receive from phone** (TV) comes with v0.2.
+// - Under All accounts (US-69 AC6; 05 §4.5): up to two, each naming its account ("“Backup” expires
+//   in 5 h 12 min."; the account in use's once it has expired: "“Trial” has expired. Its channels
+//   and films are left out until you replace its details."), with Replace for it and ✕ only.
 // - It never takes the focus: Up from Home's first row reaches it, Up again the tabs (05 §5.4).
 // The view is small and stays in the first download, with the rules it draws.
 import { derived } from '@salon/core/ports';
 import { Banner, type PanelAction } from '../../components/feedback.tsx';
+import { isolate } from '../../i18n/bidi.ts';
 import type { Translator } from '../../i18n/types.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useApp, useUiMode } from '../../shell/context.ts';
@@ -27,8 +31,12 @@ import {
 } from './expiry-banner-model.ts';
 import type { AccountsDeps } from './types.ts';
 
-/** The banner's focus zone in the banner scope: `banner/expiry`, its buttons `banner/expiry.…`. */
-const BANNER_ID = 'expiry';
+/**
+ * The banner's focus zone in the banner scope: `banner/expiry`, its buttons `banner/expiry.…`; under
+ * All accounts the expired account in use's is `banner/expired`, above the soonest-expiring one's.
+ */
+const idOf = (notice: ExpiryNotice): string =>
+  notice.name !== undefined && notice.kind === 'expired' ? 'expired' : 'expiry';
 
 /** The sentence: the phone's shorter one when `short` (05 §4.5 phone wireframe). */
 function wordsOf(
@@ -36,40 +44,43 @@ function wordsOf(
   short: boolean,
   { t, format }: Pick<Translator, 't' | 'format'>,
 ): string {
+  const name = notice.name === undefined ? undefined : isolate(notice.name);
   if (notice.kind === 'expiring') {
     const left = timeLeft(notice.countdown, format);
+    if (name !== undefined) return t('accounts.banner.expiring.named', name, left);
     return short ? t('accounts.banner.expiring.short', left) : t('accounts.banner.expiring', left);
   }
+  if (name !== undefined) return t('accounts.banner.expired.named', name);
   return notice.expiresAt === undefined
     ? t('accounts.banner.expired.unknown')
     : t('accounts.banner.expired', format.dateTime(notice.expiresAt));
 }
 
 interface ExpiryBannerProps {
+  readonly notice: ExpiryNotice;
   readonly model: ExpiryBannerModel;
   readonly replace: AccountsDeps['replace'];
   /** The Accounts manager: Switch account's way where the shell has no switcher. */
   readonly manager: string;
 }
 
-function ExpiryBanner({ model, replace, manager }: ExpiryBannerProps) {
+function ExpiryBanner({ notice, model, replace, manager }: ExpiryBannerProps) {
   const translator = useTranslator();
   const { t } = translator;
   const ctx = useApp();
   const short = useUiMode() === 'touch';
-  const notice = useStore(model.notice);
   const canSwitch = useStore(model.canSwitch);
-  if (notice === null) return null;
+  const id = idOf(notice);
   const actions: PanelAction[] = [
     {
-      id: `${BANNER_ID}.replace`,
+      id: `${id}.replace`,
       label: t('accounts.banner.replace'),
       onPress: () => void ctx.navigation.navigate(replace(notice.id)),
     },
   ];
   if (canSwitch) {
     actions.push({
-      id: `${BANNER_ID}.switch`,
+      id: `${id}.switch`,
       label: t(short ? 'accounts.banner.switch.short' : 'accounts.banner.switch'),
       onPress: () => {
         if (ctx.switcher === undefined) void ctx.navigation.navigate(manager);
@@ -80,24 +91,35 @@ function ExpiryBanner({ model, replace, manager }: ExpiryBannerProps) {
   const amber = notice.kind === 'expiring' && notice.countdown.band === 'warning';
   return (
     <Banner
-      id={BANNER_ID}
+      id={id}
       kind={amber ? 'warning' : 'danger'}
       text={wordsOf(notice, short, translator)}
       actions={actions}
-      onDismiss={() => model.dismiss()}
+      onDismiss={() => model.dismiss(notice.id)}
     />
   );
 }
 
+function ExpiryBanners(props: Omit<ExpiryBannerProps, 'notice'>) {
+  const notices = useStore(props.model.notices);
+  return (
+    <>
+      {notices.map((notice) => (
+        <ExpiryBanner key={notice.id} {...props} notice={notice} />
+      ))}
+    </>
+  );
+}
+
 /**
- * The account in use's banner for the top of Home, over the same saved accounts as the manager
- * and the switcher; `manager` is the Accounts manager's route.
+ * The account in use's banner for the top of Home, or under All accounts up to two, over the same
+ * saved accounts as the manager and the switcher; `manager` is the Accounts manager's route.
  */
 export function expiryBannerOf(deps: AccountsDeps, manager: string): HomeBanner {
-  const model = createExpiryBanner(deps.accounts);
+  const model = createExpiryBanner(deps.accounts, deps.view);
   const { replace } = deps;
   return {
-    shown: derived([model.notice], ([notice]) => notice !== null),
-    View: () => <ExpiryBanner model={model} replace={replace} manager={manager} />,
+    count: derived([model.notices], ([notices]) => notices.length),
+    View: () => <ExpiryBanners model={model} replace={replace} manager={manager} />,
   };
 }

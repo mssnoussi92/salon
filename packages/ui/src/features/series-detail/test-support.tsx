@@ -34,6 +34,7 @@ import { createI18n } from '../../i18n/create-i18n.ts';
 import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
 import { warmUp } from '../../shell/test-support.tsx';
+import type { AccountPages } from '../../shell/types.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
 import { seriesFeature } from '../browse/index.ts';
 import {
@@ -218,6 +219,8 @@ export interface ShowOptions {
   readonly tracks?: TrackService;
   /** The first screen: `/series` by default. */
   readonly root?: string;
+  /** The saved accounts (US-69): a route may name another than `ACCOUNT`; none by default. */
+  readonly accounts?: AccountPages;
 }
 
 /** The shell with Series at `/series`, the series page it opens, and the player. No header. */
@@ -231,7 +234,7 @@ export async function startShow(options: ShowOptions = {}): Promise<Show> {
   const host = document.createElement('div');
   document.body.append(host);
   const uiMode = options.uiMode ?? 'desktop';
-  const player = playerFeature({ uiMode });
+  const player = playerFeature({ uiMode, session: { active } });
   const feature = seriesDetailFeature({ session: { active }, player });
   const shell = createShell({
     env: { staging: false },
@@ -251,6 +254,7 @@ export async function startShow(options: ShowOptions = {}): Promise<Show> {
       ...(options.tracks === undefined ? {} : { tracks: options.tracks }),
     },
     video: { element: document.createElement('video') },
+    ...(options.accounts === undefined ? {} : { accounts: options.accounts }),
   });
   sync(() => shell.mount(host));
   await settle();

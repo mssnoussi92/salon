@@ -4,7 +4,7 @@
 // and AccountService (or over the page session when the browser keeps nothing, 03 §6.4) and hands
 // them in. Nothing here assumes one account (OD-11 item 3): the list, the switch and the removal
 // hold for any number.
-import type { AccountView } from '@salon/core/app';
+import type { AccountsView, AccountView } from '@salon/core/app';
 import type { AccountId, AppError } from '@salon/core/domain';
 import type { ReadableStore } from '@salon/core/ports';
 import type { AccountKeeping } from '../onboarding/types.ts';
@@ -79,9 +79,24 @@ export interface SavedAccounts {
   removeAll(): Promise<AccountChange>;
 }
 
+/**
+ * The accounts' view (US-69; CORE-19e's `AccountsView`, ADR-0020 §9): All accounts together, or the
+ * account in use alone, kept on the device; who takes part, the expiry facts across them, and what
+ * the chooser's two choices do.
+ */
+export type ChooserView = Pick<
+  AccountsView,
+  'view' | 'takingPart' | 'together' | 'expiry' | 'chooseAccount' | 'chooseAll'
+>;
+
 /** What `accountsFeature` and `accountSwitcher` take. */
 export interface AccountsDeps {
   readonly accounts: SavedAccounts;
+  /**
+   * The view, which makes the switcher the chooser with two or more saved accounts (US-69). Absent
+   * when the browser keeps nothing: one account, and no view to keep.
+   */
+  readonly view?: ChooserView;
   /** The account form (US-02, then US-04's check card): **Add account** opens it. */
   readonly add: string;
   /** The same form in its replace mode for one account (US-08): **Replace details…** opens it. */

@@ -1,13 +1,14 @@
 // The account switcher's model (US-07) without a view: where the focus starts (05 §5.4: the most
 // recently used other account), choosing another account (the switch, a toast, Home on a new
 // stack), the one in use, a switch that failed, a second press while one runs, and Add account,
-// Manage accounts… and Settings. A stand-in context and the test-support fake of the root's saved
+// Manage accounts… and Settings. Then the account chooser's (US-69; ADR-0020 §9): its rows, its
+// focus rules, and what each choice changes. A stand-in context and the test-support fake of the root's saved
 // accounts. Placeholders only.
 import { appError, type AccountId } from '@salon/core/domain';
 import { describe, expect, it, vi } from 'vitest';
 import type { AppContext, Navigation } from '../../shell/types.ts';
 import { createSwitcherModel } from './switcher-model.ts';
-import { account, fakeAccounts, idOf, type FakeAccounts } from './test-support.tsx';
+import { account, fakeAccounts, fakeView, idOf, type FakeAccounts } from './test-support.tsx';
 import type { ManagedAccount } from './types.ts';
 
 function setup(
@@ -16,15 +17,18 @@ function setup(
     readonly from?: 'chip' | 'screen';
     readonly previous?: AccountId | null;
     readonly fake?: FakeAccounts;
+    /** The accounts' view (US-69): with two or more accounts, the switcher is the chooser. */
+    readonly view?: 'all' | 'one';
   } = {},
 ) {
   const fake = options.fake ?? fakeAccounts(list, 'device', options.previous ?? null);
   const navigate = vi.fn<Navigation['navigate']>(() => true);
   const reset = vi.fn<Navigation['reset']>(() => true);
+  const reopen = vi.fn<Navigation['reopen']>();
   const toast = vi.fn<(toast: { readonly text: string }) => void>();
   const close = vi.fn<() => void>();
   const ctx = {
-    navigation: { navigate, reset },
+    navigation: { navigate, reset, reopen },
     overlays: { showToast: toast },
     i18n: {
       translator: {
@@ -32,10 +36,12 @@ function setup(
       },
     },
   } as unknown as AppContext;
+  const view = options.view === undefined ? undefined : fakeView(fake, options.view);
   const model = createSwitcherModel(
     ctx,
     {
       accounts: fake,
+      ...(view === undefined ? {} : { view }),
       add: '/add',
       replace: (id) => `/replace/${id}`,
       home: '/home',
@@ -44,7 +50,7 @@ function setup(
     { from: options.from ?? 'chip', manage: '/accounts', close },
   );
   const toasts = () => toast.mock.calls.map(([shown]) => shown.text);
-  return { model, fake, navigate, reset, close, toasts };
+  return { model, fake, view, navigate, reset, reopen, close, toasts };
 }
 
 describe('where the focus starts (05 §5.4: "the most recently used other account")', () => {
@@ -148,5 +154,113 @@ describe('the actions (05 §4.4)', () => {
     model.settings();
     expect(navigate).toHaveBeenLastCalledWith('/settings');
     expect(close).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('the account chooser: two or more saved accounts (US-69; ADR-0020 §9; 05 §4.4)', () => {
+  const expired = account(3, {
+    status: { state: 'expired', checkedAt: 0, expiresAt: 0 },
+    countdown: { band: 'expired', minutesLeft: 0 },
+  });
+  const three = [account(1), account(2, { isActive: true }), expired];
+  const rowsOf = ({ model }: ReturnType<typeof setup>) =>
+    model.rows
+      .get()
+      .map((row) =>
+        row.kind === 'all' ? ['all', row.shown] : [row.account.nickname, row.shown, row.out],
+      );
+
+  it('the rows: All accounts, then every account in order; the view marked, one that is out said so under All accounts only', () => {
+    const s = setup(three, { view: 'all' });
+    expect(rowsOf(s)).toEqual([
+      ['all', true],
+      ['Account 1', false, false],
+      ['Account 2', false, false],
+      ['Account 3', false, true],
+    ]);
+    s.view?.view.set('one');
+    expect(rowsOf(s)).toEqual([
+      ['all', false],
+      ['Account 1', false, false],
+      ['Account 2', true, false],
+      ['Account 3', false, false],
+    ]);
+    // Back to one saved account while it's open: the switcher's rows (AC8).
+    s.fake.list.set([account(2, { isActive: true })]);
+    expect(rowsOf(s)).toEqual([['Account 2', null, false]]);
+  });
+
+  it('the focus starts on All accounts with one account shown, on the account in use under All accounts (AC9)', () => {
+    expect(setup(three, { view: 'one', previous: idOf(1) }).model.entry()).toBe(0);
+    expect(setup(three, { view: 'all', previous: idOf(1) }).model.entry()).toBe(2);
+    expect(setup(three, { view: 'all', from: 'screen' }).model.entry()).toBe(2);
+    // One saved account: the switcher's rule, whatever the view kept.
+    const one = [account(1, { isActive: true })];
+    expect(setup(one, { view: 'all' }).model.entry()).toBe(-1);
+  });
+
+  it('the account in use under All accounts: only the view changes, kept before the toast and the section behind', async () => {
+    const s = setup(three, { view: 'all' });
+    let keep: () => void = () => undefined;
+    s.view?.chooseAccount.mockReturnValueOnce(
+      new Promise((resolve) => {
+        keep = resolve;
+      }),
+    );
+    const picked = s.model.pick(idOf(2));
+    expect(s.toasts()).toEqual([]);
+    expect(s.reopen).not.toHaveBeenCalled();
+    // Another press waits for it.
+    expect(await s.model.pickAll()).toBeNull();
+    expect(await s.model.pick(idOf(1))).toBeNull();
+    expect(s.view?.chooseAll).not.toHaveBeenCalled();
+    keep();
+    expect(await picked).toBeNull();
+    expect(s.fake.activate).not.toHaveBeenCalled();
+    expect(s.toasts()).toEqual(['accounts.toast.using | \u2068Account 2\u2069']);
+    expect(s.reopen).toHaveBeenCalledOnce();
+    expect(s.reset).not.toHaveBeenCalled();
+    expect(s.close).toHaveBeenCalledOnce();
+  });
+
+  it('All accounts: the view alone; from a screen, Home; already shown: it closes', async () => {
+    const s = setup(three, { view: 'one' });
+    expect(await s.model.pickAll()).toBeNull();
+    expect(s.view?.chooseAll).toHaveBeenCalledOnce();
+    expect(s.toasts()).toEqual(['accounts.toast.all']);
+    expect(s.reopen).toHaveBeenCalledOnce();
+
+    const screen = setup(three, { view: 'one', from: 'screen' });
+    await screen.model.pickAll();
+    expect(screen.reset).toHaveBeenCalledWith('/home');
+    expect(screen.reopen).not.toHaveBeenCalled();
+
+    const same = setup(three, { view: 'all' });
+    await same.model.pickAll();
+    expect(same.view?.chooseAll).not.toHaveBeenCalled();
+    expect(same.close).toHaveBeenCalledOnce();
+    expect(same.toasts()).toEqual([]);
+  });
+
+  it('another account, the expired one too: the switch through the view, its Home, shown alone', async () => {
+    const s = setup(three, { view: 'all' });
+    expect(await s.model.pick(idOf(3))).toBeNull();
+    expect(s.view?.chooseAccount).toHaveBeenCalledExactlyOnceWith(idOf(3));
+    expect(s.fake.activate).toHaveBeenCalledWith(idOf(3));
+    expect(s.view?.view.get()).toBe('one');
+    expect(s.reset).toHaveBeenCalledWith('/home');
+    expect(s.reopen).not.toHaveBeenCalled();
+    expect(s.toasts()).toEqual(['accounts.toast.using | \u2068Account 3\u2069']);
+  });
+
+  it('a switch that failed: its error, no Home, no toast, the view kept', async () => {
+    const s = setup(three, { view: 'all' });
+    const error = appError('PROVIDER_UNREACHABLE', 'switch-account');
+    s.fake.activate.mockResolvedValue({ kind: 'failed', error });
+    expect(await s.model.pick(idOf(1))).toEqual(error);
+    expect(s.view?.view.get()).toBe('all');
+    expect(s.reset).not.toHaveBeenCalled();
+    expect(s.toasts()).toEqual([]);
+    expect(s.model.working.get()).toBeNull();
   });
 });

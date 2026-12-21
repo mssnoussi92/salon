@@ -2,12 +2,17 @@
 // (index.ts, in the first download) and its lazy screen share them without an import cycle.
 import type { AccountView, BusyRefusal, lineOf, OtherSources } from '@salon/core/app';
 import type { PlayContext, ReadableStore, UiMode } from '@salon/core/ports';
-import type { Navigation } from '../../shell/types.ts';
+import type { Navigation, PageAccount } from '../../shell/types.ts';
 import type { LinkWarning } from '../stream-link/link-warning.ts';
 import type { SettingsStore } from './hint-count.ts';
 
 /** What `playerFeature` takes from the composition root. */
 export interface PlayerDeps {
+  /**
+   * The account in use (US-69; ADR-0020 §12.2): a play of another saved account's item names that
+   * account in the route, and the screen reads its catalogue. Absent (a test's shell): one account.
+   */
+  readonly session?: { readonly active: ReadableStore<PageAccount | null> };
   /** The prompt after a muted start names the device's gesture; the touch layout (05 §4.11.4). */
   readonly uiMode: UiMode;
   /**
@@ -36,6 +41,11 @@ export interface PlayerDeps {
    * from its start; null (or absent) with one saved account, and the player is as before.
    */
   readonly sources?: () => Promise<PlayerSources | null>;
+  /**
+   * Two or more accounts are saved: a player loaded without other sources (one account then, or a
+   * chunk that didn't load) loads again at its next opening, so it has them.
+   */
+  readonly several?: () => boolean;
 }
 
 /**

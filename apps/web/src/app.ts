@@ -30,9 +30,10 @@
 //      it sees every key, even one the focus engine consumes (core/app/playback/DESIGN.md §15);
 //   7. the account services (CORE-11a) over the library and the controller, which open the saved
 //      active account (its status checked in the background), and the CatalogueService (CORE-10)
-//      that follows `session.active`; then the active host's content languages (CORE-18b, with
-//      the adult keywords) and library (CORE-11b: favourites, progress, badges, Home's rows);
-//      Data and privacy's actions over them (US-53: data-privacy.ts);
+//      that follows `session.active`; the view of the saved accounts, every account's catalogue
+//      and the `?acc=` pages (US-69a: several-accounts.ts); then the active host's content
+//      languages (CORE-18b, with the adult keywords) and library (CORE-11b: favourites, progress,
+//      badges, Home's rows); Data and privacy's actions over them (US-53: data-privacy.ts);
 //   8. the focus engine (US-11a), whose free zones are measured again after a UI-mode switch;
 //   9. the shell with the UI mode, the image pipeline (US-30: sizes for this screen, 6 at a time;
 //      CORE-14 times a category's list and its first images, and the cold start to Home),
@@ -129,6 +130,7 @@ import {
   diagnosticsPage,
   engineFocusKeeper,
   expiryBanner,
+  headerAccountsView,
   HOME_PATH,
   homeFeature,
   INITIAL_INPUT_MODE,
@@ -174,6 +176,7 @@ import { bootLanguage, connectLanguageSetting } from './interface-language.ts';
 import { fetchLicences } from './licences.ts';
 import { createSourcesSlot } from './other-sources.ts';
 import { createOtherSourcesSetting } from './other-sources-setting.ts';
+import { startSeveralAccounts, type SeveralAccounts } from './several-accounts.ts';
 import { isStagingOrigin } from './staging.ts';
 import { showStartFailure } from './start-failure.tsx';
 import { connectUiModeSetting, startUiMode } from './ui-mode.ts';
@@ -514,14 +517,27 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     accountId === undefined || accountId === session.active.get()?.id
       ? programmes(channel, signal)
       : Promise.resolve([]);
+  // The view (US-69: All accounts, or the account in use alone), read before the shell mounts, and
+  // any saved account's catalogue for a route that names one (./several-accounts.ts).
+  let several: SeveralAccounts | undefined;
   if (accounts !== undefined && stored !== undefined) {
+    several = await startSeveralAccounts({
+      services: accounts.services,
+      saved: session.saved,
+      catalogue,
+      data,
+      db: stored.db,
+      clock,
+      log,
+      replace: replaceAccountPath,
+      status: accountStatusPath,
+    });
     sources.connect({
       playback,
       data,
       services: accounts.services,
       accounts: accounts.services.session.accounts,
-      catalogue,
-      active: session.active,
+      catalogues: several.catalogues,
       mode: otherSources.mode,
       db: stored.db,
       clock,
@@ -597,6 +613,10 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     links,
     busyRetry: busy.refused,
     sources: () => sources.load(),
+    // Another saved account's item names it in the route (US-69); a player opened with one account
+    // gets the other sources once a second is saved.
+    session,
+    several: () => session.saved.list.get().length >= 2,
   });
   // A chosen film opens its detail page (US-27), whose Play hands it to the player.
   const movieDetail = movieDetailFeature({ session, player, links });
@@ -606,9 +626,11 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   const addAccount = accountForm({ session });
   // The Accounts manager (US-06) and the header's account switcher (US-07): every saved account
   // (or the page's one), the form's route for Add account and its replace mode (US-08); Home after
-  // a switch, Welcome once the last one is deleted.
+  // a switch, Welcome once the last one is deleted. With two or more, the switcher is the chooser
+  // (US-69: All accounts or one), over the same view as the header's chip and Home's banners.
   const accountsDeps = {
     accounts: session.saved,
+    ...(several === undefined ? {} : { view: several.view }),
     add: addAccount.slot.path,
     replace: replaceAccountPath,
     home: HOME_PATH,
@@ -694,11 +716,14 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     ],
     root: session.active.get() === null ? WELCOME_PATH : HOME_PATH,
     // The header (UI-07): the account chip, which opens the account switcher (US-07); so does the
-    // check card's Switch account.
-    header: { account: session.header },
+    // check card's Switch account. With two or more saved accounts it names the view (US-69).
+    header: { account: { ...session.header, several: headerAccountsView(accountsDeps) } },
     switcher: accountSwitcher(accountsDeps),
-    // The account in use's expiry banner at the top of Home (US-09): Replace, Switch account, ✕.
+    // The account in use's expiry banner at the top of Home (US-09): Replace, Switch account, ✕;
+    // under All accounts up to two, each naming its account (US-69).
     banner: expiryBanner(accountsDeps),
+    // A route may name another saved account (`?acc=`, US-69; ADR-0020 §12).
+    ...(several === undefined ? {} : { accounts: several.pages }),
     // An error about the account in use offers its replace form (US-08) and its Status (US-50).
     replaceActive: derived([session.active], ([active]) =>
       active === null ? null : replaceAccountPath(active.id),
@@ -779,6 +804,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       await playback.stop('back');
       sources.dispose();
       playback.dispose();
+      several?.catalogues.dispose();
       // The positions still paced are stored before the library closes.
       await library.flush();
       library.dispose();
