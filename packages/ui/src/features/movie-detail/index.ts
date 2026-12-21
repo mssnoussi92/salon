@@ -6,15 +6,13 @@
 import type { ItemOpener } from '../browse/types.ts';
 import { createLinkWarning } from '../stream-link/link-warning.ts';
 import type { FeatureModule } from '../../shell/types.ts';
+import { MOVIE_PATH, moviePath } from './path.ts';
 import type { Handoff, MovieDetailDeps } from './types.ts';
 
 export type { DetailAccount, MovieDetailDeps } from './types.ts';
 
 /** The film detail feature: its route, and the opener the Movies grid calls (`open`). */
 export interface MovieDetailFeature extends FeatureModule, ItemOpener {}
-
-/** A film's detail page (03 §3.6: `#/movie/:id`). */
-const moviePath = (id: string): string => `/movie/${encodeURIComponent(id)}`;
 
 export function movieDetailFeature(given: MovieDetailDeps): MovieDetailFeature {
   const handoff: Handoff = { item: null };
@@ -24,16 +22,23 @@ export function movieDetailFeature(given: MovieDetailDeps): MovieDetailFeature {
     id: 'movie-detail',
     routes: [
       {
-        pattern: '/movie/:id',
+        pattern: `${MOVIE_PATH}:id`,
         load: () =>
           import('./movie-detail-screen.tsx').then((m) => m.movieDetailScreen(deps, handoff)),
       },
     ],
     // `nav`, not `navigation`: that name is the browser's Navigation API to the compat lint.
-    open(nav, item) {
+    open(nav, item, list) {
       if (item.kind !== 'movie') return false;
       handoff.item = item;
+      handoff.list = list ?? null;
+      handoff.shown = null;
       return nav.navigate(moviePath(item.id));
+    },
+    lastShown() {
+      const shown = handoff.shown ?? null;
+      handoff.shown = null;
+      return shown;
     },
   };
 }

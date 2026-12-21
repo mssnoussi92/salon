@@ -22,6 +22,11 @@
 // menus at the end of the button row on TV and the desktop, at the end of the seek row on the phone.
 // By keys the end of that row goes as drawn, Audio, Subtitles, Next episode, ⋯, in whatever order
 // they appear (CHORE-PLAYER-12: fixed places, `TRANSPORT_ORDER`).
+// A film with a list has **Previous** and **Next** there too (US-70; 05 §4.11.8, ./film-steps.tsx),
+// round buttons before Full screen on the phone; they stay while the film they opened starts, the
+// bottom row with them, and in a failed film's row.
+// Once a film or an episode ended and the card names what comes next (./next-card.tsx), only the
+// top bar's ‹ Close and title stay (`ended`).
 // Where the device has a file picker (PLY-07a), a film's or an episode's Subtitles menu is always
 // there, with "Load a subtitle file…" and the file's timing (`files`, ../tracks/track-menu.tsx).
 // ⋯ More (US-45d; 05 §4.11.1, §4.11.4) ends a film's button row and a live channel's row on TV and
@@ -74,6 +79,7 @@ import {
   type TrackKind,
 } from '../tracks/track-menu.tsx';
 import { openExternal } from './external.ts';
+import { FilmSteps, useFilmsBeside, useWordsFit } from './film-steps.tsx';
 import { handleKey, type KeyHost } from './keys.ts';
 import { panelUp, type PlayerModel, type PlayerView } from './player-model.ts';
 import styles from './player.module.css';
@@ -140,6 +146,8 @@ export interface ControlsProps {
    * meanwhile.
    */
   readonly panel?: ComponentChildren;
+  /** The item ended and the card says what comes next (US-35, US-70): the top bar alone. */
+  readonly ended?: boolean;
 }
 
 /**
@@ -150,11 +158,12 @@ const ORDER = { panel: 1, bottom: 2 } as const;
 
 /**
  * The end of a film's transport row by keys, in the order drawn (CHORE-PLAYER-12): Audio,
- * Subtitles, Next episode, ⋯, after −10 s, play/pause and +10 s (0). Each registers when it shows,
- * the menus once the engine reports tracks and Next episode once the series' details are read, in
- * either order; the engine orders siblings by `order`, then by registration.
+ * Subtitles, Next episode (or Previous and Next film, 3 and 4: US-70), ⋯, after −10 s, play/pause
+ * and +10 s (0). Each registers when it shows, the menus once the engine reports tracks and Next
+ * episode once the series' details are read, in either order; the engine orders siblings by
+ * `order`, then by registration.
  */
-const TRANSPORT_ORDER = { audio: 1, subtitles: 2, next: 3, more: 4 } as const;
+const TRANSPORT_ORDER = { audio: 1, subtitles: 2, next: 3, more: 5 } as const;
 
 /**
  * Down in the last part of the controls under a panel (US-51c): the focus stays. Past it is the picture,
@@ -168,16 +177,21 @@ function useRowBelow(model: PlayerModel, fullscreen: FullscreenControl): boolean
   const tracks = useStore(model.tracks);
   const last = useStore(model.lastWatched) !== null;
   const next = useStore(model.next) !== null;
+  const films = useFilmsBeside(model);
   return model.live
     ? hasLiveRow(model, tracks, last, fullscreen, true)
-    : next || fullscreenBelow(model, fullscreen);
+    : next || films.previous !== null || films.next !== null || fullscreenBelow(model, fullscreen);
 }
 
 export function Controls(props: ControlsProps) {
-  const { model, view, shown, host, fullscreen, files, panel } = props;
+  const { model, view, shown, host, fullscreen, files, panel, ended = false } = props;
   const { t } = useTranslator();
   const film = !model.live;
   const playing = view.s === 'playing' ? view : null;
+  // A film another one's Next or Previous opened keeps the row while it starts (US-70).
+  const starting = useStore(model.stepped) && view.s === 'starting';
+  // Nothing to choose once the stream is gone (US-51c), ⋯ More neither.
+  const menus = model.uiMode === 'touch' && panel === undefined && !ended;
   return (
     <div class={styles.overlay} data-shown={shown ? '' : undefined}>
       <FocusZone
@@ -197,11 +211,9 @@ export function Controls(props: ControlsProps) {
             onPress={() => model.leave()}
           />
           <Title model={model} />
-          {/* Nothing to choose once the stream is gone (US-51c), ⋯ More neither. */}
-          {model.uiMode === 'touch' &&
-            panel === undefined &&
+          {menus &&
             MENUS.map((kind) => <TrackButton key={kind} model={model} kind={kind} files={files} />)}
-          {model.uiMode === 'touch' && panel === undefined && <MoreButton model={model} />}
+          {menus && <MoreButton model={model} />}
           {model.uiMode !== 'touch' && <FullscreenButton fullscreen={fullscreen} />}
         </FocusZone>
         {panel !== undefined && (
@@ -209,11 +221,11 @@ export function Controls(props: ControlsProps) {
             {panel}
           </PanelDock>
         )}
-        {film && playing !== null && (
+        {film && (playing !== null || starting) && (
           <FilmControls
             model={model}
-            paused={playing.paused}
-            buffering={playing.buffering === true}
+            paused={playing?.paused === true}
+            buffering={starting || playing?.buffering === true}
             host={host}
             files={files}
             fullscreen={fullscreen}
@@ -384,9 +396,10 @@ function PanelDock(props: {
 
 /**
  * A failed film's or episode's bottom row (US-51c): Next episode when the episode after it is known
- * (US-36), and on the phone Full screen, at the inline end where the seek row has them; nothing to
- * seek or pause once the stream is gone, and no ⋯ More (the panel offers another app where one
- * can help). None when it would be empty. Back from it goes to the panel above.
+ * (US-36), Previous and Next film with a list (US-70 AC9), and on the phone Full screen, at the
+ * inline end where the seek row has them; nothing to seek or pause once the stream is gone, and no
+ * ⋯ More (the panel offers another app where one can help). None when it would be empty. Back from
+ * it goes to the panel above.
  */
 function FailedFilmRow(props: {
   readonly model: PlayerModel;
@@ -394,9 +407,8 @@ function FailedFilmRow(props: {
 }) {
   const { model, fullscreen } = props;
   const { engine, scoped } = useFocusEngine();
-  const next = useStore(model.next) !== null;
   const full = fullscreenBelow(model, fullscreen);
-  if (!next && !full) return null;
+  if (!useRowBelow(model, fullscreen)) return null;
   return (
     <div class={styles.bottom}>
       <FocusZone
@@ -412,6 +424,7 @@ function FailedFilmRow(props: {
       >
         <span class={styles.fullEnd}>
           <NextEpisode model={model} />
+          <FilmSteps model={model} />
           {full && <FullscreenButton fullscreen={fullscreen} />}
         </span>
       </FocusZone>
@@ -603,6 +616,8 @@ function FilmControls(props: FilmControlsProps) {
   const { t, format } = useTranslator();
   const time = useStore(model.time);
   const remaining = time.duration > 0 ? `−${clockOf(time.duration - time.position)}` : '';
+  const end = useRef<HTMLDivElement>(null);
+  useWordsFit(model, end);
   return (
     <div class={styles.bottom}>
       <div class={styles.seekRow}>
@@ -634,6 +649,7 @@ function FilmControls(props: FilmControlsProps) {
           {remaining}
         </span>
         {model.uiMode === 'touch' && <NextEpisode model={model} />}
+        {model.uiMode === 'touch' && <FilmSteps model={model} />}
         {fullscreenBelow(model, props.fullscreen) && (
           <FullscreenButton fullscreen={props.fullscreen} />
         )}
@@ -664,9 +680,10 @@ function FilmControls(props: FilmControlsProps) {
             big
           />
         </div>
-        <div class={cx(styles.side, styles.end)}>
+        <div ref={end} class={cx(styles.side, styles.end)}>
           {model.uiMode !== 'touch' && <TrackMenus model={model} files={files} ordered />}
           {model.uiMode !== 'touch' && <NextEpisode model={model} order={TRANSPORT_ORDER.next} />}
+          {model.uiMode !== 'touch' && <FilmSteps model={model} order={TRANSPORT_ORDER.next} />}
           {model.uiMode !== 'touch' && <MoreButton model={model} order={TRANSPORT_ORDER.more} />}
         </div>
       </FocusZone>

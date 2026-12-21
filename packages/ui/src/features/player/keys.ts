@@ -10,7 +10,9 @@
 // (./guide.tsx); Left on it goes back to the last channel watched (US-22, through `zapBack`), once
 // per press: held, it would flip between the two. With none to go back to, it shows the overlay, as
 // any other key. The info panel is a later item's (US-23a's brief §11); Right on a live picture
-// already reaches the panel's track menus (US-44a, US-44b). Play/Pause on live shows the banner
+// already reaches the panel's track menus (US-44a, US-44b). CH± (PageUp/PageDown) on a film open
+// the next or the previous film of its list (US-70 AC1), wherever the focus is, a failure's panel
+// too; an episode has none. Play/Pause on live shows the banner
 // (US-23a, through `togglePause`). Left and Right stay the physical keys on live: commands, not
 // directions (05 §7.7).
 import type { InputEvent } from '@salon/core/ports';
@@ -35,6 +37,17 @@ function zapKey(model: PlayerModel, event: InputEvent, arrows: boolean): ActionR
   if (step === null) return undefined;
   if (event.phase !== 'up') model.zap(step, 'key');
   return true;
+}
+
+/**
+ * CH± on a film with a list (US-70 AC1): the next film (CH+) or the previous one, on the press and
+ * while held. Undefined for any other key, and with no list: the key is then any other key.
+ */
+export function filmKey(model: PlayerModel, event: InputEvent): ActionResult {
+  const step = model.films === null ? null : zapStep(event.action, false);
+  if (step === null) return undefined;
+  if (event.phase === 'up') return true;
+  return model.stepFilm(step) ? true : undefined;
 }
 
 export interface KeyHost {
@@ -90,11 +103,19 @@ const isSideways = (action: InputEvent['action']): action is 'left' | 'right' =>
  */
 export function handleKey(host: KeyHost, event: InputEvent, place: KeyPlace): ActionResult {
   const { model } = host;
+  model.input();
   const media = mediaKey(model, event);
   if (media !== undefined) return media;
   // CH± wherever the focus is; Up/Down only on the picture: in the controls they move the focus.
   const zap = zapKey(model, event, place === 'picture');
   if (zap !== undefined) return zap;
+  const film = filmKey(model, event);
+  if (film !== undefined) {
+    // The controls show with the film stepped to, the focus on the seek bar (05 §4.11.8); at the
+    // list's end nothing moves.
+    if (place === 'picture' && model.controls.get()) host.focusSeek();
+    return film;
+  }
   const { action, phase } = event;
   const down = phase === 'down';
   switch (place) {

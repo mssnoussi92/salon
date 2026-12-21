@@ -5,7 +5,8 @@
 // back to the previous channel as it does (US-22; DESIGN.md §8.3), from the live channels that
 // reached `starting`. Placeholders only: the server is provider.example, the items have made-up
 // IDs and names. Imported by tests only. It takes subtitles from outside the stream as the controller does (PLY-07a): listed last,
-// on as the user's pick, the offset in the `outsideText` store.
+// on as the user's pick, the offset in the `outsideText` store. A grid's films with their list, for
+// Previous and Next film (US-70).
 import {
   bannerOf,
   DEFAULT_SETTLE_MS,
@@ -48,7 +49,7 @@ import { createUiMode } from '../../shell/ui-mode.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { settle, warmUp } from '../../shell/test-support.tsx';
 import type { AppServices, FeatureModule } from '../../shell/types.ts';
-import { playerFeature, type PlayerFeature, type PlayerSources } from './index.ts';
+import { playerFeature, type PlayerDeps, type PlayerFeature, type PlayerSources } from './index.ts';
 import styles from './player.module.css';
 
 export { settle };
@@ -157,6 +158,24 @@ export function zapContextOf(channels: readonly ItemSummary[], index: number): P
     zapList: { listId: 'category:200', entries, index },
   };
 }
+
+/** `count` films of category 100 as its grid lists them: "Film 1" (IDs from 701, years from 2001). */
+export function filmList(count: number): ItemSummary[] {
+  return Array.from({ length: count }, (_, i) => ({
+    ...FILM,
+    id: String(701 + i),
+    name: `Film ${String(1 + i)}`,
+    title: `Film ${String(1 + i)}`,
+    year: 2001 + i,
+  }));
+}
+
+/** What a film's page hands the player for entry `index` of its grid (US-70 AC2). */
+export const filmContextOf = (films: readonly ItemSummary[], index: number): PlayContext => {
+  const ctx = zapContextOf(films, index);
+  const entries = ctx.zapList?.entries ?? [];
+  return { ...ctx, zapList: { listId: 'category:100', entries, index } };
+};
 
 export interface FakePlayback extends PlaybackController, OutsideSubtitlesControl {
   readonly state: WritableStore<PlaybackState>;
@@ -392,6 +411,12 @@ export interface PlayerOptions {
   readonly locale?: 'en-GB' | 'fr-FR';
   /** More services beside the stand-in controller: a catalogue, a library (US-36). */
   readonly services?: Omit<AppServices, 'playback'>;
+  /** More pages beside Home and the player: a film's (US-70 AC10). */
+  readonly pages?: readonly FeatureModule[];
+  /** Settings → Autoplay next episode (US-35 AC2: `PlayerDeps.autoplay`). Default: on. */
+  readonly autoplay?: ReadableStore<boolean>;
+  /** Any account's catalogue (US-70 AC2: `PlayerDeps.catalogueOf`). Default: the app's. */
+  readonly catalogueOf?: PlayerDeps['catalogueOf'];
   /** The device has a file picker (PLY-07a: `PlayerDeps.subtitleFiles`). Default: no. */
   readonly subtitleFiles?: boolean;
   /** The starts the classifier found refused (US-51b: `PlayerDeps.busyRetry`). Default: none. */
@@ -419,12 +444,14 @@ export async function startPlayer(options: PlayerOptions = {}): Promise<Player> 
     ...(options.subtitleFiles === undefined ? {} : { subtitleFiles: options.subtitleFiles }),
     ...(options.busyRetry === undefined ? {} : { busyRetry: options.busyRetry }),
     ...(sources === null ? {} : { sources: () => Promise.resolve(sources) }),
+    ...(options.autoplay === undefined ? {} : { autoplay: options.autoplay }),
+    ...(options.catalogueOf === undefined ? {} : { catalogueOf: options.catalogueOf }),
   });
   const shell = createShell({
     env: { staging: false },
     clock,
     i18n,
-    features: [home, feature],
+    features: [home, feature, ...(options.pages ?? [])],
     root: '/home',
     address: { read: () => '', write: (hash) => writes.push(hash) },
     engine,

@@ -15,6 +15,7 @@ const page = () =>
 const base: SettingsDeps = {};
 
 const adult = { showAdult: writable(false), setShowAdult: () => Promise.resolve() };
+const autoplay = { on: writable(true), set: () => Promise.resolve() };
 
 describe('visibleSections', () => {
   it('shows Display and About alone when nothing else is built (05 P6)', () => {
@@ -29,12 +30,13 @@ describe('visibleSections', () => {
       ...base,
       accounts: '/accounts',
       adult,
+      autoplay,
       pages: { tracks: page, languages: page, diagnostics: page },
       data: fakeData(),
     };
     expect(visibleSections(deps)).toEqual([
       { id: 'accounts', rows: ['accounts'] },
-      { id: 'playback', rows: ['tracks'] },
+      { id: 'playback', rows: ['autoplay', 'tracks'] },
       { id: 'content', rows: ['languages', 'adult'] },
       { id: 'display', rows: ['interface-language', 'interface-mode'] },
       { id: 'data', rows: ['clear-cache', 'clear-progress', 'remove-accounts', 'reset-app'] },
@@ -69,6 +71,12 @@ describe('visibleSections', () => {
         id: 'playback',
         rows: ['other-sources', 'tracks'],
       });
+      expect(visibleSections({ ...tracks, autoplay, otherSources: fakeOtherSources() })[0]).toEqual(
+        {
+          id: 'playback',
+          rows: ['autoplay', 'other-sources', 'tracks'],
+        },
+      );
       const three = fakeAccounts([account(1), account(2), account(3)]);
       expect(visibleSections({ otherSources: fakeOtherSources(three) })[0]).toEqual({
         id: 'playback',

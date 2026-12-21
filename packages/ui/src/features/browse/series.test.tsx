@@ -238,7 +238,11 @@ describe('a chosen series', () => {
       sections: [SERIES],
     });
     sync(() => b.posters()[2]?.click());
-    expect(details.open).toHaveBeenCalledExactlyOnceWith(b.shell.context.navigation, list[2]);
+    expect(details.open).toHaveBeenCalledExactlyOnceWith(
+      b.shell.context.navigation,
+      list[2],
+      undefined,
+    );
     expect(b.playback.play).not.toHaveBeenCalled();
   });
 

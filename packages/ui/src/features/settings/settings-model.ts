@@ -4,7 +4,8 @@
 // licences page (US-54, licences-model.ts). Choices apply at once and are
 // announced with a toast in the language they are made in (05 §4.12 "Switches change at once";
 // §4.12.3 "announced in the new language"). Show adult categories (US-49) is the library's switch
-// for the active provider host: it flips at once, and the toast says so once it is stored. The
+// for the active provider host: it flips at once, and the toast says so once it is stored; so does
+// Autoplay next episode (US-35), this device's. The
 // Content languages row carries its summary (US-63b; 05 §4.12), read while Settings shows. When a
 // stream fails (US-66) is the other-sources policy's device setting: the choice moves at once, and
 // the toast says so once it is stored (05 §4.12 "The new state is announced"). Data and privacy's
@@ -33,7 +34,7 @@ export const MODE_NAME = {
   desktop: 'settings.mode.desktop',
 } as const satisfies Readonly<Record<UiMode, string>>;
 
-/** The adult switch's value without the switch (a test's shell): never on. */
+/** A switch's value without the switch (a test's shell): never on. */
 const OFF: ReadableStore<boolean> = writable(false);
 
 /** When a stream fails, in 05 §4.12.4's order. */
@@ -86,6 +87,10 @@ export interface SettingsModel extends SettingsBaseModel {
   readonly showAdult: ReadableStore<boolean>;
   /** Shows or hides adult categories everywhere at once (PAR-02 lite), for the active host. */
   setShowAdult(on: boolean): void;
+  /** Playback → Autoplay next episode (US-35 AC2): on by default; off without the switch. */
+  readonly autoplay: ReadableStore<boolean>;
+  /** The next episode starts by itself, or doesn't, from now on, on this device. */
+  setAutoplay(on: boolean): void;
   /** Playback → When a stream fails (US-66): the policy's choice, Ask me until changed. */
   readonly otherSources: ReadableStore<OtherSourcesMode>;
   /** Applies the choice at once and keeps it on this device; announced once it is stored. */
@@ -150,10 +155,10 @@ export function createSettingsModel(ctx: AppContext, shared: SettingsShared): Se
   const selected = writable<SectionId>(sections[0]?.id ?? 'about');
   const words = () => ctx.i18n.translator.get();
   const announce = (text: string): void => void ctx.overlays.showToast({ text });
-  const { adult } = shared;
+  const { adult, autoplay } = shared;
   const sources = shared.otherSources?.setting;
   /**
-   * The last toast of a switch or a group (the adult switch, When a stream fails): a new one
+   * The last toast of a switch or a group (the two switches, When a stream fails): a new one
    * replaces it, so quick presses leave one line.
    */
   let lastToast: (() => void) | undefined;
@@ -222,6 +227,15 @@ export function createSettingsModel(ctx: AppContext, shared: SettingsShared): Se
       adult.setShowAdult(on).then(
         () => sayAdult(on ? 'settings.adult.on' : 'settings.adult.off'),
         () => sayAdult('settings.adult.failed'),
+      );
+    },
+    autoplay: autoplay?.on ?? OFF,
+    setAutoplay(on) {
+      if (autoplay === undefined || autoplay.on.get() === on) return;
+      // As the adult switch: at once, then the toast once it is stored or put back.
+      autoplay.set(on).then(
+        () => say(words().t(on ? 'settings.autoplay.on' : 'settings.autoplay.off')),
+        () => say(words().t('settings.autoplay.failed')),
       );
     },
     otherSources: sources?.mode ?? ASK,

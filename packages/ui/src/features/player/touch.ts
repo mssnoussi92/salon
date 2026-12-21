@@ -72,7 +72,7 @@ export interface TouchHost {
   /** A new level; `done` when the finger lifts, inside its gesture (the sound may come on). */
   setVolume(level: number, done: boolean): void;
   hideControls(): void;
-  /** The next (1) or previous (−1) channel, through the zapper (the banner at once). */
+  /** The next (1) or previous (−1) channel, through the zapper (the banner at once), or film. */
   zap(step: 1 | -1): void;
 }
 

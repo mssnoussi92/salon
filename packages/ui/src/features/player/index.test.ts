@@ -1,5 +1,6 @@
 // The player feature's entry (US-42): its route, where a reload of it opens (never a playback by
 // itself, 03 §3.6), and the launcher's hand-over.
+import { writable } from '@salon/core/ports';
 import { describe, expect, it, vi } from 'vitest';
 import type { Navigation } from '../../shell/types.ts';
 import { playerFeature, reloadPathOf } from './index.ts';
@@ -17,7 +18,7 @@ describe('the player feature', () => {
     const feature = playerFeature({ uiMode: 'tv' });
     expect(feature.routes?.map((route) => route.pattern)).toEqual(['/play/:kind/:id']);
     const navigate = vi.fn(() => true);
-    const navigation = { navigate } as unknown as Navigation;
+    const navigation = { navigate, path: writable('/home') } as unknown as Navigation;
     expect(feature.play(navigation, contextOf(FILM))).toBe(true);
     expect(
       feature.play(navigation, { ...contextOf(CHANNEL), item: { ...CHANNEL, id: '5/1' } }),

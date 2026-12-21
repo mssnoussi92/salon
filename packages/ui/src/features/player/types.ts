@@ -1,6 +1,13 @@
 // What the player feature takes and gives (US-42). In their own file so the feature's entry
 // (index.ts, in the first download) and its lazy screen share them without an import cycle.
-import type { AccountView, BusyRefusal, lineOf, OtherSources } from '@salon/core/app';
+import type {
+  AccountView,
+  BusyRefusal,
+  CatalogueService,
+  lineOf,
+  OtherSources,
+} from '@salon/core/app';
+import type { AccountId } from '@salon/core/domain';
 import type { PlayContext, ReadableStore, UiMode } from '@salon/core/ports';
 import type { Navigation } from '../../shell/types.ts';
 import type { LinkWarning } from '../stream-link/link-warning.ts';
@@ -36,6 +43,16 @@ export interface PlayerDeps {
    * from its start; null (or absent) with one saved account, and the player is as before.
    */
   readonly sources?: () => Promise<PlayerSources | null>;
+  /**
+   * Settings → Playback → Autoplay next episode (US-35 AC2), followed while an episode plays.
+   * Absent: on, its default.
+   */
+  readonly autoplay?: ReadableStore<boolean>;
+  /**
+   * The catalogue of a film's account (US-70 AC2): a film opened from outside its grid takes its own
+   * category there. Undefined where none is open: such a film has no list. Absent: the app's.
+   */
+  readonly catalogueOf?: (account: AccountId) => CatalogueService | undefined;
 }
 
 /**
@@ -64,6 +81,15 @@ export interface PlayerLauncher {
   play(navigation: Navigation, ctx: PlayContext): boolean;
 }
 
+/** What a film's page takes: the launcher, and the film Next or Previous film left (US-70 AC10). */
+export interface FilmLauncher extends PlayerLauncher {
+  /**
+   * The film the player was on when it closed, with its list, when Previous film or Next film had
+   * moved it from the one handed over; null otherwise. Read once.
+   */
+  lastFilm?(): PlayContext | null;
+}
+
 /** What Live TV takes: the launcher, and where the player left a channel it zapped from (US-20). */
 export interface LiveLauncher extends PlayerLauncher {
   /**
@@ -75,10 +101,14 @@ export interface LiveLauncher extends PlayerLauncher {
 }
 
 /**
- * The launcher's hand-over: the last item asked for, read by the screen when it opens; and the
- * live channel the screen was last on, which it writes as zaps move it.
+ * The launcher's hand-over: the last item asked for, read by the screen when it opens; the live
+ * channel the screen was last on, which it writes as zaps move it; and the film it closed on.
  */
 export interface Handoff {
   ctx: PlayContext | null;
   channel?: PlayContext | null;
+  /** The film the closed player was on, when it isn't the one handed over (US-70 AC10). */
+  film?: PlayContext | null;
+  /** The player was opened from a film's page: Back comes back to it (US-70 AC10). */
+  onPage?: boolean;
 }

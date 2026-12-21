@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // Settings through its route's import(), which answers from the module cache.
 import {
   fakeAdult,
+  fakeAutoplay,
   settle,
   startSettings,
   stopSettings,
@@ -679,5 +680,59 @@ describe('Show adult categories (US-49; 05 §4.12 Content)', () => {
     s.press('ok');
     await settle();
     expect(s.toasts()).toEqual(['Les catégories pour adultes sont affichées.']);
+  });
+});
+
+describe('Autoplay next episode (US-35 AC2; 05 §4.12 Playback)', () => {
+  const autoplaySwitch = (): HTMLButtonElement => {
+    const found = document.querySelector<HTMLButtonElement>('button[role="switch"]');
+    if (found === null) throw new Error('no switch');
+    return found;
+  };
+
+  it('on TV: Playback holds the switch, on, with the "still watching?" line; OK turns it off', async () => {
+    const autoplay = fakeAutoplay();
+    const s = await startSettings({ uiMode: 'tv', autoplay });
+    expect(sectionNames()).toEqual(['Accounts', 'Playback', 'Display', 'About']);
+    s.press('down');
+    expect(paneTitle()).toBe('Playback');
+    s.press('right');
+    expect(s.focused()).toBe('row.autoplay');
+    expect(autoplaySwitch().getAttribute('aria-checked')).toBe('true');
+    expect(autoplaySwitch().textContent).toBe('Autoplay next episodeOn');
+    expect(s.host.textContent).toContain(
+      'After 3 episodes with no input, Salon asks if you’re still watching.',
+    );
+    s.press('ok');
+    await settle();
+    expect(autoplay.calls).toHaveBeenCalledWith(false);
+    expect(autoplaySwitch().textContent).toBe('Autoplay next episodeOff');
+    expect(s.toasts()).toEqual(['Autoplay next episode, off']);
+    expect(s.focused()).toBe('row.autoplay');
+    s.press('ok');
+    await settle();
+    expect(autoplay.on.get()).toBe(true);
+    expect(s.toasts()).toEqual(['Autoplay next episode, on']);
+  });
+
+  it('on touch: a tap; a write that fails puts it back on and says so', async () => {
+    const autoplay = fakeAutoplay();
+    autoplay.failing = true;
+    const s = await startSettings({ uiMode: 'touch', autoplay });
+    sync(() => autoplaySwitch().click());
+    await settle();
+    expect(autoplaySwitch().getAttribute('aria-checked')).toBe('true');
+    expect(s.toasts()).toEqual([
+      'That didn’t change: this device couldn’t keep the choice. Try again.',
+    ]);
+  });
+
+  it('is in French with a French interface', async () => {
+    const s = await startSettings({ uiMode: 'desktop', locale: 'fr-FR', autoplay: fakeAutoplay() });
+    sync(() => s.button('Lecture').click());
+    expect(autoplaySwitch().textContent).toBe('Épisode suivant automatiqueActivé');
+    sync(() => autoplaySwitch().click());
+    await settle();
+    expect(s.toasts()).toEqual(['Épisode suivant automatique\u202F: désactivé']);
   });
 });

@@ -21,7 +21,9 @@ export const ICON_NAMES = [
   'pause',
   'skip-back-10',
   'skip-forward-10',
+  // Next episode, and Next film (US-70); Previous film is its mirror.
   'next-episode',
+  'previous-film',
   'audio',
   'subtitles',
   'language',

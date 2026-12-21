@@ -299,6 +299,36 @@
   margin-inline-start: var(--space-2);
 }
 
+/* Next film (US-70; UX §4.11.8 "Next ›|"): Previous's pill the other way round, its icon after the
+   word. */
+.stepNext {
+  flex-direction: row-reverse;
+  padding-inline-start: var(--space-5);
+  padding-inline-end: var(--space-3);
+}
+
+.stepNext > .pillWord {
+  margin-inline-start: 0;
+  margin-inline-end: var(--space-2);
+}
+
+/* No room for the two words beside the menus (French, a small window; film-steps.tsx measures): the
+   round buttons' look. The end of the row then keeps its own width: the transport gives way rather
+   than lie under it. */
+.transport[data-tight] .end {
+  min-inline-size: auto;
+}
+
+.transport[data-tight] .step {
+  inline-size: var(--control-height);
+  padding-inline-start: 0;
+  padding-inline-end: 0;
+}
+
+.transport[data-tight] .step > .pillWord {
+  display: none;
+}
+
 /* Full screen on the phone (CHORE-UI-9; UX §4.11.4 "⤢"): the round button at the end of a film's
    seek row, after the time left (and Next episode), and at the inline end of a live channel's
    bottom row, apart from ▲ ▼, List and Last channel. */
@@ -344,6 +374,91 @@
 /* The phone's Audio and Subtitles buttons, side by side in the top bar (US-44b). */
 .top > .button + .button {
   margin-inline-start: var(--space-3);
+}
+
+/* What comes next (US-35, US-70; UX §4.11.2, OD-17): one card at the bottom end of the picture, on
+   the live banner's surface, above the controls' row while it shows (`data-raised`, by the height
+   the screen measured for the subtitles). Once a film ended, the line at the bar's start says the
+   stream was let go. It fades in as the controls do. */
+.cardBar {
+  position: absolute;
+  bottom: calc(var(--page-margin-block) + var(--space-4));
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
+  right: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding-inline-start: var(--page-margin-inline);
+  padding-inline-end: var(--page-margin-inline);
+  opacity: 0;
+  animation: appear var(--motion-base) var(--ease-out) forwards;
+  pointer-events: none;
+}
+
+.cardBar[data-raised] {
+  bottom: calc(var(--cue-lift, 0px) + var(--space-4));
+}
+
+.card {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  max-inline-size: 36rem;
+  padding-block-start: var(--space-5);
+  padding-block-end: var(--space-5);
+  padding-inline-start: var(--space-5);
+  padding-inline-end: var(--space-5);
+  border: var(--edge-width) solid var(--color-line-subtle);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-scrim-strong);
+  box-shadow: var(--shadow-raised);
+  pointer-events: auto;
+}
+
+/* A long title takes the lines it needs, never an ellipsis: it is the card's whole message. */
+.cardTitle {
+  margin: 0;
+  font-size: var(--type-title-2-size);
+  font-weight: var(--type-title-2-weight);
+  line-height: var(--type-title-2-line);
+  overflow-wrap: break-word;
+}
+
+.cardText {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+}
+
+.cardText + .cardTitle,
+.cardTitle + .cardText {
+  margin-block-start: var(--space-1);
+}
+
+/* The buttons wrap in order; the first of each line starts at the card's own edge. */
+.cardActions {
+  display: flex;
+  flex-wrap: wrap;
+  margin-block-start: var(--space-2);
+  margin-inline-start: calc(-1 * var(--space-3));
+}
+
+.cardButton {
+  margin-block-start: var(--space-3);
+  margin-inline-start: var(--space-3);
+}
+
+.cardFoot {
+  flex: 1 1 0;
+  order: -1;
+  min-inline-size: 0;
+  margin: 0;
+  margin-inline-end: var(--space-5);
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
 }
 
 /* A live channel the platform paused: Play in the middle (no pause on live, UX §4.11.3). */
@@ -623,6 +738,11 @@
   max-inline-size: none;
 }
 
+/* A film's three buttons on one line, in the longer language. */
+:root[data-ui='tv'] .card {
+  max-inline-size: 48rem;
+}
+
 :root[data-ui='tv'] .bannerLogo {
   inline-size: 8rem;
 }
@@ -665,13 +785,19 @@
 
 :root[data-ui='touch'] .top,
 :root[data-ui='touch'] .bottom,
+:root[data-ui='touch'] .cardBar,
 :root[data-ui='touch'] .bannerBar {
   padding-inline-start: calc(var(--page-margin-inline) + var(--safe-area-start));
   padding-inline-end: calc(var(--page-margin-inline) + var(--safe-area-end));
 }
 
+:root[data-ui='touch'] .cardBar,
 :root[data-ui='touch'] .bannerBar {
   bottom: calc(var(--page-margin-block) + var(--space-4) + var(--safe-area-bottom));
+}
+
+:root[data-ui='touch'] .cardBar[data-raised] {
+  bottom: calc(var(--cue-lift, 0px) + var(--space-3));
 }
 
 /* The chips under the top bar move down with it: a margin adds to each layout's own `top`. */
@@ -799,11 +925,35 @@
     margin-inline-start: auto;
   }
 
+  /* No room for ⤢ beside Next episode's words (French): on a line of its own, at its end. */
+  :root[data-ui='touch'] .seekRow > .next ~ .button {
+    margin-inline-start: auto;
+  }
+
   :root[data-ui='touch'] .statusBar {
     top: calc(
       var(--page-margin-block) + var(--control-height) + var(--space-3) + var(--type-title-2-line) +
         var(--space-7)
     );
+  }
+
+  /* What comes next (US-35, US-70; UX §4.11.2, the phone's wireframes): across the screen, the
+     buttons sharing its width, a film's first one on a line of its own. */
+  :root[data-ui='touch'] .card {
+    flex-basis: 100%;
+    max-inline-size: none;
+  }
+
+  :root[data-ui='touch'] .cardButton {
+    flex: 1 1 auto;
+  }
+
+  :root[data-ui='touch'] .cardButton:nth-last-child(3) {
+    flex-basis: 100%;
+  }
+
+  :root[data-ui='touch'] .cardFoot {
+    display: none;
   }
 
   :root[data-ui='touch'] .autoBar {
@@ -862,6 +1012,20 @@
   }
 }
 
+/* A phone held sideways: the controls' transport and the card (US-35) share its height, so each
+   takes its half of the width. */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered at build time (tokens.css) */
+@media (height <= 499px) {
+  :root[data-ui='touch'] .cardBar[data-raised] .card {
+    max-inline-size: calc(50% - var(--space-2));
+  }
+
+  :root[data-ui='touch'] .player[data-card] .transport {
+    /* stylelint-disable-next-line logical-css/require-logical-properties -- the half beside the card */
+    right: 50%;
+  }
+}
+
 /* The narrowest phones (the Fold's cover screen, 344 px): ▲ ▼, List and "◄ Last channel" don't
    fit on one row, so Last channel keeps its arrow only, a round button as the others; its
    accessible name still says it (UX §2.10: icon-only buttons are allowed in the player). */
@@ -876,6 +1040,12 @@
   :root[data-ui='touch'] .pillWord {
     display: none;
   }
+}
+
+/* A film's button row (US-70): each part of its end at its full width, while film-steps.tsx
+   measures whether Previous film and Next film keep their words. */
+.transport[data-measuring] .end > * {
+  flex: none;
 }
 
 /* No control takes a tap once it starts to fade out (CHORE-PLAYER-12): `.overlay` stays visible

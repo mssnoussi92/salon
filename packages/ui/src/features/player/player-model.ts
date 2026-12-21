@@ -29,7 +29,13 @@
 // details are read again first (fetched when older than 6 h), and the next episode plays through
 // the controller, whose lease lets the one on screen go before its stream is asked for. The screen
 // moves to it at once (its title, "Starting…"), and stays on it: Try again and Play again start it.
-// US-35's autoplay card and "Still watching?" will read `next` and call `playNext`.
+// At an episode's end the next one starts by itself after a countdown (US-35, ./autoplay.ts), unless
+// Settings says no; after three in a row with no input it asks "Still watching?" first.
+// Previous and next film (US-70, ./films.ts): the buttons, CH± and the sideways swipe step through
+// the list the film came from. The screen moves to the film pressed at once (its title, where it was
+// left, "Starting…"), and only the last press's film is played, 400 ms after it; until then the one
+// that plays goes on, and coming back to it changes nothing. Through `play()`, whose lease lets the
+// one before go first, its position saved. Back then opens the page of the film on screen.
 // A subtitle file from the device (PLY-07a): on a film or an episode, where the device has a file
 // picker, the Subtitles menu reads the picked file (../tracks/subtitle-files.ts) and the controller
 // shows it, kept for the item. A phone's picker may hide the page, which stops the film (US-47
@@ -61,6 +67,7 @@
 // leaves them at once. The source line names the account in use.
 import {
   chooseTrack as pickTrack,
+  DEFAULT_SETTLE_MS,
   outsideSubtitlesOf,
   type BusyRefusal,
   type FailedPlay,
@@ -87,6 +94,7 @@ import {
 } from '@salon/core/ports';
 import type { MessageKey } from '../../i18n/types.ts';
 import type { AppContext, RouteParams, ScreenModel } from '../../shell/types.ts';
+import { moviePath } from '../movie-detail/path.ts';
 import { opensApp } from '../stream-link/kinds.ts';
 import { createLinkWarning, type LinkWarning } from '../stream-link/link-warning.ts';
 import { watchAutoChoice, type AutoChoice } from '../tracks/auto-line.ts';
@@ -95,6 +103,8 @@ import {
   type PickedFile,
   type SubtitleFileNews,
 } from '../tracks/subtitle-files.ts';
+import { createAutoplay, type Autoplay } from './autoplay.ts';
+import { createFilms, type Films } from './films.ts';
 import type { GestureOffers } from './gestures.ts';
 import { createChannelGuide, type ChannelGuide } from './guide-model.ts';
 import { createKeyHintCount, type KeyHintCount } from './hint-count.ts';
@@ -111,7 +121,7 @@ import {
   type SourcesRun,
 } from './sources-model.ts';
 import { createPlayerTouch, type PlayerTouch } from './touch.ts';
-import type { Handoff, PlayerSources } from './types.ts';
+import type { Handoff, PlayerDeps, PlayerSources } from './types.ts';
 import { settableVolume, type VolumeMemory } from './volume.ts';
 import { createZapping } from './zapping.ts';
 
@@ -296,8 +306,12 @@ export interface PlayerModel extends ScreenModel {
   zapBack(by: 'key' | 'button'): boolean;
   /** Any input: shows the controls and starts the 5-s count again. */
   show(): void;
-  /** Back: hides a film's controls when they show (05 §5.2 row 4). False: Back leaves (row 5). */
-  hideOnBack(): boolean;
+  /**
+   * Back: the next episode's card goes (US-35 AC1), else a film's controls hide when they show (05
+   * §5.2 row 4), else the page of a film reached with Next or Previous opens (US-70 AC10). False:
+   * Back leaves (row 5).
+   */
+  onBack(): boolean;
   /** Close, Stop, Back from a panel: leaves the screen, which stops the playback. */
   leave(): void;
   /**
@@ -311,6 +325,29 @@ export interface PlayerModel extends ScreenModel {
    * channel, after the last episode, or while it isn't known.
    */
   readonly next: ReadableStore<NextUp | null>;
+  /**
+   * The next episode's card and "Still watching?" (US-35): the countdown and the answers. Null for
+   * a film or a channel.
+   */
+  readonly autoplay: Autoplay | null;
+  /**
+   * Previous and next film (US-70): the films beside the one on screen in its list, what a press at
+   * an end says, and what the library knows of a film. Null for an episode or a channel.
+   */
+  readonly films: Pick<Films, 'beside' | 'edge' | 'factsOf'> | null;
+  /**
+   * Another film was asked for here (US-70): its controls' bottom row shows while it starts, so the
+   * button pressed stays under the focus, and the next press goes on from it.
+   */
+  readonly stepped: ReadableStore<boolean>;
+  /**
+   * Next film (1) or Previous film (−1), from a button, CH± or a swipe (US-70 AC1, AC3, AC5): the
+   * screen moves to it at once, and the last press's film plays 400 ms later. At an end of the list
+   * nothing moves and the screen says so. False when there is no list: the press does nothing.
+   */
+  stepFilm(step: 1 | -1): boolean;
+  /** Someone is there: a key, a finger, the mouse (US-35 AC3 counts the episodes since). */
+  input(): void;
   /** The first-use link warning (US-45a; SEC-04): one per app, its "Don't show this again" kept. */
   readonly linkWarning: LinkWarning;
   /**
@@ -467,6 +504,8 @@ const NO_REFUSAL: ReadableStore<BusyRefusal | null> = writable(null);
 /** One saved account, or no policy: never a run. */
 const IDLE: OtherSourcesState = { s: 'idle' };
 const NO_RUN: ReadableStore<OtherSourcesState> = writable(IDLE);
+/** Autoplay next episode is on by default (US-35 AC2): a root without the setting. */
+const AUTOPLAY_ON: ReadableStore<boolean> = writable(true);
 
 /** The controller's wait or try after a refused start: `releasing('error')`, then `starting`. */
 const retryingAfterRefusal = (state: PlaybackState): boolean =>
@@ -511,10 +550,15 @@ function unplayable(uiMode: UiMode, leave: () => void, links: LinkWarning): Play
     zap: ignore,
     zapBack: () => false,
     show: ignore,
-    hideOnBack: () => false,
+    onBack: () => false,
     leave,
     retry: leave,
     next: writable<NextUp | null>(null),
+    autoplay: null,
+    films: null,
+    stepped: writable(false),
+    stepFilm: () => false,
+    input: ignore,
     linkWarning: links,
     external: writable<readonly ExternalKind[]>([]),
     openExternal: NO_LINK,
@@ -541,14 +585,16 @@ export function createPlayerModel(
   volumeMemory: VolumeMemory = { level: null },
   /** Other sources (US-65; `PlayerDeps.sources`): null with one saved account. */
   sources: PlayerSources | null = null,
+  /** Autoplay next episode (US-35), and any account's catalogue for a film's category (US-70). */
+  more: Pick<PlayerDeps, 'autoplay' | 'catalogueOf'> = {},
 ): PlayerModel {
   const playback = playbackOf(ctx);
   const { clock } = ctx;
-  const leave = (): void => void ctx.navigation.back();
+  const back = (): void => void ctx.navigation.back();
   const handed = handoff.ctx;
   // The route holds IDs only (03 §3.6): the item comes from the launcher, for this route only.
   if (handed === null || handed.item.kind !== params['kind'] || handed.item.id !== params['id']) {
-    return unplayable(uiMode, leave, links);
+    return unplayable(uiMode, back, links);
   }
   const item: PlayContext = handed;
   const live = item.item.kind === 'live';
@@ -642,6 +688,36 @@ export function createPlayerModel(
   const forgetAsk = (): void => {
     asked = null;
   };
+  // Previous and next film (US-70): a film's list, its own category's once it plays.
+  const { catalogue, languages, library } = ctx.services;
+  const films =
+    item.item.kind === 'movie'
+      ? createFilms({
+          clock,
+          film: onScreen,
+          catalogue: more.catalogueOf === undefined ? catalogue : more.catalogueOf(item.accountId),
+          languages,
+          library,
+        })
+      : null;
+  const stepped = writable(false);
+  /** Another film than the one handed over is on screen: Back opens its page (AC10). */
+  const movedTo = (): PlayContext | null => {
+    const film = onScreen.get();
+    return films !== null && film.itemKey !== item.itemKey ? film : null;
+  };
+  /**
+   * The page of the film stepped to, in the player's place (AC10). Not over the page of the film the
+   * player was opened from: Back comes back to that one, which then shows this film (movie-detail).
+   */
+  const openFilmPage = (): boolean => {
+    const film = movedTo();
+    if (film === null || handoff.onPage === true) return false;
+    return ctx.navigation.navigate(moviePath(film.item.id), { replace: true });
+  };
+  const leave = (): void => {
+    if (!openFilmPage()) back();
+  };
   const heading = derived([onScreen], ([film]) => film.item.title);
   const container = derived([onScreen], ([film]) => (live ? undefined : film.item.container));
   // The busy start's retry (US-51b): a refusal told while the controller releases for it names the
@@ -662,19 +738,33 @@ export function createPlayerModel(
   );
   const controls = writable(true);
   const preview = writable<number | null>(null);
-  const time = derived([playback.position, preview], ([position, head]) => ({
-    position: head ?? position.current,
-    duration: live ? 0 : (position.duration ?? 0),
-    // Read from the one <video> as the position moves (at most 4 times a second): the controller's
-    // position has no buffered range (a contract field to add later, see the PR).
-    buffered: live ? 0 : bufferedEnd(ctx.video.element?.buffered, position.current),
-    seeking: head !== null,
-  }));
+  const time = derived(
+    [playback.position, preview, view, stepped, onScreen],
+    ([position, head, now, moved, film]): PlayerTime => {
+      // A film stepped to and not playing yet: where it starts, not where the one before is.
+      if (moved && now.s === 'starting' && films !== null) {
+        const facts = films.factsOf(film);
+        const start = film.startAtSec ?? 0;
+        return {
+          position: start,
+          duration: facts.durationSec ?? 0,
+          buffered: start,
+          seeking: false,
+        };
+      }
+      return {
+        position: head ?? position.current,
+        duration: live ? 0 : (position.duration ?? 0),
+        // Read from the one <video> as the position moves (at most 4 times a second): the
+        // controller's position has no buffered range (a contract field to add later, see the PR).
+        buffered: live ? 0 : bufferedEnd(ctx.video.element?.buffered, position.current),
+        seeking: head !== null,
+      };
+    },
+  );
 
   let left = false;
   let scrubbing = false;
-  /** The channel list over the video (US-21): live, with a catalogue to read the categories from. */
-  const { catalogue } = ctx.services;
   /** An episode's next one (US-36): with a catalogue to read the series' details from. */
   const episodes =
     item.item.kind === 'episode' && catalogue !== undefined
@@ -682,6 +772,7 @@ export function createPlayerModel(
       : null;
   episodes?.follow(item);
   const stopFollowing = onScreen.subscribe((film) => episodes?.follow(film));
+  /** The channel list over the video (US-21): live, with a catalogue to read the categories from. */
   const guide =
     live && catalogue !== undefined
       ? createChannelGuide({
@@ -846,7 +937,11 @@ export function createPlayerModel(
     const wasReopening = was.s === 'playing' && was.buffering === true;
     was = now;
     zapping.follow(now.s);
-    if (now.s === 'playing') keepPosition(playback.position.get());
+    if (now.s === 'playing') {
+      keepPosition(playback.position.get());
+      // A film with no list plays: its own category is read now (US-70 AC2), never before.
+      films?.read();
+    }
     // A channel, opened or zapped to, keeps the controls as they were: the banner names it (05
     // §4.11.3, §4.11.6); a pause the platform made shows them, with Play. The film opening again at
     // a place shows its controls, with the seek bar's Loading marker.
@@ -930,6 +1025,62 @@ export function createPlayerModel(
       start();
     });
   };
+
+  // Previous and next film (US-70 AC5): the film the presses aim at plays 400 ms after the last one;
+  // until then the one on screen before them goes on, and is where a run of presses may come back.
+  let settleFilm: Unsubscribe | undefined;
+  let leaving: {
+    readonly film: PlayContext;
+    readonly view: PlayerView;
+    readonly position: typeof lastPosition;
+  } | null = null;
+  const stepFilm = (step: 1 | -1): boolean => {
+    if (left || films?.listed() !== true) return false;
+    const target = films.step(step);
+    if (target === null) return true; // the list's end, which the screen says: nothing stops
+    leaveRun();
+    settleFilm?.();
+    settleFilm = undefined;
+    leaving ??= { film: onScreen.get(), view: view.get(), position: lastPosition };
+    if (leaving.film.itemKey === target.itemKey) {
+      // Back on the film that plays (or failed, or ended): as it was, never asked for again.
+      const was = leaving;
+      leaving = null;
+      if (was.view.s !== 'starting') settled.set(true);
+      shown = was.view;
+      lastPosition = was.position;
+      onScreen.set(was.film);
+      return true;
+    }
+    stepped.set(true);
+    moveTo(films.resumed(target));
+    settleFilm = clock.after(DEFAULT_SETTLE_MS, () => {
+      settleFilm = undefined;
+      leaving = null;
+      if (left) return;
+      // Read again: the film left just before may be this one (AC4).
+      onScreen.set(films.resumed(target));
+      start();
+    });
+    return true;
+  };
+
+  const autoplay =
+    episodes === null
+      ? null
+      : createAutoplay({
+          clock,
+          view,
+          time,
+          next: episodes.next,
+          enabled: more.autoplay ?? AUTOPLAY_ON,
+          episode: () => onScreen.get().itemKey,
+          playNext,
+          stop() {
+            // Once the episode ended its stream is let go already (US-35 AC3).
+            if (!left && view.get().s !== 'stopped') void playback.stop('idle-timeout');
+          },
+        });
 
   const retry = (): void => {
     // Try again plays the first source from its own account (US-65; 05 §4.11.7), after the
@@ -1019,7 +1170,8 @@ export function createPlayerModel(
       // Not while muted: a tap there turns the sound on at once, inside its gesture.
       seek: clear && !live && now.s === 'playing' && !now.muted,
       volume: clear && sound !== null ? sound.volume : null,
-      zap: open && zapping.canZap,
+      // A film too, with a list to step through (US-70 AC3).
+      zap: open && (zapping.canZap || films?.listed() === true),
     };
   };
   const touch =
@@ -1038,7 +1190,7 @@ export function createPlayerModel(
           },
           hideControls: hide,
           zap(step) {
-            if (left) return;
+            if (left || stepFilm(step)) return;
             if (zapping.canZap) leaveRun();
             zapping.zap(step);
           },
@@ -1189,13 +1341,22 @@ export function createPlayerModel(
     },
     show,
     openGuide,
-    hideOnBack() {
-      if (live || !controls.get() || view.get().s !== 'playing') return false;
+    onBack() {
+      autoplay?.input();
+      if (autoplay?.cancel() === true) return true;
+      if (live || !controls.get() || view.get().s !== 'playing') return openFilmPage();
       hide();
       return true;
     },
     leave,
     next: episodes?.next ?? writable<NextUp | null>(null),
+    autoplay,
+    films,
+    stepped,
+    stepFilm,
+    input() {
+      autoplay?.input();
+    },
     playNext,
     retry,
     linkWarning: links,
@@ -1216,6 +1377,11 @@ export function createPlayerModel(
     sources: sourcesModel,
     dispose() {
       left = true;
+      // The page under the player shows the film stepped to (US-70 AC10), and the grid its poster.
+      handoff.film = movedTo();
+      settleFilm?.();
+      films?.dispose();
+      autoplay?.dispose();
       cancelHide();
       cancelCommit();
       stopWatching();
