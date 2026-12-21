@@ -148,6 +148,30 @@ describe('measureBudgets', () => {
     ]);
   });
 
+  it('measures a dynamic import whose chunk Vite lists as shared (CHORE-BUDGET-2)', () => {
+    writeBuild({ 'assets/forms.js': 60_001 });
+    // The film page's module in a chunk the series page imports statically: no isDynamicEntry.
+    const merged: Manifest = {
+      ...MANIFEST,
+      'index.html': {
+        file: 'assets/index.js',
+        isEntry: true,
+        imports: ['_vendor.js'],
+        dynamicImports: ['src/settings.ts', '_forms.js'],
+      },
+      '_forms.js': { file: 'assets/forms.js', name: 'forms' },
+    };
+    const { measures, problems } = measureBudgets(dir, merged);
+    expect(measures).toContainEqual({
+      label: 'lazy forms',
+      bytes: 60_001,
+      budget: BUDGETS.lazyChunk,
+    });
+    expect(problems).toContainEqual(expect.stringMatching(/^lazy forms: 60\.0 KB is over/));
+    // Measured once, though it is also a dynamic entry's static import.
+    expect(measures.filter((m) => m.label === 'lazy forms')).toHaveLength(1);
+  });
+
   it('keeps playback engines out of the first download and gives them no lazy limit', () => {
     writeBuild({ 'assets/forms.js': 200_000 });
     const engine = 'node_modules/.pnpm/hls.js@1.7.4/node_modules/hls.js/dist/hls.mjs';

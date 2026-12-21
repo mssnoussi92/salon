@@ -42,6 +42,7 @@ export interface ManifestChunk {
   readonly isEntry?: boolean;
   readonly isDynamicEntry?: boolean;
   readonly imports?: readonly string[];
+  readonly dynamicImports?: readonly string[];
   readonly css?: readonly string[];
   readonly assets?: readonly string[];
 }
@@ -117,7 +118,12 @@ export function measureBudgets(dir: string, manifest: Manifest): BudgetReport {
       ? [{ label: 'licence list', bytes: size(LICENCES_FILE), budget: BUDGETS.licences }]
       : []),
   ];
-  for (const key of keys.filter((k) => manifest[k]?.isDynamicEntry === true).sort()) {
+  // Every dynamic import's target. Rolldown can put a lazy screen's module in a chunk that another
+  // lazy screen imports statically; Vite then lists that chunk as shared (`_name-hash.js`, no
+  // `isDynamicEntry`), and the screen would go unmeasured (the film page, CHORE-BUDGET-2).
+  const targets = new Set(Object.values(manifest).flatMap((chunk) => chunk.dynamicImports ?? []));
+  const lazyKeys = keys.filter((k) => manifest[k]?.isDynamicEntry === true || targets.has(k));
+  for (const key of lazyKeys.sort()) {
     const added = [...staticClosure(manifest, [key])].filter((k) => !first.has(k));
     const engine = added.some((k) => isEngine(manifest[k]));
     measures.push({
