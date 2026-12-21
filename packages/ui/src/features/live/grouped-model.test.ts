@@ -252,17 +252,134 @@ describe('accounts answer at their own pace', () => {
     expect(railNames(model)).toEqual(['News', 'Sports', 'Cinema']);
   });
 
-  it('a route’s entry of an account still awaited: nothing is opened in its place', async () => {
+  const FROM_MONDAY: GroupedRail = { groups: [group('News', 1, [MONDAY])], notes: [] };
+  const asks: readonly (readonly [string, SetupOptions])[] = [
+    ['a route’s', { params: { catId: '2003', acc: BACKUP.id } }],
+    ['Back’s', { saved: { categoryId: CINEMA.key, positions: [] } }],
+  ];
+
+  it.each(asks)(
+    '%s entry comes with an account still awaited: it opens when that is within a second',
+    async (_, asked) => {
+      const lists = fakeLists();
+      const answer = answered(lists);
+      const { model, clock } = await setup({ ...asked, lists });
+      answer.railSoFar(FROM_MONDAY);
+      clock.advance(PARTIAL_WAIT_MS - 1);
+      // Never a rail without an entry open: the screen would have no words and no way out.
+      expect(model.rail.get()).toEqual({ s: 'loading' });
+      expect(lists.channels).not.toHaveBeenCalled();
+      // It is in: shown at once, though Spare hasn't answered.
+      answer.railSoFar({ groups: [NEWS, CINEMA], notes: [] });
+      expect(railNames(model)).toEqual(['News', 'Cinema']);
+      expect(selected(model)).toBe('Cinema');
+      expect(model.across?.awaiting.get()).toBe(true);
+    },
+  );
+
+  it.each(asks)(
+    '%s entry later than a second: the first one opens, and stays open when the other comes',
+    async (_, asked) => {
+      const lists = fakeLists();
+      const answer = answered(lists);
+      const { model, clock } = await setup({ ...asked, lists });
+      answer.railSoFar(FROM_MONDAY);
+      clock.advance(PARTIAL_WAIT_MS);
+      expect(railNames(model)).toEqual(['News']);
+      expect(selected(model)).toBe('News');
+      expect(model.across?.awaiting.get()).toBe(true);
+      answer.rail.resolve(RAIL);
+      await flush();
+      expect(railNames(model)).toEqual(['News', 'Sports', 'Cinema']);
+      expect(selected(model)).toBe('News');
+    },
+  );
+
+  it('a route’s entry its account can’t give (it failed, or has it no more): no wait', async () => {
+    for (const soFar of [
+      { ...FROM_MONDAY, notes: [note(BACKUP)] },
+      { groups: [NEWS], notes: [] },
+    ]) {
+      const lists = fakeLists();
+      const answer = answered(lists);
+      const { model } = await setup({ lists, params: { catId: '2003', acc: BACKUP.id } });
+      answer.railSoFar(soFar);
+      expect(selected(model)).toBe('News');
+    }
+  });
+});
+
+describe('Try again asks the accounts missing from the rail too', () => {
+  const ALONE: GroupedRail = {
+    groups: [group('Cinema', 3, [BACKUP])],
+    notes: [note(MONDAY), note(SPARE)],
+  };
+  /** Only Backup's categories came, and its channels don't; then each answer waits for the test. */
+  async function failed(): Promise<Setup & { readonly answer: ReturnType<typeof answered> }> {
     const lists = fakeLists();
+    lists.rail.mockResolvedValue(ALONE);
+    lists.channels.mockRejectedValue(fail('PROVIDER_DOWN', 'load-category'));
+    const all = await setup({ lists });
+    expect(all.model.list.get().s).toBe('failed');
     const answer = answered(lists);
-    const { model } = await setup({ lists, params: { catId: '2003', acc: BACKUP.id } });
+    all.model.retry();
+    return { ...all, answer };
+  }
+  const left = (model: GroupedModel) => model.across?.notes.get().map((each) => each.accountId);
+
+  it('the old notes go, the entry on screen stays, and each account joins as it answers', async () => {
+    const { model, lists, answer } = await failed();
+    expect(lists.rail).toHaveBeenCalledTimes(2);
+    expect(lists.channels).toHaveBeenCalledTimes(2);
+    expect(left(model)).toEqual([]);
+    expect(model.across?.awaiting.get()).toBe(true);
+    expect(model.list.get()).toEqual({ s: 'loading', slow: false });
+    // Without the account on screen, it would take the open entry away: it waits.
     answer.railSoFar({ groups: [group('News', 1, [MONDAY])], notes: [] });
-    expect(railNames(model)).toEqual(['News']);
-    expect(selected(model)).toBeUndefined();
-    expect(lists.channels).not.toHaveBeenCalled();
+    expect(railNames(model)).toEqual(['Cinema']);
+    answer.railSoFar({ groups: [NEWS, CINEMA], notes: [] });
+    expect(railNames(model)).toEqual(['News', 'Cinema']);
+    expect(selected(model)).toBe('Cinema');
+    answer.rows.resolve({ rows: [row(source(3, BACKUP))], notes: [] });
+    await flush();
+    expect(names(model)).toEqual(['Channel 3']);
+    // Spare is still being read.
+    expect(model.across?.awaiting.get()).toBe(true);
     answer.rail.resolve(RAIL);
     await flush();
+    expect(railNames(model)).toEqual(['News', 'Sports', 'Cinema']);
     expect(selected(model)).toBe('Cinema');
+    expect(left(model)).toEqual([]);
+    expect(model.across?.awaiting.get()).toBe(false);
+  });
+
+  it('one that brings the open entry’s category too: its channels are read with the others', async () => {
+    const { model, lists, answer } = await failed();
+    answer.rail.resolve({ groups: [group('Cinema', 3, [MONDAY, BACKUP])], notes: [] });
+    await flush();
+    expect(lists.channels.mock.lastCall?.[0].members).toHaveLength(2);
+    answer.rows.resolve(ROWS);
+    await flush();
+    expect(names(model)).toHaveLength(3);
+  });
+
+  it('still no answer: the notes are back', async () => {
+    const { model, answer } = await failed();
+    answer.rail.reject(fail('PROVIDER_DOWN', 'load-categories'));
+    await flush();
+    expect(railNames(model)).toEqual(['Cinema']);
+    expect(left(model)).toEqual([MONDAY.id, SPARE.id]);
+    expect(model.across?.awaiting.get()).toBe(false);
+  });
+
+  it('from the empty state too; not when every account is in the rail', async () => {
+    const empty = await setup({ rail: ALONE, rows: { rows: [], notes: [] } });
+    empty.model.retry();
+    expect(empty.lists.rail).toHaveBeenCalledTimes(2);
+    const whole = await setup({ rows: { rows: [], notes: [note(BACKUP)] } });
+    whole.model.retry();
+    expect(whole.lists.channels).toHaveBeenCalledTimes(2);
+    expect(whole.lists.rail).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -437,6 +554,14 @@ describe('Hide this category (US-48, §4.4)', () => {
     await flush();
     expect(railNames(model)).toEqual(['Sports', 'Cinema']);
     expect(toast).toHaveBeenCalledTimes(1);
+  });
+
+  it('a middle entry hidden: the next one opens, not the first', async () => {
+    const { model } = await setup();
+    model.select(entry(model, 'Sports').id);
+    model.hide(entry(model, 'Sports'));
+    expect(railNames(model)).toEqual(['News', 'Cinema']);
+    expect(selected(model)).toBe('Cinema');
   });
 
   it('a choice that couldn’t be stored brings the entry back', async () => {

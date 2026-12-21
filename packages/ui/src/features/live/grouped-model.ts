@@ -9,10 +9,13 @@
 //   side, each through the byte guard (AGENTS.md rule 5).
 // - Accounts answer at their own pace, and one that is down takes 47 s to fail (03 §6.2): what is
 //   in shows meanwhile. It shows at once when the first account is in it (the others only add to
-//   its end), else after a second, so the lists don't jump under the eyes while two quick accounts
-//   answer. `awaiting` says that more is to come.
+//   its end) and, for the rail, the entry to open too; else after a second, so the lists don't jump
+//   under the eyes while two quick accounts answer. `awaiting` says that more is to come.
+// - The rail never shows without an entry open: past that second the first one opens, and stays
+//   open when the one asked for comes later.
 // - An account that failed is a note at the list's foot; the panel shows only when none answered,
-//   and is about the first one asked (`failing`).
+//   and is about the first one asked (`failing`). Try again asks the accounts the rail is without
+//   too: they are none of the entry's members.
 // - Play: the row's first source, from its own account, as the person's choice (no `origin`,
 //   §4.8). It hands over no zap list: zapping across accounts is US-67b's.
 // - The star (§4.7), and now/next from each row's own account (§4.8, PRD US-67 AC8).
@@ -50,7 +53,7 @@ import {
 import { createProgrammes } from './now-next.ts';
 import type { GroupedLists, LiveShared } from './types.ts';
 
-/** An answer without the first account waits this long for it before it shows. */
+/** An answer without the first account, or the entry to open, waits this long before it shows. */
 export const PARTIAL_WAIT_MS = 1_000;
 
 /** A rail entry: its key across the accounts, its first visible member's name (05 §4.6). */
@@ -86,6 +89,10 @@ const keyOfRow = (row: GroupedChannel): ItemKey => row.sources[0].itemKey;
 const hasEpg = ({ sources: [first] }: GroupedChannel): boolean =>
   first.item.epgChannelId !== undefined && first.item.epgChannelId !== '';
 
+/** The accounts with a category among `groups`. */
+const accountsOf = (groups: readonly LiveGroup[]): ReadonlySet<AccountId | null> =>
+  new Set(groups.flatMap(({ members }) => members.map((member) => member.accountId)));
+
 const noted = (notes: readonly GroupNote[], id: AccountId | null): boolean =>
   notes.some((note) => note.accountId === id);
 
@@ -116,6 +123,8 @@ export function createGroupedModel(
   /** The account the rail's own failure is about. */
   let railFirst: AccountId | null = null;
   let groups: readonly LiveGroup[] = [];
+  /** The notes of the rail on screen: they are back when it can't be read again. */
+  let railLeft = NO_NOTES;
   /** Entries being hidden: out of the rail before their accounts' choices are stored. */
   const leaving = new Set<string>();
   let hiding = 0;
@@ -177,29 +186,42 @@ export function createGroupedModel(
 
   // --- The rail ---------------------------------------------------------------------------------
 
-  /** The entry to select now; undefined: the one asked for may come with an account still awaited. */
-  function pick(shown: readonly GroupedEntry[], final: boolean): GroupedEntry | null | undefined {
-    const asked = wanted;
-    const current = selected.get();
-    if (asked !== null) {
-      const key =
-        'key' in asked ? asked.key : entryHolding(groups, asked.accountId, asked.categoryId)?.key;
-      const found = shown.find((entry) => entry.id === key);
-      if (found === undefined && !final && current === null) return undefined;
-      wanted = null;
-      if (found !== undefined) return found;
+  /** Nothing to wait for: the entry asked for is in, or its account answered without it, or failed. */
+  function wantedIn(soFar: GroupedRail): boolean {
+    if (wanted === null) return true;
+    if ('key' in wanted) {
+      const { key } = wanted;
+      return soFar.groups.some((group) => group.key === key);
     }
-    return shown.find((entry) => entry.id === current?.id) ?? shown[0] ?? null;
+    return noted(soFar.notes, wanted.accountId) || accountsOf(soFar.groups).has(wanted.accountId);
+  }
+
+  /** The entry to select now: the one asked for, else the one open, else the first. */
+  function pick(shown: readonly GroupedEntry[]): GroupedEntry | null {
+    const asked = wanted;
+    wanted = null;
+    const key =
+      asked === null
+        ? undefined
+        : 'key' in asked
+          ? asked.key
+          : entryHolding(groups, asked.accountId, asked.categoryId)?.key;
+    const open = selected.get()?.id;
+    return (
+      shown.find((entry) => entry.id === key) ??
+      shown.find((entry) => entry.id === open) ??
+      shown[0] ??
+      null
+    );
   }
 
   /** The rail's entries now, and the selected one's channels when its members changed. */
-  function show(final: boolean, reread: boolean): void {
+  function show(reread: boolean): void {
     const shown = groups.filter((group) => !leaving.has(group.key)).map(entryOf);
     // The model leaves out what the household's choices hide, so an empty rail reads as hidden.
     rail.set({ s: 'ready', shown, total: Math.max(1, shown.length) });
-    const keep = pick(shown, final);
+    const keep = pick(shown);
     const current = selected.get();
-    if (keep === undefined) return;
     if (keep === null) {
       channelsLoad?.abort();
       stopSlow();
@@ -218,9 +240,16 @@ export function createGroupedModel(
     }
   }
 
+  /** Whether every account with a category on screen is in `soFar`: showing it takes none away. */
+  function joins(soFar: GroupedRail): boolean {
+    const answered = accountsOf(soFar.groups);
+    return [...accountsOf(groups)].every((id) => answered.has(id));
+  }
+
   /**
    * Reads the rail: from nothing (it says so), or behind the one on screen. `reread`: the channels
-   * of the entry shown may have changed too (`GroupedChange` 'rail').
+   * of the entry shown may have changed too (`GroupedChange` 'rail'). Behind one that still misses
+   * accounts, what is in joins it as they answer, once it has every account on screen.
    */
   function loadRail(reread: boolean): void {
     const quiet = rail.get().s === 'ready';
@@ -230,15 +259,15 @@ export function createGroupedModel(
     const first = railFirst;
     const take = (soFar: GroupedRail, final: boolean): void => {
       groups = soFar.groups;
-      railNotes.set(soFar.notes);
+      railLeft = soFar.notes;
+      railNotes.set(railLeft);
       railPartial.set(!final);
       if (final && hiding === 0) leaving.clear();
-      show(final, final && reread);
+      show(final && reread);
     };
     const partial = held(
       (soFar: GroupedRail) =>
-        noted(soFar.notes, first) ||
-        soFar.groups.some(({ members }) => members.some((member) => member.accountId === first)),
+        wantedIn(soFar) && (noted(soFar.notes, first) || accountsOf(soFar.groups).has(first)),
       (soFar) => take(soFar, false),
       (stop) => (railHold = stop),
     );
@@ -250,21 +279,24 @@ export function createGroupedModel(
           priority: 'user',
           signal,
           onPartial: (soFar) => {
-            if (!quiet && soFar.groups.length > 0) partial(soFar);
+            if (soFar.groups.length === 0) return;
+            if (!quiet) partial(soFar);
+            else if (railPartial.get() && joins(soFar)) take(soFar, false);
           },
         }),
       (result) => {
         railHold?.();
         railPartial.set(false);
         if (result.ok) take(result.data, true);
-        else if (!quiet) rail.set({ s: 'failed', error: result.error });
+        else if (quiet) railNotes.set(railLeft);
+        else rail.set({ s: 'failed', error: result.error });
       },
     );
   }
 
   /**
-   * Partial answers as they come: at once when the first account is in one (the others only add to
-   * its end) or once one has shown, else a second after the first of them.
+   * Partial answers as they come: at once when one is `settled` (the first account is in it, so the
+   * others only add to its end) or once one has shown, else a second after the first of them.
    */
   function held<T>(
     settled: (soFar: T) => boolean,
@@ -405,9 +437,17 @@ export function createGroupedModel(
     focusCategory: pause.focus,
 
     retry() {
+      if (rail.get().s === 'failed') {
+        loadRail(false);
+        return;
+      }
       const current = selected.get();
-      if (rail.get().s === 'failed') loadRail(false);
-      else if (current !== null) loadChannels(current, true);
+      if (current !== null) loadChannels(current, true);
+      if (railNotes.get().length > 0) {
+        railNotes.set(NO_NOTES);
+        railPartial.set(true);
+        loadRail(false);
+      }
     },
 
     cancel() {
@@ -475,13 +515,13 @@ export function createGroupedModel(
       }
       leaving.add(entry.id);
       hiding += 1;
-      show(true, false);
+      show(false);
       // GroupedLive says the rail changed as it ends, stored or not: it is read again then.
       void sayHidden(ctx, entry.name, lists.hide(entry.group)).then((hidden) => {
         hiding -= 1;
         if (hidden) return;
         leaving.delete(entry.id);
-        if (!disposed && rail.get().s === 'ready') show(true, false);
+        if (!disposed && rail.get().s === 'ready') show(false);
       });
     },
 

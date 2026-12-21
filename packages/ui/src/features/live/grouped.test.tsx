@@ -9,6 +9,7 @@ import { spokenText } from '../../components/test-support.tsx';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { labelFor } from '../errors/test-support.ts';
 import { languagesEn } from '../languages/messages.en.ts';
+import { PARTIAL_WAIT_MS } from './grouped-model.ts';
 import {
   BACKUP,
   fakeAccounts,
@@ -230,6 +231,73 @@ describe('routes (§12.2)', () => {
   });
 });
 
+// The address asks for Backup's Cinema; the account in use answered, Backup hasn't. Every layout
+// does the same, whatever the rail's own select on focus would open.
+describe.each(['touch', 'tv', 'desktop'] as const)(
+  'an entry of a slow account, on %s',
+  (uiMode) => {
+    const FIRST: GroupedRail = { groups: [group('News', 1, [MONDAY])], notes: [] };
+    /** The words of a line that loads: the kit's spinner and its text. */
+    const loading = (l: Live): string[] =>
+      [...l.host.querySelectorAll('main p[role="status"]')].map((p) => plain(p.textContent ?? ''));
+
+    async function waiting() {
+      const accounts = fakeAccounts();
+      const rail = deferred<GroupedRail>();
+      accounts.lists.rail.mockReturnValue(rail.promise);
+      accounts.lists.channels.mockResolvedValue(ROWS);
+      const l = await start(accounts, { uiMode, open: `/live/c/2003?acc=${BACKUP.id}` });
+      const soFar = (answer: GroupedRail): void =>
+        sync(() => accounts.lists.rail.mock.lastCall?.[0]?.onPartial?.(answer));
+      soFar(FIRST);
+      return { l, lists: accounts.lists, rail, soFar };
+    }
+
+    it('it answers within a second: its entry opens, and stays', async () => {
+      const { l, lists, soFar } = await waiting();
+      sync(() => l.clock.advance(PARTIAL_WAIT_MS - 1));
+      await settle();
+      expect(loading(l)).toEqual([liveEn['live.loading.categories']]);
+      expect(lists.channels).not.toHaveBeenCalled();
+      soFar({
+        groups: [group('News', 1, [MONDAY, BACKUP]), group('Cinema', 3, [BACKUP])],
+        notes: [],
+      });
+      await settle();
+      sync(() => l.clock.advance(PARTIAL_WAIT_MS));
+      await settle();
+      expect(heading(l)).toBe('Cinema · 3 channels · 3 accounts');
+      expect(l.focused()).toBe('channels-en%20cinema');
+      expect(lists.channels.mock.calls.map(([each]) => each.name)).toEqual(['Cinema']);
+    });
+
+    it('later: the first entry opens after a second with the way to the others, and stays', async () => {
+      const { l, lists, rail } = await waiting();
+      sync(() => l.clock.advance(PARTIAL_WAIT_MS));
+      await settle();
+      expect(heading(l)).toBe('News · 3 channels · 3 accounts');
+      expect(loading(l)).toEqual([liveEn['live.awaiting']]);
+      if (uiMode === 'touch') {
+        const category = l.host.querySelector('main button[aria-haspopup="menu"]');
+        expect(category?.textContent).toContain('News');
+      } else {
+        expect(railNames(l)).toEqual(['News']);
+      }
+      expect(l.focused()).toBe('channels-en%20news');
+      rail.resolve(RAIL);
+      await settle();
+      sync(() => l.clock.advance(PARTIAL_WAIT_MS));
+      await settle();
+      expect(heading(l)).toContain('News');
+      expect(loading(l)).toEqual([]);
+      expect(l.focused()).toBe('channels-en%20news');
+      expect(new Set(lists.channels.mock.calls.map(([each]) => each.name))).toEqual(
+        new Set(['News']),
+      );
+    });
+  },
+);
+
 describe('the accounts left out (AC2)', () => {
   it('a quiet line each at the list’s foot, and the others’ channels show', async () => {
     const l = await start(
@@ -276,6 +344,46 @@ describe('the accounts left out (AC2)', () => {
     expect(l.focused()).toBe('retry');
     l.press('ok');
     await settle();
+    expect(l.row('Channel 1')).toBeDefined();
+  });
+
+  it('every account down, then back: Try again brings the ones the rail was without too', async () => {
+    const accounts = fakeAccounts();
+    const { lists } = accounts;
+    lists.rail.mockResolvedValue({
+      groups: [group('Cinema', 3, [BACKUP])],
+      notes: [note(MONDAY), note(SPARE)],
+    });
+    lists.channels.mockRejectedValue(fail('PROVIDER_DOWN', 'load-category'));
+    const l = await start(accounts, { uiMode: 'tv' });
+    expect(railNames(l)).toEqual(['Cinema']);
+    l.press('right');
+    lists.rail.mockResolvedValue(RAIL);
+    lists.channels.mockResolvedValue(ROWS);
+    l.press('ok');
+    await settle();
+    sync(() => l.clock.advance(PARTIAL_WAIT_MS));
+    await settle();
+    expect(railNames(l)).toEqual(['News', 'Sports', 'Cinema']);
+    expect(statuses(l)).toEqual([]);
+    // The entry that failed is still the one open, and the focus is in its channels.
+    expect(heading(l)).toBe('Cinema · 3 channels · 3 accounts');
+    expect(l.focused()).toBe('channels-en%20cinema');
+  });
+
+  it('nothing came and an account isn’t in the rail: Try again asks it too', async () => {
+    const accounts = answering(
+      { groups: [group('News', 1, [MONDAY])], notes: [note(BACKUP)] },
+      { rows: [], notes: [] },
+    );
+    const l = await start(accounts);
+    expect(statuses(l)).toEqual(['“Backup” didn’t answer.']);
+    accounts.lists.rail.mockResolvedValue(RAIL);
+    accounts.lists.channels.mockResolvedValue(ROWS);
+    sync(() => l.button(liveEn['live.retry']).click());
+    await settle();
+    expect(railNames(l)).toHaveLength(3);
+    expect(statuses(l)).toEqual([]);
     expect(l.row('Channel 1')).toBeDefined();
   });
 
