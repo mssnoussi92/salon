@@ -8,7 +8,7 @@
 | Reviewer | A different agent; the TL also reviews (security: credentials in memory; the contract still to come) |
 | Design PR first? | no: ADR-0012, amended by `DOC-0012b`, fixes the protocol, the match, the offers and Keep |
 | Brief written by, date | BE-2 for the orchestrator, 2026-12-21, from 07 §5 row 6, ADR-0012, US-05, 03 §4.7 and §6.2, 05 §4.3; review: TL |
-| Status | In progress |
+| Status | In review (PR #49) |
 
 ## 1. Goal
 The part of the phone-to-TV login that isn't a screen. The TV gets a code from the companion, polls for it, checks every account that comes and saves those the person keeps, in one go. The phone sends its saved accounts, or a new one. `US-05a` (S04) and `US-05b` (S05) only show its state and call it. Nothing shows for the household yet: no screen uses it, and staging has no companion before `INF-7`.
@@ -59,7 +59,7 @@ CORE-11a (accounts), CORE-12, CMP-02 (#46) are merged. `CORE-01c` isn't: see §3
 - **E2E, device checks:** with `US-05a` and `US-05b`.
 
 ## 8. Budgets
-The handoff goes in the lazy chunks of `US-05a` and `US-05b`. Only `keepAll` is in the first download, with `AccountService` (150 KB gzip at most). Requests: one poll every 2 s while S04 is open, at most 300; one check per account, 4 at once.
+The handoff goes in the lazy chunks of `US-05a` and `US-05b`. Only `keepAll` is in the first download, with `AccountService`: +0.4 KB, 138.1 of 150 KB gzip. Requests: one poll every 2 s while S04 is open, at most 300; one check per account, 4 at once.
 
 ## 9. Privacy and safety notes
 Credentials pass through on both sides: received accounts and the poll token stay in the receiver's closure until Keep, `newCode` or `dispose`; saved secrets are read for one call. Logs carry counts and codes. Every received or sent draft goes through `AccountService.draft`, so the logger masks its values too. At risk: non-negotiables 2, 7 and 12. No new host: same origin, `/api/v1`.
