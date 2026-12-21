@@ -42,7 +42,11 @@ check "no TCP or agent forwarding" sh -c "printf '%s\n' \"\$1\" | grep -qx 'allo
 check "authorized_keys restricted with from= and no forwarding" \
 	grep -Eq '^from="[^"]+",no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 ' /home/deploy/.ssh/authorized_keys
 check "salon-activate is root-owned and not writable by deploy" sh -c "[ \"\$(stat -c '%U %a' /usr/local/bin/salon-activate)\" = 'root 755' ]"
-check "deploy has no sudo rights in v0.1" sh -c "! sudo -l -U deploy 2>/dev/null | grep -q 'may run'"
+if [ -f /etc/sudoers.d/salon-deploy ]; then
+	echo "deploy's sudo rule comes from step E2 (v0.2), which checks it"
+else
+	check "deploy has no sudo rights in v0.1" sh -c "! sudo -l -U deploy 2>/dev/null | grep -q 'may run'"
+fi
 runuser -u deploy -- /usr/local/bin/salon-activate --list
 echo "Host key fingerprint (compare on the laptop's first 'ssh salon'):"
 ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
