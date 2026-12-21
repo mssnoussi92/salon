@@ -5,8 +5,10 @@
 // the controls stay (US-51c; OD-14 item 3): a dead channel zaps on from its own row, by keys, the
 // mouse, the finger and its sideways swipe, and its list opens there, with no Back first; a failed
 // film keeps ‹ Close, Full screen and Next episode. The panel takes the focus, on its first action;
-// the live banner gives way to it (the top bar names the channel). A stop (the page hidden, the
-// end) still shows its panel in place of the picture. Keys come through the focus engine (US-11b), the
+// the live banner gives way to it (the top bar names the channel). A stopped channel's panel sits
+// there too, over its row (BUG-PLY-13): after another app, a copied link or the page hidden it still
+// zaps; a film's stop, and its end, show their panel in place of the picture. Keys come through the
+// focus engine (US-11b), the
 // mouse, the LG pointer and the finger through pointer and click events; each ends in one model
 // method. Back hides a film's controls first, then leaves, and leaving stops the playback (the
 // model). A live channel opened from a list zaps (US-20): its banner sits at the bottom, above the
@@ -67,7 +69,7 @@ import type { GuidePanel } from './guide-model.ts';
 import type { KeyHintCount } from './hint-count.ts';
 import { trackNames } from '../tracks/names.ts';
 import { handleKey, type KeyHost } from './keys.ts';
-import { createPlayerModel, type PlayerModel, type PlayerView } from './player-model.ts';
+import { createPlayerModel, panelUp, type PlayerModel, type PlayerView } from './player-model.ts';
 import styles from './player.module.css';
 import { openSourcesSheet, SourceNotice, SourceOffers } from './sources.tsx';
 import { useStillWatching } from './still-watching.tsx';
@@ -311,14 +313,11 @@ function AutoLine({ model }: { readonly model: PlayerModel }) {
  * played to its end says so (CHORE-UI-9), Back first: OK goes back to its page, never starts it all
  * again; Play again plays it from its start. Stopped from elsewhere: "Playback stopped".
  */
-function StoppedPanel(props: {
-  readonly model: PlayerModel;
-  readonly ended: boolean;
-  readonly back: PanelAction;
-}) {
-  const { model, ended, back } = props;
+function StoppedPanel(props: { readonly model: PlayerModel; readonly ended: boolean }) {
+  const { model, ended } = props;
   const { t } = useTranslator();
   const next = useStore(model.next);
+  const back = { id: 'back', label: t('player.back'), onPress: () => model.leave() };
   const again = { id: 'again', label: t('player.again'), onPress: () => model.retry() };
   const onward = { id: 'next', label: t('player.next'), onPress: () => model.playNext() };
   let title = t('player.stopped');
@@ -342,6 +341,8 @@ function StoppedPanel(props: {
       title={title}
       sentence={sentence}
       actions={actions}
+      // A channel's sits over its row, as a failure's does (BUG-PLY-13).
+      compact={model.live}
     />
   );
 }
@@ -500,7 +501,7 @@ function VolumeBar({ feedback }: { readonly feedback: ReadableStore<VolumeFeedba
  */
 function pictureLabel(view: PlayerView, shown: boolean, guide: boolean) {
   if (guide) return 'player.guide.close' as const;
-  if (view.s === 'failed' || view.s === 'stopped') return null;
+  if (panelUp(view)) return null;
   if (view.s === 'playing' && view.muted) return 'player.picture.sound' as const;
   return shown ? ('player.picture.hide' as const) : ('player.picture.show' as const);
 }
@@ -565,34 +566,34 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
   // So the first state after a panel puts it where a start would: a film's seek bar while its
   // controls show, else the picture; a live channel's picture, unless the focus is in its bottom
   // row, which stays (05 §4.11.6).
-  const panelUp = phase === 'failed' || phase === 'stopped';
-  const controlsUp = panelUp ? null : shown;
+  const underPanel = panelUp(view);
+  const controlsUp = underPanel ? null : shown;
   const { overlays } = useApp();
   const covered = useStore(overlays.dialogOpen);
   const wasCovered = useRef(covered);
   const afterPanel = useRef(false);
   const panelBox = useRef<HTMLDivElement>(null);
-  const failureBox = useRef<HTMLDivElement>(null);
+  const dockBox = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const uncovered = wasCovered.current && !covered;
     wasCovered.current = covered;
     // Kept until a state after the panel is handled here (a dialog or the list may hold it first).
-    if (panelUp) afterPanel.current = true;
+    if (underPanel) afterPanel.current = true;
     if (guideOpen || covered) return;
-    const fromPanel = afterPanel.current && !panelUp;
-    if (!panelUp) afterPanel.current = false;
+    const fromPanel = afterPanel.current && !underPanel;
+    if (!underPanel) afterPanel.current = false;
     const at = engine.focused.get()?.id;
     const picture = scoped('picture');
     const row = scoped('live-row');
-    if (panelUp) {
-      // The panel on screen: the stopped one in place, or the failure's in the controls (US-51c).
-      const box = panelBox.current ?? failureBox.current;
+    if (underPanel) {
+      // The panel on screen: a stopped film's in place, or the one in the controls (US-51c).
+      const box = panelBox.current ?? dockBox.current;
       // Not when the shell gave it back to the panel's action that opened a dialog.
       if (box?.contains(document.activeElement) !== true) engine.focus(scoped('panel'));
       if (uncovered) {
         void Promise.resolve().then(() => {
           // null once the screen or its panel has gone
-          const now = panelBox.current ?? failureBox.current;
+          const now = panelBox.current ?? dockBox.current;
           if (now === null || overlays.dialogOpen.get()) return;
           if (!now.contains(document.activeElement)) engine.focus(scoped('panel'));
         });
@@ -603,7 +604,7 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
         engine.focus(picture);
       }
     } else if (at !== picture) engine.focus(picture);
-  }, [engine, scoped, controlsUp, film, phase, panelUp, guideOpen, covered, overlays]);
+  }, [engine, scoped, controlsUp, film, phase, underPanel, guideOpen, covered, overlays]);
 
   // The picture: OK on it plays or pauses (keys.ts); a click of the mouse or the LG pointer and a
   // tap show or hide the controls (05 §5.6, §5.8), or turn the sound on after a muted start.
@@ -614,7 +615,7 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
   const stopped = view.s === 'stopped' ? view : null;
   const tracks = useStore(model.tracks);
   const last = useStore(model.lastWatched) !== null;
-  const raised = !panelUp && shown && hasLiveRow(model, tracks, last, fullscreen);
+  const raised = !underPanel && shown && hasLiveRow(model, tracks, last, fullscreen);
   const { touch } = model;
   const settling = useStore(touch?.settling ?? NOT_SETTLING);
   const name = pictureLabel(view, shown, guideOpen);
@@ -623,7 +624,7 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
       ref={root}
       class={styles.player}
       data-guide={guideOpen ? '' : undefined}
-      data-controls={shown && !panelUp ? '' : undefined}
+      data-controls={shown && !underPanel ? '' : undefined}
       data-settling={settling ? '' : undefined}
       onPointerMove={(event) => {
         // A moving mouse or pointer shows the controls (05 §4.11.1); a finger taps instead.
@@ -657,20 +658,25 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
           }}
           {...touchHandlers(touch)}
         />
-        {stopped === null && (
+        {(stopped === null || !film) && (
           <Controls
             model={model}
             view={view}
-            // A failure keeps them shown, its panel in them (US-51c); the channel list covers them.
-            shown={failed === null ? shown : !guideOpen}
+            // A failure keeps them shown, its panel in them (US-51c), and so does a stopped channel
+            // (BUG-PLY-13); the channel list covers them.
+            shown={underPanel ? !guideOpen : shown}
             host={host}
             fullscreen={fullscreen}
             files={picker.rows}
-            failure={
-              failed === null ? undefined : (
-                <div ref={failureBox}>
-                  <FailurePanel model={model} view={failed} />
-                  {model.sources !== null && (
+            panel={
+              !underPanel ? undefined : (
+                <div ref={dockBox}>
+                  {failed !== null ? (
+                    <FailurePanel model={model} view={failed} />
+                  ) : (
+                    <StoppedPanel model={model} ended={false} />
+                  )}
+                  {failed !== null && model.sources !== null && (
                     <SourceOffers
                       sources={model.sources}
                       openSheet={() => openSourcesSheet(overlays, model)}
@@ -688,18 +694,14 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
         <div class={styles.autoBar} role="status">
           <AutoLine model={model} />
         </div>
-        {touch !== null && !panelUp && <SeekBubble feedback={touch.seek} />}
-        {touch !== null && !panelUp && <VolumeBar feedback={touch.volume} />}
-        {stopped !== null && (
+        {touch !== null && !underPanel && <SeekBubble feedback={touch.seek} />}
+        {touch !== null && !underPanel && <VolumeBar feedback={touch.volume} />}
+        {stopped !== null && film && (
           <div ref={panelBox} class={styles.panel}>
-            <StoppedPanel
-              model={model}
-              ended={stopped.ended === true}
-              back={{ id: 'back', label: t('player.back'), onPress: () => model.leave() }}
-            />
+            <StoppedPanel model={model} ended={stopped.ended === true} />
           </div>
         )}
-        {model.live && !guideOpen && failed === null && (
+        {model.live && !guideOpen && !underPanel && (
           <ChannelBannerBar model={model} view={view} raised={raised} />
         )}
         {model.guide !== null && guideOpen && (

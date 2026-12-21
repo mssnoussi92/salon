@@ -3,8 +3,9 @@
 // overlay never takes the focus), on the film's seek bar, or on another control. The controller
 // has seen the key already (it counts input for "Still watching?", playback DESIGN.md §15).
 // Zapping (US-20): Up/Down on a live picture and CH± (PageUp/PageDown on the laptop) wherever the
-// focus is; on a failed channel too, whose panel sits in the controls over their row (US-51c), so a
-// dead channel doesn't end the zapping: there Up and Down move between the panel and ▲ ▼. OK on a
+// focus is; on a failed or a stopped channel too, whose panel sits in the controls over their row
+// (US-51c, BUG-PLY-13), so neither ends the zapping: there Up and Down move between the panel and
+// ▲ ▼. A stopped channel's panel leaves Play/Pause alone: Space presses Play again. OK on a
 // live picture opens the channel list over it (US-21, through `press`), whose own keys are its
 // (./guide.tsx); Left on it goes back to the last channel watched (US-22, through `zapBack`), once
 // per press: held, it would flip between the two. With none to go back to, it shows the overlay, as
@@ -50,11 +51,13 @@ export interface KeyHost {
 /** Stop, Play/Pause, Play, Pause, FF and RW: the same wherever the focus is (05 §6.2). */
 function mediaKey(model: PlayerModel, event: InputEvent): ActionResult {
   const down = event.phase === 'down';
+  const stopped = model.view.get().s === 'stopped';
   switch (event.action) {
     case 'stop':
       if (down) model.leave();
       return true;
     case 'playPause':
+      if (stopped) return undefined;
       // Space on the laptop too (05 §6.1): consumed, so it never presses the focused button.
       if (down) model.togglePause();
       return true;
