@@ -1222,6 +1222,13 @@ describe('the UpdateService (CORE-13)', () => {
 });
 
 describe('the CompanionClient (CORE-12)', () => {
+  /**
+   * The ask waits for a frame, then a timer, after the first screen (`afterFirstPaint`): with the
+   * suite running beside it on a loaded laptop that took more than Vitest's 1 s wait (round 13's
+   * flaky run; CHORE-BUDGET-2). Within the test's 5 s.
+   */
+  const ASKED = { timeout: 3_000 };
+
   /** What a v0.2 companion would answer (03 §3.4.8); a made-up build ID. */
   const CAPABILITIES = {
     apiVersion: 1,
@@ -1244,7 +1251,7 @@ describe('the CompanionClient (CORE-12)', () => {
     // The start is done and nothing was asked yet: the ask waits for the first paint.
     expect(companion.requests).toEqual([]);
     await vi.waitFor(() => expect(heading()).toBe(LOGIN));
-    await vi.waitFor(() => expect(companion.requests).toHaveLength(1));
+    await vi.waitFor(() => expect(companion.requests).toHaveLength(1), ASKED);
     expect(companion.requests[0]).toMatchObject({
       url: '/api/v1/capabilities',
       method: 'GET',
@@ -1264,7 +1271,7 @@ describe('the CompanionClient (CORE-12)', () => {
       worker: () => fakeWorker(SESSION_ANSWERS),
       companionHttp: companion.http,
     });
-    await vi.waitFor(() => expect(companion.requests).toHaveLength(1));
+    await vi.waitFor(() => expect(companion.requests).toHaveLength(1), ASKED);
     await logIn();
     expect(started.companion.capabilities.get()).toBeNull();
     expect(companion.requests).toHaveLength(1);
@@ -1283,8 +1290,9 @@ describe('the CompanionClient (CORE-12)', () => {
       }),
     );
     const started = await start(browser(''), { companionHttp: companion.http });
-    await vi.waitFor(() =>
-      expect(started.companion.capabilities.get()).toStrictEqual(CAPABILITIES),
+    await vi.waitFor(
+      () => expect(started.companion.capabilities.get()).toStrictEqual(CAPABILITIES),
+      ASKED,
     );
     expect(companion.requests).toHaveLength(1);
   });

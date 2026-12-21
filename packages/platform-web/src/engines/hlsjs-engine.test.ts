@@ -3,8 +3,9 @@
 // window of 3 segments of 2 s looping over a 10 s clip (a discontinuity at each loop), audio
 // renditions `fr` and `ar` and an Arabic WebVTT track, one connection per account with counters,
 // error injection, CORS switched off. The project's Chromium refuses autoplay with sound; see
-// vitest.config.ts. The whole file runs under `worker-src 'self'`, as the app does (03 §7.3): hls.js's
-// transmuxer worker must come from our origin, never from a blob: URL.
+// vitest.config.ts. The whole file runs under the app's `worker-src` and `media-src` (03 §7.3):
+// hls.js's transmuxer worker must come from our origin, never from a blob: URL, and no `<track>`
+// may load a `data:` URL (BUG-CSP-VTT-1).
 import type { EngineEvents, PlaybackSource, PlayerEngine } from '@salon/core/ports';
 import Hls from 'hls.js';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,10 +17,12 @@ import { createHtml5EngineFactory } from './html5-engine.ts';
 import {
   MockClient,
   assertAutoplayRefused,
+  assertNoViolation,
   outcome,
   quietFor,
   realClock,
   testVideo,
+  watchAppMediaPolicy,
   type MockRequest,
   type MockState,
   type TestVideo,
@@ -216,22 +219,17 @@ function streamsInTurn(sent: readonly string[], state: MockState): void {
   }
 }
 
+/** Every CSP violation of the current test, as `<directive> <blocked URI>`. */
 const violations: string[] = [];
-const onViolation = (event: SecurityPolicyViolationEvent): void => {
-  violations.push(`${event.effectiveDirective} ${event.blockedURI}`);
-};
+let stopWatching: () => void = () => undefined;
 
 beforeAll(() => {
-  // The app's worker policy (03 §7.3), on this test file's frame from here on.
-  const policy = document.createElement('meta');
-  policy.httpEquiv = 'Content-Security-Policy';
-  policy.content = "worker-src 'self'";
-  document.head.append(policy);
-  document.addEventListener('securitypolicyviolation', onViolation);
+  // The app's worker and media policies (03 §7.3), on this test file's frame from here on.
+  stopWatching = watchAppMediaPolicy(violations);
 });
 
 afterAll(() => {
-  document.removeEventListener('securitypolicyviolation', onViolation);
+  stopWatching();
 });
 
 beforeEach(async () => {
@@ -245,8 +243,7 @@ afterEach(async () => {
   t.remove();
   await connectionsClosed();
   // Any CSP violation fails the test that caused it (AGENTS.md rule 11).
-  const seen = violations.splice(0);
-  if (seen.length > 0) throw new Error(`CSP violations: ${seen.join(', ')}`);
+  assertNoViolation(violations);
 });
 
 describe('autoplay refused: blocked, then muted on the attached stream (DESIGN.md §6.3)', () => {
@@ -835,14 +832,15 @@ describe('tracks: hls.js’s renditions and subtitles (US-44, ADR-0019 §6, GA-1
     await engine.load(channel(), { muted: true, signal: live() });
     engine.selectText('text-0');
     expect(engine.tracks().text[0]?.isDefault).toBe(true);
-    const showing = (): TextTrack | undefined =>
-      [...t.video.textTracks].find((track) => track.mode === 'showing');
     await vi.waitFor(async () => {
       const files = played((await mock.state()).requests).map((r) => r.params['file']);
       expect(files).toContain('hls/subs-ar.m3u8');
       expect(files.some((f) => f?.startsWith('hls/subs-ar-'))).toBe(true);
       expect(showing()?.language).toBe('ar');
+      // hls.js puts the cues on the engine's own node (BUG-CSP-VTT-1).
+      expect(showing()?.cues?.length).toBeGreaterThan(0);
     }, WAIT);
+    expect(subtitleNodes()).toEqual([{ kind: 'subtitles', lang: 'ar', src: 'blob:', ready: 2 }]);
     engine.selectText('no such track');
     expect(engine.tracks().text[0]?.isDefault).toBe(true);
     engine.selectText(null);
@@ -851,5 +849,132 @@ describe('tracks: hls.js’s renditions and subtitles (US-44, ADR-0019 §6, GA-1
       expect(showing()).toBeUndefined();
     }, WAIT);
     expect((await mock.counters()).streamStarts).toBe(1);
+  });
+});
+
+/** The text track showing on the test's element, if any. */
+const showing = (): TextTrack | undefined =>
+  [...t.video.textTracks].find((track) => track.mode === 'showing');
+
+/** The `<track>` elements on the test's element: kind, language, URL scheme and readyState. */
+function subtitleNodes(): { kind: string; lang: string; src: string; ready: number }[] {
+  return [...t.video.querySelectorAll('track')].map((node) => ({
+    kind: node.kind,
+    lang: node.srclang,
+    src: new URL(node.src, location.href).protocol,
+    ready: node.readyState,
+  }));
+}
+
+/** An engine over a subclass of hls.js that keeps its instances, so a test can talk to them. */
+function watchedEngine(): { readonly engine: PlayerEngine; readonly hls: () => Hls } {
+  const made: Hls[] = [];
+  class Watched extends Hls {
+    constructor(config?: ConstructorParameters<typeof Hls>[0]) {
+      super(config);
+      made.push(this);
+    }
+  }
+  return {
+    engine: createHlsjsEngine(t.video, realClock(), Watched),
+    hls: () => {
+      const hls = last(made);
+      if (hls === undefined) throw new Error('no Hls instance');
+      return hls;
+    },
+  };
+}
+
+const ascii = (text: string): number[] => [...text].map((c) => c.charCodeAt(0));
+
+/** An ID3v2.4 tag with one TXXX frame (UTF-8), as a broadcast's timed metadata carries it. */
+function id3Tag(value: string): Uint8Array {
+  const body = [0x03, ...new TextEncoder().encode(`salon\u0000${value}`)];
+  // Sizes under 128: one byte of each four-byte syncsafe size.
+  const frame = [...ascii('TXXX'), 0, 0, 0, body.length, 0, 0, ...body];
+  return Uint8Array.from([...ascii('ID3'), 4, 0, 0, 0, 0, 0, frame.length, ...frame]);
+}
+
+/** CEA-608 byte pairs as an SEI's `cc_data()` (field 1, valid), as hls.js's demuxer hands it on. */
+function ccData(pairs: readonly (readonly [number, number])[]): Uint8Array {
+  const bytes = [0x40 | pairs.length, 0xff];
+  for (const [a, b] of pairs) bytes.push(0xfc, a, b);
+  return Uint8Array.from(bytes);
+}
+
+/** CEA-608 commands on channel 1: resume caption loading, end of caption, erase displayed memory. */
+const RCL = [0x14, 0x20] as const;
+const EOC = [0x14, 0x2f] as const;
+const EDM = [0x14, 0x2c] as const;
+
+describe('no <track> the CSP refuses: media-src keeps blob:, not data: (BUG-CSP-VTT-1, 03 §7.3)', () => {
+  it('subtitles on, ID3 metadata and CEA-608 captions in the stream: only the subtitles get a node, from blob:', async () => {
+    const { engine: watched, hls } = watchedEngine();
+    await watched.load(channel(), { muted: true, signal: live() });
+    watched.selectText('text-0');
+    // What hls.js's demuxer emits for a segment with a timed ID3 tag and closed captions in its
+    // video's SEI: a pop-on caption shown at `at`, erased a second later. The mock's segments carry
+    // neither, so the test hands hls.js the parsed samples itself.
+    const details = hls().latestLevelDetails;
+    const frag = details?.fragments[details.fragments.length - 1];
+    if (details === null || frag === undefined) throw new Error('no level details');
+    const at = t.video.currentTime;
+    hls().trigger(Hls.Events.FRAG_PARSING_METADATA, {
+      id: 'main',
+      frag,
+      details,
+      samples: [
+        { pts: at, dts: at, duration: 1, data: id3Tag('a'), type: Hls.MetadataSchema.audioId3 },
+      ],
+    });
+    hls().trigger(Hls.Events.FRAG_PARSING_USERDATA, {
+      id: 'main',
+      frag,
+      details,
+      samples: [
+        { pts: at, bytes: ccData([RCL, [0x53, 0x41], [0x4c, 0x4f], [0x4e, 0x20], EOC]) },
+        { pts: at + 1, bytes: ccData([EDM]) },
+      ],
+    });
+    await vi.waitFor(() => {
+      expect(showing()?.cues?.length).toBeGreaterThan(0);
+      // Every node settled: loaded (2) or refused (3).
+      expect(subtitleNodes().every((node) => node.ready >= 2)).toBe(true);
+    }, WAIT);
+    // No metadata track, no captions track: Salon reads neither, and hls.js would load each from
+    // `data:,WEBVTT`.
+    expect(subtitleNodes()).toEqual([{ kind: 'subtitles', lang: 'ar', src: 'blob:', ready: 2 }]);
+    expect([...t.video.textTracks].map((track) => track.kind)).toEqual(['subtitles']);
+    expect(violations).toEqual([]);
+    await watched.release();
+    expect(subtitleNodes()).toEqual([]);
+  });
+
+  it('a media recovery with the subtitles on: hls.js makes no node of its own when it attaches again', async () => {
+    const { engine: watched, hls } = watchedEngine();
+    await watched.load(channel(), { muted: true, signal: live() });
+    watched.selectText('text-0');
+    await vi.waitFor(() => {
+      expect(showing()?.cues?.length).toBeGreaterThan(0);
+    }, WAIT);
+    const first = t.video.querySelector('track');
+    hls().trigger(Hls.Events.ERROR, {
+      type: Hls.ErrorTypes.MEDIA_ERROR,
+      details: Hls.ErrorDetails.BUFFER_APPEND_ERROR,
+      fatal: true,
+      error: new Error('test: a fatal media error'),
+    });
+    const at = watched.position();
+    await vi.waitFor(() => {
+      expect(t.video.paused).toBe(false);
+      expect(watched.position()).toBeGreaterThan(at + 0.5);
+      // A new node (hls.js let the old one go with the element), shown again, with cues.
+      expect(t.video.querySelector('track')).not.toBe(first);
+      expect(showing()?.cues?.length).toBeGreaterThan(0);
+    }, WAIT);
+    expect(subtitleNodes()).toEqual([{ kind: 'subtitles', lang: 'ar', src: 'blob:', ready: 2 }]);
+    expect(violations).toEqual([]);
+    expect((await mock.counters()).streamStarts).toBe(1);
+    await watched.release();
   });
 });
