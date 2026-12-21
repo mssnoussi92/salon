@@ -8,7 +8,7 @@
 | Reviewer | A different agent: FE-1 (the header, `Navigation.reopen`, the redirect) or FE-3 (US-67 builds on the view and `?acc=`); the TL for the open points |
 | Design PR first? | no: ADR-0020 §9 and §12.2, 05 §4.4, §4.5, §4.8, §4.9 (DOC-0020, #24) decided the rules, the words and the frames; CORE-19e (#36) built the model |
 | Brief written by, date | FE-2 for the orchestrator, 2026-12-21, from those sections and PRD US-69 (07 has no row for it yet); review: TL |
-| Status | In progress |
+| Status | In review (PR #42) |
 
 ## 1. Goal
 With two or more saved accounts, Salon shows either **All accounts** (the default) or one account, and the header's account chip says which. The chip's list becomes the chooser: All accounts first, then every saved account, then the actions. A film, series or player route can name another saved account (`?acc=`), and its page reads that account and says so. With one saved account nothing changes. US-67 (Live TV), US-69b (Home) and US-69c (Movies, Series) then read the view and these routes; until they ship, those screens show the account in use under both views.
