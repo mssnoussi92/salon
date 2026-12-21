@@ -5,6 +5,18 @@
 {
 	admin off
 	auto_https off
+
+	# Caddy's own log, with the requests that failed (a 502 while a companion restarts). The
+	# filter in (access_log) doesn't cover it: without this one, those lines would carry the
+	# request headers (the handoff's X-Poll-Token) and full /api paths (§6.4).
+	log default {
+		output stderr
+		format filter {
+			request>uri regexp "^(/api/v1/[a-z]+).*|\?.*$" "$1"
+			request>headers delete
+			wrap json
+		}
+	}
 }
 
 # Headers on every response of both sites. This block deletes a header (-Server), which
