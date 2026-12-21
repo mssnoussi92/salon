@@ -8,7 +8,7 @@
 | Reviewer | A different agent: FE-3 (US-67 builds the screen on it); the TL for the open points |
 | Design PR first? | done: `ADR-0020-SOURCES` wrote the shapes and G1–G15 as `it.todo` |
 | Brief written by, date | BE-2 for the orchestrator, 2026-12-21, from ADR-0020 §2, §4, §8; review: TL |
-| Status | `CORE-19d1`: In review (PR #NN) · `CORE-19d2`: Ready once part 1 is merged |
+| Status | `CORE-19d1`: In review (PR #41) · `CORE-19d2`: Ready once part 1 is merged |
 
 ## 1. Goal
 Under "All accounts", Live TV is one rail and one list of channels over every taking-part account. This item is the model behind that screen, with no UI: the entries, the rows with their sources, each account judged by its own server's choices, "Hide this category" on all of them, and the zap order across accounts. One saved account, or one account chosen, keeps today's Live TV (`CatalogueService`).
