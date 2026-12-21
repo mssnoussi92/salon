@@ -17,6 +17,7 @@ import {
   setupAccounts,
   STREAMING,
   deferred,
+  type Deferred,
   type TestAccounts,
 } from '../accounts/accounts.test-support.ts';
 import { LIBRARY_STORES } from '../library/library-db.ts';
@@ -89,12 +90,16 @@ async function setup(saved: readonly Saved[], inUse?: number | null, db?: Db): P
 const settings = (lib: TestLibrary): unknown[] =>
   lib.storage.rows('salon-library', LIBRARY_STORES.settings);
 
-/** `db` whose reads wait for `before` (or fail with it); writes as they are. */
-function readsAfter(db: Db, before: () => Promise<void>): Db {
+/**
+ * `db` whose reads read at once, then hold their answer back until `answer` (or fail with it);
+ * writes as they are.
+ */
+function answersAfter(db: Db, answer: () => Promise<void>): Db {
   return {
     async get<T>(store: string, key: DbKey) {
-      await before();
-      return db.get<T>(store, key);
+      const value = await db.get<T>(store, key);
+      await answer();
+      return value;
     },
     query: (store, query) => db.query(store, query),
     put: (store, value) => db.put(store, value),
@@ -158,22 +163,42 @@ describe('the view: the device Setting accounts.view (ADR-0020 §9.1; US-69 AC4)
       value: 'one',
       updatedAt: 0,
     });
+    // The stored `one` is read first and answers after the choice: it is stale by then.
     const gate = deferred<void>();
+    let read = false;
     const u = await setup(
       [{ n: 1 }, { n: 2 }],
       1,
-      readsAfter(t.lib.db, () => gate.promise),
+      answersAfter(t.lib.db, () => {
+        read = true;
+        return gate.promise;
+      }),
     );
     const loading = u.view.load();
+    await flush();
+    expect(read).toBe(true);
     await u.view.setView('all');
     gate.resolve();
     await loading;
     expect(u.view.view.get()).toBe('all');
+    // With no choice made meanwhile, the same answer applies.
+    const v = await setup(
+      [{ n: 1 }, { n: 2 }],
+      1,
+      answersAfter(t.lib.db, () => Promise.resolve()),
+    );
+    await t.lib.db.put(LIBRARY_STORES.settings, {
+      key: 'accounts.view',
+      value: 'one',
+      updatedAt: 0,
+    });
+    await v.view.load();
+    expect(v.view.view.get()).toBe('one');
   });
 
-  it('V4: a failed read logs its code and keeps the view; a failed write puts the old view back and rejects, op save-settings', async () => {
+  it('V4: a failed read logs its code and keeps the view; a failed write puts the stored view back and rejects, op save-settings', async () => {
     const lib = await openTestLibrary();
-    const broken = readsAfter(lib.db, () =>
+    const broken = answersAfter(lib.db, () =>
       Promise.reject(new AppFailure({ code: 'STORAGE_LOST', op: 'load-library' })),
     );
     const t = await setup([{ n: 1 }, { n: 2 }], 1, broken);
@@ -198,6 +223,43 @@ describe('the view: the device Setting accounts.view (ADR-0020 §9.1; US-69 AC4)
       message: 'accounts view: the view was not saved',
       fields: { code: 'STORAGE_FULL' },
     });
+  });
+
+  it('V5: a write that fails after a newer choice leaves that choice; when that one fails too, the stored view comes back', async () => {
+    const lib = await openTestLibrary();
+    /** One per write, in order: the test lets it through or fails it. */
+    const gates: Deferred<void>[] = [];
+    const held: Db = {
+      ...answersAfter(lib.db, () => Promise.resolve()),
+      async put(store, value) {
+        const gate = deferred<void>();
+        gates.push(gate);
+        await gate.promise;
+        return lib.db.put(store, value);
+      },
+    };
+    const full = new AppFailure({ code: 'STORAGE_FULL', op: 'save-library' });
+    const codeOf = (caught: unknown) => (caught as AppFailure).error.code;
+    const t = await setup([{ n: 1 }, { n: 2 }], 1, held);
+    const first = t.view.setView('one').catch(codeOf);
+    const others = [t.view.setView('all'), t.view.setView('one')];
+    // The first write fails while the newer ones still wait.
+    gates[0]?.reject(full);
+    expect(await first).toBe('STORAGE_FULL');
+    expect(t.view.view.get()).toBe('one');
+    gates[1]?.resolve();
+    gates[2]?.resolve();
+    await Promise.all(others);
+    expect(t.view.view.get()).toBe('one');
+    expect(settings(t.lib)).toEqual([]);
+    expect(settings(lib)).toMatchObject([{ value: 'one' }]);
+
+    // Two choices, neither stored: back to the stored one, not to the first.
+    const both = [t.view.setView('all').catch(codeOf), t.view.setView('one').catch(codeOf)];
+    gates[3]?.reject(full);
+    gates[4]?.reject(full);
+    expect(await Promise.all(both)).toEqual(['STORAGE_FULL', 'STORAGE_FULL']);
+    expect(t.view.view.get()).toBe('one');
   });
 });
 
@@ -361,6 +423,58 @@ describe('the choices in the chooser (§9.3; US-69 AC2), over the real account s
     expect(t.session.active.get()?.id).toBe(b);
     expect(t.events).toEqual([]);
   });
+
+  it('C6: All accounts chosen while a switch still runs wins: the switch ends, the view stays all', async () => {
+    const { t, view, a } = await twoAccounts();
+    await view.setView('one');
+    const gate = deferred<void>();
+    t.data.openGate = gate.promise;
+    const account = view.chooseAccount(a);
+    await flush();
+    await view.chooseAll();
+    expect(view.view.get()).toBe('all');
+    const seen: string[] = [];
+    view.view.subscribe((v) => seen.push(v));
+    t.data.openGate = null;
+    gate.resolve();
+    await account;
+    expect(t.session.active.get()?.id).toBe(a);
+    expect(view.view.get()).toBe('all');
+    expect(seen).toEqual([]);
+    expect(await t.db.get('settings', 'accounts.view')).toMatchObject({ value: 'all' });
+  });
+
+  it('C7: the account in use chosen again while a switch away from it still runs wins: it ends alone on screen, in use', async () => {
+    const { t, view, a, b } = await twoAccounts();
+    const gate = deferred<void>();
+    t.data.openGate = gate.promise;
+    const first = view.chooseAccount(a);
+    await flush();
+    // The switch to A runs: SessionService still publishes B as the account in use.
+    expect(t.session.accounts.get().find((v) => v.isActive)?.id).toBe(b);
+    const last = view.chooseAccount(b);
+    await flush();
+    // Queued behind the switch: no view yet.
+    expect(view.view.get()).toBe('all');
+    t.data.openGate = null;
+    gate.resolve();
+    await Promise.all([first, last]);
+    expect(t.session.active.get()?.id).toBe(b);
+    expect(view.view.get()).toBe('one');
+    expect(t.data.open.has(a)).toBe(false);
+  });
+
+  it('C8: a first choice whose switch ends before the last one’s changes no view on its own', async () => {
+    const { t, view, a, b } = await twoAccounts();
+    const c = await saveAccount(t, 'Third', 'http://third.provider.example:8080');
+    await t.session.activate(b);
+    const inUseAtView: (AccountId | undefined)[] = [];
+    view.view.subscribe(() => inUseAtView.push(t.session.active.get()?.id));
+    await Promise.all([view.chooseAccount(a), view.chooseAccount(c)]);
+    // The view changed once, with the last choice in use: A alone never showed.
+    expect(inUseAtView).toEqual([c]);
+    expect(view.view.get()).toBe('one');
+  });
 });
 
 describe('the account a library record plays from (§10.4; 05 §4.5)', () => {
@@ -373,7 +487,7 @@ describe('the account a library record plays from (§10.4; 05 §4.5)', () => {
     expect(t.view.playsFrom(t.library(4))).toBe(t.id(3));
   });
 
-  it('L2: two subscriptions on one server: the account in use when it is one of them, else the first that takes part', async () => {
+  it('L2: two subscriptions on one server: the account in use when it is one of them, when it takes part, else the first that takes part', async () => {
     const t = await setup([{ n: 1, host: 9 }, { n: 2, host: 9 }, { n: 3, host: 9 }, { n: 4 }], 2);
     expect(t.view.playsFrom(t.library(1))).toBe(t.id(2));
     t.session.save(
@@ -381,6 +495,13 @@ describe('the account a library record plays from (§10.4; 05 §4.5)', () => {
       4,
     );
     expect(t.view.playsFrom(t.library(1))).toBe(t.id(2));
+    // The account in use is one of them but out: the first that takes part, not the one in use.
+    t.session.save(
+      [{ n: 1, host: 9 }, { n: 2, host: 9, status: EXPIRED }, { n: 3, host: 9 }, { n: 4 }],
+      2,
+    );
+    expect(t.view.together.get()).toBe(true);
+    expect(t.view.playsFrom(t.library(2))).toBe(t.id(1));
   });
 
   it('L3: a library whose every account is out gives none (no card); so does a library no account is on', async () => {

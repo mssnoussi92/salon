@@ -17,7 +17,8 @@
 //   (US-06 AC3). The cache of an account that isn't active is cleared under a `maintenance` hold
 //   of the pool (CORE-19a): a session open already, or a short one opened with its stored secrets
 //   (CORE-07c: the runtime clears only through an open session). Then the pool drops the account:
-//   every session of it closes, a lookup's included (ADR-0020 §1.4).
+//   every session of it closes, a lookup's included, and until its secrets and record are gone the
+//   pool refuses its holds, so none opens it again (ADR-0020 §1.4). Remove all accounts likewise.
 // - A replace writes the new secrets first, then the pool drops the account, then the next hold
 //   (the active one's, clear cache's) opens with them (ADR-0020 §1.1).
 // - "Clear catalogue cache" (US-53) clears every account's cache the same way, and nothing else.
@@ -203,15 +204,19 @@ export function createAccountService(deps: AccountServicesDeps, core: SessionCor
     const wasActive = state.activeId() === id;
     if (wasActive) await playback.stop('account-switch');
     await core.clearCache(account, 'account');
-    if (wasActive) core.leave();
-    await core.pool.drop(id);
+    // Before `leave`: a screen still listening to the account holds it again in that turn.
+    const allow = core.pool.refuse([id]);
     try {
+      if (wasActive) core.leave();
+      await core.pool.drop(id);
       await deps.secrets.delete(id);
       await records.delete(id);
+      state.drop(id);
     } catch (caught) {
       throw failAs(caught, op);
+    } finally {
+      allow();
     }
-    state.drop(id);
     state.noteSaved(id, undefined);
     state.publish();
     deps.canary?.noteAccounts(state.list().length > 0);
@@ -240,18 +245,19 @@ export function createAccountService(deps: AccountServicesDeps, core: SessionCor
         if (tried) break;
       }
     }
-    core.leave();
-    await core.pool.dropAll();
+    const allow = core.pool.refuse(accounts.map((account) => account.id));
     try {
+      core.leave();
+      await core.pool.dropAll();
       await deps.secrets.clear();
       await records.clear();
+      for (const account of accounts) state.drop(account.id);
     } catch (caught) {
       throw failAs(caught, op);
+    } finally {
+      allow();
     }
-    for (const account of accounts) {
-      state.drop(account.id);
-      state.noteSaved(account.id, undefined);
-    }
+    for (const account of accounts) state.noteSaved(account.id, undefined);
     state.publish();
     deps.canary?.noteAccounts(false);
     log.info('accounts: every account removed');

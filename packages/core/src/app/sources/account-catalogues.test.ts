@@ -7,7 +7,12 @@ import { flush, RecordingLogger } from '../../data/catalogue.test-support.ts';
 import type { Revalidated } from '../../data/index.ts';
 import { AppFailure, fail, type AccountId, type OperationId } from '../../domain/index.ts';
 import { writable, type WritableStore } from '../../ports/index.ts';
-import { OTHER_SERVER, saveAccount, setupAccounts } from '../accounts/accounts.test-support.ts';
+import {
+  OTHER_SERVER,
+  saveAccount,
+  setupAccounts,
+  type TestAccounts,
+} from '../accounts/accounts.test-support.ts';
 import type { AccountView } from '../accounts/types.ts';
 import type { CatalogueService } from '../catalogue.ts';
 import { createCatalogueService, type ActiveAccount } from '../catalogue-service.ts';
@@ -237,6 +242,35 @@ function listen(reader: CatalogueService): { seen: Revalidated[]; stop: () => vo
   return { seen, stop };
 }
 
+/**
+ * Accounts A then B on another server, `inUse` in use, and the AccountCatalogues over the real
+ * SessionService, AccountService and pool.
+ */
+async function overServices(inUse: 'a' | 'b'): Promise<{
+  t: TestAccounts;
+  data: FakeCatalogues;
+  catalogues: AccountCatalogues;
+  a: AccountId;
+  b: AccountId;
+}> {
+  const t = await setupAccounts();
+  const a = await saveAccount(t, 'Trial Monday');
+  const b = await saveAccount(t, 'Backup', OTHER_SERVER);
+  await t.session.activate(inUse === 'a' ? a : b);
+  await flush();
+  const data = new FakeCatalogues(t.events, (id) => t.data.open.has(id));
+  const catalogues = createAccountCatalogues({
+    catalogue: createCatalogueService({ data, active: t.session.active, log: t.log }),
+    active: t.session.active,
+    activeId: t.activeId,
+    pool: t.pool,
+    data,
+    accounts: t.session.accounts,
+    log: t.log,
+  });
+  return { t, data, catalogues, a, b };
+}
+
 const OTHER: Revalidated = {
   ref: { store: 'items', kind: 'live', categoryId: '7' },
   changed: false,
@@ -301,22 +335,7 @@ describe('AccountCatalogues: revalidations (ADR-0020 §12.1)', () => {
   });
 
   it('R4: across the real SessionService switch (US-07): the old account stays open while its listeners last, and the new account’s events never reach them', async () => {
-    const t = await setupAccounts();
-    const a = await saveAccount(t, 'Trial Monday');
-    const b = await saveAccount(t, 'Backup', OTHER_SERVER);
-    await t.session.activate(a);
-    await flush();
-    const data = new FakeCatalogues(t.events, (id) => t.data.open.has(id));
-    const catalogue = createCatalogueService({ data, active: t.session.active, log: t.log });
-    const catalogues = createAccountCatalogues({
-      catalogue,
-      active: t.session.active,
-      activeId: t.activeId,
-      pool: t.pool,
-      data,
-      accounts: t.session.accounts,
-      log: t.log,
-    });
+    const { t, data, catalogues, a, b } = await overServices('a');
     const reader = catalogues.of(a);
     const { seen, stop } = listen(reader);
     t.events.length = 0;
@@ -457,6 +476,44 @@ describe('AccountCatalogues: revalidations (ADR-0020 §12.1)', () => {
     gate.resolve();
     await flush();
     expect(t.events).toEqual(['hold:2', 'open:2', 'release:2']);
+  });
+
+  it('R10: the account in use removed while it has a listener, over the real services: its session closes at once and never opens again (§1.4)', async () => {
+    const { t, data, catalogues, a, b } = await overServices('b');
+    const reader = catalogues.of(b);
+    listen(reader);
+    t.events.length = 0;
+    await t.accounts.remove(b);
+    await flush();
+    expect(t.events).toEqual(['stop:account-switch', `clear:${b}:account`, `close:${b}`]);
+    expect(t.data.open.size).toBe(0);
+    expect(t.pool.open.get()).toEqual([]);
+    // Nor at a later call or change: the account is no longer saved.
+    const gone = await reader.categories('live').catch((caught: unknown) => caught);
+    expect((gone as AppFailure).error).toEqual({ code: 'UNKNOWN', op: 'load-categories' });
+    await t.session.activate(a);
+    await flush();
+    expect(t.events).not.toContain(`open:${b}`);
+    expect(t.pool.open.get()).toEqual([a]);
+    expect(data.listening(b)).toBe(1);
+    catalogues.dispose();
+    expect(data.listening(b)).toBe(0);
+  });
+
+  it('R11: Remove all accounts while the account in use and another one have listeners: every session closes and none opens again (§1.4)', async () => {
+    const { t, catalogues, a, b } = await overServices('b');
+    listen(catalogues.of(a));
+    listen(catalogues.of(b));
+    await flush();
+    expect(t.pool.open.get()).toEqual(expect.arrayContaining([a, b]));
+    t.events.length = 0;
+    await t.accounts.removeAll();
+    await flush();
+    expect(t.events.slice(0, 2)).toEqual(['stop:account-switch', `clear:${b}:all`]);
+    expect(t.events.slice(2).sort()).toEqual([`close:${a}`, `close:${b}`].sort());
+    expect(t.data.open.size).toBe(0);
+    expect(t.pool.open.get()).toEqual([]);
+    catalogues.dispose();
   });
 });
 

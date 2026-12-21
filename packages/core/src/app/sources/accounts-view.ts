@@ -6,13 +6,17 @@
 //   (`{ key, value, updatedAt }`, 03 §5.2), `all` until one is stored. `one` is the account in use,
 //   so the record holds no AccountId; it is never in a route or the library. `load()` reads it at
 //   start, and a `setView` made meanwhile wins. `setView` applies at once, then stores; a failed
-//   write puts the old view back and rejects (op `save-settings`), as the other device settings.
+//   write puts the stored view back, unless a newer `setView` was made, and rejects (op
+//   `save-settings`), as the other device settings.
 // - Taking part (§1.5): taking-part.ts over SessionService.accounts, the account in use first.
 // - Together (§4.1, §9.7, §10.1): the view `all` and two or more taking part. Otherwise the screens
 //   are the account in use's, exactly as before ADR-0020; always with one saved account.
 // - The choices (§9.3): an account that isn't the account in use → US-07's switch (playback stops
 //   first), then the view `one`; the account in use → the view `one` only; All accounts → the
 //   view `all` only; the Accounts manager's Use this account → the switch only, the view kept.
+//   The last choice wins: `chooseAccount` always goes through `activate`, whose queue knows which
+//   account will be in use (`accounts` still names the old one while a switch runs), and a switch
+//   that ends after a newer choice leaves the view to it.
 // - The account a library record plays from (§10.4) and the expiry facts across the taking-part
 //   accounts (§9.6): pure, over the same views.
 // - Logs carry the view and codes only: never an AccountId, a nickname or a host.
@@ -46,8 +50,6 @@ interface SettingRecord {
  * go into whichever chunk reads it. A rename of the store fails the type check here.
  */
 const SETTINGS_STORE: typeof LIBRARY_STORES.settings = 'settings';
-
-const noop = (): void => undefined;
 
 const isView = (value: unknown): value is AccountsViewMode =>
   (ACCOUNTS_VIEWS as readonly unknown[]).includes(value);
@@ -128,8 +130,12 @@ function sameExpiry(a: AccountsExpiry, b: AccountsExpiry): boolean {
 export function createAccountsView(deps: AccountsViewDeps): AccountsViewHandle {
   const { session, db, clock, log } = deps;
   const view = writable<AccountsViewMode>(DEFAULT_ACCOUNTS_VIEW);
-  /** A `setView` was made: a stored value read later doesn't replace it. */
-  let chosen = false;
+  /** The view the device keeps, as far as this page knows: a failed write goes back to it. */
+  let kept: AccountsViewMode = DEFAULT_ACCOUNTS_VIEW;
+  /** Counts `setView`: a stored value read after one, or an older write that fails, sets no view. */
+  let writes = 0;
+  /** Counts `chooseAccount` and `setView`: a switch that ends after a newer one sets no view. */
+  let choice = 0;
 
   const takingPart = derived([session.accounts], ([views]) => takingPartOf(views), sameIds);
   const together = derived(
@@ -147,7 +153,9 @@ export function createAccountsView(deps: AccountsViewDeps): AccountsViewHandle {
 
   function setView(next: AccountsViewMode): Promise<void> {
     const before = view.get();
-    chosen = true;
+    choice += 1;
+    writes += 1;
+    const mine = writes;
     view.set(next);
     if (next !== before) log.info('accounts view: changed', { view: next });
     const record: SettingRecord = {
@@ -157,12 +165,17 @@ export function createAccountsView(deps: AccountsViewDeps): AccountsViewHandle {
     };
     return new Promise<void>((resolve) => {
       resolve(db.put<SettingRecord>(SETTINGS_STORE, record));
-    }).then(noop, (caught: unknown) => {
-      const failure = failAs(caught, 'save-settings');
-      log.warn('accounts view: the view was not saved', { code: failure.error.code });
-      if (view.get() === next) view.set(before);
-      throw failure;
-    });
+    }).then(
+      () => {
+        kept = next;
+      },
+      (caught: unknown) => {
+        const failure = failAs(caught, 'save-settings');
+        log.warn('accounts view: the view was not saved', { code: failure.error.code });
+        if (mine === writes) view.set(kept);
+        throw failure;
+      },
+    );
   }
 
   return {
@@ -173,9 +186,12 @@ export function createAccountsView(deps: AccountsViewDeps): AccountsViewHandle {
     setView,
 
     async chooseAccount(id) {
-      // US-07 AC2: SessionService stops playback before the switch; a failure keeps the view.
-      if (inUse() !== id) await session.activate(id);
-      await setView('one');
+      choice += 1;
+      const mine = choice;
+      // US-07 AC2: SessionService stops playback before a switch, and nothing when the account is
+      // in use already. A failure keeps the view.
+      await session.activate(id);
+      if (mine === choice) await setView('one');
     },
 
     chooseAll: () => setView('all'),
@@ -194,7 +210,10 @@ export function createAccountsView(deps: AccountsViewDeps): AccountsViewHandle {
       try {
         const record = await db.get<SettingRecord>(SETTINGS_STORE, ACCOUNTS_VIEW_SETTING);
         const value = record?.value;
-        if (!chosen && isView(value)) view.set(value);
+        if (writes === 0 && isView(value)) {
+          kept = value;
+          view.set(value);
+        }
       } catch (caught) {
         log.warn('accounts view: the view was not read', {
           code: toAppError(caught, 'load-library').code,

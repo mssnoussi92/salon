@@ -23,6 +23,8 @@
 //   than closing it and opening it again. A hold that ended under it (the account removed or
 //   replaced) or failed is taken again at the next call or the next change of the saved accounts,
 //   while the account is still saved: never from `ended` itself, which a removal also aborts.
+//   When the account in use is removed, `activeId` leaves it too: the pool refuses that hold
+//   (`SourceSessionPool.refuse`), so the removed account's session never opens again.
 // - Logs carry codes only: never an AccountId, a nickname or a host.
 import { AppFailure, fail, toAppError } from '../../domain/index.ts';
 import type { AccountId, ErrorCode, OperationId } from '../../domain/index.ts';

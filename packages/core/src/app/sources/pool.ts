@@ -14,6 +14,9 @@
 //   session with an `active`, `play` or `maintenance` hold never closes for the limit.
 // - `drop` (removed or replaced account) and `dropAll` (Remove all accounts, Reset) close at once
 //   and abort the holds' `ended`; the next hold opens again with the secrets stored then.
+// - `refuse` (accounts being removed): until the removal has ended, every hold of them is refused,
+//   one that waits for a session included, so nothing opens a removed account again with the
+//   secrets about to go (CORE-19e: a listener's hold taken as the account in use is let go).
 // - An open waits for a close of the same account still running, so the worker never sees a close
 //   after the newer open (it would wipe it).
 // - Logs carry a purpose, a reason and a code only: never a nickname, a host or an AccountId.
@@ -74,6 +77,8 @@ export function createSourceSessionPool(deps: SourceSessionPoolDeps): SourceSess
   /** Closes still running, by account: an open of that account waits for it. */
   const closing = new Map<AccountId, Promise<void>>();
   const open = writable<readonly AccountId[]>([], sameIds);
+  /** The accounts being removed: no hold, and no open, until the removal has ended. */
+  const refused = new Set<AccountId>();
   let disposed = false;
 
   function publish(): void {
@@ -125,6 +130,8 @@ export function createSourceSessionPool(deps: SourceSessionPoolDeps): SourceSess
     if (account === undefined) throw fail('UNKNOWN', 'start');
     const secrets = await deps.secrets.get(id);
     if (!holdsSecrets(secrets)) throw fail('STORAGE_LOST', 'start');
+    // Its removal started while this open waited: it isn't sent.
+    if (refused.has(id)) throw fail('UNKNOWN', 'start');
     // A new lookup session makes room first: the least recently used one closes before it opens.
     enforceLimit();
     return data.openSession({
@@ -196,6 +203,7 @@ export function createSourceSessionPool(deps: SourceSessionPoolDeps): SourceSess
     // A session closed while its open waited (dropped, Reset) opens once more: the account may
     // have been replaced, and its new secrets are stored by then.
     for (let tries = 0; tries < 2; tries += 1) {
+      if (refused.has(id)) throw fail('UNKNOWN', op);
       const entry = entries.get(id) ?? start(id, purpose);
       const held: Held = { purpose, released: false };
       entry.holds.add(held);
@@ -234,6 +242,12 @@ export function createSourceSessionPool(deps: SourceSessionPoolDeps): SourceSess
     async dropAll() {
       for (const entry of [...entries.values()]) void close(entry, 'dropped');
       await Promise.all([...closing.values()]);
+    },
+    refuse(ids) {
+      for (const id of ids) refused.add(id);
+      return () => {
+        for (const id of ids) refused.delete(id);
+      };
     },
     dispose() {
       disposed = true;

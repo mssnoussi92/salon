@@ -79,8 +79,8 @@ export interface SourceSessionPool {
   /**
    * A hold on the account's session, opened first when needed with the secrets read from the
    * SecretStore (never kept here after the open). Concurrent holds of one account share one open.
-   * Rejects with an AppFailure, op `op`: UNKNOWN (no such account), STORAGE_LOST (its secrets are
-   * gone), or the open's own failure.
+   * Rejects with an AppFailure, op `op`: UNKNOWN (no such account, or one being removed),
+   * STORAGE_LOST (its secrets are gone), or the open's own failure.
    */
   hold(accountId: AccountId, purpose: HoldPurpose, op: OperationId): Promise<SessionHold>;
   /** The accounts whose session is open now, in no order (Diagnostics, tests). */
@@ -89,6 +89,13 @@ export interface SourceSessionPool {
   drop(accountId: AccountId): Promise<void>;
   /** Closes every session: Remove all accounts, Reset. */
   dropAll(): Promise<void>;
+  /**
+   * Refuses every hold of these accounts (UNKNOWN) until the returned function is called: a
+   * removal calls it before it drops them and lets go once their secrets and records are gone (or
+   * the removal failed), so no hold opens a removed account's session again (ADR-0020 §1.4). It
+   * closes nothing by itself. For AccountService alone, whose changes run one at a time.
+   */
+  refuse(accountIds: readonly AccountId[]): () => void;
   /** Stops the idle timers (the root's stop, tests). Open sessions stay as they are. */
   dispose(): void;
 }
@@ -332,13 +339,22 @@ export interface AccountsView {
   readonly together: ReadableStore<boolean>;
   /** §9.6: the header chip and Home's banners under "All accounts". */
   readonly expiry: ReadableStore<AccountsExpiry>;
-  /** Applies at once, then stores; a failed write puts the old view back and rejects, op `save-settings`. */
+  /**
+   * Applies at once, then stores; a failed write puts the stored view back (a newer `setView`
+   * stays) and rejects, op `save-settings`.
+   */
   setView(view: AccountsViewMode): Promise<void>;
   /**
    * Choosing an account in the chooser (§9.3): shows it alone and makes it the account in use.
    * When it isn't the account in use already, US-07's switch first (`SessionService.activate`:
    * playback stops first), then the view `one`; a switch that fails rejects (op `switch-account`)
    * and keeps the view. When it is, nothing switches and playback goes on: only the view changes.
+   *
+   * The last choice wins: switches run one after another, and one that ends after a newer
+   * `chooseAccount`, `chooseAll` or `setView` changes no view (it still resolves). When the new
+   * account's session doesn't open, `SessionService.activate` leaves no account in use: the
+   * composition root passes an `activate` that brings the account before back, then rejects
+   * (US-69a, as `SavedAccounts.activate` does in apps/web/src/session.ts).
    */
   chooseAccount(id: AccountId): Promise<void>;
   /** Choosing "All accounts" (§9.3): the view `all`. Nothing switches, no session closes, playback goes on. */
@@ -350,9 +366,9 @@ export interface AccountsView {
   use(id: AccountId): Promise<void>;
   /**
    * The account a library record opens or plays from (§10.4), by the record's library. Together:
-   * the account in use when its library is the record's, else the first taking-part account in
-   * saved order on that library, else null (every account of that library is out: no card). Not
-   * together: the account in use when its library is the record's, whatever its status (as before
+   * the account in use when it takes part and its library is the record's, else the first
+   * taking-part account in saved order on that library, else null (every account of that library is
+   * out: no card). Not together: the account in use when its library is the record's, whatever its status (as before
    * ADR-0020), else null.
    */
   playsFrom(libraryKey: LibraryKey): AccountId | null;
@@ -368,7 +384,10 @@ export interface AccountsViewHandle extends AccountsView {
 }
 
 export interface AccountsViewDeps {
-  /** The saved accounts in saved order, the account in use (`isActive`), and US-07's switch. */
+  /**
+   * The saved accounts in saved order, the account in use (`isActive`), and US-07's switch: queued,
+   * and it stops nothing when the account is already in use (SessionService's own).
+   */
   readonly session: Pick<SessionService, 'accounts' | 'activate'>;
   /** The saved account records: each account's LibraryKey (`AccountView` carries none). */
   readonly account: (id: AccountId) => Account | undefined;
