@@ -89,12 +89,21 @@ export default defineConfig({
           testTimeout: 30_000,
         },
       },
-      // `server` (node) arrives with the companion in v0.2.
+      {
+        // The companion (CMP-01): its routes and guards through Fastify's `inject()`, the start and
+        // the laptop's dev server on loopback sockets.
+        test: { name: 'server', environment: 'node', include: ['server/*/{src,dev}/**/*.test.ts'] },
+      },
     ],
     coverage: {
       provider: 'v8',
       reporter: ['text-summary', 'json-summary'],
-      include: ['packages/*/src/**/*.{ts,tsx}', 'apps/web/src/**/*.{ts,tsx}', 'tools/**/*.ts'],
+      include: [
+        'packages/*/src/**/*.{ts,tsx}',
+        'apps/web/src/**/*.{ts,tsx}',
+        'server/*/src/**/*.ts',
+        'tools/**/*.ts',
+      ],
       exclude: [
         '**/*.test.{ts,tsx}',
         // Test-only helpers (`catalogue.test-support.ts`, `db/test-support.ts`, …): they would
@@ -113,6 +122,7 @@ export default defineConfig({
         // Screen models only; views are covered by component and E2E tests, not gated.
         'packages/ui/src/**/{model,*-model,*.model}.ts': floor(75, 70),
         'packages/platform-web/src/**': floor(70, 60),
+        'server/companion/src/**': floor(85, 80),
         'tools/**': floor(80, 70),
       },
     },

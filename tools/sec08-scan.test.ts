@@ -364,29 +364,37 @@ describe('main', () => {
     expect(err).toContain('not a git work tree');
   });
 
-  it('asks for a build when dist/web is missing', () => {
+  it('asks for a build when dist/web or dist/companion is missing', () => {
     expect(main([], root)).toBe(2);
-    expect(err).toContain('pnpm build');
+    expect(err).toContain('dist/web is missing; run `pnpm build`');
+    write({ 'dist/web/index.html': '<!doctype html><title>Salon</title>' });
+    expect(main(['dist'], root)).toBe(2);
+    expect(err).toContain('dist/companion is missing; run `pnpm build`');
   });
 
   it('passes a clean build and clean fixtures', () => {
     write({
       'dist/web/index.html': '<!doctype html><title>Salon</title>',
+      'dist/companion/server.mjs': 'export {};',
+      // The packages name their own home pages; they come from the lockfile, not from us.
+      'dist/companion/node_modules/a/index.js': `// http://${PLANTED_HOST}/`,
       'packages/test-fixtures/a.json': '{"url":"provider.example"}',
     });
     expect(main([], root)).toBe(0);
     expect(main(['dist'], root)).toBe(0);
     expect(main(['fixtures'], root)).toBe(0);
-    expect(out).toContain('SEC-08: clean (dist/web, packages/test-fixtures)');
+    expect(out).toContain('SEC-08: clean (dist/web, dist/companion, packages/test-fixtures)');
   });
 
   it('fails on a planted credential and a planted host without printing either', () => {
     write({
       'dist/web/assets/a.js': `fetch("http://${PLANTED_HOST}/")`,
+      'dist/companion/server.mjs': `fetch("http://${PLANTED_HOST}/")`,
       'packages/test-fixtures/xtream/a.json': `{"username":"${FAKE_USER}","password":"${FAKE_PASS}"}`,
     });
     expect(main([], root)).toBe(1);
     expect(err).toContain(`${join('dist', 'web', 'assets', 'a.js')}:1:8  host`);
+    expect(err).toContain(`${join('dist', 'companion', 'server.mjs')}:1:8  host`);
     expect(err).toContain(
       `${join('packages', 'test-fixtures', 'xtream', 'a.json')}:1:2  credential`,
     );
