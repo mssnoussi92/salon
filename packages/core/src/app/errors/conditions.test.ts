@@ -168,6 +168,15 @@ describe('the playback conditions, from the mock’s stream answers to the playe
     ]);
   });
 
+  it('a film that fails on html5 with no status, the account Active (BUG-PLY-13): this video isn’t playing, Try again, Back', async () => {
+    const { error, status } = await startFailure({ kind: 'network', mediaErrorCode: 4 }, 'ok');
+    expect(status?.state).toBe('active');
+    expect(error).toMatchObject({ code: 'STREAM_FAILED', op: 'play' });
+    expect(describeError(error, { container: 'mp4' }).condition).toBe('stream-failed');
+    expect(describeError(error, { live: true }).condition).toBe('channel-failed');
+    expect(shown(error, 'player')).toEqual(['retry', 'back']);
+  });
+
   it('account expired: the date the account check read, for the words', async () => {
     const { error, status } = await startFailure({ kind: 'network' }, 'expired');
     expect(error.code).toBe('ACCOUNT_EXPIRED');

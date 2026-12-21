@@ -5,7 +5,7 @@
 | **Stage** | Architecture (planning only, no code) |
 | **Role** | Software Architect |
 | **Date** | 2026-12-07 |
-| **Status** | v2, accepted 2026-12-07 (OD-02 D-11). Amended in place after the owner's decisions ([`decisions-log.md`](decisions-log.md) OD-01 to OD-05) and the CTO review ([`08-cto-review.md`](08-cto-review.md)). §3.4, §3.7 and §6.1 aligned with the `CORE-01` contracts on 2026-12-08 (see §3.4); §3.4.5 with `CORE-01b` (ADR-0020 §6: `PlayOrigin`, `PlayContext.origin`, `ZapEntry.accountId`) on 2026-12-20. §3.1, §3.2, §3.4.1 and §4.4 place the Arabic-aware normaliser in `core/domain/text` (ADR-0019, AM-21, 2026-12-08). §3.4.7 and §3.7 add the `android-browser` family and OD-13's category limits (PLT-03b, 2026-12-19). §2.3, §3.3, §3.4.4, §3.4.5, §3.5, §3.6, §4.5, §4.9, §4.11, §5.1, §5.2, §6.3, §6.4 and §7.2 add several accounts together: lookup sessions, other sources, grouped Live TV and the "All accounts" view ([ADR-0020](adr/0020-several-accounts-together.md), OD-14, OD-15; DOC-0020, 2026-12-20). When documents disagree, the precedence rule in [`adr/README.md`](adr/README.md) applies. |
+| **Status** | v2, accepted 2026-12-07 (OD-02 D-11). Amended in place after the owner's decisions ([`decisions-log.md`](decisions-log.md) OD-01 to OD-05) and the CTO review ([`08-cto-review.md`](08-cto-review.md)). §3.4, §3.7 and §6.1 aligned with the `CORE-01` contracts on 2026-12-08 (see §3.4); §3.4.5 with `CORE-01b` (ADR-0020 §6: `PlayOrigin`, `PlayContext.origin`, `ZapEntry.accountId`) on 2026-12-20. §3.1, §3.2, §3.4.1 and §4.4 place the Arabic-aware normaliser in `core/domain/text` (ADR-0019, AM-21, 2026-12-08). §3.4.7 and §3.7 add the `android-browser` family and OD-13's category limits (PLT-03b, 2026-12-19). §2.3, §3.3, §3.4.4, §3.4.5, §3.5, §3.6, §4.5, §4.9, §4.11, §5.1, §5.2, §6.3, §6.4 and §7.2 add several accounts together: lookup sessions, other sources, grouped Live TV and the "All accounts" view ([ADR-0020](adr/0020-several-accounts-together.md), OD-14, OD-15; DOC-0020, 2026-12-20). §2.4, §3.4.8, §3.6, §4.5, §4.7, §6.1, §6.2, §6.4, §7.2 and §7.5 take in the handoff with several accounts (OD-16) and the previous and next film (OD-17; DOC-0012b, 2026-12-21). When documents disagree, the precedence rule in [`adr/README.md`](adr/README.md) applies. |
 | **Inputs** | [`00-context.md`](00-context.md) and [`decisions-log.md`](decisions-log.md) (owner decisions), [`02-prd.md`](02-prd.md), [`01-discovery/feature-brainstorm.md`](01-discovery/feature-brainstorm.md), [`01-discovery/market-and-api-research.md`](01-discovery/market-and-api-research.md) |
 | **Decisions** | [`adr/`](adr/README.md): ADR-0001 to ADR-0020 |
 | **Feeds** | Tech lead ([`04-tech-stack.md`](04-tech-stack.md)), UX/UI designer, QA, infrastructure ([`06-infrastructure.md`](06-infrastructure.md)), implementation plan |
@@ -50,7 +50,7 @@ flowchart LR
 | 9 | Delivery: in v0.1, **one web build over plain HTTP** on four origins (production and staging, each on the LAN and the tailnet). The CHiQ opens it through the `DIST-07` WebView launcher. Later: a Capacitor APK with Media3, and the LG `.ipk`. Only the composition root differs between them. | [0009](adr/0009-delivery-per-device.md) |
 | 10 | Home server: CT 110 `salon`. Caddy serves the static files from Step A (production on port 80, staging on 8080; listens on all addresses; gzip only). From v0.2 a separate Node companion API runs as a templated systemd unit with a production and a staging instance. Each service is a module, advertised through `/api/v1/capabilities`. | [0010](adr/0010-home-server-services.md) |
 | 11 | Whole-catalogue search (v0.2): the **server builds an index on demand** with the same Xtream adapter and the same matcher the device uses for its fallback, in a `worker_threads` worker, inside **one memory budget table**. The same index serves huge categories page by page. | [0011](adr/0011-whole-catalogue-search-index.md) |
-| 12 | Phone-to-TV handoff (v0.2, first item): kept in memory only, read once, protected by a poll token; **the TV polls every 2 s**. No end-to-end crypto, but the envelope is versioned so it can be added later. | [0012](adr/0012-phone-to-tv-account-handoff.md) |
+| 12 | Phone-to-TV handoff (round 14, OD-16; one or several accounts per code): kept in memory only, read once, protected by a poll token; **the TV polls every 2 s**. No end-to-end crypto, but the envelope is versioned so it can be added later. | [0012](adr/0012-phone-to-tv-account-handoff.md) |
 | 13 | Baseline: **no secure context** anywhere, and **Chromium 79** is the oldest engine supported | [0013](adr/0013-no-secure-context-baseline.md) |
 | 14 | **Preact 10** is the UI runtime; Preact 11 only if G0b proves it's needed | [0014](adr/0014-ui-runtime-preact.md) |
 | 15 | Toolchain and build floor: TypeScript 6, Vite 8, four layers enforcing Chromium 79, lean gates, every dependency at least 14 days old | [0015](adr/0015-toolchain-and-build-floor.md) |
@@ -66,7 +66,7 @@ While designing, I found five places where the PRD needs a small adjustment. Eac
 |---|---|---|
 | A1 | US-20 AC3 waits **400 ms** after the last zap press before tuning. §5.1 and US-20 AC5 allow the app only **≤ 300 ms** before the stream request goes out. A single press can never meet both. | Treat the wait as a separate, configurable **zap settle delay** (default 400 ms) and leave it out of the "app share". `DIAG-10` records it separately. At Gate 0 (G0-10), try 250–300 ms. Note that it adds directly to M3. |
 | A2 | US-12 AC4 asks for "one browser history entry per screen". This breaks Back handlers that need to *cancel* a Back, such as "jump to the top of the grid" or "hide the controls". By the time `popstate` fires, the entry has already been removed. | Keep the intent of the AC: the browser's back button works like the Back key, reloading reopens the screen, and no URL contains credentials. Implement it with an **app-managed stack plus one history "trap" entry** (§3.6). |
-| A3 | US-05 AC8 asks for end-to-end encryption of the handoff, with the cost confirmed by the architect. | **Not now** (the handoff ships in v0.2 without it). The value is low: the same server receives the same credentials in plain form to build the search index, and it also serves the app's code. The cost is about 1 day plus an 8 KB lazy-loaded chunk (pure-JS X25519 sealed box). The envelope is versioned so encryption can be added later (ADR-0012). |
+| A3 | US-05 AC8 asks for end-to-end encryption of the handoff, with the cost confirmed by the architect. | **Not now** (the handoff ships without it). The value is low: the same server receives the same credentials in plain form to build the search index, and it also serves the app's code. The cost is about 1 day plus an 8 KB lazy-loaded chunk (pure-JS X25519 sealed box). The envelope is versioned so encryption can be added later (ADR-0012; v2 since OD-16). |
 | A4 | US-37 AC4 identifies the index by "a one-way hash of the host and username". | The hash is computed **on the server**, as an HMAC with a server-side secret, because `crypto.subtle` doesn't exist on the devices. The device stores only the resulting `indexId`. **Amended (CTO m-10):** if G0-9 passes, the HMAC covers the host plus a **catalogue fingerprint** instead of the username, so a replacement account on the same panel reuses the index (§5.1, ADR-0011). |
 | A5 | US-08 AC3: when a replacement account is on a different host, the library stops matching. | Add one level of indirection: `Account.libraryKey` (§5.1). v0.1 behaves exactly as the PRD says. Later, "same provider, new address" can keep the library at almost no cost. |
 
@@ -309,7 +309,7 @@ flowchart LR
 | PlaybackController | main | The playback state machine (PRD US-47), connection lease, zap coalescing, recovery, resume saving, idle timeouts, track preferences after load | PLY-*, LIVE-02/05/07/08 |
 | RouteSelector | main | Picks the ordered playback routes (engine, relay, external) from the capability table, runtime probes and learned failures | PLY-03, MOV-04 |
 | SearchService | main | Server index when available, local fallback otherwise; debounce; ensures the index exists (v0.2) | SRCH-01/02/03/10 |
-| HandoffService | main | Receive (TV) and send (phone) through the companion (v0.2) | ONB-05, SRV-19 |
+| HandoffService | main | Receive (TV) and send (phone) 1 to 20 accounts through the companion: the code and its polling, the received accounts with their checks, matches and ticks, and the one-go keep (`CORE-17`, round 14; §4.7) | ONB-05, SRV-19 |
 | UpdateService | main | Polls `/version.json` on returning to Home; shows "Update available"; recovers from a failed chunk load | SRV-20 |
 | DiagnosticsService | main | Logger, redactor, performance log, key log, capability report, data versions | DIAG-05/10 |
 | Image pipeline | main | TMDB size rewriting; queue of at most 6; cancels work for tiles that left the screen; placeholders | PERF-04, MOV-06 |
@@ -339,7 +339,7 @@ flowchart LR
 flowchart LR
   in["HTTP from Caddy<br/>loopback only"] --> guard["Guards<br/>source-address allowlist, Host check (own channel's origins),<br/>Origin + JSON check, body limits, rate limits"]
   guard --> health["Health and capabilities"]
-  guard --> hand["Handoff module<br/>in-memory slots, 10 min TTL, read once,<br/>polls answered at once"]
+  guard --> hand["Handoff module<br/>in-memory slots (at most 16), 10 min TTL,<br/>read once, 1 to 20 accounts each,<br/>polls answered at once"]
   guard --> index["Index module<br/>one build at a time in a worker_threads worker,<br/>at most 1 resident index (ADR-0011 table),<br/>search + paged category items"]
   guard --> qa["QA sink<br/>staging instance only"]
   index --> xt["core/sources/xtream<br/>role = server"]
@@ -1110,9 +1110,9 @@ interface ServerCapabilities {
   appOrigins: { lan?: string; tailnet?: string };    // this channel's origins, for the handoff QR code
 }
 interface HandoffSession { code: string; pollToken: string; expiresAt: number }   // 6 digits, 128 bits, 10 min
-/** ADR-0012 §3: server memory only, read once, never logged. */
-interface HandoffEnvelope { v: 1; enc: 'none';
-  account: { sourceType: SourceType; nickname?: string; config: unknown; secrets: SourceSecrets } }
+/** ADR-0012 §3 (amended, OD-16): 1 to 20 accounts, in the phone's order; server memory only, read once, never logged. */
+interface HandoffAccount { sourceType: SourceType; nickname?: string; config: unknown; secrets: SourceSecrets }
+interface HandoffEnvelope { v: 2; enc: 'none'; accounts: HandoffAccount[] }
 interface IndexStatus { indexId: IndexId; state: 'building' | 'ready' | 'failed'; builtAt?: number;
   counts?: Record<CatalogueKind, number> }
 interface CompanionClient {
@@ -1139,6 +1139,10 @@ interface SearchHit extends ItemSummary { langTags: LangTag[] }   // ADR-0019 §
 interface SearchResults { scope: 'full' | 'cached-only'; groups: Partial<Record<CatalogueKind, SearchHit[]>> }
 interface CategoryItemsPage { items: ItemSummary[]; total: number }
 ```
+> **Ahead of the code (2026-12-21, OD-16):** `core/ports/companion.ts` and `core/schemas/companion.ts` still hold the v1 envelope with one `account`, which nothing has ever sent. A TL contract PR brings them to the block above before `CMP-02` and `CORE-17` ([ADR-0012](adr/0012-phone-to-tv-account-handoff.md), Consequences). Nothing else in this section changes.
+
+**`features.handoff` is the one flag for the whole feature.** The companion sets it to `true` once its handoff module runs (`CMP-02`); `CMP-01`'s skeleton answers `false`. The client shows an entry point, a button or a menu row of the handoff only while it's `true` (05 §4.3); `null` capabilities (a 404, no answer) count as `false`. `appOrigins.tailnet` gives the QR code's address; without it the TV shows the code alone.
+
 The bodies that cross a trust boundary also have Valibot schemas in `core/schemas`, shared by the client and the server and tested against these types: `ServerCapabilitiesSchema` (read by `CORE-12` in v0.1), `HandoffEnvelopeSchema` and `SourceSecretsSchema` (v0.2) so far. `parseWith(schema, input)` returns a `Result` whose error lists only the failing paths, never the input, which may hold credentials.
 
 #### 3.4.9 Feature modules (`packages/ui/features/*`)
@@ -1167,7 +1171,7 @@ const app = createApp({
   platform,
   sources: [xtreamSourceFactory],                   // Later: + m3uSourceFactory
   features: [welcome, accounts, languages, home, live, movies, series, search, player, handoff, settings, diagnostics],
-                                                    // search and handoff require the companion (v0.2)
+                                                    // search (v0.2) and handoff (round 14) require the companion
   capabilityTable, keyMaps, languageRules,          // data
 });
 await app.start();
@@ -1208,7 +1212,7 @@ The root also injects what isn't a `Platform` port: the `Clock`, and an `Account
 | `#/welcome`, `#/about` | First launch, legal |
 | `#/languages` | First-run step "What does your family watch?", after the first login on a provider host with no language choice yet (ADR-0019 §4) |
 | `#/accounts`, `#/accounts/new`, `#/accounts/:id`, `#/accounts/:id/replace` | Accounts |
-| `#/receive`, `#/send?code=` | Handoff on the TV and on the phone (v0.2) |
+| `#/receive`, `#/send?code=` | Handoff on the TV and on the phone (round 14, `features.handoff`; without it both open Accounts, or Welcome with no saved account). The six digits are the only thing in the URL: they expire, and they can only send |
 | `#/home` | Home |
 | `#/live`, `#/live/c/:catId` | Live categories and channels |
 | `#/movies`, `#/movies/c/:catId`, `#/movie/:id` | Films (each `:id` route may carry `?acc=`, below) |
@@ -1509,6 +1513,8 @@ sequenceDiagram
 
 **Zapping (US-20).** The banner store updates **immediately** (within 100 ms). Each press restarts a **settle timer** (default 400 ms, A1). When it fires, the controller awaits `release()` on the current engine and only then resolves and loads the next channel. The single engine instance and the lease guarantee there are never two stream requests at once (US-20 AC4). A zap or Stop during `recovering` cancels the retries through the `AbortSignal`.
 
+**Previous and next film (US-70, OD-17, round 14).** A film moves through its list as a channel does, with two differences: each film starts at its own resume point, and the ends don't wrap. **No contract changes:** `PlayContext.zapList` already carries a list of `ZapEntry` by reference, for films too. The player keeps the index and the 400 ms settle, builds the neighbour's `PlayContext` (its entry, the new index, `startAtSec` from `LibraryService.resumeAt(itemKey)`) and calls `play(ctx)`, as the next episode does; `zap()` stays live-only, because it carries no start position. `play()` saves the position of the film left behind, awaits its release and only then resolves the next URL. The list comes from the screen the film was opened from (Movies' sorted and filtered array); a film opened from elsewhere gets its own category from `CatalogueService` in the provider's order, one category read once the film plays, behind the byte guard (`CATEGORY_TOO_LARGE` → no list). **That list is raw, so it goes through the Movies grid's own filter first** (`visibleItemsOf`, over `isItemVisible`, with the choices of the film's server): items marked `is_adult` are left out while "Show adult categories" is off, and the items of an adult category are marked adult, so a resume point saved from the list hides with them later (US-49 AC1). The filter takes the category itself, from the section's category list (small and cached). If the filter leaves out the film that is playing, there is no list. No URL and no detail is asked for in advance.
+
 **Releasing the connection (PLY-27).** The `Lifecycle` events `hidden` and `frozen` lead to: save the position, then `stop('hidden')` within 2 s. There's a 4-hour no-input timer for live playback and a 60 s "Still watching?" timer. Returning after more than 5 min of pause reloads from the original URL at the same position (US-46 AC2).
 
 **Never stored:** `PlaybackSource.url` exists only in the controller's memory for the current attempt. It is never written to storage, logs, the perf log or the URL hash. The perf log stores `kind + id` only.
@@ -1537,7 +1543,7 @@ sequenceDiagram
 
 From v0.1, every library record carries `updatedAt` and, when it's deleted, a `deletedAt` **tombstone**. Records are cleaned up after 90 days. This lets Later sync work without a data migration (PRD E6). **No sync code** (`changesSince`, `applyRemote`, a `SyncService`) is written before sync itself (ADR-0007 §5). When it comes, it pushes the records changed since a cursor and resolves conflicts by last write wins on `updatedAt`, then `deviceId`.
 
-### 4.7 Phone-to-TV account handoff (v0.2, first item; ONB-05, SRV-19): ADR-0012
+### 4.7 Phone-to-TV account handoff (round 14, OD-16; ONB-05, SRV-19): ADR-0012
 
 ```mermaid
 sequenceDiagram
@@ -1545,7 +1551,7 @@ sequenceDiagram
   participant TV as TV (Salon)
   participant C as Companion API
   participant PH as Phone (Salon)
-  participant P as Provider
+  participant P as Providers
   TV->>C: POST /api/v1/handoff/sessions
   C-->>TV: code 482913, pollToken (128 bit), expiresAt in 10 min
   TV->>TV: show the code, a QR code for the send page on this channel's tailnet origin, the countdown
@@ -1553,17 +1559,31 @@ sequenceDiagram
     TV->>C: GET /api/v1/handoff/sessions/482913 with X-Poll-Token
     C-->>TV: 204, nothing yet (answered at once)
   end
-  PH->>P: account check (ONB-06) on the phone first
-  P-->>PH: Active
-  PH->>C: PUT /api/v1/handoff/sessions/482913 (envelope v1, enc none)
-  C->>C: keep the envelope in memory only, never logged
+  PH->>PH: tick the saved accounts to send (or All), enter the code
+  opt a new account, typed on the phone
+    PH->>P: account check (ONB-06) on the phone first
+    P-->>PH: Active
+  end
+  PH->>C: PUT /api/v1/handoff/sessions/482913 (envelope v2, 1 to 20 accounts, enc none)
+  C->>C: check the schema and the size, keep it in memory only, never logged
   TV->>C: next poll
   C-->>TV: 200 envelope (read once, then deleted)
-  TV->>P: account check again
-  TV->>TV: same sourceKey as a saved account? Default Replace (ACC-03), else Add as new
+  TV->>TV: one row per account: new, or already here (same SourceKey and user name)
+  par up to 4 at once, one at a time per server
+    TV->>P: account check of each one (10 s, never retried)
+    P-->>TV: Active, Expired, refused, or no answer
+  end
+  TV->>TV: the person keeps all or some: new ones are saved, matches replaced in place
 ```
 
-Delivery takes at most about 2 s plus network time, inside the 3 s target. There's **no long-poll** (CTO M-4), so Caddy needs no special flushing. Wrong codes are limited to **5 per minute per source address**, after which that address waits 1 minute (US-05 AC5). Reading needs the `pollToken`, which only the TV has, so guessing a code can at most *send* an account. The TV checks every account it receives before using it. Scanning the QR code opens **Safari**, whose storage is separate from the Home Screen app, so the send page there is for typing new details. To send a saved account, the phone uses Accounts → Send to TV in the Home Screen app. On staging, only the QA account is ever sent.
+- **Delivery** takes at most about 2 s plus network time, inside the 3 s target. There's **no long-poll** (CTO M-4), so Caddy needs no special flushing. Wrong codes are limited to **5 per minute per source address**, after which that address waits 1 minute (US-05 AC5).
+- **Limits:** 1 to 20 accounts, a 32 KB body, 16 open codes per instance (§7.5; why: ADR-0012 §6).
+- **Reading needs the `pollToken`,** which only the TV has, so guessing a code can at most *send* accounts. The TV checks every account and saves nothing until the person presses Keep; until then the accounts are in the page's memory.
+- **Same server and user name = the same account.** `HandoffService` compares the parsed config's `SourceKey` and the trimmed user name on the main thread, as the login form does, and shows neither. A match goes through `AccountService.replace` (the same server, so the library stays): id, nickname, order and language choices stay too, and a failed or unanswered check changes nothing. Anything else is a new account.
+- **Replace isn't a default any more:** a new account whose check answered Active, on the server of a saved one that is out (or has under 6 h left), can take its place through the same `replace`, only when the person ticks it. `HandoffService` makes the offers (ADR-0012 §10): never for a saved account that a received one matches (two `replace` calls on one id would lose a login), and each saved account on one row only, the first new account of its server, in the phone's order, that answered Active. One that didn't answer gets no offer: `replace` would check it again and reject (US-08 AC4).
+- **One go, one account in use.** `AccountService.save` makes each account the active one, so `CORE-17` adds a batch that saves and replaces without activating, then activates at most one: the first kept Active account when there was no account in use, or when that one is **still out after the batch**. It's judged on the records as saved, so an account in use that the batch has just updated or replaced stays in use (US-08 AC1). If one write fails (`STORAGE_FULL`), the others are kept and its row says so.
+- **The phone:** Accounts → Send to TV reads the ticked accounts' secrets from the `SecretStore` for this one call and drops them after it. On the iPhone, scanning the QR code opens **Safari**, whose storage is separate from the Home Screen app, so the send page there is for typing a new account.
+- **Without the companion** (`features.handoff` not `true`) none of this shows (§3.4.8, §6.4). On staging, only the QA account is ever sent.
 
 ### 4.8 Relay path for MKV on the iPhone (Later: SRV-02, SRV-04, SRV-05)
 
@@ -1851,7 +1871,7 @@ function toAppError(caught: unknown, op: OperationId): AppError;
 | `AUTH_REFUSED` | `auth = 0`, 401 or 403, on the account check or on a list call (TL, `CORE-04b`, #39) | **Never** | Replace, Switch account |
 | `ACCOUNT_EXPIRED` | `status = Expired`, or `exp_date` before the server's time | No | Replace, Receive from phone, Switch account |
 | `ACCOUNT_DISABLED` | `status` is Banned or Disabled | No | Replace, Switch account |
-| `ACCOUNT_BUSY` | Stream start refused while the status is Active (the classifier, §6.3). Never from `active_cons`, which the app shows but doesn't trust (OD-08) | **One** after 3 s (per provider, set after Gate 0) | Retry, Switch account |
+| `ACCOUNT_BUSY` | Stream start refused while the status is Active, by an HTTP status the engine sees (the classifier, §6.3; `BUG-PLY-13`). Never from `active_cons`, which the app shows but doesn't trust (OD-08) | **One** after 3 s (per provider, set after Gate 0) | Retry, Switch account |
 | `PROVIDER_UNREACHABLE` | Timeout, DNS failure, refused connection, while online | Background: 1, 2, 4 s. User action: none, Retry button. | Retry |
 | `PROVIDER_DOWN` | HTTP 5xx, Cloudflare 52x, or 429, after the scheduler's retries (429: TL, `CORE-04b`, #39); keeps `httpStatus` and `retryAfterMs` | Same (backoff only; no circuit breaker, ADR-0004 §4) | Retry |
 | `DEVICE_OFFLINE` | `navigator.onLine === false` and the request failed | Waits for the `online` event | Retry |
@@ -1860,7 +1880,7 @@ function toAppError(caught: unknown, op: OperationId): AppError;
 | `TITLE_REMOVED` | 404 on the stream (when it can be seen) | No | Back |
 | `STREAM_FAILED` | Start failure the classifier can't pin down | Per LIVE-08 / PLY-14 | Retry, Next channel, Back |
 | `COMPANION_UNAVAILABLE` | Companion unreachable (v0.2). In v0.1 a 404 on `/api/*` means "no companion", not this error. | Re-probe in the background | Non-blocking notice |
-| `HANDOFF_CODE_EXPIRED`, `HANDOFF_RATE_LIMITED` | 404/410, 429 | No | New code |
+| `HANDOFF_CODE_EXPIRED`, `HANDOFF_RATE_LIMITED` | 404/410 (unknown, expired or used code), 429 (5 wrong codes in a minute) | No | TV: New code. Phone: the code field, cleared (05 §4.3.2) |
 | `STORAGE_FULL` | `QuotaExceededError` | Evict the cache and retry once | Clear cache |
 | `STORAGE_LOST` | Install marker mismatch at start-up | — | First-launch screen + Import |
 | `CATEGORY_TOO_LARGE` | The byte guard aborted a category above the profile's `limits.maxCategoryBytes` (ADR-0004 §7) | No (an oversize marker prevents a new download on the next visit) | v0.1: Back, with a hint to use a smaller category. v0.2: the category opens through the paged companion endpoint, so this shows only when the companion is down, with "Try Search". |
@@ -1882,7 +1902,8 @@ The UI maps `code + op` to a translated message and actions in **one** table (`u
 | Stream start | 15 s to first frame | LIVE-08 / PLY-14 | — |
 | Companion `/capabilities` (v0.2) | 2 s | Re-probe at 30 s, 60 s, …, then every 5 min at most. A 404 (v0.1) stops re-probing until the next start or return to Home. | background |
 | Companion search (v0.2) | 3 s | 0, then the local fallback | user |
-| Handoff poll (v0.2) | 5 s | Every 2 s until it arrives or the code expires | user |
+| Handoff poll (round 14) | 5 s | Every 2 s until it arrives or the code expires; a poll that fails is asked again at the next one, and after 3 in a row the screen says the helper isn't responding | user |
+| Handoff open and send (round 14) | 10 s | **Never** (a second `PUT` would find the code used). A `PUT` that the companion refuses (503, in `httpStatus`) stored nothing. One with no answer (timeout, lost connection, or Caddy's own 502 or 504) may have arrived, so the phone says to look at the TV first (05 §4.3.2) | user |
 
 - **Concurrency:** at most 4 API requests at a time in the data runtime (§3.3, US-55 AC4). Lanes are served in priority order: user, then visible, then background. The scheduler takes a request's row (timeout, retries) from its `op`, one op per row, never from the provider's action name; the lane comes from the caller (`LoadOpts.priority` → `SourceCallOpts` → `HttpRequest.priority`), else the row's. Images (at most 6) are handled by the image pipeline on the main thread. Streams: 1, through the lease.
 - **No circuit breakers** (CTO M-4, ADR-0004 §4): one provider, and the backoff already prevents bursts of retries while it's down (PRD §5.5). Add one only if a measured outage shows retry bursts.
@@ -1906,12 +1927,14 @@ flowchart TD
   A -->|"unreachable"| UNR["PROVIDER_UNREACHABLE"]
   A -->|"Active"| M{"Engine error kind<br/>format or decode?"}
   M -->|"yes"| FMT["FORMAT_UNSUPPORTED<br/>next route once, remember the failure"]
-  M -->|"no"| BUSY["ACCOUNT_BUSY (likely)<br/>one automatic retry after 3 s"]
+  M -->|"no"| S{"A 4xx status seen?<br/>(hls.js only)"}
+  S -->|"yes"| BUSY["ACCOUNT_BUSY<br/>one automatic retry after 3 s"]
+  S -->|"no"| FAIL["STREAM_FAILED<br/>no status at all: the same one retry first, quietly"]
 ```
 
 The thresholds and the order of the last two branches are **data** (one profile per provider), tuned after G0-5 and GA-7. The app never sends an extra "probe" request to a stream URL. Such a request could itself take the single connection. Whether a short probe is safe is a Gate 0 decision.
 
-**Several accounts** ([ADR-0020](adr/0020-several-accounts-together.md) §3.3, §3.8): the classifier works on `ctx.accountId`, the account of the stream that failed (a copy's own), so a copy's `ACCOUNT_BUSY` concerns that account only. Its account check is `SessionService.refreshStatus(ctx.accountId, 'play-refused')`, which uses `checkDraft` for an account that isn't active. `PROVIDER_DOWN` marks no account out. UNVERIFIED: html5 sees no status, so a copy's plain network failure on an Active account reads as `ACCOUNT_BUSY` and leaves that account out of automatic tries for 5 min.
+**Several accounts** ([ADR-0020](adr/0020-several-accounts-together.md) §3.3, §3.8): the classifier works on `ctx.accountId`, the account of the stream that failed (a copy's own), so a copy's `ACCOUNT_BUSY` concerns that account only. Its account check is `SessionService.refreshStatus(ctx.accountId, 'play-refused')`, which uses `checkDraft` for an account that isn't active. `PROVIDER_DOWN` marks no account out. html5 sees no status, so a copy that fails there is `STREAM_FAILED` and leaves its account in the automatic tries (`BUG-PLY-13`).
 
 ### 6.4 Degradation matrix
 
@@ -1919,8 +1942,8 @@ The thresholds and the order of the last two branches are **data** (one profile 
 |---|---|---|---|
 | Provider API down | Home (library), cached categories, search (index or cache) | Playback, fresh lists, account checks | `PROVIDER_DOWN` on Play; "Showing the list saved ‹time›" |
 | Device offline | Same as above, without the companion | Playback | `DEVICE_OFFLINE` |
-| Companion not installed (v0.1) | Everything in v0.1 | Nothing: search and handoff aren't in v0.1 | Nothing: `/api/*` answers 404 and the client hides companion features |
-| Companion API down (v0.2; static files still served) | Everything else | Whole-catalogue search, handoff, paged huge categories | "Search is limited right now"; "Receive from phone" disabled with a reason |
+| Companion not installed (v0.1; staging and production until `INF-7`) | Everything in v0.1 | Search and the handoff | Nothing: `/api/*` answers 404 and the client hides companion features, with no disabled button |
+| Companion API down (v0.2; static files still served) | Everything else | Whole-catalogue search, handoff, paged huge categories | "Search is limited right now". The handoff's buttons aren't shown when it was down at the start; if it stops while S04 or S05 is open, that screen says so and offers Type the details instead (05 §4.3) |
 | M920q off | v0.1 and v0.2: nothing (the app can't load; accepted, Q13). A later APK: everything except whole-catalogue search, handoff, sync and the relay. | — | Browser error page; the CHiQ launcher shows "server unreachable" |
 | Worker can't start | A profile known to fail GA-1 already uses `dataRuntime: 'main'` (ADR-0008 §5); there's no automatic fallback at start-up | Lists on that device | An error screen with the code; logged; shown in Diagnostics |
 | IndexedDB full or unavailable | Memory-only cache; library writes evict the cache and retry | Persistence | `STORAGE_FULL` notice |
@@ -2003,7 +2026,7 @@ flowchart LR
 | Companion API | CSRF from another origin | No cookies and no ambient authentication. State changes require `Content-Type: application/json` (so a preflight happens, and the server sends no CORS headers) and an `Origin` that is either absent or on the allowlist. |
 | Companion API | Use from outside the household | Source address must be in the LAN range (from config) or `100.64.0.0/10` / `fd7a:115c:a1e0::/48` (tailnet). Checked in Caddy **and** in the app (US-58 AC3). |
 | Companion index build | **SSRF**: a LAN user makes the server fetch internal URLs, such as the Proxmox UI | Outbound guard: `http`/`https` only; the host is resolved once and **public addresses only** are allowed (no RFC 1918, loopback, link-local, CGNAT or tailnet); redirects are checked the same way; response size limit (100 MB) and time limit |
-| Handoff | Guessing codes | 6 digits, 10 min, 5 tries per minute per address, read once. **Reading needs the poll token.** The TV re-checks every account it receives. |
+| Handoff | Guessing codes; accounts slipped onto a TV; more credentials in one message (up to 20 accounts, OD-16) | 6 digits, 10 min, 5 tries per minute per address, read once. **Reading needs the poll token,** so a guessed code can only send. The TV checks every account, shows each one with its server (partly hidden) and saves nothing before **Keep**; an update whose check fails changes nothing, and nothing is replaced without a tick. The body and the slots are bounded (32 KB, 16 codes), in memory only, never logged. Comparing user names happens on the device and is never shown or logged. |
 | UI | **XSS** through provider text (names, plots, EPG) | Text-only rendering; a lint rule bans `innerHTML` and its equivalents; CSP `script-src 'self'` |
 | UI | Hostile image or link URLs (`javascript:`) | Only the `http:` and `https:` schemes are accepted from provider data |
 | Import file | Hostile or malformed JSON | 5 MB limit, schema validation, never evaluated, all-or-nothing |
@@ -2047,7 +2070,7 @@ It runs hls.js with `enableWorker: false`, so it starts no worker of its own. It
   - route parameters are parsed as IDs
   - imports are validated against a schema
 - **Server:**
-  - every body is validated against a schema, with size limits: handoff ≤ 8 KB, index build ≤ 2 KB, search ≤ 64 KB (it carries the excluded category IDs)
+  - every body is validated against a schema, with size limits: handoff ≤ 32 KB (1 to 20 accounts, ADR-0012 §6; 8 KB before OD-16) and at most 16 open codes per instance, index build ≤ 2 KB, search ≤ 64 KB (it carries the excluded category IDs)
   - codes must be exactly 6 digits
   - `indexId` must be 32 hex characters
   - the outbound guard from §7.2 applies
@@ -2186,7 +2209,7 @@ The authoritative list, with the amendments, is [`adr/README.md`](adr/README.md)
 | [0009](adr/0009-delivery-per-device.md) | Delivery per device | Accepted (2026-12-07) |
 | [0010](adr/0010-home-server-services.md) | Home server services | Accepted (2026-12-07) |
 | [0011](adr/0011-whole-catalogue-search-index.md) | Whole-catalogue search index (and the companion memory budget) | Accepted (2026-12-07) |
-| [0012](adr/0012-phone-to-tv-account-handoff.md) | Phone-to-TV account handoff | Accepted (2026-12-07) |
+| [0012](adr/0012-phone-to-tv-account-handoff.md) | Phone-to-TV account handoff | Accepted (2026-12-07); amended for several accounts (OD-16, 2026-12-21) |
 | [0013](adr/0013-no-secure-context-baseline.md) | No secure context; Chromium 79 is the oldest engine supported | Accepted (2026-12-07) |
 | [0014](adr/0014-ui-runtime-preact.md) | Preact is the UI runtime (Preact 10; 11 only if G0b needs it) | Accepted (2026-12-07) |
 | [0015](adr/0015-toolchain-and-build-floor.md) | Toolchain and build floor | Accepted (2026-12-07) |
@@ -2194,6 +2217,7 @@ The authoritative list, with the amendments, is [`adr/README.md`](adr/README.md)
 | [0017](adr/0017-build-vs-buy-runtime-pieces.md) | Build vs buy for small runtime pieces | Accepted (2026-12-07) |
 | [0018](adr/0018-https-mode-deferred.md) | HTTPS mode (deferred) | Accepted as deferred (2026-12-07) |
 | [0019](adr/0019-content-languages.md) | Content languages: category classifier, track preferences, Arabic-aware search | Accepted (2026-12-07) |
+| [0020](adr/0020-several-accounts-together.md) | Several accounts together: other sources, grouped Live TV and "All accounts" | Accepted (2026-12-20) |
 
 ## Appendix B: PRD maintainability requirements → architecture
 

@@ -283,6 +283,25 @@ describe('zapping (US-20 AC1, AC2; 05 §4.11.3)', () => {
   });
 });
 
+describe('a stopped channel (its panel in the controls, BUG-PLY-13)', () => {
+  it('CH± zap on, Up and Down move the focus; Play/Pause is left to the focused button; Stop leaves', () => {
+    const { model, key } = stubHost(true);
+    model.view.set({ s: 'stopped' });
+    expect(key('down', 'control')).toBeUndefined();
+    expect(key('up', 'control')).toBeUndefined();
+    expect(key('channelUp', 'control')).toBe(true);
+    expect(key('channelDown', 'control')).toBe(true);
+    expect(model.zap.mock.calls).toEqual([
+      [1, 'key'],
+      [-1, 'key'],
+    ]);
+    expect(key('playPause', 'control')).toBeUndefined();
+    expect(model.togglePause).not.toHaveBeenCalled();
+    expect(key('stop', 'control')).toBe(true);
+    expect(model.leave).toHaveBeenCalledOnce();
+  });
+});
+
 describe('last channel (US-22 AC1; 05 §4.11.3, §6.2 "Live, nothing open: Left")', () => {
   it('live: Left goes back once per press, never held or on the release; the overlay stays as it was', () => {
     const { model, key, focusActions } = stubHost(true, true, true);

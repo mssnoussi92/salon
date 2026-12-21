@@ -58,6 +58,7 @@ import { IDLE, createStateCell } from './state.ts';
 import { createTracksModel } from './tracks.ts';
 import {
   DEFAULT_TIMINGS,
+  type ClassifiedFailure,
   type ForgetsFailures,
   type PlaybackControllerDeps,
   type PlaybackControllerHandle,
@@ -149,7 +150,7 @@ interface Run extends Attempt {
   keepPaused: boolean;
   /** The last position known before a recovery or a reopen: what the observer gets meanwhile. */
   lastAt: PositionSnapshot | null;
-  /** ACCOUNT_BUSY's one automatic retry is used (03 §6.1). */
+  /** The one automatic retry of a start refused, or maybe refused, is used (03 §6.1). */
   busyRetried: boolean;
   /**
    * Why a reopen is under way, a far seek's (BUG-SEEK-1) or the long pause's (US-46), until its
@@ -281,7 +282,7 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
     log,
     settleMs: timings.settleMs,
     ...(deps.nowNext === undefined ? {} : { nowNext: deps.nowNext }),
-    current: () => (attempt !== null && isCurrent(attempt) ? attempt.ctx : null),
+    current: () => (attempt !== null && isCurrent(attempt) ? attempt.ctx : kept),
     playing: () => {
       const st = cell.store.get();
       return st.s === 'playing' ? st.ctx : null;
@@ -310,6 +311,12 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
    * `recovering`. Whoever ends it (a stop, a newer start, its own failure) moves the state on.
    */
   let gap: Run | null = null;
+  /**
+   * The item a stop left on the player's screen (BUG-PLY-13; DESIGN.md §8.1): idle after another
+   * app, the page hidden or "Still watching?", a zap and previous channel still step from its
+   * channel. Null once the player is left (`back`, `account-switch`).
+   */
+  let kept: PlayContext | null = null;
   /** The external holder of the last `openExternally` (L6), shown in Diagnostics. */
   let external: LeaseGrant | null = null;
   /**
@@ -318,8 +325,6 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
    */
   let pageHidden = false;
   let pageFrozen = false;
-  /** Bumped by each `hidden` and `frozen`: an `openExternally` that saw one while it resolved stops. */
-  let hidings = 0;
   const releaseWarnings = new Set<Unsubscribe>();
 
   const isCurrent = (run: Run): boolean => run.gen === cell.gen;
@@ -683,8 +688,9 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
   /**
    * The failure path (DESIGN.md §6.5): with an in-app holder, release it first (`error` for this
    * attempt's own, `zap` for an older channel's), then classify with the lease free (03 §6.3), then
-   * `failed` (T2, T13, T17, T19). A start the classifier finds refused (`ACCOUNT_BUSY`) gets one
-   * automatic retry first (03 §6.1), in `releasing`, so the player still shows "Starting…".
+   * `failed` (T2, T13, T17, T19). A start the classifier finds refused (`ACCOUNT_BUSY`), or one
+   * that may have been with no status to say so (`maybeRefused`, BUG-PLY-13), gets one automatic
+   * retry first (03 §6.1), in `releasing`, so the player still shows "Starting…".
    */
   async function fail(run: Run, failure: StartFailure): Promise<void> {
     if (!isCurrent(run) || run.failing) return;
@@ -701,23 +707,28 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
     } else {
       closeGap(gap === run ? 'error' : 'zap', run.gen);
     }
-    let error: AppError;
+    let found: ClassifiedFailure;
     try {
-      error = await classify(failure, run.ctx, run.signal);
+      found = await classify(failure, run.ctx, run.signal);
     } catch (caught) {
-      error = toAppError(caught, 'play');
+      found = toAppError(caught, 'play');
     }
     if (!isCurrent(run)) return;
+    const { maybeRefused = false, ...error } = found;
+    const busy = error.code === 'ACCOUNT_BUSY';
     // A copy from another account (PLY-28, E1) gets no busy retry: the next source is the retry.
     if (
-      error.code === 'ACCOUNT_BUSY' &&
+      (busy || maybeRefused) &&
       failure.phase === 'start' &&
       !run.busyRetried &&
       run.ctx.origin === undefined
     ) {
       run.busyRetried = true;
       const ms = error.retryAfterMs ?? timings.busyRetryMs;
-      log.info('playback: account busy, one retry', { ...about(run.ctx), afterMs: ms });
+      log.info(busy ? 'playback: account busy, one retry' : 'playback: failed, one retry', {
+        ...about(run.ctx),
+        afterMs: ms,
+      });
       if (!(await waitFor(run, ms)) || !isCurrent(run)) return;
       run.failing = false;
       run.fellBack = false;
@@ -1098,9 +1109,12 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
   /**
    * Ends what plays or starts: a new generation, the attempt aborted, the holder released with
    * `reason`, then `idle` (T6, T8, T13, T14, then T15; T3, T20 with nothing held). Resolves after
-   * the detach (G2); concurrent calls share it through the grant.
+   * the detach (G2); concurrent calls share it through the grant. What it ends stays the item to zap
+   * from: the one on the picture, before one still resolving, whose channel the screen hasn't tuned.
    */
   function halt(reason: ReleaseReason): Promise<void> {
+    const ended = held?.run ?? gap ?? (attempt !== null && isCurrent(attempt) ? attempt : null);
+    if (ended !== null) kept = ended.ctx;
     const gen = cell.next();
     attempt?.abort();
     const hold = held;
@@ -1158,11 +1172,14 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
     zapper.cancel();
     zapper.show(null);
     idle.setLive(false);
-    // Off the player, the outside subtitles go; a stop by the page hidden (the file picker on a
-    // phone may hide it) keeps them for Try again (§10.2).
-    if (reason === 'back' || reason === 'account-switch') subtitles.drop();
+    // Off the player, the outside subtitles and the channel to zap from go; a stop by the page
+    // hidden (the file picker on a phone may hide it) keeps them for Try again (§8.1, §10.2).
+    const off = reason === 'back' || reason === 'account-switch';
+    if (off) subtitles.drop();
     const grant = letGoExternal(reason);
-    return halt(reason).then(() => grant);
+    const halted = halt(reason);
+    if (off) kept = null;
+    return halted.then(() => grant);
   }
 
   /** The Lifecycle said hidden or frozen, and nothing has shown the page since (DESIGN.md §5.4). */
@@ -1173,7 +1190,7 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
    * Next episode whose details came late, an autoplay. It settles at once, and the state stays as
    * the hidden stop left it: `idle`, which the player shows as "Playback stopped" with Play again,
    * or the failure of this same item. Another item's failure goes first (T20), so its words don't
-   * stay under the item the screen moved to.
+   * stay under the item the screen moved to, which is the one to zap from then (§8.1).
    */
   function refuseHidden(ctx: PlayContext): Promise<void> {
     log.info('playback: not started, the page is hidden', about(ctx));
@@ -1182,6 +1199,7 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
       zapper.show(null);
       void halt('hidden');
     }
+    kept = ctx;
     return Promise.resolve();
   }
 
@@ -1336,12 +1354,14 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
     }
     // PLY-13: the lease is released first, always. From this item's failure nothing in-app is
     // held: the failure stays, with its channel to zap from and its words (BUG-PLY-12).
+    // Any other item left on the screen stays the one to zap from (`halt`, BUG-PLY-13).
     const st = cell.store.get();
-    await (st.s === 'failed' && sameChannel(st.ctx, item)
-      ? keepFailure('external', st.ctx)
-      : stop('external'));
-    const gen = cell.gen;
-    const hid = hidings;
+    const released =
+      st.s === 'failed' && sameChannel(st.ctx, item)
+        ? keepFailure('external', st.ctx)
+        : stop('external');
+    const asked = intents.get();
+    await released;
     let source: PlaybackSource;
     try {
       source = await deps.resolver.resolvePlayback(item.accountId, target, prefs());
@@ -1354,9 +1374,9 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
       });
       return FAILED;
     }
-    // A newer start, or the page hidden meanwhile (a kept failure moves no generation): no other
-    // app over what the person does now.
-    if (cell.gen !== gen || hidings !== hid) {
+    // A play, a zap (not settled yet too), a stop or the page hidden since the press, the release
+    // included: no other app over what the person does now, and no lease taken from it.
+    if (intents.get() !== asked) {
       log.info('external: superseded', { ...about(item), option });
       return FAILED;
     }
@@ -1387,7 +1407,6 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
   function pageGone(frozen: boolean): void {
     if (frozen) pageFrozen = true;
     else pageHidden = true;
-    hidings += 1;
     void stop('hidden');
   }
 

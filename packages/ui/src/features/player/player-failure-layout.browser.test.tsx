@@ -3,8 +3,9 @@
 // never covers either; the row and the panel's first action stay on screen, on TV (1920 × 1080),
 // the desktop (1366 × 768), a phone held upright (412 × 915, the Fold's cover screen 344 × 882) and
 // one held sideways (915 × 412, where the panel gives up its icon, takes the width and scrolls
-// rather than push the row off the screen). happy-dom lays nothing out, so player-failure.test.tsx
-// checks the behaviour and this file the boxes. Placeholders only.
+// rather than push the row off the screen). A stopped channel's panel sits there too (BUG-PLY-13).
+// happy-dom lays nothing out, so player-failure.test.tsx and player-open-in-app.test.tsx check the
+// behaviour and this file the boxes. Placeholders only.
 import { appError } from '@salon/core/domain';
 import type { UiMode } from '@salon/core/ports';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -15,6 +16,7 @@ import statesCss from '../../styles/states.css?raw';
 import tokensCss from '../../styles/tokens.css?raw';
 import { labelFor } from '../errors/test-support.ts';
 import kit from '../../components/feedback.module.css';
+import { playerFr } from './messages.fr.ts';
 import styles from './player.module.css';
 import {
   FILM,
@@ -73,13 +75,33 @@ async function failed(mode: UiMode, width: number, height: number, live = true) 
   return { p, card: part(p, 'failure'), top: part(p, 'top'), retry };
 }
 
+/** The player in `mode` at `width` × `height`, its channel stopped (another app, the page hidden). */
+async function stopped(mode: UiMode, width: number, height: number) {
+  await browser.viewport(width, height);
+  document.documentElement.setAttribute('data-ui', mode);
+  const p = await startPlayer({ uiMode: mode, locale: 'fr-FR' });
+  await p.openContext(zapContextOf(liveChannels(6), 3));
+  p.act(() => p.playback.playing());
+  p.act(() => void p.playback.stop('external'));
+  await still();
+  return {
+    p,
+    card: part(p, 'failure'),
+    top: part(p, 'top'),
+    retry: p.button(playerFr['player.again']),
+  };
+}
+
 /** The whole box shows: from the screen's top to its bottom. */
 function expectOnScreen(rect: DOMRect): void {
   expect(rect.top).toBeGreaterThanOrEqual(-0.5);
   expect(rect.bottom).toBeLessThanOrEqual(window.innerHeight + 0.5);
 }
 
-describe('a failed live channel: the panel between the bars, never over them', () => {
+describe.each([
+  ['failed', failed],
+  ['stopped', stopped],
+] as const)('a %s live channel: the panel between the bars, never over them', (_name, ends) => {
   for (const [mode, width, height] of [
     ['tv', 1920, 1080],
     ['desktop', 1366, 768],
@@ -88,7 +110,7 @@ describe('a failed live channel: the panel between the bars, never over them', (
     ['touch', 915, 412],
   ] as const) {
     it(`${mode} ${String(width)}×${String(height)}`, async () => {
-      const { p, card, top, retry } = await failed(mode, width, height);
+      const { p, card, top, retry } = await ends(mode, width, height);
       const row = part(p, 'liveRow');
       const panel = box(card);
       expect(panel.top).toBeGreaterThanOrEqual(box(top).bottom - 0.5);

@@ -87,7 +87,7 @@ describe('the account check (03 §6.3; bypasses the 30 s pacing once, through th
     expect(await classify(NETWORK, odd)).toEqual(appError('STREAM_FAILED', 'play'));
   });
 
-  it('Active: format or decode → FORMAT_UNSUPPORTED; a refused stream or the 15 s timeout → ACCOUNT_BUSY', async () => {
+  it('Active: format or decode → FORMAT_UNSUPPORTED; a stream refused by its status → ACCOUNT_BUSY', async () => {
     const { check } = checker('active');
     expect(await classify({ phase: 'start', engine: { kind: 'format' } }, check)).toEqual(
       appError('FORMAT_UNSUPPORTED', 'play'),
@@ -95,13 +95,48 @@ describe('the account check (03 §6.3; bypasses the 30 s pacing once, through th
     expect(await classify({ phase: 'playing', engine: { kind: 'decode' } }, check)).toEqual(
       appError('FORMAT_UNSUPPORTED', 'play'),
     );
-    expect(await classify(NETWORK, check)).toEqual(appError('ACCOUNT_BUSY', 'play'));
-    expect(
-      await classify({ phase: 'start', engine: { kind: 'http', httpStatus: 403 } }, check),
-    ).toEqual(appError('ACCOUNT_BUSY', 'play', { httpStatus: 403 }));
-    expect(await classify({ phase: 'start', timedOut: true }, check)).toEqual(
-      appError('ACCOUNT_BUSY', 'play'),
-    );
+    for (const status of [400, 401, 403, 407, 429, 456, 499]) {
+      expect(
+        await classify({ phase: 'start', engine: { kind: 'http', httpStatus: status } }, check),
+      ).toEqual(appError('ACCOUNT_BUSY', 'play', { httpStatus: status }));
+    }
+  });
+
+  it('Active, a start that failed with no status to see: this title isn’t playing, never “in use”, and it may be tried once more (BUG-PLY-13)', async () => {
+    const { check } = checker('active');
+    // html5 tells a broken film, a dead host and a refusal the same way: MediaError 4, no status.
+    const unseen: StartFailure[] = [
+      NETWORK,
+      { phase: 'start', engine: { kind: 'network' } },
+      { phase: 'start', engine: { kind: 'cors' } },
+      { phase: 'start', engine: { kind: 'timeout' } },
+      { phase: 'start', timedOut: true },
+    ];
+    for (const failure of unseen) {
+      expect(await classify(failure, check)).toEqual({
+        ...appError('STREAM_FAILED', 'play'),
+        maybeRefused: true,
+      });
+    }
+    // Not worth a second try: a status that is no refusal, a format, an account not known Active.
+    const once: [StartFailure, AccountState][] = [
+      [{ phase: 'start', engine: { kind: 'http', httpStatus: 302 } }, 'active'],
+      [{ phase: 'start', engine: { kind: 'format' } }, 'active'],
+      [{ phase: 'playing', engine: { kind: 'network' } }, 'active'],
+      [NETWORK, 'unknown'],
+      [NETWORK, 'expired'],
+    ];
+    for (const [failure, state] of once) {
+      expect(await classify(failure, checker(state).check)).not.toHaveProperty('maybeRefused');
+    }
+  });
+
+  it('the connections the panel reports decide nothing (OD-08, OD-10): at the maximum, a broken film is still a broken film', async () => {
+    // What the session's check answers with, whole: the classifier is given the state only.
+    const account = { state: 'active' as const, activeConnections: 1, maxConnections: 1 };
+    expect(await classify(NETWORK, () => Promise.resolve(account))).toMatchObject({
+      code: 'STREAM_FAILED',
+    });
   });
 
   it('after recovery’s three tries: busy only on a refusal’s status; anything else is STREAM_FAILED (US-24 AC2)', async () => {
@@ -166,6 +201,7 @@ describe('the rules are data (one set per provider after G0-5, GA-7)', () => {
       ],
       formatKinds: ['format', 'decode'],
       refused: 'ACCOUNT_BUSY',
+      refusedAtStart: [[400, 499]],
       refusedAfterPlay: [403],
     });
   });
@@ -178,8 +214,8 @@ describe('the rules are data (one set per provider after G0-5, GA-7)', () => {
       rules: {
         ...FAILURE_RULES,
         removed: [404, 410],
-        // A panel whose refusal is never a busy slot, and whose html5 `format` hides a refusal.
-        refused: 'STREAM_FAILED',
+        // A panel that refuses with one status only, and whose html5 `format` hides a refusal.
+        refusedAtStart: [[456, 456]],
         formatKinds: ['decode'],
       },
     });
@@ -187,9 +223,15 @@ describe('the rules are data (one set per provider after G0-5, GA-7)', () => {
     expect(
       await strict({ phase: 'start', engine: { kind: 'http', httpStatus: 410 } }, FILM, signal),
     ).toEqual(appError('TITLE_REMOVED', 'play', { httpStatus: 410 }));
-    expect(await strict({ phase: 'start', engine: { kind: 'format' } }, FILM, signal)).toEqual(
-      appError('STREAM_FAILED', 'play'),
-    );
-    expect(asked).toHaveLength(1);
+    expect(
+      await strict({ phase: 'start', engine: { kind: 'format' } }, FILM, signal),
+    ).toMatchObject({ code: 'STREAM_FAILED', maybeRefused: true });
+    expect(
+      await strict({ phase: 'start', engine: { kind: 'http', httpStatus: 403 } }, FILM, signal),
+    ).toEqual(appError('STREAM_FAILED', 'play', { httpStatus: 403 }));
+    expect(
+      await strict({ phase: 'start', engine: { kind: 'http', httpStatus: 456 } }, FILM, signal),
+    ).toEqual(appError('ACCOUNT_BUSY', 'play', { httpStatus: 456 }));
+    expect(asked).toHaveLength(3);
   });
 });

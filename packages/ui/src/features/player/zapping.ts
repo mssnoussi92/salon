@@ -83,7 +83,10 @@ export interface Zapping {
    * DESIGN.md §8.5), and the banner shows as after a press. Live only.
    */
   tune(ctx: PlayContext): void;
-  /** The view moved on: the banner waits while the channel starts, then stays 4 s more. */
+  /**
+   * The view moved on: the banner waits while the channel starts, then stays 4 s more. A stop names
+   * the last channel tuned again (BUG-PLY-13).
+   */
   follow(view: ViewState): void;
   dispose(): void;
 }
@@ -168,8 +171,8 @@ export function createZapping(deps: {
   const mine = (banner: ChannelBanner | null): ItemKey =>
     live && banner !== null ? banner.itemKey : item.itemKey;
 
-  // The top bar's channel: the controller's banner while it has one, else the last it had (after
-  // a stop the channel stays named under "Playback stopped").
+  // The top bar's channel: the controller's banner while it has one, else the last tuned (after a
+  // stop the channel stays named over "Playback stopped": `follow`).
   const channel = writable<ChannelBanner | null>(live ? bannerOf(item) : null);
   const stopChannel = playback.banner.subscribe((banner) => {
     if (live && banner !== null) channel.set(banner);
@@ -285,6 +288,9 @@ export function createZapping(deps: {
     follow(next) {
       const before = view;
       view = next;
+      // Stopped: the last channel tuned, which Play again starts and a zap steps from (DESIGN.md
+      // §8.1), not a press's that never settled.
+      if (next === 'stopped' && live) channel.set(bannerOf(current));
       if (!shown.get()) return;
       if (next === 'stopped') {
         cancel();

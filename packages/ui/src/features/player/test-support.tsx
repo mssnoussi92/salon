@@ -208,7 +208,7 @@ export const NO_TRACKS: PlaybackTracks = {
   textBy: 'engine',
 };
 
-/** The context the controller is on: its attempt's, whatever its state (DESIGN.md §8.1). */
+/** The context the controller is on: its attempt's, whatever its state (DESIGN.md §8.1); null once stopped. */
 const attemptOf = (state: PlaybackState): PlayContext | null =>
   state.s === 'idle' || state.s === 'releasing' ? null : state.ctx;
 
@@ -229,12 +229,15 @@ export function fakePlayback(clock?: Clock): FakePlayback {
   let settle: (() => void) | null = null;
   // DESIGN.md §8.3: live contexts that reached `starting`, the one before and the one now.
   let previousCtx: PlayContext | null = null;
+  // §8.1: the channel a stop left on the player's screen, until Back.
+  let kept: PlayContext | null = null;
   let currentCtx: PlayContext | null = null;
   state.subscribe((st) => {
     if (st.s !== 'starting' || st.ctx.item.kind !== 'live') return;
     if (currentCtx === null || currentCtx.itemKey !== st.ctx.itemKey) previousCtx = currentCtx;
     currentCtx = st.ctx;
   });
+  const base = (): PlayContext | null => pending ?? attemptOf(state.get()) ?? kept;
   /** The banner at once; `target` started after the settle delay, unless it is the attempt's. */
   const aim = (target: PlayContext, settleClock: Clock): void => {
     pending = target;
@@ -284,16 +287,16 @@ export function fakePlayback(clock?: Clock): FakePlayback {
       return Promise.resolve();
     }),
     zap: vi.fn<PlaybackController['zap']>((step) => {
-      const base = pending ?? attemptOf(state.get());
-      const target = base === null ? null : zapTarget(base, step);
+      const from = base();
+      const target = from === null ? null : zapTarget(from, step);
       if (target === null || clock === undefined) return;
       aim(target, clock);
     }),
     previousChannel: vi.fn<PlaybackController['previousChannel']>(() => {
-      const base = pending ?? attemptOf(state.get());
-      if (base === null || base.item.kind !== 'live' || clock === undefined) return;
+      const from = base();
+      if (from === null || from.item.kind !== 'live' || clock === undefined) return;
       const target =
-        currentCtx !== null && currentCtx.itemKey === base.itemKey ? previousCtx : currentCtx;
+        currentCtx !== null && currentCtx.itemKey === from.itemKey ? previousCtx : currentCtx;
       if (target !== null) aim(target, clock);
     }),
     togglePause: vi.fn<PlaybackController['togglePause']>(),
@@ -309,7 +312,8 @@ export function fakePlayback(clock?: Clock): FakePlayback {
     openExternally: vi.fn<PlaybackController['openExternally']>(() =>
       playback.stop('external').then(() => ({ result: 'failed' as const })),
     ),
-    stop: vi.fn<PlaybackController['stop']>(() => {
+    stop: vi.fn<PlaybackController['stop']>((reason) => {
+      kept = reason === 'back' ? null : (attemptOf(state.get()) ?? kept);
       settle?.();
       settle = null;
       pending = null;
