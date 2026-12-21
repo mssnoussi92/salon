@@ -9,12 +9,17 @@ import type {
 } from '@salon/core/app';
 import type { AccountId } from '@salon/core/domain';
 import type { PlayContext, ReadableStore, UiMode } from '@salon/core/ports';
-import type { Navigation } from '../../shell/types.ts';
+import type { Navigation, PageAccount } from '../../shell/types.ts';
 import type { LinkWarning } from '../stream-link/link-warning.ts';
 import type { SettingsStore } from './hint-count.ts';
 
 /** What `playerFeature` takes from the composition root. */
 export interface PlayerDeps {
+  /**
+   * The account in use (US-69; ADR-0020 §12.2): a play of another saved account's item names that
+   * account in the route, and the screen reads its catalogue. Absent (a test's shell): one account.
+   */
+  readonly session?: { readonly active: ReadableStore<PageAccount | null> };
   /** The prompt after a muted start names the device's gesture; the touch layout (05 §4.11.4). */
   readonly uiMode: UiMode;
   /**
@@ -49,10 +54,10 @@ export interface PlayerDeps {
    */
   readonly autoplay?: ReadableStore<boolean>;
   /**
-   * The catalogue of a film's account (US-70 AC2): a film opened from outside its grid takes its own
-   * category there. Undefined where none is open: such a film has no list. Absent: the app's.
+   * Two or more accounts are saved: a player loaded without other sources (one account then, or a
+   * chunk that didn't load) loads again at its next opening, so it has them.
    */
-  readonly catalogueOf?: (account: AccountId) => CatalogueService | undefined;
+  readonly several?: () => boolean;
 }
 
 /**

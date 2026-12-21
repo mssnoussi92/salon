@@ -553,7 +553,7 @@ export function createBrowseModel(
     },
 
     open(item) {
-      if (shared.details?.open(ctx.navigation, item, listAt(item)) === true) return;
+      if (shared.details?.open(ctx.navigation, item, undefined, listAt(item)) === true) return;
       // A series has no stream of its own: its episodes play from its page (US-33). Until that
       // page is given, a toast says so (05 P6: never a dead end, never an error).
       if (item.kind !== 'movie') {

@@ -44,11 +44,13 @@ import {
   type ReadableStore,
   type Unsubscribe,
 } from '@salon/core/ports';
+import { ACCOUNT_PARAM, accountPath } from '../../shell/account-routes.ts';
 import type { AppContext, RouteParams, ScreenModel } from '../../shell/types.ts';
 import type { FilmList } from '../browse/types.ts';
 import { createLinkWarning, type LinkWarning } from '../stream-link/link-warning.ts';
 import { itemLanguages, readCategories } from './categories.ts';
 import { createFavourite, type FavouriteToggle } from './favourite.ts';
+import { takeHandoff } from './handoff.ts';
 import { moviePath } from './path.ts';
 import { playabilityReader, type Playable } from './playability.ts';
 import { removeFromContinue, resumePoint, type ResumePoint } from './resume.ts';
@@ -153,17 +155,16 @@ export function createMovieDetailModel(
 ): MovieDetailModel {
   const catalogue = catalogueOf(ctx);
   const id = params['id'] ?? '';
+  const page = deps.session.active.get();
   // Back from the player on another film (US-70 AC10): that film, when this page is its own.
   const left = handoff.item === null ? (deps.player.lastFilm?.() ?? null) : null;
-  const here = left?.item.id === id ? left : null;
-  const handed = handoff.item ?? here?.item ?? null;
-  // Taken once: a later visit by path (a link, another account's same ID) starts from the detail.
-  handoff.item = null;
-  const mine = handed !== null && handed.kind === 'movie' && handed.id === id;
-  const given = writable<ItemSummary | null>(mine ? handed : null);
-  /** The grid the film was chosen in; null from anywhere else. */
-  let list: FilmList | null = mine ? (here?.zapList ?? handoff.list ?? null) : null;
+  const here = left?.item.id === id && left.accountId === page?.id ? left : null;
+  const chosenIn = handoff.list ?? null;
   handoff.list = null;
+  const chosen = takeHandoff(handoff, 'movie', id, page);
+  const given = writable<ItemSummary | null>(chosen ?? here?.item ?? null);
+  /** The grid the film was chosen in; null from anywhere else. */
+  let list: FilmList | null = here?.zapList ?? (chosen === null ? null : chosenIn);
   const detail = writable<DetailState>({ s: 'loading' });
   const item = derived([given, detail], ([list, state]) => merge(list, state));
   let running: AbortController | undefined;
@@ -314,7 +315,8 @@ export function createMovieDetailModel(
         handoff.item = left.item;
         handoff.list = left.zapList ?? null;
         handoff.shown = { id: left.item.id, listId: left.zapList?.listId ?? '' };
-        ctx.navigation.navigate(moviePath(left.item.id), { replace: true });
+        const path = accountPath(moviePath(left.item.id), params[ACCOUNT_PARAM], '');
+        ctx.navigation.navigate(path, { replace: true });
         return;
       }
       if (!isSaved(saved) || saved.item === null || given.get() !== null) return;

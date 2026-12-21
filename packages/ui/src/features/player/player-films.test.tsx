@@ -330,20 +330,12 @@ describe('the sideways swipe (AC3)', () => {
 describe('a film from outside its grid (AC2, AC8)', () => {
   const film = FILMS[1] as ItemSummary;
 
-  it('its own category once it plays, from its account’s catalogue', async () => {
+  it('its own category once it plays, not before', async () => {
     const catalogue = fakeCatalogue();
     catalogue.categories.mockResolvedValue(cached(categories(1)));
     catalogue.items.mockResolvedValue(cached([...FILMS]));
-    const asked: string[] = [];
-    const p = await startPlayer({
-      uiMode: 'tv',
-      catalogueOf: (account) => {
-        asked.push(account);
-        return catalogue;
-      },
-    });
-    const ctx = await p.open(film);
-    expect(asked).toEqual([ctx.accountId]);
+    const p = await startPlayer({ uiMode: 'tv', services: { catalogue } });
+    await p.open(film);
     expect(catalogue.items).not.toHaveBeenCalled();
     plays(p);
     await settle();

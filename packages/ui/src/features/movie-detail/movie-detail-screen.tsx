@@ -36,7 +36,7 @@ import { LoadingLine, Skeleton } from '../../components/spinner.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
-import { defineScreen } from '../../shell/screen.ts';
+import { accountScreen, useAccountName } from '../../shell/account-page.tsx';
 import { useMediaQuery } from '../../shell/touch-layout.ts';
 import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
@@ -289,7 +289,10 @@ export function Hero({
   );
 }
 
-/** "2021 · 1 h 42 min · ★ 7.2 · Drama, Comedy": only the parts that are known (AC3). */
+/**
+ * "2021 · 1 h 42 min · ★ 7.2 · Drama, Comedy": only the parts that are known (AC3); with two or
+ * more saved accounts it ends with the account the page reads, "· Backup" (05 §4.8, US-69).
+ */
 function MetaLine({
   item,
   state,
@@ -298,6 +301,7 @@ function MetaLine({
   readonly state: DetailState;
 }) {
   const { t, format } = useTranslator();
+  const account = useAccountName();
   const meta = metaOf(item, detailOf(state));
   const parts: (readonly [string, VNode])[] = [];
   if (meta.year !== undefined) parts.push(['year', <span>{String(meta.year)}</span>]);
@@ -317,6 +321,7 @@ function MetaLine({
   if (meta.genre !== undefined) {
     parts.push(['genre', <bdi dir="auto">{meta.genre}</bdi>]);
   }
+  if (account !== null) parts.push(['account', <bdi dir="auto">{account}</bdi>]);
   if (parts.length === 0) return null;
   return (
     <p class={styles.meta}>
@@ -780,8 +785,10 @@ function MovieDetailView({ model }: ScreenProps<MovieDetailModel>) {
 
 /** S12 for one feature instance. */
 export function movieDetailScreen(deps: MovieDetailDeps, handoff: Handoff): ScreenModule {
-  return defineScreen({
-    createModel: (ctx, params) => createMovieDetailModel(ctx, deps, handoff, params),
+  return accountScreen({
+    inUse: deps.session.active,
+    createModel: (ctx, params, active) =>
+      createMovieDetailModel(ctx, { ...deps, session: { active } }, handoff, params),
     View: MovieDetailView,
   });
 }

@@ -147,6 +147,7 @@ describe('Favourites first in the rail (05 §4.7)', () => {
       }),
       // Favourites mix categories: the film's own is its list in the player (US-70 AC2).
       undefined,
+      undefined,
     );
   });
 

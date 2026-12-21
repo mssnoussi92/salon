@@ -37,11 +37,13 @@ export type FilmList = NonNullable<PlayContext['zapList']>;
 
 /**
  * What choosing a poster does when it isn't playing it: US-27's film detail and US-33's series
- * detail open their page with the item the list already knows (US-27 AC1). False: nothing opened.
+ * detail open their page with the item the list already knows (US-27 AC1). `account`: the account
+ * the item comes from, which the page's route names when it isn't the one in use (US-69; ADR-0020
+ * §12.2); absent, the account in use. False: nothing opened.
  */
 export interface ItemOpener {
   /** `list`: the grid it was chosen in (films); absent for Favourites, which mix categories. */
-  open(navigation: Navigation, item: ItemSummary, list?: FilmList): boolean;
+  open(navigation: Navigation, item: ItemSummary, account?: AccountId, list?: FilmList): boolean;
   /**
    * The film whose page is left, when Previous film or Next film had moved the player to it: the
    * grid lands the focus on it (US-70 AC10; 05 §4.11.8). Read once; null otherwise.

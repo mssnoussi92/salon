@@ -16,6 +16,15 @@ export const headerEn = {
 
   /** The account chip's accessible name where it shows no words (the phone). */
   'header.account': (name: string) => `Account: ${name}`,
+  /**
+   * Two or more saved accounts: the chip names the view (US-69; 05 §4.4). The phone's is the short
+   * one; its accessible name stays the long one.
+   */
+  'header.view.all': 'All accounts',
+  'header.view.all.short': 'All',
+  'header.view.showing': (view: string) => `Showing: ${view}`,
+  /** Read before the countdown under All accounts: "“Backup” expires in 3 d 4 h" (US-69 AC6). */
+  'header.expiry.of': (name: string) => `“${name}” expires in`,
   /** The status chip (05 §2.3), in the account switcher's rows (US-07) and the Accounts manager's. */
   'header.status.active': 'Active',
   'header.status.expired': 'Expired',

@@ -49,7 +49,7 @@ import { createUiMode } from '../../shell/ui-mode.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { settle, warmUp } from '../../shell/test-support.tsx';
 import type { AppServices, FeatureModule } from '../../shell/types.ts';
-import { playerFeature, type PlayerDeps, type PlayerFeature, type PlayerSources } from './index.ts';
+import { playerFeature, type PlayerFeature, type PlayerSources } from './index.ts';
 import styles from './player.module.css';
 
 export { settle };
@@ -415,8 +415,6 @@ export interface PlayerOptions {
   readonly pages?: readonly FeatureModule[];
   /** Settings → Autoplay next episode (US-35 AC2: `PlayerDeps.autoplay`). Default: on. */
   readonly autoplay?: ReadableStore<boolean>;
-  /** Any account's catalogue (US-70 AC2: `PlayerDeps.catalogueOf`). Default: the app's. */
-  readonly catalogueOf?: PlayerDeps['catalogueOf'];
   /** The device has a file picker (PLY-07a: `PlayerDeps.subtitleFiles`). Default: no. */
   readonly subtitleFiles?: boolean;
   /** The starts the classifier found refused (US-51b: `PlayerDeps.busyRetry`). Default: none. */
@@ -445,7 +443,6 @@ export async function startPlayer(options: PlayerOptions = {}): Promise<Player> 
     ...(options.busyRetry === undefined ? {} : { busyRetry: options.busyRetry }),
     ...(sources === null ? {} : { sources: () => Promise.resolve(sources) }),
     ...(options.autoplay === undefined ? {} : { autoplay: options.autoplay }),
-    ...(options.catalogueOf === undefined ? {} : { catalogueOf: options.catalogueOf }),
   });
   const shell = createShell({
     env: { staging: false },

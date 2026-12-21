@@ -10,34 +10,44 @@
 //   in memory for the page's life, by account and expiry date: new details with another date
 //   (US-08's Replace keeps the account's ID, or a renewal) are news of their own.
 // - **Switch account** is offered while another saved account is Active (US-51 AC2; 05 §4.14.2).
+// - Under All accounts, while two or more take part (US-69 AC6; ADR-0020 §9.6; 05 §4.5): up to two,
+//   each naming its account: the account in use's once it has expired, then the taking-part
+//   account that expires soonest, under 6 h (CORE-19e's facts). ✕ hides each by the same rules. No
+//   Switch account: the other accounts already show.
 import type { Countdown } from '@salon/core/app';
 import type { AccountId } from '@salon/core/domain';
 import { derived, writable, type ReadableStore } from '@salon/core/ports';
 import { hasExpired } from '../../shell/header/expiry.ts';
-import type { ManagedAccount, SavedAccounts } from './types.ts';
+import type { ChooserView, ManagedAccount, SavedAccounts } from './types.ts';
 
-/** What the banner says about the account in use. */
+/** What a banner says about an account: the one in use, or under All accounts the one it names. */
 export type ExpiryNotice =
   | {
       readonly kind: 'expiring';
       readonly id: AccountId;
+      /** Under All accounts: the nickname the banner names it by. */
+      readonly name?: string;
       /** Under 6 h (amber) or under 1 h (red), by the provider's clock. */
       readonly countdown: Countdown & { readonly band: 'warning' | 'danger' };
     }
   | {
       readonly kind: 'expired';
       readonly id: AccountId;
+      readonly name?: string;
       /** When, as the provider gave it; none when it said "Expired" without a date. */
       readonly expiresAt?: number;
     };
 
 export interface ExpiryBannerModel {
-  /** The account in use's state, or null when there's nothing to say (or ✕ hid it). */
-  readonly notice: ReadableStore<ExpiryNotice | null>;
-  /** Another saved account is Active: Switch account is offered. */
+  /**
+   * The banners, most urgent first: the account in use's, or none when there's nothing to say (or ✕
+   * hid it); under All accounts at most two.
+   */
+  readonly notices: ReadableStore<readonly ExpiryNotice[]>;
+  /** Another saved account is Active: Switch account is offered, but not under All accounts. */
   readonly canSwitch: ReadableStore<boolean>;
-  /** ✕: hidden until the next start, the 1 h mark or the expiry, whichever comes first. */
-  dismiss(): void;
+  /** ✕ on an account's: hidden until the next start, the 1 h mark or the expiry, whichever is first. */
+  dismiss(id: AccountId): void;
 }
 
 /** An account a switch would open on something to watch: Active, and not refused in this page. */
@@ -63,20 +73,24 @@ function urgencyOf(account: ManagedAccount): Urgency | null {
 const hiddenKey = (account: ManagedAccount): string =>
   `${account.id} ${String(account.status.expiresAt)}`;
 
-function noticeOf(account: ManagedAccount, urgency: Urgency): ExpiryNotice {
-  const { id, countdown, status } = account;
+function noticeOf(account: ManagedAccount, urgency: Urgency, named: boolean): ExpiryNotice {
+  const { countdown, status } = account;
+  const about = { id: account.id, ...(named ? { name: account.nickname } : {}) };
   if (urgency === 'expired') {
     return typeof status.expiresAt === 'number'
-      ? { kind: 'expired', id, expiresAt: status.expiresAt }
-      : { kind: 'expired', id };
+      ? { kind: 'expired', ...about, expiresAt: status.expiresAt }
+      : { kind: 'expired', ...about };
   }
-  return { kind: 'expiring', id, countdown: { band: urgency, minutesLeft: countdown.minutesLeft } };
+  return {
+    kind: 'expiring',
+    ...about,
+    countdown: { band: urgency, minutesLeft: countdown.minutesLeft },
+  };
 }
 
 /** The same words on screen: no new render while the minute hasn't changed. */
-function sameNotice(a: ExpiryNotice | null, b: ExpiryNotice | null): boolean {
-  if (a === null || b === null) return a === b;
-  if (a.id !== b.id) return false;
+function sameNotice(a: ExpiryNotice, b: ExpiryNotice): boolean {
+  if (a.id !== b.id || a.name !== b.name) return false;
   if (a.kind === 'expired') return b.kind === 'expired' && a.expiresAt === b.expiresAt;
   return (
     b.kind === 'expiring' &&
@@ -85,31 +99,51 @@ function sameNotice(a: ExpiryNotice | null, b: ExpiryNotice | null): boolean {
   );
 }
 
-export function createExpiryBanner(accounts: Pick<SavedAccounts, 'list'>): ExpiryBannerModel {
+const NOT_TOGETHER: Pick<ChooserView, 'together' | 'expiry'> = {
+  together: writable(false),
+  expiry: writable({ chip: null, banners: [] }),
+};
+
+export function createExpiryBanner(
+  accounts: Pick<SavedAccounts, 'list'>,
+  /** CORE-19e's view; absent: the account in use's banner alone. */
+  view: Pick<ChooserView, 'together' | 'expiry'> = NOT_TOGETHER,
+): ExpiryBannerModel {
   /** ✕ pressed: the urgency it hid, by account and expiry date. */
   const hidden = writable<ReadonlyMap<string, number>>(new Map());
-  const inUse = derived([accounts.list], ([list]) => list.find((each) => each.isActive) ?? null);
-  const notice = derived(
-    [inUse, hidden],
-    ([account, dismissed]): ExpiryNotice | null => {
-      if (account === null) return null;
-      const urgency = urgencyOf(account);
-      if (urgency === null) return null;
-      if ((dismissed.get(hiddenKey(account)) ?? 0) >= URGENCY[urgency]) return null;
-      return noticeOf(account, urgency);
+  const notices = derived(
+    [accounts.list, hidden, view.together, view.expiry],
+    ([list, dismissed, together, { banners }]): readonly ExpiryNotice[] => {
+      const about = together
+        ? banners.map(({ accountId }) => list.find((each) => each.id === accountId))
+        : [list.find((each) => each.isActive)];
+      const said: ExpiryNotice[] = [];
+      for (const account of about) {
+        const urgency = account === undefined ? null : urgencyOf(account);
+        if (account === undefined || urgency === null) continue;
+        if ((dismissed.get(hiddenKey(account)) ?? 0) >= URGENCY[urgency]) continue;
+        said.push(noticeOf(account, urgency, together));
+      }
+      return said;
     },
-    sameNotice,
+    (a, b) =>
+      a.length === b.length &&
+      a.every((notice, i) => {
+        const other = b[i];
+        return other !== undefined && sameNotice(notice, other);
+      }),
   );
-  const canSwitch = derived([accounts.list], ([list]) =>
-    list.some((each) => !each.isActive && usable(each)),
+  const canSwitch = derived(
+    [accounts.list, view.together],
+    ([list, together]) => !together && list.some((each) => !each.isActive && usable(each)),
   );
   return {
-    notice,
+    notices,
     canSwitch,
-    dismiss() {
-      const account = inUse.get();
-      const urgency = account === null ? null : urgencyOf(account);
-      if (account === null || urgency === null) return;
+    dismiss(id) {
+      const account = accounts.list.get().find((each) => each.id === id);
+      const urgency = account === undefined ? null : urgencyOf(account);
+      if (account === undefined || urgency === null) return;
       const next = new Map(hidden.get());
       next.set(hiddenKey(account), URGENCY[urgency]);
       hidden.set(next);

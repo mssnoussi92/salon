@@ -8,23 +8,27 @@
 // without the clock and with the chip as its icon. Its focus scope sits above every screen's in
 // the engine's root column: Up from a screen's first line reaches the current tab, Up from the tabs
 // the account chip, Down from the chip the current tab, Down from a tab the screen's remembered
-// zone (05 §5.4).
+// zone (05 §5.4). With two or more saved accounts the chip names the view, All accounts or the one
+// shown, and the expiry chip is the soonest-expiring account's under All accounts (US-69).
 import type { InputEvent } from '@salon/core/ports';
 import type { FocusSource, FocusTarget } from '@salon/focus';
+import type { ComponentChildren } from 'preact';
 import { useMemo, useState } from 'preact/hooks';
-import { StatusBadge } from '../../components/badges.tsx';
+import { StatusBadge, type StatusBadgeProps } from '../../components/badges.tsx';
 import { Tab } from '../../components/choice.tsx';
 import { cx, useControl } from '../../components/control.ts';
+import { isolate } from '../../i18n/bidi.ts';
 import { ProviderText } from '../../i18n/provider-text.tsx';
+import type { Translator } from '../../i18n/types.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { Icon } from '../../icons/index.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
 import { useApp, useUiMode } from '../context.ts';
 import { FocusScope, FocusZone, useFocusEngine } from '../focus/index.ts';
 import { PHONE_WIDTH_QUERY, useMediaQuery, type HeaderLayout } from '../touch-layout.ts';
-import type { HeaderAccountView, TopSection } from '../types.ts';
+import type { HeaderAccountsView, HeaderAccountView, TopSection } from '../types.ts';
 import { useStore } from '../use-store.ts';
-import { accountExpiryChip, hasExpired } from './expiry.ts';
+import { accountExpiryChip, expiryChip, hasExpired } from './expiry.ts';
 import { HEADER_SCOPE, tabId, tabOf, type HeaderModel } from './header-model.ts';
 import styles from './header.module.css';
 import { sectionDef, TOP_SECTIONS } from './sections.ts';
@@ -56,39 +60,102 @@ function Clock({ model }: { readonly model: HeaderModel }) {
  * The expiry chip (US-09 AC1, AC2; 05 §2.3): within 7 days, a shape and the time left (the
  * warning chip under 6 h, the danger chip under 1 h), and `(x) Expired` once it has; nothing for
  * more than 7 days, no expiry or an unknown one. Screen readers hear "Expires in 23 h 41 min".
- * Always the account in use's: a switch shows the new one's (OD-11).
+ * The account in use's: a switch shows the new one's (OD-11). Under All accounts, the taking-part
+ * account that expires soonest, which screen readers hear by its name: "“Backup” expires in
+ * 23 h 41 min" (US-69 AC6).
  */
-function ExpiryChip({ account }: { readonly account: HeaderAccountView }) {
+function ExpiryChip(props: {
+  readonly account: HeaderAccountView;
+  readonly several: HeaderAccountsView | null;
+}) {
   const translator = useTranslator();
-  const chip = accountExpiryChip(account.status, account.countdown, translator);
+  const { t } = translator;
+  const { account, several } = props;
+  let chip: StatusBadgeProps | null;
+  let before: string | null = null;
+  if (several?.view === 'all') {
+    const { expiry } = several;
+    chip = expiry === null ? null : expiryChip(expiry.countdown, translator);
+    if (expiry !== null) before = t('header.expiry.of', isolate(expiry.nickname));
+  } else {
+    chip = accountExpiryChip(account.status, account.countdown, translator);
+    if (!hasExpired(account.status, account.countdown)) before = t('header.expiry.in');
+  }
   if (chip === null) return null;
   return (
     <p class={styles.expiry}>
-      {!hasExpired(account.status, account.countdown) && (
-        <span class={visuallyHidden}>{`${translator.t('header.expiry.in')} `}</span>
-      )}
+      {before !== null && <span class={visuallyHidden}>{`${before} `}</span>}
       <StatusBadge {...chip} />
     </p>
   );
 }
 
+/** What the chip shows and is called. */
+interface ChipWords {
+  /** Null: the words alone, where the strip is short of room for a nickname. */
+  readonly icon: 'account' | 'all-accounts' | null;
+  /** Null: the icon alone. */
+  readonly text: ComponentChildren;
+  /** The accessible name, where the words shown don't say it all. */
+  readonly name: string | undefined;
+}
+
+/**
+ * The chip's words (05 §4.4). One saved account: its nickname on TV and the desktop; on touch and
+ * in a narrow window the account icon alone, named "Account: ‹nickname›". Two or more (US-69): the
+ * view, "All accounts" or the nickname of the account shown, named "Showing: ‹view›" in every mode.
+ * Where `small` (the phone and a narrow window), "All" for All accounts, and a nickname without
+ * the account icon, for the room.
+ */
+function chipWords(
+  account: HeaderAccountView,
+  several: HeaderAccountsView | null,
+  layout: { readonly touch: boolean; readonly small: boolean },
+  { t }: Pick<Translator, 't'>,
+): ChipWords {
+  const { nickname } = account;
+  const name = <ProviderText as="span" text={nickname} class={cx(styles.chipName, truncate)} />;
+  if (several === null) {
+    const alone = layout.touch || layout.small;
+    return {
+      icon: 'account',
+      text: alone ? null : name,
+      name: alone ? t('header.account', nickname) : undefined,
+    };
+  }
+  if (several.view === 'one') {
+    return {
+      icon: layout.small ? null : 'account',
+      text: name,
+      name: t('header.view.showing', isolate(nickname)),
+    };
+  }
+  const all = t('header.view.all');
+  return {
+    icon: 'all-accounts',
+    text: (
+      <span class={cx(styles.chipName, truncate)}>
+        {layout.small ? t('header.view.all.short') : all}
+      </span>
+    ),
+    name: t('header.view.showing', all),
+  };
+}
+
 interface AccountChipProps {
-  readonly account: HeaderAccountView;
-  /** The account icon alone: the phone, and a desktop window under 600 px. */
-  readonly icon: boolean;
+  readonly words: ChipWords;
   readonly order: number;
   readonly open: boolean;
   readonly onOpen: () => void;
 }
 
 /**
- * The account chip (05 §4.4): the nickname, cut to one line, and ▾ on TV and desktop; the account
- * icon alone on the phone and in a desktop window as narrow, named "Account: ‹nickname›". It opens
- * the account switcher (US-07).
+ * The account chip (05 §4.4): its icon, its words cut to one line and ▾, or the icon alone. It
+ * opens the account switcher (US-07), which is the chooser with two or more accounts (US-69).
  */
-function AccountChip({ account, icon, order, open, onOpen }: AccountChipProps) {
-  const { t } = useTranslator();
+function AccountChip({ words, order, open, onOpen }: AccountChipProps) {
   const ref = useControl('account', { order });
+  const icon = words.text === null;
   return (
     <button
       ref={ref}
@@ -96,13 +163,13 @@ function AccountChip({ account, icon, order, open, onOpen }: AccountChipProps) {
       class={cx(styles.chip, icon && styles.chipIcon, ...CONTROL)}
       aria-haspopup="dialog"
       aria-expanded={open ? 'true' : 'false'}
-      aria-label={icon ? t('header.account', account.nickname) : undefined}
+      aria-label={words.name}
       onClick={onOpen}
     >
-      <Icon name="account" />
+      {words.icon !== null && <Icon name={words.icon} />}
       {!icon && (
         <>
-          <ProviderText as="span" text={account.nickname} class={cx(styles.chipName, truncate)} />
+          {words.text}
           <Icon name="chevron-down" />
         </>
       )}
@@ -233,10 +300,12 @@ function HeaderBar({
   readonly section: TopSection;
   readonly layout: HeaderLayout;
 }) {
-  const { t } = useTranslator();
+  const translator = useTranslator();
+  const { t } = translator;
   const app = useApp();
   const mode = useUiMode();
   const account = useStore(model.account);
+  const several = useStore(model.several);
   const covered = useStore(app.overlays.dialogOpen);
   const collapsed = useStore(model.collapsed);
   const [switcherOpen, setSwitcherOpen] = useState(false);
@@ -257,8 +326,7 @@ function HeaderBar({
   };
   const chip = account !== null && (
     <AccountChip
-      account={account}
-      icon={touch || small}
+      words={chipWords(account, several, { touch, small: small || layout === 'phone' }, translator)}
       order={oneLine ? 1 : 0}
       open={switcherOpen}
       onOpen={openSwitcher}
@@ -272,6 +340,7 @@ function HeaderBar({
           touch && styles.touch,
           LAYOUT_CLASS[layout],
           small && styles.small,
+          several !== null && styles.several,
           collapsed && mode === 'tv' && styles.collapsed,
         )}
         aria-hidden={covered ? true : undefined}
@@ -294,14 +363,14 @@ function HeaderBar({
           </p>
           {touch ? (
             <FocusZone id="actions" layout="row" order={0} class={styles.status}>
-              {account !== null && <ExpiryChip account={account} />}
+              {account !== null && <ExpiryChip account={account} several={several} />}
               {chip}
               <SettingsButton model={model} />
             </FocusZone>
           ) : (
             <div class={styles.status}>
               {!small && <Clock model={model} />}
-              {account !== null && <ExpiryChip account={account} />}
+              {account !== null && <ExpiryChip account={account} several={several} />}
               {chip}
             </div>
           )}

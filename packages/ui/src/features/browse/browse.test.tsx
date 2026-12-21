@@ -159,6 +159,25 @@ describe('the rail and the grid', () => {
     expect(b.index()).toBe(0);
   });
 
+  it('the accounts’ view changed: Movies opens as on a first visit (US-69 AC10)', async () => {
+    const b = await startBrowse({ catalogue: lists(categories(3), films(12)), root: '/home' });
+    await b.open('/movies');
+    b.press('down');
+    b.press('ok');
+    await settle();
+    b.press('right');
+    // From another tab too: what Movies remembers goes with the view it was made under.
+    await b.open('/home');
+    sync(() => {
+      b.shell.context.navigation.reopen();
+    });
+    await settle();
+    await b.open('/movies');
+    expect(b.rows()[0]?.getAttribute('aria-current')).toBe('true');
+    expect(b.focused()).toBe('rail');
+    expect(b.index()).toBe(0);
+  });
+
   it('back on the tab: the category and the poster where it was left (05 §5.5)', async () => {
     const catalogue = lists(categories(3), films(12));
     const b = await startBrowse({ catalogue, root: '/home' });
@@ -499,7 +518,7 @@ describe('a chosen film', () => {
     const list = films(2);
     const b = await startBrowse({ catalogue: lists(categories(1), list), details });
     sync(() => b.posters()[1]?.click());
-    expect(details.open).toHaveBeenCalledWith(b.shell.context.navigation, list[1], {
+    expect(details.open).toHaveBeenCalledWith(b.shell.context.navigation, list[1], undefined, {
       listId: 'category:100',
       entries: list.map((item) => ({
         item,
@@ -523,7 +542,7 @@ describe('a chosen film', () => {
     await sortBy(b, browseEn['browse.sort.az']);
     expect(titles(b)).toEqual(['Apple', 'Mango', 'Zebra']);
     sync(() => b.posters()[1]?.click());
-    const handed = details.open.mock.calls[0]?.[2];
+    const handed = details.open.mock.calls[0]?.[3];
     expect(handed?.entries.map((entry) => entry.item.title)).toEqual(['Apple', 'Mango', 'Zebra']);
     expect(handed?.index).toBe(1);
   });

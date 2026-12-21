@@ -93,6 +93,7 @@ import {
   type Unsubscribe,
 } from '@salon/core/ports';
 import type { MessageKey } from '../../i18n/types.ts';
+import { ACCOUNT_PARAM, accountPath } from '../../shell/account-routes.ts';
 import type { AppContext, RouteParams, ScreenModel } from '../../shell/types.ts';
 import { moviePath } from '../movie-detail/path.ts';
 import { opensApp } from '../stream-link/kinds.ts';
@@ -585,8 +586,8 @@ export function createPlayerModel(
   volumeMemory: VolumeMemory = { level: null },
   /** Other sources (US-65; `PlayerDeps.sources`): null with one saved account. */
   sources: PlayerSources | null = null,
-  /** Autoplay next episode (US-35), and any account's catalogue for a film's category (US-70). */
-  more: Pick<PlayerDeps, 'autoplay' | 'catalogueOf'> = {},
+  /** Autoplay next episode (US-35). */
+  more: Pick<PlayerDeps, 'autoplay'> = {},
 ): PlayerModel {
   const playback = playbackOf(ctx);
   const { clock } = ctx;
@@ -594,6 +595,11 @@ export function createPlayerModel(
   const handed = handoff.ctx;
   // The route holds IDs only (03 §3.6): the item comes from the launcher, for this route only.
   if (handed === null || handed.item.kind !== params['kind'] || handed.item.id !== params['id']) {
+    return unplayable(uiMode, back, links);
+  }
+  // Another account's item may have the same ID (US-69): a route that names its account wants that one.
+  const account = params[ACCOUNT_PARAM];
+  if (account !== undefined && account !== handed.accountId) {
     return unplayable(uiMode, back, links);
   }
   const item: PlayContext = handed;
@@ -695,7 +701,7 @@ export function createPlayerModel(
       ? createFilms({
           clock,
           film: onScreen,
-          catalogue: more.catalogueOf === undefined ? catalogue : more.catalogueOf(item.accountId),
+          catalogue,
           languages,
           library,
         })
@@ -713,7 +719,10 @@ export function createPlayerModel(
   const openFilmPage = (): boolean => {
     const film = movedTo();
     if (film === null || handoff.onPage === true) return false;
-    return ctx.navigation.navigate(moviePath(film.item.id), { replace: true });
+    // The page of the same account (US-69): the route named it unless it was the account in use.
+    return ctx.navigation.navigate(accountPath(moviePath(film.item.id), account, ''), {
+      replace: true,
+    });
   };
   const leave = (): void => {
     if (!openFilmPage()) back();

@@ -5,6 +5,7 @@
 // the same route by its path alone.
 import type { ItemOpener } from '../browse/types.ts';
 import { createLinkWarning } from '../stream-link/link-warning.ts';
+import { accountPath } from '../../shell/account-routes.ts';
 import type { FeatureModule } from '../../shell/types.ts';
 import { MOVIE_PATH, moviePath } from './path.ts';
 import type { Handoff, MovieDetailDeps } from './types.ts';
@@ -28,12 +29,13 @@ export function movieDetailFeature(given: MovieDetailDeps): MovieDetailFeature {
       },
     ],
     // `nav`, not `navigation`: that name is the browser's Navigation API to the compat lint.
-    open(nav, item, list) {
+    open(nav, item, account, list) {
       if (item.kind !== 'movie') return false;
       handoff.item = item;
+      handoff.account = account;
       handoff.list = list ?? null;
       handoff.shown = null;
-      return nav.navigate(moviePath(item.id));
+      return nav.navigate(accountPath(moviePath(item.id), account, deps.session.active.get()?.id));
     },
     lastShown() {
       const shown = handoff.shown ?? null;

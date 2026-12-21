@@ -7,6 +7,7 @@ export { useHeaderSlide } from './header/header.tsx';
 export { browserAddressBar, buildPath } from './router.ts';
 export { defineScreen } from './screen.ts';
 export type {
+  AccountPages,
   AccountSwitcher,
   AddressBar,
   AppContext,
@@ -18,12 +19,14 @@ export type {
   FeatureModule,
   FocusKeeper,
   HeaderAccount,
+  HeaderAccountsView,
   HeaderAccountView,
   HeaderControl,
   HeaderOptions,
   NavigateOptions,
   Navigation,
   Overlays,
+  PageAccount,
   RouteDef,
   RouteParams,
   ScreenModel,

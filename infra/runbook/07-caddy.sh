@@ -46,6 +46,7 @@ systemctl restart caddy # `reload` doesn't work with `admin off`
 wait_for 10 "Caddy answers on :80" sh -c "curl -s -o /dev/null -m 2 http://127.0.0.1/"
 
 say "Verification"
+run=step07-$(date +%s) # new in each run, so a line from an earlier run can't pass a check
 ss -Htln | grep -E ':(80|8080)\b' || true
 check "listening on :80 and :8080" sh -c "ss -Htln | grep -q ':80 ' && ss -Htln | grep -q ':8080 '"
 check "unknown Host on :80 -> 421" test "$(http_code -H 'Host: rebind.example' http://127.0.0.1/)" = 421
@@ -64,12 +65,12 @@ fi
 if [ "$SALON_PROBE" = 1 ]; then
 	say "Probe beacon (Step A)"
 	# Self-test beacon. decode-reports.mjs should skip dev=salon-selftest.
-	q='dev=salon-selftest&run=step07&seq=1&of=1&d=e30'
+	q="dev=salon-selftest&run=$run&seq=1&of=1&d=e30"
 	check "beacon answers 204" test "$(http_code -H "Host: $CT_IP" "http://127.0.0.1/probe/r?$q")" = 204
 	h=$(curl -sI -m 5 -H "Host: $CT_IP" "http://127.0.0.1/probe/r?$q" | tr -d '\r')
 	check "probe CSP on /probe/*" has_line "$h" "^content-security-policy: default-src 'none'; script-src 'self';"
 	wait_for 5 "beacon written with its query to /var/log/caddy/probe-report.log (GI-11)" \
-		grep -q 'dev=salon-selftest&run=step07' /var/log/caddy/probe-report.log
+		grep -q "dev=salon-selftest&run=$run" /var/log/caddy/probe-report.log
 	check "probe log is 0644, so deploy can fetch it" test "$(stat -c %a /var/log/caddy/probe-report.log)" = 644
 	check "beacon kept out of the main access log (GI-11)" sh -c "! journalctl -u caddy -S -5min -o cat | grep -q 'salon-selftest'"
 else
@@ -77,10 +78,29 @@ else
 fi
 
 say "QA beacon (staging only)"
-check "QA beacon on staging answers 204" test "$(http_code -H "Host: $CT_IP:8080" 'http://127.0.0.1:8080/qa/r?dev=salon-selftest&run=step07&seq=1&of=1&d=e30')" = 204
-wait_for 5 "QA beacon written to /var/log/caddy/qa-report.log" grep -q 'run=step07' /var/log/caddy/qa-report.log
+check "QA beacon on staging answers 204" test "$(http_code -H "Host: $CT_IP:8080" "http://127.0.0.1:8080/qa/r?dev=salon-selftest&run=$run&seq=1&of=1&d=e30")" = 204
+wait_for 5 "QA beacon written to /var/log/caddy/qa-report.log" grep -q "run=$run" /var/log/caddy/qa-report.log
 check "no QA beacon on production" test "$(http_code -H "Host: $CT_IP" 'http://127.0.0.1/qa/r?x=1')" != 204
 check "the main access log strips query strings" sh -c "! journalctl -u caddy -S -5min -o cat | grep -q 'x=1'"
+
+if [ "$SALON_COMPANION" = 1 ]; then
+	say "API route (v0.2)"
+	# 502 is right while a channel has no companion release; 404 means the route is missing.
+	api=$(http_code -H "Host: $CT_IP" http://127.0.0.1/api/v1/health)
+	check "production routes /api to its companion ($api; 502 is expected before its first release)" has_line "$api" '^(200|502)$'
+	api=$(http_code -H "Host: $CT_IP:8080" http://127.0.0.1:8080/api/v1/health)
+	check "staging routes /api to its companion ($api; 502 is expected before its first release)" has_line "$api" '^(200|502)$'
+	# A request that fails inside Caddy: only possible while production has no companion.
+	token=selftest$(date +%s)
+	since=$(date '+%F %T')
+	api=$(http_code -H "Host: $CT_IP" -H "X-Poll-Token: $token" "http://127.0.0.1/api/v1/health/$token?t=$token")
+	if [ "$api" = 502 ]; then
+		sleep 2
+		lines=$(journalctl -u caddy -S "$since" -o cat)
+		has_line "$lines" '"uri": ?"/api/v1/health"' || warn "no line for the failed /api request in Caddy's log: the next check proves nothing"
+		check "a failed /api request leaves no header, path detail or query in Caddy's log" lacks_line "$lines" "$token"
+	fi
+fi
 
 if [ -n "$SALON_TS_FQDN" ]; then
 	say "Tailnet names (after step 12a)"

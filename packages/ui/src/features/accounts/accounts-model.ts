@@ -72,7 +72,7 @@ export interface AccountsModel extends ScreenModel {
  */
 export async function switchAccount(
   ctx: AppContext,
-  deps: Pick<AccountsDeps, 'accounts' | 'home'>,
+  deps: { readonly accounts: Pick<SavedAccounts, 'activate'>; readonly home: string },
   account: ManagedAccount,
   stays: () => boolean = () => true,
 ): Promise<AppError | null> {

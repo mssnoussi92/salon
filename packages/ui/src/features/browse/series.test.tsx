@@ -242,6 +242,7 @@ describe('a chosen series', () => {
       b.shell.context.navigation,
       list[2],
       undefined,
+      undefined,
     );
     expect(b.playback.play).not.toHaveBeenCalled();
   });

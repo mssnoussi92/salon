@@ -29,6 +29,8 @@ import styles from './header.module.css';
 const NICKNAME = 'a-household-provider-with-a-long-name.example 2026-12-11';
 const NOW = new Date(2026, 11, 11, 21, 40, 30).getTime();
 const WARNING: Countdown = { band: 'warning', minutesLeft: 312 };
+/** "23 h 41 min": the longest the expiry chip says. */
+const LONGEST: Countdown = { band: 'week', minutesLeft: 23 * 60 + 41 };
 
 const sync = (fn: () => void): void => void act(fn);
 
@@ -85,10 +87,12 @@ const features: FeatureModule[] = [
 ];
 
 let i18n: I18n;
+let french: I18n;
 let shell: Shell | undefined;
 let unbind: (() => void) | undefined;
 beforeAll(async () => {
   i18n = await createI18n({ deviceLanguage: 'en-GB' });
+  french = await createI18n({ deviceLanguage: 'fr-FR' });
   // The global stylesheet (`@salon/ui/styles.css`, its four parts in its order), ahead of the
   // CSS Modules as the composition root has it; Vite injects the modules themselves.
   const global = document.createElement('style');
@@ -114,6 +118,9 @@ async function start(
   countdown: Countdown,
   mode: UiMode = 'desktop',
   root = '/home',
+  /** Two or more saved accounts: the view the chip names (US-69). */
+  several: 'all' | 'one' | null = null,
+  words: I18n = i18n,
 ): Promise<HTMLElement> {
   const element = document.createElement('div');
   document.body.append(element);
@@ -130,12 +137,22 @@ async function start(
   const created = createShell({
     env: { staging },
     clock,
-    i18n,
+    i18n: words,
     ui,
     features,
     root,
     header: {
-      account: { active: writable(account) },
+      account: {
+        active: writable(account),
+        ...(several === null
+          ? {}
+          : {
+              several: writable({
+                view: several,
+                expiry: several === 'all' ? { nickname: NICKNAME, countdown } : null,
+              }),
+            }),
+      },
     },
     address: { read: () => '', write: () => undefined },
     engine,
@@ -179,9 +196,12 @@ function boxes(element: HTMLElement): Boxes {
 }
 
 /** The strip on one line and the header within its room at `width` (see the file's comment). */
-async function expectStripHolds(width: number): Promise<void> {
+async function expectStripHolds(
+  width: number,
+  several: 'all' | 'one' | null = null,
+): Promise<void> {
   await page.viewport(width, 800);
-  const element = await start(true, WARNING);
+  const element = await start(true, WARNING, 'desktop', '/home', several);
   const at = boxes(element);
   // The strip is one line: the chips beside the wordmark, the tabs right under them.
   expect(Math.round(at.status.top)).toBe(Math.round(at.brand.top));
@@ -206,6 +226,16 @@ describe('the narrow desktop header keeps two lines (UI-06a)', () => {
   for (const width of [1023, 800, 700, 600, 599, 460, 440, 412, 360, 320]) {
     it(`${width} px: the strip on one line, the tabs under it, the screen below both`, async () => {
       await expectStripHolds(width);
+    });
+  }
+
+  // Two or more saved accounts (US-69): under 600 px the chip has words too.
+  for (const width of [1023, 600, 599, 412, 360, 320]) {
+    it(`${width} px with several accounts: the same, whichever view the chip names`, async () => {
+      await expectStripHolds(width, 'all');
+      sync(() => shell?.unmount());
+      document.body.replaceChildren();
+      await expectStripHolds(width, 'one');
     });
   }
 
@@ -238,6 +268,88 @@ describe('the narrow desktop header keeps two lines (UI-06a)', () => {
     expect(chip?.getAttribute('aria-label')).toBe(`Account: ${NICKNAME}`);
     expect(Math.round(chip?.getBoundingClientRect().width ?? 0)).toBe(40);
   });
+});
+
+describe('the phone’s strip with several accounts (US-69; 05 §4.4, §4.5)', () => {
+  const inside = (outer: DOMRect, inner: DOMRect): boolean =>
+    inner.left >= outer.left - 0.5 && inner.right <= outer.right + 0.5;
+
+  /** The view's words cut to an ellipsis: a long nickname may be, "All" and "Tous" never. */
+  const cut = (element: HTMLElement): boolean => {
+    const name = element.querySelector(`header .${styles['chipName'] ?? 'none'}`);
+    if (name === null) throw new Error('no view on the chip');
+    return name.scrollWidth > name.clientWidth;
+  };
+
+  const LANGUAGES = [
+    ['English', 'All', 'Settings', () => i18n],
+    ['French', 'Tous', 'Réglages', () => french],
+  ] as const;
+
+  /** Liberation Sans is as wide as Arial, and about as wide as a phone's Roboto. */
+  const inPhoneFont = (): void =>
+    document.documentElement.style.setProperty(
+      '--font-family-base',
+      "'Roboto', 'Liberation Sans', 'Arial', sans-serif",
+    );
+  afterEach(() => document.documentElement.style.removeProperty('--font-family-base'));
+
+  for (const [language, all, settingsLabel, i18nOf] of LANGUAGES) {
+    for (const width of [412, 375, 360, 344, 320]) {
+      it(`${width} px in ${language}, with Staging and the expiry chip: one line, nothing over another`, async () => {
+        // From 360 px in this machine's font (CI's is wider than a phone's); a folded phone's
+        // 344 px hold "Tous" beside "23 h 41 min" in a phone's.
+        if (width < 360) inPhoneFont();
+        await page.viewport(width, 800);
+        for (const countdown of [WARNING, LONGEST]) {
+          for (const view of ['all', 'one'] as const) {
+            const element = await start(true, countdown, 'touch', '/home', view, i18nOf());
+            const box = (selector: string): DOMRect => {
+              const found = element.querySelector(selector);
+              if (found === null) throw new Error(`no ${selector}`);
+              return found.getBoundingClientRect();
+            };
+            const chip = box('header [aria-haspopup="dialog"]');
+            const name = box(`header .${styles['chipName'] ?? 'none'}`);
+            const brand = box(`header .${styles['brand'] ?? 'none'}`);
+            const place = box(`header .${styles['brand'] ?? 'none'} > :first-child`);
+            const expiry = box(`header .${styles['expiry'] ?? 'none'}`);
+            const settings = box(`header [aria-label="${settingsLabel}"]`);
+            expect(box('header').height).toBe(56);
+            expect(settings.right).toBeLessThanOrEqual(width - 16 + 0.5);
+            expect(chip.right).toBeLessThanOrEqual(settings.left);
+            expect(expiry.right).toBeLessThanOrEqual(chip.left);
+            expect(brand.right).toBeLessThanOrEqual(expiry.left + 0.5);
+            // The section's name and the view's words within their boxes, a target of 44 px at least.
+            expect(inside(brand, place)).toBe(true);
+            expect(inside(chip, name)).toBe(true);
+            expect(chip.width).toBeGreaterThanOrEqual(44);
+            // The view's word is whole on every phone; 320 px is narrower than any.
+            const words = view === 'all' ? all : NICKNAME;
+            expect(element.querySelector('[aria-haspopup="dialog"]')?.textContent).toBe(words);
+            expect(cut(element) && view === 'all' && width >= 344).toBe(false);
+            sync(() => shell?.unmount());
+            document.body.replaceChildren();
+          }
+        }
+      });
+    }
+
+    // The same phone switched to Desktop: no ⚙ in its strip, but wider margins.
+    it(`a narrow desktop window in ${language}: "${all}" whole from 360 px`, async () => {
+      inPhoneFont();
+      for (const width of [412, 375, 360]) {
+        await page.viewport(width, 800);
+        for (const countdown of [WARNING, LONGEST]) {
+          const element = await start(true, countdown, 'desktop', '/home', 'all', i18nOf());
+          expect(element.querySelector('[aria-haspopup="dialog"]')?.textContent).toBe(all);
+          expect(cut(element)).toBe(false);
+          sync(() => shell?.unmount());
+          document.body.replaceChildren();
+        }
+      }
+    });
+  }
 });
 
 describe('the wide desktop header keeps one line (CHORE-UI-8)', () => {

@@ -13,7 +13,14 @@ import {
   type TrackService,
 } from '@salon/core/app';
 import { CAPABILITY_TABLE, capabilityProfileFor } from '@salon/core/capabilities';
-import type { ItemSummary, MovieDetail } from '@salon/core/domain';
+import {
+  accountIdFromBytes,
+  libraryKeyOf,
+  sourceKeyOf,
+  type AccountId,
+  type ItemSummary,
+  type MovieDetail,
+} from '@salon/core/domain';
 import {
   writable,
   type DeviceFamily,
@@ -32,6 +39,7 @@ import { createI18n } from '../../i18n/create-i18n.ts';
 import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
 import { warmUp } from '../../shell/test-support.tsx';
+import type { AccountPages, PageAccount } from '../../shell/types.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
 import { moviesFeature } from '../browse/index.ts';
 import {
@@ -67,6 +75,49 @@ export function detailCatalogue(): DetailCatalogue {
   return {
     ...fakeCatalogue(),
     movieDetail: vi.fn<CatalogueService['movieDetail']>(() => new Promise(() => undefined)),
+  };
+}
+
+/** Another saved account, on another provider's host (US-69). */
+export const OTHER: PageAccount = {
+  id: accountIdFromBytes(new Array<number>(16).fill(7)),
+  libraryKey: libraryKeyOf(
+    sourceKeyOf('xtream', { scheme: 'http', host: 'other.example', port: 8080 }),
+  ),
+};
+
+/** One saved account of `fakePages`. */
+export interface SavedPage extends PageAccount {
+  readonly nickname: string;
+  readonly catalogue: CatalogueService;
+}
+
+/** The saved accounts as the root gives them to the pages (US-69), the first in use. */
+export function fakePages(
+  saved: readonly SavedPage[],
+): AccountPages & { readonly together: WritableStore<boolean>; remove(id: AccountId): void } {
+  const list = writable<ReturnType<AccountPages['list']['get']>>(
+    saved.map(({ id, nickname }, i) => ({
+      id,
+      nickname,
+      status: { state: 'active', checkedAt: 0 },
+      isActive: i === 0,
+    })),
+  );
+  const known = (id: string): SavedPage | undefined =>
+    list.get().some((each) => each.id === id) ? saved.find((each) => each.id === id) : undefined;
+  return {
+    list,
+    together: writable(true),
+    find: (id) => known(id) ?? null,
+    catalogue(id) {
+      const account = known(id);
+      if (account === undefined) throw new Error('not saved');
+      return account.catalogue;
+    },
+    replace: (id) => `/accounts/${id}/replace`,
+    status: (id) => `/accounts/${id}`,
+    remove: (id) => list.set(list.get().filter((each) => each.id !== id)),
   };
 }
 
@@ -202,6 +253,8 @@ export interface DetailOptions {
   readonly tracks?: TrackService;
   /** The first screen: `/movies` by default. */
   readonly root?: string;
+  /** The saved accounts (US-69): a route may name another than `ACCOUNT`; none by default. */
+  readonly accounts?: AccountPages;
 }
 
 /** The shell with Movies at `/movies`, the film detail it opens, and the player. No header. */
@@ -216,7 +269,7 @@ export async function startDetail(options: DetailOptions = {}): Promise<Detail> 
   const host = document.createElement('div');
   document.body.append(host);
   const uiMode = options.uiMode ?? 'desktop';
-  const player = playerFeature({ uiMode });
+  const player = playerFeature({ uiMode, session: { active } });
   const feature = movieDetailFeature({ session: { active }, player });
   const shell = createShell({
     env: { staging: false },
@@ -236,6 +289,7 @@ export async function startDetail(options: DetailOptions = {}): Promise<Detail> 
       ...(options.tracks === undefined ? {} : { tracks: options.tracks }),
     },
     video: { element: document.createElement('video') },
+    ...(options.accounts === undefined ? {} : { accounts: options.accounts }),
   });
   sync(() => shell.mount(host));
   await settle();

@@ -39,7 +39,7 @@ import { LoadingLine, Skeleton } from '../../components/spinner.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
-import { defineScreen } from '../../shell/screen.ts';
+import { accountScreen, useAccountName } from '../../shell/account-page.tsx';
 import { TABLET_QUERY, useMediaQuery } from '../../shell/touch-layout.ts';
 import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
@@ -421,6 +421,9 @@ function MetaLine({
     ]);
   }
   if (seasons > 0) parts.push(['seasons', <span>{t('show.seasons.count', seasons)}</span>]);
+  // 05 §4.9 (US-69): with two or more saved accounts, the account the page reads.
+  const account = useAccountName();
+  if (account !== null) parts.push(['account', <bdi dir="auto">{account}</bdi>]);
   if (parts.length === 0 && chips.length === 0) return null;
   return (
     <p class={styles.meta}>
@@ -963,8 +966,10 @@ function SeriesDetailView({ model }: ScreenProps<SeriesDetailModel>) {
 
 /** S13 for one feature instance. */
 export function seriesDetailScreen(deps: SeriesDetailDeps, handoff: Handoff): ScreenModule {
-  return defineScreen({
-    createModel: (ctx, params) => createSeriesDetailModel(ctx, deps, handoff, params),
+  return accountScreen({
+    inUse: deps.session.active,
+    createModel: (ctx, params, active) =>
+      createSeriesDetailModel(ctx, { ...deps, session: { active } }, handoff, params),
     View: SeriesDetailView,
   });
 }

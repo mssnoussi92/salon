@@ -630,10 +630,11 @@ describe('the account switcher (US-07)', () => {
     expect(second?.libraryKey).not.toBe(first.libraryKey);
     await library.ready();
     expect(library.favourites.live.get()).toEqual([]);
-    expect(chip()?.textContent).toMatch(/^sec••• /);
+    // Two accounts now: the chip names the view, All accounts by default (US-69 AC1, AC4).
+    expect(chip()?.textContent).toBe('All accounts');
     expect(document.querySelector('#app')?.textContent).not.toContain('Example TV');
 
-    // Back to the first: the switcher's focus starts on it (the one in use before, 05 §5.4).
+    // Back to the first, one row up: the chooser's focus starts on the one in use (US-69 AC9).
     const stopping = started.playback.stop.bind(started.playback);
     let postedAtStop = -1;
     const stop = vi.spyOn(started.playback, 'stop').mockImplementation((reason) => {
@@ -647,14 +648,13 @@ describe('the account switcher (US-07)', () => {
       'http://sec•••:8080',
     ]);
     chip()?.click();
-    const row = await vi.waitFor(() => {
+    await vi.waitFor(() => {
       const found = document.activeElement;
-      if (!(found instanceof HTMLButtonElement) || !found.textContent?.includes('pro•••')) {
-        throw new Error('not on the first account');
-      }
-      return found;
+      expect(found?.textContent).toContain('sec•••');
+      expect(found?.textContent).toContain('In use');
     }, FIRST_CHUNK);
-    row.click();
+    const row = [...document.querySelectorAll<HTMLButtonElement>('#app [role="dialog"] li button')];
+    row.find((each) => each.textContent?.includes('pro•••') === true)?.click();
     await vi.waitFor(() => expect(started.session.active.get()?.libraryKey).toBe(first.libraryKey));
     // Playback stopped before the session opened (US-07 AC2).
     expect(stop).toHaveBeenCalledWith('account-switch');
@@ -667,6 +667,79 @@ describe('the account switcher (US-07)', () => {
     await library.ready();
     expect(library.favourites.live.get().map((f) => f.snapshot.title)).toEqual(['Example TV']);
     expect(chip()?.textContent).toMatch(/^pro••• /);
+  });
+});
+
+describe('the account chooser (US-69)', () => {
+  /** AccountIds that differ from one call to the next, across reloads too. */
+  function randomPage(from: { calls: number }): Browser {
+    const getRandomValues = <T extends ArrayBufferView | null>(array: T): T => {
+      from.calls += 1;
+      if (array instanceof Uint8Array) array.fill(from.calls);
+      return array;
+    };
+    return { ...browser(''), crypto: { getRandomValues } };
+  }
+  const chip = (): HTMLButtonElement | null =>
+    document.querySelector<HTMLButtonElement>('#app header [aria-haspopup="dialog"]');
+  const rows = (): HTMLButtonElement[] => [
+    ...document.querySelectorAll<HTMLButtonElement>('#app [role="dialog"] li button'),
+  ];
+  /** Opens the chooser and presses the row whose text holds `text`. */
+  async function choose(text: string): Promise<void> {
+    chip()?.click();
+    const row = await vi.waitFor(() => {
+      const found = rows().find((each) => each.textContent?.includes(text) === true);
+      if (found === undefined) throw new Error(`no "${text}" row`);
+      return found;
+    }, FIRST_CHUNK);
+    row.click();
+    await vi.waitFor(() => expect(rows()).toEqual([]));
+  }
+
+  it('All accounts by default, one account alone, and back: each kept across a reload; a removed account’s route opens Home', async () => {
+    const seed = { calls: 0 };
+    const memory = createMemoryStorage();
+    const parts = { worker: () => fakeWorker(SESSION_ANSWERS), storage: memory };
+    const started = await start(randomPage(seed), parts);
+    await logIn();
+    const first = started.session.active.get();
+    // One saved account: its nickname, and no view stored.
+    expect(chip()?.textContent).toMatch(/^pro••• /);
+    chip()?.click();
+    await vi.waitFor(() => button('Add account').click(), FIRST_CHUNK);
+    await logIn('http://second.example:8080', 'Add an account');
+    expect(chip()?.textContent).toBe('All accounts');
+    expect(chip()?.getAttribute('aria-label')).toBe('Showing: All accounts');
+
+    // The account in use alone: only the view changes, nothing stops, no session opens.
+    const stop = vi.spyOn(started.playback, 'stop');
+    const inUse = started.session.active.get();
+    await choose('In use');
+    expect(chip()?.textContent).toMatch(/^sec••• /);
+    expect(started.session.active.get()).toBe(inUse);
+    expect(stop).not.toHaveBeenCalled();
+    await app?.stop();
+    document.body.replaceChildren();
+
+    const next = await start(randomPage(seed), parts);
+    expect(chip()?.textContent).toMatch(/^sec••• /);
+    expect(next.session.active.get()?.id).toBe(inUse?.id);
+    await choose('All accounts');
+    expect(chip()?.textContent).toBe('All accounts');
+    await app?.stop();
+    document.body.replaceChildren();
+
+    const last = await start(randomPage(seed), parts);
+    expect(chip()?.textContent).toBe('All accounts');
+    // A route may name another saved account; one that is gone opens Home (ADR-0020 §12.2).
+    const { navigation } = last.shell.context;
+    navigation.navigate(`/movie/1?acc=${first?.id ?? ''}`);
+    expect(navigation.path.get()).toBe(`/movie/1?acc=${first?.id ?? ''}`);
+    navigation.back();
+    await vi.waitFor(() => expect(heading()).toBe(HOME));
+    navigation.navigate('/movie/1?acc=ffffffffffffffffffffffffffffffff');
+    expect(navigation.path.get()).toBe('/home');
   });
 });
 
@@ -825,8 +898,8 @@ describe('credential masking and Remove all accounts (US-10)', () => {
     if (heading() === LANGUAGES) button('Save and continue').click();
     await vi.waitFor(() => expect(heading()).toBe(HOME), FIRST_CHUNK);
 
-    // The header's chip and the switcher: both accounts, masked (the rows it draws, and its list).
-    expect(chip()?.textContent).toMatch(/^sec••• /);
+    // The header's chip and the chooser: both accounts, masked (the rows it draws, and its list).
+    expect(chip()?.textContent).toBe('All accounts');
     chip()?.click();
     await vi.waitFor(() => expect(dialog()?.textContent).toContain('pro••• ••• •••'), FIRST_CHUNK);
     expect(shown()).not.toMatch(SECRET);

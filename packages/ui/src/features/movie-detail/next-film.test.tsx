@@ -14,7 +14,9 @@ import {
   categories,
   detail,
   detailCatalogue,
+  fakePages,
   films,
+  OTHER,
   settle,
   startDetail,
   stopDetails,
@@ -143,6 +145,36 @@ describe('Back from another film (AC10)', () => {
     await settle();
     expect(d.focused()).toMatch(/^grid/);
     expect(d.index()).toBe(3);
+  });
+
+  it('another account’s film (US-69): its own category there, and its page names the account', async () => {
+    const summaryOf = (id: string) => FILMS.find((film) => film.id === id);
+    const mine = detailCatalogue();
+    const theirs = detailCatalogue();
+    theirs.categories.mockResolvedValue(cached(categories(2)));
+    theirs.items.mockResolvedValue(cached(FILMS));
+    theirs.movieDetail.mockImplementation((id) => {
+      const summary = summaryOf(id);
+      return Promise.resolve(cached(detail(id, summary === undefined ? {} : { summary })));
+    });
+    const accounts = fakePages([
+      { ...ACCOUNT, nickname: 'Main', catalogue: mine },
+      { ...OTHER, nickname: 'Backup', catalogue: theirs },
+    ]);
+    const d = await startDetail({ uiMode: 'tv', catalogue: mine, accounts });
+    mine.items.mockClear();
+    const pathOf = (index: number): string => `#/movie/${FILMS[index]?.id ?? ''}?acc=${OTHER.id}`;
+    await d.open(pathOf(1).slice(1));
+    await watch(d);
+    await step(d, 'channelUp');
+    expect(lastPlay(d)).toMatchObject({
+      accountId: OTHER.id,
+      itemKey: itemKeyOf(OTHER.libraryKey, 'movie', FILMS[2]?.id ?? ''),
+    });
+    expect(mine.items).not.toHaveBeenCalled();
+    await leavePlayer(d);
+    expect(heading(d)).toBe(title(2));
+    expect(d.writes[d.writes.length - 1]).toBe(pathOf(2));
   });
 
   it('back on the film it was opened on: that film’s page and poster, as before', async () => {

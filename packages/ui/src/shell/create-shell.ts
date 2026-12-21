@@ -7,6 +7,7 @@ import type { FocusEngine } from '@salon/focus';
 import { h, render } from 'preact';
 import type { ImagePipeline } from '../components/image-pipeline.ts';
 import type { I18n } from '../i18n/types.ts';
+import { accountRedirect } from './account-routes.ts';
 import { createHeaderModel, type HeaderModel } from './header/header-model.ts';
 import { sectionFallbacks } from './header/sections.ts';
 import { openLeaveDialog } from './leave-dialog.tsx';
@@ -14,6 +15,7 @@ import { createNavigation } from './navigation.ts';
 import { createOverlays } from './overlays.ts';
 import { ShellView } from './shell-view.tsx';
 import type {
+  AccountPages,
   AccountSwitcher,
   AddressBar,
   AppContext,
@@ -72,6 +74,11 @@ export interface ShellOptions {
    */
   readonly switcher?: AccountSwitcher;
   /**
+   * The saved accounts (US-69): a route may name one with `?acc=`, and a page the one it reads.
+   * Absent: the account in use alone (the browser keeps nothing; a test's shell).
+   */
+  readonly accounts?: AccountPages;
+  /**
    * The replace form of the account in use (US-08): an error about it offers Replace details
    * through `AppContext.replaceActive`. Absent: no Replace details (a test's shell).
    */
@@ -89,8 +96,8 @@ export interface ShellOptions {
    */
   readonly updates?: ShellUpdates;
   /**
-   * The account in use's banner at the top of Home (US-09: expiring, expired), above "Update
-   * available". Absent: none (a test's shell).
+   * The accounts' banners at the top of Home (US-09: the account in use's; US-69: up to two under
+   * All accounts), above "Update available". Absent: none (a test's shell).
    */
   readonly banner?: HomeBanner;
   /** A screen's chunk or model failed (the Logger arrives with CORE-03). */
@@ -146,6 +153,7 @@ export function createShell(options: ShellOptions): Shell {
     context: () => context,
     dismissDialogs: () => overlays.dismissDialogs(),
     hasDialog: () => overlays.dialogOpen.get(),
+    redirect: (match) => accountRedirect(options.accounts, match),
     ...(options.onError === undefined ? {} : { onError: options.onError }),
     ...(updates === undefined ? {} : { recover: () => updates.chunkFailed() }),
   });
@@ -170,6 +178,7 @@ export function createShell(options: ShellOptions): Shell {
     overlays,
     ...(header === undefined ? {} : { header }),
     ...(options.switcher === undefined ? {} : { switcher: options.switcher }),
+    ...(options.accounts === undefined ? {} : { accounts: options.accounts }),
     ...(options.replaceActive === undefined ? {} : { replaceActive: options.replaceActive }),
     ...(options.statusActive === undefined ? {} : { statusActive: options.statusActive }),
     ...(options.images === undefined ? {} : { images: options.images }),

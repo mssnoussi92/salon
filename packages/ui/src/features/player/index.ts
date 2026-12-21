@@ -6,6 +6,7 @@
 // the root's lazy chunk), so the screen has it from its start; a policy that didn't load leaves
 // the player as it is with one account.
 import type { PlayContext } from '@salon/core/ports';
+import { ACCOUNT_PARAM, accountPath } from '../../shell/account-routes.ts';
 import type { FeatureModule, RouteParams } from '../../shell/types.ts';
 import { createLinkWarning } from '../stream-link/link-warning.ts';
 import { createKeyHintCount } from './hint-count.ts';
@@ -27,7 +28,10 @@ export interface PlayerFeature extends FeatureModule, LiveLauncher, FilmLauncher
 export function reloadPathOf(params: RouteParams): string {
   const id = params['id'] ?? '';
   if (params['kind'] === 'live') return '/live';
-  if (params['kind'] === 'movie' && id !== '') return moviePath(id);
+  // The film's own account (US-69): its route named it unless it was the account in use.
+  if (params['kind'] === 'movie' && id !== '') {
+    return accountPath(moviePath(id), params[ACCOUNT_PARAM], '');
+  }
   return '/home';
 }
 
@@ -40,6 +44,8 @@ export function playerFeature(deps: PlayerDeps): PlayerFeature {
   const links = deps.links ?? createLinkWarning();
   // The volume a touch swipe chose (US-42c): kept for the page's session, from screen to screen.
   const volume: VolumeMemory = { level: null };
+  /** The screen was loaded without other sources. */
+  let alone = false;
   return {
     id: 'player',
     routes: [
@@ -50,7 +56,11 @@ export function playerFeature(deps: PlayerDeps): PlayerFeature {
           Promise.all([
             import('./player-screen.tsx'),
             (deps.sources?.() ?? Promise.resolve(null)).catch(() => null),
-          ]).then(([m, sources]) => m.playerScreen(deps, handoff, hints, links, volume, sources)),
+          ]).then(([m, sources]) => {
+            alone = sources === null;
+            return m.playerScreen(deps, handoff, hints, links, volume, sources);
+          }),
+        stale: () => alone && deps.several?.() === true,
       },
     ],
     // `nav`, not `navigation`: that name is the browser's Navigation API to the compat lint.
@@ -60,7 +70,10 @@ export function playerFeature(deps: PlayerDeps): PlayerFeature {
       handoff.film = null;
       handoff.onPage = nav.path.get().startsWith(MOVIE_PATH);
       const { kind, id } = ctx.item;
-      return nav.navigate(`/play/${kind}/${encodeURIComponent(id)}`);
+      // The route names the item's account when it isn't the one in use (US-69; ADR-0020 §12.2).
+      const inUse = deps.session?.active.get()?.id;
+      const path = `/play/${kind}/${encodeURIComponent(id)}`;
+      return nav.navigate(accountPath(path, ctx.accountId, inUse));
     },
     // Read once, by the Live TV screen that comes back after Back: a later return to it (from
     // Settings) doesn't land again on a channel played long before.
