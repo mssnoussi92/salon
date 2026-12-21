@@ -8,7 +8,7 @@
 | Reviewer | A different agent; the TL for DESIGN.md §6.5 and §8.1 (two decided design points); FE-2 for the player edits (5) |
 | Design PR first? | no: fixes inside the classifier and the controller, no contract change |
 | Brief written by, date | PLT for the orchestrator, 2026-12-21; review: TL |
-| Status | In review (PR #PRNUM) |
+| Status | In review (PR #40) |
 
 ## 1. Goal
 Round 13's playback follow-ups (reviews of PR #27, #31, #35). On staging a broken film said "Account already in use… stop playback on another device"; and after Open in another app from a channel that was playing, CH+/CH− had nothing to start from.
