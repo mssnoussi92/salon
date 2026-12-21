@@ -5,7 +5,7 @@
 | **Stage** | Design (planning only, no code) |
 | **Role** | Senior UI/UX designer (10-foot TV interfaces and responsive mobile) |
 | **Date** | 2026-12-07 |
-| **Status** | Draft v2, amended 2026-12-07 after the owner decisions OD-01 to OD-05 and the CTO review ([`decisions-log.md`](decisions-log.md), [`08-cto-review.md`](08-cto-review.md)). Amended 2026-12-20 (`DOC-0020`) for OD-14 and OD-15 and [ADR-0020](adr/0020-several-accounts-together.md): several accounts together, the player's touch gestures, the failure panel above the bottom row |
+| **Status** | Draft v2, amended 2026-12-07 after the owner decisions OD-01 to OD-05 and the CTO review ([`decisions-log.md`](decisions-log.md), [`08-cto-review.md`](08-cto-review.md)). Amended 2026-12-20 (`DOC-0020`) for OD-14 and OD-15 and [ADR-0020](adr/0020-several-accounts-together.md): several accounts together, the player's touch gestures, the failure panel above the bottom row. Amended 2026-12-21 (`DOC-0012b`) for OD-16 and OD-17: the handoff with several accounts, previous and next film |
 | **Inputs** | [`00-context.md`](00-context.md) (source of truth), [`decisions-log.md`](decisions-log.md) (wins over every other document), [`02-prd.md`](02-prd.md), [ADR-0019](adr/0019-content-languages.md) (content languages), [`01-discovery/market-and-api-research.md`](01-discovery/market-and-api-research.md), [`01-discovery/feature-brainstorm.md`](01-discovery/feature-brainstorm.md). Routes, the Back pipeline and the focus engine are aligned with [`03-architecture.md`](03-architecture.md) and ADR-0006 |
 | **Feeds** | Architect (focus engine, routes, platform adapters), tech lead, developers, QA (design checklist in §9) |
 
@@ -15,6 +15,7 @@
 - **TV px** means CSS pixels on the 1920×1080 TV design canvas (§3.2). Phone and desktop values are plain CSS px, which equal points on the iPhone.
 - Placeholders only: `http://provider.example:8080`, `USER`, `PASS`. Names such as "Trial Monday", "Channel A", "FR | News" and "The Long Film Title" are invented examples.
 - The product is called **Salon** (OD-04). The wordmark in the frames is the plain word "Salon".
+- **What changed on 2026-12-21 (`DOC-0012b`; OD-16, OD-17, [ADR-0012](adr/0012-phone-to-tv-account-handoff.md)):** the phone-to-TV handoff comes forward to round 14 and carries several accounts: **Receive from my phone** (S04) with the TV's list of received accounts, and **Send to TV** (S05) with checkboxes and All (§4.3, and its places in §4.1, §4.2, §4.4, §4.5). In the player, **Previous film** and **Next film** with the channel keys and the sideways swipe, and the end card of a film (§4.11.2, §4.11.8, §5.8, §6.2). Placeholder account names in the frames: Trial Monday, Backup, Spare, Fourth, Old trial.
 - **What changed on 2026-12-20 (`DOC-0020`; OD-14, OD-15, ADR-0020):** the account chooser with **All accounts** (§4.4); Home, Live TV, Movies and Series under All accounts (§4.5–§4.7); other sources in the player: the failure panel's offers, the Other sources sheet, the source line and the notice (§4.11.7); **When a stream fails** and **Live TV from every account** in Settings (§4.12); Content languages' account chooser (§4.17); the player's touch gestures are v0.1 (§4.11.4, §5.8); a failure shows as a panel above the player's bottom row (§4.14.2). Placeholder account names in the frames: Trial Monday, Backup, Spare, Old trial.
 - **What changed in v2 (2026-12-07):** the content-language step S20 and its Settings screen (§4.17); language chips and track notices (§4.18); the audio and subtitle preferences (§4.12.2); the interface-language setting (§4.12.3); the French interface in v0.1 (§7.6); index-based focus (§5.3, CTO C-8); Back row 7 tied to US-12 (§5.2, C-15); release marks everywhere: Search (S14) and Receive from phone (S04, S05) are v0.2.
 
@@ -37,12 +38,12 @@ One responsive web app, one component set and one dark theme serve four kinds of
 | UX-7 | **Category rails select on focus** (after a 350 ms pause). Right or OK moves into the list or grid. | Browsing categories with the D-pad becomes one key per category. The pause stops fast scrolling from firing a request per category (`PERF-09`). |
 | UX-8 | **The VOD player puts the focus on the seek bar.** Left/Right seek, OK pauses, Down reaches the buttons. Seeks are committed **500 ms after the last press**. | It resolves the clash between "Left/Right skip 10 s" (US-42) and "Left/Right move between buttons". The pause turns 6 quick presses into 1 range request on the tokenised URL. |
 | UX-9 | **The live player reserves each arrow for one job:** Up/Down zap, OK opens the channel list, Left goes to the previous channel, Right opens the info panel with actions. The banner shown after a zap never takes the focus. | Zapping twice quickly must never fall into a menu. Every live action stays reachable with the arrows, OK and Back alone (PRD §5.4). |
-| UX-10 | **v0.1: the TV login is the typed form with the system keyboard.** Text fields open the keyboard only on OK, and Enter/Done moves to the next field. **From v0.2, "Receive from phone" becomes the first and focused way to log in** on TV, with the form as the fallback. | Typing a password with a remote is the worst pain in the market research (§1.3), but the handoff needs the companion, which arrives in v0.2 (OD-03). Opening the keyboard on focus would trap the D-pad in the first field. |
+| UX-10 | **v0.1: the TV login is the typed form with the system keyboard.** Text fields open the keyboard only on OK, and Enter/Done moves to the next field. **With the companion, "Receive from my phone" becomes the first and focused way to log in** on TV, with the form as the fallback (round 14, OD-16). | Typing a password with a remote is the worst pain in the market research (§1.3), but the handoff needs the companion. Opening the keyboard on focus would trap the D-pad in the first field. |
 | UX-11 | **No live video preview while browsing channels.** The Live screen's third column shows information (logo, number, now/next), not video. | The account allows one stream (`max_connections = 1`). A preview would hold the only connection and fight the real player (`LIVE-16` is Later). |
 | UX-12 | **On the iPhone, landscape playback fills the viewport with our own player**, not the system full-screen player. The system full-screen stays available as a button. | Our overlay (zapping, channel list, next episode, errors) stays visible. A Home Screen app has no browser bars, so filling the viewport looks full screen. UNVERIFIED (G0-3). |
 | UX-13 | **Search arrives in v0.2 and uses the system keyboard on TV.** The layout keeps the field and the first result row in the top half of the screen. An in-app on-screen keyboard is designed here for Later (`SRCH-05`). **v0.1 has no Search tab, tile or route.** | PRD scope (OD-03: `SRCH-01`, `SRCH-02` and `SRCH-10` in v0.2; `SRCH-05` and `ONB-04` Later). The in-app keyboard comes forward only if G0a shows the TV keyboards are unusable for search. |
 | UX-14 | **Skeletons are static on TV** (no shimmer). A spinner appears only after 500 ms. Cached content shows at once and refreshes silently. | A moving gradient repaints large areas on weak TVs. Showing old data at once feels faster than any animation (PRD §5.5). |
-| UX-15 | **Designed now, built later:** Search (S14) and Receive from phone (S04, S05) for v0.2; the "Recently added" row (`HOME-03`), channel number entry and the LG number pad (`LIVE-03`), colour-key hints (`NAV-04`) and the touch gestures OD-14 left Later (swipe down to close, pinch to zoom; `NAV-08`), all Later. v0.1 layouts leave room for them. (amended 2026-12-20, OD-14 item 2: the player's double-tap seek, volume swipe and live sideways swipe are v0.1, §5.8) | Follows the PRD's scope (OD-03, PRD §3.4) while keeping the later work cheap. |
+| UX-15 | **Designed now, built later:** Search (S14) for v0.2 (the handoff, S04 and S05, came forward to round 14, OD-16); the "Recently added" row (`HOME-03`), channel number entry and the LG number pad (`LIVE-03`), colour-key hints (`NAV-04`) and the touch gestures OD-14 left Later (swipe down to close, pinch to zoom; `NAV-08`), all Later. v0.1 layouts leave room for them. (amended 2026-12-20, OD-14 item 2: the player's double-tap seek, volume swipe and live sideways swipe are v0.1, §5.8) | Follows the PRD's scope (OD-03, PRD §3.4) while keeping the later work cheap. |
 | UX-16 | **One language step, then out of the way.** After the first login on a provider host, "What does your family watch?" (S20) shows four switches (all on) and a review list with counts such as **Live 113/181**. **Save and continue** is focused, so the defaults take one press, and Back does the same. The same screen is Settings → Content languages. | About 350 provider categories in many languages would bury the household's 210 (OD-01). Pre-ticked defaults make the step a confirmation, not a chore; the review list lets the owner fix the classifier's mistakes in place (US-63). |
 | UX-17 | **Language is shown in words, never in colour.** Language chips (FR, AR, EN, Sub, Dub AR) are short text chips on cards and detail pages, at most two on a card; switches and ticks state their value with a word or a shape. | `A11Y-05` and colour-blind safety; the chips must stay readable on a focused card. A TV card is 206 TV px wide, so two chips plus a badge is the limit (§4.18). |
 | UX-18 | **French from v0.1: every label is designed for +30 % length.** Buttons and tabs grow with their label and never truncate; a row that doesn't fit wraps or stacks. Dates and numbers come from `Intl` in the interface language. | OD-02: English and French interfaces in v0.1. French runs 15–30 % longer than English, and short labels grow even more (§7.6). |
@@ -52,8 +53,9 @@ One responsive web app, one component set and one dark theme serve four kinds of
 The design brief asked for a few things that the PRD schedules later. They are designed here but marked:
 - **Home "Recently added" row:** Later (`HOME-03`, built from the server index). The v0.1 Home has Continue watching, Up next, Favourite channels, Favourite films, Favourite series and the section tiles (US-16).
 - **Channel number entry:** Later (`LIVE-03`). LG never delivers the digit keys to apps (research TL;DR 1), so the design adds an on-screen number pad (§4.11.5).
-- **Search and Receive from phone:** v0.2 (OD-03). v0.1 shows no Search tab or tile, and the TV login is the typed form with the system keyboard (§4.2).
-- **On-screen keyboard:** Later, for search (`SRCH-05`) and for login (`ONB-04`). v0.1 uses the system keyboard; v0.2 adds the phone handoff (`ONB-05`).
+- **Search:** v0.2 (OD-03). v0.1 shows no Search tab or tile.
+- **Receive from my phone and Send to TV:** built in round 14 (OD-16), shown only where the companion answers (§4.3). Without it the TV login is the typed form with the system keyboard (§4.2).
+- **On-screen keyboard:** Later, for search (`SRCH-05`) and for login (`ONB-04`). v0.1 uses the system keyboard; the phone handoff (`ONB-05`, round 14) saves typing at all.
 - **Phone gestures:** (amended 2026-12-20, OD-14 item 2) v0.1 has tap and normal scrolling, and in the player double-tap to seek, a swipe for the volume and, on live TV, a sideways swipe to change channel (`NAV-08` lite, §5.8). Swipe-to-close and pinch stay Later.
 
 Three small additions go slightly beyond the PRD's text. Each costs well under a day and supports a PRD target:
@@ -298,7 +300,7 @@ Rules:
 - **Sizes:** phone 20–24 px; desktop 20 px; TV 32 TV px in rows and buttons, 40 TV px in the player and on Home tiles.
 - **Icon plus label:** buttons and tabs always have a text label on TV and in the phone tab bar. Icon-only buttons are allowed only in the player and phone headers, and always carry an accessible name.
 - **Mirroring in right-to-left:** back arrows, chevrons and "next" arrows mirror. Play, pause, skip, the seek bar, clocks, search and star don't (§7.6).
-- **Required set (v0.1):** home, live TV, film, series, settings, account, clock, warning, alert, check, tick box (on, off), close, question, star, star-filled, play, pause, skip back 10, skip forward 10, next episode, audio, subtitles, language, move up, move down, list, chevrons (4), back arrow, more (⋯), external app, copy, eye, eye-off, lock, wifi-off, server, refresh, trash, edit, info, diagnostics. **v0.2 adds** search, phone, QR, export and import.
+- **Required set (v0.1):** home, live TV, film, series, settings, account, clock, warning, alert, check, tick box (on, off), close, question, star, star-filled, play, pause, skip back 10, skip forward 10, next (episode, film), previous (film), audio, subtitles, language, move up, move down, list, chevrons (4), back arrow, more (⋯), external app, copy, eye, eye-off, lock, wifi-off, server, refresh, trash, edit, info, diagnostics. **v0.2 adds** search, phone, QR, export and import.
 
 ### 2.11 Imagery and placeholders
 - **Posters** are 2:3, **backdrops and episode stills** 16:9, **channel logos** sit in a fixed box with `object-fit: contain` on surface-1, never cropped.
@@ -422,11 +424,11 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 
 | # | Screen | Route | Main stories | Release | TV | Phone |
 |---|---|---|---|---|---|---|
-| S01 | Welcome (first launch) | `#/welcome` | US-01, US-54 | v0.1 (Receive from phone: v0.2) | §4.1 | §4.1 |
+| S01 | Welcome (first launch) | `#/welcome` | US-01, US-54 | v0.1 (Receive from my phone: round 14, with the companion) | §4.1 | §4.1 |
 | S02 | Add or replace an account (login form) | `#/accounts/new`, `#/accounts/:id/replace` | US-02, US-03, US-08, US-10 | v0.1 | §4.2 | §4.2 |
-| S03 | Account check card | step of S02 | US-04; US-05 AC3 (v0.2) | v0.1 | §4.2 | §4.2 |
-| S04 | Receive from phone (TV) | `#/receive` | US-05 | **v0.2** | §4.3 | — |
-| S05 | Send to TV (phone, desktop; also the QR page) | `#/send?code=` | US-05 | **v0.2** | — | §4.3 |
+| S03 | Account check card | step of S02 | US-04 | v0.1 | §4.2 | §4.2 |
+| S04 | Receive from my phone (TV): the code, then the accounts received | `#/receive` | US-05 | **Round 14**, with the companion (OD-16) | §4.3.1 | — |
+| S05 | Send to TV (phone, tablet, desktop; also the QR page) | `#/send?code=` | US-05 | **Round 14**, with the companion (OD-16) | — | §4.3.2 |
 | S06 | Account chooser and switcher (popover or sheet): **All accounts** first with two or more saved accounts | layer on any top-level screen | US-07, US-09, US-69 | v0.1 | §4.4 | §4.4 |
 | S07 | Accounts manager | `#/accounts` | US-06, US-08 | v0.1 | §4.4 | §4.4 |
 | S08 | Account status | `#/accounts/:id` | US-50 | v0.1 | §4.13 | §4.13 |
@@ -436,7 +438,7 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 | S12 | Movie details | `#/movie/:id` (`?acc=`) | US-27, US-28, US-29, US-39, US-40, US-44 AC9 | v0.1 | §4.8 | §4.8 |
 | S13 | Series details | `#/show/:id` (`?acc=`) | US-29, US-33, US-34 | v0.1 | §4.9 | §4.9 |
 | S14 | Search | `#/search` | US-37, US-38 | **v0.2** | §4.10 | §4.10 |
-| S15 | Player: films and episodes | `#/play/:kind/:id` (`?acc=`) | US-42 to US-47, US-35, US-65 | v0.1 | §4.11 | §4.11 |
+| S15 | Player: films and episodes | `#/play/:kind/:id` (`?acc=`) | US-42 to US-47, US-35, US-65, US-70 | v0.1 | §4.11 | §4.11 |
 | S16 | Player: live | `#/play/:kind/:id` (`?acc=`) | US-20 to US-24, US-44, US-65 | v0.1 | §4.11 | §4.11 |
 | S17 | Settings (with Audio and subtitles, Interface language) | `#/settings/…` | US-15, US-44 AC8, US-49, US-53, US-61 AC2, US-66; US-41 (v0.2) | v0.1 | §4.12 | §4.12 |
 | S18 | Diagnostics | `#/diagnostics` | US-52 | v0.1 (device report: v0.2) | §4.13 | §4.13 |
@@ -445,15 +447,15 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 | L1 | Launcher: can't reach the Salon server (CHiQ; drawn by the `DIST-07` launcher, not the web app) | — | US-18 AC5 | v0.1 | §4.14.2 | — |
 | — | Language chips and track notices | on cards, detail pages, the player | US-29, US-44 | v0.1 | §4.18 | §4.18 |
 | — | Error, empty and loading states | in place | US-51, US-55 | v0.1 | §4.14, §4.15 | §4.14, §4.15 |
-| — | Small dialogs (leave, link warning, category options, reset to automatic, update, the Other sources sheet) | layers | US-12, US-45, US-48, US-63 AC10, US-62, US-65 | v0.1 | §4.16 | §4.16 |
+| — | Small dialogs (leave, leaving received accounts, link warning, category options, reset to automatic, update, the Other sources sheet) | layers | US-12, US-45, US-48, US-63 AC10, US-62, US-65 | v0.1 | §4.16 | §4.16 |
 
 ### 4.1 Welcome (S01)
 **Purpose:** the content-free first screen (US-01). It must show that the app contains nothing, and get the user to a working account fast.
 
 **Rules**
 - **v0.1: two actions only, Add an account and About** (US-01 AC1). Nothing else, no images except the wordmark. On TV, **Add an account** is focused and opens the typed form (§4.2).
-- **v0.2** adds **Receive from phone (easiest)** above it, first and focused when the companion API answers. If it doesn't, the button is disabled (still focusable, with the reason in a hint line) and **Type the details** takes the focus (US-05 AC7).
-- On the phone and desktop, the welcome and the form are one screen (§4.2), because typing is easy there. From v0.2, "Receive from another device" is a secondary link.
+- **With the companion** (`capabilities.features.handoff`, round 14, OD-16), TV mode adds **Receive from my phone** above it, first and focused, with "The easiest way: no typing with the remote" under it. **Without the companion the button isn't there** and the screen is the two-action one (US-05 AC7). If the companion's answer comes after the screen is drawn, the button is added and the focus stays where it is, unless nobody has pressed a key yet: then it goes to the button.
+- On the phone and desktop, the welcome and the form are one screen (§4.2), because typing is easy there. Receiving on a phone or a laptop is Later: round 14 sends from them only.
 - The disclaimer line is the short version of PRD §7 L6. About carries the full text.
 
 ```text
@@ -476,6 +478,34 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
+```text
+┌─ TV · Welcome with the companion (round 14) ─────────────────────────────────────────────────────┐
+│                                                                                     [ About ]    │
+│                                                                                                  │
+│                                                                                                  │
+│                                             Salon                                                │
+│                                                                                                  │
+│                          Add your own IPTV account to start watching.                            │
+│             Salon is a player. It has no channels, films or playlists of its own.                │
+│                                                                                                  │
+│                           ╔════════════════════════════════════╗                                 │
+│                           ║  Receive from my phone             ║                                 │
+│                           ╚════════════════════════════════════╝                                 │
+│                           The easiest way: no typing with the remote                             │
+│                           ┌────────────────────────────────────┐                                 │
+│                           │  Add an account                    │                                 │
+│                           └────────────────────────────────────┘                                 │
+│                                                                                                  │
+│                                                                                                  │
+│               You are responsible for having the rights to the sources you add.                  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+| Where | English | Français |
+|---|---|---|
+| The TV's first action, with the companion | Receive from my phone | Recevoir depuis mon téléphone |
+| The line under it | The easiest way: no typing with the remote | Le plus simple : rien à saisir avec la télécommande |
+
 ### 4.2 Add or replace an account (S02) and the check card (S03)
 **Purpose:** typed login with forgiving clean-up (US-02), smart paste (US-03), the account check before saving (US-04), and replacing an account in place (US-08).
 
@@ -490,6 +520,8 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 - **Keep the edited field visible above the TV keyboard:** while a field is being edited, the form shifts up so the field sits in the top third of the screen. UNVERIFIED (G0-1, G0-2): how much of the screen each TV's keyboard covers, whether the app can open the keyboard for the next field, and the reported webOS password-field bug (research §3.1).
 - **Show password** shows it for 30 s or until the screen is left (US-10 AC2).
 - **Replace mode** (`#/accounts/:id/replace`): the title reads "Replace details for “Trial Monday”" (the nickname in `<bdi>`). The check card's main button becomes **Replace**. A different host shows the warning from US-08 AC3, with **Save as a new account** focused.
+- **In TV mode, with the companion** (round 14), the add form shows **Receive from my phone** under the lead line, above the fields. It's one Up from the server field, which keeps the initial focus. It isn't in replace mode, and it isn't there without the companion.
+- **Before the handoff is on the household's server, and as a second way after it:** the server field fills all three fields from a full provider link pasted into it, in TV mode too (OD-16 item 5). A phone's remote-control app with a keyboard can paste that link. UNVERIFIED on the CHiQ.
 - The check runs once per press. **No automatic retry after a refused login** (US-04 AC2).
 - **After Save account,** the language step (S20, §4.17) opens when this provider host has no content-language choice yet; otherwise Home opens (US-04 AC7, US-63 AC1).
 
@@ -498,7 +530,7 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 │ ‹ Back                                                                                           │
 │ Add an account                                                                                   │
 │ Type your provider's details. Press OK on a field to open the keyboard.                          │
-│                                                                                                  │
+│ [ Receive from my phone ]   (with the companion only; otherwise this line isn't there)           │
 │ Server address                                                                                   │
 │ ╔══════════════════════════════════════════════════════════╗                                     │
 │ ║ http://provider.example:8080                             ║   Press OK to type                  │
@@ -512,7 +544,7 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 │ │                                               │ │  Show  │                                     │
 │ └───────────────────────────────────────────────┘ └────────┘                                     │
 │                                                                                                  │
-│ [ Check account ]          (v0.2 adds [ Receive from phone instead ] here)                       │
+│ [ Check account ]                                                                                │
 │ Fill in the username and password to check the account.                                          │
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -534,10 +566,10 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 │ ╔════════════════╗  [ Edit details ]                                                             │
 │ ║  Save account  ║                                                                               │
 │ ╚════════════════╝                                                                               │
-│ v0.2: when the account came from your phone and this TV already has one on the same server:      │
-│   main button "Replace “Trial Monday”" (focused), second button "Add as new".                    │
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
+
+Accounts that come from the phone don't use this card: they have their own list, for one account as for several (§4.3.1).
 
 **Check card variants** (same frame, message per US-04): wrong login, expired/banned/disabled, provider not reachable (**Retry** focused, **Save anyway**), not an Xtream server, and "Live TV may not play in this version" when `m3u8` isn't allowed. The words are in §4.14.
 
@@ -570,7 +602,6 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 │ ┌──────────────────────────────────┐ │
 │ │          Check account           │ │
 │ └──────────────────────────────────┘ │
-│ Receive from another device › (v0.2) │
 └──────────────────────────────────────┘
 ```
 
@@ -593,40 +624,124 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 │ │           Save account           │ │
 │ └──────────────────────────────────┘ │
 │ ┌──────────────────────────────────┐ │
-│ │   Save and send to TV › (v0.2)   │ │
+│ │      Save and send to TV ›       │ │
 │ └──────────────────────────────────┘ │
 └──────────────────────────────────────┘
 ```
 
-### 4.3 Receive from phone (S04, TV) and Send to TV (S05, phone), v0.2
-**Release: v0.2** (`ONB-05`, `SRV-19`), with the companion. v0.1 has no companion, so the TV login is the typed form (§4.2), and no v0.1 screen shows or links to these two.
+**Save and send to TV** is there with the companion only (round 14). It saves the account on the phone, then opens S05 (§4.3.2) with that account ticked.
 
-**Purpose:** move an account from the phone to the TV with a one-time code, so nobody types a password with a remote (US-05).
+### 4.3 Receive from my phone (S04, TV) and Send to TV (S05, phone, tablet, desktop)
+**Release: round 14** (`ONB-05`, `SRV-19`, US-05; OD-16), with the companion ([ADR-0012](adr/0012-phone-to-tv-account-handoff.md)). (Rewritten 2026-12-21, `DOC-0012b`: one or several accounts in one go.)
 
-**Rules**
-- The TV shows the **6-digit code in two groups** (`482 913`, `type-numeral-xl`), a **QR code** that opens the send page with the code filled in (`#/send?code=482913`), and the time left. The QR code is drawn on the device; no external service is used.
-- "Waiting for your phone…" with a quiet animated dot pattern (opacity only, 1 per second). When the account arrives, the TV goes straight to the check card (S03) within 3 s.
-- When the code expires: "This code has expired." with **Get a new code** focused.
-- **On the phone, two ways in:**
-  1. From the Home Screen app: Accounts → an account → **Send to TV**, or **Save and send to TV** on the check card. This is the recommended way.
-  2. By scanning the QR code. **The camera opens Safari, not the Home Screen app,** and Safari has separate storage, so the QR page can't see saved accounts. That page therefore asks for new details (smart paste) and sends them.
-- The phone checks the account first (US-05 AC2) and then shows "Sent. Look at the TV."
-- The code field uses `inputmode="numeric"` and `autocomplete="one-time-code"`, with one box per digit that accepts a paste of all six.
-- The QR code points at the app's **tailnet address** (`http://salon.<tailnet>.ts.net/`), the one the iPhone uses at home and away (US-18 AC4, [`03-architecture.md`](03-architecture.md) §4.7). UNVERIFIED (G0-3): that the iPhone camera opens that address from the QR code.
+**Purpose:** move the accounts saved on the phone to the TV with a one-time code, several at once, so nobody types a password with a remote (US-05).
+
+**Only where the companion answers.** Every entry point below depends on `capabilities.features.handoff`. Without a companion (a 404, or no answer when the app starts) **none of them is shown**, on the TV or the phone: no disabled button and no reason to read, just today's screens. `#/receive` and `#/send` typed by hand then open Accounts, or Welcome with no saved account.
+
+**Where it's offered**
+
+| Device | Place | Control |
+|---|---|---|
+| TV | Welcome (§4.1) | **Receive from my phone**, first and focused |
+| TV | The account form, S02 in TV mode (§4.2); the chooser's **Add account** row opens it | A button above the fields |
+| TV | Accounts (§4.4) | Next to **Add account**; one Left or Right away |
+| TV | Home's expiry banner (§4.5) and the "Account expired" panel (§4.14.2) | Between **Replace** and **Switch account** |
+| Phone, tablet, desktop | Accounts (§4.4) | **Send to TV**, a top action; also in each account's menu, with that account ticked |
+| Phone, tablet, desktop | The check card (§4.2) | **Save and send to TV** |
+| Phone | The QR code on the TV | `#/send?code=…`, the code filled in |
+
+#### 4.3.1 The TV: the code, then the accounts received (S04)
+**The code**
+- The TV shows the **6-digit code in two groups** (`482 913`, `type-numeral-xl`), a **QR code** that opens the send page with the code filled in, and the time left. The QR code is drawn on the device; no external service is used. It points at the app's **tailnet address** (`http://salon.<tailnet>.ts.net/`), the one the phone uses at home and away (US-18 AC4, [`03-architecture.md`](03-architecture.md) §4.7). UNVERIFIED (G0-3): that the iPhone camera opens that address.
+- "Waiting for your phone…" with a quiet animated dot pattern (opacity only, 1 per second). **Type the details instead** is focused and opens the form (§4.2).
+- When the code expires, the code and the QR code go, and "This code has expired" shows with **Get a new code** focused.
+- **One code, one sending.** The accounts replace the code on the same screen within 3 s of **Send** on the phone, and the code is dead.
+
+**The accounts received.** One screen, for one account as for twenty (S03 isn't used here):
+- **One row per account,** in the phone's order: a tick box, the nickname, the partly hidden host, the result, the expiry; under it what will happen. The list shows at once, every row ticked and "Checking…". The checks run up to 4 at a time, one at a time per server, 10 s each, never retried (`ONB-06`).
+- **The result decides the tick:**
+
+  | The provider says | Tick | Under the row |
+  |---|---|---|
+  | Active | Stays ticked | **New**, or **Already on this TV: its details will be updated** (the same server and user name) |
+  | Expired, disabled, login refused, not an Xtream server | Unticked, can't be ticked | Why it can't be kept. For an account already on this TV: "The one on this TV stays as it is." |
+  | Nothing (timeout, provider down) | Unticked, can be ticked for a new account | "Tick it to keep it anyway": it's checked again at its first use (US-04 AC4). An account already on this TV can't be ticked; it stays as it is |
+
+- **All** is the first row when two or more accounts can be kept. It ticks every one of them, or unticks them all; it shows as ticked only when all of them are.
+- **The main button** says what it does: **Keep ‹3› accounts**. While a ticked account is being checked it reads "Checking… ‹3› of ‹4›" (answers in, of all received) and does nothing, but it keeps the focus. So for the usual case the person presses OK once, when it's ready. Unticking a slow row stops waiting for it.
+- **Check again** sits beside it once an account didn't answer, and asks only for those.
+- **Replacing an account that is out.** When a **new** account's server is also the server of a saved account that is out, or has under 6 h left (the amber band of §2.3), its row gains a second tick box, **unticked**: "Replace “Trial Monday” (expired) with this account". Ticked, the new login takes that account's place: its name, its order and its library stay, and no dead copy is left. Unticked, both are kept. Nothing is ever replaced without that tick (OD-16 item 2). Each saved account is offered once.
+- **After Keep:** everything ticked is saved in one go, and a toast says what happened ("3 accounts saved, 1 updated."). The account in use doesn't change, unless there was none or it is out: then the first account kept as Active is used. The app goes back to where the person came from: Accounts (the focus on the first account kept), or Home from Welcome and the banner. **The language step (S20) comes once** when the account in use is on a server with no content-language choice yet (US-63 AC1); the other servers keep the defaults, and Settings → Content languages changes them (§4.17).
+- **None can be kept:** the title stays, the rows say why, and the actions are **Get a new code** (focused) and **Type the details instead**.
+- **Back** asks first, because the accounts would have to be sent again: "Leave without keeping them?" (§4.16). The received accounts live in the page's memory only. A reload loses them, and `#/receive` then shows a new code.
+- **A row never shows a user name or a password** (US-10). The host is partly hidden, as in Accounts.
+
+| Where | English | Français |
+|---|---|---|
+| The button that opens it | Receive from my phone | Recevoir depuis mon téléphone |
+| Title, with the code | Receive accounts from your phone | Recevoir des comptes depuis votre téléphone |
+| Step 1 | On your phone, open Salon, then Accounts → Send to TV. | Sur votre téléphone, ouvrez Salon, puis Comptes → Envoyer vers la TV. |
+| Step 2 | Tick the accounts to send. | Cochez les comptes à envoyer. |
+| Step 3 | Enter this code: | Saisissez ce code : |
+| Beside the QR code | Or scan this code with your phone: Salon opens there with the code filled in. | Ou scannez ce code avec votre téléphone : Salon s’y ouvre avec le code déjà rempli. |
+| The time left | Valid for ‹9:41› | Valable encore ‹9:41› |
+| Waiting | Waiting for your phone… | En attente de votre téléphone… |
+| The other way | Type the details instead | Saisir les informations à la place |
+| No code yet | Getting a code… | Demande d’un code… |
+| The code expired | This code has expired · Codes last 10 minutes. · Get a new code | Ce code a expiré · Les codes sont valables 10 minutes. · Obtenir un nouveau code |
+| The helper stopped answering | The home server's helper isn't responding. You can still type the details. · Try again | L’assistant du serveur de la maison ne répond pas. Vous pouvez toujours saisir les informations. · Réessayer |
+| What came can't be read | Salon couldn't read what your phone sent. Reload Salon on both devices, then try again. · Get a new code | Salon n’a pas pu lire l’envoi de votre téléphone. Rechargez Salon sur les deux appareils, puis réessayez. · Obtenir un nouveau code |
+| Title, once received | 1 account received · ‹4› accounts received | 1 compte reçu · ‹4› comptes reçus |
+| The line under it | Keep it on this TV? · Choose the ones to keep on this TV. | Le garder sur cette TV ? · Choisissez ceux à garder sur cette TV. |
+| The first row | All | Tous |
+| A result | Checking… · Active · Expired · Disabled · Login refused · Not an Xtream server · Didn't answer | Vérification… · Actif · Expiré · Désactivé · Accès refusé · Pas un serveur Xtream · Pas de réponse |
+| Under a new account | New | Nouveau |
+| Under an account of the TV | Already on this TV: its details will be updated | Déjà sur cette TV : ses identifiants seront mis à jour |
+| … whose check failed | The one on this TV stays as it is. | Celui de cette TV reste tel quel. |
+| Can't be kept | Can't be kept: this account has expired · … the provider has disabled it · … the provider refused this login · … this address doesn't answer like an Xtream server | Impossible à garder : ce compte a expiré · … le fournisseur l’a désactivé · … le fournisseur a refusé ces identifiants · … cette adresse ne répond pas comme un serveur Xtream |
+| No answer | Tick it to keep it anyway | Cochez-le pour le garder quand même |
+| The offer to replace | Replace “‹nickname›” (expired) with this account · … (expires in ‹4 h›) · … (disabled) · … (login refused) | Remplacer « ‹nickname› » (expiré) par ce compte · … (expire dans ‹4 h›) · … (désactivé) · … (accès refusé) |
+| The main button | Keep 1 account · Keep ‹3› accounts | Garder 1 compte · Garder ‹3› comptes |
+| … while checking | Checking… ‹3› of ‹4› | Vérification… ‹3› sur ‹4› |
+| … nothing ticked | Keep accounts · Tick at least one account. | Garder les comptes · Cochez au moins un compte. |
+| Check again | Check again | Vérifier de nouveau |
+| The toast | ‹3› accounts saved. · ‹1› account updated. · ‹3› accounts saved, ‹1› updated. | ‹3› comptes enregistrés. · ‹1› compte mis à jour. · ‹3› comptes enregistrés, ‹1› mis à jour. |
+| Back's question | Leave without keeping them? · The accounts you received won't be saved on this TV. · **Keep choosing** · Leave | Quitter sans les garder ? · Les comptes reçus ne seront pas enregistrés sur cette TV. · **Continuer à choisir** · Quitter |
+
+**Focus (TV)**
+
+```mermaid
+flowchart TB
+  CODE["The code<br/>Type the details instead (focused)"] -- "accounts arrive" --> KEEP
+  CODE -- "OK" --> FORM["The form (S02)"]
+  CODE -- "expired" --> NEWC["Get a new code (focused)"]
+  NEWC -- "OK" --> CODE
+  KEEP["Bottom actions<br/>Keep n accounts (focused) · Check again"] -- "Up" --> LAST["The last row"]
+  LAST -- "Up / Down, row by row<br/>(a Replace box is its own stop)" --> ALL["All, the first row"]
+  LAST -- "Down" --> KEEP
+  ALL -- "Up" --> BACK["‹ Back (pointer)"]
+  LAST -- "OK" --> LAST
+  KEEP -- "OK" --> DONE["Saved: toast, then Accounts, Home or S20"]
+  KEEP -- "Back, from anywhere" --> ASK["Leave without keeping them?"]
+```
+
+- The actions stay at the bottom while the list scrolls under the title. The focus starts on the main button and stays there while the results come in. A row that can't be ticked can still be focused, so its reason is read out.
+- The usual case is **one OK** on arrival (§5.9). Dropping one account of four is Up to its row, OK, back Down, OK.
 
 ```text
-┌─ TV · Receive from phone ────────────────────────────────────────────────────────────────────────┐
+┌─ TV · Receive from my phone: the code ───────────────────────────────────────────────────────────┐
 │ ‹ Back                                                                                           │
-│ Receive an account from your phone                                                               │
+│ Receive accounts from your phone                                                                 │
 │                                                                                                  │
-│   ┌──────────────────────┐     1. On your phone, open Salon.                                     │
-│   │ ▓▓  ▓▓▓▓  ▓▓   ▓▓▓▓  │     2. Go to Accounts, pick an account, then Send to TV.              │
-│   │ ▓  ▓▓  ▓▓▓  ▓▓  ▓▓   │        Or scan this code to enter new details.                        │
-│   │ ▓▓▓  ▓▓  ▓▓▓▓  ▓▓ ▓  │     3. Enter this code:                                               │
-│   │  ▓▓ ▓▓▓  ▓  ▓▓▓  ▓▓  │                                                                       │
-│   │ ▓▓  ▓  ▓▓▓▓  ▓  ▓▓▓  │               482 913                                                 │
-│   │ ▓▓▓▓  ▓▓  ▓  ▓▓▓  ▓  │                                                                       │
-│   └──────────────────────┘          Valid for 9:41                                               │
+│   ┌──────────────────────┐   1. On your phone, open Salon, then Accounts → Send to TV.           │
+│   │ ▓▓  ▓▓▓▓  ▓▓   ▓▓▓▓  │   2. Tick the accounts to send.                                       │
+│   │ ▓  ▓▓  ▓▓▓  ▓▓  ▓▓   │   3. Enter this code:                                                 │
+│   │ ▓▓▓  ▓▓  ▓▓▓▓  ▓▓ ▓  │                                                                       │
+│   │  ▓▓ ▓▓▓  ▓  ▓▓▓  ▓▓  │              482 913                                                  │
+│   │ ▓▓  ▓  ▓▓▓▓  ▓  ▓▓▓  │                                                                       │
+│   │ ▓▓▓▓  ▓▓  ▓  ▓▓▓  ▓  │         Valid for 9:41                                                │
+│   └──────────────────────┘                                                                       │
+│    Or scan this code with your phone: Salon opens there with the code filled in.                 │
 │                                                                                                  │
 │                                 Waiting for your phone  ·  ·  ·                                  │
 │                                                                                                  │
@@ -637,26 +752,232 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 ```
 
 ```text
+┌─ TV · Accounts received (checking; the main button keeps the focus) ─────────────────────────────┐
+│ ‹ Back                                                                                           │
+│ 4 accounts received                                                                              │
+│ Choose the ones to keep on this TV.                                                              │
+│                                                                                                  │
+│  ☑ All                                                                                           │
+│  ┌────────────────────────────────────────────────────────────────────────────────────────┐      │
+│  │ ☑ Trial Tuesday  http://pro•••:8080     ✓ Active             ◷ 23 h 41 min             │      │
+│  │   New                                                                                  │      │
+│  └────────────────────────────────────────────────────────────────────────────────────────┘      │
+│     ☐ Replace “Trial Monday” (expired) with this account                                         │
+│  ┌────────────────────────────────────────────────────────────────────────────────────────┐      │
+│  │ ☑ Backup         http://oth•••:2095     ✓ Active             ◷ 3 d 4 h                 │      │
+│  │   Already on this TV: its details will be updated                                      │      │
+│  └────────────────────────────────────────────────────────────────────────────────────────┘      │
+│  ┌────────────────────────────────────────────────────────────────────────────────────────┐      │
+│  │ ☑ Spare          http://spa•••:8080     Checking…                                      │      │
+│  │   New                                                                                  │      │
+│  └────────────────────────────────────────────────────────────────────────────────────────┘      │
+│  ┌────────────────────────────────────────────────────────────────────────────────────────┐      │
+│  │ ☐ Old trial      http://pro•••:8080     (x) Expired          on 7 Dec, 09:12           │      │
+│  │   Can't be kept: this account has expired                                              │      │
+│  └────────────────────────────────────────────────────────────────────────────────────────┘      │
+│  ╔════════════════════╗                                                                          │
+│  ║  Checking… 3 of 4  ║                                                                          │
+│  ╚════════════════════╝                                                                          │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ TV · Accounts received (every answer is in) ────────────────────────────────────────────────────┐
+│ ‹ Back                                                                                           │
+│ 4 accounts received                                                                              │
+│ Choose the ones to keep on this TV.                                                              │
+│                                                                                                  │
+│  ☐ All                                                                                           │
+│  ┌────────────────────────────────────────────────────────────────────────────────────────┐      │
+│  │ ☑ Trial Tuesday  http://pro•••:8080     ✓ Active             ◷ 23 h 41 min             │      │
+│  │   New                                                                                  │      │
+│  └────────────────────────────────────────────────────────────────────────────────────────┘      │
+│     ☐ Replace “Trial Monday” (expired) with this account                                         │
+│  ┌────────────────────────────────────────────────────────────────────────────────────────┐      │
+│  │ ☑ Backup         http://oth•••:2095     ✓ Active             ◷ 3 d 4 h                 │      │
+│  │   Already on this TV: its details will be updated                                      │      │
+│  └────────────────────────────────────────────────────────────────────────────────────────┘      │
+│  ┌────────────────────────────────────────────────────────────────────────────────────────┐      │
+│  │ ☐ Spare          http://spa•••:8080     ? Didn't answer                                │      │
+│  │   Tick it to keep it anyway                                                            │      │
+│  └────────────────────────────────────────────────────────────────────────────────────────┘      │
+│    (Old trial is one row down)                                                                   │
+│  ╔════════════════════╗                                                                          │
+│  ║  Keep 2 accounts   ║  [ Check again ]                                                         │
+│  ╚════════════════════╝                                                                          │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ TV · One account received (the same screen) ────────────────────────────────────────────────────┐
+│ ‹ Back                                                                                           │
+│ 1 account received                                                                               │
+│ Keep it on this TV?                                                                              │
+│                                                                                                  │
+│  ┌────────────────────────────────────────────────────────────────────────────────────────┐      │
+│  │ ☑ Trial Tuesday  http://pro•••:8080     ✓ Active             ◷ 23 h 41 min             │      │
+│  │   New                                                                                  │      │
+│  └────────────────────────────────────────────────────────────────────────────────────────┘      │
+│                                                                                                  │
+│  ╔════════════════════╗                                                                          │
+│  ║  Keep 1 account    ║                                                                          │
+│  ╚════════════════════╝                                                                          │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+#### 4.3.2 The phone, the tablet and the desktop: Send to TV (S05)
+**Rules**
+- **The code first:** six boxes that behave as one field (`inputmode="numeric"`, `autocomplete="one-time-code"`, a paste fills all six). From the QR code it's already filled in. After the sixth digit the keyboard closes, so the list is visible.
+- **Saved accounts with checkboxes,** in Accounts' order, with **All** first when there are two or more: nickname, status chip, countdown, partly hidden host (on the phone the chip shows only when the account isn't Active). Opened from Accounts' **Send to TV**, nothing is ticked yet, and **All** is one tap; a single saved account comes ticked. Opened from an account's menu, that account is ticked.
+- **An account that is out** (expired, disabled, login refused) can't be ticked and says why. All leaves it out: the TV couldn't keep it.
+- The phone doesn't check saved accounts again before it sends them; the TV checks each one. Up to 20 accounts go at once, the number Salon supports.
+- **Send a new account instead ›** is the second way: the three fields with smart paste (§4.2), for an account this device doesn't have. It's checked here first (`ONB-06`), then sent. **Save it on this phone too** is ticked in the app and unticked on the QR page in Safari.
+- **The iPhone's camera opens Safari, not the Home Screen app,** and Safari has its own storage: the QR page sees no saved account there, so it opens on the new-account form, with a line that says where the saved ones are. On an Android phone the camera usually opens the browser Salon was used in, so the list shows. UNVERIFIED on both.
+- **The main button** counts: **Send ‹3› accounts**. It stays disabled until the code is complete and at least one account is ticked, and says which is missing. After it: **"Sent. Look at the TV."**, with **Done**.
+- **A code that doesn't work** (mistyped, expired or already used; the server can't tell which) keeps the ticks, clears the code and puts the cursor back in it. Five wrong codes in a minute block this device for one minute (US-05 AC5).
+- The foot line says where the accounts go. Passwords are never shown here.
+
+| Where | English | Français |
+|---|---|---|
+| The action, and the title | Send to TV | Envoyer vers la TV |
+| On the check card | Save and send to TV | Enregistrer et envoyer vers la TV |
+| The code | Code shown on the TV | Code affiché sur la TV |
+| The list | Accounts to send | Comptes à envoyer |
+| The first row | All | Tous |
+| An account that is out | Expired: it can't be sent · Disabled: it can't be sent · Login refused: it can't be sent | Expiré : impossible de l’envoyer · Désactivé : impossible de l’envoyer · Accès refusé : impossible de l’envoyer |
+| The other way, and back | Send a new account instead · Send saved accounts instead | Envoyer plutôt un nouveau compte · Envoyer plutôt des comptes enregistrés |
+| New account | Account to send · Save it on this phone too (on a tablet or a computer: Save it on this device too) | Compte à envoyer · L’enregistrer aussi sur ce téléphone (… sur cet appareil) |
+| The iPhone's QR page | Your saved accounts are in Salon on your Home Screen: Accounts → Send to TV. | Vos comptes enregistrés sont dans Salon, sur votre écran d’accueil : Comptes → Envoyer vers la TV. |
+| The main button | Send 1 account · Send ‹3› accounts | Envoyer 1 compte · Envoyer ‹3› comptes |
+| … for a new account | Check and send | Vérifier et envoyer |
+| … disabled | Enter the 6 digits shown on the TV. · Tick at least one account. | Saisissez les 6 chiffres affichés sur la TV. · Cochez au moins un compte. |
+| While sending | Sending… | Envoi… |
+| Sent | Sent. Look at the TV. · ‹3› accounts sent. Choose on the TV the ones to keep. · Done | Envoyé. Regardez la TV. · ‹3› comptes envoyés. Choisissez sur la TV ceux à garder. · Terminé |
+| A code that doesn't work | This code doesn't work. Check the 6 digits on the TV: a code lasts 10 minutes and works once. | Ce code ne fonctionne pas. Vérifiez les 6 chiffres sur la TV : un code est valable 10 minutes et ne sert qu’une fois. |
+| Too many wrong codes | Too many wrong codes. Wait a minute, then try again. | Trop de codes erronés. Attendez une minute, puis réessayez. |
+| The helper doesn't answer | The home server's helper isn't responding. Nothing was sent. · Try again | L’assistant du serveur de la maison ne répond pas. Rien n’a été envoyé. · Réessayer |
+| The foot line | They go through your home server, which deletes them as soon as the TV has them. | Ils passent par le serveur de la maison, qui les supprime dès que la TV les a reçus. |
+
+**Focus and order:** ‹ Back · code · All · each account · Send a new account instead · Send. On the desktop, Tab follows that order, Space ticks and Enter in the code field moves to the list. Rows are 56 px tall and tap anywhere on the row to tick. **Tablet and desktop:** the same column, 480 px wide, centred.
+
+```text
 ┌─ Phone · Send to TV ─────────────────┐
 │ ‹ Back        Send to TV             │
 │                                      │
-│ Enter the code shown on the TV       │
+│ Code shown on the TV                 │
+│ ┌───┐┌───┐┌───┐ ┌───┐┌───┐┌───┐      │
+│ │ 4 ││ 8 ││ 2 │ │ 9 ││ 1 ││ 3 │      │
+│ └───┘└───┘└───┘ └───┘└───┘└───┘      │
+│                                      │
+│ Accounts to send                     │
+│ ┌──────────────────────────────────┐ │
+│ │ ☑ All                            │ │
+│ │ ──────────────────────────────── │ │
+│ │ ☑ Trial Tuesday    ◷ 23 h 41 min │ │
+│ │   http://pro•••:8080             │ │
+│ │ ☑ Backup           ◷ 3 d 4 h     │ │
+│ │   http://oth•••:2095             │ │
+│ │ ☑ Spare            No expiry     │ │
+│ │   http://spa•••:8080             │ │
+│ │ ☐ Old trial        (x) Expired   │ │
+│ │   Expired: it can't be sent      │ │
+│ └──────────────────────────────────┘ │
+│ Send a new account instead ›         │
+│                                      │
+│ ┌──────────────────────────────────┐ │
+│ │         Send 3 accounts          │ │
+│ └──────────────────────────────────┘ │
+│ They go through your home server,    │
+│ which deletes them as soon as the TV │
+│ has them.                            │
+└──────────────────────────────────────┘
+```
+
+```text
+┌─ Phone · Sent ───────────────────────┐
+│               Send to TV             │
+│                                      │
+│                   ✓                  │
+│       Sent. Look at the TV.          │
+│                                      │
+│ 3 accounts sent. Choose on the TV    │
+│ the ones to keep.                    │
+│                                      │
+│ ┌──────────────────────────────────┐ │
+│ │               Done               │ │
+│ └──────────────────────────────────┘ │
+└──────────────────────────────────────┘
+```
+
+```text
+┌─ Phone · Send to TV (the QR page) ───┐
+│ ‹ Back        Send to TV             │
+│                                      │
+│ Code shown on the TV                 │
 │ ┌───┐┌───┐┌───┐ ┌───┐┌───┐┌───┐      │
 │ │ 4 ││ 8 ││ 2 │ │ 9 ││ 1 ││ 3 │      │
 │ └───┘└───┘└───┘ └───┘└───┘└───┘      │
 │                                      │
 │ Account to send                      │
-│ (•) Trial Monday · ◷ 23 h            │
-│ ( ) Backup · ◷ 3 d 4 h               │
-│ ( ) New details…                     │
+│ Paste the link or message from       │
+│ your provider                        │
+│ ┌──────────────────────────────────┐ │
+│ │ Paste here                       │ │
+│ └──────────────────────────────────┘ │
+│ or fill in the fields                │
+│ Server address                       │
+│ ┌──────────────────────────────────┐ │
+│ │ http://provider.example:8080     │ │
+│ └──────────────────────────────────┘ │
+│ Username                             │
+│ ┌──────────────────────────────────┐ │
+│ │                                  │ │
+│ └──────────────────────────────────┘ │
+│ Password                       Show  │
+│ ┌──────────────────────────────────┐ │
+│ │                                  │ │
+│ └──────────────────────────────────┘ │
+│ ☐ Save it on this phone too          │
 │                                      │
 │ ┌──────────────────────────────────┐ │
-│ │            Send to TV            │ │
+│ │          Check and send          │ │
 │ └──────────────────────────────────┘ │
-│ The account goes through your home   │
-│ server and is deleted from it as     │
-│ soon as the TV has it.               │
+│ Your saved accounts are in Salon on  │
+│ your Home Screen: Accounts → Send    │
+│ to TV.                               │
 └──────────────────────────────────────┘
+```
+
+```text
+┌─ Tablet · Send to TV (the Fold 4 unfolded) ──────────────────────────┐
+│ ‹ Back                         Send to TV                            │
+│                                                                      │
+│          Code shown on the TV                                        │
+│          ┌───┐┌───┐┌───┐ ┌───┐┌───┐┌───┐                             │
+│          │ 4 ││ 8 ││ 2 │ │ 9 ││ 1 ││ 3 │                             │
+│          └───┘└───┘└───┘ └───┘└───┘└───┘                             │
+│                                                                      │
+│          Accounts to send                                            │
+│          ┌──────────────────────────────────────────────┐            │
+│          │ ☑ All                                        │            │
+│          │ ──────────────────────────────────────────── │            │
+│          │ ☑ Trial Tuesday     ✓ Active · ◷ 23 h 41 min │            │
+│          │   http://pro•••:8080                         │            │
+│          │ ☑ Backup                ✓ Active · ◷ 3 d 4 h │            │
+│          │   http://oth•••:2095                         │            │
+│          │ ☑ Spare                 ✓ Active · No expiry │            │
+│          │   http://spa•••:8080                         │            │
+│          │ ☐ Old trial                      (x) Expired │            │
+│          │   Expired: it can't be sent                  │            │
+│          └──────────────────────────────────────────────┘            │
+│          Send a new account instead ›                                │
+│                                                                      │
+│          ┌──────────────────────────────────────────────┐            │
+│          │               Send 3 accounts                │            │
+│          └──────────────────────────────────────────────┘            │
+│          They go through your home server, which deletes             │
+│          them as soon as the TV has them.                            │
+└──────────────────────────────────────────────────────────────────────┘
 ```
 
 ### 4.4 Account chooser and switcher (S06) and Accounts manager (S07)
@@ -693,9 +1014,9 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 
 **Manager rules**
 - One row per account, in the user's order: nickname, partly hidden host, status chip, countdown or "No expiry", and "In use" on the active one (US-06 AC1).
-- OK on a row (TV) or tapping it (phone) opens the **account menu**: **Use this account** · **Replace details…** · **Status** · **Rename** · **Delete**. v0.2 adds **Receive replacement from phone** (TV) and **Send to TV** (phone). **Use this account** makes it the account in use and keeps the chooser's view: under All accounts its channels and films then come first (ADR-0020 §9.3).
+- OK on a row (TV) or tapping it (phone) opens the **account menu**: **Use this account** · **Replace details…** · **Status** · **Rename** · **Delete**. With the companion (round 14), the phone, tablet and desktop menu adds **Send to TV** after Status: S05 opens with that account ticked (§4.3.2). (amended 2026-12-21, OD-16: the TV's menu gets no "Receive replacement from phone"; **Receive from my phone** covers it, with its offer to replace an account that is out.) **Use this account** makes it the account in use and keeps the chooser's view: under All accounts its channels and films then come first (ADR-0020 §9.3).
 - Delete asks for confirmation, with **Cancel** focused: "Delete “Backup” from this device? Favourites and progress for its server are kept." (US-06 AC3).
-- Top action: **Add account**. v0.2 adds **Receive from phone** on TV.
+- Top action: **Add account**. With the companion (round 14), TV mode adds **Receive from my phone** before it, and the phone, the tablet and the desktop add **Send to TV** after it (on the phone, an icon with that name beside **+ Add**). Without the companion only **Add account** is there.
 - Statuses refresh on opening, at most once every 30 s per account (US-06 AC4). A row being refreshed keeps its old values and shows "Checking…" in tertiary text.
 
 ```text
@@ -717,7 +1038,7 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 ```text
 ┌─ TV · Accounts manager ──────────────────────────────────────────────────────────────────────────┐
 │ ‹ Back                                                                                           │
-│ Accounts                                                                [ + Add account ]        │
+│ Accounts                                     [ Receive from my phone ]  [ + Add account ]        │
 │                                                                                                  │
 │ ╔══════════════════════════════════════════════════════════════════════════════════════════╗     │
 │ ║ ● Trial Monday    http://pro•••:8080    ✓ Active      ◷ 23 h 41 min              In use  ║     │
@@ -732,7 +1053,7 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 │ │   Spare           http://pro•••:8080    ✓ Active      No expiry                          │     │
 │ └──────────────────────────────────────────────────────────────────────────────────────────┘     │
 │                                                                                                  │
-│ OK on an account: Use · Replace · Status · Rename · Delete (v0.2 adds Receive replacement)       │
+│ OK on an account: Use · Replace · Status · Rename · Delete                                       │
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -821,7 +1142,7 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 
 ```text
 ┌─ Phone · Accounts manager ───────────┐
-│ ‹ Back       Accounts         + Add  │
+│ ‹ Back       Accounts      ⇪   + Add │
 │ ┌──────────────────────────────────┐ │
 │ │ Trial Monday            In use ⋯ │ │
 │ │ http://pro•••:8080               │ │
@@ -838,7 +1159,8 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 │ │ (x) Expired on 7 Dec, 09:12      │ │
 │ └──────────────────────────────────┘ │
 │ ⋯ = Use · Replace · Status ·         │
-│     Rename · Delete                  │
+│     Send to TV · Rename · Delete     │
+│ ⇪ = Send to TV (with the companion)  │
 └──────────────────────────────────────┘
 ```
 
@@ -846,7 +1168,7 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 **Purpose:** get back to what you were watching in one press (US-16).
 
 **Content, top to bottom**
-1. **Banners** (only when needed, at most two, most urgent first): the expiry banner (under 6 h, or expired: US-09 AC4, US-07 AC3) with **Replace** and **Switch account** (v0.2 adds **Receive from phone** on TV), and "Update available" (US-62 AC4). Banners are focusable rows of buttons on TV.
+1. **Banners** (only when needed, at most two, most urgent first): the expiry banner (under 6 h, or expired: US-09 AC4, US-07 AC3) with **Replace** and **Switch account** (with the companion, TV mode adds **Receive from my phone** between them, §4.3), and "Update available" (US-62 AC4). Banners are focusable rows of buttons on TV.
 2. **Rows, in this order:** Continue watching (films and episodes, newest first, at most 20) · Up next (series) · Favourite channels · Favourite films · Favourite series. Empty rows are hidden (US-16 AC2).
 3. **Browse tiles:** Live TV · Movies · Series · Accounts · Settings (v0.2 adds Search after Series, US-16 AC1). They are the **first row** when nothing has been watched yet (US-16 AC1) and the **last row** otherwise, so P3 always has big, obvious doors.
 4. Later adds **Recently added** after Up next (`HOME-03`).
@@ -1484,7 +1806,7 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
 **Focus model (UX-8)**
 - **Controls hidden:** OK, Play/Pause → play or pause and show the controls. Left/Right → seek −10/+10 s and show the controls with the focus on the seek bar. FF/RW → ±30 s. Any other key shows the controls.
 - **Controls shown, focus on the seek bar** (the default): Left/Right move the seek head by 10 s (held: 30 s steps after 1 s, 60 s steps after 3 s, US-42 AC2). The time label above the head updates within 100 ms; **the actual seek happens 500 ms after the last press**. OK plays or pauses. Down moves to the button row.
-- **Button row:** «10 · ▶/❚❚ · 10» · **Audio ▾** (when the engine exposes more than one audio track) and **Subtitles ▾** (when it exposes at least one text track; both hidden otherwise, US-44 AC1–AC3) · ☆ Favourite · **Next episode ›** (episodes only) · ⋯ More (Open in another app, Copy link, where offered; **Other sources** with two or more saved accounts, §4.11.7). Up returns to the seek bar.
+- **Button row:** «10 · ▶/❚❚ · 10» · **Audio ▾** (when the engine exposes more than one audio track) and **Subtitles ▾** (when it exposes at least one text track; both hidden otherwise, US-44 AC1–AC3) · ☆ Favourite · **Next episode ›** (episodes) or **|‹ Previous** and **Next ›|** (films, §4.11.8) · ⋯ More (Open in another app, Copy link, where offered; **Other sources** with two or more saved accounts, §4.11.7). Up returns to the seek bar.
 - **The source line** (two or more saved accounts; US-65, ADR-0020 §3.6): the top bar names the account playing after the title, in secondary text: "‹ The Long Film Title (2019) · Backup". It changes when a copy from another account plays (§4.11.7). With one saved account the top bar is as below.
 - **Automatic sound and subtitles** (`PLY-06`): applied once the tracks are known, with a passive 4 s line such as "Subtitles: العربية · automatic"; the menus mark the automatic choice. Details and a frame in §4.18.
 - **Auto-hide** after 5 s without input (US-42 AC2). Any key brings the controls back (PRD §5.7).
@@ -1505,13 +1827,32 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
 │ ╔════════════════════════════════════════════════════════════════════════════════════════╗       │
 │ ║ ❚❚  ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓●░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  −1:09:50 ║       │
 │ ╚════════════════════════════════════════════════════════════════════════════════════════╝       │
-│ [ «10 ] [ ▶ ] [ 10» ]  [ Audio: English ▾ ]  [ Subtitles: Off ▾ ]  [ ☆ Favourite ]  [ ⋯ ]        │
+│ [ «10 ][ ▶ ][ 10» ] [ Audio: EN ▾ ] [ Subtitles: Off ▾ ] [ ☆ ] [ |‹ Previous ] [ Next ›| ] [ ⋯ ] │
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-#### 4.11.2 Next episode and "Still watching?"
+#### 4.11.2 At the end: next episode, next film and "Still watching?"
+One card design for both (OD-17, round 14): it says what comes next, at the bottom end of the picture. **Only an episode starts by itself.**
+
+**Episodes** (US-35)
 - In the last 15 s (when the duration is known) or at the end, a card appears at the bottom end: "Next: S02E05 · ‹title›" and "Starts in 10 s" counting down in text. **Play now** is focused; **Cancel** and Back stay on the finished episode (US-35 AC1). The card takes the focus only if the controls are hidden; it never interrupts a seek in progress.
+- **Autoplay next episode off** (Settings → Playback, US-35 AC2): no card and no countdown. Once the episode has ended, today's panel offers it: "This episode has ended", "Next: S02E05 · ‹title›", **Next episode** and **Back**.
+- The next episode starts through the same lease as every play: the ended stream is released first, and its URL is asked for at zero, not before (US-35 AC4). A press of any other key while the card shows keeps the countdown; seeking back out of the last 15 s takes the card away.
 - After 3 autoplays in a row with no input, the card is replaced by the dialog **"Still watching?"** with **Continue** (focused) and **Stop**, and the line "Playback stops in 60 s to free the account for other devices." (US-35 AC3). The same dialog appears after 4 h of live TV without input (US-47 AC2).
+
+**Films** (US-70 AC6)
+- **At the very end only,** never over the credits: the stream is let go, and the card takes the place of today's "This film has ended" panel. It names the next film, with its year and length when known, and "Resume from 12:30" when it was started before.
+- **No countdown: it never starts by itself.** **Play next film** is focused, then **Play again** and **Back**.
+- With no next film (the last one, or no list), the panel is today's: "This film has ended", **Play again** and **Back**.
+
+| Where | English | Français |
+|---|---|---|
+| The episode card | Next: ‹S02E05› · ‹title› · Starts in ‹8› s | Suivant : ‹S02E05› · ‹title› · Démarre dans ‹8› s |
+| Its buttons | Play now · Cancel | Lire maintenant · Annuler |
+| "Still watching?" | Still watching? · Continue · Stop | Vous regardez toujours ? · Continuer · Arrêter |
+| The film card | This film has ended · Next film: ‹title› | Ce film est terminé · Film suivant : ‹title› |
+| … started before | Resume from ‹12:30› | Reprendre à ‹12:30› |
+| Its buttons | Play next film · Play again · Back | Lire le film suivant · Relancer · Retour |
 
 ```text
 ┌─ TV · Next episode card ─────────────────────────────────────────────────────────────────────────┐
@@ -1527,6 +1868,71 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
 │                                                       │ ╚════════════╝                       │   │
 │                                                       └──────────────────────────────────────┘   │
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ TV · End of a film: the next film, no countdown ────────────────────────────────────────────────┐
+│ ‹ The Long Film Title (2019)                                                            21:40    │
+│                                                                                                  │
+│                                       (no picture)                                               │
+│                                                                                                  │
+│                                                                                                  │
+│                                           ┌────────────────────────────────────────────────┐     │
+│                                           │ This film has ended                            │     │
+│                                           │ Next film: The Second Film (2021)              │     │
+│                                           │ 1 h 47 min · Resume from 12:30                 │     │
+│                                           │ ╔══════════════════╗                           │     │
+│                                           │ ║  Play next film  ║ [ Play again ] [ Back ]   │     │
+│                                           │ ╚══════════════════╝                           │     │
+│                                           └────────────────────────────────────────────────┘     │
+│ The stream was let go for other devices.                                                         │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ Phone · End of a film, portrait ────┐
+│ ┌──────────────────────────────────┐ │
+│ │ ⌄                                │ │
+│ │       This film has ended        │ │
+│ │ Next film: The Second Film       │ │
+│ │ 2021 · 1 h 47 min                │ │
+│ │ [ Play next film ]               │ │
+│ │ [ Play again ]          [ Back ] │ │
+│ └──────────────────────────────────┘ │
+│ The Long Film Title                  │
+│ 2019 · 1 h 52 min · ★ 7.2            │
+└──────────────────────────────────────┘
+```
+
+```text
+┌─ Phone · Next episode, portrait ─────┐
+│ ┌──────────────────────────────────┐ │
+│ │        (video, end credits)      │ │
+│ │                                  │ │
+│ │ Next: S02E05 · The Fifth Episode │ │
+│ │ Starts in 8 s                    │ │
+│ │ [ Play now ]          [ Cancel ] │ │
+│ └──────────────────────────────────┘ │
+│ The Series Title                     │
+│ S02E04 · The Fourth Episode          │
+└──────────────────────────────────────┘
+```
+
+```text
+┌─ Tablet · End of a film (the Fold 4 unfolded, landscape) ────────────┐
+│ ‹   The Long Film Title                                              │
+│                                                                      │
+│                                                                      │
+│                   ┌──────────────────────────────────────────────┐   │
+│                   │ This film has ended                          │   │
+│                   │ Next film: The Second Film (2021)            │   │
+│                   │ 1 h 47 min                                   │   │
+│                   │                                              │   │
+│                   │ [ Play next film ]  [ Play again ]  [ Back ] │   │
+│                   └──────────────────────────────────────────────┘   │
+│                                                                      │
+│ The stream was let go for other devices.                             │
+└──────────────────────────────────────────────────────────────────────┘
 ```
 
 #### 4.11.3 Live (TV)
@@ -1607,11 +2013,11 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
 
 #### 4.11.4 Phone player
 - **Portrait:** the video sits at the top in 16:9 (PRD §5.3). Below it: title and meta, actions (Audio, Subtitles, Favourite, Open in VLC) and, for live TV, the **channel list of the current category**: tapping a row zaps. For a series, the season's next episodes are listed.
-- **Landscape:** the video fills the viewport with **our** overlay (UX-12). A tap shows or hides the controls (US-42 AC3). Controls: ‹ (close) and title at the top; −10 s, play/pause, +10 s in the centre; seek bar, times, **Next episode** or **List** (live) at the bottom. Live adds ▲ ▼ buttons for next/previous channel and a **List** button that opens a side panel.
+- **Landscape:** the video fills the viewport with **our** overlay (UX-12). A tap shows or hides the controls (US-42 AC3). Controls: ‹ (close) and title at the top; −10 s, play/pause, +10 s in the centre; seek bar, times, **Next episode**, **Previous film** and **Next film** (films, two icon buttons, §4.11.8) or **List** (live) at the bottom. Live adds ▲ ▼ buttons for next/previous channel and a **List** button that opens a side panel.
 - **System full screen** (`webkitEnterFullscreen`) stays available from ⋯ (it hides our overlay).
 - All touch targets are at least 44×44 pt; the centre buttons are 64 pt.
 - Video starts with sound after the user's tap on Play, which counts as the gesture iOS requires; `playsinline` is always set (research §3.3).
-- **Touch gestures on the picture** (v0.1 since OD-14 item 2, `NAV-08` lite, US-42c; §5.8): a **double-tap on the left or right third** seeks −10 / +10 s, and each further tap within 0.7 s seeks 10 s more on that side (a tap in the middle third shows or hides the controls, as a single tap anywhere does); a **vertical swipe that starts on the right half** sets the volume where the browser lets the page set it (not on the iPhone, where the hardware buttons do); on **live**, a **sideways swipe** zaps: left for the next channel, right for the previous one. A swipe that starts within 24 px of the left or right edge belongs to the system (Android's back gesture); a second finger ends the gesture. **Swipe down to close** and pinch stay Later.
+- **Touch gestures on the picture** (v0.1 since OD-14 item 2, `NAV-08` lite, US-42c; §5.8): a **double-tap on the left or right third** seeks −10 / +10 s, and each further tap within 0.7 s seeks 10 s more on that side (a tap in the middle third shows or hides the controls, as a single tap anywhere does); a **vertical swipe that starts on the right half** sets the volume where the browser lets the page set it (not on the iPhone, where the hardware buttons do); on **live**, a **sideways swipe** zaps: left for the next channel, right for the previous one; on a **film** the same swipe opens the next or the previous film (round 14, OD-17, §4.11.8). A swipe that starts within 24 px of the left or right edge belongs to the system (Android's back gesture); a second finger ends the gesture. **Swipe down to close** and pinch stay Later.
 - **With two or more saved accounts:** the source line follows the title ("The Long Film Title · Backup" in portrait under the video and in the landscape top bar), and ⋯ gains **Other sources** (§4.11.7).
 
 ```text
@@ -1621,7 +2027,7 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
 │ │                                  │ │
 │ │      «10       ❚❚       10»      │ │
 │ │                                  │ │
-│ │ 42:10 ▓▓▓▓▓▓▓●░░░░░░░ −1:09:50 ⤢ │ │
+│ │ 42:10 ▓▓▓●░░░ −1:09:50  |‹ ›|  ⤢ │ │
 │ └──────────────────────────────────┘ │
 │ The Long Film Title                  │
 │ 2019 · 1 h 52 min · ★ 7.2            │
@@ -1640,7 +2046,7 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
 │                          «10                    ❚❚                    10»                        │
 │                                                                                                  │
 │                                                                                                  │
-│ 42:10  ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓●░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  −1:09:50   [ Next › ]    │
+│ 42:10  ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓●░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  −1:09:50   [ |‹ ]  [ ›| ]  ⤢   │
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -1692,6 +2098,7 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
 | Paused (VOD) | Controls stay visible, no auto-hide | Seek bar |
 | Reconnecting | Small "Reconnecting… (2 of 3)" chip at the top end; video frame frozen | Unchanged; zap or Back cancels (US-24 AC3) |
 | Failed | Error panel above the controls' bottom row (§4.14.2, US-51c); the controls stay | The panel's first action |
+| Ended | An episode: the next episode's card, then it starts (§4.11.2). A film: the card with the next film, which waits | **Play now** · **Play next film** |
 | Looking (failed, "Ask me", two or more saved accounts) | The panel adds "Looking in your other accounts…" under its actions, then up to 3 offers (§4.11.7) | Unchanged: the panel's first action; offers never take it |
 | Trying ("Switch automatically") | The panel adds "Trying “‹nickname›”…" with a spinner; a copy that plays removes the panel and shows the notice (§4.11.7) | Unchanged; zap, Back or Stop cancels the run |
 | Released (page hidden) | Nothing plays; on return, the detail page or Live list shows, with **Resume** focused | — |
@@ -1854,6 +2261,81 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
 │              │ Salon finds copies by their name.        │            │
 │              │ A copy may differ slightly.              │            │
 │              └──────────────────────────────────────────┘            │
+└──────────────────────────────────────────────────────────────────────┘
+```
+
+#### 4.11.8 Previous and next film (US-70, OD-17, round 14)
+**Purpose:** move to the next film of the category from the player, as on live TV, without going back to the grid.
+
+**Rules**
+- **The list** is the one the person came from: the grid with its category, its sort and its filters, as it stood when the film was opened. A film opened from anywhere else (Home, Continue watching, a favourite, search, a reload) uses **its own category, in the provider's order**, read once the film is playing. Under All accounts it's the category of the account the film comes from (§4.7).
+- **Controls**
+
+  | Device | Next film | Previous film |
+  |---|---|---|
+  | Phone, tablet | **›\|** in the bottom bar, before Full screen; or a swipe to the left on the picture | **\|‹**, just before it; or a swipe to the right |
+  | TV remote with channel keys (CHiQ) | CH+, or the button | CH−, or the button |
+  | TV remote without them (LG), a pointer | **Next ›\|** in the button row | **\|‹ Previous** |
+  | Desktop | **Next ›\|** in the button row, or PageUp | **\|‹ Previous**, or PageDown |
+
+- **One press, one film.** The new title shows at once (top bar, and "Starting…" after 500 ms). Presses in a row move through the list, and **only the film showing 400 ms after the last press is opened**, as in a zap (§4.11.3). The film playing goes on until then; then it stops, its position is saved, and the next one starts (one stream, the same lease).
+- **Each film opens where it was left,** as from its page: from its resume point, else from the start. A film swiped away by mistake is one swipe back, at the same place.
+- **The ends don't wrap** (a film list is a shelf, not a dial). At the first film there's no Previous button, at the last one no Next; the key or the swipe says "This is the last film in this category", 2 s, and nothing stops.
+- **When there's no list:** one film alone, a category too big for this device, or one that didn't load. Then neither button shows and the keys and the swipe do nothing.
+- **A failure keeps both buttons** in the bottom row (§4.14.2): a film this device can't play can be passed with one press.
+- **Back** leaves the player for the page of **the film now playing**, and from there the grid, with the focus on that film (§5.5).
+- **Episodes** keep **Next episode** and their card (§4.11.2). CH± and the sideways swipe stay unused there.
+
+| Where | English | Français |
+|---|---|---|
+| The buttons on TV and desktop | Previous · Next | Précédent · Suivant |
+| Their names (screen readers, tooltips, the icon buttons) | Previous film · Next film | Film précédent · Film suivant |
+| … with the title | Next film: ‹title› · Previous film: ‹title› | Film suivant : ‹title› · Film précédent : ‹title› |
+| At the ends | This is the last film in this category · This is the first film in this category | C’est le dernier film de cette catégorie · C’est le premier film de cette catégorie |
+
+**Focus (TV):** in the button row, **|‹ Previous** and **Next ›|** sit after Favourite and before ⋯. If the row doesn't fit (French, with both menus), these two keep their icons and lose their words; their names stay for screen readers. After a press the focus stays on the button pressed, so OK, OK moves two films on. If that button goes away (the end of the list), the focus moves to the other one. With CH± the controls show for 5 s with the focus on the seek bar, as after any key.
+
+```text
+┌─ TV · A film opened with Next film (CH+ or the button) ──────────────────────────────────────────┐
+│ ‹ The Second Film (2021)                                                                21:40    │
+│                                                                                                  │
+│                                                                                                  │
+│                                         Starting…                                                │
+│                                                                                                  │
+│                                                                                                  │
+│   ╔══════════════════════════════════════════════════════════════════════════════════╗           │
+│   ║ ▶   ▓▓▓▓▓▓●░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  −1:34:30          ║           │
+│   ╚══════════════════════════════════════════════════════════════════════════════════╝           │
+│ [ «10 ] [ ▶ ] [ 10» ] [ Audio ▾ ] [ Subtitles ▾ ] [ ☆ ] [ |‹ Previous ] [ Next ›| ] [ ⋯ ]        │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ Phone · Player: a sideways swipe ───┐
+│ ┌──────────────────────────────────┐ │
+│ │ ⌄                             ⋯  │ │
+│ │                                  │ │
+│ │        ◄──────  (finger)         │ │
+│ │                                  │ │
+│ │       The Second Film (2021)     │ │
+│ │            Starting…             │ │
+│ │                                  │ │
+│ │ 12:30 ▓●░░░░░ −1:34:30  |‹ ›|  ⤢ │ │
+│ └──────────────────────────────────┘ │
+│ The Second Film                      │
+│ 2021 · 1 h 47 min                    │
+└──────────────────────────────────────┘
+```
+
+```text
+┌─ Tablet · Player: film (the Fold 4 unfolded, landscape) ─────────────┐
+│ ‹   The Long Film Title                          Audio  Subtitles  ⋯ │
+│                                                                      │
+│                                                                      │
+│              «10              ❚❚              10»                    │
+│                                                                      │
+│                                                                      │
+│ 42:10  ▓▓▓▓▓▓▓▓▓▓▓●░░░░░░░░░░░░░░░░░  −1:09:50   [ |‹ ]  [ ›| ]   ⤢  │
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -2185,14 +2667,14 @@ Both rows show only with **two or more saved accounts** ([ADR-0020](adr/0020-sev
 **Details** shows the technical part for the owner: the condition, an HTTP code, the endpoint name and the time, for example "HTTP 521 · account check · 21:40:13". It never contains credentials or a full stream URL (US-51 AC3).
 
 #### 4.14.2 Words for each condition
-The PRD (US-51) leaves the final wording to UX. These are the v0.1 English strings; the French catalogue covers the same conditions (§7.6 has draft French for the length checks). "Switch account" appears only when another saved account is Active (US-51 AC2); since OD-15 it opens the account chooser (§4.4). "Receive from phone" appears only in TV mode, from v0.2.
+The PRD (US-51) leaves the final wording to UX. These are the v0.1 English strings; the French catalogue covers the same conditions (§7.6 has draft French for the length checks). "Switch account" appears only when another saved account is Active (US-51 AC2); since OD-15 it opens the account chooser (§4.4). "Receive from my phone" appears only in TV mode, with the companion (round 14, §4.3).
 
-**In the player** (OD-14 item 3, US-51c; amended 2026-12-20, DOC-0020): the panel is compact and sits **above the controls' bottom row**, between the top bar and the row, never over it. The controls stay: a live channel keeps ▲ ▼, List and ◄ Last channel, so a dead channel zaps on without Back; a film or an episode keeps ‹ Close, Full screen and Next episode. Nothing to seek, pause or choose once the stream is gone (no Audio, Subtitles or ⋯ More). The focus starts on the panel's first action; Down reaches the row, Up comes back; Back from the row goes to the panel, whose Back leaves. With two or more saved accounts the panel can grow the offers of §4.11.7 under its actions.
+**In the player** (OD-14 item 3, US-51c; amended 2026-12-20, DOC-0020): the panel is compact and sits **above the controls' bottom row**, between the top bar and the row, never over it. The controls stay: a live channel keeps ▲ ▼, List and ◄ Last channel, so a dead channel zaps on without Back; a film keeps ‹ Close, Full screen, Previous film and Next film (§4.11.8); an episode keeps ‹ Close, Full screen and Next episode. Nothing to seek, pause or choose once the stream is gone (no Audio, Subtitles or ⋯ More). The focus starts on the panel's first action; Down reaches the row, Up comes back; Back from the row goes to the panel, whose Back leaves. With two or more saved accounts the panel can grow the offers of §4.11.7 under its actions.
 
 | Condition | Title | Sentence | Actions (first is focused) |
 |---|---|---|---|
 | Wrong login | Login refused | The provider refused this username or password. | Replace details · Switch account |
-| Expired | Account expired | This account expired on ‹Mon 7 Dec, 21:40›. | Replace details · Receive from phone (v0.2) · Switch account |
+| Expired | Account expired | This account expired on ‹Mon 7 Dec, 21:40›. | Replace details · Receive from my phone (TV, with the companion) · Switch account |
 | Banned or disabled | Account disabled | The provider has disabled this account. | Replace details · Switch account |
 | Account busy (connection limit) | Account in use | This account is already playing on another device, and it allows ‹1› stream at a time. Stop it there, then try again. | Try again · Switch account (shown after the automatic retry 3 s later has failed) |
 | Provider unreachable | Can't reach the provider | Check this device's internet connection, or try again in a few minutes. | Try again |
@@ -2204,9 +2686,9 @@ The PRD (US-51) leaves the final wording to UX. These are the v0.1 English strin
 | Live channel failed after 3 tries | This channel isn't playing | We tried 3 times. The channel may be down at the provider. | Try again · Next channel · Back |
 | Category failed to load | Couldn't load ‹Action› | The provider didn't answer in time. | Try again |
 | Companion API down (v0.2) | (notice) | Search is limited right now. Only categories you've opened are searched. | — |
-| Receive from phone unavailable (v0.2) | (hint under the disabled button) | The home server's helper isn't responding. You can still type the details. | — |
+| The helper stops answering while S04 is open | (in S04, in place of the code) | The home server's helper isn't responding. You can still type the details. | Try again · Type the details instead. Before that, without a companion, nothing of the handoff is shown (§4.3) |
 | Live TV may not play (no `m3u8` allowed) | (warning on the check card) | This account doesn't allow the HLS format, so Live TV may not play in this version. | Save anyway · Edit details |
-| Pairing code expired (v0.2) | This code has expired | Codes last 10 minutes. | Get a new code |
+| Pairing code expired (S04, the TV) | This code has expired | Codes last 10 minutes. | Get a new code. The phone has its own words for a code that doesn't work (§4.3.2) |
 | Category too big for this device (byte guard, US-26 AC5) | This category is too big to open on this TV | It has more titles than this TV can load safely. It opens on the phone and the laptop. | Back |
 | Category lists didn't load in the language step (US-63 AC11) | (status line in S20) | The category lists didn't load. Your choice will apply as soon as they do. | Try again (in the review pane) |
 | Subtitles can't be shown on this device (US-44 AC9) | (notice on the detail page) | Subtitles may not show on this device. | Open in VLC / Open in another app, where available |
@@ -2324,6 +2806,7 @@ Empty rows on Home are hidden, never shown empty. Elsewhere, an empty area says 
 | **Leave the app** (Back on Home or Welcome) | Leave Salon? | **Stay** · Leave | Back = Stay. UNVERIFIED: what "Leave" can do in a TV browser tab; if the browser can't close the page, "Leave" is replaced by the hint "Press the Home button on your remote to leave." (US-12 AC3) |
 | **Stream-link warning** (first external open per device) | This link contains your account password. Only open it in apps you trust. | **Continue** · Cancel · check box "Don't show this again" | US-45 AC4 |
 | **Category options** (⋯ in the toolbar, or long press on the phone) | ‹Category name› | **Hide this category** · Cancel | After hiding, the next category is selected and a toast says "Action is hidden. Settings → Content languages brings it back." (US-48 AC2). Hiding is the same as unticking the category in S20 |
+| **Leaving received accounts** (Back on S04 once accounts have arrived) | Leave without keeping them? The accounts you received won't be saved on this TV. | **Keep choosing** · Leave | §4.3.1. Back = Keep choosing |
 | **Delete account** | Delete “‹nickname›” from this device? Favourites and progress for its server are kept. | **Cancel** · Delete | Destructive action never focused first |
 | **Different server on replace** | Different server: favourites and progress from ‹pro•••:8080› won't match. | **Save as a new account** · Replace anyway | US-08 AC3 |
 | **Update available** (banner on Home only, never during playback) | A new version of Salon is ready. | **Reload now** · ✕ | US-62 AC4 |
@@ -2638,7 +3121,7 @@ Arabic text in these frames may shift the right border in some viewers; the layo
 ```mermaid
 flowchart TD
   W["S01 Welcome<br/>(no account)"] --> ADD["S02 Add / replace account"]
-  W -.-> RCV["S04 Receive from phone (TV), v0.2"]
+  W -.-> RCV["S04 Receive from my phone (TV), with the companion"]
   W --> ABOUT["S19 About"]
   ADD --> CHK["S03 Check card"]
   RCV -.-> CHK
@@ -2668,14 +3151,14 @@ flowchart TD
   ACC --> ADD
   ACC -.-> RCV
   ACC --> ST["S08 Account status"]
-  ACC -.-> SEND["S05 Send to TV (phone, desktop), v0.2"]
+  ACC -.-> SEND["S05 Send to TV (phone, tablet, desktop), with the companion"]
   SET --> LANGS["S20 Content languages<br/>(Settings variant)"]
   SET --> TRK["Audio and subtitles (§4.12.2)"]
   SET --> DIAG["S18 Diagnostics"]
   SET --> ABOUT
 ```
 
-Dashed arrows and screens marked v0.2 aren't part of v0.1.
+Dashed arrows and screens marked v0.2 aren't part of v0.1. S04 and S05 come in round 14 and show only where the companion answers (OD-16).
 
 ### 5.2 History and the Back key
 **How Back reaches the app.** Key 461, Android Back, Escape, Backspace outside text fields, the browser's back button and the `popstate` a TV browser produces all become **one `back` action**, handled by the app's own navigation stack with a single history "trap" entry ([`03-architecture.md`](03-architecture.md) §3.6, ADR-0006). That is what lets a Back be *consumed* by the screen (jump to the top of a grid, hide the controls) instead of always leaving it. The design relies on this: **every layer that Back closes** (dialog, menu, popover, sheet, the live channel list and info panel) is an entry in that stack, and top-level tab switches **replace** the top entry (UX-6). The app adds **at most one** entry to the browser history, however many screens are open, and routes never contain credentials (US-12 AC4, amended for CTO C-7).
@@ -2726,16 +3209,17 @@ The header is shared by all top-level screens: **Up from the tabs** reaches the 
 
 | Screen | Zones | Initial focus | Moves between zones | Back |
 |---|---|---|---|---|
-| Welcome | About · actions | **Add an account** (v0.2: **Receive from phone**, or **Type the details** if the companion API is down) | Up from the first action → About | Leave dialog |
-| Add account | fields · Show · actions | The first empty field (in replace mode: Username, with the server pre-filled) | Right from Password → Show; Down from the last field → Check account | Previous screen; typed values are kept if the user comes back within the session, except the password |
+| Welcome | About · actions | **Add an account**; with the companion, **Receive from my phone** | Up from the first action → About | Leave dialog |
+| Add account | Receive from my phone (with the companion) · fields · Show · actions | The first empty field (in replace mode: Username, with the server pre-filled) | Up from Server address → Receive from my phone · Right from Password → Show; Down from the last field → Check account | Previous screen; typed values are kept if the user comes back within the session, except the password |
 | Check card | nickname · actions | **Save account** (or **Replace “…”**) | Up from the actions → Nickname | Back to the form, values kept |
 | Language step (S20, first run) | choice pane (switches, main button) · section tabs · review list | **Save and continue** | Toward inline-end → the list (remembered row) · Up from the first row → tabs · toward inline-start → the choice pane (§4.17) | Review pane → choice pane; choice pane → saves and opens Home |
 | Content languages (S20, Settings) | ‹ Back · choice pane (Choices for ▾ with two or more servers, switches, Reset) · section tabs · review list | The first switch (**Français**) | Same as the first run · Up from Français → Choices for ▾ (§4.17) | Review pane → choice pane; choice pane → previous screen |
-| Receive from phone (v0.2) | actions | **Type the details instead** | — | Previous screen; the code is cancelled |
+| Receive from my phone: the code (§4.3.1) | actions | **Type the details instead** (expired: **Get a new code**) | — | Previous screen; the code is dropped |
+| Receive from my phone: the accounts received (§4.3.1) | All · rows (each Replace box a stop of its own) · bottom actions | **Keep ‹n› accounts**, also while it says "Checking…" | Up from the actions → the last row · Down from the last row → the actions · Left/Right between the actions | Asks "Leave without keeping them?" |
 | Account switcher (one saved account) | list | The **most recently used other account** | — | Closes; focus on the account chip |
 | Account chooser (two or more saved accounts, §4.4) | list: All accounts · accounts · Add account · Manage accounts… | One account chosen: **All accounts**. All accounts shown: **the account in use** | — (one list, Up/Down) | Closes; focus on the account chip |
 | Source switch (Movies, Series, §4.7) · Choices for (Content languages, §4.17) | list | The row shown (✓) | — | Closes; focus on the control that opened it |
-| Accounts manager | top actions · rows | The **active account** row | Up from the first row → top actions | Previous screen |
+| Accounts manager | top actions (Receive from my phone with the companion, Add account) · rows | The **active account** row | Up from the first row → **Add account** · Left/Right between the top actions | Previous screen |
 | Home | banners · rows · tiles | First item of the first row | Up/Down between rows lands on each row's remembered item; Up from the first row → banners → tabs | Leave dialog |
 | Live TV | rail · toolbar · list (+ stars) | Remembered channel, else the first channel of the selected category | Left from the list → rail, on the selected category · Right or OK from the rail → list (remembered channel of that category, else first) · Right on a row → its star · Up from the first row → toolbar → tabs | §5.2 rows 7, 9 |
 | Movies / Series | rail · toolbar (count, From ▾ under All accounts, Sort, ⋯) · grid | First visit: the rail, first category. Later: the remembered grid item | Right or OK from the rail → grid (remembered item, else first) · toward inline-start from column 1 → rail, on the selected category · Up from grid row 1 → toolbar → tabs · in the toolbar Left/Right move between From ▾, Sort ▾ and ⋯ | §5.2 rows 7, 9 |
@@ -2775,7 +3259,7 @@ flowchart TB
   ACT -- "Up" --> TOP
   ACT -- "Down (once offers have come)" --> OFF["Offers<br/>Play from “Backup” · Play from “Spare” · Other sources…"]
   OFF -- "Up" --> ACT
-  OFF -- "Down" --> ROW["Bottom row<br/>▲ ▼ List ◄ Last channel (live) · Close, Next episode (film)"]
+  OFF -- "Down" --> ROW["Bottom row<br/>▲ ▼ List ◄ Last channel (live) · Close, Previous and Next film, or Next episode"]
   ACT -- "Down (no offers)" --> ROW
   ROW -- "Up, or Back" --> OFF
   OFF -- "OK on an offer" --> PLAY["The copy starts: notice 4 s, source line"]
@@ -2814,7 +3298,7 @@ stateDiagram-v2
 - **Content moving under a still pointer doesn't steal the focus.** Only real pointer movement changes the focus, so a scrolling rail doesn't make the focus jump.
 - **Switching modes:** the first arrow press after pointing continues from the item the pointer was on (US-13 AC2). UNVERIFIED (G0-1): whether webOS delivers that first key or swallows it while hiding the cursor.
 - **Targets** are at least 64×64 TV px. Every screen that relies on the Back key also shows **‹ Back** at the top-start in pointer mode, so the pointer alone can do everything (US-13 AC3).
-- **Player:** moving the pointer shows the controls; clicking the video area shows or hides them. Every key action has a visible button (−10, play/pause, +10, Next episode, Channel list, Previous channel).
+- **Player:** moving the pointer shows the controls; clicking the video area shows or hides them. Every key action has a visible button (−10, play/pause, +10, Next episode, Previous film, Next film, Channel list, Previous channel).
 - The app listens to webOS's `cursorStateChange` where it's available (the packaged app, Later or with D-9), and to the pointer events themselves in the browser.
 
 ### 5.7 Desktop keyboard
@@ -2824,7 +3308,7 @@ stateDiagram-v2
 | Enter | OK | v0.1 |
 | Escape; Backspace outside text fields; the browser's Back button; Alt+← | Back | v0.1 |
 | Space | Activates the focused button; in the player, play/pause | v0.1 (PRD §5.4) |
-| PageUp / PageDown | Live player: next / previous channel | v0.1 (PRD §5.4) |
+| PageUp / PageDown | Live player: next / previous channel. On a film: next / previous film (§4.11.8) | v0.1 (PRD §5.4; films in round 14, US-70) |
 | Tab / Shift+Tab | The browser's normal order; the focus engine follows | v0.1 (accessibility) |
 | F full screen · M mute · / search · Home / End first and last item · PageUp/PageDown one screen in grids | Shortcuts | Later (`NAV-09`; "/ search" needs v0.2) |
 
@@ -2842,6 +3326,7 @@ Desktop mode uses the mouse-first layout. To test TV flows on the laptop, open t
 | Double-tap the left or right third of the video | −10 / +10 s; each further tap within 0.7 s seeks 10 s more on that side; a tap in the middle third ends the run | v0.1 (OD-14 item 2, `NAV-08` lite, US-42c) |
 | Vertical swipe that starts on the right half of the video | The volume: up louder, half the picture's height for the whole range, where the browser lets the page set it (not on the iPhone) | v0.1 (OD-14 item 2, US-42c) |
 | Sideways swipe on live video (a channel with a list) | Left: next channel; right: previous channel, when the finger lifts at least 48 px away | v0.1 (OD-14 item 2, US-42c) |
+| Sideways swipe on a film (a film with a list, §4.11.8) | Left: next film; right: previous film, with the same 48 px as on live | v0.1 (OD-17, US-70, round 14) |
 | A swipe that starts within 24 px of the left or right edge | Nothing in the player: it is the system's (Android's back gesture) | v0.1 |
 | Swipe down on the player | Close it | Later (`NAV-08`) |
 | Pinch on the video | Zoom to fill | Later (`PLY-09`) |
@@ -2851,6 +3336,7 @@ The sides are physical, as the seek bar's: time runs left to right in both writi
 ### 5.9 Press budgets (TV, from the first row of a top-level screen)
 | Task | PRD target | Path | Presses |
 |---|---|---|---|
+| Keep every account the phone sent | — (US-05) | OK on **Keep ‹n› accounts** (focused on arrival) | 1 |
 | Resume the latest film or episode after launch | One press (US-16) | OK on the first Continue watching card | 1 |
 | Switch account | ≤ 4 (US-07) | Up (tabs) · Up (account chip) · OK · OK | 4 (+1 when a banner is shown) |
 | Back to All accounts from one account (two or more saved accounts) | One tap (OD-15, read as one tap in the open list; ADR-0020 open question 5); ≤ 4 (US-69 AC9) | Up (tabs) · Up (account chip) · OK (focus on All accounts) · OK | 4 (+1 with a banner) |
@@ -2862,6 +3348,8 @@ The sides are physical, as the seek bar's: time runs left to right in both writi
 | Favourite the playing channel | ≤ 2 (US-25) | Right (info panel, Favourite focused) · OK | 2 |
 | Favourite a film or series on its detail page | ≤ 2 (US-39) | Right · OK | 2 |
 | Play a favourite channel after launch (P3, M12) | Unaided, first try | Down to Favourite channels (0–2 rows) · OK | 1–3 |
+| Next film | — (US-70) | CH+; on a remote without channel keys: Down (button row) · Right to **Next ›\|** · OK, then OK again for each further film | 1; else 2 + n |
+| Play the next film at the end of one | — (US-70) | OK on **Play next film** (focused) | 1 |
 | Leave the player | 1–2 (US-12) | Back (hide controls) · Back | 1–2 |
 | Accept the language step's defaults (S20) | 1 (US-63 AC7) | OK on **Save and continue** (focused on arrival) | 1 |
 | Untick one live category in S20 | — | Right (list) · Down to the row · OK · Left · OK (Save) | n + 4, where n is the row's position |
@@ -2916,15 +3404,15 @@ Key codes from research §3.1 and LG's documentation. Codes marked UNVERIFIED ar
 | Play, Pause, Play/Pause | As labelled, show controls | As labelled | Banner (no pause on live) | — | — |
 | Stop | Leave | Leave | Leave | Leave | Leave |
 | FF / RW | +30 / −30 s per press | Same | — | — | — |
-| CH+ / CH− | — | — | Next / previous channel | Page up / down | — |
-| Next / previous track | Next episode / start over | Same | Next / previous channel | — | — |
+| CH+ / CH− | Film: next / previous film (§4.11.8) · episode: — | Same | Next / previous channel | Page up / down | — |
+| Next / previous track | Next episode or next film / start over | Same | Next / previous channel | — | — |
 | Digits | — | — | Later: number entry | Later | — |
 | Colour keys | Later proposal (`NAV-04`): Red Favourite · Green Channel list · Yellow Audio · Blue Subtitles, with on-screen hints | Same | Same | Same | Same |
 
 ### 6.3 Holding keys
 - Arrows: key repeat with acceleration (§5.3 rule 5).
 - Left/Right in the VOD player: 10 s steps, 30 s after 1 s held, 60 s after 3 s; one seek, 500 ms after release.
-- Up/Down zapping while held: the banner flips through channels at the repeat rate; only the channel showing at release is tuned, 400 ms later (US-20 AC3).
+- Up/Down zapping while held: the banner flips through channels at the repeat rate; only the channel showing at release is tuned, 400 ms later (US-20 AC3). CH± on a film work the same way, and stop at the ends of the list (§4.11.8).
 - **No action needs a long press on TV.** A long OK press is not used in v0.1 (Later may use it for the quick menu, `NAV-07`).
 
 ---
@@ -3080,7 +3568,7 @@ Components are named as the design system will name them in code. Each lists its
 | `Button` family | Everywhere | 64 TV px / 48 px tall; primary uses accent fill with inverse text |
 | `Select` / `OptionsMenu` | Sort, audio, subtitles, ⋯ menus | Popover on TV and desktop, `Sheet` on phone; current value shown in the trigger |
 | `TextField`, `PasteBox` | Login, search, rename | TV two-state editing; `PasteBox` only on touch and desktop |
-| `PairingCode` + `QRCode` | Receive from phone (v0.2) | Grouped digits, `type-numeral-xl`; QR drawn locally |
+| `PairingCode` + `QRCode` | Receive from my phone (S04); the code field of Send to TV (S05) | Grouped digits, `type-numeral-xl`; QR drawn locally |
 | `Dialog` | Leave, confirmations, Still watching | Focus trapped, safe default focused, Back = Cancel |
 | `Sheet` | Phone menus and pickers | Bottom sheet, drag handle, scrim; Back/✕ closes |
 | `Banner` | Home | Expiry, expired, update; max two |
@@ -3135,11 +3623,11 @@ Components are named as the design system will name them in code. Each lists its
 | UV-2 | Back on LG arrives as key 461 and/or a history step | Key log (G0-1) | Set `backDelivery` in the LG key-map profile; the screens don't change |
 | UV-3 | The first arrow after pointer mode reaches the page | Key log while switching modes (G0-1) | Ignore one swallowed key; nothing else changes |
 | UV-4 | The TV system keyboards leave the top half of the screen visible and send input as you type | Search and login test on both TVs (G0-1, G0-2) | Bring the `OnScreenKeyboard` for search into v0.2 (about 2 days). In v0.1 the login form is the only typing, once per account |
-| UV-5 | The app can open the keyboard for the next field after Enter | Login form test (G0-1, G0-2) | The user presses OK on each field; from v0.2 the phone handoff is the recommended path |
+| UV-5 | The app can open the keyboard for the next field after Enter | Login form test (G0-1, G0-2) | The user presses OK on each field; with the companion the phone handoff is the recommended path |
 | UV-6 | The CHiQ launcher's WebView receives the arrows and Back (no cursor mode) | G0-2 | Fix the launcher's key bridge; pointer-mode behaviour (§5.6) as the fallback |
 | UV-7 | The CHiQ delivers CH±, Info, colour or media keys | Key log (G0-2) | Those rows of §6 stay unused on the CHiQ |
 | UV-8 | On the iPhone Home Screen app, inline playback filling the viewport in landscape keeps our overlay and is smooth | G0-3 | Use the system full-screen player in landscape and keep our controls in portrait only |
-| UV-9 | (v0.2) The iPhone camera opens the QR code's tailnet address in Safari | Scan test (G0-3) | Keep the code entry from the Home Screen app (Accounts → Send to TV) as the only path |
+| UV-9 | The iPhone camera opens the QR code's tailnet address in Safari | Scan test (G0-3) | Keep the code entry from the app (Accounts → Send to TV) as the only path; it is the way to send saved accounts on the iPhone in any case |
 | UV-10 | The TVs' system fonts are legible, cover French accents and display Arabic provider text correctly (from v0.1) | Type specimen with mixed names (G0-12) | Bundle an Arabic font for that TV (`I18N-06`, v0.1) |
 | UV-11 | Static gradient scrims over video cost nothing noticeable on the LG | Player overlay test with frame timing (G0-1, G0-10) | Replace gradients with solid bars behind the text |
 | UV-12 | "Leave" can close or leave the page in the TV browsers | Leave dialog test (G0-1, G0-2) | Replace "Leave" with the "Press Home on your remote" hint |

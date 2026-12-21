@@ -1,7 +1,7 @@
 # ADR-0012: Phone-to-TV account handoff
 
-- **Status:** Accepted (2026-12-07). Ships as the **first item of v0.2** (OD-03).
-- **Related:** PRD D2, US-05 (AC1–AC8), `ONB-05`, `SRV-19`, J2; architecture §4.7, §7.2; ADR-0010, ADR-0013; CTO M-4
+- **Status:** Accepted (2026-12-07), amended 2026-12-21 for several accounts in one handoff (OD-16). Built in **round 14**, before the rest of the companion.
+- **Related:** PRD D2, US-05 (AC1–AC11), `ONB-05`, `SRV-19`, J2; architecture §4.7, §7.2; UX §4.3; ADR-0010, ADR-0013, ADR-0020; CTO M-4
 
 ## Context
 - Trial accounts change every day. Typing a URL and a password with a TV remote is the worst moment in the journey (J1, J2). The owner calls daily trial replacement on a TV the biggest remaining pain after v0.1, so this is the first item of v0.2.
@@ -9,6 +9,7 @@
 - The server keeps the account **in memory only**, delivers it once, deletes it after 10 min at most, and limits wrong codes to 5 per minute per address.
 - US-05 AC8 (a Should) asks for end-to-end encryption, with the cost confirmed by the architect.
 - Devices have no `crypto.subtle` (ADR-0013); only `crypto.getRandomValues` is available.
+- **Since OD-16 (2026-12-20)** the household keeps several accounts (ADR-0020), and the owner wants to send **several at once**, with "All" as a shortcut. The TV checks each one, shows one row per account, and the person keeps them all or unticks some. A received account that is already on the TV updates it, and nothing saved on the TV goes without asking.
 
 ## Decision
 1. **The protocol** (companion module `handoff`):
@@ -17,9 +18,42 @@
    - `GET /api/v1/handoff/sessions/:code` (TV) with `X-Poll-Token` **answers at once**: 204 while nothing has arrived, or 200 with the envelope **once**, after which the slot is deleted.
    - **The TV polls every 2 s** until the envelope arrives or the code expires. Delivery takes at most about 2 s plus network time, which meets the 3 s target. **No long-poll** (CTO M-4): no 25 s requests, no `flush_interval -1` in Caddy, and Gate 0 checks GA-8 and GI-6 are dropped.
 2. **Reading needs the poll token**, which only the TV has. Guessing a code can at most *send* an account to a TV, and the TV **checks every account it receives** with the provider before showing the check card.
-3. **The envelope is versioned:** `{ v: 1, enc: 'none', account: { sourceType, nickname?, config, secrets } }`. It's held in a `Map` with TTL timers, never logged, and never written to disk. A server restart loses pending handoffs, which is acceptable.
+3. **The envelope is versioned and holds a list** (amended for OD-16):
+   ```ts
+   { v: 2, enc: 'none', accounts: [{ sourceType, nickname?, config, secrets }, …] }   // 1 to 20 accounts
+   ```
+   - One account is a list of one: there is one shape, one schema and one TV screen. The order is the phone's (Accounts' order). The same server and user name appears once at most: the phone sends the first.
+   - **Nobody reads a v1 envelope.** v1 carried one `account`. It was designed and never sent: no companion has shipped, and v0.1's client refuses every handoff call (`CORE-12`). So v2 is the first version on the wire. The server answers 400 to any other `v`, and stores nothing.
+   - **After a later change of version,** a phone and a TV can hold different builds for a while. A TV that can't read what it receives says so ("Reload Salon on both devices, then try again", UX §4.3.1) and saves nothing. A v3 decides at that time whether v2 is still read.
+   - It's held in a `Map` with TTL timers, never logged, and never written to disk. A server restart loses pending handoffs, which is acceptable.
 4. **No end-to-end encryption for now.** The envelope field `enc` leaves room for `'x25519-xsalsa20poly1305'` (a NaCl sealed box to a key pair generated on the TV, with the TV's public key in the QR code) later, with no API change.
-5. **The QR code** encodes `<tailnet-origin>/#/send?code=…`, using `appOrigins.tailnet` from `/api/v1/capabilities` of the same channel (production QR codes point at production, staging at staging). The TV also shows the code as text. Scanning opens **Safari** (whose storage is separate from the Home Screen app), so that page is for typing new details. To send a saved account, the phone uses Home Screen app → Accounts → Send to TV.
+5. **The QR code** encodes `<tailnet-origin>/#/send?code=…`, using `appOrigins.tailnet` from `/api/v1/capabilities` of the same channel (production QR codes point at production, staging at staging). The TV also shows the code as text. On the iPhone, scanning opens **Safari** (whose storage is separate from the Home Screen app), so that page is for typing new details. To send saved accounts, the iPhone uses Home Screen app → Accounts → Send to TV. On an Android phone the camera opens the browser that holds the accounts, so the page lists them (UNVERIFIED: the camera app can open another browser).
+6. **Limits** (OD-16):
+
+   | Limit | Value | Why |
+   |---|---|---|
+   | Accounts per handoff | **20** | The number of saved accounts Salon supports (US-06 AC2), so "All" always fits. The schema refuses 0 and 21 |
+   | Body of the `PUT` | **32 KB** (was 8 KB); 413 above | A usual account is about 200 bytes, so 20 are about 4 KB. An account with every field at its limit (user name and password 256 characters each, a long address, a nickname) is about 1.2 KB, so 20 are about 24 KB |
+   | Body of the `POST` | 1 KB (an empty JSON object) | It carries nothing; the JSON content type is the CSRF guard (03 §7.5) |
+   | Open codes per instance | **16**; 503 above (the TV says the helper isn't responding) | A slot can now hold 32 KB. 16 slots are at most 512 KB, nothing beside the search index (ADR-0011). A household opens one or two |
+   | Life of a code, read once, memory only, wrong codes | Unchanged: 10 min, once, never on disk, 5 per minute and per address | The rate limit counts codes, not accounts: one right code sends the whole list |
+
+7. **The phone sends what the person ticked** (UX §4.3.2):
+   - **Saved accounts:** Accounts → **Send to TV** lists them with checkboxes, and **All** ticks every one that can be sent. An expired or disabled account can't be ticked: the TV couldn't keep it (US-04 AC3). The phone sends no check of its own; the TV checks each account.
+   - **New details:** one account typed or pasted (a full provider link fills the three fields), checked on the phone first (`ONB-06`), then sent. Saving it on the phone too is a choice.
+   - `#/send?code=…` opens the same screen with the code filled in.
+8. **The TV checks, then asks, then saves** (UX §4.3.1). Until the person presses **Keep**, the received accounts are in the page's memory only, and Back drops them.
+   - One row per account, ticked when it answers as Active. Each is checked with its provider by the usual check (`ONB-06`: 10 s, never retried), up to 4 at once and one at a time per server.
+   - An expired, disabled or refused account can't be kept, and its row says why. A new one whose provider didn't answer comes unticked; the person can tick it ("save anyway", US-04 AC4), or check it again.
+   - **Keep** saves the ticked rows, all or some, in one go. The account in use stays the same, unless there is none or it is out (expired, disabled, refused). Then the first kept Active account becomes the one in use.
+9. **The match rule: the same server and the same user name is the same account.** "Same server" is the same `SourceKey` (scheme, host and port), and the user name is compared exactly, after trimming. The secrets stay in memory during the comparison, and nothing says which user name matched.
+   - **A match updates** the saved account in place (`AccountService.replace`): the password and the status change; the id, the TV's nickname, the order, the library and the content-language choices stay. It never becomes a second copy. A match whose check fails changes nothing (US-08 AC4), even for "provider didn't answer".
+   - **No match is a new account,** added after the others with the phone's nickname, also on a server the TV already knows. The two accounts then share the library of that server (LIB-05).
+10. **What becomes of Replace.** The first design had one account in the envelope and offered **Replace** as the default when the TV had an account on the same server, which suited one daily trial. With several accounts it would guess wrong, and it would remove something without asking, so:
+    - Replace is **no longer a default**. It is an offer on the row, unticked: when a **new** account comes for a server where a saved account is **out** (expired, disabled, refused) or has under 6 h left (the band where Home's banner offers Replace, US-09 AC4), its row gains a second box, "Replace “Trial Monday” (expired) with this account". Ticked, the new login takes the old account's place (`AccountService.replace`: its nickname, order and library stay, no dead copy is left). Unticked, both are kept.
+    - One saved account is offered to one received account at most: the first new one of that server that has no offer yet. An account with more time left is never offered.
+    - The account menu's "Receive replacement from phone" is dropped: **Receive from my phone** covers it. "Replace details…" (US-08, typed) doesn't change.
+11. **Where the TV offers it:** first on Welcome, in the TV form, next to **Add account** in Accounts, and on Home's expiry banner (UX §4.3.1). **Only when the companion says so:** `capabilities.features.handoff` is `true`. With no companion (a 404 or no answer) nothing about the handoff appears, on the TV or the phone, and every screen is as it is without it. That is staging until `INF-7`, and any later outage.
 
 ## Why no end-to-end encryption (US-05 AC8)
 - **Cost:** about 1 day including tests, plus an 8 KB lazy chunk with a pure-JS X25519 implementation (`crypto.subtle` is unavailable).
@@ -32,11 +66,31 @@
 - **Revisit** if credentials ever stop transiting the server for other features, or if HTTPS mode (ADR-0018) arrives.
 
 ## Consequences
-- **Positive:** no typing on the TV; a simple, auditable protocol; plain short requests that every TV browser and proxy handles; delivery in about 2 s; nothing persisted.
+- **Positive:** no typing on the TV, for one account or for all of them; one shape and one screen for both; a simple, auditable protocol; plain short requests that every TV browser and proxy handles; delivery in about 2 s; nothing persisted.
 - **Negative:**
   - Credentials sit in server memory for ≤ 10 min, and cross the home LAN in plain HTTP between the server and a TV. This is accepted for the household; the tailnet encrypts the phone's leg when it's away.
   - The TV sends one small request every 2 s while the handoff screen is open (at most 300 in 10 minutes). Negligible.
+  - One code now carries every account the person ticked. The exposure is the same in kind (memory only, 10 min, read once) and larger in amount.
+  - Someone at home who guesses a live code can fill the TV's list with accounts, and nothing else: the person sees each row before Keep, and an update whose check fails changes nothing.
   - US-05 AC8 is deferred (PRD refinement A3, accepted by the owner).
+- **A contract PR comes first** (TL, before `CMP-02` and `CORE-17`; proposed ID `CORE-01c`, 07 §4.9). `HandoffEnvelope` in `core/ports/companion.ts` and `HandoffEnvelopeSchema` in `core/schemas/companion.ts` still have the v1 shape. The change:
+  ```ts
+  /** One account in a handoff (ADR-0012 §3). */
+  export interface HandoffAccount {
+    readonly sourceType: SourceType;
+    readonly nickname?: string;
+    readonly config: unknown;
+    readonly secrets: SourceSecrets;
+  }
+  export interface HandoffEnvelope {
+    readonly v: 2;
+    readonly enc: 'none';
+    /** 1 to 20 (HANDOFF_MAX_ACCOUNTS), in the phone's order. */
+    readonly accounts: readonly HandoffAccount[];
+  }
+  ```
+  and in the schema `v: v.literal(2)`, `accounts: v.pipe(v.array(…), v.minLength(1), v.maxLength(20))`. `CompanionClient.handoff`'s methods, the error codes and the capabilities don't change.
+- **Not a contract:** `AccountService.save` makes each saved account the active one, so keeping several needs a batch in L3 (`CORE-17`): save and replace without activating, then activate at most one.
 - **Follow-up:** the QR code generator is a lazy chunk. Rate-limit and TTL behaviour is covered by QA tests (US-05 AC4, AC5).
 
 ## Alternatives considered
@@ -45,8 +99,13 @@
 - **WebSockets or Server-Sent Events:** not needed for a one-off transfer. SSE is kept for sync presence (Later).
 - **Reading the clipboard or using a local network discovery protocol:** reading the clipboard isn't possible over HTTP, and discovery protocols aren't available to web pages.
 - **Storing accounts on the server and syncing them** (`SYNC-02`): Later, and only with the vault (Q5).
+- **One account per code, sent one after the other** (OD-16): rejected. The TV would poll again after each one, and the person would press through one screen per account.
+- **Reading both v1 and v2:** rejected. No v1 sender exists, so the code would never run.
+- **Keeping everything without asking:** rejected. It is one press less, but a wrong or dead account would be saved, and the owner asked for the choice.
+- **Matching by server only,** as the first design did: rejected. Two accounts on one server are common (two trials, or one per screen), and one would overwrite the other.
 
 ## Amendments
 | Date | Change | Reference |
 |---|---|---|
 | 2026-12-07 | Status set to Accepted; first item of v0.2. Long-poll replaced by 2-second polling (GET answers 204 or 200 at once); `flush_interval -1`, GA-8 and GI-6 dropped. QR codes use the same channel's tailnet origin. A3 accepted. | CTO M-4; OD-02 D-11; OD-03 |
+| 2026-12-21 | Several accounts in one handoff: the envelope is v2 with 1 to 20 accounts (§3; v1 was never sent), the body limit goes from 8 to 32 KB, 16 open codes at most (§6), the phone's list with checkboxes and "All" (§7), the TV's check and choice screen (§8), the match by server and user name (§9), Replace becomes an unticked offer for an account that is out or nearly (§10), the entry points and the capabilities flag (§11). Protocol, rate limit, life of a code, read-once and memory-only unchanged. A contract PR changes `HandoffEnvelope` before `CMP-02`. `DOC-0012b` | OD-16 item 2 |
