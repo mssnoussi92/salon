@@ -18,10 +18,20 @@
 // Category options (US-48 through US-63b; 05 §4.6, §4.16, §5.8): ⋯ in the toolbar (Up from the
 // list's first row reaches it) and in the phone's header row, a right click on a category of the
 // rail or the sheet, a long press there on touch: Hide this category.
-import type { Category, ItemSummary } from '@salon/core/domain';
-import type { Clock, InputEvent, UiMode, Unsubscribe } from '@salon/core/ports';
+// Across the accounts (US-67; ADR-0020 §4): the same screen over either model of ./live-host.ts.
+// Grouped, the title counts the accounts, a row says how many sources it has, the information
+// column and the row's menu name them, and the list's foot names the accounts left out (./across.tsx);
+// one account's under All accounts, "From “‹nickname›”" stands above the toolbar.
+import type { GroupNote } from '@salon/core/app';
+import {
+  writable,
+  type Clock,
+  type InputEvent,
+  type ReadableStore,
+  type UiMode,
+  type Unsubscribe,
+} from '@salon/core/ports';
 import type { ActionResult, FocusTarget } from '@salon/focus';
-import type { VNode } from 'preact';
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Artwork } from '../../components/artwork.tsx';
 import { ProgressBar } from '../../components/badges.tsx';
@@ -44,6 +54,7 @@ import { useMediaQuery, useTouchLayout } from '../../shell/touch-layout.ts';
 import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
+import type { ListLayout } from '../../virtual/geometry.ts';
 import { CATEGORY_LIST, CHANNEL_LIST } from '../../virtual/layouts.ts';
 import type { TileProps } from '../../virtual/types.ts';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
@@ -53,22 +64,20 @@ import {
   useCategoryOptions,
   useCategoryPress,
 } from '../languages/category-options.tsx';
+import { AboutFailing, Foot, FromLine, Sources, useFailing, useRowSources } from './across.tsx';
 import { isFavourites } from './lists.ts';
-import {
-  channelKey,
-  createLiveModel,
-  starIdOf,
-  type ListState,
-  type LiveModel,
-} from './live-model.ts';
+import { createLiveHost, type LiveHost } from './live-host.ts';
+import { starIdOf } from './live-model.ts';
+import type { ListState, LiveEntry, LiveTv } from './live-view.ts';
 import styles from './live.module.css';
 import { leftAt, nowNextAt, progressAt } from './programmes.ts';
 import type { LiveShared } from './types.ts';
 
 const { visuallyHidden, tabularNums } = UTILITY_CLASSES;
 
-const NO_CATEGORIES: readonly Category[] = [];
-const NO_CHANNELS: readonly ItemSummary[] = [];
+const NONE: readonly never[] = [];
+const NO_NOTES: ReadableStore<readonly GroupNote[]> = writable(NONE);
+const NO_SPAN: ReadableStore<number> = writable(1);
 const CATEGORY_SHEET = 'live-categories';
 const CHANNEL_MENU = 'live-channel';
 
@@ -87,7 +96,7 @@ const LONG_PRESS_SLACK_PX = 10;
  */
 const RAIL_QUERY = '(min-width: 800px)';
 
-const categoryKey = (category: Category): string => category.id;
+const entryKey = (entry: LiveEntry): string => entry.id;
 
 function CategoryPlaceholder() {
   return <RowSkeleton />;
@@ -98,56 +107,58 @@ function ChannelPlaceholder() {
 }
 
 /** The selected category's position among `shown`, for the rail's entry (05 §5.4). */
-function selectedIn(model: LiveModel, shown: readonly Category[]): number {
+function selectedIn<E extends LiveEntry, R>(model: LiveTv<E, R>, shown: readonly E[]): number {
   const current = model.selected.get();
   return current === null ? 0 : Math.max(0, shown.indexOf(current));
 }
 
 /** A category's name as shown: the provider's, or "Favourites" in the interface language. */
-function useCategoryName(): (category: Category) => string {
+function useCategoryName(): (category: LiveEntry) => string {
   const { t } = useTranslator();
   return useMemo(
-    () => (category: Category) => (isFavourites(category) ? t('live.favourites') : category.name),
+    () => (category: LiveEntry) => (isFavourites(category) ? t('live.favourites') : category.name),
     [t],
   );
 }
 
 /** The programme on now for a channel, or undefined: the line is absent (05 §4.6). */
-function useOnNow(model: LiveModel, channel: ItemSummary | undefined): string | undefined {
+function useOnNow<E extends LiveEntry, R>(model: LiveTv<E, R>, row: R): string | undefined {
   const programmes = useStore(model.programmes);
   const now = useStore(model.now);
-  if (channel === undefined) return undefined;
-  return nowNextAt(programmes.get(channel.id), now).now?.title;
+  return nowNextAt(programmes.get(model.epgKeyOf(row)), now).now?.title;
 }
 
 /**
  * A channel row (05 §3.3, §4.6): number, logo over its initials tile, name, the programme on now,
  * and its star (US-25), the list's `second` target: OK, a click or a tap on it toggles the
- * favourite, and the focus stays on it.
+ * favourite, and the focus stays on it. A row several accounts have says so (US-67).
  */
-function channelTile(model: LiveModel) {
-  return function ChannelTile({ item, control, second }: TileProps<ItemSummary>) {
-    const programme = useOnNow(model, item);
+function channelTile<E extends LiveEntry, R>(model: LiveTv<E, R>) {
+  return function ChannelTile({ item: row, control, second }: TileProps<R>) {
+    const programme = useOnNow(model, row);
     const starred = useStore(model.starred);
+    const sources = useRowSources(model.across?.sourcesOf(row) ?? NONE);
+    const item = model.itemOf(row);
     return (
       <ChannelRow
         control={control}
         name={item.title}
-        favourite={starred(item)}
+        favourite={starred(row)}
         {...(second === undefined ? {} : { star: second })}
         {...(item.num === undefined ? {} : { number: String(item.num) })}
         {...(item.image === undefined ? {} : { logo: item.image })}
         {...(programme === undefined ? {} : { programme })}
-        onSelect={() => model.play(item)}
-        onToggleFavourite={() => model.toggleFavourite(item)}
+        {...(sources === undefined ? {} : { sources })}
+        onSelect={() => model.play(row)}
+        onToggleFavourite={() => model.toggleFavourite(row)}
       />
     );
   };
 }
 
 /** A category of the rail, or of the phone's sheet (`then`: the sheet closes). Favourites has a ★. */
-function categoryTile(model: LiveModel, then?: () => void) {
-  return function CategoryTile({ item, control }: TileProps<Category>) {
+function categoryTile<E extends LiveEntry, R>(model: LiveTv<E, R>, then?: () => void) {
+  return function CategoryTile({ item, control }: TileProps<E>) {
     const selected = useStore(model.selected);
     const nameOf = useCategoryName();
     return (
@@ -169,7 +180,7 @@ function categoryTile(model: LiveModel, then?: () => void) {
  * The focus rules that read the engine (05 §4.6, §5.4): the rail's focus selects its category
  * after 350 ms, and the list's focus (on a row or its star) is remembered per category.
  */
-function useFocusFollow(model: LiveModel): void {
+function useFocusFollow<E extends LiveEntry, R>(model: LiveTv<E, R>): void {
   const { engine, scoped } = useFocusEngine();
   useLayoutEffect(
     () =>
@@ -191,15 +202,34 @@ function useFocusFollow(model: LiveModel): void {
   );
 }
 
-/** "124 channels" once the list is there. */
-function useCount(model: LiveModel): string | null {
+/** The title's count (05 §4.6): in full, and as the phone shortens it beside Category ▾. */
+interface Count {
+  readonly long: string;
+  readonly short: string;
+}
+
+/** "124 channels" once the list is there; "124 channels · 2 accounts" for an entry of several. */
+function useCount<E extends LiveEntry, R>(model: LiveTv<E, R>): Count | null {
   const { t } = useTranslator();
   const list = useStore(model.list);
-  return list.s === 'ready' ? t('live.count', list.channels.length) : null;
+  const spans = useStore(model.across?.spans ?? NO_SPAN);
+  if (list.s !== 'ready') return null;
+  const count = t('live.count', list.channels.length);
+  if (spans < 2) return { long: count, short: count };
+  return {
+    long: `${count} · ${t('live.accounts', spans)}`,
+    short: `${count} · ${t('live.accounts.short', spans)}`,
+  };
+}
+
+/** What every part of the screen takes: the model behind it. */
+interface ModelProps<E extends LiveEntry, R> {
+  readonly model: LiveTv<E, R>;
 }
 
 /** The toolbar's title: "Sports · 124 channels" (05 §4.6), the list's name. */
-function Title({ model, titleId }: { readonly model: LiveModel; readonly titleId: string }) {
+function Title<E extends LiveEntry, R>(props: ModelProps<E, R> & { readonly titleId: string }) {
+  const { model, titleId } = props;
   const { t } = useTranslator();
   const category = useStore(model.selected);
   const count = useCount(model);
@@ -212,7 +242,11 @@ function Title({ model, titleId }: { readonly model: LiveModel; readonly titleId
       ) : (
         <ProviderText text={category.name} as="span" class={styles.name} />
       )}
-      {count !== null && <span class={styles.count}>{` · ${count}`}</span>}
+      {count !== null && (
+        <span class={cx(styles.count, model.across !== undefined && styles.countAcross)}>
+          {` · ${count.long}`}
+        </span>
+      )}
     </h1>
   );
 }
@@ -222,7 +256,7 @@ function Title({ model, titleId }: { readonly model: LiveModel; readonly titleId
  * kit's line shows itself after 500 ms), after 8 s "The provider is slow to answer." and Cancel
  * (05 §4.15.1). Nothing otherwise.
  */
-function StatusLine({ model }: { readonly model: LiveModel }) {
+function StatusLine<E extends LiveEntry, R>({ model }: ModelProps<E, R>) {
   const { t } = useTranslator();
   const rail = useStore(model.rail);
   const list = useStore(model.list);
@@ -256,20 +290,40 @@ function StatusLine({ model }: { readonly model: LiveModel }) {
   );
 }
 
+/** The empty state's Try again, when an account is missing from what came. */
+const EMPTY_RETRY = 'retry';
+
+/** An account is left out of what is on screen: trying again may bring its channels. */
+function useWithout<E extends LiveEntry, R>(model: LiveTv<E, R>): boolean {
+  return useStore(model.across?.notes ?? NO_NOTES).length > 0;
+}
+
 /** The panel in the list's place (05 §4.14.1, §4.15.2): empty, failed, cancelled, too large. */
-function Panel(props: {
-  readonly model: LiveModel;
-  readonly mode: UiMode;
-  readonly list: ListState;
-  readonly toRail: () => void;
-}) {
+function Panel<E extends LiveEntry, R>(
+  props: ModelProps<E, R> & {
+    readonly mode: UiMode;
+    readonly list: ListState<R>;
+    readonly toRail: () => void;
+  },
+) {
   const { t } = useTranslator();
   const { model, list } = props;
   const category = useStore(model.selected);
-  if (list.s === 'ready') return <EmptyState text={t('live.empty')} />;
+  const without = useWithout(model);
+  const retry = () => model.retry();
+  if (list.s === 'ready') {
+    // The accounts that answered have nothing here, but one didn't answer (the foot says which).
+    return without ? (
+      <EmptyState
+        text={t('live.empty')}
+        action={{ id: EMPTY_RETRY, label: t('live.retry'), onPress: retry }}
+      />
+    ) : (
+      <EmptyState text={t('live.empty')} />
+    );
+  }
   if (list.s !== 'failed' && list.s !== 'cancelled') return null;
   const name = category?.name ?? '';
-  const retry = () => model.retry();
   if (list.s === 'cancelled') {
     // The user stopped a slow load (05 §4.15.1): not an error, so not the error table's.
     return (
@@ -288,14 +342,21 @@ function Panel(props: {
   // another one can be chosen; the compact layout has no rail beside the list, so its Back is the
   // screen's (05 §5.2 row 9: Home).
   return (
-    <AppErrorPanel
-      id="panel"
-      error={list.error}
-      context={{ live: true }}
-      title={t('live.failed', name)}
-      on={{ retry, back: props.toRail }}
-    />
+    <AboutFailing across={model.across}>
+      <AppErrorPanel
+        id="panel"
+        error={list.error}
+        context={{ live: true }}
+        title={t('live.failed', name)}
+        on={{ retry, back: props.toRail }}
+      />
+    </AboutFailing>
   );
+}
+
+/** The block size of a list of `count` rows, in rem (16 design px each): its foot goes under it. */
+function listExtent({ tileSize, padding }: ListLayout, count: number): string {
+  return `${String((padding.start + count * tileSize + padding.end) / 16)}rem`;
 }
 
 /**
@@ -303,12 +364,13 @@ function Panel(props: {
  * ID, one per category, so each starts at its own place (UI-04 DESIGN.md §5); its rows on screen
  * get their now/next (05 §4.6).
  */
-function ChannelArea(props: {
-  readonly model: LiveModel;
-  readonly mode: UiMode;
-  readonly titleId: string;
-  readonly toRail: () => void;
-}) {
+function ChannelArea<E extends LiveEntry, R>(
+  props: ModelProps<E, R> & {
+    readonly mode: UiMode;
+    readonly titleId: string;
+    readonly toRail: () => void;
+  },
+) {
   const { model, mode, titleId } = props;
   const { t, format } = useTranslator();
   const { engine, scope, scoped } = useFocusEngine();
@@ -316,6 +378,7 @@ function ChannelArea(props: {
   const channels = useStore(model.channels);
   const listId = useStore(model.listId);
   const Tile = useMemo(() => channelTile(model), [model]);
+  const rowKey = useMemo(() => (row: R) => model.keyOf(row), [model]);
   const slide = useHeaderSlide();
   // The TV header follows the list on screen: a new category's list starts at its top (05 §3.2).
   const reported = useRef<{ id: string; scrolled: boolean } | null>(null);
@@ -387,15 +450,21 @@ function ChannelArea(props: {
     );
   }
   return (
-    <div class={styles.listArea} {...press}>
+    <div
+      class={styles.listArea}
+      {...(shown && model.across !== undefined
+        ? { style: { maxBlockSize: listExtent(CHANNEL_LIST[mode], channels.length) } }
+        : {})}
+      {...press}
+    >
       <div class={styles.fill}>
         <VirtualList
           key={listId}
           id={listId}
           order={2}
-          items={shown ? channels : NO_CHANNELS}
+          items={shown ? channels : NONE}
           loading={loading}
-          itemKey={channelKey}
+          itemKey={rowKey}
           Tile={Tile}
           Placeholder={ChannelPlaceholder}
           label={{ labelledBy: titleId }}
@@ -437,24 +506,25 @@ function MenuAction(props: {
  * A channel's ⋯ menu, from a long press on the phone (05 §5.8): Watch, and Add to or Remove from
  * Favourites, whose visible button is the row's star. A sheet; an action closes it.
  */
-function ChannelMenu(props: {
-  readonly model: LiveModel;
-  readonly channel: ItemSummary;
-  readonly close: () => void;
-}) {
-  const { model, channel, close } = props;
+function ChannelMenu<E extends LiveEntry, R>(
+  props: ModelProps<E, R> & { readonly row: R; readonly close: () => void },
+) {
+  const { model, row, close } = props;
   const { t } = useTranslator();
   const starred = useStore(model.starred);
-  const on = starred(channel);
+  const on = starred(row);
   const titleId = `${CHANNEL_MENU}-title`;
   return (
     <Sheet
       id={CHANNEL_MENU}
       titleId={titleId}
-      title={channel.title}
+      title={model.itemOf(row).title}
       onClose={close}
       defaultChild={`${CHANNEL_MENU}.watch`}
     >
+      {model.across !== undefined && (
+        <Sources sources={model.across.sourcesOf(row)} class={styles.menuSources} />
+      )}
       <div role="menu" aria-labelledby={titleId} class={styles.actions}>
         <MenuAction
           id={`${CHANNEL_MENU}.watch`}
@@ -462,7 +532,7 @@ function ChannelMenu(props: {
           label={t('live.menu.watch')}
           onPress={() => {
             close();
-            model.play(channel);
+            model.play(row);
           }}
         />
         {model.stars && (
@@ -472,7 +542,7 @@ function ChannelMenu(props: {
             label={t(on ? 'live.menu.remove' : 'live.menu.add')}
             onPress={() => {
               close();
-              model.toggleFavourite(channel);
+              model.toggleFavourite(row);
             }}
           />
         )}
@@ -513,11 +583,11 @@ function swallowLiftClick(clock: Clock, pointer: number): void {
   document.addEventListener('pointercancel', lifted, true);
 }
 
-interface Press {
+interface Press<R> {
   readonly pointer: number;
   readonly x: number;
   readonly y: number;
-  readonly channel: ItemSummary;
+  readonly row: R;
   readonly cancel: Unsubscribe;
 }
 
@@ -526,38 +596,38 @@ interface Press {
  * channel's menu, and the browser's own long-press menu (a logo's "Save image") stays shut. The
  * list holds the timer, not a tile (UI-04: tiles hold no timer). A mouse or a pen never does this.
  */
-function useLongPress(model: LiveModel) {
+function useLongPress<E extends LiveEntry, R>(model: LiveTv<E, R>) {
   const { clock, overlays } = useApp();
-  const press = useRef<Press | null>(null);
+  const press = useRef<Press<R> | null>(null);
   const end = (): void => {
     press.current?.cancel();
     press.current = null;
   };
   useLayoutEffect(() => end, []);
-  const open = (channel: ItemSummary, pointer: number): void => {
+  const open = (row: R, pointer: number): void => {
     end();
     swallowLiftClick(clock, pointer);
     overlays.openDialog({
       labelledBy: `${CHANNEL_MENU}-title`,
-      render: (close) => <ChannelMenu model={model} channel={channel} close={close} />,
+      render: (close) => <ChannelMenu model={model} row={row} close={close} />,
     });
   };
   return {
     onPointerDown(event: PointerEvent): void {
       end();
       if (event.pointerType !== 'touch' || !event.isPrimary) return;
-      const row =
+      const tile =
         event.target instanceof Element ? event.target.closest('[data-focus-index]') : null;
-      const index = Number(row?.getAttribute('data-focus-index') ?? NaN);
-      const channel = Number.isInteger(index) ? model.channels.get()[index] : undefined;
-      if (channel === undefined) return;
+      const index = Number(tile?.getAttribute('data-focus-index') ?? NaN);
+      const row = Number.isInteger(index) ? model.channels.get()[index] : undefined;
+      if (row === undefined) return;
       const pointer = event.pointerId;
       press.current = {
         pointer,
         x: event.clientX,
         y: event.clientY,
-        channel,
-        cancel: clock.after(LONG_PRESS_MS, () => open(channel, pointer)),
+        row,
+        cancel: clock.after(LONG_PRESS_MS, () => open(row, pointer)),
       };
     },
     onPointerMove(event: PointerEvent): void {
@@ -573,25 +643,26 @@ function useLongPress(model: LiveModel) {
       const now = press.current;
       if (now === null) return;
       event.preventDefault();
-      open(now.channel, now.pointer);
+      open(now.row, now.pointer);
     },
   };
 }
 
 /** The rail (TV, desktop): the visible categories, the selected one marked (05 §4.6). */
-function Rail(props: {
-  readonly model: LiveModel;
-  readonly mode: UiMode;
-  /** OK on a category: into the list's column, once it has drawn that category. */
-  readonly onEnter: () => void;
-}) {
+function Rail<E extends LiveEntry, R>(
+  props: ModelProps<E, R> & {
+    readonly mode: UiMode;
+    /** OK on a category: into the list's column, once it has drawn that category. */
+    readonly onEnter: () => void;
+  },
+) {
   const { model, mode, onEnter } = props;
   const { t } = useTranslator();
   const rail = useStore(model.rail);
   const Tile = useMemo(() => categoryTile(model), [model]);
-  const shown = rail.s === 'ready' ? rail.shown : NO_CATEGORIES;
+  const shown: readonly E[] = rail.s === 'ready' ? rail.shown : NONE;
   const label = t('live.categories');
-  const options = useCategoryOptions((category) => model.hide(category));
+  const options = useCategoryOptions<E>((category) => model.hide(category));
   const press = useCategoryPress(
     (index) => {
       const category = shown[index];
@@ -619,7 +690,7 @@ function Rail(props: {
           order={0}
           items={shown}
           loading={rail.s === 'loading'}
-          itemKey={categoryKey}
+          itemKey={entryKey}
           Tile={Tile}
           Placeholder={CategoryPlaceholder}
           label={label}
@@ -636,8 +707,9 @@ function Rail(props: {
  * The information column (TV, 05 §4.6): not focusable, it mirrors the focused row: the logo, the
  * number and name, now/next with a progress bar when there is EPG data, and "Press OK to watch".
  * With the focus elsewhere, it shows the channel the list would land on, without the prompt.
+ * Across the accounts, the row's sources too, in the order they play (US-67).
  */
-function InfoColumn({ model }: { readonly model: LiveModel }) {
+function InfoColumn<E extends LiveEntry, R>({ model }: ModelProps<E, R>) {
   const { t, format } = useTranslator();
   const { engine, scoped } = useFocusEngine();
   const focused = useStore(engine.focused);
@@ -649,10 +721,11 @@ function InfoColumn({ model }: { readonly model: LiveModel }) {
   const at = focused?.index;
   const onRow = focused?.id === scoped(listId) && at !== undefined;
   const onStar = focused?.id === scoped(starIdOf(listId)) && at !== undefined;
-  const channel = channels[onRow || onStar ? (at ?? 0) : model.entryIndex()];
-  if (channel === undefined) return <aside class={styles.info} aria-hidden="true" />;
-  const { now: on, next } = nowNextAt(programmes.get(channel.id), now);
-  const favourite = starred(channel);
+  const row = channels[onRow || onStar ? (at ?? 0) : model.entryIndex()];
+  if (row === undefined) return <aside class={styles.info} aria-hidden="true" />;
+  const channel = model.itemOf(row);
+  const { now: on, next } = nowNextAt(programmes.get(model.epgKeyOf(row)), now);
+  const favourite = starred(row);
   return (
     <aside class={styles.info} aria-hidden="true">
       <div class={styles.infoLogo}>
@@ -688,6 +761,9 @@ function InfoColumn({ model }: { readonly model: LiveModel }) {
           <ProviderText text={next.title} as="span" class={styles.infoNextTitle} />
         </p>
       )}
+      {model.across !== undefined && (
+        <Sources sources={model.across.sourcesOf(row)} class={styles.infoSources} />
+      )}
       {favourite && (
         <p class={styles.infoFavourite}>
           <Icon name="star-filled" />
@@ -711,19 +787,21 @@ function InfoColumn({ model }: { readonly model: LiveModel }) {
 }
 
 /** The panel in place of the whole screen: the categories didn't load, or none is shown. */
-function RailPanel({ model }: { readonly model: LiveModel }) {
+function RailPanel<E extends LiveEntry, R>({ model }: ModelProps<E, R>) {
   const { t } = useTranslator();
   const rail = useStore(model.rail);
   if (rail.s === 'failed') {
     return (
       <div class={styles.panelArea}>
-        <AppErrorPanel
-          id="panel"
-          error={rail.error}
-          context={{ live: true }}
-          title={t('live.failed.categories')}
-          on={{ retry: () => model.retry() }}
-        />
+        <AboutFailing across={model.across}>
+          <AppErrorPanel
+            id="panel"
+            error={rail.error}
+            context={{ live: true }}
+            title={t('live.failed.categories')}
+            on={{ retry: () => model.retry() }}
+          />
+        </AboutFailing>
       </div>
     );
   }
@@ -751,27 +829,37 @@ function RailPanel({ model }: { readonly model: LiveModel }) {
 }
 
 /** Whether the rail can't be shown: it failed, or no category is left to show. */
-function useRailGone(model: LiveModel): boolean {
+function useRailGone<E extends LiveEntry, R>(model: LiveTv<E, R>): boolean {
   const rail = useStore(model.rail);
   return rail.s === 'failed' || (rail.s === 'ready' && rail.shown.length === 0);
 }
 
 /** Where the focus enters the list's column: the list, the panel, else nothing yet. */
-function useMainEntry(model: LiveModel): string | undefined {
+function useMainEntry<E extends LiveEntry, R>(model: LiveTv<E, R>): string | undefined {
   const list = useStore(model.list);
   const listId = useStore(model.listId);
+  const without = useWithout(model);
   if (list.s === 'ready' && list.channels.length > 0) return listId;
+  if (list.s === 'ready' && without) return EMPTY_RETRY;
   if (list.s === 'failed' || list.s === 'cancelled') return 'panel';
   return undefined;
 }
 
+/** What both layouts take. */
+interface LayoutProps<E extends LiveEntry, R> extends ModelProps<E, R> {
+  readonly mode: UiMode;
+  /** The account the screen, or a failure on it, is about under All accounts; null: no line. */
+  readonly from: string | null;
+}
+
 /** TV and desktop: the rail, the toolbar over the list, and on TV the information column. */
-function PanedLive({ model, mode }: { readonly model: LiveModel; readonly mode: UiMode }) {
+function PanedLive<E extends LiveEntry, R>({ model, mode, from }: LayoutProps<E, R>) {
   const { engine, scoped } = useFocusEngine();
   const titleId = scoped('title');
   const category = useStore(model.selected);
   const entry = useMainEntry(model);
   const gone = useRailGone(model);
+  const ready = useStore(model.list).s === 'ready';
   const toRail = (): void => engine.focus(scoped('rail'));
   // OK on the rail moves the focus once the new category is drawn, not on the old list: to the
   // first channel, or the panel if the category fails; it stays on the rail meanwhile (05
@@ -797,6 +885,7 @@ function PanedLive({ model, mode }: { readonly model: LiveModel; readonly mode: 
   if (gone) {
     return (
       <div class={styles.page}>
+        <FromLine name={from} />
         <RailPanel model={model} />
       </div>
     );
@@ -818,6 +907,7 @@ function PanedLive({ model, mode }: { readonly model: LiveModel; readonly mode: 
             {...(entry === undefined ? {} : { defaultChild: entry })}
             class={styles.mainZone}
           >
+            <FromLine name={from} />
             <div class={styles.toolbar}>
               <Title model={model} titleId={titleId} />
               {model.canHide(category) && (
@@ -828,6 +918,7 @@ function PanedLive({ model, mode }: { readonly model: LiveModel; readonly mode: 
             </div>
             <StatusLine model={model} />
             <ChannelArea model={model} mode={mode} titleId={titleId} toRail={toRail} />
+            <Foot across={model.across} ready={ready} />
           </FocusZone>
         </section>
         {mode === 'tv' && <InfoColumn model={model} />}
@@ -839,8 +930,8 @@ function PanedLive({ model, mode }: { readonly model: LiveModel; readonly mode: 
 /** Whether a category's name, as shown, holds what was typed, whatever the case and accents. */
 function matcher(
   typed: string,
-  nameOf: (category: Category) => string,
-): (category: Category) => boolean {
+  nameOf: (category: LiveEntry) => string,
+): (category: LiveEntry) => boolean {
   const fold = (text: string): string =>
     text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase();
   const wanted = fold(typed.trim());
@@ -889,11 +980,9 @@ const SHEET_FOUND = `${CATEGORY_SHEET}.found`;
  * list back where it was (on the selected category), not on a match; each new filter starts its
  * matches at the top.
  */
-function CategorySheet(props: {
-  readonly model: LiveModel;
-  readonly mode: UiMode;
-  readonly close: () => void;
-}) {
+function CategorySheet<E extends LiveEntry, R>(
+  props: ModelProps<E, R> & { readonly mode: UiMode; readonly close: () => void },
+) {
   const { model, mode, close } = props;
   const { t } = useTranslator();
   const { engine, scoped } = useFocusEngine();
@@ -901,14 +990,14 @@ function CategorySheet(props: {
   const nameOf = useCategoryName();
   const [typed, setTyped] = useState('');
   const Tile = useMemo(() => categoryTile(model, close), [model, close]);
-  const all = rail.s === 'ready' ? rail.shown : NO_CATEGORIES;
+  const all: readonly E[] = rail.s === 'ready' ? rail.shown : NONE;
   const shown = useMemo(
     () => (typed === '' ? all : all.filter(matcher(typed, nameOf))),
     [all, typed, nameOf],
   );
   const listId = typed === '' ? SHEET_ALL : SHEET_FOUND;
   // A category's options (05 §5.8): the sheet closes first, so the menu has the screen to itself.
-  const options = useCategoryOptions((category) => model.hide(category));
+  const options = useCategoryOptions<E>((category) => model.hide(category));
   const press = useCategoryPress(
     (index) => {
       const category = shown[index];
@@ -959,7 +1048,7 @@ function CategorySheet(props: {
               key={listId}
               id={listId}
               items={shown}
-              itemKey={categoryKey}
+              itemKey={entryKey}
               Tile={Tile}
               label={title}
               layout={CATEGORY_LIST[mode]}
@@ -973,7 +1062,7 @@ function CategorySheet(props: {
 }
 
 /** Touch, and narrow desktop windows: Category ▾ and the count over the list (05 §4.6 phone). */
-function CompactLive({ model, mode }: { readonly model: LiveModel; readonly mode: UiMode }) {
+function CompactLive<E extends LiveEntry, R>({ model, mode, from }: LayoutProps<E, R>) {
   const { t } = useTranslator();
   const { overlays } = useApp();
   const { scoped } = useFocusEngine();
@@ -983,6 +1072,7 @@ function CompactLive({ model, mode }: { readonly model: LiveModel; readonly mode
   const count = useCount(model);
   const entry = useMainEntry(model);
   const gone = useRailGone(model);
+  const ready = useStore(model.list).s === 'ready';
   const [sheetOpen, setSheetOpen] = useState(false);
   // The phone's Category ▾ shows the category alone (05 §4.6 phone: "[ Sports ▾ ]"); its name
   // still says "Category: Sports".
@@ -990,6 +1080,7 @@ function CompactLive({ model, mode }: { readonly model: LiveModel; readonly mode
   if (gone) {
     return (
       <div class={styles.page}>
+        <FromLine name={from} />
         <RailPanel model={model} />
       </div>
     );
@@ -1012,8 +1103,9 @@ function CompactLive({ model, mode }: { readonly model: LiveModel; readonly mode
       >
         <h1 id={titleId} class={visuallyHidden}>
           {category === null ? t('header.tab.live') : nameOf(category)}
-          {count !== null && ` · ${count}`}
+          {count !== null && ` · ${count.long}`}
         </h1>
+        <FromLine name={from} />
         {category !== null && (
           <FocusZone id="toolbar" layout="row" order={0} class={styles.compactBar}>
             <div class={styles.categorySlot}>
@@ -1027,39 +1119,70 @@ function CompactLive({ model, mode }: { readonly model: LiveModel; readonly mode
                 labelHidden={phone}
               />
             </div>
-            {count !== null && <p class={styles.countLine}>{count}</p>}
-            {model.canHide(category) && (
-              <div class={styles.moreSlot}>
-                <CategoryOptionsButton category={category} hide={(c) => model.hide(c)} />
-              </div>
-            )}
+            <div class={styles.compactEnd}>
+              {count !== null && (
+                <p class={styles.countLine}>
+                  {phone && count.short !== count.long ? (
+                    <>
+                      <span aria-hidden="true">{count.short}</span>
+                      <span class={visuallyHidden}>{count.long}</span>
+                    </>
+                  ) : (
+                    count.long
+                  )}
+                </p>
+              )}
+              {model.canHide(category) && (
+                <div class={styles.moreSlot}>
+                  <CategoryOptionsButton category={category} hide={(c) => model.hide(c)} />
+                </div>
+              )}
+            </div>
           </FocusZone>
         )}
         <StatusLine model={model} />
         <ChannelArea model={model} mode={mode} titleId={titleId} toRail={() => model.back()} />
+        <Foot across={model.across} ready={ready} />
       </FocusZone>
     </div>
   );
 }
 
-function LiveView({ model }: ScreenProps<LiveModel>): VNode {
+/** One model's screen, whichever it is. */
+function Live<E extends LiveEntry, R>(
+  props: ModelProps<E, R> & { readonly from: ReadableStore<string | null> },
+) {
+  const { model } = props;
   // A switch (US-15) or a resize renders the other layout on the same model: the category and
   // the list stay.
   const mode = useUiMode();
   const railFits = useMediaQuery(RAIL_QUERY, true);
   useFocusFollow(model);
+  const own = useStore(props.from);
+  const failing = useFailing(model.across);
+  const from = own ?? failing;
   const compact = mode === 'touch' || (mode === 'desktop' && !railFits);
   return compact ? (
-    <CompactLive model={model} mode={mode} />
+    <CompactLive model={model} mode={mode} from={from} />
   ) : (
-    <PanedLive model={model} mode={mode} />
+    <PanedLive model={model} mode={mode} from={from} />
+  );
+}
+
+/** The accounts' Live TV together, or the account in use's: another one is another screen. */
+function LiveView({ model: host }: ScreenProps<LiveHost>) {
+  const live = useStore(host.live);
+  return live.s === 'grouped' ? (
+    <Live key="grouped" model={live.model} from={host.from} />
+  ) : (
+    <Live key="one" model={live.model} from={host.from} />
   );
 }
 
 /** S10 for one feature instance. */
 export function liveScreen(shared: LiveShared): ScreenModule {
   return defineScreen({
-    createModel: (ctx, params) => createLiveModel(ctx, shared, params),
+    createModel: (ctx, params) => createLiveHost(ctx, shared, params),
     View: LiveView,
   });
 }
