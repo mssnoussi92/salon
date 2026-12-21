@@ -5,8 +5,10 @@
 # Usage:
 #   scripts/deploy.sh --channel staging [--no-build] [--test-build] [--dry-run]
 #       build (pnpm build, or pnpm build:test with --test-build), pnpm build:check, upload
-#       dist/web/ to .incoming/<buildId>/web/ as deploy, salon-activate --channel staging,
-#       then a smoke test from the laptop. --no-build deploys dist/web as it is (still checked).
+#       dist/web/ to .incoming/<buildId>/web/ as deploy, and dist/companion/ to
+#       .incoming/<buildId>/companion/ when staging has the companion installed (docs/06 E2),
+#       salon-activate --channel staging, then a smoke test from the laptop.
+#       --no-build deploys dist/ as it is (still checked).
 #   scripts/deploy.sh --channel staging --build-id <id> [--dry-run]
 #       put a release already on the server live on staging again: no build, no upload.
 #   scripts/deploy.sh --channel prod --build-id <id> [--dry-run]
@@ -14,7 +16,7 @@
 #       built or uploaded. Refuses a dirty working tree.
 # Options:
 #   --env FILE    household values (default infra/local.env; CT_IP is read from it)
-#   --web-only    accepted for docs/06 §5.2; v0.1 has no companion, so every deploy is web only
+#   --web-only    leave the companion part out: the channel keeps the companion it runs
 #   --dry-run     print the plan, check the arguments and the tree, connect to nothing
 # Environment:
 #   SALON_SSH     the SSH alias of deploy@CT 110 (default salon; salon-ts over the tailnet)
@@ -25,6 +27,7 @@ set -euo pipefail
 
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 DIST=$REPO/dist/web
+COMPANION=$REPO/dist/companion
 ENV_FILE=$REPO/infra/local.env
 SSH_HOST=${SALON_SSH:-salon}
 SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=10)
@@ -38,7 +41,7 @@ die() {
 say() { printf 'deploy.sh: %s\n' "$*"; }
 step() { printf '\n== %s\n' "$*"; }
 usage() {
-	sed -n '5,20p' "$0" | sed 's/^# \{0,1\}//'
+	sed -n '5,22p' "$0" | sed 's/^# \{0,1\}//'
 	exit 2
 }
 
@@ -46,6 +49,7 @@ channel=""
 build_id=""
 no_build=0
 test_build=0
+web_only=0
 dry_run=0
 while [ $# -gt 0 ]; do
 	case $1 in
@@ -66,7 +70,7 @@ while [ $# -gt 0 ]; do
 		;;
 	--no-build) no_build=1 && shift ;;
 	--test-build) test_build=1 && shift ;;
-	--web-only) shift ;;
+	--web-only) web_only=1 && shift ;;
 	--dry-run) dry_run=1 && shift ;;
 	-h | --help) usage ;;
 	*) die "unknown argument $1 (see --help)" ;;
@@ -88,6 +92,9 @@ if [ "$channel" = prod ]; then
 	fi
 elif [ -n "$build_id" ] && { [ "$no_build" = 1 ] || [ "$test_build" = 1 ]; }; then
 	die "--build-id re-activates a release already on the server: no build, so no --no-build or --test-build"
+fi
+if [ "$web_only" = 1 ] && [ -n "$build_id" ]; then
+	die "--web-only is for an upload: a release already on the server is put live with the parts it has"
 fi
 
 for tool in git ssh rsync curl jq getent; do
@@ -138,7 +145,7 @@ plan() {
 case $mode in
 new)
 	if [ "$no_build" = 1 ]; then
-		plan build "skipped (--no-build): dist/web as it is"
+		plan build "skipped (--no-build): dist/ as it is"
 		plan checks "pnpm build:check; dist/web/version.json has a buildId"
 	else
 		plan build "$build_cmd ($build_mode mode)"
@@ -146,6 +153,11 @@ new)
 	fi
 	plan preflight "ssh $SSH_HOST: the user is deploy, salon-activate is installed, $id_shown is new"
 	plan upload "rsync dist/web/ -> $SSH_HOST:/srv/salon/.incoming/$id_shown/web/ (without .vite/)"
+	if [ "$web_only" = 1 ]; then
+		plan companion "left out (--web-only): staging keeps the companion it runs"
+	else
+		plan companion "if installed on staging: rsync dist/companion/ -> $SSH_HOST:/srv/salon/.incoming/$id_shown/companion/; if not, web only"
+	fi
 	plan activate "ssh $SSH_HOST salon-activate --channel staging $id_shown"
 	;;
 existing)
@@ -159,7 +171,7 @@ promote)
 	plan promote "ssh $SSH_HOST salon-activate --channel prod $build_id (nothing built or uploaded)"
 	;;
 esac
-plan smoke "LAN $port_label, and tailnet $port_label if the laptop is on the tailnet: /version.json says $id_shown; / answers 200 with a CSP header and loads /r/$id_shown/; that asset answers 200"
+plan smoke "LAN $port_label, and tailnet $port_label if the laptop is on the tailnet: /version.json says $id_shown; / answers 200 with a CSP header and loads /r/$id_shown/; that asset answers 200; with a companion part, /api/v1/health says $id_shown and /api/v1/capabilities answers 200"
 [ "$test_build" = 0 ] || say "note: a test-mode build runs on staging only; production refuses it (ADR-0009 §4)"
 if [ "$dry_run" = 1 ]; then
 	say "dry run: done"
@@ -171,7 +183,9 @@ started=$(date +%s)
 # shellcheck disable=SC2029
 remote() { ssh "${SSH_OPTS[@]}" "$SSH_HOST" "$@"; }
 
-# preflight <new|existing|promote> <buildId>: one SSH session; prints salon-activate --list for promote.
+# preflight <new|existing|promote> <buildId>: one SSH session. It prints "companion" when staging
+# has the companion installed (new) or when the release has a companion part (existing), and
+# salon-activate --list for promote.
 preflight() {
 	remote bash -s -- "$1" "$2" <<'EOF'
 set -eu
@@ -183,10 +197,15 @@ case $mode in
 new)
 	[ ! -e "/srv/salon/web/releases/$id" ] ||
 		{ echo "release $id is already on the server; a buildId is never reused (build again in a minute, or use --build-id $id)" >&2; exit 3; }
+	# A companion part left by an upload that stopped must not go live with this one.
+	rm -rf -- "/srv/salon/.incoming/$id/companion"
 	mkdir -p "/srv/salon/.incoming/$id"
+	# The same question as salon-activate's: it refuses a companion part without the unit.
+	if systemctl cat salon-companion@staging.service >/dev/null 2>&1; then echo companion; fi
 	;;
 existing)
 	[ -d "/srv/salon/web/releases/$id" ] || { echo "release $id is not on the server" >&2; exit 3; }
+	if [ -d "/srv/salon/companion/releases/$id" ]; then echo companion; fi
 	;;
 promote)
 	/usr/local/bin/salon-activate --list
@@ -194,6 +213,17 @@ promote)
 esac
 EOF
 }
+
+upload() { # <local dir> <part> [rsync options]: one part of the release into .incoming/<buildId>/
+	local from=$1 part=$2
+	shift 2
+	rsync -rlt --safe-links --delete --chmod=D755,F644 "$@" \
+		-e "ssh ${SSH_OPTS[*]}" "$from/" "$SSH_HOST:/srv/salon/.incoming/$build_id/$part/" ||
+		die "upload failed; nothing is live (the partial upload waits in .incoming/$build_id/)"
+	say "uploaded"
+}
+
+with_companion=0 # 1 when the release put live has a companion part
 
 # ---- staging: build, check, upload ----
 if [ "$mode" = new ]; then
@@ -213,14 +243,22 @@ if [ "$mode" = new ]; then
 	say "buildId $build_id, mode $got_mode"
 
 	step "preflight: ssh $SSH_HOST"
-	preflight new "$build_id" || die "preflight failed: nothing was uploaded"
+	installed=$(preflight new "$build_id") || die "preflight failed: nothing was uploaded"
 	say "deploy can upload $build_id"
+	if [ "$web_only" = 1 ]; then
+		say "web only (--web-only)"
+	elif [ "$installed" = companion ]; then
+		with_companion=1
+	else
+		say "web only: the companion isn't installed on staging (docs/06, runbook v0.2/E2)"
+	fi
 
 	step "upload: dist/web/ -> .incoming/$build_id/web/"
-	rsync -rlt --safe-links --delete --chmod=D755,F644 --exclude=/.vite/ \
-		-e "ssh ${SSH_OPTS[*]}" "$DIST/" "$SSH_HOST:/srv/salon/.incoming/$build_id/web/" ||
-		die "upload failed; nothing is live (the partial upload waits in .incoming/$build_id/)"
-	say "uploaded"
+	upload "$DIST" web --exclude=/.vite/
+	if [ "$with_companion" = 1 ]; then
+		step "upload: dist/companion/ -> .incoming/$build_id/companion/"
+		upload "$COMPANION" companion
+	fi
 fi
 
 # ---- switch the channel ----
@@ -228,7 +266,8 @@ case $mode in
 new | existing)
 	if [ "$mode" = existing ]; then
 		step "preflight: ssh $SSH_HOST"
-		preflight existing "$build_id" || die "preflight failed: nothing changed"
+		parts=$(preflight existing "$build_id") || die "preflight failed: nothing changed"
+		[ "$parts" != companion ] || with_companion=1
 	fi
 	step "activate: salon-activate --channel staging $build_id"
 	remote "$ACTIVATE" --channel staging "$build_id" ||
@@ -242,6 +281,7 @@ promote)
 	[[ $line == *"[proven on staging]"* ]] || die "$build_id has never been live on staging; production only takes what staging has shown"
 	[[ $line != *"[test build]"* ]] || die "$build_id is a test-mode build; it may run on staging only (ADR-0009 §4)"
 	say "$build_id has been live on staging and is a production-mode build"
+	[[ $line != *"[+companion]"* ]] || with_companion=1
 	step "promote: salon-activate --channel prod $build_id"
 	remote "$ACTIVATE" --channel prod "$build_id" ||
 		die "salon-activate refused or failed (above); it puts production back itself when its check fails"
@@ -282,6 +322,13 @@ smoke() { # <label> <origin>
 		check "[$label] ${asset#/r/"$build_id"/} answers 200 (got ${code:-none})" test "$code" = 200
 	fi
 	rm -rf "$tmp"
+
+	if [ "$with_companion" = 1 ]; then
+		got=$(curl -fsS -m 5 "$base/api/v1/health" 2>/dev/null | jq -r '.buildId // empty' 2>/dev/null || true)
+		check "[$label] /api/v1/health says $build_id${got:+ (got $got)}" test "$got" = "$build_id"
+		code=$(curl -s -m 5 -o /dev/null -w '%{http_code}' "$base/api/v1/capabilities" 2>/dev/null || true)
+		check "[$label] /api/v1/capabilities answers 200 (got ${code:-none})" test "$code" = 200
+	fi
 }
 smoke "LAN $port_label" "$lan_origin"
 # The tailnet origin is the MagicDNS short name (OD-07); the laptop reaches it only when it is

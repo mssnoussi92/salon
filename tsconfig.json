@@ -16,6 +16,7 @@
     { "path": "packages/platform-web" },
     { "path": "packages/test-fixtures" },
     { "path": "apps/web" },
+    { "path": "server/companion" },
     { "path": "e2e" },
     { "path": "tools" }
   ]
