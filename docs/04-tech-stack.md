@@ -5,7 +5,7 @@
 | **Stage** | Tech stack (planning only, no code) |
 | **Role** | Tech Lead |
 | **Date** | 2026-12-07 |
-| **Status** | v2, amended 2026-12-07 after the owner's decisions ([`decisions-log.md`](decisions-log.md) OD-01 to OD-05) and the CTO review ([`08-cto-review.md`](08-cto-review.md): C-2, C-3, C-5, C-6, C-9, M-2, M-4, M-5, M-8). On 2026-12-08 the Arabic-aware normaliser moved to `core/domain/text` (ADR-0019, AM-21). On 2026-12-20 the tech lead accepted B6's two CSS lines (`DOC-0020`). When documents disagree, the precedence rule in [`adr/README.md`](adr/README.md) applies. |
+| **Status** | v2, amended 2026-12-07 after the owner's decisions ([`decisions-log.md`](decisions-log.md) OD-01 to OD-05) and the CTO review ([`08-cto-review.md`](08-cto-review.md): C-2, C-3, C-5, C-6, C-9, M-2, M-4, M-5, M-8). On 2026-12-08 the Arabic-aware normaliser moved to `core/domain/text` (ADR-0019, AM-21). On 2026-12-20 the tech lead accepted B6's two CSS lines (`DOC-0020`). On 2026-12-21 §1.5 B1, §1.6 (CSS 3, CSS 4), §6.4 and gate G10 were brought in line with `BUG-CSS-IS-1` and `QA-02b` (`DOC-0012b`). When documents disagree, the precedence rule in [`adr/README.md`](adr/README.md) applies. |
 | **Inputs** | [`00-context.md`](00-context.md), [`decisions-log.md`](decisions-log.md), [`02-prd.md`](02-prd.md), [`03-architecture.md`](03-architecture.md), [`adr/`](adr/README.md), [`05-ux-design.md`](05-ux-design.md), [`01-discovery/market-and-api-research.md`](01-discovery/market-and-api-research.md) |
 | **Decisions** | [ADR-0014](adr/0014-ui-runtime-preact.md) UI runtime, [ADR-0015](adr/0015-toolchain-and-build-floor.md) toolchain and build floor, [ADR-0016](adr/0016-companion-server-stack.md) server stack, [ADR-0017](adr/0017-build-vs-buy-runtime-pieces.md) build vs buy; also [ADR-0018](adr/0018-https-mode-deferred.md) and [ADR-0019](adr/0019-content-languages.md) |
 | **Versions** | **Policy:** the newest release that is at least 14 days old (ADR-0015 §1). **Exact pins:** [`toolchain-lock.md`](toolchain-lock.md), resolved from the registry on 2026-12-07 with a 2026-11-23 cut-off. This document names release lines only. |
@@ -202,7 +202,7 @@ Every version is exact (`savePrefix: ''`), shared through the pnpm **catalog** i
 
 | # | Decision | Detail |
 |---|---|---|
-| B1 | **Targets** | `.browserslistrc` is the source of truth: `chrome >= 79`, `ios_saf >= 16`, `safari >= 16`, `last 2 firefox versions`, `last 2 chrome versions`, `last 2 edge versions`. `tools/targets.ts` turns it into Vite's `build.target: ['chrome79', 'safari16', 'ios16']`, which also sets `build.cssTarget`. When the G0a probe reports the real LG engine, only this file changes. |
+| B1 | **Targets** | `.browserslistrc` is the source of truth: `chrome >= 79`, `ios_saf >= 16`, `safari >= 16`, `last 2 firefox versions`, `last 2 chrome versions`, `last 2 edge versions`. `tools/targets.ts` turns it into Vite's `build.target: ['chrome79', 'safari16', 'ios16']` for the JS. **The CSS needs the targets twice** (corrected 2026-12-21, `BUG-CSS-IS-1`, #29): `build.target` also sets `build.cssTarget`, but Vite hands that to Lightning CSS **for the minifier only**. The step that compiles CSS Modules reads `css.lightningcss.targets`, whose default is newer than our floor (Chrome 111), and it wrote `:is()`, which makes Chromium 79 drop the whole rule. So `toLightningCssTargets()` in the same file fills `css.lightningcss.targets` from the same source. When the G0a probe reports the real LG engine, only this file changes. |
 | B2 | **No `@vitejs/plugin-legacy`** | Chromium 79 supports ES modules, dynamic `import()` and `import.meta`, so Vite treats it as a modern browser. The legacy plugin would add a second SystemJS build, **inline scripts** (which conflict with `script-src 'self'`) and core-js. **It's used only if GA-2 fails on the LG browser**, and then only for that profile. |
 | B3 | **The data worker is a classic worker** | `new Worker(new URL('./data-worker.ts', import.meta.url))` with no `{ type: 'module' }`. `worker.format` stays `'iife'`, Vite's default. The worker is one file, with no code splitting inside it. |
 | B4 | **Versioned asset paths** | `base: '/r/<buildId>/'`, with **`buildId` = `YYYYMMDD-HHMM-<git short sha>`** (UTC build time; CTO C-5, ADR-0009). `build.manifest: true`. A small in-repo plugin writes `version.json` (`version`, `buildId`, `builtAt`, `mode: 'production' \| 'test'`, `apiVersion`, data versions). `index.html` is the only file served from the root. |
@@ -218,8 +218,11 @@ Every version is exact (`savePrefix: ''`), shared through the pnpm **catalog** i
 export default defineConfig(({ mode }) => ({
   base: `/r/${buildId}/`,                 // buildId = YYYYMMDD-HHMM-<sha>
   plugins: [preact(), versionJson({ buildId, mode })],
-  build: { target: ['chrome79', 'safari16', 'ios16'], manifest: true, sourcemap: 'hidden' },
-  css: { transformer: 'lightningcss' },   // Lightning CSS also minifies, with cssTarget = build.target
+  build: { target: targets, manifest: true, sourcemap: 'hidden' },   // tools/targets.ts: chrome79, safari16, ios16
+  css: {
+    transformer: 'lightningcss',          // also the minifier, with cssTarget = build.target
+    lightningcss: { targets: toLightningCssTargets(targets) },   // the CSS Modules step (B1)
+  },
   worker: { format: 'iife' },             // classic worker: module workers need Chrome 80
 }));
 ```
@@ -237,7 +240,8 @@ export default defineConfig(({ mode }) => ({
 | 4. Output | **es-check** `--checkBrowser --browserslistQuery "chrome 79, ios_saf 16" --checkFeatures` on `dist/**/*.js` | Anything that slipped through, **including dependencies** (Oxc turns regex literals into `RegExp` calls without polyfills, and some packages ship newer syntax) | PR |
 | CSS 1 | Stylelint: `stylelint-plugin-logical-css` (no physical properties), `property-disallowed-list` for the logical **shorthands** (`margin-inline`, `margin-block`, `padding-inline`, `padding-block`, `inset`, `inset-inline*`, `inset-block*`), `aspect-ratio`, `:focus-visible`, `:is()`, `:where()`, `@layer`, `@container`, `backdrop-filter`, `filter` on TV styles | CSS that Chromium 79 can't apply, plus UX performance rules (UX §2.9) | Editor, pre-push, PR |
 | CSS 2 | `stylelint-no-unsupported-browser-features`, with **flexbox `gap` as an error** (it replaces the old local `no-flex-gap` rule); other findings are warnings | Anything else the compatibility data knows about. UNVERIFIED: that it tells flexbox `gap` from grid `gap`; if not, flex rows space their children with margins and grid `gap` is allowed by an explicit ignore. | Pre-push, PR |
-| CSS 3 | Lightning CSS with `cssTarget` | Lowers nesting, colour functions, media query ranges, vendor prefixes. **Logical properties are not left to it**, because it falls back to `:dir()` (Chrome 120). | Build |
+| CSS 3 | Lightning CSS with the floor's targets in both steps: `css.lightningcss.targets` (CSS Modules) and `build.cssTarget` (minifier), B1 | Lowers nesting, colour functions, media query ranges, vendor prefixes. **Logical properties are not left to it**, because it falls back to `:dir()` (Chrome 120). | Build |
+| CSS 4 | `tools/check-css-floor.ts` (in `pnpm build:check`) | `:is()`, `:where()`, `:has()`, `:dir()` in the built CSS: what the transform or a dependency can still write. Stylelint (CSS 1) sees the sources only | PR |
 | Runtime | **Chromium 79 self-test** (§6.6), the G0a probe and the G0b walking skeleton on the real TVs; every E2E and self-test run **fails on any `securitypolicyviolation` event** (this replaces the old local `no-style-string` rule) | What static checks can't see: worker + IndexedDB, CSP, layout | Nightly, release, Gate 0 |
 
 `inset-inline-start` and its relatives (Chrome 87) aren't available, so the few absolutely positioned elements use `left`/`right` with a `[dir="rtl"]` override. This is an allowed exception, marked with a Stylelint disable comment that gives the reason.
@@ -540,6 +544,11 @@ A small Node HTTP app on a loopback address only (`pnpm mock:provider` starts it
 - `/live|movie|series/USER/PASS/<id>.<ext>` → **302** to `/play/<token>/<id>.<ext>` with a **fresh token on every request**. Range requests return 206.
 - **The single-connection rule:** a second concurrent stream for the same account is refused, with a configurable behaviour (403, 503, a hung connection, or allowed; tuned after G0-5/GA-7). The server also counts open and total stream connections, so tests can assert "`release()` means no further request" (architecture §8.3).
 - **Settings** (`configure()`, or the same JSON to `POST /__mock/config`; `GET /__mock/state` and `POST /__mock/reset` too): `cors` (`on`, `off`, or `api-only` with the stream chain closed, for both branches of G0-4), `exposeRetryAfter` (off), `secondStream` (`refuse-403`, `refuse-503`, `hang`, `allow`), `maxConnections` (1), `holdMs` (0), `tokenTtlMs` (0 = never), `redirectHost` (`same`, or `other` for a cross-origin stream as on the panels measured), `liveWindow` (3) and `chunkedApi` (off; when on, `player_api.php` answers in chunks without `Content-Length`, as a panel that streams its output would, so the fetch transport's streamed byte counter is its only byte guard; `CORE-04d`, #47). `counters()` and `GET /__mock/state` also count `apiRequests`, `unfilteredLists` (item lists asked without `category_id`) and `preflights` (CORS `OPTIONS` requests on the panel and stream routes, the control API's left out; the fetch transport sends simple requests, so its tests expect 0, #47). The control API answers any origin and validates its input.
+- **Several accounts** (`QA-02b`, #26; ADR-0020): **one instance per account, each on its own loopback port**, so each account is another provider with its own catalogue, connections and state.
+  - `pnpm mock:provider --accounts a,b,c` starts them on `--port`, +1 and +2 (8899 to 8901 by default) with the placeholder accounts `USER`/`PASS`, `USER2`/`PASS2` and `USER3`/`PASS3`. `--catalogue <standard|a|b|c>` starts one mock with that catalogue. In tests: `startMockAccounts(['a', 'b', 'c'])`.
+  - The catalogues `a`, `b` and `c` overlap on purpose (the same channel, film or series under other names, languages, years and containers), and `MOCK_CASES` names each case with its matching level (ADR-0020 §2.3).
+  - Settings of one account, through `configure()` or `POST /__mock/config` on its port: `busy` (off; every new stream is refused while the account check says Active, so the app reads `ACCOUNT_BUSY`), `accountState` (`active`, `expired`, `disabled`, `banned`), `failStreams` (`[]`; the stream IDs that fail) and `failStatus` (404; 400 to 599). The counter `failedStreams` counts those failures; connection refusals stay in `streamRefusals`.
+  - The [mock's README](../packages/test-fixtures/mock-provider/README.md) has the full tables and a browser check, step by step.
 - **Synthetic media:** 10-second test patterns (`testsrc` with a frame counter, sine tones) as MP4, MKV, live MPEG-TS and HLS, including an **HLS stream with two audio renditions (fr, ar) and an Arabic WebVTT subtitle track**, and an MP4 and an MKV with two audio tracks (fre, ara), for track-preference tests. Generated by `tools/make-test-media/make-test-media.sh` (ffmpeg 6.1; a re-run gives the same bytes) and committed (about 750 KB in total). No third-party content.
 - **The generated catalogue** (`QA-04`): 71,234 films, 8,573 series, a 2,000-channel and a 5,000-film category, with placeholder names that mix Latin and Arabic script. Used by the performance runs and the companion memory benchmark (§6.8).
 
@@ -738,7 +747,7 @@ flowchart LR
 | G7 | Unused code | knip | 0 findings | | | ✓ | ✓ |
 | G8 | Build | Vite 8 (+ Rolldown from v0.2) | Succeeds with no warnings (top-level await = error) | | ✓ | | ✓ |
 | G9 | Size budgets | `tools/check-budgets` | PRD §5.1 limits, gzip (B6) | | ✓ | | ✓ |
-| G10 | Platform floor | es-check `--checkBrowser --checkFeatures` | 0 findings on `dist/**` | | ✓ | | ✓ |
+| G10 | Platform floor | es-check `--checkBrowser --checkFeatures`; `tools/check-css-floor` (§1.6 CSS 4) | 0 findings on `dist/**` | | ✓ | | ✓ |
 | G11 | Content-free (SEC-08) | `tools/sec08-scan` on the production-mode build output and the fixtures; since OD-12 also `pnpm sec08:repo`, the privacy check of every tracked file (no LAN or tailnet addresses, tailnet names, home-folder paths or e-mail addresses) | 0 findings | fixtures, repo | ✓ | | ✓ |
 | G12 | Licences | `tools/check-licences` (`pnpm licenses list --prod --json` against an allowlist) | Only MIT, ISC, BSD-2/3, Apache-2.0, 0BSD, BlueOak-1.0.0, CC0 in shipped code; MPL-2.0 and CC-BY-4.0 allowed in dev tools; **GPL/LGPL/AGPL never in the web build** (PRD S8) | | | ✓ | ✓ |
 | G13 | Vulnerabilities | `pnpm audit --prod --audit-level high` | 0 high or critical, or a waiver with an expiry date in `audit-waivers.json` | | | ✓ | ✓ |
@@ -822,7 +831,7 @@ Suggested order (OD-03). Each step ends with green gates.
 5. **`@salon/focus` + shell** (router, navigation stack, history trap) + virtualiser, each starting with a design PR, with E2E key navigation on a fixture catalogue.
 6. **Walking skeleton (G0b):** the production-mode build boots on both TVs, survives a 2,000-item category and plays one MP4.
 7. **v0.1 features** in the OD-03 order: both TVs first (production as soon as they pass), then the iPhone.
-8. **v0.2:** the companion skeleton and the memory benchmark first, then the handoff (first user-facing item), then search and the paged category endpoint.
+8. **The companion:** its skeleton and the handoff in round 14 (OD-16); then, in v0.2, the memory benchmark that gates the index builder, search and the paged category endpoint.
 
 ---
 
