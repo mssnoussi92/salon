@@ -3,7 +3,9 @@
 // another account's catalogue. L3's own shapes (core/app, not contracts). DESIGN PR
 // (ADR-0020-SOURCES): the interfaces, their dependencies and their specifications
 // (sources.test.ts); the implementations are round 13's `CORE-19a` (pool), `CORE-19c` (finder),
-// round 14's `CORE-19d` (grouped Live TV) and `CORE-19e` (the view, `AccountCatalogues`).
+// round 14's `CORE-19d` (grouped Live TV, in two parts: `CORE-19d1` the groups, the rows and hide;
+// `CORE-19d2` favourites across libraries and now/next by account) and `CORE-19e` (the view,
+// `AccountCatalogues`).
 //
 // Keys: sessions, lookups and connection facts by AccountId (two subscriptions on one host share a
 // SourceKey); library records by each account's LibraryKey, as now (OD-11 item 3).
@@ -36,6 +38,7 @@ import type {
 } from '../../ports/index.ts';
 import type { AccountView, Countdown, SessionService } from '../accounts/types.ts';
 import type { CatalogueService } from '../catalogue.ts';
+import type { ContentLanguageService } from '../languages/types.ts';
 import type { ActiveAccount } from '../catalogue-service.ts';
 
 // ---------------------------------------------------------------------------------------------
@@ -437,6 +440,48 @@ export interface AccountCataloguesDeps {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Each library's content-language choices (ADR-0020 §4.3, §4.4; CORE-19d)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * What another library's choices offer for now: the rule's inputs and the overrides. `CORE-19d2`
+ * gives the rest (the switches and the review list of Settings → Content languages, US-68).
+ */
+export type LibraryChoices = Pick<
+  ContentLanguageService,
+  'state' | 'ready' | 'visibleCategories' | 'setOverride'
+>;
+
+/**
+ * The household's choices of any library (ADR-0019 §3: they belong to a host, so accounts on one
+ * server share them): the one place that reads and writes another library's, so grouped Live TV and
+ * Settings never disagree.
+ */
+export interface LibraryLanguages {
+  /**
+   * The choices of `libraryKey`: the app's own ContentLanguageService while the account in use is on
+   * that library, else one kept here. Ask again at each use: a switch moves a library from one to
+   * the other.
+   */
+  of(libraryKey: LibraryKey): LibraryChoices;
+  /** The choices of one of the libraries changed, once they were read. */
+  onChanged(listener: () => void): Unsubscribe;
+  /** Stops following the app's service and the accounts' own (the root's stop, tests). */
+  dispose(): void;
+}
+
+export interface LibraryLanguagesDeps {
+  /** The app's: the choices of the library of the account in use (CORE-18b). */
+  readonly languages: ContentLanguageService;
+  readonly library: Pick<
+    LibraryRepository,
+    'categoryPrefs' | 'setCategoryPref' | 'sourcePrefs' | 'setSourcePrefs'
+  >;
+  readonly clock: Clock;
+  readonly log: Logger;
+}
+
+// ---------------------------------------------------------------------------------------------
 // Grouped Live TV (ADR-0020 §4; CORE-19d)
 // ---------------------------------------------------------------------------------------------
 
@@ -451,38 +496,50 @@ export interface LiveGroupMember {
 
 /** One rail entry: the categories of every account that share a category key (ADR-0020 §2.1). */
 export interface LiveGroup {
-  /** The category key: the entry's ID, the focus memory's key. */
+  /**
+   * The entry's ID and the focus memory's key: the category key, or for a category without one
+   * (never grouped) a key of its own.
+   */
   readonly key: string;
-  /** The first member's name, as its provider writes it. */
+  /**
+   * The first visible member's name, as its provider writes it: the account in use's when it shows.
+   * That member names the entry's route too (ADR-0020 §12.2).
+   */
   readonly name: string;
-  /** The account in use first, then saved order; within an account, provider order. */
+  /**
+   * The account in use first, then saved order; within an account, provider order. At least one is
+   * visible; the hidden ones keep the entry's place, and give no channels.
+   */
   readonly members: readonly LiveGroupMember[];
 }
 
-/** A member left out of a list, said in a quiet line at its foot (ADR-0020 §4.5). */
+/** An account left out of a list, said in a quiet line at its foot (ADR-0020 §4.5): one each. */
 export interface GroupNote {
   readonly accountId: AccountId;
   /** CATEGORY_TOO_LARGE ("too big for this device") or any other failure ("didn't answer"). */
   readonly error: AppError;
 }
 
-/** One account's copy of a channel in a row. */
+/** One account's copy of a channel in a row. `CORE-19d2` adds whether it is a favourite. */
 export interface ChannelSource {
   readonly accountId: AccountId;
   readonly libraryKey: LibraryKey;
+  /** Marked adult when its category is (US-49 AC1), as every list marks it. */
   readonly item: ItemSummary;
   readonly itemKey: ItemKey;
+  /** The tags of the category it was read from: the PlayContext's `langHint`. */
   readonly langHint: readonly LangTag[];
-  /** A favourite in its own library. */
-  readonly favourite: boolean;
 }
 
 /** One row: one channel and its sources (ADR-0020 §4.6). */
 export interface GroupedChannel {
-  /** The channel's item key (ADR-0020 §2.2). */
+  /** Unique in its list: the channel's item key (ADR-0020 §2.2) and language facts. */
   readonly key: string;
-  /** The account in use first, then saved order; within an account, provider order. Never empty. */
-  readonly sources: readonly ChannelSource[];
+  /**
+   * The first plays first: the account in use's, then saved order; within an account, provider
+   * order. Each is an `exact` match (ADR-0020 §2.3) of every other.
+   */
+  readonly sources: readonly [ChannelSource, ...ChannelSource[]];
 }
 
 export interface GroupedRail {
@@ -496,26 +553,64 @@ export interface GroupedChannels {
   readonly notes: readonly GroupNote[];
 }
 
+export interface GroupedLoadOpts<T> extends LoadOpts {
+  /**
+   * What is in so far, each time an account answers while others are still awaited: in the order
+   * of the final answer, so an earlier account's entries or rows may still come above. A provider
+   * that is down takes 47 s to fail (03 §6.2: 4 tries of a category list): nobody waits for it.
+   */
+  readonly onPartial?: (soFar: T) => void;
+}
+
+/** What changed behind the screen (`GroupedLive.onChanged`). */
+export type GroupedChange =
+  /**
+   * A category list, a library's choices, or the accounts that take part: read the rail again, then
+   * the channels of the entry shown (its members, or an adult switch, may have changed).
+   */
+  | { readonly what: 'rail' }
+  /** One category's channels: an entry that has it as a member reads its channels again. */
+  | { readonly what: 'channels'; readonly accountId: AccountId; readonly categoryId: string };
+
 /** What the Live TV screen model uses in grouped mode; the plain mode keeps CatalogueService. */
 export interface GroupedLive {
-  /** The setting `live.allAccounts` is on and at least two accounts take part (ADR-0020 §1.5). */
+  /**
+   * Live TV is grouped (ADR-0020 §4.1): AccountsView's `together` (the view `all`, two or more
+   * accounts taking part) and the setting on.
+   */
   readonly enabled: ReadableStore<boolean>;
   /** The setting itself (Settings → Accounts, shown with two or more saved accounts). */
   readonly setting: ReadableStore<boolean>;
   /** Applies at once, then stores it; a failed write puts the old value back and rejects. */
   setSetting(on: boolean): Promise<void>;
-  /** The rail. Cached lists at once, revalidated behind (`onChanged`). */
-  rail(o?: LoadOpts): Promise<GroupedRail>;
-  /** One entry's rows: one category per account, accounts side by side, the `visible` lane. */
-  channels(group: LiveGroup, o?: LoadOpts): Promise<GroupedChannels>;
-  /** The live favourites of every taking-part account's library, merged into rows. No catalogue. */
+  /**
+   * The rail: each taking-part account's live category list, side by side. Cached lists at once,
+   * revalidated behind (`onChanged`). Rejects when aborted, and with the first account's failure
+   * when none answered; an account that failed is a note otherwise.
+   */
+  rail(o?: GroupedLoadOpts<GroupedRail>): Promise<GroupedRail>;
+  /**
+   * One entry's rows: its visible members' channels, one category per account at a time, the
+   * accounts side by side, in the `visible` lane unless `o` names another. Rejects as `rail` does:
+   * with the first member's failure when none gave its channels.
+   */
+  channels(group: LiveGroup, o?: GroupedLoadOpts<GroupedChannels>): Promise<GroupedChannels>;
+  /**
+   * `CORE-19d2`. The live favourites of every taking-part account's library, merged into rows. No
+   * catalogue.
+   */
   favourites(): Promise<readonly GroupedChannel[]>;
-  /** On: the first source's favourite. Off: every source's (ADR-0020 §4.7). */
+  /** `CORE-19d2`. On: the first source's favourite. Off: every source's (ADR-0020 §4.7). */
   setFavourite(row: GroupedChannel, on: boolean): Promise<void>;
-  /** Hide: a `hide` override for every visible member, each in its own library (ADR-0020 §4.4). */
+  /**
+   * Hide: a `hide` override for every visible member, each in its own library (ADR-0020 §4.4), then
+   * one `onChanged`. Rejects at the first write that fails (op `save-library`); the members hidden
+   * before it stay hidden, the entry shows with the others.
+   */
   hide(group: LiveGroup): Promise<void>;
   /**
-   * Now/next of channels of one account (ADR-0020 §4.8), as `CatalogueRepository.nowNext` answers:
+   * `CORE-19d2`. Now/next of channels of one account (ADR-0020 §4.8), as
+   * `CatalogueRepository.nowNext` answers:
    * the account in use's through its open session, another's under a `lookup` hold. For the rows'
    * lines and the zap banner (the controller passes the banner's account to its lookup, PLY-28);
    * never the account in use's catalogue with another provider's channel ID. It answers whatever
@@ -527,22 +622,35 @@ export interface GroupedLive {
     channels: readonly ItemSummary[],
     o?: { readonly signal?: AbortSignal },
   ): Promise<ReadonlyMap<string, readonly Programme[]>>;
-  /** A list, the rail or the favourites changed (a revalidation, a setting, an account). */
-  onChanged(listener: () => void): Unsubscribe;
+  /**
+   * What the screen shows has changed; `enabled` has its own subscribers. The accounts' lists are
+   * followed only while someone listens.
+   */
+  onChanged(listener: (change: GroupedChange) => void): Unsubscribe;
   dispose(): void;
+}
+
+/** What `CORE-19d1` builds and the composition root holds; `CORE-19d2` completes it. */
+export interface GroupedLiveHandle extends Omit<
+  GroupedLive,
+  'favourites' | 'setFavourite' | 'nowNext'
+> {
+  /**
+   * Reads the stored setting (salon-library open); a `setSetting` made meanwhile wins. A stored
+   * value that isn't a boolean is ignored (on). Never rejects: a failed read logs its code.
+   */
+  load(): Promise<void>;
 }
 
 export interface GroupedLiveDeps {
   readonly pool: Pick<SourceSessionPool, 'hold'>;
   readonly data: Pick<DataClient, 'catalogue'>;
+  /** SessionService.accounts: when who takes part, or an account's server, may have changed. */
   readonly accounts: ReadableStore<readonly AccountView[]>;
-  /** The account in use (its id), or null. */
-  readonly activeId: ReadableStore<AccountId | null>;
-  /** Each account's library: favourites, category overrides, content languages, adult switch. */
-  readonly library: Pick<
-    LibraryRepository,
-    'favourites' | 'setFavourite' | 'categoryPrefs' | 'setCategoryPref' | 'sourcePrefs'
-  >;
+  /** AccountsView (CORE-19e): who takes part, the account in use first, and `together`. */
+  readonly view: Pick<AccountsView, 'takingPart' | 'together'>;
+  /** Each account's library: overrides, content languages, adult switch. */
+  readonly languages: Pick<LibraryLanguages, 'of' | 'onChanged'>;
   /** `salon-library`, for the `live.allAccounts` Setting record. */
   readonly db: Db;
   /** The saved account records: each account's LibraryKey. */

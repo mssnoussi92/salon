@@ -153,10 +153,10 @@ class PanelsTransport implements HttpTransport {
     });
   }
 
-  /** Answers every request held now. */
-  release(): void {
-    const held = this.held;
-    this.held = [];
+  /** Answers every request held now, or account `n`'s only. */
+  release(n?: number): void {
+    const held = this.held.filter(({ record }) => n === undefined || record.n === n);
+    this.held = this.held.filter((entry) => !held.includes(entry));
     for (const entry of held) entry.go();
   }
 
