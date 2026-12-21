@@ -188,6 +188,38 @@ export function assertAutoplayRefused(): void {
   }
 }
 
+/**
+ * The app's worker and media policies (03 §7.3; the Caddyfile's `worker-src` and `media-src`). Its
+ * other directives would refuse the test runner's own page.
+ */
+const APP_MEDIA_POLICY = "worker-src 'self'; media-src 'self' http: https: blob:";
+
+/**
+ * Puts the app's worker and media policies on this test file's frame for the rest of the file (a
+ * policy can't be taken back), and pushes each violation it reports onto `violations`, as
+ * `<directive> <blocked URI>`. Any violation fails the test that caused it (AGENTS.md rule 11):
+ * the caller checks the list after each test. Returns the way to stop listening.
+ */
+export function watchAppMediaPolicy(violations: string[]): () => void {
+  const policy = document.createElement('meta');
+  policy.httpEquiv = 'Content-Security-Policy';
+  policy.content = APP_MEDIA_POLICY;
+  document.head.append(policy);
+  const onViolation = (event: SecurityPolicyViolationEvent): void => {
+    violations.push(`${event.effectiveDirective} ${event.blockedURI}`);
+  };
+  document.addEventListener('securitypolicyviolation', onViolation);
+  return () => {
+    document.removeEventListener('securitypolicyviolation', onViolation);
+  };
+}
+
+/** Throws when `violations` holds any, and empties it: for each test's afterEach. */
+export function assertNoViolation(violations: string[]): void {
+  const seen = violations.splice(0);
+  if (seen.length > 0) throw new Error(`CSP violations: ${seen.join(', ')}`);
+}
+
 /** The one `<video>` of a test, in the page, and its host. */
 export interface TestVideo {
   readonly video: HTMLVideoElement;
