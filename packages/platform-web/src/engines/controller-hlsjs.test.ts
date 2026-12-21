@@ -55,6 +55,7 @@ import {
   MockClient,
   assertAutoplayRefused,
   assertNoViolation,
+  connectionsClosed,
   quietFor,
   realClock,
   testVideo,
@@ -219,12 +220,6 @@ function controller(extra: Partial<PlaybackControllerDeps> = {}): PlaybackContro
   });
 }
 
-async function connectionsClosed(): Promise<void> {
-  await vi.waitFor(async () => {
-    expect((await mock.counters()).openConnections).toBe(0);
-  }, WAIT);
-}
-
 /** Every CSP violation of the current test, as `<directive> <blocked URI>`. */
 const violations: string[] = [];
 let stopWatching: () => void = () => undefined;
@@ -264,7 +259,7 @@ afterEach(async () => {
   lifecycle.dispose();
   page.restore();
   t.remove();
-  await connectionsClosed();
+  await connectionsClosed(mock, WAIT);
   // Never a stream URL, the account or the mock's address in a log line (AGENTS.md rule 12).
   const text = JSON.stringify(logged);
   if (text.includes(mock.url) || /USER|PASS|127\.0\.0\.1|tok\d/.test(text)) {
@@ -360,7 +355,7 @@ describe('one connection: the lease releases before the next start (ADR-0005 §1
     expect(pc.state.get()).toEqual({ s: 'idle' });
     expect(lease.holder.get()).toBeNull();
     expect(t.video.hasAttribute('src')).toBe(false);
-    await connectionsClosed();
+    await connectionsClosed(mock, WAIT);
     const before = (await mock.state()).requests.length;
     await quietFor(2_500);
     expect((await mock.state()).requests).toHaveLength(before);
@@ -370,6 +365,8 @@ describe('one connection: the lease releases before the next start (ADR-0005 §1
     await pc.play(channel());
     await pc.stop('back');
     expect(lease.holder.get()).toBeNull();
+    // What was asked before the stop has reached the mock and closed: only then is it all counted.
+    await connectionsClosed(mock, WAIT);
     const before = (await mock.state()).requests.length;
     await quietFor(2_500);
     expect((await mock.state()).requests).toHaveLength(before);
@@ -474,6 +471,27 @@ describe('failures: the status hls.js sees reaches the classifier, no retry agai
     expect(await mock.counters()).toMatchObject({ streamStarts: 1, streamRefusals: 1 });
   });
 
+  it('the same with the account Active (03 §6.3): ACCOUNT_BUSY by its 403, one retry, then it plays once the slot is free', async () => {
+    await mock.configure({ holdMs: 1_500 });
+    pc.dispose();
+    pc = controller({
+      classify: createFailureClassifier({
+        online: lifecycle.online,
+        check: () => Promise.resolve({ state: 'active' as const }),
+      }),
+      timings: { busyRetryMs: 2_000 },
+    });
+    await pc.play(channel());
+    const next = channel();
+    await pc.play(next);
+    expect(pc.state.get()).toMatchObject({ s: 'playing', ctx: { itemKey: next.itemKey } });
+    // hls.js sees the refusal, so it is a busy account's; html5 can't (BUG-PLY-13).
+    expect(
+      logged.find((l) => l.message === 'playback: account busy, one retry')?.fields,
+    ).toMatchObject({ afterMs: 2_000 });
+    expect(await mock.counters()).toMatchObject({ streamStarts: 2, streamRefusals: 1 });
+  }, 15_000);
+
   it('a stream chain with no CORS header is STREAM_FAILED, asked once, nothing after', async () => {
     await mock.configure({ cors: 'off' });
     await pc.play(channel());
@@ -568,7 +586,7 @@ describe('recovery on hls.js (PLY-01b; US-24 AC1, AC3, AC4)', () => {
     await pc.stop('back');
     expect(pc.state.get()).toEqual({ s: 'idle' });
     expect(lease.holder.get()).toBeNull();
-    await connectionsClosed();
+    await connectionsClosed(mock, WAIT);
     const before = (await mock.state()).requests.length;
     await quietFor(2_500);
     const { requests } = await mock.state();
@@ -692,7 +710,7 @@ describe('the page hidden lets the stream go (PLY-01e; US-47 AC1, AC4)', () => {
     const hiddenAt = performance.now();
     page.hide();
     expect(pc.state.get()).toEqual({ s: 'releasing', reason: 'hidden' });
-    await connectionsClosed();
+    await connectionsClosed(mock, WAIT);
     await vi.waitFor(() => {
       expect(pc.state.get()).toEqual({ s: 'idle' });
     }, WAIT);
@@ -713,7 +731,7 @@ describe('the page hidden lets the stream go (PLY-01e; US-47 AC1, AC4)', () => {
     await pc.play(channel());
     page.dispatch('freeze');
     expect(pc.state.get()).toEqual({ s: 'releasing', reason: 'hidden' });
-    await connectionsClosed();
+    await connectionsClosed(mock, WAIT);
     await vi.waitFor(() => {
       expect(pc.state.get()).toEqual({ s: 'idle' });
     }, WAIT);
