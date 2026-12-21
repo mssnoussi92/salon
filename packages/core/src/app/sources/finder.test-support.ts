@@ -114,7 +114,8 @@ class PanelsTransport implements HttpTransport {
     const params = queryOf(request.url);
     const n = accountOfUser(params['username']);
     const action = params['action'] ?? '';
-    const target = params['category_id'] ?? params['series_id'] ?? params['vod_id'];
+    const target =
+      params['category_id'] ?? params['series_id'] ?? params['vod_id'] ?? params['stream_id'];
     const record: PanelRequest = {
       n,
       call: target === undefined ? action : `${action}:${target}`,

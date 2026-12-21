@@ -512,16 +512,16 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
             : { settings: stored.db, details: { db: stored.db, secrets: stored.secrets } }),
         });
   const catalogue = createCatalogueService({ data, active: session.active, log });
-  // The banner asks for the channel of each press once it has stayed 300 ms (US-23 AC4), from the
-  // account in use: a copy from another account has no programmes for now (ADR-0020 §4.8).
-  const programmes = channelProgrammes({ catalogue, clock });
-  late.nowNext = (channel, signal, accountId) =>
-    accountId === undefined || accountId === session.active.get()?.id
-      ? programmes(channel, signal)
-      : Promise.resolve([]);
   // The view (US-69: All accounts, or the account in use alone), read before the shell mounts, and
   // any saved account's catalogue for a route that names one (./several-accounts.ts).
   let several: SeveralAccounts | undefined;
+  // The banner asks for the channel of each press once it has stayed 300 ms (US-23 AC4), from the
+  // account it plays from: a row of grouped Live TV and a copy have their own provider's channel
+  // ID, which is another channel in the account in use (ADR-0020 §4.8).
+  late.nowNext = (channel, signal, accountId) => {
+    const reader = accountId === undefined ? undefined : several?.catalogues.of(accountId);
+    return channelProgrammes({ catalogue: reader ?? catalogue, clock })(channel, signal);
+  };
   if (accounts !== undefined && stored !== undefined) {
     several = await startSeveralAccounts({
       services: accounts.services,

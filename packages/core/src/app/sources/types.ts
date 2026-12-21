@@ -4,8 +4,8 @@
 // (ADR-0020-SOURCES): the interfaces, their dependencies and their specifications
 // (sources.test.ts); the implementations are round 13's `CORE-19a` (pool), `CORE-19c` (finder),
 // round 14's `CORE-19d` (grouped Live TV, in two parts: `CORE-19d1` the groups, the rows and hide;
-// `CORE-19d2` favourites across libraries and now/next by account) and `CORE-19e` (the view,
-// `AccountCatalogues`).
+// `CORE-19d2` the setting on its own, favourites across libraries, now/next by account and every
+// server's content languages) and `CORE-19e` (the view, `AccountCatalogues`).
 //
 // Keys: sessions, lookups and connection facts by AccountId (two subscriptions on one host share a
 // SourceKey); library records by each account's LibraryKey, as now (OD-11 item 3).
@@ -39,6 +39,7 @@ import type {
 import type { AccountView, Countdown, SessionService } from '../accounts/types.ts';
 import type { CatalogueService } from '../catalogue.ts';
 import type { ContentLanguageService } from '../languages/types.ts';
+import type { LibraryService } from '../library/service-types.ts';
 import type { ActiveAccount } from '../catalogue-service.ts';
 
 // ---------------------------------------------------------------------------------------------
@@ -444,13 +445,25 @@ export interface AccountCataloguesDeps {
 // ---------------------------------------------------------------------------------------------
 
 /**
- * What another library's choices offer for now: the rule's inputs and the overrides. `CORE-19d2`
- * gives the rest (the switches and the review list of Settings → Content languages, US-68).
+ * One library's choices, whole: the rule, the switches, the overrides, the review list and Reset to
+ * automatic, each on that library alone. Who ends it is `LibraryLanguages`.
  */
-export type LibraryChoices = Pick<
-  ContentLanguageService,
-  'state' | 'ready' | 'visibleCategories' | 'setOverride'
->;
+export type LibraryChoices = Omit<ContentLanguageService, 'dispose'>;
+
+/** One server among the saved accounts: an entry of Settings → Content languages' chooser (US-68). */
+export interface SavedLibrary {
+  readonly libraryKey: LibraryKey;
+  /**
+   * Every saved account on it, one that takes no part included, in saved order (US-06). Their
+   * nicknames name the entry ("Trial Monday · Backup", 05 §4.17), never the server's address.
+   */
+  readonly accountIds: readonly [AccountId, ...AccountId[]];
+  /**
+   * The account whose category lists its review list shows (`AccountCatalogues.of`): the account in
+   * use when it is on this library, else the first that takes part, else the first.
+   */
+  readonly readFrom: AccountId;
+}
 
 /**
  * The household's choices of any library (ADR-0019 §3: they belong to a host, so accounts on one
@@ -459,9 +472,15 @@ export type LibraryChoices = Pick<
  */
 export interface LibraryLanguages {
   /**
+   * The servers among the saved accounts, in the saved order of each one's first account (ADR-0020
+   * §4.4). The chooser shows with two or more (US-68 AC1) and starts on the one whose `accountIds`
+   * hold the account in use. A new value only when an entry changed, not at each status check.
+   */
+  readonly libraries: ReadableStore<readonly SavedLibrary[]>;
+  /**
    * The choices of `libraryKey`: the app's own ContentLanguageService while the account in use is on
    * that library, else one kept here. Ask again at each use: a switch moves a library from one to
-   * the other.
+   * the other. Its `review` reads the category lists of the library's `readFrom`.
    */
   of(libraryKey: LibraryKey): LibraryChoices;
   /** The choices of one of the libraries changed, once they were read. */
@@ -477,7 +496,60 @@ export interface LibraryLanguagesDeps {
     LibraryRepository,
     'categoryPrefs' | 'setCategoryPref' | 'sourcePrefs' | 'setSourcePrefs'
   >;
+  /** SessionService.accounts: the saved accounts in saved order, and the one in use. */
+  readonly accounts: ReadableStore<readonly AccountView[]>;
+  /** The saved account records: each account's LibraryKey. */
+  readonly account: (id: AccountId) => Account | undefined;
+  /** The category lists of a review list (`LibraryChoices.review`), of any saved account. */
+  readonly catalogues: Pick<AccountCatalogues, 'of'>;
   readonly clock: Clock;
+  readonly log: Logger;
+}
+
+// ---------------------------------------------------------------------------------------------
+// "Live TV from every account" (ADR-0020 §4.1; CORE-19d)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * The setting `live.allAccounts` and what it makes Live TV show, apart from `GroupedLive`: Settings
+ * → Accounts (US-66 AC2) and the choice between the two Live TVs need it before, and without, the
+ * lists themselves, which a lazy chunk brings.
+ */
+export interface GroupedLiveSetting {
+  /** The setting itself (Settings → Accounts, shown with two or more saved accounts): on by default. */
+  readonly setting: ReadableStore<boolean>;
+  /**
+   * Live TV is grouped (ADR-0020 §4.1): AccountsView's `together` (the view `all`, two or more
+   * accounts taking part) and the setting on. Otherwise Live TV is CatalogueService's.
+   */
+  readonly enabled: ReadableStore<boolean>;
+  /**
+   * Whose lists Live TV shows, so whose its focus memory is (ADR-0020 §9.8; 05 §5.5): `all` while
+   * it is grouped, else the account in use; null with none. What was remembered under another value
+   * is dropped: an entry's key is no category's ID, and another account's IDs are other categories.
+   * The account in use may change under `all`: the entries and their keys stay.
+   */
+  readonly shows: ReadableStore<AccountId | 'all' | null>;
+  /**
+   * Applies at once, then stores it; a failed write puts the stored value back (a newer choice
+   * stays) and rejects, op `save-settings`.
+   */
+  setSetting(on: boolean): Promise<void>;
+  /**
+   * Reads the stored setting (salon-library open); a `setSetting` made meanwhile wins. A stored
+   * value that isn't a boolean is ignored (on). Never rejects: a failed read logs its code.
+   */
+  load(): Promise<void>;
+}
+
+export interface GroupedLiveSettingDeps {
+  /** AccountsView (CORE-19e). */
+  readonly view: Pick<AccountsView, 'together'>;
+  /** SessionService.accounts: the account in use. */
+  readonly accounts: ReadableStore<readonly AccountView[]>;
+  /** `salon-library`, for the `live.allAccounts` Setting record. */
+  readonly db: Pick<Db, 'get' | 'put'>;
+  readonly clock: Pick<Clock, 'now'>;
   readonly log: Logger;
 }
 
@@ -520,20 +592,27 @@ export interface GroupNote {
   readonly error: AppError;
 }
 
-/** One account's copy of a channel in a row. `CORE-19d2` adds whether it is a favourite. */
+/** One account's copy of a channel in a row. Whether it is a favourite: `GroupedLive.starred`. */
 export interface ChannelSource {
   readonly accountId: AccountId;
   readonly libraryKey: LibraryKey;
   /** Marked adult when its category is (US-49 AC1), as every list marks it. */
   readonly item: ItemSummary;
   readonly itemKey: ItemKey;
-  /** The tags of the category it was read from: the PlayContext's `langHint`. */
+  /**
+   * The tags of the category it was read from, or a favourite's saved ones: the PlayContext's
+   * `langHint`.
+   */
   readonly langHint: readonly LangTag[];
 }
 
 /** One row: one channel and its sources (ADR-0020 §4.6). */
 export interface GroupedChannel {
-  /** Unique in its list: the channel's item key (ADR-0020 §2.2) and language facts. */
+  /**
+   * Unique in its list: the channel's item key (ADR-0020 §2.2) and its first source's language
+   * facts. Another first source (an account that answered later) may change it: `rowHolding` finds
+   * a remembered channel again.
+   */
   readonly key: string;
   /**
    * The first plays first: the account in use's, then saved order; within an account, provider
@@ -566,23 +645,19 @@ export interface GroupedLoadOpts<T> extends LoadOpts {
 export type GroupedChange =
   /**
    * A category list, a library's choices, or the accounts that take part: read the rail again, then
-   * the channels of the entry shown (its members, or an adult switch, may have changed).
+   * the entry shown, Favourites included (its members, or an adult switch, may have changed).
    */
   | { readonly what: 'rail' }
   /** One category's channels: an entry that has it as a member reads its channels again. */
-  | { readonly what: 'channels'; readonly accountId: AccountId; readonly categoryId: string };
+  | { readonly what: 'channels'; readonly accountId: AccountId; readonly categoryId: string }
+  /** What `favourites()` answers: a star here or on another screen, or a library's choices. */
+  | { readonly what: 'favourites' };
 
-/** What the Live TV screen model uses in grouped mode; the plain mode keeps CatalogueService. */
+/**
+ * What the Live TV screen model uses in grouped mode; the plain mode keeps CatalogueService. Every
+ * call answers whatever `GroupedLiveSetting.enabled` says: the screens decide what they show.
+ */
 export interface GroupedLive {
-  /**
-   * Live TV is grouped (ADR-0020 §4.1): AccountsView's `together` (the view `all`, two or more
-   * accounts taking part) and the setting on.
-   */
-  readonly enabled: ReadableStore<boolean>;
-  /** The setting itself (Settings → Accounts, shown with two or more saved accounts). */
-  readonly setting: ReadableStore<boolean>;
-  /** Applies at once, then stores it; a failed write puts the old value back and rejects. */
-  setSetting(on: boolean): Promise<void>;
   /**
    * The rail: each taking-part account's live category list, side by side, at most
    * `PoolLimits.maxLookupSessions` accounts at once (`channels` included). Cached lists at once,
@@ -597,11 +672,27 @@ export interface GroupedLive {
    */
   channels(group: LiveGroup, o?: GroupedLoadOpts<GroupedChannels>): Promise<GroupedChannels>;
   /**
-   * `CORE-19d2`. The live favourites of every taking-part account's library, merged into rows. No
-   * catalogue.
+   * The Favourites entry's rows, and Home's favourite channels under "All accounts" (ADR-0020 §4.7,
+   * §10.2): the live favourites of every taking-part account's library, each shown or not by its
+   * own library's choices, merged as `channels` merges. Library by library, the account in use's
+   * first; within one, in the order they were added (US-25 AC2). A library is read once, whatever
+   * its number of accounts, and its records play from the account in use when it is on that library,
+   * else from the first that takes part (§10.4). No catalogue request. Never rejects: a library
+   * that couldn't be read is logged and gives nothing.
    */
   favourites(): Promise<readonly GroupedChannel[]>;
-  /** `CORE-19d2`. On: the first source's favourite. Off: every source's (ADR-0020 §4.7). */
+  /**
+   * Whether a row is a favourite: one of its sources is (ADR-0020 §4.7). A new function each time a
+   * star changed, so a list draws its stars again without reading its channels again. It knows
+   * every library whose rows `channels` or `favourites` gave.
+   */
+  readonly starred: ReadableStore<(row: GroupedChannel) => boolean>;
+  /**
+   * The star (ADR-0020 §4.7). On: the first source's favourite, in its own library. Off: every
+   * source's, each in its own. `starred` says so at once; once it is stored, one `onChanged` if
+   * `favourites()` changed. Rejects with the first write that failed (op `save-library`): that
+   * source's star is back as it was, the others stay changed.
+   */
   setFavourite(row: GroupedChannel, on: boolean): Promise<void>;
   /**
    * Hide: a `hide` override for every visible member, each in its own library (ADR-0020 §4.4), then
@@ -610,50 +701,44 @@ export interface GroupedLive {
    */
   hide(group: LiveGroup): Promise<void>;
   /**
-   * `CORE-19d2`. Now/next of channels of one account (ADR-0020 §4.8), as
-   * `CatalogueRepository.nowNext` answers:
-   * the account in use's through its open session, another's under a `lookup` hold. For the rows'
-   * lines and the zap banner (the controller passes the banner's account to its lookup, PLY-28);
-   * never the account in use's catalogue with another provider's channel ID. It answers whatever
-   * `enabled` says: the root sends every now/next lookup for an account that isn't active here, so
-   * a live copy's banner (ADR-0020 §3) reads it with grouped Live TV off too.
+   * Now/next of channels of one account (ADR-0020 §4.8), as `CatalogueRepository.nowNext` answers,
+   * by the channel's ID in that account: for a row, its first source's. Through `AccountCatalogues`:
+   * the account in use's open session, another's under a `lookup` hold; never the account in use's
+   * catalogue with another provider's channel ID. It waits its turn like `rail` and `channels`, so a
+   * row's lines never close a list's session. The banner over the video asks `AccountCatalogues`
+   * itself (the composition root), so a live copy's shows now/next with grouped Live TV off too.
    */
   nowNext(
     accountId: AccountId,
     channels: readonly ItemSummary[],
     o?: { readonly signal?: AbortSignal },
   ): Promise<ReadonlyMap<string, readonly Programme[]>>;
-  /**
-   * What the screen shows has changed; `enabled` has its own subscribers. The accounts' lists are
-   * followed only while someone listens.
-   */
+  /** What the screen shows has changed. The accounts' lists are followed only while someone listens. */
   onChanged(listener: (change: GroupedChange) => void): Unsubscribe;
   dispose(): void;
 }
 
-/** What `CORE-19d1` builds and the composition root holds; `CORE-19d2` completes it. */
-export interface GroupedLiveHandle extends Omit<
-  GroupedLive,
-  'favourites' | 'setFavourite' | 'nowNext'
-> {
-  /**
-   * Reads the stored setting (salon-library open); a `setSetting` made meanwhile wins. A stored
-   * value that isn't a boolean is ignored (on). Never rejects: a failed read logs its code.
-   */
-  load(): Promise<void>;
-}
+/** What grouped Live TV uses of the app's LibraryService. */
+export type AppFavourites = Pick<
+  LibraryService,
+  'state' | 'ready' | 'favourites' | 'badges' | 'isFavourite' | 'setFavourite'
+>;
 
 export interface GroupedLiveDeps {
   readonly pool: Pick<SourceSessionPool, 'hold'>;
   readonly data: Pick<DataClient, 'catalogue'>;
+  /** Now/next of any saved account (CORE-19e). */
+  readonly catalogues: Pick<AccountCatalogues, 'of'>;
   /** SessionService.accounts: when who takes part, or an account's server, may have changed. */
   readonly accounts: ReadableStore<readonly AccountView[]>;
-  /** AccountsView (CORE-19e): who takes part, the account in use first, and `together`. */
-  readonly view: Pick<AccountsView, 'takingPart' | 'together'>;
+  /** AccountsView (CORE-19e): who takes part, the account in use first. */
+  readonly view: Pick<AccountsView, 'takingPart'>;
   /** Each account's library: overrides, content languages, adult switch. */
   readonly languages: Pick<LibraryLanguages, 'of' | 'onChanged'>;
-  /** `salon-library`, for the `live.allAccounts` Setting record. */
-  readonly db: Db;
+  /** The app's: the favourites of the library of the account in use (CORE-11b). */
+  readonly library: AppFavourites;
+  /** The favourites of the other libraries (CORE-08). */
+  readonly records: Pick<LibraryRepository, 'favourites' | 'setFavourite'>;
   /** The saved account records: each account's LibraryKey. */
   readonly account: (id: AccountId) => Account | undefined;
   readonly clock: Clock;

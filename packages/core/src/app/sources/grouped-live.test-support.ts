@@ -1,25 +1,38 @@
-// Helpers for grouped Live TV's specs (CORE-19d1), imported by tests only. Placeholders only
+// Helpers for grouped Live TV's specs (CORE-19d), imported by tests only. Placeholders only
 // (AGENTS.md rule 2): provider.example, USER, PASS, "Example" nicknames.
 //
 // GroupedLive reads what the app would: the finder's setup (finder.test-support.ts: one panel per
 // account behind the real data runtime and the in-process RPC, under CORE-19a's pool, account 1 in
-// use), AccountsView (CORE-19e) over its accounts, and each library's choices from a real
-// `salon-library` through CORE-18b's service.
+// use), AccountsView and AccountCatalogues (CORE-19e) over its accounts, and each library's choices
+// and favourites from a real `salon-library` through CORE-18b's and CORE-11b's services.
 import { RecordingLogger } from '../../data/catalogue.test-support.ts';
-import type { Account, AccountId, LibraryKey } from '../../domain/index.ts';
+import {
+  splitItemKey,
+  type Account,
+  type AccountId,
+  type ItemSummary,
+  type LibraryKey,
+} from '../../domain/index.ts';
 import { writable, type Db } from '../../ports/index.ts';
+import { createCatalogueService } from '../catalogue-service.ts';
 import { createContentLanguageService } from '../languages/content-language-service.ts';
 import type { ContentLanguageService } from '../languages/types.ts';
+import { createLibraryService } from '../library/library-service.ts';
 import { openTestLibrary, type TestLibrary } from '../library/library.test-support.ts';
-import { adultCategoryRule } from '../library/snapshot.ts';
+import type { LibraryService } from '../library/service-types.ts';
+import { adultCategoryRule, librarySnapshotOf, type SnapshotExtras } from '../library/snapshot.ts';
+import { createAccountCatalogues } from './account-catalogues.ts';
 import { createAccountsView } from './accounts-view.ts';
 import { setupFinder, type FinderSetup, type TestFinder } from './finder.test-support.ts';
+import { createGroupedLiveSetting } from './grouped-live-setting.ts';
 import { createGroupedLive } from './grouped-live.ts';
 import { createLibraryLanguages } from './library-languages.ts';
 import type {
   AccountsView,
+  GroupedChannel,
   GroupedChannels,
-  GroupedLiveHandle,
+  GroupedLive,
+  GroupedLiveSetting,
   GroupedRail,
   LibraryLanguages,
 } from './types.ts';
@@ -29,17 +42,19 @@ export interface GroupedSetup extends FinderSetup {
   readonly sharing?: Readonly<Record<number, number>>;
   /** Records written before the app starts. */
   readonly seed?: (t: { library: TestLibrary; key: (n: number) => LibraryKey }) => Promise<void>;
-  /** The database GroupedLive keeps its setting in, made from the test's. */
+  /** The database the setting is kept in, made from the test's. */
   readonly db?: (db: Db) => Db;
 }
 
-/** `log` and `holds` are GroupedLive's, `clear` forgets its holds too. */
+/** `log` and `holds` are GroupedLive's and its setting's, `clear` forgets its holds too. */
 export interface TestGrouped extends Omit<TestFinder, 'finder'> {
-  readonly grouped: GroupedLiveHandle;
+  readonly grouped: GroupedLive;
+  readonly setting: GroupedLiveSetting;
   readonly view: AccountsView;
   readonly library: TestLibrary;
-  /** The app's own service: the choices of the account in use's library. */
+  /** The app's own services: the choices and the favourites of the account in use's library. */
   readonly languages: ContentLanguageService;
+  readonly app: LibraryService;
   readonly choices: LibraryLanguages;
   /** Account `n`'s library. */
   key(n: number): LibraryKey;
@@ -70,7 +85,10 @@ export async function setupGrouped(setup: GroupedSetup): Promise<TestGrouped> {
 
   const library = await openTestLibrary();
   await setup.seed?.({ library, key });
-  const active = writable<{ readonly libraryKey: LibraryKey } | null>({ libraryKey: key(1) });
+  const active = writable<{ readonly id: AccountId; readonly libraryKey: LibraryKey } | null>({
+    id: t.id(1),
+    libraryKey: key(1),
+  });
   const languages = createContentLanguageService({
     active,
     library: library.repo,
@@ -80,12 +98,14 @@ export async function setupGrouped(setup: GroupedSetup): Promise<TestGrouped> {
     isAdult: adultCategoryRule(),
   });
   await languages.ready();
-  const choices = createLibraryLanguages({
-    languages,
+  const app = createLibraryService({
+    active,
     library: library.repo,
+    languages,
     clock: t.clock,
     log: library.log,
   });
+  await app.ready();
   const view = createAccountsView({
     session: { accounts: t.views, activate: () => Promise.resolve() },
     account,
@@ -95,25 +115,54 @@ export async function setupGrouped(setup: GroupedSetup): Promise<TestGrouped> {
   });
   const holds: string[] = [];
   const log = new RecordingLogger();
-  const grouped = createGroupedLive({
-    pool: {
-      async hold(accountId, purpose, op) {
-        holds.push(`hold:${purpose}:${String(number(accountId))}`);
-        const held = await t.pool.hold(accountId, purpose, op);
-        return {
-          ...held,
-          release: () => {
-            holds.push(`release:${String(number(accountId))}`);
-            held.release();
-          },
-        };
-      },
+  const pool: Pick<TestFinder['pool'], 'hold'> = {
+    async hold(accountId, purpose, op) {
+      holds.push(`hold:${purpose}:${String(number(accountId))}`);
+      const held = await t.pool.hold(accountId, purpose, op);
+      return {
+        ...held,
+        release: () => {
+          holds.push(`release:${String(number(accountId))}`);
+          held.release();
+        },
+      };
     },
+  };
+  const activeId = writable<AccountId | null>(t.id(1));
+  const catalogues = createAccountCatalogues({
+    catalogue: createCatalogueService({ data: t.client, active, log: library.log }),
+    active,
+    activeId,
+    pool,
     data: t.client,
+    accounts: t.views,
+    log: library.log,
+  });
+  const choices = createLibraryLanguages({
+    languages,
+    library: library.repo,
+    accounts: t.views,
+    account,
+    catalogues,
+    clock: t.clock,
+    log: library.log,
+  });
+  const setting = createGroupedLiveSetting({
+    view,
+    accounts: t.views,
+    db: setup.db?.(library.db) ?? library.db,
+    clock: t.clock,
+    log,
+  });
+  const grouped = createGroupedLive({
+    pool,
+    data: t.client,
+    catalogues,
     accounts: t.views,
     view,
     languages: choices,
-    db: setup.db?.(library.db) ?? library.db,
+    library: app,
+    records: library.repo,
     account,
     clock: t.clock,
     log,
@@ -122,9 +171,11 @@ export async function setupGrouped(setup: GroupedSetup): Promise<TestGrouped> {
   return {
     ...t,
     grouped,
+    setting,
     view,
     library,
     languages,
+    app,
     choices,
     log,
     holds,
@@ -132,7 +183,8 @@ export async function setupGrouped(setup: GroupedSetup): Promise<TestGrouped> {
     number,
     use(n) {
       t.views.update((views) => views.map((one) => ({ ...one, isActive: one.id === t.id(n) })));
-      active.set({ libraryKey: key(n) });
+      activeId.set(t.id(n));
+      active.set({ id: t.id(n), libraryKey: key(n) });
     },
     change(n, patch) {
       const before = records.get(t.id(n));
@@ -146,12 +198,50 @@ export async function setupGrouped(setup: GroupedSetup): Promise<TestGrouped> {
     },
     close() {
       grouped.dispose();
+      catalogues.dispose();
       choices.dispose();
+      app.dispose();
       languages.dispose();
       t.close();
     },
   };
 }
+
+/** A live channel as a list gives it. */
+export const channel = (
+  id: string,
+  name: string,
+  more: Partial<ItemSummary> = {},
+): ItemSummary => ({
+  kind: 'live',
+  id,
+  name,
+  title: name,
+  categoryIds: [],
+  ...more,
+});
+
+/** The channels account 1, 2, … starred before the app starts, in the order they were added. */
+export const starredBy =
+  (by: Readonly<Record<number, readonly (readonly [ItemSummary, SnapshotExtras?])[]>>) =>
+  async ({ library, key }: Parameters<NonNullable<GroupedSetup['seed']>>[0]): Promise<void> => {
+    for (const [n, items] of Object.entries(by)) {
+      for (const [item, extras] of items) {
+        await library.repo.setFavourite(librarySnapshotOf(key(Number(n)), item, extras), true);
+        library.clock.advance(1);
+      }
+    }
+  };
+
+/** Account `n`'s library as stored: its favourites' item IDs. */
+export const storedBy = async (t: TestGrouped, n: number): Promise<string[]> =>
+  (await t.library.repo.favourites(t.key(n))).map(
+    ({ itemKey }) => splitItemKey(itemKey)?.providerId ?? '',
+  );
+
+/** The rows that have a star, as `rowsIn` writes them. */
+export const starsIn = (t: TestGrouped, rows: readonly GroupedChannel[]): string[] =>
+  rowsIn(t, { rows: rows.filter(t.grouped.starred.get()) });
 
 /** A rail as `<name>: <n>:<categoryId> …`, a hidden member in brackets. */
 export const railOf = (t: TestGrouped, { groups }: GroupedRail): string[] =>
