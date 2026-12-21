@@ -33,6 +33,13 @@
 // out of the accessibility tree: its name no longer follows the hidden controls (CHORE-PLAYER-12).
 // Other sources (US-65, ./sources.tsx), with two or more saved accounts: the failure panel's
 // offers under its actions, in its card; the notice above the state chip, at the top.
+// What comes next (US-35, US-70; ./next-card.tsx): the next episode's card near its end, the next
+// film's once a film ended, at the bottom end of the picture, over the controls' row while it shows.
+// It takes the focus when the controls are hidden or nothing plays, and stands in for the end's
+// panel, under the top bar. Previous and Next film keep the focus from film to film (05 §4.11.8);
+// at the end of the list the chip says so.
+// Full screen is the whole page's, not this screen's element: the shell draws the dialogs, the
+// menus and the toasts beside it, and they must show there too (US-35 AC3).
 import { writable, type ReadableStore } from '@salon/core/ports';
 import type { ComponentChildren, JSX } from 'preact';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -66,9 +73,12 @@ import { openExternal } from './external.ts';
 import { Guide } from './guide.tsx';
 import type { GesturePoint } from './gestures.ts';
 import type { GuidePanel } from './guide-model.ts';
+import type { FilmEdge } from './films.ts';
+import { STEP_IDS, useFilmsBeside } from './film-steps.tsx';
 import type { KeyHintCount } from './hint-count.ts';
 import { trackNames } from '../tracks/names.ts';
-import { handleKey, type KeyHost } from './keys.ts';
+import { filmKey, handleKey, type KeyHost } from './keys.ts';
+import { CARD_ZONE, NextCard, useNextCard } from './next-card.tsx';
 import { createPlayerModel, panelUp, type PlayerModel, type PlayerView } from './player-model.ts';
 import styles from './player.module.css';
 import { openSourcesSheet, SourceNotice, SourceOffers } from './sources.tsx';
@@ -81,6 +91,8 @@ const ignore = (): void => undefined;
 
 /** A film's, or a channel without a catalogue: never a list over it. */
 const NO_GUIDE = writable<GuidePanel>('closed');
+/** An episode's, or a channel's: no films beside it. */
+const NO_EDGE = writable<FilmEdge | null>(null);
 /** TV and the desktop: no gestures, so no slow double-tap to wait for. */
 const NOT_SETTLING = writable(false);
 
@@ -123,19 +135,29 @@ function lockLandscape(lock: boolean): void {
   }
 }
 
-/** The Fullscreen API on `target`, where the browser has it: Chromium, not the iPhone (05 §4.11.4). */
-function useFullscreen(
-  target: { readonly current: HTMLElement | null },
-  allowed: boolean,
-): FullscreenControl {
+/** The page is the full-screen element: what the player's button asks for. */
+const pageIsFull = (): boolean => fullscreenElement() === document.documentElement;
+function leaveFullscreen(): void {
+  if (pageIsFull()) void document.exitFullscreen().catch(ignore);
+}
+
+/**
+ * The Fullscreen API, where the browser has it: Chromium, not the iPhone (05 §4.11.4). The whole
+ * page goes full screen, not the player's element: the browser then shows only what is inside that
+ * element, and the shell draws dialogs, menus and toasts beside the screens. "Still watching?" stops
+ * the playback when nobody answers, so it must be seen (US-35 AC3). The player covers the page in
+ * both. Closing the screen leaves full screen.
+ */
+function useFullscreen(allowed: boolean): FullscreenControl {
   const enabled = allowed && fullscreenEnabled();
   const [on, setOn] = useState(false);
+  const closed = useRef(false);
   useEffect(() => {
     if (!enabled) return undefined;
+    closed.current = false;
     let locked = false;
     const follow = (): void => {
-      const element = fullscreenElement();
-      const ours = element !== null && element === target.current;
+      const ours = pageIsFull();
       setOn(ours);
       // In full screen, landscape; out of it, the device's own orientation again.
       if (ours !== locked) lockLandscape(ours);
@@ -144,16 +166,25 @@ function useFullscreen(
     document.addEventListener('fullscreenchange', follow);
     return () => {
       document.removeEventListener('fullscreenchange', follow);
+      closed.current = true;
       if (locked) lockLandscape(false);
+      leaveFullscreen();
     };
-  }, [enabled, target]);
+  }, [enabled]);
   return {
     enabled,
     on,
     toggle() {
       // A refusal (no gesture, a policy) changes nothing; the button stays as it was.
-      if (fullscreenElement() === null) void target.current?.requestFullscreen().catch(ignore);
-      else void document.exitFullscreen().catch(ignore);
+      if (fullscreenElement() !== null) {
+        void document.exitFullscreen().catch(ignore);
+        return;
+      }
+      // Granted after the screen closed: the page under it doesn't stay full screen.
+      const granted = (): void => {
+        if (closed.current) leaveFullscreen();
+      };
+      void document.documentElement.requestFullscreen().then(granted).catch(ignore);
     },
   };
 }
@@ -306,12 +337,25 @@ function AutoLine({ model }: { readonly model: PlayerModel }) {
   );
 }
 
+/** Previous or Next film at an end of the list (US-70 AC7): it says so for 2 s, nothing stops. */
+function EdgeChip({ model }: { readonly model: PlayerModel }) {
+  const { t } = useTranslator();
+  const edge = useStore(model.films?.edge ?? NO_EDGE);
+  if (edge === null) return null;
+  return (
+    <p class={cx(styles.status, styles.statusWide)}>
+      {t(edge === 'last' ? 'player.film.last' : 'player.film.first')}
+    </p>
+  );
+}
+
 /**
  * The panel when nothing plays any more (05 §4.14.1, §4.11.6). An episode with a next one offers it
  * (US-36): first, and named, once the episode ended; after Play again when it was stopped from
  * elsewhere (the page hidden), so OK never skips what is left. A film, or the last episode, that
  * played to its end says so (CHORE-UI-9), Back first: OK goes back to its page, never starts it all
- * again; Play again plays it from its start. Stopped from elsewhere: "Playback stopped".
+ * again; Play again plays it from its start. Stopped from elsewhere: "Playback stopped". The next
+ * episode's or film's card comes in its place while there is one (./next-card.tsx).
  */
 function StoppedPanel(props: { readonly model: PlayerModel; readonly ended: boolean }) {
   const { model, ended } = props;
@@ -512,6 +556,10 @@ function holdsFocus(root: HTMLElement | null, zoneId: string): boolean {
   return zone?.contains(document.activeElement) === true;
 }
 
+/** Whether the item `id` is on screen under `root`. */
+const isThere = (root: HTMLElement | null, id: string): boolean =>
+  root?.querySelector(`[data-focus-id="${id}"]`) != null;
+
 function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
   const { t } = useTranslator();
   const { engine, scoped } = useFocusEngine();
@@ -521,11 +569,12 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
   const root = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   useVideo(stage);
-  const fullscreen = useFullscreen(root, model.uiMode !== 'tv');
+  const fullscreen = useFullscreen(model.uiMode !== 'tv');
   const picker = useSubtitlePicker(model);
-  // "Still watching?" after 4 h of live TV with no input (US-47 AC2).
+  // "Still watching?" after 4 h of live TV with no input (US-47 AC2), and after three episodes that
+  // started by themselves (US-35 AC3).
   const leave = useCallback(() => model.leave(), [model]);
-  useStillWatching(leave);
+  useStillWatching(model.autoplay, leave);
   const film = !model.live;
   const phase = view.s;
   useCueLift(root, `${phase} ${String(shown)}`);
@@ -533,7 +582,11 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
     () => ({
       model,
       focusSeek() {
-        if (film && model.view.get().s === 'playing') engine.focus(scoped('seek'));
+        const now = model.view.get().s;
+        // The seek bar shows while a film stepped to starts too (US-70).
+        if (film && (now === 'playing' || (now === 'starting' && model.stepped.get()))) {
+          engine.focus(scoped('seek'));
+        }
       },
       focusActions() {
         if (film || model.view.get().s !== 'playing') return;
@@ -566,14 +619,27 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
   // So the first state after a panel puts it where a start would: a film's seek bar while its
   // controls show, else the picture; a live channel's picture, unless the focus is in its bottom
   // row, which stays (05 §4.11.6).
+  // The next episode's or film's card (US-35, US-70) takes it as a panel does, on its first button,
+  // but only while the controls are hidden or nothing plays: with them shown the focus stays in
+  // them, and Down reaches the card. When the card goes (Cancel) the focus goes where the controls
+  // or the picture have it. Previous and Next film (US-70) keep it from one film to the next, the
+  // row of a failed film included, and give it to each other at the ends of the list (05 §4.11.8);
+  // the film stepped to shows its controls while it starts, so the focus is theirs then too.
   const underPanel = panelUp(view);
   const controlsUp = underPanel ? null : shown;
+  const card = useNextCard(model, view);
+  const cardTakes = card !== null && (underPanel || !shown);
+  const beside = useFilmsBeside(model);
+  const rowUp = useStore(model.stepped) && phase === 'starting';
+  // What has the focus before this render's changes: the engine moves it when its button goes.
+  const held = engine.focused.get()?.id;
   const { overlays } = useApp();
   const covered = useStore(overlays.dialogOpen);
   const wasCovered = useRef(covered);
   const afterPanel = useRef(false);
   const panelBox = useRef<HTMLDivElement>(null);
   const dockBox = useRef<HTMLDivElement>(null);
+  const cardBox = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const uncovered = wasCovered.current && !covered;
     wasCovered.current = covered;
@@ -585,31 +651,61 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
     const at = engine.focused.get()?.id;
     const picture = scoped('picture');
     const row = scoped('live-row');
-    if (underPanel) {
-      // The panel on screen: a stopped film's in place, or the one in the controls (US-51c).
-      const box = panelBox.current ?? dockBox.current;
+    const [next, previous] = [scoped(STEP_IDS.next), scoped(STEP_IDS.previous)];
+    if (underPanel || cardTakes) {
+      // The card, or the panel on screen: a stopped film's in place, or the one in the controls
+      // (US-51c).
+      const boxNow = (): HTMLElement | null =>
+        card === null ? (panelBox.current ?? dockBox.current) : cardBox.current;
+      const to = scoped(card === null ? 'panel' : CARD_ZONE);
       // Not when the shell gave it back to the panel's action that opened a dialog.
-      if (box?.contains(document.activeElement) !== true) engine.focus(scoped('panel'));
+      if (boxNow()?.contains(document.activeElement) !== true) engine.focus(to);
       if (uncovered) {
         void Promise.resolve().then(() => {
           // null once the screen or its panel has gone
-          const now = panelBox.current ?? dockBox.current;
+          const now = boxNow();
           if (now === null || overlays.dialogOpen.get()) return;
-          if (!now.contains(document.activeElement)) engine.focus(scoped('panel'));
+          if (!now.contains(document.activeElement)) engine.focus(to);
         });
       }
-    } else if (controlsUp === true && phase === 'playing') {
-      if (film && (fromPanel || at === picture || at === undefined)) engine.focus(scoped('seek'));
+    } else if (controlsUp === true && (phase === 'playing' || rowUp)) {
+      const button = (held === next ? [next, previous] : [previous, next]).find((id) =>
+        isThere(root.current, id),
+      );
+      if ((held === next || held === previous) && button !== undefined) {
+        if (at !== button) engine.focus(button);
+        return;
+      }
+      const fromCard = card === null && held?.startsWith(scoped('card-')) === true;
+      const loose = fromPanel || fromCard || at === picture || at === undefined;
+      if (film && loose) engine.focus(scoped('seek'));
       else if (!film && (at === undefined || (fromPanel && !holdsFocus(root.current, row)))) {
         engine.focus(picture);
       }
     } else if (at !== picture) engine.focus(picture);
-  }, [engine, scoped, controlsUp, film, phase, underPanel, guideOpen, covered, overlays]);
+    // `held` belongs to the render that changed one of these; alone it says nothing new.
+  }, [
+    engine,
+    scoped,
+    controlsUp,
+    film,
+    phase,
+    rowUp,
+    underPanel,
+    card,
+    cardTakes,
+    beside,
+    guideOpen,
+    covered,
+    overlays,
+  ]);
 
   // The picture: OK on it plays or pauses (keys.ts); a click of the mouse or the LG pointer and a
   // tap show or hide the controls (05 §5.6, §5.8), or turn the sound on after a muted start.
+  // Registered by the screen, beside the `player` zone and not in it: it answers Back itself.
   const picture = useFocusItem('picture', {
     onAction: (event) => handleKey(host, event, 'picture'),
+    onBack: () => model.onBack(),
   });
   const failed = view.s === 'failed' ? view : null;
   const stopped = view.s === 'stopped' ? view : null;
@@ -626,19 +722,25 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
       data-guide={guideOpen ? '' : undefined}
       data-controls={shown && !underPanel ? '' : undefined}
       data-settling={settling ? '' : undefined}
+      data-card={card === null ? undefined : ''}
       onPointerMove={(event) => {
         // A moving mouse or pointer shows the controls (05 §4.11.1); a finger taps instead.
-        if (event.pointerType !== 'touch') model.show();
+        if (event.pointerType === 'touch') return;
+        model.input();
+        model.show();
       }}
+      onPointerDownCapture={() => model.input()}
     >
       <FocusZone
         id="player"
         layout="column"
         defaultChild="picture"
-        onBack={() => model.hideOnBack()}
+        onBack={() => model.onBack()}
         onAction={(event) => {
-          // Stop leaves from anywhere, a panel too (05 §6.2).
-          if (event.action !== 'stop') return undefined;
+          model.input();
+          // Stop leaves from anywhere, a panel too (05 §6.2), and CH± goes on to another film from
+          // the panel of a film that was stopped (US-70 AC1).
+          if (event.action !== 'stop') return filmKey(model, event);
           if (event.phase === 'down') model.leave();
           return true;
         }}
@@ -658,7 +760,13 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
           }}
           {...touchHandlers(touch)}
         />
-        {(stopped === null || !film) && (
+        {/* Under the chips at the top: what Next film says at the list's end is read there too. */}
+        {stopped !== null && film && card === null && (
+          <div ref={panelBox} class={styles.panel}>
+            <StoppedPanel model={model} ended={stopped.ended === true} />
+          </div>
+        )}
+        {(stopped === null || !film || card !== null) && (
           <Controls
             model={model}
             view={view}
@@ -668,8 +776,9 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
             host={host}
             fullscreen={fullscreen}
             files={picker.rows}
+            ended={stopped !== null && card !== null}
             panel={
-              !underPanel ? undefined : (
+              !underPanel || card !== null ? undefined : (
                 <div ref={dockBox}>
                   {failed !== null ? (
                     <FailurePanel model={model} view={failed} />
@@ -690,15 +799,16 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
         <div class={styles.statusBar} role="status">
           {model.sources !== null && <SourceNotice sources={model.sources} />}
           <StatusChip model={model} view={view} />
+          <EdgeChip model={model} />
         </div>
         <div class={styles.autoBar} role="status">
           <AutoLine model={model} />
         </div>
         {touch !== null && !underPanel && <SeekBubble feedback={touch.seek} />}
         {touch !== null && !underPanel && <VolumeBar feedback={touch.volume} />}
-        {stopped !== null && film && (
-          <div ref={panelBox} class={styles.panel}>
-            <StoppedPanel model={model} ended={stopped.ended === true} />
+        {card !== null && (
+          <div ref={cardBox}>
+            <NextCard kind={card} model={model} host={host} raised={shown && !underPanel} />
           </div>
         )}
         {model.live && !guideOpen && !underPanel && (
@@ -743,6 +853,7 @@ export function playerScreen(
         deps.busyRetry,
         volume,
         sources,
+        deps,
       ),
     View: PlayerScreenView,
   });

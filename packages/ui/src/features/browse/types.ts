@@ -8,7 +8,7 @@ import type {
   SortOrder,
   SourcePrefs,
 } from '@salon/core/domain';
-import type { Clock, ReadableStore } from '@salon/core/ports';
+import type { Clock, PlayContext, ReadableStore } from '@salon/core/ports';
 import type { Navigation, TopSection } from '../../shell/types.ts';
 import type { PlayerLauncher } from '../player/types.ts';
 
@@ -30,13 +30,25 @@ export interface BrowseAccount {
 }
 
 /**
+ * The grid a film was opened from, as it stood then (US-70 AC2): its category, and its films in the
+ * order and with the filters shown. The player's own shape, so Next film walks it with no lookup.
+ */
+export type FilmList = NonNullable<PlayContext['zapList']>;
+
+/**
  * What choosing a poster does when it isn't playing it: US-27's film detail and US-33's series
  * detail open their page with the item the list already knows (US-27 AC1). `account`: the account
  * the item comes from, which the page's route names when it isn't the one in use (US-69; ADR-0020
  * §12.2); absent, the account in use. False: nothing opened.
  */
 export interface ItemOpener {
-  open(navigation: Navigation, item: ItemSummary, account?: AccountId): boolean;
+  /** `list`: the grid it was chosen in (films); absent for Favourites, which mix categories. */
+  open(navigation: Navigation, item: ItemSummary, account?: AccountId, list?: FilmList): boolean;
+  /**
+   * The film whose page is left, when Previous film or Next film had moved the player to it: the
+   * grid lands the focus on it (US-70 AC10; 05 §4.11.8). Read once; null otherwise.
+   */
+  lastShown?(): { readonly id: string; readonly listId: string } | null;
 }
 
 /**

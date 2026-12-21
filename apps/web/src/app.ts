@@ -165,6 +165,7 @@ import {
 import { afterFirstPaint, WEB_COMPANION_BASE_URL } from './companion.ts';
 import { createDataPrivacy } from './data-privacy.ts';
 import { homeReadyKeeper, watchImages } from './diagnostics.ts';
+import { createAutoplaySetting } from './stored-setting.ts';
 import { webDevice } from './platform/device.ts';
 import {
   createPageSession,
@@ -364,12 +365,12 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   void trackService.load();
   // Settings → Playback → When a stream fails (US-66): the choice, held and written here; the
   // other-sources policy, made later with the player (US-65), reads it and follows it.
-  const otherSources = createOtherSourcesSetting({
-    clock,
-    log,
-    ...(stored === undefined ? {} : { db: stored.db }),
-  });
+  const kept = { clock, log, ...(stored === undefined ? {} : { db: stored.db }) };
+  const otherSources = createOtherSourcesSetting(kept);
   void otherSources.load();
+  // Settings → Playback → Autoplay next episode (US-35), which the player follows.
+  const autoplay = createAutoplaySetting(kept);
+  void autoplay.load();
 
   // 5. Input, lifecycle, and the one `<video>` (AGENTS.md rule 4): `playsinline` for the iPhone.
   // The key map is PLT-03's data for this device; focus imports ports only, so the lookup is
@@ -613,6 +614,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     links,
     busyRetry: busy.refused,
     sources: () => sources.load(),
+    autoplay: autoplay.value,
     // Another saved account's item names it in the route (US-69); a player opened with one account
     // gets the other sources once a second is saved.
     session,
@@ -693,6 +695,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
         adult: library,
         // Playback → When a stream fails (US-66): shown with two or more saved accounts.
         otherSources: { setting: otherSources, accounts: session.saved },
+        autoplay: { on: autoplay.value, set: autoplay.set },
         // About → Open-source licences (US-54): the build's own list, read when the page opens.
         licences: fetchLicences,
         pages: {

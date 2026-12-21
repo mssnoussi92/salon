@@ -34,6 +34,14 @@ export const settingsEn = {
   'settings.diagnostics': 'Diagnostics',
   'settings.diagnostics.hint': 'Version, timings, keys received and recent errors.',
 
+  /** Playback → Autoplay next episode (US-35 AC2, AC3; 05 §4.12). */
+  'settings.autoplay': 'Autoplay next episode',
+  'settings.autoplay.hint': 'After 3 episodes with no input, Salon asks if you’re still watching.',
+  'settings.autoplay.on': 'Autoplay next episode, on',
+  'settings.autoplay.off': 'Autoplay next episode, off',
+  'settings.autoplay.failed':
+    'That didn’t change: this device couldn’t keep the choice. Try again.',
+
   /** Content → Show adult categories (US-49 AC2; 05 §4.12; OD-02 D-13: no PIN in v0.1). */
   'settings.adult': 'Show adult categories',
   'settings.adult.hint': 'A PIN to protect this setting comes in a later version.',

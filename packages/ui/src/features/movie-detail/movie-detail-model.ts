@@ -11,6 +11,9 @@
 //   (AGENTS.md rule 4). With a resume point (US-40 AC2: more than 60 s, under 95 %) the same
 //   button resumes there (`startAtSec`, AC3) and Start over plays from the start; ⋯ More removes
 //   the film from Continue watching (AC4). The point follows the library (resume.ts).
+// - The grid the film was chosen in goes with it to the player (US-70 AC2), whose Previous film and
+//   Next film walk it. Back from the player on another film opens that film's page in this one's
+//   place (AC10), with the same list, and the grid then lands on it.
 // - ☆ Favourite (US-39 AC1): the film in the library's Favourites (CORE-11b), with its duration
 //   once the details give it (Continue watching words it, 05 §4.5).
 // - Its playability on this device (US-28): US-43's answer for the film, its container and the
@@ -41,11 +44,14 @@ import {
   type ReadableStore,
   type Unsubscribe,
 } from '@salon/core/ports';
+import { ACCOUNT_PARAM, accountPath } from '../../shell/account-routes.ts';
 import type { AppContext, RouteParams, ScreenModel } from '../../shell/types.ts';
+import type { FilmList } from '../browse/types.ts';
 import { createLinkWarning, type LinkWarning } from '../stream-link/link-warning.ts';
 import { itemLanguages, readCategories } from './categories.ts';
 import { createFavourite, type FavouriteToggle } from './favourite.ts';
 import { takeHandoff } from './handoff.ts';
+import { moviePath } from './path.ts';
 import { playabilityReader, type Playable } from './playability.ts';
 import { removeFromContinue, resumePoint, type ResumePoint } from './resume.ts';
 import type { Handoff, MovieDetailDeps } from './types.ts';
@@ -111,6 +117,8 @@ export interface MovieDetailModel extends ScreenModel {
 /** What Back brings back: the film the list handed over (the hand-over may hold another by then). */
 interface Saved {
   readonly item: ItemSummary | null;
+  /** The grid it was chosen in (US-70 AC2). */
+  readonly list?: FilmList | null;
 }
 
 const isSaved = (value: unknown): value is Saved =>
@@ -147,9 +155,16 @@ export function createMovieDetailModel(
 ): MovieDetailModel {
   const catalogue = catalogueOf(ctx);
   const id = params['id'] ?? '';
-  const given = writable<ItemSummary | null>(
-    takeHandoff(handoff, 'movie', id, deps.session.active.get()),
-  );
+  const page = deps.session.active.get();
+  // Back from the player on another film (US-70 AC10): that film, when this page is its own.
+  const left = handoff.item === null ? (deps.player.lastFilm?.() ?? null) : null;
+  const here = left?.item.id === id && left.accountId === page?.id ? left : null;
+  const chosenIn = handoff.list ?? null;
+  handoff.list = null;
+  const chosen = takeHandoff(handoff, 'movie', id, page);
+  const given = writable<ItemSummary | null>(chosen ?? here?.item ?? null);
+  /** The grid the film was chosen in; null from anywhere else. */
+  let list: FilmList | null = here?.zapList ?? (chosen === null ? null : chosenIn);
   const detail = writable<DetailState>({ s: 'loading' });
   const item = derived([given, detail], ([list, state]) => merge(list, state));
   let running: AbortController | undefined;
@@ -200,11 +215,17 @@ export function createMovieDetailModel(
     const film = item.get();
     const active = deps.session.active.get();
     if (film === null || active === null) return null;
+    const itemKey = itemKeyOf(active.libraryKey, film.kind, film.id);
+    // Its place in the grid it came from, with that category's language hint, as Live TV's.
+    const index = list?.entries.findIndex((entry) => entry.itemKey === itemKey) ?? -1;
+    const hint = list?.entries[index]?.langHint;
     return {
       accountId: active.id,
       item: film,
-      itemKey: itemKeyOf(active.libraryKey, film.kind, film.id),
+      itemKey,
       ...(startAtSec === undefined ? {} : { startAtSec }),
+      ...(list === null || index < 0 ? {} : { zapList: { ...list, index } }),
+      ...(hint === undefined ? {} : { langHint: hint }),
     };
   }
 
@@ -285,12 +306,23 @@ export function createMovieDetailModel(
     },
 
     snapshot(): Saved {
-      return { item: given.get() };
+      return { item: given.get(), list };
     },
 
     restore(saved) {
+      if (left !== null && here === null) {
+        // The player closed on another film: its page, in place of this one (US-70 AC10).
+        handoff.item = left.item;
+        handoff.list = left.zapList ?? null;
+        handoff.shown = { id: left.item.id, listId: left.zapList?.listId ?? '' };
+        const path = accountPath(moviePath(left.item.id), params[ACCOUNT_PARAM], '');
+        ctx.navigation.navigate(path, { replace: true });
+        return;
+      }
       if (!isSaved(saved) || saved.item === null || given.get() !== null) return;
-      if (saved.item.id === id) given.set(saved.item);
+      if (saved.item.id !== id) return;
+      given.set(saved.item);
+      list = saved.list ?? null;
     },
 
     dispose() {

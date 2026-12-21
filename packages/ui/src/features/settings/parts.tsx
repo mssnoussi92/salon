@@ -236,6 +236,28 @@ function AdultRow({ model }: { readonly model: SettingsModel }) {
   );
 }
 
+/**
+ * Playback → Autoplay next episode (US-35 AC2; 05 §4.12): a switch, on by default, that changes at
+ * once; under it, when Salon asks first (AC3).
+ */
+function AutoplayRow({ model }: { readonly model: SettingsModel }) {
+  const { t } = useTranslator();
+  const on = useStore(model.autoplay);
+  return (
+    <>
+      <div class={styles.switchRow}>
+        <SettingsRow
+          id={rowFocusId('autoplay')}
+          label={t('settings.autoplay')}
+          on={on}
+          onSelect={() => model.setAutoplay(!on)}
+        />
+      </div>
+      <Hint text={t('settings.autoplay.hint')} />
+    </>
+  );
+}
+
 /** The switches' names: Français, العربية and English in their own words (US-63 AC2). */
 const SWITCH_NAME = {
   fr: 'languages.switch.fr',
@@ -317,6 +339,8 @@ export function RowView({ model, row }: { readonly model: SettingsModel; readonl
   switch (row) {
     case 'accounts':
       return <AccountsRow model={model} />;
+    case 'autoplay':
+      return <AutoplayRow model={model} />;
     case 'other-sources':
       return <OtherSourcesGroup model={model} id={rowFocusId(row)} />;
     case 'tracks':

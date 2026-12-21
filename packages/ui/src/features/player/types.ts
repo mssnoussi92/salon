@@ -42,6 +42,11 @@ export interface PlayerDeps {
    */
   readonly sources?: () => Promise<PlayerSources | null>;
   /**
+   * Settings → Playback → Autoplay next episode (US-35 AC2), followed while an episode plays.
+   * Absent: on, its default.
+   */
+  readonly autoplay?: ReadableStore<boolean>;
+  /**
    * Two or more accounts are saved: a player loaded without other sources (one account then, or a
    * chunk that didn't load) loads again at its next opening, so it has them.
    */
@@ -74,6 +79,15 @@ export interface PlayerLauncher {
   play(navigation: Navigation, ctx: PlayContext): boolean;
 }
 
+/** What a film's page takes: the launcher, and the film Next or Previous film left (US-70 AC10). */
+export interface FilmLauncher extends PlayerLauncher {
+  /**
+   * The film the player was on when it closed, with its list, when Previous film or Next film had
+   * moved it from the one handed over; null otherwise. Read once.
+   */
+  lastFilm?(): PlayContext | null;
+}
+
 /** What Live TV takes: the launcher, and where the player left a channel it zapped from (US-20). */
 export interface LiveLauncher extends PlayerLauncher {
   /**
@@ -85,10 +99,14 @@ export interface LiveLauncher extends PlayerLauncher {
 }
 
 /**
- * The launcher's hand-over: the last item asked for, read by the screen when it opens; and the
- * live channel the screen was last on, which it writes as zaps move it.
+ * The launcher's hand-over: the last item asked for, read by the screen when it opens; the live
+ * channel the screen was last on, which it writes as zaps move it; and the film it closed on.
  */
 export interface Handoff {
   ctx: PlayContext | null;
   channel?: PlayContext | null;
+  /** The film the closed player was on, when it isn't the one handed over (US-70 AC10). */
+  film?: PlayContext | null;
+  /** The player was opened from a film's page: Back comes back to it (US-70 AC10). */
+  onPage?: boolean;
 }

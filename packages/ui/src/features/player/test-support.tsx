@@ -5,7 +5,8 @@
 // back to the previous channel as it does (US-22; DESIGN.md §8.3), from the live channels that
 // reached `starting`. Placeholders only: the server is provider.example, the items have made-up
 // IDs and names. Imported by tests only. It takes subtitles from outside the stream as the controller does (PLY-07a): listed last,
-// on as the user's pick, the offset in the `outsideText` store.
+// on as the user's pick, the offset in the `outsideText` store. A grid's films with their list, for
+// Previous and Next film (US-70).
 import {
   bannerOf,
   DEFAULT_SETTLE_MS,
@@ -157,6 +158,24 @@ export function zapContextOf(channels: readonly ItemSummary[], index: number): P
     zapList: { listId: 'category:200', entries, index },
   };
 }
+
+/** `count` films of category 100 as its grid lists them: "Film 1" (IDs from 701, years from 2001). */
+export function filmList(count: number): ItemSummary[] {
+  return Array.from({ length: count }, (_, i) => ({
+    ...FILM,
+    id: String(701 + i),
+    name: `Film ${String(1 + i)}`,
+    title: `Film ${String(1 + i)}`,
+    year: 2001 + i,
+  }));
+}
+
+/** What a film's page hands the player for entry `index` of its grid (US-70 AC2). */
+export const filmContextOf = (films: readonly ItemSummary[], index: number): PlayContext => {
+  const ctx = zapContextOf(films, index);
+  const entries = ctx.zapList?.entries ?? [];
+  return { ...ctx, zapList: { listId: 'category:100', entries, index } };
+};
 
 export interface FakePlayback extends PlaybackController, OutsideSubtitlesControl {
   readonly state: WritableStore<PlaybackState>;
@@ -332,6 +351,72 @@ export function fakePlayback(clock?: Clock): FakePlayback {
   return playback;
 }
 
+export interface FakeFullscreen {
+  /** What is in full screen now. */
+  element(): Element | null;
+  /** The elements asked for, in order. */
+  readonly asked: Element[];
+  /** Holds the next requests until `grant()`, as a browser that takes its time. */
+  hold(): void;
+  grant(): void;
+  /** The browser leaves full screen by itself (Escape, Android's Back). */
+  leave(): void;
+  restore(): void;
+}
+
+/** The Fullscreen API, which happy-dom doesn't have: asked for, granted, left, with its event. */
+export function fakeFullscreen(): FakeFullscreen {
+  let element: Element | null = null;
+  let held: (() => void)[] | null = null;
+  const asked: Element[] = [];
+  const show = (next: Element | null): void => {
+    if (element === next) return;
+    element = next;
+    sync(() => void document.dispatchEvent(new Event('fullscreenchange')));
+  };
+  const define = (target: object, name: string, value: PropertyDescriptor): void =>
+    void Object.defineProperty(target, name, { configurable: true, ...value });
+  define(document, 'fullscreenEnabled', { value: true });
+  define(document, 'fullscreenElement', { get: () => element });
+  define(document, 'exitFullscreen', {
+    value: () => {
+      show(null);
+      return Promise.resolve();
+    },
+  });
+  define(HTMLElement.prototype, 'requestFullscreen', {
+    value(this: Element) {
+      asked.push(this);
+      return new Promise<void>((resolve) => {
+        const grant = (): void => {
+          show(this);
+          resolve();
+        };
+        if (held === null) grant();
+        else held.push(grant);
+      });
+    },
+  });
+  return {
+    element: () => element,
+    asked,
+    hold() {
+      held = [];
+    },
+    grant() {
+      for (const grant of held?.splice(0) ?? []) grant();
+      held = null;
+    },
+    leave: () => show(null),
+    restore() {
+      for (const name of ['fullscreenEnabled', 'fullscreenElement', 'exitFullscreen']) {
+        Reflect.deleteProperty(document, name);
+      }
+      Reflect.deleteProperty(HTMLElement.prototype, 'requestFullscreen');
+    },
+  };
+}
+
 /** The text Home shows, to know the player has gone. */
 export const HOME_TITLE = 'Home';
 
@@ -392,6 +477,10 @@ export interface PlayerOptions {
   readonly locale?: 'en-GB' | 'fr-FR';
   /** More services beside the stand-in controller: a catalogue, a library (US-36). */
   readonly services?: Omit<AppServices, 'playback'>;
+  /** More pages beside Home and the player: a film's (US-70 AC10). */
+  readonly pages?: readonly FeatureModule[];
+  /** Settings → Autoplay next episode (US-35 AC2: `PlayerDeps.autoplay`). Default: on. */
+  readonly autoplay?: ReadableStore<boolean>;
   /** The device has a file picker (PLY-07a: `PlayerDeps.subtitleFiles`). Default: no. */
   readonly subtitleFiles?: boolean;
   /** The starts the classifier found refused (US-51b: `PlayerDeps.busyRetry`). Default: none. */
@@ -419,12 +508,13 @@ export async function startPlayer(options: PlayerOptions = {}): Promise<Player> 
     ...(options.subtitleFiles === undefined ? {} : { subtitleFiles: options.subtitleFiles }),
     ...(options.busyRetry === undefined ? {} : { busyRetry: options.busyRetry }),
     ...(sources === null ? {} : { sources: () => Promise.resolve(sources) }),
+    ...(options.autoplay === undefined ? {} : { autoplay: options.autoplay }),
   });
   const shell = createShell({
     env: { staging: false },
     clock,
     i18n,
-    features: [home, feature],
+    features: [home, feature, ...(options.pages ?? [])],
     root: '/home',
     address: { read: () => '', write: (hash) => writes.push(hash) },
     engine,

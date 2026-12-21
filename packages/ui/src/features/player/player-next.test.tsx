@@ -8,7 +8,12 @@
 // library the tests answer. Placeholders only.
 import type { CatalogueService, LibraryService, Revalidated } from '@salon/core/app';
 import type { Episode, ItemKey, ItemSummary, SeriesDetail } from '@salon/core/domain';
-import type { ExternalKind, PlaybackTracks, PlayContext } from '@salon/core/ports';
+import {
+  writable,
+  type ExternalKind,
+  type PlaybackTracks,
+  type PlayContext,
+} from '@salon/core/ports';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { labelFor } from '../errors/test-support.ts';
@@ -149,6 +154,7 @@ async function watching(
   const p = await startPlayer({
     uiMode: options.uiMode ?? 'desktop',
     ...(options.locale === undefined ? {} : { locale: options.locale }),
+    ...(options.autoplay === undefined ? {} : { autoplay: options.autoplay }),
     services: { catalogue: fake.service, library },
   });
   if (options.external !== undefined) p.playback.externalOptions.mockReturnValue(options.external);
@@ -447,9 +453,12 @@ describe('a failed episode keeps Next episode, in a row under its panel (US-51c)
   });
 });
 
-describe('the panel once an episode ended', () => {
+describe('the panel once an episode ended, with autoplay off (US-35 AC2)', () => {
+  /** Settings → Autoplay next episode: off. On, the next episode's card comes (next-card.test.tsx). */
+  const autoplay = writable(false);
+
   it('names the next one and offers it first; OK plays it', async () => {
-    const { p } = await watching(ep(1, 2), { uiMode: 'tv' });
+    const { p } = await watching(ep(1, 2), { uiMode: 'tv', autoplay });
     ends(p);
     expect(p.text()).toContain(playerEn['player.next.title']('S01E03', 'Third'));
     expect(p.text()).toContain(playerEn['player.ended.sentence']);
@@ -462,7 +471,7 @@ describe('the panel once an episode ended', () => {
   });
 
   it('an episode without a title is named by its code', async () => {
-    const { p } = await watching(ep(1, 3));
+    const { p } = await watching(ep(1, 3), { autoplay });
     ends(p);
     expect(p.text()).toContain(playerEn['player.next.title']('S02E01', ''));
   });
@@ -496,7 +505,7 @@ describe('the panel once an episode ended', () => {
   });
 
   it('in French', async () => {
-    const { p } = await watching(ep(1, 2), { uiMode: 'tv', locale: 'fr-FR' });
+    const { p } = await watching(ep(1, 2), { uiMode: 'tv', locale: 'fr-FR', autoplay });
     expect(has(p, playerFr['player.next'])).toBe(true);
     ends(p);
     expect(p.text()).toContain(playerFr['player.next.title']('S01E03', 'Third'));

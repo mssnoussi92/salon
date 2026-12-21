@@ -26,6 +26,9 @@
 //   review list's untick writes; the category leaves the rail at once, the next one is selected
 //   when it was the selected one, and a toast says where it comes back. Favourites has none. With
 //   every category hidden, the empty screen's one action is Content languages (05 §4.15.2).
+// - A chosen film takes the grid with it (US-70 AC2): its category and its films as shown, so the
+//   player's Previous film and Next film walk them. Back from a film they reached lands on its
+//   poster (AC10, 05 §4.11.8), as Live TV lands on the channel zapped to.
 // - Language chips (US-29a; 05 §4.18): worked out once per list from the categories' tags
 //   (chips.ts); a category's grid leaves off what the category itself says, Favourites shows all.
 import type { BadgeIndex, CatalogueService, ContentLanguageService } from '@salon/core/app';
@@ -48,9 +51,10 @@ import { SELECT_DELAY_MS } from '../../shell/header/header-model.ts';
 import type { AppContext, RouteParams, ScreenModel } from '../../shell/types.ts';
 import { summaryOf } from '../home/rows.ts';
 import { hideCategory, neighbourOf } from '../languages/hide-category.ts';
+import { categoryEntriesOf, categoryOfList, zapListIdOf } from '../live/lists.ts';
 import { listChips, NO_CHIPS, tagIndexOf, type ListChips, type TagIndex } from './chips.ts';
 import { createSorter, titleCollator } from './sort.ts';
-import type { BrowseSection, BrowseShared } from './types.ts';
+import type { BrowseSection, BrowseShared, FilmList } from './types.ts';
 import { visibleItemsOf } from './visible-items.ts';
 
 /**
@@ -124,6 +128,11 @@ export interface BrowseModel extends ScreenModel {
   remember(item: ItemSummary | null): void;
   /** Where the grid is entered: the item remembered for the category, else the first. */
   entryIndex(): number;
+  /**
+   * The film the player's Previous film or Next film left the household on (US-70 AC10): its place
+   * in the list now, once; null when there is none, or it isn't in this category.
+   */
+  landing(): number | null;
   /** Back from the screen's own action (the byte guard's panel on the phone): the shell's Back. */
   back(): void;
   /**
@@ -244,6 +253,8 @@ export function createBrowseModel(
   /** Per category: the key of the item the grid's focus was last on. */
   let positions = new Map<string, string>();
   if (visited && visit.itemKey !== null) positions.set(visit.categoryId, visit.itemKey);
+  /** The film to land on after Back from the player, by way of its page (US-70 AC10). */
+  let landOn: { readonly categoryId: string; readonly id: string } | null = null;
 
   const rail = writable<RailState>({ s: 'loading' });
   const selected = writable<Category | null>(null);
@@ -473,6 +484,20 @@ export function createBrowseModel(
     const active = shared.session.active.get();
     return active === null ? null : itemKeyOf(active.libraryKey, item.kind, item.id);
   };
+  /** The grid as it stands, for the player (US-70 AC2); none for Favourites: a film's own category. */
+  const listAt = (item: ItemSummary): FilmList | undefined => {
+    const active = shared.session.active.get();
+    const category = selected.get();
+    if (kind !== 'movie' || active === null || category === null || isFavourites(category)) {
+      return undefined;
+    }
+    const shown = items.get();
+    return {
+      listId: zapListIdOf(category.id),
+      entries: categoryEntriesOf(active.libraryKey, category, shown),
+      index: shown.indexOf(item),
+    };
+  };
 
   return {
     section,
@@ -528,7 +553,7 @@ export function createBrowseModel(
     },
 
     open(item) {
-      if (shared.details?.open(ctx.navigation, item) === true) return;
+      if (shared.details?.open(ctx.navigation, item, undefined, listAt(item)) === true) return;
       // A series has no stream of its own: its episodes play from its page (US-33). Until that
       // page is given, a toast says so (05 P6: never a dead end, never an error).
       if (item.kind !== 'movie') {
@@ -566,6 +591,16 @@ export function createBrowseModel(
       return index < 0 ? 0 : index;
     },
 
+    landing() {
+      const target = landOn;
+      const current = selected.get();
+      if (target === null || current === null || list.get().s !== 'ready') return null;
+      landOn = null;
+      if (target.categoryId !== current.id) return null;
+      const index = items.get().findIndex((item) => itemKey(item) === target.id);
+      return index < 0 ? null : index;
+    },
+
     back() {
       ctx.navigation.back();
     },
@@ -600,6 +635,13 @@ export function createBrowseModel(
       if (!isSaved(saved)) return;
       positions = new Map(saved.positions);
       if (saved.categoryId !== null) wanted = saved.categoryId;
+      // Back from the player by way of the page of the film it was moved to, in this category.
+      const shown = shared.details?.lastShown?.() ?? null;
+      const categoryId = shown === null ? null : categoryOfList(shown.listId);
+      if (shown === null || categoryId === null || categoryId !== saved.categoryId) return;
+      if (positions.get(categoryId) === shown.id) return;
+      positions.set(categoryId, shown.id);
+      landOn = { categoryId, id: shown.id };
     },
 
     dispose() {

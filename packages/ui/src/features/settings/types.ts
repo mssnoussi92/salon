@@ -34,6 +34,16 @@ export interface SettingsAdult {
 }
 
 /**
+ * Playback → Autoplay next episode (US-35 AC2; 05 §4.12): a switch of this device
+ * (`playback.autoplayNext`), on by default. The player follows the same store.
+ */
+export interface SettingsAutoplay {
+  readonly on: ReadableStore<boolean>;
+  /** Applies at once, then stores it; a write that fails puts the old value back and rejects. */
+  set(on: boolean): Promise<void>;
+}
+
+/**
  * Playback → When a stream fails (US-66; ADR-0020 §3.1, 05 §4.12.4): the other-sources policy's
  * device setting (PLY-28, `playback.otherSources`): Switch automatically, Ask me (the default) or
  * Do nothing. The group shows with two or more saved accounts (US-66 AC1, AC3).
@@ -93,6 +103,8 @@ export interface SettingsDeps {
   readonly accounts?: string;
   /** Absent: no library service (a test's shell), and the switch is hidden. */
   readonly adult?: SettingsAdult;
+  /** Playback → Autoplay next episode (US-35). Absent: the switch is hidden. */
+  readonly autoplay?: SettingsAutoplay;
   /** Playback → When a stream fails (US-66). Absent: the group is hidden. */
   readonly otherSources?: SettingsOtherSources;
   /**
@@ -118,6 +130,7 @@ export type SectionId =
 /** The rows Settings can show. A section's pane lists its rows in this order. */
 export type RowId =
   | 'accounts'
+  | 'autoplay'
   | 'other-sources'
   | 'tracks'
   | 'languages'
