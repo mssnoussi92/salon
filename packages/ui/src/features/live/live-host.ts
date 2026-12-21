@@ -11,7 +11,7 @@ import { createGroupedModel, type GroupedModel } from './grouped-model.ts';
 import { createLiveModel, type LiveModel } from './live-model.ts';
 import type { LiveShared } from './types.ts';
 
-export type LiveNow =
+type LiveNow =
   | { readonly s: 'grouped'; readonly model: GroupedModel }
   | { readonly s: 'one'; readonly model: LiveModel };
 

@@ -54,7 +54,7 @@ import type { GroupedLists, LiveShared } from './types.ts';
 export const PARTIAL_WAIT_MS = 1_000;
 
 /** A rail entry: its key across the accounts, its first visible member's name (05 §4.6). */
-export interface GroupedEntry extends LiveEntry {
+interface GroupedEntry extends LiveEntry {
   readonly group: LiveGroup;
 }
 

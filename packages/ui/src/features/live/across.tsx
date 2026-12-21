@@ -22,7 +22,7 @@ const NO_ACCOUNTS: AccountPages['list'] = writable([]);
 const NO_ACCOUNT: ReadableStore<AccountId | null> = writable(null);
 
 /** The nickname of a saved account; undefined for one that isn't saved any more. */
-export function useNicknames(): (id: AccountId) => string | undefined {
+function useNicknames(): (id: AccountId) => string | undefined {
   const list = useStore(useApp().accounts?.list ?? NO_ACCOUNTS);
   return useMemo(
     () => (id: AccountId) => list.find((account) => account.id === id)?.nickname,
