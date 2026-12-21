@@ -642,15 +642,19 @@ export function createPlayerModel(
   );
   /** A zap is pressed (a key, ▲ ▼, Last channel, the list, a swipe): the run stays behind. */
   const leaveRun = (): void => {
+    kept = null;
     const run = ownedRun.get();
     if (run !== null) leftRun = run.failure;
   };
   // The view before the state's change: `viewOf` reads it (a reopen, a failure after play). The
   // model listens to `view` for as long as it lives, so this sees every state.
   let shown: PlayerView = STARTING;
-  // Copy stream link from the failure's panel (US-45a): the stop it makes first would read
-  // "Playback stopped"; the panel stays until the state moves on (Try again, Next episode).
-  let keepFailure = false;
+  // A failure keeps its words through another app and a copied link: the controller stays `failed`
+  // (BUG-PLY-12). Not once other sources tried a copy (US-65): it is on the copy then, while the
+  // panel words the first source's failure, whose link is asked for, so it stops ("Playback
+  // stopped", the run over). The panel stays as it was until something starts here: Try again, a
+  // zap, another film or episode.
+  let kept: PlayerView | null = null;
   // The item that failed here: Copy stream link resolves its link, again on the dialog's Try again.
   let failedOn: PlayContext | null = null;
   // Play/Pause on a film asks for a state the controller's may not show yet (CHORE-UI-9): while the
@@ -665,10 +669,10 @@ export function createPlayerModel(
     [playback.state, settled, playback.banner, onScreen, asking, ownedRun],
     ([state, done, banner, film, , run]) => {
       const mine = live ? zapping.mine(banner) : film.itemKey;
-      if (keepFailure && shown.s === 'failed' && (state.s === 'idle' || state.s === 'releasing')) {
+      if (kept !== null) {
+        shown = kept;
         return shown;
       }
-      keepFailure = false;
       // The policy handles this screen's failure: its panel stays through every try (US-65).
       if (run !== null) {
         shown = runView(run.failure, shown);
@@ -970,7 +974,7 @@ export function createPlayerModel(
   let plays = 0;
   /** A start of this screen's item: `play` asks the controller, or the policy (US-65). */
   const begin = (play: () => Promise<void>): void => {
-    keepFailure = false;
+    kept = null;
     forgetAsk();
     settled.set(false);
     dropHead();
@@ -997,6 +1001,7 @@ export function createPlayerModel(
 
   /** The screen moves to another episode: its title at once, "Starting…" until it plays. */
   const moveTo = (film: PlayContext): void => {
+    kept = null;
     settled.set(false);
     shown = STARTING;
     lastPosition = { current: 0 };
@@ -1093,9 +1098,11 @@ export function createPlayerModel(
 
   const retry = (): void => {
     // Try again plays the first source from its own account (US-65; 05 §4.11.7), after the
-    // policy's run or a copy's failure; the policy goes on from where the failed play was.
+    // policy's run or a copy's failure; the policy goes on from where the failed play was. Not once
+    // another app ended the run (`kept`): the policy has nothing to go on from.
     if (
       sources !== null &&
+      kept === null &&
       failedOn !== null &&
       (ownedRun.get() !== null || failedOn.origin !== undefined)
     ) {
@@ -1238,6 +1245,7 @@ export function createPlayerModel(
           ),
           accounts: sources.accounts,
           lineOf: sources.lineOf,
+          listable: () => kept === null,
           list: (signal) => (left ? null : sources.list(signal)),
           choose(candidate) {
             if (!left) begin(() => sources.choose(candidate));
@@ -1374,7 +1382,7 @@ export function createPlayerModel(
       if (left) return NO_LINK();
       const failed = failedOn;
       if (failed !== null) {
-        keepFailure = true;
+        if (contextOf(playback.state.get()) !== failed) kept = shown;
         return playback.openExternally(kind, failed);
       }
       // ⋯ More: the item the controller shows (after a zap, the channel tuned now); between two
