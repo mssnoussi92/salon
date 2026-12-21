@@ -58,13 +58,15 @@ function wordsOf(
 
 interface ExpiryBannerProps {
   readonly notice: ExpiryNotice;
+  /** Its place among the banners, from the top. */
+  readonly order: number;
   readonly model: ExpiryBannerModel;
   readonly replace: AccountsDeps['replace'];
   /** The Accounts manager: Switch account's way where the shell has no switcher. */
   readonly manager: string;
 }
 
-function ExpiryBanner({ notice, model, replace, manager }: ExpiryBannerProps) {
+function ExpiryBanner({ notice, order, model, replace, manager }: ExpiryBannerProps) {
   const translator = useTranslator();
   const { t } = translator;
   const ctx = useApp();
@@ -92,6 +94,7 @@ function ExpiryBanner({ notice, model, replace, manager }: ExpiryBannerProps) {
   return (
     <Banner
       id={id}
+      order={order}
       kind={amber ? 'warning' : 'danger'}
       text={wordsOf(notice, short, translator)}
       actions={actions}
@@ -100,12 +103,12 @@ function ExpiryBanner({ notice, model, replace, manager }: ExpiryBannerProps) {
   );
 }
 
-function ExpiryBanners(props: Omit<ExpiryBannerProps, 'notice'>) {
+function ExpiryBanners(props: Omit<ExpiryBannerProps, 'notice' | 'order'>) {
   const notices = useStore(props.model.notices);
   return (
     <>
-      {notices.map((notice) => (
-        <ExpiryBanner key={notice.id} {...props} notice={notice} />
+      {notices.map((notice, i) => (
+        <ExpiryBanner key={notice.id} {...props} notice={notice} order={i} />
       ))}
     </>
   );

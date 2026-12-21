@@ -383,7 +383,7 @@
 
 /* ---- Two or more saved accounts (US-69; 05 §4.4): the chip names the view on touch and in a narrow
    window too, so the strip holds its words, the expiry chip, ⚙ and the section's name on one line
-   from 344 px, in French as in English. The nickname gives way first, cut to an ellipsis; then the
+   from 344 px on the phone and 360 px in a window, in French as in English. The nickname gives way first, cut to an ellipsis; then the
    section's name, which keeps 3.5 rem ("Salon"); the Staging badge wraps out of sight, as in
    `.small`. ---- */
 .several .chip:not(.chipIcon),
@@ -441,14 +441,22 @@
   margin-inline-end: var(--space-1);
 }
 
-.several.bottomBar .expiry {
+.several.bottomBar .expiry,
+.several.small .expiry {
   margin-inline-end: var(--space-2);
 }
 
-/* The narrowest phones (a folded one held upright): the view's word without its icon. */
-/* stylelint-disable-next-line media-feature-range-notation -- the Media Queries 3 form on purpose: Lightning CSS lowers `(width < 360px)` to `not (min-width: 360px)`, which Chromium before 104 and iOS before 16.4 don't parse */
-@media (max-width: 359.98px) {
-  .several.bottomBar .chip:not(.chipIcon) > svg:first-child {
+/* Most phones held upright (Android's 360 px, a folded one's 344): the view's icon gives way before
+   its word. With the icon, "Tous" beside "23 h 41 min" needs 368 px, 380 in a wide system font. */
+/* stylelint-disable-next-line media-feature-range-notation -- the Media Queries 3 form on purpose: Lightning CSS lowers `(width < 380px)` to `not (min-width: 380px)`, which Chromium before 104 and iOS before 16.4 don't parse */
+@media (max-width: 379.98px) {
+  .several.bottomBar .chip:not(.chipIcon),
+  .several.small .chip:not(.chipIcon) {
+    padding-inline-start: var(--space-2);
+  }
+
+  .several.bottomBar .chip:not(.chipIcon) > svg:first-child,
+  .several.small .chip:not(.chipIcon) > svg:first-child {
     display: none;
   }
 }

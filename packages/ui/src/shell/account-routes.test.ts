@@ -1,4 +1,4 @@
-// Routes that name a saved account (US-69 AC7; ADR-0020 §12.2): what writes `?acc=`, and where a
+// Routes that name a saved account (US-69 AC3; ADR-0020 §12.2): what writes `?acc=`, and where a
 // route opens when its account is gone or the view can't show it. Placeholders only.
 import { accountIdFromBytes, type AccountId } from '@salon/core/domain';
 import { writable } from '@salon/core/ports';

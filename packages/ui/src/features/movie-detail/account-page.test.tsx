@@ -1,4 +1,4 @@
-// The film page of another saved account (US-69 AC7; ADR-0020 §12; 05 §4.8) in the real shell: the
+// The film page of another saved account (US-69 AC3; ADR-0020 §12; 05 §4.8) in the real shell: the
 // route names the account, the page reads that account's catalogue and never the one in use's, ends
 // its meta line with the account's name, and Play plays from it; ☆ shows on a page of the same host
 // only (CORE-11c); a removed account's route opens Home's place; one saved account: as before.
@@ -62,7 +62,7 @@ async function start(options: Partial<DetailOptions> = {}, other = OTHER): Promi
   return { d, mine, theirs, accounts };
 }
 
-describe('the film page of another account (AC7)', () => {
+describe('the film page of another account (AC3)', () => {
   it('the opener names it in the route; its details come from its catalogue; the meta line ends with its name', async () => {
     const { d, mine, theirs } = await start();
     const { navigation } = d.shell.context;

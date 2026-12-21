@@ -1,4 +1,4 @@
-// The series page and the player of another saved account (US-69 AC7; ADR-0020 §12; 05 §4.9) in the
+// The series page and the player of another saved account (US-69 AC3; ADR-0020 §12; 05 §4.9) in the
 // real shell: the page reads that account's series, its meta line ends with the account's name, an
 // episode plays from it, and the player's next episode comes from its catalogue too. An account
 // no longer saved never shows the account in use's series. Placeholders only.
@@ -41,7 +41,7 @@ async function start() {
   return { d, mine, theirs, accounts };
 }
 
-describe('the series page of another account (AC7)', () => {
+describe('the series page of another account (AC3)', () => {
   it('its route, its episodes, its name at the end of the meta line; an episode plays from it', async () => {
     const { d, mine, theirs } = await start();
     const { navigation } = d.shell.context;

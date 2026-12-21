@@ -447,6 +447,91 @@ describe('the expiry across accounts (AC6; 05 §2.3, §4.5)', () => {
     expect(banners(s)).toHaveLength(2);
     expect(banners(s)[0]).toMatch(/^“Backup” expires/);
   });
+
+  // A banner drawn above one already there registers after it: the keys follow the screen.
+  const countdown = { band: 'warning', minutesLeft: 5 * 60 + 12 } as const;
+  const chip = { accountId: idOf(2), countdown };
+  const expiring = { kind: 'expiring', accountId: idOf(2), countdown } as const;
+  const spare = () => account(4, { nickname: 'Spare' });
+  /** Where the focus goes from Home's first row: up to the tabs, then back down. */
+  const upAndDown = (s: SwitcherHarness): (string | undefined)[] =>
+    (['up', 'up', 'down', 'down', 'down'] as const).map((press) => {
+      s.press(press);
+      return s.focused();
+    });
+
+  it('the keys follow the screen when the account in use’s banner joins the expiring one', async () => {
+    // A start whose status check then finds the account in use expired.
+    const rest = [backup(ending(5 * HOUR + 12 * MINUTE)), spare()];
+    const { status } = old();
+    const s = await start([main(), ...rest], { uiMode: 'tv' }, { banner: true });
+    sync(() => s.view.expiry.set({ chip, banners: [expiring] }));
+    expect(banners(s)).toEqual([expect.stringMatching(/^“Backup” expires/)]);
+    sync(() => {
+      s.accounts.list.set([main({ status, countdown: countdownOf(status, NOW) }), ...rest]);
+      s.view.expiry.set({ chip, banners: [{ kind: 'expired', accountId: idOf(1) }, expiring] });
+    });
+    expect(banners(s)).toEqual([
+      expect.stringMatching(/^“Main” has expired/),
+      expect.stringMatching(/^“Backup” expires/),
+    ]);
+    expect(upAndDown(s)).toEqual([
+      'expired.replace',
+      'tab.home',
+      'expired.replace',
+      'expiry.replace',
+      'first',
+    ]);
+  });
+
+  it('and when an account’s banner joins "Update available"', async () => {
+    const offer = writable<UpdateOffer | null>({ buildId: '20261212-1430-def5678' });
+    const s = await start(
+      [main(), backup(ending(5 * HOUR + 12 * MINUTE)), spare()],
+      { uiMode: 'tv' },
+      {
+        banner: true,
+        updates: {
+          banner: offer,
+          chunkFailed: () => Promise.resolve(false),
+          dismiss: () => offer.set(null),
+          reload: () => undefined,
+        },
+      },
+    );
+    expect(banners(s)).toHaveLength(1);
+    sync(() => s.view.expiry.set({ chip, banners: [expiring] }));
+    expect(banners(s)[0]).toMatch(/^“Backup” expires/);
+    expect(banners(s)).toHaveLength(2);
+    expect(upAndDown(s)).toEqual([
+      'expiry.replace',
+      'tab.home',
+      'expiry.replace',
+      'update.reload',
+      'first',
+    ]);
+  });
+
+  it('and along a banner, when choosing one account adds Switch account to it', async () => {
+    const s = await start(
+      [main(ending(5 * HOUR + 12 * MINUTE)), backup(), spare()],
+      { uiMode: 'tv' },
+      { banner: true },
+    );
+    const own = { accountId: idOf(1), countdown } as const;
+    sync(() => s.view.expiry.set({ chip: own, banners: [{ kind: 'expiring', ...own }] }));
+    expect(s.host.querySelectorAll('section[data-focus-id="banner/expiry"] button')).toHaveLength(
+      2,
+    );
+    sync(() => s.view.view.set('one'));
+    s.press('up');
+    const along = [s.focused()];
+    for (let i = 0; i < 2; i++) {
+      s.press('right');
+      along.push(s.focused());
+    }
+    expect(along).toEqual(['expiry.replace', 'expiry.switch', 'expiry.close']);
+  });
 });
 
 describe('French (05 §4.4)', () => {

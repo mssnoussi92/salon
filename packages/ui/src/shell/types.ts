@@ -370,7 +370,10 @@ export interface HomeBanner {
    * (US-69 AC6). The view is drawn while it's above 0 and Home is open.
    */
   readonly count: ReadableStore<number>;
-  /** The kit's `Banner`s, each with a focus ID of its own inside the banner scope. */
+  /**
+   * The kit's `Banner`s, each with a focus ID of its own inside the banner scope and its place from
+   * the top as `order` (0, then 1): one that joins above another keeps the keys' order.
+   */
   readonly View: ComponentType;
 }
 
