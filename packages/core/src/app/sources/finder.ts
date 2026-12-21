@@ -46,9 +46,9 @@ import {
 } from '../../domain/index.ts';
 import type { Cached, LoadOpts, Revalidated } from '../../data/index.ts';
 import { writable, type RequestPriority, type Unsubscribe } from '../../ports/index.ts';
-import type { AccountView } from '../accounts/types.ts';
 import { failAs } from '../accounts/rules.ts';
 import { FINDER_LIMITS } from './limits.ts';
+import { outOf } from './taking-part.ts';
 import type {
   AccountSearch,
   FindOpts,
@@ -111,14 +111,6 @@ function originKeyOf({ accountId, item, episode }: FindOrigin): string {
       ? ''
       : `|${episode.seriesId}|${String(episode.season)}|${String(episode.number)}`;
   return `${accountId}|${item.kind}|${item.id}${place}`;
-}
-
-/** Why an account takes no part (ADR-0020 §1.5), or null: it is looked at, `unknown` included. */
-function outOf(view: AccountView): 'expired' | 'disabled' | null {
-  const { state } = view.status;
-  if (state === 'banned' || state === 'disabled') return 'disabled';
-  if (state === 'expired' || view.countdown.band === 'expired') return 'expired';
-  return null;
 }
 
 const levelOf = (match: Match): number => MATCH_LEVELS.indexOf(match.level);

@@ -604,6 +604,60 @@ describe('SourceSessionPool (ADR-0020 §1; CORE-19a)', () => {
     expectTypeOf<CatalogueRepository>().not.toHaveProperty('listAllItems');
     expectTypeOf<DataClient>().not.toHaveProperty('listAllItems');
   });
+
+  it('P13: refuse (accounts being removed): every hold is refused with UNKNOWN and the op, one that shares an open session or waits for it too, and nothing opens; allowed again after it', async () => {
+    const t = setupPool();
+    const a = t.id(1);
+    const b = t.id(2);
+    const held = await t.pool.hold(a, 'lookup', LOOKUP);
+    const refused = { error: { code: 'UNKNOWN', op: LOOKUP } };
+    const allow = t.pool.refuse([a]);
+    // Its open session isn't shared any more; the hold taken before stays until the drop.
+    await expect(t.pool.hold(a, 'lookup', LOOKUP)).rejects.toMatchObject(refused);
+    expect(held.ended.aborted).toBe(false);
+    await t.pool.drop(a);
+    expect(held.ended.aborted).toBe(true);
+    await expect(t.pool.hold(a, 'play', 'play')).rejects.toMatchObject({
+      error: { code: 'UNKNOWN', op: 'play' },
+    });
+    expect(t.events).toEqual(['open:1', 'close:1']);
+    // Another account isn't concerned.
+    await t.pool.hold(b, 'lookup', LOOKUP);
+    expect(t.events).toEqual(['open:1', 'close:1', 'open:2']);
+    // The removal is over (it failed: the account is still saved): its next hold opens.
+    allow();
+    await t.pool.hold(a, 'lookup', LOOKUP);
+    expect(t.events).toEqual(['open:1', 'close:1', 'open:2', 'open:1']);
+
+    // A hold whose open waits: closed once it answers, and it isn't tried again.
+    const w = setupPool();
+    const gate = holdOpens(w);
+    const waiting = w.pool.hold(a, 'lookup', LOOKUP).catch((caught: unknown) => caught);
+    await flush();
+    w.pool.refuse([a]);
+    const dropping = w.pool.drop(a);
+    w.data.gate = null;
+    gate.resolve();
+    await dropping;
+    expect(await waiting).toMatchObject(refused);
+    expect(w.events).toEqual(['open:1', 'close:1']);
+
+    // A hold that waits for an earlier close: it never opens.
+    const x = setupPool();
+    await x.pool.hold(a, 'lookup', LOOKUP);
+    const closes = holdCloses(x);
+    const closing = x.pool.drop(a);
+    const next = x.pool.hold(a, 'lookup', LOOKUP).catch((caught: unknown) => caught);
+    await flush();
+    x.pool.refuse([a]);
+    const last = x.pool.drop(a);
+    x.data.closeGate = null;
+    closes.resolve();
+    await Promise.all([closing, last]);
+    expect(await next).toMatchObject(refused);
+    expect(x.events).toEqual(['open:1', 'close:1']);
+    expect(x.pool.open.get()).toEqual([]);
+  });
 });
 
 const ROUTE: PlaybackRoute = { via: 'direct', engine: 'html5', confidence: 'expected' };

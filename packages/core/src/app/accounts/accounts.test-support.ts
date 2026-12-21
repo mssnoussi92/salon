@@ -235,6 +235,8 @@ export interface TestAccounts extends TestLibrary {
   /** The services' session pool (CORE-19a) and the account its `active` hold opened. */
   readonly pool: AccountServices['pool'];
   readonly activeId: AccountServices['activeId'];
+  /** The saved account records, as the pool reads them (CORE-19e's views read each library). */
+  readonly account: AccountServices['account'];
   readonly events: string[];
   /** Every `noteAccounts` call. */
   readonly noted: boolean[];
@@ -268,7 +270,7 @@ export async function setupAccounts(
     canary: { noteAccounts: (present) => noted.push(present) },
     setSecrets: (values) => redacted.push(values),
   };
-  const { session, accounts, pool, activeId } = createAccountServices(deps);
+  const { session, accounts, pool, activeId, account } = createAccountServices(deps);
   return {
     ...lib,
     data,
@@ -278,6 +280,7 @@ export async function setupAccounts(
     accounts,
     pool,
     activeId,
+    account,
     events,
     noted,
     redacted,
