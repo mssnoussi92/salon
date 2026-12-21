@@ -8,7 +8,12 @@
 // USER/PASS for account 1 and USER<n>/PASS<n> for the others; the transport answers each one from
 // the catalogue the test gives it (QA-02b's, which only a test file may import) and records every
 // request without its URL.
-import { RecordingLogger, testClock, type TestClock } from '../../data/catalogue.test-support.ts';
+import {
+  flush,
+  RecordingLogger,
+  testClock,
+  type TestClock,
+} from '../../data/catalogue.test-support.ts';
 import {
   fail,
   libraryKeyOf,
@@ -153,10 +158,10 @@ class PanelsTransport implements HttpTransport {
     });
   }
 
-  /** Answers every request held now. */
-  release(): void {
-    const held = this.held;
-    this.held = [];
+  /** Answers every request held now, or account `n`'s only. */
+  release(n?: number): void {
+    const held = this.held.filter(({ record }) => n === undefined || record.n === n);
+    this.held = this.held.filter((entry) => !held.includes(entry));
     for (const entry of held) entry.go();
   }
 
@@ -178,6 +183,8 @@ export interface FinderSetup {
   readonly accounts?: readonly number[];
   readonly statuses?: Readonly<Record<number, AccountStatus>>;
   readonly limits?: Partial<FinderLimits>;
+  /** The secrets are read some microtasks later, as from a real store. Default: at once. */
+  readonly slowSecrets?: boolean;
 }
 
 export interface TestFinder {
@@ -271,7 +278,12 @@ export async function setupFinder(setup: FinderSetup): Promise<TestFinder> {
 
   const pool = createSourceSessionPool({
     data: client,
-    secrets: { get: (accountId) => Promise.resolve(secrets.get(accountId)) },
+    secrets: {
+      async get(accountId) {
+        if (setup.slowSecrets === true) await flush(50);
+        return secrets.get(accountId);
+      },
+    },
     account: (accountId) => records.get(accountId),
     clock,
     log: new RecordingLogger(),

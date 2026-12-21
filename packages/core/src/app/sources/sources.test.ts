@@ -5,7 +5,8 @@
 // (`QA-02b`). Placeholders only: provider.example, USER, PASS (AGENTS.md rule 2).
 // CORE-19a: the pool's (P) and the play holds' (H) specifications are real tests, on the fakes of
 // sources.test-support.ts, the account services over the real salon-library (P2, P3, P9) and the
-// real data runtime (P12). CORE-19c: the finder's (F) are in finder.test.ts.
+// real data runtime (P12). CORE-19c: the finder's (F) are in finder.test.ts. CORE-19d1: grouped Live
+// TV's (G) are in grouped-live.test.ts, but part 2's.
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { failureOf, flush, RecordingLogger, testClock } from '../../data/catalogue.test-support.ts';
 import type { CatalogueRepository, DataClient } from '../../data/index.ts';
@@ -886,46 +887,14 @@ describe('PlayHolds (ADR-0020 §1.1; CORE-19a)', () => {
 // SourceFinder (ADR-0020 §2.4, §2.5; CORE-19c): F1–F15 are real tests in finder.test.ts, over the
 // real data runtime and QA-02b's catalogues.
 
-describe('GroupedLive (ADR-0020 §4; CORE-19d)', () => {
-  it.todo(
-    'G1: enabled only when live.allAccounts is on and at least two accounts take part; with one, Live TV uses CatalogueService as today',
-  );
-  it.todo(
-    'G2: the rail groups categories by category key across accounts; several categories of one account with one key are members of one entry',
-  );
-  it.todo(
-    "G3: visibility per member under its own library (adult switch, override, tags against that host's selection); an entry shows when one member is visible",
-  );
-  it.todo(
-    'G4: rail order: entries with a member of the account in use, in its order; then the others, account by account in saved order, each in its own order',
-  );
-  it.todo(
-    "G5: opening an entry reads each visible member's items, one category per account, in the `visible` lane; a hidden member is not read",
-  );
-  it.todo('G6: a member that fails or is too large is left out and gets a note; the others show');
-  it.todo(
-    'G7: channels with equal item keys and no language conflict become one row; sources: the account in use first, then saved order, then provider order',
-  );
-  it.todo(
-    "G8: row order: the first member's channel order, then channels only in later members, member by member",
-  );
+// GroupedLive (ADR-0020 §4; CORE-19d): G1–G8 and G11–G14 are real tests in grouped-live.test.ts,
+// over the real data runtime, a real salon-library and QA-02b's catalogues (CORE-19d1).
+describe('GroupedLive, part 2 (ADR-0020 §4.7, §4.8; CORE-19d2)', () => {
   it.todo(
     "G9: a row is a favourite when one source is; setFavourite(on) writes the first source's favourite in its own library; off clears every source's",
   );
   it.todo(
     "G10: favourites() reads the live favourites of every taking-part account's library (no catalogue request) and merges them into rows",
-  );
-  it.todo(
-    'G11: hide writes a `hide` override for every visible member in its own library, with its nameSnapshot',
-  );
-  it.todo(
-    'G12: an account that is removed, replaced or expires leaves the rail at the next change (onChanged); a new account joins it',
-  );
-  it.todo(
-    'G13: setSetting applies at once and stores the Setting record; a failed write restores and rejects',
-  );
-  it.todo(
-    'G14: its holds are `lookup`; on the account in use a hold shares the open session, so nothing opens twice',
   );
   it.todo(
     "G15: nowNext(accountId, channels) reads that account's now/next (another account's under a `lookup` hold); a row's line and the zap banner of a row of account B come from B, never from the account in use's catalogue; it answers whatever `enabled` says, so a live copy's banner reads it with grouped Live TV off",

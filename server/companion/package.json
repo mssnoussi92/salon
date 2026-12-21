@@ -1,0 +1,22 @@
+{
+  "name": "@salon/companion",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The companion server: health and capabilities behind the household guards (ADR-0010, ADR-0016)",
+  "type": "module",
+  "engines": {
+    "node": ">=26.13.1 <27"
+  },
+  "scripts": {
+    "build": "node build.ts"
+  },
+  "dependencies": {
+    "@fastify/rate-limit": "catalog:",
+    "fastify": "catalog:"
+  },
+  "devDependencies": {
+    "@salon/core": "workspace:*",
+    "@types/node": "catalog:",
+    "rolldown": "catalog:"
+  }
+}

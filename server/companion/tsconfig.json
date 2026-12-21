@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Node 26, as tools/ and the fixtures: the ES2020 floor is for device code only (04 §1.3).
+    "lib": ["ES2024"],
+    "types": ["node"]
+  },
+  "include": ["src", "dev", "build.ts", "rolldown.config.ts"]
+}

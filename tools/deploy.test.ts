@@ -1,8 +1,9 @@
 // Tests of scripts/deploy.sh without a server (INF-2; docs/06 §5.2): the arguments, the dry-run
 // plan of each channel and the working-tree rule. The script runs from a copy in a temporary git
 // repository, so the tests control whether the tree is clean. ssh, rsync, pnpm and curl are stubs
-// that only record a call: a dry run must make none. The live path is proven by a real staging
-// deploy (PR of INF-2), not here.
+// that only record a call: a dry run must make none. The live path runs here against stand-ins for
+// the server (which part is uploaded, and what the smoke test asks); a real staging deploy proves
+// the rest (PR of INF-2).
 import { spawnSync } from 'node:child_process';
 import {
   chmodSync,
@@ -117,8 +118,9 @@ describe('deploy.sh --dry-run', () => {
       '2. checks     pnpm build:check; dist/web/version.json has a buildId and mode production',
       '3. preflight  ssh salon: the user is deploy, salon-activate is installed, <buildId> is new',
       '4. upload     rsync dist/web/ -> salon:/srv/salon/.incoming/<buildId>/web/ (without .vite/)',
-      '5. activate   ssh salon salon-activate --channel staging <buildId>',
-      '6. smoke      LAN :8080, and tailnet :8080 if the laptop is on the tailnet',
+      '5. companion  if installed on staging: rsync dist/companion/ -> salon:/srv/salon/.incoming/<buildId>/companion/; if not, web only',
+      '6. activate   ssh salon salon-activate --channel staging <buildId>',
+      '7. smoke      LAN :8080, and tailnet :8080 if the laptop is on the tailnet',
     ]) {
       expect(run.stdout).toContain(line);
     }
@@ -126,7 +128,7 @@ describe('deploy.sh --dry-run', () => {
     expect(existsSync(calls)).toBe(false);
   });
 
-  it('plans a test-mode build, or deploys dist/web as it is with --no-build', () => {
+  it('plans a test-mode build, or deploys dist/ as it is with --no-build', () => {
     const test = deploy(['--channel', 'staging', '--test-build', '--dry-run']);
     expect(test.stdout).toContain('1. build      pnpm build:test (test mode)');
     expect(test.stdout).toContain('production refuses it (ADR-0009 §4)');
@@ -134,9 +136,12 @@ describe('deploy.sh --dry-run', () => {
     mkdirSync(join(repo, 'dist/web'), { recursive: true });
     writeFileSync(join(repo, 'dist/web/version.json'), JSON.stringify({ buildId: ID }));
     const noBuild = deploy(['--channel', 'staging', '--no-build', '--web-only', '--dry-run']);
-    expect(noBuild.stdout).toContain('1. build      skipped (--no-build): dist/web as it is');
+    expect(noBuild.stdout).toContain('1. build      skipped (--no-build): dist/ as it is');
     expect(noBuild.stdout).toContain(
-      `5. activate   ssh salon salon-activate --channel staging ${ID}`,
+      '5. companion  left out (--web-only): staging keeps the companion it runs',
+    );
+    expect(noBuild.stdout).toContain(
+      `6. activate   ssh salon salon-activate --channel staging ${ID}`,
     );
     expect(existsSync(calls)).toBe(false);
   });
@@ -166,6 +171,136 @@ describe('deploy.sh --dry-run', () => {
     );
     expect(run.stdout).toContain('4. smoke      LAN :80, and tailnet :80');
     expect(existsSync(calls)).toBe(false);
+  });
+});
+
+describe('deploy.sh: the companion part (CMP-01)', () => {
+  let server: string;
+
+  /** What the preflight's ssh session finds on "the server", a folder of the test. */
+  function stub(name: string, body: string, dir = join(base, 'bin')): void {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, name), `#!/usr/bin/env bash\n${body}`);
+    chmodSync(join(dir, name), 0o755);
+  }
+
+  beforeEach(() => {
+    server = join(base, 'server');
+    mkdirSync(join(repo, 'dist/web'), { recursive: true });
+    writeFileSync(
+      join(repo, 'dist/web/version.json'),
+      JSON.stringify({ buildId: ID, mode: 'production' }),
+    );
+    // Only for the preflight's own session: the deploy user, and a unit that INF-7 installs.
+    stub('id', 'echo deploy\n', join(server, 'bin'));
+    stub(
+      'systemctl',
+      '[ "$*" = "cat salon-companion@staging.service" ] && [ -f "$STUB_SERVER/unit" ]\n',
+      join(server, 'bin'),
+    );
+    stub(
+      'salon-activate',
+      `[ "$1" = --list ] && echo "${ID}  staging [proven on staging] [+companion]"\n`,
+      server,
+    );
+    stub('pnpm', 'printf "pnpm %s\\n" "$*" >>"$STUB_LOG"\n');
+    stub('rsync', 'printf "rsync %s\\n" "${*: -2}" >>"$STUB_LOG"\n');
+    stub(
+      'ssh',
+      `while [ "$1" != salon ]; do shift; done
+shift
+printf 'ssh %s\\n' "$*" >>"$STUB_LOG"
+[ "$1" = bash ] || exit 0
+shift
+sed "s#/usr/local/bin/salon-activate#$STUB_SERVER/salon-activate#g; s#/srv/salon#$STUB_SERVER#g" |
+	PATH="$STUB_SERVER/bin:$PATH" bash "$@"
+`,
+    );
+    stub(
+      'curl',
+      `url=\${*: -1} headers=/dev/null body=/dev/stdout code=""
+printf 'curl %s\\n' "/\${url#http://*/}" >>"$STUB_LOG"
+while [ $# -gt 1 ]; do
+	case $1 in
+	-D) headers=$2 && shift ;;
+	-o) body=$2 && shift ;;
+	-w) code=200 && shift ;;
+	esac
+	shift
+done
+printf "Content-Security-Policy: default-src 'none'; script-src 'self'\\r\\n" >"$headers"
+case $url in
+*/version.json) echo '{"buildId":"${ID}"}' >"$body" ;;
+*/api/v1/health) echo "{\\"buildId\\":\\"$STUB_HEALTH\\"}" >"$body" ;;
+*) echo '<script src="/r/${ID}/a.js">' >"$body" ;;
+esac
+printf '%s' "$code"
+`,
+    );
+    // Off the tailnet, wherever the test runs.
+    stub('getent', 'exit 2\n');
+  });
+
+  function run(args: readonly string[], health = ID): Run & { readonly calls: string } {
+    const result = deploy(['--channel', ...args], { STUB_SERVER: server, STUB_HEALTH: health });
+    return { ...result, calls: existsSync(calls) ? readFileSync(calls, 'utf8') : '' };
+  }
+
+  const WEB = `rsync REPO/dist/web/ salon:/srv/salon/.incoming/${ID}/web/`;
+  const COMPANION = `rsync REPO/dist/companion/ salon:/srv/salon/.incoming/${ID}/companion/`;
+  const inRepo = (line: string) => line.replace('REPO', repo);
+
+  it('uploads both parts when staging has the companion, and checks the API', () => {
+    mkdirSync(server, { recursive: true });
+    writeFileSync(join(server, 'unit'), '');
+    const { status, stdout, stderr, calls: made } = run(['staging']);
+    expect(stderr).toBe('');
+    expect(status).toBe(0);
+    expect(made.split('\n').slice(0, 6)).toEqual([
+      `pnpm --dir ${repo} build`,
+      `pnpm --dir ${repo} build:check`,
+      `ssh bash -s -- new ${ID}`,
+      inRepo(WEB),
+      inRepo(COMPANION),
+      `ssh /usr/local/bin/salon-activate --channel staging ${ID}`,
+    ]);
+    expect(stdout).toContain(`PASS  [LAN :8080] /api/v1/health says ${ID}`);
+    expect(stdout).toContain('PASS  [LAN :8080] /api/v1/capabilities answers 200');
+  });
+
+  it('deploys web only while staging has no companion, or with --web-only', () => {
+    const without = run(['staging']);
+    expect(without.stderr).toBe('');
+    expect(without.status).toBe(0);
+    expect(without.stdout).toContain("web only: the companion isn't installed on staging");
+
+    writeFileSync(join(server, 'unit'), '');
+    // An earlier upload that stopped half-way must not go live with this one.
+    const stale = join(server, '.incoming', ID, 'companion');
+    mkdirSync(stale, { recursive: true });
+    const webOnly = run(['staging', '--no-build', '--web-only']);
+    expect(webOnly.status).toBe(0);
+    expect(webOnly.stdout).toContain('web only (--web-only)');
+    expect(existsSync(stale)).toBe(false);
+
+    expect(webOnly.calls).toContain(inRepo(WEB));
+    expect(webOnly.calls).not.toContain('dist/companion');
+    expect(webOnly.calls).not.toContain('/api/');
+  });
+
+  it('checks the API of a release that has a companion part, also on production', () => {
+    mkdirSync(join(server, 'web/releases', ID), { recursive: true });
+    expect(run(['staging', '--build-id', ID]).calls).not.toContain('/api/');
+
+    mkdirSync(join(server, 'companion/releases', ID), { recursive: true });
+    expect(run(['staging', '--build-id', ID]).calls).toContain('curl /api/v1/health');
+
+    const promoted = run(['prod', '--build-id', ID], '20261207-1000-abcdef1');
+    expect(promoted.status).toBe(1);
+    expect(promoted.stdout).toContain(
+      `FAIL  [LAN :80] /api/v1/health says ${ID} (got 20261207-1000-abcdef1)`,
+    );
+    expect(promoted.stdout).toContain('salon-activate --channel prod --rollback');
   });
 });
 
@@ -214,6 +349,7 @@ describe('deploy.sh: arguments', () => {
       ['--channel', 'staging', '--build-id', ID, '--test-build'],
       '--build-id re-activates a release',
     ],
+    [['--channel', 'staging', '--build-id', ID, '--web-only'], '--web-only is for an upload'],
     [['--channel', 'staging', '--force'], 'unknown argument --force'],
   ])('refuses %j', (args, message) => {
     expectRefused(args, message);
