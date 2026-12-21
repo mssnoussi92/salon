@@ -438,6 +438,18 @@ Below is the file **as rendered for Step A** (`SALON_PROBE=1`, `SALON_COMPANION=
 {
 	admin off
 	auto_https off
+
+	# Caddy's own log, with the requests that failed (a 502 while a companion restarts). The
+	# filter in (access_log) doesn't cover it: without this one, those lines would carry the
+	# request headers (the handoff's X-Poll-Token) and full /api paths (§6.4).
+	log default {
+		output stderr
+		format filter {
+			request>uri regexp "^(/api/v1/[a-z]+).*|\?.*$" "$1"
+			request>headers delete
+			wrap json
+		}
+	}
 }
 
 # Headers on every response of both sites. This block deletes a header (-Server), which
@@ -1497,7 +1509,7 @@ SystemMaxUse=200M
 MaxRetentionSec=7day
 ```
 - **Sources:**
-  - Caddy: JSON access log for **static files only**, with **no query strings and no request headers** (§3.4), both sites in one journal (the `host` field tells them apart)
+  - Caddy: JSON access log for **static files only**, with **no query strings and no request headers** (§3.4), both sites in one journal (the `host` field tells them apart). Requests that fail inside Caddy (a 502 while a companion restarts) are logged by its default logger, with the same rule: no headers, no query string, and `/api` paths cut after the module's name
   - from v0.2, each companion instance: JSON lines with **route templates**, never raw paths, bodies or query strings (ADR-0010 §4)
   - tailscaled, sshd, apt, the health check
 - **The one exception: the beacon logs.** `/var/log/caddy/probe-report.log` (production, Step A only) and `/var/log/caddy/qa-report.log` (staging) keep the beacon's query string, because the query **is** the report. The contract says a report never contains credentials or the provider host; it carries device facts and test results, base64url-encoded, at most 1500 characters per request. The files are 0644 (so `deploy` can fetch them), outside the journal, rotated at 10 MiB and kept 5 deep. **Before the first production deploy** (`GZ-09`; OD-08), `SALON_PROBE=0` and a re-run of step 7 remove the route, and the orchestrator deletes `probe-report.log*` in the same window.
