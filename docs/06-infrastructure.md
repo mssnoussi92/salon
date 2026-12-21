@@ -1817,9 +1817,9 @@ Inside: `openjdk-21-jdk-headless unzip git rsync ca-certificates curl`; a `build
    - `/etc/salon/prod.env` and `staging.env` (0640, group = the instance's user)
    - the templated unit and the two drop-ins; `systemd-analyze verify`; both instances enabled (they stay skipped until their channel has a companion release)
    - `/etc/sudoers.d/salon-deploy`, checked with `visudo -cf`
-   - **Verification:** `SALON_QA_SINK` only in `staging.env`; ports 8787/8788 in the env files; each instance's `MemoryMax` matches the ADR-0011 table; `salon-staging` **can't** read production's key; the sudo rule is exactly the two restarts. Prints `systemd-analyze security` for both instances (the old V11; GI-3). Warns if the live Caddyfile has no `/api` route.
+   - **Verification:** `SALON_QA_SINK` only in `staging.env`; ports 8787/8788 in the env files; each instance's `MemoryMax` matches the ADR-0011 table; `salon-staging` reads its own key and **can't** read production's; the sudo rule is exactly the two restarts. Prints `systemd-analyze security` for both instances (the old V11; GI-3). Warns if the live Caddyfile has no `/api` route.
    - **STOP if** `SALON_COMPANION` isn't 1 or Node is missing.
-4. **Re-run step 7** so `/api/*` reaches the instances. Until it has run, deploy with `scripts/deploy.sh --web-only`: once E2 has installed the units, a normal deploy brings the companion part, `salon-activate` finds no `/api` route to check it through, and puts staging back.
+4. **Re-run step 7** so `/api/*` reaches the instances. Until it has run, deploy with `scripts/deploy.sh --channel staging --web-only`: once E2 has installed the units, a normal deploy brings the companion part, `salon-activate` finds no `/api` route to check it through, and puts staging back.
 5. **First companion deploy:** a staging release with a `companion/` part starts `salon-companion@staging`; QA checks `/api/v1/health` on the staging site; promoting it starts `salon-companion@prod`.
 6. `CMP-04`: measure a real index build on staging against the ADR-0011 table (GI-7).
 
