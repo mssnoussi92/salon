@@ -47,11 +47,14 @@ put_file ct/salon/etc/sudoers.d/salon-deploy /etc/sudoers.d/salon-deploy root ro
 visudo -cf /etc/sudoers.d/salon-deploy || { rm -f /etc/sudoers.d/salon-deploy; fail "sudoers file rejected and removed"; }
 
 say "Verification"
-check "QA sink on in staging only" sh -c "grep -qx 'SALON_QA_SINK=1' /etc/salon/staging.env && ! grep -q 'SALON_QA_SINK' /etc/salon/prod.env"
+# Settings only: prod.env names SALON_QA_SINK in a comment, to say it has none.
+check "QA sink on in staging only" sh -c "grep -qx 'SALON_QA_SINK=1' /etc/salon/staging.env && ! grep -Eq '^[[:space:]]*(export[[:space:]]+)?SALON_QA_SINK[[:space:]]*=' /etc/salon/prod.env"
 check "prod listens on 8787, staging on 8788 (config)" sh -c "grep -qx 'SALON_LISTEN_PORT=8787' /etc/salon/prod.env && grep -qx 'SALON_LISTEN_PORT=8788' /etc/salon/staging.env"
 check "MemoryMax per the ADR-0011 table" sh -c "[ \"\$(systemctl show -P MemoryMax salon-companion@prod.service)\" = $((640 * 1024 * 1024)) ] && [ \"\$(systemctl show -P MemoryMax salon-companion@staging.service)\" = $((384 * 1024 * 1024)) ]"
 check "staging can't read the prod key" sh -c "! runuser -u salon-staging -- cat /etc/salon/secrets/prod/index-hmac.key >/dev/null 2>&1"
 check "sudo rule limited to the two restarts" sh -c "sudo -l -U deploy | grep -q 'systemctl restart salon-companion@prod.service'"
-grep -q '127.0.0.1:8787' /etc/caddy/Caddyfile || warn "the live Caddyfile has no /api route yet: re-run step 7 now"
+# The route is there as a comment (#@companion) until step 7 runs with SALON_COMPANION=1.
+grep -Eq '^[[:space:]]*reverse_proxy 127\.0\.0\.1:8787' /etc/caddy/Caddyfile ||
+	warn "the live Caddyfile has no /api route yet: re-run step 7 now, before any deploy with a companion part"
 echo "Sandboxing score (record it in the repo, docs/06 §7):"
 systemd-analyze security salon-companion@prod.service --no-pager | tail -n 1 || true
