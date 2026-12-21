@@ -105,7 +105,7 @@ describe('the hand-over', () => {
     expect(model.controls.get()).toBe(false);
     model.press();
     model.seekKey(1, { phase: 'down', heldMs: 0 });
-    expect(model.hideOnBack()).toBe(false);
+    expect(model.onBack()).toBe(false);
     model.retry();
     expect(back).toHaveBeenCalledOnce();
     model.dispose();
@@ -607,20 +607,20 @@ describe('the stream opening again at a place after it played (BUG-SEEK-1)', () 
 describe('Back, leaving and starting again', () => {
   it('Back hides a film’s shown controls first, then leaves (false)', () => {
     const { model, playback } = setUp();
-    expect(model.hideOnBack()).toBe(false);
+    expect(model.onBack()).toBe(false);
     playing(playback);
-    expect(model.hideOnBack()).toBe(true);
+    expect(model.onBack()).toBe(true);
     expect(model.controls.get()).toBe(false);
-    expect(model.hideOnBack()).toBe(false);
+    expect(model.onBack()).toBe(false);
   });
 
   it('live: Back leaves at once, the controls shown or not', () => {
     const { model, playback } = setUp(CHANNEL);
     playing(playback);
-    expect(model.hideOnBack()).toBe(false);
+    expect(model.onBack()).toBe(false);
     model.show();
     expect(model.controls.get()).toBe(true);
-    expect(model.hideOnBack()).toBe(false);
+    expect(model.onBack()).toBe(false);
   });
 
   it('leaving goes back; disposing stops the playback (the lease) and every timer', () => {

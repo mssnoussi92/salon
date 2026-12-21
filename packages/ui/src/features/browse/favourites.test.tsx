@@ -145,6 +145,9 @@ describe('Favourites first in the rail (05 §4.7)', () => {
         year: 2019,
         image: 'http://images.example/poster/3.jpg',
       }),
+      // Favourites mix categories: the film's own is its list in the player (US-70 AC2).
+      undefined,
+      undefined,
     );
   });
 

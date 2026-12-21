@@ -50,7 +50,12 @@ import {
   type FakeCatalogue,
 } from '../browse/test-support.tsx';
 import { playerFeature } from '../player/index.ts';
-import { fakePlayback, manualClock, type FakePlayback } from '../player/test-support.tsx';
+import {
+  fakePlayback,
+  manualClock,
+  type FakePlayback,
+  type ManualClock,
+} from '../player/test-support.tsx';
 import { movieDetailFeature, type MovieDetailFeature } from './index.ts';
 import type { DetailAccount } from './types.ts';
 
@@ -207,6 +212,7 @@ export interface Detail {
   readonly host: HTMLElement;
   readonly catalogue: DetailCatalogue;
   readonly playback: FakePlayback;
+  readonly clock: ManualClock;
   readonly feature: MovieDetailFeature;
   readonly active: WritableStore<DetailAccount | null>;
   readonly writes: string[];
@@ -257,7 +263,8 @@ export async function startDetail(options: DetailOptions = {}): Promise<Detail> 
   const engine = createFocusEngine({ dir: writable('ltr'), defer: (fn) => fn() });
   const active = writable<DetailAccount | null>(ACCOUNT);
   const catalogue = options.catalogue ?? detailCatalogue();
-  const playback = fakePlayback();
+  const clock = manualClock();
+  const playback = fakePlayback(clock);
   const writes: string[] = [];
   const host = document.createElement('div');
   document.body.append(host);
@@ -266,7 +273,7 @@ export async function startDetail(options: DetailOptions = {}): Promise<Detail> 
   const feature = movieDetailFeature({ session: { active }, player });
   const shell = createShell({
     env: { staging: false },
-    clock: manualClock(),
+    clock,
     i18n,
     ui: createUiMode({ detected: uiMode }),
     features: [moviesFeature({ session: { active }, player, details: feature }), feature, player],
@@ -292,6 +299,7 @@ export async function startDetail(options: DetailOptions = {}): Promise<Detail> 
     host,
     catalogue,
     playback,
+    clock,
     feature,
     active,
     writes,

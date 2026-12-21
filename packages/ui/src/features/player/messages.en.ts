@@ -90,6 +90,19 @@ export const playerEn = {
   'player.ended.episode': 'This episode has ended',
   'player.ended.released': 'The stream was let go for other devices.',
   'player.back': 'Back',
+  /** Previous and next film (US-70; 05 §4.11.8): the buttons' words, their names, the ends. */
+  'player.film.previous': 'Previous',
+  'player.film.next': 'Next',
+  'player.film.previous.to': (title: string) => `Previous film: ${isolate(title)}`,
+  /** The end card's line too (05 §4.11.2). */
+  'player.film.next.to': (title: string) => `Next film: ${isolate(title)}`,
+  'player.film.first': 'This is the first film in this category',
+  'player.film.last': 'This is the last film in this category',
+  /** The card at the end of a film (US-70 AC6) and of an episode (US-35 AC1; 05 §4.11.2). */
+  'player.card.film': 'Play next film',
+  'player.card.now': 'Play now',
+  'player.card.cancel': 'Cancel',
+  'player.card.starts': (seconds: string) => `Starts in ${seconds}\u00a0s`,
   /** "Still watching?" after 4 h of live TV with no input (US-47 AC2; 05 §4.11.2, §4.16). */
   'player.still.title': 'Still watching?',
   'player.still.sentence': (seconds: string) =>

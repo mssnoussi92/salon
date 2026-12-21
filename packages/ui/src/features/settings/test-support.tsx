@@ -27,7 +27,13 @@ import type {
 import { createUiMode, type UiModeHandle } from '../../shell/ui-mode.ts';
 import { account, fakeAccounts, type FakeAccounts } from '../accounts/test-support.tsx';
 import { settingsFeature } from './index.ts';
-import type { SettingsAdult, SettingsData, SettingsOtherSources, SettingsPages } from './types.ts';
+import type {
+  SettingsAdult,
+  SettingsAutoplay,
+  SettingsData,
+  SettingsOtherSources,
+  SettingsPages,
+} from './types.ts';
 
 export { settle };
 
@@ -78,6 +84,33 @@ export function fakeAdult(on = false): FakeAdult {
       if (!fake.failing) return Promise.resolve();
       showAdult.set(before);
       return Promise.reject(new Error('the library refused the write'));
+    },
+  };
+  return fake;
+}
+
+/** Autoplay next episode as the root gives it (US-35), with what each call asked. */
+export interface FakeAutoplay extends SettingsAutoplay {
+  readonly calls: Mock<(on: boolean) => void>;
+  /** The next writes fail: the old value comes back and the call rejects. */
+  failing: boolean;
+}
+
+/** The switch, on as a new device has it (US-35 AC2); it applies at once. */
+export function fakeAutoplay(initial = true): FakeAutoplay {
+  const on = writable(initial);
+  const calls = vi.fn<(on: boolean) => void>();
+  const fake: FakeAutoplay = {
+    on,
+    calls,
+    failing: false,
+    set(next) {
+      calls(next);
+      const before = on.get();
+      on.set(next);
+      if (!fake.failing) return Promise.resolve();
+      on.set(before);
+      return Promise.reject(new Error('the device refused the write'));
     },
   };
   return fake;
@@ -213,6 +246,8 @@ export interface SettingsOptions {
   readonly accounts?: string | null;
   /** Show adult categories (US-49); absent: no switch. */
   readonly adult?: SettingsAdult;
+  /** Autoplay next episode (US-35); absent: no switch. */
+  readonly autoplay?: SettingsAutoplay;
   /** When a stream fails (US-66); absent: no group. */
   readonly otherSources?: SettingsOtherSources;
   readonly version?: () => Promise<unknown>;
@@ -297,6 +332,7 @@ export async function startSettings(options: SettingsOptions = {}): Promise<Sett
         version,
         ...(options.accounts === null ? {} : { accounts: options.accounts ?? '/accounts' }),
         ...(options.adult === undefined ? {} : { adult: options.adult }),
+        ...(options.autoplay === undefined ? {} : { autoplay: options.autoplay }),
         ...(options.otherSources === undefined ? {} : { otherSources: options.otherSources }),
         ...(options.licences === undefined ? {} : { licences: options.licences }),
         ...(options.pages === undefined ? {} : { pages: options.pages }),

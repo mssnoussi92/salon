@@ -22,23 +22,28 @@
 // - A replace writes the new secrets first, then the pool drops the account, then the next hold
 //   (the active one's, clear cache's) opens with them (ADR-0020 §1.1).
 // - "Clear catalogue cache" (US-53) clears every account's cache the same way, and nothing else.
+// - Several accounts kept in one go (CORE-17, ADR-0012 §8): each is written like a save or a
+//   replace, none is made active on the way, then at most one is. An account that couldn't be
+//   written stops none of the others.
 // - Every change runs in the session's queue, one at a time. Logs carry codes and ops only.
 import { accountIdFromBytes, fail, libraryKeyOf } from '../../domain/index.ts';
 import type {
   Account,
   AccountId,
   AccountStatus,
+  AppError,
   OperationId,
+  Result,
   SourceKey,
   SourceSecrets,
 } from '../../domain/index.ts';
 import { maskHost } from './countdown.ts';
 import { cleanStatus } from './records.ts';
-import { cleanNickname, failAs, refuseUnusable } from './rules.ts';
+import { cleanNickname, failAs, outReason, refuseUnusable } from './rules.ts';
 import type { SessionCore, AccountServicesDeps } from './session-service.ts';
 import type { CheckMade } from './status-pacer.ts';
 import { sourceOf } from './sources.ts';
-import type { AccountDraft, AccountService } from './types.ts';
+import type { AccountDraft, AccountService, AccountToKeep, KeptAccounts } from './types.ts';
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
@@ -78,7 +83,8 @@ export function createAccountService(deps: AccountServicesDeps, core: SessionCor
     return made;
   }
 
-  async function save(
+  /** The secrets and the record of a new account written, last in the list; not made active. */
+  async function store(
     draft: AccountDraft,
     given: AccountStatus,
     nickname: string,
@@ -124,11 +130,28 @@ export function createAccountService(deps: AccountServicesDeps, core: SessionCor
     state.publish();
     deps.canary?.noteAccounts(true);
     log.info('accounts: account saved');
+    return id;
+  }
+
+  async function save(
+    draft: AccountDraft,
+    status: AccountStatus,
+    nickname: string,
+  ): Promise<AccountId> {
+    const id = await store(draft, status, nickname);
     await core.activateNow(id, 'switch-account');
     return id;
   }
 
-  async function replace(id: AccountId, draft: AccountDraft, keepLibrary: boolean): Promise<void> {
+  /**
+   * The new secrets and the record written over the account's. Returns what is left to do with
+   * them (its session, its cache): when that fails, the account is replaced all the same.
+   */
+  async function overwrite(
+    id: AccountId,
+    draft: AccountDraft,
+    keepLibrary: boolean,
+  ): Promise<() => Promise<void>> {
     const op: OperationId = 'replace-account';
     const account = state.get(id);
     if (account === undefined) throw fail('UNKNOWN', op);
@@ -170,13 +193,73 @@ export function createAccountService(deps: AccountServicesDeps, core: SessionCor
     // The new credentials count from the check just made.
     pacer.seed(id, made);
     state.publish();
-    // 03 §4.2: the worker session is closed and opened again with the new secrets; an account
-    // that isn't active loses any session on the old ones (ADR-0020 §1.1: secrets, drop, hold).
-    if (wasActive) await core.reopen(next, op);
-    else await core.pool.drop(id);
-    if (!sameHost) await core.clearCache(next, 'account');
-    state.publish();
-    log.info('accounts: account replaced', { sameHost });
+    return async () => {
+      // 03 §4.2: the worker session is closed and opened again with the new secrets; an account
+      // that isn't active loses any session on the old ones (ADR-0020 §1.1: secrets, drop, hold).
+      if (wasActive) await core.reopen(next, op);
+      else await core.pool.drop(id);
+      if (!sameHost) await core.clearCache(next, 'account');
+      state.publish();
+      log.info('accounts: account replaced', { sameHost });
+    };
+  }
+
+  async function replace(id: AccountId, draft: AccountDraft, keepLibrary: boolean): Promise<void> {
+    const finish = await overwrite(id, draft, keepLibrary);
+    await finish();
+  }
+
+  /**
+   * ADR-0012 §8: the account in use stays, unless there is none or it is still out now that the
+   * batch is written. Then the first account kept as Active is used; with none in use and none
+   * Active, the first one kept, so the app has an account to open (as `save` does, US-04 AC4).
+   */
+  function toOpen(written: readonly AccountId[]): AccountId | undefined {
+    const views = new Map(state.accounts.get().map((view) => [view.id, view]));
+    const inUse = state.activeId();
+    const current = inUse === null ? undefined : views.get(inUse);
+    if (current !== undefined && outReason(current) === null) return undefined;
+    const active = written.find((id) => {
+      const view = views.get(id);
+      return view !== undefined && view.status.state === 'active' && outReason(view) === null;
+    });
+    return active ?? (current === undefined ? written[0] : undefined);
+  }
+
+  async function keepAll(items: readonly AccountToKeep[]): Promise<KeptAccounts> {
+    const kept: Result<AccountId, AppError>[] = [];
+    const written: AccountId[] = [];
+    for (const { draft, status, nickname, into } of items) {
+      const op: OperationId = into === undefined ? 'save-account' : 'replace-account';
+      try {
+        const finish = into === undefined ? undefined : await overwrite(into, draft, false);
+        const id = into ?? (await store(draft, status, nickname));
+        kept.push({ ok: true, value: id });
+        written.push(id);
+        try {
+          await finish?.();
+        } catch (caught) {
+          // Written, but its session didn't open again: no account is in use now (`toOpen`).
+          log.warn('accounts: kept, not opened', { code: failAs(caught, op).error.code });
+        }
+      } catch (caught) {
+        const { error } = failAs(caught, op);
+        log.warn('accounts: account not kept', { code: error.code, op });
+        kept.push({ ok: false, error });
+      }
+    }
+    const before = state.activeId();
+    const next = toOpen(written);
+    if (next === undefined) return { kept, opened: null, openError: null };
+    try {
+      await core.activateNow(next, 'switch-account');
+      return { kept, opened: next, openError: null };
+    } catch (caught) {
+      const { error } = failAs(caught, 'switch-account');
+      // A switch that fails leaves none in use: the one before comes back.
+      if (before !== null) await core.activateNow(before, 'switch-account').catch(noop);
+      return { kept, opened: null, openError: error };
+    }
   }
 
   async function rename(id: AccountId, nickname: string): Promise<void> {
@@ -305,6 +388,7 @@ export function createAccountService(deps: AccountServicesDeps, core: SessionCor
       return { from: maskHost(account.sourceKey), to: maskHost(read.sourceKey) };
     },
     replace: (id, draft, o) => state.serial(() => replace(id, draft, o.keepLibrary)),
+    keepAll: (items) => state.serial(() => keepAll(items)),
     rename: (id, nickname) => state.serial(() => rename(id, nickname)),
     remove: (id) => state.serial(() => remove(id)),
     removeAll: () => state.serial(removeAll),

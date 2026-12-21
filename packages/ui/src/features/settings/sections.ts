@@ -5,8 +5,8 @@
 // Playback's When a stream fails (US-66) shows with two or more saved accounts, counted when
 // Settings opens: the count changes only on other screens (the Accounts manager, the form,
 // Welcome), and Settings is built again each time it opens. Rows still to come, with the item that
-// adds them: Autoplay next episode (US-35), Live TV from every account (US-67), Adult keywords
-// (US-49's open point: the keyword editor), Export and Import library (LIB-08, v0.2).
+// adds them: Live TV from every account (US-67), Adult keywords (US-49's open point: the keyword
+// editor), Export and Import library (LIB-08, v0.2).
 import type { DataRowId, RowId, Section, SectionId, SettingsDeps } from './types.ts';
 
 /** Data and privacy's rows (US-53), in 05 §4.12's order. */
@@ -39,8 +39,10 @@ function rowsOf(id: SectionId, deps: SettingsDeps): RowId[] {
     case 'accounts':
       return deps.accounts === undefined ? [] : ['accounts'];
     case 'playback':
-      // When a stream fails (US-66), then Audio and subtitles (US-44a), as 05 §4.12 lists them.
+      // Autoplay next episode (US-35), When a stream fails (US-66), then Audio and subtitles
+      // (US-44a), as 05 §4.12 lists them.
       return [
+        ...(deps.autoplay === undefined ? [] : (['autoplay'] as const)),
         ...(severalAccounts(deps) ? (['other-sources'] as const) : []),
         ...(pages.tracks === undefined ? [] : (['tracks'] as const)),
       ];

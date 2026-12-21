@@ -11,6 +11,7 @@ import { installDom, pageElements, type Dom } from '../../virtual/test-support.t
 import { labelFor, wordsFor } from '../errors/test-support.ts';
 import { browseEn } from './messages.en.ts';
 import { browseFr } from './messages.fr.ts';
+import type { ItemOpener } from './types.ts';
 import {
   ACCOUNT,
   cached,
@@ -512,13 +513,38 @@ describe('a chosen film', () => {
     expect(b.index()).toBe(2);
   });
 
-  it('opens its detail page when one is given', async () => {
+  it('opens its detail page when one is given, with the grid it is in (US-70 AC2)', async () => {
     const details = { open: vi.fn(() => true) };
     const list = films(2);
     const b = await startBrowse({ catalogue: lists(categories(1), list), details });
-    sync(() => b.posters()[0]?.click());
-    expect(details.open).toHaveBeenCalledWith(b.shell.context.navigation, list[0]);
+    sync(() => b.posters()[1]?.click());
+    expect(details.open).toHaveBeenCalledWith(b.shell.context.navigation, list[1], undefined, {
+      listId: 'category:100',
+      entries: list.map((item) => ({
+        item,
+        itemKey: itemKeyOf(ACCOUNT.libraryKey, 'movie', item.id),
+      })),
+      index: 1,
+    });
     expect(b.playback.play).not.toHaveBeenCalled();
+  });
+
+  it('the grid handed over is the one on screen: its sort, and without what it hides (AC2)', async () => {
+    const details = { open: vi.fn<ItemOpener['open']>(() => true) };
+    const languages = fakeLanguages(['900']);
+    const list = [
+      film('1', { title: 'Zebra' }),
+      film('2', { title: 'Mango' }),
+      film('3', { title: 'Hidden', adult: true, categoryIds: ['900'] }),
+      film('4', { title: 'Apple' }),
+    ];
+    const b = await startBrowse({ catalogue: lists(categories(2), list), details, languages });
+    await sortBy(b, browseEn['browse.sort.az']);
+    expect(titles(b)).toEqual(['Apple', 'Mango', 'Zebra']);
+    sync(() => b.posters()[1]?.click());
+    const handed = details.open.mock.calls[0]?.[3];
+    expect(handed?.entries.map((entry) => entry.item.title)).toEqual(['Apple', 'Mango', 'Zebra']);
+    expect(handed?.index).toBe(1);
   });
 });
 

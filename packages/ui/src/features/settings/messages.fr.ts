@@ -33,6 +33,14 @@ export const settingsFr = {
   'settings.diagnostics': 'Diagnostic',
   'settings.diagnostics.hint': 'Version, temps de réponse, touches reçues et dernières erreurs.',
 
+  'settings.autoplay': 'Épisode suivant automatique',
+  'settings.autoplay.hint':
+    'Après 3 épisodes sans aucune action, Salon demande si vous regardez toujours.',
+  'settings.autoplay.on': 'Épisode suivant automatique\u202F: activé',
+  'settings.autoplay.off': 'Épisode suivant automatique\u202F: désactivé',
+  'settings.autoplay.failed':
+    'Rien n’a changé\u202F: cet appareil n’a pas pu enregistrer ce choix. Réessayez.',
+
   'settings.adult': 'Afficher les catégories pour adultes',
   'settings.adult.hint':
     'Un code PIN pour protéger ce réglage arrivera dans une prochaine version.',

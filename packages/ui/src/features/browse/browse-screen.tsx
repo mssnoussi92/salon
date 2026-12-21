@@ -499,6 +499,18 @@ function GridArea(props: {
   // first list to settle spends it: with no poster (an emptied Favourites, a failure, a cancel)
   // there is nothing to go to, and the next category's grid is not the one remembered.
   const settledList = list.s !== 'loading' && list.s !== 'none';
+  // Back from the player on a film Next or Previous film opened (US-70 AC10): the grid lands on its
+  // poster, once the shell has given the screen its saved focus (its effect runs after this one).
+  useLayoutEffect(() => {
+    if (!shown) return;
+    const land = model.landing();
+    if (land === null) return;
+    void Promise.resolve().then(() => {
+      const at = engine.focused.get();
+      if (at !== null && !at.id.startsWith(`${scope}/`)) return;
+      engine.focus(scoped(model.gridId.get()), { index: land });
+    });
+  }, [engine, scope, scoped, shown, model]);
   useLayoutEffect(() => {
     if (!restore.current || !settledList) return;
     restore.current = false;

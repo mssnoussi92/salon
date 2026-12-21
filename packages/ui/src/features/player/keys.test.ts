@@ -1,6 +1,7 @@
 // What each key does in the player (US-42 AC2; 05 §4.11.1, §4.11.3, §6.2, §6.3), on the picture,
 // the seek bar and the other controls, for a film and for live; (US-20) the zap keys; (US-22) Left
-// on a live picture, last channel; (US-51c) a failed channel's panel and row, in the controls.
+// on a live picture, last channel; (US-51c) a failed channel's panel and row, in the controls;
+// (US-70) CH± on a film with its list.
 import type { NextUp } from '@salon/core/app';
 import { appError } from '@salon/core/domain';
 import {
@@ -65,11 +66,17 @@ function stubHost(live = false, canZap = live, hasLast = false) {
     zapBack: vi.fn<PlayerModel['zapBack']>(() => hasLast),
     show: vi.fn<PlayerModel['show']>(),
     openGuide: vi.fn<PlayerModel['openGuide']>(),
-    hideOnBack: vi.fn<PlayerModel['hideOnBack']>(() => false),
+    onBack: vi.fn<PlayerModel['onBack']>(() => false),
     leave: vi.fn<PlayerModel['leave']>(),
     retry: vi.fn<PlayerModel['retry']>(),
     next: writable<NextUp | null>(null),
     playNext: vi.fn<PlayerModel['playNext']>(),
+    autoplay: null,
+    films: null as PlayerModel['films'],
+    stepped: writable(false),
+    // As the model: false when there is no list to step through.
+    stepFilm: vi.fn<PlayerModel['stepFilm']>(() => false),
+    input: vi.fn<PlayerModel['input']>(),
     linkWarning: createLinkWarning(),
     external: writable<readonly ExternalKind[]>([]),
     openExternal: vi.fn<PlayerModel['openExternal']>(),
@@ -340,4 +347,65 @@ describe('last channel (US-22 AC1; 05 §4.11.3, §6.2 "Live, nothing open: Left"
     expect(live.key('left', 'control')).toBeUndefined();
     expect(live.model.zapBack).not.toHaveBeenCalled();
   });
+});
+
+describe('CH± on a film (US-70 AC1)', () => {
+  /** A film with a list: `beside` false is its end, where the screen says so. */
+  function filmHost(listed = true) {
+    const host = stubHost();
+    host.model.films = {} as NonNullable<PlayerModel['films']>;
+    host.model.stepFilm.mockReturnValue(listed);
+    return host;
+  }
+
+  it.each<KeyPlace>(['picture', 'seek', 'control'])(
+    'on the %s: CH+ the next film, CH− the previous one, on the press and while held',
+    (place) => {
+      const { model, key } = filmHost();
+      expect(key('channelUp', place)).toBe(true);
+      expect(key('channelUp', place, 'repeat', 600)).toBe(true);
+      expect(key('channelUp', place, 'up', 700)).toBe(true);
+      expect(key('channelDown', place)).toBe(true);
+      expect(model.stepFilm.mock.calls).toEqual([[1], [1], [-1]]);
+      expect(model.zap).not.toHaveBeenCalled();
+      expect(model.show).not.toHaveBeenCalled();
+    },
+  );
+
+  it('on the picture the focus goes to the seek bar once the controls show', () => {
+    const { model, focusSeek, key } = filmHost();
+    model.controls.set(false); // at the list's end nothing moves
+    expect(key('channelUp', 'picture')).toBe(true);
+    expect(focusSeek).not.toHaveBeenCalled();
+    model.controls.set(true);
+    expect(key('channelUp', 'picture')).toBe(true);
+    expect(focusSeek).toHaveBeenCalledOnce();
+    expect(key('channelUp', 'control')).toBe(true);
+    expect(focusSeek).toHaveBeenCalledOnce();
+  });
+
+  it('Up and Down stay the controls’ keys', () => {
+    const { model, key } = filmHost();
+    expect(key('up', 'picture')).toBe(true);
+    expect(key('down', 'picture')).toBe(true);
+    expect(model.stepFilm).not.toHaveBeenCalled();
+  });
+
+  it('with no list, and on an episode: any other key', () => {
+    const film = filmHost(false);
+    expect(film.key('channelUp', 'picture')).toBe(true);
+    expect(film.model.show).toHaveBeenCalledOnce();
+    const episode = stubHost();
+    expect(episode.key('channelUp', 'picture')).toBe(true);
+    expect(episode.model.stepFilm).not.toHaveBeenCalled();
+    expect(episode.model.show).toHaveBeenCalledOnce();
+  });
+});
+
+it('every key counts as input, for "Still watching?" (US-35 AC3)', () => {
+  const { model, key } = stubHost();
+  key('red', 'picture');
+  key('playPause', 'control');
+  key('left', 'seek');
+  expect(model.input).toHaveBeenCalledTimes(3);
 });

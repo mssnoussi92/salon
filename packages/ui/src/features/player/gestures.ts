@@ -18,8 +18,8 @@
 //   tap to the picture meanwhile (Back and Subtitles sit in the top corners).
 // - A vertical swipe that starts on the right half: the volume, up louder, half the picture's height
 //   for the whole range, where the page can set it.
-// - A sideways swipe (a live channel with a list): left the next channel, right the previous one,
-//   when the finger lifts at least SWIPE_MIN_PX away.
+// - A sideways swipe (a live channel, or a film, with a list): left the next one, right the previous
+//   one (US-70 AC3), when the finger lifts at least SWIPE_MIN_PX away.
 // The sides are physical, as the seek bar's: time runs left to right in both writing directions
 // (05 §7.7). A swipe that starts within EDGE_PX of the left or right edge is the system's (Android's
 // back gesture) and does nothing here; a second finger ends the gesture (no pinch on the video).
@@ -52,7 +52,7 @@ export interface GestureOffers {
   readonly seek: boolean;
   /** The volume now (0 to 1) where a swipe may change it; null where it can't. */
   readonly volume: number | null;
-  /** A sideways swipe zaps: a live channel opened from a list, nothing over it. */
+  /** A sideways swipe zaps: a live channel or a film (US-70) with a list, nothing over it. */
   readonly zap: boolean;
 }
 
@@ -69,7 +69,7 @@ export interface GestureSink {
   seek(direction: 1 | -1): void;
   /** A volume swipe: its first level, each new one, and the last one when the finger lifts. */
   volume(level: number, phase: 'start' | 'move' | 'end'): void;
-  /** A sideways swipe: 1 the next channel (to the left), −1 the previous one. */
+  /** A sideways swipe: 1 the next channel or film (to the left), −1 the previous one. */
   zap(step: 1 | -1): void;
 }
 

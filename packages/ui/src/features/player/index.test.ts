@@ -20,7 +20,7 @@ describe('the player feature', () => {
     const feature = playerFeature({ uiMode: 'tv' });
     expect(feature.routes?.map((route) => route.pattern)).toEqual(['/play/:kind/:id']);
     const navigate = vi.fn(() => true);
-    const navigation = { navigate } as unknown as Navigation;
+    const navigation = { navigate, path: writable('/home') } as unknown as Navigation;
     expect(feature.play(navigation, contextOf(FILM))).toBe(true);
     expect(
       feature.play(navigation, { ...contextOf(CHANNEL), item: { ...CHANNEL, id: '5/1' } }),
@@ -38,7 +38,7 @@ describe('the player feature', () => {
     });
     const feature = playerFeature({ uiMode: 'tv', session: { active } });
     const navigate = vi.fn(() => true);
-    const navigation = { navigate } as unknown as Navigation;
+    const navigation = { navigate, path: writable('/home') } as unknown as Navigation;
     feature.play(navigation, film);
     const other = accountIdFromBytes(new Array<number>(16).fill(9));
     feature.play(navigation, { ...film, accountId: other });

@@ -12,12 +12,14 @@ import styles from './player.module.css';
 import {
   CHANNEL,
   contextOf,
+  fakeFullscreen,
   FILM,
   HOME_TITLE,
   ROUTE,
   settle,
   startPlayer,
   stopPlayers,
+  type FakeFullscreen,
   type Player,
 } from './test-support.tsx';
 
@@ -247,25 +249,6 @@ describe('the mouse (desktop) and the LG pointer', () => {
     expect(p.playback.seekTo).toHaveBeenCalledExactlyOnceWith(610);
   });
 
-  it('Full screen where the browser has it, on the player itself', async () => {
-    const request = vi.fn(() => Promise.resolve());
-    Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true });
-    Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: null });
-    const element = HTMLElement.prototype as unknown as { requestFullscreen: unknown };
-    const before = element.requestFullscreen;
-    element.requestFullscreen = request;
-    try {
-      const p = await playingFilm('desktop');
-      p.act(() => p.button(playerEn['player.fullscreen']).click());
-      expect(request).toHaveBeenCalledOnce();
-      expect(request.mock.contexts[0]).toBe(p.host.querySelector('section'));
-    } finally {
-      element.requestFullscreen = before;
-      Reflect.deleteProperty(document, 'fullscreenEnabled');
-      Reflect.deleteProperty(document, 'fullscreenElement');
-    }
-  });
-
   it('no Full screen on the TV', async () => {
     Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true });
     try {
@@ -278,18 +261,13 @@ describe('the mouse (desktop) and the LG pointer', () => {
 });
 
 describe('Full screen is a button over the video (CHORE-UI-9; 05 §4.11.4 "⤢")', () => {
-  let fullscreenElement: Element | null = null;
+  let fullscreen: FakeFullscreen;
   beforeEach(() => {
-    fullscreenElement = null;
-    Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true });
-    Object.defineProperty(document, 'fullscreenElement', {
-      configurable: true,
-      get: () => fullscreenElement,
-    });
+    fullscreen = fakeFullscreen();
   });
   afterEach(() => {
-    Reflect.deleteProperty(document, 'fullscreenEnabled');
-    Reflect.deleteProperty(document, 'fullscreenElement');
+    stopPlayers();
+    fullscreen.restore();
   });
 
   /** The round icon button named `name`, with its icon, never words over the video. */
@@ -306,10 +284,49 @@ describe('Full screen is a button over the video (CHORE-UI-9; 05 §4.11.4 "⤢")
     const button = roundButton(p, playerEn['player.fullscreen']);
     expect(button.closest(`.${styles.top ?? 'none'}`)).not.toBeNull();
     expect(button.querySelector('use')?.getAttribute('href')).toMatch(/#fullscreen$/);
-    fullscreenElement = p.host.querySelector('section');
-    p.act(() => void document.dispatchEvent(new Event('fullscreenchange')));
+    p.act(() => button.click());
     const exit = roundButton(p, playerEn['player.fullscreen.exit']);
     expect(exit.querySelector('use')?.getAttribute('href')).toMatch(/#fullscreen-exit$/);
+    p.act(() => exit.click());
+    expect(fullscreen.element()).toBeNull();
+    expect(roundButton(p, playerEn['player.fullscreen'])).toBeDefined();
+  });
+
+  it('the whole page goes full screen: a menu, a dialog and a toast show in it (US-35 AC3)', async () => {
+    const p = await playingFilm('touch');
+    p.act(() => p.button(playerEn['player.fullscreen']).click());
+    expect(fullscreen.asked).toEqual([document.documentElement]);
+    p.act(() => {
+      p.shell.context.overlays.openDialog({
+        labelledBy: 'title',
+        render: () => <h2 id="title">Dialog</h2>,
+      });
+    });
+    const dialog = document.querySelector('[role="dialog"]');
+    expect(dialog).not.toBeNull();
+    expect(fullscreen.element()?.contains(dialog)).toBe(true);
+  });
+
+  it('closing the player leaves full screen, also when it is granted after', async () => {
+    const p = await playingFilm('desktop');
+    p.act(() => p.button(playerEn['player.fullscreen']).click());
+    await settle();
+    expect(fullscreen.element()).toBe(document.documentElement);
+    p.act(() => void p.shell.context.navigation.back());
+    await settle();
+    expect(p.text()).toContain(HOME_TITLE);
+    expect(fullscreen.element()).toBeNull();
+    stopPlayers();
+
+    fullscreen.hold();
+    const late = await playingFilm('desktop');
+    late.act(() => late.button(playerEn['player.fullscreen']).click());
+    late.act(() => void late.shell.context.navigation.back());
+    await settle();
+    fullscreen.grant();
+    await settle();
+    expect(fullscreen.asked).toHaveLength(2);
+    expect(fullscreen.element()).toBeNull();
   });
 
   it('full screen locks landscape where the browser lets a page, and lets it go after (UI-06b)', async () => {
@@ -319,11 +336,9 @@ describe('Full screen is a button over the video (CHORE-UI-9; 05 §4.11.4 "⤢")
     try {
       const p = await playingFilm('touch');
       expect(lock).not.toHaveBeenCalled();
-      fullscreenElement = p.host.querySelector('section');
-      p.act(() => void document.dispatchEvent(new Event('fullscreenchange')));
+      p.act(() => p.button(playerEn['player.fullscreen']).click());
       expect(lock).toHaveBeenCalledExactlyOnceWith('landscape');
-      fullscreenElement = null;
-      p.act(() => void document.dispatchEvent(new Event('fullscreenchange')));
+      fullscreen.leave();
       expect(unlock).toHaveBeenCalledOnce();
       expect(lock).toHaveBeenCalledOnce();
     } finally {
@@ -336,14 +351,12 @@ describe('Full screen is a button over the video (CHORE-UI-9; 05 §4.11.4 "⤢")
     Object.defineProperty(screen, 'orientation', { configurable: true, value: { lock } });
     try {
       const p = await playingFilm('touch');
-      fullscreenElement = p.host.querySelector('section');
-      p.act(() => void document.dispatchEvent(new Event('fullscreenchange')));
+      p.act(() => p.button(playerEn['player.fullscreen']).click());
       await settle();
       expect(lock).toHaveBeenCalledOnce();
       expect(roundButton(p, playerEn['player.fullscreen.exit'])).toBeDefined();
       // Leaving: no unlock to call, nothing thrown.
-      fullscreenElement = null;
-      p.act(() => void document.dispatchEvent(new Event('fullscreenchange')));
+      fullscreen.leave();
       expect(roundButton(p, playerEn['player.fullscreen'])).toBeDefined();
     } finally {
       Reflect.deleteProperty(screen, 'orientation');

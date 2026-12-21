@@ -367,10 +367,9 @@ export interface TrackPolicy {
  * Now/next for the banner (US-23 AC2), e.g. `CatalogueService.nowNext` for one channel. The
  * controller always passes `accountId`, the account the banner's channel plays from (PLY-28;
  * ADR-0020 §4.8): a zap list's entry of another account (`ZapEntry.accountId`) or a copy's
- * (`PlayContext.origin`). The root answers the account in use through the CatalogueService and any
- * other account through its own reader (`GroupedLive.nowNext`), never the account in use's
- * catalogue with another provider's channel ID. Absent (callers outside the controller): the
- * account in use.
+ * (`PlayContext.origin`). The root answers each account through its own reader
+ * (`AccountCatalogues.of`), never the account in use's catalogue with another provider's channel
+ * ID. Absent (callers outside the controller): the account in use.
  */
 export type NowNextLookup = (
   channel: ItemSummary,
