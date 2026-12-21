@@ -13,7 +13,8 @@
 // A finding names the file, the position and the rule, never the matched text: a real credential
 // or host must not reach a terminal or a CI log (AGENTS.md rules 2 and 12).
 //
-//   node tools/sec08-scan.ts            the build (dist/web) and the fixtures; build first
+//   node tools/sec08-scan.ts            the build (dist/web and dist/companion, without the
+//                                       companion's node_modules) and the fixtures; build first
 //   node tools/sec08-scan.ts fixtures   the fixtures only (pnpm verify:fast, the pre-push hook)
 //   node tools/sec08-scan.ts dist       the build only
 //   node tools/sec08-scan.ts repo       every tracked file, privacy rules only (pnpm sec08:repo)
@@ -96,7 +97,8 @@ export const ALLOWED_HOSTS: readonly AllowedHost[] = [
 
 /** The app's own icons: the only images a build may hold (by content). */
 export const ICON_ROOTS: readonly string[] = ['apps/web/public', 'packages/ui/src/icons'];
-export const DIST_DIR = 'dist/web';
+/** The web app and the companion server (CMP-01), whose node_modules are the lockfile's packages. */
+export const DIST_DIRS: readonly string[] = ['dist/web', 'dist/companion'];
 export const FIXTURE_DIRS: readonly string[] = ['packages/test-fixtures'];
 
 const SKIPPED_DIRS = new Set(['node_modules', '.git']);
@@ -644,12 +646,14 @@ export function main(args: readonly string[], repoRoot: string = REPO_ROOT): num
   if (scope === 'repo') return mainRepo(repoRoot);
   const trees: { dir: string; target: Target }[] = [];
   if (scope !== 'fixtures') {
-    const dist = join(repoRoot, DIST_DIR);
-    if (!existsSync(dist) || !statSync(dist).isDirectory()) {
-      process.stderr.write(`SEC-08: ${DIST_DIR} is missing; run \`pnpm build\` first\n`);
-      return 2;
+    for (const dir of DIST_DIRS) {
+      const dist = join(repoRoot, dir);
+      if (!existsSync(dist) || !statSync(dist).isDirectory()) {
+        process.stderr.write(`SEC-08: ${dir} is missing; run \`pnpm build\` first\n`);
+        return 2;
+      }
+      trees.push({ dir: dist, target: 'dist' });
     }
-    trees.push({ dir: dist, target: 'dist' });
   }
   if (scope !== 'dist') {
     for (const dir of FIXTURE_DIRS) {

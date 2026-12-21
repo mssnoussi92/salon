@@ -1,0 +1,6 @@
+// The modules this companion runs (ADR-0010 §2).
+import { capabilities } from './capabilities.ts';
+import { health } from './health.ts';
+import type { CompanionModule } from './module.ts';
+
+export const MODULES: readonly CompanionModule[] = [health, capabilities];
