@@ -1,7 +1,9 @@
 // The busy start's retry as the screen tells it (US-51b; 03 §6.1, §6.3; DESIGN.md §6.5): the real
-// controller on its fakes, with the real failure classifier watched. A refused start names its item
-// while the controller waits its 3 s, once per classification; a refusal after recovery's tries,
-// and every other condition, name nothing. Every spec ends with ./testing/spec.ts's checks.
+// controller on its fakes, with the real failure classifier watched. A start refused by a status the
+// engine sees names its item while the controller waits its 3 s, once per classification; a start
+// that failed with no status (html5) is retried without a word (BUG-PLY-13); a refusal after
+// recovery's tries, and every other condition, name nothing. Every spec ends with
+// ./testing/spec.ts's checks.
 import { afterEach, describe, expect, it } from 'vitest';
 import { appError } from '../../domain/index.ts';
 import { writable, type PlayContext, type PlaybackState } from '../../ports/index.ts';
@@ -48,15 +50,14 @@ const engineOf = (spec: Spec, ctx: PlayContext) =>
   ctx.item.kind === 'live' ? spec.h.hlsjs.engine : spec.h.html5.engine;
 
 describe('watchBusyRetry (US-51b; 03 §6.1 ACCOUNT_BUSY)', () => {
-  it('names the refused film while the controller waits its 3 s, then the retry plays', async () => {
+  it('names the refused channel while the controller waits its 3 s, then the retry plays', async () => {
     const { spec, seen, states } = open();
-    const engine = engineOf(spec, FILM);
-    const done = spec.pc.play(FILM);
+    const engine = engineOf(spec, CHANNEL);
+    const done = spec.pc.play(CHANNEL);
     await flush();
-    // html5 can't see the provider's 403: the classifier finds the account Active, so "busy".
-    engine.failLoad({ kind: 'network', mediaErrorCode: 4 });
+    engine.failLoad({ kind: 'http', httpStatus: 403 });
     await flush();
-    expect(seen).toEqual([{ itemKey: FILM.itemKey }]);
+    expect(seen).toEqual([{ itemKey: CHANNEL.itemKey }]);
     expect(states).toEqual(['releasing(error)']);
     expect(spec.pc.state.get()).toEqual({ s: 'releasing', reason: 'error' });
     await spec.h.time.run(3_000);
@@ -65,6 +66,24 @@ describe('watchBusyRetry (US-51b; 03 §6.1 ACCOUNT_BUSY)', () => {
     await done;
     expect(spec.pc.state.get().s).toBe('playing');
     expect(seen).toHaveLength(1);
+  });
+
+  it('a film html5 can’t play, the account Active: tried again after 3 s and named nowhere, then “isn’t playing”, never “in use” (BUG-PLY-13)', async () => {
+    const { spec, seen } = open();
+    const engine = engineOf(spec, FILM);
+    const done = spec.pc.play(FILM);
+    await flush();
+    // html5 can't see a status: a broken film and the provider's 403 are the same MediaError.
+    engine.failLoad({ kind: 'network', mediaErrorCode: 4 });
+    await flush();
+    expect(spec.pc.state.get()).toEqual({ s: 'releasing', reason: 'error' });
+    await spec.h.time.run(3_000);
+    expect(spec.pc.state.get().s).toBe('starting');
+    engine.failLoad({ kind: 'network', mediaErrorCode: 4 });
+    await done;
+    expect(seen).toEqual([]);
+    const state = spec.pc.state.get();
+    expect(state.s === 'failed' ? state.error : null).toEqual(appError('STREAM_FAILED', 'play'));
   });
 
   it('names it again when the retry is refused too, just before `failed`', async () => {

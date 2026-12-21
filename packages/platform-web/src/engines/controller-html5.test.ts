@@ -4,7 +4,8 @@
 // Chromium refuses autoplay with sound, its release before the next start, counted by the mock, and
 // (PLY-01e) the release when the page is hidden, through the real Lifecycle adapter, and (PLY-01b)
 // the long-pause reload (a fresh 302 at the paused position) and the one retry of a start the
-// provider refused while the last film's slot was still held, and (BUG-SEEK-1) the far seek: a
+// provider refused while the last film's slot was still held, and (BUG-PLY-13) a film that never
+// plays, on an Active account: "isn't playing", never "in use", and (BUG-SEEK-1) the far seek: a
 // fresh 302 at the place, under the lease, on a provider whose tokens are short-lived or that counts
 // every request as a connection, (US-46) a film whose line stalls recovering at its place with a
 // fresh token, and Back during a recovery asking nothing more, and (PLY-07a) subtitles from outside
@@ -351,18 +352,51 @@ describe('the page hidden lets the stream go (PLY-01e; US-47 AC1, AC3, AC4)', ()
 
 /**
  * BUG-SEEK-1's provider: the 60-s film, sent at 24 kB/s (about four times its rate, so some seconds
- * are held at a time), and a token that takes no new request 5 s after its 302: long enough for a
- * start at a place (the 35-kB index, then the range there, with the whole suite running at once),
- * too short for a seek a while later.
+ * are held at a time). Its tokens are short-lived: `spendTokens` ends them when the test says so.
  */
-const SHORT_TOKENS = { longFilm: true, mediaBytesPerSec: 24_000, tokenLifeMs: 5_000 } as const;
-/** Played this long, the first token takes no new request. */
-const TOKEN_GONE_MS = 6_000;
+const SLOW_LINE = { longFilm: true, mediaBytesPerSec: 24_000 } as const;
 /**
  * A load at a place can take a while on this slow line: Chromium may read up to the place on the
  * one connection rather than ask for a range, and the whole suite runs at once in CI.
  */
-const SEEK_WAIT = { timeout: 20_000, interval: 50 };
+const SEEK_WAIT = { timeout: 40_000, interval: 50 };
+/**
+ * The controller's own limits, past what that load takes on a busy machine: these specs are about
+ * what the provider is asked and where the film plays (the core's are about each limit, on a fake
+ * clock).
+ */
+const PATIENT = { startTimeoutMs: 40_000, stallVodMs: 40_000, seekStallMs: 40_000 } as const;
+
+/** The controller again, with `PATIENT`'s limits and `timings`. */
+function patiently(timings: PlaybackControllerDeps['timings'] = {}): void {
+  pc.dispose();
+  pc = controller({ timings: { ...PATIENT, ...timings } });
+}
+
+/**
+ * Every token given out so far takes no new request from now on, while an answer already open goes
+ * on: a short-lived token past its life. At the test's moment and never by the clock: a life of 5 s
+ * (the mock's `tokenLifeMs`) also ran out on the *new* token when a busy machine took longer than
+ * that between its 302 and the range at the place, which recovery then had to play (BUG-PLY-13).
+ * Answers how many requests a spent token was refused since.
+ */
+async function spendTokens(): Promise<() => Promise<number>> {
+  const spent = (await mock.state()).streams.map((stream) => stream.token);
+  for (const token of spent) {
+    await mock.use({ reply: { status: 403 }, options: { route: 'stream', params: { token } } });
+  }
+  return async () =>
+    (await mock.state()).requests.filter(
+      (r) => r.status === 403 && spent.includes(r.params['token'] ?? ''),
+    ).length;
+}
+
+/** The film's head passed `sec`: its first frames, and some of it held. */
+async function playedTo(sec: number): Promise<void> {
+  await vi.waitFor(() => {
+    expect(t.video.currentTime).toBeGreaterThanOrEqual(sec);
+  }, SEEK_WAIT);
+}
 
 /**
  * How long the film's media answers wait before the mock counts them, in the test whose provider
@@ -394,12 +428,19 @@ function trace(): string[] {
   return seen;
 }
 
-/** Playing, with frames at `at` (±2 s); else what happened, for the failure. */
+/**
+ * Playing, with frames at `at` (±2 s); else what happened, for the failure. The film plays on
+ * between two polls, however late the second one: the time since the call counts for it, which a
+ * film still at another place never gains on.
+ */
 async function playingAt(at: number, seen: readonly string[]): Promise<void> {
+  const from = performance.now();
   try {
     await vi.waitFor(() => {
       expect(pc.state.get()).toMatchObject({ s: 'playing' });
-      expect(Math.abs(t.video.currentTime - at)).toBeLessThanOrEqual(2);
+      const passed = (performance.now() - from) / 1000;
+      expect(t.video.currentTime).toBeGreaterThanOrEqual(at - 2);
+      expect(t.video.currentTime).toBeLessThanOrEqual(at + 2 + passed);
       expect(t.video.readyState).toBeGreaterThanOrEqual(HTMLMediaElement.HAVE_CURRENT_DATA);
     }, SEEK_WAIT);
   } catch (caught) {
@@ -423,11 +464,16 @@ async function oneStreamAtATime(): Promise<void> {
 }
 
 describe('a far seek (BUG-SEEK-1; DESIGN.md §7.3): a fresh 302 at the place, one stream', () => {
+  beforeEach(() => {
+    patiently();
+  });
+
   it('outside what Chromium holds, on a short-lived token: starting at once, then playing there, no recovery, no error', async () => {
-    await mock.configure(SHORT_TOKENS);
+    await mock.configure(SLOW_LINE);
     await pc.play(film());
     const seen = trace();
-    await quietFor(TOKEN_GONE_MS);
+    await playedTo(0.5);
+    const refused = await spendTokens();
     pc.seekTo(45);
     // At once: the film opens again at the place; the head is there already.
     expect(pc.state.get()).toMatchObject({ s: 'starting' });
@@ -438,21 +484,25 @@ describe('a far seek (BUG-SEEK-1; DESIGN.md §7.3): a fresh 302 at the place, on
     const { requests, streams } = await mock.state();
     expect(redirects(requests)).toHaveLength(2);
     expect(streams[1]?.token).not.toBe(streams[0]?.token);
+    // Nothing more on the spent token: the place is asked on the fresh one only.
+    expect(await refused()).toBe(0);
     await oneStreamAtATime();
     expect(logged.find((l) => l.message === 'playback: reopen')?.fields).toMatchObject({
       why: 'seek',
     });
-  }, 45_000);
+  }, 90_000);
 
   it('a provider that counts every request: never two connections; a refused range at the place is recovery’s, then playing', async () => {
-    await mock.configure({ ...SHORT_TOKENS, connectionsPer: 'request' });
+    await mock.configure({ ...SLOW_LINE, connectionsPer: 'request' });
     await pc.play(await closesSeen(film()));
     const seen = trace();
-    await quietFor(TOKEN_GONE_MS);
+    await playedTo(0.5);
+    const refused = await spendTokens();
     pc.seekTo(45);
     await playingAt(45, seen);
     const { counters } = await mock.state();
     expect(counters).toMatchObject({ badTokens: 0, maxActiveStreams: 1, maxOpenConnections: 1 });
+    expect(await refused()).toBe(0);
     // Chromium may ask for the range at the place before it lets its first request go: this
     // provider refuses it, and recovery's try at the place plays (T21). Otherwise, no recovery.
     expect(seen).toEqual(
@@ -461,13 +511,14 @@ describe('a far seek (BUG-SEEK-1; DESIGN.md §7.3): a fresh 302 at the place, on
         : ['playing', 'starting', 'recovering', 'playing'],
     );
     expect(seen).not.toContain('failed');
-  }, 45_000);
+  }, 90_000);
 
   it('five quick +10 s presses, each its own seek, then a drag back: each ends playing at its place', async () => {
-    await mock.configure(SHORT_TOKENS);
+    await mock.configure(SLOW_LINE);
     await pc.play(film());
     const seen = trace();
-    await quietFor(TOKEN_GONE_MS);
+    await playedTo(2);
+    const refused = await spendTokens();
     // Back near the start first (held: in place), so five presses stay inside the 60-s film.
     pc.seekTo(1);
     await playingAt(1, seen);
@@ -477,26 +528,30 @@ describe('a far seek (BUG-SEEK-1; DESIGN.md §7.3): a fresh 302 at the place, on
       await quietFor(100);
     }
     await playingAt(from + 50, seen);
+    expect(await refused()).toBe(0);
     // A drag ends in one seek (the seek bar commits on lifting): back to 20 s.
+    const refusedAgain = await spendTokens();
     pc.seekTo(20);
     await playingAt(20, seen);
+    expect(await refusedAgain()).toBe(0);
     expect(seen).not.toContain('recovering');
     expect(seen).not.toContain('failed');
     await oneStreamAtATime();
-  }, 60_000);
+  }, 150_000);
 
   it('a seek inside what Chromium holds stays in place: no new request, never starting', async () => {
-    await mock.configure(SHORT_TOKENS);
+    await mock.configure(SLOW_LINE);
     await pc.play(film());
     const seen = trace();
-    await quietFor(TOKEN_GONE_MS);
+    await playedTo(2);
+    await spendTokens();
     const asked = (await mock.state()).requests.length;
     pc.seekTo(0.5);
     expect(pc.state.get()).toMatchObject({ s: 'playing' });
     await quietFor(1_000);
     expect(seen).toEqual(['playing']);
     expect((await mock.state()).requests).toHaveLength(asked);
-  }, 15_000);
+  }, 60_000);
 });
 
 describe('the long pause and the busy retry (PLY-01b; US-46 AC2, 03 §6.1)', () => {
@@ -534,6 +589,7 @@ describe('the long pause and the busy retry (PLY-01b; US-46 AC2, 03 §6.1)', () 
 
   it('a start refused while the last film’s slot is still held: one retry after busyRetryMs, then it plays', async () => {
     // The provider keeps a released stream's slot for 2 s (U5); the account check says Active.
+    // html5 doesn't see the 403, so the retry is the quiet one (BUG-PLY-13).
     await mock.configure({ holdMs: 2_000 });
     pc.dispose();
     pc = controller({
@@ -547,27 +603,53 @@ describe('the long pause and the busy retry (PLY-01b; US-46 AC2, 03 §6.1)', () 
     const next = film();
     await pc.play(next);
     expect(pc.state.get()).toMatchObject({ s: 'playing', ctx: { item: { id: next.item.id } } });
-    expect(
-      logged.find((l) => l.message === 'playback: account busy, one retry')?.fields,
-    ).toMatchObject({ afterMs: 2_500 });
+    expect(logged.find((l) => l.message === 'playback: failed, one retry')?.fields).toMatchObject({
+      afterMs: 2_500,
+    });
     const { counters, requests } = await mock.state();
     expect(redirects(requests)).toHaveLength(3);
     expect(counters).toMatchObject({ streamStarts: 2, streamRefusals: 1, maxActiveStreams: 1 });
   }, 15_000);
+
+  it('a film that never plays, the account Active (BUG-PLY-13): tried twice, then STREAM_FAILED, never ACCOUNT_BUSY', async () => {
+    const broken = film();
+    // A broken file: an answer Chromium can't read, as a panel gives for a title gone bad.
+    await mock.use({
+      reply: { status: 200, contentType: 'video/mp4', body: 'gone' },
+      options: { route: 'stream', params: { id: broken.item.id } },
+    });
+    pc.dispose();
+    pc = controller({
+      classify: createFailureClassifier({
+        online: lifecycle.online,
+        check: () => Promise.resolve({ state: 'active' }),
+      }),
+      timings: { busyRetryMs: 200 },
+    });
+    const seen = trace();
+    await pc.play(broken);
+    const state = pc.state.get();
+    expect(state).toMatchObject({ s: 'failed' });
+    expect(state.s === 'failed' ? state.error : null).toEqual({
+      code: 'STREAM_FAILED',
+      op: 'play',
+    });
+    expect(seen).toEqual(['idle', 'starting', 'releasing', 'starting', 'releasing', 'failed']);
+    expect(redirects((await mock.state()).requests)).toHaveLength(2);
+    expect(logged.map((l) => l.message)).not.toContain('playback: account busy, one retry');
+  });
 });
 
 describe('film recovery (US-46; DESIGN.md §7.1, §7.3): a line that stalls, a pause past the token’s life', () => {
   it('a film whose line stalls: "Reconnecting", then a fresh 302 plays it where it stopped (±2 s), one stream at a time; Back during the next stall’s recovery asks nothing more', async () => {
     // BUG-SEEK-1's slow line and short-lived tokens: the try needs a fresh token. The PRD's 10-s
     // stall is 2 s here (the core specs hold the 10 s to the millisecond).
-    await mock.configure(SHORT_TOKENS);
-    pc.dispose();
-    pc = controller({ timings: { stallVodMs: 2_000 } });
+    await mock.configure(SLOW_LINE);
+    patiently({ stallVodMs: 2_000 });
     await pc.play(film());
     const seen = trace();
-    await vi.waitFor(() => {
-      expect(t.video.currentTime).toBeGreaterThanOrEqual(1);
-    }, SEEK_WAIT);
+    await playedTo(1);
+    const refused = await spendTokens();
     // The line stalls: the film plays what it holds, waits, and after 2 s recovery starts.
     await mock.configure({ stallStreams: true });
     await vi.waitFor(() => {
@@ -584,6 +666,7 @@ describe('film recovery (US-46; DESIGN.md §7.1, §7.3): a line that stalls, a p
     const { requests, streams } = await mock.state();
     expect(redirects(requests)).toHaveLength(2);
     expect(streams[1]?.token).not.toBe(streams[0]?.token);
+    expect(await refused()).toBe(0);
     await oneStreamAtATime();
 
     // It stalls again; the person leaves the player while it recovers.
@@ -603,20 +686,18 @@ describe('film recovery (US-46; DESIGN.md §7.1, §7.3): a line that stalls, a p
   }, 90_000);
 
   it('Play after a pause past longPauseMs and the token’s life: at once a fresh 302, playing at the paused place (±2 s), nothing asked on the old token', async () => {
-    await mock.configure(SHORT_TOKENS);
-    pc.dispose();
-    pc = controller({ timings: { longPauseMs: 3_000 } });
+    await mock.configure(SLOW_LINE);
+    patiently({ longPauseMs: 500 });
     await pc.play(film());
-    await vi.waitFor(() => {
-      expect(t.video.currentTime).toBeGreaterThanOrEqual(2);
-    }, SEEK_WAIT);
+    await playedTo(2);
     pc.togglePause();
     await vi.waitFor(() => {
       expect(pc.state.get()).toMatchObject({ s: 'playing', paused: true });
     }, WAIT);
     const pausedAt = t.video.currentTime;
     const seen = trace();
-    await quietFor(TOKEN_GONE_MS);
+    const refused = await spendTokens();
+    await quietFor(1_000);
     pc.togglePause();
     expect(pc.state.get()).toMatchObject({ s: 'starting' });
     expect(Math.abs(pc.position.get().current - pausedAt)).toBeLessThanOrEqual(0.5);
@@ -627,7 +708,8 @@ describe('film recovery (US-46; DESIGN.md §7.1, §7.3): a line that stalls, a p
     expect(redirects(requests)).toHaveLength(2);
     expect(streams[1]?.token).not.toBe(streams[0]?.token);
     expect(counters).toMatchObject({ streamRefusals: 0, badTokens: 0, maxActiveStreams: 1 });
-  }, 45_000);
+    expect(await refused()).toBe(0);
+  }, 90_000);
 });
 
 describe('subtitles from outside the stream (PLY-07a; DESIGN.md §10.2)', () => {

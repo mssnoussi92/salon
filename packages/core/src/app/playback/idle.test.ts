@@ -76,6 +76,9 @@ describe('"Still watching?" (DESIGN.md §9; US-47 AC2)', () => {
     expect(spec.pc.stillWatching.get()).toBeNull();
     expect(spec.h.meter.openCount).toBe(0);
     expect(spec.observed.releasing.map((r) => r.reason)).toEqual(['idle-timeout']);
+    // The player stays open on "Playback stopped": CH+ steps from that channel (BUG-PLY-13).
+    spec.pc.zap(1);
+    expect(spec.pc.banner.get()).toMatchObject({ title: 'Channel 2' });
   });
 
   it('confirmStillWatching() closes it and the count starts again from then', async () => {

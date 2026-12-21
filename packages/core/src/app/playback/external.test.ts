@@ -373,6 +373,152 @@ describe('another app from a failure (BUG-PLY-12; DESIGN.md §5.4, §11)', () =>
   });
 });
 
+describe('another app from a channel playing (BUG-PLY-13; DESIGN.md §8.1, §11)', () => {
+  const requested = (spec: Spec): string[] =>
+    spec.h.meter.requestsSince(Number.NEGATIVE_INFINITY).map((e) => e.target);
+
+  /** Channel 1, then channel 2, playing: the channel the person hands over. */
+  async function onSecond(options: Parameters<typeof specs.open>[0]): Promise<Spec> {
+    const spec = specs.open(options);
+    await watching(spec, ch(0));
+    await watching(spec, ch(1));
+    return spec;
+  }
+
+  /** The settle delay ends and the channel zapped to shows its first frame. */
+  async function settles(spec: Spec): Promise<string | undefined> {
+    await spec.h.time.run(400);
+    spec.h.hlsjs.engine.firstFrame();
+    await flush();
+    const st = spec.pc.state.get();
+    return st.s === 'playing' ? st.ctx.item.id : undefined;
+  }
+
+  const zaps: [string, (spec: Spec) => void, string][] = [
+    ['CH+', (spec) => spec.pc.zap(1), '103'],
+    ['CH−', (spec) => spec.pc.zap(-1), '101'],
+    ['previous channel', (spec) => spec.pc.previousChannel(), '101'],
+  ];
+
+  it.each(zaps)(
+    'Open in another app, the page hidden by it, then shown: %s steps from the channel handed over',
+    async (_name, press, target) => {
+      const spec = await onSecond({ externalKinds: ['android-intent'] });
+      expect(await spec.pc.openExternally('android-intent')).toEqual({ result: 'opened' });
+      expect(spec.pc.state.get()).toEqual({ s: 'idle' });
+      expect(spec.pc.banner.get()).toBeNull();
+      spec.h.lifecycle.fire('hidden');
+      spec.h.lifecycle.fire('visible');
+      expect(spec.pc.state.get()).toEqual({ s: 'idle' });
+      press(spec);
+      expect(spec.pc.banner.get()?.itemKey).toBe(ch(Number(target) - 101).itemKey);
+      expect(await settles(spec)).toBe(target);
+      // The other app's holder went with the next stream, and never two streams (the spec's meter).
+      expect(spec.lease.holder.get()).toMatchObject({ via: 'direct', engine: 'hlsjs' });
+      expect(requested(spec)).toEqual(['101.m3u8', '102.m3u8', `${target}.m3u8`]);
+    },
+  );
+
+  it.each(zaps)('Copy stream link: %s steps from the channel', async (_name, press, target) => {
+    const spec = await onSecond({ externalKinds: ['copy-link'] });
+    expect(fileOf(await spec.pc.openExternally('copy-link'))).toBe('102.m3u8');
+    press(spec);
+    expect(await settles(spec)).toBe(target);
+  });
+
+  it('a burst counts from it, and one that comes back to it plays it again', async () => {
+    const spec = await onSecond({ externalKinds: ['copy-link'] });
+    await spec.pc.openExternally('copy-link');
+    spec.pc.zap(1);
+    spec.pc.zap(-1);
+    expect(spec.pc.banner.get()).toMatchObject({ title: 'Channel 2' });
+    expect(await settles(spec)).toBe('102');
+    expect(requested(spec)).toEqual(['101.m3u8', '102.m3u8', '102.m3u8']);
+  });
+
+  it('handed over twice, the link’s Try again: still the channel to step from', async () => {
+    const spec = await onSecond({ externalKinds: ['copy-link'] });
+    spec.h.provider.failNext(appError('PROVIDER_UNREACHABLE', 'play'));
+    expect(await spec.pc.openExternally('copy-link')).toEqual({ result: 'failed' });
+    expect((await spec.pc.openExternally('copy-link', ch(1))).result).toBe('show-link');
+    spec.pc.zap(1);
+    expect(await settles(spec)).toBe('103');
+  });
+
+  it('a CH+ not settled at the press goes; it steps from the channel on the picture, not the one aimed at', async () => {
+    const spec = await onSecond({ externalKinds: ['copy-link'] });
+    spec.pc.zap(1);
+    await spec.pc.openExternally('copy-link');
+    expect(spec.pc.banner.get()).toBeNull();
+    await spec.h.time.run(10_000);
+    expect(requested(spec)).toEqual(['101.m3u8', '102.m3u8']);
+    spec.pc.zap(-1);
+    expect(await settles(spec)).toBe('101');
+  });
+
+  it('a zap settled and still resolving at the press: from the channel on the picture too', async () => {
+    const spec = await onSecond({ externalKinds: ['copy-link'] });
+    spec.h.provider.hold = true;
+    spec.pc.zap(1);
+    await spec.h.time.run(400);
+    expect(spec.pc.state.get()).toMatchObject({ s: 'playing', ctx: ch(1) });
+    const stopped = spec.pc.stop('external');
+    spec.h.provider.hold = false;
+    spec.h.provider.releaseHeld();
+    await stopped;
+    spec.pc.zap(-1);
+    expect(await settles(spec)).toBe('101');
+  });
+
+  it('Back leaves nothing to step from', async () => {
+    const spec = await onSecond({ externalKinds: ['copy-link'] });
+    await spec.pc.openExternally('copy-link');
+    await spec.pc.stop('back');
+    spec.pc.zap(1);
+    spec.pc.previousChannel();
+    expect(spec.pc.banner.get()).toBeNull();
+    expect(spec.h.time.pending()).toBe(0);
+  });
+
+  const meanwhile: [string, (spec: Spec) => void, string | null][] = [
+    ['CH+, not settled yet,', (spec) => spec.pc.zap(1), '103'],
+    ['a play()', (spec) => void spec.pc.play(ch(2)), '103'],
+    ['the page hidden', (spec) => spec.h.lifecycle.fire('hidden'), null],
+    ['Back', (spec) => void spec.pc.stop('back'), null],
+  ];
+
+  it.each(meanwhile)(
+    '%s while the stream is still being let go: no other app, no lease taken from what follows',
+    async (_name, act, plays) => {
+      const spec = await onSecond({ externalKinds: ['android-intent'] });
+      spec.h.hlsjs.engine.releaseMode = 'hold';
+      const opened = spec.pc.openExternally('android-intent');
+      await flush();
+      act(spec);
+      spec.h.hlsjs.engine.releaseMode = 'now';
+      spec.h.hlsjs.engine.finishRelease();
+      expect(await opened).toEqual({ result: 'failed' });
+      expect(spec.h.external.opened).toEqual([]);
+      const playing = await settles(spec);
+      expect(playing).toBe(plays ?? undefined);
+      expect(spec.lease.holder.get()?.via ?? null).toBe(plays === null ? null : 'direct');
+    },
+  );
+
+  it.each(meanwhile)('%s while its URL resolves: the same', async (_name, act, plays) => {
+    const spec = await onSecond({ externalKinds: ['android-intent'] });
+    spec.h.provider.hold = true;
+    const opened = spec.pc.openExternally('android-intent');
+    await flush();
+    spec.h.provider.hold = false;
+    act(spec);
+    spec.h.provider.releaseHeld();
+    expect(await opened).toEqual({ result: 'failed' });
+    expect(spec.h.external.opened).toEqual([]);
+    expect(await settles(spec)).toBe(plays ?? undefined);
+  });
+});
+
 describe('privacy (DESIGN.md §13; AGENTS.md rule 12)', () => {
   /** Drives most paths once: play, zap, fallback, failure, external, stop. */
   async function everything(spec: Spec): Promise<void> {

@@ -2,12 +2,16 @@
 // its thresholds as data (`FailureRules`, one set per provider once G0-5 and GA-7 have run). It runs
 // only once the lease is free ("never diagnose while a stream is open") and never sends a request
 // to a stream URL: the one request it may make is the account check, through the session, which
-// bypasses the 30 s pacing once (`refreshStatus(id, 'play-refused')`, 03 §2.3). After recovery's
-// three tries (US-24) an Active account reads as busy only on a refusal's status (US-24 AC2).
+// bypasses the 30 s pacing once (`refreshStatus(id, 'play-refused')`, 03 §2.3). An Active account
+// reads as busy only on a refusal the engine saw, a status (BUG-PLY-13; after recovery's three
+// tries, US-24 AC2). A start that failed with no status (html5 never sees one) is this title not
+// playing; the controller still tries it once more, quietly, as a slot not freed yet looks the same
+// (`maybeRefused`). Never from the account's reported connections, which are wrong on some panels
+// and may still count the stream that just closed (OD-08, OD-10; docs/09 §2).
 import type { AccountId, AccountState, AppError, ErrorCode } from '../../domain/index.ts';
 import { appError, toAppError } from '../../domain/index.ts';
 import type { EngineError, ReadableStore } from '../../ports/index.ts';
-import type { FailureClassifier, StartFailure } from './types.ts';
+import type { ClassifiedFailure, FailureClassifier, StartFailure } from './types.ts';
 
 /** 03 §6.3's thresholds and outcomes, as data. */
 export interface FailureRules {
@@ -20,20 +24,23 @@ export interface FailureRules {
   /** The account check's own failures, kept as they are; any other failure is STREAM_FAILED. */
   readonly checkFailures: readonly ErrorCode[];
   /**
-   * The last two branches, in order, once the account is Active: an engine error of one of
-   * `formatKinds` is FORMAT_UNSUPPORTED (the next route was already tried once, US-43 AC3);
-   * anything else, the 15 s timeout included, is `refused` ("ACCOUNT_BUSY (likely)").
+   * The last branches, in order, once the account is Active: an engine error of one of
+   * `formatKinds` is FORMAT_UNSUPPORTED (the next route was already tried once, US-43 AC3); a
+   * refusal the engine saw is `refused`; anything else, the 15 s timeout included, is
+   * STREAM_FAILED, whose words say this video or this channel isn't playing (05 §4.14.2).
    */
   readonly formatKinds: readonly EngineError['kind'][];
   readonly refused: ErrorCode;
   /**
-   * After recovery's three tries (`phase: 'playing'`, US-24, US-46) the account was streaming a
-   * moment before, so "refused (likely)" is no longer the likely cause: the last branch is
-   * `refused` only when the last try's HTTP status is one of these (the provider said no, as a
-   * panel answers a stream past the account's connections). Anything else is STREAM_FAILED, whose
-   * words say the channel or the video stopped, with Try again, Next channel and Back (PRD US-24
-   * AC2; 05 §4.14.2 "Live channel failed after 3 tries"). Only hls.js sees a status (03 §6.3), so
-   * on html5 it is always STREAM_FAILED: Try again is a start, which the busy branch reads again.
+   * The HTTP statuses, as inclusive ranges, by which the provider refuses a start (BUG-PLY-13):
+   * it said no while the account is Active, as a panel answers a stream past the account's
+   * connections. `removed` and `down` are read before. Only hls.js sees a status (03 §6.3), so a
+   * film that fails on html5 is never "in use on another device".
+   */
+  readonly refusedAtStart: readonly (readonly [number, number])[];
+  /**
+   * The same after recovery's three tries (`phase: 'playing'`, US-24, US-46): the account was
+   * streaming a moment before, so only these statuses read as `refused` (PRD US-24 AC2).
    */
   readonly refusedAfterPlay: readonly number[];
 }
@@ -59,7 +66,9 @@ export const FAILURE_RULES: FailureRules = {
   ],
   formatKinds: ['format', 'decode'],
   refused: 'ACCOUNT_BUSY',
-  // The mock's refusal (QA-02 `secondStream: 'refuse-403'`); what a real panel answers is GA-7's.
+  // Any 4xx but `removed`'s. The mock's refusal is a 403 (QA-02 `secondStream: 'refuse-403'`);
+  // what a real panel answers is GA-7's.
+  refusedAtStart: [[400, 499]],
   refusedAfterPlay: [403],
 };
 
@@ -106,22 +115,32 @@ function beforeCheck(failure: StartFailure, online: boolean, rules: FailureRules
 }
 
 /**
- * Whether an Active account's failure reads as `refused`: any start's (03 §6.3), but after
- * recovery's tries only one the provider refused by its status (`refusedAfterPlay`).
+ * Whether the provider refused an Active account's stream: only by a status the engine saw, a
+ * start's (`refusedAtStart`) or the last of recovery's tries' (`refusedAfterPlay`).
  */
 function refusedNow(failure: StartFailure, rules: FailureRules): boolean {
-  if (failure.phase !== 'playing') return true;
   const status = failure.engine?.httpStatus;
-  return status !== undefined && rules.refusedAfterPlay.includes(status);
+  if (status === undefined) return false;
+  return failure.phase === 'playing'
+    ? rules.refusedAfterPlay.includes(status)
+    : inRanges(status, rules.refusedAtStart);
 }
 
-/** The last two branches, once the account is Active (or unchecked: then no `refused`). */
-function lastBranches(failure: StartFailure, rules: FailureRules, checked: boolean): AppError {
+/** The last branches, once the account is Active (or unchecked: then no `refused`). */
+function lastBranches(
+  failure: StartFailure,
+  rules: FailureRules,
+  checked: boolean,
+): ClassifiedFailure {
   const kind = failure.engine?.kind;
   if (kind !== undefined && rules.formatKinds.includes(kind)) {
     return coded('FORMAT_UNSUPPORTED', failure);
   }
-  return coded(checked && refusedNow(failure, rules) ? rules.refused : 'STREAM_FAILED', failure);
+  if (checked && refusedNow(failure, rules)) return coded(rules.refused, failure);
+  const failed = coded('STREAM_FAILED', failure);
+  // A start that failed with no status to read may be a refusal too: once more, quietly.
+  const unseen = failure.phase === 'start' && failure.engine?.httpStatus === undefined;
+  return checked && unseen ? { ...failed, maybeRefused: true } : failed;
 }
 
 /** 03 §6.3 without the account check (no `check`): never blames the account. */

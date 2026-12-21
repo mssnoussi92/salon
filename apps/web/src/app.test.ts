@@ -1061,10 +1061,13 @@ describe('the failure classifier and resume saving (PLY-01b)', () => {
       itemKey: itemKeyOf(active.libraryKey, 'movie', '1'),
     };
 
-    // A refused start on an Active account is the one connection in use (03 §6.3).
-    const refused = { phase: 'start', engine: { kind: 'network' } } as const;
+    // A start refused by its status on an Active account is the one connection in use (03 §6.3).
+    const refused = { phase: 'start', engine: { kind: 'http', httpStatus: 403 } } as const;
     const signal = new AbortController().signal;
     await expect(classify(refused, film, signal)).resolves.toMatchObject({ code: 'ACCOUNT_BUSY' });
+    // With no status (html5 sees none), it is the film that doesn't play (BUG-PLY-13).
+    const broken = { phase: 'start', engine: { kind: 'network', mediaErrorCode: 4 } } as const;
+    await expect(classify(broken, film, signal)).resolves.toMatchObject({ code: 'STREAM_FAILED' });
     // The session's check, not the data runtime's: it knows no other account.
     const stranger = { ...film, accountId: accountIdFromBytes(new Array<number>(16).fill(2)) };
     await expect(classify(refused, stranger, signal)).resolves.toMatchObject({
@@ -1078,7 +1081,7 @@ describe('the failure classifier and resume saving (PLY-01b)', () => {
 });
 
 describe('the live banner’s now/next (US-23b)', () => {
-  it('the controller’s lookup asks the active account’s catalogue for the channel', async () => {
+  it('the controller’s lookup asks the active account’s catalogue for the channel, and nothing for another account’s copy (ADR-0020 §4.8)', async () => {
     let deps: Parameters<CreatePlaybackController>[0] | undefined;
     const controller: CreatePlaybackController = (given) => {
       deps = given;
@@ -1096,20 +1099,30 @@ describe('the live banner’s now/next (US-23b)', () => {
       ...SESSION_ANSWERS,
       'catalogue.nowNext': new Map([['7', programmes]]),
     });
-    await start(browser(''), {
+    const started = await start(browser(''), {
       worker: () => worker,
       storage: createMemoryStorage(),
       createPlaybackController: controller,
     });
     await logIn();
     const lookup = deps?.nowNext;
-    if (lookup === undefined) throw new Error('not wired');
-    await expect(lookup(channel, new AbortController().signal)).resolves.toEqual(programmes);
-    const asked = worker.posted.filter(
-      (message) => (message as { method?: unknown }).method === 'catalogue.nowNext',
+    const active = started.session.active.get();
+    if (lookup === undefined || active === null) throw new Error('not wired');
+    const asked = (): unknown[] =>
+      worker.posted.filter(
+        (message) => (message as { method?: unknown }).method === 'catalogue.nowNext',
+      );
+    // Another account's channel 7 is another channel: the account in use is not asked for it.
+    const other = accountIdFromBytes(new Array<number>(16).fill(2));
+    await expect(lookup(channel, new AbortController().signal, other)).resolves.toEqual([]);
+    expect(asked()).toEqual([]);
+    // The controller names the account the channel plays from.
+    await expect(lookup(channel, new AbortController().signal, active.id)).resolves.toEqual(
+      programmes,
     );
-    expect(asked).toHaveLength(1);
-    expect(JSON.stringify(asked)).toContain('"id":"7"');
+    expect(asked()).toHaveLength(1);
+    expect(JSON.stringify(asked())).toContain('"id":"7"');
+    await expect(lookup(channel, new AbortController().signal)).resolves.toEqual(programmes);
   });
 });
 

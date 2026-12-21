@@ -1871,7 +1871,7 @@ function toAppError(caught: unknown, op: OperationId): AppError;
 | `AUTH_REFUSED` | `auth = 0`, 401 or 403, on the account check or on a list call (TL, `CORE-04b`, #39) | **Never** | Replace, Switch account |
 | `ACCOUNT_EXPIRED` | `status = Expired`, or `exp_date` before the server's time | No | Replace, Receive from phone, Switch account |
 | `ACCOUNT_DISABLED` | `status` is Banned or Disabled | No | Replace, Switch account |
-| `ACCOUNT_BUSY` | Stream start refused while the status is Active (the classifier, §6.3). Never from `active_cons`, which the app shows but doesn't trust (OD-08) | **One** after 3 s (per provider, set after Gate 0) | Retry, Switch account |
+| `ACCOUNT_BUSY` | Stream start refused while the status is Active, by an HTTP status the engine sees (the classifier, §6.3; `BUG-PLY-13`). Never from `active_cons`, which the app shows but doesn't trust (OD-08) | **One** after 3 s (per provider, set after Gate 0) | Retry, Switch account |
 | `PROVIDER_UNREACHABLE` | Timeout, DNS failure, refused connection, while online | Background: 1, 2, 4 s. User action: none, Retry button. | Retry |
 | `PROVIDER_DOWN` | HTTP 5xx, Cloudflare 52x, or 429, after the scheduler's retries (429: TL, `CORE-04b`, #39); keeps `httpStatus` and `retryAfterMs` | Same (backoff only; no circuit breaker, ADR-0004 §4) | Retry |
 | `DEVICE_OFFLINE` | `navigator.onLine === false` and the request failed | Waits for the `online` event | Retry |
@@ -1927,12 +1927,14 @@ flowchart TD
   A -->|"unreachable"| UNR["PROVIDER_UNREACHABLE"]
   A -->|"Active"| M{"Engine error kind<br/>format or decode?"}
   M -->|"yes"| FMT["FORMAT_UNSUPPORTED<br/>next route once, remember the failure"]
-  M -->|"no"| BUSY["ACCOUNT_BUSY (likely)<br/>one automatic retry after 3 s"]
+  M -->|"no"| S{"A 4xx status seen?<br/>(hls.js only)"}
+  S -->|"yes"| BUSY["ACCOUNT_BUSY<br/>one automatic retry after 3 s"]
+  S -->|"no"| FAIL["STREAM_FAILED<br/>no status at all: the same one retry first, quietly"]
 ```
 
 The thresholds and the order of the last two branches are **data** (one profile per provider), tuned after G0-5 and GA-7. The app never sends an extra "probe" request to a stream URL. Such a request could itself take the single connection. Whether a short probe is safe is a Gate 0 decision.
 
-**Several accounts** ([ADR-0020](adr/0020-several-accounts-together.md) §3.3, §3.8): the classifier works on `ctx.accountId`, the account of the stream that failed (a copy's own), so a copy's `ACCOUNT_BUSY` concerns that account only. Its account check is `SessionService.refreshStatus(ctx.accountId, 'play-refused')`, which uses `checkDraft` for an account that isn't active. `PROVIDER_DOWN` marks no account out. UNVERIFIED: html5 sees no status, so a copy's plain network failure on an Active account reads as `ACCOUNT_BUSY` and leaves that account out of automatic tries for 5 min.
+**Several accounts** ([ADR-0020](adr/0020-several-accounts-together.md) §3.3, §3.8): the classifier works on `ctx.accountId`, the account of the stream that failed (a copy's own), so a copy's `ACCOUNT_BUSY` concerns that account only. Its account check is `SessionService.refreshStatus(ctx.accountId, 'play-refused')`, which uses `checkDraft` for an account that isn't active. `PROVIDER_DOWN` marks no account out. html5 sees no status, so a copy that fails there is `STREAM_FAILED` and leaves its account in the automatic tries (`BUG-PLY-13`).
 
 ### 6.4 Degradation matrix
 

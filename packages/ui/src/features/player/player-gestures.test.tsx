@@ -504,6 +504,24 @@ describe('zapping (a sideways swipe on live, touch)', () => {
   });
 });
 
+describe('a stopped channel (BUG-PLY-13)', () => {
+  it('zaps on by the swipe from "Playback stopped", its panel over the row; no seek, no volume, a tap does nothing', async () => {
+    const p = await live();
+    p.act(() => void p.playback.stop('external'));
+    p.video.volume = 0.5;
+    swipe(p, RIGHT, 600, 0, -200);
+    expect(p.video.volume).toBe(0.5);
+    expect(volumeShown(p)).toBe(false);
+    tap(p, MIDDLE);
+    p.clock.advance(1_000);
+    expect(p.playback.play).toHaveBeenCalledTimes(1);
+    swipe(p, MIDDLE, 300, 150, 10);
+    expect(p.banner()).toContain('Channel 13');
+    p.clock.advance(400);
+    expect(p.playback.tuned.map((tuned) => tuned.item.title)).toEqual(['Channel 13']);
+  });
+});
+
 describe.each(['tv', 'desktop'] as const)('%s mode', (uiMode) => {
   it('ignores the touch gestures; a click still shows or hides the controls', async () => {
     const p = await film(uiMode);
