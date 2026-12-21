@@ -1,7 +1,7 @@
 // The AccountService (CORE-11a; 03 §4.2; US-04, US-06, US-08, US-10): drafts, the check, save,
 // replace in place and the host-change rule, rename, remove, remove all. The real salon-library
 // and SecretStore, a fake DataClient and playback, the test clock. Placeholders only (rule 2).
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { flush } from '../../data/catalogue.test-support.ts';
 import {
   fail,
@@ -552,6 +552,43 @@ describe('AccountService.remove (US-06 AC3)', () => {
       error: { code: 'STORAGE_FULL', op: 'remove-account' },
     });
     other.session.dispose();
+  });
+
+  it('refuses a lookup while the account goes, so its session never opens again (ADR-0020 §1.4)', async () => {
+    const t = await setupAccounts();
+    const { b } = await savedAndBack(t);
+    // The finder asks for the account between its session's close and its secrets' deletion.
+    let lookup: Promise<unknown> | undefined;
+    const deleted = t.secretStore.delete.bind(t.secretStore);
+    vi.spyOn(t.secretStore, 'delete').mockImplementationOnce(async (id) => {
+      lookup = t.pool.hold(id, 'lookup', 'load-categories').catch((caught: unknown) => caught);
+      await flush();
+      await deleted(id);
+    });
+    await t.accounts.remove(b);
+    expect(await lookup).toMatchObject({ error: { code: 'UNKNOWN', op: 'load-categories' } });
+    expect(t.events).toEqual([`open:${b}`, `clear:${b}:account`, `close:${b}`]);
+    expect(t.data.open.has(b)).toBe(false);
+  });
+
+  it('lets an account it couldn’t remove be held again', async () => {
+    const t = await setupAccounts();
+    const { a, b } = await savedAndBack(t);
+    const refuse = () => Promise.reject(fail('STORAGE_FULL', 'save-library'));
+    vi.spyOn(t.secretStore, 'delete').mockImplementationOnce(refuse);
+    await expect(t.accounts.remove(b)).rejects.toMatchObject({
+      error: { code: 'STORAGE_FULL', op: 'remove-account' },
+    });
+    (await t.pool.hold(b, 'lookup', 'load-categories')).release();
+    expect(t.data.open.has(b)).toBe(true);
+
+    vi.spyOn(t.secretStore, 'clear').mockImplementationOnce(refuse);
+    await expect(t.accounts.removeAll()).rejects.toMatchObject({
+      error: { code: 'STORAGE_FULL', op: 'remove-all-accounts' },
+    });
+    expect(t.data.open.size).toBe(0);
+    await t.session.activate(a);
+    expect(t.session.active.get()?.id).toBe(a);
   });
 });
 
