@@ -84,6 +84,30 @@ export interface AccountDraft {
   readonly secrets: SourceSecrets;
 }
 
+/** Why a saved account can't be used now (`outReason`): the TV couldn't keep it (US-04 AC3). */
+export type OutReason = 'expired' | 'disabled' | 'refused';
+
+/** One account of `keepAll` (CORE-17; ADR-0012 §8). */
+export interface AccountToKeep {
+  readonly draft: AccountDraft;
+  /** `validate`'s answer, or `UNCHECKED` for "keep it anyway" (US-04 AC4). */
+  readonly status: AccountStatus;
+  /** A new account's nickname; one that goes into a saved account leaves that one's. */
+  readonly nickname: string;
+  /** The saved account it updates, or whose place it takes: `replace`'s rules. Absent: a new one. */
+  readonly into?: AccountId;
+}
+
+/** What `keepAll` did. */
+export interface KeptAccounts {
+  /** In the order given: the account's id, or why it wasn't written (the others are). */
+  readonly kept: readonly Result<AccountId, AppError>[];
+  /** The account the batch made the one in use; null: the one in use didn't change. */
+  readonly opened: AccountId | null;
+  /** That account's session didn't open: the one in use before, if any, is back. */
+  readonly openError: AppError | null;
+}
+
 /** A replacement on another server (US-08 AC3): "favourites and progress from ‹from› won't match". */
 export interface HostChange {
   /** The saved account's host, partly hidden. */
@@ -167,6 +191,13 @@ export interface AccountService {
    * `replace-account`.
    */
   replace(id: AccountId, draft: AccountDraft, o: { readonly keepLibrary: boolean }): Promise<void>;
+  /**
+   * Several accounts in one go (ADR-0012 §8, US-05 AC11): each one written as `save` or `replace`
+   * writes it, none made active on the way. Then the account in use stays, unless there is none or
+   * it is still out (`outReason`) after the batch: the first one kept as Active is used instead.
+   * One that can't be written (STORAGE_FULL) doesn't stop the others. Never rejects for an account.
+   */
+  keepAll(accounts: readonly AccountToKeep[]): Promise<KeptAccounts>;
   /** Rejects UNKNOWN for an unknown account or an empty nickname, op `rename-account`. */
   rename(id: AccountId, nickname: string): Promise<void>;
   /**

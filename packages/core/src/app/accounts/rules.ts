@@ -1,6 +1,8 @@
 // Small rules the account services share (CORE-11a).
 import { AppFailure, fail, toAppError } from '../../domain/index.ts';
 import type { AccountStatus, OperationId, SourceSecrets } from '../../domain/index.ts';
+import { outOf } from '../sources/taking-part.ts';
+import type { AccountView, OutReason } from './types.ts';
 
 /** Any failure as an AppFailure for `op`, keeping its code and details (no message is copied). */
 export function failAs(caught: unknown, op: OperationId): AppFailure {
@@ -11,6 +13,14 @@ export function failAs(caught: unknown, op: OperationId): AppFailure {
 export function refuseUnusable(status: AccountStatus, op: OperationId): void {
   if (status.state === 'expired') throw fail('ACCOUNT_EXPIRED', op);
   if (status.state === 'banned' || status.state === 'disabled') throw fail('ACCOUNT_DISABLED', op);
+}
+
+/**
+ * Why a saved account is out, or null (ADR-0012 §7, §8, §10): expired or disabled as for several
+ * accounts together (ADR-0020 §1.5), or a login the provider refused at this page's last check.
+ */
+export function outReason(view: AccountView): OutReason | null {
+  return outOf(view) ?? (view.checkError?.code === 'AUTH_REFUSED' ? 'refused' : null);
 }
 
 /** Longer nicknames are cut (a row shows one line). */

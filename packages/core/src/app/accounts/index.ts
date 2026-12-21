@@ -11,6 +11,7 @@ import type { AccountService, SessionService } from './types.ts';
 export { countdownOf, maskHost } from './countdown.ts';
 export { maskNickname } from './nickname.ts';
 export { UNCHECKED } from './records.ts';
+export { outReason } from './rules.ts';
 export { STATUS_REFRESH_MS, type AccountServicesDeps } from './session-service.ts';
 export { xtreamAccountSource } from './sources.ts';
 export { STATUS_MIN_INTERVAL_MS } from './status-pacer.ts';
@@ -18,11 +19,14 @@ export type {
   AccountDraft,
   AccountService,
   AccountSource,
+  AccountToKeep,
   AccountView,
   ActiveSession,
   Countdown,
   ExpiryBand,
   HostChange,
+  KeptAccounts,
+  OutReason,
   SessionService,
   StatusReason,
 } from './types.ts';
