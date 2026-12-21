@@ -53,6 +53,14 @@ export default defineConfig(({ command }) => {
     // `css.lightningcss.targets` (Chrome 111 by default), where a selector list holding :global()
     // became :is(…), which Chromium 79 drops (BUG-CSS-IS-1). tools/check-css-floor.ts checks it.
     css: { transformer: 'lightningcss', lightningcss: { targets: toLightningCssTargets(targets) } },
+    // The first download takes the modules the first screen uses (B6, CHORE-BUDGET-2). Without a
+    // `sideEffects` declaration, rolldown keeps every module a barrel (`@salon/ui`,
+    // `@salon/core/app`) reaches that might act when imported (a CSS import, a top-level call, an
+    // import of such a module), and in it all of its code any lazy chunk uses. So
+    // packages/ui/package.json declares its stylesheets only and packages/core/package.json
+    // nothing; tools/side-effects.test.ts holds the code to it. A kit component's stylesheet then
+    // loads with the first lazy screen that uses it, before that screen's own stylesheet
+    // (docs/briefs/CHORE-BUDGET-2.md §11: the cascade check).
     build: {
       outDir: `${repoRoot}dist/web`,
       emptyOutDir: true,

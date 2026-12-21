@@ -4,6 +4,7 @@
   "private": true,
   "description": "Framework-free core: domain, ports, sources, data, app, schemas (no DOM)",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     "./domain": "./src/domain/index.ts",
     "./ports": "./src/ports/index.ts",
