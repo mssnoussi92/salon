@@ -1,5 +1,6 @@
-// Each library's content-language choices (CORE-19d1; ADR-0020 §4.3, §4.4; ADR-0019 §2, §3): what
-// grouped Live TV judges each account's categories by, and where "Hide this category" writes.
+// Each library's content-language choices (CORE-19d; ADR-0020 §4.3, §4.4; ADR-0019 §2, §3): what
+// grouped Live TV judges each account's categories by, where "Hide this category" writes, and what
+// Settings → Content languages shows for each server (US-68).
 //
 // - One ContentLanguageService per library, so the rule, the reads, the write queue and the
 //   undo of a failed write are CORE-18b's for every host. The app's own serves the library of the
@@ -7,16 +8,56 @@
 // - One service at a time holds a library: when the app's moves to it (a switch), the one kept here
 //   goes, and is made again, from what is stored, once the app's has left. So a choice made in one
 //   is never missing from the other.
-// - The categories of a review list (US-68) come with CORE-19d2: `LibraryChoices` doesn't offer it.
-import { fail, type LibraryKey } from '../../domain/index.ts';
-import { writable } from '../../ports/index.ts';
+// - The servers are the saved accounts' libraries, every saved account included: one that takes no
+//   part keeps its choices (US-68 AC1). A review list is read from one account of the server.
+import { fail, type AccountId, type LibraryKey } from '../../domain/index.ts';
+import { derived, writable } from '../../ports/index.ts';
 import { createContentLanguageService } from '../languages/content-language-service.ts';
 import type { ContentLanguageService } from '../languages/types.ts';
 import { adultCategoryRule } from '../library/snapshot.ts';
-import type { LibraryLanguages, LibraryLanguagesDeps } from './types.ts';
+import { takingPartOf } from './taking-part.ts';
+import type { LibraryLanguages, LibraryLanguagesDeps, SavedLibrary } from './types.ts';
+
+const sameLibraries = (a: readonly SavedLibrary[], b: readonly SavedLibrary[]): boolean =>
+  a.length === b.length &&
+  a.every((one, i) => {
+    const other = b[i];
+    return (
+      one.libraryKey === other?.libraryKey &&
+      one.readFrom === other.readFrom &&
+      one.accountIds.length === other.accountIds.length &&
+      one.accountIds.every((id, at) => id === other.accountIds[at])
+    );
+  });
 
 export function createLibraryLanguages(deps: LibraryLanguagesDeps): LibraryLanguages {
-  const { languages, library, clock, log } = deps;
+  const { languages, library, accounts, catalogues, clock, log } = deps;
+
+  const libraries = derived(
+    [accounts],
+    ([views]): readonly SavedLibrary[] => {
+      const byKey = new Map<LibraryKey, [AccountId, ...AccountId[]]>();
+      for (const { id } of views) {
+        const libraryKey = deps.account(id)?.libraryKey;
+        if (libraryKey === undefined) continue;
+        const ids = byKey.get(libraryKey);
+        if (ids === undefined) byKey.set(libraryKey, [id]);
+        else ids.push(id);
+      }
+      const inUse = views.find((view) => view.isActive)?.id;
+      const takingPart = takingPartOf(views);
+      return [...byKey].map(([libraryKey, accountIds]) => ({
+        libraryKey,
+        accountIds,
+        readFrom:
+          accountIds.find((id) => id === inUse) ??
+          accountIds.find((id) => takingPart.includes(id)) ??
+          accountIds[0],
+      }));
+    },
+    sameLibraries,
+  );
+
   /** The services of the other libraries. */
   const own = new Map<LibraryKey, ContentLanguageService>();
   /** Counts the changes: its listeners are ours. */
@@ -38,7 +79,14 @@ export function createLibraryLanguages(deps: LibraryLanguagesDeps): LibraryLangu
     const service = createContentLanguageService({
       active: writable({ libraryKey }),
       library,
-      catalogue: { categories: () => Promise.reject(fail('UNKNOWN', 'load-categories')) },
+      catalogue: {
+        categories(kind, o) {
+          const saved = libraries.get().find((one) => one.libraryKey === libraryKey);
+          return saved === undefined
+            ? Promise.reject(fail('UNKNOWN', 'load-categories'))
+            : catalogues.of(saved.readFrom).categories(kind, o);
+        },
+      },
       clock,
       log,
       isAdult: adultCategoryRule(),
@@ -54,6 +102,7 @@ export function createLibraryLanguages(deps: LibraryLanguagesDeps): LibraryLangu
   }
 
   return {
+    libraries,
     of: (libraryKey) =>
       languages.state.get().libraryKey === libraryKey
         ? languages

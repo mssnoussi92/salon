@@ -1,6 +1,7 @@
-// The groups, the rows and the zap order of several accounts' lists (CORE-19d1; ADR-0020 §4.2,
-// §4.6, §4.8; OD-15), pure: grouped Live TV reads them (./grouped-live.ts), and the grouped film
-// and series rails group their categories the same way (§11.1, CORE-19f).
+// The groups, the rows and the zap order of several accounts' lists (CORE-19d; ADR-0020 §4.2, §4.6
+// to §4.8; OD-15), pure: grouped Live TV reads them (./grouped-live.ts), and the grouped film and
+// series rails group their categories the same way (§11.1, CORE-19f). Then what a screen finds
+// again by a member or an item: the entry of a route, the row the player left (§4.10, §12.2).
 //
 // The order given is the order kept: the accounts come with the account in use first, then in saved
 // order; within an account, the provider's order stands.
@@ -12,6 +13,7 @@ import {
   type AccountId,
   type Category,
   type CategoryMatchKey,
+  type ItemKey,
   type ItemMatchFacts,
   type ItemSummary,
   type LibraryKey,
@@ -77,55 +79,61 @@ interface Row {
 }
 
 /**
- * An entry's rows (§4.6), member by member: a channel joins the first row it is an `exact` match of
- * (§2.3), else it starts one. Exact against every source of the row, not only its first, so a row
- * never holds two language versions, and a row that fails can go to any other source by itself
- * (§3.3, §4.9): a `likely` pair (one side's language unknown) stays two rows. The same stream in two
- * categories of one account is one source; a name with no title word is a row of its own.
+ * Sources merged into rows (§4.6, §4.7), in the order given: a channel joins the first row it is an
+ * `exact` match of (§2.3), else it starts one. Exact against every source of the row, not only its
+ * first, so a row never holds two language versions, and a row that fails can go to any other
+ * source by itself (§3.3, §4.9): a `likely` pair (one side's language unknown) stays two rows. The
+ * same stream given twice for one account is one source; a name with no title word is a row of its
+ * own.
  */
-export function rowsOf(
-  lists: readonly MemberItems[],
+export function mergeSources(
+  sources: readonly ChannelSource[],
   rules: MatchingRules = MATCHING_RULES,
 ): GroupedChannel[] {
   const rows: Row[] = [];
   const byKey = new Map<string, Row[]>();
   const seen = new Set<string>();
-  for (const { member, items } of lists) {
-    const { accountId, libraryKey, category } = member;
-    for (const item of items) {
-      const own = ownKey(accountId, item.id);
-      if (seen.has(own)) continue;
-      seen.add(own);
-      const source: ChannelSource = {
+  for (const source of sources) {
+    const own = ownKey(source.accountId, source.item.id);
+    if (seen.has(own)) continue;
+    seen.add(own);
+    const facts = itemFactsOf(source.item, source.langHint, rules);
+    if (facts === null) {
+      rows.push({ key: own, sources: [source], facts: [] });
+      continue;
+    }
+    const alike = byKey.get(facts.key) ?? [];
+    const row = alike.find((one) =>
+      one.facts.every((other) => compareItems(other, facts) === 'exact'),
+    );
+    if (row !== undefined) {
+      row.sources.push(source);
+      row.facts.push(facts);
+      continue;
+    }
+    const year = facts.year === undefined ? '' : String(facts.year);
+    const key = [facts.key, year, facts.langFacts.join(',')].join('|');
+    const started: Row = { key, sources: [source], facts: [facts] };
+    rows.push(started);
+    byKey.set(facts.key, [...alike, started]);
+  }
+  return rows.map((row) => ({ key: row.key, sources: row.sources }));
+}
+
+/** An entry's rows (§4.6): its members' channels, member by member, each with its category's tags. */
+export const rowsOf = (lists: readonly MemberItems[], rules?: MatchingRules): GroupedChannel[] =>
+  mergeSources(
+    lists.flatMap(({ member: { accountId, libraryKey, category }, items }) =>
+      items.map((item) => ({
         accountId,
         libraryKey,
         item,
         itemKey: itemKeyOf(libraryKey, item.kind, item.id),
         langHint: category.langTags,
-      };
-      const facts = itemFactsOf(item, category.langTags, rules);
-      if (facts === null) {
-        rows.push({ key: own, sources: [source], facts: [] });
-        continue;
-      }
-      const alike = byKey.get(facts.key) ?? [];
-      const row = alike.find((one) =>
-        one.facts.every((other) => compareItems(other, facts) === 'exact'),
-      );
-      if (row !== undefined) {
-        row.sources.push(source);
-        row.facts.push(facts);
-        continue;
-      }
-      const year = facts.year === undefined ? '' : String(facts.year);
-      const key = [facts.key, year, facts.langFacts.join(',')].join('|');
-      const started: Row = { key, sources: [source], facts: [facts] };
-      rows.push(started);
-      byKey.set(facts.key, [...alike, started]);
-    }
-  }
-  return rows.map(({ key, sources }) => ({ key, sources }));
-}
+      })),
+    ),
+    rules,
+  );
 
 /**
  * A row's source as a zap entry (§4.8, §6). It always names its account, the account in use's too:
@@ -139,3 +147,30 @@ export function zapEntryOf({ accountId, item, itemKey, langHint }: ChannelSource
 /** An entry's zap order (§4.8): one channel per row, its first source, across the accounts. */
 export const zapEntriesOfRows = (rows: readonly GroupedChannel[]): readonly ZapEntry[] =>
   rows.map((row) => zapEntryOf(row.sources[0]));
+
+/**
+ * The entry that holds an account's category (§12.2): the one a route names (`?acc=`), or the one
+ * the player's list came from. By a visible member only: undefined for a category that is gone,
+ * hidden or left out, and the screen takes the rail's first entry.
+ */
+export const entryHolding = (
+  groups: readonly LiveGroup[],
+  accountId: AccountId,
+  categoryId: string,
+): LiveGroup | undefined =>
+  groups.find(({ members }) =>
+    members.some(
+      (member) =>
+        member.visible && member.accountId === accountId && member.category.id === categoryId,
+    ),
+  );
+
+/**
+ * The row that has this channel as one of its sources: where the focus lands after a zap, or when a
+ * remembered row's key changed with its first source (05 §5.5).
+ */
+export const rowHolding = (
+  rows: readonly GroupedChannel[],
+  itemKey: ItemKey,
+): GroupedChannel | undefined =>
+  rows.find(({ sources }) => sources.some((source) => source.itemKey === itemKey));

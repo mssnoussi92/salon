@@ -5,6 +5,7 @@
 import {
   itemKeyOf,
   isAdultCategory,
+  splitItemKey,
   ADULT_KEYWORD_RULES,
   type Category,
   type ItemSnapshot,
@@ -66,6 +67,30 @@ export function librarySnapshotOf(
     kind: item.kind,
     snapshot: itemSnapshotOf(item, extras),
   };
+}
+
+/**
+ * The ItemSummary of a library record, from its saved details: what a row shows and what plays, with
+ * no category request (US-25 AC3). Null for a damaged key. It has no EPG channel ID: the snapshot
+ * keeps none.
+ */
+export function itemOfRecord({ itemKey, kind, snapshot }: LibrarySnapshot): ItemSummary | null {
+  const parts = splitItemKey(itemKey);
+  if (parts === null) return null;
+  const { title, year, image, container, num, adult, categoryIds = [] } = snapshot;
+  const item: Mutable<ItemSummary> = {
+    kind,
+    id: parts.providerId,
+    name: title,
+    title,
+    categoryIds,
+  };
+  if (year !== undefined) item.year = year;
+  if (image !== undefined) item.image = image;
+  if (container !== undefined) item.container = container;
+  if (num !== undefined) item.num = num;
+  if (adult === true) item.adult = true;
+  return item;
 }
 
 /**

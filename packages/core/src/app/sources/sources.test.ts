@@ -887,16 +887,6 @@ describe('PlayHolds (ADR-0020 §1.1; CORE-19a)', () => {
 // SourceFinder (ADR-0020 §2.4, §2.5; CORE-19c): F1–F15 are real tests in finder.test.ts, over the
 // real data runtime and QA-02b's catalogues.
 
-// GroupedLive (ADR-0020 §4; CORE-19d): G1–G8 and G11–G14 are real tests in grouped-live.test.ts,
-// over the real data runtime, a real salon-library and QA-02b's catalogues (CORE-19d1).
-describe('GroupedLive, part 2 (ADR-0020 §4.7, §4.8; CORE-19d2)', () => {
-  it.todo(
-    "G9: a row is a favourite when one source is; setFavourite(on) writes the first source's favourite in its own library; off clears every source's",
-  );
-  it.todo(
-    "G10: favourites() reads the live favourites of every taking-part account's library (no catalogue request) and merges them into rows",
-  );
-  it.todo(
-    "G15: nowNext(accountId, channels) reads that account's now/next (another account's under a `lookup` hold); a row's line and the zap banner of a row of account B come from B, never from the account in use's catalogue; it answers whatever `enabled` says, so a live copy's banner reads it with grouped Live TV off",
-  );
-});
+// GroupedLive (ADR-0020 §4; CORE-19d): G1–G15 are real tests in grouped-live.test.ts,
+// grouped-live-setting.test.ts and grouped-live-favourites.test.ts, over the real data runtime, a
+// real salon-library and QA-02b's catalogues.
