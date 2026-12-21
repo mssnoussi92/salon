@@ -658,7 +658,7 @@ Accounts that come from the phone don't use this card: they have their own list,
 - **One code, one sending.** The accounts replace the code on the same screen within 3 s of **Send** on the phone, and the code is dead.
 
 **The accounts received.** One screen, for one account as for twenty (S03 isn't used here):
-- **One row per account,** in the phone's order: a tick box, the nickname, the partly hidden host, the result, the expiry; under it what will happen. The list shows at once, every row ticked and "Checking…". The checks run up to 4 at a time, one at a time per server, 10 s each, never retried (`ONB-06`).
+- **One row per account,** in the phone's order: a tick box, the nickname, the partly hidden host, the result, the expiry; under it what will happen. The list shows at once, every row ticked and "Checking…". The checks run up to 4 at a time, one at a time per server in the list's order, 10 s each, never retried (`ONB-06`).
 - **The result decides the tick:**
 
   | The provider says | Tick | Under the row |
@@ -670,8 +670,10 @@ Accounts that come from the phone don't use this card: they have their own list,
 - **All** is the first row when two or more accounts can be kept. It ticks every one of them, or unticks them all; it shows as ticked only when all of them are.
 - **The main button** says what it does: **Keep ‹3› accounts**. While a ticked account is being checked it reads "Checking… ‹3› of ‹4›" (answers in, of all received) and does nothing, but it keeps the focus. So for the usual case the person presses OK once, when it's ready. Unticking a slow row stops waiting for it.
 - **Check again** sits beside it once an account didn't answer, and asks only for those.
-- **Replacing an account that is out.** When a **new** account's server is also the server of a saved account that is out, or has under 6 h left (the amber band of §2.3), its row gains a second tick box, **unticked**: "Replace “Trial Monday” (expired) with this account". Ticked, the new login takes that account's place: its name, its order and its library stay, and no dead copy is left. Unticked, both are kept. Nothing is ever replaced without that tick (OD-16 item 2). Each saved account is offered once.
-- **After Keep:** everything ticked is saved in one go, and a toast says what happened ("3 accounts saved, 1 updated."). The account in use doesn't change, unless there was none or it is out: then the first account kept as Active is used. The app goes back to where the person came from: Accounts (the focus on the first account kept), or Home from Welcome and the banner. **The language step (S20) comes once** when the account in use is on a server with no content-language choice yet (US-63 AC1); the other servers keep the defaults, and Settings → Content languages changes them (§4.17).
+- **Replacing an account that is out.** When a **new** account **answers as Active** and its server is also the server of a saved account that is out, or has under 6 h left (the amber band of §2.3), its row gains a second tick box, **unticked**: "Replace “Trial Monday” (expired) with this account". Ticked, the new login takes that account's place: its name, its order and its library stay, and no dead copy is left. Unticked, both are kept. Nothing is ever replaced without that tick (OD-16 item 2).
+  - **Never offered:** a saved account that another row updates ("Already on this TV"), whatever that row's result or tick. So one saved account never gets two new logins.
+  - **Each saved account is offered on one row,** the first new account of its server that answered Active, and a row has one offer at most. An account that is out, or that didn't answer (even ticked by hand), gets no offer. An offer that is shown doesn't move to another row after **Check again**.
+- **After Keep:** everything ticked is saved in one go, and a toast says what happened ("3 accounts saved, 1 updated."). The account in use doesn't change, unless there was none, or it is **still out after the ticked rows are saved**: then the first account kept as Active is used. An account in use that was just updated or replaced works again, so it stays in use (US-08 AC1). The app goes back to where the person came from: Accounts (the focus on the first account kept), or Home from Welcome and the banner. **The language step (S20) comes once** when the account in use is on a server with no content-language choice yet (US-63 AC1); the other servers keep the defaults, and Settings → Content languages changes them (§4.17).
 - **None can be kept:** the title stays, the rows say why, and the actions are **Get a new code** (focused) and **Type the details instead**.
 - **Back** asks first, because the accounts would have to be sent again: "Leave without keeping them?" (§4.16). The received accounts live in the page's memory only. A reload loses them, and `#/receive` then shows a new code.
 - **A row never shows a user name or a password** (US-10). The host is partly hidden, as in Accounts.
@@ -835,6 +837,7 @@ flowchart TB
 - **The iPhone's camera opens Safari, not the Home Screen app,** and Safari has its own storage: the QR page sees no saved account there, so it opens on the new-account form, with a line that says where the saved ones are. On an Android phone the camera usually opens the browser Salon was used in, so the list shows. UNVERIFIED on both.
 - **The main button** counts: **Send ‹3› accounts**. It stays disabled until the code is complete and at least one account is ticked, and says which is missing. After it: **"Sent. Look at the TV."**, with **Done**.
 - **A code that doesn't work** (mistyped, expired or already used; the server can't tell which) keeps the ticks, clears the code and puts the cursor back in it. Five wrong codes in a minute block this device for one minute (US-05 AC5).
+- **When sending fails, the words say only what is sure.** The helper **refused** (503): nothing was sent, the ticks and the code stay, and **Try again** sends again. **No answer** in 10 s, or a connection lost on the way: the accounts may be on the TV already, and a code works once ([`03-architecture.md`](03-architecture.md) §6.2). So there is no Try again and no "Nothing was sent": the person looks at the TV first. The ticks (or the fields) stay and the code is cleared, ready for a new code if nothing is there.
 - The foot line says where the accounts go. Passwords are never shown here.
 
 | Where | English | Français |
@@ -855,7 +858,8 @@ flowchart TB
 | Sent | Sent. Look at the TV. · ‹3› accounts sent. Choose on the TV the ones to keep. · Done | Envoyé. Regardez la TV. · ‹3› comptes envoyés. Choisissez sur la TV ceux à garder. · Terminé |
 | A code that doesn't work | This code doesn't work. Check the 6 digits on the TV: a code lasts 10 minutes and works once. | Ce code ne fonctionne pas. Vérifiez les 6 chiffres sur la TV : un code est valable 10 minutes et ne sert qu’une fois. |
 | Too many wrong codes | Too many wrong codes. Wait a minute, then try again. | Trop de codes erronés. Attendez une minute, puis réessayez. |
-| The helper doesn't answer | The home server's helper isn't responding. Nothing was sent. · Try again | L’assistant du serveur de la maison ne répond pas. Rien n’a été envoyé. · Réessayer |
+| The helper refuses it (503) | The home server's helper isn't responding. Nothing was sent. · Try again | L’assistant du serveur de la maison ne répond pas. Rien n’a été envoyé. · Réessayer |
+| No answer, or the connection was lost | The home server didn't answer, but the TV may have what you sent. Look at the TV first. If nothing is there, go back on the TV, choose Receive from my phone again, then enter the new code here. | Le serveur de la maison n’a pas répondu, mais la TV a peut-être reçu votre envoi. Regardez d’abord la TV. S’il n’y a rien, revenez en arrière sur la TV, choisissez de nouveau Recevoir depuis mon téléphone, puis saisissez ici le nouveau code. |
 | The foot line | They go through your home server, which deletes them as soon as the TV has them. | Ils passent par le serveur de la maison, qui les supprime dès que la TV les a reçus. |
 
 **Focus and order:** ‹ Back · code · All · each account · Send a new account instead · Send. On the desktop, Tab follows that order, Space ticks and Enter in the code field moves to the list. Rows are 56 px tall and tap anywhere on the row to tick. **Tablet and desktop:** the same column, 480 px wide, centred.
@@ -2268,7 +2272,7 @@ One card design for both (OD-17, round 14): it says what comes next, at the bott
 **Purpose:** move to the next film of the category from the player, as on live TV, without going back to the grid.
 
 **Rules**
-- **The list** is the one the person came from: the grid with its category, its sort and its filters, as it stood when the film was opened. A film opened from anywhere else (Home, Continue watching, a favourite, search, a reload) uses **its own category, in the provider's order**, read once the film is playing. Under All accounts it's the category of the account the film comes from (§4.7).
+- **The list** is the one the person came from: the grid with its category, its sort and its filters, as it stood when the film was opened. A film opened from anywhere else (Home, Continue watching, a favourite, search, a reload) uses **its own category, in the provider's order**, read once the film is playing and **filtered as the Movies grid is**: a film Movies hides (marked adult while **Show adult categories** is off, US-49 AC1) isn't in it, so no button, key or swipe opens one. Under All accounts it's the category of the account the film comes from (§4.7).
 - **Controls**
 
   | Device | Next film | Previous film |
@@ -2281,7 +2285,7 @@ One card design for both (OD-17, round 14): it says what comes next, at the bott
 - **One press, one film.** The new title shows at once (top bar, and "Starting…" after 500 ms). Presses in a row move through the list, and **only the film showing 400 ms after the last press is opened**, as in a zap (§4.11.3). The film playing goes on until then; then it stops, its position is saved, and the next one starts (one stream, the same lease).
 - **Each film opens where it was left,** as from its page: from its resume point, else from the start. A film swiped away by mistake is one swipe back, at the same place.
 - **The ends don't wrap** (a film list is a shelf, not a dial). At the first film there's no Previous button, at the last one no Next; the key or the swipe says "This is the last film in this category", 2 s, and nothing stops.
-- **When there's no list:** one film alone, a category too big for this device, or one that didn't load. Then neither button shows and the keys and the swipe do nothing.
+- **When there's no list:** one film alone, a category too big for this device, one that didn't load, or a film playing that Movies itself hides (after a reload). Then neither button shows and the keys and the swipe do nothing.
 - **A failure keeps both buttons** in the bottom row (§4.14.2): a film this device can't play can be passed with one press.
 - **Back** leaves the player for the page of **the film now playing**, and from there the grid, with the focus on that film (§5.5).
 - **Episodes** keep **Next episode** and their card (§4.11.2). CH± and the sideways swipe stay unused there.
