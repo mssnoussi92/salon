@@ -10,6 +10,8 @@
 // panels offer Switch account through `AppContext.switcher`. The expiry banner at the top of Home
 // (US-09) reads the same saved accounts, about the one in use, and stays in the first download.
 // OD-11 item 2's dashboard over every account would read them too: nothing here assumes one.
+// With two or more saved accounts the switcher is the account chooser (US-69; ADR-0020 §9; OD-15):
+// All accounts or one, kept on the device, which the header's chip names (`headerAccountsView`).
 import { derived } from '@salon/core/ports';
 import type { AccountSwitcher, FeatureModule, HomeBanner } from '../../shell/types.ts';
 import { expiryBannerOf } from './expiry-banner.tsx';
@@ -18,11 +20,14 @@ import { STATUS_PATTERN } from './status-path.ts';
 import type { AccountsDeps } from './types.ts';
 
 export { accountStatusPath } from './status-path.ts';
+/** The header chip's view with two or more saved accounts (US-69), for `HeaderAccount.several`. */
+export { headerAccountsView } from './chooser.ts';
 
 export type {
   AccountChange,
   AccountRemoval,
   AccountsDeps,
+  ChooserView,
   ManagedAccount,
   SavedAccounts,
 } from './types.ts';

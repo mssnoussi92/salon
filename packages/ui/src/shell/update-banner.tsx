@@ -17,6 +17,9 @@ import type { ShellUpdates } from './types.ts';
 /** Between the header (-1) and every screen (0) in the engine's root column (05 §5.4 Home row). */
 const BANNER_ORDER = -0.5;
 
+/** Under the accounts' banners, 0 and 1 from the top (`HomeBanner`). */
+const UPDATE_ORDER = 2;
+
 /** The banners' scope and row, full width between the header and the screen. */
 export function BannerHost(props: {
   readonly hidden: boolean;
@@ -38,6 +41,7 @@ export function UpdateBanner(props: { readonly updates: ShellUpdates }) {
   return (
     <Banner
       id="update"
+      order={UPDATE_ORDER}
       kind="info"
       text={t('shell.update.text')}
       actions={[

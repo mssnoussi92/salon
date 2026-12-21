@@ -191,8 +191,9 @@
 
 /* ---- The account switcher (S06; US-07; 05 §4.4): a popover under the header's account chip on TV
    and desktop (a panel in the middle from a screen's Switch account), the kit's Sheet on the phone.
-   Its rows are the manager's phone rows in UI-04's list, as tall as its rows up to half the screen
-   (the view sets the box's height), the ring's room on both sides so they line up with the title;
+   Its rows are the manager's phone rows in UI-04's list, as tall as its rows (the view sets the
+   box's height) up to the room the title and the rows under it leave, half the screen at least:
+   All accounts and three accounts show whole at 1366 × 768 and 360 × 780; the ring's room on both sides so they line up with the title;
    then a line, Add account and Manage accounts…. ---- */
 .popover {
   --ring-room: 0.5rem;
@@ -229,8 +230,96 @@
 .switcherList {
   position: relative;
   flex: none;
+  max-block-size: max(50vh, calc(100vh - 17rem));
   margin-inline-start: calc(-1 * var(--ring-room, 0rem));
   margin-inline-end: calc(-1 * var(--ring-room, 0rem));
+}
+
+:root[data-ui='tv'] .switcherList {
+  max-block-size: max(50vh, calc(100vh - 26rem));
+}
+
+:root[data-ui='touch'] .switcherList {
+  max-block-size: max(50vh, calc(var(--viewport-block-size) * 0.9 - 17.5rem));
+}
+
+/* The chooser's first row (US-69; 05 §4.4): "◫ All accounts" over its line, as the kit's account
+   rows (rows.module.css): surface 1, the accent bar and ✓ when it is the view shown. */
+.allRow {
+  display: flex;
+  align-items: center;
+  inline-size: 100%;
+  block-size: 100%;
+  padding-block-start: var(--space-2);
+  padding-block-end: var(--space-2);
+  padding-inline-start: var(--space-2);
+  padding-inline-end: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-surface-1);
+  color: var(--color-text-primary);
+  text-align: start;
+  cursor: pointer;
+}
+
+.allBar {
+  flex: none;
+  align-self: stretch;
+  inline-size: var(--focus-ring-width);
+  margin-inline-end: var(--space-3);
+  border-radius: var(--radius-pill);
+}
+
+.allRow[aria-current='true'] .allBar {
+  background-color: var(--color-accent);
+}
+
+.allIcon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  margin-inline-end: var(--space-3);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-bg-surface-2);
+}
+
+.allWords {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.allName {
+  font-weight: var(--font-weight-semibold);
+}
+
+.allLine {
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+.allMark {
+  display: flex;
+  flex: none;
+  margin-inline-start: var(--space-3);
+  color: var(--color-success);
+}
+
+/* On the TV's white focus fill the line takes the inverse colour, like the other rows' (05 §2.8),
+   and the icon's disc the fill's own. */
+/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern -- `is-focused` is the focus engine's global class (FOCUS_CLASS in packages/focus), not a CSS Module class */
+:root[data-ui='tv'] .allRow:global(.is-focused) .allLine {
+  color: inherit;
+}
+
+/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern -- see above */
+:root[data-ui='tv'] .allRow:global(.is-focused) .allIcon {
+  background-color: transparent;
 }
 
 .switcherActions {

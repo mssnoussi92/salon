@@ -7,7 +7,13 @@ import { derived, writable } from '@salon/core/app';
 import type { Clock, ReadableStore, Unsubscribe } from '@salon/core/ports';
 import type { FocusEngine, FocusSource } from '@salon/focus';
 import { screenScope, type NavigationController } from '../navigation.ts';
-import type { HeaderAccountView, HeaderControl, HeaderOptions, TopSection } from '../types.ts';
+import type {
+  HeaderAccountsView,
+  HeaderAccountView,
+  HeaderControl,
+  HeaderOptions,
+  TopSection,
+} from '../types.ts';
 import { sectionDef, TOP_SECTIONS } from './sections.ts';
 
 /** The header's focus scope: its IDs are `header/…`, apart from every screen's (`s<n>/…`). */
@@ -57,6 +63,8 @@ export interface HeaderModel extends HeaderControl {
   /** The clock's time, epoch ms, renewed as each minute starts. */
   readonly now: ReadableStore<number>;
   readonly account: ReadableStore<HeaderAccountView | null>;
+  /** The view the chip names with two or more saved accounts (US-69); null with one. */
+  readonly several: ReadableStore<HeaderAccountsView | null>;
   /** TV: both lines slid up out of view (05 §3.2). The view ignores it in the other modes. */
   readonly collapsed: ReadableStore<boolean>;
   /** A tab got the focus: by keys or the pointer, it is selected after 350 ms unless the focus moves on. */
@@ -121,6 +129,7 @@ export function createHeaderModel(options: HeaderModelOptions): HeaderModel {
     section: navigation.section,
     now,
     account: options.account.active,
+    several: options.account.several ?? writable(null),
     collapsed,
 
     focused(section, source) {

@@ -381,6 +381,86 @@
   margin-block-start: 0.5rem;
 }
 
+/* ---- Two or more saved accounts (US-69; 05 §4.4): the chip names the view on touch and in a narrow
+   window too, so the strip holds its words, the expiry chip, ⚙ and the section's name on one line
+   from 344 px on the phone and 360 px in a window, in French as in English. The nickname gives way first, cut to an ellipsis; then the
+   section's name, which keeps 3.5 rem ("Salon"); the Staging badge wraps out of sight, as in
+   `.small`. ---- */
+.several .chip:not(.chipIcon),
+.several .chipName {
+  min-inline-size: 0;
+}
+
+.several .chip > :not(.chipName) {
+  flex: none;
+}
+
+.several .expiry,
+.several .chipIcon {
+  flex: none;
+}
+
+.several.bottomBar .status,
+.several.small .status {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+}
+
+/* The narrow window's bar wraps (its tabs are the second line), and it breaks on the items' sizes
+   before any shrinking: never wider than the room the section's name leaves. */
+.several.small .status {
+  max-inline-size: calc(100% - 3.5rem);
+}
+
+.several.bottomBar .brand,
+.several.small .brand {
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  min-inline-size: 3.5rem;
+  overflow: hidden;
+}
+
+.several.bottomBar .place,
+.several.bottomBar .wordmark {
+  line-height: 3.5rem;
+}
+
+.several.bottomBar .place {
+  margin-inline-end: var(--space-2);
+}
+
+.several.bottomBar .chip:not(.chipIcon),
+.several.small .chip:not(.chipIcon) {
+  padding-inline-end: var(--space-2);
+}
+
+.several.bottomBar .chipName,
+.several.small .chipName {
+  max-inline-size: 6.5rem;
+  margin-inline-start: var(--space-1);
+  margin-inline-end: var(--space-1);
+}
+
+.several.bottomBar .expiry,
+.several.small .expiry {
+  margin-inline-end: var(--space-2);
+}
+
+/* Most phones held upright (Android's 360 px, a folded one's 344): the view's icon gives way before
+   its word. With the icon, "Tous" beside "23 h 41 min" needs 368 px, 380 in a wide system font. */
+/* stylelint-disable-next-line media-feature-range-notation -- the Media Queries 3 form on purpose: Lightning CSS lowers `(width < 380px)` to `not (min-width: 380px)`, which Chromium before 104 and iOS before 16.4 don't parse */
+@media (max-width: 379.98px) {
+  .several.bottomBar .chip:not(.chipIcon),
+  .several.small .chip:not(.chipIcon) {
+    padding-inline-start: var(--space-2);
+  }
+
+  .several.bottomBar .chip:not(.chipIcon) > svg:first-child,
+  .several.small .chip:not(.chipIcon) > svg:first-child {
+    display: none;
+  }
+}
+
 /* ---- A tab no feature has taken yet (05 §4.15.2) ---- */
 .soon {
   display: flex;

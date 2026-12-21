@@ -43,6 +43,7 @@ import {
 import type { AppContext, RouteParams, ScreenModel } from '../../shell/types.ts';
 import { itemLanguages, readCategories } from '../movie-detail/categories.ts';
 import { createFavourite, type FavouriteToggle } from '../movie-detail/favourite.ts';
+import { takeHandoff } from '../movie-detail/handoff.ts';
 import { playabilityReader, type Playable } from '../movie-detail/playability.ts';
 import { removeFromContinue } from '../movie-detail/resume.ts';
 import {
@@ -183,11 +184,8 @@ export function createSeriesDetailModel(
   const catalogue = catalogueOf(ctx);
   const { library } = ctx.services;
   const id = params['id'] ?? '';
-  const handed = handoff.item;
-  // Taken once: a later visit by path (a link, another account's same ID) starts from the detail.
-  handoff.item = null;
   const given = writable<ItemSummary | null>(
-    handed !== null && handed.kind === 'series' && handed.id === id ? handed : null,
+    takeHandoff(handoff, 'series', id, deps.session.active.get()),
   );
   const detail = writable<DetailState>({ s: 'loading' });
   const item = derived([given, detail], ([list, state]) => merge(list, state));

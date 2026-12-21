@@ -21,6 +21,7 @@ import {
   type Logger,
   type PlaybackState,
   type PlayContext,
+  type WritableStore,
 } from '@salon/core/ports';
 import { describe, expect, it, vi } from 'vitest';
 import { createSourcesSlot, type LoadSourcesParts } from './other-sources.ts';
@@ -94,8 +95,7 @@ function deps(count: number): SourcesPartsDeps & { readonly hold: ReturnType<typ
       account: () => undefined,
     },
     accounts: writable([view(A, 1), view(B, 2)].slice(0, count)),
-    catalogue: { seriesDetail: vi.fn() as never },
-    active: writable({ id: A }),
+    catalogues: { of: vi.fn() as never },
     mode: writable<OtherSourcesMode>('ask'),
     db: db as Db,
     clock,
@@ -197,6 +197,32 @@ describe('the parts', () => {
     expect(parts.refuse({ accountId: B } as PlayContext)).toBeNull();
     // Nothing plays: nothing to list.
     expect(parts.player.list(new AbortController().signal)).toBeNull();
+    parts.dispose();
+  });
+
+  it("an episode's place is read from its own account's series, another than the one in use too (US-69)", async () => {
+    const given = deps(2);
+    const seriesDetail = vi.fn(() => Promise.reject(new Error('no series')));
+    const of = vi.fn(() => ({ seriesDetail }) as never);
+    const parts = createSourcesParts({ ...given, catalogues: { of } });
+    const item = {
+      kind: 'episode',
+      id: '7',
+      name: 'Example Saga S01 E02',
+      title: 'Example Saga',
+      categoryIds: [],
+    } as unknown as PlayContext['item'];
+    const playing = { accountId: B, item, itemKey: 'key', seriesId: '3' } as unknown as PlayContext;
+    (given.playback.state as WritableStore<PlaybackState>).set({
+      s: 'playing',
+      ctx: playing,
+    } as unknown as PlaybackState);
+    const done = new AbortController();
+    parts.player.list(done.signal);
+    await vi.waitFor(() => expect(seriesDetail).toHaveBeenCalled());
+    expect(of).toHaveBeenCalledWith(B);
+    expect(seriesDetail).toHaveBeenCalledWith('3', expect.objectContaining({ priority: 'user' }));
+    done.abort();
     parts.dispose();
   });
 

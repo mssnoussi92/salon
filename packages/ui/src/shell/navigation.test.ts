@@ -5,6 +5,7 @@ import {
   screenScope,
   type NavigationController,
 } from './navigation.ts';
+import type { RouteMatch } from './router.ts';
 import type {
   AppContext,
   FocusKeeper,
@@ -70,7 +71,11 @@ interface Setup {
   readonly onError: ReturnType<typeof vi.fn>;
 }
 
-function setup(hash = '', extra: readonly RouteDef[] = []): Setup {
+function setup(
+  hash = '',
+  extra: readonly RouteDef[] = [],
+  redirect?: (match: RouteMatch) => string | null,
+): Setup {
   const routes: Record<string, RouteDef> = {
     home: { pattern: '/home', topLevel: true, load: loaded('home') },
     movies: { pattern: '/movies', topLevel: true, load: loaded('movies') },
@@ -113,6 +118,7 @@ function setup(hash = '', extra: readonly RouteDef[] = []): Setup {
     dismissDialogs: () => s.dialogFocus,
     hasDialog: () => s.hasDialog,
     onError,
+    ...(redirect === undefined ? {} : { redirect }),
   });
   const s: Setup = {
     nav,
@@ -294,7 +300,146 @@ describe('the stack', () => {
   });
 });
 
+describe('reopen: the accounts’ view changed under the section (US-69; ADR-0020 §9.8)', () => {
+  const forgets = () => {
+    const order: string[] = [];
+    const films: RouteDef = {
+      pattern: '/films',
+      topLevel: true,
+      section: 'movies',
+      load: loaded('films'),
+      forget: () => order.push('films'),
+    };
+    const inside: RouteDef = {
+      pattern: '/films/c/:catId',
+      section: 'movies',
+      load: loaded('films'),
+    };
+    const live: RouteDef = {
+      pattern: '/tv',
+      topLevel: true,
+      load: loaded('tv'),
+      forget: () => order.push('tv'),
+    };
+    return { order, extra: [films, inside, live] };
+  };
+
+  it('Home: a new screen on a new entry, nothing restored; every feature forgets its last visit', async () => {
+    const { order, extra } = forgets();
+    const s = setup('', extra);
+    s.nav.start();
+    await flush();
+    const before = shownModel(s.nav);
+    const { key } = s.nav.screen.get();
+    s.nav.reopen();
+    expect(before.disposed).toBe(true);
+    expect(order).toEqual(['films', 'tv']);
+    expect(s.nav.screen.get().key).not.toBe(key);
+    expect(s.nav.depth.get()).toBe(1);
+    expect(shownModel(s.nav).restored).toBeUndefined();
+    // The focus goes to the first item, not to what was saved.
+    s.nav.screenShown(s.nav.screen.get().key, container('screen'));
+    expect(s.focusLog[s.focusLog.length - 1]).toBe('enter screen');
+  });
+
+  it('above Home: the screen’s own path again over a new Home; Back restores nothing of it', async () => {
+    const s = setup();
+    s.nav.start();
+    s.nav.navigate('/movies');
+    await flush();
+    s.nav.reopen();
+    expect(s.nav.path.get()).toBe('/movies');
+    expect(s.nav.depth.get()).toBe(2);
+    expect(shownModel(s.nav).restored).toBeUndefined();
+    s.nav.back();
+    await flush();
+    expect(s.nav.path.get()).toBe('/home');
+    expect(shownModel(s.nav).restored).toBeUndefined();
+  });
+
+  it('nothing before the start', () => {
+    const { nav } = setup();
+    nav.reopen();
+    expect(nav.depth.get()).toBe(0);
+  });
+
+  it('a category’s screen opens its section’s own (another account’s rail may not have it)', async () => {
+    const movies: RouteDef = {
+      pattern: '/movies/x/:id',
+      section: 'movies',
+      load: loaded('category'),
+    };
+    const s = setup('', [movies]);
+    s.nav.start();
+    s.nav.navigate('/movies');
+    s.nav.navigate('/movies/x/3');
+    await flush();
+    s.nav.reopen();
+    expect(s.nav.path.get()).toBe('/movies');
+    expect(s.nav.depth.get()).toBe(2);
+  });
+});
+
+describe('redirect: a route that can’t show opens another (US-69; ADR-0020 §12.2)', () => {
+  it('asked on navigate, on Back and for the address', async () => {
+    const gone = new Set<string>();
+    const redirect = (match: RouteMatch) => (gone.has(match.params['acc'] ?? '') ? '/home' : null);
+    const s = setup('', [], redirect);
+    s.nav.start();
+    s.nav.navigate('/movie/1?acc=b');
+    s.nav.navigate('/movie/2');
+    await flush();
+    expect(s.nav.depth.get()).toBe(3);
+    gone.add('b');
+    // Back to an account removed meanwhile: Home, the bottom entry, with its snapshot.
+    s.nav.back();
+    await flush();
+    expect(s.nav.path.get()).toBe('/home');
+    expect(s.nav.depth.get()).toBe(1);
+    expect(s.nav.navigate('/movie/1?acc=b')).toBe(true);
+    expect(s.nav.path.get()).toBe('/home');
+
+    const loadedAt = setup('#/movie/1?acc=b', [], redirect);
+    loadedAt.nav.start();
+    expect(loadedAt.nav.path.get()).toBe('/home');
+    expect(loadedAt.nav.depth.get()).toBe(1);
+  });
+
+  it('a Back that opens another section’s screen keeps the bottom under it', async () => {
+    let off = false;
+    const s = setup('', [], (match) =>
+      off && match.params['catId'] !== undefined ? '/movies' : null,
+    );
+    s.nav.start();
+    s.nav.navigate('/movies/c/3');
+    s.nav.navigate('/movie/2');
+    await flush();
+    off = true;
+    s.nav.back();
+    expect(s.nav.path.get()).toBe('/movies');
+    expect(s.nav.depth.get()).toBe(2);
+  });
+});
+
 describe('lazy screens', () => {
+  it('a screen gone stale loads again at its next opening (the player’s other sources)', async () => {
+    let stale = false;
+    const load = vi.fn(() => Promise.resolve(screenOf('stale')));
+    const s = setup('', [{ pattern: '/stale', load, stale: () => stale }]);
+    s.nav.start();
+    s.nav.navigate('/stale');
+    await flush();
+    s.nav.back();
+    s.nav.navigate('/stale');
+    expect(load).toHaveBeenCalledTimes(1);
+    s.nav.back();
+    stale = true;
+    s.nav.navigate('/stale');
+    await flush();
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(shownModel(s.nav).name).toBe('stale');
+  });
+
   it('loads each chunk once and shows a loaded screen at once', async () => {
     const { nav, routes } = setup();
     nav.start();

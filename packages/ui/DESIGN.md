@@ -70,6 +70,11 @@ Every top-level screen shares one header (05 UX-5, §3.2, §4.4, §5.4; 03 §3.6
   never the ✕ above it.
 - **A screen's own layout:** `useMediaQuery(query, fallback)` follows a query (a resize, a
   rotation, the Fold opening); `TABLET_QUERY` is the touch tablet's.
+- **Two or more saved accounts** (US-69; ADR-0020 §9; `HeaderAccount.several`, null with one): the
+  chip names the view, "All accounts" (`◫`) or the nickname, on touch too, where "All" is the
+  phone's word and a nickname drops the account icon. Under All accounts the expiry chip is the
+  account's that expires soonest, named for a screen reader and in the banner. The strip's rules
+  sit under `.several` in `header.module.css`, so a single account's header is untouched.
 - **Focus:** the header is its own `FocusScope` (`header`, order -1), above the screen's. Up from
   the screen's first line reaches the tabs; Back from a screen never lands on a tab, because the
   navigation saves the leaving screen's own scope.
@@ -116,7 +121,24 @@ Every top-level screen shares one header (05 UX-5, §3.2, §4.4, §5.4; 03 §3.6
 
 The composition root still adds a feature in one line (`apps/web/src/app.ts`, 03 §3.4.9).
 
-## 3. Open points
+## 3. Several saved accounts (US-69; ADR-0020 §9, §12)
+- **The view** is All accounts or the account in use alone (CORE-19e's `AccountsView`, wired by
+  `apps/web/src/several-accounts.ts`; its setting is read before the shell mounts). The chooser is
+  the account switcher (`features/accounts/switcher.tsx`) while two or more accounts are saved.
+- **When the view changes** without another account, `navigation.reopen()` opens the current
+  section again as on a first visit, and every focus memory goes. A feature that remembers its
+  screen between visits (a category, a place in the list) drops it in its route's `forget`.
+- **A page of another account:** a film, a series or the player's route may name one with
+  `?acc=‹AccountId›`, never a nickname or a host. Write it with `accountPath()` (the openers and
+  the play launcher do, from the `account` they are given). Declare the page with
+  `accountScreen()`: its model gets that account's catalogue, and `useAccountName()` the nickname
+  for its meta line (null with one saved account). The library is there only when both accounts
+  are on one host, until CORE-11c.
+- **An account that is gone:** the navigation asks `accountRedirect()` before it shows a route, on
+  Back too, and opens Home. A category of another account opens its section while one account is
+  shown alone.
+
+## 4. Open points
 - The TV account chip is 48 TV px tall (the strip's height, 05 §3.2), under the 64 TV px minimum
   for a focusable control (05 §7.6). UNVERIFIED on the TVs; 05 may need to say which wins.
 - The selected tab's bold label widens it by a few pixels, so its neighbours move slightly.

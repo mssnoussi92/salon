@@ -236,6 +236,12 @@ export interface AccountRowProps {
   readonly expiry?: string | StatusBadgeProps;
   /** The active account: the accent bar at its start and "✓ In use" (05 §4.4). */
   readonly inUse?: boolean;
+  /**
+   * The account chooser's (US-69; 05 §4.4): the bar and the ✓ mark the view shown, `word` in the
+   * accessible name, and "In use" stands without them when All accounts is shown. Omitted: both mark
+   * the account in use.
+   */
+  readonly view?: { readonly shown: boolean; readonly word: string };
   /** Its status is being refreshed: the old values stay, with "Checking…" (05 §4.4). */
   readonly checking?: boolean;
   /** Tertiary words in "Checking…"'s place: "Switching…", "Couldn't check just now". */
@@ -266,8 +272,9 @@ function AccountExpiry({ expiry }: { readonly expiry: string | StatusBadgeProps 
  */
 export function AccountRow(props: AccountRowProps) {
   const { t } = useTranslator();
-  const { status, expiry, menu } = props;
+  const { status, expiry, menu, view } = props;
   const inUse = props.inUse === true;
+  const marked = view?.shown ?? inUse;
   const note =
     props.note ?? (props.checking === true ? t('components.account.checking') : undefined);
   return (
@@ -275,7 +282,7 @@ export function AccountRow(props: AccountRowProps) {
       {...props.control}
       type="button"
       class={cx(styles.row, styles.account, props.stacked === true && styles.stacked, ...CONTROL)}
-      aria-current={inUse ? 'true' : undefined}
+      aria-current={marked ? 'true' : undefined}
       aria-haspopup={menu === true ? 'menu' : undefined}
       onClick={() => props.onSelect?.()}
     >
@@ -297,10 +304,11 @@ export function AccountRow(props: AccountRowProps) {
           </span>
         </span>
         <span class={styles.inUseCol}>
-          {inUse && (
+          {(inUse || marked) && (
             <span class={styles.inUse}>
-              <Icon name="check" />
-              <span>{t('components.account.inuse')}</span>
+              {marked && <Icon name="check" />}
+              {inUse && <span>{t('components.account.inuse')}</span>}
+              {view?.shown === true && <span class={visuallyHidden}>{` ${view.word}`}</span>}
             </span>
           )}
         </span>

@@ -1,6 +1,6 @@
 // `GET /api/v1/capabilities` (CMP-01; 03 §3.4.8; ADR-0003, ADR-0010 §2): what this companion can
-// do, asked by every device once per start (CORE-12). A feature is true while its module runs here,
-// so the skeleton answers false for all of them, and the devices keep those screens hidden.
+// do, asked by every device once per start (CORE-12). A feature is true while its module runs here;
+// the devices keep the screens of the others hidden.
 import type { ServerCapabilities } from '@salon/core/ports';
 import { inNetworks, type CompanionConfig } from '../config.ts';
 import type { CompanionModule } from './module.ts';

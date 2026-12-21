@@ -45,6 +45,7 @@ import type { AppContext, RouteParams, ScreenModel } from '../../shell/types.ts'
 import { createLinkWarning, type LinkWarning } from '../stream-link/link-warning.ts';
 import { itemLanguages, readCategories } from './categories.ts';
 import { createFavourite, type FavouriteToggle } from './favourite.ts';
+import { takeHandoff } from './handoff.ts';
 import { playabilityReader, type Playable } from './playability.ts';
 import { removeFromContinue, resumePoint, type ResumePoint } from './resume.ts';
 import type { Handoff, MovieDetailDeps } from './types.ts';
@@ -146,11 +147,8 @@ export function createMovieDetailModel(
 ): MovieDetailModel {
   const catalogue = catalogueOf(ctx);
   const id = params['id'] ?? '';
-  const handed = handoff.item;
-  // Taken once: a later visit by path (a link, another account's same ID) starts from the detail.
-  handoff.item = null;
   const given = writable<ItemSummary | null>(
-    handed !== null && handed.kind === 'movie' && handed.id === id ? handed : null,
+    takeHandoff(handoff, 'movie', id, deps.session.active.get()),
   );
   const detail = writable<DetailState>({ s: 'loading' });
   const item = derived([given, detail], ([list, state]) => merge(list, state));

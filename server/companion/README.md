@@ -1,11 +1,14 @@
 # The companion
 
-The small Node server behind Caddy that answers `/api/*` ([ADR-0010](../../docs/adr/0010-home-server-services.md), [ADR-0016](../../docs/adr/0016-companion-server-stack.md)). Today it says that it runs and what it can do; the phone-to-TV login (`CMP-02`) and the search index (`CMP-03a`) are modules added to it. The web app works without it: `/api/*` answering 404 means "no companion".
+The small Node server behind Caddy that answers `/api/*` ([ADR-0010](../../docs/adr/0010-home-server-services.md), [ADR-0016](../../docs/adr/0016-companion-server-stack.md)). It says that it runs and what it can do, and carries accounts from a phone to a TV; the search index (`CMP-03a`) is a module to come. The web app works without it: `/api/*` answering 404 means "no companion".
 
 | Route | Answer |
 |---|---|
-| `GET /api/v1/health` | `status`, `instance`, `version`, `buildId`, `uptimeSeconds`, `memory` |
-| `GET /api/v1/capabilities` | `ServerCapabilities` ([03 §3.4.8](../../docs/03-architecture.md)): every feature `false` until its module runs; `appOrigins` from the settings |
+| `GET /api/v1/health` | `status`, `instance`, `version`, `buildId`, `uptimeSeconds`, `memory`, `counts` (`handoffCodes`: the open codes) |
+| `GET /api/v1/capabilities` | `ServerCapabilities` ([03 §3.4.8](../../docs/03-architecture.md)): a feature is `true` while its module runs; `appOrigins` from the settings |
+| `POST /api/v1/handoff/sessions` | The TV: `{ code, pollToken, expiresAt }`; 503 while 16 codes are open. The body is `{}` |
+| `PUT /api/v1/handoff/sessions/:code` | The phone, with the envelope: 204; 404 unknown, ended or read; 410 already sent to, not read yet; 429 after 5 wrong codes in a minute |
+| `GET /api/v1/handoff/sessions/:code` | The TV, with `X-Poll-Token`: 204 while nothing has come, then 200 with the envelope, once; 404 otherwise |
 
 A refusal or an error is `{ "error": "<code>" }` (`src/errors.ts`), never a message.
 
@@ -21,6 +24,22 @@ It serves the test build as Caddy does (same CSP) and passes `/api/*` to the com
 - **An account:** `pnpm mock:provider --accounts a,b,c` in another terminal prints addresses and logins to type in. Never a real account.
 - **Without a companion:** `pnpm companion:dev --no-companion` answers 404 to `/api/*`, as staging does before `INF-7`.
 - `--port <n>` takes another port, `--dir <folder>` another web build. Stop it with Ctrl+C, or `kill` the PID it prints.
+
+## The handoff
+
+[ADR-0012](../../docs/adr/0012-phone-to-tv-account-handoff.md); `src/modules/handoff.ts`. The envelope is `{ v: 2, enc: 'none', accounts: [{ sourceType, nickname?, config, secrets }] }`, 1 to 20 accounts, 32 KB at most. It stays in memory until the TV reads it, 10 minutes after the code was given at most, and a restart loses it. It is never logged and never on disk.
+
+One side can be tried without the other. With `pnpm companion:dev` running:
+
+```sh
+api=http://127.0.0.1:4180/api/v1/handoff/sessions
+json='Content-Type: application/json'
+curl -X POST -H "$json" -d '{}' $api                        # the TV: a code and its token
+curl -X PUT -H "$json" -d @envelope.json $api/CODE          # the phone
+curl -i -H 'X-Poll-Token: TOKEN' $api/CODE                  # the TV: 204, or the accounts
+```
+
+On the laptop both sides have one address, so 5 wrong codes make both wait a minute.
 
 ## Settings
 
@@ -49,7 +68,7 @@ Set on the server and not read here yet: `SALON_ENTRY` (read by the systemd unit
 
 ## Adding a module
 
-Write `src/modules/<name>.ts` as a `CompanionModule` and add it to `MODULES` in `src/modules/index.ts`. Its routes are under `/api/v1/<name>`, behind everything above. Its `feature` turns `true` in `capabilities`, which is what shows its screens. Give each body a Valibot schema from `@salon/core/schemas` in the route's `schema.body`: a body that fails answers 400 with the names of the fields.
+Write `src/modules/<name>.ts` as a `CompanionModule` and add it to `MODULES` in `src/modules/index.ts`. Its routes are under `/api/v1/<name>`, behind everything above. Its `feature` turns `true` in `capabilities`, which is what shows its screens. A number it adds to `counts` shows in `health`. Give each body a Valibot schema from `@salon/core/schemas` in the route's `schema.body`: a body that fails answers 400 with the names of the fields.
 
 ## Build and deploy
 

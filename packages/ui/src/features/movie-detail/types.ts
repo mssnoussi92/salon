@@ -1,16 +1,14 @@
 // What the film detail feature takes and keeps (US-27). In their own file so the feature's entry
 // (index.ts, in the first download) and its lazy screen share them without an import cycle.
 // FE-3's own, not CORE-01 contracts.
-import type { AccountId, ItemSummary, LibraryKey } from '@salon/core/domain';
+import type { AccountId, ItemSummary } from '@salon/core/domain';
 import type { ReadableStore } from '@salon/core/ports';
+import type { PageAccount } from '../../shell/types.ts';
 import type { PlayerLauncher } from '../player/types.ts';
 import type { LinkWarning } from '../stream-link/link-warning.ts';
 
-/** The active account, as Play needs it (CORE-11a's `ActiveSession` fits). */
-export interface DetailAccount {
-  readonly id: AccountId;
-  readonly libraryKey: LibraryKey;
-}
+/** The page's account, as Play needs it: the one in use, or the one its route names (US-69). */
+export type DetailAccount = PageAccount;
 
 /** What `movieDetailFeature` takes from the composition root. The catalogue comes through AppServices. */
 export interface MovieDetailDeps {
@@ -30,4 +28,6 @@ export interface MovieDetailDeps {
  */
 export interface Handoff {
   item: ItemSummary | null;
+  /** The account the item came from, when the opener gave one (US-69): another's ID may be the same. */
+  account?: AccountId | undefined;
 }

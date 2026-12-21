@@ -13,10 +13,14 @@ export { channelProgrammes } from './now-next.ts';
 export function liveFeature(deps: LiveDeps): FeatureModule {
   const shared: LiveShared = { ...deps, visit: null };
   const load = () => import('./live-screen.tsx').then((m) => m.liveScreen(shared));
+  /** The accounts' view changed (US-69): Live TV opens as on a first visit. */
+  const forget = (): void => {
+    shared.visit = null;
+  };
   return {
     id: 'live',
     routes: [
-      { pattern: '/live', topLevel: true, section: 'live', load },
+      { pattern: '/live', topLevel: true, section: 'live', load, forget },
       { pattern: '/live/c/:catId', topLevel: true, section: 'live', load },
     ],
   };

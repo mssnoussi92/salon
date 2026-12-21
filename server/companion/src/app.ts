@@ -87,7 +87,7 @@ export async function createApp(options: AppOptions): Promise<FastifyInstance> {
   const features = new Set<FeatureName>(
     modules.flatMap(({ feature }) => (feature === undefined ? [] : [feature])),
   );
-  const context: ModuleContext = { config, build, now, features };
+  const context: ModuleContext = { config, build, now, features, counts: new Map() };
   for (const { name, routes } of modules) {
     app.register(
       (scope, _options, done) => {
