@@ -15,6 +15,7 @@ import { playerFr } from './messages.fr.ts';
 import styles from './player.module.css';
 import {
   contextOf,
+  fakeFullscreen,
   HOME_TITLE,
   settle,
   startPlayer,
@@ -237,8 +238,12 @@ describe('Autoplay next episode off (AC2)', () => {
 });
 
 describe('"Still watching?" after three episodes that started by themselves (AC3)', () => {
-  async function three(): Promise<Player> {
-    const p = await watching(1);
+  async function three(
+    options: PlayerOptions = {},
+    first: (p: Player) => void = () => undefined,
+  ): Promise<Player> {
+    const p = await watching(1, options);
+    first(p);
     for (let number = 2; number <= 4; number++) {
       nearEnd(p);
       p.clock.advance(COUNTDOWN_SEC * 1_000);
@@ -272,6 +277,41 @@ describe('"Still watching?" after three episodes that started by themselves (AC3
     expect(p.playback.stop).toHaveBeenCalledExactlyOnceWith('idle-timeout');
     expect(p.playback.play).toHaveBeenLastCalledWith(contextFor(4));
     expect(p.text()).toContain(playerEn['player.stopped']);
+  });
+
+  it('Next episode while it waits: the question goes, and nothing stops that episode', async () => {
+    const p = await three();
+    expect(dialog()).not.toBeNull();
+    p.act(() => p.button(playerEn['player.next']).click());
+    await settle();
+    expect(p.playback.play).toHaveBeenLastCalledWith(contextFor(5));
+    expect(dialog()).toBeNull();
+    plays(p);
+    p.clock.advance(ANSWER_MS);
+    await settle();
+    expect(p.playback.stop).not.toHaveBeenCalled();
+    expect(heading(p)).toContain('S01E05');
+  });
+
+  it('in full screen the question is inside the element shown', async () => {
+    const screen = fakeFullscreen();
+    try {
+      const p = await three({ uiMode: 'touch' }, (player) => {
+        player.act(() => player.button(playerEn['player.fullscreen']).click());
+      });
+      expect(dialog()?.textContent).toContain(playerEn['player.still.title']);
+      // Still in full screen, four episodes later.
+      expect(screen.element()).not.toBeNull();
+      expect(screen.element()?.contains(dialog())).toBe(true);
+      // Answered there: the next episode plays, still in full screen.
+      p.press('ok');
+      await settle();
+      expect(p.playback.play).toHaveBeenLastCalledWith(contextFor(5));
+      expect(screen.element()).toBe(document.documentElement);
+    } finally {
+      stopPlayers();
+      screen.restore();
+    }
   });
 
   it('Stop leaves the player; Back stays on the episode', async () => {

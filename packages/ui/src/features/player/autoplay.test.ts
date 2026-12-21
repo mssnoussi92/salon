@@ -244,6 +244,39 @@ describe('"Still watching?" (AC3)', () => {
     expect(autoplay.card.get()).toBeNull();
   });
 
+  it('another episode on screen: the question goes, and its 60 s never stop that one', () => {
+    const { autoplay, clock, view, at, nearEnd, playNext, stop } = unattended();
+    nearEnd();
+    clock.advance(20_000);
+    // The episode it is about plays to its end: the question stays.
+    at(LENGTH - 1);
+    view.set(ENDED);
+    expect(autoplay.asked.get()).not.toBeNull();
+    // Next episode, chosen on the player while the question waits.
+    autoplay.input();
+    playNext();
+    expect(autoplay.asked.get()).toBeNull();
+    view.set(PLAYING);
+    at(30);
+    clock.advance(ANSWER_MS);
+    expect(stop).not.toHaveBeenCalled();
+    expect(clock.pending()).toBe(0);
+    // Its own end has a card again.
+    nearEnd();
+    expect(autoplay.card.get()).toBe(COUNTDOWN_SEC);
+  });
+
+  it('asked once an episode, even when its place moves back while the question waits', () => {
+    const { clock, at, nearEnd, stop } = unattended();
+    nearEnd();
+    clock.advance(20_000);
+    at(600);
+    nearEnd();
+    expect(clock.pending()).toBe(1);
+    clock.advance(ANSWER_MS - 20_000);
+    expect(stop).toHaveBeenCalledOnce();
+  });
+
   it('any input starts the count again: the fourth has its card', () => {
     const { autoplay, nearEnd } = unattended();
     autoplay.input();

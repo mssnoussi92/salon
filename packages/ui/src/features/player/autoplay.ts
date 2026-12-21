@@ -10,7 +10,9 @@
 //   shows the panel, as with the setting off (AC2).
 // - The third episode in a row that started by itself, with no input since, is the last one: the
 //   card's place goes to "Still watching?" (AC3). Continue plays on; Back stays on the episode; with
-//   no answer in 60 s the playback stops and its connection is let go.
+//   no answer in 60 s the playback stops and its connection is let go. The question is about the
+//   episode whose end asked it: another one on screen takes it and its 60 s away, so they never
+//   stop an episode someone chose.
 import type { NextUp } from '@salon/core/app';
 import type { ItemKey } from '@salon/core/domain';
 import {
@@ -127,6 +129,11 @@ export function createAutoplay(host: {
   };
 
   function follow(): void {
+    if (asked.get() !== null) {
+      // `done` is the episode it is about: there it stays until its answer or its 60 s.
+      if (done === host.episode()) return;
+      stopAsking();
+    }
     const now = view.get();
     const { position, duration, seeking } = time.get();
     const playing = now.s === 'playing' && now.buffering !== true ? now : null;

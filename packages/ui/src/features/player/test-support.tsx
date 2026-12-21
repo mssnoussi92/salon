@@ -351,6 +351,72 @@ export function fakePlayback(clock?: Clock): FakePlayback {
   return playback;
 }
 
+export interface FakeFullscreen {
+  /** What is in full screen now. */
+  element(): Element | null;
+  /** The elements asked for, in order. */
+  readonly asked: Element[];
+  /** Holds the next requests until `grant()`, as a browser that takes its time. */
+  hold(): void;
+  grant(): void;
+  /** The browser leaves full screen by itself (Escape, Android's Back). */
+  leave(): void;
+  restore(): void;
+}
+
+/** The Fullscreen API, which happy-dom doesn't have: asked for, granted, left, with its event. */
+export function fakeFullscreen(): FakeFullscreen {
+  let element: Element | null = null;
+  let held: (() => void)[] | null = null;
+  const asked: Element[] = [];
+  const show = (next: Element | null): void => {
+    if (element === next) return;
+    element = next;
+    sync(() => void document.dispatchEvent(new Event('fullscreenchange')));
+  };
+  const define = (target: object, name: string, value: PropertyDescriptor): void =>
+    void Object.defineProperty(target, name, { configurable: true, ...value });
+  define(document, 'fullscreenEnabled', { value: true });
+  define(document, 'fullscreenElement', { get: () => element });
+  define(document, 'exitFullscreen', {
+    value: () => {
+      show(null);
+      return Promise.resolve();
+    },
+  });
+  define(HTMLElement.prototype, 'requestFullscreen', {
+    value(this: Element) {
+      asked.push(this);
+      return new Promise<void>((resolve) => {
+        const grant = (): void => {
+          show(this);
+          resolve();
+        };
+        if (held === null) grant();
+        else held.push(grant);
+      });
+    },
+  });
+  return {
+    element: () => element,
+    asked,
+    hold() {
+      held = [];
+    },
+    grant() {
+      for (const grant of held?.splice(0) ?? []) grant();
+      held = null;
+    },
+    leave: () => show(null),
+    restore() {
+      for (const name of ['fullscreenEnabled', 'fullscreenElement', 'exitFullscreen']) {
+        Reflect.deleteProperty(document, name);
+      }
+      Reflect.deleteProperty(HTMLElement.prototype, 'requestFullscreen');
+    },
+  };
+}
+
 /** The text Home shows, to know the player has gone. */
 export const HOME_TITLE = 'Home';
 

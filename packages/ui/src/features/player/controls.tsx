@@ -125,7 +125,7 @@ function PlayerButton(props: PlayerButtonProps) {
   );
 }
 
-/** The Fullscreen API on the player's element, where the browser offers it (not the iPhone). */
+/** The page in full screen (the player covers it), where the browser offers it (not the iPhone). */
 export interface FullscreenControl {
   readonly enabled: boolean;
   readonly on: boolean;
@@ -251,7 +251,7 @@ export function Controls(props: ControlsProps) {
 
 /**
  * Full screen (05 §4.11.4 "⤢"): a round button as ‹ Close and the phone's menus, named for what it
- * does now; where the browser has the Fullscreen API on the player (not the iPhone, not TV mode).
+ * does now; where the browser has the Fullscreen API (not the iPhone, not TV mode).
  */
 function FullscreenButton({ fullscreen }: { readonly fullscreen: FullscreenControl }) {
   const { t } = useTranslator();

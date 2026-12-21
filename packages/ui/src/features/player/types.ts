@@ -1,13 +1,6 @@
 // What the player feature takes and gives (US-42). In their own file so the feature's entry
 // (index.ts, in the first download) and its lazy screen share them without an import cycle.
-import type {
-  AccountView,
-  BusyRefusal,
-  CatalogueService,
-  lineOf,
-  OtherSources,
-} from '@salon/core/app';
-import type { AccountId } from '@salon/core/domain';
+import type { AccountView, BusyRefusal, lineOf, OtherSources } from '@salon/core/app';
 import type { PlayContext, ReadableStore, UiMode } from '@salon/core/ports';
 import type { Navigation, PageAccount } from '../../shell/types.ts';
 import type { LinkWarning } from '../stream-link/link-warning.ts';

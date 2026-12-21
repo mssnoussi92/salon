@@ -38,6 +38,8 @@
 // It takes the focus when the controls are hidden or nothing plays, and stands in for the end's
 // panel, under the top bar. Previous and Next film keep the focus from film to film (05 §4.11.8);
 // at the end of the list the chip says so.
+// Full screen is the whole page's, not this screen's element: the shell draws the dialogs, the
+// menus and the toasts beside it, and they must show there too (US-35 AC3).
 import { writable, type ReadableStore } from '@salon/core/ports';
 import type { ComponentChildren, JSX } from 'preact';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -133,19 +135,29 @@ function lockLandscape(lock: boolean): void {
   }
 }
 
-/** The Fullscreen API on `target`, where the browser has it: Chromium, not the iPhone (05 §4.11.4). */
-function useFullscreen(
-  target: { readonly current: HTMLElement | null },
-  allowed: boolean,
-): FullscreenControl {
+/** The page is the full-screen element: what the player's button asks for. */
+const pageIsFull = (): boolean => fullscreenElement() === document.documentElement;
+function leaveFullscreen(): void {
+  if (pageIsFull()) void document.exitFullscreen().catch(ignore);
+}
+
+/**
+ * The Fullscreen API, where the browser has it: Chromium, not the iPhone (05 §4.11.4). The whole
+ * page goes full screen, not the player's element: the browser then shows only what is inside that
+ * element, and the shell draws dialogs, menus and toasts beside the screens. "Still watching?" stops
+ * the playback when nobody answers, so it must be seen (US-35 AC3). The player covers the page in
+ * both. Closing the screen leaves full screen.
+ */
+function useFullscreen(allowed: boolean): FullscreenControl {
   const enabled = allowed && fullscreenEnabled();
   const [on, setOn] = useState(false);
+  const closed = useRef(false);
   useEffect(() => {
     if (!enabled) return undefined;
+    closed.current = false;
     let locked = false;
     const follow = (): void => {
-      const element = fullscreenElement();
-      const ours = element !== null && element === target.current;
+      const ours = pageIsFull();
       setOn(ours);
       // In full screen, landscape; out of it, the device's own orientation again.
       if (ours !== locked) lockLandscape(ours);
@@ -154,16 +166,25 @@ function useFullscreen(
     document.addEventListener('fullscreenchange', follow);
     return () => {
       document.removeEventListener('fullscreenchange', follow);
+      closed.current = true;
       if (locked) lockLandscape(false);
+      leaveFullscreen();
     };
-  }, [enabled, target]);
+  }, [enabled]);
   return {
     enabled,
     on,
     toggle() {
       // A refusal (no gesture, a policy) changes nothing; the button stays as it was.
-      if (fullscreenElement() === null) void target.current?.requestFullscreen().catch(ignore);
-      else void document.exitFullscreen().catch(ignore);
+      if (fullscreenElement() !== null) {
+        void document.exitFullscreen().catch(ignore);
+        return;
+      }
+      // Granted after the screen closed: the page under it doesn't stay full screen.
+      const granted = (): void => {
+        if (closed.current) leaveFullscreen();
+      };
+      void document.documentElement.requestFullscreen().then(granted).catch(ignore);
     },
   };
 }
@@ -548,7 +569,7 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
   const root = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   useVideo(stage);
-  const fullscreen = useFullscreen(root, model.uiMode !== 'tv');
+  const fullscreen = useFullscreen(model.uiMode !== 'tv');
   const picker = useSubtitlePicker(model);
   // "Still watching?" after 4 h of live TV with no input (US-47 AC2), and after three episodes that
   // started by themselves (US-35 AC3).
