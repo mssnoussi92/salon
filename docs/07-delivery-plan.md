@@ -7,7 +7,7 @@
 | **Date** | 2026-12-07 |
 | **Status** | **v2**, rewritten 2026-12-07 for the lean release plan ([`decisions-log.md`](decisions-log.md) OD-03) and the CTO review (B-1, B-2, M-1, M-3, M-4, M-9). It replaces v1 completely; Appendix B says what happened to every v1 item. **Amended 2026-12-08** for [OD-08](decisions-log.md) (no G0a device sessions, no go/no-go, no QA agent) and for the plan changes of the `CORE-01` freeze (PR #13). **Amended 2026-12-21** (`DOC-0012b`) for OD-14 to OD-17: the Fold 4 phase, rounds 12 to 14, has its own table (§4.9), and the phone-to-TV handoff (V2.0 rows 1–2, V2.1) comes forward into round 14. **Amended 2026-12-22** (`DOC-R15`, `DOC-R14`): round 14 as merged and round 15's technical part; then for OD-19: round 15's screens. |
 | **Precedence** | This document **only orders work**. It never overrides 02–06 or an ADR (precedence rule in [`adr/README.md`](adr/README.md)). If it seems to, the other document wins and this one gets fixed. |
-| **Inputs** | [`decisions-log.md`](decisions-log.md) OD-01 to OD-17, [`02-prd.md`](02-prd.md) v2, [`03-architecture.md`](03-architecture.md) v2, [`04-tech-stack.md`](04-tech-stack.md) v2 with [`toolchain-lock.md`](toolchain-lock.md), [`05-ux-design.md`](05-ux-design.md) v2, [`06-infrastructure.md`](06-infrastructure.md) v2, [`adr/`](adr/README.md) 0001–0020, [`08-cto-review.md`](08-cto-review.md) |
+| **Inputs** | [`decisions-log.md`](decisions-log.md) OD-01 to OD-20, [`02-prd.md`](02-prd.md) v2, [`03-architecture.md`](03-architecture.md) v2, [`04-tech-stack.md`](04-tech-stack.md) v2 with [`toolchain-lock.md`](toolchain-lock.md), [`05-ux-design.md`](05-ux-design.md) v2, [`06-infrastructure.md`](06-infrastructure.md) v2, [`adr/`](adr/README.md) 0001–0020, [`08-cto-review.md`](08-cto-review.md) |
 | **Feeds** | The orchestrator; every implementation agent, through [`AGENTS.md`](../AGENTS.md) and the briefs in [`briefs/`](briefs/README.md); QA; the owner |
 
 **How to read this document**
@@ -55,6 +55,8 @@ Up to five AI agents work in parallel lanes after a contracts-first step, each i
 > **Order changed by [OD-14](decisions-log.md) (2026-12-19).** The work now finishes one device at a time: the Fold 4 (Android phone and tablet) first, then the companion (v0.2), the iPhone, the CHiQ (M3), and the LG (M4) last, then perhaps the APK. Several accounts together (other sources, grouped Live TV) and the player's touch gestures come forward into the Fold 4 phase. The diagram below shows the original order.
 >
 > **Changed again by [OD-16](decisions-log.md) (2026-12-20), for the handoff only.** Phone-to-TV login, now with several accounts at once, comes forward into **round 14**, beside the rest of the Fold 4 phase: the companion skeleton (`CMP-01`), the handoff (`CMP-02`, `CORE-17`, `US-05a`, `US-05b`) and the server extension (`INF-7`, in its own owner window). `QA-15`, `GZ-02`, whole-catalogue search and the rest of v0.2 keep their place after the Fold 4. [OD-17](decisions-log.md) adds previous and next film (`US-70`) to the same round. The rounds and their items are in **§4.9**.
+>
+> **Every remaining feature has a place since [OD-20](decisions-log.md) (2026-12-22):** the new look right after round 15, then the rest of the plan in OD-14's order, then films and series, then five more phases. The whole order is in **§6**.
 
 ```mermaid
 flowchart LR
@@ -143,7 +145,7 @@ stateDiagram-v2
 | **M5** TVs in production | `0.1.0` promoted to production for both TVs | M4 | 8 (+5) | ≈ 2 h |
 | **M6** iPhone and desktop | v0.1 complete | M5 (touch work starts in M2) | 9 (+4) | ≈ 65 min, then 2 weeks of use |
 | **v0.2** | Companion: search, then export/import (its skeleton and the handoff come forward to round 14, OD-16, §4.9) | The Fold 4 phase (OD-14); an owner window for the server extension | 25 (+6), +1.5 conditional | ≈ 2 h |
-| **Later** | §6 | v0.2 | — | — |
+| **Later: the new look, then six phases** | §6 | v0.2 | — | — |
 
 ---
 
@@ -611,7 +613,7 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 `CORE-01c` (row 30) is made in this round too.
 
 - **Production has no companion until its first promote:** its `/api/*` answers 502, and the handoff screens stay hidden there (US-05 AC7).
-- **After round 15** the order is OD-14's: the rest of the Fold 4 phase, the companion's search, the iPhone, the CHiQ, the LG.
+- **After round 15** comes the new look (§6.1, OD-20), then OD-14's order: the companion's search, the iPhone, the CHiQ, the LG.
 
 ---
 
@@ -676,23 +678,152 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 
 ---
 
-## 6. Later
-Re-ranked after v0.2 by the PO, with the owner. The order is a hint only.
+## 6. After v0.2: every other feature, in phases (OD-20)
+[OD-20](decisions-log.md) gives every remaining feature a place. The phases below run one after the other; the items inside a phase are in order too. A phase becomes rounds, as in §4.9, when its turn comes: only then does each item get its PRD story, its ID where it has none, its size checked and its brief. Sizes here are first estimates (UNVERIFIED). The ideas are described in [ideas-beyond-the-provider.md](ideas-beyond-the-provider.md).
 
-| Area | Items | Trigger or note |
+**The whole order**
+
+| Step | What | Where |
 |---|---|---|
-| Sync across devices | `SYNC-*`, a sync database | After v0.2; needs an off-box backup target first (OD-05) |
-| MKV and HEVC on the iPhone; every audio and subtitle track on every device | Relay `SRV-02` to `SRV-06` in CT 111 `salon-media` (VAAPI), `INF-5` | When MKV on the iPhone is a measured pain, or the owner wants every audio language of a film on Chrome (OD-09) |
-| Native Android TV app | `DIST-01`, `PLY-02` Media3, `salon-native` | If the launcher's WebView limits playback (G0a, M3) |
-| Packaged LG app | `DIST-02`, `SRV-14`, `INF-6` | Earlier only under D-9 (`WOS-04`) |
-| PIN, profiles, kids and guest modes | `PAR-01`, `PAR-03` to `PAR-10` | Default D-13; earlier if children use the TVs unsupervised (Q7) |
-| TV guide | `EPG-02`+, `CU-*` | |
-| Arabic interface (right-to-left) | `I18N-03` | Earlier if someone at home is Arabic-only (Q19) |
-| Other sources | `ACC-10` M3U, Stalker | |
-| HTTPS mode | ADR-0018, `SRV-12` | Trigger: G0-17, or a browser blocking our origin |
-| Recommendations | `REC-01` "You may like" from the household's own watch history, computed on the home server, no outside service (OD-09) | In the last version; designs keep its seams now |
-| Smaller items | `LIVE-03`, `NAV-04`, `LIVE-09` full, `LIB-04`, `HOME-03`, `MOV-03` full, `A11Y-02`, `PERS-05`, `ACC-08`, `LIB-06` (earlier if G0-9 fails) | |
-| Operations | Off-box backups (`INF-5`), health-check notifications (CTO m-16) | Owner questions O-26 |
+| 1 | Round 15: every account on Home, Movies and Series; clean titles; the player on the phone | §4.9 |
+| 2 | **The new look** | §6.1 |
+| 3 | The rest of the existing plan, in OD-14's order: the companion's search and the rest of v0.2 (§5), the iPhone (§4.7), the CHiQ (§4.4), the LG (§4.5), production (§4.6) | §4, §5 |
+| 4 | **Films and series** | §6.2 |
+| 5 | Everyday comfort | §6.3 |
+| 6 | Live TV and sport | §6.4 |
+| 7 | The home's screens together | §6.5 |
+| 8 | The people at home | §6.6 |
+| 9 | The relay | §6.7 |
+| 10 | When something calls for it | §6.8 |
+
+**Why this order.** After the owner's own choices (steps 2 to 4), the small things that need no server and no outside account come first. Live TV follows, because the household uses it every day. The screens together need one shared base in the companion, and profiles are worth more once the screens share a library. The relay comes last: it needs a new container, the graphics chip and an owner window. **A phase isn't a wall:** a small item may ride along with a round that already changes the same screen, and the owner may pull anything forward.
+
+### 6.1 The new look
+Starts right after round 15. The directions are drawn first and the owner picks one, or a mix, before any code.
+
+| # | ID | Item | Size | Depends on |
+|---|---|---|---|---|
+| 1 | UI-12 | The directions as pictures of the main screens; the owner's choice; docs/05 rewritten for it (tokens, type, icons, cards, focus, motion), its cost measured against the budgets | M | — |
+| 2 | UI-13 | The foundation: tokens, the font, icons, buttons, chips, cards, lists, dialogs, the shell and its navigation; every screen still works on it | L | 1 |
+| 3 | UI-14 | Home | M | 2, US-69b |
+| 4 | UI-15 | Movies and Series: categories, grid, posters and their placeholders | M | 2, US-69c |
+| 5 | UI-16 | The film and series pages, with "Ends at 22:47" | M | 2, US-29b |
+| 6 | UI-17 | Live TV and the channel list | M | 2 |
+| 7 | UI-18 | The player: bars, banner, panels, end cards | M | 2 |
+| 8 | UI-19 | Accounts, Settings, sign-in, the phone-to-TV screens, empty and error states | M | 2 |
+| 9 | UI-20 | The look on a TV: the 10-foot layouts and the focus, measured on Chromium 79 with a slowed processor; the owner checks it on the CHiQ and the LG at their turn | M | 3 to 8 |
+
+### 6.2 Films and series
+| # | Item | IDs | Needs | Size |
+|---|---|---|---|---|
+| 1 | **To watch** list, season tracking ("7 of 10"), **Mark season watched**, watch history | MOV-09, SER-06, LIB-04 | The device; the lists follow the household once the screens sync (§6.5) | M |
+| 2 | New arrivals: "New films this week", "New episodes", a New badge | HOME-03, SER-09 | The index (`CMP-03a`) and a record of what each build added | M |
+| 3 | The title link map: which film or series this is, for certain; **Not this film?** corrects it. Then outside ratings, French titles and plots, better pictures | `CMP-06` grows into it | The index, O-34 | L |
+| 4 | One card per film with all its versions, across accounts. In the player, **Audio** also offers the other copies ("العربية, another copy") and goes on at the same minute | MOV-08, ACC-05 | 3; the source finder (`CORE-19c`) for a first version | L |
+| 5 | Actor and director pages, similar titles, collections in order, awards | MOV-11, MOV-12, HOME-12, SRCH-09 | 3 | L |
+| 6 | Trailers | MOV-07 | The provider's field, else 3 | S |
+| 7 | **Skip intro** and recap; the next-episode card at the credits | SER-07 | Community timings by title, or marked once by the household | M |
+| 8 | "Where were we?": the plots of the last episodes seen, after a long pause. "Coming up": the next episode's date | | The device; TVmaze for dates | S, then M |
+| 9 | "Tell me when it arrives", for a film no account has | | 3, 2 | M |
+| 10 | Pick by time and by mood: "I have 1 h 30", "We have until ten"; **Tonight**, six films not seen yet, the same on every screen that day; genres and children's films read from the category names; one Action rail instead of three | US-64 grows, HOME-07, SRCH-08 | The index, film lengths from 3 | M |
+| 11 | "What's inside, before Play": the real languages and resolution of a file | | **An ADR first:** the companion would open a stream address and use the account's connection for a moment | M |
+| 12 | "You may like", from the household's own history, computed at home | PERS-11 (`REC-01`) | 1, 3 | L |
+
+### 6.3 Everyday comfort (the device alone, mostly small)
+| # | Item | IDs | Size |
+|---|---|---|---|
+| 1 | "Will it last until the end?": before Play, when the account stops before the film does, with the other account offered | US-09 grows | S |
+| 2 | Each series and channel keeps its settings: languages, subtitle timing, a lower volume | US-44 grows | S |
+| 3 | Sleep timer; "I fell asleep": the next day, back to the last moment someone touched the remote | PLY-11 | S |
+| 4 | "Two episodes, then goodnight": 1, 2 or 3 episodes, then a calm screen instead of the next one | | S |
+| 5 | Touch lock in the player on the phone and tablet | | S |
+| 6 | "This copy is bad": one press, that copy goes last and another one is offered | US-65 grows | S |
+| 7 | Subtitles made for a TV: large, boxed, two languages at once; timing fixed in two presses; "What did they say?" (back 10 s with subtitles) | PLY-08 | M |
+| 8 | No spoilers: episodes not seen yet hide their picture and plot | | S |
+| 9 | "Oops": 10 seconds to go back to a film left by accident. A dimmed Home after 23:00 | | S |
+| 10 | Night mode for the sound; zoom and aspect | PLY-23, PLY-09 | S |
+| 11 | "Last film standing": five posters, each person removes one, the last one plays | | S |
+| 12 | Half-folded mode on the Fold (UNVERIFIED on the Fold 4) | | M |
+| 13 | Text size, start screen, colour keys, a warning on mobile data | A11Y-02, PERS-05, NAV-04 | S each |
+
+### 6.4 Live TV and sport
+| # | Item | IDs | Needs | Size |
+|---|---|---|---|---|
+| 1 | "On now" for the favourites, with "just started". "At this hour": the channel usually watched now is already selected on Home | HOME-08 | The provider's guide | S |
+| 2 | **Our channels:** the household's own list from 1 to 20, whichever account delivers them. It finds its channels again after a renaming or with a new provider, asks when it isn't sure, and can be undone | LIVE-10, LIB-06, LIVE-09, LIVE-03 | The device | M |
+| 3 | The accounts at a glance: which one stops when, which one is busy; a new account's report card, "has 13 of your 14 channels, all 5 of your series, 31 of your 40 films" | ACC-06 | 2; the index for films | S, then M |
+| 4 | One row for a channel's copies (SD, HD, 4K, backup), the best one first, another when it fails or keeps stopping; a word on channels that often fail | LIVE-12, LIVE-17, LIVE-24 | The device | M |
+| 5 | The TV guide: 7 days, from outside sources where the provider has none; programme search; reminders | EPG-02 to EPG-07, LIVE-19 | The companion | L |
+| 6 | "Watch it from the start": from the catalogue when the film is there, else from the channel's archive; past programmes | CU-01 to CU-04 | 5, the index | M |
+| 7 | Pause and go back a few minutes on live, "40 s behind" and **Back to live**, where the browser keeps enough video | LIVE-20 | The device | M |
+| 8 | Matches: your teams and competitions, on which channel, scores hidden until asked. "Match night": sources ready before kick-off, no pop-ups, one key for a bad picture | LIVE-23 | 5, the owner's list of teams | L |
+| 9 | "Back in 3 minutes": zap during the adverts, and Salon returns to the channel | | The device | S |
+| 10 | With a second connection, where the provider accepts one: faster zapping, moving previews, 2 to 4 channels at once | LIVE-16, LIVE-21, OD-10 | The device | L |
+
+### 6.5 The home's screens together
+Row 1 is the base of all the others: which screens exist, what each one plays, short messages between them. It needs a key for each device, or anyone on the home Wi-Fi could drive a TV (an ADR first).
+
+| # | Item | IDs | Needs | Size |
+|---|---|---|---|---|
+| 1 | The shared base: names of the screens, who is watching what | SYNC-05 | The companion | M |
+| 2 | **Play on the TV**, from the phone, at the same minute; the phone as a remote, with the keyboard for search | SYNC-07, NAV-11 | 1 | M |
+| 3 | Favourites, resume points and choices shared by every screen | SYNC-01 to SYNC-04, SYNC-08 | 1; a database, and backups outside the server (O-26, OD-05) | L |
+| 4 | "May I have the connection?": now, after this episode, or no | SYNC-06 | 1 | M |
+| 5 | The server's hand on the TV: turn it on, open Salon, really turn it off at the end of the sleep timer (UNVERIFIED on both TVs) | | 1 | M per TV |
+| 6 | "Fix the TV from my phone": see its error, put a channel on, use the other account, reload; the TV shows that someone is helping | DIAG-07 | 1 | M |
+| 7 | Tonight's running order, filled from any phone | | 1 | M |
+| 8 | A new TV like the old one: the same code also brings languages, hidden categories and favourites | LIB-08 grows | Export and import (`US-41`) | S |
+| 9 | Your own subtitles on your phone, in step with the TV | | 1, subtitle files (`PLY-07b`) | M |
+| 10 | "Dinner in five minutes": a message and a countdown on the TV, from chosen phones | | 1 | S |
+
+### 6.6 The people at home
+| # | Item | IDs | Needs | Size |
+|---|---|---|---|---|
+| 1 | Profiles: each person's rows, places and languages | PAR-01 | §6.5 row 3 | L |
+| 2 | Children: a profile that shows only what a parent chose, a PIN, screen time | PAR-03 to PAR-10 | 1. The PIN alone comes earlier if children use the TVs alone (Q7) | M |
+| 3 | Family channels: a channel made of the series you choose, which just plays | | The device; the episode limit of §6.3 row 4 | M |
+| 4 | "This is our series": a place shared by two people. "Mum recommends". "Our year": what the household watched | HOME-13 | 1 | S |
+| 5 | Choose together: everyone swipes on their phone, the first film all agree on appears | | §6.5 row 1 | M |
+| 6 | Family skips: a scene marked once is skipped from then on | | §6.5 row 3 | M |
+| 7 | The interface in Arabic, right to left | I18N-03 | Earlier if someone at home reads only Arabic (Q19) | L |
+| 8 | **Ramadan evenings**, only if the owner wants it: iftar countdown, the season's series, tonight's new episodes, a pause at maghrib | | §6.2 row 2; times computed at home (O-35) | M |
+
+### 6.7 The relay
+A new container (`CT 111 salon-media`, `INF-5`) with the graphics chip, in an owner window.
+
+| # | Item | IDs | Size |
+|---|---|---|---|
+| 1 | Every audio language and subtitle inside a film, on every screen; MKV and HEVC on the iPhone | SRV-02 to SRV-05 | L |
+| 2 | Pause and rewind live TV without limit | | M |
+| 3 | A lighter picture on mobile data; sound only | SRV-06 | M |
+| 4 | Subtitles translated, or read aloud in French or Arabic. Files from outside need only the companion; the relay adds the subtitles inside the films | PLY-26 | L |
+
+### 6.8 When something calls for it
+| Item | IDs | Trigger |
+|---|---|---|
+| Native Android TV app | DIST-01, PLY-02 | The CHiQ's launcher limits playback (M3) |
+| Packaged LG app | DIST-02, SRV-14, INF-6 | Only under D-9 (`WOS-04`) |
+| M3U lists and other sources | ACC-10 | The household gets such an account |
+| Several server addresses per account | ACC-08 | A provider gives them |
+| HTTPS mode | ADR-0018, SRV-12 | G0-17, or a browser blocks our origin |
+| Accounts kept on the server, for builds and checks at night | SRV-11 | The owner says yes (Q5); §6.2 rows 2 and 9 get fresher |
+| Backups outside the server, notifications when something is down | INF-5, CTO m-16 | O-26; **required before** §6.5 row 3 |
+| Watch the same film at the same time from two homes | SYNC-11 | Two homes use Salon |
+
+### 6.9 Where each "Later" feature of the PRD goes
+Every feature that PRD §3 marks **Later**, wholly or in part. The ones named in the tables above come with their row; the others come with the phase that changes the same screen. **(W)** marks the ones the PRD puts at W (won't, for now) and no row above takes up: they are last in their phase, because most need something a web page can't do or don't fit every device. The owner can ask for one by name.
+
+| Phase | PRD features |
+|---|---|
+| §6.1 New look | A11Y-04, HOME-06, PERS-06 (W), PERS-07 |
+| §6.2 Films and series | HOME-01 (rest), HOME-03, HOME-07, HOME-10, HOME-11, HOME-12, LIB-04, LIB-07, MOV-07, MOV-08, MOV-09, MOV-11, MOV-12, NOTIF-03, PERF-07, PERF-08, PERS-11, SEC-07, SER-06, SER-07, SER-08 (W), SER-09, SER-11, SRCH-03 (rest), SRCH-04, SRCH-07, SRCH-08, SRCH-09, SRCH-11 (W), SRV-07 (rest) |
+| §6.3 Everyday comfort | A11Y-02, A11Y-03 (rest), A11Y-06, A11Y-07, DIAG-02, DIAG-04, DIAG-06, HOME-09, NAV-04, NAV-06 (rest), NAV-07, NAV-08 (rest), NAV-09, NAV-12 (W), ONB-04, ONB-07, ONB-08, PERF-10, PERF-13, PERS-02, PERS-03, PERS-04, PERS-05, PERS-08 (W), PERS-09, PERS-10, PLY-08, PLY-09, PLY-10 (W), PLY-11, PLY-12, PLY-15, PLY-20, PLY-21, PLY-23, PLY-24 (W), SET-01, SET-02, SET-07, SET-08, SRCH-05 |
+| §6.4 Live TV and sport | ACC-06, CU-01 to CU-04, DIAG-08, EPG-02 to EPG-07, HOME-08, LIB-06, LIVE-03, LIVE-09 (rest), LIVE-10 to LIVE-12, LIVE-14 to LIVE-21, LIVE-23, LIVE-24, NOTIF-04, SRV-08 |
+| §6.5 The home's screens together | DIAG-07, NAV-11, NOTIF-02, PLY-16, SET-03, SRV-09, SRV-15, SRV-18, SYNC-01 to SYNC-10 |
+| §6.6 The people at home | HOME-13, I18N-03, LIB-09, PAR-01, PAR-02 (rest), PAR-03 to PAR-07, PAR-08 (W), PAR-09, PAR-10, SEC-06 |
+| §6.7 The relay | CU-05, PLY-22, PLY-25 (W), PLY-26, SRV-02 to SRV-06 |
+| §6.8 When something calls for it | ACC-07 to ACC-11, ACC-12 (W), ACC-13 (W), ACC-15 (rest), DIAG-09, DIST-01, DIST-02, DIST-04, DIST-05 (W), NAV-10 and SRCH-06 (the microphone needs HTTPS or a native app), NOTIF-05, NOTIF-06 (W), ONB-09, PERF-06, PLY-02, PLY-17, PLY-18 (W), PLY-19, SET-06, SRV-10 to SRV-14, SRV-16, SRV-17 (W), SYNC-11 |
+| **Parked,** not in a phase | LIVE-22 (recording) and MOV-13 (downloads): the PRD parks them for legal and storage reasons, and they need the owner's own decision |
 
 ---
 
@@ -1080,6 +1211,8 @@ Answered on 2026-12-07: OD-01 to OD-05. Open questions go out batched in the wee
 | O-32 | **Confirm two interpretations** recorded in OD-06: the QA account on the production `/probe/` page in Step A; `NAV-01`/`-02`/`-03`/`-05`/`-13` in v0.1 although OD-03 doesn't list them | The first is moot (OD-08: no agent uses the QA account on the probe); the second is open | — | Proceed as written |
 | O-33 | **Online subtitles (OD-09):** which service, and the owner's account with it (the key stays on the home server) | Open | V2.4 (`PLY-07b`) | `PLY-07b` waits; files from the device (`PLY-07a`) work |
 | O-34 | **Outside metadata (OD-09):** may the companion fetch ratings and genres from an outside service (for example TMDB) where the provider's are empty, with the owner's key? | Open | V2.4 (`CMP-06`) | Provider ratings only |
+| O-35 | **Ramadan evenings (OD-20):** wanted? If so, which city and which way of computing the times | Open | §6.6 row 8. It would have to come forward to be ready for Ramadan 2027 (about 8 February) | Not built |
+| O-36 | **Teams and competitions to follow (OD-20)** | Open | §6.4 row 8 | The matches phase starts by asking |
 
 ---
 

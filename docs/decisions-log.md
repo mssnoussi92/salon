@@ -4,6 +4,23 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 
 ---
 
+## OD-20 · Everything gets built, in phases; a new look first (2026-12-22)
+Owner decision, given in chat on 2026-12-22, while testing round 14 on the Fold 4. The owner fixed items 1, 2 and 4 and left the order of the rest to the orchestrator (items 3 and 5). Recorded by the orchestrator.
+
+**Why:** the owner wants every feature on the lists, and more. Above all, the owner finds the interface very basic.
+
+**Decision:**
+1. **Every listed feature gets a place in the plan,** and so do new ideas. Nothing waits in a list without an order any more: docs/07 §6 has the phases. This replaces OD-10's "the priority is decided later".
+2. **The look comes first.** Salon gets a new visual design.
+   - Several directions are drawn as pictures of the main screens. The owner picks one, or a mix, **before any code**.
+   - The new look comes right after round 15, before the search screens and before production, so that no new screen is drawn twice (the orchestrator's order).
+   - It may replace the tokens, type, shapes and layouts of docs/05, and raise the size budgets of docs/04 when the figures are shown. It doesn't change the non-negotiables: Chromium 79, the content security policy, content-free, readable text and a clear focus on a TV.
+3. **Then the existing plan is finished** in OD-14's order: the companion's search and the rest of v0.2, the iPhone, the CHiQ, the LG, production.
+4. **Films and series come right after it,** as one phase: one card per film with all its versions, **To watch**, new arrivals, outside ratings, actor pages, trailers, similar titles, collections, skip intro, season tracking, history and "You may like".
+5. **The rest follows in the order of docs/07 §6,** set by the orchestrator: everyday comfort, live TV, the home's screens together, the people at home, then the relay. The owner can change it at any time.
+
+---
+
 ## OD-19 · Round 15's screens start while the owner tests round 14; two small choices (2026-12-22)
 Owner decision, given in chat on 2026-12-22, when round 14 was put on staging for the Fold 4 test. The owner accepted the orchestrator's recommendations in items 2 and 3. Recorded by the orchestrator.
 
