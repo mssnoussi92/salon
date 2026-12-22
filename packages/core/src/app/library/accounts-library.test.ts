@@ -566,6 +566,104 @@ describe('badges and writes stay per library (ADR-0020 §10.5)', () => {
     expect(second.progressOf(itemKey)).toBeUndefined();
   });
 
+  /** Holds the repository's `saveProgress` back, as a slow device would, until `stored()`. */
+  function slowSave(t: Test): { readonly stored: () => void } {
+    const answered = deferred<void>();
+    const save = t.library.repo.saveProgress.bind(t.library.repo);
+    vi.spyOn(t.library.repo, 'saveProgress').mockImplementation(async (input) => {
+      await answered.promise;
+      return save(input);
+    });
+    return { stored: () => answered.resolve() };
+  }
+
+  it.each([
+    { of: 'a star of another film', ids: ['50'] },
+    { of: 'a star of the same film', ids: ['21'] },
+    { of: 'two stars', ids: ['50', '51'] },
+  ])(
+    'a film removed while its last position waits to be stored, $of between them: it never comes back',
+    async ({ ids }) => {
+      const t = await setup({ seed: EACH });
+      await rows(t);
+      const second = t.all.of(t.key(2));
+      const itemKey = t.keyOf(2, 'movie', '21');
+      const { stored } = slowSave(t);
+      // Back from the player, a star or two, then "Remove from Continue watching".
+      t.app.recordProgress(film(t.key(2), '21', 50));
+      const flushed = t.app.flush();
+      const stars = ids.map((id) => second.setFavourite(star(t.key(2), 'movie', id), true));
+      const removed = second.removeProgress(itemKey);
+      await flush();
+      const drawn: string[][] = [];
+      t.all.continueWatching.subscribe((list) => drawn.push(cards(t, list)));
+      expect(cards(t, t.all.continueWatching.get())).toEqual(['3:31', '1:11']);
+      stored();
+      await Promise.all([flushed, ...stars, removed]);
+      await flush();
+      expect(await t.library.repo.progress(t.key(2))).toEqual([]);
+      expect(second.progressOf(itemKey)).toBeUndefined();
+      // Not even between the position's write and the removal's.
+      expect(drawn).toEqual([]);
+      for (const id of ids) expect(second.isFavourite(t.keyOf(2, 'movie', id))).toBe(true);
+    },
+  );
+
+  it('a removal that fails puts back the position stored meanwhile, not the one it removed', async () => {
+    const t = await setup({ seed: EACH });
+    await rows(t);
+    const second = t.all.of(t.key(2));
+    const itemKey = t.keyOf(2, 'movie', '21');
+    vi.spyOn(t.library.repo, 'removeProgress').mockRejectedValue(
+      fail('STORAGE_FULL', 'clear-progress'),
+    );
+    const { stored } = slowSave(t);
+    t.app.recordProgress(film(t.key(2), '21', 50));
+    const flushed = t.app.flush();
+    const removed = failureOf(second.removeProgress(itemKey));
+    await flush();
+    const drawn: (number | undefined)[] = [];
+    second.continueWatching.subscribe(([first]) => drawn.push(first?.positionSec));
+    stored();
+    await flushed;
+    expect(await removed).toMatchObject({ code: 'STORAGE_FULL', op: 'clear-progress' });
+    await flush();
+    expect(await t.library.repo.progress(t.key(2))).toMatchObject([{ positionSec: 3000 }]);
+    expect(second.resumeAt(itemKey)).toBe(3000);
+    expect(drawn).toEqual([3000]);
+  });
+
+  it('a position stored after a removal shows: the film is being watched again', async () => {
+    const t = await setup({ seed: EACH });
+    await rows(t);
+    const second = t.all.of(t.key(2));
+    const removed = second.removeProgress(t.keyOf(2, 'movie', '21'));
+    await flush();
+    t.app.recordProgress(film(t.key(2), '21', 50));
+    await Promise.all([removed, t.app.flush()]);
+    await flush();
+    expect(second.resumeAt(t.keyOf(2, 'movie', '21'))).toBe(3000);
+  });
+
+  it('a star taken off here and put on elsewhere at once: what is stored last shows', async () => {
+    const t = await setup({ seed: EACH });
+    await rows(t);
+    const second = t.all.of(t.key(2));
+    const item = star(t.key(2), 'movie', '29');
+    // Its write waits here behind another star's, so the app's is stored first.
+    await Promise.all([
+      second.setFavourite(star(t.key(2), 'movie', '50'), true),
+      second.setFavourite(item, false),
+      t.app.setFavourite(item, true),
+    ]);
+    await flush();
+    expect((await t.library.repo.favourites(t.key(2))).map(({ itemKey }) => itemKey)).toEqual([
+      t.keyOf(2, 'movie', '50'),
+    ]);
+    expect(second.isFavourite(item.itemKey)).toBe(false);
+    expect((await rows(t)).films).toEqual(['3:39', '1:19', '2:50']);
+  });
+
   it('a write that fails puts the card back and rejects with the app’s failure', async () => {
     const t = await setup({ seed: EACH });
     await rows(t);

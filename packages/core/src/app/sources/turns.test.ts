@@ -3,8 +3,11 @@
 import { describe, expect, it } from 'vitest';
 import { flush } from '../../data/catalogue.test-support.ts';
 import { fail } from '../../domain/index.ts';
+import { writable } from '../../ports/index.ts';
+import { LATER, viewOf } from './accounts-view.test-support.ts';
+import { POOL_LIMITS } from './limits.ts';
 import { accountOf, nameOf } from './sources.test-support.ts';
-import { createTurns } from './turns.ts';
+import { createAccountTurns, createTurns } from './turns.ts';
 
 /** Two at once, account 1 in use. */
 function setup() {
@@ -85,4 +88,26 @@ describe('createTurns', () => {
       );
     for (const n of [2, 3, 4]) await expect(failing(n)).rejects.toThrow();
   });
+});
+
+it('createAccountTurns: as many accounts as the pool keeps lookup sessions; the account in use now never waits', async () => {
+  const views = (inUse: number) =>
+    [1, 2, 3, 4, 5, 6, 7].map((n) => viewOf(accountOf(n), LATER, n === inUse));
+  const accounts = writable(views(1));
+  const turns = createAccountTurns(accounts);
+  const started: number[] = [];
+  const ask = (n: number): void => {
+    void turns.run(accountOf(n).id, undefined, () => {
+      started.push(n);
+      return new Promise(() => undefined);
+    });
+  };
+  for (const n of [2, 3, 4, 5, 6, 1]) ask(n);
+  await flush();
+  expect(started).toEqual([2, 3, 4, 5, 1]);
+  expect(started).toHaveLength(POOL_LIMITS.maxLookupSessions + 1);
+  accounts.set(views(7));
+  ask(7);
+  await flush();
+  expect(started).toEqual([2, 3, 4, 5, 1, 7]);
 });

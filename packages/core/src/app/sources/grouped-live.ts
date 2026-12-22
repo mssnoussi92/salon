@@ -89,7 +89,7 @@ export function createGroupedLive(deps: GroupedLiveDeps): GroupedLive {
 
     async nowNext(accountId, channels, o = {}) {
       let answer: ReadonlyMap<string, readonly Programme[]> | undefined;
-      await lists.turns.run(accountId, o.signal, async () => {
+      await deps.turns.run(accountId, o.signal, async () => {
         answer = await deps.catalogues.of(accountId).nowNext(channels, o);
       });
       // Aborted before its turn.

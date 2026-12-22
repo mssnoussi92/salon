@@ -7,16 +7,16 @@ import type { TitleRules } from './title-rules.ts';
 
 /** How far from brackets a tag may stand and still go; each reach includes the ones before it. */
 export const REACH = {
-  /** In brackets or between pipes. */
+  /** In brackets: nobody writes a title there. */
   closed: 0,
-  /** Alone between separators. */
+  /** Alone between separators, pipes among them. */
   separated: 1,
   /** At the end of the title, with no separator. */
   atTheEnd: 2,
   /** And at its start. */
   atBothEnds: 3,
 } as const;
-export type Reach = (typeof REACH)[keyof typeof REACH];
+type Reach = (typeof REACH)[keyof typeof REACH];
 
 interface TagPhrase {
   /** Folded, in order. */
@@ -25,7 +25,7 @@ interface TagPhrase {
   readonly kind: 'marker' | 'language' | 'label';
   readonly tag?: LangTag;
   readonly reach: Reach;
-  /** Outside brackets and pipes, only in capitals. */
+  /** Outside brackets, only in capitals. */
   readonly capitals: boolean;
   /** At the end with no separator, only after two title words or more. */
   readonly afterTwoWords: boolean;
@@ -34,7 +34,7 @@ interface TagPhrase {
 export interface TagRules {
   /** By first word, longest first. */
   readonly phrases: ReadonlyMap<string, readonly TagPhrase[]>;
-  /** Every word of a phrase that may go outside brackets and pipes: most names end on none. */
+  /** Every word of a phrase that may go outside brackets: most names end on none. */
   readonly openWords: ReadonlySet<string>;
   readonly leadingWords: ReadonlySet<string>;
   readonly tellApart: ReadonlySet<string>;
@@ -57,8 +57,8 @@ export interface FoundTag {
   readonly end: number;
 }
 
-/** What the words of a tag stand between: spaces, dashes, pipes, dots, slashes, U+E000 (a cut). */
-const WORD = /[^\s\u2010-\u2015\u2212|\u2502\u2503\u2758\u00A6\uFF5C\uE000_/\\+.,&-]+/g;
+/** What the words of a tag stand between: spaces, dashes, pipes, dots, slashes, U+E000–1 (cuts). */
+const WORD = /[^\s\u2010-\u2015\u2212|\u2502\u2503\u2758\u00A6\uFF5C\uE000\uE001_/\\+.,&-]+/g;
 
 /** Folds to itself in lower case: most words, and folding is most of the work. */
 const PLAIN = /^[A-Za-z0-9]+$/;
@@ -213,7 +213,7 @@ export function readTags(
   return tags.length === 0 ? null : tags;
 }
 
-/** True when the word may be part of a tag outside brackets and pipes. */
+/** True when the word may be part of a tag outside brackets. */
 export function isOpenWord(word: NameWord | undefined, rules: TagRules): boolean {
   return word !== undefined && formsOf(word.word, false).some((form) => rules.openWords.has(form));
 }

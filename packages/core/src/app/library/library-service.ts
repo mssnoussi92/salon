@@ -21,7 +21,9 @@
 //   record or a failed write is logged with a code. A paced write keeps its own host, so an account
 //   switch during playback still stores the old host's position there.
 // - Several accounts (CORE-11c, accounts-library.ts): one of these per library. The app's follows the
-//   account in use; another library's is also told what the app's stores there (`onStored`).
+//   account in use; another library's also follows what is stored there, whoever writes it
+//   (`onStored`). While it writes a record itself, the memory keeps what was asked here last; what
+//   is stored of that record meanwhile waits, and the last of it shows once the write has ended.
 // - Logs carry codes, ops and kinds only: never a title, an image or a URL.
 import {
   AppFailure,
@@ -76,17 +78,31 @@ interface Pace {
   timer: Unsubscribe | undefined;
 }
 
+/** One item's record while this service writes it. */
+interface Writing<T> {
+  /** Its writes that haven't ended, those waiting in the queue included. */
+  count: number;
+  /** What was stored last since the first of them began (`onStored`): theirs, or somebody else's. */
+  stored: T | undefined;
+}
+
+type Writes<T> = Map<ItemKey, Writing<T>>;
+
 /** The memory of the active host. */
 interface Memory {
   readonly favourites: Map<ItemKey, Favourite>;
   readonly progress: Map<ItemKey, Progress>;
   readonly badges: Map<ItemKey, LibraryBadge>;
+  readonly favouriteWrites: Writes<Favourite>;
+  readonly progressWrites: Writes<Progress>;
 }
 
 const emptyMemory = (): Memory => ({
   favourites: new Map(),
   progress: new Map(),
   badges: new Map(),
+  favouriteWrites: new Map(),
+  progressWrites: new Map(),
 });
 
 export const sameItems = <T>(a: readonly T[], b: readonly T[]): boolean =>
@@ -117,13 +133,16 @@ const durationOf = (record: Progress): number | undefined =>
 const stateOf = (record: Progress): ProgressState =>
   progressStateOf({ ...record, durationSec: durationOf(record) });
 
-/** Records as they are stored now: a removed one leaves the memory. */
+/** Records as they are stored now: a removed one leaves the memory, one being written here waits. */
 function keepStored<T extends Favourite | Progress>(
   map: Map<ItemKey, T>,
+  writes: Writes<T>,
   records: readonly T[],
 ): void {
   for (const record of records) {
-    if (record.deletedAt === undefined) map.set(record.itemKey, record);
+    const writing = writes.get(record.itemKey);
+    if (writing !== undefined) writing.stored = record;
+    else if (record.deletedAt === undefined) map.set(record.itemKey, record);
     else map.delete(record.itemKey);
   }
 }
@@ -312,6 +331,37 @@ export function createLibraryService(deps: LibraryServiceDeps): LibraryService {
     return result;
   }
 
+  /**
+   * Writes an item's record, already changed in `map`, in its turn. When its last write here ends,
+   * the memory takes what was stored last meanwhile; when nothing was, a failure runs `undo`.
+   */
+  async function writeOwn<T extends Favourite | Progress>(
+    map: Map<ItemKey, T>,
+    writes: Writes<T>,
+    itemKey: ItemKey,
+    write: () => Promise<void>,
+    undo: () => void,
+  ): Promise<void> {
+    const writing = writes.get(itemKey) ?? { count: 0, stored: undefined };
+    writes.set(itemKey, writing);
+    writing.count += 1;
+    try {
+      await serial(write);
+    } catch (caught) {
+      if (writing.stored === undefined) undo();
+      throw caught;
+    } finally {
+      writing.count -= 1;
+      if (writing.count === 0) {
+        writes.delete(itemKey);
+        if (writing.stored !== undefined) {
+          keepStored(map, writes, [writing.stored]);
+          changed([itemKey]);
+        }
+      }
+    }
+  }
+
   // Progress: paced writes (03 §4.6).
 
   function writeProgress(itemKey: ItemKey): void {
@@ -376,14 +426,14 @@ export function createLibraryService(deps: LibraryServiceDeps): LibraryService {
     if (stop !== undefined) stops.push(stop);
   }
 
-  // What others stored in this host's library, once its own read is in: that read may be older.
+  // What is stored in this host's library, once its own read is in: that read may be older.
   const stopStored = deps.onStored?.(({ libraryKey, favourites: stars, progress }) => {
     if (libraryKey !== followed) return;
     const mine = generation;
     void loading.then(() => {
       if (mine !== generation) return;
-      keepStored(memory.favourites, stars);
-      keepStored(memory.progress, progress);
+      keepStored(memory.favourites, memory.favouriteWrites, stars);
+      keepStored(memory.progress, memory.progressWrites, progress);
       changed([...stars, ...progress].map(({ itemKey }) => itemKey));
     });
   });
@@ -515,14 +565,20 @@ export function createLibraryService(deps: LibraryServiceDeps): LibraryService {
       if (store === undefined) return;
       const kept = memory;
       try {
-        await serial(() => store.setFavourite({ ...item, snapshot }, on));
+        await writeOwn(
+          kept.favourites,
+          kept.favouriteWrites,
+          itemKey,
+          () => store.setFavourite({ ...item, snapshot }, on),
+          () => {
+            // Put the old value back, unless the host changed or a newer change replaced this one.
+            if (!mine || kept !== memory || memory.favourites.get(itemKey) !== after) return;
+            if (before === undefined) memory.favourites.delete(itemKey);
+            else memory.favourites.set(itemKey, before);
+            changed([itemKey]);
+          },
+        );
       } catch (caught) {
-        // Put the old value back, unless the host changed or a newer change replaced this one.
-        if (mine && kept === memory && memory.favourites.get(itemKey) === after) {
-          if (before === undefined) memory.favourites.delete(itemKey);
-          else memory.favourites.set(itemKey, before);
-          changed([itemKey]);
-        }
         log.warn('library: a favourite could not be saved', {
           code: toAppError(caught, op).code,
           kind: item.kind,
@@ -571,12 +627,18 @@ export function createLibraryService(deps: LibraryServiceDeps): LibraryService {
       if (store === undefined) return;
       const kept = memory;
       try {
-        await serial(() => store.removeProgress(itemKey));
+        await writeOwn(
+          kept.progress,
+          kept.progressWrites,
+          itemKey,
+          () => store.removeProgress(itemKey),
+          () => {
+            if (before === undefined || kept !== memory || memory.progress.has(itemKey)) return;
+            memory.progress.set(itemKey, before);
+            changed([itemKey]);
+          },
+        );
       } catch (caught) {
-        if (before !== undefined && kept === memory && !memory.progress.has(itemKey)) {
-          memory.progress.set(itemKey, before);
-          changed([itemKey]);
-        }
         log.warn('library: a position could not be removed', {
           code: toAppError(caught, op).code,
         });

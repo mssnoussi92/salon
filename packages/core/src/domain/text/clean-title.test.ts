@@ -42,9 +42,11 @@ describe('the test set (US-29 AC4)', () => {
     expect(table).toStrictEqual({
       French: '50 of 53',
       English: '50 of 55',
-      Arabic: '48 of 49',
+      Arabic: '52 of 53',
       'Turkish and others': '20 of 21',
       'Must stay': '38 of 38',
+      'Title is a code': '11 of 13',
+      'Country kept': '5 of 5',
       'Nothing left': '8 of 8',
     });
     expect(NAME_CASES.filter(isClean).length / NAME_CASES.length).toBeGreaterThanOrEqual(0.95);
@@ -87,16 +89,34 @@ describe('what never happens', () => {
     }
   });
 
-  it('cleans a clean title no further, but for a second year in brackets', () => {
+  it('cleans a clean title no further, but for a second year in brackets or a second code', () => {
     for (const { raw } of NAME_CASES) {
       const { title } = cleanTitle(raw);
-      if (/\(\d{4}\)/.test(title)) continue;
+      if (/\(\d{4}\)|^(US|IT) /.test(title)) continue;
       expect(titleOf(title), raw).toBe(title);
     }
   });
 
   it('gives an empty title only for an empty name', () => {
     for (const { raw } of NAME_CASES) expect(titleOf(raw) === '', raw).toBe(raw === '');
+  });
+
+  it('shows no private-use mark, in a title or in a tag', () => {
+    // Every two of these, joined each way.
+    const pieces = ['FR', 'US', 'It', '4K', '(Full [FR] HD)', '(UK [4K] HD)', '|FR|', '(US 2019)'];
+    pieces.push('[MULTI [4K] SUB]', FILM, 'مترجم عربي', '\uE000', '\uE001');
+    const raws = NAME_CASES.map(({ raw }) => raw);
+    for (const joint of [' ', ' | ', '|', ' - ', ': ', '']) {
+      for (const a of pieces) {
+        for (const b of pieces) raws.push(a + joint + b, `${a}${joint}${FILM} ${b}`);
+      }
+    }
+    for (const raw of raws) {
+      const { title, tags } = cleanTitle(raw);
+      // A name that comes back as it is keeps what the provider wrote.
+      const shown = title === raw ? tags : [title, ...tags];
+      expect(shown.join(), raw).not.toMatch(/[\uE000-\uF8FF]/);
+    }
   });
 
   it('touches nothing of a name with nothing to take off, not even its spaces', () => {
@@ -135,12 +155,62 @@ describe('where a tag may go', () => {
   it.each([
     ...TITLE_RULES.inCapitals.filter((word) => word !== 'Subs'),
     ...Object.values(CONTENT_LANGUAGE_RULES.prefixes).flat(),
-  ])('%s: outside brackets and pipes, in capitals only', (word) => {
+  ])('%s: outside brackets, in capitals only', (word) => {
     const small = word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
     expect(titleOf(`${word.toUpperCase()} - ${FILM}`)).toBe(FILM);
     expect(titleOf(`${small} - ${FILM}`)).toBe(`${small} - ${FILM}`);
+    expect(titleOf(`${word.toUpperCase()} | ${FILM}`)).toBe(FILM);
+    expect(titleOf(`${small} | ${FILM}`)).toBe(`${small} | ${FILM}`);
+    expect(titleOf(`EN | ${small} | Season 2`)).toBe(`${small} | Season 2`);
+    expect(titleOf(`EN | ${small} (2031)`)).toBe(small);
     expect(titleOf(`[${small}] ${FILM}`)).toBe(FILM);
-    expect(titleOf(`${small} | ${FILM}`)).toBe(FILM);
+  });
+
+  it.each(Object.values(CONTENT_LANGUAGE_RULES.words).flat())(
+    '%s, a language word: in brackets only',
+    (word) => {
+      expect(titleOf(`${FILM} (${word})`)).toBe(FILM);
+      if (TITLE_RULES.atTheEnd.includes(word)) return; // VF, VFF: version words too.
+      expect(titleOf(`EN | ${word} | Season 1`)).toBe(`${word} | Season 1`);
+      expect(titleOf(`EN | ${word} (2031)`)).toBe(word);
+      for (const kept of [`${word} | Season 1`, `|${word}| ${FILM}`, `${FILM} | ${word}`]) {
+        expect(titleOf(kept)).toBe(kept);
+      }
+    },
+  );
+
+  it('takes one code before a title, in capitals too: the second may be the title', () => {
+    expect(cleanTitle('EN | IT | 2031')).toMatchObject({ title: 'IT | 2031', langTags: ['en'] });
+    expect(titleOf('EN: US: SEASON 2')).toBe('US: SEASON 2');
+    expect(titleOf('EN|US|SEASON 2')).toBe('US|SEASON 2');
+    expect(titleOf('EN | - US - SEASON 2')).toBe('US - SEASON 2');
+    expect(titleOf('EN | - IT | SEASON 2')).toBe('IT | SEASON 2');
+    expect(titleOf('EN - 4K | US HD | SEASON 2')).toBe('US | SEASON 2');
+    expect(titleOf('EN | IT 4K SEASON 2')).toBe('IT 4K SEASON 2');
+    expect(titleOf('[EN] IT - SEASON 2')).toBe('IT - SEASON 2');
+    expect(titleOf('EN | FR | IT | SEASON 2')).toBe('FR | IT | SEASON 2');
+    expect(titleOf('EN | FR - IT | SEASON 2')).toBe('FR - IT | SEASON 2');
+    // The price: two codes that are two tags.
+    expect(titleOf(`AR | EN | ${FILM}`)).toBe(`EN | ${FILM}`);
+    // Codes together, in brackets, beside a marker or after the title are tags as before.
+    for (const raw of [
+      `AR/EN | ${FILM}`,
+      `| AR, EN | ${FILM}`,
+      `[AR] [EN] ${FILM}`,
+      `|AR| |EN| ${FILM}`,
+      `EN | FR SUBS | ${FILM}`,
+      `AR | ${FILM} | EN`,
+      `AR | ${FILM} | EN - FR`,
+      `AR - ${FILM} - EN`,
+    ]) {
+      expect(titleOf(raw), raw).toBe(FILM);
+    }
+  });
+
+  it('gives the raw name when only codes are left: any of them may be the title', () => {
+    for (const raw of ['EN | IT', 'EN | IT (2031)', 'IT - FR (2031)', 'FR | US HD', '4K (US)']) {
+      expect(cleanTitle(raw)).toStrictEqual({ title: raw, tags: [], langTags: [] });
+    }
   });
 
   it('knows in brackets every word the classifier and the matching take off', () => {
@@ -158,11 +228,14 @@ describe('where a tag may go', () => {
     }
   });
 
-  it('takes language words and `backup` in brackets and between pipes only', () => {
-    expect(titleOf(`${FILM} (French)`)).toBe(FILM);
-    expect(titleOf(`Arabic | ${FILM}`)).toBe(FILM);
+  it('takes a word the rules give no place in brackets only', () => {
     expect(titleOf(`${FILM} [Backup]`)).toBe(FILM);
-    for (const kept of [`French - ${FILM}`, `${FILM} - Backup`, `${FILM} Arabic`]) {
+    for (const kept of [
+      `French - ${FILM}`,
+      `${FILM} - Backup`,
+      `Backup | ${FILM}`,
+      `${FILM} Arabic`,
+    ]) {
       expect(titleOf(kept)).toBe(kept);
     }
   });
@@ -184,6 +257,42 @@ describe('where a tag may go', () => {
     expect(titleOf(`${FILM} (2019) US`)).toBe(`${FILM} US`);
     expect(titleOf(`US - ${FILM}`)).toBe(FILM);
     expect(titleOf(`${FILM} [US]`)).toBe(FILM);
+    expect(titleOf(`${FILM} | US`)).toBe(FILM);
+  });
+
+  it('keeps that code when other tags stand beside it, and takes them', () => {
+    expect(cleanTitle(`${FILM} (HD, UK, 2019)`)).toStrictEqual({
+      title: `${FILM} (UK)`,
+      year: 2019,
+      tags: ['HD'],
+      langTags: [],
+    });
+    expect(cleanTitle(`${FILM} (EN UK)`)).toMatchObject({
+      title: `${FILM} (UK)`,
+      langTags: ['en'],
+    });
+    expect(titleOf(`${FILM} (US/UK)`)).toBe(`${FILM} (US/UK)`);
+    expect(titleOf(`${FILM} - HD UK`)).toBe(`${FILM} - UK`);
+    expect(titleOf(`${FILM} – UK HD – 4K`)).toBe(`${FILM} – UK`);
+    expect(titleOf(`${FILM} 4K US`)).toBe(`${FILM} US`);
+    expect(titleOf(`${FILM} [HD] UK - Part 2`)).toBe(`${FILM} UK - Part 2`);
+    expect(titleOf(`${FILM} [HD] UK 4K Part 2`)).toBe(`${FILM} UK Part 2`);
+    // Too many codes to tell which is which: all of it stays.
+    expect(titleOf(`${FILM} HD FR EN - UK`)).toBe(`${FILM} HD FR EN - UK`);
+    // Before the title, in square brackets, or the subtitles' language: a tag.
+    expect(titleOf(`US HD - ${FILM}`)).toBe(FILM);
+    expect(titleOf(`[4K] US - ${FILM}`)).toBe(FILM);
+    expect(titleOf(`${FILM} [US 2019]`)).toBe(FILM);
+    expect(titleOf(`${FILM} (US Subs)`)).toBe(FILM);
+  });
+
+  it('takes `مترجم عربي` and `مدبلج عربي` at the end after two title words or more', () => {
+    for (const marker of ['مترجم عربي', 'مدبلج عربي']) {
+      expect(titleOf(`${FILM} ${marker}`)).toBe(FILM);
+      expect(titleOf(`${FILM} - ${marker}`)).toBe(FILM);
+      expect(titleOf(`Umbrella ${marker}`)).toBe(`Umbrella ${marker}`);
+    }
+    expect(titleOf(`${FILM} عربي`)).toBe(`${FILM} عربي`);
   });
 });
 
@@ -242,13 +351,21 @@ describe('the languages and the tags', () => {
     const { tags } = cleanTitle(`4K - ${FILM} [4k] (HDR) HEVC`);
     expect(tags).toStrictEqual(['4K', 'HDR', 'HEVC']);
   });
+
+  it('writes a tag with another inside as one', () => {
+    expect(cleanTitle(`4K (Full [FR] HD) ${FILM}`)).toStrictEqual({
+      title: FILM,
+      tags: ['4K', 'Full HD'],
+      langTags: ['fr'],
+    });
+  });
 });
 
 describe('the rules are data', () => {
-  it('is typed, and is dataVersion 1', () => {
+  it('is typed, and is dataVersion 2', () => {
     expectTypeOf(TITLE_RULES).toEqualTypeOf<TitleRules>();
     expectTypeOf(cleanTitle).returns.toEqualTypeOf<CleanTitle>();
-    expect(TITLE_RULES.dataVersion).toBe(1);
+    expect(TITLE_RULES.dataVersion).toBe(2);
   });
 
   it('takes a new word where the rules let it, and only there', () => {
