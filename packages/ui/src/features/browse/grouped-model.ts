@@ -4,12 +4,13 @@
 // notes, Hide this category); the grid is the one-account screen's (./browse-grid.ts).
 // - The member shown: the source chosen in the entry, else the account in use's, else the first
 //   account that has it. GroupedTitles keeps the choice, by entry, until the view leaves All accounts.
-//   One already on screen stays when an account answers later (the account in use's too): the list
-//   doesn't change under the eyes. One that failed gives way to it.
+//   The one on screen stays when an account answers later (the account in use's too): the list
+//   doesn't change under the eyes, and that is no choice. One that failed gives way to it.
 // - One category of one account at a time (AGENTS.md rule 5): another source, or another entry, drops
 //   the list on screen and aborts its call before the next.
 // - The route names the member shown (`/movies/c/:catId?acc=`), so a reload comes back to it; Back
-//   does from the snapshot, by the entry's key.
+//   does from the snapshot, which names the member too. Both wait for that account's answer (a
+//   second at most, ../live/parts.ts).
 // - The first entry shown: what Back brings back, else the entry that holds the route's category,
 //   else where the section was left in the session, else the first (Favourites when there are some).
 // - Favourites: every taking-part account's, not merged (§11.1), each card its own account's.
@@ -21,14 +22,20 @@ import type {
   CategoryGroupMember,
   CategorySource,
 } from '@salon/core/app';
-import { itemKeyOf, parseAccountId, type ItemKey, type ItemSummary } from '@salon/core/domain';
+import {
+  itemKeyOf,
+  parseAccountId,
+  type AccountId,
+  type ItemKey,
+  type ItemSummary,
+} from '@salon/core/domain';
 import { derived, writable, type Unsubscribe } from '@salon/core/ports';
 import { ACCOUNT_PARAM, accountPath } from '../../shell/account-routes.ts';
 import type { AppContext, RouteParams, TogetherLists } from '../../shell/types.ts';
 import { createGroupedRail, type AskedEntry, type RailEntry } from '../live/grouped-rail.ts';
 import { FAVOURITES_ID, isFavourites } from '../live/lists.ts';
 import { createSelectOnFocus, openLanguages } from '../live/live-view.ts';
-import { createPosterGrid, isSaved, openPoster } from './browse-grid.ts';
+import { createPosterGrid, isSaved, openPoster, type Saved } from './browse-grid.ts';
 import type { AcrossTitles, BrowseModel, SourceShown } from './browse-view.ts';
 import { favouriteChips, listChips, NO_CHIPS, tagIndexOf } from './chips.ts';
 import type { BrowseSection, BrowseShared } from './types.ts';
@@ -38,14 +45,32 @@ interface OpenEntry extends RailEntry {
   readonly member: CategoryGroupMember | null;
 }
 
+/** An account's category, by its ID. */
+interface MemberRef {
+  readonly accountId: AccountId;
+  readonly categoryId: string;
+}
+
+/** What Back gives back: the entry, and whose category it showed. */
+interface GroupedSaved extends Saved {
+  readonly source: MemberRef | null;
+}
+
 const NO_FAVOURITES: readonly AccountItem[] = [];
+
+const refOf = ({ accountId, category }: CategoryGroupMember): MemberRef => ({
+  accountId,
+  categoryId: category.id,
+});
 
 const same = (a: CategoryGroupMember, b: CategoryGroupMember): boolean =>
   a.accountId === b.accountId && a.category.id === b.category.id;
 
-/** `member` in the entry as it is now (its category may be renamed); undefined once it is hidden. */
-const stillIn = (group: CategoryGroup, member: CategoryGroupMember) =>
-  group.members.find((each) => each.visible && same(each, member));
+/** The entry's visible member that is that category; undefined once it is hidden, or gone. */
+const memberIn = (group: CategoryGroup, { accountId, categoryId }: MemberRef) =>
+  group.members.find(
+    (each) => each.visible && each.accountId === accountId && each.category.id === categoryId,
+  );
 
 export function createGroupedModel(
   ctx: AppContext,
@@ -66,6 +91,8 @@ export function createGroupedModel(
   const favourites = writable(NO_FAVOURITES);
   let accountOf: ReadonlyMap<ItemSummary, AccountItem> = new Map();
 
+  /** The member Back comes back to, until the first entry opens. */
+  let backTo: MemberRef | null = null;
   const selected = writable<OpenEntry | null>(null);
   const grid = createPosterGrid<OpenEntry>({
     ctx,
@@ -103,7 +130,7 @@ export function createGroupedModel(
     const named = params[ACCOUNT_PARAM];
     const accountId = named === undefined ? (inUse() ?? null) : parseAccountId(named);
     if (categoryId !== undefined && accountId !== null) return { accountId, categoryId };
-    return visit === undefined ? null : { key: visit.categoryId };
+    return visit === undefined ? null : { key: visit.categoryId, accountId: visit.source };
   }
 
   /** An item's key in its list: two servers can number two favourites the same. */
@@ -129,10 +156,12 @@ export function createGroupedModel(
   const load = (member: CategoryGroupMember, quiet: boolean): void =>
     grid.load((signal) => titles.items(member, { priority: 'user', signal }), quiet);
 
-  /** Opens an entry: Favourites at once, else the member it shows. */
-  function open(entry: RailEntry): void {
+  /** Opens an entry: Favourites at once, else one member's list, the one the entry shows. */
+  function open(
+    entry: RailEntry,
+    member = entry.group === null ? null : titles.shown(entry.group),
+  ): void {
     pause.cancel();
-    const member = entry.group === null ? null : titles.shown(entry.group);
     shows({ ...entry, member });
     if (member === null) {
       grid.give(favourites.get().map(({ item }) => item));
@@ -156,27 +185,22 @@ export function createGroupedModel(
     }
     const { group } = keep;
     // The route's own category, whichever member the entry would show.
-    if (group !== null && asked !== null && 'accountId' in asked) {
+    if (group !== null && asked !== null && 'categoryId' in asked) {
       titles.choose(group, asked.accountId, asked.categoryId);
     }
     if (keep.id !== current?.id) {
-      open(keep);
+      const back = group === null || backTo === null ? undefined : memberIn(group, backTo);
+      backTo = null;
+      open(keep, back);
       return;
     }
     // Favourites' cards follow the favourites themselves (`onFavourites`).
     if (group === null || current.member === null) return;
     const now = list.get().s;
-    const member = stillIn(group, current.member);
-    if (member === undefined) {
+    const member = memberIn(group, refOf(current.member));
+    if (member === undefined || (now === 'failed' && !same(titles.shown(group), member))) {
       open(keep);
       return;
-    }
-    if (!same(titles.shown(group), member)) {
-      if (now === 'failed') {
-        open(keep);
-        return;
-      }
-      titles.choose(group, member.accountId, member.category.id);
     }
     shows({ ...keep, member });
     // One being read is judged by the choices of now as it comes; one that was stopped stays so.
@@ -188,12 +212,24 @@ export function createGroupedModel(
     pause.cancel();
     const entry = entries.find(entryId);
     if (entry === undefined) return;
-    const now = list.get().s;
-    const again = selected.get()?.id === entryId;
-    if (again && now !== 'failed' && now !== 'cancelled') return;
-    open(entry);
+    const current = selected.get();
+    if (entry.id !== current?.id) {
+      open(entry);
+      return;
+    }
     // OK on the entry that failed, or was stopped, is a Try again.
-    if (again) entries.askMissing();
+    const now = list.get().s;
+    if (now === 'failed' || now === 'cancelled') retry();
+  }
+
+  function retry(): void {
+    if (rail.get().s === 'failed') {
+      entries.load(false);
+      return;
+    }
+    const current = selected.get();
+    if (current !== null) open(current, current.member);
+    entries.askMissing();
   }
 
   const across: AcrossTitles = {
@@ -223,8 +259,7 @@ export function createGroupedModel(
       if (current === null || current.group === null || current.member === null) return;
       const now = list.get().s;
       if (same(current.member, member) && now !== 'failed' && now !== 'cancelled') return;
-      titles.choose(current.group, member.accountId, member.category.id);
-      open(current);
+      open(current, titles.choose(current.group, member.accountId, member.category.id));
     },
   };
 
@@ -285,15 +320,7 @@ export function createGroupedModel(
     focusCategory: pause.focus,
     chooseOrder: grid.chooseOrder,
 
-    retry() {
-      if (rail.get().s === 'failed') {
-        entries.load(false);
-        return;
-      }
-      const current = selected.get();
-      if (current !== null) open(current);
-      entries.askMissing();
-    },
+    retry,
 
     cancel: grid.cancel,
 
@@ -335,11 +362,21 @@ export function createGroupedModel(
 
     openLanguages: () => openLanguages(ctx),
 
-    snapshot: () => grid.saved(selected.get()?.id ?? entries.askedKey()),
+    snapshot(): GroupedSaved {
+      const current = selected.get();
+      return {
+        ...grid.saved(current?.id ?? entries.askedKey()),
+        source: current === null ? backTo : current.member && refOf(current.member),
+      };
+    },
 
     restore(saved) {
       if (!isSaved(saved)) return;
-      if (saved.categoryId !== null) entries.ask({ key: saved.categoryId });
+      // One account's screen saved no source: its category is no entry's key.
+      backTo = (saved as Partial<GroupedSaved>).source ?? null;
+      if (saved.categoryId !== null) {
+        entries.ask({ key: saved.categoryId, accountId: backTo?.accountId });
+      }
       grid.restore(saved);
     },
 
@@ -349,9 +386,14 @@ export function createGroupedModel(
       entries.dispose();
       grid.dispose();
       const current = selected.get();
-      if (current !== null) {
-        shared.visits[kind] = { accountId: 'all', categoryId: current.id, place: grid.place() };
-      }
+      if (current === null) return;
+      shared.visits[kind] = {
+        accountId: 'all',
+        categoryId: current.id,
+        place: grid.place(),
+        // The source chosen in it, not one that is on screen while another answers.
+        source: current.group === null ? undefined : titles.shown(current.group).accountId,
+      };
     },
   };
 }

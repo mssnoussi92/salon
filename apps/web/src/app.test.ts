@@ -881,6 +881,67 @@ describe('Live TV across the accounts (US-67)', () => {
   }, 20_000);
 });
 
+describe('Movies across the accounts (US-69c)', () => {
+  it('one account: its own Movies; two: one rail, one account’s films, the switch and the address', async () => {
+    const cached = (data: unknown): unknown => ({
+      data,
+      fetchedAt: 0,
+      stale: false,
+      origin: 'cache',
+    });
+    /** Both accounts have one film, in a category of the same name. */
+    const answers = {
+      ...SESSION_ANSWERS,
+      'catalogue.categories': cached([
+        { kind: 'movie', id: '9', name: 'Example Films', order: 0, adult: false, langTags: [] },
+      ]),
+      'catalogue.items': cached([{ ...FILM_ITEM, categoryIds: ['9'] }]),
+    };
+    // Pages whose AccountIds differ from one account to the next.
+    let calls = 0;
+    const getRandomValues = <T extends ArrayBufferView | null>(array: T): T => {
+      calls += 1;
+      if (array instanceof Uint8Array) array.fill(calls);
+      return array;
+    };
+    const page = { ...browser(''), crypto: { getRandomValues } };
+    const started = await start(page, {
+      worker: () => fakeWorker(answers),
+      storage: createMemoryStorage(),
+    });
+    const openMovies = async (): Promise<void> => {
+      started.shell.context.navigation.navigate('/movies');
+      await vi.waitFor(() => expect(heading()).toBe('Example Films · 1 film'), FIRST_CHUNK);
+    };
+    const from = (): HTMLButtonElement | undefined =>
+      [...document.querySelectorAll<HTMLButtonElement>('#app main [aria-haspopup="menu"]')].find(
+        (each) => each.textContent?.startsWith('From'),
+      );
+    await logIn();
+    await openMovies();
+    expect(from()).toBeUndefined();
+    expect(page.location.hash).toBe('#/movies');
+
+    document.querySelector<HTMLButtonElement>('#app header [aria-haspopup="dialog"]')?.click();
+    await vi.waitFor(() => button('Add account').click(), FIRST_CHUNK);
+    await logIn('http://second.example:8080', 'Add an account');
+    await openMovies();
+    // The account in use's films first: the address names no account.
+    await vi.waitFor(() => expect(from()?.textContent).toMatch(/sec•••/));
+    expect(page.location.hash).toBe('#/movies/c/9');
+    from()?.click();
+    const other = await vi.waitFor(() => {
+      const rows = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')];
+      expect(rows).toHaveLength(2);
+      return rows.find((each) => /pro•••/.test(each.textContent ?? ''));
+    });
+    other?.click();
+    await vi.waitFor(() => expect(from()?.textContent).toMatch(/pro•••/));
+    expect(page.location.hash).toMatch(/^#\/movies\/c\/9\?acc=[0-9a-f]{32}$/);
+    await vi.waitFor(() => expect(heading()).toBe('Example Films · 1 film'));
+  }, 20_000);
+});
+
 describe('another account’s film page (US-69b)', () => {
   it('☆ and Resume are its own server’s: what the player saved shows, a press is kept there, a reload has both', async () => {
     const summary = { ...FILM_ITEM, categoryIds: [] };

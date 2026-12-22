@@ -247,17 +247,6 @@
   max-inline-size: 100%;
 }
 
-/* "From: Backup ▾" on a line of its own, between the category and its count (US-69; 05 §4.7). */
-.sourceSlot {
-  display: flex;
-  margin-block-end: var(--space-2);
-}
-
-.sourceSlot > * {
-  min-inline-size: 0;
-  max-inline-size: 100%;
-}
-
 /* ⋯ (category options, US-63b): its padding keeps it clear of the category's name. */
 .moreSlot {
   display: flex;
@@ -281,6 +270,20 @@
   font-size: var(--type-secondary-size);
   line-height: var(--type-secondary-line);
   white-space: nowrap;
+}
+
+/* "From: Backup ▾" on a line of its own, over the count's (US-69; 05 §4.7), so a long name has the
+   line's room, and one that becomes a switch when another account answers moves nothing. */
+.sourceSlot {
+  display: flex;
+  flex: 1 0 100%;
+  min-inline-size: 0;
+  margin-block-end: var(--space-2);
+}
+
+.sourceSlot > * {
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
 
 /* Sort ▾ at the line's end, alone on its line too. */
@@ -316,5 +319,16 @@
     flex: 1 1 auto;
     min-inline-size: 0;
     margin-block-start: var(--space-2);
+  }
+
+  /* Under All accounts, always a second line: From ▾, the count, then Sort ▾. */
+  :root[data-ui='touch'] .countRow.withSource {
+    flex-basis: 100%;
+  }
+
+  :root[data-ui='touch'] .sourceSlot {
+    flex: 0 1 auto;
+    margin-block-end: 0;
+    margin-inline-end: var(--space-4);
   }
 }

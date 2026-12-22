@@ -37,9 +37,13 @@ export interface RailEntry extends LiveEntry {
   readonly group: CategoryGroup | null;
 }
 
-/** The entry to open once the rail is known: by its key, or by one account's category. */
+/**
+ * The entry to open once the rail is known: by one account's category, or by its key, with the
+ * account whose answer it needs besides (the one a films entry showed).
+ */
 export type AskedEntry =
-  { readonly key: string } | { readonly accountId: AccountId; readonly categoryId: string };
+  | { readonly accountId: AccountId; readonly categoryId: string }
+  | { readonly key: string; readonly accountId?: AccountId | undefined };
 
 /** What the rail reads, and what it tells the screen's model. `F`: a favourite as the lists give it. */
 export interface RailHost<F> {
@@ -127,12 +131,18 @@ export function createGroupedRail<F>(host: RailHost<F>): GroupedRail {
   /** Nothing to wait for: the entry asked for is in, or its account answered without it, or failed. */
   function askedIn(soFar: RailAnswer): boolean {
     if (asked === null) return true;
-    if ('key' in asked) {
-      const { key } = asked;
-      // Favourites comes from the libraries, not from the accounts' lists.
-      return key === FAVOURITES_ID || soFar.groups.some((group) => group.key === key);
+    const { accountId } = asked;
+    if (
+      accountId !== undefined &&
+      !noted(soFar.notes, accountId) &&
+      !accountsOf(soFar.groups).has(accountId)
+    ) {
+      return false;
     }
-    return noted(soFar.notes, asked.accountId) || accountsOf(soFar.groups).has(asked.accountId);
+    if (!('key' in asked)) return true;
+    const { key } = asked;
+    // Favourites comes from the libraries, not from the accounts' lists.
+    return key === FAVOURITES_ID || soFar.groups.some((group) => group.key === key);
   }
 
   /** The entry to open now: the one asked for, else the one open, else the first. */

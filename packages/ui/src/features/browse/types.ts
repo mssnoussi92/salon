@@ -114,6 +114,8 @@ interface Visit {
   readonly categoryId: string;
   /** The poster the focus was last on in the list shown, if it was in the grid. */
   readonly place: Place | null;
+  /** Under All accounts, the account the entry shows: the next visit waits for its answer. */
+  readonly source?: AccountId | undefined;
 }
 
 /** Shared by the screens of one feature instance. */

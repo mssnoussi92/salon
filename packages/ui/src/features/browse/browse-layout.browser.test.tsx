@@ -5,7 +5,9 @@
 // count was cut. Now ⋯ ends the Category ▾ line (05 §4.6, §4.7 phone frames), the provider's name
 // is the one thing cut when room runs short (05 §3), and the count and Sort ▾ take another line
 // rather than be cut (05 UX-18). happy-dom lays nothing out, so category-options.test.tsx checks the
-// behaviour and this file the boxes. Placeholders only: made-up category names, no provider.
+// behaviour and this file the boxes. Under All accounts (US-69c), "From: ‹account› ▾" too, with names
+// longer than the line. Placeholders only: made-up category and account names, no provider.
+import type { GroupedRail } from '@salon/core/app';
 import type { Category } from '@salon/core/domain';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page as browser } from 'vitest/browser';
@@ -15,11 +17,22 @@ import statesCss from '../../styles/states.css?raw';
 import tokensCss from '../../styles/tokens.css?raw';
 import { languagesEn } from '../languages/messages.en.ts';
 import { languagesFr } from '../languages/messages.fr.ts';
+import {
+  BACKUP,
+  fakeTitles,
+  group,
+  member,
+  MONDAY,
+  railSoFar,
+  SPARE,
+  together,
+} from './grouped.test-support.ts';
 import { MOVIES, SERIES } from './index.ts';
 import { browseEn } from './messages.en.ts';
 import { browseFr } from './messages.fr.ts';
 import {
   cached,
+  deferred,
   fakeCatalogue,
   fakeLanguages,
   films,
@@ -27,6 +40,7 @@ import {
   settle,
   startBrowse,
   stopBrowses,
+  sync,
 } from './test-support.tsx';
 
 beforeAll(() => {
@@ -264,6 +278,109 @@ describe('the touch poster grid: 3 columns upright on a phone, more on its side 
       expect(line.count).toBe(columns);
       // A poster is a touch target: 48 px at the least (05 §3.1).
       expect(line.width).toBeGreaterThanOrEqual(48);
+    });
+  }
+});
+
+describe('under All accounts: whose films these are, in the touch header (US-69c)', () => {
+  /** Nicknames longer than a phone is wide. */
+  const LONG = [
+    { ...MONDAY, nickname: 'Abonnement principal du salon, essai de décembre' },
+    { ...BACKUP, nickname: 'Abonnement de secours de la chambre du fond' },
+    { ...SPARE, nickname: 'Troisième abonnement' },
+  ];
+  const NAME = usual('movie');
+  const ALONE: GroupedRail = { groups: [group(NAME, { n: 1, in: [MONDAY] })], notes: [] };
+  /** The third account has the category twice: its rows say which. */
+  const ALL: GroupedRail = {
+    groups: [
+      group(NAME, [
+        member(MONDAY, 1, NAME),
+        member(BACKUP, 1, NAME),
+        member(SPARE, 1, NAME),
+        member(SPARE, 9, 'FR: EXAMPLE FILMS'),
+      ]),
+    ],
+    notes: [],
+  };
+  const one = (): number =>
+    3 * Number.parseFloat(getComputedStyle(document.documentElement).fontSize) + 0.5;
+  const inside = (element: Element, width: number): void => {
+    expect(box(element).left).toBeGreaterThanOrEqual(-0.5);
+    expect(box(element).right).toBeLessThanOrEqual(width + 0.5);
+  };
+
+  for (const [width, height] of [
+    [344, 882],
+    [412, 915],
+    [884, 1104],
+    [882, 344],
+  ] as const) {
+    it(`${String(width)} × ${String(height)} fr-FR, long names: whole on its line, and nothing moves when the others answer`, async () => {
+      await browser.viewport(width, height);
+      document.documentElement.setAttribute('data-ui', 'touch');
+      const titles = fakeTitles('movie', LONG);
+      const whenAll = deferred<GroupedRail>();
+      titles.rail.mockReturnValue(whenAll.promise);
+      titles.items.mockResolvedValue(films(COUNT));
+      const b = await startBrowse({
+        uiMode: 'touch',
+        locale: 'fr-FR',
+        accounts: together({ accounts: LONG, titles }),
+      });
+      railSoFar(titles, ALONE);
+      await settle();
+      await frames();
+      const main = b.host.querySelector('main');
+      const poster = (): Element | undefined => b.posters()[0];
+      const alone = [...(main?.querySelectorAll('p') ?? [])].find((line) =>
+        line.textContent?.startsWith(browseFr['browse.source']),
+      );
+      if (alone === undefined) throw new Error('no "Depuis : …"');
+      const before = poster();
+      if (before === undefined) throw new Error('no poster');
+      const top = box(before).top;
+      inside(alone, width);
+      expect(box(alone).height).toBeLessThanOrEqual(one());
+
+      whenAll.resolve(ALL);
+      await settle();
+      await frames();
+      const menus = [
+        ...(main?.querySelectorAll<HTMLButtonElement>('[aria-haspopup="menu"]') ?? []),
+      ];
+      const menu = (label: string): HTMLButtonElement => {
+        const found = menus.find((each) => each.textContent?.startsWith(label) === true);
+        if (found === undefined) throw new Error(`no "${label}"`);
+        return found;
+      };
+      const from = menu(browseFr['browse.source']);
+      expect(poster()).toBe(before);
+      expect(Math.abs(box(before).top - top)).toBeLessThanOrEqual(0.5);
+      // One line, its label whole: only the account's name is cut.
+      expect(box(from).height).toBeLessThanOrEqual(one());
+      expect(whole(parts(from).label)).toBe(true);
+      const count = [...(main?.querySelectorAll('p') ?? [])].find((line) =>
+        line.textContent?.includes('240'),
+      );
+      if (count === undefined) throw new Error('no count line');
+      expect(whole(count)).toBe(true);
+      const all = [menu(browseFr['browse.category']), from, count, menu(browseFr['browse.sort'])];
+      for (const each of all) inside(each, width);
+      for (const [i, a] of all.entries()) {
+        for (const other of all.slice(i + 1)) expect(apart(box(a), box(other))).toBe(true);
+      }
+
+      // The sheet: each row on screen, and the account's own category beside its name.
+      sync(() => from.click());
+      await settle();
+      await frames();
+      const rows = [...document.querySelectorAll('[role="menuitemradio"]')];
+      expect(rows).toHaveLength(4);
+      for (const row of rows) inside(row, width);
+      expect(rows[3]?.textContent).toContain('FR: EXAMPLE FILMS');
+      const sheet = document.querySelector('[role="dialog"]');
+      expect(sheet === null ? 1 : sheet.scrollWidth - sheet.clientWidth).toBeLessThanOrEqual(0);
     });
   }
 });

@@ -61,7 +61,7 @@ import { createBrowseHost, type BrowseHost } from './browse-host.ts';
 import type { BrowseEntry, BrowseModel, ListState } from './browse-view.ts';
 import styles from './browse.module.css';
 import { markerOf, progressFacts } from './markers.ts';
-import { Source, useSource, useSourceLine } from './source.tsx';
+import { CATEGORY_ORDER, Source, useSource, useSourceLine } from './source.tsx';
 import type { BrowseKind, BrowseSection, BrowseShared } from './types.ts';
 
 const { visuallyHidden } = UTILITY_CLASSES;
@@ -860,7 +860,7 @@ function CompactBrowse({ model, mode, restore }: LayoutProps) {
             {/* ⋯ ends the Category ▾ line (05 §4.6, §4.7 phone frames), so the count and Sort ▾
                 keep their line's room; the provider's name is cut when that line runs short
                 (US-63b review). */}
-            <FocusZone id="head" layout="row" class={styles.categorySlot}>
+            <FocusZone id="head" layout="row" order={CATEGORY_ORDER} class={styles.categorySlot}>
               <Select
                 id="category"
                 label={t('browse.category')}
@@ -876,12 +876,12 @@ function CompactBrowse({ model, mode, restore }: LayoutProps) {
                 </div>
               )}
             </FocusZone>
-            {source !== null && (
-              <div class={styles.sourceSlot}>
-                <Source model={model} source={source} />
-              </div>
-            )}
-            <div class={styles.countRow}>
+            <div class={cx(styles.countRow, source !== null && styles.withSource)}>
+              {source !== null && (
+                <div class={styles.sourceSlot}>
+                  <Source model={model} source={source} />
+                </div>
+              )}
               <p class={styles.countLine}>{count}</p>
               <div class={styles.sortSlot}>
                 <SortSelect model={model} />

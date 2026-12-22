@@ -40,6 +40,10 @@ export function useSourceLine(model: BrowseModel): SourceShown | null {
   return kept.current === entry ? source : null;
 }
 
+/** Before Sort ▾ in the toolbar, whichever mounts first; the phone's Category ▾ line before both. */
+const SOURCE_ORDER = -1;
+export const CATEGORY_ORDER = -2;
+
 function SourceSwitch(props: { readonly model: BrowseModel; readonly source: SourceShown }) {
   const { model, source } = props;
   const { t } = useTranslator();
@@ -72,6 +76,7 @@ function SourceSwitch(props: { readonly model: BrowseModel; readonly source: Sou
   return (
     <Select
       id="source"
+      focus={{ order: SOURCE_ORDER }}
       label={t('browse.source')}
       value={value}
       name={t('browse.source.name', value, choices.length)}

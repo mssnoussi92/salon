@@ -19,6 +19,7 @@ import {
   itemKeyOf,
   libraryKeyOf,
   sourceKeyOf,
+  type AccountId,
   type Category,
   type Favourite,
   type ItemKey,
@@ -34,6 +35,7 @@ import {
   type InputAction,
   type InputEvent,
   type UiMode,
+  type ReadableStore,
   type WritableStore,
 } from '@salon/core/ports';
 import { createFocusEngine, type FocusEngine } from '@salon/focus';
@@ -44,7 +46,7 @@ import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { warmUp } from '../../shell/test-support.tsx';
-import type { FeatureModule } from '../../shell/types.ts';
+import type { AccountPages, AcrossAccounts, FeatureModule } from '../../shell/types.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
 import { playerFeature } from '../player/index.ts';
 import {
@@ -379,6 +381,12 @@ export interface BrowseOptions {
    * alone by default; Series (US-32).
    */
   readonly sections?: readonly BrowseSection[];
+  /** Several saved accounts (US-69, ./grouped.test-support.ts); omitted: one, and no list of them. */
+  readonly accounts?: {
+    readonly pages: AccountPages;
+    readonly across: AcrossAccounts;
+    readonly takingPart: ReadableStore<readonly AccountId[]>;
+  };
   /** The first screen: the first section's by default; `/home` (its "coming soon") to come back to. */
   readonly root?: string;
 }
@@ -386,19 +394,20 @@ export interface BrowseOptions {
 /** Stand-ins for Settings → Content languages (US-63b), where "no category shown" leads. */
 export const LANGUAGES_HEADING = 'Content languages';
 
+const standIn = (heading: string) => () =>
+  Promise.resolve(
+    defineScreen({
+      createModel: () => ({ dispose: () => undefined }),
+      View: () => <h1>{heading}</h1>,
+    }),
+  );
+
 const STAND_INS: FeatureModule = {
   id: 'stand-ins',
   routes: [
-    {
-      pattern: '/settings/languages',
-      load: () =>
-        Promise.resolve(
-          defineScreen({
-            createModel: () => ({ dispose: () => undefined }),
-            View: () => <h1>{LANGUAGES_HEADING}</h1>,
-          }),
-        ),
-    },
+    { pattern: '/settings/languages', load: standIn(LANGUAGES_HEADING) },
+    // An error panel's Replace details (US-08), for the account it is about.
+    { pattern: '/accounts/:id/replace', load: standIn('Replace details') },
   ],
 };
 
@@ -429,6 +438,7 @@ export async function startBrowse(options: BrowseOptions = {}): Promise<Browse> 
     player,
     ...(options.prefs === undefined ? {} : { prefs: options.prefs }),
     ...(options.details === undefined ? {} : { details: options.details }),
+    ...(options.accounts === undefined ? {} : { takingPart: options.accounts.takingPart }),
   };
   const browsed = sections.map((section) => browseFeature(section, deps));
   const shell = createShell({
@@ -461,7 +471,9 @@ export async function startBrowse(options: BrowseOptions = {}): Promise<Browse> 
       playback,
       ...(options.library === undefined ? {} : { library: options.library }),
       ...(options.languages === undefined ? {} : { languages: options.languages }),
+      ...(options.accounts === undefined ? {} : { across: options.accounts.across }),
     },
+    ...(options.accounts === undefined ? {} : { accounts: options.accounts.pages }),
     video: { element: document.createElement('video') },
   });
   sync(() => shell.mount(host));
