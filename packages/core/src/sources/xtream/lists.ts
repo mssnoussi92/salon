@@ -3,7 +3,13 @@
 // usable ID or name, or repeats an ID is a broken item, which the caller skips and counts
 // (`DATA_PARTIAL` in the log); it never breaks a list. Fields outside the domain model
 // (`direct_source`, `custom_sid`, `tmdb`, …) are never read.
-import type { CatalogueKind, Category, ItemSummary, OperationId } from '../../domain/index.ts';
+import {
+  itemTitleOf,
+  type CatalogueKind,
+  type Category,
+  type ItemSummary,
+  type OperationId,
+} from '../../domain/index.ts';
 import { accountBlockFailure } from './account.ts';
 import { notXtream } from './answer.ts';
 import {
@@ -156,7 +162,9 @@ function addLiveFields(item: MutableItem, fields: Fields): void {
 
 function addTitleFields(item: MutableItem, fields: Fields): void {
   // Duplicate fields in a fixed order (03 §3.4.2): `year`, then `releaseDate`, then `release_date`.
-  const year = firstOf(readYear, [fields['year'], fields['releaseDate'], fields['release_date']]);
+  const given = firstOf(readYear, [fields['year'], fields['releaseDate'], fields['release_date']]);
+  const { title, year } = itemTitleOf(item.name, given, readText(fields['title']));
+  item.title = title;
   if (year !== undefined) item.year = year;
   const rating = readRating(fields);
   if (rating !== undefined) item.rating = rating;
@@ -167,8 +175,10 @@ function addTitleFields(item: MutableItem, fields: Fields): void {
  * undefined for a detail's own item and for the server's whole list (`listAllItems`).
  * `secrets` are the account's credentials: an image URL holding one is dropped (03 §3.4.2).
  *
- * `title` is the provider's own `title` (films and series), else the name: clean titles are
- * US-29b's. Series take `addedAt` from `added`, else `last_modified` (the newest episode).
+ * `name` is the raw name. `title` is it for a channel; for a film or a series it is the clean title
+ * (US-29b) of the provider's own `title`, else of the name, and `year` is the provider's, else the
+ * one in brackets there. Series take `addedAt` from `added`, else `last_modified` (the newest
+ * episode).
  */
 export function readItem(
   kind: CatalogueKind,
@@ -184,7 +194,7 @@ export function readItem(
     kind,
     id,
     name,
-    title: kind === 'live' ? name : (readText(fields['title']) ?? name),
+    title: name,
     categoryIds: readCategoryIds(fields, categoryId),
   };
   const image = readImageUrl(fields[IMAGE_FIELD[kind]], secrets);

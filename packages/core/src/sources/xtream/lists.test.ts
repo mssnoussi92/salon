@@ -303,6 +303,39 @@ describe('readItem: films', () => {
     });
   });
 
+  it.each([
+    // The name is all there is: its title, and the year in brackets.
+    [{ name: 'FR - Umbrella Court (2019) 4K' }, 'Umbrella Court', 2019],
+    // The provider's year wins, and takes the same year out without brackets (OD-19).
+    [{ name: 'Umbrella Court 2021 4K', year: '2021' }, 'Umbrella Court', 2021],
+    [{ name: 'Umbrella Court - 2018', releaseDate: '2018-05-02' }, 'Umbrella Court', 2018],
+    [{ name: 'Umbrella Court 2021 4K', year: '' }, 'Umbrella Court 2021', undefined],
+    [{ name: 'Larkhollow 2049', year: 2017 }, 'Larkhollow 2049', 2017],
+    [{ name: 'Umbrella Court (2019)', year: '2020' }, 'Umbrella Court', 2020],
+    [{ name: '2012', year: '2012' }, '2012', 2012],
+    // Its own title is the one to clean; the name's year still counts.
+    [{ name: 'Umbrella Court (2019)', title: 'FR | Le Parapluie HD' }, 'Le Parapluie', 2019],
+    [{ name: 'Umbrella Court', title: 'Umbrella Court (2019)' }, 'Umbrella Court', 2019],
+    [{ name: 'AR | سبعة أباريق وقمر [مترجم]' }, 'سبعة أباريق وقمر', undefined],
+    // Nothing but tags: the raw name (US-29 AC4).
+    [{ name: 'FR - 4K' }, 'FR - 4K', undefined],
+  ])('%j is titled %j, of %s (US-29 AC1), and keeps its raw name', (fields, title, year) => {
+    for (const kind of ['movie', 'series'] as const) {
+      const item = readItem(kind, { ...fields, stream_id: 1, series_id: 1 }, '1', SECRETS);
+      expect(item?.name).toBe(fields.name);
+      expect(item?.title).toBe(title);
+      expect(item?.year).toBe(year);
+      expect(item !== undefined && 'year' in item).toBe(year !== undefined);
+    }
+  });
+
+  it('a channel keeps its name as its title: HD and FHD tell two copies apart', () => {
+    const fields = { name: 'FR - Example News (2019) FHD', title: 'Other', stream_id: 1 };
+    const item = readItem('live', fields, '1', SECRETS);
+    expect(item?.title).toBe('FR - Example News (2019) FHD');
+    expect(item).not.toHaveProperty('year');
+  });
+
   it('a formatted added date is read', () => {
     expect(
       readItem('movie', { name: 'A', stream_id: 1, added: '2025-12-01 10:00:00' }, '1', SECRETS)

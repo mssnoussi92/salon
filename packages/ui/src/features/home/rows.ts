@@ -1,6 +1,7 @@
 // Home's rows and cards from the library's records (US-16; 05 §4.5, §4.18). Pure: the model builds
 // the rows with them, the tiles word them. Everything comes from the saved details (name, poster,
 // duration), so Home loads no category to draw its rows (US-16 AC4).
+import { savedNameOf } from '@salon/core/app';
 import {
   languageChips,
   progressShare,
@@ -60,7 +61,7 @@ export function summaryOf(record: LibrarySnapshot): ItemSummary | null {
   const item: Mutable<ItemSummary> = {
     kind: record.kind,
     id: parts.providerId,
-    name: snapshot.title,
+    name: savedNameOf(snapshot),
     title: snapshot.title,
     categoryIds: snapshot.categoryIds ?? [],
   };

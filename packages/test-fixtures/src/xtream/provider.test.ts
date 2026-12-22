@@ -198,7 +198,8 @@ function quirkChecks(): Partial<Record<XtreamQuirk, () => Promise<void>>> {
         kind: 'movie',
         id: '92003',
         name: 'Example Film Three [مترجم]',
-        title: 'Example Film Three [مترجم]',
+        // The clean title (US-29b): the marker is off, and stays in the name.
+        title: 'Example Film Three',
         categoryIds: ['9201'],
         container: 'avi',
       });

@@ -193,6 +193,32 @@ describe('readMovieDetail (get_vod_info, US-27)', () => {
     });
   });
 
+  it('cleans the title with the year of the film page, and gives the tags of the raw name', () => {
+    const detail = movie({
+      info: { releasedate: '2021-06-01' },
+      movie_data: { name: 'FR - Umbrella Court 2021 [MULTI] 4K' },
+    });
+    expect(detail.tags).toStrictEqual(['MULTI', '4K']);
+    expect(detail.summary).toMatchObject({
+      name: 'FR - Umbrella Court 2021 [MULTI] 4K',
+      title: 'Umbrella Court',
+      year: 2021,
+    });
+  });
+
+  it('takes the year in brackets only when neither part of the answer has one', () => {
+    const name = 'Umbrella Court (2019)';
+    const yearOf = (info: object): number | undefined =>
+      movie({ info, movie_data: { name } }).summary?.year;
+    expect(yearOf({})).toBe(2019);
+    expect(yearOf({ releaseDate: '2020-01-01' })).toBe(2020);
+  });
+
+  it('the tags are the raw name’s when the provider sends a title too', () => {
+    const detail = movie({ movie_data: { name: 'Umbrella Court [4K]', title: 'Umbrella Court' } });
+    expect(detail.tags).toStrictEqual(['4K']);
+  });
+
   it('the summary always has the ID asked for', () => {
     expect(movie({ movie_data: { stream_id: 1, name: 'Example' } }).summary?.id).toBe('92001');
   });

@@ -18,6 +18,16 @@ import { createRedactor } from '../diagnostics/redactor.ts';
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
+/**
+ * An item snapshot as it is stored (US-29b): the frozen shape, and the provider's raw name of a film
+ * or a series, when its clean title is another text. Matching across the accounts reads the raw name:
+ * its language code and its markers are not in the title (docs/briefs/US-29b.md §7). Read it with
+ * `savedNameOf` (./snapshot.ts). It belongs in `ItemSnapshot`, by a contract PR.
+ */
+export interface StoredSnapshot extends ItemSnapshot {
+  readonly name?: string;
+}
+
 export const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -40,11 +50,12 @@ function isCredentialFree(text: string): boolean {
 }
 
 /** A copy of an item snapshot with only its known fields; null without a title. */
-export function cleanSnapshot(value: unknown): ItemSnapshot | null {
+export function cleanSnapshot(value: unknown): StoredSnapshot | null {
   if (!isRecord(value) || !isText(value.title)) return null;
-  const out: Mutable<ItemSnapshot> = { title: value.title };
-  const { image, year, num, seriesId, durationSec, container, categoryIds, langTags, adult } =
+  const out: Mutable<StoredSnapshot> = { title: value.title };
+  const { name, image, year, num, seriesId, durationSec, container, categoryIds, langTags, adult } =
     value;
+  if (isText(name)) out.name = name;
   if (isText(image) && isCredentialFree(image)) out.image = image;
   if (isFiniteNumber(year)) out.year = year;
   if (isFiniteNumber(num)) out.num = num;

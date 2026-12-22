@@ -20,7 +20,7 @@ import type { Db, DbName, Logger, StorageFactory, UpgradeFn } from '../ports/ind
 /**
  * Bump it to change a store or an index: the cache is dropped and rebuilt (03 §5.7). A new optional
  * field in a record needs no bump when older records still read: `OversizeRecord.limitBytes`
- * (BUG-OVERSIZE-1) kept version 1.
+ * (BUG-OVERSIZE-1) and `PayloadRecord.rulesVersion` for titles (US-29b) kept version 1.
  */
 export const SALON_CACHE_VERSION = 1;
 
@@ -51,7 +51,11 @@ export interface PayloadRecord<T> {
   readonly kind: CatalogueKind;
   readonly id: string;
   readonly data: T;
-  /** `categories` only: the content-language rules' `dataVersion` the tags were made with. */
+  /**
+   * The `dataVersion` of the rules the data was made with: the content-language rules' for
+   * `categories`, the clean-title rules' for films and series (`items`, `details`). Absent for live
+   * items, and for films and series stored before clean titles.
+   */
   readonly rulesVersion?: number;
 }
 
