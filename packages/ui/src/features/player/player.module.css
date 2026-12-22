@@ -474,6 +474,26 @@
   transform: translateY(-50%);
 }
 
+/* The double-tap's arrow (CHORE-PLAYER-13): the back arrow, turned for a jump ahead. Physical, as
+   time runs left to right in both directions (UX §5.8, §7.7): the icon mirrors itself in a
+   right-to-left layout, so its box turns it back there. */
+.arrow {
+  display: inline-flex;
+  flex: none;
+}
+
+.ahead {
+  transform: scaleX(-1);
+}
+
+[dir='rtl'] .arrow {
+  transform: scaleX(-1);
+}
+
+[dir='rtl'] .ahead {
+  transform: none;
+}
+
 /* The volume bar in its chip (US-42c), the kit's progress bar made longer and thicker. */
 .level {
   flex: none;

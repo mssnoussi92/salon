@@ -4,20 +4,22 @@
 //   first, the others labelled), "Trying “‹nickname›”…", "Not in your other accounts" or "Also
 //   tried: …", and **Other sources…** in every one of these states. The panel's first action keeps
 //   the focus while they arrive: Down reaches the offers, then Other sources…, then the bottom row.
-//   A row of buttons on TV and the desktop; on a phone narrower than 600 px, full-width buttons;
+//   A row of buttons on TV and the desktop; on touch, the phone's and the tablet's, full-width
+//   buttons one above the other, and on a phone held sideways one row of equal widths;
 // - the notice (`SourceNotice`), "Now playing from “‹nickname›”", 4 s at the top, passive, never
 //   focused, read politely by screen readers (the status bar's live region);
 // - the source line (`SourceLine`), " · ‹nickname›" after the title in secondary text;
-// - the sheet (`openSourcesSheet`), from ⋯ More → Other sources while something starts or plays,
-//   or Other sources… on the panel: the title and the item's, the first source ("Playing", or "Try
-//   again"), then every other saved account in the user's order with its copies, each under its
-//   own name and labelled when it isn't a sure match, or its one word; the foot line says how
-//   copies are found. A side sheet at the inline end, 480 px, on TV and the desktop (✕ on the
-//   desktop; Back everywhere); the kit's bottom sheet on the phone, 480 px wide on a tablet. The
-//   focus starts on the first copy not playing (moved there once when it arrives, if it is still
-//   on the first row), else the first row; Up and Down walk the rows, OK plays, Back closes it and
-//   the focus goes back to what opened it. The list is a plain one, not UI-04's VirtualList: it
-//   holds the saved accounts (a household's handful) and their few copies, never a catalogue.
+// - the sheet (`openSourcesSheet`), from ⋯ More → Other sources while something starts, plays or
+//   has failed, or Other sources… on the panel: the title and the item's, the first source
+//   ("Playing", or "Try again"), then every other saved account in the user's order with its
+//   copies, each under its own name and labelled when it isn't a sure match, or its one word; the
+//   foot line says how copies are found. A side sheet at the inline end, 480 px, on TV and the
+//   desktop (✕ on the desktop; Back everywhere); the kit's bottom sheet on the phone, 480 px wide
+//   on a tablet, its title in line with the rows. The focus starts on the first copy not playing
+//   (moved there once when it arrives, if it is still on the first row), else the first row; Up
+//   and Down walk the rows, OK plays, Back closes it and the focus goes back to what opened it.
+//   The list is a plain one, not UI-04's VirtualList: it holds the saved accounts (a household's
+//   handful) and their few copies, never a catalogue.
 // Choosing a copy closes the sheet, then plays it through the policy (the lease lets the playing
 // or failed stream go first); the notice and the source line follow.
 import { writable, type ReadableStore } from '@salon/core/ports';
