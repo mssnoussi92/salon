@@ -100,6 +100,24 @@ describe('favourites', () => {
     expect(favourites[1]).toMatchObject({ addedAt: NOW + 300, updatedAt: NOW + 300 });
   });
 
+  it('stores the raw name beside a clean title, and no name that is not text (US-29b)', async () => {
+    const { repo } = await openTestLibrary();
+    const save = async (id: string, name: unknown): Promise<void> => {
+      const snapshot = { title: 'Umbrella Court', name } as never;
+      await repo.setFavourite({ ...snapshotOf('movie', id), snapshot }, true);
+    };
+    await save('1', 'FR - Umbrella Court 4K');
+    await save('2', 7);
+    const favourites = await repo.favourites(LIBRARY);
+    expect(favourites.map(({ snapshot }) => snapshot)).toEqual(
+      expect.arrayContaining([
+        { title: 'Umbrella Court', name: 'FR - Umbrella Court 4K' },
+        { title: 'Umbrella Court' },
+      ]),
+    );
+    expect(favourites).toHaveLength(2);
+  });
+
   it('stores only the known snapshot fields, and drops an image that holds credentials', async () => {
     const { repo, log } = await openTestLibrary();
     const item = snapshotOf('movie', '1');

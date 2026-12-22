@@ -264,7 +264,7 @@ Height is shown with **surface colour steps and a 1 px edge**, not shadows. Shad
 
 | State | TV (D-pad) | LG pointer | Touch | Desktop |
 |---|---|---|---|---|
-| **Focused** | Ring: 4 TV px `color-focus`, 2 TV px canvas gap, outside the element. Text controls: white fill + inverse text. Posters and tiles: also scale 1.08 and rise above their neighbours. | Hover = focus: exactly the same look, still only one focused element | Not shown | Ring on keyboard focus only (`:focus-visible`) |
+| **Focused** | Ring: 4 TV px `color-focus`, 2 TV px canvas gap, outside the element. Text controls: white fill + inverse text, their secondary and tertiary words too (`CHORE-PLAYER-15`). Posters and tiles: also scale 1.08 and rise above their neighbours. | Hover = focus: exactly the same look, still only one focused element | Not shown | Ring on keyboard focus only (`:focus-visible`) |
 | **Hover** | — | = focused | — | surface-3 fill on controls; posters scale 1.04 |
 | **Pressed** | On OK key-down: scale 0.96 for 100 ms, back on key-up | Same on click | surface-3 fill + scale 0.98 | surface-3 fill |
 | **Selected** (current tab, current category, chosen option) | 4 TV px accent bar on the inline-start edge + semibold text; a check icon in option lists | Same | Same (accent bar or check) | Same |
@@ -296,12 +296,13 @@ Rules:
 - **Reduced motion** (`prefers-reduced-motion: reduce`; a Settings switch is Later, `A11Y-04`): every duration becomes 0, except opacity fades of 100 ms or less. TV mode is already close to this.
 
 ### 2.10 Iconography
-- **Source:** 45 self-drawn line icons (`UI-02a`) in one SVG sprite, a **separate same-origin file** that each icon uses with `<use href="…/sprite-<hash>.svg#name">`; it is not inlined in the page, so it adds no page elements toward the TV's 1,500-element budget and is cached once. No third-party icon set, so no icon licence in About. About 12 KB (2 KB gzip), inside the 50 KB budget for the app's own images (PRD §5.1).
+- **Source:** 50 self-drawn line icons (`UI-02a`) in one SVG sprite, a **separate same-origin file** that each icon uses with `<use href="…/sprite-<hash>.svg#name">`; it is not inlined in the page, so it adds no page elements toward the TV's 1,500-element budget and is cached once. No third-party icon set, so no icon licence in About. About 13 KB (2 KB gzip), inside the 50 KB budget for the app's own images (PRD §5.1).
 - **Style:** 24 px grid, 2 px stroke, round caps, single colour (`currentColor`), so icons take the text colour and invert with the focused fill.
 - **Sizes:** phone 20–24 px; desktop 20 px; TV 32 TV px in rows and buttons, 40 TV px in the player and on Home tiles.
 - **Icon plus label:** buttons and tabs always have a text label on TV and in the phone tab bar. Icon-only buttons are allowed only in the player and phone headers, and always carry an accessible name.
 - **Mirroring in right-to-left:** back arrows, chevrons and "next" arrows mirror. Play, pause, skip, the seek bar, clocks, search and star don't (§7.6).
-- **Required set (v0.1):** home, live TV, film, series, settings, account, clock, warning, alert, check, tick box (on, off), close, question, star, star-filled, play, pause, skip back 10, skip forward 10, next (episode, film), previous (film), audio, subtitles, language, move up, move down, list, chevrons (4), back arrow, more (⋯), external app, copy, eye, eye-off, lock, wifi-off, server, refresh, trash, edit, info, diagnostics. **v0.2 adds** search, phone, QR, export and import.
+- **Last channel** (OD-19) has an icon of its own on the phone and the tablet: **two straight arrows, one over the other, the upper one to the right and the lower one to the left** ("there and back again", `last-channel`). It stands there without its word, where a single left arrow reads as Back or as a fourth direction beside ▲ ▼; open arrows side by side aren't the round ones of refresh, −10 / +10 or a turned screen. On TV and the desktop the button keeps the left arrow, the key that does it, always with its word. It doesn't mirror.
+- **Required set (v0.1):** home, live TV, film, series, settings, account, clock, warning, alert, check, tick box (on, off), close, question, star, star-filled, play, pause, skip back 10, skip forward 10, next (episode, film), previous (film), last channel, audio, subtitles, language, move up, move down, list, chevrons (4), back arrow, more (⋯), external app, copy, eye, eye-off, lock, wifi-off, server, refresh, trash, edit, info, diagnostics. **v0.2 adds** search, phone, QR, export and import.
 
 ### 2.11 Imagery and placeholders
 - **Posters** are 2:3, **backdrops and episode stills** 16:9, **channel logos** sit in a fixed box with `object-fit: contain` on surface-1, never cropped.
@@ -1978,7 +1979,7 @@ One card design for both (OD-17, round 14): it says what comes next, at the bott
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-**Channel list over the video (OK).** A side panel on the inline-start side shows the current list with the **playing channel focused** and marked ▶. Up/Down browse without changing channel; OK switches and closes; Right on a row focuses its star; **Left opens the category panel** next to it (US-21 AC3); Back closes one panel at a time. It closes after 10 s without input (US-21 AC4). The video keeps playing. A grouped entry (§4.6) doesn't wait for a slow account: the channels already in show after about a second, with §4.6's line at the list's foot, and the rows on screen stay where they are when the rest arrives. (`CHORE-LIVE-15`)
+**Channel list over the video (OK).** A side panel on the inline-start side shows the current list with the **playing channel focused** and marked ▶. Up/Down browse without changing channel; OK switches and closes; Right on a row focuses its star; **Left opens the category panel** next to it (US-21 AC3); Back closes one panel at a time. It closes after 10 s without input (US-21 AC4). The video keeps playing. A grouped entry (§4.6) doesn't wait for a slow account: the channels already in show after about a second, with §4.6's line at the list's foot, and the rows on screen stay where they are when the rest arrives. (`CHORE-LIVE-15`) An account left out is asked again each time the list opens, behind the rows. When none of an entry's accounts answers, the panel is about the first one asked, and **Replace details** opens that account's. (`CHORE-PLAYER-15`)
 
 ```text
 ┌─ TV · Live: channel list over the video (OK) ────────────────────────────────────────────────────┐
@@ -2023,12 +2024,14 @@ One card design for both (OD-17, round 14): it says what comes next, at the bott
 #### 4.11.4 Phone player
 - **Portrait:** the video sits at the top in 16:9 (PRD §5.3). Below it: title and meta, actions (Audio, Subtitles, Favourite, Open in VLC) and, for live TV, the **channel list of the current category**: tapping a row zaps. For a series, the season's next episodes are listed.
 - **Landscape:** the video fills the viewport with **our** overlay (UX-12). A tap shows or hides the controls (US-42 AC3). Controls: ‹ (close) and title at the top; −10 s, play/pause, +10 s in the centre; seek bar, times, **Next episode**, **Previous film** and **Next film** (films, two icon buttons, §4.11.8) or **List** (live) at the bottom. Live adds ▲ ▼ buttons for next/previous channel and a **List** button that opens a side panel.
-- **The live bottom row stays whole on every width** (BUG-PLY-14): ▲ ▼, **List**, **Last channel** once there is one, and Full screen, each at least 44×44 pt. On a phone upright (under 600 px wide) Last channel gives way: it keeps its arrow and loses its word, as Previous and Next film do; its name stays for screen readers.
+- **The live bottom row stays whole on every width** (BUG-PLY-14): ▲ ▼, **List**, **Last channel** once there is one, and Full screen, each at least 44×44 pt. Last channel has its own icon here (⇄ in the frames below, §2.10). On a phone upright (under 600 px wide) it gives way: it keeps its icon and loses its word, as Previous and Next film do; its name stays for screen readers.
+- **A film's and an episode's seek row is one line too** (`CHORE-PLAYER-15`): the times, **Next episode** or **Previous film** and **Next film**, and Full screen, each at least 44×44 pt. On a phone upright Next episode is its icon alone, named for screen readers.
+- **The live banner on a phone upright keeps one height and its clock while a channel starts** (`CHORE-PLAYER-15`): "Starting…" has a line of its own under the name, kept while it is empty; with two or more saved accounts it stands before the clock, on the account's line across the card. Only now and next, when they arrive, add their lines.
 - **System full screen** (`webkitEnterFullscreen`) stays available from ⋯ (it hides our overlay).
 - All touch targets are at least 44×44 pt; the centre buttons are 64 pt.
 - Video starts with sound after the user's tap on Play, which counts as the gesture iOS requires; `playsinline` is always set (research §3.3).
 - **Touch gestures on the picture** (v0.1 since OD-14 item 2, `NAV-08` lite, US-42c; §5.8): a **double-tap on the left or right third** seeks −10 / +10 s, and each further tap within 0.7 s seeks 10 s more on that side (a tap in the middle third shows or hides the controls, as a single tap anywhere does); a **vertical swipe that starts on the right half** sets the volume where the browser lets the page set it (not on the iPhone, where the hardware buttons do); on **live**, a **sideways swipe** zaps: left for the next channel, right for the previous one; on a **film** the same swipe opens the next or the previous film (round 14, OD-17, §4.11.8). A swipe that starts within 24 px of the left or right edge belongs to the system (Android's back gesture); a second finger ends the gesture. **Swipe down to close** and pinch stay Later.
-- **With two or more saved accounts:** the source line follows the title ("The Long Film Title · Backup" in portrait under the video and in the landscape top bar), and ⋯ gains **Other sources** (§4.11.7). The account is never cut to make room for the title, in the top bar and the live banner: the title gives way, with an ellipsis. Only a nickname longer than half the line (the whole line on a phone upright) is cut. On a phone upright the account has a line of its own under the title, without the dot (BUG-PLY-14).
+- **With two or more saved accounts:** the source line follows the title ("The Long Film Title · Backup" in portrait under the video and in the landscape top bar), and ⋯ gains **Other sources** (§4.11.7). The account is never cut to make room for the title, in the top bar and the live banner: the title gives way, with an ellipsis. Only a nickname longer than half the line (the whole line on a phone upright) is cut. On a phone upright the account has a line of its own under the title, without the dot (BUG-PLY-14); in the banner it shares that line with the clock, and while a channel starts with "Starting…".
 
 ```text
 ┌─ Phone · Player: film, portrait ─────┐
@@ -2067,7 +2070,7 @@ One card design for both (OD-17, round 14): it says what comes next, at the bott
 │ │                                  │ │
 │ │           (live video)           │ │
 │ │                                  │ │
-│ │ ◄ Previous     List     Full ⤢   │ │
+│ │ ▲  ▼  List  ⇄            Full ⤢  │ │
 │ └──────────────────────────────────┘ │
 │ Now 20:00–21:00 Evening Highlights   │
 │ ▓▓▓▓▓▓▓░░░░░░  Next 21:00 Late Edit… │
@@ -2214,7 +2217,7 @@ One card design for both (OD-17, round 14): it says what comes next, at the bott
 │ │ ⌄  11 Channel B           ☆   ⋯  │ │
 │ │ (!) This channel isn't playing   │ │
 │ │ [ Try again ]   [ Next channel ] │ │
-│ │ ◄ Previous     List     Full ⤢   │ │
+│ │ ▲  ▼  List  ⇄            Full ⤢  │ │
 │ └──────────────────────────────────┘ │
 │ Channel B · Trial Monday             │
 │ ┌──────────────────────────────────┐ │

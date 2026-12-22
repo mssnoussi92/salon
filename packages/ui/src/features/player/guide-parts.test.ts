@@ -1,6 +1,7 @@
 // The channel list over the video while accounts answer at their own pace (CHORE-LIVE-15; ADR-0020
 // §4.5, §4.8), without a view: one that is late, one that never answers. What is in shows by Live
 // TV's rule, the rest joins it with each row known by its key, and the zaps walk the order seen.
+// One left out is asked again each time the list opens (CHORE-PLAYER-15).
 // Placeholders only: made-up accounts on *.example, made-up channels.
 import type { GroupedChannel, GroupedChannels, GroupedRail, LiveGroup } from '@salon/core/app';
 import { appError, AppFailure } from '@salon/core/domain';
@@ -14,6 +15,7 @@ import { deferred, fakeCatalogue, fakeLanguages } from '../live/test-support.tsx
 import {
   BACKUP,
   fakeAccounts,
+  type FakeAccounts,
   fakeLists,
   group,
   MONDAY,
@@ -85,6 +87,7 @@ function setup(
     readonly handed?: readonly GroupedChannel[];
     readonly index?: number;
     readonly rail?: FakeLists['rail'];
+    readonly accounts?: FakeAccounts;
   } = {},
 ): Setup {
   const { handed = HANDED, index = 0 } = options;
@@ -119,7 +122,7 @@ function setup(
     ctx: {
       clock,
       services: { catalogue, languages: fakeLanguages().service },
-      accounts: fakeAccounts().pages,
+      accounts: (options.accounts ?? fakeAccounts()).pages,
       overlays: { showToast: vi.fn() },
       i18n: { translator: writable({ t: (key: string) => key }) },
     } as unknown as AppContext,
@@ -296,11 +299,10 @@ describe('the zaps walk what was seen', () => {
     clock.advance(PARTIAL_WAIT_MS);
     const part = entriesOf(guide);
     guide.choose(entry(guide, 0));
-    reading().whole({ rows: BOTH, notes: [note(SPARE)] });
+    reading().whole({ rows: BOTH, notes: [] });
     await flush();
     guide.open();
     expect(titles(guide)).toEqual(['Channel 10', 'Channel 11', 'Channel 12']);
-    expect(left(guide)).toEqual([SPARE.id]);
     // Channel 11 stays the one playing: the source it was chosen with, not Monday's.
     expect(entry(guide, 1).itemKey).toBe(guide.playing.get());
     guide.close();
@@ -411,6 +413,106 @@ describe('the list Live TV handed over', () => {
   });
 });
 
+describe('an account left out, the list opened again', () => {
+  /** News read to its end without Backup, then closed. */
+  async function without(): Promise<Setup> {
+    const all = setup();
+    all.guide.open();
+    await flush();
+    all.reading(NEWS).whole({ rows: HANDED, notes: [note(BACKUP)] });
+    await flush();
+    expect(left(all.guide)).toEqual([BACKUP.id]);
+    all.guide.close();
+    return all;
+  }
+
+  it('is asked again behind the rows, which stay; its channels join, with no new stream', async () => {
+    const { guide, reading, times, tune, relist } = await without();
+    guide.open();
+    expect(times(NEWS)).toBe(2);
+    expect(titles(guide)).toEqual(['Channel 1', 'Channel 2']);
+    expect(awaiting(guide)).toBe(true);
+    expect(left(guide)).toEqual([]);
+    reading(NEWS).whole({ rows: [...HANDED, row(3, BACKUP)], notes: [] });
+    await flush();
+    expect(titles(guide)).toEqual(['Channel 1', 'Channel 2', 'Channel 3']);
+    expect(awaiting(guide)).toBe(false);
+    guide.close();
+    expect(relist).toHaveBeenCalledTimes(1);
+    expect(tune).not.toHaveBeenCalled();
+    // Nobody is missing now: nothing is read again.
+    guide.open();
+    expect(times(NEWS)).toBe(2);
+  });
+
+  it('fails again, alone or with the others: its line is back, and the next opening asks again', async () => {
+    const { guide, reading, times } = await without();
+    guide.open();
+    reading(NEWS).whole({ rows: HANDED, notes: [note(BACKUP)] });
+    await flush();
+    expect(left(guide)).toEqual([BACKUP.id]);
+    guide.close();
+    guide.open();
+    reading(NEWS).fail(new AppFailure(appError('PROVIDER_DOWN', 'load-category')));
+    await flush();
+    expect(titles(guide)).toEqual(['Channel 1', 'Channel 2']);
+    expect(left(guide)).toEqual([BACKUP.id]);
+    expect(awaiting(guide)).toBe(false);
+    guide.close();
+    guide.open();
+    expect(times(NEWS)).toBe(4);
+  });
+
+  it('closed and opened while it is being read: the same reading goes on', async () => {
+    const { guide, reading, times } = await without();
+    guide.open();
+    reading(NEWS).soFar({ rows: HANDED, notes: [note(BACKUP)] });
+    guide.close();
+    guide.open();
+    expect(times(NEWS)).toBe(2);
+    expect(reading(NEWS).signal?.aborted).toBe(false);
+  });
+});
+
+describe('the account a failure is about', () => {
+  const down = (): AppFailure => new AppFailure(appError('AUTH_REFUSED', 'load-category'));
+  const failing = (guide: ChannelGuide) => guide.across?.failing.get();
+
+  it('an entry’s: the first one asked for it, whichever is in use', async () => {
+    const { guide, reading } = await sports();
+    expect(failing(guide)).toBeNull();
+    reading().fail(down());
+    await flush();
+    expect(guide.channels.get().s).toBe('failed');
+    expect(failing(guide)).toBe(MONDAY.id);
+    guide.retry();
+    expect(failing(guide)).toBeNull();
+  });
+
+  it('the categories’: the one in use, or the next when it is over', async () => {
+    const accounts = fakeAccounts();
+    const inUse = (id: string, state: 'active' | 'expired') =>
+      accounts.saved.set(
+        accounts.saved.get().map((each) => ({
+          ...each,
+          isActive: each.id === id,
+          status: { state: each.id === id ? state : 'active', checkedAt: 0 },
+        })),
+      );
+    inUse(BACKUP.id, 'active');
+    const rail: FakeLists['rail'] = vi.fn(() => Promise.reject(down()));
+    const { guide } = setup({ rail, accounts });
+    guide.open();
+    await flush();
+    expect(guide.rail.get().s).toBe('failed');
+    expect(failing(guide)).toBe(BACKUP.id);
+    inUse(BACKUP.id, 'expired');
+    guide.retry();
+    await flush();
+    expect(failing(guide)).toBe(MONDAY.id);
+  });
+});
+
 describe('the categories', () => {
   /** A rail whose answer the test gives, a part of it first. */
   function answered() {
@@ -475,6 +577,53 @@ describe('the categories', () => {
     await flush();
     expect(titles(guide)).toEqual(['Channel 1', 'Channel 2', 'Channel 3']);
     expect(awaiting(guide)).toBe(false);
+  });
+
+  it('without an account: opened again, they stay while it is asked, and its own join them', async () => {
+    const first: GroupedRail = { groups: [group('News', 1, [MONDAY])], notes: [note(BACKUP)] };
+    const again = deferred<GroupedRail>();
+    const third = deferred<GroupedRail>();
+    const rail = vi
+      .fn<FakeLists['rail']>()
+      .mockResolvedValueOnce(first)
+      .mockImplementationOnce(() => again.promise)
+      .mockImplementationOnce(() => third.promise);
+    const { guide } = setup({ rail: rail });
+    guide.open();
+    await flush();
+    expect(left(guide)).toEqual([BACKUP.id]);
+    guide.openCategories();
+    // Within one opening, nothing is asked again.
+    expect(rail).toHaveBeenCalledTimes(1);
+
+    guide.close();
+    guide.open();
+    guide.openCategories();
+    expect(rail).toHaveBeenCalledTimes(2);
+    expect(names(guide)).toEqual(['News']);
+    expect(left(guide)).toEqual([]);
+    expect(awaiting(guide)).toBe(true);
+    // None of them answers this time: the categories stay, and who they are without.
+    again.reject(new AppFailure(appError('PROVIDER_DOWN', 'load-categories')));
+    await flush();
+    expect(names(guide)).toEqual(['News']);
+    expect(left(guide)).toEqual([BACKUP.id]);
+
+    guide.close();
+    guide.open();
+    // What is in joins them once the accounts on screen have answered.
+    const soFar = rail.mock.lastCall?.[0]?.onPartial;
+    soFar?.({ groups: [group('Cinema', 3, [SPARE])], notes: [] });
+    await flush();
+    expect(names(guide)).toEqual(['News']);
+    soFar?.({ groups: [group('News', 1, [MONDAY]), group('Cinema', 3, [SPARE])], notes: [] });
+    await flush();
+    expect(names(guide)).toEqual(['News', 'Cinema']);
+    expect(awaiting(guide)).toBe(true);
+    third.resolve(RAIL);
+    await flush();
+    expect(names(guide)).toEqual(['News', 'Sports']);
+    expect(left(guide)).toEqual([]);
   });
 
   it('Favourites come from the libraries: no account is awaited for them', async () => {

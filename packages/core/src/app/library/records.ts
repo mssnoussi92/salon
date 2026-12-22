@@ -43,8 +43,9 @@ function isCredentialFree(text: string): boolean {
 export function cleanSnapshot(value: unknown): ItemSnapshot | null {
   if (!isRecord(value) || !isText(value.title)) return null;
   const out: Mutable<ItemSnapshot> = { title: value.title };
-  const { image, year, num, seriesId, durationSec, container, categoryIds, langTags, adult } =
+  const { name, image, year, num, seriesId, durationSec, container, categoryIds, langTags, adult } =
     value;
+  if (isText(name)) out.name = name;
   if (isText(image) && isCredentialFree(image)) out.image = image;
   if (isFiniteNumber(year)) out.year = year;
   if (isFiniteNumber(num)) out.num = num;

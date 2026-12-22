@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | **Accepted by the owner as backlog, 2026-12-12 ([OD-10](decisions-log.md)); the priority is decided later.** An idea gets a row in the plan (07) when the owner picks it for a release. |
+| **Status** | **Accepted by the owner, 2026-12-12 ([OD-10](decisions-log.md)). Since 2026-12-22 every idea has a place in the plan ([OD-20](decisions-log.md)): [07 §6](07-delivery-plan.md) gives the order.** The releases named in the tables below are the older grouping; 07 §6 replaces them. |
 | **Why** | [OD-09](decisions-log.md): Salon should do better than other IPTV apps and not stop at what the provider sends. Every design keeps the seams these ideas need (OD-09 item 6). |
 | **How it was made** | Four research agents (information and discovery, organising and personal, live TV and sport, playback), each checking the provider fields in the fixtures, docs/09 and the outside services' terms. Their sources are listed at the end. |
 
@@ -96,12 +96,60 @@ Two screens at once already work wherever the provider accepts them: each device
 
 **Only on 1-connection accounts:** two TVs can't play at once. The relay could share one connection between screens, and the provider's terms decide whether that is allowed.
 
+## New ideas of 2026-12-22 ([OD-20](decisions-log.md))
+The owner asked for more ideas. Two agents looked for them: one at what other IPTV players, media centres and streaming services do and what their users ask for, one at real evenings at home and what this architecture allows. Only what wasn't already listed is here. The last column is the phase in [07 §6](07-delivery-plan.md). Nothing here was tried on a device: sizes and device behaviour are UNVERIFIED.
+
+| Idea | What the household sees | Needs | Phase |
+|---|---|---|---|
+| Will it last until the end? | Before Play: "This account stops at 22:10, the film ends at 22:55. Play it from your other account?" Silent when the provider gives no end date or no length | Device | §6.3 |
+| Our channels | The household's own list, 1 to 20, in the same order whichever account delivers them. After a renaming or a new provider: "2 channels moved, 1 to check", with undo. A doubtful match asks | Device; the companion to share it | §6.4 |
+| A new account's report card | "Has 13 of your 14 channels, all 5 of your series, 31 of your 40 films." It says "listed", never "works" | Device for channels and series, the index for films | §6.4 |
+| Each series and channel keeps its settings | The original sound with French subtitles chosen once for the whole series; a channel that is too loud stays turned down. Chrome shows no audio choice inside a film file | Device | §6.3 |
+| Audio offers the other copies | In the player: "Français · العربية, another copy". The other copy starts at the same minute. Gives a language choice in Chrome without the relay; two copies may be cut differently | The source finder first, then the link map | §6.2 |
+| What's inside, before Play | "Audio FR, EN · Subtitles AR · 1080p", read from the start of the file on request. **The companion would open a stream address for the first time: an ADR comes first** | Companion | §6.2 |
+| Family channels | A "Cartoons" channel made of five series you chose, which just plays. Asks "Still watching?" and stops after the episodes you allow | Device | §6.6 |
+| Two episodes, then goodnight | The parent picks 1, 2 or 3. Small dots show what is left, then a calm screen | Device | §6.3 |
+| I fell asleep | "Last key press: S02E03 at 31:00. Go back there?" Episodes that ran with nobody there aren't ticked as surely watched | Device | §6.3 |
+| This copy is bad | One press: wrong language, wrong film, bad picture or sound. That copy goes last, another is offered | Device | §6.3 |
+| Touch lock | A child's taps on the phone do nothing until a long press. Android's own gestures can't be blocked | Device | §6.3 |
+| Ends at, and picking by time | "Ends at 22:47" on the film page and in the player; "I have 1 h 30"; "We have until ten" | Device; the index and film lengths for the filters | §6.1, §6.2 |
+| Where were we? | After some weeks, the plots of the last episodes seen, never beyond. On Home: "9 new episodes in 3 series" | Device; the companion for new episodes | §6.2 |
+| Coming up | "S03E05 on Thursday" for the series you follow. The air date isn't the day the provider adds it | Companion, TVmaze | §6.2 |
+| Tell me when it arrives | For a film no account has; Home says when one gets it | The index, TMDB | §6.2 |
+| No spoilers | Episodes not seen yet hide their picture and plot; a plain cover, no blur | Device | §6.3 |
+| Oops; a soft landing | 10 seconds to return to a film left by accident; after 23:00, a dimmed Home | Device | §6.3 |
+| Last film standing; choose together | Five posters, each person removes one; or everyone swipes on their own phone | Device; the companion for phones | §6.3, §6.6 |
+| Half-folded mode | The Fold half closed: the video above, the controls below (CSS only, Chrome 132 and later) | Device | §6.3 |
+| Watch it from the start | A film already started on live: "Also in Movies: watch from the start" | The guide, the index | §6.4 |
+| Match night | Before kick-off: "3 sources, the account is valid until the end". No pop-ups during the match, one key for a bad picture | Device; the companion to steer the other screens | §6.4 |
+| Back in 3 minutes | Zap during the adverts, Salon returns to the channel | Device | §6.4 |
+| Go back a few minutes on live | From what the browser keeps in memory: about 4 minutes at 5 Mbit/s by calculation; "40 s behind" and **Back to live** | Device | §6.4 |
+| The server's hand on the TV | "Watch in the living room" turns the TV on and opens Salon; the sleep timer turns it off. Through each brand's own remote protocol, unofficial on the LG | Companion | §6.5 |
+| May I have the connection? | The phone asks; the TV shows "Now / After this episode / No" | Companion | §6.5 |
+| Fix the TV from my phone | Its error, "Put channel 1 on", "Use the other account", "Reload". The TV shows that someone is helping | Companion | §6.5 |
+| Tonight's running order | An episode of A, an episode of B, the news at 22:00, filled from any phone | Companion for the phones | §6.5 |
+| Your subtitles on your phone | The TV in French, Arabic on your phone, in step. The phone's screen may switch off: keeping it on needs HTTPS | Companion, subtitle files | §6.5 |
+| A new TV like the old one | The same 6-digit code also brings languages, hidden categories and favourites | Export and import (`US-41`) | §6.5 |
+| Dinner in five minutes | A countdown on the TV, then it pauses and keeps the place | Companion | §6.5 |
+| At this hour | At 20:00 the channel usually watched at 20:00 is already selected on Home. Only the selected card changes, never the order | Device | §6.4, with row 1 |
+| This is our series; Mum recommends | "You watch this together. Watch alone and keep the shared place?"; a short note with a recommendation | Profiles | §6.6 |
+| Family skips | A scene marked once is skipped from then on, on that copy only. Never a guarantee | Device, then shared | §6.6 |
+| Ramadan evenings | Off unless the household wants it: a countdown to iftar, the season's series, tonight's new episodes, a pause at maghrib. Times computed at home, with a choice of method and a day's correction | Device and companion | §6.6, O-35 |
+| Sound only | About 29 MB an hour instead of 2.2 GB, for a match on the train | Relay | §6.7 |
+| Subtitles read aloud | In French or Arabic, for someone who can't read them; voices run at home | Companion | §6.7 |
+
+**Better ways for ideas already listed:** match names read first from the event channels' own names; "just started" beside "On now"; another copy also when a channel keeps stopping, not only when it doesn't start; a children's profile made of titles the parent chose, not of categories; the cast of the film that is playing, on the phone used as a remote; a warning before heavy use of mobile data.
+
+**Looked at and dropped:** voice search in the browser (the microphone needs HTTPS), deinterlacing, HDR and frame-rate matching (a web page has no control over them), a built-in VPN, a sound delay on film files, the TV's sound on the phone, skipping live adverts by itself.
+
+**Pages the agents opened:** https://forums.plex.tv/t/implemented-control-subtitles-on-a-per-series-basis/181400, https://forums.plex.tv/t/pseudotv/99226, https://www.makeuseof.com/underrated-plex-app-quasi-makes-scrolling-entertaining, https://apps.apple.com/us/app/uhf-love-your-iptv/id6443751726, https://t.me/s/ottnav, https://help.netflix.com/en/node/104515, http://docs.seerr.dev/using-seerr/notifications/webhook/, https://www.tvmaze.com/api, https://github.com/m3sserstudi0s/swiparr, https://github.com/hobbyquaker/lgtv2, https://github.com/tronikos/androidtvremote2.
+
 ## Questions for the owner
-1. **Which ideas first?** Pick the five you want most.
+1. ~~**Which ideas first?**~~ Answered by [OD-20](decisions-log.md): all of them, films and series first; the orchestrator orders the rest.
 2. **Free accounts with outside services:** the film database TMDB (photos, cast, ratings, translations; free for personal non-commercial use, with its logo in About) and OpenSubtitles (subtitles; free tier about 20 downloads a day). You create the accounts; the keys stay on the home server. (O-33, O-34)
-3. **Football:** which competitions and teams? The free match data covers the big European leagues; the Moroccan, Tunisian, Egyptian and Saudi leagues need a paid plan.
-4. **Prayer times** on the clock: wanted? (computed at home, no outside service)
-5. **The relay:** is having every audio language in films worth a new container on the server (v0.3 or Later)?
+3. **Football:** which competitions and teams? The free match data covers the big European leagues; the Moroccan, Tunisian, Egyptian and Saudi leagues need a paid plan. (07 O-36)
+4. **Prayer times** on the clock: wanted? (computed at home, no outside service) (07 O-35 asks about the Ramadan evenings)
+5. **The relay:** is having every audio language in films worth a new container on the server (v0.3 or Later)? It has its phase now: 07 §6.7.
 
 ## Sources the agents checked
 - TMDB terms and limits: https://www.themoviedb.org/api-terms-of-use, https://developer.themoviedb.org/docs/faq, https://developer.themoviedb.org/docs/rate-limiting

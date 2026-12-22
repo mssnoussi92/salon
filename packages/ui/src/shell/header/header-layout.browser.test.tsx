@@ -403,26 +403,52 @@ const MODES = [
 ] as const;
 
 describe('the Staging badge on a screen without the header (CHORE-UI-8)', () => {
+  async function badgeOn(mode: UiMode, width: number, height: number) {
+    await page.viewport(width, height);
+    const element = await start(true, WARNING, mode, '/page');
+    expect(element.querySelector('header')).toBeNull();
+    const badge = [...element.querySelectorAll('p')].find((p) => p.textContent === 'Staging');
+    if (badge === undefined) throw new Error('no badge');
+    expectBadgeType(badge, mode);
+    expect(getComputedStyle(badge.parentElement ?? badge).pointerEvents).toBe('none');
+    return { box: badge.getBoundingClientRect(), back: element.querySelector('main button') };
+  }
+
   // A small tab at the top, in the middle: inside the band above every screen's first control
-  // (16 px on the phone and the desktop, the TV's 54 px safe area), never over ‹ Back. On the
-  // phone and the desktop it hangs from the edge; on TV it sits 16 TV px down, out of the strip a
-  // TV that crops its edges would hide.
+  // (16 px on the desktop, the TV's 54 px safe area), never over ‹ Back. On the desktop it hangs
+  // from the edge; on TV it sits 16 TV px down, out of the strip a TV that crops its edges would
+  // hide.
   for (const [mode, width, height] of MODES) {
+    if (mode === 'touch') continue;
     const [top, band] = mode === 'tv' ? [16, 54] : [0, 16];
     it(`${mode} ${String(width)} px: a badge's type, centred, above ‹ Back, and clicks go through it`, async () => {
-      await page.viewport(width, height);
-      const element = await start(true, WARNING, mode, '/page');
-      expect(element.querySelector('header')).toBeNull();
-      const badge = [...element.querySelectorAll('p')].find((p) => p.textContent === 'Staging');
-      if (badge === undefined) throw new Error('no badge');
-      expectBadgeType(badge, mode);
-      const box = badge.getBoundingClientRect();
+      const { box, back } = await badgeOn(mode, width, height);
       expect(box.top).toBe(top);
       expect(box.bottom).toBeLessThanOrEqual(band);
       expect(Math.abs((box.left + box.right) / 2 - width / 2)).toBeLessThanOrEqual(1);
-      const back = element.querySelector('main button')?.getBoundingClientRect();
-      expect(back === undefined || back.top >= box.bottom || back.right <= box.left).toBe(true);
-      expect(getComputedStyle(badge.parentElement ?? badge).pointerEvents).toBe('none');
+      const button = back?.getBoundingClientRect();
+      expect(button === undefined || button.top >= box.bottom || button.right <= box.left).toBe(
+        true,
+      );
+    });
+  }
+
+  // The phone and the tablet (CHORE-PLAYER-15): their titles and buttons start in that band, or
+  // scroll through it. The tab is turned and stands on the end edge, in the page's 16 px margin,
+  // under a top bar's 48 px buttons and their 16 px.
+  for (const [width, height] of [
+    [344, 882],
+    [412, 915],
+    [884, 1104],
+    [882, 344],
+  ] as const) {
+    it(`touch ${String(width)} px: a badge's type, turned in the end margin, under the top bar`, async () => {
+      const { box } = await badgeOn('touch', width, height);
+      expect(box.right).toBe(width);
+      expect(box.left).toBeGreaterThanOrEqual(width - 16);
+      expect(box.top).toBeGreaterThanOrEqual(64);
+      expect(box.bottom).toBeLessThanOrEqual(height);
+      expect(box.height).toBeGreaterThan(box.width);
     });
   }
 });

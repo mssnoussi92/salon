@@ -29,6 +29,10 @@
 //   channel came from is read behind the rows on screen the first time it shows, as Live TV or a
 //   choice here may have handed over a part; what an account adds joins it, and as the panels close
 //   the channel playing walks the longer list (`relist`: no new stream).
+// - An account left out is asked again each time the list opens (CHORE-PLAYER-15; Live TV asks again
+//   when it opens too), behind the rows and the categories on screen. When an entry's accounts all
+//   fail, or the categories', the failure is about the first one asked (`failing`): its panel then
+//   offers that account's details, not the ones of the account in use.
 // It holds items and keys only, never a stream URL (AGENTS.md rule 12), and logs nothing.
 import {
   contextAt,
@@ -141,8 +145,11 @@ export interface ChannelGuide {
   readonly starred: ReadableStore<(itemKey: ItemKey) => boolean>;
   /** The rows have a star: the app has a library (CORE-11b). */
   readonly stars: boolean;
-  /** Across the accounts: who is still being read, and who is left out (CHORE-LIVE-15). */
-  readonly across?: Pick<AcrossAccounts<never>, 'notes' | 'awaiting'>;
+  /**
+   * Across the accounts: who is still being read and who is left out (CHORE-LIVE-15), and the
+   * account a failure on screen is about.
+   */
+  readonly across?: Pick<AcrossAccounts<never>, 'notes' | 'awaiting' | 'failing'>;
   /** The row's key in its list, the same when an account that answers later becomes its first. */
   readonly keyOf: (entry: ZapEntry) => string;
   /** Each channel's programmes, by `ItemSummary.id`, for the rows on screen (US-23b). */
@@ -235,6 +242,21 @@ const NO_BADGES = writable<BadgeIndex | null>(null);
 const NO_ROWS: readonly ZapEntry[] = [];
 const NO_NOTES: readonly GroupNote[] = [];
 const NO_ACCOUNTS: AccountPages['list'] = writable([]);
+const NO_GROUPS: readonly LiveGroup[] = [];
+
+/** The account asked first for everything: the one in use, unless it is over (core taking-part.ts). */
+function askedFirst({ accounts, clock }: AppContext): AccountId | null {
+  const taking = (accounts?.list ?? NO_ACCOUNTS)
+    .get()
+    .filter(
+      ({ status: { state, expiresAt } }) =>
+        state !== 'expired' &&
+        state !== 'banned' &&
+        state !== 'disabled' &&
+        (expiresAt ?? Infinity) > clock.now(),
+    );
+  return (taking.find((account) => account.isActive) ?? taking[0])?.id ?? null;
+}
 
 /** What an answer across the accounts is without. */
 interface Left {
@@ -298,8 +320,11 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
   const visibleChannels = visibleItemsOf(languages, 'live');
   const favourites = library?.favourites.live;
   const grouped = groupedOf(deps);
-  /** Grouped: each rail entry's group, by its key. */
+  /** Grouped: what the rail shows, and each entry's group by its key. */
+  let groups = NO_GROUPS;
   let groupsByKey = new Map<string, LiveGroup>();
+  /** The account the rail asks first: a failure of them all is told as its own. */
+  let railFirst: AccountId | null = null;
   /** Grouped: every taking-part library's favourite channels, as last read. */
   let groupedFavourites: readonly GroupedChannel[] = [];
 
@@ -402,6 +427,11 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
             [railLeft, listsLeft, channels],
             ([of, on, state]) => of.awaiting || leftOf(on, state).awaiting,
           ),
+          failing: derived([rail, channels], ([of, state]) => {
+            if (of.s === 'failed') return railFirst;
+            const group = state.s === 'failed' ? groupsByKey.get(state.categoryId) : undefined;
+            return group === undefined ? null : firstOf(group);
+          }),
         };
 
   /** Grouped: the entries' rows give them their keys, once: one that goes on keeps its own. */
@@ -486,9 +516,11 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
   /**
    * Grouped Live TV's entries, with the favourites across the accounts (which never fail). What is
    * in shows as accounts answer: at once when the first account and the entry of the list shown are
-   * in it, else after a second.
+   * in it, else after a second. `behind`: the entries stay, and an answer joins them once it has
+   * every account they have.
    */
-  function readRail({ lists }: GuideGrouped, signal: AbortSignal): Promise<void> {
+  function readRail({ lists }: GuideGrouped, signal: AbortSignal, behind: boolean): Promise<void> {
+    railFirst = askedFirst(ctx);
     const liked = lists.favourites().then(
       (rows) => {
         groupedFavourites = rows;
@@ -498,14 +530,18 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
     const take = (soFar: GroupedRail, awaiting: boolean): Promise<void> =>
       liked.then(() => {
         if (signal.aborted || disposed) return;
-        groupsByKey = new Map(soFar.groups.map((group) => [group.key, group]));
+        groups = soFar.groups;
+        groupsByKey = new Map(groups.map((group) => [group.key, group]));
         railLeft.set({ notes: soFar.notes, awaiting });
-        tookRail(soFar.groups.map(categoryOfGroup));
+        tookRail(groups.map(categoryOfGroup));
         // The list shown: its entry is known now, or has another account's channels too.
         follow();
       });
-    const inUse = (ctx.accounts?.list ?? NO_ACCOUNTS).get().find((each) => each.isActive)?.id;
-    const first = inUse ?? null;
+    const joins = (soFar: GroupedRail): boolean => {
+      const answered = accountsOf(soFar.groups);
+      return [...accountsOf(groups)].every((id) => answered.has(id));
+    };
+    const first = railFirst;
     const shown = home?.categoryId ?? FAVOURITES_ID;
     const partial = held(
       clock,
@@ -520,18 +556,23 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
         priority: 'user',
         signal,
         onPartial: (soFar) => {
-          if (soFar.groups.length > 0) partial(soFar);
+          if (soFar.groups.length === 0) return;
+          if (!behind) partial(soFar);
+          else if (joins(soFar)) void take(soFar, true);
         },
       })
       .finally(() => railHold?.())
       .then((whole) => take(whole, false));
   }
 
-  function loadRail(): void {
+  /** `behind`: the categories stay on screen while those of the accounts left out are read. */
+  function loadRail(behind = false): void {
     railLoad?.abort();
     const ask = new AbortController();
     railLoad = ask;
-    rail.set({ s: 'loading' });
+    const { notes } = railLeft.get();
+    if (behind) railLeft.set(AWAITING);
+    else rail.set({ s: 'loading' });
     const read =
       grouped === null
         ? catalogue
@@ -539,7 +580,7 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
             .then(({ data }) => {
               if (!ask.signal.aborted && !disposed) tookRail(data);
             })
-        : readRail(grouped, ask.signal);
+        : readRail(grouped, ask.signal, behind);
     read.then(
       () => {
         if (!ask.signal.aborted) railLoad = undefined;
@@ -547,7 +588,9 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
       (caught: unknown) => {
         if (ask.signal.aborted || disposed) return;
         railLoad = undefined;
-        rail.set({ s: 'failed', error: toAppError(caught, 'load-categories') });
+        // The categories on screen stay when they can't be read again, and who they are without.
+        if (behind) railLeft.set({ notes, awaiting: false });
+        else rail.set({ s: 'failed', error: toAppError(caught, 'load-categories') });
       },
     );
   }
@@ -556,6 +599,14 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
   function wantRail(): void {
     if (loaded || railLoad !== undefined) return;
     loadRail();
+  }
+
+  /** Opened again: what the last answers were without is read again, behind what is on screen. */
+  function askMissing(): void {
+    if (loaded && railLoad === undefined && railLeft.get().notes.length > 0) loadRail(true);
+    const key = home?.categoryId ?? FAVOURITES_ID;
+    // While it is being read, a note is not its last word.
+    if (reading !== key && (listsLeft.get().get(key)?.notes.length ?? 0) > 0) asked.delete(key);
   }
 
   const stopSlow = (): void => {
@@ -703,6 +754,7 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
   function readGroup({ lists }: GuideGrouped, group: LiveGroup): void {
     const { key } = group;
     const first = firstOf(group);
+    const { notes } = listsLeft.get().get(key) ?? NOTHING_LEFT;
     asked.set(key, membersOf(group));
     reading = key;
     setLeft(key, AWAITING);
@@ -722,7 +774,7 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
           },
         }),
       (whole) => tookRows(key, whole, false),
-      () => setLeft(key, NOTHING_LEFT),
+      () => setLeft(key, { notes, awaiting: false }),
     );
   }
 
@@ -899,6 +951,7 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
         // 05 §5.5: reopened, the list shows the playing channel again.
         channels.set({ s: 'ready', list: home });
         panel.set('channels');
+        askMissing();
         follow();
       }
       input();

@@ -12,6 +12,8 @@ import type { LangTag } from '../catalogue.ts';
 export interface NameCase {
   /** The provider's raw name. */
   readonly raw: string;
+  /** The year the provider's own field gives, when it gives one. */
+  readonly given?: number;
   /** The title a reader wants. */
   readonly want: string;
   readonly year?: number;
@@ -35,6 +37,9 @@ function name(raw: string, want: string, year?: number, lang = '', tags = ''): N
     tags: words(tags).map((tag) => tag.replace(/_/g, ' ')),
   };
 }
+
+/** The same, where the provider's own year field says `given`. */
+const given = (year: number, wanted: NameCase): NameCase => ({ ...wanted, given: year });
 
 /** A name the cautious rule leaves untidy. */
 function untidy(wanted: NameCase, why: string, title: string, year?: number): NameCase {
@@ -166,10 +171,9 @@ const FRENCH: readonly NameCase[] = [
   name('Le Phare de Brumeval [Sous-titré]', 'Le Phare de Brumeval', undefined, 'sub'),
   name('Le Phare de Brumeval (VF+VOSTFR)', 'Le Phare de Brumeval', undefined, 'fr sub', 'VF'),
   name('Le Phare de Brumeval ()', 'Le Phare de Brumeval'),
-  untidy(
+  given(
+    2018,
     name('FR - Le Boulanger de Montgrivel - 2018', 'Le Boulanger de Montgrivel', 2018, 'fr'),
-    'a year without brackets',
-    'Le Boulanger de Montgrivel - 2018',
   ),
   untidy(
     name('FR-Le Notaire et la Mouette', 'Le Notaire et la Mouette', undefined, 'fr'),
@@ -273,11 +277,7 @@ const ENGLISH: readonly NameCase[] = [
   name('The Quiet Elevator (2021) (2021)', 'The Quiet Elevator', 2021),
   name('The Quiet Elevator (2021-)', 'The Quiet Elevator', 2021),
   name('The Quiet Elevator (EN, 2021)', 'The Quiet Elevator', 2021, 'en'),
-  untidy(
-    name('EN | The Quiet Elevator | 2021 | HD', 'The Quiet Elevator', 2021, 'en', 'HD'),
-    'a year without brackets',
-    'The Quiet Elevator | 2021',
-  ),
+  given(2021, name('EN | The Quiet Elevator | 2021 | HD', 'The Quiet Elevator', 2021, 'en', 'HD')),
   name(
     'A Goose Called Thursday [HD] (Part One)',
     'A Goose Called Thursday (Part One)',
@@ -313,11 +313,7 @@ const ENGLISH: readonly NameCase[] = [
     undefined,
     'en',
   ),
-  untidy(
-    name('Two Spoons North 2021 4K', 'Two Spoons North', 2021, '', '4K'),
-    'a year without brackets',
-    'Two Spoons North 2021',
-  ),
+  given(2021, name('Two Spoons North 2021 4K', 'Two Spoons North', 2021, '', '4K')),
   untidy(
     name('Two.Spoons.North.2021.1080p.x265', 'Two Spoons North', 2021, '', '1080p x265'),
     'a file name, its words joined by dots',
@@ -416,10 +412,9 @@ const ARABIC: readonly NameCase[] = [
   name('خباز شارع النعناع (2020) مترجم عربي', 'خباز شارع النعناع', 2020, 'sub'),
   name('مظلة العم زعتر مدبلج عربي', 'مظلة العم زعتر', undefined, 'dub-ar'),
   name('شاي مترجم عربي', 'شاي مترجم عربي'),
-  untidy(
+  given(
+    2019,
     name('فيلم فانوس الحديقة الزرقاء 2019 مترجم', 'فيلم فانوس الحديقة الزرقاء', 2019, 'sub'),
-    'a year without brackets',
-    'فيلم فانوس الحديقة الزرقاء 2019',
   ),
 ];
 
@@ -461,11 +456,7 @@ const TURKISH_AND_OTHERS: readonly NameCase[] = [
   name('IT | Il Violino di Zucchero', 'Il Violino di Zucchero', undefined, 'other'),
   name('ES: La Lámpara del Calamar [HD]', 'La Lámpara del Calamar', undefined, 'other', 'HD'),
   name('KR | 종이 고래의 우산 [مترجم]', '종이 고래의 우산', undefined, 'sub other'),
-  untidy(
-    name('Tahta Kaşığın Sırrı - 2016', 'Tahta Kaşığın Sırrı', 2016),
-    'a year without brackets',
-    'Tahta Kaşığın Sırrı - 2016',
-  ),
+  given(2016, name('Tahta Kaşığın Sırrı - 2016', 'Tahta Kaşığın Sırrı', 2016)),
 ];
 
 /** Titles that look like tags, numbers or years: nothing of them may go. */
@@ -512,7 +503,7 @@ const MUST_STAY: readonly NameCase[] = [
 
 /** One word is the title, and it is also a code, a language or a marker (CHORE-TITLE-15). */
 const TITLE_IS_A_CODE: readonly NameCase[] = [
-  untidy(name('EN | It | 2031', 'It', 2031, 'en'), 'a year without brackets', 'It | 2031'),
+  given(2031, name('EN | It | 2031', 'It', 2031, 'en')),
   name('EN | It (2031)', 'It', 2031, 'en'),
   name('EN | Us | Season 2', 'Us | Season 2', undefined, 'en'),
   name('Us | نحن', 'Us | نحن'),
@@ -540,6 +531,49 @@ const COUNTRY_KEPT: readonly NameCase[] = [
   name('EN | Umbrella Court - 4K USA (2019)', 'Umbrella Court - USA', 2019, 'en', '4K'),
 ];
 
+/**
+ * A year without brackets (OD-19): it goes only where the provider's own year field says the same,
+ * and is title in every other case. The first names are the groups' above, with no such field.
+ */
+const BARE_YEAR: readonly NameCase[] = [
+  name(
+    'FR - Le Boulanger de Montgrivel - 2018',
+    'Le Boulanger de Montgrivel - 2018',
+    undefined,
+    'fr',
+  ),
+  name('Two Spoons North 2021 4K', 'Two Spoons North 2021', undefined, '', '4K'),
+  name(
+    'فيلم فانوس الحديقة الزرقاء 2019 مترجم',
+    'فيلم فانوس الحديقة الزرقاء 2019',
+    undefined,
+    'sub',
+  ),
+  given(2020, name('Two Spoons North 2021 4K', 'Two Spoons North 2021', undefined, '', '4K')),
+  given(2017, name('EN - Larkhollow 2049', 'Larkhollow 2049', undefined, 'en')),
+  given(2017, name('EN - Larkhollow 2049 (2017)', 'Larkhollow 2049', 2017, 'en')),
+  given(2017, name('Larkhollow 2049 - 2017', 'Larkhollow 2049', 2017)),
+  given(2012, name('2012', '2012')),
+  given(2012, name('FR - 2012 [HD]', '2012', undefined, 'fr', 'HD')),
+  given(2012, name('2012 | 2012', '2012', 2012)),
+  given(2021, name('Le Gala de Brumeval 2021 (2021)', 'Le Gala de Brumeval 2021', 2021)),
+  given(2021, name('Le Gala de Brumeval 2021 - 2021', 'Le Gala de Brumeval 2021', 2021)),
+  given(2021, name('The Class of 2021', 'The Class of 2021')),
+  given(2019, name('أغاني عام 2019', 'أغاني عام 2019')),
+  given(2019, name('خباز شارع النعناع ٢٠١٩', 'خباز شارع النعناع', 2019)),
+  given(2021, name('The Quiet Elevator 2021: Going Down', 'The Quiet Elevator 2021: Going Down')),
+  given(2010, name('The Quiet Elevator 2010-2014', 'The Quiet Elevator 2010-2014')),
+  given(
+    2006,
+    name(
+      'Harbour of Paper Boats 2006 | مرفأ القوارب الورقية 2006',
+      'Harbour of Paper Boats | مرفأ القوارب الورقية',
+      2006,
+    ),
+  ),
+  given(2022, name('VOSTFR | Cœur de Moquette 2022 HD', 'Cœur de Moquette', 2022, 'sub', 'HD')),
+];
+
 /** Nothing but tags: the raw name comes back, with no year and no tag (PRD US-29 AC4). */
 const NOTHING_LEFT: readonly NameCase[] = [
   name('4K', '4K'),
@@ -560,6 +594,7 @@ export const NAME_GROUPS = {
   'Must stay': MUST_STAY,
   'Title is a code': TITLE_IS_A_CODE,
   'Country kept': COUNTRY_KEPT,
+  'Bare year': BARE_YEAR,
   'Nothing left': NOTHING_LEFT,
 } as const satisfies Record<string, readonly NameCase[]>;
 

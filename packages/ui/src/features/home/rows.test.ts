@@ -1,6 +1,8 @@
 // Home's rows and card facts (US-16; 05 §4.5, §4.15.2, §4.18): the order, the empty rows left
 // out, the summary a PlayContext needs from a record's saved details, the "left" facts and the
 // favourite channels' zap list. Placeholders only.
+import { librarySnapshotOf } from '@salon/core/app';
+import type { ItemSummary } from '@salon/core/domain';
 import { describe, expect, it } from 'vitest';
 import {
   chipsOf,
@@ -93,6 +95,17 @@ describe('summaryOf', () => {
       categoryIds: [],
       num: 12,
     });
+  });
+
+  it('a film keeps the raw name saved beside its clean title: other accounts are matched on it', () => {
+    const item: ItemSummary = {
+      kind: 'movie',
+      id: '1',
+      name: 'FR - Film [4K]',
+      title: 'Film',
+      categoryIds: [],
+    };
+    expect(summaryOf(librarySnapshotOf(LIBRARY_KEY, item))).toEqual(item);
   });
 
   it('a damaged key opens nothing', () => {

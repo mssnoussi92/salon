@@ -2,9 +2,12 @@
 // 05 §4.11.2), in a real Chromium with the real stylesheets: with both menus, in French, the two
 // buttons share the row with the menus and the transport and nothing overlaps or leaves the
 // screen; they drop their words when the row is short of room (film-steps.tsx measures), and keep
-// them when it isn't; on the phone they share the seek row; the card stays on screen with its
+// them when it isn't; on the phone they share the seek row, as an episode's Next episode does,
+// its icon alone (CHORE-PLAYER-15); the card stays on screen with its
 // first button whole. happy-dom lays nothing out: player-films.test.tsx checks the behaviour and
 // this file the boxes. Placeholders only.
+import type { CatalogueService } from '@salon/core/app';
+import type { Episode, ItemSummary, SeriesDetail } from '@salon/core/domain';
 import type { PlaybackTracks, UiMode } from '@salon/core/ports';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page as browser } from 'vitest/browser';
@@ -12,9 +15,12 @@ import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
 import statesCss from '../../styles/states.css?raw';
 import tokensCss from '../../styles/tokens.css?raw';
+import { episodeItem } from '../series-detail/episodes.ts';
+import { playerEn } from './messages.en.ts';
 import { playerFr } from './messages.fr.ts';
 import styles from './player.module.css';
 import {
+  contextOf,
   filmContextOf,
   filmList,
   settle,
@@ -146,6 +152,86 @@ describe('the phone’s seek row', () => {
         expect(button.top).toBeCloseTo(buttons[0]?.top ?? -1, 0);
       }
     });
+  }
+});
+
+/** The first of a made-up series' two episodes, more than an hour in: its longest times. */
+async function episode(width: number, height: number, locale: 'en-GB' | 'fr-FR'): Promise<Player> {
+  const series: ItemSummary = {
+    kind: 'series',
+    id: '700',
+    name: 'Example Series',
+    title: 'Example Series',
+    categoryIds: ['300'],
+  };
+  const [first, second] = [1, 2].map((number): Episode => ({
+    id: `71${String(number)}`,
+    seriesId: series.id,
+    season: 1,
+    number,
+    container: 'mkv',
+  }));
+  if (first === undefined || second === undefined) throw new Error('two episodes');
+  const detail: SeriesDetail = {
+    id: series.id,
+    seasons: [{ number: 1 }],
+    episodes: [first, second],
+    fetchedAt: 1,
+  };
+  const catalogue = {
+    seriesDetail: () =>
+      Promise.resolve({ data: detail, fetchedAt: 1, stale: false, origin: 'cache' as const }),
+    onRevalidated: () => () => undefined,
+  } as unknown as CatalogueService;
+  await browser.viewport(width, height);
+  document.documentElement.setAttribute('data-ui', 'touch');
+  const p = await startPlayer({ uiMode: 'touch', locale, services: { catalogue } });
+  await p.openContext({ ...contextOf(episodeItem(series, first)), seriesId: series.id });
+  p.act(() => {
+    p.playback.tracks.set(TRACKS);
+    p.playback.position.set({ current: 4000, duration: 8000 });
+    p.playback.playing();
+  });
+  await settle();
+  await still();
+  return p;
+}
+
+describe('the phone’s Next episode (CHORE-PLAYER-15)', () => {
+  for (const [width, height] of [
+    [344, 882],
+    [412, 915],
+    [884, 1104],
+    [882, 344],
+  ] as const) {
+    for (const locale of ['en-GB', 'fr-FR'] as const) {
+      it(`${String(width)}×${String(height)}, ${locale}: on the line of the times and Full screen`, async () => {
+        const p = await episode(width, height, locale);
+        const words = (locale === 'fr-FR' ? playerFr : playerEn)['player.next'];
+        const next = p.button(words);
+        const row = part(p, 'seekRow');
+        const [first, last] = [...row.querySelectorAll('button')];
+        if (last === undefined) throw new Error('no Full screen');
+        expect(first).toBe(next);
+        for (const each of [next, last]) {
+          expect(box(each).width).toBeGreaterThanOrEqual(44);
+          expect(box(each).height).toBeGreaterThanOrEqual(44);
+          expect(box(each).top).toBeCloseTo(box(next).top, 0);
+          expect(box(each).right).toBeLessThanOrEqual(window.innerWidth + 0.5);
+        }
+        expect(box(last).left).toBeGreaterThanOrEqual(box(next).right + 7.5);
+        // The times beside them, whole: "1:06:40", "−1:06:40".
+        const left = part(p, 'remaining');
+        expect(left.scrollWidth).toBeLessThanOrEqual(left.clientWidth);
+        expect(box(left).right).toBeLessThanOrEqual(box(next).left);
+        expect(box(left).bottom).toBeGreaterThan(box(next).top);
+        // The word is drawn from 600 px on; under it, it is the button's name only.
+        const word = next.lastElementChild;
+        if (word === null) throw new Error('no word');
+        expect(box(word).width > 1).toBe(width >= 600);
+        expect(Math.abs(box(next).width - box(last).width) < 1).toBe(width < 600);
+      });
+    }
   }
 });
 
