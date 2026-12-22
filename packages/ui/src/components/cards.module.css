@@ -111,10 +111,13 @@
   padding-inline-end: var(--space-2);
 }
 
+/* `--art-end-room`: what a screen puts over the top end itself (Home's ⋯, US-40); the chips wrap
+   before it. */
 .overlayTop {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  padding-inline-end: var(--art-end-room, 0);
 }
 
 /* At the top end with or without chips before it (UX §4.18: "The playability badge and the
