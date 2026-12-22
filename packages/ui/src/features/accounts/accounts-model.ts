@@ -12,7 +12,8 @@
 //   details…: the same form for the row's account (US-08), which keeps its nickname, place and
 //   whether it is in use; Status: the row's account's Status (US-50, S08);
 // - Remove all accounts (US-10, asked by the view first, remove-all.tsx): every saved login, each
-//   account's cache and its session go; Welcome (05 §4.15.2).
+//   account's cache and its session go; Welcome (05 §4.15.2);
+// - Send to TV (US-05b, only with the companion): S05, with the row's account ticked from its menu.
 // An action that fails resolves with its AppError and the view shows it; nothing is logged here
 // (the root's services log codes only).
 import type { AccountId, AppError } from '@salon/core/domain';
@@ -23,8 +24,8 @@ import type { AccountKeeping } from '../onboarding/types.ts';
 import { accountStatusPath } from './status-path.ts';
 import type { AccountsDeps, ManagedAccount, SavedAccounts } from './types.ts';
 
-/** No companion: Receive from my phone never shows. */
-const NEVER = writable(false);
+/** No companion: neither Receive from my phone nor Send to TV shows. */
+const NEVER: ReadableStore<boolean> = writable(false);
 
 /**
  * An action running: on one account (its row says so), or Remove all accounts (its button says
@@ -67,6 +68,13 @@ export interface AccountsModel extends ScreenModel {
   replace(id: AccountId): void;
   /** Status (US-50): the account's Status screen (S08), on top; Back comes back to the row. */
   status(id: AccountId): void;
+  /**
+   * Send to TV is offered (US-05b; 05 §4.4): a companion that offers the handoff answered, and the
+   * browser keeps the accounts. False otherwise: nothing of it shows.
+   */
+  readonly canSend: ReadableStore<boolean>;
+  /** Send to TV (S05) on top; from an account's menu, that account ticked. */
+  send(id?: AccountId): void;
   /** ‹ Back (05 P4): the previous screen. */
   back(): void;
 }
@@ -214,6 +222,14 @@ export function createAccountsModel(ctx: AppContext, deps: AccountsDeps): Accoun
     status(id) {
       if (find(id) === undefined || working.get() !== null) return;
       ctx.navigation.navigate(accountStatusPath(id));
+    },
+
+    canSend: deps.send?.shown ?? NEVER,
+
+    send(id) {
+      const { send } = deps;
+      if (send === undefined || !send.shown.get() || working.get() !== null) return;
+      ctx.navigation.navigate(send.path(id));
     },
 
     back() {

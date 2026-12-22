@@ -7,6 +7,7 @@ export const accountsFr = {
   'accounts.back': 'Retour',
   'accounts.add': 'Ajouter un compte',
   'accounts.add.short': 'Ajouter',
+  'accounts.send': 'Envoyer vers la TV',
   'accounts.intro':
     'Les comptes enregistrés sur cet appareil. Choisissez-en un pour l’utiliser, remplacer ses identifiants, voir son état, le renommer ou le supprimer.',
   'accounts.intro.tv':
@@ -28,6 +29,7 @@ export const accountsFr = {
   'accounts.menu.use': 'Utiliser ce compte',
   'accounts.menu.replace': 'Remplacer les identifiants…',
   'accounts.menu.status': 'État',
+  'accounts.menu.send': 'Envoyer vers la TV',
   'accounts.menu.rename': 'Renommer',
   'accounts.menu.delete': 'Supprimer',
 
