@@ -1608,7 +1608,7 @@ flowchart TB
 
 **Phone:** the source has a line of its own, so a long nickname is cut at the screen's edge and nothing else is. The line is there from the start while other accounts are still being read, and stays until another entry is opened: the grid doesn't move when a second source comes.
 
-**Tablet, and a phone on its side:** Category ▾ and ⋯, then one line with the source, the count and Sort ▾ (the phone's three lines under 720 px wide, where the nickname would be cut to a letter or two), above a 4- or 5-column grid (§3.3) beside the side rail; the source switch opens the 480 px centred sheet of §4.4.
+**Tablet, and a phone on its side:** Category ▾ and ⋯, then one line with the source, the count and Sort ▾ (the phone's three lines under 800 px wide, where the nickname would be cut to a few letters), above a 4- or 5-column grid (§3.3) beside the side rail; the source switch opens the 480 px centred sheet of §4.4.
 
 ### 4.8 Movie details (S12)
 **Purpose:** decide and play (US-27, US-28, US-29, US-39, US-40).

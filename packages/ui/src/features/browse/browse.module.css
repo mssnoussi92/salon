@@ -331,7 +331,7 @@
    its side keeps the three lines). One line whatever the name and the font: only the account's name
    gives way, so the grid doesn't move when it becomes a switch. */
 /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered to min-width at build time (04 §1.6) */
-@media (width >= 720px) {
+@media (width >= 800px) {
   :root[data-ui='touch'] .countRow.withSource {
     flex-wrap: nowrap;
   }
