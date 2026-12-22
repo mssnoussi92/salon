@@ -6,8 +6,8 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 
 ## OD-22 · The new look: "Le salon", drawn for the TV first, simple, and ready to be an Android app (2026-12-22)
 Owner decision, given in chat on 2026-12-22, after seeing three directions drawn as pictures of the main screens (OD-20 item 2). Recorded by the orchestrator.
-- **Decided by the owner:** items 1 to 4, and in item 6 the principle of a bundled font. Item 5 is settled too: it makes an option of OD-21 precise.
-- **The orchestrator's part, not confirmed by the owner yet:** the font proposed in item 6, the two points marked "Orchestrator's reading", and everything under "How".
+- **Decided by the owner:** items 1 to 5, and in item 6 the principle of a bundled font.
+- **The orchestrator's part, not recorded here as the owner's decision:** the font proposed in item 6, the two points marked "Orchestrator's reading", and everything under "How" and "Still open".
 
 **Decision:**
 1. **The look is direction C, "Le salon":** a dark wall lit by one lamp, one large picture in an arch, and a table at the foot of the screen that holds what one does. Two things are added from the other directions: **the evening's programmes as a grid**, on the unfolded Fold and on the TV, and **the hour a thing ends** ("ends at 22:06").
@@ -16,7 +16,7 @@ Owner decision, given in chat on 2026-12-22, after seeing three directions drawn
    - Orchestrator's reading: the phone's extras sit one level down (a long press as a shortcut, a visible "…" sheet always), and each screen is drawn for the TV first, then the Fold, then the phone.
 4. **It is designed from now on to ship as an Android app,** for the phone and the tablet and for Android TV. What that app is technically is ADR-0021's subject (proposed the same day, not decided here).
    - Orchestrator's reading, not the owner's words: the iPhone, the laptop and the LG stay on the web version, with the same screens.
-5. **A precision on OD-21's option "prayer times and adhkar"** (off until a household turns it on): its screens, notices and lines are **in Arabic only,** the original language of the texts, whatever the language of the menus; changing the app's language doesn't touch them. The adhkar are **on the TV as well as on the phone.** **Digits are always 0 to 9,** there and everywhere in the app, also inside Arabic text.
+5. **Digits are always 0 to 9,** everywhere in the app.
 6. **A bundled font: accepted in principle, its family still to confirm.** With the three directions the owner was told that choosing one meant accepting its font unless they said no, and chose without objecting. That font is El Messiri: about 24 KB for Latin, and 22 KB more for Arabic, loaded only when Arabic is on screen. This is the written exception that US-57 AC1 and OD-20 item 2 ask for, **for that weight.** Since item 3 the designers compared it with three modern families and **propose Rubik instead** (SIL Open Font Licence, Latin and Arabic of one design, figures of equal width):
 
    | `woff2`, measured on 2026-12-22 | Latin (first download) | Arabic (on demand) | Together |
@@ -40,11 +40,16 @@ Owner decision, given in chat on 2026-12-22, after seeing three directions drawn
 
 **How, proposed by the orchestrator:**
 - docs/05 holds the rules (§2 to §5, §11 for what was dropped on purpose), docs/07 §6.1 the order: the shared parts and the TV's shell first, then Home, Live TV and the player, which give a usable TV version, then the rest.
-- **Prayer times and adhkar:** the labels and hours use the app's font; the Arabic texts get a second one, a naskh made for full vowel marks (Scheherazade New or Noto Naskh Arabic, about 30 KB, OFL), loaded on those screens only, outside the first download. The app's font lacks six of the signs and never carries a verse ([05 §7.8](05-ux-design.md)).
-- **Small changes to the PRD that follow from the pictures,** marked there with this entry: Home's first row holds what is being watched and then the next episodes (US-16 AC2); on the TV the accounts control is an icon whose words come while the remote is on it, with a warning mark from 6 h before an account ends, and the banner is one line (US-69 AC1, US-09 AC1, AC4); on the TV a film's title and an episode's stand above the grid and not under each picture (US-26 AC2, US-33 AC2); a missing poster shows an ornament with its title instead of initials, and the font (§5.1).
-- **The TV's paths** were drawn for sixteen screens and their presses counted ([05 §5.9](05-ux-design.md)). They change **14 things the owner has already tried**, J1 to J14 in [05 §5.4](05-ux-design.md): for example one row on Home that mixes the last channel with the last film, no toolbar over the grids, no question when leaving on Android TV, films that try the next account by themselves when a source fails. **None is decided: each needs the owner's yes,** and until then the app is built without it.
+- **The option "prayer times and adhkar"** (OD-21; off by default): its screens, notices and lines are in Arabic only, the original language of the texts, whatever the language of the menus, and changing the app's language doesn't touch them. It works on the TV and on the phone. The labels and hours use the app's font; the Arabic texts get a second one, a naskh made for full vowel marks (Scheherazade New or Noto Naskh Arabic, about 30 KB, OFL), loaded on those screens only, outside the first download. The app's font lacks six of the signs and never carries a verse ([05 §7.8](05-ux-design.md)).
+- **Small changes to the PRD that follow from the pictures,** marked there with this entry: Home's first row holds what is being watched and then the next episodes (US-16 AC2); on the TV the accounts control is an icon, with the name beside it when one account is chosen and its words whenever the remote is on it, and a warning mark from 6 h before an account ends, and the banner is one line (US-69 AC1, US-09 AC1, AC4); on the TV a film's title and an episode's stand above the grid and not under each picture (US-26 AC2, US-33 AC2); a missing poster shows an ornament with its title instead of initials, and the font (§5.1).
+- **The TV's paths** were drawn for sixteen screens and their presses counted ([05 §5.9](05-ux-design.md)). The new look changes **15 things the owner has already tried**, J1 to J14 on the TV and J15 on the phone ([05 §5.4](05-ux-design.md)): for example one row on Home that mixes the last channel with the last film, no toolbar over the grids, no question when leaving on Android TV, films that try the next account by themselves when a source fails, and on an upright phone the channel list in a sheet and not under the picture. **None is decided: each needs the owner's yes,** and until then the app is built without it.
 
-**Still open, for the owner:** the colouring (item 2) · the font (item 6) · J1 to J14 (above) · the points marked as the orchestrator's reading or proposal.
+**Still open, for the owner:**
+- the colouring (item 2);
+- the font (item 6);
+- J1 to J15 (above), each a yes or a no;
+- **the device order.** The look aims at the TV first, and OD-14's order (the Fold 4, the companion, the iPhone, the CHiQ, the LG) doesn't say so yet. **Proposed by the orchestrator, not decided:** the Fold 4 stays the first test device, because it is in the owner's hands; the CHiQ (Android TV) moves ahead of the companion's next items and of the iPhone; the LG stays last. Until the owner answers, OD-14's order holds;
+- the points marked as the orchestrator's reading or proposal.
 
 ---
 

@@ -689,7 +689,7 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 |---|---|---|
 | 1 | Round 15: every account on Home, Movies and Series; clean titles; the player on the phone | §4.9 |
 | 2 | **The new look** (the TV first), then **Ramadan evenings**, ready before 8 February 2027 (OD-21) | §6.1, §6.1.1 |
-| 3 | The rest of the existing plan, in OD-14's order: the companion's search and the rest of v0.2 (§5), the iPhone (§4.7), the CHiQ (§4.4), the LG (§4.5). Production (§4.6): decided at the end of each device's phase (OD-14 item 1) | §4, §5 |
+| 3 | The rest of the existing plan, in OD-14's order (another one, with the CHiQ earlier, is proposed and waits for the owner: OD-22, "Still open"): the companion's search and the rest of v0.2 (§5), the iPhone (§4.7), the CHiQ (§4.4), the LG (§4.5). Production (§4.6): decided at the end of each device's phase (OD-14 item 1) | §4, §5 |
 | 4 | **Films and series** | §6.2 |
 | 5 | Everyday comfort | §6.3 |
 | 6 | Live TV and sport | §6.4 |
@@ -707,7 +707,7 @@ Starts right after round 15. The owner chose the direction on 2026-12-22 ([OD-22
 
 | # | ID | Item | Size | Lane; files | Depends on |
 |---|---|---|---|---|---|
-| 1 | UI-12 | The directions as pictures; the owner's choice; docs/05 rewritten, the cost measured. **Part 2, once the owner has chosen:** the colouring's values and the four missing ones (05 §2.2), the font (05 §2.4), the answers to J1 to J14 (05 §5.4), one picture per screen in `docs/design/`, the pictures still to draw (05 §4.0) | M | Docs | — |
+| 1 | UI-12 | The directions as pictures; the owner's choice; docs/05 rewritten, the cost measured. **Part 2, once the owner has chosen:** the colouring's values and the four missing ones (05 §2.2), the font (05 §2.4), the answers to J1 to J15 (05 §5.4), one picture per screen in `docs/design/`, the pictures still to draw (05 §4.0) | M | Docs | — |
 | 2 | UI-13a | **The paint:** the tokens under their old names, the font (files, tool, licence, budget lines), the icons, the shared pieces' shapes, the TV's four signs of focus. Every screen changes colour on the same day | M | L5 FE-1; `ui/{styles,components,icons,virtual}`, `index.html`; the budget and licence tools with L1 | 1, part 2 (values and font) |
 | 2a | CORE-11e (proposed ID) | Two small data pieces for the look: the picture's address in a library record (`ItemSnapshot.backdrop`), and the channel watched last, kept on the device with its time. Contract PR, then the code | S | TL; L3 BE-2 | — ; beside 2 |
 | 3 | UI-13b | **The TV's stage:** one top line, the wall, the table, side sheets, `useTableSlot` with its API frozen, Back in a section, the plain stage for the screens not redrawn yet; the laptop with it | M | L5 FE-1; `ui/shell`, `ui/components` | 2 |
@@ -739,7 +739,7 @@ Starts right after round 15. The owner chose the direction on 2026-12-22 ([OD-22
 | UI-13a | `--color-tile-*`, the initials of posters, the old ring; the selection bars of `rows`, `choice` and `badges` |
 | UI-13b, UI-13c | The two header lines, their slide, the side rail and the tab bar in `shell.module.css` and `header.module.css` |
 | UI-14 | `home` (1.0 KB): tiles as last row, banner boxes |
-| UI-17 | `live` (1.4 KB): the third column, the star as a control |
+| UI-17 | `live` (1.4 KB): the third column, the star as a control on the TV |
 | UI-18 | `player-screen` (4.7 KB, the largest), `error-dialog` (1.3), `tracks` (0.8): the banner, the info panel, the old bars |
 | UI-15 | `browse` (0.9 KB): the toolbar |
 | UI-16 | `movie-detail` (1.5 KB), `series-detail` (1.4 KB) |
@@ -759,7 +759,7 @@ Starts right after round 15. The owner chose the direction on 2026-12-22 ([OD-22
 #### 6.1.1 Ramadan evenings, prayer times and adhkar
 An option, off until a household turns it on ([OD-21](decisions-log.md)). It has a date: Ramadan 2027 is expected on 8 February. The mosque, the city and the texts stay on the home server, never in the repository.
 
-**Language** ([OD-22](decisions-log.md) item 5): everything the option shows (screens, lines, notices) is in Arabic only, the original language of the texts, whatever the language of the menus; changing the app's language doesn't touch it. Digits are always 0 to 9. How an Arabic block stands in a French or English screen: 05 §7.8. The option's own switch and settings follow the language of the menus.
+**Language** ([OD-22](decisions-log.md), "How"): everything the option shows (screens, lines, notices) is in Arabic only, the original language of the texts, whatever the language of the menus; changing the app's language doesn't touch it. Digits are always 0 to 9. How an Arabic block stands in a French or English screen: 05 §7.8. The option's own switch and settings follow the language of the menus.
 
 | # | Item | Needs | Size |
 |---|---|---|---|
