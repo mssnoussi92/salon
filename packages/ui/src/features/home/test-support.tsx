@@ -43,14 +43,19 @@ import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { settle, warmUp } from '../../shell/test-support.tsx';
-import type { FeatureModule, HeaderAccountView, Navigation } from '../../shell/types.ts';
+import type {
+  AccountPages,
+  AcrossAccounts,
+  FeatureModule,
+  HeaderAccountView,
+  Navigation,
+} from '../../shell/types.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { manualClock, type ManualClock } from '../player/test-support.tsx';
 import styles from './home.module.css';
 import { homeFeature } from './index.ts';
-import type { Household } from './household.test-support.ts';
-import type { HomeAccount } from './types.ts';
+import type { HomeAccount, HomeAccounts } from './types.ts';
 
 // Home's chunk, and the header's stand-in for the sections these tests don't register, before the
 // tests (CHORE-FLAKE-9). Its first test loaded Home cold, past settle()'s wait under load.
@@ -337,6 +342,14 @@ function page(title: string) {
   });
 }
 
+/** What several saved accounts bring to Home: household.test-support.ts makes one. */
+export interface HouseholdParts {
+  readonly first: { readonly library: FakeLibrary; readonly catalogue: FakeCatalogue };
+  readonly pages: AccountPages;
+  readonly across: AcrossAccounts;
+  readonly home: HomeAccounts;
+}
+
 export interface HomeOptions extends LibraryContent {
   readonly mode?: UiMode;
   readonly locale?: 'en-GB' | 'fr-FR';
@@ -347,7 +360,7 @@ export interface HomeOptions extends LibraryContent {
   /** The series details the catalogue answers with (Up next, US-34). */
   readonly seriesDetails?: readonly SeriesDetail[];
   /** Several saved accounts (US-69b), the first in use; its library and catalogue are the app's. */
-  readonly household?: Household;
+  readonly household?: HouseholdParts;
   /** The viewport every rail measures, in CSS px. */
   readonly viewport?: { readonly inline: number; readonly block: number };
 }

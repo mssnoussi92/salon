@@ -13,6 +13,7 @@ import {
   type Favourite,
   type LibraryKey,
   type Progress,
+  type SeriesDetail,
 } from '@salon/core/domain';
 import { derived, writable, type ReadableStore, type WritableStore } from '@salon/core/ports';
 import { vi, type Mock } from 'vitest';
@@ -36,7 +37,6 @@ import {
   type LibraryContent,
 } from './test-support.tsx';
 import type { HomeAccounts, HomeRecord } from './types.ts';
-import type { SeriesDetail } from '@salon/core/domain';
 
 const account = (n: number, host: string): PageAccount => ({
   id: accountIdFromBytes(new Array<number>(16).fill(n)),
