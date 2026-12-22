@@ -17,7 +17,9 @@
 // §4.11.4), so the titles keep their room beside a narrow column; under 600 px wide each title
 // takes a row of its own under its tag and time (player.module.css).
 // With two or more saved accounts, the name carries the source line (US-65; 05 §4.11.3):
-// " · ‹nickname›", the account the channel plays from.
+// " · ‹nickname›", the account the channel plays from. On touch the name is the one cut, never the
+// account, which has a line of its own under the name on a phone upright, with the clock at its end
+// (BUG-PLY-14; player.module.css).
 import type { Programme } from '@salon/core/domain';
 import { Artwork } from '../../components/artwork.tsx';
 import { ProgressBar } from '../../components/badges.tsx';

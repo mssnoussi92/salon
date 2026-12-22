@@ -659,7 +659,8 @@
   line-height: var(--type-title-2-line);
 }
 
-/* The source line in the banner (US-65): the name's size, in secondary words. */
+/* The source line in the banner (US-65): the name's size, in secondary words. On touch it is never
+   cut for the name (below, BUG-PLY-14). */
 .bannerSource {
   font-size: var(--type-title-2-size);
   line-height: var(--type-title-2-line);
@@ -895,6 +896,14 @@
   margin-inline-start: 0;
 }
 
+/* With the account in the row (`data-source`: two or more saved accounts), the name takes what the
+   account and the clock leave, at most its own width (BUG-PLY-14): it counts for nothing when the
+   row wraps, so a long name is cut rather than sending them to the next line. */
+:root[data-ui='touch'] .player[data-source] .bannerName {
+  flex: 1 1 0;
+  max-inline-size: max-content;
+}
+
 :root[data-ui='touch'] .programmes {
   flex: 1 1 100%;
   column-gap: var(--space-3);
@@ -926,6 +935,65 @@
     margin-inline-start: auto;
   }
 
+  /* Two or more saved accounts (`data-source`; US-65, BUG-PLY-14): the account has a line of its own
+     under the name, in the title and in the live banner, so both read at 344 px wide: beside the
+     name it was cut to a few letters as grouped Live TV zapped to another account. Its dot goes
+     with the line it separated. */
+  :root[data-ui='touch'] .player[data-source] .title {
+    flex-wrap: wrap;
+  }
+
+  :root[data-ui='touch'] .player[data-source] .name {
+    flex: 1 1 0;
+    max-inline-size: max-content;
+    margin-inline-end: var(--space-3);
+  }
+
+  :root[data-ui='touch'] .titleSource,
+  :root[data-ui='touch'] .bannerSource {
+    max-inline-size: 100%;
+    font-size: var(--type-secondary-size);
+    line-height: var(--type-secondary-line);
+  }
+
+  :root[data-ui='touch'] .titleSource {
+    flex-basis: 100%;
+    order: 1;
+    margin-inline-end: 0;
+  }
+
+  :root[data-ui='touch'] .titleSource > [aria-hidden],
+  :root[data-ui='touch'] .bannerSource > [aria-hidden] {
+    display: none;
+  }
+
+  /* The banner's: the name on the first line, then a break, then the account, "Starting…" and the
+     clock at the end, in the secondary size, on as few lines as they fit. */
+  :root[data-ui='touch'] .player[data-source] .bannerName {
+    flex: 0 1 auto;
+    max-inline-size: 100%;
+  }
+
+  :root[data-ui='touch'] .player[data-source] .bannerHead::after {
+    flex: 0 0 100%;
+    order: 1;
+    content: '';
+  }
+
+  :root[data-ui='touch'] .player[data-source] .bannerSource,
+  :root[data-ui='touch'] .player[data-source] .bannerState,
+  :root[data-ui='touch'] .player[data-source] .bannerClock {
+    flex-basis: auto;
+    order: 2;
+    align-self: center;
+  }
+
+  :root[data-ui='touch'] .player[data-source] .bannerClock {
+    padding-inline-start: 0;
+    font-size: var(--type-secondary-size);
+    line-height: var(--type-secondary-line);
+  }
+
   /* A film's seek bar has the row's whole width above its times (UI-06b): between them and ⤢ it
      had about 116 px at 344 wide. The elapsed time starts the line under it; the time left, Next
      episode and ⤢ end it. */
@@ -943,6 +1011,19 @@
 
   :root[data-ui='touch'] .seekRow > .remaining {
     margin-inline-start: auto;
+  }
+
+  /* A live channel's row: ▲ ▼, List, "◄ Last channel" and ⤢ need up to 463 px (French), more than
+     a phone has, so Last channel keeps its arrow only, a round button as the others and as a
+     film's Previous and Next here; its accessible name still says it (UX §2.10, §4.11.4). */
+  :root[data-ui='touch'] .pill {
+    inline-size: var(--control-height);
+    padding-inline-start: 0;
+    padding-inline-end: 0;
+  }
+
+  :root[data-ui='touch'] .pillWord {
+    display: none;
   }
 
   /* No room for ⤢ beside Next episode's words (French): on a line of its own, at its end. */
@@ -996,6 +1077,13 @@
     top: var(--space-3);
   }
 
+  /* The account's line under the title (above) moves the chips down by it; not over the picture
+     beside the channel list, which covers the title. */
+  :root[data-ui='touch'] .player[data-source]:not([data-guide]) .statusBar,
+  :root[data-ui='touch'] .player[data-source]:not([data-guide]) .autoBar {
+    margin-block-start: calc(var(--safe-area-top) + var(--type-secondary-line));
+  }
+
   /* The live banner's now and next (US-23b; UX §4.11.4 phone wireframe): "Now" and its times on
      one row, the title on a row of its own across the card, then the bar with what is left; the
      same for "Next". The tag column ("En ce moment" in French) and the times would leave a title
@@ -1043,22 +1131,6 @@
   :root[data-ui='touch'] .player[data-card] .transport {
     /* stylelint-disable-next-line logical-css/require-logical-properties -- the half beside the card */
     right: 50%;
-  }
-}
-
-/* The narrowest phones (the Fold's cover screen, 344 px): ▲ ▼, List and "◄ Last channel" don't
-   fit on one row, so Last channel keeps its arrow only, a round button as the others; its
-   accessible name still says it (UX §2.10: icon-only buttons are allowed in the player). */
-/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered at build time (tokens.css) */
-@media (width <= 379px) {
-  :root[data-ui='touch'] .pill {
-    inline-size: var(--control-height);
-    padding-inline-start: 0;
-    padding-inline-end: 0;
-  }
-
-  :root[data-ui='touch'] .pillWord {
-    display: none;
   }
 }
 

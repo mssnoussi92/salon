@@ -8,7 +8,8 @@
 //   buttons one above the other, and on a phone held sideways one row of equal widths;
 // - the notice (`SourceNotice`), "Now playing from “‹nickname›”", 4 s at the top, passive, never
 //   focused, read politely by screen readers (the status bar's live region);
-// - the source line (`SourceLine`), " · ‹nickname›" after the title in secondary text;
+// - the source line (`SourceLine`), " · ‹nickname›" after the title in secondary text, under it
+//   and without the dot on a phone upright (BUG-PLY-14);
 // - the sheet (`openSourcesSheet`), from ⋯ More → Other sources while something starts, plays or
 //   has failed, or Other sources… on the panel: the title and the item's, the first source
 //   ("Playing", or "Try again"), then every other saved account in the user's order with its
@@ -136,6 +137,10 @@ export function SourceNotice({ sources }: { readonly sources: PlayerSourcesModel
   );
 }
 
+/** The nickname the source line shows now, or null with one saved account: no line. */
+export const useSourceName = (model: PlayerModel): string | null =>
+  useStore(model.sources?.source ?? NO_NAME);
+
 /**
  * The source line's account (05 §4.11.3, §4.11.4: "‹title› · ‹nickname›"), after a title, in
  * secondary text: two or more saved accounts only.
@@ -144,7 +149,7 @@ export function SourceLine(props: {
   readonly model: PlayerModel;
   readonly class?: string | undefined;
 }) {
-  const name = useStore(props.model.sources?.source ?? NO_NAME);
+  const name = useSourceName(props.model);
   if (name === null) return null;
   return (
     <span class={cx(styles.source, UTILITY_CLASSES.truncate, props.class)}>

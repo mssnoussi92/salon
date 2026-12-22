@@ -16,8 +16,9 @@
 // in every mode: the mouse, the finger and the LG pointer zap with them, keys with Up/Down. The
 // List button after them opens the channel list over the video (US-21 AC1; 05 §4.11.4, §5.6), as
 // OK on the picture does. "◄ Last channel" follows once there is a channel to go back to (US-22;
-// 05 §4.11.4 "◄ Previous", §5.6), as Left on the picture does; on a phone narrower than 380 px
-// (the Fold's cover screen) it keeps its arrow only, named for screen readers.
+// 05 §4.11.4 "◄ Previous", §5.6), as Left on the picture does; on a phone upright (under 600 px)
+// it keeps its arrow only, named for screen readers: its word pushed Full screen off a 412 px
+// screen (BUG-PLY-14).
 // An episode with a next one known has **Next episode** (US-36; 05 §4.11.1, §4.11.4): after the
 // menus at the end of the button row on TV and the desktop, at the end of the seek row on the phone.
 // By keys the end of that row goes as drawn, Audio, Subtitles, Next episode, ⋯, in whatever order
@@ -87,7 +88,7 @@ import { handleKey, type KeyHost } from './keys.ts';
 import { panelUp, type PlayerModel, type PlayerView } from './player-model.ts';
 import styles from './player.module.css';
 import { SKIP_SEC } from './seek.ts';
-import { openSourcesSheet, SOURCES_LAST, SourceLine } from './sources.tsx';
+import { openSourcesSheet, SOURCES_LAST, SourceLine, useSourceName } from './sources.tsx';
 import { clockOf } from './time.ts';
 
 interface PlayerButtonProps {
@@ -301,7 +302,6 @@ const hasZapButtons = (model: PlayerModel, last: boolean): boolean =>
 
 /** One saved account, or a screen with no item: no source line, no Other sources. */
 const NOT_SEVERAL: ReadableStore<boolean> = writable(false);
-const NO_SOURCE: ReadableStore<string | null> = writable(null);
 const NO_RUN: ReadableStore<OtherSourcesState> = writable({ s: 'idle' });
 
 /**
@@ -620,7 +620,7 @@ function Title({ model }: { readonly model: PlayerModel }) {
   const channel = useStore(model.channel);
   const heading = useStore(model.heading);
   // The source line (US-65): the name and " · ‹nickname›" read as one title.
-  const source = useStore(model.sources?.source ?? NO_SOURCE) !== null;
+  const source = useSourceName(model) !== null;
   const number = channel === null ? model.channelNumber : channel.num;
   return (
     <h1 class={styles.title}>
@@ -631,7 +631,7 @@ function Title({ model }: { readonly model: PlayerModel }) {
         text={channel?.title ?? heading}
         class={cx(styles.name, source && styles.nameTight, UTILITY_CLASSES.truncate)}
       />
-      <SourceLine model={model} />
+      <SourceLine model={model} class={styles.titleSource} />
       {model.live && <TagChip text={t('player.live')} />}
     </h1>
   );

@@ -1952,7 +1952,7 @@ One card design for both (OD-17, round 14): it says what comes next, at the bott
 | Stop | Same as Back |
 | Play/Pause | No pause on live (`LIVE-20` is Later): shows the banner |
 
-**The passive banner** appears within 100 ms of each zap, before the video starts, for 4 s: number, logo, name, clock, and now/next with a progress bar when EPG data exists (US-23). With two or more saved accounts the name is followed by the account playing, the **source line** ("Channel C · Backup", §4.11.1), so a grouped list's CH± (§4.6) always says where the channel comes from. It never takes the focus, so a second Up zaps again. On each device's first 10 zaps it carries a one-line key hint.
+**The passive banner** appears within 100 ms of each zap, before the video starts, for 4 s: number, logo, name, clock, and now/next with a progress bar when EPG data exists (US-23). With two or more saved accounts the name is followed by the account playing, the **source line** ("Channel C · Backup", §4.11.1), so a grouped list's CH± (§4.6) always says where the channel comes from (on the phone and the tablet it is never cut for the name, §4.11.4). It never takes the focus, so a second Up zaps again. On each device's first 10 zaps it carries a one-line key hint.
 
 **Zap rhythm:** the banner updates on every press; only the last channel is requested, 400 ms after the last press (US-20 AC3). "Starting…" appears in the banner after 500 ms; "Reconnecting… (2 of 3)" during recovery (US-24).
 
@@ -2018,11 +2018,12 @@ One card design for both (OD-17, round 14): it says what comes next, at the bott
 #### 4.11.4 Phone player
 - **Portrait:** the video sits at the top in 16:9 (PRD §5.3). Below it: title and meta, actions (Audio, Subtitles, Favourite, Open in VLC) and, for live TV, the **channel list of the current category**: tapping a row zaps. For a series, the season's next episodes are listed.
 - **Landscape:** the video fills the viewport with **our** overlay (UX-12). A tap shows or hides the controls (US-42 AC3). Controls: ‹ (close) and title at the top; −10 s, play/pause, +10 s in the centre; seek bar, times, **Next episode**, **Previous film** and **Next film** (films, two icon buttons, §4.11.8) or **List** (live) at the bottom. Live adds ▲ ▼ buttons for next/previous channel and a **List** button that opens a side panel.
+- **The live bottom row stays whole on every width** (BUG-PLY-14): ▲ ▼, **List**, **Last channel** once there is one, and Full screen, each at least 44×44 pt. On a phone upright (under 600 px wide) Last channel gives way: it keeps its arrow and loses its word, as Previous and Next film do; its name stays for screen readers.
 - **System full screen** (`webkitEnterFullscreen`) stays available from ⋯ (it hides our overlay).
 - All touch targets are at least 44×44 pt; the centre buttons are 64 pt.
 - Video starts with sound after the user's tap on Play, which counts as the gesture iOS requires; `playsinline` is always set (research §3.3).
 - **Touch gestures on the picture** (v0.1 since OD-14 item 2, `NAV-08` lite, US-42c; §5.8): a **double-tap on the left or right third** seeks −10 / +10 s, and each further tap within 0.7 s seeks 10 s more on that side (a tap in the middle third shows or hides the controls, as a single tap anywhere does); a **vertical swipe that starts on the right half** sets the volume where the browser lets the page set it (not on the iPhone, where the hardware buttons do); on **live**, a **sideways swipe** zaps: left for the next channel, right for the previous one; on a **film** the same swipe opens the next or the previous film (round 14, OD-17, §4.11.8). A swipe that starts within 24 px of the left or right edge belongs to the system (Android's back gesture); a second finger ends the gesture. **Swipe down to close** and pinch stay Later.
-- **With two or more saved accounts:** the source line follows the title ("The Long Film Title · Backup" in portrait under the video and in the landscape top bar), and ⋯ gains **Other sources** (§4.11.7).
+- **With two or more saved accounts:** the source line follows the title ("The Long Film Title · Backup" in portrait under the video and in the landscape top bar), and ⋯ gains **Other sources** (§4.11.7). The account is never cut for the title, in the top bar and the live banner: the title gives way, with an ellipsis. On a phone upright the account has a line of its own under the title, without the dot (BUG-PLY-14).
 
 ```text
 ┌─ Phone · Player: film, portrait ─────┐
