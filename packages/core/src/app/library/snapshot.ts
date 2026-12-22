@@ -14,7 +14,6 @@ import {
   type LibraryKey,
   type LibrarySnapshot,
 } from '../../domain/index.ts';
-import type { StoredSnapshot } from './records.ts';
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
@@ -42,10 +41,11 @@ export interface SnapshotExtras {
 
 /**
  * The snapshot of `item` (03 §5.2): the clean title, never the stream URL or a credential. A film's
- * or a series' raw name goes with it when it is another text (`StoredSnapshot`, US-29b).
+ * or a series' raw name goes with it when it is another text (US-29b): matching across the accounts
+ * reads it, because its language code and its markers are not in the title.
  */
 export function itemSnapshotOf(item: ItemSummary, extras: SnapshotExtras = {}): ItemSnapshot {
-  const out: Mutable<StoredSnapshot> = { title: item.title === '' ? item.name : item.title };
+  const out: Mutable<ItemSnapshot> = { title: item.title === '' ? item.name : item.title };
   if ((item.kind === 'movie' || item.kind === 'series') && item.name !== out.title) {
     out.name = item.name;
   }
@@ -81,8 +81,7 @@ export function librarySnapshotOf(
  * Its title when none was saved: the two are the same text, or the record is older than clean titles
  * and its title is the provider's own, not cleaned yet.
  */
-export const savedNameOf = (snapshot: ItemSnapshot): string =>
-  (snapshot as StoredSnapshot).name ?? snapshot.title;
+export const savedNameOf = (snapshot: ItemSnapshot): string => snapshot.name ?? snapshot.title;
 
 /**
  * The ItemSummary of a library record, from its saved details: what a row shows and what plays, with
