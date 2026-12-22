@@ -1811,7 +1811,8 @@ Rough size: a compact `ItemSummary` is about 150–250 bytes, so caching every f
   "app": { "version": "0.2.0", "buildId": "20261215-1930-3f2a9c1" },
   "favourites": [{ "itemKey": "xtream:http://provider.example:8080|movie|12345", "kind": "movie",
                    "addedAt": 1765130000000, "updatedAt": 1765130000000,
-                   "snapshot": { "title": "Example Title", "year": 2020 } }],
+                   "snapshot": { "title": "Example Title", "name": "EN - Example Title (2020) 4K",
+                                 "year": 2020 } }],
   "progress": [], "categoryPrefs": [], "sourcePrefs": [], "itemPrefs": [], "settings": {},
   "accounts": []
 }

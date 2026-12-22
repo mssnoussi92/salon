@@ -225,9 +225,9 @@
 /* FND-07's badge on a screen without the header (a film's or a series' page, the player, the
    login; the header carries it beside the wordmark): a small tab hanging from the top edge, in the
    middle, above everything and never in the way of a click. It stays inside the band above every
-   screen's first control (16 px on the phone and the desktop, the TV's 54 px safe area,
-   CHORE-UI-8): in the top end corner it sat on the player's Full screen and crowded ‹ Back, the
-   more so in French. */
+   screen's first control (16 px on the desktop, the TV's 54 px safe area, CHORE-UI-8): in the top
+   end corner it sat on the player's Full screen and crowded ‹ Back, the more so in French. The
+   phone and the tablet have it on their side (below). */
 .badgeBar {
   position: fixed;
   top: 0;
@@ -246,6 +246,15 @@
    still above the safe area's first control: 16 + 24 = 40 of its 54 TV px. */
 :root[data-ui='tv'] .badgeBar {
   padding-block-start: var(--space-4);
+}
+
+/* On the phone and the tablet the top edge has titles and buttons at 12 px and closer, and pages
+   scroll under it (CHORE-PLAYER-15): the tab turns, down the end edge, in the page's margin (16 px,
+   what it is wide) where no words and no control are, under the top bar's height. */
+:root[data-ui='touch'] .badgeBar {
+  top: calc(var(--control-height) + 2 * var(--space-4));
+  justify-content: flex-end;
+  padding-inline-end: var(--safe-area-end);
 }
 
 /* A badge's type, never smaller (05 §2.4: 13 px semibold on the phone and the desktop, 20 TV px on
@@ -267,4 +276,15 @@
 
 :root[data-ui='tv'] .stagingBadge {
   border-radius: var(--radius-sm);
+}
+
+/* Upright letters turned a quarter: its own block axis runs along the width, so the paddings above
+   are over and under the word. Rounded on the page's side. */
+:root[data-ui='touch'] .stagingBadge {
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  writing-mode: vertical-rl;
+}
+
+[dir='rtl'][data-ui='touch'] .stagingBadge {
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }

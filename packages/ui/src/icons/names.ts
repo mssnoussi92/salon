@@ -26,6 +26,8 @@ export const ICON_NAMES = [
   // Next episode, and Next film (US-70); Previous film is its mirror.
   'next-episode',
   'previous-film',
+  // The player's Last channel on the phone and the tablet (OD-19): there and back again.
+  'last-channel',
   'audio',
   'subtitles',
   'language',

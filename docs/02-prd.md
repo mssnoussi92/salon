@@ -201,7 +201,7 @@ When a new trial comes for the server of an expired one, its row offers to take 
 | **Step A** "Setup + device test" | Not a release. The CT 110 bootstrap with a **production and a staging channel**. **G0a**: the hand-written probe page at `/probe/` opened on the LG, the CHiQ, the iPhone and the laptop, plus the provider probes (`GZ-03`) from the laptop with the QA account. It ends with the go/no-go on the LG browser and the CHiQ route (§9.1). | Caddy only |
 | **v0.1 "Watch"** (the commitment) | The web app on the LG (browser), the CHiQ (`DIST-07` launcher), the iPhone (Home Screen app) and desktop browsers. **Both TVs first:** production as soon as they pass, then the iPhone. **G0b** runs inside it. | Caddy only: static production and staging sites; `/api/*` answers 404 |
 | **v0.2** | The companion service: phone-to-TV login (first), whole-catalogue search (Arabic-aware), export/import, fast scrolling, the device report. | + companion, with a production and a staging instance |
-| **Later** | Everything else, prioritised again after v0.2. In the catalogue, "Later (was R2)" and "Later (was R3)" keep the old order as a hint: sync, the mkv relay, a native APK and the PIN before the EPG grid, profiles, the packaged LG app and M3U. | + sync database, media container |
+| **Later** | Everything else, in the phases of [07 §6](07-delivery-plan.md) (OD-20). "Later (was R2)" and "Later (was R3)" in the catalogue are the old order and no longer count. | + sync database, media container |
 | **"v0.1 lite → Later"** | A smaller version ships in v0.1 (described in the notes); the rest comes Later. "v0.2 lite → Later" works the same way. | |
 | **"v0.1 cond."** | Built in v0.1 only if G0a shows it's needed: `I18N-06` (bundled Arabic font), and `DIST-02` with `SRV-14` (packaged LG app) if the LG browser fails a go criterion (OD-02 D-9). | |
 
@@ -505,7 +505,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | PERS-08 | Custom logos | W | Later | |
 | PERS-09 | Clean-titles switch | C | Later (was R2) | |
 | PERS-10 | Smart categories (saved filters) | M | v0.2 | **OD-09:** rating ≥ N, year, language chips, genre; built from the companion's whole-catalogue index (`US-64`) |
-| PERS-11 | "You may like" recommendations | C | Later (last version) | **OD-09:** from the household's own watch history, computed on the home server, no outside service (`REC-01`) |
+| PERS-11 | "You may like" recommendations | C | Later (07 §6.2, OD-20) | **OD-09:** from the household's own watch history, computed on the home server, no outside service (`REC-01`) |
 | PERS-10 | Idle screensaver | C | Later | |
 
 #### Sync (SYNC)

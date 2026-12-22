@@ -2,11 +2,14 @@
 // §4.11.3) in the real shell, focus engine, virtualiser, Live TV and player: one account late, one
 // that never answers. The others' rows and Live TV's foot, the focus and the scroll on their
 // channel when the rest joins, the zaps in the order seen; by keys, with a mouse and by touch, in
-// English and French. Placeholders only: made-up accounts on *.example, made-up channels.
+// English and French. A failure's panel is about the account that failed (CHORE-PLAYER-15).
+// Placeholders only: made-up accounts on *.example, made-up channels.
 import type { GroupedChannel, GroupedChannels, GroupedRail } from '@salon/core/app';
+import { appError, AppFailure, type ErrorCode } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CHANNEL_LIST } from '../../virtual/layouts.ts';
 import { installDom, viewport, type Dom } from '../../virtual/test-support.tsx';
+import { labelFor } from '../errors/test-support.ts';
 import {
   BACKUP,
   fakeAccounts,
@@ -93,13 +96,21 @@ interface Watching {
   /** What is in of Sports so far, and its whole answer. */
   readonly soFar: (part: GroupedChannels) => void;
   readonly whole: (answer: GroupedChannels) => Promise<void>;
+  /** None of its accounts gave anything. */
+  readonly fail: (code: ErrorCode) => Promise<void>;
   /** A second, and what it brings. */
   readonly second: () => Promise<void>;
 }
 
-/** Channel 1 of News playing, its list open over the video, then Sports chosen: no answer yet. */
-async function sports(options: LiveOptions): Promise<Watching> {
+/**
+ * Channel 1 of News playing, its list open over the video, then Sports chosen: no answer yet.
+ * `inUse`: the account in use, the first saved one by default.
+ */
+async function sports(options: LiveOptions, inUse = MONDAY): Promise<Watching> {
   const accounts = fakeAccounts();
+  accounts.saved.set(
+    accounts.saved.get().map((each) => ({ ...each, isActive: each.id === inUse.id })),
+  );
   const { lists } = accounts;
   const rail: GroupedRail = { groups: [NEWS, SPORTS], notes: [] };
   const answer = deferred<GroupedChannels>();
@@ -135,6 +146,10 @@ async function sports(options: LiveOptions): Promise<Watching> {
     soFar: (part) => sync(() => lists.channels.mock.lastCall?.[1]?.onPartial?.(part)),
     async whole(all) {
       answer.resolve(all);
+      await settle();
+    },
+    async fail(code) {
+      answer.reject(new AppFailure(appError(code, 'load-category')));
       await settle();
     },
     async second() {
@@ -216,6 +231,67 @@ describe('TV, by keys', () => {
     expect(l.focused()).toBe('guide-retry');
     expect(l.press('ok')).toBe(true);
   });
+});
+
+describe('the categories, on TV', () => {
+  const CINEMA = group('Cinema', 0, [BACKUP]);
+
+  /** Channel 1 of News playing, its categories open with Monday's; Backup's still awaited. */
+  async function categories() {
+    const accounts = fakeAccounts();
+    const { lists } = accounts;
+    const whole = deferred<GroupedRail>();
+    lists.rail.mockResolvedValueOnce({ groups: [NEWS, SPORTS], notes: [] });
+    lists.channels.mockResolvedValue({ rows: NEWS_ROWS, notes: [] });
+    const l = await startLive({ uiMode: 'tv', accounts });
+    sync(() => l.row('Channel 1').click());
+    await settle();
+    sync(() => l.playback.playing());
+    lists.rail.mockImplementation(() => whole.promise);
+    l.press('ok');
+    await settle();
+    l.press('left');
+    await settle();
+    sync(() => lists.rail.mock.lastCall?.[0]?.onPartial?.({ groups: [NEWS, SPORTS], notes: [] }));
+    await settle();
+    return {
+      l,
+      whole: async (): Promise<void> => {
+        whole.resolve({ groups: [CINEMA, NEWS, SPORTS], notes: [] });
+        await settle();
+      },
+    };
+  }
+  const names = (l: Live): string[] =>
+    rowsOf(l, 'guide-rail').map((each) => each.textContent ?? '');
+  const focusedName = (l: Live): string => names(l)[l.index() ?? -1] ?? '';
+
+  it('entries that join as an account answers leave the focus on its entry', async () => {
+    const { l, whole } = await categories();
+    expect(names(l)).toEqual(['News', 'Sports']);
+    expect(l.focused()).toBe('guide-rail');
+    expect(focusedName(l)).toBe('News');
+    l.press('down');
+    expect(focusedName(l)).toBe('Sports');
+    await whole();
+    expect(names(l)).toEqual(['Cinema', 'News', 'Sports']);
+    expect(l.focused()).toBe('guide-rail');
+    expect(focusedName(l)).toBe('Sports');
+  });
+});
+
+describe('no account of an entry answers', () => {
+  it.each(['tv', 'touch'] as const)(
+    '%s: Replace details is about the one that failed, not the one in use',
+    async (uiMode) => {
+      const { l, fail } = await sports({ uiMode }, SPARE);
+      await fail('AUTH_REFUSED');
+      expect(guideOf(l).textContent).toContain(labelFor('replace'));
+      sync(() => l.button(labelFor('replace')).click());
+      await settle();
+      expect(l.writes[l.writes.length - 1]).toBe(`#/accounts/${MONDAY.id}/replace`);
+    },
+  );
 });
 
 describe('the mouse and the finger', () => {
