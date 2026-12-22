@@ -128,7 +128,8 @@
   color: var(--color-info);
 }
 
-/* " · Backup" after a title: secondary words, cut before the title is. */
+/* " · Backup" after a title: secondary words, half the line at most. On touch the title is the one
+   cut (BUG-PLY-14): the account playing stays readable as a zap goes from one to another. */
 .source {
   display: block;
   flex: 0 1 auto;
@@ -137,6 +138,10 @@
   margin-inline-end: var(--space-3);
   color: var(--color-text-secondary);
   font-weight: var(--font-weight-regular);
+}
+
+:root[data-ui='touch'] .source {
+  flex-shrink: 0;
 }
 
 /* The line starts a block, where a leading space would collapse: the dot keeps its room by margins. */

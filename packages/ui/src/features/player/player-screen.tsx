@@ -81,7 +81,7 @@ import { filmKey, handleKey, type KeyHost } from './keys.ts';
 import { CARD_ZONE, NextCard, useNextCard } from './next-card.tsx';
 import { createPlayerModel, panelUp, type PlayerModel, type PlayerView } from './player-model.ts';
 import styles from './player.module.css';
-import { openSourcesSheet, SourceNotice, SourceOffers } from './sources.tsx';
+import { openSourcesSheet, SourceNotice, SourceOffers, useSourceName } from './sources.tsx';
 import { useStillWatching } from './still-watching.tsx';
 import type { PlayerTouch, SeekFeedback, VolumeFeedback } from './touch.ts';
 import type { Handoff, PlayerDeps, PlayerSources } from './types.ts';
@@ -725,6 +725,8 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
   const { touch } = model;
   const settling = useStore(touch?.settling ?? NOT_SETTLING);
   const name = pictureLabel(view, shown, guideOpen);
+  // The title carries the account (US-65): on the phone a line of its own, the chips lower by it.
+  const sourced = useSourceName(model) !== null;
   return (
     <section
       ref={root}
@@ -733,6 +735,7 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
       data-controls={shown && !underPanel ? '' : undefined}
       data-settling={settling ? '' : undefined}
       data-card={card === null ? undefined : ''}
+      data-source={sourced ? '' : undefined}
       onPointerMove={(event) => {
         // A moving mouse or pointer shows the controls (05 §4.11.1); a finger taps instead.
         if (event.pointerType === 'touch') return;
