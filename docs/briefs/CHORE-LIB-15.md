@@ -8,7 +8,7 @@
 | Reviewer | A different agent |
 | Design PR first? | no |
 | Brief written by, date | BE-2 for the orchestrator, 2026-12-22, from the reviews of PR #58 (`CORE-11c`) and PR #56 (`CORE-19f`) |
-| Status | In review (PR #NN) |
+| Status | In review (PR #62) |
 
 ## 1. Goal
 Close what the reviewers of `CORE-11c` and `CORE-19f` found, before a screen uses either: a card removed from Continue watching that comes back, a star that shows only after a reload, and healthy accounts left out when two rails are read at once. **No screen; nothing a person sees changes**, except in grouped Live TV: a star that the player puts in another server's library now shows there at once.
