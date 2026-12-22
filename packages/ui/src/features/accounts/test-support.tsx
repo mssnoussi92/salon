@@ -44,6 +44,7 @@ import type {
   ChooserView,
   ManagedAccount,
   SavedAccounts,
+  SendToTvEntry,
 } from './types.ts';
 
 export { settle };
@@ -198,6 +199,7 @@ const STAND_INS: FeatureModule = {
     { pattern: '/welcome', topLevel: true, load: () => Promise.resolve(page('Welcome')) },
     { pattern: '/add', load: () => Promise.resolve(page('Add your IPTV account')) },
     { pattern: '/replace/:id', load: () => Promise.resolve(page('Replace details')) },
+    { pattern: '/send', load: () => Promise.resolve(page('Send to TV')) },
     { pattern: '/receive', load: () => Promise.resolve(page('Receive accounts')) },
   ],
 };
@@ -225,6 +227,8 @@ export interface AccountsOptions {
   readonly clock?: ShellOptions['clock'];
   /** The account switcher the root makes over the same deps (default: none). */
   readonly switcher?: boolean;
+  /** Send to TV's entry (US-05b): the root's with the companion (default: none). */
+  readonly send?: SendToTvEntry;
   /** Receive from my phone's store (US-05a): the companion offers the handoff. Default none. */
   readonly receive?: ReadableStore<boolean>;
 }
@@ -266,11 +270,14 @@ export function stopAccounts(): void {
 const depsOf = (
   accounts: FakeAccounts,
   view?: ChooserView,
-  receive?: ReadableStore<boolean>,
+  entries: Pick<AccountsOptions, 'send' | 'receive'> = {},
 ): AccountsDeps => ({
   accounts,
   ...(view === undefined ? {} : { view }),
-  ...(receive === undefined ? {} : { receive: { path: '/receive', available: receive } }),
+  ...(entries.send === undefined ? {} : { send: entries.send }),
+  ...(entries.receive === undefined
+    ? {}
+    : { receive: { path: '/receive', available: entries.receive } }),
   add: '/add',
   replace: (id) => `/replace/${id}`,
   home: '/home',
@@ -367,7 +374,7 @@ export async function startAccounts(
   options: AccountsOptions = {},
 ): Promise<AccountsHarness> {
   const harness = await mountShell(accounts, options, {
-    features: [STAND_INS, accountsFeature(depsOf(accounts, undefined, options.receive))],
+    features: [STAND_INS, accountsFeature(depsOf(accounts, undefined, options))],
     rowsIn: 'main',
   });
   sync(() => void harness.shell.context.navigation.navigate(ACCOUNTS_PATH));
@@ -466,7 +473,7 @@ export async function startSwitcher(
   options: AccountsOptions = {},
   extras: SwitcherExtras = {},
 ): Promise<SwitcherHarness> {
-  const deps = depsOf(accounts, extras.view, options.receive);
+  const deps = depsOf(accounts, extras.view, options);
   const active = derived([accounts.list], ([list]): HeaderAccountView | null => {
     const now = list.find((each) => each.isActive);
     if (now === undefined) return null;

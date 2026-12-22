@@ -1,0 +1,430 @@
+/* Send to TV (S05; US-05b; 05 §2, §3.1–§3.3, §4.3.2) on the design tokens (UI-02a), in the screen's
+   own lazy chunk. Logical longhands only, no flexbox gap, no inset-* (04 §1.6): spacing is margins
+   between siblings. The kit's buttons, fields, chips, notices and error panel keep their own look
+   (05 §8.3); this sheet places them and draws the code's boxes and the tick rows.
+
+   One column (05 §4.3.2 "Tablet and desktop: the same column, 480 px wide, centred"): the phone
+   fills its width, TV a wider column at 10 ft. The window scrolls. */
+
+.page {
+  padding-block-start: calc(var(--page-margin-block) + var(--space-5));
+  padding-block-end: calc(var(--page-margin-block) + var(--space-7));
+  padding-inline-start: var(--page-margin-inline);
+  padding-inline-end: var(--page-margin-inline);
+}
+
+:root[data-ui='tv'] .page {
+  padding-block-start: var(--page-margin-block);
+}
+
+.touch {
+  padding-block-start: var(--space-3);
+  padding-block-end: var(--space-7);
+}
+
+.column {
+  max-inline-size: 30rem;
+  margin-inline-start: auto;
+  margin-inline-end: auto;
+}
+
+:root[data-ui='tv'] .column {
+  max-inline-size: 46rem;
+}
+
+/* ---- ‹ Back (pointer and touch), then the title on one line (05 P4) ---- */
+.top {
+  display: flex;
+  align-items: center;
+  margin-block-end: var(--space-6);
+}
+
+.backSlot {
+  flex: none;
+  margin-inline-end: var(--space-3);
+}
+
+.title {
+  overflow: hidden;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  margin-block-start: 0;
+  margin-block-end: 0;
+  font-size: var(--type-title-1-size);
+  font-weight: var(--type-title-1-weight);
+  line-height: var(--type-title-1-line);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.touch .title {
+  font-size: var(--type-title-2-size);
+  font-weight: var(--type-title-2-weight);
+  line-height: var(--type-title-2-line);
+}
+
+/* ---- The parts, one under the other ---- */
+.section + .section {
+  margin-block-start: var(--space-6);
+}
+
+.label,
+.heading {
+  display: block;
+  margin-block-start: 0;
+  margin-block-end: var(--space-2);
+  color: var(--color-text-primary);
+  font-size: var(--type-label-size);
+  font-weight: var(--type-label-weight);
+  line-height: var(--type-label-line);
+}
+
+:root[data-ui='tv'] .label,
+:root[data-ui='tv'] .heading {
+  font-size: var(--type-body-size);
+  line-height: var(--type-body-line);
+}
+
+/* ---- The code: six boxes over one <input>, in two groups of three (05 §4.3.2 frames). As wide
+   as its boxes (the ring hugs them), narrower when the column is: the boxes then shrink. ---- */
+.boxes {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  max-inline-size: 100%;
+  border-radius: var(--radius-md);
+  vertical-align: top;
+  cursor: text;
+}
+
+.digit {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: center;
+  inline-size: 3.5rem;
+  min-inline-size: 0;
+  block-size: 3.5rem;
+  border: var(--edge-width) solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-surface-1);
+  color: var(--color-text-primary);
+  font-size: var(--type-title-1-size);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--type-title-1-weight);
+  line-height: 1;
+}
+
+.digit + .digit {
+  margin-inline-start: var(--space-2);
+}
+
+.digit.group {
+  margin-inline-start: var(--space-5);
+}
+
+/* Editing: the next digit's box takes the accent edge, as a field's does (05 §4.2). */
+.boxes:focus-within .next {
+  border-color: var(--color-accent);
+}
+
+/* The real field: over the boxes, its own text and caret unseen; it takes the taps and clicks. The
+   static position of an absolute child of a flex box is its start, so no left or right is needed. */
+.codeInput {
+  position: absolute;
+  top: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  padding-block-start: 0;
+  padding-block-end: 0;
+  padding-inline-start: 0;
+  padding-inline-end: 0;
+  border: 0;
+  background-color: transparent;
+  caret-color: transparent;
+  color: transparent;
+  font-size: 1rem;
+  outline: none;
+}
+
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- iOS 16 keeps its own highlight, harmless: the code's text is unseen */
+.codeInput::selection {
+  background-color: transparent;
+}
+
+.codeInvalid .digit {
+  border-color: var(--color-danger);
+}
+
+:root[data-ui='tv'] .digit {
+  inline-size: 5.5rem;
+  block-size: 6rem;
+  font-size: var(--type-numeral-xl-size);
+}
+
+.codeError {
+  display: flex;
+  align-items: flex-start;
+  margin-block-start: var(--space-2);
+  margin-block-end: 0;
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+.codeError > svg {
+  flex: none;
+  color: var(--color-danger);
+}
+
+.codeErrorText {
+  margin-inline-start: var(--space-2);
+}
+
+/* ---- The accounts: one card, All first and a line under it, then a row per account ---- */
+.card {
+  padding-block-start: var(--space-1);
+  padding-block-end: var(--space-1);
+  padding-inline-start: var(--space-1);
+  padding-inline-end: var(--space-1);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-bg-surface-1);
+}
+
+.divider {
+  margin-block-start: var(--space-1);
+  margin-block-end: var(--space-1);
+  margin-inline-start: var(--space-4);
+  margin-inline-end: var(--space-4);
+  border-block-start: 1px solid var(--color-line-subtle);
+}
+
+/* A row: the whole of it ticks (05 §4.3.2 "Rows are 56 px tall and tap anywhere on the row"). */
+.tick {
+  display: flex;
+  align-items: center;
+  inline-size: 100%;
+  min-block-size: 3.5rem;
+  padding-block-start: var(--space-2);
+  padding-block-end: var(--space-2);
+  padding-inline-start: var(--space-3);
+  padding-inline-end: var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background-color: transparent;
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.tick + .tick {
+  margin-block-start: var(--space-1);
+}
+
+:root[data-ui='tv'] .tick {
+  min-block-size: 4.5rem;
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-4);
+}
+
+.tick[aria-disabled='true'] {
+  cursor: default;
+}
+
+.box {
+  display: flex;
+  flex: none;
+  color: var(--color-accent);
+}
+
+.boxOff {
+  color: var(--color-text-disabled);
+}
+
+.words {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-inline-size: 0;
+  margin-inline-start: var(--space-3);
+}
+
+.nickname {
+  display: block;
+  max-inline-size: 100%;
+}
+
+.tick[aria-disabled='true'] .nickname {
+  color: var(--color-text-secondary);
+}
+
+.second,
+.expiry {
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+.second {
+  display: block;
+  max-inline-size: 100%;
+}
+
+.expiry {
+  white-space: nowrap;
+}
+
+.end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-inline-start: var(--space-3);
+}
+
+.end > * + * {
+  margin-inline-start: var(--space-2);
+}
+
+/* The TV's white focus fill: the second line and the expiry take its inverse text (05 §2.8). */
+/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern -- `is-focused` is the focus engine's global class (FOCUS_CLASS in packages/focus), not a CSS Module class */
+:root[data-ui='tv'] .tick:global(.is-focused) .second,
+/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern -- see above */
+:root[data-ui='tv'] .tick:global(.is-focused) .expiry,
+/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern -- see above */
+:root[data-ui='tv'] .tick:global(.is-focused) .nickname {
+  color: inherit;
+}
+
+/* ---- A new account: the paste box and the three fields (the account form's look) ---- */
+.saveTick {
+  background-color: var(--color-bg-surface-1);
+}
+
+.field + .field,
+.field + .saveTick {
+  margin-block-start: var(--space-4);
+}
+
+.note {
+  margin-block-start: var(--space-2);
+}
+
+.or {
+  margin-block-start: var(--space-4);
+  margin-block-end: 0;
+  color: var(--color-text-secondary);
+}
+
+.saveWords {
+  display: block;
+}
+
+/* ---- The other way, the problem, the main button, the foot ---- */
+.otherSlot {
+  margin-block-start: var(--space-3);
+}
+
+.problem,
+.panel {
+  margin-block-start: var(--space-5);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-bg-surface-1);
+}
+
+.problem {
+  padding-block-start: var(--space-4);
+  padding-block-end: var(--space-4);
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-4);
+}
+
+.problemLine {
+  display: flex;
+  align-items: flex-start;
+  margin-block-start: 0;
+  margin-block-end: 0;
+}
+
+.problemLine > svg {
+  flex: none;
+  color: var(--color-danger);
+}
+
+.unsure .problemLine > svg {
+  color: var(--color-warning);
+}
+
+.problemText {
+  margin-inline-start: var(--space-3);
+}
+
+.problemActions {
+  display: flex;
+  margin-block-start: var(--space-3);
+  margin-inline-start: calc(var(--space-3) + 1.5rem);
+}
+
+.submit {
+  margin-block-start: var(--space-6);
+}
+
+/* Full width, as the phone's main buttons (05 §4.3.2 frames); the column bounds it elsewhere. */
+.submitButton {
+  inline-size: 100%;
+}
+
+.qr {
+  margin-block-start: var(--space-4);
+}
+
+.foot {
+  margin-block-start: var(--space-4);
+  margin-block-end: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+/* ---- Sent (05 §4.3.2 "Phone · Sent") ---- */
+.sent {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-block-start: var(--space-7);
+  text-align: center;
+}
+
+.sentIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 4rem;
+  block-size: 4rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-bg-surface-1);
+  color: var(--color-success);
+}
+
+.sentTitle {
+  margin-block-start: var(--space-5);
+  margin-block-end: 0;
+  font-size: var(--type-title-2-size);
+  font-weight: var(--type-title-2-weight);
+  line-height: var(--type-title-2-line);
+}
+
+.sentText {
+  margin-block-start: var(--space-3);
+  margin-block-end: 0;
+  color: var(--color-text-secondary);
+}
+
+.sent .submit,
+.sent .qr {
+  align-self: stretch;
+}
+
+/* ---- No companion: why, and OK (05 §4.15.2) ---- */
+.none {
+  margin-block-start: var(--space-4);
+}
