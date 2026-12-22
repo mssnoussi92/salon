@@ -60,6 +60,7 @@ import {
 } from '../player/test-support.tsx';
 import { liveFeature } from './index.ts';
 import type { LiveAccount, LiveAccounts } from './types.ts';
+import type { GroupedZapLists } from './zap-rows.ts';
 
 export { settle };
 
@@ -377,7 +378,12 @@ export interface LiveOptions {
   /** The library's store (default: empty); false: the app has no LibraryService. */
   readonly library?: FakeLibraryStore | false;
   /** Several saved accounts (US-67, ./grouped.test-support.ts). Default: one, as the page session. */
-  readonly accounts?: { readonly live: LiveAccounts; readonly pages: AccountPages };
+  readonly accounts?: {
+    readonly live: LiveAccounts;
+    readonly pages: AccountPages;
+    /** Where the grouped zap lists are kept: the player's list over the video reads them too. */
+    readonly zap?: GroupedZapLists;
+  };
 }
 
 /** The header's view of the account (UI-07): placeholders, no expiry. */
@@ -415,7 +421,14 @@ export async function startLive(options: LiveOptions = {}): Promise<Live> {
   document.body.append(host);
   const uiMode = options.uiMode ?? 'desktop';
   document.documentElement.setAttribute('data-ui', uiMode);
-  const player = playerFeature({ uiMode, session: { active } });
+  // The list over the video reads the lists Live TV loaded, as the root gives them (US-67b).
+  const zap = options.accounts?.zap;
+  const lists = (await options.accounts?.live.lists()) ?? null;
+  const player = playerFeature({
+    uiMode,
+    session: { active },
+    ...(zap === undefined ? {} : { grouped: { zap, lists: () => lists } }),
+  });
   const shell = createShell({
     env: { staging: false },
     clock,

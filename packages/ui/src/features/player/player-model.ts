@@ -832,6 +832,7 @@ export function createPlayerModel(
             if (next.item.kind === 'live') leaveRun();
             zapping.tune(next);
           },
+          relist: (next, from) => !left && zapping.relist(next, from),
         })
       : null;
   /** The channel list is open: the controls stay hidden under it. */

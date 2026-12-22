@@ -418,6 +418,9 @@ describe('Settings on the folded phone on its side, 882 × 344 (US-68)', () => {
     if (chooser === null) throw new Error('no chooser');
     expect(inPane(pane, chooser)).toBe(true);
     expect(tappable(chooser)).toBe(true);
+    // In the sentence's place (CHORE-LIVE-15): three of the switches show before any scroll.
+    expect(s.text()).not.toContain(languagesFr['languages.settings.intro']);
+    expect(inPane(pane, s.switchOf('English'))).toBe(true);
     const reset = s.button(languagesFr['languages.reset']);
     // Reset doesn't stay over the pane: the switches have all of it.
     expect(inPane(pane, reset)).toBe(false);
@@ -435,6 +438,7 @@ describe('Settings on the folded phone on its side, 882 × 344 (US-68)', () => {
   it('one server: no chooser, and Reset stays at the bottom of the pane, as before', async () => {
     const { s, pane } = await settingsPane(LIBRARY);
     expect(s.host.querySelector('main [aria-haspopup="menu"]')).toBeNull();
+    expect(s.text()).toContain(languagesFr['languages.settings.intro']);
     expect(inPane(pane, s.button(languagesFr['languages.reset']))).toBe(true);
   });
 });

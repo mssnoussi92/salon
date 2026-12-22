@@ -11,8 +11,12 @@
 // the topmost panel, Stop leaves. The mouse, the LG pointer and the finger have the same through
 // the title, the rows and ✕; a tap on the picture beside the panels closes them. Every input
 // starts the 10-s count again (the model). On TV a line under the panels names the keys.
+// Across the accounts the channel list has Live TV's foot under its last row (CHORE-LIVE-15): the
+// accounts still being read, and each one left out. What they add joins the rows with the focus and
+// the scroll on their channel.
+import type { GroupNote } from '@salon/core/app';
 import type { Category } from '@salon/core/domain';
-import type { InputEvent, UiMode, ZapEntry } from '@salon/core/ports';
+import { writable, type InputEvent, type UiMode, type ZapEntry } from '@salon/core/ports';
 import type { ActionResult, FocusTarget } from '@salon/focus';
 import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
@@ -32,6 +36,7 @@ import type { TileProps } from '../../virtual/types.ts';
 import type { IndexRange } from '../../virtual/window.ts';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
 import { AppErrorPanel } from '../errors/index.ts';
+import { Foot, listExtent } from '../live/foot.tsx';
 import { isFavourites } from '../live/lists.ts';
 import { nowNextAt } from '../live/programmes.ts';
 import type { ChannelGuide, GuideChannels, GuideRail } from './guide-model.ts';
@@ -49,6 +54,7 @@ const GUIDE_IDS = {
   star: 'guide-star',
   slow: 'guide-slow',
   panel: 'guide-panel',
+  retry: 'guide-retry',
   categories: 'guide-categories',
   categoriesClose: 'guide-categories-close',
   rail: 'guide-rail',
@@ -63,8 +69,8 @@ const WIDE_QUERY = '(min-width: 800px)';
 
 const NO_CHANNELS: readonly ZapEntry[] = [];
 const NO_CATEGORIES: readonly Category[] = [];
+const NO_NOTES = writable<readonly GroupNote[]>([]);
 
-const entryKey = (entry: ZapEntry): string => entry.itemKey;
 const categoryKey = (category: Category): string => category.id;
 
 function ChannelPlaceholder() {
@@ -230,8 +236,19 @@ function ChannelsMessage(props: {
   const { guide, state } = props;
   const { t } = useTranslator();
   const category = useStore(guide.category);
+  const without = useStore(guide.across?.notes ?? NO_NOTES).length > 0;
   if (state.s === 'none') return <EmptyState text={t('player.guide.choose')} />;
-  if (state.s === 'ready') return <EmptyState text={t('live.empty')} />;
+  if (state.s === 'ready') {
+    // Another account may have some: the foot says which didn't answer.
+    return without ? (
+      <EmptyState
+        text={t('live.empty')}
+        action={{ id: GUIDE_IDS.retry, label: t('live.retry'), onPress: () => guide.retry() }}
+      />
+    ) : (
+      <EmptyState text={t('live.empty')} />
+    );
+  }
   if (state.s !== 'failed' && state.s !== 'cancelled') return null;
   const name = category?.name ?? '';
   const retry = () => guide.retry();
@@ -283,7 +300,9 @@ function useEntry(guide: ChannelGuide) {
           target?.id === scoped(GUIDE_IDS.list) || target?.id === scoped(GUIDE_IDS.star);
         if (!onList || index === undefined || state.s !== 'ready') return;
         const entry = state.list.entries[index];
-        if (entry !== undefined) last.current = { listId: state.list.listId, key: entry.itemKey };
+        if (entry !== undefined) {
+          last.current = { listId: state.list.listId, key: guide.keyOf(entry) };
+        }
       }),
     [engine, scoped, guide],
   );
@@ -291,11 +310,13 @@ function useEntry(guide: ChannelGuide) {
     const state = guide.channels.get();
     if (state.s !== 'ready') return 0;
     const { listId, entries } = state.list;
-    const remembered = last.current;
-    const key = remembered?.listId === listId ? remembered.key : guide.playing.get();
+    const key = last.current?.listId === listId ? last.current.key : null;
+    const playing = guide.playing.get();
     return Math.max(
       0,
-      entries.findIndex((entry) => entry.itemKey === key),
+      entries.findIndex((entry) =>
+        key === null ? entry.itemKey === playing : guide.keyOf(entry) === key,
+      ),
     );
   };
 }
@@ -374,7 +395,12 @@ function ChannelsPanel({ guide, mode, dir, focusRow }: PanelProps) {
       </FocusZone>
       <StatusLine guide={guide} />
       {rows ? (
-        <div class={styles.listArea}>
+        <div
+          class={styles.listArea}
+          {...(loading || guide.across === undefined
+            ? {}
+            : { style: { maxBlockSize: listExtent(CHANNEL_LIST[mode], entries.length) } })}
+        >
           <div class={styles.fill}>
             <VirtualList
               key={listId}
@@ -382,7 +408,7 @@ function ChannelsPanel({ guide, mode, dir, focusRow }: PanelProps) {
               order={2}
               items={entries}
               loading={loading}
-              itemKey={entryKey}
+              itemKey={guide.keyOf}
               Tile={Tile}
               Placeholder={ChannelPlaceholder}
               label={{ labelledBy: labelId }}
@@ -404,6 +430,7 @@ function ChannelsPanel({ guide, mode, dir, focusRow }: PanelProps) {
           <ChannelsMessage guide={guide} mode={mode} state={channels} />
         </div>
       )}
+      <Foot across={guide.across} ready={channels.s === 'ready'} />
     </FocusZone>
   );
 }
@@ -569,7 +596,8 @@ export function Guide({ guide, mode, leave }: GuideProps) {
   const categories = panel === 'categories';
   const showChannels = !categories || !compact;
   const listKey = channels.s === 'ready' ? `ready:${channels.list.listId}` : channels.s;
-  const railKey = `${rail.s}:${String(shownOf(rail).length)}`;
+  // Entries that join the rail as accounts answer move no focus: only the first ones do.
+  const railKey = `${rail.s}:${String(shownOf(rail).length > 0)}`;
   const slow = channels.s === 'loading' && channels.slow;
 
   const focusRow = useMemo(
@@ -596,7 +624,9 @@ export function Guide({ guide, mode, leave }: GuideProps) {
     if (entriesOf(now).length > 0) engine.focus(scoped(GUIDE_IDS.list));
     else if (now.s === 'failed' || now.s === 'cancelled') engine.focus(scoped(GUIDE_IDS.panel));
     else if (slow) engine.focus(scoped(GUIDE_IDS.slow));
-    else engine.focus(scoped(GUIDE_IDS.title));
+    else if (now.s === 'ready' && (guide.across?.notes.get().length ?? 0) > 0) {
+      engine.focus(scoped(GUIDE_IDS.retry));
+    } else engine.focus(scoped(GUIDE_IDS.title));
   }, [engine, scoped, guide, categories, panel, listKey, railKey, rail, slow, compact]);
 
   const props: PanelProps = { guide, mode, compact, dir, focusRow };

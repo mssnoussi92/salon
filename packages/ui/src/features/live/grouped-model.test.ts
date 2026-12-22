@@ -9,7 +9,7 @@ import { SELECT_DELAY_MS } from '../../shell/header/header-model.ts';
 import type { AppContext, Navigation, Overlays, RouteParams } from '../../shell/types.ts';
 import { manualClock, type ManualClock } from '../player/test-support.tsx';
 import type { PlayerLauncher } from '../player/types.ts';
-import { createGroupedModel, PARTIAL_WAIT_MS, type GroupedModel } from './grouped-model.ts';
+import { createGroupedModel, type GroupedModel } from './grouped-model.ts';
 import {
   BACKUP,
   fakeAccounts,
@@ -25,6 +25,7 @@ import {
 } from './grouped.test-support.ts';
 import { SLOW_MS } from './live-view.ts';
 import { EPG_DELAY_MS } from './now-next.ts';
+import { PARTIAL_WAIT_MS } from './parts.ts';
 import { deferred, programme, type Deferred } from './test-support.tsx';
 import type { LiveAccount, LiveShared } from './types.ts';
 

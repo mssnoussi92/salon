@@ -30,6 +30,7 @@ import {
   type PlayContext,
   type ReadableStore,
   type Unsubscribe,
+  type ZapEntry,
 } from '@salon/core/ports';
 import type { KeyHintCount } from './hint-count.ts';
 import type { Handoff } from './types.ts';
@@ -83,6 +84,13 @@ export interface Zapping {
    * DESIGN.md §8.5), and the banner shows as after a press. Live only.
    */
   tune(ctx: PlayContext): void;
+  /**
+   * More channels joined the list `from` in the list over the video (CHORE-LIVE-15): the channel
+   * playing goes on in `ctx`'s, the longer one, with no new stream (the controller adopts it,
+   * DESIGN.md §8.5) and no banner. False, and nothing changes, unless `ctx`'s channel is the one
+   * playing or starting, in `from`, with no press waiting.
+   */
+  relist(ctx: PlayContext, from: readonly ZapEntry[]): boolean;
   /**
    * The view moved on: the banner waits while the channel starts, then stays 4 s more. A stop names
    * the last channel tuned again (BUG-PLY-13).
@@ -284,6 +292,20 @@ export function createZapping(deps: {
       // `play()` never rejects (PlaybackController); it sets the banner within this call.
       void playback.play(ctx);
       reveal(hintDue());
+    },
+    relist(ctx, from) {
+      const now = started(playback.state.get());
+      if (
+        now === null ||
+        now.accountId !== ctx.accountId ||
+        now.itemKey !== ctx.itemKey ||
+        now.zapList?.entries !== from ||
+        playback.banner.get()?.itemKey !== ctx.itemKey
+      ) {
+        return false;
+      }
+      void playback.play(ctx);
+      return true;
     },
     follow(next) {
       const before = view;

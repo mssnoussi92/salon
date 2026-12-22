@@ -54,7 +54,6 @@ import { useMediaQuery, useTouchLayout } from '../../shell/touch-layout.ts';
 import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
-import type { ListLayout } from '../../virtual/geometry.ts';
 import { CATEGORY_LIST, CHANNEL_LIST } from '../../virtual/layouts.ts';
 import type { TileProps } from '../../virtual/types.ts';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
@@ -66,13 +65,13 @@ import {
 } from '../languages/category-options.tsx';
 import {
   AboutFailing,
-  Foot,
   FromLine,
   Sources,
   useFailing,
   useOtherSources,
   useRowSources,
 } from './across.tsx';
+import { Foot, listExtent } from './foot.tsx';
 import { isFavourites } from './lists.ts';
 import { createLiveHost, type LiveHost } from './live-host.ts';
 import { starIdOf } from './live-model.ts';
@@ -360,11 +359,6 @@ function Panel<E extends LiveEntry, R>(
       />
     </AboutFailing>
   );
-}
-
-/** The block size of a list of `count` rows, in rem (16 design px each): its foot goes under it. */
-function listExtent({ tileSize, padding }: ListLayout, count: number): string {
-  return `${String((padding.start + count * tileSize + padding.end) / 16)}rem`;
 }
 
 /**

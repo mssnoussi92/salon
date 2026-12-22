@@ -96,3 +96,45 @@ describe('Last channel with a copy from another account (PLY-28, E7)', () => {
     expect(zapping.last.get()?.itemKey).toBe(next.itemKey);
   });
 });
+
+describe('The list over the video grew (CHORE-LIVE-15)', () => {
+  const PART = CHANNELS.slice(1);
+  /** Channel 12 playing in a list that is without channel 11: its account hadn't answered. */
+  function playing() {
+    const all = setUp();
+    const part = zapContextOf(PART, 0);
+    all.zapping.tune(part);
+    all.playback.playing();
+    all.playback.play.mockClear();
+    const whole = zapContextOf(CHANNELS, 1);
+    const from = part.zapList?.entries ?? [];
+    return { ...all, whole, from };
+  }
+
+  it('the channel playing goes on in the longer list: the next press walks it', () => {
+    const { playback, zapping, whole, from } = playing();
+    expect(zapping.relist(whole, from)).toBe(true);
+    expect(playback.play.mock.calls).toEqual([[whole]]);
+    playback.playing();
+    zapping.zap(-1);
+    expect(playback.banner.get()?.title).toBe('Channel 11');
+  });
+
+  it('not while a press waits for its channel, nor from another list, nor for another channel', () => {
+    const { playback, zapping, whole, from } = playing();
+    expect(zapping.relist(whole, whole.zapList?.entries ?? [])).toBe(false);
+    expect(zapping.relist(zapContextOf(CHANNELS, 2), from)).toBe(false);
+    expect(zapping.relist({ ...whole, accountId: OTHER }, from)).toBe(false);
+    zapping.zap(1);
+    expect(zapping.relist(whole, from)).toBe(false);
+    expect(playback.play).not.toHaveBeenCalled();
+  });
+
+  it('nor once it failed: Try again plays what failed, in its list', () => {
+    const { playback, zapping, whole, from } = playing();
+    const ctx = zapContextOf(PART, 0);
+    const error = appError('UNKNOWN', 'play');
+    playback.state.set({ s: 'failed', ctx, error, external: [] });
+    expect(zapping.relist(whole, from)).toBe(false);
+  });
+});

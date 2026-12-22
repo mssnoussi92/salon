@@ -65,6 +65,8 @@ describe('TV, by keys', () => {
     expect(s.focused()).toBe('switch-fr');
     expect(chooserName(s)).toBe('Choices for: Trial Monday · Backup');
     expect(s.text()).toContain(languagesEn['languages.servers.shared']);
+    // The chooser is in the sentence's place (CHORE-LIVE-15).
+    expect(s.text()).not.toContain(languagesEn['languages.settings.intro']);
     s.press('up');
     expect(s.focused()).toBe('servers');
     s.press('ok');
@@ -163,6 +165,7 @@ describe('pointer, touch and French', () => {
     const s = await start({ uiMode: 'touch', locale: 'fr-FR' });
     expect(chooserName(s)?.replace(/\s/gu, ' ')).toBe('Choix pour : Trial Monday · Backup');
     expect(s.text()).toContain(languagesFr['languages.servers.shared']);
+    expect(s.text()).not.toContain(languagesFr['languages.settings.intro']);
     // The first row of the column (05 §4.17 phone frame).
     const first = s.switchOf('Français');
     expect(
@@ -186,6 +189,7 @@ describe('no chooser (US-68 AC3)', () => {
     const s = await start({ saved: one });
     expect(chooser(s)).toBeNull();
     expect(s.text()).not.toContain(languagesEn['languages.servers.shared']);
+    expect(s.text()).toContain(languagesEn['languages.settings.intro']);
     s.press('up');
     expect(s.focused()).toBe('switch-fr');
   });
