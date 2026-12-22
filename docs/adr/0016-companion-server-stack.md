@@ -1,6 +1,6 @@
 # ADR-0016: Companion server stack
 
-- **Status:** Accepted (2026-12-07). The companion arrives in **v0.2**; v0.1 runs Caddy only (OD-03).
+- **Status:** Accepted (2026-12-07), §2 amended 2026-12-22 (the bundle's name). The companion arrives in **v0.2**; v0.1 runs Caddy only (OD-03).
 - **Related:** ADR-0002 (TypeScript everywhere), ADR-0003, ADR-0010 (home server services), ADR-0011 (memory budget), ADR-0012; architecture §2.4, §6.7, §7; PRD §5.10, `SRV-*`; tech stack §5; [`toolchain-lock.md`](../toolchain-lock.md); CTO C-1, C-6, M-2, M-4
 
 ## Context
@@ -25,7 +25,7 @@
    - Valibot schemas from `@salon/core/schemas`, through `setValidatorCompiler`
    - index builds in a **`worker_threads`** worker with `resourceLimits` (ADR-0011 §1)
 2. **Packaging and runtime:**
-   - **Rolldown** bundles the server code **with the workspace packages** into `dist/companion.mjs`.
+   - **Rolldown** bundles the server code **with the workspace packages** into `dist/companion/server.mjs`.
    - Third-party runtime dependencies stay external, installed with `pnpm deploy --prod`.
    - **Node comes from NodeSource's apt repository, one major (26.x)**, installed on CT 110 only when the companion arrives in v0.2 (CTO C-6). Security updates within the major follow the CT's update routine (infrastructure §6.2). The companion's `engines` field rejects any other major.
 3. **Operations:** a **templated systemd unit `salon-companion@.service`** with the instances `prod` (port 8787) and `staging` (port 8788) (ADR-0010 §1), hardened, with `MemoryMax` and the V8 heap flag **taken from the ADR-0011 budget table**, `LimitCORE=0`, `Restart=on-failure`. Behind **Caddy 2.11** from Caddy's official apt repository (installed in Step A). Caddy:
@@ -63,3 +63,4 @@
 | Date | Change | Reference |
 |---|---|---|
 | 2026-12-07 | Status set to Accepted; the companion arrives in v0.2. Node from NodeSource apt, one major, installed only in v0.2 (was a tarball under `/opt`). Templated `salon-companion@.service` with `prod`/`staging` instances; memory values come from the ADR-0011 table (was `MemoryMax=600M`). Index builds in `worker_threads`. No long-poll, so no `flush_interval -1`. Package scope `@salon/`; relay in `salon-media` (Later). | CTO C-1, C-6, M-2, M-4; OD-03; OD-04 |
+| 2026-12-22 | §2 names the bundle `dist/companion/server.mjs` (was `dist/companion.mjs`): what `pnpm build` writes since `CMP-01`, and what `salon-activate` and the systemd unit expect. The decision doesn't change. | AM-25; PR #43 (`CMP-01`), question 3; `CHORE-INF7-DOCS` |

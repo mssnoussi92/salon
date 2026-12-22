@@ -86,18 +86,21 @@ check "the main access log strips query strings" sh -c "! journalctl -u caddy -S
 if [ "$SALON_COMPANION" = 1 ]; then
 	say "API route (v0.2)"
 	# 502 is right while a channel has no companion release; 404 means the route is missing.
-	api=$(http_code -H "Host: $CT_IP" http://127.0.0.1/api/v1/health)
-	check "production routes /api to its companion ($api; 502 is expected before its first release)" has_line "$api" '^(200|502)$'
+	prod_api=$(http_code -H "Host: $CT_IP" http://127.0.0.1/api/v1/health)
+	check "production routes /api to its companion ($prod_api; 502 is expected before its first release)" has_line "$prod_api" '^(200|502)$'
 	api=$(http_code -H "Host: $CT_IP:8080" http://127.0.0.1:8080/api/v1/health)
 	check "staging routes /api to its companion ($api; 502 is expected before its first release)" has_line "$api" '^(200|502)$'
-	# A request that fails inside Caddy: only possible while production has no companion.
-	token=selftest$(date +%s)
-	since=$(date '+%F %T')
-	api=$(http_code -H "Host: $CT_IP" -H "X-Poll-Token: $token" "http://127.0.0.1/api/v1/health/$token?t=$token")
-	if [ "$api" = 502 ]; then
+	if [ "$prod_api" = 200 ]; then
+		echo "log check of a failed /api request skipped: production has a companion, so the request wouldn't fail inside Caddy"
+	else
+		# A request that fails inside Caddy. No other request uses its path, so the line looked
+		# for below can only be its own.
+		token=selftest$(date +%s)
+		since=$(date '+%F %T')
+		http_code -H "Host: $CT_IP" -H "X-Poll-Token: $token" "http://127.0.0.1/api/v1/selftest/$token?t=$token" >/dev/null
 		sleep 2
 		lines=$(journalctl -u caddy -S "$since" -o cat)
-		has_line "$lines" '"uri": ?"/api/v1/health"' || warn "no line for the failed /api request in Caddy's log: the next check proves nothing"
+		has_line "$lines" '"uri": ?"/api/v1/selftest"' || warn "no line for the failed /api request in Caddy's log: the next check proves nothing"
 		check "a failed /api request leaves no header, path detail or query in Caddy's log" lacks_line "$lines" "$token"
 	fi
 fi
