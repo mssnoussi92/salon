@@ -1682,7 +1682,7 @@ flowchart TB
 ### 4.9 Series details (S13)
 **Purpose:** continue a series in one press; pick any episode (US-33, US-34).
 
-**Content:** header (poster, title, meta (with two or more saved accounts it ends with the account the page reads, as §4.8), language chips (§4.18), **main button**, ☆ Favourite, ⋯ More, two lines of plot) and below it the **season list** and the **episode list**.
+**Content:** header (poster, title, meta (with two or more saved accounts it ends with the account the page reads, as §4.8), language chips (§4.18) and the other tags removed from the raw name (`MULTI`, `4K`; US-29 AC3), all on the meta line, **main button**, ☆ Favourite, ⋯ More, two lines of plot, and the raw provider name when it differs (US-29b), as on the film page) and below it the **season list** and the **episode list**.
 
 **Rules**
 - The main button follows US-34 AC1: **Resume S02E04 at 12:30**, **Play S02E05**, **Watch again from S01E01** or **Play S01E01**.
@@ -1696,12 +1696,13 @@ flowchart TB
 ┌─ TV · Series details (arrival) ──────────────────────────────────────────────────────────────────┐
 │ ‹ Back                                                                                  21:40    │
 │ ┌──────────┐  Series Title                                                                       │
-│ │          │  2016 · ★ 8.1 · Drama · 4 seasons   [ Sub ]                                         │
+│ │          │  2016 · ★ 8.1 · Drama · 4 seasons   [ Sub ]   MULTI  4K                             │
 │ │ {poster} │  ╔═══════════════════════════════╗  [ ☆ Favourite ]  [ ⋯ ]                          │
 │ │          │  ║  ▶ Resume S02E04 at 12:30     ║                                                  │
 │ │          │  ╚═══════════════════════════════╝                                                  │
 │ └──────────┘  Two friends open a small restaurant in a city that does not want it, and           │
 │               learn that the kitchen is the easy part…                                           │
+│               Provider name: Series Title VOSTFR MULTI 4K                                        │
 │ ────────────────────────────────────────────────────────────────────────────────────────────     │
 │  Seasons          Season 2 · 10 episodes                                                         │
 │  ┌────────────┐   ┌────────────┐  3 · The Third Episode Title                     ✓ Watched      │
@@ -1740,10 +1741,14 @@ flowchart TB
 │ └──────────────────────────────────┘ │
 │ Series Title                         │
 │ 2016 · ★ 8.1 · Drama · 4 seasons     │
+│ [Sub]  MULTI  4K                     │
 │ ┌──────────────────────────────────┐ │
 │ │    ▶ Resume S02E04 at 12:30      │ │
 │ └──────────────────────────────────┘ │
 │ [ ☆ Favourite ]                      │
+│ Two friends open a small restaurant… │
+│ Provider name: Series Title VOSTFR   │
+│ MULTI 4K                             │
 │ [ Season 2 ▾ ]          10 episodes  │
 │ ┌───────┐ 3 · The Third Episode   ✓  │
 │ │{still}│ 46 min · A short plot…     │
@@ -3087,10 +3092,11 @@ Arabic text in these frames may shift the right border in some viewers; the layo
 
 **Rules**
 - **Text only, never colour.** A chip is a short word on a solid dark fill (`surface-3`, `type-label`, `radius-sm`), the same recipe as the playability badge (§2.3). Every chip looks the same: no flags, no colour per language; the word is the meaning (`A11Y-05`). Chips keep their dark fill on a focused card, so they stay readable on the white ring and the scaled poster.
+- **Where they come from** (US-29b): the item's categories, joined with the marks its clean title took off its own name. A film named `Title [مترجم]` says `Sub` wherever its poster is drawn, whatever its category says.
 - **Fixed order:** FR, AR, EN, Sub, Dub AR. **Dub AR replaces AR** when both are present, because it says more.
 - **Cards** (Home rows, grids, search results in v0.2): chips sit at the **top-start corner** of the art, **at most two**. When there are more, the second chip becomes a count: FR, AR and Sub show as `FR` `+2`. The playability badge and the watched tick stay at the top end (§4.7).
 - **In a category's own grid, chips that the whole category shares are left off the cards** (amended in PRD US-29 AC2): in "FR | Action" every film is French, so the cards show only what differs (for example `Sub` on a VOSTFR film). Home rows, Favourites and search results mix categories, so they show every chip. The TV focus info line and the detail page always show the full set.
-- **Detail pages** (S12, S13): all chips on one line under the meta line, before the other tags removed from the name (`MULTI`, `4K`). Those come after a gap, in tertiary text without a fill, so the two kinds don't mix (US-29 AC3).
+- **Detail pages:** all chips on one line under the meta line (S12) or at the end of the meta line (S13, so the TV header stays short), before the other tags removed from the name (`MULTI`, `4K`). Those come after a gap, in tertiary text without a fill, so the two kinds don't mix (US-29 AC3).
 - **Accessible names:** chips aren't focus stops. The card's name includes their spoken names: "The Long Film Title, 2019, French, subtitled, 32 minutes left".
 - **No chips** on live channel rows and channel tiles (the category already says the language), or when an item's categories carry only "other" tags or none.
 

@@ -62,6 +62,8 @@ import {
   continueFacts,
   episodeCode,
   isGrouped,
+  summaryOf,
+  titleOf,
   twinsOf,
   type HomeItem,
 } from './rows.ts';
@@ -118,7 +120,7 @@ function useContinueMenu(model: HomeModel): (record: HomeRecord<Progress>) => vo
   return (record) => {
     openActionMenu(overlays, {
       id: CARD_MENU,
-      title: record.snapshot.title,
+      title: titleOf(record),
       sheet: mode === 'touch',
       actions: [
         {
@@ -158,7 +160,7 @@ function CardMore({ record }: { readonly record: HomeRecord<Progress> }) {
       <button
         type="button"
         class={styles.cardMore}
-        aria-label={t('home.card.actions', record.snapshot.title) + from}
+        aria-label={t('home.card.actions', titleOf(record)) + from}
         aria-haspopup="menu"
         onClick={() => open(record)}
       >
@@ -187,7 +189,7 @@ function ContinueTile({ item, control }: TileProps<HomeRecord<Progress>>) {
   const card = (
     <PosterCard
       control={control}
-      title={item.snapshot.title}
+      title={titleOf(item)}
       {...artOf(item)}
       chips={chipsOf(item)}
       {...(sub === undefined ? {} : { subLabel: sub })}
@@ -235,11 +237,11 @@ function PosterTile({ item, control }: TileProps<HomeRecord<Favourite>>) {
   const model = useHomeModel();
   const account = useCardAccount(item);
   const badges = useStore(model.badges);
-  const { year } = item.snapshot;
+  const year = summaryOf(item)?.year;
   return (
     <PosterCard
       control={control}
-      title={item.snapshot.title}
+      title={titleOf(item)}
       {...artOf(item)}
       chips={chipsOf(item)}
       {...(year === undefined ? {} : { year: String(year) })}

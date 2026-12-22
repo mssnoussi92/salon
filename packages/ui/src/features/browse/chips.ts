@@ -1,14 +1,14 @@
 // Language chips of a list and of one item (US-29a; PRD US-29 AC2; 05 §4.7, §4.18; ADR-0019 §5):
 // framework-free. An item's chips are the union of its categories' tags (CORE-18a's classifier,
-// stored with the categories), in CORE-18a's order (FR, AR, EN, Sub, Dub AR); Dub AR replaces AR.
-// - A list works them out once per set of categories, not per tile: a category's items share one
-//   entry, so a grid of 5,000 posters reads one Map per tile and computes a handful of unions.
+// stored with the categories) and of the marks its clean title took off its own name (US-29b:
+// "[مترجم]"), in CORE-18a's order (FR, AR, EN, Sub, Dub AR); Dub AR replaces AR.
+// - A list works them out once per set of tags, not per tile: a category's items share a few entries,
+//   so a grid of 5,000 posters computes a handful of unions. A name is read once, when its card is
+//   drawn (./raw-name.ts).
 // - In a category's own grid, the chips the whole category shares are left off its cards (every
 //   item of "FR | Action" is French): a card shows what differs. Favourites mixes categories, so its
 //   cards show every chip, from the tags each record saved (CORE-11b), as Home's rows do.
 // - The TV focus info line and the detail pages show every chip.
-// US-29b (clean titles) adds the markers it removes from an item's own name ("[مترجم]"): they join
-// the tags through `own`, keyed by the item's ID, and nothing else changes here.
 import type { AccountItem } from '@salon/core/app';
 import {
   languageChips,
@@ -18,16 +18,20 @@ import {
   type LanguageChip,
 } from '@salon/core/domain';
 import { shownChips } from '../../components/badges.tsx';
+import { takenOff } from './raw-name.ts';
 
 /** The language tags of a section's categories, by category ID; untagged ones are left out. */
 export type TagIndex = ReadonlyMap<string, readonly LangTag[]>;
 
+/** What the chips read of an item. */
+type ChipItem = Pick<ItemSummary, 'id' | 'categoryIds' | 'name' | 'title' | 'year'>;
+
 /** An item's chips: on its card, and all of them (the TV focus info line). */
 export interface ListChips {
   /** What the card draws (two at most, 05 §4.18): without the chips its category shares. */
-  card(item: Pick<ItemSummary, 'id' | 'categoryIds'>): readonly LanguageChip[];
+  card(item: ChipItem): readonly LanguageChip[];
   /** Every chip of the item. */
-  all(item: Pick<ItemSummary, 'id' | 'categoryIds'>): readonly LanguageChip[];
+  all(item: ChipItem): readonly LanguageChip[];
 }
 
 const NONE: readonly LanguageChip[] = [];
@@ -69,16 +73,16 @@ interface Entry {
 
 /**
  * The chips of one list. `shared`: the tags of the category whose own grid this is (none for
- * Favourites). `own`: tags an item carries itself, by its ID (a favourite's saved tags), which
- * replace its categories' when given.
+ * Favourites). `saved`: the tags a favourite's record keeps, by the item's ID, in the place of its
+ * categories'. The marks of the item's own name join either.
  */
 export function listChips(
   index: TagIndex,
   shared: readonly LangTag[],
-  own?: ReadonlyMap<string, readonly LangTag[]>,
+  saved?: ReadonlyMap<string, readonly LangTag[]>,
 ): ListChips {
   const leftOff = new Set<LanguageChip>(languageChips(shared));
-  /** By the item's categories (`own:` + ID for an item's own tags): one entry per set. */
+  /** By the item's categories (`saved:` + ID for a record's tags) and its name's marks. */
   const memo = new Map<string, Entry>();
   const entryOf = (tags: readonly LangTag[]): Entry => {
     const all = chipsOfTags(tags);
@@ -86,14 +90,14 @@ export function listChips(
     const card = all.filter((chip) => !leftOff.has(chip));
     return { all, card: card.length === all.length ? all : card.length === 0 ? NONE : card };
   };
-  const lookUp = (item: Pick<ItemSummary, 'id' | 'categoryIds'>): Entry => {
-    const tags = own?.get(item.id);
-    const ids = item.categoryIds;
-    const key =
-      tags !== undefined ? `own:${item.id}` : ids.length === 1 ? (ids[0] ?? '') : ids.join('\n');
+  const lookUp = (item: ChipItem): Entry => {
+    const tags = saved?.get(item.id);
+    const marks = takenOff(item).langTags;
+    const from = tags === undefined ? item.categoryIds.join('\n') : `saved:${item.id}`;
+    const key = marks.length === 0 ? from : `${from}\n+${marks.join('+')}`;
     let entry = memo.get(key);
     if (entry === undefined) {
-      entry = entryOf(tags ?? itemTags(index, ids));
+      entry = entryOf([...(tags ?? itemTags(index, item.categoryIds)), ...marks]);
       memo.set(key, entry);
     }
     return entry;
@@ -107,7 +111,8 @@ export function listChips(
 /**
  * Favourites' chips under All accounts (US-69; ADR-0020 §11.1): two servers can number two films the
  * same, so they go by the item itself. The tags its record saved (CORE-11b), else those of its
- * categories in its own account; every chip on its card, as in one account's Favourites.
+ * categories in its own account, and its name's marks; every chip on its card, as in one account's
+ * Favourites.
  */
 export function favouriteChips(
   accountOf: ReadonlyMap<object, AccountItem>,
@@ -122,7 +127,8 @@ export function favouriteChips(
     if (chips === undefined) {
       const index = indexes.get(at.accountId) ?? tagsOf(at.accountId);
       indexes.set(at.accountId, index);
-      chips = chipsOfTags(at.langHint.length > 0 ? at.langHint : itemTags(index, item.categoryIds));
+      const tags = at.langHint.length > 0 ? at.langHint : itemTags(index, item.categoryIds);
+      chips = chipsOfTags([...tags, ...takenOff(item).langTags]);
       memo.set(item, chips);
     }
     return chips;

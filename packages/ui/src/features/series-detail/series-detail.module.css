@@ -187,9 +187,23 @@
   align-self: center;
 }
 
-/* The space before the chips sits after the last part, so chips that wrap start the line flush. */
+/* The space before the chips sits after the last part, so chips that wrap start the line flush.
+   After the chips, the same space before the tags. */
 .metaBeforeChips {
   margin-inline-end: var(--space-5);
+}
+
+/* The other tags the clean title took off (US-29 AC3: "MULTI", "4K"), the kit's tertiary words. As
+   tall as the line, so tags that wrap on a phone keep its rhythm. */
+.metaTag {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--type-body-line);
+  margin-inline-end: var(--space-3);
+}
+
+.metaTag:last-child {
+  margin-inline-end: 0;
 }
 
 /* The action row (05 §4.9): the main button first. It wraps, keeping its order (05 §7.6); each
@@ -256,6 +270,12 @@
 
 :root[data-ui='tv'] .plot {
   -webkit-line-clamp: 2;
+}
+
+/* The provider's raw name (US-29b; the film page's part) under the plot. On TV close to it: three
+   whole episodes still fit under the header. */
+:root[data-ui='tv'] .rawName {
+  margin-block-start: var(--space-1);
 }
 
 /* The plot's place while the details load: two lines (the layout doesn't jump). */
