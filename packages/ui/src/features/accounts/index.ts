@@ -30,6 +30,7 @@ export type {
   ChooserView,
   ManagedAccount,
   SavedAccounts,
+  SendToTvEntry,
 } from './types.ts';
 
 /** The Accounts manager's route (03 §3.6: `#/accounts`). */

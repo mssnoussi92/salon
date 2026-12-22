@@ -1638,3 +1638,98 @@ describe('the data worker fails (03 §6.4)', () => {
     expect(page.reload).toHaveBeenCalledOnce();
   });
 });
+
+describe('Send to TV (US-05b; 05 §4.3; ADR-0012 §11)', () => {
+  /** A v0.2 companion's answer (03 §3.4.8) with the handoff on; a made-up build ID. */
+  const WITH_HANDOFF = JSON.stringify({
+    apiVersion: 1,
+    buildId: '20261219-0900-abc1234',
+    serverTime: 1_797_000_000_000,
+    features: {
+      handoff: true,
+      searchIndex: false,
+      relay: false,
+      sync: false,
+      catalogueCache: false,
+      qaSink: false,
+    },
+    appOrigins: {},
+  });
+  const CODE = '482913';
+
+  /** The companion: its capabilities, and 204 for a send. */
+  const companionWithHandoff = () =>
+    companionAt((request) =>
+      Promise.resolve({
+        status: request.url.endsWith('/capabilities') ? 200 : 204,
+        finalUrl: request.url,
+        text: () => Promise.resolve(request.url.endsWith('/capabilities') ? WITH_HANDOFF : ''),
+      }),
+    );
+
+  const codeField = () =>
+    document.querySelector<HTMLInputElement>('#app input[autocomplete="one-time-code"]');
+
+  it('the TV’s QR code (`#/send?code=`) opens Send to TV at load with the code, a new account to type', async () => {
+    const page = browser('');
+    page.location.hash = `#/send?code=${CODE}`;
+    await start(page, { companionHttp: companionWithHandoff().http });
+    expect(page.location.hash).toBe(`#/send?code=${CODE}`);
+    await vi.waitFor(() => expect(heading()).toBe('Send to TV'), FIRST_CHUNK);
+    await vi.waitFor(() => expect(codeField()?.value).toBe(CODE), FIRST_CHUNK);
+    // Nothing saved in this browser: the three fields, and the note about the Home Screen app.
+    expect([...document.querySelectorAll('label')].map((l) => l.textContent)).toContain(
+      'Server address',
+    );
+    expect(document.body.textContent).toContain(
+      'Your saved accounts are in Salon on your Home Screen',
+    );
+  });
+
+  it('without the companion (v0.1’s 404): `#/send` says it needs the home server, and OK opens the login', async () => {
+    const page = browser('');
+    page.location.hash = `#/send?code=${CODE}`;
+    await start(page);
+    await vi.waitFor(
+      () => expect(document.body.textContent).toContain('Sending to a TV needs the home server'),
+      FIRST_CHUNK,
+    );
+    expect(codeField()).toBeNull();
+    button('OK').click();
+    await vi.waitFor(() => expect(heading()).toBe(LOGIN), FIRST_CHUNK);
+  });
+
+  it('after a login, Accounts offers it with the companion: the account goes to the TV in one PUT, nothing logged of it', async () => {
+    const companion = companionWithHandoff();
+    const started = await start(browser(''), {
+      worker: () => fakeWorker(SESSION_ANSWERS),
+      companionHttp: companion.http,
+    });
+    await logIn();
+    const chip = document.querySelector<HTMLButtonElement>('#app header [aria-haspopup="dialog"]');
+    chip?.click();
+    await vi.waitFor(() => button('Manage accounts…').click());
+    await vi.waitFor(() => expect(heading()).toBe('Accounts'), FIRST_CHUNK);
+    await vi.waitFor(() => button('Send to TV').click(), FIRST_CHUNK);
+    await vi.waitFor(() => expect(codeField()).not.toBeNull(), FIRST_CHUNK);
+    // The one saved account comes ticked.
+    const row = document.querySelector('#app [role="checkbox"]');
+    expect(row?.getAttribute('aria-checked')).toBe('true');
+    const input = codeField();
+    if (input === null) throw new Error('no code field');
+    input.value = CODE;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.waitFor(() =>
+      expect(button('Send 1 account').hasAttribute('aria-disabled')).toBe(false),
+    );
+    button('Send 1 account').click();
+    await vi.waitFor(
+      () => expect(document.body.textContent).toContain('Sent. Look at the TV.'),
+      FIRST_CHUNK,
+    );
+    const puts = companion.requests.filter((request) => request.url.includes('/handoff/'));
+    expect(puts).toHaveLength(1);
+    expect(puts[0]).toMatchObject({ url: `/api/v1/handoff/sessions/${CODE}`, method: 'PUT' });
+    expect(JSON.stringify(started.log.entries())).not.toMatch(/USER|PASS|provider\.example/);
+  });
+});
