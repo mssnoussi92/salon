@@ -1,6 +1,6 @@
 # ADR-0001: Content-free, household-only player
 
-- **Status:** Accepted (2026-12-07). The Product Owner decided this in PRD §7; the architect recorded it here.
+- **Status:** Accepted (2026-12-07). The Product Owner decided this in PRD §7; the architect recorded it here. Item 7 amended on 2026-12-22 ([OD-21](../decisions-log.md)).
 - **Related:** PRD §7 (L1–L9), `SEC-01`, `SEC-03`, `SEC-05`, `SEC-08`, ADR-0003, ADR-0010, ADR-0018
 
 ## Context
@@ -16,7 +16,7 @@ Salon plays IPTV from accounts the household buys elsewhere. Courts draw the lin
 4. **No circumvention.** No DRM removal, no geo-unblocking, no credential sharing. Provider tokens are followed normally, never stripped or rewritten.
 5. **No third parties at run time.** No analytics, crash reporting or CDNs (`SEC-01`, `SEC-05`).
 6. **A disclaimer** on the first-launch screen and in About.
-7. **Recording and downloads stay parked.** They contradict "the relay stores nothing".
+7. **Recording stays parked.** It contradicts "the relay stores nothing". (amended 2026-12-22, [OD-21](../decisions-log.md): films and episodes may be kept on the phone, on the phone only, for the household's own use; nothing is kept on the server, and an ADR chooses the way first.)
 
 ## Consequences
 - **Positive:** a clear legal stance. Privacy by default. An automated build check enforces the rule.

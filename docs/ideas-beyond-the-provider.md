@@ -134,7 +134,8 @@ The owner asked for more ideas. Two agents looked for them: one at what other IP
 | At this hour | At 20:00 the channel usually watched at 20:00 is already selected on Home. Only the selected card changes, never the order | Device | §6.4, with row 1 |
 | This is our series; Mum recommends | "You watch this together. Watch alone and keep the shared place?"; a short note with a recommendation | Profiles | §6.6 |
 | Family skips | A scene marked once is skipped from then on, on that copy only. Never a guarantee | Device, then shared | §6.6 |
-| Ramadan evenings | Off unless the household wants it: a countdown to iftar, the season's series, tonight's new episodes, a pause at maghrib. Times computed at home, with a choice of method and a day's correction | Device and companion | §6.6, O-35 |
+| Ramadan evenings | Off unless the household wants it: the prayer times of a mosque's own calendar, a countdown to iftar, tonight's new episodes, a quiet notice at maghrib; the adhkar of the morning and evening on the phone ([OD-21](decisions-log.md)) | The companion | §6.1.1 |
+| Films kept on the phone | "On this phone": films and the next episodes of a series, watched without the network, deleted afterwards ([OD-21](decisions-log.md)) | A small Android app | §6.2 |
 | Sound only | About 29 MB an hour instead of 2.2 GB, for a match on the train | Relay | §6.7 |
 | Subtitles read aloud | In French or Arabic, for someone who can't read them; voices run at home | Companion | §6.7 |
 
@@ -148,7 +149,7 @@ The owner asked for more ideas. Two agents looked for them: one at what other IP
 1. ~~**Which ideas first?**~~ Answered by [OD-20](decisions-log.md): all of them, films and series first; the orchestrator orders the rest.
 2. **Free accounts with outside services:** the film database TMDB (photos, cast, ratings, translations; free for personal non-commercial use, with its logo in About) and OpenSubtitles (subtitles; free tier about 20 downloads a day). You create the accounts; the keys stay on the home server. (O-33, O-34)
 3. **Football:** which competitions and teams? The free match data covers the big European leagues; the Moroccan, Tunisian, Egyptian and Saudi leagues need a paid plan. (07 O-36)
-4. **Prayer times** on the clock: wanted? (computed at home, no outside service) (07 O-35 asks about the Ramadan evenings)
+4. **Prayer times** on the clock: wanted? (computed at home, no outside service) **Answered** by [OD-21](decisions-log.md): 07 §6.1.1.
 5. **The relay:** is having every audio language in films worth a new container on the server (v0.3 or Later)? It has its phase now: 07 §6.7.
 
 ## Sources the agents checked

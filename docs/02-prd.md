@@ -13,7 +13,7 @@
 
 **How to read this document**
 - **Feature IDs are stable.** They come from the feature brainstorm (it uses `PLY`, not `PLR`, for the player). IDs added here are marked **(new)**. An ID is never renumbered or reused.
-- **MoSCoW** and the **release slices** (Step A, v0.1, v0.2, Later) are defined in §3.1. The old R1 / R2 / R3 slicing is gone (OD-03). "Later (was R2)" in the catalogue only hints at the order of later work.
+- **MoSCoW** and the **release slices** (Step A, v0.1, v0.2, Later) are defined in §3.1. The old R1 / R2 / R3 slicing is gone (OD-03). "Later (was R2)" in the catalogue is the old order; 07 §6 replaces it (OD-20).
 - **UNVERIFIED:** marks an assumption we haven't tested yet. Most of these are checked by **G0a**, the device test in Step A, or by **G0b** inside v0.1 (§9.1).
 - **"Per device"** means per browser origin: the app's storage belongs to the exact address (scheme + host + port) a device uses to open it.
 - Placeholders only: `http://provider.example:8080`, `USER`, `PASS`, `<server-lan-address>` (CT 110 on the home LAN), `<tailnet>`.
@@ -85,7 +85,7 @@ For a household that watches IPTV in French, Arabic and English on an LG TV, an 
 - ~~No feature race with TiviMate or OTT Navigator.~~ **Replaced by OD-09 (2026-12-12):** Salon aims to be better than the other IPTV apps, not limited to the provider's data (subtitles from other sources, smart categories, recommendations later). Every feature still works on every screen.
 - **No third-party analytics, crash reporting or CDNs.**
 - **Not in v0.1 or v0.2** (planned Later, see §3): sync, relay and transcoding, native shells other than the CHiQ launcher, the TV guide grid, catch-up, profiles and the parental PIN, the Arabic interface (right-to-left), number entry and colour keys, M3U and Stalker sources, picture-in-picture, Chromecast, phone notifications, HTTPS mode.
-- **Never planned:** recording (DVR) and offline downloads are parked as [DECIDE] items for legal and storage reasons. Multiview is impossible on 1-connection accounts.
+- **Not planned:** recording (DVR) is parked as a [DECIDE] item for legal and storage reasons. Films and episodes kept on the phone are in the plan since OD-21. Multiview is impossible on 1-connection accounts.
 
 ### 1.4 Success metrics (v0.1, and v0.2 where stated)
 There's no telemetry, by design (`SEC-01`). We measure in two ways:
@@ -405,7 +405,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | MOV-10 | Watched state | M | v0.1 | |
 | MOV-11 | Cast browsing | W | Later | |
 | MOV-12 | Similar titles | W | Later | |
-| MOV-13 | [DECIDE] Download for offline | W | Later | Parked |
+| MOV-13 | Download for offline | C | Later (OD-21) | Films and episodes, on the phone only; an ADR chooses the way (07 §6.2) |
 | **MOV-14** (new) | **Previous and next film from the player** | S | v0.1, round 14 | OD-17: the neighbours in the list the film was opened from; buttons, channel keys, sideways swipe; the end card names the next film and waits (US-70) |
 
 #### Series (SER)
@@ -1563,7 +1563,7 @@ Legend: ✓ works · **✓?** expected but UNVERIFIED (checked at G0a) · ⚠ pa
 | L6 | **Disclaimer** on the first-launch screen (short) and in About (full): *"Salon is a media player. It contains no channels, videos or playlists. You are responsible for having the rights to the sources you add."* | `ONB-01`, `SET-05` |
 | L7 | **No store publication.** We install by sideloading and self-hosting only. If that ever changes, review again: Google Play and App Store rules, the GPLv3 FFmpeg extension (a native APK), TMDB attribution if we ever call TMDB ourselves, and the app's name. | Release checklist |
 | L8 | **Metadata:** we show only what the provider returns. We don't scrape panels or websites. Any later TMDB use goes through the owner's own key and follows TMDB's terms (UNVERIFIED: their current terms). | `SEC-07` (Later) |
-| L9 | **Recording and downloads stay parked** (`LIVE-22`, `MOV-13`): they carry legal and provider-terms questions and contradict "the relay stores nothing". | This PRD (Won't) |
+| L9 | **Recording stays parked** (`LIVE-22`): it carries legal and provider-terms questions and contradicts "the relay stores nothing". **Downloads (`MOV-13`) are allowed since OD-21,** on the phone only, for the household's own use, of what its account gives access to; nothing is kept on the server. | This PRD (Won't), OD-21 |
 
 L1–L9 are recorded as [ADR-0001 "Content-free, household-only player"](adr/0001-content-free-household-only-player.md). Any feature that touches L1–L9 needs a PO review.
 
@@ -1592,7 +1592,7 @@ L1–L9 are recorded as [ADR-0001 "Content-free, household-only player"](adr/000
 | Q15 | **How fast is your home upload?** | Open | Whether the relay can serve the iPhone away from home (Later) | Measured before the relay |
 | Q16 | **Is there a soundbar or AV receiver on either TV?** | Open | Audio passthrough (`PLY-17`, Later) | No |
 | Q17 | **Do you want phone alerts before an account expires, and through what** (self-hosted ntfy, a Telegram bot, email)? | Open | `NOTIF-02` (Later) | No |
-| Q18 | **Do you want recording or downloads at all**, given the legal and provider-terms questions? | Open | `LIVE-22`, `MOV-13` | Stay parked |
+| Q18 | **Do you want recording or downloads at all**, given the legal and provider-terms questions? | Downloads: **yes, on the phone only** (OD-21). Recording: open | `LIVE-22`, `MOV-13` | Recording stays parked |
 | Q19 | **(new) Is anyone at home at ease only in Arabic?** | Open | The place of the Arabic interface (`I18N-03`) in Later's order. It's bigger work than French, because the whole layout flips right-to-left. | Arabic interface stays Later |
 
 ---
