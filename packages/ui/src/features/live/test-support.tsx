@@ -44,7 +44,12 @@ import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { settle, warmUp } from '../../shell/test-support.tsx';
-import type { FeatureModule, HeaderAccountView, ScreenModule } from '../../shell/types.ts';
+import type {
+  AccountPages,
+  FeatureModule,
+  HeaderAccountView,
+  ScreenModule,
+} from '../../shell/types.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
 import { playerFeature } from '../player/index.ts';
 import {
@@ -54,7 +59,7 @@ import {
   type ManualClock,
 } from '../player/test-support.tsx';
 import { liveFeature } from './index.ts';
-import type { LiveAccount } from './types.ts';
+import type { LiveAccount, LiveAccounts } from './types.ts';
 
 export { settle };
 
@@ -299,6 +304,7 @@ function standIns(languagesPage: boolean): FeatureModule {
         load: () => Promise.resolve(page('Home')),
       },
       { pattern: '/welcome', topLevel: true, load: () => Promise.resolve(page('Login')) },
+      { pattern: '/accounts/:id/replace', load: () => Promise.resolve(page('Replace details')) },
       {
         pattern: '/settings',
         topLevel: true,
@@ -370,6 +376,8 @@ export interface LiveOptions {
   readonly open?: string | null;
   /** The library's store (default: empty); false: the app has no LibraryService. */
   readonly library?: FakeLibraryStore | false;
+  /** Several saved accounts (US-67, ./grouped.test-support.ts). Default: one, as the page session. */
+  readonly accounts?: { readonly live: LiveAccounts; readonly pages: AccountPages };
 }
 
 /** The header's view of the account (UI-07): placeholders, no expiry. */
@@ -407,7 +415,7 @@ export async function startLive(options: LiveOptions = {}): Promise<Live> {
   document.body.append(host);
   const uiMode = options.uiMode ?? 'desktop';
   document.documentElement.setAttribute('data-ui', uiMode);
-  const player = playerFeature({ uiMode });
+  const player = playerFeature({ uiMode, session: { active } });
   const shell = createShell({
     env: { staging: false },
     clock,
@@ -415,7 +423,11 @@ export async function startLive(options: LiveOptions = {}): Promise<Live> {
     ui: createUiMode({ detected: uiMode }),
     features: [
       standIns(options.languagesPage !== false),
-      liveFeature({ session: { active }, player }),
+      liveFeature({
+        session: { active },
+        player,
+        ...(options.accounts === undefined ? {} : { accounts: options.accounts.live }),
+      }),
       player,
     ],
     root: '/home',
@@ -424,6 +436,7 @@ export async function startLive(options: LiveOptions = {}): Promise<Live> {
         active: derived([active], ([account]) => headerView(account)),
       },
     },
+    ...(options.accounts === undefined ? {} : { accounts: options.accounts.pages }),
     address: { read: () => '', write: (hash) => writes.push(hash) },
     engine,
     focus: engineFocusKeeper(engine, document),

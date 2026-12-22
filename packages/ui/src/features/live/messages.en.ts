@@ -18,6 +18,26 @@ export const liveEn = {
   'live.filter': 'Find a category',
   'live.filter.none': (text: string) => `No category matches “${isolate(text)}”.`,
 
+  /**
+   * Live TV across the accounts (US-67; 05 §4.6): after the count, how many accounts the channels
+   * come from; short beside the phone's Category ▾, where the long one is the accessible name.
+   */
+  'live.accounts': (n: number) => plural('en', n, { one: '# account', other: '# accounts' }),
+  'live.accounts.short': (n: number) => plural('en', n, { one: '# acc.', other: '# acc.' }),
+  /** A row two accounts or more have; `names`: the accounts after the one that plays. */
+  'live.sources': (n: number) => plural('en', n, { one: '# source', other: '# sources' }),
+  'live.sources.also': (names: string) => `, also on ${names}`,
+  /** The information column's and the row menu's list, in the order the sources play. */
+  'live.sources.title': (n: number) => plural('en', n, { one: 'Source', other: 'Sources' }),
+  'live.sources.first': '(plays first)',
+  /** The list's foot: other accounts still being read, then each account left out. */
+  'live.awaiting': 'Loading the other accounts…',
+  'live.left.out': (nickname: string) => `“${isolate(nickname)}” didn’t answer.`,
+  'live.left.out.large': (nickname: string) =>
+    `“${isolate(nickname)}”: this category is too big for this device.`,
+  /** Under All accounts, one account's screen, or the account a failure is about. */
+  'live.from': (nickname: string) => `From “${isolate(nickname)}”`,
+
   /** The position pill (05 §7.6): numbers grouped by the interface language. */
   'live.position': (position: string, total: string) => `${position} of ${total}`,
 

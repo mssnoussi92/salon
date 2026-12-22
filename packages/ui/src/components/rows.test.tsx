@@ -76,6 +76,31 @@ describe('ChannelRow', () => {
     expect(byClass(k.host, badgeStyles, 'chips')).toBeNull();
   });
 
+  it('two accounts have it: "2 sources" on the second line for the eye, the others at the name’s end (US-67)', () => {
+    k = kit();
+    const shared = (programme?: string) => (
+      <BoundPair
+        id="ch"
+        tile={(control) => (
+          <ChannelRow
+            control={control}
+            name="Kelvo"
+            {...(programme === undefined ? {} : { programme })}
+            sources={{ count: '2 sources', also: ', also on Backup' }}
+            favourite={false}
+          />
+        )}
+      />
+    );
+    k.show(shared('Le journal'));
+    expect(spokenText(k.item('ch'))).toBe('Kelvo Le journal , also on Backup');
+    expect(byClass(k.host, styles, 'sources')?.textContent).toBe('2 sources');
+    // Without a guide, they are the whole second line.
+    k.show(shared());
+    expect(spokenText(k.item('ch'))).toBe('Kelvo , also on Backup');
+    expect(byClass(k.host, styles, 'sources')?.textContent).toBe('2 sources');
+  });
+
   it('focused: the row or its star; OK plays or toggles the favourite', () => {
     k = kit();
     const onToggle = vi.fn();
