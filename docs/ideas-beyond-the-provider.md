@@ -147,9 +147,9 @@ The owner asked for more ideas. Two agents looked for them: one at what other IP
 ## Questions for the owner
 1. ~~**Which ideas first?**~~ Answered by [OD-20](decisions-log.md): all of them, films and series first; the orchestrator orders the rest.
 2. **Free accounts with outside services:** the film database TMDB (photos, cast, ratings, translations; free for personal non-commercial use, with its logo in About) and OpenSubtitles (subtitles; free tier about 20 downloads a day). You create the accounts; the keys stay on the home server. (O-33, O-34)
-3. **Football:** which competitions and teams? The free match data covers the big European leagues; the Moroccan, Tunisian, Egyptian and Saudi leagues need a paid plan.
-4. **Prayer times** on the clock: wanted? (computed at home, no outside service)
-5. **The relay:** is having every audio language in films worth a new container on the server (v0.3 or Later)?
+3. **Football:** which competitions and teams? The free match data covers the big European leagues; the Moroccan, Tunisian, Egyptian and Saudi leagues need a paid plan. (07 O-36)
+4. **Prayer times** on the clock: wanted? (computed at home, no outside service) (07 O-35 asks about the Ramadan evenings)
+5. **The relay:** is having every audio language in films worth a new container on the server (v0.3 or Later)? It has its phase now: 07 §6.7.
 
 ## Sources the agents checked
 - TMDB terms and limits: https://www.themoviedb.org/api-terms-of-use, https://developer.themoviedb.org/docs/faq, https://developer.themoviedb.org/docs/rate-limiting

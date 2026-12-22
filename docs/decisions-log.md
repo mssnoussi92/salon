@@ -4,19 +4,21 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 
 ---
 
-## OD-20 · Everything gets built, in phases; a new look first (2026-12-22)
-Owner decision, given in chat on 2026-12-22, while testing round 14 on the Fold 4. The owner fixed items 1, 2 and 4 and left the order of the rest to the orchestrator (items 3 and 5). Recorded by the orchestrator.
+## OD-20 · Everything gets a place in the plan, in phases; a better look above all (2026-12-22)
+Owner decision, given in chat on 2026-12-22, while testing round 14 on the Fold 4. Recorded by the orchestrator.
+- **The owner said:** build everything on the lists and more, and plan it (item 1); films and series right after the existing plan (items 3 and 4); above all, improve the interface (item 2, first two sentences). The owner left the rest to the orchestrator.
+- **The orchestrator's part:** how the new look is made and when (item 2's three points), and the order in item 5. The look's place was proposed to the owner in chat and isn't answered yet.
 
 **Why:** the owner wants every feature on the lists, and more. Above all, the owner finds the interface very basic.
 
 **Decision:**
-1. **Every listed feature gets a place in the plan,** and so do new ideas. Nothing waits in a list without an order any more: docs/07 §6 has the phases. This replaces OD-10's "the priority is decided later".
-2. **The look comes first.** Salon gets a new visual design.
+1. **Every listed feature gets a place in the plan,** and so do new ideas. docs/07 §6 has the phases; what waits for a trigger is in §6.8. This replaces OD-10's "the priority is decided later". Recording (`LIVE-22`) and downloads (`MOV-13`) stay parked until the owner answers Q18. An item that needs its own owner decision still needs it.
+2. **The look matters most.** Salon gets a new visual design.
    - Several directions are drawn as pictures of the main screens. The owner picks one, or a mix, **before any code**.
-   - The new look comes right after round 15, before the search screens and before production, so that no new screen is drawn twice (the orchestrator's order).
-   - It may replace the tokens, type, shapes and layouts of docs/05, and raise the size budgets of docs/04 when the figures are shown. It doesn't change the non-negotiables: Chromium 79, the content security policy, content-free, readable text and a clear focus on a TV.
-3. **Then the existing plan is finished** in OD-14's order: the companion's search and the rest of v0.2, the iPhone, the CHiQ, the LG, production.
-4. **Films and series come right after it,** as one phase: one card per film with all its versions, **To watch**, new arrivals, outside ratings, actor pages, trailers, similar titles, collections, skip intro, season tracking, history and "You may like".
+   - It comes right after round 15 and before the search screens, so that the screens built after it aren't drawn twice. This is the orchestrator's order. It goes ahead of the rest of OD-14 item 1 unless the owner says otherwise.
+   - It may replace the tokens, type, shapes and layouts of docs/05. A bigger size budget (PRD §5.1, checked by 04 B6), a bundled font included, needs the owner's written exception, with the figures (US-57 AC1). It doesn't change the non-negotiables (AGENTS.md), nor the readable text and clear focus a TV needs (PRD §5.7).
+3. **Then the existing plan is finished** in OD-14's order: the companion's search and the rest of v0.2, the iPhone, the CHiQ, the LG. When each device goes to production is still decided at the end of its phase (OD-14 item 1).
+4. **Films and series come right after it,** as one phase: one card per film with all its versions, **To watch**, new arrivals, IMDb and TMDB ratings, actor pages, trailers, similar titles, collections, skip intro, season tracking, history and "You may like". This brings "You may like" forward from the last version (OD-09 item 4), and moves one card per title and search across the accounts from the companion's step (OD-14 item 4, OD-15 item 1) to this phase.
 5. **The rest follows in the order of docs/07 §6,** set by the orchestrator: everyday comfort, live TV, the home's screens together, the people at home, then the relay. The owner can change it at any time.
 
 ---
