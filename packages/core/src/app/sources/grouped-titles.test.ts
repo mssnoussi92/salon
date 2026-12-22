@@ -160,6 +160,19 @@ describe('the rail (ADR-0020 §11.1, by §4.2 to §4.4)', () => {
     },
   );
 
+  it('an account’s own categories, as the rail read them, the hidden ones too: no read of their own', async () => {
+    const t = await setup();
+    const { movie } = t.titles;
+    const own = (n: number): string[] => movie.categories(t.id(n)).map(({ id }) => id);
+    expect(own(2)).toEqual([]);
+    await movie.hide(await entry(t, movie, 2, '6242'));
+    const asked = t.transport.requests.length;
+    expect((await movie.rail()).groups.flatMap(({ members }) => members)).not.toHaveLength(0);
+    expect(own(2)).toEqual(['6240', '6242']);
+    expect(own(3)).toEqual(expect.arrayContaining(['6340', '6341', '6342', '6343']));
+    expect(t.transport.requests).toHaveLength(asked);
+  });
+
   it('two accounts; with the other one in use its order and its names lead', async () => {
     const t = await setup({ accounts: [1, 3] });
     expect(railOf(t, await t.titles.movie.rail())).toEqual([

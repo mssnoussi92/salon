@@ -1,10 +1,11 @@
 // The language chips of a list and of one item (US-29a; PRD US-29 AC2; 05 §4.18): the union of the
 // item's categories' tags in CORE-18a's order, Dub AR over AR, `other` none; a category's own grid
 // leaves off what the category says; Favourites' saved tags; one entry per set of categories.
-// Placeholder categories only.
+// Under All accounts, Favourites goes by the item and its own account. Placeholder categories only.
+import type { AccountItem } from '@salon/core/app';
 import type { Category, LangTag } from '@salon/core/domain';
-import { describe, expect, it } from 'vitest';
-import { chipsOfTags, itemTags, listChips, NO_CHIPS, tagIndexOf } from './chips.ts';
+import { describe, expect, it, vi } from 'vitest';
+import { chipsOfTags, favouriteChips, itemTags, listChips, NO_CHIPS, tagIndexOf } from './chips.ts';
 
 const category = (id: string, langTags: readonly LangTag[]): Category => ({
   kind: 'movie',
@@ -90,5 +91,36 @@ describe('a list’s chips (05 §4.18)', () => {
   it('no chips before a category is chosen', () => {
     expect(NO_CHIPS.card(film('a', '1'))).toEqual([]);
     expect(NO_CHIPS.all(film('a', '1'))).toEqual([]);
+  });
+});
+
+describe('Favourites’ chips across the accounts (US-69; ADR-0020 §11.1)', () => {
+  it('two films with one ID: each its record’s tags, else its categories’ in its own account', () => {
+    const [mine, theirs, tagged, stranger] = [
+      film('7', '1'),
+      film('7', '1'),
+      film('8', '1'),
+      film('9', '1'),
+    ];
+    const at = (accountId: string, langHint: readonly LangTag[] = []) =>
+      ({ accountId, langHint }) as unknown as AccountItem;
+    const tagsOf = vi.fn((id: AccountItem['accountId']) =>
+      tagIndexOf([category('1', [id === at('b').accountId ? 'ar' : 'fr'])]),
+    );
+    const chips = favouriteChips(
+      new Map([
+        [mine, at('a')],
+        [theirs, at('b')],
+        [tagged, at('b', ['en', 'sub'])],
+      ]),
+      tagsOf,
+    );
+    expect(chips.card(mine)).toEqual(['FR']);
+    expect(chips.card(theirs)).toEqual(['AR']);
+    expect(chips.all(tagged)).toEqual(['EN', 'SUB']);
+    // One no longer a favourite: none, for the moment it is still on screen.
+    expect(chips.card(stranger)).toEqual([]);
+    expect(chips.all(theirs)).toBe(chips.card(theirs));
+    expect(tagsOf).toHaveBeenCalledTimes(2);
   });
 });

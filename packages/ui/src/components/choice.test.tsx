@@ -209,6 +209,15 @@ describe('Select', () => {
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
+  it('a name of its own, for a value that needs more words (Movies’ source switch, 05 §4.7)', () => {
+    k = kit();
+    const name = 'Source: Backup. 2 sources for this category.';
+    k.show(<Select id="from" label="From" value="Backup" name={name} onOpen={() => undefined} />);
+    expect(k.item('from').getAttribute('aria-label')).toBe(name);
+    k.show(<Select id="from" label="From" value="Backup" onOpen={() => undefined} />);
+    expect(k.item('from').hasAttribute('aria-label')).toBe(false);
+  });
+
   it('expanded while its menu is open; disabled does not open', () => {
     k = kit();
     const onOpen = vi.fn();
