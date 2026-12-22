@@ -6,14 +6,8 @@ import { createReceiver } from './receive.ts';
 import { createSender } from './send.ts';
 import type { HandoffService, HandoffServiceDeps } from './types.ts';
 
-export {
-  createHandoffCalls,
-  type HandoffCalls,
-  type HandoffCallsDeps,
-  type HandoffHttp,
-  type HandoffRequest,
-} from './calls.ts';
-export { HANDOFF_MAX_ACCOUNTS, type HandoffAccountV2, type HandoffEnvelopeV2 } from './envelope.ts';
+export { HANDOFF_MAX_ACCOUNTS } from '../../schemas/index.ts';
+export { createHandoffCalls, type HandoffCalls, type HandoffCallsDeps } from './calls.ts';
 export type {
   HandoffReceiver,
   HandoffService,

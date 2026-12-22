@@ -5,13 +5,13 @@
 import {
   createHandoffCalls,
   createHandoffService,
-  type HandoffHttp,
   type HandoffService,
   type HandoffServiceDeps,
 } from '@salon/core/app';
+import type { HttpTransport } from '@salon/core/ports';
 
 export interface WebHandoffDeps extends Omit<HandoffServiceDeps, 'calls'> {
-  readonly http: HandoffHttp;
+  readonly http: HttpTransport;
   /** `/api/v1` on the web (CORE-12). */
   readonly baseUrl: string;
 }
