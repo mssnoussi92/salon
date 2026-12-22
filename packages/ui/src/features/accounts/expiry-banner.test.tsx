@@ -315,3 +315,25 @@ describe('the phone and French (05 §4.5 phone wireframe, §5.8, §7.6)', () => 
     expect(s.strip()).toContain('Expiré');
   });
 });
+
+describe('with the companion (US-05a; 05 §4.5, §4.3 "Where it’s offered")', () => {
+  const RECEIVE = 'Receive from my phone';
+
+  it('TV: Receive from my phone between Replace and Switch account; OK opens S04', async () => {
+    const s = await start(trialAndSpare(), { uiMode: 'tv', receive: writable(true) });
+    const banner = s.banner();
+    const names = [...(banner?.querySelectorAll('button') ?? [])].map((b) => b.textContent);
+    expect(names.slice(0, 3)).toEqual(['Replace', RECEIVE, 'Switch account']);
+    sync(() => s.button(RECEIVE, banner ?? undefined).click());
+    await settle();
+    expect(s.path()).toBe('/receive');
+  });
+
+  it('not on the desktop, and not without the companion', async () => {
+    const desktop = await start(trialAndSpare(), { uiMode: 'desktop', receive: writable(true) });
+    expect(desktop.banner()?.textContent).not.toContain(RECEIVE);
+    stopAccounts();
+    const without = await start(trialAndSpare(), { uiMode: 'tv', receive: writable(false) });
+    expect(without.banner()?.textContent).not.toContain(RECEIVE);
+  });
+});

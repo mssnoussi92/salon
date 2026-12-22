@@ -7,6 +7,7 @@
 import type { AccountsView, AccountView } from '@salon/core/app';
 import type { AccountId, AppError } from '@salon/core/domain';
 import type { ReadableStore } from '@salon/core/ports';
+import type { ReceiveEntry } from '../handoff/receive-types.ts';
 import type { AccountKeeping } from '../onboarding/types.ts';
 
 /**
@@ -110,6 +111,11 @@ export interface AccountsDeps {
   readonly view?: ChooserView;
   /** The account form (US-02, then US-04's check card): **Add account** opens it. */
   readonly add: string;
+  /**
+   * **Receive from my phone** (US-05a; 05 §4.4): before Add account in TV mode, while the
+   * companion offers the handoff. Absent: never.
+   */
+  readonly receive?: ReceiveEntry;
   /** The same form in its replace mode for one account (US-08): **Replace details…** opens it. */
   readonly replace: (id: AccountId) => string;
   /** Home: where **Use this account** lands, the new account's catalogue on it (US-07 AC1). */

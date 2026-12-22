@@ -9,6 +9,7 @@ export * from './features/accounts/index.ts';
 export * from './features/browse/index.ts';
 export * from './features/diagnostics/index.ts';
 export * from './features/handoff/index.ts';
+export * from './features/handoff/receive.ts';
 export * from './features/home/index.ts';
 export * from './features/languages/index.ts';
 export * from './features/live/index.ts';

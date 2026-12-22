@@ -76,6 +76,11 @@
   margin-inline-start: var(--space-4);
 }
 
+/* Add account after Receive from my phone (TV, with the companion; US-05a): closer to it. */
+.nextSlot {
+  margin-inline-start: var(--space-3);
+}
+
 /* Send to TV after Add account (US-05b), on the same line. */
 .sendSlot {
   flex: none;

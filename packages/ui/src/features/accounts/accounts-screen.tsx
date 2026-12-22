@@ -8,7 +8,8 @@
 // - TV and a wide desktop window: one line of columns that line up from row to row; the phone and
 //   a narrow window: the phone wireframe's three lines, with ⋯.
 // - Keys (05 §5.4): zones top actions · rows · foot (US-10); the focus starts on the account in use
-//   (else the first), Up from the first row reaches Add account, Back is the previous screen's. OK on a row
+//   (else the first), Up from the first row reaches Add account (with the companion on TV, Receive
+//   from my phone is one Left from it, US-05a), Back is the previous screen's. OK on a row
 //   opens its menu: **Use this account** (not on the one in use) · **Replace details…** (US-08:
 //   the account form's replace mode) · **Status** (US-50: the account's Status, S08) ·
 //   **Rename** · **Delete**; a panel on TV and desktop, the kit's Sheet on the phone (05 §8.2).
@@ -434,6 +435,7 @@ function AccountsView({ model }: ScreenProps<AccountsModel>) {
   const narrow = useMediaQuery(mode === 'desktop' ? NARROW_QUERY : null, false);
   const shape: RowShape = narrow ? 'stacked' : mode;
   const accounts = useStore(model.accounts);
+  const receiving = useStore(model.receiving);
   const titleId = useFocusEngine().scoped('title');
   const any = accounts.length > 0;
   // The phone's first line holds ‹ Back and "+ Add" (05 §4.4 phone, UI-06b): "Ajouter un compte"
@@ -459,12 +461,24 @@ function AccountsView({ model }: ScreenProps<AccountsModel>) {
           <h1 id={titleId} class={styles.title}>
             {t('accounts.title')}
           </h1>
-          <div class={styles.addSlot}>
+          {/* With the companion, TV mode puts Receive from my phone before it (05 §4.4). */}
+          {mode === 'tv' && receiving && (
+            <div class={styles.addSlot}>
+              <Button
+                id="receive"
+                label={t('handoff.receive.open')}
+                focus={{ order: 0.5 }}
+                onPress={() => model.receive()}
+              />
+            </div>
+          )}
+          <div class={cx(styles.addSlot, mode === 'tv' && receiving && styles.nextSlot)}>
             <Button
               id="add"
               label={t(phone ? 'accounts.add.short' : 'accounts.add')}
               icon="account"
               variant={any ? 'secondary' : 'primary'}
+              focus={{ order: 1 }}
               onPress={() => model.add()}
             />
           </div>
@@ -477,6 +491,7 @@ function AccountsView({ model }: ScreenProps<AccountsModel>) {
                 label={t('accounts.send')}
                 icon="live-tv"
                 iconOnly={phone}
+                focus={{ order: 2 }}
                 onPress={() => model.send()}
               />
             </div>

@@ -48,10 +48,10 @@
 //      back past the trap; the UpdateService (CORE-13: `/version.json` on returning to Home,
 //      "Update available" there, Reload now on a screen whose chunk didn't load after a deploy);
 //      mounted on #app: at Home when a saved account opened, else at the welcome;
-//  10. the CompanionClient (CORE-12): `/api/v1/capabilities` asked once, after the first paint,
-//      never waited for; v0.1's 404 means no companion, so every feature that needs it stays hidden:
-//      Send to TV (US-05b: Accounts' entries and `#/send?code=`, read at start from the TV's QR
-//      code; CORE-17's HandoffService in a lazy chunk, ./handoff.ts).
+//  10. the CompanionClient (CORE-12, made before the shell): `/api/v1/capabilities` asked once,
+//      after the first paint, never waited for; v0.1's 404 means no companion, so every feature
+//      that needs it stays hidden (handoff.ts: US-05a's Receive from my phone on TV; US-05b's Send
+//      to TV, Accounts' entries and `#/send?code=`, read at start from the TV's QR code).
 // PLT's `createWebPlatform()` (it takes over the SecretStore line and `exit`) replaces parts of it.
 import {
   adultCategoryRule,
@@ -145,9 +145,9 @@ import {
   onboardingFeature,
   playerFeature,
   pseudoCatalogue,
+  receiveFeature,
   replaceAccountPath,
   seriesDetailFeature,
-  SEND_PATH,
   sendToTvFeature,
   seriesFeature,
   settingsFeature,
@@ -169,8 +169,8 @@ import {
 } from './accounts.ts';
 import { afterFirstPaint, WEB_COMPANION_BASE_URL } from './companion.ts';
 import { createDataPrivacy } from './data-privacy.ts';
-import { createHandoffSlot } from './handoff.ts';
 import { homeReadyKeeper, watchImages } from './diagnostics.ts';
+import { handoffParts, opensSend } from './handoff.ts';
 import { createAutoplaySetting } from './stored-setting.ts';
 import { webDevice } from './platform/device.ts';
 import {
@@ -525,23 +525,6 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
             : { settings: stored.db, details: { db: stored.db, secrets: stored.secrets } }),
         });
   const catalogue = createCatalogueService({ data, active: session.active, log });
-  // Phone-to-TV login (US-05b, CORE-17): shown once the companion says it offers it (step 10); the
-  // saved accounts only, so not for the page's one account.
-  const companionHttp =
-    parts.companionHttp ??
-    createFetchTransport({ clock, isOnline: () => browser.navigator.onLine });
-  const handoff =
-    accounts === undefined || stored === undefined
-      ? undefined
-      : createHandoffSlot({
-          services: accounts.services,
-          secrets: stored.secrets,
-          session,
-          http: companionHttp,
-          baseUrl: WEB_COMPANION_BASE_URL,
-          clock,
-          log,
-        });
   // The view (US-69: All accounts, or the account in use alone), read before the shell mounts, and
   // any saved account's catalogue, for the banner and a route that names one (./several-accounts.ts).
   let several: SeveralAccounts | undefined;
@@ -674,8 +657,30 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   const movieDetail = movieDetailFeature({ session, player, links });
   // A chosen series opens its page (US-33): its seasons, its episodes, and Play through the player.
   const seriesDetail = seriesDetailFeature({ session, player });
+  // The companion (CORE-12), asked at step 10; Receive from my phone (US-05a, TV) and Send to TV
+  // (US-05b, the other modes) show while it offers the handoff and accounts can be saved here, and
+  // their calls go through the same transport.
+  const companionHttp =
+    parts.companionHttp ??
+    createFetchTransport({ clock, isOnline: () => browser.navigator.onLine });
+  const companion = createCompanionClient({
+    http: companionHttp,
+    baseUrl: WEB_COMPANION_BASE_URL,
+    log,
+  });
+  const handoff = handoffParts({
+    companion,
+    http: companionHttp,
+    baseUrl: WEB_COMPANION_BASE_URL,
+    accounts:
+      accounts === undefined || stored === undefined
+        ? undefined
+        : { services: accounts.services, secrets: stored.secrets, session },
+    clock,
+    log,
+  });
   // The account form (US-02): its page on TV, and in place in the phone and desktop welcome.
-  const addAccount = accountForm({ session });
+  const addAccount = accountForm({ session, receive: handoff.formEntry });
   // The Accounts manager (US-06) and the header's account switcher (US-07): every saved account
   // (or the page's one), the form's route for Add account and its replace mode (US-08); Home after
   // a switch, Welcome once the last one is deleted. With two or more, the switcher is the chooser
@@ -684,11 +689,12 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     accounts: session.saved,
     ...(several === undefined ? {} : { view: several.view }),
     add: addAccount.slot.path,
+    receive: handoff.entry,
+    // Send to TV (US-05b) after Add account and in each account's menu, with the companion.
+    ...(handoff.send === null ? {} : { send: handoff.send.entry }),
     replace: replaceAccountPath,
     home: HOME_PATH,
     welcome: WELCOME_PATH,
-    // Send to TV (US-05b) after Add account and in each account's menu, with the companion.
-    ...(handoff === undefined ? {} : { send: handoff.entry }),
   };
   // Every poster and logo loads through one queue, at the size its use needs on this screen.
   const imageScreen = watchImageScreen(browser.window, ui.mode);
@@ -719,11 +725,23 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     // Diagnostics US-52a's and Data and privacy's actions the root's (US-53).
     features: [
       // Welcome (US-01): Add an account opens the form (TV); the phone and desktop show it in place.
-      onboardingFeature({ form: addAccount.slot, problem: session.problem }),
+      onboardingFeature({
+        form: addAccount.slot,
+        problem: session.problem,
+        receive: handoff.entry,
+      }),
       addAccount.feature,
       accountsFeature(accountsDeps),
-      // Send to TV (US-05b; S05 at `#/send?code=`), over CORE-17's HandoffService.
-      ...(handoff === undefined ? [] : [sendToTvFeature(handoff.send)]),
+      // Receive from my phone (US-05a): the code, then the accounts received, and Keep.
+      receiveFeature(
+        handoff.deps({
+          form: addAccount.slot.path,
+          welcome: WELCOME_PATH,
+          accounts: ACCOUNTS_PATH,
+        }),
+      ),
+      // Send to TV (US-05b; S05 at `#/send?code=`), over the same HandoffService.
+      ...(handoff.send === null ? [] : [sendToTvFeature(handoff.send.deps)]),
       // "What does your family watch?" (US-63a): after the first save on a host with no choice yet.
       languagesFeature(),
       homeFeature({ account: session.active, player }),
@@ -794,7 +812,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     ),
     address: writeOnly(
       browserAddressBar(browser),
-      (hash) => handoff !== undefined && hash.startsWith(`#${SEND_PATH}`),
+      (hash) => handoff.send !== null && opensSend(hash),
     ),
     engine,
     // The first screen taking the focus, when it is Home, ends the cold start (M1, CORE-14).
@@ -837,14 +855,10 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   if (workerFailed) reportFailure();
 
   // 10. The companion (CORE-12): asked once the first screen has painted, never waited for.
-  const companion = createCompanionClient({
-    http: companionHttp,
-    baseUrl: WEB_COMPANION_BASE_URL,
-    log,
-  });
-  // Its answer turns the handoff's screens on, or keeps them hidden (US-05b; ADR-0012 §11).
+  // Its answer turns the handoff's screens on, or keeps them hidden; once it is in, Send to TV
+  // stops saying it is asking (US-05b; ADR-0012 §11).
   const stopAsking = afterFirstPaint(frame, clock, () => {
-    void companion.start().then(() => handoff?.settle(companion.capabilities.get()));
+    void companion.start().then(() => handoff.answered());
   });
 
   return {

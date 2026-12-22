@@ -26,7 +26,7 @@ The phone's half of the phone-to-TV login (OD-16). On the phone, the tablet and 
 - **L3's, used as is (CORE-17):** `HandoffService.send(code, ids)`, `.sendNew(code, { draft, nickname, save }, signal)`, `SendOutcome`, `SendProblem` (`code`, `limited`, `refused`, `unsure`, `check`, `accounts`, `too-many`), `HANDOFF_MAX_ACCOUNTS`; `AccountView`, `outReason` (CORE-11a, CORE-17); `AccountService.draft`.
 - **New, L6 (`ui/features/handoff`):** `sendToTvFeature(deps)` with the route `/send` (03 §3.6), `sendToTvPath(id?)`, `SendToTvDeps { available, accounts, sender, form, manage, welcome }`, `SendForm`, `HandoffSender`, `HandoffAvailability = 'unknown' | 'yes' | 'no'`.
 - **New, L6 (`ui/features/accounts`):** `AccountsDeps.send?: SendToTvEntry { shown, path(id?) }`: the manager's entry and the menu's.
-- **New, root (`apps/web/src/handoff.ts`, `handoff-parts.ts`):** `createHandoffSlot`: the availability store, set once `/capabilities` is in, and the `HandoffService` made in a lazy chunk at the first send.
+- **Root (`apps/web/src/handoff.ts`, shared with US-05a):** `handoffParts(...).send` (S05's deps and Accounts' entry; null without saved accounts) and `answered()`; whether it shows comes from `companion.capabilities`, as Receive does, and S05 says it is asking until `CompanionClient.start()` resolved. The page's one `HandoffService` comes from US-05a's lazy chunk (`handoff-service.ts`), at the first send or the first S04.
 - **No contract change.**
 
 ## 4. Doc sections that apply
@@ -34,7 +34,7 @@ The phone's half of the phone-to-TV login (OD-16). On the phone, the tablet and 
 
 ## 5. Files and lane
 - **May write:** `packages/ui/src/features/handoff/send*` and `index.ts` (US-05a writes `receive*` in the same folder), `packages/ui/src/features/accounts/{types,index,accounts-model,accounts-screen,accounts.module.css,messages.*,test-support}` and a test, the i18n aggregators' two lines, `packages/ui/src/index.ts`'s export line, this brief.
-- **Outside the lane, small:** `apps/web/src/app.ts` (the slot before the shell, the feature mounted, the availability set after `/capabilities`), `apps/web/src/handoff.ts` and `handoff-parts.ts` (new), the address bar read for `#/send` only.
+- **Outside the lane, small:** `apps/web/src/app.ts` (the feature mounted, `answered()` after `/capabilities`, the address bar read for `#/send` only), `apps/web/src/handoff.ts` and `handoff-service.ts` (US-05a's slot and chunk, widened to both sides).
 - **Must not touch:** the frozen contracts, `core/app/handoff`, `server/companion`, S04 (US-05a).
 
 ## 6. Dependencies
