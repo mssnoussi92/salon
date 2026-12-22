@@ -43,8 +43,9 @@ export interface PlayerSourcesModel {
   /** The panel's line for a run (the policy's `lineOf`). */
   readonly lineOf: typeof lineOf;
   /**
-   * ⋯ More under a failure has a sheet to open: not once another app ended the run after a copy was
-   * tried (the controller has stopped, so the policy has nothing to list).
+   * ⋯ More has a sheet to open (CHORE-PLAYER-13: under a failure too): not once another app or a
+   * copied link ended a run whose copy the controller was on (it has stopped then, so the policy
+   * has nothing to list from), until something starts here again.
    */
   listable(): boolean;
   /**

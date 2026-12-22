@@ -45,8 +45,11 @@
 // resolves the link at the moment of the action; the panel stays meanwhile, never "Playback
 // stopped", until something starts again. The link goes to the dialog only, never to a store.
 // Open in another app (US-45d, an Android phone or tablet) goes the same way, and ⋯ More offers
-// both for the item on screen (`external`): there the stream stops first and "Playback stopped"
-// follows, with Play again for when the other app is done.
+// both for the item on screen (`external`): while it plays the stream stops first and "Playback
+// stopped" follows, with Play again for when the other app is done; under a failure (CHORE-PLAYER-13)
+// for the item that failed, whose panel stays. The controller keeps a failure through both
+// (BUG-PLY-12); the screen keeps it itself only where the controller is on another stream, a copy
+// that other sources tried (`kept`).
 // A refused start (US-51b; 03 §6.1 ACCOUNT_BUSY): the controller waits 3 s, then tries once more;
 // the classifier's watch names the item meanwhile, so the screen says the account may be in use
 // elsewhere and that it tries again, until that try plays or fails. A failure's words take the
@@ -359,9 +362,9 @@ export interface PlayerModel extends ScreenModel {
   readonly external: ReadableStore<readonly ExternalKind[]>;
   /**
    * Copy stream link (US-45a) or Open in another app (US-45d): the controller lets the playback go
-   * (PLY-13), then resolves the link of the item that failed here (the failure's panel stays) or
-   * of the item on screen (⋯ More: "Playback stopped" follows), each call. `failed` when there is
-   * none or the screen has gone.
+   * (PLY-13), then resolves the link of the item that failed here (the panel's, and ⋯ More's under
+   * a failure: the failure's panel stays) or of the item playing (⋯ More: "Playback stopped"
+   * follows), each call. `failed` when there is none or the screen has gone.
    */
   openExternal(kind: ExternalKind): Promise<ExternalOutcome>;
   /**
@@ -393,6 +396,16 @@ const ENDED: PlayerView = { s: 'stopped', ended: true };
 
 /** A panel is on screen, a failure's or a stop's: nothing plays, nothing is on its way. */
 export const panelUp = (view: PlayerView): boolean => view.s === 'failed' || view.s === 'stopped';
+
+/**
+ * The controller keeps `failed` through another app or a copied link (BUG-PLY-12; its
+ * `openExternally`): its state is that item's failure, the same account and key. Otherwise (a copy
+ * that other sources tried, US-65) it stops first.
+ */
+const keepsFailure = (state: PlaybackState, failed: PlayContext): boolean =>
+  state.s === 'failed' &&
+  state.ctx.accountId === failed.accountId &&
+  state.ctx.itemKey === failed.itemKey;
 
 /** This screen's item showed a frame since its last start: it plays, or recovery tries again. */
 const playedBefore = (view: PlayerView): boolean =>
@@ -650,10 +663,11 @@ export function createPlayerModel(
   // model listens to `view` for as long as it lives, so this sees every state.
   let shown: PlayerView = STARTING;
   // A failure keeps its words through another app and a copied link: the controller stays `failed`
-  // (BUG-PLY-12). Not once other sources tried a copy (US-65): it is on the copy then, while the
-  // panel words the first source's failure, whose link is asked for, so it stops ("Playback
-  // stopped", the run over). The panel stays as it was until something starts here: Try again, a
-  // zap, another film or episode.
+  // on that item (BUG-PLY-12), so the view follows it as ever. Not once other sources tried a copy
+  // (US-65): the controller is on the copy then, while the panel words the first source's failure,
+  // whose link or app is asked for, so it stops, and the policy's run ends with it. The panel stays
+  // as it was (`kept`), without the run's offers, until something starts here: Try again, a zap,
+  // another film or episode.
   let kept: PlayerView | null = null;
   // The item that failed here: Copy stream link resolves its link, again on the dialog's Try again.
   let failedOn: PlayContext | null = null;
@@ -1382,7 +1396,7 @@ export function createPlayerModel(
       if (left) return NO_LINK();
       const failed = failedOn;
       if (failed !== null) {
-        if (contextOf(playback.state.get()) !== failed) kept = shown;
+        if (!keepsFailure(playback.state.get(), failed)) kept = shown;
         return playback.openExternally(kind, failed);
       }
       // ⋯ More: the item the controller shows (after a zap, the channel tuned now); between two

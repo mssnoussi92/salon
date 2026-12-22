@@ -199,8 +199,9 @@ export interface FakePlayback extends PlaybackController, OutsideSubtitlesContro
   /** The external kinds offered (US-45): none unless the test gives some. */
   readonly externalOptions: Mock<PlaybackController['externalOptions']>;
   /**
-   * PLY-13 as the controller does it: `stop('external')` first, then `failed` unless the test
-   * answers (Copy stream link's `show-link`, US-45a).
+   * PLY-13 and BUG-PLY-12 as the controller does them (`handOver`): `stop('external')` first, but
+   * from that item's failure nothing, the failure stays; then `failed` unless the test answers
+   * (Copy stream link's `show-link`, US-45a).
    */
   readonly openExternally: Mock<PlaybackController['openExternally']>;
   /** Subtitles from outside the stream (PLY-07a): a film's or an episode's, as the controller. */
@@ -230,6 +231,22 @@ export const NO_TRACKS: PlaybackTracks = {
 /** The context the controller is on: its attempt's, whatever its state (DESIGN.md §8.1); null once stopped. */
 const attemptOf = (state: PlaybackState): PlayContext | null =>
   state.s === 'idle' || state.s === 'releasing' ? null : state.ctx;
+
+/**
+ * What `openExternally(kind, ctx)` lets go first, as the controller (PLY-13, BUG-PLY-12): from the
+ * failure of that item (the same account and key) nothing in-app is held, so the failure stays and
+ * nothing is written; anything else is stopped, `stop('external')`.
+ */
+export function handOver(playback: FakePlayback, ctx?: PlayContext): Promise<void> {
+  const state = playback.state.get();
+  const item = ctx ?? attemptOf(state);
+  const kept =
+    state.s === 'failed' &&
+    item !== null &&
+    state.ctx.accountId === item.accountId &&
+    state.ctx.itemKey === item.itemKey;
+  return kept ? Promise.resolve() : playback.stop('external');
+}
 
 /**
  * A controller whose state the test writes: `play` goes to `starting`, `stop` to `idle`. With a
@@ -328,8 +345,8 @@ export function fakePlayback(clock?: Clock): FakePlayback {
       stillWatching.set(null);
     }),
     externalOptions: vi.fn<PlaybackController['externalOptions']>(() => []),
-    openExternally: vi.fn<PlaybackController['openExternally']>(() =>
-      playback.stop('external').then(() => ({ result: 'failed' as const })),
+    openExternally: vi.fn<PlaybackController['openExternally']>((_kind, ctx) =>
+      handOver(playback, ctx).then(() => ({ result: 'failed' as const })),
     ),
     stop: vi.fn<PlaybackController['stop']>((reason) => {
       kept = reason === 'back' ? null : (attemptOf(state.get()) ?? kept);
