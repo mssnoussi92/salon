@@ -23,7 +23,7 @@
    { v: 2, enc: 'none', accounts: [{ sourceType, nickname?, config, secrets }, …] }   // 1 to 20 accounts
    ```
    - One account is a list of one: there is one shape, one schema and one TV screen. The order is the phone's (Accounts' order). The same server and user name appears once at most: the phone sends the first.
-   - **Nobody reads a v1 envelope.** v1 carried one `account`. It was designed and never sent: no companion has shipped, and v0.1's client refuses every handoff call (`CORE-12`). So v2 is the first version on the wire. The server answers 400 to any other `v`, and stores nothing.
+   - **Nobody reads a v1 envelope.** v1 carried one `account`. It was designed and never sent: no companion had shipped, and v0.1's client refused every handoff call (`CORE-12`). So v2 is the first version on the wire. The server answers 400 to any other `v`, and stores nothing.
    - **After a later change of version,** a phone and a TV can hold different builds for a while. A TV that can't read what it receives says so ("Reload Salon on both devices, then try again", UX §4.3.1) and saves nothing. A v3 decides at that time whether v2 is still read.
    - It's held in a `Map` with TTL timers, never logged, and never written to disk. A server restart loses pending handoffs, which is acceptable.
 4. **No end-to-end encryption for now.** The envelope field `enc` leaves room for `'x25519-xsalsa20poly1305'` (a NaCl sealed box to a key pair generated on the TV, with the TV's public key in the QR code) later, with no API change.
@@ -75,7 +75,7 @@
   - One code now carries every account the person ticked. The exposure is the same in kind (memory only, 10 min, read once) and larger in amount.
   - Someone at home who guesses a live code can fill the TV's list with accounts, and nothing else: the person sees each row before Keep, and an update whose check fails changes nothing.
   - US-05 AC8 is deferred (PRD refinement A3, accepted by the owner).
-- **A contract PR comes first** (TL, before `CMP-02` and `CORE-17`; proposed ID `CORE-01c`, 07 §4.9). `HandoffEnvelope` in `core/ports/companion.ts` and `HandoffEnvelopeSchema` in `core/schemas/companion.ts` still have the v1 shape. The change:
+- **The contract is made** (`CORE-01c`, 2026-12-22): `HandoffEnvelope` in `core/ports/companion.ts` and `HandoffEnvelopeSchema` in `core/schemas/companion.ts` are version 2, and the phone, the TV and the companion all use them. It was planned before `CMP-02` and `CORE-17` and came after: each carried its own copy of the shape below until then, word for word the same, so nothing changed on the wire.
   ```ts
   /** One account in a handoff (ADR-0012 §3). */
   export interface HandoffAccount {
@@ -91,7 +91,7 @@
     readonly accounts: readonly HandoffAccount[];
   }
   ```
-  and in the schema `v: v.literal(2)`, `accounts: v.pipe(v.array(…), v.minLength(1), v.maxLength(20))`. `CompanionClient.handoff`'s methods, the error codes and the capabilities don't change.
+  and in the schema `v: v.literal(2)`, `accounts: v.pipe(v.array(…), v.minLength(1), v.maxLength(HANDOFF_MAX_ACCOUNTS))`. `HttpRequest.method` (`core/ports/http.ts`) gains `'PUT'`, which the phone's request needs (§1). `CompanionClient.handoff`'s methods, the error codes and the capabilities didn't change.
 - **Not a contract:** `AccountService.save` makes each saved account the active one, so keeping several needs a batch in L3 (`CORE-17`): save and replace without activating, then activate at most one.
 - **Follow-up:** the QR code generator is a lazy chunk. Rate-limit and TTL behaviour is covered by QA tests (US-05 AC4, AC5).
 
@@ -112,3 +112,4 @@
 | 2026-12-07 | Status set to Accepted; first item of v0.2. Long-poll replaced by 2-second polling (GET answers 204 or 200 at once); `flush_interval -1`, GA-8 and GI-6 dropped. QR codes use the same channel's tailnet origin. A3 accepted. | CTO M-4; OD-02 D-11; OD-03 |
 | 2026-12-21 | Several accounts in one handoff: the envelope is v2 with 1 to 20 accounts (§3; v1 was never sent), the body limit goes from 8 to 32 KB, 16 open codes at most (§6), the phone's list with checkboxes and "All" (§7), the TV's check and choice screen (§8), the match by server and user name (§9), Replace becomes an unticked offer for an account that is out or nearly (§10), the entry points and the capabilities flag (§11). Protocol, rate limit, life of a code, read-once and memory-only unchanged. A contract PR changes `HandoffEnvelope` before `CMP-02`. `DOC-0012b` | OD-16 item 2 |
 | 2026-12-22 | §11: a 502 counts as no companion too (production until its first promote), and the page behind `#/send` says that sending needs the home server instead of not appearing, as `US-05b` built it. No decision is reversed. | #51, #61 |
+| 2026-12-22 | The contract is made (Consequences): `HandoffEnvelope` and `HandoffEnvelopeSchema` in core are version 2, the two temporary copies are gone, and `HttpRequest.method` takes `PUT`. The wire doesn't change. No decision is reversed. | `CORE-01c`; #46, #49 |

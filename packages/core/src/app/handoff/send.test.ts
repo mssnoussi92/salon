@@ -4,9 +4,9 @@
 import { describe, expect, it } from 'vitest';
 import { flush } from '../../data/catalogue.test-support.ts';
 import { fail, type AccountId, type AppErrorExtra, type ErrorCode } from '../../domain/index.ts';
+import { HANDOFF_MAX_ACCOUNTS } from '../../schemas/index.ts';
 import { ACTIVE, OTHER_SERVER, SERVER, form } from '../accounts/accounts.test-support.ts';
 import type { AccountDraft } from '../accounts/index.ts';
-import { HANDOFF_MAX_ACCOUNTS } from './envelope.ts';
 import { setupHandoff, type TestHandoff } from './handoff.test-support.ts';
 
 const CODE = '482913';

@@ -1,7 +1,14 @@
 // Type-level tests of the ports (CORE-01). `pnpm typecheck` proves them; Vitest runs the few
 // runtime assertions. Placeholder names only (ADR-0001).
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import type { AccountId, ItemKey, ItemSummary, LangTag } from '../domain/index.ts';
+import type {
+  AccountId,
+  ItemKey,
+  ItemSummary,
+  LangTag,
+  SourceSecrets,
+  SourceType,
+} from '../domain/index.ts';
 import {
   BACK_DELIVERIES,
   DATA_RUNTIMES,
@@ -14,6 +21,7 @@ import {
   type BackDelivery,
   type CapabilityProfile,
   type Clock,
+  type CompanionClient,
   type DataRuntime,
   type Db,
   type DbKey,
@@ -23,6 +31,8 @@ import {
   type ExternalMedia,
   type ExternalOutcome,
   type ExternalPlayerPort,
+  type HandoffAccount,
+  type HandoffEnvelope,
   type HttpRequest,
   type HttpResponse,
   type HttpTransport,
@@ -166,6 +176,7 @@ describe('sources (03 §3.4.2; ADR-0004)', () => {
       op: 'load-category',
     };
     expect(request.op).toBe('load-category');
+    expectTypeOf<HttpRequest['method']>().toEqualTypeOf<'GET' | 'POST' | 'PUT' | undefined>();
     expectTypeOf<RequestScheduler>().toExtend<HttpTransport>();
   });
 
@@ -319,6 +330,25 @@ describe('several accounts together: a copy and its origin (ADR-0020 §6; CORE-0
     >();
     expectTypeOf<PlayOrigin>().not.toHaveProperty('zapList');
     expectTypeOf<PlayOrigin>().not.toHaveProperty('origin');
+  });
+});
+
+describe('the phone-to-TV handoff (ADR-0012 §3; CORE-01c)', () => {
+  it('carries a list of accounts, version 2; there is no version 1 any more', () => {
+    expectTypeOf<HandoffEnvelope>().toEqualTypeOf<{
+      readonly v: 2;
+      readonly enc: 'none';
+      readonly accounts: readonly HandoffAccount[];
+    }>();
+    expectTypeOf<HandoffAccount>().toEqualTypeOf<{
+      readonly sourceType: SourceType;
+      readonly nickname?: string;
+      readonly config: unknown;
+      readonly secrets: SourceSecrets;
+    }>();
+    type Calls = CompanionClient['handoff'];
+    expectTypeOf<Parameters<Calls['send']>>().toEqualTypeOf<[string, HandoffEnvelope]>();
+    expectTypeOf<ReturnType<Calls['poll']>>().toEqualTypeOf<Promise<HandoffEnvelope | null>>();
   });
 });
 

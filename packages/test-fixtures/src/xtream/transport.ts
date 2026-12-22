@@ -71,7 +71,7 @@ export interface FixtureRequestRecord {
   readonly call: FixtureCall;
   /** The query without `username` and `password`; for a stream: `kind`, `id`, `ext`. */
   readonly params: FixtureParams;
-  readonly method: 'GET' | 'POST';
+  readonly method: NonNullable<HttpRequest['method']>;
   readonly op: OperationId;
   readonly endpoint: string;
   readonly priority: RequestPriority | undefined;

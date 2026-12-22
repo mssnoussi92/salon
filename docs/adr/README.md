@@ -81,6 +81,7 @@ AM-01 to AM-20 are dated 2026-12-07, after the owner's answers (OD-01 to OD-05) 
 | AM-25 | 0016 | 2026-12-22. §2 names the companion's bundle `dist/companion/server.mjs` (was `dist/companion.mjs`), as `CMP-01` builds it and as `salon-activate` and the systemd unit expect it. A name only; the decision doesn't change. Drafted by OPS in `CHORE-INF7-DOCS`; accepted when the TL approves that PR | PR #43 (`CMP-01`), question 3 |
 | AM-26 | 0020 | 2026-12-22. Home and the film and series rails under "All accounts", as `CORE-11c` and `CORE-19f` built them: Up next also takes a series whose last episode is watched (§10.2); each taking-part library is read whole (§10.8); the **From:** switch shows from two sources on, not two accounts, and a chosen source stays chosen when the account in use changes (§11.2). No decision is reversed. `DOC-R15` | PRs #56 and #58, open points for the TL |
 | AM-27 | 0012 | 2026-12-22. §11: a 502 counts as no companion too, and the page behind the address `#/send` says that sending needs the home server | #51, #61 |
+| AM-28 | 0012 | 2026-12-22. The contract that AM-24 asked for is made: `HandoffEnvelope` and `HandoffEnvelopeSchema` in core are version 2 with a list of 1 to 20 `HandoffAccount`, and `HttpRequest.method` takes `PUT`. The temporary copies of `CMP-02` and `CORE-17` are gone, and nothing changes on the wire. No decision is reversed. `CORE-01c` | #46 and #49, "Contract change needed" |
 
 ## Template
 ```markdown
