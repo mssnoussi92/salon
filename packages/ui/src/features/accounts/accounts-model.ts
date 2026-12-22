@@ -8,8 +8,9 @@
 // - Rename, then Delete (05 §4.16, asked by the view first): the account in use opens the first
 //   account left in its place, and once none is left the app starts again at Welcome (§4.15.2);
 // - Add account: the account form (US-02, US-04's check card), whose save makes the new account the
-//   one in use; Replace details…: the same form for the row's account (US-08), which keeps its
-//   nickname, place and whether it is in use; Status: the row's account's Status (US-50, S08);
+//   one in use; with the companion, Receive from my phone (US-05a, TV) before it; Replace
+//   details…: the same form for the row's account (US-08), which keeps its nickname, place and
+//   whether it is in use; Status: the row's account's Status (US-50, S08);
 // - Remove all accounts (US-10, asked by the view first, remove-all.tsx): every saved login, each
 //   account's cache and its session go; Welcome (05 §4.15.2).
 // An action that fails resolves with its AppError and the view shows it; nothing is logged here
@@ -21,6 +22,9 @@ import type { AppContext, ScreenModel } from '../../shell/types.ts';
 import type { AccountKeeping } from '../onboarding/types.ts';
 import { accountStatusPath } from './status-path.ts';
 import type { AccountsDeps, ManagedAccount, SavedAccounts } from './types.ts';
+
+/** No companion: Receive from my phone never shows. */
+const NEVER = writable(false);
 
 /**
  * An action running: on one account (its row says so), or Remove all accounts (its button says
@@ -55,6 +59,10 @@ export interface AccountsModel extends ScreenModel {
   removeAll(): Promise<AppError | null>;
   /** Add account: the account form. */
   add(): void;
+  /** **Receive from my phone** shows (TV, with the companion; US-05a). */
+  readonly receiving: ReadableStore<boolean>;
+  /** Receive from my phone (S04); Keep comes back here. */
+  receive(): void;
   /** Replace details… (US-08): the form's replace mode for the account; the row stays its own. */
   replace(id: AccountId): void;
   /** Status (US-50): the account's Status screen (S08), on top; Back comes back to the row. */
@@ -190,6 +198,12 @@ export function createAccountsModel(ctx: AppContext, deps: AccountsDeps): Accoun
 
     add() {
       ctx.navigation.navigate(deps.add);
+    },
+
+    receiving: deps.receive?.available ?? NEVER,
+
+    receive() {
+      if (deps.receive !== undefined) ctx.navigation.navigate(deps.receive.path);
     },
 
     replace(id) {

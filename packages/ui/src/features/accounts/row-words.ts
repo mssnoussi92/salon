@@ -30,13 +30,13 @@ function statusOf(account: ManagedAccount, t: Translator['t']): StatusBadgeProps
 /**
  * The expiry (05 §4.4): within 7 days the countdown's chip ("◷ 3 d 4 h", warning under 6 h, danger
  * under 1 h); later the date ("Expires 8 Jan, 21:40"); past, the date after the Expired chip ("on
- * 7 Dec, 09:12"); "No expiry"; nothing when the provider didn't say.
+ * 7 Dec, 09:12"); "No expiry"; nothing when the provider didn't say. The rows of the accounts a TV
+ * receives say it the same way (US-05a).
  */
-function expiryOf(
-  account: ManagedAccount,
+export function expiryWords(
+  { countdown, status }: Pick<ManagedAccount, 'countdown' | 'status'>,
   { t, format }: Pick<Translator, 't' | 'format'>,
 ): string | StatusBadgeProps | undefined {
-  const { countdown, status } = account;
   const at = status.expiresAt;
   switch (countdown.band) {
     case 'never':
@@ -80,7 +80,7 @@ export function rowWords(
   const { t } = translator;
   return {
     status: statusOf(account, t),
-    expiry: expiryOf(account, translator),
+    expiry: expiryWords(account, translator),
     note: noteOf(account, working, t),
   };
 }

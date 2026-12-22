@@ -23,8 +23,11 @@
 // "Replace details for “‹nickname›”", with the saved account's server filled in, so the focus
 // starts on Username (05 §5.4); a short line while the account is read, and a message with ‹ Back
 // when it isn't saved any more.
+// With the companion (US-05a; 05 §4.2), the TV add form shows **Receive from my phone** under the
+// lead line, above the fields: one Up from the server field, which keeps the initial focus. Not in
+// replace mode, and not without the companion.
 import { parseAccountId, type FieldErrorCode } from '@salon/core/domain';
-import type { ReadableStore, WritableStore } from '@salon/core/ports';
+import { writable, type ReadableStore, type WritableStore } from '@salon/core/ports';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
@@ -35,11 +38,12 @@ import { LoadingLine } from '../../components/spinner.tsx';
 import { isolate } from '../../i18n/bidi.ts';
 import type { MessageKey, Translator } from '../../i18n/types.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
-import { useUiMode } from '../../shell/context.ts';
+import { useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
+import type { ReceiveEntry } from '../handoff/receive-types.ts';
 import styles from './account-form.module.css';
 import {
   createAccountFormModel,
@@ -378,8 +382,36 @@ function titleOf(mode: FormMode, t: Translator['t']): string {
   return t('onboarding.replace.title.plain');
 }
 
+/** No companion: the add form has no Receive from my phone. */
+const NO_RECEIVE = writable(false);
+
+/**
+ * **Receive from my phone** (US-05a; 05 §4.2): the TV add form's way to skip the typing, above the
+ * fields, while the companion offers the handoff. Between ‹ Back and the fields in the focus order.
+ */
+function ReceiveLine({ entry }: { readonly entry: ReceiveEntry | undefined }) {
+  const { t } = useTranslator();
+  const { navigation } = useApp();
+  const shown = useStore(entry?.available ?? NO_RECEIVE);
+  if (entry === undefined || !shown) return null;
+  return (
+    <FocusZone id="receive-line" layout="row" order={0.5} class={styles.receive}>
+      <Button
+        id="receive"
+        label={t('handoff.receive.open')}
+        onPress={() => navigation.navigate(entry.path)}
+      />
+    </FocusZone>
+  );
+}
+
 /** Under the title: how to type (adding, replacing), or why there is no form (US-08). */
-function PageBody({ model, keeping, mode }: PlaceProps & { readonly mode: FormMode }) {
+function PageBody({
+  model,
+  keeping,
+  mode,
+  receive,
+}: PlaceProps & { readonly mode: FormMode; readonly receive: ReceiveEntry | undefined }) {
   const { t } = useTranslator();
   const tv = useUiMode() === 'tv';
   if (mode.s === 'loading') return <LoadingLine text={t('onboarding.replace.loading')} />;
@@ -398,6 +430,7 @@ function PageBody({ model, keeping, mode }: PlaceProps & { readonly mode: FormMo
   return (
     <>
       <p class={styles.lead}>{lead}</p>
+      {tv && mode.s === 'add' && <ReceiveLine entry={receive} />}
       <FormBody model={model} keeping={keeping} />
     </>
   );
@@ -408,7 +441,11 @@ function PageBody({ model, keeping, mode }: PlaceProps & { readonly mode: FormMo
  * type, the form; or its check card (US-04), whose nickname the lift keeps above the TV keyboard
  * too.
  */
-function FormPage({ model, keeping }: PlaceProps) {
+function FormPage({
+  model,
+  keeping,
+  receive,
+}: PlaceProps & { readonly receive?: ReceiveEntry | undefined }) {
   const { t } = useTranslator();
   const tv = useUiMode() === 'tv';
   const { outer, inner, lift, onFocusIn, onFocusOut } = useTvLift(tv);
@@ -446,7 +483,7 @@ function FormPage({ model, keeping }: PlaceProps) {
                   />
                 </FocusZone>
                 <h1 class={styles.title}>{titleOf(mode, t)}</h1>
-                <PageBody model={model} keeping={keeping} mode={mode} />
+                <PageBody model={model} keeping={keeping} mode={mode} receive={receive} />
               </>
             )}
           </FocusZone>
@@ -491,7 +528,10 @@ function formModel(
   return (ctx) => createAccountFormModel(ctx, deps.session, kept);
 }
 
-/** The form's own page (`/accounts/new`): the TV welcome's Add an account opens it. */
+/**
+ * The form's own page (`/accounts/new`): the TV welcome's Add an account opens it; with the
+ * companion, it offers Receive from my phone above the fields (TV).
+ */
 export function accountFormPage(
   deps: AccountFormDeps,
   kept: WritableStore<KeptFields>,
@@ -500,7 +540,7 @@ export function accountFormPage(
   return defineScreen({
     createModel: formModel(deps, kept),
     View: ({ model }: ScreenProps<AccountFormModel>) => (
-      <FormPage model={model} keeping={keeping} />
+      <FormPage model={model} keeping={keeping} receive={deps.receive} />
     ),
   });
 }

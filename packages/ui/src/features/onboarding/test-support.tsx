@@ -5,6 +5,7 @@ import {
   writable,
   type InputAction,
   type InputEvent,
+  type ReadableStore,
   type UiMode,
   type WritableStore,
 } from '@salon/core/ports';
@@ -84,6 +85,7 @@ const STAND_INS: FeatureModule = {
     { pattern: FORM_PATH, load: () => Promise.resolve(page(FORM_PAGE)) },
     { pattern: ABOUT_PATH, load: () => Promise.resolve(page(ABOUT_HEADING)) },
     { pattern: '/home', topLevel: true, load: () => Promise.resolve(page('Home')) },
+    { pattern: '/receive', load: () => Promise.resolve(page('Receive accounts')) },
   ],
 };
 
@@ -119,6 +121,8 @@ export interface WelcomeOptions {
   readonly uiMode?: UiMode;
   readonly locale?: 'en-GB' | 'fr-FR';
   readonly problem?: WelcomeProblem | null;
+  /** Receive from my phone's store (US-05a): the companion offers the handoff. Default none. */
+  readonly receive?: ReadableStore<boolean>;
 }
 
 /** The shell at `/welcome` with the onboarding feature and its stand-ins, the root's way. */
@@ -141,6 +145,9 @@ export async function startWelcome(options: WelcomeOptions = {}): Promise<Welcom
       onboardingFeature({
         form: { path: FORM_PATH, load: () => Promise.resolve(fakeForm(forms)) },
         problem,
+        ...(options.receive === undefined
+          ? {}
+          : { receive: { path: '/receive', available: options.receive } }),
       }),
       STAND_INS,
     ],

@@ -243,6 +243,9 @@ catalogs:
     knip:
       specifier: 6.48.0
       version: 6.48.0
+    lean-qr:
+      specifier: 2.7.4
+      version: 2.7.4
     playwright:
       specifier: 1.65.1
       version: 1.65.1
@@ -430,6 +433,9 @@ importers:
       '@salon/focus':
         specifier: workspace:*
         version: link:../focus
+      lean-qr:
+        specifier: 'catalog:'
+        version: 2.7.4
       preact:
         specifier: 'catalog:'
         version: 10.29.8
@@ -2052,6 +2058,10 @@ packages:
 
   kolorist@1.8.0:
     resolution: {integrity: sha512-Y+60/zizpJ3HRH8DCss+q95yr6145JXZo46OTpFvDZWLfRCE4qChOyk1b26nMaNpfHHgxagk9dXT5OP0Tfe+dQ==}
+
+  lean-qr@2.7.4:
+    resolution: {integrity: sha512-tlMPFfqhAAZN7+j/djRSvl/2+AYT2+7RRuyq8bvcbV8gMiENiscquQ9WTfCSyeEdxsVaEB+tU7e9nFZC63BFnQ==}
+    hasBin: true
 
   levn@0.4.1:
     resolution: {integrity: sha512-+bT2uH4E5LGE7h/n3evcS/sQlJXCpIp6ym8OWJ5eV6+67Dsql/LaaT7qJBAt2rzfoa/5QBGBhxDix1dMt2kQKQ==}
@@ -4410,6 +4420,8 @@ snapshots:
       yaml: 2.9.1
 
   kolorist@1.8.0: {}
+
+  lean-qr@2.7.4: {}
 
   levn@0.4.1:
     dependencies:

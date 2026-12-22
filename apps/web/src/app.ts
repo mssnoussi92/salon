@@ -48,8 +48,9 @@
 //      back past the trap; the UpdateService (CORE-13: `/version.json` on returning to Home,
 //      "Update available" there, Reload now on a screen whose chunk didn't load after a deploy);
 //      mounted on #app: at Home when a saved account opened, else at the welcome;
-//  10. the CompanionClient (CORE-12): `/api/v1/capabilities` asked once, after the first paint,
-//      never waited for; v0.1's 404 means no companion, so every feature that needs it stays hidden.
+//  10. the CompanionClient (CORE-12, made before the shell): `/api/v1/capabilities` asked once,
+//      after the first paint, never waited for; v0.1's 404 means no companion, so every feature
+//      that needs it stays hidden (US-05a: Receive from my phone, handoff.ts).
 // PLT's `createWebPlatform()` (it takes over the SecretStore line and `exit`) replaces parts of it.
 import {
   adultCategoryRule,
@@ -143,6 +144,7 @@ import {
   onboardingFeature,
   playerFeature,
   pseudoCatalogue,
+  receiveFeature,
   replaceAccountPath,
   seriesDetailFeature,
   seriesFeature,
@@ -166,6 +168,7 @@ import {
 import { afterFirstPaint, WEB_COMPANION_BASE_URL } from './companion.ts';
 import { createDataPrivacy } from './data-privacy.ts';
 import { homeReadyKeeper, watchImages } from './diagnostics.ts';
+import { handoffParts } from './handoff.ts';
 import { createAutoplaySetting } from './stored-setting.ts';
 import { webDevice } from './platform/device.ts';
 import {
@@ -645,8 +648,29 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   const movieDetail = movieDetailFeature({ session, player, links });
   // A chosen series opens its page (US-33): its seasons, its episodes, and Play through the player.
   const seriesDetail = seriesDetailFeature({ session, player });
+  // The companion (CORE-12), asked at step 10; Receive from my phone (US-05a) shows on TV while it
+  // offers the handoff and accounts can be saved here, and its calls go through the same transport.
+  const companionHttp =
+    parts.companionHttp ??
+    createFetchTransport({ clock, isOnline: () => browser.navigator.onLine });
+  const companion = createCompanionClient({
+    http: companionHttp,
+    baseUrl: WEB_COMPANION_BASE_URL,
+    log,
+  });
+  const handoff = handoffParts({
+    companion,
+    http: companionHttp,
+    baseUrl: WEB_COMPANION_BASE_URL,
+    accounts:
+      accounts === undefined || stored === undefined
+        ? undefined
+        : { services: accounts.services, secrets: stored.secrets, session },
+    clock,
+    log,
+  });
   // The account form (US-02): its page on TV, and in place in the phone and desktop welcome.
-  const addAccount = accountForm({ session });
+  const addAccount = accountForm({ session, receive: handoff.formEntry });
   // The Accounts manager (US-06) and the header's account switcher (US-07): every saved account
   // (or the page's one), the form's route for Add account and its replace mode (US-08); Home after
   // a switch, Welcome once the last one is deleted. With two or more, the switcher is the chooser
@@ -655,6 +679,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     accounts: session.saved,
     ...(several === undefined ? {} : { view: several.view }),
     add: addAccount.slot.path,
+    receive: handoff.entry,
     replace: replaceAccountPath,
     home: HOME_PATH,
     welcome: WELCOME_PATH,
@@ -688,9 +713,21 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     // Diagnostics US-52a's and Data and privacy's actions the root's (US-53).
     features: [
       // Welcome (US-01): Add an account opens the form (TV); the phone and desktop show it in place.
-      onboardingFeature({ form: addAccount.slot, problem: session.problem }),
+      onboardingFeature({
+        form: addAccount.slot,
+        problem: session.problem,
+        receive: handoff.entry,
+      }),
       addAccount.feature,
       accountsFeature(accountsDeps),
+      // Receive from my phone (US-05a): the code, then the accounts received, and Keep.
+      receiveFeature(
+        handoff.deps({
+          form: addAccount.slot.path,
+          welcome: WELCOME_PATH,
+          accounts: ACCOUNTS_PATH,
+        }),
+      ),
       // "What does your family watch?" (US-63a): after the first save on a host with no choice yet.
       languagesFeature(),
       homeFeature({ account: session.active, player }),
@@ -801,13 +838,6 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   if (workerFailed) reportFailure();
 
   // 10. The companion (CORE-12): asked once the first screen has painted, never waited for.
-  const companion = createCompanionClient({
-    http:
-      parts.companionHttp ??
-      createFetchTransport({ clock, isOnline: () => browser.navigator.onLine }),
-    baseUrl: WEB_COMPANION_BASE_URL,
-    log,
-  });
   const stopAsking = afterFirstPaint(frame, clock, () => void companion.start());
 
   return {

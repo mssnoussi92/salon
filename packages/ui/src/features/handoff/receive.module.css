@@ -1,0 +1,527 @@
+/* Receive from my phone (S04; US-05a; 05 §3.1–§3.3, §4.3.1) on the design tokens (UI-02a). Logical
+   longhands only, no flexbox gap (grid gaps only), no inset-* (04 §1.6). The kit's buttons, chips,
+   panel and dialogs keep their own look (05 §8.3); this sheet places them.
+
+   The code: ‹ Back, the title, then the QR code at the start with its caption under it and the
+   steps, the code and the time left beside it (05 §4.3.1 TV frame), "Waiting for your phone…" and
+   Type the details instead in the middle. On a phone (under 600 px) the steps come first and the
+   QR code under them. The page grows with its words and scrolls where it must (a phone).
+   The accounts received: the page fills the screen; the title and its line, then the list's box,
+   which scrolls between them and the bottom actions (05 §4.3.1: "The actions stay at the bottom
+   while the list scrolls under the title"). The box adds the ring's room on every side (05 §2.8:
+   16 TV px around items that a scroller clips), so the rows line up with the title. */
+
+.page {
+  --ring-room: 0.5rem;
+  --qr-size: 15rem;
+  --result-col: 10rem;
+  --expiry-col: 9rem;
+
+  display: flex;
+  flex-direction: column;
+  min-block-size: calc(var(--viewport-block-size) - var(--safe-area-top) - var(--safe-area-bottom));
+  padding-block-start: calc(var(--page-margin-block) + var(--space-5));
+  padding-block-end: var(--space-6);
+  padding-inline-start: var(--page-margin-inline);
+  padding-inline-end: var(--page-margin-inline);
+}
+
+:root[data-ui='tv'] .page {
+  --ring-room: 1rem;
+  --qr-size: 22.5rem;
+  --result-col: 15rem;
+  --expiry-col: 13rem;
+
+  padding-block-start: var(--page-margin-block);
+  padding-block-end: var(--page-margin-block);
+}
+
+/* Touch: no ring (05 §2.8), the phone's margins; the tablet's QR code as the desktop's. */
+.touch {
+  --ring-room: 0rem;
+  --qr-size: 13rem;
+
+  padding-block-start: var(--space-3);
+  padding-block-end: var(--space-5);
+}
+
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered to min-width at build time (04 §1.6) */
+@media (width >= 600px) {
+  .touch {
+    --qr-size: 15rem;
+  }
+}
+
+/* The accounts received fill the screen; their list scrolls inside it. */
+.listPage {
+  block-size: calc(var(--viewport-block-size) - var(--safe-area-top) - var(--safe-area-bottom));
+  min-block-size: 0;
+}
+
+:root[data-ui='tv'] .listPage {
+  padding-block-end: calc(var(--page-margin-block) - var(--ring-room));
+}
+
+.touch.listPage {
+  padding-block-end: 0;
+}
+
+.zone {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+.top {
+  display: flex;
+  flex: none;
+  margin-block-end: var(--space-3);
+}
+
+.title {
+  flex: none;
+  margin-block-start: 0;
+  margin-block-end: 0;
+  font-size: var(--type-title-1-size);
+  font-weight: var(--type-title-1-weight);
+  line-height: var(--type-title-1-line);
+}
+
+.lead {
+  flex: none;
+  max-inline-size: var(--measure-plot);
+  margin-block-start: var(--space-2);
+  color: var(--color-text-secondary);
+}
+
+/* ---- The code (05 §4.3.1 TV frame) ---- */
+.codeArea {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  margin-block-start: var(--space-7);
+}
+
+.steps {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+/* The QR code at the start, its caption under it, as wide as the caption reads well. */
+.qrColumn {
+  flex: none;
+  order: -1;
+  inline-size: calc(var(--qr-size) * 1.4);
+  margin-inline-end: var(--space-8);
+}
+
+.stepList {
+  margin-block-start: 0;
+  margin-block-end: 0;
+  padding-inline-start: 1.5em;
+  font-size: var(--type-body-lg-size);
+  line-height: var(--type-body-lg-line);
+}
+
+.stepList > li + li {
+  margin-block-start: var(--space-2);
+}
+
+/* The code in two groups, the numeral type (05 §4.3.1: `type-numeral-xl`), lined up with step 3. */
+.code {
+  margin-block-start: var(--space-6);
+  padding-inline-start: 1.5rem;
+  font-size: var(--type-numeral-xl-size);
+  font-weight: var(--type-numeral-xl-weight);
+  line-height: var(--type-numeral-xl-line);
+  letter-spacing: 0.08em;
+}
+
+.codeGap {
+  display: inline-block;
+  inline-size: 0.5em;
+}
+
+.valid {
+  margin-block-start: var(--space-3);
+  padding-inline-start: 1.5rem;
+  color: var(--color-text-secondary);
+}
+
+.opening {
+  margin-block-start: var(--space-6);
+}
+
+/* The square: the surface while lean-qr loads, then the code, dark on light, with its quiet zone. */
+.qr {
+  overflow: hidden;
+  inline-size: var(--qr-size);
+  block-size: var(--qr-size);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-surface-1);
+}
+
+.qrImage {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  background-color: var(--color-focus);
+}
+
+.qrModules {
+  fill: var(--color-text-inverse);
+}
+
+.scan {
+  margin-block-start: var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+.waiting {
+  flex: none;
+  margin-block-start: var(--space-7);
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+/* Three dots that light in turn, a step a second (05 §4.3.1: opacity only, 1 per second): one
+   repaint a second, light enough for a TV. Still under reduced motion (05 §7.4). */
+.dots {
+  display: inline-block;
+  margin-inline-start: var(--space-3);
+  white-space: nowrap;
+}
+
+.dot {
+  display: inline-block;
+  inline-size: 0.4em;
+  block-size: 0.4em;
+  border-radius: var(--radius-pill);
+  background-color: currentcolor;
+  vertical-align: middle;
+  opacity: 0.3;
+  animation: dot 3s steps(1, end) infinite;
+}
+
+.dot + .dot {
+  margin-inline-start: 0.4em;
+}
+
+.dot:nth-child(2) {
+  animation-delay: 1s;
+}
+
+.dot:nth-child(3) {
+  animation-delay: 2s;
+}
+
+@keyframes dot {
+  0% {
+    opacity: 1;
+  }
+
+  33.333% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot {
+    opacity: 0.6;
+    animation: none;
+  }
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  margin-block-start: var(--space-6);
+}
+
+:root[data-ui='tv'] .actions .action {
+  min-inline-size: 28rem;
+}
+
+/* The expired code, the helper not answering, what came unreadable: the panel in place. */
+.panel {
+  flex: none;
+  margin-block-start: var(--space-7);
+}
+
+/* A phone: one column, the steps and the code first, then the QR code (what the TV's frame puts
+   beside them), and a button as wide as the column (05 §4.2 phone wireframes). A TV is never this
+   narrow: its layout scales with the width (UX-2). */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered to max-width at build time (04 §1.6) */
+@media (width <= 599px) {
+  .codeArea {
+    flex-direction: column;
+    margin-block-start: var(--space-5);
+  }
+
+  .qrColumn {
+    order: 0;
+    inline-size: 100%;
+    margin-block-start: var(--space-6);
+    margin-inline-end: 0;
+  }
+
+  .waiting {
+    margin-block-start: var(--space-6);
+  }
+
+  .actions .action {
+    inline-size: 100%;
+  }
+}
+
+/* ---- The accounts received (05 §4.3.1 frames) ---- */
+.listBox {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-block-start: var(--space-5);
+  margin-inline-start: calc(-1 * var(--ring-room));
+  margin-inline-end: calc(-1 * var(--ring-room));
+  padding-block-start: var(--ring-room);
+  padding-block-end: var(--ring-room);
+  padding-inline-start: var(--ring-room);
+  padding-inline-end: var(--ring-room);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+}
+
+/* A key move brings a stop into view with its ring (scrollIntoView keeps this margin). */
+.all,
+.row,
+.offer {
+  scroll-margin-block: var(--ring-room);
+}
+
+.all + .rowSlot,
+.rowSlot + .rowSlot {
+  margin-block-start: var(--space-3);
+}
+
+/* All and the offer: a tick box and words, lighter than a row (the frames draw them unboxed). */
+.all,
+.offer {
+  display: flex;
+  align-items: center;
+  inline-size: 100%;
+  min-block-size: var(--control-height);
+  padding-block-start: var(--space-1);
+  padding-block-end: var(--space-1);
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-md);
+  background-color: transparent;
+  color: var(--color-text-primary);
+  text-align: start;
+  cursor: pointer;
+}
+
+/* The offer sits under its row, its tick box under the row's nickname. */
+.offer {
+  inline-size: auto;
+  max-inline-size: calc(100% - var(--space-7));
+  margin-block-start: var(--space-2);
+  margin-inline-start: var(--space-7);
+}
+
+.allText,
+.offerText {
+  min-inline-size: 0;
+  margin-inline-start: var(--space-4);
+}
+
+.allText {
+  font-weight: var(--font-weight-semibold);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  inline-size: 100%;
+  min-block-size: var(--control-height);
+  padding-block-start: var(--space-3);
+  padding-block-end: var(--space-3);
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg-surface-1);
+  color: var(--color-text-primary);
+  text-align: start;
+  cursor: pointer;
+}
+
+.fixed {
+  cursor: default;
+}
+
+.box {
+  display: inline-flex;
+  flex: none;
+}
+
+.fixed .box {
+  color: var(--color-text-disabled);
+}
+
+.kept {
+  color: var(--color-success);
+}
+
+/* One line of columns (the TV frame), then what Keep does under it. */
+.grid {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-areas:
+    'name host result expiry'
+    'line line line line';
+  grid-template-columns:
+    minmax(0, 1fr) minmax(0, 1fr) minmax(var(--result-col), auto)
+    minmax(var(--expiry-col), auto);
+  column-gap: var(--space-4);
+  align-items: center;
+  min-inline-size: 0;
+  margin-inline-start: var(--space-4);
+}
+
+.nickname {
+  grid-area: name;
+  min-inline-size: 0;
+  font-weight: var(--font-weight-semibold);
+}
+
+.host {
+  grid-area: host;
+  min-inline-size: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+.result,
+.expiry {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.result {
+  grid-area: result;
+}
+
+.expiry {
+  grid-area: expiry;
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+.checking {
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+.line {
+  grid-area: line;
+  margin-block-start: var(--space-1);
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+/* A phone or a narrow window: the nickname and the result, the host and the expiry, then the
+   line, as Accounts' stacked rows (05 §4.4 phone wireframe). */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered to max-width at build time (04 §1.6) */
+@media (width <= 759px) {
+  .grid {
+    grid-template-areas:
+      'name result'
+      'host expiry'
+      'line line';
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .result,
+  .expiry {
+    justify-content: flex-end;
+  }
+}
+
+/* On the TV's white focus fill the second lines and the tick box take the inverse colour, like
+   the kit's rows (05 §2.8); the chips keep their own fill. */
+/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern -- `is-focused` is the focus engine's global class (FOCUS_CLASS in packages/focus), not a CSS Module class */
+:root[data-ui='tv'] .row:global(.is-focused) .host,
+/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern -- see above */
+:root[data-ui='tv'] .row:global(.is-focused) .expiry,
+/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern -- see above */
+:root[data-ui='tv'] .row:global(.is-focused) .checking,
+/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern -- see above */
+:root[data-ui='tv'] .row:global(.is-focused) .line,
+/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern -- see above */
+:root[data-ui='tv'] .row:global(.is-focused) .box {
+  color: inherit;
+}
+
+/* The bottom actions: Keep and Check again, or Get a new code and Type the details instead. */
+.bottom {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  padding-block-start: var(--space-4);
+  padding-block-end: var(--space-3);
+}
+
+.slot + .slot {
+  margin-inline-start: var(--space-4);
+}
+
+:root[data-ui='tv'] .bottom .action {
+  min-inline-size: 22rem;
+}
+
+/* The phone: one action a line, as wide as the column. */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered to max-width at build time (04 §1.6) */
+@media (width <= 599px) {
+  .slot {
+    flex: 1 1 100%;
+  }
+
+  .slot + .slot {
+    margin-block-start: var(--space-3);
+    margin-inline-start: 0;
+  }
+
+  .bottom .action {
+    inline-size: 100%;
+  }
+}
+
+/* ---- The dialogs: Back's question, and an account that didn't open ---- */
+.dialogText {
+  margin-block-start: 0;
+  margin-block-end: 0;
+}
+
+/* Details: the code, the operation (05 §4.14.1), for the owner. */
+.details {
+  margin-block-start: var(--space-3);
+  margin-block-end: 0;
+  color: var(--color-text-tertiary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}

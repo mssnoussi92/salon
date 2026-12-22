@@ -58,6 +58,14 @@
   color: var(--color-text-secondary);
 }
 
+/* Receive from my phone (TV, with the companion; US-05a, 05 §4.2): under the lead line, above the
+   fields, with the lead's room under it. */
+.receive {
+  display: flex;
+  margin-block-start: calc(-1 * var(--space-4));
+  margin-block-end: var(--space-7);
+}
+
 .problem {
   margin-block-start: calc(-1 * var(--space-4));
   margin-block-end: var(--space-6);
