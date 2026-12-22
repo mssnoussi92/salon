@@ -8,7 +8,7 @@
 | Reviewer | A different agent, for the consumers: BE-1 (the companion) or BE-2 (`core/app/handoff`) |
 | Design PR first? | No: ADR-0012 §3, amended by `DOC-0012b`, is the design |
 | Brief written by, date | TL for the orchestrator, 2026-12-22, from ADR-0012, `CMP-02` §3, `CORE-17` §3, the bodies and reviews of #46 and #49 |
-| Status | In review (PR #n) |
+| Status | In review (PR #68) |
 
 ## 1. Goal
 One shape and one schema for what a phone sends to a TV. `CMP-02` and `CORE-17` were built before this contract PR, so the companion and the device each carried a copy of version 2 while core still said version 1. Core becomes version 2 and both copies go. Nothing changes on the wire or on a screen.
