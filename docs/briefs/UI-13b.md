@@ -45,7 +45,7 @@ export type WindowPicture = { readonly veiled?: boolean } & ( // veiled: a failu
   | { readonly kind: 'icon'; readonly icon: IconName }                                      // no network
   | { readonly kind: 'qr'; readonly code: ComponentChildren; readonly label: string });     // S04
 /** What the wall says now, on TV and desktop. The shell draws it and keeps the last picture until the
- *  next is decoded. On touch it does nothing: a screen puts `<Window>` and its words in its own page. */
+ *  next is decoded. On touch it does nothing: a screen puts `<Window>` (UI-13c) and its words in its own page. */
 export function useWall(says: {
   readonly title: string;
   readonly size: 1 | 2 | 'code';               // type-wall-1, type-wall-2; 'code': the title small, `code` large
