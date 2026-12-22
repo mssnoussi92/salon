@@ -8,7 +8,7 @@
 | Reviewer | A different agent; PO for the test set and §11 |
 | Design PR first? | no: a pure function over the frozen `LangTag` |
 | Brief written by, date | BE-2, 2026-12-22; part 2 by BE-1, the same day |
-| Status | Part 1: merged (PR #60). `CHORE-TITLE-15`: merged (PR #63). Part 2: In review (PR #70). Part 3: Ready once `US-69c` is merged, from §10 |
+| Status | Part 1: merged (PR #60). `CHORE-TITLE-15`: merged (PR #63). Part 2: merged (PR #70). Part 3: Ready once `US-69c` is merged, from §10 |
 
 ## 1. Goal
 Films and series show the title a person would say: "Le Phare de Brumeval", not "FR - Le Phare de Brumeval (2019) 4K". Part 1 built and measured the rule. **Part 2 uses it in the data worker:** every film and series reaches the screens with its clean title and its year, and with its raw name beside them. Part 3 adds the chips and the raw name where they are missing.
@@ -23,7 +23,7 @@ Films and series show the title a person would say: "Le Phare de Brumeval", not 
 ## 3. Contracts and types
 - **Frozen, used as is:** `LangTag`, `ItemSummary.name` / `title` / `year`, `MovieDetail.tags`.
 - **From `@salon/core/domain`:** `cleanTitle(raw, providerYear?, rules?): { title, year?, tags, langTags }`; `itemTitleOf(name, year?, shown?): { title, year? }`, what an item shows; `TITLE_RULES` (`dataVersion: 3`: a new number cleans the cached lists again).
-- **Contract change needed (not made):** `ItemSnapshot` (`core/domain/library.ts`) gains `readonly name?: string`, the raw name of a film or a series when its clean title is another text. Until then `core/app/library` stores it under its own type (`StoredSnapshot`) and `savedNameOf(snapshot)` reads it.
+- **Contract change, made by `CORE-11d`:** `ItemSnapshot.name?: string` (`core/domain/library.ts`), the raw name of a film or a series when its clean title is another text. `savedNameOf(snapshot)` reads it, or the title when there is none.
 
 ## 4. Doc sections that apply
 PRD US-29, US-27 AC4, US-26 AC4; ADR-0019 §1, §5, §7; ADR-0020 §2.2; 03 §3.4.1, §3.4.2, §4.3, §5.2, §5.3 (updated by part 2).

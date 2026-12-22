@@ -146,7 +146,9 @@ describe('library records (03 §5.2; ADR-0007)', () => {
     // A record saved before these fields existed is still valid: no migration.
     const old: ItemSnapshot = { title: 'Example Title' };
     expect(old.categoryIds).toBeUndefined();
+    expect(old.name).toBeUndefined();
     expectTypeOf<ItemSnapshot['langTags']>().toEqualTypeOf<readonly LangTag[] | undefined>();
+    expectTypeOf<ItemSnapshot['name']>().toEqualTypeOf<string | undefined>();
   });
 
   it('every record is keyed by LibraryKey, never by a raw string', () => {

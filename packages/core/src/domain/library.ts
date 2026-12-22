@@ -22,6 +22,8 @@ export interface Tombstoned {
  */
 export interface ItemSnapshot {
   readonly title: string;
+  /** The provider's raw name of a film or a series, when its clean title is another text. */
+  readonly name?: string;
   readonly image?: string;
   readonly year?: number;
   /** Live channel number. */
