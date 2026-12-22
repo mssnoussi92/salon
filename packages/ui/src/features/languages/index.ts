@@ -8,7 +8,9 @@
 // `category-options.tsx`) are imported by the Live TV and browse screens' own chunks.
 import type { FeatureModule, ScreenModule } from '../../shell/types.ts';
 import { LANGUAGES_PATH } from './first-run.ts';
+import type { LoadLanguageServers } from './servers.ts';
 
+export type { LanguageServers, LoadLanguageServers } from './servers.ts';
 export { LANGUAGES_PATH, pathAfterAccountSaved } from './first-run.ts';
 
 export function languagesFeature(): FeatureModule {
@@ -23,6 +25,12 @@ export function languagesFeature(): FeatureModule {
   };
 }
 
-/** Settings → Content languages (US-63b), the step's chunk, for `settingsFeature({ pages })`. */
-export const languagesSettingsPage = (): Promise<ScreenModule> =>
-  import('./languages-screen.tsx').then((m) => m.languagesSettingsScreen);
+/**
+ * Settings → Content languages (US-63b), the step's chunk, for `settingsFeature({ pages })`. With
+ * two or more saved accounts it waits for `servers` too, every saved server's choices (US-68), so
+ * the chooser is there from the first paint.
+ */
+export const languagesSettingsPage = (servers?: LoadLanguageServers) => (): Promise<ScreenModule> =>
+  Promise.all([import('./languages-screen.tsx'), servers?.()]).then(([m]) =>
+    m.languagesSettingsScreen(servers),
+  );

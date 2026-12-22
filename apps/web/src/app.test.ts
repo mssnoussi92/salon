@@ -772,19 +772,19 @@ describe('Live TV across the accounts (US-67)', () => {
     started.shell.context.navigation.navigate('/live');
     await vi.waitFor(() => expect(heading()).toBe(title), FIRST_CHUNK);
   };
+  /** Pages whose AccountIds differ from one account to the next, across reloads too. */
+  function pages(): () => Browser {
+    let calls = 0;
+    const getRandomValues = <T extends ArrayBufferView | null>(array: T): T => {
+      calls += 1;
+      if (array instanceof Uint8Array) array.fill(calls);
+      return array;
+    };
+    return () => ({ ...browser(''), crypto: { getRandomValues } });
+  }
 
   it('one account: its own Live TV; two: one row for their channel; the setting off: the account in use’s, named', async () => {
-    let calls = 0;
-    const page = (): Browser => ({
-      ...browser(''),
-      crypto: {
-        getRandomValues: <T extends ArrayBufferView | null>(array: T): T => {
-          calls += 1;
-          if (array instanceof Uint8Array) array.fill(calls);
-          return array;
-        },
-      },
-    });
+    const page = pages();
     const memory = createMemoryStorage();
     const parts = { worker: () => fakeWorker(LIVE_ANSWERS), storage: memory };
     const started = await start(page(), parts);
@@ -810,6 +810,58 @@ describe('Live TV across the accounts (US-67)', () => {
     await openLive(next, 'Example News · 1 channel');
     expect(document.querySelector('#app main')?.textContent).toMatch(/From “\u2068sec••• /);
   });
+
+  it('Settings → Content languages: a language turned off on the other account’s server takes its channels out of the rows, and back (US-68)', async () => {
+    const french = {
+      ...LIVE_ANSWERS,
+      'catalogue.categories': cached([
+        { kind: 'live', id: '7', name: 'Example News', order: 0, adult: false, langTags: ['fr'] },
+      ]),
+    };
+    const started = await start(pages()(), {
+      worker: () => fakeWorker(french),
+      storage: createMemoryStorage(),
+    });
+    await logIn();
+    document.querySelector<HTMLButtonElement>('#app header [aria-haspopup="dialog"]')?.click();
+    await vi.waitFor(() => button('Add account').click(), FIRST_CHUNK);
+    await logIn('http://second.example:8080', 'Add an account');
+    await openLive(started, 'Example News · 1 channel · 2 accounts');
+
+    const main = (): string => document.querySelector('#app main')?.textContent ?? '';
+    const chooser = (): HTMLButtonElement | null =>
+      document.querySelector<HTMLButtonElement>('#app main [aria-haspopup="menu"]');
+    /** Outside the review list: happy-dom lays nothing out, so the list draws no rows here. */
+    const francais = (): HTMLButtonElement | undefined =>
+      [...document.querySelectorAll<HTMLButtonElement>('#app main [role="switch"]')].find((each) =>
+        each.textContent?.includes('Français'),
+      );
+    /** Opens the page, chooses the first account's server and presses its Français switch. */
+    const pressOnTheOther = async (): Promise<void> => {
+      started.shell.context.navigation.navigate('/settings/languages');
+      await vi.waitFor(() => expect(chooser()?.textContent).toMatch(/sec•••/), FIRST_CHUNK);
+      chooser()?.click();
+      const row = await vi.waitFor(() => {
+        const rows = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')];
+        expect(rows).toHaveLength(2);
+        return rows.find((each) => /pro•••/.test(each.textContent ?? ''));
+      });
+      row?.click();
+      await vi.waitFor(() => expect(chooser()?.textContent).toMatch(/pro•••/));
+      const before = francais()?.getAttribute('aria-checked');
+      francais()?.click();
+      await vi.waitFor(() => expect(francais()?.getAttribute('aria-checked')).not.toBe(before));
+    };
+    await pressOnTheOther();
+    // The account in use's own choices are as they were: its server still shows the category.
+    expect(started.shell.context.services.languages?.state.get().selection?.fr).not.toBe(false);
+    await openLive(started, 'Example News · 1 channel');
+    expect(main()).not.toContain('2 sources');
+    await pressOnTheOther();
+    await openLive(started, 'Example News · 1 channel · 2 accounts');
+    expect(main()).toContain('2 sources');
+    // Two log-ins and five pages, each with its chunk: over Vitest's 5 s on a busy machine.
+  }, 20_000);
 });
 
 describe('the expiry chip and banner (US-09)', () => {
