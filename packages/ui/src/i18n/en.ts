@@ -8,6 +8,7 @@ import { browseEn } from '../features/browse/messages.en.ts';
 import { diagnosticsEn } from '../features/diagnostics/messages.en.ts';
 import { errorsEn } from '../features/errors/messages.en.ts';
 import { receiveEn } from '../features/handoff/receive-messages.en.ts';
+import { handoffSendEn } from '../features/handoff/send-messages.en.ts';
 import { homeEn } from '../features/home/messages.en.ts';
 import { languagesEn } from '../features/languages/messages.en.ts';
 import { liveEn } from '../features/live/messages.en.ts';
@@ -43,6 +44,7 @@ export const en = combine(
   onboardingEn,
   accountsEn,
   receiveEn,
+  handoffSendEn,
 );
 
 /** Every message: a string, or a function of its parameters that returns one. */

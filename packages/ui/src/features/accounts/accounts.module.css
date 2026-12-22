@@ -81,6 +81,12 @@
   margin-inline-start: var(--space-3);
 }
 
+/* Send to TV after Add account (US-05b), on the same line. */
+.sendSlot {
+  flex: none;
+  margin-inline-start: var(--space-3);
+}
+
 /* The phone: ‹ Back and Add account share the first line, the title has the next one to itself,
    so neither the words nor a French title are cut (the focus order stays Back, Add account). */
 .touch .top {
