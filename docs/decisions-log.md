@@ -4,6 +4,50 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 
 ---
 
+## OD-22 · The new look: "Le salon", drawn for the TV first, simple, and ready to be an Android app (2026-12-22)
+Owner decision, given in chat on 2026-12-22, after seeing three directions drawn as pictures of the main screens (OD-20 item 2). Recorded by the orchestrator.
+- **Decided by the owner:** items 1 to 4, and in item 6 the principle of a bundled font. Item 5 is settled too: it makes an option of OD-21 precise.
+- **The orchestrator's part, not confirmed by the owner yet:** the font proposed in item 6, the two points marked "Orchestrator's reading", and everything under "How".
+
+**Decision:**
+1. **The look is direction C, "Le salon":** a dark wall lit by one lamp, one large picture in an arch, and a table at the foot of the screen that holds what one does. Two things are added from the other directions: **the evening's programmes as a grid**, on the unfolded Fold and on the TV, and **the hour a thing ends** ("ends at 22:06").
+2. **Better colours and more attractive icons** than in the pictures. Three colourings of the same layout are drawn (Velours, Minuit, Émeraude; values and contrasts in [05 §2.2](05-ux-design.md)) and a new set of icons with them; the owner chooses the colouring. The designers recommend Velours.
+3. **The TV with its remote is the target,** and the look is **modern and simple.** Its paths are thought through for four arrows, OK and Back. The phone has more possibilities, simple ones.
+   - Orchestrator's reading: the phone's extras sit one level down (a long press as a shortcut, a visible "…" sheet always), and each screen is drawn for the TV first, then the Fold, then the phone.
+4. **It is designed from now on to ship as an Android app,** for the phone and the tablet and for Android TV. What that app is technically is ADR-0021's subject (proposed the same day, not decided here).
+   - Orchestrator's reading, not the owner's words: the iPhone, the laptop and the LG stay on the web version, with the same screens.
+5. **A precision on OD-21's option "prayer times and adhkar"** (off until a household turns it on): its screens, notices and lines are **in Arabic only,** the original language of the texts, whatever the language of the menus; changing the app's language doesn't touch them. The adhkar are **on the TV as well as on the phone.** **Digits are always 0 to 9,** there and everywhere in the app, also inside Arabic text.
+6. **A bundled font: accepted in principle, its family still to confirm.** With the three directions the owner was told that choosing one meant accepting its font unless they said no, and chose without objecting. That font is El Messiri: about 24 KB for Latin, and 22 KB more for Arabic, loaded only when Arabic is on screen. This is the written exception that US-57 AC1 and OD-20 item 2 ask for, **for that weight.** Since item 3 the designers compared it with three modern families and **propose Rubik instead** (SIL Open Font Licence, Latin and Arabic of one design, figures of equal width):
+
+   | `woff2`, measured on 2026-12-22 | Latin (first download) | Arabic (on demand) | Together |
+   |---|---|---|---|
+   | El Messiri, as accepted | about 24 KB | about 22 KB | about 46 KB |
+   | Rubik, cut as Google Fonts does | 31.5 KB (the designers measured 35.3 KB with one more weight) | 30.1 KB (32.5 KB) | 61.7 KB (67.8 KB) |
+   | **Rubik, cut for Salon** (Western European letters, the Arabic language): **proposed** | **27.6 KB** | **19.0 KB** | **46.6 KB** |
+   | The same without kerning in Latin | 19.7 KB | 19.0 KB | 38.7 KB |
+
+   Until the owner confirms it, `UI-13` doesn't ship it.
+
+**What it costs against the budgets** (PRD §5.1; checked by the build). Only the font needs an exception: it was 0 KB. The rest is measured on a prototype of the shell, the wall, the table, the window, the font and the evening grid, laid over today's app with nothing removed:
+
+| Budget | Today | With the prototype | Limit |
+|---|---|---|---|
+| First download, scripts | 147.0 KB | 148.1 KB | 150 KB |
+| First download, styles | 8.5 KB | 10.9 KB | 15 KB |
+| All styles | 38.2 KB | 40.9 KB | 45 KB |
+| The app's own images (the icons' sprite) | 2.2 KB | 6.3 KB (the new sprite, measured on its own) | 50 KB |
+| First load, everything | 158.7 KB | 166.3 KB, and 27.6 KB of Latin font: 193.9 KB (added up) | 400 KB |
+
+**How, proposed by the orchestrator:**
+- docs/05 holds the rules (§2 to §5, §11 for what was dropped on purpose), docs/07 §6.1 the order: the shared parts and the TV's shell first, then Home, Live TV and the player, which give a usable TV version, then the rest.
+- **Prayer times and adhkar:** the Arabic texts get a naskh typeface made for full vowel marks, loaded on those screens only, outside the first download.
+- **Small changes to the PRD that follow from the pictures,** marked there with this entry: Home's first row holds what is being watched and then the next episodes (US-16 AC2); the header shows an account's time left from 6 h only, and the banner is one line (US-09 AC1, AC4); on the TV a film's title and an episode's stand above the grid and not under each picture (US-26 AC2, US-33 AC2); a missing poster shows an ornament with its title instead of initials, and the font (§5.1).
+- **The TV's paths** were drawn for sixteen screens and their presses counted ([05 §5.9](05-ux-design.md)). They change **14 things the owner has already tried**, J1 to J14 in [05 §5.4](05-ux-design.md): for example one row on Home that mixes the last channel with the last film, no toolbar over the grids, no question when leaving on Android TV, films that try the next account by themselves when a source fails. **None is decided: each needs the owner's yes,** and until then the app is built without it.
+
+**Still open, for the owner:** the colouring (item 2) · the font (item 6) · J1 to J14 (above) · the points marked as the orchestrator's reading or proposal.
+
+---
+
 ## OD-21 · Three options for the plan: Ramadan evenings with prayer times, adhkar, films kept on the phone (2026-12-22)
 Owner decision, given in chat on 2026-12-22, after OD-20. Recorded by the orchestrator, with the results of two feasibility studies of the same evening.
 

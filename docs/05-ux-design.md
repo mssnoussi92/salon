@@ -5,16 +5,17 @@
 | **Stage** | Design (planning only, no code) |
 | **Role** | Senior UI/UX designer (10-foot TV interfaces and responsive mobile) |
 | **Date** | 2026-12-07 |
-| **Status** | Draft v2, amended 2026-12-07 after the owner decisions OD-01 to OD-05 and the CTO review ([`decisions-log.md`](decisions-log.md), [`08-cto-review.md`](08-cto-review.md)). Amended 2026-12-20 (`DOC-0020`) for OD-14 and OD-15 and [ADR-0020](adr/0020-several-accounts-together.md): several accounts together, the player's touch gestures, the failure panel above the bottom row. Amended 2026-12-21 (`DOC-0012b`) for OD-16 and OD-17: the handoff with several accounts, previous and next film. Amended 2026-12-22 (`DOC-R15`, `DOC-R14`) with what rounds 14 and 15 built (§4.3, §4.6, §4.7, §4.11.3, §4.11.4, §4.16, §4.17) |
+| **Status** | Draft v2, amended 2026-12-07 after the owner decisions OD-01 to OD-05 and the CTO review ([`decisions-log.md`](decisions-log.md), [`08-cto-review.md`](08-cto-review.md)). Amended 2026-12-20 (`DOC-0020`) for OD-14 and OD-15 and [ADR-0020](adr/0020-several-accounts-together.md): several accounts together, the player's touch gestures, the failure panel above the bottom row. Amended 2026-12-21 (`DOC-0012b`) for OD-16 and OD-17: the handoff with several accounts, previous and next film. Amended 2026-12-22 (`DOC-R15`, `DOC-R14`) with what rounds 14 and 15 built (§4.3, §4.6, §4.7, §4.11.3, §4.11.4, §4.16, §4.17). **Amended 2026-12-22 (`UI-12`) for the new look (OD-22):** §1 to §3 rewritten, a block "The look" in every screen of §4, §7.8 and §11 new. Not finished: the owner's choice of colouring and yes to the font (§2), and to the 14 changes of the TV's paths (§5.4) |
 | **Inputs** | [`00-context.md`](00-context.md) (source of truth), [`decisions-log.md`](decisions-log.md) (wins over every other document), [`02-prd.md`](02-prd.md), [ADR-0019](adr/0019-content-languages.md) (content languages), [`01-discovery/market-and-api-research.md`](01-discovery/market-and-api-research.md), [`01-discovery/feature-brainstorm.md`](01-discovery/feature-brainstorm.md). Routes, the Back pipeline and the focus engine are aligned with [`03-architecture.md`](03-architecture.md) and ADR-0006 |
 | **Feeds** | Architect (focus engine, routes, platform adapters), tech lead, developers, QA (design checklist in §9) |
 
 **How to read this document**
 - Requirement IDs (`US-xx`, `ONB-02`, `LIVE-04`…) come from the PRD. **Release tags follow PRD §3: Step A, v0.1, v0.2 and Later** ("Later (was R2)" is the old order; 07 §6 replaces it). The screen inventory (§4.0) gives each screen's release. Anything designed ahead of its release is marked, so nobody builds it early.
 - **UNVERIFIED:** marks a design assumption that needs a real device. The PRD's Gate 0 check is named when one exists (for example G0-1). **G0a** is the device probe in Step A; **G0b** checks the first app build on the devices (PRD §9.1).
-- **TV px** means CSS pixels on the 1920×1080 TV design canvas (§3.2). Phone and desktop values are plain CSS px, which equal points on the iPhone.
+- **TV px** means CSS pixels on the 1920×1080 TV design canvas (§3.2). Phone, Fold and desktop values are plain CSS px, which equal points on the iPhone.
 - Placeholders only: `http://provider.example:8080`, `USER`, `PASS`. Names such as "Trial Monday", "Channel A", "FR | News" and "The Long Film Title" are invented examples.
 - The product is called **Salon** (OD-04). The wordmark in the frames is the plain word "Salon".
+- **What changed on 2026-12-22 (`UI-12`; OD-22), the new look:** the TV with its remote is the design target, then the Fold, then the phone, then the laptop. New tokens, type, shapes, focus and motion (§2); the wall, the table and its slot, the arch window (§2.12 to §2.17, §3.6); what the design asks of an Android app (§3.7); a block **"The look"** at the head of each screen (§4); Arabic blocks and digits (§7.7, §7.8). What was dropped on purpose is listed in §11. The app gets it item by item, `UI-13` to `UI-20` (07 §6.1): **until an item is merged, its screen follows v2.**
 - **What changed on 2026-12-22 (`DOC-R15`):** what `#/send` says without the companion (§4.3, §4.3.2); the **From:** switch of Movies and Series shows from two sources on, not two accounts, and a chosen source stays chosen (§4.7, §5.5, §8.2); the status line of Content languages names all the accounts of the server (§4.17).
 - **What changed on 2026-12-21 (`DOC-0012b`; OD-16, OD-17, [ADR-0012](adr/0012-phone-to-tv-account-handoff.md)):** the phone-to-TV handoff comes forward to round 14 and carries several accounts: **Receive from my phone** (S04) with the TV's list of received accounts, and **Send to TV** (S05) with checkboxes and All (§4.3, and its places in §4.1, §4.2, §4.4, §4.5). In the player, **Previous film** and **Next film** with the channel keys and the sideways swipe, and the end card of a film (§4.11.2, §4.11.8, §5.8, §6.2). Placeholder account names in the frames: Trial Monday, Backup, Spare, Fourth, Old trial.
 - **What changed on 2026-12-20 (`DOC-0020`; OD-14, OD-15, ADR-0020):** the account chooser with **All accounts** (§4.4); Home, Live TV, Movies and Series under All accounts (§4.5–§4.7); other sources in the player: the failure panel's offers, the Other sources sheet, the source line and the notice (§4.11.7); **When a stream fails** and **Live TV from every account** in Settings (§4.12); Content languages' account chooser (§4.17); the player's touch gestures are v0.1 (§4.11.4, §5.8); a failure shows as a panel above the player's bottom row (§4.14.2). Placeholder account names in the frames: Trial Monday, Backup, Spare, Old trial.
@@ -24,7 +25,7 @@
 
 ## 0. Summary
 
-One responsive web app, one component set and one dark theme serve four kinds of screen. The **UI mode** (`NAV-13`: TV, touch or desktop), not the window width, decides the input model and the layout family. The width only picks the column count within a family.
+One responsive web app, one component set and one dark theme serve four kinds of screen. **The TV with a remote is the target** (OD-22): each screen is drawn for it first, with arrows, OK and Back, and must be simple there; the Fold and the phone come next and may offer more, one level down. The look is modern and quiet: one main thing per screen, few words, few shapes. The **UI mode** (`NAV-13`: TV, touch or desktop), not the window width, decides the input model and the layout family. The width only picks the column count within a family.
 
 ### 0.1 Key design decisions
 
@@ -32,15 +33,15 @@ One responsive web app, one component set and one dark theme serve four kinds of
 |---|---|---|
 | UX-1 | **The UI mode drives the layout family; the width only sets the columns.** TV mode always gets the 10-foot layout and the focus system, even in a small window. | A TV browser can report odd widths (720p, browser toolbars). A phone in landscape is wider than a small TV window. Width alone guesses wrong (PRD §5.3). |
 | UX-2 | **TV is designed once at 1920×1080 and scaled by the root font size** (`1rem = viewport width ÷ 120`, so 16 px at 1920). Every TV token is in rem. | One set of TV specs works at 720p, 1080p and 4K with no second layout and no `transform: scale` (which blurs text and breaks pointer hit-testing). |
-| UX-3 | **Two focus treatments, one rule.** Every focused element gets the same ring (4 TV px white, with a 2 TV px dark gap). Text controls (buttons, rows, tabs) also invert to a white fill; posters also scale to 1.08. | The ring meets PRD §5.7 everywhere. The fill makes small controls readable from 3 m. The dark gap keeps 3:1 contrast against both a white poster and the dark background. |
+| UX-3 | **Four signs say where the focus is, one rule for all.** A picture gets a thick linen frame with a dark gap, grows to 1.08 and has the lamp's light under it; a control of words fills with linen, with a dark gap and a ring in the lamp's colour; and the wall says the name of what is focused. (amended, OD-22) | The frame meets PRD §5.7 everywhere. The fill makes small controls readable from 3 m. The dark gap keeps 3:1 contrast against both a white poster and the dark table. Naming the thing in large letters is the sign one reads without looking for the frame. |
 | UX-4 | **Anchored scrolling.** Content moves and the focus stays in a fixed lane: Home rails keep the focus in the first visible slot, grids keep the focused row at the top, lists keep two rows of context above the focus. | The eye always knows where to look. Scroll positions are simple arithmetic, which helps the 100 ms focus budget and virtualisation (`PERF-03`). |
-| UX-5 | **The TV header has two lines:** an account strip (clock, expiry, account) above the section tabs, **Home · Live TV · Movies · Series · Settings** in v0.1. **Search joins as the first tab in v0.2.** Moving the focus across tabs switches the section after a 350 ms pause. | It meets the PRD press budgets: switching account in 4 presses (US-07) and, from v0.2, reaching Search from Home in 2 (US-37), with plain D-pad moves and no hidden shortcuts. |
-| UX-6 | **Back from any top-level section goes to Home; Back on Home asks before leaving.** Switching between tabs replaces the top of the app's navigation stack instead of adding to it. | Back always means "up one level", never "replay my tab hopping" (US-12). This is the convention Android uses for its bottom navigation. |
+| UX-5 | **The TV header is one line:** the mark, the sections **Home · Live TV · Movies · Series · Settings**, the accounts control, the clock. **Search joins as the first section in v0.2.** Moving the focus across the sections switches after a 350 ms pause. (amended, OD-22: v2 had two lines) | It leaves the wall and the table their room, keeps the sections in words that read from 3 m, and keeps the PRD press budgets: switching account in 4 presses (US-07) and, from v0.2, reaching Search from Home in 2 (US-37), with plain D-pad moves and no hidden shortcuts. |
+| UX-6 | **Back from any top-level section goes to Home; Back on Home asks before leaving.** Switching between tabs replaces the top of the app's navigation stack instead of adding to it. | Back always means "up one level", never "replay my tab hopping" (US-12). This is the convention Android uses for its bottom navigation. (Leaving without a question on Android TV: J5, §5.4.) |
 | UX-7 | **Category rails select on focus** (after a 350 ms pause). Right or OK moves into the list or grid. | Browsing categories with the D-pad becomes one key per category. The pause stops fast scrolling from firing a request per category (`PERF-09`). |
-| UX-8 | **The VOD player puts the focus on the seek bar.** Left/Right seek, OK pauses, Down reaches the buttons. Seeks are committed **500 ms after the last press**. | It resolves the clash between "Left/Right skip 10 s" (US-42) and "Left/Right move between buttons". The pause turns 6 quick presses into 1 range request on the tokenised URL. |
-| UX-9 | **The live player reserves each arrow for one job:** Up/Down zap, OK opens the channel list, Left goes to the previous channel, Right opens the info panel with actions. The banner shown after a zap never takes the focus. | Zapping twice quickly must never fall into a menu. Every live action stays reachable with the arrows, OK and Back alone (PRD §5.4). |
+| UX-8 | **The VOD player puts the focus on the seek bar.** Left/Right seek, OK pauses, Down reaches the keys (straight from the bare picture with J7, §5.4). Seeks are committed **500 ms after the last press**. | It resolves the clash between "Left/Right skip 10 s" (US-42) and "Left/Right move between buttons". The pause turns 6 quick presses into 1 range request on the tokenised URL. |
+| UX-9 | **The live player reserves each arrow for one job:** Up/Down zap, OK opens the channel list, Left goes to the previous channel, Right opens the options sheet. The live table shown after a zap never takes the focus, and shows where each arrow leads (§4.11.3). | Zapping twice quickly must never fall into a menu. Every live action stays reachable with the arrows, OK and Back alone (PRD §5.4). |
 | UX-10 | **v0.1: the TV login is the typed form with the system keyboard.** Text fields open the keyboard only on OK, and Enter/Done moves to the next field. **With the companion, "Receive from my phone" becomes the first and focused way to log in** on TV, with the form as the fallback (round 14, OD-16). | Typing a password with a remote is the worst pain in the market research (§1.3), but the handoff needs the companion. Opening the keyboard on focus would trap the D-pad in the first field. |
-| UX-11 | **No live video preview while browsing channels.** The Live screen's third column shows information (logo, number, now/next), not video. | The account allows one stream (`max_connections = 1`). A preview would hold the only connection and fight the real player (`LIVE-16` is Later). |
+| UX-11 | **No live video preview while browsing channels.** The wall says what the focused channel shows and until when, with its logo in the window. No video. | The account may allow one stream only (`max_connections = 1`). A preview would hold the only connection and fight the real player (`LIVE-16` is Later). |
 | UX-12 | **On the iPhone, landscape playback fills the viewport with our own player**, not the system full-screen player. The system full-screen stays available as a button. | Our overlay (zapping, channel list, next episode, errors) stays visible. A Home Screen app has no browser bars, so filling the viewport looks full screen. UNVERIFIED (G0-3). |
 | UX-13 | **Search arrives in v0.2 and uses the system keyboard on TV.** The layout keeps the field and the first result row in the top half of the screen. An in-app on-screen keyboard is designed here for Later (`SRCH-05`). **v0.1 has no Search tab, tile or route.** | PRD scope (OD-03: `SRCH-01`, `SRCH-02` and `SRCH-10` in v0.2; `SRCH-05` and `ONB-04` Later). The in-app keyboard comes forward only if G0a shows the TV keyboards are unusable for search. |
 | UX-14 | **Skeletons are static on TV** (no shimmer). A spinner appears only after 500 ms. Cached content shows at once and refreshes silently. | A moving gradient repaints large areas on weak TVs. Showing old data at once feels faster than any animation (PRD §5.5). |
@@ -49,6 +50,11 @@ One responsive web app, one component set and one dark theme serve four kinds of
 | UX-17 | **Language is shown in words, never in colour.** Language chips (FR, AR, EN, Sub, Dub AR) are short text chips on cards and detail pages, at most two on a card; switches and ticks state their value with a word or a shape. | `A11Y-05` and colour-blind safety; the chips must stay readable on a focused card. A TV card is 206 TV px wide, so two chips plus a badge is the limit (§4.18). |
 | UX-18 | **French from v0.1: every label is designed for +30 % length.** Buttons and tabs grow with their label and never truncate; a row that doesn't fit wraps or stacks. Dates and numbers come from `Intl` in the interface language. | OD-02: English and French interfaces in v0.1. French runs 15–30 % longer than English, and short labels grow even more (§7.6). |
 | UX-19 | **Focus moves by index in rows, grids and lists.** Geometry is used only inside small free-form zones (forms, dialogs, button rows), from rectangles measured once per layout. | Predictable moves and the 100 ms focus budget on a slow TV: nothing reads the layout during a key press (CTO C-8, ADR-0006, §5.3). |
+| UX-20 | **What you look at hangs on the wall; what you do lies on the table** (OD-22). On the TV the wall says what the remote is on, the table holds what one chooses from, and a side sheet holds one more choice, closed with Back. On touch the table is fixed at the foot, with a slot for the screen's main action over the tabs (§2.13). | One grammar for every screen: the eye reads at the top, the thumb and the remote work at the bottom. Learned once, it holds from Home to the player. |
+| UX-21 | **One main thing per screen, one window** (§2.14): the arch shows it, its title is the largest text. Ornament only where a picture is missing. | Modern and simple (OD-22). It also costs a weak TV one large picture at most. |
+| UX-22 | **The hour a thing ends,** "ends at 22:06", wherever one chooses or watches and the length is known (§2.15). | It answers the question one has in the evening, without arithmetic. |
+| UX-23 | **The evening as a grid** of the favourite channels on the TV and the Fold (§2.17), from the now and next Salon already reads. | What is on, how long still, and what follows, for five channels at a glance, with no new request. |
+| UX-24 | **The phone has more, one level down:** the ⋯ sheets hold what the TV leaves out. A long press is a shortcut to them, never the only way. Same names, same icons, same look on both. | The TV stays simple; arranging things is easier with a finger (OD-22). |
 
 ### 0.2 Alignment with the brief and the PRD
 The design brief asked for a few things that the PRD schedules later. They are designed here but marked:
@@ -74,7 +80,8 @@ Each principle comes with the rules that make it testable.
 The same screens, components and words serve the remote, the finger and the mouse.
 - Every action works with **arrows + OK + Back alone** on TV, with **touch alone** on the phone, and with **the Magic Remote pointer alone** on LG (PRD §5.4).
 - Nothing depends on hover, a long press or a gesture only. Long press is always a shortcut to something that also has a visible button.
-- Each screen has **one layout family per mode**, never a separate screen design per device. Differences are data: column count, nav position, text scale.
+- **The TV comes first:** a screen is drawn and tried with four arrows, OK and Back, then given to the finger and the mouse. Any other key is a shortcut. The TV asks for no typing where the phone can do it.
+- Each screen has **one layout family per mode**, never a separate screen design per device. Differences are data: where the table's edge is, what the slot holds, column count, text scale.
 
 ### P2. Speed feels like quality
 - **The app reacts within 100 ms** to every key: the focus moves, the banner appears, the button shows its pressed state. Network work never blocks focus movement (PRD §5.1).
@@ -83,8 +90,9 @@ The same screens, components and words serve the remote, the finger and the mous
 - **Cheap pixels on TV:** only `transform` and `opacity` animate. No blur, no animated shadows, at most 1,500 page elements (PRD §5.1, US-15 AC3).
 
 ### P3. Focus is always visible
+- **Four signs** (§2.8): framed or filled with light, larger, lit from under, and named on the wall. It can be found from 3 m without looking for it.
 - **Exactly one** element has the focus in TV mode, at all times, including during loading and errors (US-11 AC1).
-- The focused element is **never hidden**: not off screen, not under an overlay, not under the system keyboard. It scrolls into view before the ring is drawn (US-11 AC6).
+- The focused element is **never hidden**: not off screen, not under an overlay, not under the system keyboard. It scrolls into view before the frame is drawn (US-11 AC6).
 - **The focus goes back where you left it** when you return with Back or switch back to a tab (§5.5).
 - A background refresh **never moves the focus**. If the list changes, the focus follows the same item by its ID.
 
@@ -93,9 +101,11 @@ The same screens, components and words serve the remote, the finger and the mous
 - A single press never leaves the app. The leave dialog opens with **Stay** focused.
 - Every non-root screen on the phone shows a visible **‹ Back** button, because a Home Screen app has no browser back button.
 
-### P5. Calm, content-first
-- The interface is dark and neutral. Colour comes from posters and logos. The accent marks selection and progress only.
-- Ship nothing: no images except the app's own icons. Missing art becomes a typographic tile (initials on a muted colour), never a stock picture (PRD §7, L1).
+### P5. Modern, simple, content-first (amended, OD-22)
+- **One main thing per screen,** and it is the largest. If a line of words, an icon or a shape can go, it goes.
+- **A dark room with one lamp.** The wall and the table have a colour of their own (v2 was neutral); the light says where one is. The pictures stay the brightest thing on screen.
+- **The lamp's colour means something is on:** the open section, the place reached, the hour it is, a favourite. It is never decoration.
+- Ship nothing: no images except the app's own icons, mark and font. A missing picture becomes an ornament made of three shapes with the title on it (§2.11), never a stock picture (PRD §7, L1).
 
 ### P6. Never a dead end
 - Every failure names the cause in plain words and offers a next step: Retry, Replace, Switch account, Open in VLC or Back (US-51). The words are in §4.14.
@@ -112,71 +122,101 @@ The same screens, components and words serve the remote, the finger and the mous
 ---
 
 ## 2. Design system tokens
+Rewritten on 2026-12-22 for the look the owner chose ([OD-22](decisions-log.md)). The section numbers are those of v2; §2.12 to §2.17 are new.
+
+> **Two things here wait for the owner: the colouring (three are drawn, with their values below) and the font (one is proposed, with its figures).** Every rule is written with token names, so it doesn't change with the choice. Until `UI-13` is merged, the running app has the values of v2 (the git history of this file has them).
 
 ### 2.1 How tokens work
-- Tokens are CSS custom properties with semantic names, for example `--color-bg-canvas`, `--space-4`, `--type-body-size`.
+- Tokens are CSS custom properties with semantic names, for example `--color-bg-canvas`, `--space-4`, `--type-body-size`. They live in one file, `packages/ui/src/styles/tokens.css`. No component writes a colour, a size of type or a duration of its own.
+- **The names of v2 stay, as roles.** `color-bg-surface-2` was "a raised grey"; it is now "the table". A screen that nobody has redrawn yet is therefore repainted by the token file alone, and never shows two looks side by side. New roles get new names (§2.2).
 - The UI mode sets `data-ui="tv" | "touch" | "desktop"` on the root element. Each mode overrides only the tokens that differ (type sizes, spacing, radii, motion).
 - **TV mode** sets the root font size to `100vw / 120`. That gives 16 px on a 1920 px wide viewport, 10.67 px at 1280 and 32 px at 3840. Every TV token is in rem: **TV px ÷ 16 = rem**. A 24 TV px body text is `1.5rem`.
 - **Touch and desktop modes** keep the browser's root size (normally 16 px), so the system text-size and zoom settings still work (§7.2).
-- The CSS uses only logical properties, as required for right-to-left (PRD §5.8, US-61 AC5), and only their **longhand** forms (`margin-inline-start`, `padding-inline-end`, `text-align: start`): the shorthands (`margin-inline`, `inset-*`) need Chromium 84–88, newer than the webOS 6 floor ([`03-architecture.md`](03-architecture.md) §1.3).
+- The CSS uses only logical properties, as required for right-to-left (PRD §5.8, US-61 AC5), and only their **longhand** forms (`margin-inline-start`, `padding-inline-end`, `text-align: start`): the shorthands (`margin-inline`, `inset-*`) need Chromium 84–88, newer than the webOS 6 floor ([`03-architecture.md`](03-architecture.md) §1.3). Gradients, `border-radius` with two values and `radial-gradient(ellipse …)` are fine on Chromium 79 (checked with a prototype, `UI-12`). Flexbox `gap` isn't.
 
 ### 2.2 Colour (dark theme, the only theme)
-`PERS-06` themes are Won't. The palette is designed so a light theme could be added later by remapping the same semantic names.
+`PERS-06` themes are Won't. The picture is the only bright thing in the room: the wall is dark, one lamp lights it, the table is a shade of its own.
 
-**Neutrals**
+**The roles, and the values of the three colourings.** The owner chooses one; its column goes into `tokens.css` and the two others are deleted from this table. The designers recommend **Velours**: the only one whose light and table differ in temperature, which is what makes the lamp glow. "To fill" is a value the drawings didn't need and the designer still owes, whichever colouring is chosen.
 
-| Token | Hex | Use |
-|---|---|---|
-| `color-bg-canvas` | `#0B0E14` | Page background, focus-ring gap, text on light fills |
-| `color-bg-surface-1` | `#141923` | Rails, list backgrounds, cards without art, fields |
-| `color-bg-surface-2` | `#1C2230` | Raised: menus, popovers, dialogs, sheets, buttons (default) |
-| `color-bg-surface-3` | `#283043` | Chips, hover (desktop), pressed fill, progress track |
-| `color-line-subtle` | `#2E3646` | Dividers, the 1 px edge of raised surfaces |
-| `color-line-strong` | `#6B768E` | Field borders, switch tracks (control boundaries, must reach 3:1) |
-| `color-text-primary` | `#F3F5F9` | Titles, body, labels |
-| `color-text-secondary` | `#B7BFCD` | Metadata, hints, captions |
-| `color-text-tertiary` | `#8E98AA` | Timestamps, counts, raw provider names |
-| `color-text-disabled` | `#5F6878` | Disabled labels (exempt from contrast rules, always paired with a reason) |
-| `color-text-inverse` | `#0B0E14` | Text on white, accent and status fills |
+| Token | What it paints | Its relation to the others | Velours | Minuit | Émeraude |
+|---|---|---|---|---|---|
+| `color-bg-canvas` | The wall where a flat colour is needed: behind the first paint, the gap of the focus, the launch screen, `theme-color` | The darkest value of the wall | `#07030D` | `#02040C` | `#010807` |
+| `color-wall-top` · `-mid` · `-low` (new) | The wall, from its top to its foot | Darker toward the foot, so the table stands out | `#230A30` `#140720` `#090411` | `#0A1442` `#060A26` `#02040D` | `#06382F` `#04211D` `#020C0B` |
+| `wall-light` (new; four variants, plus the player's) | The lamp's light on the wall (§2.12): one ready-made list of gradients | Starts at the lamp's warm heart, ends in the wall's own colour | below | below | below |
+| `color-bg-surface-1` | A piece hanging on the wall: a row, a field, a card without its picture | One step lighter than the wall | `#2A0F3A` | `#121A4A` | `#0A332C` |
+| `color-bg-surface-2` · `color-table-low` (new) | The table, the sheets, the menus and the dialogs: top and foot of their gradient | A hue the wall doesn't have, so the eye reads a second object | `#21164F` `#0E0928` | `#251C70` `#0B0B30` | `#0A3F3F` `#031A1D` |
+| `color-bg-surface-3` · `color-key-low` (new) | A key on the table: a button, a chip, the programme in the evening grid: top and foot | Lighter than the table | `#3A2A7A` `#271B58` | `#3A35A4` `#252574` | `#12605B` `#0B423F` |
+| `color-table-edge` (new) | The lit top edge of the table and of a sheet, 2 px | The lamp's light, at 90 % in the middle and 0 at both ends | `#FF8FA6` | `#8FA0FF` | `#EBCB8A` |
+| `color-key-edge` (new) | The 1 px light on a key's top edge | At 40 % | `#A996FF` | `#8EA2FF` | `#8FE8C8` |
+| `color-line-subtle` | Dividers. Rare: space separates first | — | to fill | to fill | to fill |
+| `color-line-strong` | Field borders, switch tracks (control boundaries) | 3:1 at least on surface-1 and surface-2 | to fill | to fill | to fill |
+| `color-text-primary` | Titles, body, labels ("linen") | The same value as `color-focus` | `#FFF3EC` | `#F5F4FF` | `#FCF7E6` |
+| `color-text-secondary` | Facts, hints, on the wall | — | `#E9C3D6` | `#BFC8F7` | `#C9E8D8` |
+| `color-text-tertiary` | Counts, raw provider names, on the wall | — | `#B08CB6` | `#8791CE` | `#86AF9E` |
+| `color-text-on-table` (new) | Facts and hints on the table and on a key: inside the table, `text-secondary` and `text-tertiary` are set to it | — | `#C9BDF2` | `#B7C2FA` | `#AEDDD2` |
+| `color-text-disabled` | Disabled labels (exempt from contrast rules, always paired with a reason) | — | to fill | to fill | to fill |
+| `color-text-inverse` ("ink") | Text on linen, on the lamp and on the main button | — | `#2B0522` | `#1C0B2B` | `#0F2018` |
+| `color-text-inverse-soft` (new) | Second-rank words on the same fills | — | `#6A1E4B` | `#4A2A5E` | `#3A5140` |
+| `color-accent` ("the lamp") | What is lit: the dot of the open section, the thread, the hour it is, an icon's lit part, a favourite's star | One of the two warmest colours of the screen | `#FFC57D` | `#FFC468` | `#F6D58E` |
+| `color-accent-2` (new) | The thread's start, the second light of an icon | — | `#FF6A85` | `#FF7A5C` | `#DC7B47` |
+| `color-accent-1-button` · `-2-` · `-3-` (new) | The three stops of the main button on touch and desktop | Ink on every stop | `#FFDB97` `#FFA06E` `#FF6F88` | `#FFD98A` `#FFAA5E` `#FF7A5C` | `#FFF1C4` `#F1C67E` `#E09A58` |
+| `color-glow` (new) | The halo under the focused picture, on the table under the open section and behind the hour in the grid: `radial-gradient` from 70 % to 0. The wall's hue, never the lamp's: gold on the table's hue turns brown | — | `#FF4F86` | `#7C5CFF` | `#2ED191` |
+| `color-focus` | The focus frame and the filled focus (§2.8) | = `text-primary` | = `text-primary` | = `text-primary` | = `text-primary` |
+| `color-thread-track` (new) | The part of the thread not yet watched | 3:1 against the thread, on the table and on a shaded picture | `text-primary` at 20 % | `text-primary` at 20 % | `text-primary` at 20 % |
+| `color-plate-1` · `-2` · `-3` (new) | The plate behind a channel's logo | A middle tone: a white logo and a black logo both read on it | `#C3B2F2` `#8D78CC` `#6A54AE` | `#B4C4FF` `#7488E0` `#4F62BE` | `#A9E3CC` `#5FAF98` `#3B8A78` |
+| `color-orn-1` to `-4` (new) | The four colour ways of the missing-picture ornament (§2.11): ground, arches, bowls, dot | Replace `color-tile-1` to `-8` | below | below | below |
+| `color-veil` (new) | Behind words on a picture; behind a sheet (62 % of the wall's low colour) | Replaces `color-scrim`, which stays as its alias until `UI-20` | `#12051C` | `#050921` | `#03130F` |
+| `color-danger` | Failed, expired (§2.3) | Told apart from the lamp by its hue **and** by its icon and word, as the next three | `#FF8E86` | `#FF8F7E` | `#FF9F86` |
+| `color-success` · `-warning` · `-info` | Status (§2.3) | The same | to fill | to fill | to fill |
 
-**Accent, focus and status**
+**The wall's light, `wall-light`.** One ellipse per screen, its four stops from the lamp's heart to the wall, one set per section (§2.12). Every colouring uses the same recipe: heart 96 % at 0, hot 95 % at 15 % and 82 % at 26 %, mid 76 % at 41 % and 42 % at 56 %, far 46 % at 70 % and 18 % at 86 %, nothing at the edge.
 
-| Token | Hex | Use |
-|---|---|---|
-| `color-accent` | `#5B9DFF` | Primary button fill (dark text), selected bar, watch progress fill, switch "on", links on phone |
-| `color-focus` | `#FFFFFF` | Focus ring and the focused fill of text controls |
-| `color-success` | `#3DD68C` | Active account icon, Watched tick fill, "plays here" |
-| `color-warning` | `#FFB547` | Expiry under 6 h, "may not play" badge |
-| `color-danger` | `#FF7070` | Expiry under 1 h, expired, errors, destructive labels |
-| `color-info` | `#6EB6FF` | Notices ("Search is limited right now") |
-| `color-scrim` | `rgba(0,0,0,0.72)` | Behind dialogs and sheets; under text on video |
+| `data-light` | Velours | Minuit | Émeraude |
+|---|---|---|---|
+| `home` | `#FF9A66` `#FF4F78` `#B31D7C` `#46125F` | `#D0A6FF` `#7B4DFF` `#2C3BEA` `#0D2A8C` | `#C9F59A` `#33D18E` `#08705F` `#053A42` |
+| `live` | `#FFB066` `#FF5B62` `#B81F62` `#4A1258` | `#7FB2FF` `#3B6BFF` `#1C3FCB` `#0D2372` | `#9CF2CC` `#17BE98` `#087A7D` `#053C48` |
+| `films` | `#FF7FA0` `#E9368F` `#8E1F93` `#38146A` | `#B892FF` `#7A4BFF` `#4030D0` `#17207A` | `#FFE9A8` `#5BD890` `#0E8F70` `#05474A` |
+| `series` | `#E58CFF` `#A745F0` `#5B28B8` `#26176B` | `#6FD6FF` `#2B93FF` `#1B4FD0` `#0C2A78` | `#9AF0E6` `#1FB7C4` `#0B738F` `#063A55` |
+| `off` (the player) | none | none | none |
 
-**Measured contrast (WCAG 2.x ratio).** Computed for this palette; targets from PRD §5.7: 4.5:1 for text, 3:1 for large text, controls and the focus ring.
+**The ornament's four ways** (ground · arch, three rings from outside in · bowl, three rings · dot):
 
-| Foreground | on canvas | on surface-1 | on surface-2 | on surface-3 |
+| | Velours | Minuit | Émeraude |
+|---|---|---|---|
+| 1 | `#1D1450` · `#30217A` `#FF8A73` `#241963` · `#3D2C92` `#FFD6A0` `#1D1450` · `#FFC57D` | `#141C5E` · `#232F92` `#FFA765` `#19236F` · `#2F3DAC` `#F3EEFF` `#141C5E` · `#FFC468` | `#06403C` · `#0C5F56` `#F0C579` `#084B46` · `#15756A` `#FBF0D0` `#06403C` · `#F6D58E` |
+| 2 | `#4A1050` · `#741C6E` `#FF6E86` `#4A1050` · `#8A2A7C` `#FFD9C4` `#5C1660` · `#FFC57D` | `#2C1C86` · `#4530B8` `#FF7A5C` `#2C1C86` · `#5540CC` `#D9D3FF` `#352296` · `#FFC468` | `#0B2E4A` · `#14466B` `#E8B56A` `#0B2E4A` · `#1B5880` `#CDEBDD` `#0F3757` · `#F6D58E` |
+| 3 | `#8E1C4E` · `#B32B5E` `#FFB27A` `#8E1C4E` · `#C43B66` `#3A2683` `#8E1C4E` · `#FFE3BE` | `#0C3A86` · `#1655B4` `#FFC98A` `#0C3A86` · `#2268C8` `#0D1448` `#0C3A86` · `#FFE4B8` | `#8A5A24` · `#A9732F` `#FFE9B8` `#8A5A24` · `#BD863C` `#0B3F3A` `#8A5A24` · `#FFF1C4` |
+| 4 | `#2B0F3A` · `#4B1C61` `#C9A2FF` `#2B0F3A` · `#5A2674` `#FF8A73` `#2B0F3A` · `#FFC57D` | `#0B1238` · `#1A2466` `#7FA6FF` `#0B1238` · `#24307E` `#FF7A5C` `#0B1238` · `#FFC468` | `#0A2A1E` · `#174A34` `#74D6A0` `#0A2A1E` · `#205E42` `#F0C579` `#0A2A1E` · `#F6D58E` |
+
+**What the values must pass, and what the drawn ones give** (WCAG ratios computed from the flat values above, at the gradient's lightest stop; to measure again on the built screens). A number in **bold** misses its line. It goes back to the designer, or the rule in the first column forbids the case; it is never settled by a developer's eye.
+
+| Pair | At least | Velours | Minuit | Émeraude |
 |---|---|---|---|---|
-| text-primary | 17.7 | 16.1 | 14.6 | 12.1 |
-| text-secondary | 10.4 | 9.5 | 8.6 | 7.1 |
-| text-tertiary | 6.6 | 6.1 | 5.5 | 4.5 |
-| accent (as text or icon) | 7.1 | 6.5 | 5.8 | 4.8 |
-| success | 10.3 | 9.4 | 8.5 | 7.0 |
-| warning | 11.0 | 10.0 | 9.1 | 7.5 |
-| danger | 7.2 | 6.5 | 5.9 | 4.9 |
-| line-strong (control edge) | 4.2 | 3.9 | 3.5 | **2.9: don't put fields on surface-3** |
-| focus ring | 19.3 | 17.6 | 15.9 | 13.2 |
+| `text-primary` on the wall · the table · a key | 4.5 | 16.7 · 14.9 · 10.8 | 16.2 · 13.0 · 8.7 | 12.1 · 10.9 · 6.9 |
+| `text-primary` on the light's **mid** stop, the worst of the four sections | 4.5 | 7.6 | 8.0 | 4.9 |
+| `text-primary` on the light's **hot** stop. **No word ever sits there** (§2.12) | — | 3.0 | 3.1 | 1.8 |
+| `text-secondary` on the wall · on the light's mid stop, worst section | 4.5 | 11.4 · 5.2 | 10.8 · 5.3 | 9.9 · **4.0** |
+| `text-tertiary` on the wall. **Never on a raised piece or on the light** | 4.5 | 6.3 | 5.9 | 5.4 |
+| `text-on-table` on the table · under the focus' halo · on a key | 4.5 | 9.3 · 7.1 · 6.7 | 8.2 · 6.5 · 5.4 | 7.8 · 5.3 · 4.9 |
+| Words on a programme piece tinted up to the hour (semibold, 28 TV px: 3 is enough) | 3 | 5.5 | 5.6 | 4.2 |
+| Ink on linen · on the lamp · on the button's three stops | 4.5 | 16.8 · 11.8 · 13.8, 9.2, 6.9 | 17.0 · 11.8 · 13.7, 9.9, 7.2 | 15.8 · 12.0 · 15.0, 10.6, 7.2 |
+| Soft ink on linen · on the button's last stop | 4.5 | 10.1 · **4.1** | 10.8 · 4.6 | 8.1 · **3.7** |
+| `accent` as a mark, on the table · on a key | 3 | 10.5 · 7.6 | 9.0 · 6.0 | 8.3 · 5.2 |
+| `accent-2` as a mark, on the table · on a key | 3 | 5.9 · 4.3 | 5.5 · 3.7 | 3.9 · **2.4** |
+| The thread's start against its track, on the table | 3 | 3.3 | 3.1 | **2.2** |
+| `danger` as words, on the table · on a key | 4.5 | 7.3 · 5.3 | 6.4 · **4.3** | 5.9 · **3.7** |
+| Linen frame against the dark gap · the gap against a white poster | 3 | 18.7 · 20.4 | 18.9 · 20.6 | 18.8 · 20.2 |
+| A white · a black logo on the plate's middle | 2.5 | 3.7 · 5.7 | 3.3 · 6.3 | 2.6 · 8.1 |
+| `text-primary` over a **white** picture under 62 % of veil | 4.5 | 5.2 | 5.2 | 5.0 |
+| `line-strong` on a piece and on the table (value to fill) | 3 | | | |
+| `success`, `warning`, `info` as words on the table, and as a fill under ink (values to fill) | 4.5 | | | |
 
-| Fill pair | Ratio |
-|---|---|
-| Inverse text on the white focused fill | 19.3 |
-| Inverse text on accent (primary button) | 7.1 |
-| Inverse text on warning chip | 11.0 |
-| Inverse text on danger chip | 7.2 |
-| Focus-ring gap (canvas) against a near-white poster | 16.3 |
-| Primary text over video with the 0.72 scrim, worst case (white frame) | 8.5 |
+On the finished drawings, read from their pixels (the designers' measure, eight screens per colouring), the lowest pair of words is 4.5 in Velours, 5.2 in Minuit and 4.4 in Émeraude (a section's name in 27 TV px, where 3 is enough); the accounts icon, which stands nearest the light, has 3.6 in Velours and 3.1 in Émeraude.
 
-Text placed over video or posters always sits on a solid or scrimmed area with at least the 0.72 scrim. Never put text straight onto art.
+So, whatever the choice: soft ink isn't used on the main button's last third, `danger` words stand on the table and not on a key, and Émeraude would need a lighter `accent-2` before `UI-13` starts.
 
-**Placeholder tile colours.** Initials tiles for missing logos and posters (`LIVE-13`) pick one of eight muted hues from a hash of the name, so the same channel always gets the same colour. All give primary text at least 5.3:1: `#2F4A7A`, `#5A3A7A`, `#2F6B5E`, `#7A5530`, `#7A3446`, `#2F6273`, `#5A6B2F`, `#6B3A6B`.
+Text over video or a picture sits on the table, on a plate or on the veil. Never straight on the picture.
 
 ### 2.3 Status recipes (never colour alone)
 Every status pairs a **shape (icon)** and a **word** with its colour (`A11Y-05`, US-60 AC3).
@@ -184,42 +224,71 @@ Every status pairs a **shape (icon)** and a **word** with its colour (`A11Y-05`,
 | Status | Recipe | Example |
 |---|---|---|
 | Active | success check icon + "Active" on surface-3 | `✓ Active` |
-| Expires in more than 6 h (within 7 days) | neutral chip: clock icon + countdown, surface-3 | `◷ 3 d 4 h` |
+| Expires in more than 6 h (within 7 days) | plain words, clock icon + countdown. Shown where the account is shown (chooser, accounts, status), no longer in the top line (§4.4) | `◷ 3 d 4 h` |
 | Expires in under 6 h | **filled warning chip**, warning icon + countdown, inverse text | `(!) 5 h 12 min` |
 | Expires in under 1 h | **filled danger chip**, alert icon + countdown | `(x) 41 min` |
 | Expired / Banned / Disabled | filled danger chip with the word | `(x) Expired` |
 | Unknown status | neutral chip, question icon + raw status text | `? Suspended` |
-| Watched | round success badge with a check icon, label "Watched" for screen readers | `✓` |
-| In progress | progress bar (accent fill on surface-3 track) + "32 min left" where space allows | `▓▓▓░░░` |
+| Watched | check icon in the lamp's colour at the card's bottom end, label "Watched" for screen readers | `✓` |
+| In progress | the thread (§2.15), and where a line of words is there, the hour it ends | `▓▓▓●░░░` |
 | Playability | solid dark badge with an icon and text | `MKV · Plays in VLC` |
-| Playing now (in lists) | small play icon + "Playing" for screen readers | `▶` |
-| Language (new, OD-01) | text chip on surface-3: the language code as a word, never a flag or a colour (§4.18) | `FR` `Sub` `Dub AR` |
+| Playing now (in lists) | small play icon in the lamp's colour + "Playing" for screen readers | `▶` |
+| Selected: section, category, season, option | **one dot of the lamp's colour** beside or under the word, and the word in semibold. On touch: a chip becomes a key and semibold, a tab lights its icon and is semibold | `● Films` |
+| Language (OD-01) | text chip on surface-3: the language code as a word, never a flag or a colour (§4.18) | `FR` `Sub` `Dub AR` |
 | Ticked / not ticked (S20 review list) | tick-box shape + "shown" / "hidden" for screen readers | `☑` `☐` |
 
+**A mark inside a focused control turns to ink with the words.** On TV the focus fills a control with linen; the dot, the thread, the star, a status icon and an icon's lit parts drawn in light colours would vanish on it (measured on v2: the accent had 2.7:1 there, `CHORE-PLAYER-15`). `focus-ring.css` therefore redefines **every mark token** inside `.focusFill.is-focused`: `accent`, `accent-2`, `success`, `warning`, `danger`, `info`, `thread-track`, `line-strong`, `text-on-table` and the icon variables take ink or soft ink. A component never handles this itself. `UI-13` does it; `UI-20` proves it on every screen.
+
 ### 2.4 Typography
-**Fonts.** System fonts only in v0.1 (0 KB, PRD §5.1): `system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif`. Arabic text appears from v0.1, in provider titles and in the language name العربية. If G0a (G0-12) shows a TV can't display it (missing glyphs, letters that don't join), `I18N-06` adds a bundled Arabic font for that device in v0.1, loaded only when Arabic text is on screen (≤ 100 KB). Numbers that change or line up (clock, countdowns, channel numbers, codes, times) use `font-variant-numeric: tabular-nums`.
+**Fonts.** One bundled family for Latin and Arabic, variable from 400 to 700, under the SIL Open Font Licence, then the system's fonts for what it lacks: `"Salon", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Arabic", sans-serif`. The CSS name is `Salon`, whatever the family, so the choice touches one stylesheet and the font files.
 
-UNVERIFIED (G0-1, G0-2, G0-12): which typeface the LG browser and the CHiQ launcher's WebView resolve for `system-ui`, and whether it covers French accents and Arabic. The G0a probe shows a type specimen with mixed Arabic and Latin names on each TV, and the owner takes a photo.
+**Which family: proposed Rubik, to be confirmed by the owner** (OD-22). The owner accepted El Messiri with the look, at about 24 KB and 22 KB more for Arabic, then asked for the look to be modern and simple. The designers compared four families on Home, Live TV and the TV and propose Rubik for everything: modern, Latin and Arabic drawn as one design, figures of equal width, capitals already centred. It is heavier as Google Fonts cuts it, and as light with the subset below.
 
-**Scale.** Size / line height in px. TV values are TV px at 1080p.
-
-| Token | TV | Phone | Desktop | Weight | Used for |
+| `woff2`, weights 400–700, measured on 2026-12-22 | El Messiri | Readex Pro | Alexandria | Rubik | **Rubik, Salon's subset** |
 |---|---|---|---|---|---|
-| `type-display` | 56 / 64 | 28 / 34 | 40 / 48 | 700 | Detail-page titles |
-| `type-title-1` | 40 / 48 | 22 / 28 | 28 / 36 | 600 | Screen titles, dialog titles |
-| `type-title-2` | 32 / 40 | 18 / 24 | 20 / 28 | 600 | Row and section headers |
-| `type-body-lg` | 28 / 36 | 17 / 24 | 18 / 28 | 400 | Plot text on detail pages |
-| `type-body` | 24 / 32 | 16 / 24 | 16 / 24 | 400 (600 on buttons) | Default text, list rows, buttons, inputs |
-| `type-secondary` | 20 / 28 | 14 / 20 | 14 / 20 | 400 | Metadata, card titles, hints |
-| `type-label` | 20 / 24 | 13 / 16 | 13 / 16 | 600 | Badges, chips, tab labels on phone |
-| `type-numeral-xl` | 64 / 72 | 36 / 44 | 40 / 48 | 600, tabular | Pairing code, number entry |
+| Latin file (preloaded) | 23.1 KB | 20.7 KB | 18.5 KB | 31.5 KB | **27.6 KB**; 19.7 KB without kerning |
+| Arabic file (only when Arabic shows) | 20.5 KB | 15.8 KB | 20.8 KB | 30.1 KB | **19.0 KB** |
+| The two together | 43.6 KB | 36.5 KB | 39.3 KB | 61.7 KB | **46.6 KB**; 38.7 KB without kerning |
+| Latin extended (Turkish, Polish…; only when such a letter shows) | 2.8 KB | 16.9 KB | 15.7 KB | 15.7 KB | 15.7 KB |
+| Figures of equal width in the source (`tnum`) | no | no | yes | yes | yes |
+| Capitals against the middle of the line box | 0.09 em too high | 0.03 em too low | centred | centred | centred |
+| Narrow no-break space (U+202F) in the source | no | no | no | no | added |
+
+The first four columns use the ranges Google Fonts uses for its own files. **Salon's subset** keeps the letters of English, French and Western Europe with their punctuation, and the letters, marks and ligatures of the Arabic language (with پ, چ, ڤ, گ), without the Arabic of other languages, the presentation forms and the rarer signs; a letter that is missing falls back to the system font. Narrowing the weights to 400–600 saves less than 1 KB. A `woff2` isn't compressed again by gzip.
+
+**How the files are made.** `tools/fonts/build-font.py` (`UI-13`), run by hand and not by the build, reads the source TTF and writes the `woff2` files that are committed in `packages/ui/src/styles/fonts/` with the licence text (`OFL.txt`). It cuts the subset above, **adds the narrow no-break space** that French punctuation needs (§7.6), a fifth of an em wide, and, for a family that lacks them, gives the ten figures one width through `tnum` and moves the line box so that capitals sit in its middle. The result: `font-variant-numeric: tabular-nums`, already on every clock, countdown and channel number, keeps working, and no label, key or icon needs a nudge of its own. The tool is `fonttools`, pinned, run through `uvx`; it is not a dependency of the app.
+
+These steps, and the loading below, were proved in Chromium 79 with a prototype on El Messiri and Readex Pro: figures of equal width at three weights, capitals centred to the pixel, each file loaded by its `unicode-range` and only when needed. UNVERIFIED for the Rubik subset, and on a real TV.
+
+**How the files are loaded.** `@font-face` with `font-display: swap` and a `unicode-range` per file. `index.html` preloads the Latin file, which Vite rewrites to its hashed path; the files are served from the same origin under `/r/<buildId>/`, which the CSP (`font-src 'self'`) and the immutable cache already cover. Line heights are fixed by tokens, so the swap from the system font moves no line vertically; it can change where a title wraps, once, on a very first visit. Text is never invisible.
+
+**Old TVs.** Chromium 79 reads variable `woff2`. In Rubik, Arabic looks a little smaller and lighter than Latin of the same size: the script may draw the Arabic file 6 % larger, so that a line of both looks even (UNVERIFIED). A browser that fails to load the file shows the system font; everything stays readable, because no width is computed from the font.
+
+**Scale.** Size / line height in px. TV values are TV px at 1080p. The two `type-wall` tokens are new; the others keep their names.
+
+| Token | TV | Fold open, tablet | Phone | Desktop | Weight | Used for |
+|---|---|---|---|---|---|---|
+| `type-wall-1` (new) | 112 / 124 | 44 / 54 | 36 / 44 | 64 / 76 | 600 | The one big title of a screen: Home, a film, a series, Welcome, a failure. Two lines at most |
+| `type-wall-2` (new) | 84 / 96 | 32 / 40 | 30 / 38 | 44 / 54 | 600 | The wall's title in a section (the film, the channel or the setting the remote is on); the title in the window on touch. One line |
+| `type-display` | 56 / 64 | 28 / 34 | 28 / 34 | 40 / 48 | 600 | The player's title; a wall title that would need three lines |
+| `type-title-1` | 40 / 48 | 22 / 28 | 22 / 28 | 28 / 36 | 600 | Dialog, sheet and form titles |
+| `type-title-2` | 32 / 44 | 20 / 26 | 18 / 24 | 20 / 28 | 600 | Row headings; the wall's one line of facts (400) |
+| `type-body-lg` | 28 / 38 | 17 / 24 | 17 / 24 | 18 / 28 | 400, 600 for the name | Rows, keys, categories, tabs, plots |
+| `type-body` | 24 / 32 | 16 / 24 | 16 / 24 | 16 / 24 | 400, 600 on keys | Facts at the end of a row, inputs, default text |
+| `type-secondary` | 22 / 30 | 14 / 20 | 14 / 20 | 14 / 20 | 400 | Hints, captions |
+| `type-label` | 22 / 28 | 13 / 16 | 13 / 16 | 13 / 16 | 600 | Badges, chips, tab labels on touch |
+| `type-numeral-xl` | 64 / 72 | 40 / 48 | 36 / 44 | 40 / 48 | 600, tabular | Number entry. The code of S04 on the wall uses 176 / 196 on TV (`UI-19`) |
+
+These sizes are set for Rubik. They suit Alexandria and Readex Pro too; El Messiri draws smaller letters and would need them 4 % larger.
 
 Rules:
-- **TV minimums** (PRD §5.7): body 24, secondary 20, titles 32. Nothing on TV is smaller than 20 TV px, including badges.
+- **TV minimums:** 22 TV px for any word (PRD §5.7 asks for 20), 24 for body text, 32 for headings. Nothing on TV is smaller than 22 TV px, badges included.
 - **Phone minimums:** inputs 16 px (iOS doesn't zoom in), body 16 px (PRD: at least 15), badges 13 px semibold only.
+- **Big titles** have a tracking of −0.025 em in Latin letters and **none in Arabic**, whose letters join. A title that is too long goes from `type-wall-1` to `type-display` once, then ends with an ellipsis on its second line; its full text is the accessible name.
 - **Line length:** TV plot text at most 60 characters per line (`max-width: 60ch`). Phone text runs the full width minus margins.
 - **Case:** sentence case everywhere. No all-caps labels: they read badly in French and don't exist in Arabic.
-- **Truncation:** only provider text (titles, names, plots) is truncated, with an ellipsis, and the full text is always reachable (focus info line, detail page, screen reader name). Interface labels never truncate; they wrap to a second line. Buttons and tabs grow with their label (§7.6).
+- **Truncation:** only provider text (titles, names, plots) is truncated, with an ellipsis, and the full text is always reachable (the wall on TV, the detail page, the screen reader name). Interface labels never truncate; they wrap to a second line. Buttons and tabs grow with their label (§7.6).
+- **Fewer words.** A line that repeats what the picture, the place or the focus already says goes. Every screen's block "The look" (§4) lists the words it keeps.
 
 ### 2.5 Spacing
 A 4-step base on phone and desktop, 8-step on TV.
@@ -227,89 +296,191 @@ A 4-step base on phone and desktop, 8-step on TV.
 | Token | TV px | Phone / desktop px | Typical use |
 |---|---|---|---|
 | `space-1` | 4 | 4 | Icon-to-text gap inside badges |
-| `space-2` | 8 | 8 | Gap between a card and its title |
+| `space-2` | 8 | 8 | Gap between two rows of a list |
 | `space-3` | 12 | 12 | Padding inside chips and small buttons |
 | `space-4` | 16 | 16 | Phone page margin; padding inside rows |
-| `space-5` | 24 | 20 | Gap between cards in a grid or rail |
-| `space-6` | 32 | 24 | Gap between columns; padding inside dialogs |
-| `space-7` | 48 | 32 | Gap between Home rows; desktop page margin |
+| `space-5` | 24 | 20 | Gap between keys; the Fold's page margin |
+| `space-6` | 32 | 24 | Gap between posters; padding inside dialogs |
+| `space-7` | 48 | 32 | Gap between cards of a row on TV (44 in the drawings); between rows |
 | `space-8` | 64 | 48 | Large section separation |
 | `space-9` | 96 | 64 | TV horizontal safe area |
 
 ### 2.6 Radii
+Everything one can touch or choose is round; the wall's window is an arch; nothing has a square corner except the screen.
+
 | Token | TV px | Phone / desktop px | Use |
 |---|---|---|---|
-| `radius-sm` | 6 | 4 | Badges, progress bars, small chips |
-| `radius-md` | 12 | 8 | Buttons, cards, posters, fields, rows |
-| `radius-lg` | 16 | 12 | Dialogs, popovers, info panels |
-| `radius-sheet` | — | 16 (top corners) | Phone bottom sheets |
-| `radius-pill` | 999 | 999 | Status chips, account chip, tabs on TV |
+| `radius-sm` | 8 | 6 | Badges |
+| `radius-md` | 24 | 16 | Rows, fields, menus' lines, programme pieces |
+| `radius-poster` (new) | 20 | 16 | 2:3 posters |
+| `radius-picture` (new) | 24 | 18 | 16:9 cards, plates (a plate takes 60 % of its row's radius) |
+| `radius-lg` | 40 | 28 | Dialogs, popovers |
+| `radius-table` (new) | 56 | 32 | The table's top corners; a side sheet's two inner corners |
+| `radius-sheet` | 56 | 28 (top corners) | Bottom sheets on touch |
+| `radius-window-foot` (new) | 0 (the window stands on the table) | 26 | The two lower corners of the arch |
+| `radius-pill` | 999 | 999 | Keys, chips, tabs, the thread |
 
-The focus ring's radius is the element's radius plus 6 TV px, so it hugs the shape at a constant distance.
+The arch's upper corners are `border-radius: 50% 50% 0 0 / <half the width> <half the width> 0 0`: a half circle as wide as the window (§2.14). The focus frame's radius is the element's radius plus the frame's offset.
 
 ### 2.7 Elevation
-Height is shown with **surface colour steps and a 1 px edge**, not shadows. Shadows with blur are expensive on TV.
+There are three depths, and the eye reads them from their colour and one lit edge, never from a blurred shadow.
 
 | Level | Surface | Edge | Shadow (touch and desktop only) | Used for |
 |---|---|---|---|---|
-| 0 | canvas | — | — | Page |
-| 1 | surface-1 | — | — | Rails, lists, cards without art, fields |
-| 2 | surface-2 | 1 px `line-subtle` | `0 8px 24px rgba(0,0,0,0.5)` (static, never animated) | Menus, popovers, dialogs, sheets, player panels |
-| Scrim | `color-scrim` | — | — | Behind dialogs and sheets |
-| Over video | gradient scrims: top 0 → 0.72 over 160 TV px; bottom 0 → 0.85 over 360 TV px | — | — | Player overlays; text sits only where the scrim is at least 0.72 |
+| 0 | The wall: `wall-top` → `wall-mid` → `wall-low`, with `wall-light` over it | — | — | Every screen |
+| 1 | A piece on the wall: surface-1 | — | — | Rows, fields, cards without their picture |
+| 2 | The table: surface-2 → `table-low` | 2 px `table-edge`, fading at both ends | On touch: `0 -16px 40px` of the wall's low colour at 60 %, static | The table, side sheets, bottom sheets, menus, dialogs, the player's controls |
+| 3 | A key on the table: surface-3 → `key-low` | 1 px `key-edge` inside the top edge | — | Buttons, chips, programme pieces |
+| Veil | `color-veil` at 62 % | — | — | Behind a sheet or a dialog |
+| Over video | The table itself carries the words, opaque. Over the picture, only a plain dark veil of 160 px at the top on touch, for the title and the clock. The wall isn't painted on the player's screen (§3.7) | — | — | The player |
 
-**Forbidden on TV:** `backdrop-filter`, `filter: blur()`, animated or blurred `box-shadow`, full-screen semi-transparent layers that change every frame.
+**Forbidden on TV:** `backdrop-filter`, `filter: blur()`, animated or blurred `box-shadow`, full-screen semi-transparent layers that change every frame. A halo is a `radial-gradient`, not a shadow.
 
 ### 2.8 Focus and interaction states
+**On TV, four signs say where the remote is.** Any one of them is enough to find it; none is a colour alone.
+
+| # | Sign | A picture (card, poster, episode, plate) | A control of words (key, row, tab, option, field, programme piece) |
+|---|---|---|---|
+| 1 | **It is framed or filled with light** | A linen frame of 7 TV px, with a dark gap of 7 TV px (`bg-canvas`) between it and the picture | The control is filled with linen and its words turn to ink; a dark gap of 7 TV px and a ring of 4 TV px in the lamp's colour around it. A programme piece of the evening grid keeps its colours and takes the frame of the pictures |
+| 2 | **It is larger** | Scale 1.08, above its neighbours, at once: it doesn't grow | Same size (a row that grew would push the list) |
+| 3 | **The lamp shines under it** | A halo of `color-glow`, 1.7 × its width, 2.2 × its height | — |
+| 4 | **The wall says its name** | The title and its line of facts change at once; the picture follows when the focus has rested 300 ms (§2.14) | The same where the row names a thing (a channel, a setting) |
 
 | State | TV (D-pad) | LG pointer | Touch | Desktop |
 |---|---|---|---|---|
-| **Focused** | Ring: 4 TV px `color-focus`, 2 TV px canvas gap, outside the element. Text controls: white fill + inverse text, their secondary and tertiary words too (`CHORE-PLAYER-15`). Posters and tiles: also scale 1.08 and rise above their neighbours. | Hover = focus: exactly the same look, still only one focused element | Not shown | Ring on keyboard focus only (`:focus-visible`) |
-| **Hover** | — | = focused | — | surface-3 fill on controls; posters scale 1.04 |
-| **Pressed** | On OK key-down: scale 0.96 for 100 ms, back on key-up | Same on click | surface-3 fill + scale 0.98 | surface-3 fill |
-| **Selected** (current tab, current category, chosen option) | 4 TV px accent bar on the inline-start edge + semibold text; a check icon in option lists | Same | Same (accent bar or check) | Same |
+| **Focused** | The four signs above | Hover = focus: exactly the same look, still only one focused element | Not shown | On keyboard focus only (`:focus-visible`): a linen frame of 3 px with a 3 px dark gap, no fill, no scale |
+| **Hover** | — | = focused | — | The key-edge light at 80 %; posters scale 1.04 |
+| **Pressed** | On OK key-down: scale 0.96 for 100 ms, back on key-up | Same on click | Scale 0.97 | Scale 0.98 |
+| **Selected** (section, category, season, chosen option) | One dot of the lamp's colour, 12 TV px, before the word (under it in the top line), + semibold | Same | Chip: a key's matter + semibold. Tab: its icon is lit (§2.10) + semibold. Option: a check + semibold | As TV |
 | **Disabled** | Text in `text-disabled`. **Stays focusable on TV** and shows why ("Add a username first") in a hint line. OK does nothing else. | Same | Not tappable; the reason is shown as text | Same as touch |
 | **Loading** | The label stays and the width is fixed; a small spinner replaces the icon after 500 ms | Same | Same | Same |
 | **Error** | Danger icon + message; fields get a danger border and a message under them | Same | Same | Same |
 
-**Implementation notes for the ring:**
-- Draw it with a pseudo-element (`::after`, offset −6 TV px on all four sides with `top`/`right`/`bottom`/`left`, `border: 4 TV px`, `border-radius` = element radius + 6), not with `outline`. Chromium before version 94 (the webOS 6 and 22 browsers) draws outlines as square boxes around rounded cards, and the `inset` shorthand needs Chromium 87. In TV mode the ring is driven by a class set by the focus engine, not by `:focus-visible` (Chromium 86).
-- Rows and rails need 16 TV px of padding on their scroll axis' cross side, so the scaled poster and its ring are never clipped by `overflow: hidden`.
-- Selected and focused together: the accent bar stays visible inside the ring.
+**Implementation notes:**
+- Frame, gap and halo are **one `::before` and one `::after`** of the focused element, always there at opacity 0 and shown by opacity. They are not `outline`s: Chromium before version 94 (the webOS 6 and 22 browsers) draws outlines as square boxes around rounded corners, and the `inset` shorthand needs Chromium 87. The frame is a border and a static, unblurred inset shadow, as today (`focus-ring.css`). In TV mode it is driven by the class the focus engine sets, not by `:focus-visible` (Chromium 86).
+- **Room for the frame:** 14 TV px around a control, 14 + 4 % of the width around a picture. Rows, rails and grids keep that padding inside whatever clips them (**24 TV px**, was 16), so that a focused card is never cut.
+- Selected and focused together: the dot stays, in ink.
+- Moving the focus changes two elements and the wall's words, never the layout.
 
 ### 2.9 Motion
 
 | Token | TV | Touch / desktop | Used for |
 |---|---|---|---|
 | `motion-instant` | 0 ms | 0 ms | Focus and scrolling **while a key is held** (repeat), page swaps on TV |
-| `motion-fast` | 100 ms | 120 ms | Focus ring and scale, pressed state, chip changes |
-| `motion-base` | 150 ms | 200 ms | Rail and grid scrolling, overlay fade, side panel slide |
-| `motion-slow` | not used (TV cap is 150 ms) | 300 ms | Phone sheets and drill-in transitions |
+| `motion-fast` | 100 ms | 120 ms | The focus frame's opacity, the pressed state, chip changes. The focused picture's scale has no transition on TV |
+| `motion-base` | 150 ms | 200 ms | Rows, grids and lists scrolling; the table rising; a sheet sliding in; the window's picture changing |
+| `motion-slow` | not used (TV cap is 150 ms) | 300 ms | Bottom sheets and drill-in transitions |
 | `ease-out` | `cubic-bezier(0.2, 0, 0, 1)` | same | Things entering or moving |
 | `ease-in` | `cubic-bezier(0.3, 0, 1, 1)` | same | Things leaving |
 
 Rules:
-- **Animate `transform` and `opacity` only.** Never width, height, top/left, shadows, filters or background position.
-- **TV:** screens swap instantly (no page transitions). Rows, grids and lists scroll by translating one container. `will-change: transform` goes on scroll containers only (at most about 5 per screen), never on each card.
-- **Key repeat:** while a key is held, scrolling and focus moves use `motion-instant`, so the focus never lags behind the content. The normal timing returns 100 ms after the key is released.
+- **Animate `transform` and `opacity` only.** Never width, height, top/left, shadows, filters or background position. The wall's light never moves and is never animated: its variants swap at once with the screen.
+- **TV:** screens swap instantly (no page transitions). Rows, grids and lists scroll by translating one container. `will-change: transform` goes on scroll containers and the table only (at most about 5 per screen), never on each card.
+- **Two moves carry the look, and only two:** the table rises when Home goes from "continue" to "tonight" (one translation of the table), and the window's picture changes with a fade (two stacked pictures at most, the old one is removed).
+- **An edge answers:** when a key can't move the focus any further, the frame goes 6 TV px that way and comes back, in 150 ms in all, so one knows that the press arrived (not during a repeat).
+- **Key repeat:** while a key is held, scrolling and focus moves use `motion-instant`, so the focus never lags behind the content. The normal timing returns 100 ms after the key is released. The window's picture doesn't change during a repeat.
 - **Nothing flashes** more than 3 times per second. Countdown cards count with text, not a spinning ring.
 - **Reduced motion** (`prefers-reduced-motion: reduce`; a Settings switch is Later, `A11Y-04`): every duration becomes 0, except opacity fades of 100 ms or less. TV mode is already close to this.
 
 ### 2.10 Iconography
-- **Source:** 50 self-drawn line icons (`UI-02a`) in one SVG sprite, a **separate same-origin file** that each icon uses with `<use href="…/sprite-<hash>.svg#name">`; it is not inlined in the page, so it adds no page elements toward the TV's 1,500-element budget and is cached once. No third-party icon set, so no icon licence in About. About 13 KB (2 KB gzip), inside the 50 KB budget for the app's own images (PRD §5.1).
-- **Style:** 24 px grid, 2 px stroke, round caps, single colour (`currentColor`), so icons take the text colour and invert with the focused fill.
-- **Sizes:** phone 20–24 px; desktop 20 px; TV 32 TV px in rows and buttons, 40 TV px in the player and on Home tiles.
-- **Icon plus label:** buttons and tabs always have a text label on TV and in the phone tab bar. Icon-only buttons are allowed only in the player and phone headers, and always carry an accessible name.
+- **Source:** self-drawn icons in one SVG sprite, a **separate same-origin file** that each icon uses with `<use href="…/sprite-<hash>.svg#name">`; it is not inlined in the page, so it adds no page elements toward the TV's 1,500-element budget and is cached once. No third-party icon set, so no icon licence in About.
+- **The set was redrawn for the look** (`UI-12`): 74 symbols, 29.5 KB, 6.3 KB gzip (v2: 50 symbols, 2.2 KB gzip), inside the 50 KB budget for the app's own images (PRD §5.1). All 74 paint in Chromium 79 from the external sprite, at rest and lit, under the CSP. **No gradient in the sprite:** Chromium 79 doesn't paint them from an external file.
+- **The idea: an object in a dark room, lit by one lamp at its top end corner.** Three things make it: a soft body, a light edge on the lamp's side that thins out into the shade, and one part that holds the light. At rest that part is dark; lit, it takes the lamp's two colours, which meet on one arc. A state is a lamp switched on, not a tint. The small working signs (chevrons, back, close, check, more) have no body and no light.
+- **Rules for a new one:** a 24 px grid, the drawing inside 2 to 22; two or three shapes, never four; the body is `currentColor` at 30 %; the light edge 1.8 wide; 1 px of ground between two pieces; lines of 2, round ends. Looked at in 24 px before it is accepted.
+- **How it is painted:** the `<svg>` carries four values that the sprite's shapes inherit, so the same drawing serves every place:
+
+  | Property | At rest | Lit (`.on`) | In a focused control (TV) |
+  |---|---|---|---|
+  | `currentColor` | Edges, and the body at 30 % opacity: the colour of the words beside it | The same | Ink |
+  | `--lit`, `--lit2` | The colour of the words | `accent`, `accent-2` | Ink, soft ink |
+  | `--glow` (opacity of the lit part) | 0.3 | 1 | 0.3; 1 when it is lit |
+
+- **At rest or lit.** An icon is lit when it says **on**: the open section in a tab bar, a favourite (`star-filled`), the playing channel, a kept download, a ticked box. It is never lit to decorate, and never the only sign: the word is semibold too, or the dot is there, or the accessible name says it. On the brightest part of the wall lit and unlit are hard to tell apart, so the sections' icons stand on the table only.
+- **Sizes:** phone's tab bar 28 px, rows and keys 24 to 28 px, desktop 24 px; TV 34 to 52 TV px. Never under 16.
+- **Icon plus label:** keys and tabs always have a text label on TV and in the phone's tab bar. Icon-only buttons are allowed only in the player and phone headers, on the row's end marks of a TV list, and always carry an accessible name.
 - **Mirroring in right-to-left:** back arrows, chevrons and "next" arrows mirror. Play, pause, skip, the seek bar, clocks, search and star don't (§7.6).
-- **Last channel** (OD-19) has an icon of its own on the phone and the tablet: **two straight arrows, one over the other, the upper one to the right and the lower one to the left** ("there and back again", `last-channel`). It stands there without its word, where a single left arrow reads as Back or as a fourth direction beside ▲ ▼; open arrows side by side aren't the round ones of refresh, −10 / +10 or a turned screen. On TV and the desktop the button keeps the left arrow, the key that does it, always with its word. It doesn't mirror.
-- **Required set (v0.1):** home, live TV, film, series, settings, account, clock, warning, alert, check, tick box (on, off), close, question, star, star-filled, play, pause, skip back 10, skip forward 10, next (episode, film), previous (film), last channel, audio, subtitles, language, move up, move down, list, chevrons (4), back arrow, more (⋯), external app, copy, eye, eye-off, lock, wifi-off, server, refresh, trash, edit, info, diagnostics. **v0.2 adds** search, phone, QR, export and import.
+- **Last channel** (OD-19) keeps an icon of its own on the phone and the tablet: **two straight arrows, one over the other, the upper one to the right and the lower one to the left** ("there and back again", `last-channel`). Where the look shows the last channel itself (its logo on its plate, on Home and in the player), the plate replaces the icon and the accessible name says "Last channel: ‹name›". On TV the player shows it as a plate with the left arrow, the key that does it. It doesn't mirror.
+- **Required set:** the 50 names of v2 (home, live TV, film, series, settings, account, all accounts, clock, warning, alert, check, tick box on and off, close, question, star, star-filled, play, pause, skip back 10, skip forward 10, next episode, previous film, last channel, audio, subtitles, language, move up, move down, list, four chevrons, back, more, external app, copy, eye, eye-off, lock, wifi-off, server, refresh, trash, edit, info, diagnostics, full screen and its exit), and new: person, search, phone, QR code, download, downloaded, calendar, evening grid, sources, sort, restart, subtitles search, cast to TV, history, watchlist, new arrivals, ratings, trailer, saga, sleep timer, moon, sun, football, lantern. An icon whose screen doesn't exist yet stays out of the shipped sprite.
+- **The mark** is an arch over its dot: the window with the lamp in it, and the n of Salon. Two shapes, readable in one colour down to 16 px. It stands in the TV's top line, on Welcome, on the launch screen, in the app icon (§3.7) and nowhere else. UNVERIFIED: whether it resembles an existing trademark.
 
 ### 2.11 Imagery and placeholders
-- **Posters** are 2:3, **backdrops and episode stills** 16:9, **channel logos** sit in a fixed box with `object-fit: contain` on surface-1, never cropped.
-- **Every image slot has its placeholder underneath:** an initials tile (two letters, from the clean title or channel name) on a hash-picked colour from §2.2. A failed or missing image simply leaves the placeholder. No layout shift and no broken-image icon (US-19 AC3, US-30 AC2).
-- **Images appear without a fade on TV** (a fade costs a repaint per image). On phone and desktop they fade in over 120 ms.
+- **Posters** are 2:3, **backdrops and episode stills** 16:9.
+- **A channel's logo lies on its plate** (`color-plate-*`, a middle tone), `object-fit: contain`, with a margin of a seventh of the plate's height, never cropped and never recoloured.
+- **Every image slot has its placeholder underneath**, so a failed or missing image changes nothing around it: no layout shift and no broken-image icon (US-19 AC3, US-30 AC2).
+  - **No logo:** the plate with the channel's initials (two letters, from the clean name) in ink.
+  - **No poster, no still, no backdrop: the ornament**, the only place where the app decorates. It is made of three shapes, a standing arch, a lying bowl and a dot, in one of four colour ways × 16 arrangements. Both come from a hash of the clean title (`tileColourOf`, FNV-1a, already in `artwork.tsx`), so a title keeps its ornament everywhere; when a neighbour in the same row has the same one, the second takes the next arrangement. It is CSS only (one element with gradients, plus `::before` and `::after`), so it costs no request and at most one element more than an image.
+  - **On a poster or a card the ornament carries the title** on a dark plate (`color-veil`, opaque, `radius-md`) across its middle: linen, semibold, centred, three lines at most, `dir="auto"`. In the arch window it carries nothing: the wall already has the title.
+  - While an image loads, the slot shows the flat `surface-1` colour, not the ornament: a wall of ornaments that turn into posters one by one flickers. The ornament comes when there is no URL, or when the request has failed.
+- **Images appear without a fade on TV** (a fade costs a repaint per image), the window excepted (§2.14). On phone and desktop they fade in over 120 ms.
 - **Every `<img>` has explicit width and height,** `decoding="async"`, and is requested by the image queue (6 at a time, visible plus one screen ahead, US-30 AC3).
-- **The app icon** is a neutral geometric mark (a rounded screen shape with a play triangle), with no channel, studio or league imagery (PRD §7, L3). iOS needs a 180×180 PNG `apple-touch-icon` and a dark launch colour (`#0B0E14`).
+- **Words on a picture** sit on the veil, a gradient at the picture's foot only as tall as the words need (170 px of 346 in the phone's window), or on a plate.
+- **The app icon** is the mark on the wall's colours (§3.7), with no channel, studio or league imagery (PRD §7, L3).
+
+### 2.12 The wall and its light (new)
+- **The wall is every screen's ground,** the player's excepted (§3.7). `body` paints it once: `wall-light` over a gradient from `wall-top` to `wall-low`. Nothing scrolls it: content moves over it, and on touch the wall stays fixed behind the page.
+- **One lamp.** The light is one ellipse with a warm heart, behind the window's inner edge, and it cools to the wall's colour before it reaches the screen's edge. There is never a second light source, and never a glow around a control that isn't focused.
+- **Its place** follows the window: TV Home at 1010, 300 (TV px) with radii 860 × 700; a section, a film and a series behind the window's left side (1390, 210; 900 × 460 for the small window); Fold at 424, 150 (520 × 450); phone at 350, 190 (330 × 390). Under text the light is never brighter than its third stop, and under secondary words never brighter than where that stop has faded to half (contrast table, §2.2).
+- **Its variants.** `data-light` on the root element picks one of the variants of `wall-light`, **by section:** Home, Live TV, Films, Series, so that one feels where one is; `off` on the player's screen; Settings, forms and accounts keep Home's. One attribute, set by the shell; no JavaScript in the components. (The first drawing lit the room by the hour of the day; the three colourings don't.)
+- **The greeting** on the phone's and the Fold's Home follows the device's clock in every case: *Good morning* from 5:00, *Good afternoon* from 12:00, *Good evening* from 18:00 (French: *Bonjour* until 18:00, then *Bonsoir*). It never carries a name. The TV has none: its wall shows what the remote is on.
+
+### 2.13 The table and its slot (new)
+**What you look at hangs on the wall; what you do lies on the table.** The table is the surface at the foot of the screen, with its two round corners and its lit edge.
+
+- **On TV the table holds what one chooses from** (a row of cards, a grid, a list, keys) and the wall above says what the remote is on. Its top edge is a layout value of the screen, `--table-top`: 270 for a poster grid; 376 for lists, the evening grid and Settings; 658 to 678 for one row of cards; 768 for one row of keys; 716 and 744 over live and film. It runs to the foot of the screen and 96 TV px past the safe area on both sides.
+- **On touch the table is fixed at the foot of the screen** and holds two things: **the slot** (what one does most here) and the tabs. It covers the page's end; the page keeps that much padding at its foot.
+- **The slot** is a place in the shell, not a component of a screen: a screen declares what goes in it (`useTableSlot`, `UI-13`), the shell draws it, and an empty slot takes no height. §4.0 lists what every screen puts in it. Rules: one main action at most; everything in it also exists on the page or is a shortcut to it; it never holds the only copy of a message.
+- **Heights on touch**, bottom inset not counted: tabs alone 72 px; tabs with a slot 146 px on the phone (slot 60, tabs 64), 104 px on the Fold (tabs at the start, slot at the end, side by side). A page one level down (a film, a series) has no tabs: the slot alone, 84 px.
+- **A sheet is the same matter** seen from another side: a bottom sheet on the phone rises over the table; a side sheet on TV and desktop comes from the inline-end edge, or from the inline-start edge for the channel list over the video. Behind it the veil; the page doesn't move.
+
+### 2.14 The arch window (new)
+- **One window per screen at most**, on the wall: the thing the screen is about. It stands on the table on TV and on the Fold and the phone it hangs, with round lower corners.
+- **Sizes** (width × height): TV Home and film page 864 × 632 to 722, series page 812 × 614, a channel 420 × 330; Fold 402 × 424; phone 380 × 346 (Home), 372 × 368 (film); desktop 560 × 410. The arch's rise is half the width, so a window is always taller than half its width.
+- **A rim of light**, 3 TV px on TV and 1.5 px elsewhere: the lamp's colours, brighter on the lamp's side. It is a gradient ground behind the picture, larger by the rim, not a border.
+- **What it shows, in this order:**
+  1. the backdrop, `object-fit: cover`, `object-position: 50% 35%`;
+  2. no backdrop: on TV and desktop **the poster, whole**, in an arch of the same height and two thirds as wide (420 × 632), because a small 2:3 picture stretched to 864 px wide would be soft and cut its title; on touch, the poster cropped to the window, `object-position: 50% 25%`;
+  3. a channel: its logo on its plate, the plate filling the arch;
+  4. nothing: the ornament (§2.11), without a label.
+- **It never crops words in:** a poster whose lower third shows in the window on touch would show half a title, hence the 25 %.
+- **On touch the title is inside the window's foot,** over the veil, with the thread and the hour it ends. On TV and desktop the title is beside it.
+- **Changing it with the focus (TV):** the words change in the same frame as the focus; the picture is asked for when the focus has rested **300 ms**, decoded, then faded in over the old one in 150 ms. At most two pictures exist at once. If the new one hasn't come after 1 s, the old one leaves for the ornament, so that the window never shows a film the words don't name. One request at a time, cancelled when the focus moves on (03 §3.4, the image queue).
+- **Memory:** `w780` at most on TV (§3.4), also at 4K.
+
+### 2.15 The thread and the hour it ends (new)
+- **The thread** replaces the progress bar everywhere: a line (`radius-pill`) from `accent-2` to `accent`, on `thread-track`, that ends in **a dot of the lamp's colour** at the place reached. Thickness and dot: 6 and 16 TV px on a TV card, 10 and 30 in the player and on a film page; 4 and 12 px on touch, 3 and 9 on a small card.
+- On a picture it sits inside the foot, over 70 TV px of veil. It never touches the picture's edge.
+- It runs left to right in every language, as time does (§7.7).
+- Only something begun has a thread. A film watched to the end has the check; an untouched one has nothing.
+- **"Ends at 22:06"** (`fin à 22:06`, the same words for a film and a live programme, on every device) stands wherever the length is known and one is about to choose or is watching: the wall's line, the film page beside the thread, the player, a live programme. The hour is the device's clock plus what is left (from the start for a film not begun), recomputed at each minute; while the video is paused it moves on with the clock. **Unknown length: no hour,** and nothing in its place. Lists and grids carry no length from the provider, so a poster grid never shows it.
+- "‹32› min left" stays only where there is no clock to read against: a card's accessible name, and beside the thread on the film page.
+
+### 2.16 Pieces: cards, rows, chips, keys, sheets, dialogs (new)
+The sizes are in §3.3. All of them come from `packages/ui/src/components`; a screen adds layout only.
+
+- **Card (16:9):** something begun, an episode. Picture, thread, nothing else on TV (the wall says its name). On touch: under the picture, the name (one line) and one fact ("ends at 21:32" or "S1 E3").
+- **Poster (2:3):** a film or a series. On TV no words under it: the wall names the focused one. On touch and desktop, where nothing is focused, its title under it (two lines at most, `type-secondary`). A missing poster has its title on the label, so none under it. **Kept on the art:** the language chips (§4.18), the watched check, the playability badge, the thread, the account line of two same-named films (§4.5).
+- **Plate:** a channel, wherever a channel is a picture.
+- **Row:** 84 TV px, no line between two rows, 8 TV px apart. Order on TV: plate, number, name, what is on, marks (star, playing), the hour it ends, and on the focused row a chevron that says "Right gives more". A channel's row on touch, 80 px: the plate, then what is on, the thread, and a line with the channel's name and the hour it ends; without a programme, the channel's name alone.
+- **Key** (a button): a pill. On TV every key looks the same and the focus makes the main one obvious, because it is where one arrives. On touch the **main** key is painted with the three accent stops and ink words, one per screen; it may carry the hour it ends at its end, and the thread along its foot. The others are keys of the table, or an icon over its word when three stand in a line. On TV a key may carry its value after its word in soft colour ("Audio French").
+- **Chip:** a pill 44 px high on touch: a category, a season, a filter. They scroll sideways in one line; the chosen one is a key and semibold, the others are words. On TV they are words in a column or a line, and the chosen one has the dot.
+- **Field:** a piece of `surface-1` with a 1 px `line-strong` border, `radius-md`, 72 TV px / 52 px high. The label stands above it. On TV it fills with linen when focused, and the border turns to the lamp's colour while editing.
+- **Sheet:** §2.13. TV: 760 TV px wide, options 92 high (112 with a second line), group headings in `text-on-table`. Phone: full width, at most 85 % of the height. Fold and tablet: 480 px wide, from the inline-end edge. Desktop: 420 px, from the inline-end edge, or a popover beside its key when it has six lines or fewer.
+- **Dialog:** a sheet's matter in the middle of the screen, `radius-lg`, 880 TV px / 420 px wide at most, on the veil: one title, one sentence, two keys at most. On the phone it is a bottom sheet.
+- **Toast:** a pill of the table's matter, 24 TV px under the top line (12 px under the status bar on touch), one line; never over the table.
+
+### 2.17 The evening grid (new)
+What the household's channels show now and next, on one time line. TV and Fold: on Home (§4.5). The upright phone has no grid: it has the "On now" row. **"This channel's evening", in a channel's sheet on every device, isn't a grid:** one line per programme, its hour and its title, from the one on now to the last one known.
+
+- **Rows:** the favourite channels in their order, then the channels of the category left last time in Live TV, 20 rows at most in all; **5** stand on the TV and on the Fold at once (more scroll by row on TV). The category is used only when its list is already on the device: Home asks for none (US-16 AC1). Neither favourites nor such a list: no grid (§4.5).
+- **Time line:** it starts at the last half hour (21:00 at 21:14) and spans 1 h 45 min on TV, 1 h 30 min on the Fold. The half hours are written above it. The hour it is stands at its place in the lamp's colour, with a line down the rows and a soft light behind them (one gradient element).
+- **The programme on now is a piece** (key matter), as long as what is left of it, tinted from its start up to the hour it is. It runs off the screen's end when it ends later than the line. **The next one is words only:** "21:30  ‹title›". So a row has at most three elements besides its plate, about 75 for five rows.
+- **Titles** are cut to nothing rather than to three letters: under the width of about 20 minutes a piece keeps its place without words, and its full text is on the wall and in the accessible name. Widths are computed from the times, never measured.
+- **Focus (TV):** Up and Down go from channel to channel; Right from a programme goes to the next one of the same row, Left back; the wall shows the programme focused, its end, and the channel's logo in the small window. **OK on the programme on now plays the channel. OK on the next one opens the channel's sheet** (§4.6) with that programme named and **Watch the channel now** first (a reminder can't be set: Salon can't alert anyone while it is closed). Right is taken by the time here, so **Left from the programme on now lights the channel's plate, and OK there opens its sheet.**
+- **Touch:** a tap on a row plays the channel; a long press or its … opens the channel's sheet.
+- **A channel without programmes** keeps its row: its plate and its name in `text-on-table`, no piece, and OK plays it. No "no information" words (US-23 AC3; the TV's drawings write some, the PRD wins). **When none of the channels has any,** the grid gives way to one row of plates headed "Favourite channels".
+- **Gaps and overlaps:** a programme that started before the line begins at its start; a hole between two programmes stays a hole; when two overlap, the later start wins from its own start.
+- **Data:** the now and next Salon already reads (`now-next`: 2 requests at a time, 5 min of cache, a pause after 3 failures; US-23 AC4). It asks when the grid is on screen, not before Home is usable. While it waits, the rows show plates and names at their final height; pieces appear in place, without moving anything.
+- **Time passes:** one shared minute tick moves the line and the tint, renews a row whose programme ended, and shifts the time line every half hour while the focus isn't in the grid.
 
 ---
 
@@ -328,61 +499,81 @@ flowchart TD
   D -->|"no"| DT["Desktop family: mouse + keyboard-as-D-pad"]
 ```
 
-| Family | Variant | Viewport (CSS px) | Margins | Navigation | Poster columns (browse grid) | Home rail cards visible |
+| Family | Variant | Viewport (CSS px) | Margins | Navigation | Poster columns (browse grid) | Home |
 |---|---|---|---|---|---|---|
-| **TV** | 720p / 1080p / 4K | 1280×720 · 1920×1080 · 3840×2160 (all one design, rem-scaled) | Safe area 96 / 54 TV px | Two-line top header | **6** (206 TV px wide), next to a 320 TV px category rail | 8 and a part (176 TV px posters) |
-| **Desktop** | — | ≥ 1024 wide, precise pointer | 48 | One-line top header | auto-fill, 160–220 px each (5 at 1366, 7 at 1920) | as many as fit, 160 px |
-| **Tablet** | portrait and landscape | 600–1023 wide, touch | 24 | Side rail, 80 px, icons + labels | 4–6 (auto-fill, min 140 px) | 5–6 |
-| **Phone portrait** | — | < 600 wide (360–430) | 16 + safe-area insets | Bottom tab bar, 56 px + home-indicator inset | **3** (about 112 px at 390) | 3 and a part (112 px) |
-| **Phone landscape** | — | touch and height < 500 | 16 + left/right safe-area insets | Side rail, 64 px, icons only with accessible names | 5–6 | 5 and a part |
+| **TV** | 720p / 1080p / 4K | 1280×720 · 1920×1080 · 3840×2160 (all one design, rem-scaled) | Safe area 96 / 54 TV px | One top line: the mark, the sections, the accounts, the clock | **6** (206 TV px wide), next to the 300 TV px category list | One card row of 4 and a part; then the evening grid |
+| **Desktop** | — | ≥ 1024 wide, precise pointer | 48 | The same top line at desktop sizes | auto-fill, 160–220 px each (5 at 1366, 7 at 1920) | The window at the inline-end, the rows on the table, the page scrolls |
+| **Tablet, Fold open** | portrait and landscape | 600–1023 wide, touch | 20 | The table at the foot: tabs at the start, the slot at the end | 4–6 (auto-fill, min 124 px) | Two pages: the window and four cards; then the evening grid |
+| **Phone portrait** | — | < 600 wide (360–430) | 16 + safe-area insets | The table at the foot: the slot, then four tabs | **3** (120 px at 412) | The window, "Continue", "On now" |
+| **Phone landscape** | — | touch and height < 500 | 16 + left/right safe-area insets | The table on its side: a 72 px slab at the inline-start with icons and accessible names, the slot's key at its foot | 5–6 | The window at the start, the rows beside it |
+
+The family is still decided by the UI mode and the size, not by the device: the Android app for the phone and tablet uses the touch family, the one for Android TV the TV family (§3.7).
 
 ### 3.2 The TV canvas
 - **Design canvas: 1920×1080 TV px.** The root font size follows the viewport width (§2.1), so the same layout fills a 1280×720 or a 3840×2160 viewport.
-- **Safe area: 5 % per edge,** that is 96 TV px left and right and 54 TV px top and bottom (PRD §5.3). Text and anything focusable stay inside. Backdrops, video and scrims may bleed to the edges.
+- **Safe area: 5 % per edge,** that is 96 TV px left and right and 54 TV px top and bottom (PRD §5.3). Text and anything focusable stay inside; the top line's band starts at 48, its words sit below 54. The wall, the table, the window, video and a grid's cut last row may bleed to the edges.
 - **4K:** the interface is the 1080p one scaled up. Images keep the 1080p sizes (PRD §5.1), so posters look slightly soft on a 4K panel. That is accepted in exchange for memory.
-- **Short viewports:** a TV browser may keep its own toolbar on screen. Layouts must tolerate a viewport shorter than 16:9. Lists and grids take the remaining height; nothing is positioned from a fixed 1080 px. TV mode asks for full screen (Fullscreen API) at the first OK press where the browser allows it. UNVERIFIED (G0-1): the viewport size the LG browser reports on 1080p and 4K panels, and whether it allows full screen.
+- **Short viewports:** a TV browser may keep its own toolbar on screen. Layouts must tolerate a viewport shorter than 16:9. The table takes the height that is left under `--table-top`; nothing is positioned from a fixed 1080 px. TV mode asks for full screen (Fullscreen API) at the first OK press where the browser allows it. UNVERIFIED (G0-1): the viewport size the LG browser reports on 1080p and 4K panels, and whether it allows full screen.
 - **Cursor-mode browsers:** some Android TV browsers turn the D-pad into a mouse cursor. The CHiQ's default route is the `DIST-07` launcher, whose WebView gets the keys directly (US-18 AC5). If a browser is used instead and it does that, the app behaves as in LG pointer mode (§5.6).
 
-**TV vertical rhythm (top-level screens, TV px):**
+**The grammar of every TV screen: the wall (top) says what the remote is on; the table (bottom) holds what one chooses from; a side sheet holds one more choice and closes with Back.**
 
-| Band | y from → to | Height | Content |
-|---|---|---|---|
-| Safe area | 0 → 54 | 54 | Empty (backdrops may bleed) |
-| Account strip | 54 → 102 | 48 | Wordmark · clock · expiry chip · account chip |
-| Tabs | 110 → 174 | 64 | Home · Live TV · Movies · Series · Settings (v0.2: Search first) |
-| Content | 198 → 1026 | 828 | Screen content (rows, rail + grid, lists) |
-| Safe area | 1026 → 1080 | 54 | Empty |
+**TV vertical rhythm (TV px):**
 
-When a grid or list scrolls past its first row, both header lines slide up out of view (a 150 ms translate) and the content gains 176 TV px. Moving the focus back to the first row brings them back.
+| Band | y from → to | Content |
+|---|---|---|
+| Top line | 48 → 112 | The mark · Home · Live TV · Movies · Series · Settings (v0.2: Search first) · accounts · clock at the end. Tabs 64 high, words 28. The open section has its dot under it, the focused one is filled |
+| Wall | 112 → `--table-top` | The title (`type-wall-1` or `-2`) and one line of facts, from x 96; the window at the end, over the full height from 48 |
+| Table | `--table-top` → 1080 | What one chooses from, from 22 TV px under the edge |
+
+| Screen | `--table-top` | Window (left, top, width × height) |
+|---|---|---|
+| Home, first row | 678 | 960, 48, 864 × 632 |
+| Home, evening grid and the rows after it; Live TV; Settings | 376 | 1404, 48, 420 × 330 (a channel's logo; none in Settings) |
+| Movies, Series (the grid) | 270 | none |
+| Film page | 768 | 960, 48, 864 × 722 |
+| Series page | 660 | 1012, 48, 812 × 614 |
+| Welcome, Receive from my phone | 768 | 960, 48, 864 × 722 (receive: 660 wide, the QR code in it) |
+| Playback failure | 658 | 1206, 48, 618 × 612 |
+| Player, live · film | 716 · 744 | the video fills the screen |
+| A screen that hasn't been redrawn yet (`UI-13` to `UI-19`), and forms, S20, Diagnostics, About | 134 | none; the title is in the table |
+
+- **The top line's order:** the mark, the sections, the accounts control (its icon; its words come when it is focused, or when one account of several is shown), the clock at the far end. A dot on the accounts icon says that an account ends in under 6 h.
+- **A screen one level down has no sections** in its top line, only the clock: Back leads out (P4).
+- **`--table-top: 134` is the plain stage.** It leaves the 892 TV px of height under the top line that today's screens need (they have 828), so a screen works in the new shell before it is redrawn.
+- **The top line stays.** v2 slid the two header lines away when a grid scrolled; one line of 64 TV px costs no row, so that motion is dropped. Up from the first row still reaches it.
 
 **TV Movies and Series columns (TV px):**
 
 ```text
-x: 0    96              416   464                                                        1824  1920
-   |safe| category rail  |gap |  toolbar: "Action · 1,240 films"   [Sort ▾] [⋯ Options]    |safe|
-   |    |   320 wide     | 48 |  focus info line: full title of the focused poster        |    |
-   |    |  64 per row    |    |  grid: 6 × 206, 24 gaps → 1,356; box 1,388 with ring room  |    |
-   |    |                |    |  poster 206×309 + 8 + title line 28 = 345, row gap 24      |    |
+x: 0    96            396  430                                                            1816 1824  1920
+   |safe| categories  |gap|  grid: 6 × 206, gaps 30 → 1,386                                 |safe|
+   |    | 300 wide    |   |  poster 206×309, no words under it, row gap 32 → rows of 341      |    |
+   |    | 78 per row  |   |  first row 300 → 609, second 641 → 950, the third cut by the edge |    |
 ```
 
-**Ring room** (`UI-04`, #37): the grid's box adds §2.8's 16 TV px on each side of its 1,356 TV px of tiles, so it is **1,388 TV px** wide, 28 more than the 1,360 column above. The tiles keep x 464 → 1820, under the toolbar; the box runs 448 → 1836, into the gap and 12 TV px into the safe area, where only a focused poster's ring and scale draw. UNVERIFIED on the TVs.
+The grid's box keeps **24 TV px of room** on each side for the focused poster's frame and scale (§2.8; it was 16, `UI-04`); the tiles keep their place. UNVERIFIED on the TVs.
 
-**TV Live TV columns (TV px):** category rail 96 → 416 (320) · gap 32 · channel list 448 → 1248 (800, rows 88 tall) · gap 32 · information column 1280 → 1824 (544).
+**TV Live TV columns (TV px):** categories 96 → 396 · gap 34 · channels 430 → 1824 (rows 84, 8 apart): plate 108 × 66, number 36, name 276, what is on, star, "ends 22:00", chevron. The information column of v2 is gone: the wall says it.
 
 ### 3.3 Card and row sizes
 
-| Element | TV (TV px) | Phone portrait (390 wide) | Tablet | Desktop |
+| Element | TV (TV px) | Phone portrait (412 wide) | Fold open, tablet | Desktop |
 |---|---|---|---|---|
-| Browse grid poster | 206×309, title line below | 112×168, two title lines | min 140 wide | 160–220 wide |
-| Home rail poster | 176×264, title + sub-label below | 112×168 | 140×210 | 160×240 |
-| Channel tile (Home, Search) | 256×144, logo box 120×86 centred, name below | 144×81 | 176×99 | 192×108 |
-| Section tile (Home) | 256×144, icon 40 + label | 2-column grid of 56 px rows | 3 columns | 4 columns |
-| Channel row (Live list) | 88 tall: number 64 wide, logo 96×54, name + now-playing line, star button 64×64 | 64 tall | 64 tall | 56 tall |
-| Category row (rail) | 64 tall, one line | 48 tall (in a sheet) | 48 tall | 40 tall |
-| Review row (S20) | 72 tall: tick box 40, name (up to 2 lines), chips, "Changed by you" | 56 tall | 56 tall | 44 tall |
-| Language chip | 32 tall, `type-label`, padding 12 | 20 tall | 20 tall | 20 tall |
-| Episode row | 152 tall: still 224×126, title, duration, 2-line plot | 96 tall: still 128×72 | 112 tall | 112 tall |
-| Buttons | 64 tall, minimum 160 wide | 48 tall (44 pt minimum) | 48 | 40 |
+| Card, 16:9 (Continue, episodes) | 400×225, 44 apart, no words under it | 172×98, name + one line | 194×112, name + one line | 256×144, name + one line |
+| Poster in a grid | 206×309, 30 apart, no words | 120×180, 10 apart, title under it (two lines) | 124×186 (4 to 6 columns), the same | 160–220 wide, the same |
+| Poster in a row (favourite films and series on Home) | 206×309 | 120×180 | 124×186 | 160×240 |
+| Channel plate | 140×96 (evening grid), 108×66 (rows) | 84×64 (rows), 64×48 (On now) | 88×66 | 72×54 |
+| Section tile (Home without history) | 400×225, icon 56 + word | 2 columns, 88 high | 4 columns, 112 high | 4 columns, 144 high |
+| Channel row (Live list) | 84, 8 apart | 80, 13 apart, plate 90×68 | the same | 56 |
+| Category (side list on TV and desktop) | 78 | a chip 44 high in the slot; 56 in the sheet | the same | 44 |
+| Evening grid | rows 96, 20 apart, hours 78 high | — | rows 66, 11 apart, hours 58 high | the Fold's |
+| Review row (S20) | 72: tick box 40, name (up to 2 lines), chips, "Changed by you" | 56 | 56 | 44 |
+| Settings row | 96, the value at its end | 64 | 64 | 56 |
+| Option in a side or bottom sheet | 92 (112 with a second line) | 60 | 60 | 48 |
+| Language chip | 34, `type-label`, padding 12 | 20 | 20 | 20 |
+| Episode | a card, "E4" on it | card 172×98 with title, length, two lines of plot beside it (row 112) | the same | the same |
+| Keys | 88 (104 on a film page) | 62 main, 60 others, 48 inside pages | 62 | 44 |
 | Focusable minimum | 64×64 (also the Magic Remote target size) | 44×44 pt, 8 pt apart | 44×44 | 32×32 |
 
 ### 3.4 Image requests per breakpoint
@@ -391,17 +582,82 @@ TMDB URLs of the form `image.tmdb.org/t/p/<size>/…` are rewritten to the size 
 | Use | TV (any pixel ratio) | Phone / tablet, ratio ≥ 2 | Desktop, ratio 1 | Desktop, ratio ≥ 2 |
 |---|---|---|---|---|
 | Grid and rail posters | `w185` | `w342` | `w185` | `w342` |
-| Detail poster | `w342` | `w342` | `w342` | `w342` |
-| Backdrop | `w780` | `w780` | `w780`, or `w1280` when the window is ≥ 1440 wide | `w1280` |
+| Poster in the window, or on a detail page (§2.14) | `w342` | `w342` | `w342` | `w342` |
+| Backdrop in the window | `w780` | `w780` | `w780`, or `w1280` when the window is ≥ 1440 wide | `w1280` |
+| 16:9 card on Home (new) | `w780`, **the same file as the window's**, so the window has it already when the focus arrives; five at most on screen | `w780` | `w300` | `w780` |
+| 16:9 card without a backdrop | The poster at its own size above, cropped at `50% 25%` | same | same | same |
 | Episode still (16:9) | `w300` | `w300` | `w300` | `w300` |
-| Channel logo | as provided, shown at most 120 px | as provided | as provided | as provided |
-| Missing or failed | initials tile, no request | same | same | same |
+| Channel logo | as provided, shown at most 260 px wide | as provided | as provided | as provided |
+| Missing or failed | the ornament or the plate (§2.11), no request | same | same | same |
+
+**Where a backdrop comes from:** the detail Salon reads when a film's or a series' page opens or it starts to play. Home asks for nothing more: the picture's address is saved with the library record (`ItemSnapshot.backdrop`, a small contract item, 07 §6.1). A record saved before that, or a film without a backdrop, shows its poster.
 
 ### 3.5 Phone and tablet specifics
-- `viewport-fit=cover` with `env(safe-area-inset-*)` padding keeps content clear of the notch and the home indicator (US-17 AC2).
-- **Phone portrait:** bottom tab bar; screens scroll vertically; rails scroll horizontally with scroll snapping to card edges.
-- **Phone landscape** (height < 500): a 64 px icon side rail on the inline-start side, plus the safe-area inset on the notch side. The player always fills the viewport in landscape.
-- **Tablet:** an 80 px side rail with icons and labels in both orientations. Detail pages use the desktop two-column layout once the width is 900 or more.
+- `viewport-fit=cover` with `env(safe-area-inset-*)` padding keeps content clear of the status bar, the camera hole and the home indicator (US-17 AC2). The wall and the table run under them, edge to edge.
+- **Phone portrait:** the table at the foot; the page scrolls vertically behind it; rows scroll sideways with scroll snapping to card edges.
+- **Phone landscape** (height < 500): the table on its side (§3.1), plus the safe-area inset on the camera's side. The player always fills the viewport in landscape.
+- **Fold open, tablet:** two pages of equal width with a quiet gutter of 40 px on the fold (20 px margins, 402 px pages at 884 px wide). **Nothing that must be read or tapped crosses the gutter,** the evening grid excepted, which is made of pieces that cross it as time does. One page wide (600 to 743 px): the phone's order in one column, at the tablet's sizes.
+- **Unfolding and folding** keep the screen, the scroll position and the player (`UI-06b`); the layout changes at once, without a transition.
+
+### 3.6 The stage: how a screen is put together (new)
+Every screen of `UI-13` and later has the same parts, given by the shell (`packages/ui/src/shell`). A screen fills them; it doesn't build them.
+
+| Part | TV and desktop | Fold, tablet | Phone |
+|---|---|---|---|
+| **Top** | The top line, or the clock alone one level down | The greeting or the title at the start; the account button (48 px) at the end; one level down **‹ Back** and the title | The same |
+| **Wall** | Title, one line of facts, the window | The window and its words on the first page | The window with its words inside, then the rows |
+| **Table** | What one chooses from | Tabs at the start, the slot at the end | The slot, then the tabs |
+| **Slot** | — (the keys are the table's content) | One main key, one more at most | The same |
+| **Sheet** | From the inline-end edge; the channel list from the inline-start | From the inline-end edge, 480 px | From the foot |
+| **Notices** | A toast under the top line; the expiry line (§4.5) in the place of the wall's facts | A toast under the status bar; the expiry line under the title | The same |
+
+**What each screen puts on the wall, on the table and in the slot:**
+
+| Screen | Wall (TV) | Table (TV) | Slot (phone, Fold) |
+|---|---|---|---|
+| S01 Welcome | *Good evening*, two lines; the mark in the window, its lamp out when the home server doesn't answer | Receive from my phone · Type it here | The same two keys, stacked on the phone |
+| S02 Add an account | — (plain stage: the title in the table) | The form in one column of 880; its key at the foot | Check account |
+| S03 Check card | The account's name, "Active", its end | Save account · its name | Save account |
+| S04 Receive | The code; the QR code in the window | What is happening, then the accounts received; Keep them | — |
+| S05 Send to TV | — | — (never on a TV) | Send ‹n› accounts |
+| S06 Chooser | a side sheet, with the open category's choices under the accounts (§4.4) | — | a bottom sheet |
+| S07 Accounts | The focused account: name, state, end | Rows, one per account | Add an account |
+| S08 Status, S18 Diagnostics, S19 About | plain stage | Rows of facts, one key | — |
+| S09 Home | What the remote is on | Continue, then Tonight, then the favourites | Resume · last channel |
+| S10 Live TV | The focused channel: what is on, its end, what follows; its plate in the window | Categories, channels | Category chips |
+| S11 Movies, Series | The focused title, its year, length and rating where the list has them, its language chips | Categories, the poster grid | Category chips |
+| S12 Film page | Title, facts, plot; the backdrop | The thread; Resume · Favourite · From the start · More | Resume or Play · Favourite |
+| S13 Series page | Title, the episode to watch next, its end; Favourite, More | Episodes, then the seasons | Resume or Play S2 E5 · Favourite |
+| S14 Search (v0.2) | The words said or typed | Speak · With my phone · Type; then the results in rows (§4.10) | The field |
+| S15, S16 Player | The video | The controls | The controls |
+| S17 Settings | The focused setting, and what it does in one line | Sections, rows | — |
+| S20 Languages | plain stage | The two panes of §4.17 | Save and continue |
+
+### 3.7 The Android app's surfaces (new)
+Salon is designed from now on to ship as an Android app for the phone and tablet and for Android TV (OD-22). **What that app is, technically, isn't decided here:** ADR-0021 does it (proposed on 2026-12-22, in a pull request of its own). This section says what the design asks of each surface, whatever the technique. The screens themselves are those of §4; they keep working in a browser, for the iPhone, the laptop and the LG.
+
+| Surface | What the design asks |
+|---|---|
+| **App icon** | Adaptive: the wall's colours with the lamp's light as background layer, the mark as foreground, inside the 66 dp safe circle of 108. A **monochrome** layer with the mark alone, for themed icons. The same drawing gives the iPhone's 180×180 icon and the web manifest's |
+| **Banner of the TV home** (320×180 dp) | The mark and the word "Salon", from the font, on the wall with its light. No picture, no other word. It must read at 160×90 on the launcher's row |
+| **Launch screen** | The wall's flat colour (`bg-canvas`) and the mark in the middle, nothing else. The first web paint has the same colour, then Home appears in one step: **no white, no black flash, no logo that moves.** On TV the same. `theme-color` and the window's background carry the same value |
+| **Edge to edge** (phone, tablet) | The wall runs under the status bar and the table under the navigation bar; both bars transparent, light icons. Words and controls stay inside the insets, the camera hole's included; in landscape the player's picture goes under the hole, its controls don't |
+| **The fold** | §3.5: the gutter. Half open like a book, nothing changes |
+| **Android's Back gesture** | It is the app's Back (§5.2), sheet by sheet, then screen by screen, and at Home it leaves the app without a question on the phone (as Android users expect); on TV, §5.2 row 10 and J5 (§5.4). A swipe from the edge never zaps nor seeks (§5.8). Where Android draws a preview of the previous screen, it must be the right one |
+| **Picture-in-picture** (phone, tablet) | Offered by leaving the player with Home while something plays, and by a key in ⋯. The small window shows the video alone, no control of ours; Android's own play and pause, and next channel or episode. Coming back restores the player as it was. Never on TV. One stream at a time holds: picture-in-picture is that stream |
+| **Media notification and lock screen** | Title, the channel or the series, the poster or the logo on its plate, play and pause, −10 / +10 for a film, previous and next channel for live. Its text follows the interface's language; it never names the account |
+| **"Watch next" row of the Android TV home** | If it is ever built: only what "Continue" shows, at most the first five, with one press to resume, and **off until the household turns it on**, because that row is outside the app, for anyone in the room to see. ADR-0021 proposes not to build it now |
+| **Offline films** (phone) | One more place, "On this phone", in Movies and Series, and the `downloaded` mark on a card. Their design belongs to their own item (07 §6.2) |
+| **Remote** | The keys of §6. The app must hand over Back, the arrows, OK and the media keys unchanged; a key it doesn't know does nothing |
+
+UNVERIFIED: every line of this table, on every device, until there is an app to try it on.
+
+**What the look must respect from now on, so that the app can put its own player under the page** (ADR-0021 §9, proposed; it costs nothing on the web):
+1. **On the player's screen nothing is painted behind the controls.** The wall, the shell and the page are transparent there (one root attribute, `UI-18`), because the picture may lie under the page instead of inside it.
+2. **The picture is a plain, still rectangle:** no round corners, no arch, no zoom, no fade, no scrolling. To fade it, a dark layer goes over it. On an upright phone it stays fixed at the top. No video ever plays in the arch window.
+3. **Nothing reads the picture:** no blur, no blend mode, no colour taken from it. What lies over it is the table (opaque) or a dark veil.
+4. **Sizes change while the app runs** (folding, turning, split screen): heights come from `--viewport-block-size`, margins from `--safe-area-*`, and nothing is measured once. No raw `100vh`.
+5. **Every screen has a state without the home server,** and what only an app can do (downloads, picture-in-picture) shows because the device says it can, never because it is Android.
 
 ---
 
@@ -410,13 +666,42 @@ TMDB URLs of the form `image.tmdb.org/t/p/<size>/…` are rewritten to the size 
 ### 4.0 Wireframe legend and screen inventory
 Wireframes show layout, order and focus, not final visuals. TV frames represent the 1920×1080 canvas, already inside the safe area. Phone frames represent a 390 px wide iPhone in portrait unless stated.
 
+**How this chapter reads since the new look (OD-22).** Every screen that changes shape starts with a block **"The look"**: the TV first (arrows, OK, Back), then the Fold, then the phone, then the laptop. It wins over the frames and the layout words below it. The rules, the words in both languages, the order of things and what each key does are those of v2 unless the block says otherwise.
+- **Redrawn here:** Home, Live TV, Movies and Series, the film page, the series page, the players. Their v2 frames are gone (git has them).
+- **Kept as v2 drew them:** the frames of the forms, the handoff, the accounts, Settings, the language step, the player's panels and the dialogs. **Read them for the words, their order and the first focus, not for the place of the boxes.** In them:
+
+| A v2 frame shows | The look draws |
+|---|---|
+| Two header lines: Salon, clock, expiry, account; then the tabs | One top line (§3.2); one level down, the clock alone |
+| `┃` a bar beside the selected item | The dot of the lamp's colour and semibold (§2.3) |
+| `╔═══╗` a ring | The four signs of the focus (§2.8) |
+| `▓▓▓░░░` a bar | The thread and its dot (§2.15) |
+| A box, a panel, a popover, a dialog | The table's matter: a side sheet, a bottom sheet or a dialog (§2.16) |
+| `[ Label ]` | A key |
+| A side rail on the tablet, a tab bar on the phone | The table and its slot (§2.13) |
+
+**Drawings.** The main screens are drawn in the three colourings (Home, the evening, Live TV, Films, a film, the player; phone, Fold, TV), and sixteen screens of the TV with its paths (§5.4). They use invented names and aren't in the repository yet: `UI-12`'s second part adds one picture per screen to `docs/design/`, once the colouring is chosen. **What was never drawn deserves a picture before its item starts, in this order:**
+
+| # | What | Before | Why words don't settle it |
+|---|---|---|---|
+| 1 | The player on a phone held sideways, with its controls and a panel open | `UI-18` | The most used screen of the phone; the picture must stay free |
+| 2 | The accounts received on the TV, with their Replace boxes (§4.3.1), and the language step on the TV (§4.17) | `UI-19` | The two densest TV screens |
+| 3 | The series page on the phone and on the Fold: seasons, episodes, the slot | `UI-16` | Long lists meet the window |
+| 4 | A channel's sheet with its evening, on the TV and the phone | `UI-14`, `UI-17` | A new thing |
+| 5 | Home without history, and Home with an account about to expire | `UI-14` | The first screen a new user sees |
+| 6 | The end cards (next episode, next film, still watching) | `UI-18` | They cover a picture |
+| 7 | The laptop: Home and Movies | `UI-14`, `UI-15` | The laptop comes last |
+
+Words are enough for: Welcome, the login form, the check card, the accounts chooser and manager, Settings, Diagnostics, About, dialogs, toasts, empty and error states. They are made of §2.16's pieces only.
+
 | Symbol | Meaning |
 |---|---|
 | `╔═══╗` | The element that has the focus in this state |
 | `[ Label ]` · `[ Label ▾ ]` | Button · button that opens a menu |
-| `┃` | Selected item (accent bar on the inline-start edge) |
+| `●` · `┃` | Selected item, in the new frames · in v2's |
 | `▓▓▓░░░` | Progress: watched part, then remaining |
-| `{poster}` `{logo}` `{still}` | Image slot (initials tile when the image is missing) |
+| `{poster}` `{logo}` `{still}` `{orn.}` | Image slot (§2.11 when the image is missing) · the ornament |
+| `∩` over `.` · `⚇` | The mark · the accounts control |
 | `◷` `(!)` `(x)` `✓` `?` | Clock, warning, alert, check and unknown icons |
 | `★` `☆` · `▶` `❚❚` · `‹` `⋯` `⌕` `⚙` | Favourite on/off · play, pause · back, more, search, settings |
 | `•••` | Masked characters |
@@ -453,6 +738,18 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 
 ### 4.1 Welcome (S01)
 **Purpose:** the content-free first screen (US-01). It must show that the app contains nothing, and get the user to a working account fast.
+
+**The look** (OD-22)
+- **TV:** the wall says *Good evening* (the hour's greeting, §2.12) in `type-wall-1`, then two lines: "Salon has no account yet. Your phone can send it yours." and, smaller, "Salon is a player: it comes with no channels and no films." The window holds the mark. The table (768) holds **Receive from my phone** (focused; only with the companion), **Type it here**, and **About** as a third key. Back asks to leave. **Without the companion** the lamp of the mark is out, the line is "Your home server doesn't answer. You can type an account here." where a companion is expected, else "Add your provider account to start."; the keys are **Add an account** and, where one is expected, **Try again**.
+- **Fold and phone:** the window with the mark, the greeting under it, the same lines, the keys in the slot.
+
+| English | Français |
+|---|---|
+| Salon has no account yet. Your phone can send it yours. | Salon n’a encore aucun compte. Votre téléphone peut lui envoyer les vôtres. |
+| Add your provider account to start. | Ajoutez le compte de votre fournisseur pour commencer. |
+| Your home server doesn’t answer. You can type an account here. | Le serveur de la maison ne répond pas. Vous pouvez saisir un compte ici. |
+| Salon is a player: it comes with no channels and no films. | Salon est un lecteur : il n’apporte ni chaîne ni film. |
+| Type it here | Saisir ici |
 
 **Rules**
 - **v0.1: two actions only, Add an account and About** (US-01 AC1). Nothing else, no images except the wordmark. On TV, **Add an account** is focused and opens the typed form (§4.2).
@@ -510,6 +807,11 @@ Wireframes show layout, order and focus, not final visuals. TV frames represent 
 
 ### 4.2 Add or replace an account (S02) and the check card (S03)
 **Purpose:** typed login with forgiving clean-up (US-02), smart paste (US-03), the account check before saving (US-04), and replacing an account in place (US-08).
+
+**The look** (OD-22)
+- **TV:** the plain stage (§3.2): the title "Add an account" is in the table, the fields stand in one column of 880 TV px, 72 high, 24 apart, the label above each; **Check account** closes the column. A side sheet is never opened over a form. The system keyboard covers the lower half: the field being edited scrolls to the upper half first.
+- **The check card** takes the wall: the account's name in `type-wall-2`, "Active, ends Tue 8 Dec, 21:40" on its line; the table holds the facts as rows and its keys.
+- **Fold and phone:** the form is the page; **Check account** is the slot's main key and rises with the keyboard (it stands over it, never under it). A field's error is a line under the field; a provider's error takes the place of the page's first line, with its next step.
 
 **Fields:** Server address · Username · Password (masked, **Show**/**Hide** button). The nickname comes on the check card, pre-filled with the host and today's date (US-04 AC1).
 
@@ -634,6 +936,11 @@ Accounts that come from the phone don't use this card: they have their own list,
 **Save and send to TV** is there with the companion only (round 14). It saves the account on the phone, then opens S05 (§4.3.2) with that account ticked.
 
 ### 4.3 Receive from my phone (S04, TV) and Send to TV (S05, phone, tablet, desktop)
+**The look** (OD-22)
+- **TV, the code:** the wall says "On your phone, scan this, or type this code in Salon", then the code alone, very large (176 / 196), in two groups of three. The QR code fills the window (ink on linen, quiet zone kept). The table says what is happening, with the phone icon: "Waiting for your phone", then "9 min left", and one key, **Type it with the remote**.
+- **TV, the accounts received:** the wall says how many came ("4 accounts from your phone") and one line about the focused one (its state, its end); the table (376) holds the rows with their boxes and, at its foot, the focused key **Keep 4 accounts**. The rules, the states and the words of §4.3.1 hold. With J11 (§5.4) a TV that has no account keeps what it receives by itself, Home opens, and one line says "3 accounts received".
+- **Fold and phone, Send to TV:** the accounts are rows with a tick box; **Send 4 accounts** is the slot's main key, with the number in it. The code is typed in one field of six digits, 44 px high at least, that opens the number pad.
+
 **Release: round 14** (`ONB-05`, `SRV-19`, US-05; OD-16), with the companion ([ADR-0012](adr/0012-phone-to-tv-account-handoff.md)). (Rewritten 2026-12-21, `DOC-0012b`: one or several accounts in one go.)
 
 **Purpose:** move the accounts saved on the phone to the TV with a one-time code, several at once, so nobody types a password with a remote (US-05).
@@ -991,6 +1298,11 @@ flowchart TB
 ### 4.4 Account chooser and switcher (S06) and Accounts manager (S07)
 **Purpose:** see every account's health at a glance, choose between **All accounts** and one account (US-69, OD-15), switch in at most 4 presses (US-07), replace an expiring one in place (US-08).
 
+**The look** (OD-22)
+- **TV:** the accounts control stands in the top line, after the sections, as an icon alone while everything is as usual (All accounts, or the only account, and none about to end). It says its words when it is focused, when one account of several is shown, and when an account ends in under 6 h (then as the filled chip of §2.3). OK opens the chooser as **a side sheet** (not a popover): group "Show", the rows with their state and end, then "Manage accounts…". **Opened from Live TV, Movies or Series, a second group stands under it, headed by the open category's name: From ‹nickname› · Sort ‹most recent first› · Hide.** It holds what v2's toolbar held (J3, §5.4), so nothing stands between a grid and the top line. The countdown of an account that has time left isn't in the top line any more: it is in this sheet, on its row.
+- **The accounts manager** (S07): the wall names the focused account, its state and its end; the table (376) holds one row per account, 96 high; the row's actions are in its side sheet (Replace, Rename, Remove, Status).
+- **Fold and phone:** the account button (48 px) at the top end of Home; the chooser is the sheet of §2.16, and has **Settings** as its last row, since the phone's tabs are four (Settings has no tab there, as in v2). An account that ends in under 6 h puts a warning mark with its icon on the button **and** the line of §4.5 on Home.
+
 **Account chip (header).** With one saved account: nickname + status. With two or more (OD-15, [ADR-0020](adr/0020-several-accounts-together.md) §9): it names the **view**, either **◫ All accounts** (the default) or the chosen account's nickname. The expiry chip from §2.3 sits next to it when the account expires within 7 days; nothing when there's no expiry (US-09 AC2). Under All accounts the expiry chip follows the **soonest-expiring taking-part account** within 7 days, and its accessible name names it ("“Trial Monday” expires in 23 h 41 min" in the frames below, where Trial Monday expires before Backup). The chip carries no status dot under All accounts: no single status applies, and each account's status is in the list. The countdown corrects for a wrong device clock (US-09 AC3).
 
 **Switcher rules** (one saved account; with two or more, the same list becomes the chooser below)
@@ -1175,333 +1487,196 @@ flowchart TB
 ### 4.5 Home (S09)
 **Purpose:** get back to what you were watching in one press (US-16).
 
-**Content, top to bottom**
-1. **Banners** (only when needed, at most two, most urgent first): the expiry banner (under 6 h, or expired: US-09 AC4, US-07 AC3) with **Replace** and **Switch account** (with the companion, TV mode adds **Receive from my phone** between them, §4.3), and "Update available" (US-62 AC4). Banners are focusable rows of buttons on TV.
-2. **Rows, in this order:** Continue watching (films and episodes, newest first, at most 20) · Up next (series) · Favourite channels · Favourite films · Favourite series. Empty rows are hidden (US-16 AC2).
-3. **Browse tiles:** Live TV · Movies · Series · Accounts · Settings (v0.2 adds Search after Series, US-16 AC1). They are the **first row** when nothing has been watched yet (US-16 AC1) and the **last row** otherwise, so P3 always has big, obvious doors.
-4. Later adds **Recently added** after Up next (`HOME-03`).
+**The look** (OD-22): **one thing on the wall, one row on the table.**
+- **TV.** The wall: the name of what the remote is on (`type-wall-1`, two lines), one line of facts ("Season 2, episode 4, ends at 21:32"), its picture in the window. The table (678): the heading "Continue", at the other end "Tonight" with a down arrow, and one row of cards 400 × 225, the first focused. No words under the cards.
+  - **OK** resumes, with no question; "From the start" is on the title's page and in the player's More. **Left, Right** walk the row; the focus stays in the first visible slot while the row slides (§5.3). **Down** brings the evening (J2, §5.4): the table rises to 376 (one translation, 150 ms), the wall takes `type-wall-2` and the small window with the channel's logo, and the evening grid (§2.17) stands on the table, focused on the first channel's programme on now. **Down** past the last channel: Favourite films, then Favourite series, a row of posters each. **Up** goes back row by row; from the first row it reaches the expiry line if there is one, then the top line. **Back** as §5.2.
+- **Fold open.** Page one: the window (402 × 424) with the latest thing begun, its title, its thread and its end inside. Page two: "Continue", the next four as cards of two by two. Across both: the evening grid, five rows. Under it, by scrolling, the favourites. The table: tabs, then the last channel's plate and **Resume**, which plays the window's film.
+- **Phone.** The greeting and the account button; the window (380 × 346) with its title, thread and end inside; "Continue", cards of 172 × 98 with their name and one fact; "On now", the favourite channels as pieces of 262 × 66 (plate, programme, its end); then the favourites. The slot: **Resume** and the last channel's plate (a channel without a logo shows its name there, not its initials: nothing else on the screen names it). A long press on a card opens its sheet (Start over, Remove from Continue); the same actions are on the title's own page and in the player's ⋯, so nothing hides behind the press.
+- **Laptop.** The TV's wall at desktop sizes with the page scrolling: the window at the end (560 × 410), then the rows one under the other on the table, which grows with them; every card has its name under it, because nothing is focused, and its ⋯ on hover and on keyboard focus.
+
+**What changes in the content:**
+1. **"Continue" is one row:** what is being watched, newest first, then the next episodes (Up next), which have no thread and say "S1 E3". v2 had two rows; US-16 AC2 is amended for it. **With J1 (§5.4) the channel watched last stands in it too** (its plate as a 16:9 card, no thread): the first card is the last thing watched, whatever it is, and the second the last thing of the other kind, so the usual channel and last night's film are always the first two cards.
+2. **The favourite channels are the evening grid** on the TV and the Fold, and "On now" on the phone. The grid is headed "On now" until 18:00 and "Tonight" from then on. Without any programme from the provider they are one row of plates, "Favourite channels".
+3. **The browse tiles show only while there is nothing else** (US-16 AC1): then the wall says the greeting and "What you start watching will wait for you here", and the table holds five cards: Live TV, Movies, Series, Accounts and Settings (the fifth cut by the edge on TV, as in any row). As soon as one row exists they are gone, since the sections are always in sight. (v2 kept them as the last row.)
+4. **The expiry banner is one line,** a pill with its icon: "“‹nickname›” ends in 5 h 12 min". On the TV it stands between the top line and the title (y 128), focusable; on the phone and the Fold, under the greeting. OK or a tap opens a sheet with what the banner's buttons did: **Replace**, **Receive from my phone**, **Switch account**, **Not now** (hides it for that account until the app is opened again). One line at a time, the most urgent; the next one takes its place. Whose expiry shows is decided by the rules below.
+5. **"Update available"** uses the same line, after any expiry.
+
+**Without a picture:** §2.14's order. An episode uses its series' backdrop; the ornament never stands on Home if a poster exists.
+
+| English | Français |
+|---|---|
+| Continue | Continuer |
+| On now · Tonight | En ce moment · Ce soir |
+| Season 2, episode 4, ends at 21:32 | Saison 2, épisode 4, fin à 21:32 |
+| What you start watching will wait for you here | Ce que vous commencez vous attendra ici |
+| “‹nickname›” ends in ‹5 h 12 min› | « ‹nickname› » se termine dans ‹5 h 12 min› |
+| Not now | Pas maintenant |
+
+```text
+┌─ TV · Home ──────────────────────────────────────────────────────────────────────────────────────┐
+│ ∩  Home   Live TV   Movies   Series   Settings   ⚇               .-─────────────────-.   21:14   │
+│ .   ●                                                         .-´                      `-.       │
+│                                                              /                            \      │
+│  Series                                                     │                              │     │
+│  Title                                                      │      {backdrop, arch}        │     │
+│  Season 2, episode 4, ends at 21:32                         │                              │     │
+│                                                             │                              │     │
+│╭────────────────────────────────────────────────────────────────────────────────────────────────╮│
+│  Continue                                                                            Tonight ⌄   │
+│  ╔══════════════════╗  ┌──────────────────┐  ┌──────────────────┐  ┌──────────────────┐  ┌────   │
+│  ║                  ║  │                  │  │                  │  │                  │  │       │
+│  ║ ▓▓▓▓▓▓▓▓●░░░░░░  ║  │ ▓▓▓▓▓▓●░░░░░░░░  │  │ ▓▓▓●░░░░░░░░░░░  │  │                  │  │       │
+│  ╚══════════════════╝  └──────────────────┘  └──────────────────┘  └──────────────────┘  └────   │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+```text
+┌─ TV · Home, one Down later: the evening ─────────────────────────────────────────────────────────┐
+│ ∩  Home   Live TV   Movies   Series   Settings   ⚇                                .-────-.       │
+│ .   ●                                                                            /        \      │
+│  The Match, live                                                                │  {logo}  │     │
+│  Football, ends at 22:00                                                        │          │     │
+│╭────────────────────────────────────────────────────────────────────────────────────────────────╮│
+│  Tonight        21:14          21:30                    22:00                     22:30          │
+│                   ●                                                                              │
+│  {logo}  │ The evening news  ┃        │  21:30  The interview                                    │
+│  {logo}  ║ The Match, live   ┃                         ║  22:00  After the match                 │
+│  {logo}  │ A film title      ┃                                                                   │
+│  {logo}  │ Studio Show       ┃                 │  21:45  Late Edition                            │
+│  {logo}    Channel E                     (no programme: its name, and OK plays it)               │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
 
 **Rules**
 - Rows draw only from saved library details (name, poster, duration), so Home needs no category request (US-16 AC4). With one saved account, or one account chosen (§4.4), only items from that account's provider host appear; under **All accounts**, every taking-part account's (below). Only items from categories that are shown appear (US-63 AC8): untick a category and its items leave Home; tick it again and they come back.
 - Cards carry language chips at the top-start corner, all of them, because Home mixes categories (§4.18).
-- Card labels: Continue watching shows "32 min left" or "S02E04 · 12 min left"; Up next shows "S02E05"; favourite channels show the channel name.
+- Card labels (touch and desktop): the name, and one fact, "ends at 21:32" for something begun, "S2 E5" for the next episode. On TV the wall says them. The accessible name says it all: "The Long Film Title, 32 minutes left".
 - OK on a Continue watching card **resumes playback directly** (US-40). OK on an Up next card plays the episode from the series' main-button rule (US-34). OK on a favourite film or series opens its detail page.
-- The focused row is pinned to the top of the content area; the focus stays in the row's first visible slot while the row scrolls (anchored scrolling, §5.3).
-- Removing an item from Continue watching: the item's detail page (⋯ **More**) on TV; the card's ⋯ button or a long press on the phone (US-40 AC4).
+- **TV:** one row at a time stands on the table; the focus stays in the row's first visible slot while the row scrolls (anchored scrolling, §5.3).
+- Removing an item from Continue watching: the item's detail page (⋯ **More**) on TV and on touch; a long press on the card is the shortcut on touch, the card's ⋯ on the desktop (US-40 AC4).
 
 **Under All accounts** (two or more saved accounts, two or more taking part; US-69, [ADR-0020](adr/0020-several-accounts-together.md) §10)
-- **The same rows, from every taking-part library:** Continue watching (newest first, at most 20 in all), Up next, Favourite channels, Favourite films, Favourite series. Two accounts on one server share one library, so their records show once.
+- **The same rows, from every taking-part library:** Continue (begun things newest first, at most 20 in all, then the next episodes), the favourite channels' evening, Favourite films, Favourite series. Two accounts on one server share one library, so their records show once.
 - **Favourite channels** merge like grouped Live TV's Favourites entry (§4.6): one tile per channel, even when two accounts have it; OK plays its first source. **Favourite films and series** don't merge: two servers' records of one film are two cards. When one row shows the same title from two accounts (a film, a series, an episode's series, or a channel whose sources didn't merge), each of those cards names its account on the line under its title ("Backup"), so the two can be told apart; two cards of one account don't.
 - **Every card's accessible name ends with its account** ("…, from Backup"), and its detail page names it in the meta line (§4.8). A card opens or plays from the account in use when the record's server is its own; else from the first taking-part account, in the saved order, on that server.
 - **Watched ticks, bars and removal** stay per server: removing a card from Continue watching removes it from that server's library only.
 - **When the view, the account in use or who takes part changes,** the rows change in place: the cards of an account that expired leave and the focus goes to the next card, never to nothing; an account that comes back brings its cards back. A row being read keeps the cards on screen until the new ones are in.
-- **Banners** (at most two, most urgent first): the account in use's when it **has expired** (US-07 AC3), and the **soonest-expiring taking-part account under 6 h**. Each names its account and offers **Replace** for it; no **Switch account**, because the other accounts already show. An account that has expired and isn't the account in use simply leaves All accounts; the chooser marks it (§4.4).
+- **The expiry line** (one at a time, most urgent first): the account in use's when it **has expired** (US-07 AC3), and the **soonest-expiring taking-part account under 6 h**. Each names its account and offers **Replace** for it; no **Switch account**, because the other accounts already show. An account that has expired and isn't the account in use simply leaves All accounts; the chooser marks it (§4.4).
 - **Nothing to wait for:** Home warms each taking-part account's live categories in the background, so grouped Live TV opens on cached data. Nothing on Home shows it.
 - **One account chosen:** Home exactly as above (that account's library and banners).
 
 | Where | English | Français |
 |---|---|---|
-| Expiry banner, under 6 h (All accounts) | “‹nickname›” expires in ‹5 h 12 min›. | « ‹nickname› » expire dans ‹5 h 12 min›. |
-| Expired banner, the account in use (All accounts) | “‹nickname›” has expired. Its channels and films are left out until you replace its details. | « ‹nickname› » a expiré. Ses chaînes et ses films sont exclus jusqu'à ce que vous remplaciez ses identifiants. |
-| Banner button | Replace | Remplacer |
+| The expiry line's sheet, under 6 h (All accounts) | “‹nickname›” expires in ‹5 h 12 min›. | « ‹nickname› » expire dans ‹5 h 12 min›. |
+| The same, the account in use has expired (All accounts) | “‹nickname›” has expired. Its channels and films are left out until you replace its details. | « ‹nickname› » a expiré. Ses chaînes et ses films sont exclus jusqu'à ce que vous remplaciez ses identifiants. |
+| Its first key | Replace | Remplacer |
 | A card's accessible name, end | …, from ‹nickname› | …, depuis ‹nickname› |
-
-```text
-┌─ TV · Home (with progress and an expiry banner) ─────────────────────────────────────────────────┐
-│ Salon                                            21:40   (!) 5 h 12 min     ● Trial Monday ▾     │
-│ ┃Home   Live TV   Movies   Series                                                  ⚙ Settings    │
-│ ┌──────────────────────────────────────────────────────────────────────────────────────────┐     │
-│ │ (!) This account expires in 5 h 12 min.            [ Replace ]  [ Switch account ]  ✕    │     │
-│ └──────────────────────────────────────────────────────────────────────────────────────────┘     │
-│ Continue watching                                                                                │
-│ ╔════════╗ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───            │
-│ ║{poster}║ │       │ │       │ │       │ │       │ │       │ │       │ │       │ │               │
-│ ║        ║ │       │ │       │ │       │ │       │ │       │ │       │ │       │ │               │
-│ ║        ║ │       │ │       │ │       │ │       │ │       │ │       │ │       │ │               │
-│ ║▓▓▓▓░░░░║ │▓▓░░░░░│ │▓░░░░░░│ │▓▓▓▓▓░░│ │▓░░░░░░│ │▓▓░░░░░│ │▓▓▓░░░░│ │▓░░░░░░│ │               │
-│ ╚════════╝ └───────┘ └───────┘ └───────┘ └───────┘ └───────┘ └───────┘ └───────┘ └───            │
-│ Film Title  Series…   Film Ti…  Film Ti…  Series…   Film Ti…  Film Ti…  Series…                  │
-│ 32 min left S02E04                                                                               │
-│                                                                                                  │
-│ Up next                                                                                          │
-│ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───             │
-│ │{poster│ │       │ │       │ │       │ │       │ │       │ │       │ │       │ │                │
-│   (below: Favourite channels, Favourite films, Favourite series, Browse tiles)                   │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
-```
-
-```text
-┌─ TV · Home (new account, nothing watched yet) ───────────────────────────────────────────────────┐
-│ Salon                                            21:40   ◷ 23 h 41 min      ● Trial Monday ▾     │
-│ ┃Home   Live TV   Movies   Series                                                  ⚙ Settings    │
-│                                                                                                  │
-│ Start here                                                                                       │
-│ ╔═════════════╗ ┌─────────────┐ ┌─────────────┐ ┌─────────────┐ ┌─────────────┐                  │
-│ ║             ║ │             │ │             │ │             │ │             │                  │
-│ ║   Live TV   ║ │    Movies   │ │    Series   │ │   Accounts  │ │   Settings  │                  │
-│ ║             ║ │             │ │             │ │             │ │             │                  │
-│ ╚═════════════╝ └─────────────┘ └─────────────┘ └─────────────┘ └─────────────┘                  │
-│                                                                                                  │
-│ Favourites and anything you start watching will appear here.                                     │
-│ (v0.2 adds a Search tile after Series.)                                                          │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
-```
-
-```text
-┌─ Phone · Home ───────────────────────┐
-│ Salon            (!) 5 h  (TM)  ⚙    │
-│ ┌──────────────────────────────────┐ │
-│ │ (!) Expires in 5 h 12 min.       │ │
-│ │ [ Replace ] [ Switch ]         ✕ │ │
-│ └──────────────────────────────────┘ │
-│ Continue watching                    │
-│ ┌──────┐ ┌──────┐ ┌──────┐ ┌───      │
-│ │poster│ │      │ │      │ │         │
-│ │      │ │      │ │      │ │         │
-│ │      │ │      │ │      │ │         │
-│ │▓▓▓░░░│ │▓░░░░░│ │▓▓░░░░│ │         │
-│ └──────┘ └──────┘ └──────┘ └───      │
-│ Film Ti… Series   Film Ti…           │
-│ 32 min   S02E04   1 h 10             │
-│ Up next                              │
-│ ┌──────┐ ┌──────┐ ┌──────┐ ┌───      │
-│ │poster│ │      │ │      │ │         │
-│ Favourite channels                   │
-│ ┌────────┐ ┌────────┐ ┌────────┐     │
-│ │ {logo} │ │ {logo} │ │ {logo} │     │
-│ └────────┘ └────────┘ └────────┘     │
-├──────────────────────────────────────┤
-│  Home     Live     Movies    Series  │
-└──────────────────────────────────────┘
-```
-
-```text
-┌─ TV · Home under All accounts (Backup expires in 5 h) ───────────────────────────────────────────┐
-│ Salon                                    21:40   (!) 5 h 12 min   ◫ All accounts ▾               │
-│ ┃Home   Live TV   Movies   Series                                         ⚙ Settings             │
-│ ┌───────────────────────────────────────────────────────────────────────────────────────┐        │
-│ │ (!) “Backup” expires in 5 h 12 min.                             [ Replace ]   ✕       │        │
-│ └───────────────────────────────────────────────────────────────────────────────────────┘        │
-│ Continue watching                                                                                │
-│ ╔════════╗ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐ ┌───            │
-│ ║{poster}║ │       │ │       │ │       │ │       │ │       │ │       │ │       │ │               │
-│ ║        ║ │       │ │       │ │       │ │       │ │       │ │       │ │       │ │               │
-│ ║▓▓▓▓░░░░║ │▓▓░░░░░│ │▓░░░░░░│ │▓▓▓▓▓░░│ │▓░░░░░░│ │▓▓░░░░░│ │▓▓▓░░░░│ │▓░░░░░░│ │               │
-│ ╚════════╝ └───────┘ └───────┘ └───────┘ └───────┘ └───────┘ └───────┘ └───────┘ └───            │
-│ Film Title  Series…   Film Ti…  Film Ti…  Series…   Film Ti…  Film Ti…  Series…                  │
-│ 32 min left S02E04    (from every taking-part account, newest first)                             │
-│                                                                                                  │
-│ Favourite channels                     (one tile per channel; OK plays its first source)         │
-│ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐                                           │
-│ │ {logo} │ │ {logo} │ │ {logo} │ │ {logo} │ │ {logo} │                                           │
-│ └────────┘ └────────┘ └────────┘ └────────┘ └────────┘                                           │
-│ Favourite films                                                                                  │
-│ ┌───────┐ ┌───────┐ ┌───────┐ ┌───                                                               │
-│ │       │ │       │ │       │ │                                                                  │
-│ └───────┘ └───────┘ └───────┘ └───                                                               │
-│ Film Ti…  Film Ti…  Film Ti…                                                                     │
-│ Trial M…  Backup              (the same title twice: each names its account)                     │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
-```
-
-```text
-┌─ Phone · Home under All accounts ────┐
-│ Salon        (!) 5 h  ◫ All ▾  ⚙     │
-│ ┌──────────────────────────────────┐ │
-│ │ (!) “Backup” expires in 5 h 12 m │ │
-│ │ [ Replace ]                    ✕ │ │
-│ └──────────────────────────────────┘ │
-│ Continue watching                    │
-│ ┌──────┐ ┌──────┐ ┌──────┐ ┌───      │
-│ │poster│ │      │ │      │ │         │
-│ │      │ │      │ │      │ │         │
-│ │▓▓▓░░░│ │▓░░░░░│ │▓▓░░░░│ │         │
-│ └──────┘ └──────┘ └──────┘ └───      │
-│ Film Ti… Series   Film Ti…           │
-│ 32 min   S02E04   1 h 10             │
-│ Favourite channels                   │
-│ ┌────────┐ ┌────────┐ ┌────────┐     │
-│ │ {logo} │ │ {logo} │ │ {logo} │     │
-│ └────────┘ └────────┘ └────────┘     │
-├──────────────────────────────────────┤
-│  Home     Live     Movies    Series  │
-└──────────────────────────────────────┘
-```
-
-**Tablet** (the Fold 4 unfolded): the phone's rows at the tablet's card sizes (§3.3) beside the 80 px side rail, as UI-06b's Home; the banner spans the content column. The chip reads "◫ All accounts ▾" in the header's top-end corner.
 
 ### 4.6 Live TV (S10)
 **Purpose:** find a channel fast and start it with one press (US-19, US-25).
 
-**Layout (TV):** three columns: **category rail** (Favourites first when not empty, then the provider's order minus the categories that aren't shown, US-63, and adult ones, US-49) · **channel list** · **information column** for the focused channel. A toolbar above the list shows "Sports · 124 channels" and **⋯ Category options** (Hide this category, US-48).
+**The look** (OD-22)
+- **TV.** The wall: what is on the focused channel (`type-wall-2`), one line ("Football, ends at 22:00. Next, After the match"), the channel's plate in the small window. The table (376): the categories at the start, the channels beside them; the open category has its dot. **The third column is gone: the wall says what it said.** Without a programme the wall shows the channel's name and its category. The number of channels stands after the category's name on the wall while the category list has the focus.
+  - **OK** on a channel plays it. **Left** goes to the categories, which select on focus after 350 ms. **Right** opens the channel's side sheet (J6, §5.4), headed by its plate and what is on: **Add to favourites** (focused, so a favourite is still 2 presses, US-25; **Remove from favourites** when it is one), This channel's evening, Source ‹nickname› (when there are two or more). The star in a row is a mark, not a control any more. **Back** as §5.2; it closes the sheet first.
+- **Fold open.** Two pages: the categories as a list on the first (the open one is a key), the channels on the second. The table: tabs, then the last channel and **Resume** as on Home.
+- **Phone.** The title is the category's name, with ⋯ at its end (the category's sheet); the channels' rows of §2.16; the slot holds the category chips, and at their end the key that opens the full list with its filter field (v2's sheet, for providers with hundreds of categories). A tap plays. A long press opens the channel's sheet, the same as the player's ⋯.
+- **Laptop.** The TV's two columns; the star and ⋯ show on hover and on keyboard focus, and are buttons there.
+
+```text
+┌─ TV · Live TV (the look) ────────────────────────────────────────────────────────────────────────┐
+│ ∩  Home   Live TV   Movies   Series   Settings   ⚇                                .-────-.       │
+│ .           ●                                                                    /        \      │
+│  The Match, live                                                                │  {logo}  │     │
+│  Football, ends at 22:00. Next, After the match                                 │          │     │
+│╭────────────────────────────────────────────────────────────────────────────────────────────────╮│
+│    Favourites     {logo}  10  Channel A        The evening news                ★   ends 21:30    │
+│  ● Sports       ╔═════════════════════════════════════════════════════════════════════════════╗  │
+│    News         ║ {logo}  11  Channel B        The Match, live               ★   ends 22:00 › ║  │
+│    Kids         ╚═════════════════════════════════════════════════════════════════════════════╝  │
+│    Films          {logo}  12  Channel C        Studio Show                         ends 21:55    │
+│    Music          {logo}  14  Channel D                                                          │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+**The categories:** Favourites first when not empty, then the provider's order minus the categories that aren't shown (US-63) and adult ones (US-49).
 
 **Rules**
 - **The focus starts in the channel list**, on the remembered channel or the first channel of the selected category. People come here to watch, not to pick a category.
 - The rail selects on focus after a 350 ms pause (UX-7). Cached categories appear at once and refresh in the background (US-19 AC1).
-- Channel row: number (tabular), logo box, name, and the current programme when `EPG-01` works. **Right on a row focuses its star; OK toggles the favourite** (2 presses, US-25 AC1). OK on the row plays the channel.
+- Channel row: §2.16; the programme and its end when `EPG-01` works. OK on the row plays the channel. **Right on a row opens its side sheet, favourite first** (2 presses, US-25 AC1).
 - **No language chips on channels:** in live TV the category already says the language (§4.18).
-- **The information column is not focusable.** It mirrors the focused row: large logo, number and name, now/next with a progress bar (when EPG data exists), the favourite state and "OK to watch". No video preview (UX-11).
+- **The wall is not focusable.** It mirrors the focused row: what is on and its end, what follows (when EPG data exists), the logo. No video preview (UX-11).
 - EPG requests only for the visible rows and at most 2 at a time (US-23 AC4). When there's no EPG, the programme lines are simply absent (US-23 AC3).
-- Phone: a **category button** ("Favourites ▾") opens a full-height sheet with the category list and a filter field, because providers can have hundreds of categories. Tapping a channel opens the live player with the list underneath (§4.11).
+- Phone: the categories are chips in the slot; the key at their end opens a full-height sheet with the category list and a filter field, because providers can have hundreds of categories. Tapping a channel opens the live player (§4.11.4).
 
-**Grouped Live TV** (US-67, [ADR-0020](adr/0020-several-accounts-together.md) §4). It shows when the view is **All accounts** (§4.4), **Live TV from every account** is on (§4.12, the default) and two or more accounts take part. The layout stays the three columns above; what changes:
+**Grouped Live TV** (US-67, [ADR-0020](adr/0020-several-accounts-together.md) §4). It shows when the view is **All accounts** (§4.4), **Live TV from every account** is on (§4.12, the default) and two or more accounts take part. The layout stays the one above; what changes:
 - **The rail:** one entry per category across the accounts, by the category key of [ADR-0020](adr/0020-several-accounts-together.md) §2.1 (the same language tags and the same topic words): "FR | Sports", "fr - SPORTS" and "French Sports" become one entry; "Sports" and "Sports HD" stay apart, and so do "Sports" and "FR | Sports" (an untagged category matches only an untagged one). The entry's name is its first member's, the account in use's when it has one. Order: **★ Favourites** (every taking-part account's favourite channels), then the entries the account in use has, in its order, then the others, account by account in the saved order. No account names on the rail.
-- **The toolbar** adds how many accounts the entry spans, when more than one: "Sports · 124 channels · 2 accounts".
-- **Rows:** one row per channel, even when two accounts have it. A row shows its first source's number, logo and name (the account in use's first); a row with more than one source shows "**2 sources**" in tertiary text at the end of its second line, and its accessible name ends "…, also on Backup".
-- **The information column** adds **Sources**, in the order they play: the first marked "(plays first)". Now/next comes from the first source's account.
+- **The count** adds how many accounts the entry spans, when more than one: "Sports · 124 channels · 2 accounts" (on the wall while the categories have the focus; under the title on the phone).
+- **Rows:** one row per channel, even when two accounts have it. A row shows its first source's number, logo and name (the account in use's first); a row with more than one source shows the `sources` icon with "2" before its star, and its accessible name ends "…, also on Backup".
+- **The channel's side sheet** lists **Sources**, in the order they play: the first marked "(plays first)". Now/next comes from the first source's account.
 - **OK plays the first source;** CH± walks the entry's rows, whichever account they come from, and the player's source line names the account playing (§4.11.3). If the row fails, its other sources are the offers at once (§4.11.7), with no search.
-- **The star** (Right, then OK) adds the first source's favourite; on a favourite row it clears the favourite on every source.
+- **Add to favourites** (Right, then OK) adds the first source's favourite; on a favourite row it clears the favourite on every source.
 - **An account that didn't answer** or whose category is too big is left out of the entry; a quiet line at the list's foot says so, one per account, and the other accounts' channels show.
 - **⋯ Category options → Hide this category** hides it on every account that has it. Showing it again is in Settings → Content languages, which gains an account chooser (§4.17).
-- **Not grouped under All accounts** (the setting off, or only one account taking part): the account in use's Live TV as today, with the line **From “‹nickname›”** above the toolbar so nobody wonders where the other channels went. **One account chosen:** that account's Live TV, exactly as above, with no line.
+- **Not grouped under All accounts** (the setting off, or only one account taking part): the account in use's Live TV as today, with **From “‹nickname›”** at the end of the wall's line so nobody wonders where the other channels went. **One account chosen:** that account's Live TV, exactly as above, with no line.
 
 | Where | English | Français |
 |---|---|---|
-| Toolbar, an entry across accounts | Sports · 124 channels · 2 accounts | Sports · 124 chaînes · 2 comptes |
+| The count, an entry across accounts | Sports · 124 channels · 2 accounts | Sports · 124 chaînes · 2 comptes |
 | The same on the phone (short; the accessible name stays the long one) | 124 channels · 2 acc. | 124 chaînes · 2 cptes |
 | A row with more than one source | 2 sources | 2 sources |
 | A row's accessible name, end | …, also on ‹nickname› | …, aussi sur ‹nickname› |
-| Information column | Sources · ‹nickname› (plays first) · ‹nickname› | Sources · ‹nickname› (lue en premier) · ‹nickname› |
+| The channel's sheet | Sources · ‹nickname› (plays first) · ‹nickname› | Sources · ‹nickname› (lue en premier) · ‹nickname› |
 | List foot, while an account is awaited | Loading the other accounts… | Chargement des autres comptes… |
 | List foot, an account that failed | “‹nickname›” didn't answer. | « ‹nickname› » n'a pas répondu. |
 | List foot, a category too big | “‹nickname›”: this category is too big for this device. | « ‹nickname› » : cette catégorie est trop volumineuse pour cet appareil. |
 | Not grouped (All accounts, the setting off) | From “‹nickname›” | Depuis « ‹nickname› » |
 
-```text
-┌─ TV · Live TV ───────────────────────────────────────────────────────────────────────────────────┐
-│ Salon                                            21:40   ◷ 23 h 41 min      ● Trial Monday ▾     │
-│  Home  ┃Live TV   Movies   Series                                                  ⚙ Settings    │
-│                                                                                                  │
-│ ┌────────────────┐  Sports · 124 channels              [ ⋯ ]  ┌──────────────────────────────┐   │
-│ │ ★ Favourites   │  ┌──────────────────────────────────────┐  │                              │   │
-│ ├────────────────┤  │ 10 {logo} Channel A               ☆  │  │           {logo}             │   │
-│ │ News           │  │           Match: Team X v Team Y     │  │                              │   │
-│ ┃ Sports         ┃  ╔══════════════════════════════════════╗  │  11  Channel B               │   │
-│ │ Kids           │  ║ 11 {logo} Channel B               ★  ║  │                              │   │
-│ │ Movies FR      │  ║           Evening Highlights         ║  │  Now  20:00–21:00            │   │
-│ │ Documentaries  │  ╚══════════════════════════════════════╝  │  Evening Highlights          │   │
-│ │ Music          │  ┌──────────────────────────────────────┐  │  ▓▓▓▓▓▓▓▓░░░░░░  38 min left │   │
-│ │ Regional       │  │ 12 {logo} Channel C               ☆  │  │  Next 21:00  Late Edition    │   │
-│ │ International  │  │           Studio Show                │  │                              │   │
-│ │ Radio          │  └──────────────────────────────────────┘  │  ★ In Favourites             │   │
-│ │ …              │  ┌──────────────────────────────────────┐  │  Press OK to watch           │   │
-│ └────────────────┘  │ 13 {logo} Channel D               ☆  │  └──────────────────────────────┘   │
-│                     └──────────────────────────────────────┘                                     │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
-```
-
-```text
-┌─ Phone · Live TV ────────────────────┐
-│ Live TV               (TM)  ⚙        │
-│ [ Sports ▾ ]   124 channels    ⋯     │
-│ ┌──────────────────────────────────┐ │
-│ │10 {lg} Channel A               ☆ │ │
-│ │        Match: Team X v Team Y    │ │
-│ ├──────────────────────────────────┤ │
-│ │11 {lg} Channel B               ★ │ │
-│ │        Evening Highlights        │ │
-│ ├──────────────────────────────────┤ │
-│ │12 {lg} Channel C               ☆ │ │
-│ │        Studio Show               │ │
-│ ├──────────────────────────────────┤ │
-│ │13 {lg} Channel D               ☆ │ │
-│ │                                  │ │
-│ ├──────────────────────────────────┤ │
-│ │14 {lg} Channel E               ☆ │ │
-│ │        News at Nine              │ │
-│ └──────────────────────────────────┘ │
-├──────────────────────────────────────┤
-│  Home     Live     Movies    Series  │
-└──────────────────────────────────────┘
-```
-
-```text
-┌─ TV · Live TV grouped (All accounts; three accounts take part) ──────────────────────────────────┐
-│ Salon                                    21:40   ◷ 23 h 41 min   ◫ All accounts ▾                │
-│  Home  ┃Live TV   Movies   Series                                         ⚙ Settings             │
-│                                                                                                  │
-│ ┌────────────────┐  Sports · 124 channels · 2 accounts [ ⋯ ]  ┌──────────────────────────────┐   │
-│ │ ★ Favourites   │  ┌──────────────────────────────────────┐  │           {logo}             │   │
-│ ├────────────────┤  │ 10 {logo} Channel A               ☆  │  │                              │   │
-│ │ News           │  │           Match: Team X…   2 sources │  │  11  Channel B               │   │
-│ ┃ Sports         ┃  └──────────────────────────────────────┘  │                              │   │
-│ │ Kids           │  ╔══════════════════════════════════════╗  │  Now  20:00–21:00            │   │
-│ │ Movies FR      │  ║ 11 {logo} Channel B               ★  ║  │  Evening Highlights          │   │
-│ │ Documentaries  │  ║           Evening High…    2 sources ║  │  ▓▓▓▓▓▓▓▓░░░░░░  38 min left │   │
-│ │ Music          │  ╚══════════════════════════════════════╝  │                              │   │
-│ │ Regional       │  ┌──────────────────────────────────────┐  │  Sources                     │   │
-│ │ Radio          │  │ 12 {logo} Channel C               ☆  │  │  Trial Monday (plays first)  │   │
-│ │ Cinema         │  │           Studio Show                │  │  Backup                      │   │
-│ │ …              │  └──────────────────────────────────────┘  │                              │   │
-│ └────────────────┘  “Spare” didn't answer.                    │  ★ In Favourites             │   │
-│                     (Cinema: only Backup has it)              └──────────────────────────────┘   │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
-```
-
-```text
-┌─ Phone · Live TV grouped ────────────┐
-│ Live TV              ◫ All ▾  ⚙      │
-│ [ Sports ▾ ] 124 channels · 2 acc. ⋯ │
-│ ┌──────────────────────────────────┐ │
-│ │10 {lg} Channel A               ☆ │ │
-│ │        Match: Team X…  2 sources │ │
-│ ├──────────────────────────────────┤ │
-│ │11 {lg} Channel B               ★ │ │
-│ │        Evening High…   2 sources │ │
-│ ├──────────────────────────────────┤ │
-│ │12 {lg} Channel C               ☆ │ │
-│ │        Studio Show               │ │
-│ ├──────────────────────────────────┤ │
-│ │14 {lg} Channel E               ☆ │ │
-│ │        News at Nine              │ │
-│ └──────────────────────────────────┘ │
-│ “Spare” didn't answer.               │
-│                                      │
-├──────────────────────────────────────┤
-│  Home     Live     Movies    Series  │
-└──────────────────────────────────────┘
-```
-
-```text
-┌─ Tablet · Live TV grouped (the Fold 4 unfolded) ─────────────────────┐
-│ ┃⌂     Live TV                   ◷ 23 h 41 min  ◫ All accounts ▾  ⚙  │
-│ Home   [ Sports ▾ ]   124 channels · 2 accounts                  ⋯   │
-│        ┌──────────────────────────────────────────────────────────┐  │
-│  ▶     │ 10 {logo} Channel A                                   ☆  │  │
-│ Live   │           Match: Team X v Team Y              2 sources  │  │
-│        ├──────────────────────────────────────────────────────────┤  │
-│  ▦     │ 11 {logo} Channel B                                   ★  │  │
-│Movies  │           Evening Highlights                  2 sources  │  │
-│        ├──────────────────────────────────────────────────────────┤  │
-│  ▤     │ 12 {logo} Channel C                                   ☆  │  │
-│Series  │           Studio Show                                    │  │
-│        └──────────────────────────────────────────────────────────┘  │
-│        “Spare” didn't answer.                                        │
-└──────────────────────────────────────────────────────────────────────┘
-```
-
-**Tablet:** the phone's list and Category ▾ sheet beside the 80 px side rail (UI-06b); rows 72 px tall. The information column stays a TV and desktop column.
-
 ### 4.7 Movies and Series browse (S11)
 **Purpose:** browse 71,000 films and 8,500 series one category at a time without freezing (US-26, US-32, US-55, US-56). Movies and Series share one template.
 
-**Layout (TV):** category rail (Favourites first when not empty, then the provider's order minus the categories that aren't shown, US-63, and adult ones, US-49) · toolbar · **focus info line** · virtualised poster grid of 6 columns.
+**The look** (OD-22)
+- **TV.** The wall is short: the focused title (`type-wall-2`, one line), then on the same line its year, its length and rating **when the list has them**, and its language chips. The table (270): the categories, and the grid of six posters without words under them; the next row shows its top at the foot of the screen. No window: the grid is the picture.
+  - **OK** opens the page. **Left** from the first column goes to the categories. **There is no toolbar:** From, Sort and Hide are in the accounts' side sheet, second group (§4.4; J3), so **Up** from the first row reaches the sections. The number of films is in the position pill.
+  - **A category remembers its place** and Movies its category, also when Salon was closed (J10): one arrives in the grid.
+  - While a key is held the position pill shows, and the wall's words follow only when the key is released.
+- **Fold open.** The grid in 4 to 6 columns across both pages (posters may lie on the gutter); the table: tabs, then the open category's name as a key that opens the list of categories.
+- **Phone.** The title is the category's name, ⋯ at its end (From, Sort, Hide this category); three posters a row with their title under them; the chips in the slot, as Live TV.
+- **Laptop.** The TV's two columns, From, Sort and ⋯ as keys at the end of the wall's line, titles under the posters.
+
+```text
+┌─ TV · Movies (the look) ─────────────────────────────────────────────────────────────────────────┐
+│ ∩  Home   Live TV   Movies   Series   Settings   ⚇                                       21:14   │
+│ .                     ●                                                                          │
+│  The Long Film Title   2019  [FR] [Sub]                                                          │
+│╭────────────────────────────────────────────────────────────────────────────────────────────────╮│
+│    Favourites     ┌────────┐ ┌────────┐ ╔════════╗ ┌────────┐ ┌────────┐ ┌────────┐              │
+│    New            │        │ │        │ ║        ║ │        │ │        │ │        │              │
+│  ● Action         │{poster}│ │{poster}│ ║{poster}║ │{poster}│ │{orn.}  │ │{poster}│              │
+│    Comedy         │        │ │ ▓▓●░░  │ ║        ║ │        │ │ A title│ │      ✓ │              │
+│    Drama          └────────┘ └────────┘ ╚════════╝ └────────┘ └────────┘ └────────┘              │
+│    Family         ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐              │
+│    Documentary    │        │ │        │ │        │ │        │ │        │ │        │              │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+**The categories:** Favourites first when not empty, then the provider's order minus the categories that aren't shown (US-63) and adult ones (US-49).
 
 **Rules**
 - **First visit: the focus starts on the rail**, on the first category, so the user chooses a category first. Later visits restore the category and grid position (§5.5).
 - The rail selects on focus after a 350 ms pause. Right or OK moves into the grid.
 - **Toolbar:** "Action · 1,240 films" · **Sort ▾** (Provider order, Recently added, A–Z, Rating; remembered per device, US-26 AC3) · **⋯ Category options** (Hide this category). Later adds **Filter ▾** between the two (`MOV-03`); the toolbar keeps room for it.
-- **Focus info line (TV):** one line above the grid with the focused poster's full clean title, year, rating, **all its language chips** and badge. Grid cards show one title line with the year kept at the end ("The Lon…  2019"), so long and right-to-left titles are always readable in full somewhere (US-26 AC2).
-- Card overlays: **language chips at the top-start corner** (at most two; chips the whole category shares are left off, §4.18), watched tick or progress bar at the bottom, playability badge at the top end ("MKV" with "Plays in VLC" on the iPhone, US-28). Nothing else on the art.
+- **The wall is the focus info line (TV):** the focused poster's full clean title, year, rating, **all its language chips** and badge, so long and right-to-left titles are always readable in full somewhere (US-26 AC2). There is no title under the posters on TV.
+- Card overlays: **language chips at the top-start corner** (at most two; chips the whole category shares are left off, §4.18), watched tick or thread at the bottom, playability badge at the top end ("MKV" with "Plays in VLC" on the iPhone, US-28). Nothing else on the art.
 - **Back from deep in the grid** jumps to the first row; a second Back leaves (US-12 AC5, v0.1).
 - **Fast scrolling** (`NAV-06` lite, **v0.2**): while Down is held, the focus speeds up. The **position pill** at the grid's top end ("1,240 of 5,000") comes earlier, in v0.1 on TV (§5.3 rule 5).
 - Category loading: cached → instant; not cached → skeleton grid at once, "Loading Action…" after 500 ms, and an error panel inside the grid area if it fails (§4.14). The rail stays usable the whole time.
-- Phone: a header row with **Category ▾** (opens the category sheet), **Sort ▾** and **⋯**; a 3-column grid with two title lines and the year.
+- Phone: a 3-column grid with two title lines; categories in the slot, Sort and the rest in ⋯.
 
 **Under All accounts** (US-69, [ADR-0020](adr/0020-several-accounts-together.md) §11): **one rail across the accounts, one account's grid at a time.**
 - **The rail** is grouped as grouped Live TV's (§4.6): one entry per category across the taking-part accounts; ★ Favourites first (every account's favourite films or series, not merged: two servers' records of one film are two cards); then the entries the account in use has, in its order; then the others, account by account in the saved order.
 - **The grid shows one account's category:** the source the person chose, else the account in use's when it has the category, else the first account that does. The toolbar's count is that category's.
-- **The source switch** ("From: ‹nickname› ▾") sits in the toolbar between the count and **Sort ▾** when the entry has **two or more sources**: two accounts have the category, or one account has it twice. A category hidden on its server is no source. OK opens a popover (TV, desktop) or a sheet (phone, tablet) listing the sources, the one shown checked and focused; a row reads "‹nickname›", or "‹nickname› · ‹category›" when one account has two categories whose names fold the same ("Action" and "ACTION"; "Action HD" is another entry, [ADR-0020](adr/0020-several-accounts-together.md) §2.1). Choosing another drops the grid and loads that one category, skeleton first (§4.15), through the same size guard: one account's category in memory at a time, as with one account. The focus stays on the switch; Down enters the new grid.
+- **The source switch** ("From: ‹nickname› ▾") sits in the toolbar between the count and **Sort ▾** (on the phone: the first line of the ⋯ sheet) when the entry has **two or more sources**: two accounts have the category, or one account has it twice. A category hidden on its server is no source. OK opens a sheet listing the sources, the one shown checked and focused; a row reads "‹nickname›", or "‹nickname› · ‹category›" when one account has two categories whose names fold the same ("Action" and "ACTION"; "Action HD" is another entry, [ADR-0020](adr/0020-several-accounts-together.md) §2.1). Choosing another drops the grid and loads that one category, skeleton first (§4.15), through the same size guard: one account's category in memory at a time, as with one account. The focus stays on the switch; Down enters the new grid.
 - **With one source,** there is no switch. When it is another account's than the one in use, the toolbar shows "From: ‹nickname›" as plain text, not focusable.
 - **Cards open their account:** the detail page, the series page and the player read the account of the category shown; ticks and bars come from that account's library.
 - **Remembered:** the source chosen, per entry, for the session (§5.5), until the view leaves All accounts. It stays chosen when the account in use changes meanwhile (**Use this account**, §4.4). The route names the one shown (`?acc=`, 03 §3.6), so Back and a reload come back to it.
@@ -1516,240 +1691,100 @@ flowchart TB
 | Loading another account's category | Loading Action from “‹nickname›”… | Chargement d'Action depuis « ‹nickname› »… |
 | One source, another account's | From: ‹nickname› | Depuis : ‹nickname› |
 
-```text
-┌─ TV · Movies ────────────────────────────────────────────────────────────────────────────────────┐
-│ Salon                                            21:40   ◷ 23 h 41 min      ● Trial Monday ▾     │
-│  Home   Live TV  ┃Movies   Series                                                  ⚙ Settings    │
-│                                                                                                  │
-│ ┌────────────────┐  Action · 1,240 films                       [ Sort: Provider order ▾ ] [ ⋯ ]  │
-│ │ ★ Favourites   │  The Long Film Title Written Out In Full (2019) · ★ 7.2 · Sub · MKV           │
-│ ├────────────────┤  ╔═════════╗ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐      │
-│ ┃ Action         ┃  ║Sub      ║ │      MKV│ │AR      ✓│ │         │ │FR  +1   │ │         │      │
-│ │ Comedy         │  ║         ║ │         │ │         │ │         │ │         │ │         │      │
-│ │ Drama          │  ║         ║ │         │ │         │ │         │ │         │ │         │      │
-│ │ Family         │  ║         ║ │         │ │         │ │         │ │         │ │         │      │
-│ │ Horror         │  ║▓▓▓▓░░░░░║ │         │ │         │ │         │ │         │ │         │      │
-│ │ Sci-Fi         │  ╚═════════╝ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘      │
-│ │ Thriller       │  The L… 2019 Titl… 2021 Titl… 2018 Titl… 2020 Titl… 2022 Titl… 2017           │
-│ │ Documentary    │  ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐      │
-│ │ …              │  │         │ │         │ │         │ │         │ │         │ │         │      │
-│ └────────────────┘  │         │ │         │ │         │ │         │ │         │ │         │      │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
-```
-
-```text
-┌─ Phone · Movies ─────────────────────┐
-│ Movies                     (TM)  ⚙   │
-│ [ Action ▾ ]   [ Sort ▾ ]          ⋯ │
-│ 1,240 films                          │
-│ ┌─────────┐ ┌─────────┐ ┌─────────┐  │
-│ │ Sub     │ │      MKV│ │AR      ✓│  │
-│ │         │ │         │ │         │  │
-│ │         │ │         │ │         │  │
-│ │▓▓▓▓░░░░░│ │         │ │         │  │
-│ └─────────┘ └─────────┘ └─────────┘  │
-│ The Long    Title Two   Title        │
-│ Film… 2019  2021        Three 2018   │
-│ ┌─────────┐ ┌─────────┐ ┌─────────┐  │
-│ │         │ │         │ │         │  │
-│ │         │ │         │ │         │  │
-│ └─────────┘ └─────────┘ └─────────┘  │
-├──────────────────────────────────────┤
-│  Home     Live     Movies    Series  │
-└──────────────────────────────────────┘
-```
-
-```text
-┌─ TV · Movies under All accounts (the source switch open) ────────────────────────────────────────┐
-│ Salon                                    21:40   ◷ 23 h 41 min   ◫ All accounts ▾                │
-│  Home   Live TV  ┃Movies   Series                                         ⚙ Settings             │
-│                                                                                                  │
-│ ┌────────────────┐  Action · 1,240 films ╔ From: Trial Monday ▾ ╗ [ Sort: Provider order ▾ ] [⋯] │
-│ │ ★ Favourites   │                       ┌──────────────────────┐                                │
-│ ├────────────────┤  ┌─────────┐ ┌─────── │ Show this category   │ ─┐ ┌─────────┐ ┌─────────┐     │
-│ ┃ Action         ┃  │Sub      │ │      M │ from                 │  │ │FR  +1   │ │         │     │
-│ │ Comedy         │  │         │ │        │ ✓ Trial Monday       │  │ │         │ │         │     │
-│ │ Drama          │  │         │ │        │   Backup             │  │ │         │ │         │     │
-│ │ Family         │  │▓▓▓▓░░░░░│ │        │   Spare · Action     │  │ │         │ │         │     │
-│ │ Horror         │  └─────────┘ └─────── │   Spare · ACTION     │ ─┘ └─────────┘ └─────────┘     │
-│ │ Sci-Fi         │  The L… 2019 Titl… 20 └──────────────────────┘ 20 Titl… 2022 Titl… 2017       │
-│ │ Westerns       │  ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐      │
-│ │ …              │  │         │ │         │ │         │ │         │ │         │ │         │      │
-│ └────────────────┘  (Westerns: only Backup has it, so "From: Backup" as plain text)              │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
-```
-
-```text
-┌─ Phone · Movies, All accounts ───────┐
-│ Movies               ◫ All ▾  ⚙      │
-│ [ Action ▾ ]   [ Sort ▾ ]          ⋯ │
-│ [ From: Trial Monday ▾ ]  1,240 films│
-│ ┌─────────┐ ┌─────────┐ ┌─────────┐  │
-│ │ Sub     │ │      MKV│ │AR      ✓│  │
-│ │         │ │         │ │         │  │
-│ │▓▓▓▓░░░░░│ │         │ │         │  │
-│ └─────────┘ └─────────┘ └─────────┘  │
-│ The Long    Title Two   Title        │
-│ Film… 2019  2021        Three 2018   │
-│ ┌──────────────────────────────────┐ │
-│ │              ─────               │ │
-│ │ Show this category from          │ │
-│ │ ✓ Trial Monday                   │ │
-│ │   Backup                         │ │
-│ │   Spare · Action                 │ │
-│ │   Spare · ACTION                 │ │
-│ └──────────────────────────────────┘ │
-└──────────────────────────────────────┘
-```
-
-**Tablet:** the phone's three lines above a 4- or 5-column grid (§3.3) beside the side rail; the source switch opens the 480 px centred sheet of §4.4.
-
 ### 4.8 Movie details (S12)
 **Purpose:** decide and play (US-27, US-28, US-29, US-39, US-40).
 
-**Content:** poster (from the list, shown at once), clean title, meta line (year · duration · rating · genre; with two or more saved accounts it ends with the account the page reads, "· Backup", ADR-0020 §12), **language chips** (FR, AR, EN, Sub, Dub AR; US-29 AC2, §4.18), the other tags removed from the raw name (`MULTI`, `4K`; US-29 AC3), playability badge, **action row**, plot (4 lines on TV with **More** when cut), director and cast, and the raw provider name in tertiary text when it differs (US-27 AC4). The backdrop fades in behind the page at 30 % opacity under the scrim when `get_vod_info` returns one.
+**The look** (OD-22)
+- **TV.** One level down: no sections, only the clock. The wall: the title (`type-wall-1`, two lines), one line of facts ("2019, 1 h 48, drama, rated 7.4", then the account when there are two or more), the language chips and the badge, the plot in four lines at most (28 / 38, 720 TV px wide); the backdrop in the big window. The table (768): the thread with "52 min left, ends at 22:06" when it has been begun, then one row of keys 104 high.
+  - **OK** on the first key plays. **Left, Right** walk the keys. **Down** goes to "In the same category", a row of posters for which the table rises to 376. **Up** goes to the plot when it was cut (OK opens it whole in a sheet). **Back** returns to the poster.
+  - The keys, in order: **Resume** (or Play, or Open in ‹player›) · **Favourite** · **From the start** (only when begun) · **More** (Source ‹nickname› first in it, with two or more accounts). The table of situations below decides which.
+- **Fold open.** Page one: the window with the title under it. Page two: the facts, the plot, the people, the small keys. The slot: the main key.
+- **Phone.** The window (372 × 368), ‹ Back and ⋯ in circles over its corners; the title, the facts, the plot; the table without tabs: the main key with "ends at 22:06" at its end and the thread along its foot, then **From the start**, **Favourite** and **Sources** as icons over their words.
+- **Laptop.** The TV's wall; the keys under the plot; the page scrolls to the people and the same category.
+
+"In the same category" needs no request beyond the category the person came from; opened from elsewhere, the row isn't there (OD-17's order, §4.11.8).
+
+```text
+┌─ TV · Movie details (the look) ──────────────────────────────────────────────────────────────────┐
+│                                                                  .-─────────────-.       21:14   │
+│  The Long                                                     .-´                 `-.            │
+│  Film Title                                                  /                       \           │
+│  2019, 1 h 48, drama, rated 7.4, Backup                     │                         │          │
+│  [FR] [Sub]                                                 │    {backdrop, arch}     │          │
+│  A retired detective is pulled back for one last case,      │                         │          │
+│  and finds the city has changed more than he has. …         │                         │          │
+│╭────────────────────────────────────────────────────────────────────────────────────────────────╮│
+│  ▓▓▓▓▓▓▓▓▓▓▓▓▓●░░░░░░░░░░░░░   52 min left, ends at 22:06              In the same category ⌄    │
+│  ╔═══════════╗  ┌─────────────┐  ┌──────────────────┐  ┌────────┐                                │
+│  ║ ▶ Resume  ║  │ ☆ Favourite │  │ ↺ From the start │  │ ⋯ More │                                │
+│  ╚═══════════╝  └─────────────┘  └──────────────────┘  └────────┘                                │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+**Content:** poster (from the list, shown at once), clean title, meta line (year · duration · rating · genre; with two or more saved accounts it ends with the account the page reads, "· Backup", ADR-0020 §12), **language chips** (FR, AR, EN, Sub, Dub AR; US-29 AC2, §4.18), the other tags removed from the raw name (`MULTI`, `4K`; US-29 AC3), playability badge, **action row**, plot (4 lines on TV with **More** when cut), director and cast, and the raw provider name in tertiary text when it differs (US-27 AC4). The backdrop comes into the window when `get_vod_info` returns one (§2.14); until then the poster stands there.
 
 **Action row order** (so Favourite is always 2 presses away, US-39 AC1):
 
 | Situation | Buttons, in order (first is focused) |
 |---|---|
 | No resume point | **▶ Play** · ☆ Favourite · ⋯ More |
-| Resume point (60 s to 95 %) | **▶ Resume from 42:10** · ☆ Favourite · ↺ Start over · ⋯ More |
+| Resume point (60 s to 95 %) | **▶ Resume** (its place and end are on the thread beside it) · ☆ Favourite · ↺ From the start · ⋯ More |
 | Container won't play here (iPhone MKV/AVI) | **Open in VLC** · ☆ Favourite · Try here anyway · ⋯ More |
 
 **⋯ More** holds what's rare: Open in another app (CHiQ) or Copy stream link (desktop), Remove from Continue watching, Hide this category.
 
 **Rules**
 - Fields that are missing are left out. Never "undefined", "null" or a rating of 0 (US-27 AC3). The layout doesn't jump when details arrive: the plot area keeps a 4-line skeleton until then.
-- A progress bar under the action row shows "42 min of 1 h 52 min" for an item in progress.
+- The thread shows "52 min left, ends at 22:06" for an item in progress. Its accessible name says "Resume from 42:10".
 - The playability badge names the problem in words when the codec is known ("Likely no sound: AC-3").
-- **"Subtitles may not show on this device"** (US-44 AC9): a notice under the action row for an item with a **Sub** chip whose container's subtitles this device can't show (§4.18).
+- **"Subtitles may not show on this device"** (US-44 AC9): a notice under the keys for an item with a **Sub** chip whose container's subtitles this device can't show (§4.18).
 
-```text
-┌─ TV · Movie details ─────────────────────────────────────────────────────────────────────────────┐
-│ ‹ Back                                                                                  21:40    │
-│                                                                                                  │
-│ ┌──────────────────┐   The Long Film Title                                                       │
-│ │                  │   2019 · 1 h 52 min · ★ 7.2 · Drama, Thriller                               │
-│ │                  │   [ FR ] [ Sub ]    MULTI   4K                                              │
-│ │     {poster}     │                                                                             │
-│ │       w342       │   ╔═══════════════════════╗  [ ☆ Favourite ]  [ ↺ Start over ]  [ ⋯ ]       │
-│ │                  │   ║  ▶ Resume from 42:10  ║                                                 │
-│ │                  │   ╚═══════════════════════╝                                                 │
-│ │                  │   ▓▓▓▓▓▓▓▓▓▓░░░░░░░░░░░░░░░░  42 min of 1 h 52 min                          │
-│ └──────────────────┘                                                                             │
-│                         A retired detective is pulled back for one last case when a letter       │
-│                         arrives from a man who has been dead for ten years. The trail leads      │
-│                         to a coastal town where nobody wants to talk, and the sea keeps          │
-│                         returning things that should have stayed lost…            [ More ]       │
-│                                                                                                  │
-│                         Director  Name Surname                                                   │
-│                         Cast      Name Surname, Name Surname, Name Surname                       │
-│                         Provider name: FR - The Long Film Title (2019) [MULTI] 4K                │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
-```
-
-```text
-┌─ Phone · Movie details (MKV) ────────┐
-│ ‹ Back                             ⋯ │
-│ ┌──────────────────────────────────┐ │
-│ │            {backdrop}            │ │
-│ │      (or the poster, centred)    │ │
-│ └──────────────────────────────────┘ │
-│ The Long Film Title                  │
-│ 2019 · 1 h 52 min · ★ 7.2 · Drama    │
-│ [FR] [Sub] MULTI  MKV · Plays in VLC │
-│ ┌──────────────────────────────────┐ │
-│ │          Open in VLC             │ │
-│ └──────────────────────────────────┘ │
-│ [ ☆ Favourite ]  [ Try here anyway ] │
-│ A retired detective is pulled back   │
-│ for one last case when a letter      │
-│ arrives from a man who… More         │
-│ Director  Name Surname               │
-│ Cast      Name Surname, Name Surn…   │
-└──────────────────────────────────────┘
-```
 
 ### 4.9 Series details (S13)
 **Purpose:** continue a series in one press; pick any episode (US-33, US-34).
 
-**Content:** header (poster, title, meta (with two or more saved accounts it ends with the account the page reads, as §4.8), language chips (§4.18), **main button**, ☆ Favourite, ⋯ More, two lines of plot) and below it the **season list** and the **episode list**.
+**The look** (OD-22)
+- **TV.** The wall: the series' title (`type-wall-1`), one line about the episode the remote is on ("Episode 4, The Fourth Episode, ends at 21:32"), two keys under it (**Favourite**, **More**), the backdrop in the window. The table (660): **the episodes as one row of cards** 400 × 225 with "E4" on them, their thread or their check; under it the seasons in one line, the open one with its dot.
+  - On arrival the focus is on **the next episode to watch** (J8, §5.4): OK plays it, as v2's main button did (US-34 AC1), so that button is gone on the TV. **Left, Right** walk the episodes, **Down** goes to the seasons (which select on focus), **Up** to Favourite. More holds what v2's ⋯ held, and the plots: "About this episode".
+  - A long season is virtualised in the row as it was in the list (US-33 AC4).
+- **Fold open.** Page one: the window and the title. Page two: the seasons as chips, the episodes as rows. The slot: **Resume S2 E4** and Favourite.
+- **Phone.** The window; the title; the season chips; the episodes as rows (card, title, length, two lines of plot). The slot: **Resume S2 E4** with the hour it ends, and **Favourite**.
+- **Laptop.** As the Fold, the episode rows on the table.
+
+```text
+┌─ TV · Series details (the look) ─────────────────────────────────────────────────────────────────┐
+│                                                                  .-─────────────-.       21:14   │
+│  Series                                                       .-´                 `-.            │
+│  Title                                                       /                       \           │
+│  Episode 4, The Fourth Episode, ends at 21:32               │    {backdrop, arch}     │          │
+│  [ ☆ Favourite ]  [ ⋯ More ]                                │                         │          │
+│╭────────────────────────────────────────────────────────────────────────────────────────────────╮│
+│  ┌──────────────────┐  ╔══════════════════╗  ┌──────────────────┐  ┌──────────────────┐  ┌────   │
+│  │                  │  ║                  ║  │                  │  │                  │  │       │
+│  │ E3             ✓ │  ║ E4               ║  │ E5               │  │ E6               │  │ E7    │
+│  └──────────────────┘  ║ ▓▓▓▓▓▓▓▓▓▓●░░░░  ║  └──────────────────┘  └──────────────────┘  └────   │
+│                        ╚══════════════════╝                                                      │
+│    Season 1    ● Season 2    Season 3                                                            │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+**Content:** header (backdrop or poster, title, meta (with two or more saved accounts it ends with the account the page reads, as §4.8), language chips (§4.18), ☆ Favourite, ⋯ More, the plot), the **main button** (on TV: the focused episode), the **episodes** and the **seasons**.
 
 **Rules**
 - The main button follows US-34 AC1: **Resume S02E04 at 12:30**, **Play S02E05**, **Watch again from S01E01** or **Play S01E01**.
 - Seasons come from the keys of `episodes`, sorted by number (US-33 AC1). The selected season on arrival is the season of the next episode to watch (US-33 AC3).
-- **TV:** Down from the header moves the focus to the **next episode** in the episode list, and the page slides up so the season and episode lists fill the screen; the header shrinks to one line ("Series Title · Season 2"). Left from an episode goes to the season list, on the selected season. Moving through the season list switches the episodes at once (the data is already loaded).
-- Episode row: still (16:9) or initials tile, "4 · Episode title" ("Episode 4" when there's no title), duration, two lines of plot, progress bar or watched tick (US-33 AC2, US-31 AC2). OK plays it (resuming if started).
+- **TV:** moving through the seasons switches the episodes at once (the data is already loaded) and lands on that season's next episode to watch, else its first.
+- Episode: still (16:9), else the series' backdrop, else the ornament; "E4" and its title ("Episode 4" when there's no title), duration, thread or watched tick (US-33 AC2, US-31 AC2), and on touch and desktop two lines of plot. OK plays it (resuming if started).
 - A season with more than 200 episodes is virtualised (US-33 AC4).
-- Phone: a **Season 2 ▾** button opens a sheet with the seasons; the episode list follows.
+- Phone: the seasons are chips above the episodes; past six seasons, one key "Season 2 ▾" opens a sheet with them.
 
-```text
-┌─ TV · Series details (arrival) ──────────────────────────────────────────────────────────────────┐
-│ ‹ Back                                                                                  21:40    │
-│ ┌──────────┐  Series Title                                                                       │
-│ │          │  2016 · ★ 8.1 · Drama · 4 seasons   [ Sub ]                                         │
-│ │ {poster} │  ╔═══════════════════════════════╗  [ ☆ Favourite ]  [ ⋯ ]                          │
-│ │          │  ║  ▶ Resume S02E04 at 12:30     ║                                                  │
-│ │          │  ╚═══════════════════════════════╝                                                  │
-│ └──────────┘  Two friends open a small restaurant in a city that does not want it, and           │
-│               learn that the kitchen is the easy part…                                           │
-│ ────────────────────────────────────────────────────────────────────────────────────────────     │
-│  Seasons          Season 2 · 10 episodes                                                         │
-│  ┌────────────┐   ┌────────────┐  3 · The Third Episode Title                     ✓ Watched      │
-│  │ Season 1   │   │  {still}   │  46 min · A short plot line that is cut after two lines…        │
-│  ┃ Season 2   ┃   └────────────┘                                                                 │
-│  │ Season 3   │   ┌────────────┐  4 · The Fourth Episode                      12:30 of 44:00     │
-│  │ Season 4   │   │  {still}   │  44 min · Another plot line that is cut after two lines…        │
-│  └────────────┘   └────────────┘  ▓▓▓▓▓▓▓▓░░░░░░░░░░░░░░░░░                                      │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
-```
-
-```text
-┌─ TV · Series details (after Down: episodes focused, header shrunk) ──────────────────────────────┐
-│ Series Title · Season 2                                                                 21:40    │
-│                                                                                                  │
-│  Seasons          Season 2 · 10 episodes                                                         │
-│  ┌────────────┐   ┌────────────┐  3 · The Third Episode Title                     ✓ Watched      │
-│  │ Season 1   │   │  {still}   │  46 min · A short plot line that is cut after two lines…        │
-│  ┃ Season 2   ┃   └────────────┘                                                                 │
-│  │ Season 3   │   ╔════════════════════════════════════════════════════════════════════════╗     │
-│  │ Season 4   │   ║ {still}       4 · The Fourth Episode                     12:30 of 44:00║     │
-│  └────────────┘   ║               44 min · Another plot line, cut after two lines…         ║     │
-│                   ║               ▓▓▓▓▓▓▓▓░░░░░░░░░░░░░░░░░                                ║     │
-│                   ╚════════════════════════════════════════════════════════════════════════╝     │
-│                   ┌────────────┐  5 · Episode 5                                                  │
-│                   │  {still}   │  46 min · …                                                     │
-│                   └────────────┘                                                                 │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
-```
-
-```text
-┌─ Phone · Series details ─────────────┐
-│ ‹ Back                             ⋯ │
-│ ┌──────────────────────────────────┐ │
-│ │            {backdrop}            │ │
-│ └──────────────────────────────────┘ │
-│ Series Title                         │
-│ 2016 · ★ 8.1 · Drama · 4 seasons     │
-│ ┌──────────────────────────────────┐ │
-│ │    ▶ Resume S02E04 at 12:30      │ │
-│ └──────────────────────────────────┘ │
-│ [ ☆ Favourite ]                      │
-│ [ Season 2 ▾ ]          10 episodes  │
-│ ┌───────┐ 3 · The Third Episode   ✓  │
-│ │{still}│ 46 min · A short plot…     │
-│ └───────┘                            │
-│ ┌───────┐ 4 · The Fourth Episode     │
-│ │{still}│ 44 min · Another plot…     │
-│ └───────┘ ▓▓▓▓▓░░░░░ 12:30 of 44:00  │
-└──────────────────────────────────────┘
-```
 
 ### 4.10 Search (S14), v0.2
 **Release: v0.2** (`SRCH-01`, `SRCH-02`, `SRCH-10`, using the companion's index). **v0.1 has no Search tab, no Search tile and no `#/search` route**; people find things through the category lists, Favourites and Continue watching.
 
 **Purpose:** find any channel, film or series in a 71,000-title catalogue, even on the LG (US-37, US-38).
+
+**The look, for its item to refine** (OD-22): a magnifier before Home in the TV's top line. The table offers three keys, the easiest first: **Speak** (UNVERIFIED in a WebView; not shown where it can't work), **With my phone** (its keyboard writes on the TV; needs the home server), **Type here** (the rules below). Then the results as rows: channels, films, series.
 
 **Rules**
 - **One field.** Results come 300 ms after typing stops, grouped as **Channels**, **Films**, **Series**, at most 50 each (US-37 AC1, AC2). Matching is forgiving (US-38): the design never asks for exact spelling.
@@ -1812,34 +1847,42 @@ flowchart TB
 ### 4.11 Player (S15 films and episodes, S16 live)
 One player is reused for every play (US-42 AC6). Overlays live inside the safe area; the video is full-bleed.
 
+**The look** (OD-22)
+- **The picture is free; the words lie on the table.** Nothing is drawn over the picture but the table, which rises from the foot (150 ms on TV, 200 ms on touch) and goes away. The wall isn't painted here and the page is transparent behind the controls (§3.7); it comes back when the stream is released, for a failure or an end card.
+- **TV.** Live: the table at 716. Film and episode: the table at 744. One more choice (sound and subtitles, options, sources) is a side sheet from the inline-end edge, 640 to 780 TV px wide, over a veil of 40 %; the channel list is one from the inline-start edge, 860 wide, with no veil, so the match goes on beside it.
+- **Fold, phone, laptop:** §4.11.4.
+- Every rule, key and time of v2 below holds unless this block, or the one of the sub-section, says otherwise.
+
 #### 4.11.1 Films and episodes (TV)
+**The look, TV:** the table holds four lines: the title (`type-display`), with "Season 2, episode 4" and, with two or more accounts, the account after it in secondary words, and **"ends at 21:32"** at the end in the same size as the title; the thread, 10 thick, its dot 30: this is the seek bar; the time reached at its start and "18 min left" at its end; the keys, 88 high: **Next episode** (episodes) · **Audio** French · **Subtitles** off · **More** (for a film, Previous film and Next film are first in it: J7). The clock isn't shown: the hour it ends says what one wants to know, and the clock comes with the paused state.
+- **The seek bar keeps the focus on arrival** (UX-8): its dot grows to 44 with the linen frame around it, and the time label stands above it on a plate of the table's matter. **OK** pauses, **Left, Right** seek, **Down** goes to the keys, **Up** back, **Back** hides the table, then leaves. **From the bare picture** OK, Left and Right act at once and bring the table with the focus on the bar; **Down brings it with the focus on the first key** (J7: the next episode is 2 presses, the subtitles 5 or 6), Up with the focus on the bar.
+- **−10, play, +10** aren't on the TV's row any more: the arrows and OK do them on the bar. They show as three keys before the others **in pointer mode only** (LG), where every action needs a target (§5.6). Favourite moves into More.
+- **Audio and Subtitles** open one sheet with two groups; each key opens it on the choice in use in its own group. A choice applies at once and the sheet stays, so that one can listen; Back closes it. **A listed track that doesn't play here:** Salon goes back to the one before, the line turns pale and says "not playable here", and the focus passes over it. No dialog, no code.
+- **Subtitles the app draws** stand 34 TV px above whatever covers the foot of the picture, and centre in the width a side sheet leaves.
+
+```text
+┌─ TV · Player: film or episode (controls shown, focus on the seek bar) ───────────────────────────┐
+│                                                                                                  │
+│                                          (video, untouched)                                      │
+│                                                                                                  │
+│                                                         ┌───────┐                                │
+│╭────────────────────────────────────────────────────────│ 35:12 │───────────────────────────────╮│
+│  Series Title  Season 2, episode 4 · Backup             └───────┘               ends at 21:32    │
+│  ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓((●))░░░░░░░░░░░░░░░░░░░░░░░░░░░░░    │
+│  35:12                                                                          18 min left      │
+│  [ ›| Next episode ]  [ Audio French ]  [ Subtitles off ]  [ ⋯ More ]                            │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
 **Focus model (UX-8)**
 - **Controls hidden:** OK, Play/Pause → play or pause and show the controls. Left/Right → seek −10/+10 s and show the controls with the focus on the seek bar. FF/RW → ±30 s. Any other key shows the controls.
 - **Controls shown, focus on the seek bar** (the default): Left/Right move the seek head by 10 s (held: 30 s steps after 1 s, 60 s steps after 3 s, US-42 AC2). The time label above the head updates within 100 ms; **the actual seek happens 500 ms after the last press**. OK plays or pauses. Down moves to the button row.
-- **Button row:** «10 · ▶/❚❚ · 10» · **Audio ▾** (when the engine exposes more than one audio track) and **Subtitles ▾** (when it exposes at least one text track; both hidden otherwise, US-44 AC1–AC3) · ☆ Favourite · **Next episode ›** (episodes) or **|‹ Previous** and **Next ›|** (films, §4.11.8) · ⋯ More (Open in another app, Copy link, where offered; **Other sources** with two or more saved accounts, §4.11.7). Up returns to the seek bar.
+- **Button row** (its order and its conditions; −10, play and +10 in pointer mode only, Favourite in More, above): «10 · ▶/❚❚ · 10» · **Audio ▾** (when the engine exposes more than one audio track) and **Subtitles ▾** (when it exposes at least one text track; both hidden otherwise, US-44 AC1–AC3) · ☆ Favourite · **Next episode ›** (episodes) or **|‹ Previous** and **Next ›|** (films, §4.11.8) · ⋯ More (Open in another app, Copy link, where offered; **Other sources** with two or more saved accounts, §4.11.7). Up returns to the seek bar.
 - **The source line** (two or more saved accounts; US-65, ADR-0020 §3.6): the top bar names the account playing after the title, in secondary text: "‹ The Long Film Title (2019) · Backup". It changes when a copy from another account plays (§4.11.7). With one saved account the top bar is as below.
 - **Automatic sound and subtitles** (`PLY-06`): applied once the tracks are known, with a passive 4 s line such as "Subtitles: العربية · automatic"; the menus mark the automatic choice. Details and a frame in §4.18.
 - **Auto-hide** after 5 s without input (US-42 AC2). Any key brings the controls back (PRD §5.7).
 - **Back:** first Back hides the controls; second Back saves the position, stops the stream and leaves (US-12 AC2, US-47 AC3).
 - **Pointer (LG):** moving the pointer shows the controls; every action has a visible button, including ‹ Back at the top-start.
-
-```text
-┌─ TV · Player: film (controls shown, focus on the seek bar) ──────────────────────────────────────┐
-│ ‹ The Long Film Title (2019)                                                            21:40    │
-│                                                                                                  │
-│                                                                                                  │
-│                                          (video)                                                 │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│                                         ┌───────┐                                                │
-│                                         │ 42:10 │                                                │
-│ ╔════════════════════════════════════════════════════════════════════════════════════════╗       │
-│ ║ ❚❚  ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓●░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  −1:09:50 ║       │
-│ ╚════════════════════════════════════════════════════════════════════════════════════════╝       │
-│ [ «10 ][ ▶ ][ 10» ] [ Audio: EN ▾ ] [ Subtitles: Off ▾ ] [ ☆ ] [ |‹ Previous ] [ Next ›| ] [ ⋯ ] │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
-```
 
 #### 4.11.2 At the end: next episode, next film and "Still watching?"
 One card design for both (OD-17, round 14): it says what comes next, at the bottom end of the picture. **Only an episode starts by itself.**
@@ -1946,6 +1989,28 @@ One card design for both (OD-17, round 14): it says what comes next, at the bott
 ```
 
 #### 4.11.3 Live (TV)
+**The look, TV:** the table shows the keys by where things stand. In the middle, the channel one is on: its plate, its number and name, what is on; above it "⌃ 12 Channel C, Studio Show", below it "⌄ 10 Channel A, The evening news", so Up and Down show where they lead; at the start "‹" and the plate of the last channel, where Left goes; at the end "ends at 22:00", the clock, the thread, and "Next, After the match". The chevron on the middle block says that Right gives more.
+- **It is v2's passive banner and info panel in one.** It comes with each zap, within 100 ms, for 4 s, and takes no focus: OK still opens the channel list and the arrows still zap, as in the table of keys below. Since it shows its own keys, v2's one-line key hint on the first 10 zaps is gone.
+- **Right** opens the options sheet (J6, §5.4) instead of a row of buttons, the same as the channel's in Live TV (§4.6) with the tracks in it: **Favourite** (focused, 2 presses) · **Audio and subtitles** · **Source** ‹nickname› · **This channel's evening** · More (only where it has something: another app, Copy link). It closes with Back or after 10 s without a press.
+- **The keys do the same with the table shown or not:** no press is spent on showing it.
+- **One height, always.** The three lines of the middle block and the end's three lines keep their room while the programme isn't known: the name of the channel stays in its place, the programme's line is empty, then fills. **This ends the jump of today's banner, 202 → 74 → 202 px at each channel change** (`UI-18` proves it: the table's box doesn't change during 20 zaps on slow data).
+- "Starting…" and "Reconnecting… (2 of 3)" take the place of the programme's line in the middle block.
+
+```text
+┌─ TV · Live: after a zap (passive, no focus) ─────────────────────────────────────────────────────┐
+│                                                                                                  │
+│                                          (video, untouched)                                      │
+│                                                                                                  │
+│╭────────────────────────────────────────────────────────────────────────────────────────────────╮│
+│               ⌃  12  Channel C   Studio Show                                                     │
+│     {logo}   ┌───────────────────────────────────────────────┐   ends at 22:00           21:14   │
+│  ‹  Channel  │ {logo}  11 Channel B · Backup               › │   ▓▓▓▓▓▓▓▓▓▓▓▓▓●░░░░░░░░░         │
+│     D        │         The Match, live                       │   Next, After the match           │
+│              └───────────────────────────────────────────────┘                                   │
+│               ⌄  10  Channel A   The evening news                                                │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
 **Focus model (UX-9).** With nothing open:
 
 | Key | Action |
@@ -1953,77 +2018,55 @@ One card design for both (OD-17, round 14): it says what comes next, at the bott
 | Up / Down (and CH+/CH−, PageUp/PageDown, where delivered) | Next / previous channel in the list you started from; wraps at both ends (US-20 AC1) |
 | OK | Open the channel list over the video (US-21) |
 | Left | Previous channel (US-22) |
-| Right (and Info, where delivered) | Open the info panel with actions |
+| Right (and Info, where delivered) | Open the options sheet |
 | Back | Stop the stream, leave the player, land on the channel in Live TV |
 | Stop | Same as Back |
 | Play/Pause | No pause on live (`LIVE-20` is Later): shows the banner |
 
-**The passive banner** appears within 100 ms of each zap, before the video starts, for 4 s: number, logo, name, clock, and now/next with a progress bar when EPG data exists (US-23). With two or more saved accounts the name is followed by the account playing, the **source line** ("Channel C · Backup", §4.11.1), so a grouped list's CH± (§4.6) always says where the channel comes from (on the phone and the tablet it is never cut for the name, §4.11.4). It never takes the focus, so a second Up zaps again. On each device's first 10 zaps it carries a one-line key hint.
+**The passive banner** appears within 100 ms of each zap, before the video starts, for 4 s: number, logo, name, clock, and now/next with a progress bar when EPG data exists (US-23). With two or more saved accounts the name is followed by the account playing, the **source line** ("Channel C · Backup", §4.11.1), so a grouped list's CH± (§4.6) always says where the channel comes from (on the phone and the tablet it is never cut for the name, §4.11.4). It never takes the focus, so a second Up zaps again.
 
 **Zap rhythm:** the banner updates on every press; only the last channel is requested, 400 ms after the last press (US-20 AC3). "Starting…" appears in the banner after 500 ms; "Reconnecting… (2 of 3)" during recovery (US-24).
 
-```text
-┌─ TV · Live: banner after a zap (passive, no focus) ──────────────────────────────────────────────┐
-│                                                                                                  │
-│                                                                                                  │
-│                                          (video)                                                 │
-│                                                                                                  │
-│                                                                                                  │
-│                                                                                                  │
-│ ┌──────────────────────────────────────────────────────────────────────────────────────────┐     │
-│ │ 12  {logo}  Channel C                                                          21:40     │     │
-│ │             Now   20:00–21:00  Studio Show               ▓▓▓▓▓▓▓▓░░░░░░  38 min left     │     │
-│ │             Next  21:00        Late Edition                                              │     │
-│ └──────────────────────────────────────────────────────────────────────────────────────────┘     │
-│   ▲ ▼ change channel     OK channel list     ◄ previous channel     ► info and options           │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
-```
+**The look of the list:** a side sheet from the inline-start edge, 860 TV px wide: the category's name with "‹" (Left opens the categories), then rows of 116 with the plate, the number, the channel's name and, under it, what is on. The one playing has the play mark; the focused one is filled and has its chevron. **Right opens the options sheet of that channel** (Favourite focused), as in Live TV (§4.6), instead of focusing a star.
 
-**Channel list over the video (OK).** A side panel on the inline-start side shows the current list with the **playing channel focused** and marked ▶. Up/Down browse without changing channel; OK switches and closes; Right on a row focuses its star; **Left opens the category panel** next to it (US-21 AC3); Back closes one panel at a time. It closes after 10 s without input (US-21 AC4). The video keeps playing. A grouped entry (§4.6) doesn't wait for a slow account: the channels already in show after about a second, with §4.6's line at the list's foot, and the rows on screen stay where they are when the rest arrives. (`CHORE-LIVE-15`) An account left out is asked again each time the list opens, behind the rows. When none of an entry's accounts answers, the panel is about the first one asked, and **Replace details** opens that account's. (`CHORE-PLAYER-15`)
+**Channel list over the video (OK).** A side panel on the inline-start side shows the current list with the **playing channel focused** and marked ▶. Up/Down browse without changing channel; OK switches and closes; Right on a row opens the channel's options sheet; **Left opens the category panel** next to it (US-21 AC3); Back closes one panel at a time. It closes after 10 s without input (US-21 AC4). The video keeps playing. A grouped entry (§4.6) doesn't wait for a slow account: the channels already in show after about a second, with §4.6's line at the list's foot, and the rows on screen stay where they are when the rest arrives. (`CHORE-LIVE-15`) An account left out is asked again each time the list opens, behind the rows. When none of an entry's accounts answers, the panel is about the first one asked, and **Replace details** opens that account's. (`CHORE-PLAYER-15`)
+
+**The options sheet (Right; v2: the info panel).** It takes the focus, with the rows of the look above, in that order; **Audio and subtitles** only when tracks exist, **Source** with two or more saved accounts (it opens §4.11.7's sheet). The channel list and the previous channel aren't in it: OK and Left do them; in pointer mode the table shows both as keys. While it's open, Up and Down move between the options and don't zap (CH+ and CH− still do); Back closes it. It closes after 10 s without input, like the list.
+
+#### 4.11.4 Phone, Fold and laptop player
+**The look** (OD-22)
+- **Phone upright, live.** At the top four round keys of 48 px: Back at the start; sound, subtitles and ⋯ at the end. The picture, 16:9 and as wide as the screen, stands still at the same place in every state. The table under it (356 px): the plate with what is on (`type-title-1`), the thread, "ends at 22:00"; then **Back to ‹the last channel›** with its plate, **List**, **Full screen**, and at the end **the rocker**, one tall linen key of 104 × 142: up, "Channel", down. The channel list isn't under the picture any more: **List** opens it as a bottom sheet over the table, the picture staying in sight. (v2 showed the list at once; the rocker and the last channel do what it was used for.)
+- **Phone upright, film or episode.** The same places: the title, the thread as seek bar with its dot under the thumb (44 px target), the time reached and "ends at 22:06"; −10, play or pause and +10 as three round keys of 64 px in the middle of the table; **Next episode** or the two film keys; Full screen.
+- **Phone sideways.** The picture fills the screen. The table is low (112 px plus the inset) and holds one line of words, the thread and one line of keys; −10, play and +10 stay in the middle of the picture on round dark plates. Panels are side sheets of 320 px at the inline-end. A picture of this screen is to be drawn first (§4.0).
+- **Fold open.** The picture across the top in 16:9, still. Under it two pages: the table's content on the first, **the channel list, or the season's episodes, on the second**, always open there.
+- **Laptop.** As the TV, with −10, play and +10 always in the row, volume and full screen at its end; the table goes away after 3 s without the mouse moving.
+- **The controls' states keep one height,** as on TV: the table's box is the same while a channel starts, plays, reconnects or fails.
 
 ```text
-┌─ TV · Live: channel list over the video (OK) ────────────────────────────────────────────────────┐
-│ ┌──────────────────────────────────────┐                                                         │
-│ │ ‹ Sports · 124 channels              │                                                         │
-│ │ ┌──────────────────────────────────┐ │                                                         │
-│ │ │ 10 {logo} Channel A           ☆  │ │               (video keeps playing)                     │
-│ │ │           Match: Team X v Y      │ │                                                         │
-│ │ └──────────────────────────────────┘ │                                                         │
-│ │ ╔══════════════════════════════════╗ │                                                         │
-│ │ ║ 11 {logo} Channel B      ▶    ★  ║ │                                                         │
-│ │ ║           Evening Highlights     ║ │                                                         │
-│ │ ╚══════════════════════════════════╝ │                                                         │
-│ │ ┌──────────────────────────────────┐ │                                                         │
-│ │ │ 12 {logo} Channel C           ☆  │ │                                                         │
-│ │ │           Studio Show            │ │                                                         │
-│ │ └──────────────────────────────────┘ │                                                         │
-│ │ …                                    │                                                         │
-│ └──────────────────────────────────────┘                                                         │
-│   ▲ ▼ browse    OK switch    ◄ categories    ► favourite    Back close                           │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌─ Phone · Player: live, upright ──────┐
+│ (‹)                  (snd)(sub)(⋯)   │
+│                                      │
+│┌────────────────────────────────────┐│
+││                                    ││
+││           (live video)             ││
+││                                    ││
+│└────────────────────────────────────┘│
+│                                      │
+│╭────────────────────────────────────╮│
+│  {logo}  The Match, live             │
+│  ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓●░░░░░░░░░░          │
+│  Channel B · Backup   ends at 22:00  │
+│  [ {logo} Back to Channel D ] ┌────┐ │
+│                               │ ⌃  │ │
+│  [ List ]    [ Full screen ]  │ Ch.│ │
+│                               │ ⌄  │ │
+│                               └────┘ │
+└──────────────────────────────────────┘
 ```
 
-**Info panel (Right).** The banner grows an action row and takes the focus: **☆ Favourite** (first, so a playing channel becomes a favourite in 2 presses) · **Audio ▾** · **Subtitles ▾** (only when tracks exist) · **Channel list** · **Previous channel** · **⋯ More** (Open in another app on the CHiQ, Copy link on desktop; **Other sources** with two or more saved accounts, §4.11.7). While it's open, Up/Down do nothing; Back closes it. It closes after 8 s without input.
-
-```text
-┌─ TV · Live: info panel with actions (Right) ─────────────────────────────────────────────────────┐
-│                                                                                                  │
-│                                          (video)                                                 │
-│                                                                                                  │
-│                                                                                                  │
-│ ┌──────────────────────────────────────────────────────────────────────────────────────────┐     │
-│ │ 11  {logo}  Channel B                                                          21:40     │     │
-│ │             Now 20:00–21:00  Evening Highlights  ▓▓▓▓▓░░░░░    Next 21:00 Late Edition   │     │
-│ │ ╔══════════════╗ [ Audio: French ▾ ] [ Subtitles: Off ▾ ] [ Channel list ] [ Previous ]  │     │
-│ │ ║ ★ Favourite  ║ [ ⋯ ]                                                                   │     │
-│ │ ╚══════════════╝                                                                         │     │
-│ └──────────────────────────────────────────────────────────────────────────────────────────┘     │
-└──────────────────────────────────────────────────────────────────────────────────────────────────┘
-```
-
-#### 4.11.4 Phone player
-- **Portrait:** the video sits at the top in 16:9 (PRD §5.3). Below it: title and meta, actions (Audio, Subtitles, Favourite, Open in VLC) and, for live TV, the **channel list of the current category**: tapping a row zaps. For a series, the season's next episodes are listed.
-- **Landscape:** the video fills the viewport with **our** overlay (UX-12). A tap shows or hides the controls (US-42 AC3). Controls: ‹ (close) and title at the top; −10 s, play/pause, +10 s in the centre; seek bar, times, **Next episode**, **Previous film** and **Next film** (films, two icon buttons, §4.11.8) or **List** (live) at the bottom. Live adds ▲ ▼ buttons for next/previous channel and a **List** button that opens a side panel.
+**The rules of v2 that hold,** under the look above:
+- **Portrait:** the video is in 16:9 (PRD §5.3); title, meta and controls stand in the table under it. Favourite, Open in VLC and the season's next episodes are in ⋯ and in **List**.
+- **Landscape:** the video fills the viewport with **our** overlay (UX-12). A tap shows or hides the controls (US-42 AC3). Controls: ‹ (close) and title at the top; −10 s, play/pause, +10 s in the centre; seek bar, times, **Next episode**, **Previous film** and **Next film** (films, two icon buttons, §4.11.8) or **List** (live) at the bottom. Live adds ▲ ▼ keys for next/previous channel (the rocker) and a **List** key that opens a side sheet.
 - **The live bottom row stays whole on every width** (BUG-PLY-14): ▲ ▼, **List**, **Last channel** once there is one, and Full screen, each at least 44×44 pt. Last channel has its own icon here (⇄ in the frames below, §2.10). On a phone upright (under 600 px wide) it gives way: it keeps its icon and loses its word, as Previous and Next film do; its name stays for screen readers.
 - **A film's and an episode's seek row is one line too** (`CHORE-PLAYER-15`): the times, **Next episode** or **Previous film** and **Next film**, and Full screen, each at least 44×44 pt. On a phone upright Next episode is its icon alone, named for screen readers.
 - **The live banner on a phone upright keeps one height and its clock while a channel starts** (`CHORE-PLAYER-15`): "Starting…" has a line of its own under the name, kept while it is empty; with two or more saved accounts it stands before the clock, on the account's line across the card. Only now and next, when they arrive, add their lines.
@@ -2032,24 +2075,6 @@ One card design for both (OD-17, round 14): it says what comes next, at the bott
 - Video starts with sound after the user's tap on Play, which counts as the gesture iOS requires; `playsinline` is always set (research §3.3).
 - **Touch gestures on the picture** (v0.1 since OD-14 item 2, `NAV-08` lite, US-42c; §5.8): a **double-tap on the left or right third** seeks −10 / +10 s, and each further tap within 0.7 s seeks 10 s more on that side (a tap in the middle third shows or hides the controls, as a single tap anywhere does); a **vertical swipe that starts on the right half** sets the volume where the browser lets the page set it (not on the iPhone, where the hardware buttons do); on **live**, a **sideways swipe** zaps: left for the next channel, right for the previous one; on a **film** the same swipe opens the next or the previous film (round 14, OD-17, §4.11.8). A swipe that starts within 24 px of the left or right edge belongs to the system (Android's back gesture); a second finger ends the gesture. **Swipe down to close** and pinch stay Later.
 - **With two or more saved accounts:** the source line follows the title ("The Long Film Title · Backup" in portrait under the video and in the landscape top bar), and ⋯ gains **Other sources** (§4.11.7). The account is never cut to make room for the title, in the top bar and the live banner: the title gives way, with an ellipsis. Only a nickname longer than half the line (the whole line on a phone upright) is cut. On a phone upright the account has a line of its own under the title, without the dot (BUG-PLY-14); in the banner it shares that line with the clock, and while a channel starts with "Starting…".
-
-```text
-┌─ Phone · Player: film, portrait ─────┐
-│ ┌──────────────────────────────────┐ │
-│ │ ⌄                        Audio ⋯ │ │
-│ │                                  │ │
-│ │      «10       ❚❚       10»      │ │
-│ │                                  │ │
-│ │ 42:10 ▓▓▓●░░░ −1:09:50  |‹ ›|  ⤢ │ │
-│ └──────────────────────────────────┘ │
-│ The Long Film Title                  │
-│ 2019 · 1 h 52 min · ★ 7.2            │
-│ [ Subtitles ▾ ]  [ ☆ Favourite ]     │
-│ [ Open in VLC ]                      │
-│ A retired detective is pulled back   │
-│ for one last case when… More         │
-└──────────────────────────────────────┘
-```
 
 ```text
 ┌─ Phone · Player: film, landscape (fills the viewport, our overlay) ──────────────────────────────┐
@@ -2061,28 +2086,6 @@ One card design for both (OD-17, round 14): it says what comes next, at the bott
 │                                                                                                  │
 │ 42:10  ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓●░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  −1:09:50   [ |‹ ]  [ ›| ]  ⤢   │
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
-```
-
-```text
-┌─ Phone · Player: live, portrait ─────┐
-│ ┌──────────────────────────────────┐ │
-│ │ ⌄  11 Channel B           ☆   ⋯  │ │
-│ │                                  │ │
-│ │           (live video)           │ │
-│ │                                  │ │
-│ │ ▲  ▼  List  ⇄            Full ⤢  │ │
-│ └──────────────────────────────────┘ │
-│ Now 20:00–21:00 Evening Highlights   │
-│ ▓▓▓▓▓▓▓░░░░░░  Next 21:00 Late Edit… │
-│ [ Sports ▾ ]            124 channels │
-│ ┌──────────────────────────────────┐ │
-│ │10 {lg} Channel A               ☆ │ │
-│ ├──────────────────────────────────┤ │
-│ │11 {lg} Channel B   ▶ Playing   ★ │ │
-│ ├──────────────────────────────────┤ │
-│ │12 {lg} Channel C               ☆ │ │
-│ └──────────────────────────────────┘ │
-└──────────────────────────────────────┘
 ```
 
 #### 4.11.5 Channel number entry (Later, designed now)
@@ -2356,12 +2359,17 @@ One card design for both (OD-17, round 14): it says what comes next, at the bott
 ### 4.12 Settings (S17) and About (S19)
 **Purpose:** few, plain settings with sensible defaults (research §1.5: avoid settings-first apps).
 
+**The look** (OD-22)
+- **TV:** the wall names the focused setting (`type-wall-2`) and says in one line what it does or what it is set to: the explanations of v2's Notes that people need are there, so the rows carry a name and a value only. The table (376): the sections at the start, the rows (96) beside them, the value at the end. **OK** on a switch turns it; on a choice it opens a side sheet with the options, the one in use dotted. **Left** goes to the sections, **Right** or OK into the rows, **Back** back to the sections, then Home. With J12 (§5.4) OK takes the next value on the spot when there are two or three, and opens the side sheet only from four on.
+- **Fold open:** sections on the first page, rows on the second. **Phone:** one list of sections; each opens its own page with ‹ Back. Settings opens from the account button (§4.4), so its pages have no tabs in the table and no slot.
+- **Laptop:** as the TV.
+
 **Sections and rows (v0.1)**
 
 | Section | Rows | Notes |
 |---|---|---|
 | Accounts | Opens the Accounts manager (S07). With two or more saved accounts the pane also has **Live TV from every account** (switch, on) | US-66, US-67, §4.12.4. The switch acts under All accounts only (§4.4, §4.6) |
-| Playback | **Autoplay next episode** (switch, on) · **When a stream fails** (two or more saved accounts: Switch automatically · **Ask me** · Do nothing) · **Audio and subtitles** › | `SER-04`. When a stream fails: §4.12.4, US-66 (amended 2026-12-20, DOC-0020). The sound and subtitle preferences are in §4.12.2 (`PLY-05`, `PLY-06`, US-44 AC8) |
+| Playback | With J14 (§5.4): **When Salon opens** (Home · the last channel; Home by default) · **Autoplay next episode** (switch, on) · **When a stream fails** (two or more saved accounts: Switch automatically · **Ask me** · Do nothing) · **Audio and subtitles** › | `SER-04`. When a stream fails: §4.12.4, US-66 (amended 2026-12-20, DOC-0020). The sound and subtitle preferences are in §4.12.2 (`PLY-05`, `PLY-06`, US-44 AC8) |
 | Content | **Content languages** ›, with a summary ("Français, العربية, English, Subtitled · 214 of 351 shown") · **Show adult categories** (switch, off) · **Adult keywords** › | Content languages opens S20 in its Settings variant (§4.12.1, §4.17). "A PIN to protect this setting comes in a later version." (US-49 AC2). (amended 2026-12-07, OD-01) The **Hidden categories** and **Categories by prefix** rows are gone: showing and hiding categories both happen in the review list of S20 |
 | Display | **Interface language:** Automatic · English · Français · **Interface mode:** Automatic (TV) · TV · Touch · Desktop | §4.12.3 (`I18N-02`, US-61 AC2) and `NAV-13`. Both keep the current screen (US-15 AC4) |
 | Data and privacy | **Clear catalogue cache** · **Clear watch progress** · **Remove all accounts from this device** · **Reset app**. v0.2 adds **Export library** and **Import library** (phone and desktop only, `LIB-08`) | Each destructive row opens a confirmation that says what will be lost, with **Cancel** focused (US-53) |
@@ -2619,6 +2627,8 @@ Both rows show only with **two or more saved accounts** ([ADR-0020](adr/0020-sev
 ### 4.13 Diagnostics (S18) and Account status (S08)
 **Purpose:** let the owner see what the device and the account can do, without exposing secrets (US-50, US-52).
 
+**The look** (OD-22): the plain stage. Rows of facts, the name in secondary words at the start and the value at its side in primary ones; one key (Check now, Show report) at the top end. No wall, no window, no ornament: these are the only screens that look like a form.
+
 **Account status rows:** status · expiry date and countdown · trial · connections (active only when the provider sends it, G0-13) · allowed formats · created date · server time zone and time · last checked. **Check now** works at most once every 30 s and says when it's available again. The host and username are partly hidden; the password never appears (US-50 AC2).
 
 **Diagnostics rows (v0.1, US-52 AC1–AC4):** app version and build date · UI mode (and whether it was automatic) · interface language (and whether it was automatic) · **content-language rules version** (US-63 AC14) · the **performance log** summary (P50, P90 and the app's share per event type, from the last 50 events) · **Show report as text** (a selectable text block; nothing is uploaded, US-52 AC4).
@@ -2667,6 +2677,14 @@ Both rows show only with **two or more saved accounts** ([ADR-0020](adr/0020-sev
 ```
 
 ### 4.14 Error states
+**The look** (OD-22)
+- **A whole screen that can't show** (a page's details, the player, no network): the wall says what happened in `type-wall-1`, two or three words where the condition's title allows ("Login refused"), then the sentence; the window shows the thing it is about (its plate, its poster), under a veil; the table holds the actions, the first focused, and **Details** last. The words are those of §4.14.2.
+- **The player on TV, two or more accounts, "Switch automatically":** "“Backup” takes over" on the wall, and on the table the accounts tried **as three stops on a thread**: the one that failed (a cross and "doesn't answer", in the danger colour), the one starting (the lamp's dot, "starting"), the one in reserve (a ring, "in reserve"). Then **Choose the source** (focused) and **Next channel**; Up and Down still zap on a channel. The failed stream is closed before the next one opens, and a film goes on at the same minute. When none is left: "‹Channel B› doesn't answer anywhere", **Try again** first. With **Ask me**, the offers of §4.11.7 stand there as keys. On the phone the same stops stand one under the other in the table.
+- **A part of a screen:** the panel stands in that part, on the table's matter without a border: icon, title, sentence, one key.
+- **No network:** `wifi-off` in the window, "No connection" on the wall, what still works in the sentence. Salon tries again by itself and says so.
+- **The account is busy** ("your provider allows only one screen at a time"): the same screen; the key is **Try again**; Salon never insists by itself (ADR-0005).
+- A **field message**, a **notice** and a **toast** are §2.16's.
+
 #### 4.14.1 Where errors appear
 
 | Pattern | Used when | Looks like | Focus (TV) |
@@ -2674,9 +2692,9 @@ Both rows show only with **two or more saved accounts** ([ADR-0020](adr/0020-sev
 | **Field message** | A form value is wrong or missing | Danger border + message under the field | Stays on the field |
 | **Check-card message** | The account check fails (US-04) | The check card shows the message and its actions instead of the account details | The first action |
 | **Panel in place** | A part of a screen can't load (a category, a detail page's extra info, the player) | A centred panel inside that area: icon, title, one sentence, actions, **Details** | The panel's first action; the rest of the screen stays usable |
-| **Banner** | The active account's state (expiring, expired) or an available update | A full-width row at the top of Home, with actions and ✕ | Not taken; reachable with Up |
+| **Expiry line** (v2: banner) | The active account's state (expiring, expired) or an available update | One line on Home, a pill with its icon; OK opens its sheet (§4.5) | Not taken; reachable with Up |
 | **Notice** | Something works in a reduced way (search limited, EPG missing is silent) | One line with the info icon, near the thing it affects | Never |
-| **Toast** | A confirmation ("Added to Favourites", "Category hidden") | A small pill at the bottom end for 3 s; on the phone it can carry **Undo** | **Never focusable on TV**; anything that needs an action uses a dialog or banner |
+| **Toast** | A confirmation ("Added to Favourites", "Category hidden") | A small pill under the top line for 3 s, 4 s on the TV (§2.16); on the phone it can carry **Undo** | **Never focusable on TV**; anything that needs an action uses a dialog or banner |
 
 **Details** shows the technical part for the owner: the condition, an HTTP code, the endpoint name and the time, for example "HTTP 521 · account check · 21:40:13". It never contains credentials or a full stream URL (US-51 AC3).
 
@@ -2765,6 +2783,8 @@ The PRD (US-51) leaves the final wording to UX. These are the v0.1 English strin
 ```
 
 ### 4.15 Empty and loading states
+**The look** (OD-22): a skeleton is the final piece in flat `surface-1` (on the table: `surface-3` at 40 %), with the final radius, still on TV. The wall is never a skeleton: it keeps the last title until there is another one, or shows the section's name. A row of cards that waits keeps its height, so the table never moves for data. An empty area is its line of words in `text-on-table`, at the place of the first row, with its one key under it; no picture and no ornament.
+
 #### 4.15.1 Loading
 | Situation | What shows | When |
 |---|---|---|
@@ -2773,7 +2793,7 @@ The PRD (US-51) leaves the final wording to UX. These are the v0.1 English strin
 | Still loading | Skeleton + one line "Loading Action…" with a small spinner | After 500 ms |
 | Slow | "The provider is slow to answer." + **Cancel** | After 8 s |
 | Timed out | The panel-in-place error (§4.14) | 10 s (categories, account check), 30 s (a category's list), 15 s (stream start) (PRD §5.5) |
-| Images | The initials tile is the placeholder; no spinner per image | Until the image loads |
+| Images | The flat colour of a piece, then the ornament if the image fails (§2.11); no spinner per image | Until the image loads |
 | Search (v0.2) | Results stay until new ones arrive; a thin bar under the field shows activity after 500 ms | While a query runs |
 
 Skeletons are **static on TV** (UX-14). On the phone and desktop they may pulse their opacity between 0.6 and 1 every 1.2 s, and stay still with reduced motion. A skeleton never takes the focus: on TV the focus goes to the rail or toolbar until the first real item exists, then to that item.
@@ -2801,7 +2821,7 @@ Empty rows on Home are hidden, never shown empty. Elsewhere, an empty area says 
 
 | Where | Words | Action |
 |---|---|---|
-| Home, nothing watched yet | Favourites and anything you start watching will appear here. | (the Browse tiles are the first row) |
+| Home, nothing watched yet | What you start watching will wait for you here. | (the browse tiles are the row, §4.5) |
 | Live TV, Favourites category empty | The category isn't shown at all (US-19 AC5). | — |
 | Movies/Series "Favourites" empty | No favourite films yet. Open a film and choose Favourite. | — |
 | A provider category with no items | This category is empty at the provider. | — |
@@ -2815,6 +2835,8 @@ Empty rows on Home are hidden, never shown empty. Elsewhere, an empty area says 
 | Diagnostics, no performance events | Timings appear here after you play something. | — |
 
 ### 4.16 Small dialogs
+**The look** (OD-22): §2.16's dialog. On TV it stands in the middle on a veil of 62 %, the safe key focused first; on the phone it is a bottom sheet with the keys one under the other, the safe one last, under the thumb. Rows of options (category options, the Other sources sheet) are side sheets on TV and desktop.
+
 | Dialog | Words | Actions (first is focused) | Rules |
 |---|---|---|---|
 | **Leave the app** (Back on Home or Welcome) | Leave Salon? | **Stay** · Leave | Back = Stay. UNVERIFIED: what "Leave" can do in a TV browser tab; if the browser can't close the page, "Leave" is replaced by the hint "Press the Home button on your remote to leave." (US-12 AC3) |
@@ -2848,6 +2870,11 @@ Empty rows on Home are hidden, never shown empty. Elsewhere, an empty area says 
 ```
 
 ### 4.17 "What does your family watch?" (S20) and Settings → Content languages
+**The look** (OD-22)
+- **TV:** the plain stage: this step has two panes and needs the height. The question is the table's title; the first pane has the four switches as rows of 96 and the key **Save and continue** (focused on arrival); the second pane the counts as words with a dot under the open one, and the review list, rows of 72. Both panes stand on the table with 48 TV px between them and no line.
+- **Fold open:** the choice pane is the first page, the review list the second. **Phone:** one column; **Save and continue** is the slot.
+- A switch that is on is linen with the lamp's knob; off, it is a track of `line-strong`. Its word ("on", "off") stays (§2.3).
+
 (new 2026-12-07, OD-01) **Purpose:** turn about 350 provider categories (181 live, 103 film, 67 series) into the roughly 210 the household watches, in **one press**, and let the owner fix the few the classifier gets wrong (US-63). The classifier and the visibility rule are in [ADR-0019](adr/0019-content-languages.md); this section designs the screen. **Release:** v0.1.
 
 **Routes and variants.** One screen, two variants:
@@ -3078,7 +3105,7 @@ Arabic text in these frames may shift the right border in some viewers; the layo
 | `Dub AR` | `Doublé AR` | `dub-ar` | Dubbed in Arabic / Doublé en arabe | Dubbed into Arabic (`[مدبلج]`, MODBLJ, `[AR-DUB]`) |
 
 **Rules**
-- **Text only, never colour.** A chip is a short word on a solid dark fill (`surface-3`, `type-label`, `radius-sm`), the same recipe as the playability badge (§2.3). Every chip looks the same: no flags, no colour per language; the word is the meaning (`A11Y-05`). Chips keep their dark fill on a focused card, so they stay readable on the white ring and the scaled poster.
+- **Text only, never colour.** A chip is a short word on a solid dark fill (`surface-3`, `type-label`, `radius-sm`), the same recipe as the playability badge (§2.3). Every chip looks the same: no flags, no colour per language; the word is the meaning (`A11Y-05`). Chips keep their dark fill on a focused card, so they stay readable beside the linen frame and on the scaled poster.
 - **Fixed order:** FR, AR, EN, Sub, Dub AR. **Dub AR replaces AR** when both are present, because it says more.
 - **Cards** (Home rows, grids, search results in v0.2): chips sit at the **top-start corner** of the art, **at most two**. When there are more, the second chip becomes a count: FR, AR and Sub show as `FR` `+2`. The playability badge and the watched tick stay at the top end (§4.7).
 - **In a category's own grid, chips that the whole category shares are left off the cards** (amended in PRD US-29 AC2): in "FR | Action" every film is French, so the cards show only what differs (for example `Sub` on a VOSTFR film). Home rows, Favourites and search results mix categories, so they show every chip. The TV focus info line and the detail page always show the full set.
@@ -3184,7 +3211,7 @@ Dashed arrows and screens marked v0.2 aren't part of v0.1. S04 and S05 come in r
 |---|---|---|
 | 1 | A text field is being edited (system keyboard open) | The system closes the keyboard; the field stays focused |
 | 2 | A dialog, menu, popover or sheet is open | Closes it (same as Cancel); the focus returns to the element that opened it |
-| 3 | Player with a live panel open (categories → channel list → info panel) | Closes the topmost panel only |
+| 3 | Player with a live panel open (categories → channel list → options sheet) | Closes the topmost panel only |
 | 4 | Player with controls visible | Hides the controls |
 | 5 | Player with nothing visible | Saves the position (VOD), stops the stream, releases it and leaves (US-47 AC3) |
 | 6 | A secondary zone inside a screen has the focus: Settings pane, the S20 review pane, Search results (v0.2) | The focus returns to the primary zone (section list, S20 choice pane, search field) |
@@ -3192,6 +3219,8 @@ Dashed arrows and screens marked v0.2 aren't part of v0.1. S04 and S05 come in r
 | 8 | Any screen that isn't top-level (details, Accounts, Status, Diagnostics, About, forms, Settings sub-screens) | Goes back to the previous screen; focus and scroll are restored (US-11 AC2). **Exception:** on the first-run language step (S20), Back saves the choice and opens Home (US-63 AC7) |
 | 9 | A top-level section other than Home | Goes to Home (UX-6). When the app opens directly on another section (a reload), Home is placed beneath it in the stack, so this rule still holds |
 | 10 | Home, or Welcome when there's no account | Opens "Leave Salon?" with **Stay** focused. Back again = Stay (US-12 AC3) |
+
+**With the owner's yes to J4 and J5** (§5.4): in a section, rows 7 and 9 become "the top of the page **and** the focus on the open section in the top line; then Home", which brings another section within 3 presses of the depths of a grid (US-12 AC5 is then amended). On Home, row 10 becomes: back to the first card, then out, **with no dialog in the Android TV app** (Google asks apps not to hold people back, and coming back is one press); the dialog stays in the LG's browser, where leaving closes the page (US-12 AC3 is then amended). Leaving always stops the stream.
 
 **Phone:** every screen after a top-level one shows **‹ Back** at the top-start. Tapping the current tab in the tab bar scrolls that section to its top (and closes its sub-screens), as iOS users expect.
 
@@ -3201,26 +3230,45 @@ Dashed arrows and screens marked v0.2 aren't part of v0.1. S04 and S05 come in r
    - **Rows, rails, grids and lists move by index:** Left/Right go to the previous or next item; in a grid, Up/Down go one row and keep the column, and a shorter last row lands on its last item. No geometry is read.
    - **Geometry only inside small free-form zones** (forms, dialogs, button rows, the S20 choice pane; about 30 elements at most), and only from element rectangles **measured once per layout** (on first render, on resize, and when the mode or the interface language changes), never during a key press.
    - **Moves between zones follow the entry rules in §5.4**, not geometry, so they're predictable: entering a zone lands on its remembered item, or its default item the first time.
-3. **No wrapping** in rails, grids, lists, tabs or menus: at an edge, the key does nothing. Exceptions: **zapping wraps** (US-20 AC1), and the Live list overlay doesn't wrap.
+3. **No wrapping** in rails, grids, lists, tabs or menus: at an edge, the key does nothing, and the frame's short nudge says so (§2.9). Exceptions: **zapping wraps** (US-20 AC1), and the Live list overlay doesn't wrap.
 4. **Anchored scrolling** (UX-4):
 
    | Container | Anchor | Near the ends |
    |---|---|---|
-   | Home rows (vertical) | The focused row sits at the top of the content area | The first row starts at the top |
+   | Home rows (vertical) | One row at a time stands on the table; the evening grid's rows scroll like a list | — |
    | Home rails (horizontal) | The focused card sits in the **first visible slot**; the rail slides | The last cards are reached without sliding past the end |
    | Grids | The focused row is the first fully visible row, with the previous row's bottom 20 % peeking above | Rows 1–2 don't scroll |
    | Vertical lists (channels, episodes, categories, settings) | The focused row stays in the **third slot**, so two rows of context show above | The first rows don't scroll |
-   | Header | Slides away when a grid or list scrolls past its first row; returns at row 1 | — |
+   | Header | Stays (v2 slid it away, OD-22) | — |
 
-5. **Key repeat:** holding an arrow moves one item (or row) per repeat, and scrolling is instant while the key is held (§2.9). On release the focus stops within 100 ms and doesn't overshoot. **The position pill ships in v0.1** (`UI-04`, 07 row 19; an owner question, 07 §14), in TV mode only: long grids and lists show it during key repeat and Magic Remote wheel scrolling, and it hides 800 ms after the last repeat or wheel notch. **v0.2** (`NAV-06` lite, US-14 AC2): after 2 s a held key moves one screen per repeat.
+5. **Key repeat:** holding an arrow moves one item (or row) per repeat, and scrolling is instant while the key is held (§2.9). On release the focus stops within 100 ms and doesn't overshoot. **The position pill ships in v0.1** (`UI-04`, 07 row 19; an owner question, 07 §14), in TV mode only: long grids and lists show it during key repeat and Magic Remote wheel scrolling, and it hides 800 ms after the last repeat or wheel notch. **v0.2** (`NAV-06` lite, US-14 AC2): after 2 s a held key moves one screen per repeat. The TV's paths propose a finer rhythm for 2,000 films: 8 rows a second, one screen a step after 1.5 s, five rows a step after 4 s, about 10 s from end to end; to be tuned on the set. While it lasts no picture is asked for, and the pill says "412 of 2,000", or the letter when the order is A–Z.
 6. **Disabled controls stay focusable on TV** and show their reason (§2.8). Hidden controls are never focusable.
-7. **The focused element is always fully on screen** before the ring is drawn, never under the header, an overlay or the keyboard (US-11 AC6).
+7. **The focused element is always fully on screen** before the frame is drawn, never under the header, an overlay or the keyboard (US-11 AC6).
 8. **Background updates never move the focus.** If the focused item disappears from a refreshed list, the focus goes to the item now at the same position, else the last item.
 9. **The DOM focus follows the engine's focus,** so screen readers, the browser's Tab key and the pointer all agree on one element.
 10. **Right-to-left (Arabic interface Later):** zone rules are written in logical terms (toward inline-start, toward inline-end). Arrow keys always move the way they point on screen (§7.7).
 
 ### 5.4 Focus maps per screen
-The header is shared by all top-level screens: **Up from the tabs** reaches the account chip; **Down from the account chip** returns to the current tab; **Down from a tab** returns to the content's remembered zone. Tabs select on focus after 350 ms (UX-5); OK selects at once and moves into the content.
+**The TV's paths.** Fourteen everyday paths were drawn screen by screen for the look and their presses counted (`UI-12`, 2026-12-22); the counts are in §5.9, the zones in the table below. **They change 14 things the owner has already tried in the app, and each needs the owner's yes.** The blocks "The look" of §4 and the tables of this chapter are written **with** the yes, and name the change ("J6"). **Until it comes, an item builds the column "Without the yes" instead;** nothing else depends on it.
+
+| # | The change | Without the yes | Built by | Amends |
+|---|---|---|---|---|
+| J1 | **Home's first row mixes** the channel watched last with the films and episodes begun: last thing first, the last of the other kind second. Resuming a film can cost 2 presses instead of 1 | "Continue" holds films and episodes only | `UI-14`; the last channel kept on the device (07 §6.1 row 2a) | US-16 AC2 |
+| J2 | **Down on Home opens the evening at once:** no row of favourite channels any more, they are the grid's first rows (the grid itself is decided, OD-22 item 1) | The favourite channels as a row of plates, then the evening | `UI-14` | US-16 AC2 |
+| J3 | **One top line and no toolbar:** order, source and Hide move to the accounts' side sheet | One top line; the toolbar's keys stand at the end of the wall's line, reached with Up from the first row | `UI-13` (the line), `UI-15`, `UI-17` | — |
+| J4 | **Back in a section goes to the top of the page and the top line together,** then Home | The first item, then Home (§5.2 rows 7 and 9) | `UI-13` | US-12 AC5 |
+| J5 | **No question when leaving on Android TV** | "Leave Salon?" as today | The Android app's shell | US-12 AC3 |
+| J6 | **Right on a channel opens one side sheet** for everything, in Live TV and on the picture. A favourite stays at 2 presses | The star in the row; the info panel's row of buttons | `UI-17`, `UI-18` | — |
+| J7 | **In a film, Down lands on the keys,** the first being Next episode, or Audio for a film; −10, pause and +10 leave the screen (the arrows and OK do them; they come back with a pointer); Next film moves into More, CH+ stays its shortcut | Down brings the bar first; the three keys, Previous and Next film stay in the row | `UI-18` | OD-17 item 2, for a remote without channel keys |
+| J8 | **The series page opens on the episode to watch,** seasons under it, Favourite above | The main button above, focused; then the episodes | `UI-16` | — |
+| J9 | **When a source fails, films too try the next account by themselves** ("Switch automatically" as the default) | "Ask me" stays the default | `UI-18`, one setting | ADR-0020 open question 2, OD-15 item 4 |
+| J10 | **The category is remembered after Salon was closed,** and one arrives in the grid, not on the categories | For the session only; the first visit lands on the categories | `UI-15`, `UI-17` | — |
+| J11 | **First start: a TV without any account keeps the accounts it receives** without asking, and the language step is skipped (its defaults; it stays in Settings). A TV that has accounts still asks | Keep, then the language step, as today | `UI-19`, **after the tech lead's yes too** ([ADR-0012](adr/0012-phone-to-tv-account-handoff.md)) | OD-16 item 2, US-63 AC1 |
+| J12 | **A setting changes on the spot with OK** | OK opens the options | `UI-19` | — |
+| J13 | **A long OK exists on the TV,** as a shortcut only (§6.3) | Not used | `UI-13` (the key), each screen its sheet | `NAV-07` |
+| J14 | **A setting "When Salon opens"**: Home, or the last channel. Home by default | Not there (`PERS-05`, Later) | `UI-19` | `PERS-05` |
+
+The header is shared by all top-level screens: **Up from the tabs** goes straight to the accounts control, although it stands in the same line (walking there with Right would switch section on the way and break US-07's 4 presses); **Down from it** returns to the current tab; **Down from a tab** returns to the content's remembered zone. Tabs select on focus after 350 ms (UX-5); OK selects at once and moves into the content.
 
 | Screen | Zones | Initial focus | Moves between zones | Back |
 |---|---|---|---|---|
@@ -3235,11 +3283,11 @@ The header is shared by all top-level screens: **Up from the tabs** reaches the 
 | Account chooser (two or more saved accounts, §4.4) | list: All accounts · accounts · Add account · Manage accounts… | One account chosen: **All accounts**. All accounts shown: **the account in use** | — (one list, Up/Down) | Closes; focus on the account chip |
 | Source switch (Movies, Series, §4.7) · Choices for (Content languages, §4.17) | list | The row shown (✓) | — | Closes; focus on the control that opened it |
 | Accounts manager | top actions (Receive from my phone with the companion, Add account) · rows | The **active account** row | Up from the first row → **Add account** · Left/Right between the top actions | Previous screen |
-| Home | banners · rows · tiles | First item of the first row | Up/Down between rows lands on each row's remembered item; Up from the first row → banners → tabs | Leave dialog |
-| Live TV | rail · toolbar · list (+ stars) | Remembered channel, else the first channel of the selected category | Left from the list → rail, on the selected category · Right or OK from the rail → list (remembered channel of that category, else first) · Right on a row → its star · Up from the first row → toolbar → tabs | §5.2 rows 7, 9 |
-| Movies / Series | rail · toolbar (count, From ▾ under All accounts, Sort, ⋯) · grid | First visit: the rail, first category. Later: the remembered grid item | Right or OK from the rail → grid (remembered item, else first) · toward inline-start from column 1 → rail, on the selected category · Up from grid row 1 → toolbar → tabs · in the toolbar Left/Right move between From ▾, Sort ▾ and ⋯ | §5.2 rows 7, 9 |
-| Movie details | ‹ Back (pointer) · actions · More | The first action (Play, Resume or Open in VLC) | Down → More (only if the plot was cut) · Up → ‹ Back | Previous screen; focus on the poster it came from |
-| Series details | header actions · seasons · episodes | The main button | Down → **the next episode** (page slides up) · Left from episodes → seasons (selected) · Right from seasons → episodes · Up from the first episode → header | Previous screen |
+| Home | expiry line · rows (the evening grid is one) · tiles when nothing else is there | First item of the first row | Up/Down between rows lands on each row's remembered item; Up from the first row → the expiry line → tabs · in the evening grid Right and Left follow the time, and Left from the programme on now → the channel's plate | Leave dialog (J5) |
+| Live TV | categories · channels | Remembered channel, else the first channel of the selected category | Left from the channels → the categories, on the selected one · Right or OK from there → the channels (remembered one of that category, else first) · Right on a channel → its side sheet (favourite first) · Up from the first row → tabs | §5.2 rows 7, 9 |
+| Movies / Series | categories · grid | The remembered poster; first visit: the first poster of the first category (without J10: the categories) | Right or OK from the categories → grid (remembered item, else first) · toward inline-start from column 1 → the categories, on the selected one · Up from grid row 1 → tabs (without J3: the keys From, Sort, ⋯ first) | §5.2 rows 7, 9 |
+| Movie details | ‹ Back (pointer) · plot (only if it was cut) · keys · In the same category | The first action (Play, Resume or Open in VLC) | Down → In the same category (when there) · Up → the plot, then ‹ Back | Previous screen; focus on the poster it came from |
+| Series details | Favourite, More · episodes · seasons | **The next episode to watch** | Down from the episodes → seasons (selected) · Up from the seasons → episodes · Up from the episodes → Favourite | Previous screen |
 | Search (v0.2) | field · result rails | The field (keyboard closed) | Down from the field → the first non-empty rail · Up from the first rail → field · Up from the field → tabs | Results → field; field → Home |
 | Settings | sections · pane | The current section | Right → pane · toward inline-start from the pane → sections | Pane → sections; sections → Home |
 | Audio and subtitles | one list (3 sound rows, the switch, 3 subtitle rows) · row buttons | The first sound row | Up/Down through the list · Right → Move up → Move down · Left back to the row (§4.12.2) | Previous screen |
@@ -3253,16 +3301,15 @@ The header is shared by all top-level screens: **Up from the tabs** reaches the 
 
 ```mermaid
 flowchart LR
-  ACC["Account chip"] -- "Down" --> TABS["Tabs"]
+  ACC["Accounts control"] -- "Down" --> TABS["Sections"]
   TABS -- "Up" --> ACC
-  TABS -- "Down (remembered zone)" --> RAIL["Category rail"]
-  RAIL -- "Up from first category" --> TABS
-  RAIL -- "Right / OK" --> GRID["Poster grid"]
-  GRID -- "Left from column 1" --> RAIL
-  GRID -- "Up from row 1" --> TB["Toolbar: Sort, Options"]
-  TB -- "Down" --> GRID
-  TB -- "Up" --> TABS
-  GRID -- "OK" --> DET["Detail page"]
+  ACC -- "OK" --> SH["Side sheet: accounts,<br/>then From, Sort, Hide"]
+  TABS -- "Down" --> GRID["Poster grid<br/>(remembered poster)"]
+  GRID -- "Up from row 1" --> TABS
+  GRID -- "Left from column 1" --> CAT["Categories"]
+  CAT -- "Right / OK" --> GRID
+  CAT -- "Up from the first" --> TABS
+  GRID -- "OK" --> DET["Film or series page"]
   DET -- "Back (focus restored)" --> GRID
 ```
 
@@ -3295,25 +3342,25 @@ stateDiagram-v2
   ChannelList --> Categories: Left
   Categories --> ChannelList: Right or Back, or OK on a category
   ChannelList --> Watching: OK switches channel, or Back, or 10 s idle
-  Watching --> InfoPanel: Right or Info
-  InfoPanel --> Watching: Back or 8 s idle
+  Watching --> OptionsSheet: Right or Info
+  OptionsSheet --> Watching: Back or 10 s idle
   Watching --> [*]: Back or Stop (stream released)
 ```
 
 ### 5.5 Focus memory
 - **What is remembered,** per screen instance (path + parameters): the focused item's **ID** (never its index), each rail's slide position, the grid or list scroll position, the selected category and the active zone. On touch and desktop, Back shows the remembered item at its anchor (§5.3 rule 4), not at the exact pixel offset (`UI-04`, TL).
 - **When it's used:** returning with Back (US-11 AC2), switching back to a tab within the session, and reopening the player's channel list (the playing channel wins).
-- **How long:** for the session, in memory, the 30 most recent screens. A reload restores the screen from its path and starts with default focus.
+- **How long:** for the session, in memory, the 30 most recent screens. With J10 (§5.4) the last category of Live TV, Movies and Series, and the item in it, are also kept on the device, by identity, for the view and account they belong to. A reload restores the screen from its path and starts with default focus.
 - **Cleared:** when the account changes (a different catalogue), when the chooser's view changes between All accounts and one account (OD-15; [ADR-0020](adr/0020-several-accounts-together.md) §9.8: the rails, lists and Home rows it changes, and Home opens on its first row), and for a category when its contents change so much that the item is gone (the focus then follows rule 8 in §5.3).
 - **Under All accounts:** a grouped rail entry is remembered by its entry (the category across the accounts), not by one account's category; the source chosen in a Movies or Series entry is remembered per entry for the session, also when the account in use changes (§4.7).
 
 ### 5.6 LG Magic Remote pointer
-- **Hover = focus.** Pointing at an element focuses it with the normal ring; there is never a separate hover look, so two elements never look focused (US-13 AC2).
+- **Hover = focus.** Pointing at an element focuses it with the normal signs (§2.8); there is never a separate hover look, so two elements never look focused (US-13 AC2).
 - **Click = OK. Wheel = vertical scroll** of the list or grid under the pointer, one row per notch. Horizontal rails show **‹ › paddles** at their ends, but only in pointer mode, because a wheel can't scroll sideways.
 - **Content moving under a still pointer doesn't steal the focus.** Only real pointer movement changes the focus, so a scrolling rail doesn't make the focus jump.
 - **Switching modes:** the first arrow press after pointing continues from the item the pointer was on (US-13 AC2). UNVERIFIED (G0-1): whether webOS delivers that first key or swallows it while hiding the cursor.
 - **Targets** are at least 64×64 TV px. Every screen that relies on the Back key also shows **‹ Back** at the top-start in pointer mode, so the pointer alone can do everything (US-13 AC3).
-- **Player:** moving the pointer shows the controls; clicking the video area shows or hides them. Every key action has a visible button (−10, play/pause, +10, Next episode, Previous film, Next film, Channel list, Previous channel).
+- **Player:** moving the pointer shows the controls; clicking the video area shows or hides them. Every key action has a visible button in pointer mode (−10, play/pause, +10, Next episode, Previous film, Next film, Channel list, Previous channel).
 - The app listens to webOS's `cursorStateChange` where it's available (the packaged app, Later or with D-9), and to the pointer events themselves in the browser.
 
 ### 5.7 Desktop keyboard
@@ -3335,7 +3382,7 @@ Desktop mode uses the mouse-first layout. To test TV flows on the laptop, open t
 | Tap | Activate; in the player, show or hide the controls (a tap on a side third waits 0.3 s for a second tap) | v0.1 |
 | Vertical scroll | Pages and lists, with momentum | v0.1 |
 | Horizontal scroll | Rails and chip rows, snapping to card edges | v0.1 |
-| Long press on a card or category | Opens its ⋯ menu (always also reachable by a visible ⋯ button) | v0.1 |
+| Long press on a card, a channel or a category | Opens its sheet. The same actions are always reachable with a visible key: the ⋯ of its page, of the player or of the header | v0.1 |
 | Edge swipe back | The system's, where it exists. UNVERIFIED (G0-3) for Home Screen apps; the ‹ Back button covers it | v0.1 |
 | Pull to refresh | Not used: content refreshes itself | — |
 | Double-tap the left or right third of the video | −10 / +10 s; each further tap within 0.7 s seeks 10 s more on that side; a tap in the middle third ends the run. A slow double-tap counts too: the second tap may come up to 0.7 s after the first one's lift, and the controls the first tap showed take no tap meanwhile (`CHORE-PLAYER-12`). The feedback on that side is a plain arrow and what the head really moved ("−4 s" near the start) | v0.1 (OD-14 item 2, `NAV-08` lite, US-42c) |
@@ -3349,21 +3396,42 @@ Desktop mode uses the mouse-first layout. To test TV flows on the laptop, open t
 The sides are physical, as the seek bar's: time runs left to right in both writing directions (§7.7). A second finger ends any gesture. Page zoom is never disabled, for accessibility. Only the video surface ignores pinch in v0.1. (amended 2026-12-20, DOC-0020: OD-14 item 2 brought the player gestures forward; the swipe on live is sideways, not up and down, because a vertical swipe on the right half sets the volume.)
 
 ### 5.9 Press budgets (TV, from the first row of a top-level screen)
+**The paths of the look,** counted with Salon open on Home and the focus on the first card. A press is one key; `n` is the number of moves inside a list, `c` the number of categories crossed. "v2" is what this document described before; neither column was measured on a TV.
+
+| # | Path | Keys | Presses | v2 | Needs |
+|---|---|---|---|---|---|
+| 1 | The usual channel | OK if it is the last thing watched, else Right, OK. Any favourite: Down, `n`, OK. From Live TV: Up, Right, Down, `n`, OK | 1 or 2 · 2 + n · 4 + n | 1 to 3 + n | J1 |
+| 2 | Go on with last night's film or episode | OK; Right, OK when a channel was watched since | 1 or 2 | 1 | J1 |
+| 3 | Next channel · last channel · from the list · from another category | Up · Left · OK, `n`, OK · OK, Left, `c`, Right, `n`, OK | 1 · 1 · 2 + n · 4 + c + n | The same | — |
+| 4 | This evening, and choose | Down, `n`, OK | 2 + n | — | J2 |
+| 5 | A film by browsing, up to the picture | Up, Right, Right, Down, `n`, OK, OK; another category: Left, `c`, Right more | 6 + n · 8 + c + n | 7 + c + n | J3, J10 |
+| 6 | Next episode while one plays · at its end · another season | Down, OK · nothing · Down, Left or Right, Up, OK | 2 · 0 · 4 | 5 to 8 · 0 · 5 | J7, J8 |
+| 7 | Subtitles in a film · in an episode · sound on a channel | Down, Right, OK, Down, OK · one Right more · Right, Down, OK, Down, OK | 5 · 6 · 5 | 7 to 8 · 5 | J6, J7 |
+| 8 | A source fails: by itself · by hand | nothing · OK, `n`, OK | 0 · 2 + n | 2 · 4 or more | J9 |
+| 9 | Favourite: a channel · a film's or series' page · a film while it plays | Right, OK · Right (series: Up), OK · Down, Right, Right, OK, OK | 2 · 2 · 5 | 2 · 2 · 6 to 8 | J6, J7 |
+| 10 | One account instead of all | Up, Up, OK, `n`, OK | 4 + n | 4 + n | — |
+| 11 | First start, on the TV's side | OK | 1 | 3 | J11 |
+| 12 | Change a setting | Up, Right × 4, Down, Down, OK, for the second row of Playback | 8 | about 10 | J12 |
+| 13 | Leave from Home (Android TV) | Back | 1 | 3 | J5 |
+| 14 | Another section from deep inside a grid | Back, side, Down | 3 | 5 | J4 |
+
+**The budgets the PRD sets, and the rest:**
+
 | Task | PRD target | Path | Presses |
 |---|---|---|---|
 | Keep every account the phone sent | — (US-05) | OK on **Keep ‹n› accounts** (focused on arrival) | 1 |
-| Resume the latest film or episode after launch | One press (US-16) | OK on the first Continue watching card | 1 |
+| Resume the latest film or episode after launch | One press (US-16) | OK on the first card of Continue | 1 |
 | Switch account | ≤ 4 (US-07) | Up (tabs) · Up (account chip) · OK · OK | 4 (+1 when a banner is shown) |
 | Back to All accounts from one account (two or more saved accounts) | One tap (OD-15, read as one tap in the open list; ADR-0020 open question 5); ≤ 4 (US-69 AC9) | Up (tabs) · Up (account chip) · OK (focus on All accounts) · OK | 4 (+1 with a banner) |
 | Show one account from All accounts | ≤ 4 for the account in use (US-69 AC9) | Up · Up · OK (focus on the account in use) · OK; another account: one Down per row | 4 + n, n the rows between (+1 with a banner) |
 | Play from another account after a failure ("Ask me") | — (US-65) | Down (offers) · OK | 2 |
-| Show another account's category (Movies, Series) | — (US-69) | Up (toolbar, From ▾) · OK · Down to the account · OK | 3 + n |
+| Show another account's category (Movies, Series) | — (US-69) | Up · Up · OK (the accounts' sheet) · Down to From · OK · Down to the account · OK (without J3: Up, OK, Down, OK) | 5 + n (3 + n) |
 | Open Search from Home (v0.2) | ≤ 2 (US-37) | Up (tabs) · Left (Search, selected on focus) | 2 (+1 with a banner) |
-| Favourite the focused channel in Live TV | ≤ 2 (US-25) | Right (star) · OK | 2 |
-| Favourite the playing channel | ≤ 2 (US-25) | Right (info panel, Favourite focused) · OK | 2 |
+| Favourite the focused channel in Live TV | ≤ 2 (US-25) | Right (its side sheet, Add to favourites focused) · OK | 2 |
+| Favourite the playing channel | ≤ 2 (US-25) | Right (options sheet, Favourite focused) · OK | 2 |
 | Favourite a film or series on its detail page | ≤ 2 (US-39) | Right · OK | 2 |
-| Play a favourite channel after launch (P3, M12) | Unaided, first try | Down to Favourite channels (0–2 rows) · OK | 1–3 |
-| Next film | — (US-70) | CH+; on a remote without channel keys: Down (button row) · Right to **Next ›\|** · OK, then OK again for each further film | 1; else 2 + n |
+| Play a favourite channel after launch (P3, M12) | Unaided, first try | Down (the evening) · Down to the channel · OK | 2 + n (n the channels above it; 1 + n when Continue is empty) |
+| Next film | — (US-70) | CH+; on a remote without channel keys: Down · Right to More · OK · OK on Next film (without J7: Down, Right to **Next ›\|**, OK) | 1; else 6 (2 + n) |
 | Play the next film at the end of one | — (US-70) | OK on **Play next film** (focused) | 1 |
 | Leave the player | 1–2 (US-12) | Back (hide controls) · Back | 1–2 |
 | Accept the language step's defaults (S20) | 1 (US-63 AC7) | OK on **Save and continue** (focused on arrival) | 1 |
@@ -3408,12 +3476,12 @@ Key codes from research §3.1 and LG's documentation. Codes marked UNVERIFIED ar
 
 **Players**
 
-| Key | Film/episode, controls hidden | Film/episode, controls shown | Live, nothing open | Live, channel list open | Live, info panel open |
+| Key | Film/episode, controls hidden | Film/episode, controls shown | Live, nothing open | Live, channel list open | Live, options sheet open |
 |---|---|---|---|---|---|
-| Up | Show controls | Button row → seek bar | **Next channel** | Move up the list | — |
-| Down | Show controls | Seek bar → button row | **Previous channel** | Move down the list | — |
-| Left | −10 s (held: −30, −60) | Seek bar: −10 s · row: previous button | **Previous channel** | Open categories | Previous button |
-| Right | +10 s (held: +30, +60) | Seek bar: +10 s · row: next button | **Info panel** | Focus the star | Next button |
+| Up | Show controls | Button row → seek bar | **Next channel** | Move up the list | Move up |
+| Down | Show controls, on the first key (without J7: on the bar) | Seek bar → button row | **Previous channel** | Move down the list | Move down |
+| Left | −10 s (held: −30, −60) | Seek bar: −10 s · row: previous button | **Previous channel** | Open categories | — |
+| Right | +10 s (held: +30, +60) | Seek bar: +10 s · row: next button | **Options sheet** | The channel's options sheet | — |
 | OK | Play/pause + show controls | Seek bar: play/pause · row: activate | **Channel list** | Switch channel | Activate |
 | Back | Leave (position saved) | Hide controls | Leave | Close one panel | Close |
 | Play, Pause, Play/Pause | As labelled, show controls | As labelled | Banner (no pause on live) | — | — |
@@ -3428,23 +3496,34 @@ Key codes from research §3.1 and LG's documentation. Codes marked UNVERIFIED ar
 - Arrows: key repeat with acceleration (§5.3 rule 5).
 - Left/Right in the VOD player: 10 s steps, 30 s after 1 s held, 60 s after 3 s; one seek, 500 ms after release.
 - Up/Down zapping while held: the banner flips through channels at the repeat rate; only the channel showing at release is tuned, 400 ms later (US-20 AC3). CH± on a film work the same way, and stop at the ends of the list (§4.11.8).
-- **No action needs a long press on TV.** A long OK press is not used in v0.1 (Later may use it for the quick menu, `NAV-07`).
+- **No action needs a long press on TV.** With J13 (§5.4) a long OK is a shortcut, and only that:
+
+  | Long OK on | Opens | Without it |
+  |---|---|---|
+  | A channel | Its side sheet | Right (in the evening grid: Left to its plate, OK) |
+  | A poster | Favourite, Source, Remove from Continue | The page: Favourite, then More |
+  | A card of Continue | The same, and "See its page" | Play it, Down, More |
+  | The picture | The player's More | Right on a channel; Down, More on a film |
+  | A category | Where it comes from, its order, Hide | The accounts' side sheet, second group; Settings |
+
+  The chevron at the end of a lit row teaches the way that always works. One line at the foot of the table, "Hold OK for more", shows the first three times a grid is opened. UNVERIFIED that a WebView delivers the held key.
 
 ---
 
 ## 7. Accessibility and internationalisation
 
 ### 7.1 Contrast
-The target is WCAG 2.2 AA where it applies (PRD §5.7). The measured ratios are in §2.2: every text pairing is at least 4.5:1, control edges at least 3:1 (fields never sit on surface-3), and the focus ring at least 3:1 against both the item (thanks to the dark gap) and the background.
+The target is WCAG 2.2 AA where it applies (PRD §5.7). What must be measured, and where, is in §2.2: every text pairing at least 4.5:1, control edges and marks at least 3:1, the focus frame at least 3:1 against both the item (thanks to the dark gap) and the background. **Each variant of the wall's light is a background of its own:** a check done on one says nothing about the others.
 
 ### 7.2 Text size
-- TV: the minimums in §2.4 (body 24, secondary 20, titles 32, nothing under 20 TV px). The text-size setting (`A11Y-02`, Later) multiplies the TV root size by 1.15 or 1.3. **v0.1 layouts must already hold at 1.3×, in French too** (QA check), so Later adds only the setting.
+- TV: the minimums in §2.4 (body 24, headings 32, nothing under 22 TV px). The text-size setting (`A11Y-02`, Later) multiplies the TV root size by 1.15 or 1.3. **v0.1 layouts must already hold at 1.3×, in French too** (QA check), so Later adds only the setting.
 - Phone and desktop: sizes are in rem from the browser's root, so browser zoom and text size work. Content reflows without loss up to 200 % (WCAG 1.4.4). Text containers never have fixed heights; card titles wrap to two lines.
 
 ### 7.3 Screen readers (VoiceOver in v0.1, `A11Y-03` lite)
 - **Names:** every interactive element has a role and an accessible name. Icon-only buttons have text names ("Close player", "Favourite").
 - **Structure:** one `h1` per screen (visually hidden on Home and in the player); `header`, `nav` and `main` landmarks; the tabs are a `nav` with `aria-current="page"`.
-- **Cards** are one control each, named from their visible content in reading order: "The Long Film Title, 2019, 32 minutes left, plays in VLC". Posters and logos have empty `alt`, because the name is already on the card.
+- **Cards** are one control each, with a full name even where the card shows no words (TV): "The Long Film Title, 2019, 32 minutes left, ends at 22:06, plays in VLC". Posters and logos have empty `alt`, because the name is on the control. **The wall is not a live region:** it repeats the focused control's name, which is read already.
+- **The evening grid** is a list of channels, each with its programmes: "Channel B, The Match, live, on now, ends at 22:00", then "Channel B, After the match, at 22:00". The time line and the hour's line are hidden from screen readers.
 - **Virtualised lists and grids** use list semantics with `aria-setsize` and `aria-posinset`, so VoiceOver says "item 12 of 5,000".
 - **Toggles** use `aria-pressed` ("Favourite, on"). **Switches** use `role="switch"` ("Français, on"). **S20 review rows** are check boxes named from the category and its state ("FR | News, shown").
 - **Language of parts** (PRD §5.7): the root `lang` follows the interface language; language names (Français, العربية, English) and the S20 switches carry their own `lang`, so VoiceOver switches voice. Language chips are read by their spoken names (§4.18).
@@ -3459,8 +3538,8 @@ The target is WCAG 2.2 AA where it applies (PRD §5.7). The measured ratios are 
 `prefers-reduced-motion: reduce` sets every duration to 0 except fades of 100 ms or less (§2.9). The next-episode countdown is text, not an animation. Nothing flashes more than 3 times a second.
 
 ### 7.5 Colour-blind safety and timing
-- Never colour alone (§2.3): status = icon + word; progress = position; playability = words; selection = bar shape; focus = ring shape.
-- **Timeouts that hide things** (controls 5 s, channel list 10 s, info panel 8 s, banner 4 s) only hide information that comes back on any key (PRD §5.7). Nothing that needs a decision times out in under 60 s ("Still watching?").
+- Never colour alone (§2.3): status = icon + word; progress = position of the dot; playability = words; selection = a dot, or a key's shape, and semibold; focus = frame, size and fill.
+- **Timeouts that hide things** (controls 5 s, channel list 10 s, options sheet 8 s, the live table 4 s) only hide information that comes back on any key (PRD §5.7). Nothing that needs a decision times out in under 60 s ("Still watching?").
 - Toasts carry only confirmations, never the only copy of important information.
 
 ### 7.6 Internationalisation (v0.1: English and French; Arabic interface Later)
@@ -3511,20 +3590,36 @@ v0.1 and v0.2 ship left-to-right interfaces only (English and French). **Arabic 
 
 | Element | In a right-to-left layout |
 |---|---|
-| Page structure, header order, tab order, rails, grids, category rail, side panels, info column, the two panes of S20 | Mirrored: inline-start is the right edge. Built with logical CSS properties only (lint rule, US-61 AC5) |
+| Page structure, header order, tab order, rows, grids, the category list, side sheets, the window's place and the lamp's, the two panes of S20 | Mirrored: inline-start is the right edge. Built with logical CSS properties only (lint rule, US-61 AC5) |
 | Arrow keys | Still move the way they point on screen. Zone rules are written as "toward inline-start / inline-end", so "Left from column 1 → rail" becomes "Right from column 1 → rail" with no code change (PRD §5.8) |
 | Back arrow, chevrons, "next" arrows | Mirrored |
 | Player seek bar, transport controls, seek keys (Left −10 s, Right +10 s), progress bars on cards | **Not mirrored:** time runs left to right, following Material's bidirectionality guidance for media controls. UNVERIFIED with Arabic-speaking users; revisit with them when the Arabic interface is built |
 | Live player Left (previous channel) / Right (info) | Not mirrored: they're commands, not directions |
 | Note for the focus engine | It maps Left/Right to logical previous/next by writing direction ([`03-architecture.md`](03-architecture.md) §3.4.6). The player must read the **physical** Left/Right for seeking, zapping back and the info panel, so these stay fixed in right-to-left |
 | Icons for play, pause, search, star, clock | Not mirrored |
-| Numbers, channel numbers, codes, clock | Latin digits until the Arabic interface, which decides then whether to offer Arabic-Indic digits through `Intl` |
+| Numbers, channel numbers, codes, clock | **Always the digits 0 to 9,** in every language and also inside Arabic text (OD-22, §7.8) |
 | Text alignment | `text-align: start` everywhere, so it follows the direction |
+
+### 7.8 An Arabic block inside a French or English screen (new)
+Arabic stands in Salon in two ways. Both are drawn left to right as a page and right to left as a text.
+
+**1. A name from the provider** (a film, a channel, a programme, a category). It keeps the place its row gives it: `dir="auto"` on the text, the box at the row's start like every other. It has the app's own font, no negative tracking, and a line height that is never under 1.4 for one line and 1.5 for two, because its letters go higher and lower than Latin ones. Checked on Home, Live TV and the TV's wall with one long Arabic title each.
+
+**2. The screens, the notices and the lines of the option "prayer times and adhkar"** (OD-21, OD-22; 07 §6.1.1), when the household has turned it on. **They are in Arabic only, the original language of the texts, whatever the language of the menus; changing the app's language doesn't touch them.** So:
+- The text comes from the source as it is, vocalised, with its reference; no interface string is glued to it, and no catalogue translates it. The interface's catalogues hold only what surrounds the option in Settings.
+- The block carries `lang="ar" dir="rtl"`, so that screen readers change voice and the text runs from the right; the page around it keeps its own direction, and the block is centred or stands at the end of its line, never against the start edge as if it were a French sentence.
+- **Its own typeface for the vocalised texts:** a naskh drawn for full vowel marks, because the app's font crowds them. Candidates under the OFL, as one regular weight with their marks: Noto Naskh Arabic 41 KB, Amiri Quran 59 KB, Scheherazade New 70 KB, Amiri 113 KB (measured on 2026-12-22). The choice belongs to the item that builds these screens (07 §6.1.1), with a look at every mark on a TV. **It is loaded on these screens only** and never counts in the first download; until it is there the text waits rather than showing in a font that misplaces the marks (`font-display: block`: 3 s at most, then the system's font).
+- Size: 44 / 88 TV px at least, 26 / 52 px on the phone. The line height is twice the size, so that no mark touches the line above. The text is never cut with an ellipsis, never justified, never hyphenated: a long one scrolls, or goes on to the next screen.
+- The short lines (the next prayer by the clock on Home, the notice in the player) are in Arabic too and use the app's font. The notice never takes the focus.
+- **On the TV as on the phone.** On the TV one text per screen: the text on the wall, its count and its source on the table, OK for the next one, Back out. On the phone the same, by swiping or with the slot's key.
+- No ornament around these texts, no picture under them.
+
+**Digits are 0 to 9, on these screens and everywhere in the app, in Arabic text too:** hours, counts, episode numbers. Salon never writes ٠ to ٩ (a provider's own title is shown as it came). In code, a number inside Arabic text is formatted with `ar-u-nu-latn`, or comes as plain digits.
 
 ---
 
 ## 8. Component inventory
-Components are named as the design system will name them in code. Each lists its states; the general look of each state is in §2.8.
+Components are named as the design system names them in code. Each lists its states; the general look of each state is in §2.8, the sizes in §2.16 and §3.3. **In this chapter "ring + white fill", "ring + scale 1.08" and "accent bar" are v2's words for the signs of §2.8 and the dot of §2.3; "initials" for a film, a series or an episode means the ornament (§2.11).**
 
 ### 8.1 State matrix (interactive components)
 ✓ = the state exists and is designed; — = not applicable.
@@ -3558,14 +3653,22 @@ Components are named as the design system will name them in code. Each lists its
 
 | Component | Where | Variants and key specs |
 |---|---|---|
-| `FocusRing` | Everything focusable in TV and keyboard modes | 4 TV px `color-focus` + 2 TV px canvas gap; drawn with a pseudo-element; radius = element + 6 (§2.8) |
-| `Icon` | Everywhere | One SVG sprite, `currentColor`, sizes 20/24/32/40 (§2.10) |
-| `Artwork` + `InitialsTile` | Posters, backdrops, stills, logos | Placeholder always underneath; sizes from §3.4; no fade on TV |
-| `AppShell` | Root | Header area, main, overlay layer, toast layer; sets `data-ui` |
-| `TopNav` | TV (two lines), desktop (one line) | `AccountStrip` (wordmark, clock, `ExpiryChip`, `AccountChip`) + tabs (v0.1: Home, Live TV, Movies, Series, Settings; v0.2 adds Search first); collapses on scroll (§3.2) |
-| `BottomTabBar` | Phone portrait | 4 tabs in v0.1 (Home, Live, Movies, Series), Search joins as the 5th in v0.2; icon + label, 56 px + inset |
-| `SideRail` | Phone landscape (icons), tablet (icons + labels) | 64 / 80 px |
-| `AccountChip` | Header | Nickname + status; with two or more saved accounts it names the view (◫ All accounts or the nickname). Opens `AccountSwitcher`, which becomes `AccountChooser` with two or more (popover on TV and desktop, `Sheet` on phone and tablet; §4.4) |
+| `Wall` (new) | Shell, every screen but the player | The ground and its light (`data-light`), the title, the line of facts, the `ArchWindow`; the screen gives the words and the picture's address, the shell keeps the last ones until the next (§2.12, §2.14) |
+| `ArchWindow` (new) | `Wall`; Home's and the pages' window on touch | Backdrop, poster, plate, ornament or mark; two pictures at most, 300 ms of rest before a change (§2.14) |
+| `Table` + `useTableSlot` (new) | Shell | TV: `--table-top`, one content. Touch: fixed at the foot, slot and tabs (§2.13) |
+| `SideSheet` (new; `Sheet` on touch) | One more choice, everywhere | Inline-end, or inline-start for the channel list; group headings, options with a value or the dot; Back closes (§2.16) |
+| `Thread` (new; replaces `ProgressBar`) | Cards, film page, players, live rows | Track, line, dot; the seek bar is one with a thumb (§2.15) |
+| `EndsAt` (new) | Wherever a length is known | The words and the shared minute tick (§2.15) |
+| `EveningGrid` (new) | Home (TV, Fold) | §2.17 |
+| `Plate` (new) | Channels | Logo or initials on the plate's gradient (§2.11) |
+| `Ornament` (new; replaces `InitialsTile` for posters, stills and backdrops) | `Artwork` | Four colour ways × 16 arrangements, the title on a dark plate (§2.11) |
+| `FocusRing` | Everything focusable in TV and keyboard modes | The frame, the gap and the halo of §2.8, drawn with two pseudo-elements; the marks inside turn to ink |
+| `Icon` | Everywhere | One SVG sprite, `currentColor` and the lamp's two colours, at rest or lit (§2.10) |
+| `Artwork` | Posters, backdrops, stills, logos | Placeholder always underneath (`Ornament`, `Plate`); sizes from §3.4; no fade on TV |
+| `AppShell` | Root | Wall, top line, table, main, overlay layer, toast layer; sets `data-ui`, `data-light` |
+| `TopNav` | TV, desktop | One line: the mark, the sections (v0.1: Home, Live TV, Movies, Series, Settings; v0.2 adds Search first), `AccountChip`, the clock; the clock alone one level down (§3.2) |
+| `BottomTabBar` | The table on touch | 4 tabs in v0.1 (Home, Live, Movies, Series), Search joins as the 5th in v0.2; icon + label, 64 px. On a phone held sideways, a slab of 72 px at the inline-start, icons only |
+| `AccountChip` | Header | Nickname + status; with two or more saved accounts it names the view (◫ All accounts or the nickname). Opens `AccountSwitcher`, which becomes `AccountChooser` with two or more (`SideSheet` on TV and desktop, `Sheet` on phone and tablet; §4.4) |
 | `AccountChooser` | Header (two or more saved accounts) | `AccountSwitcher`'s list with the All accounts row first; ✓ on the view, "In use", "Left out of All accounts"; initial focus by the view (§4.4) |
 | `ExpiryChip` / `StatusBadge` | Header, account rows, check card | Neutral, warning-filled, danger-filled (§2.3); text always present |
 | `PlayabilityBadge`, `TagChip`, `WatchedBadge` | Cards, detail pages | Solid dark background on art; words, not colour |
@@ -3573,20 +3676,19 @@ Components are named as the design system will name them in code. Each lists its
 | `LibraryChooser` | S20 Settings variant (two or more servers) | "Choices for: ‹nicknames› ▾"; popover or `Sheet`; the hint line (§4.17) |
 | `ContentLanguageStep` | S20, first run and Settings variant | Two panes on TV, one column on the phone: four `Switch`es, a status line (polite live region), the main button, `SegmentedTabs` and a `VirtualList` of `CheckRow`s grouped as Your languages / Not sure / Other languages (§4.17) |
 | `TrackOrderList` | Settings → Audio and subtitles | Three `OrderRow`s per list; Move up / Move down buttons; no drag (§4.12.2) |
-| `ProgressBar` | Cards, episodes, detail, now/next | Accent on surface-3; 6 TV px / 4 px tall |
 | `Rail` | Home, Search (v0.2) | Horizontal, anchored first slot, header label, pointer paddles |
 | `PosterGrid` | Movies, Series, Search "Show all" (phone, v0.2) | Virtualised; anchored rows; `PositionPill`; `FocusInfoLine` (TV) |
 | `VirtualList` | Channels, episodes, categories, accounts | Anchored third slot; only visible rows + one screen rendered (US-56) |
-| `CategoryRail` | Live, Movies, Series (TV, desktop, tablet); a `Sheet` with a filter field on the phone | Select-on-focus with 350 ms pause; Favourites first |
+| `CategoryRail` | Live, Movies, Series: a list on the table (TV, desktop, Fold's Live TV); chips in the slot and a `Sheet` with a filter field on the phone | Select-on-focus with 350 ms pause; Favourites first |
 | `Toolbar` | Above lists and grids | Title + count, `SourceSwitch` (Movies and Series under All accounts), `Select` (Sort), ⋯ Options; Later adds Filter |
 | `SourceSwitch` | Movies and Series toolbar, under All accounts | "From: ‹nickname› ▾" from two sources on; plain text for the one source of another account; popover or `Sheet` (§4.7) |
-| `Button` family | Everywhere | 64 TV px / 48 px tall; primary uses accent fill with inverse text |
-| `Select` / `OptionsMenu` | Sort, audio, subtitles, ⋯ menus | Popover on TV and desktop, `Sheet` on phone; current value shown in the trigger |
+| `Button` family | Everywhere | §2.16's key: 88 TV px / 60 px tall; the main one on touch has the accent's three stops with ink |
+| `Select` / `OptionsMenu` | Sort, audio, subtitles, ⋯ menus | `SideSheet` on TV, popover on desktop (six lines at most), `Sheet` on phone; current value shown in the trigger |
 | `TextField`, `PasteBox` | Login, search, rename | TV two-state editing; `PasteBox` only on touch and desktop |
 | `PairingCode` + `QRCode` | Receive from my phone (S04); the code field of Send to TV (S05) | Grouped digits, `type-numeral-xl`; QR drawn locally |
 | `Dialog` | Leave, confirmations, Still watching | Focus trapped, safe default focused, Back = Cancel |
 | `Sheet` | Phone menus and pickers | Bottom sheet, drag handle, scrim; Back/✕ closes |
-| `Banner` | Home | Expiry, expired, update; max two |
+| `Banner` | Home | The expiry line: expired, expiring, update; one at a time, opens its sheet (§4.5) |
 | `Toast` | Confirmations | Never focusable on TV; phone may carry Undo |
 | `Notice` | Check card, S20 status line, detail page ("Subtitles may not show on this device"), Search (v0.2) | One line, info icon, non-blocking |
 | `ErrorPanel` | Player, grid area, detail, check card | Icon, title, sentence, actions, **Details** (§4.14); in the player, compact, above the bottom row (US-51c), with an optional offers row (§4.11.7) |
@@ -3599,11 +3701,11 @@ Components are named as the design system will name them in code. Each lists its
 | `Spinner` | Inside buttons, status lines | Appears only after 500 ms |
 | `VideoSurface` | Player | One reused `<video>`; full-bleed; `playsinline` |
 | `PlayerControls` | VOD player | `PlayerTopBar`, `SeekBar` (debounced commit), `PlayerActionRow` |
-| `InfoBanner` | Live player | Passive (no focus, 4 s) and active (actions, 8 s) variants |
+| `InfoBanner` | Live player | The live table: passive, 4 s, one height in every state (§4.11.3); the actions are the options sheet's |
 | `ChannelListOverlay`, `CategoryOverlay` | Live player | Side panels on the inline-start side, 10 s idle close |
 | `UpNextCard` | Series playback | Countdown text, Play now / Cancel |
 | `StatusChip` | Player | "Starting…", "Reconnecting… (2 of 3)", and the passive 4 s "Subtitles: ‹language› · automatic" line (§4.18) |
-| `KeyHint` | Live banner (first 10 zaps), colour-key hints (Later) | One line of key glyphs and words |
+| `KeyHint` | Colour-key hints (Later) | One line of key glyphs and words |
 | `OnScreenKeyboard` | **Later:** search on TV (`SRCH-05`) and login (`ONB-04`) | Search layout: a–z and 0–9 in a 6-column alphabetical grid, plus Space, Delete and Clear (accents aren't needed because search ignores them, US-38). Login layout adds `: / . - _ @` and the shortcut keys `http://`, `.com`, `:8080`. Sits on the inline-start side with results beside it. No wrapping; Back closes it |
 | `NumberEntryBox`, `NumberPad` | **Later:** live (`LIVE-03`) | §4.11.5 |
 
@@ -3611,12 +3713,12 @@ Components are named as the design system will name them in code. Each lists its
 
 ## 9. Design QA checklist (every release, on each device)
 1. **Safe area:** nothing focusable or textual outside the 5 % margins on either TV.
-2. **Type:** no text under 20 TV px on TV; body 24 TV px; the phone's inputs are 16 px (no zoom on focus).
+2. **Type:** no text under 22 TV px on TV; body 24 TV px; the phone's inputs are 16 px (no zoom on focus).
 3. **Focus:** exactly one focused element on every screen, including loading, empty, error and dialog states; it is always fully visible; it returns to the same item after Back (US-11).
 4. **Back:** each row of §5.2 behaves as written, on LG (key 461), CHiQ (through the `DIST-07` launcher) and desktop (Escape, Backspace, browser Back).
 5. **Press budgets:** each row of §5.9 is met.
 6. **Pointer only (LG):** every screen and the player can be used with the Magic Remote pointer alone, and with the arrows alone.
-7. **Contrast spot checks:** a focused poster next to a nearly white poster still shows a visible ring; text over the brightest video frame stays readable.
+7. **Contrast spot checks:** a focused poster next to a nearly white poster still shows a visible frame; the pairs of §2.2 on **each variant of the wall's light**; no pale mark left on a focused control.
 8. **Performance by design:** in TV mode, a 2,000-channel category stays under 1,500 page elements; the TV stylesheet has no `filter`, `backdrop-filter` or animated `box-shadow` (lint rule).
 9. **Text growth:** the pseudo-locale (+35 %) fits on TV and phone; the TV layout holds at a 1.3× root size.
 10. **Right-to-left smoke test:** with `dir="rtl"` forced, layouts mirror without overlap (readiness only; the Arabic interface is Later).
@@ -3626,6 +3728,10 @@ Components are named as the design system will name them in code. Each lists its
 14. **Language step:** the first run with the defaults takes one press; Back saves; counts update within 100 ms; the "lists didn't load" state; the Settings variant and Reset to automatic (§4.17).
 15. **Mixed-direction titles:** the US-61 AC4 fixture displays correctly in both interfaces, in grids, rows, detail pages and the S20 review list.
 16. **Language chips and tracks:** chips are words, readable on a focused card; the three OD-01 test items play with the expected automatic sound and subtitles, and the result is recorded (US-44 QA).
+17. **The look** (OD-22): one window at most, one main key; the wall names the focus within 100 ms and its picture never shows another title's; the table's box doesn't move while data arrives, nor during 20 zaps; "ends at" shows only with a known length and moves on at each minute.
+18. **Missing pictures:** a Home, a grid and a page without any image, and one with failing addresses: ornaments with their titles, plates with initials, nothing jumps.
+19. **Arabic** (§7.8): a long Arabic title on the wall, in a row, on an ornament; digits 0 to 9 everywhere; with the option on, its texts in Arabic in both interfaces.
+20. **The Android app's rules** (§3.7): the player's screen paints nothing behind its controls; no raw `100vh`; every screen without the home server.
 
 ---
 
@@ -3643,19 +3749,55 @@ Components are named as the design system will name them in code. Each lists its
 | UV-7 | The CHiQ delivers CH±, Info, colour or media keys | Key log (G0-2) | Those rows of §6 stay unused on the CHiQ |
 | UV-8 | On the iPhone Home Screen app, inline playback filling the viewport in landscape keeps our overlay and is smooth | G0-3 | Use the system full-screen player in landscape and keep our controls in portrait only |
 | UV-9 | The iPhone camera opens the QR code's tailnet address in Safari | Scan test (G0-3) | Keep the code entry from the app (Accounts → Send to TV) as the only path; it is the way to send saved accounts on the iPhone in any case |
-| UV-10 | The TVs' system fonts are legible, cover French accents and display Arabic provider text correctly (from v0.1) | Type specimen with mixed names (G0-12) | Bundle an Arabic font for that TV (`I18N-06`, v0.1) |
+| UV-10 | (with the bundled font of §2.4, for the letters it lacks only) The TVs' system fonts are legible, cover French accents and display Arabic provider text correctly (from v0.1) | Type specimen with mixed names (G0-12) | Bundle an Arabic font for that TV (`I18N-06`, v0.1) |
 | UV-11 | Static gradient scrims over video cost nothing noticeable on the LG | Player overlay test with frame timing (G0-1, G0-10) | Replace gradients with solid bars behind the text |
 | UV-12 | "Leave" can close or leave the page in the TV browsers | Leave dialog test (G0-1, G0-2) | Replace "Leave" with the "Press Home on your remote" hint |
 | UV-13 | The engines expose subtitle tracks, with languages, for the OD-01 test items | G0-18 | Menus stay hidden where nothing is exposed; the category hint (US-44 AC6) and the "Subtitles may not show" notice (AC9) carry the rest |
 | UV-14 | The TV engines format French dates and numbers through `Intl` | First build on each TV (G0b) | Catalogue fallback for French day and month names (§7.6) |
 | UV-15 | The classifier's pre-ticks match what the household expects on the real category list (about 210 kept) | G0-7 run on the QA account's list | Adjust the rule data (`dataVersion`); the review list lets the owner fix the rest |
 | UV-16 | The five French tabs fit the TV tab band | First build on the LG (G0b) | Shorter French labels ("Direct" for "TV en direct") |
+| UV-17 | (OD-22) The wall's light shows no steps on the household's TVs, and costs nothing while the focus moves | The first TV build of `UI-13` | Two flat tones with one soft edge on TV; then no halo under the focus, then no fade of the window's picture, in that order |
+| UV-18 | (OD-22) The big picture's change keeps the focus under 100 ms on the modest TV | Chromium 79 with a slowed processor, each item; the CHiQ at its turn | Wait 500 ms instead of 300; then `w300` in the window |
+| UV-19 | (OD-22) The chosen font reads well at 3 m, in French and Arabic, at 22 and 28 TV px | The owner, on a TV | One size up for `type-secondary`; then the system font under 24 TV px |
 
 ### 10.2 Questions for the owner
 These need the owner; the design works with the stated defaults until they are answered.
-1. **Name and icon:** the name is answered: **Salon** (OD-04). The neutral screen-and-play icon stays unless the owner objects.
+1. **Name and icon:** the name is answered: **Salon** (OD-04). The icon is the mark of §2.10, an arch over its dot (`UI-12`), unless the owner objects.
 2. **What the TV opens on:** should the TVs open on Home (designed default) or straight on Live TV favourites? A start-screen setting is Later (`PERS-05`), but the default matters for P3 now.
 3. **Magic Remote habits:** does the household mostly point with the Magic Remote, or use the arrows? Pointer-mode polish (paddles, visible Back) is in v0.1 either way; the answer sets QA priority.
 4. **Text size on the TVs:** does anyone in the household need larger text now? If yes, the text-size setting (`A11Y-02`, Later) could move into v0.1 (about 1 day, the layouts already allow 1.3×).
 5. **French wording:** who at home checks the French strings before v0.1 ships? The design uses draft French (§7.6).
 6. **French chip labels:** `VOST` and `Doublé AR` (the design's default), or longer words such as "Sous-titré"?
+7. **(OD-22) The colouring** (Velours, recommended, Minuit or Émeraude; §2.2) and **the font** (Rubik proposed, §2.4).
+8. **(OD-22) The 14 changes of the TV's paths,** J1 to J14 (§5.4): each a yes or a no. The ones that shape the first three items: J1 to J4, J6, J7 and J9.
+
+---
+
+## 11. What the new look changed, dropped and kept (OD-22)
+For whoever knew v2, and for the reviewer of each item.
+
+**Section numbers.** Every number of v2 is still in use for the same subject: the code and the briefs cite this document about 2,900 times by section. New ones only: §2.12 to §2.17, §3.6, §3.7, §7.8, §11.
+
+**Dropped on purpose:**
+
+| Rule of v2 | Now | Where |
+|---|---|---|
+| P5: neutral interface, colour comes from the posters | The room has colours of its own; there is one lamp | §1, §2.2 |
+| System fonts only | One bundled family, for Latin and Arabic | §2.4 |
+| Selection = a bar beside the item | The lamp's dot and semibold | §2.3, §2.8 |
+| Focus ring of 4 px white with a 2 px gap; white fill for text controls | Four signs; a frame of 7 px with a 7 px gap; linen fill with a ring in the lamp's colour | §2.8 |
+| Initials on one of eight colours for a missing poster | The ornament with its title. Initials stay for a missing channel logo, on the plate | §2.11 |
+| Two header lines on TV, which slide away in a grid | One top line that stays | §3.2 |
+| A side rail on the tablet | The table with its slot | §2.13, §3.1 |
+| Live TV's third column on the TV; the star as a control inside a row | The wall; the channel's side sheet | §4.6 |
+| Home: Up next as its own row, a row of favourite channels, the browse tiles as the last row, banners with buttons | One row "Continue", the evening grid, tiles only for an empty Home, one expiry line | §4.5 |
+| The time left before an account ends, always in the header | Shown where accounts are; in the header under 6 h only | §2.3, §4.4 |
+| The series page's header button on the TV, and its season list beside the episodes | The focus lands on the episode to watch; seasons under the row | §4.9 |
+| The live banner and the info panel as two things; the key hint of the first 10 zaps | One table that shows its keys by their place | §4.11.3 |
+| −10, play, +10 in the TV player's row | The seek bar and the arrows; keys in pointer mode only | §4.11.1 |
+| The channel list under the picture on an upright phone | Behind **List**; the rocker and the last channel stay in sight | §4.11.4 |
+| "Popover" menus on the TV | Side sheets | §2.16 |
+| The toolbar of Movies, Series and Live TV on the TV | The accounts' side sheet, second group (J3) | §4.4, §4.7 |
+| "Latin digits until the Arabic interface decides" | 0 to 9 always | §7.7, §7.8 |
+
+**Kept, although the pictures don't show it:** every key of §6.2, the Back order of §5.2, focus by index (§5.3), what each state must say (§4.14, §4.15), the language chips (§4.18), the byte guard's message, the gestures of §5.8, the safe areas, the account rules of §4.4 to §4.7 and the source rules of §4.11.7, the reduced motion rule, the pointer mode of the LG, and the budgets of §5.9.

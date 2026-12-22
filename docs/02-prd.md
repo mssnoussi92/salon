@@ -5,7 +5,7 @@
 | **Stage** | Requirements (planning only, no code) |
 | **Role** | Product Owner |
 | **Date** | 2026-12-07 (v1); consolidated the same day with owner decisions OD-01 to OD-05 and the CTO review (v2) |
-| **Status** | v2, consolidated. The owner decisions in [`decisions-log.md`](decisions-log.md) outrank this document ([`README.md`](README.md), precedence rule). Amended 2026-12-20 (`DOC-0020`) for OD-14 and OD-15: `ACC-05` moves to v0.1, `ACC-14` gets a v0.1 lite, `NAV-08` a v0.1 lite; new epic E12 (US-65 to US-69); §5.1's CSS row. Amended 2026-12-21 (`DOC-0012b`) for OD-16 and OD-17: the phone-to-TV handoff comes forward to round 14 with several accounts at once (`ONB-05`, `SRV-19`, J2, US-05, US-08, US-09); new story US-70, previous and next film (`MOV-14`). Amended 2026-12-22 for OD-20 and OD-21 (`PERS-11`, `MOV-13`, L9, Q18). |
+| **Status** | v2, consolidated. The owner decisions in [`decisions-log.md`](decisions-log.md) outrank this document ([`README.md`](README.md), precedence rule). Amended 2026-12-20 (`DOC-0020`) for OD-14 and OD-15: `ACC-05` moves to v0.1, `ACC-14` gets a v0.1 lite, `NAV-08` a v0.1 lite; new epic E12 (US-65 to US-69); §5.1's CSS row. Amended 2026-12-21 (`DOC-0012b`) for OD-16 and OD-17: the phone-to-TV handoff comes forward to round 14 with several accounts at once (`ONB-05`, `SRV-19`, J2, US-05, US-08, US-09); new story US-70, previous and next film (`MOV-14`). Amended 2026-12-22 for OD-20 and OD-21 (`PERS-11`, `MOV-13`, L9, Q18), and for OD-22 (US-09 AC1 and AC4, US-16 AC2, US-26 AC2, US-33 AC2, §5.1's fonts, placeholder and logo rows). |
 | **Inputs** | [`00-context.md`](00-context.md), [`decisions-log.md`](decisions-log.md), [`08-cto-review.md`](08-cto-review.md), [`adr/0019-content-languages.md`](adr/0019-content-languages.md), and the historical discovery documents in [`01-discovery/`](01-discovery/) |
 | **Feeds** | Architect, tech lead (stack), UX/UI designer, QA, delivery plan |
 
@@ -716,10 +716,10 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 
 #### US-09 · Expiry countdown and alert — `ACC-04`, `NOTIF-01` (M)
 *As P1, I want to see when the account expires, so that I replace it before it cuts out in the middle of a film.*
-- **AC1** Given the active account expires within 7 days, then the header shows a chip such as "Expires in 3 d 4 h" or "23 h 41 min". It turns amber under 6 h and red under 1 h, and always has an icon and text, never colour alone.
+- **AC1** Given the active account expires within 7 days, then the header shows a chip such as "Expires in 3 d 4 h" or "23 h 41 min". It turns amber under 6 h and red under 1 h, and always has an icon and text, never colour alone. (amended 2026-12-22, OD-22, the orchestrator's proposal: the header shows the chip from 6 h; before that the time left stands on the account's row in the chooser and in Accounts, one press away; UX §4.4)
 - **AC2** Given `exp_date` is `null`, then Accounts shows "No expiry" and the header shows no chip.
 - **AC3** The countdown corrects for a wrong device clock. At each check, the app stores the difference between `server_info.timestamp_now` and the device's time. The countdown is then within ±1 min of the truth.
-- **AC4** (`NOTIF-01`) Given the active account has less than 6 h left, when the app starts or the 6 h mark passes, then a banner offers **Replace**, **Receive from my phone** (TV mode, with the companion, round 14) and **Switch account**. **Dismiss** hides it until the next start, or until the 1 h mark.
+- **AC4** (`NOTIF-01`) Given the active account has less than 6 h left, when the app starts or the 6 h mark passes, then a banner offers **Replace**, **Receive from my phone** (TV mode, with the companion, round 14) and **Switch account**. **Dismiss** hides it until the next start, or until the 1 h mark. (amended 2026-12-22, OD-22, the orchestrator's proposal: the banner is one line, and OK or a tap on it opens a sheet with those actions; UX §4.5)
 - **AC5** Given the account expires while the app is open, then the expired state shows at the next play or at the next status refresh (at least every 30 min).
 
 #### US-10 · Credential storage — `ACC-15` (M)
@@ -774,7 +774,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 #### US-16 · Home — `HOME-01` (M)
 *As P1, I want Home to show what I'm in the middle of, so that I can get back to it with one press.*
 - **AC1** Given an account added with no history yet, then Home shows tiles for Live TV, Movies, Series, Accounts and Settings (a Search tile joins them in v0.2). At start-up it loads **only the live categories** (`PERF-01`).
-- **AC2** Given there's progress, then Home shows these rows in this order: Continue watching (films and episodes, newest first), Up next (series), Favourite channels, Favourite films, Favourite series. Empty rows are hidden.
+- **AC2** Given there's progress, then Home shows these rows in this order: Continue watching (films and episodes, newest first), Up next (series), Favourite channels, Favourite films, Favourite series. Empty rows are hidden. (amended 2026-12-22, OD-22, the orchestrator's proposal: Continue watching and Up next share one row, "Continue", in that order; the favourite channels show as the evening's programmes; UX §4.5)
 - **AC3** Home is usable within **2.5 s (P50)** of a launch with a warm cache, on the reference TV.
 - **AC4** Rows show only items from the active account's provider host. Rows draw from saved details (name, poster, duration), so they don't need to load categories.
 - **AC5** Rows leave out items from categories that the language choices (US-63) or the adult rule (US-49) hide.
@@ -855,7 +855,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 
 #### US-26 · Film categories and grid — `MOV-01`, `MOV-03` lite (M / S)
 - **AC1** Categories appear in the provider's order, minus hidden ones (US-63, US-49). Opening a category requests only that category. **No device ever requests the full, unfiltered `get_vod_streams` list.** QA checks the network log.
-- **AC2** Each poster in the grid shows the clean title, the year when known, a watched or progress marker, a playability badge when relevant, and the language chips (US-29).
+- **AC2** Each poster in the grid shows the clean title, the year when known, a watched or progress marker, a playability badge when relevant, and the language chips (US-29). (amended 2026-12-22, OD-22, the orchestrator's proposal: on TV the clean title and the year of the focused poster stand in large above the grid, not under each poster; UX §4.7)
 - **AC3** Sorting within a category: **Provider order** (default), **Recently added**, **A–Z**, **Rating**. The choice is remembered on the device.
 - **AC4** For a 5,000-film category, the first posters appear within **3 s uncached and 1 s cached** on the reference TV. The list is processed in a background worker, and no task blocks the screen for more than 200 ms.
 - **AC5** (CTO m-11) Given a category bigger than the device can safely load (a byte limit per device profile, set from the G0a memory measurements), then the device stops downloading it before parsing and shows "This category is too big to open on this TV" with Back. It doesn't download it again on the next visit. From v0.2 such a category opens page by page through the home server instead.
@@ -919,7 +919,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 
 #### US-33 · Series detail — `SER-02` (M)
 - **AC1** Seasons are built from the keys of `episodes`, which can arrive as an object or as an array, and are sorted by number. The `seasons` array is used only for decoration.
-- **AC2** Each episode shows its number, its title ("Episode N" if there's none), its duration when known, the start of its plot, and a progress or watched marker.
+- **AC2** Each episode shows its number, its title ("Episode N" if there's none), its duration when known, the start of its plot, and a progress or watched marker. (amended 2026-12-22, OD-22, the orchestrator's proposal: on TV the card shows the number and the marker, the title and the hour it ends stand above for the focused one, and the plot is under More; UX §4.9)
 - **AC3** The season picker works with the D-pad. It opens on the season of the next episode to watch.
 - **AC4** A season with more than 200 episodes is virtualised.
 
@@ -1313,7 +1313,7 @@ The **reference TV** is the slower of the LG browser and the CHiQ launcher's Web
 | Each screen's JavaScript, loaded when needed, compressed | ≤ 60 KB |
 | Playback engine libraries (hls.js and others) | Loaded only on devices that need them; not part of the first download |
 | CSS, compressed | Entry CSS ≤ 15 KB; all CSS ≤ 45 KB (amended 2026-12-20, `DOC-0020`; accepted in [`04-tech-stack.md`](04-tech-stack.md) B6) |
-| Fonts | v0.1 uses the system fonts (0 KB). A bundled Arabic font, only if G0a calls for it (`I18N-06`): ≤ 100 KB, loaded only when Arabic text is on screen. |
+| Fonts | One bundled family, for Latin and Arabic (amended 2026-12-22, OD-22, the owner's exception for US-57 AC1): **≤ 28 KB in the first download** (Latin) and **≤ 20 KB when Arabic text is on screen**; its family waits for the owner's yes, and the system fonts serve until then. On the screens of the prayer times and adhkar option only: one naskh typeface, ≤ 75 KB. This replaces the Arabic font of `I18N-06`. |
 | The app's own icons and images | ≤ 50 KB in total, SVG preferred |
 | First load in total (excluding provider data and posters) | ≤ 400 KB |
 | Memory (JavaScript heap) on the TV | ≤ 120 MB in normal use, ≤ 180 MB at peak. UNVERIFIED that this is enough for the LG browser; adjusted from the G0a measurements. |
@@ -1331,8 +1331,8 @@ The **reference TV** is the slower of the LG browser and the CHiQ launcher's Web
 | Grid poster | TMDB `w185` (TV, and pixel ratio 1); `w342` when the pixel ratio is 2 or more on phone or desktop. Shown about 180–240 px wide on a 1080p TV. |
 | Detail poster | `w342` |
 | Backdrop | `w780` on TV and phone; `w1280` on desktops 1440 px wide or more |
-| Channel logo | As provided, shown at ≤ 120 px |
-| Placeholder | A solid colour with initials; no image request |
+| Channel logo | As provided, shown at ≤ 120 px; ≤ 260 px in the TV's window (OD-22) |
+| Placeholder | No image request. A channel: its initials on a plate. A film, a series or an episode: an ornament with its title (amended 2026-12-22, OD-22; UX §2.11) |
 
 **Server (v0.2 companion API).** In v0.1 the server only serves static files.
 
