@@ -16,6 +16,7 @@ export {
   createLibraryRepository,
   type LibraryRepositoryDeps,
   type LibraryStore,
+  type StoredRecords,
 } from './library-repository.ts';
 export { createLibrarySecretStore, type LibrarySecretStoreDeps } from './secret-store.ts';
 export {
@@ -44,6 +45,15 @@ export type {
   LibraryState,
   RecordOptions,
 } from './service-types.ts';
+// The same across the accounts (CORE-11c; ADR-0020 §10): Home's rows under "All accounts" from every
+// taking-part library, each record with its account, and any one library.
+export {
+  createAccountsLibrary,
+  type AccountsLibrary,
+  type AccountsLibraryDeps,
+  type OnAccount,
+  type OneLibrary,
+} from './accounts-library.ts';
 export {
   adultCategoryRule,
   itemSnapshotOf,

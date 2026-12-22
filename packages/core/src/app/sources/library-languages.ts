@@ -14,6 +14,7 @@ import { fail, type AccountId, type LibraryKey } from '../../domain/index.ts';
 import { derived, writable } from '../../ports/index.ts';
 import { createContentLanguageService } from '../languages/content-language-service.ts';
 import type { ContentLanguageService } from '../languages/types.ts';
+import type { LibraryServiceDeps } from '../library/service-types.ts';
 import { adultCategoryRule } from '../library/snapshot.ts';
 import { takingPartOf } from './taking-part.ts';
 import type { LibraryLanguages, LibraryLanguagesDeps, SavedLibrary } from './types.ts';
@@ -29,6 +30,23 @@ const sameLibraries = (a: readonly SavedLibrary[], b: readonly SavedLibrary[]): 
       one.accountIds.every((id, at) => id === other.accountIds[at])
     );
   });
+
+/**
+ * A library's choices as a LibraryService of that library reads them: asked for at each use, since a
+ * switch moves them from one service to another.
+ */
+export const choicesOf = (
+  languages: Pick<LibraryLanguages, 'of' | 'onChanged'>,
+  libraryKey: LibraryKey,
+): LibraryServiceDeps['languages'] => ({
+  state: {
+    get: () => languages.of(libraryKey).state.get(),
+    subscribe: (listener) =>
+      languages.onChanged(() => listener(languages.of(libraryKey).state.get())),
+  },
+  isItemVisible: (kind, item) => languages.of(libraryKey).isItemVisible(kind, item),
+  setShowAdult: (on) => languages.of(libraryKey).setShowAdult(on),
+});
 
 export function createLibraryLanguages(deps: LibraryLanguagesDeps): LibraryLanguages {
   const { languages, library, accounts, catalogues, clock, log } = deps;

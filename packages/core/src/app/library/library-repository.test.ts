@@ -10,7 +10,7 @@ import {
   type SourcePrefs,
 } from '../../domain/index.ts';
 import { LIBRARY_STORES } from './library-db.ts';
-import { TOMBSTONE_TTL_MS } from './library-repository.ts';
+import { TOMBSTONE_TTL_MS, type StoredRecords } from './library-repository.ts';
 import {
   LIBRARY,
   OTHER_LIBRARY,
@@ -583,5 +583,61 @@ describe('storage failures', () => {
       expect(await failureOf(read())).toMatchObject({ op: 'load-library' });
     }
     expect(evictCache).not.toHaveBeenCalled();
+  });
+});
+
+describe('onStored: what is stored, once it is (CORE-11c)', () => {
+  it('each favourite and position as it is stored now, a removed one with its `deletedAt`', async () => {
+    const { repo, clock } = await openTestLibrary();
+    const heard: StoredRecords[] = [];
+    repo.onStored((stored) => heard.push(stored));
+    const film = snapshotOf('movie', '1', OTHER_LIBRARY);
+    await repo.setFavourite(film, true);
+    expect(heard).toEqual([
+      {
+        libraryKey: OTHER_LIBRARY,
+        favourites: await repo.favourites(OTHER_LIBRARY),
+        progress: [],
+      },
+    ]);
+    await repo.saveProgress(episodeAt('2', 120));
+    await repo.saveProgress(episodeAt('3', 240));
+    expect(heard.slice(1).map(({ libraryKey, progress }) => [libraryKey, progress])).toEqual([
+      [LIBRARY, [{ ...episodeAt('2', 120), watched: false, updatedAt: NOW }]],
+      [LIBRARY, [{ ...episodeAt('3', 240), watched: false, updatedAt: NOW }]],
+    ]);
+
+    heard.length = 0;
+    clock.advance(10);
+    await repo.setFavourite(film, false);
+    await repo.removeProgress(episodeAt('2', 0).itemKey);
+    await repo.clearProgress(LIBRARY);
+    expect(
+      heard.map(({ favourites, progress }) =>
+        [...favourites, ...progress].map(({ itemKey, deletedAt }) => [itemKey, deletedAt]),
+      ),
+    ).toEqual([
+      [[film.itemKey, NOW + 10]],
+      [[episodeAt('2', 0).itemKey, NOW + 10]],
+      [[episodeAt('3', 0).itemKey, NOW + 10]],
+    ]);
+  });
+
+  it('nothing for a write that changed nothing, one that failed, or other records', async () => {
+    const { repo, db } = await openTestLibrary();
+    const heard = vi.fn();
+    const stop = repo.onStored(heard);
+    await repo.setFavourite(snapshotOf('movie', '1'), false);
+    await repo.removeProgress(episodeAt('1', 0).itemKey);
+    await repo.clearProgress(LIBRARY);
+    await repo.setSourcePrefs(sourcePrefs());
+    await repo.setCategoryPref(categoryPref('10'));
+    const tx = vi.spyOn(db, 'tx').mockRejectedValue(new Error('no'));
+    await failureOf(repo.saveProgress(episodeAt('1', 120)));
+    tx.mockRestore();
+    expect(heard).not.toHaveBeenCalled();
+    stop();
+    await repo.saveProgress(episodeAt('1', 120));
+    expect(heard).not.toHaveBeenCalled();
   });
 });

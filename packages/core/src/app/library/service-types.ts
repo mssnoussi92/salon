@@ -13,6 +13,7 @@ import type {
 } from '../../domain/index.ts';
 import type { Clock, Lifecycle, Logger, ReadableStore } from '../../ports/index.ts';
 import type { ActiveLibrary, ContentLanguageService } from '../languages/index.ts';
+import type { LibraryStore } from './library-repository.ts';
 
 export interface LibraryServiceDeps {
   /**
@@ -38,6 +39,11 @@ export interface LibraryServiceDeps {
   readonly log: Logger;
   /** The page lifecycle: the paced progress writes are flushed on `hidden` and `frozen` (03 §4.6). */
   readonly lifecycle?: Pick<Lifecycle, 'on'>;
+  /**
+   * What others store in the library this service holds (CORE-11c): its memory follows it. Never
+   * this service's own writes. Absent for the app's own service: it is the one that writes there.
+   */
+  readonly onStored?: LibraryStore['onStored'];
 }
 
 /** The active host and whether its library has been read (Home waits for it before "empty"). */

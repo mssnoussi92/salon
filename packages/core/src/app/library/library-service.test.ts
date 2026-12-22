@@ -771,3 +771,48 @@ describe('the rows follow the one visibility rule (US-16 AC5; US-49; CORE-18b)',
     expect(service.badges.get().get(itemKeyOf(LIBRARY, 'live', '1')).fav).toBe(true);
   });
 });
+
+describe('what others store in its library (CORE-11c `onStored`)', () => {
+  it('its memory follows it, after its own read; another host’s, or one left meanwhile, is not its', async () => {
+    const lib = await openTestLibrary();
+    await lib.repo.saveProgress(filmAt('1', 300));
+    const active = writable<ActiveLibrary | null>({ libraryKey: LIBRARY });
+    const { languages } = await setup();
+    const service = createLibraryService({
+      active,
+      library: lib.repo,
+      onStored: (listener) => lib.repo.onStored(listener),
+      languages,
+      clock: lib.clock,
+      log: lib.log,
+    });
+    // Stored before the read answered: the read may not have it, and must not undo it.
+    lib.clock.advance(10);
+    const early = lib.repo.saveProgress(filmAt('1', 400));
+    await Promise.all([service.ready(), early]);
+    await settle();
+    expect(service.resumeAt(filmKey('1'))).toBe(400);
+
+    await lib.repo.setFavourite(favourite('movie', '2'), true);
+    await lib.repo.setFavourite(favourite('movie', '3', {}, OTHER_LIBRARY), true);
+    await settle();
+    expect(service.favourites.movie.get().map(({ itemKey }) => itemKey)).toEqual([filmKey('2')]);
+    expect(service.badges.get().get(filmKey('2')).fav).toBe(true);
+    await lib.repo.removeProgress(filmKey('1'));
+    await settle();
+    expect(service.progressOf(filmKey('1'))).toBeUndefined();
+
+    // Stored as the host is left: the next one's memory never holds it.
+    const stored = lib.repo.setFavourite(favourite('movie', '4'), true);
+    active.set({ libraryKey: OTHER_LIBRARY });
+    await stored;
+    await settle();
+    expect(service.badges.get().size).toBe(1);
+    expect(service.isFavourite(filmKey('4'))).toBe(false);
+
+    service.dispose();
+    await lib.repo.setFavourite(favourite('movie', '5', {}, OTHER_LIBRARY), true);
+    await settle();
+    expect(service.badges.get().size).toBe(1);
+  });
+});
