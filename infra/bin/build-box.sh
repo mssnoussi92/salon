@@ -104,6 +104,10 @@ work=work/$name
 exec 9>"${XDG_RUNTIME_DIR:-/tmp}/salon-build-box-$name.lock"
 flock -n 9 || die "another build-box command is running for this work tree"
 
+# What an interrupted session left running must not write into the new files. The run below stops it
+# too, so a failure here doesn't matter.
+remote "salon-build-run --stop '$name' || true"
+
 # --- the commit ---
 remote "mkdir -p '$work' && cd '$work' && { [ -d .git ] || git init -q -b box; } && git config receive.denyCurrentBranch ignore && git config gc.auto 0"
 # The laptop's hooks guard GitHub; this push only copies commits to the container.
@@ -112,20 +116,21 @@ GIT_SSH_COMMAND=$(printf '%q ' "${SSH[@]}") git -C "$top" -c core.hooksPath=/dev
 remote "cd '$work' && git symbolic-ref HEAD refs/heads/box && git reset -q --hard && git clean -ffdq"
 
 # --- the uncommitted changes ---
-list=$(mktemp)
-trap 'rm -f "$list"' EXIT
+list=$(mktemp) new=$(mktemp)
+trap 'rm -f "$list" "$new"' EXIT
 git -C "$top" diff --no-renames --name-only -z --diff-filter=D HEAD >"$list"
 # git removes them: it takes only tracked files of that work tree. The reset leaves them unstaged.
 if [ -s "$list" ]; then
 	remote "cd '$work' && git rm -q -f --ignore-unmatch --pathspec-from-file=- --pathspec-file-nul && git reset -q" <"$list"
 fi
+git -C "$top" ls-files --others --exclude-standard -z >"$new"
+# An entry that ends in / is another git repository in this one: its own .gitignore counts there,
+# so rsync would send files that must stay here. -a and the C locale: a name can hold any byte.
 {
 	git -C "$top" diff --no-renames --name-only -z --diff-filter=d HEAD
-	# An entry that ends in / is another git repository in this one: its own .gitignore counts there,
-	# so rsync would send files that must stay here.
-	git -C "$top" ls-files --others --exclude-standard -z | grep -zv '/$' || true
+	LC_ALL=C grep -azv '/$' "$new" || true
 } >"$list"
-nested=$(git -C "$top" ls-files --others --exclude-standard -z | grep -zc '/$' || true)
+nested=$(LC_ALL=C grep -azc '/$' "$new" || true)
 [ "$nested" = 0 ] || echo "build-box: $nested git repositories inside this checkout aren't sent" >&2
 if [ -s "$list" ]; then
 	rsync -lptz --from0 --files-from="$list" -e "$(printf '%q ' "${SSH[@]}")" "$top/" "$box:$work/"

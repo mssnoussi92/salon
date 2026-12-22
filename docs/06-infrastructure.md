@@ -324,7 +324,7 @@ dev0: /dev/dri/renderD128,gid=<RENDER_GID>,mode=0660
 - **It holds no secret:** no key, no GitHub login, no `infra/local.env`, no household or QA account. It gets the repository's commits and the uncommitted changes git would list, and nothing git ignores.
 - **Created by** `infra/runbook/build/B1-build-ct.sh`, in a window the owner approves. The step tests the isolation before it installs anything, and stops the container if pve1, CT 110 or the router answers. The container starts with pve1 only once every check has passed.
 - **UNVERIFIED:** the router may answer on its own public address from inside the house. That address changes, so a fixed rule can't drop it. The router's pages ask for its password there too.
-- **Used through** `infra/bin/build-box.sh -- <command>`, and `SALON_BUILD_BOX=1 git push` for the pre-push hook. At most 3 commands run at once (`/etc/salon-build-slots`), so tests don't time out under load. When the container doesn't answer, the script exits 75 and the command runs on the laptop. `--get` brings back only what a command makes (`dist`, `coverage`, `.vitest`, a folder under `out/`), without links.
+- **Used through** `infra/bin/build-box.sh -- <command>`, and `SALON_BUILD_BOX=1 git push` for the pre-push hook. At most 2 commands run at once (`/etc/salon-build-slots`), so tests don't time out under load. When the container doesn't answer, the script exits 75 and the command runs on the laptop. `--get` brings back only what a command makes (`dist`, `coverage`, `.vitest`, a folder under `out/`), without links.
 - **The gates don't change:** the same commands, lockfile and pinned Node; a review by another agent; and GitHub's CI still has to pass on every PR.
 - **The launcher APK stays in GitHub Actions** (`DIST-07`, OD-02 D-3), signed on the laptop (§5.3). What the laptop needs for that:
   - `openjdk-21-jdk-headless` from the Mint/Ubuntu apt repositories. It needs `sudo`, so **installing it needs the owner's approval** (or the owner runs the one command).
@@ -1543,7 +1543,7 @@ MaxRetentionSec=7day
 |---|---|---|---|---|---|---|
 | 110 `salon` | **ADR-0011 table** (2) | — (`cores` is the cap) | **200** | **ADR-0011 table** (1536) / 0 | 4 GB (8 GB Later) | Companion instances (v0.2): `MemoryMax` and V8 heap **per the ADR-0011 table**, set in the drop-ins of §3.5; `TasksMax=64` each |
 | 111 `salon-media` (Later) | 4 | **2** | **50** | 2048 / 0 | 8 GB | relay: `CPUQuota=180%`, `MemoryMax=1536M` (includes the tmpfs), `TasksMax=256`, `Nice=5`; tmpfs segments `size=768M`; **at most 2 sessions** |
-| 112 `salon-build` (OD-18, §1.8) | 6 | — (`cores` is the cap) | **50** | 16384 / 0 | 40 GB | `salon-build-run`: 3 commands at once, 40 min each |
+| 112 `salon-build` (OD-18, §1.8) | 6 | — (`cores` is the cap) | **50** | 16384 / 0 | 40 GB | `salon-build-run`: 2 commands at once, 40 min each |
 | **Worst case with 110 and 111** | — | **≤ 4 of 8 threads** | | **≤ 3.5 GB of 31 GB** | ≤ 12 GB of about 456 GB free | |
 
 - **Host headroom.** At least 4 threads and about 27 GB of RAM stay free for Proxmox, the ZFS ARC (which shrinks under pressure) and anything the owner adds later. CT 112 changes that while agents work: with 110 and 112 busy, about 13 GB stay free and the threads are shared by weight. Before CT 111 is created, lower CT 112 or stop it while the relay runs.
@@ -1831,7 +1831,7 @@ The design is in §1.8. Root on pve1, so the owner approves each window (OD-02 D
 2. **`B1-build-ct.sh`** (host): `112.fw`, the container, its isolation test, then the packages, Node, pnpm, the `builder` user and `salon-build-run`. **STOP if** the guest firewall is off or doesn't accept `112.fw`, the address is in use, CT 112 exists and isn't ours, or an address of the isolation test doesn't answer pve1 (the test would prove nothing).
 3. **Laptop:** `infra/bin/build-box.sh --status` (compare the host key with the one step B1 printed), then `infra/bin/build-box.sh -- pnpm exec playwright install chromium`.
 
-**Remove it:** `pct stop 112 && pct destroy 112` on pve1, delete `/etc/pve/firewall/112.fw`, and empty `BUILD_IP`.
+**Remove it:** `pct stop 112 && pct destroy 112` on pve1, delete `/etc/pve/firewall/112.fw`, empty `BUILD_IP`, and delete `~/.ssh/salon_build_known_hosts` on the laptop (a new container has a new host key).
 
 ### 8.5 v0.2 extension: Node and the two companion instances
 **Not part of the Step A / v0.1 window.** It needs a new owner approval (root in the CT) when v0.2 is ready.
