@@ -137,7 +137,10 @@ export function fakeAcross(other: OneLibrary, o: { works: boolean } = { works: t
     if (libraryKey !== OTHER.libraryKey) throw new Error('not the other server');
     return other;
   });
-  const lists = { library: { of } } as unknown as TogetherLists;
+  const lists = {
+    library: { of },
+    languages: { of: () => ({}) },
+  } as unknown as TogetherLists; // only what the pages read
   let loaded: TogetherLists | null = null;
   const across: AcrossAccounts = {
     load() {

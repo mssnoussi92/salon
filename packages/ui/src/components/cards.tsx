@@ -31,7 +31,15 @@ const TILE = [FOCUS_RING_CLASSES.ring, FOCUS_RING_CLASSES.scale, INTERACTION_CLA
 const POSTER = { width: 185, height: 278 } as const;
 const LOGO = { width: 120, height: 86 } as const;
 
-export interface PosterCardProps {
+/** The account a card opens or plays from, on a screen of several (US-69; 05 §4.5). */
+export interface CardAccountProps {
+  /** The end of the card's accessible name, for screen readers only: ", from Backup". */
+  readonly from?: string;
+  /** Its nickname on the second line, when another account's card has the same title. */
+  readonly account?: string;
+}
+
+export interface PosterCardProps extends CardAccountProps {
   /** The virtualiser's `control`, or `{ ref: useFocusItem(id) }` outside a virtual list. */
   readonly control: ControlBinding;
   /** The clean title (provider text, `dir="auto"`): one line on TV, two on the phone. */
@@ -53,8 +61,22 @@ export interface PosterCardProps {
    * ("32 min left") says it, or, without one, "In progress" for screen readers (05 §2.3, §7.2).
    */
   readonly progress?: number;
+  /** The screen puts a menu button over the art's top end (05 §4.5): the chips keep clear of it. */
+  readonly menuRoom?: boolean;
   readonly onSelect?: () => void;
 }
+
+/** The second line's account: screen readers hear it at the name's end instead (`from`). */
+const AccountLine = ({ account }: { readonly account: string | undefined }) =>
+  account === undefined ? null : (
+    <span class={cx(styles.account, UTILITY_CLASSES.truncate)} aria-hidden="true">
+      <ProviderText text={account} as="span" />
+    </span>
+  );
+
+/** Last in the card, after its badges, so the name ends with it. */
+const From = ({ from }: { readonly from: string | undefined }) =>
+  from === undefined ? null : <span class={UTILITY_CLASSES.visuallyHidden}>{from}</span>;
 
 /** A poster in a grid or a rail (05 §8.1 PosterCard). */
 export function PosterCard(props: PosterCardProps) {
@@ -72,6 +94,7 @@ export function PosterCard(props: PosterCardProps) {
           <ProviderText text={title} as="span" class={styles.title} />
           {props.year !== undefined && <span class={styles.year}>{props.year}</span>}
         </span>
+        <AccountLine account={props.account} />
         {/* "The Long Film Title, 2019, French, subtitled, 32 minutes left" (05 §4.18). */}
         <LanguageChipNames chips={chips} />
         {props.subLabel !== undefined && <span class={styles.subLabel}>{props.subLabel}</span>}
@@ -82,7 +105,7 @@ export function PosterCard(props: PosterCardProps) {
       <span class={styles.artBox}>
         <Artwork name={title} shape="poster" {...POSTER} src={props.art} />
         <span class={styles.overlay}>
-          <span class={styles.overlayTop}>
+          <span class={cx(styles.overlayTop, props.menuRoom === true && styles.menuRoom)}>
             <LanguageChips chips={chips} max={CARD_CHIPS} spoken={false} wrap />
             <span class={styles.overlayEnd}>
               {badge !== undefined && <PlayabilityBadge text={badge} />}
@@ -91,6 +114,7 @@ export function PosterCard(props: PosterCardProps) {
           </span>
           {progress !== undefined && <ProgressBar value={progress} />}
         </span>
+        <From from={props.from} />
       </span>
     </button>
   );
@@ -117,7 +141,7 @@ export function PosterCardSkeleton() {
   );
 }
 
-export interface ChannelTileProps {
+export interface ChannelTileProps extends CardAccountProps {
   readonly control: ControlBinding;
   /** The channel's name (provider text). */
   readonly name: string;
@@ -141,9 +165,11 @@ export function ChannelTile(props: ChannelTileProps) {
           as="span"
           class={cx(styles.title, UTILITY_CLASSES.truncate)}
         />
+        <AccountLine account={props.account} />
       </span>
       <span class={styles.artBox}>
         <Artwork name={props.name} shape="logo" inset {...LOGO} src={props.logo} />
+        <From from={props.from} />
       </span>
     </button>
   );

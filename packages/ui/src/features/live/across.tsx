@@ -9,9 +9,9 @@ import { cx } from '../../components/control.ts';
 import { isolate } from '../../i18n/bidi.ts';
 import { ProviderText } from '../../i18n/provider-text.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
+import { useNicknames } from '../../shell/nicknames.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { AboutAccount } from '../errors/index.ts';
-import { useNicknames } from './foot.tsx';
 import type { AcrossAccounts } from './live-view.ts';
 import styles from './live.module.css';
 

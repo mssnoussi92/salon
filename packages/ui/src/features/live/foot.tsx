@@ -4,31 +4,18 @@
 // loads nothing else of Live TV's screen. The nicknames are the shell's (`AppContext.accounts`,
 // US-69): an account removed meanwhile has none, and no line.
 import type { GroupNote } from '@salon/core/app';
-import type { AccountId } from '@salon/core/domain';
 import { writable, type ReadableStore } from '@salon/core/ports';
-import { useMemo } from 'preact/hooks';
 import { cx } from '../../components/control.ts';
 import { LoadingLine } from '../../components/spinner.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
-import { useApp } from '../../shell/context.ts';
-import type { AccountPages } from '../../shell/types.ts';
+import { useNicknames } from '../../shell/nicknames.ts';
 import { useStore } from '../../shell/use-store.ts';
 import type { ListLayout } from '../../virtual/geometry.ts';
 import styles from './foot.module.css';
 import type { AcrossAccounts } from './live-view.ts';
 
-const NO_ACCOUNTS: AccountPages['list'] = writable([]);
 const NO_NOTES: ReadableStore<readonly GroupNote[]> = writable([]);
 const NOT_AWAITING = writable(false);
-
-/** The nickname of a saved account; undefined for one that isn't saved any more. */
-export function useNicknames(): (id: AccountId) => string | undefined {
-  const list = useStore(useApp().accounts?.list ?? NO_ACCOUNTS);
-  return useMemo(
-    () => (id: AccountId) => list.find((account) => account.id === id)?.nickname,
-    [list],
-  );
-}
 
 /**
  * The list's foot (05 §4.6): other accounts still being read (the kit's line shows itself after

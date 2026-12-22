@@ -25,4 +25,6 @@ export const homeEn = {
   'home.card.episode.left': (episode: string, duration: string) => `${episode} · ${duration} left`,
   /** A phone's Continue watching card: its ⋯ button's name, with the card's title (05 §5.8). */
   'home.card.actions': (title: string) => `More actions: ${isolate(title)}`,
+  /** Under All accounts, the end of a card's name for screen readers (US-69; 05 §4.5). */
+  'home.card.from': (nickname: string) => `, from ${isolate(nickname)}`,
 };

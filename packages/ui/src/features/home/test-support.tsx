@@ -36,20 +36,26 @@ import {
 } from '@salon/core/ports';
 import { createFocusEngine, type FocusEngine } from '@salon/focus';
 import { act } from 'preact/test-utils';
-import { vi, type Mock } from 'vitest';
+import { afterAll, vi, type Mock } from 'vitest';
 import cardStyles from '../../components/cards.module.css';
 import { createI18n } from '../../i18n/create-i18n.ts';
 import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { settle, warmUp } from '../../shell/test-support.tsx';
-import type { FeatureModule, HeaderAccountView, Navigation } from '../../shell/types.ts';
+import type {
+  AccountPages,
+  AcrossAccounts,
+  FeatureModule,
+  HeaderAccountView,
+  Navigation,
+} from '../../shell/types.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { manualClock, type ManualClock } from '../player/test-support.tsx';
 import styles from './home.module.css';
 import { homeFeature } from './index.ts';
-import type { HomeAccount } from './types.ts';
+import type { HomeAccount, HomeAccounts } from './types.ts';
 
 // Home's chunk, and the header's stand-in for the sections these tests don't register, before the
 // tests (CHORE-FLAKE-9). Its first test loaded Home cold, past settle()'s wait under load.
@@ -57,6 +63,12 @@ warmUp(
   () => import('./home-screen.tsx'),
   () => import('../../shell/header/coming-soon.tsx'),
 );
+
+// Rows come in after a promise (Up next's series, the channels across the accounts), a render outside
+// `sync`: Preact runs its effects up to 35 ms later, by when the last test's document may be gone
+// ("cancelAnimationFrame is not defined"). So the file ends after them.
+const PREACT_EFFECTS_MS = 50;
+afterAll(() => new Promise<void>((resolve) => setTimeout(resolve, PREACT_EFFECTS_MS)));
 
 /** Runs `fn` and flushes Preact's renders and effects. */
 export const sync = (fn: () => void): void => void act(fn);
@@ -79,10 +91,11 @@ export function favourite(
   kind: 'live' | 'movie' | 'series',
   id: string,
   snapshot: Partial<ItemSnapshot> = {},
+  addedAt = 1,
 ): Favourite {
   const title =
     kind === 'live' ? `Channel ${id}` : kind === 'movie' ? `Film ${id}` : `Series ${id}`;
-  return { ...base(kind, id, { title, ...snapshot }), addedAt: 1 };
+  return { ...base(kind, id, { title, ...snapshot }), addedAt };
 }
 
 /** A film or an episode in progress: `positionSec` of `durationSec`. */
@@ -335,6 +348,14 @@ function page(title: string) {
   });
 }
 
+/** What several saved accounts bring to Home: household.test-support.ts makes one. */
+interface HouseholdParts {
+  readonly first: { readonly library: FakeLibrary; readonly catalogue: FakeCatalogue };
+  readonly pages: AccountPages;
+  readonly across: AcrossAccounts;
+  readonly home: HomeAccounts;
+}
+
 export interface HomeOptions extends LibraryContent {
   readonly mode?: UiMode;
   readonly locale?: 'en-GB' | 'fr-FR';
@@ -344,6 +365,8 @@ export interface HomeOptions extends LibraryContent {
   readonly details?: boolean;
   /** The series details the catalogue answers with (Up next, US-34). */
   readonly seriesDetails?: readonly SeriesDetail[];
+  /** Several saved accounts (US-69b), the first in use; its library and catalogue are the app's. */
+  readonly household?: HouseholdParts;
   /** The viewport every rail measures, in CSS px. */
   readonly viewport?: { readonly inline: number; readonly block: number };
 }
@@ -396,8 +419,9 @@ export async function startHome(options: HomeOptions = {}): Promise<HomeHarness>
   const ui = createUiMode({ detected: options.mode ?? 'tv' });
   document.documentElement.setAttribute('data-ui', ui.mode.get());
   const clock = manualClock();
-  const library = fakeLibrary(options);
-  const catalogue = fakeCatalogue(options.seriesDetails);
+  const { household } = options;
+  const library = household?.first.library ?? fakeLibrary(options);
+  const catalogue = household?.first.catalogue ?? fakeCatalogue(options.seriesDetails);
   const player = fakePlayer();
   const account = writable<HomeAccount | null>(ACCOUNT);
   const routes: FeatureModule = {
@@ -419,7 +443,15 @@ export async function startHome(options: HomeOptions = {}): Promise<HomeHarness>
     clock,
     i18n,
     ui,
-    features: [routes, homeFeature({ account, player })],
+    features: [
+      routes,
+      homeFeature({
+        account,
+        player,
+        ...(household === undefined ? {} : { accounts: household.home }),
+      }),
+    ],
+    ...(household === undefined ? {} : { accounts: household.pages }),
     root: '/home',
     header: {
       account: { active: writable(HEADER_ACCOUNT) },
@@ -430,6 +462,7 @@ export async function startHome(options: HomeOptions = {}): Promise<HomeHarness>
     services: {
       catalogue: catalogue.service,
       ...(options.noLibrary === true ? {} : { library: library.service }),
+      ...(household === undefined ? {} : { across: household.across }),
     },
   });
   sync(() => shell.mount(host));
