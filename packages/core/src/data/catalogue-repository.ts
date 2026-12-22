@@ -23,6 +23,9 @@
 //   and the failure is logged (03 §6.5).
 // - Content languages (ADR-0019 §1): categories are stored with `classifyCategory`'s tags and the
 //   rules' `dataVersion`; a list tagged with other rules is tagged again when it is read.
+// - Clean titles (US-29b): films and series come from the provider with theirs, and are stored with
+//   `TITLE_RULES.dataVersion`. What was stored before, or by other rules, is cleaned again when it is
+//   read, from the raw names and with no request, so an update shows at once.
 // The cache is best effort: a failed read is a miss, a failed write keeps the data in memory, and
 // only the provider's failures reach the caller. Nothing stored holds a credential: the provider
 // hands over domain objects only (03 §3.4.2), and nothing here adds a URL. Logs carry codes, ops,
@@ -31,7 +34,10 @@ import {
   AppFailure,
   classifyCategory,
   CONTENT_LANGUAGE_RULES,
+  cleanTitle,
   fail,
+  itemTitleOf,
+  TITLE_RULES,
   toAppError,
   type AccountId,
   type CatalogueKind,
@@ -151,14 +157,20 @@ interface EntrySpec<T> extends EntryAddress {
   /** A shallow check of what storage handed back. */
   readonly isData: (value: unknown) => value is T;
   readonly fetch: (o: SourceCallOpts) => Promise<T>;
-  /** Categories: the rules' version, and how to tag a list again. */
-  readonly rules?: { readonly version: number; readonly apply: (data: T) => T };
+  /**
+   * What rules the data was made with: categories' tags, films' and series' titles. `apply` makes
+   * it again from data stored by the rules `storedBy`, or before they had a version.
+   */
+  readonly rules?: {
+    readonly version: number;
+    readonly apply: (data: T, storedBy: number | undefined) => T;
+  };
 }
 
 interface SaveOpts {
   /** The hash of what a caller was served, when the network call revalidates it. */
   readonly previousHash?: string;
-  /** Write only if the stored hash is still this one (a re-tag must not undo a newer write). */
+  /** Write only if the stored hash is still this one (new rules must not undo a newer write). */
   readonly expect?: string;
   readonly notify: boolean;
   /** `clear()` bumps the generation: work started before it stores nothing. */
@@ -224,6 +236,28 @@ const usageKeyOf = (r: Pick<UsageRecord, 'accountId' | 'store' | 'kind' | 'id'>)
 async function removeEntry(t: DbTx, r: UsageRecord): Promise<void> {
   await t.delete(r.store, [r.accountId, r.kind, r.id]);
   await t.delete(USAGE, usageKeyOf(r));
+}
+
+/**
+ * A stored film or series with the title and the year today's rules give. Stored before clean titles,
+ * its `title` is still the provider's own; since, it is clean, and a clean title is never cleaned
+ * again: the raw name is.
+ */
+function titled(item: ItemSummary, storedBy: number | undefined): ItemSummary {
+  const shown = storedBy === undefined ? item.title : item.name;
+  return { ...item, ...itemTitleOf(item.name, item.year, shown) };
+}
+
+/** A stored detail, its item {@link titled}; a film's tags are the ones its raw name holds. */
+function movieTitled(detail: MovieDetail, storedBy: number | undefined): MovieDetail {
+  if (detail.summary === undefined) return detail;
+  const summary = titled(detail.summary, storedBy);
+  return { ...detail, summary, tags: cleanTitle(summary.name, summary.year).tags };
+}
+
+function seriesTitled(detail: SeriesDetail, storedBy: number | undefined): SeriesDetail {
+  if (detail.summary === undefined) return detail;
+  return { ...detail, summary: titled(detail.summary, storedBy) };
 }
 
 export function createCatalogueRepository(deps: CatalogueRepositoryDeps): SessionCatalogue {
@@ -354,7 +388,7 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
       spec.rules !== undefined &&
       entry.rulesVersion !== spec.rules.version
     ) {
-      entry = retag(spec, spec.rules, entry);
+      entry = applyRules(spec, spec.rules, entry);
     }
     const blocking = blockingMarker(marker);
     if (blocking === undefined) return entry === undefined ? {} : { entry };
@@ -364,23 +398,23 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
   }
 
   /**
-   * Tags a list stored with other rules (03 §4.3) and stores it again, with its `fetchedAt`. Only a
-   * stored entry can be one: what memory keeps was tagged by this repository's own rules.
+   * Makes an entry stored by other rules again (03 §4.3) and stores it, with its `fetchedAt`. Only a
+   * stored entry can be one: what memory keeps was made by this repository's own rules.
    */
-  function retag<T>(
+  function applyRules<T>(
     spec: EntrySpec<T>,
     entryRules: NonNullable<EntrySpec<T>['rules']>,
     entry: Stored<T>,
   ): Stored<T> {
-    const data = entryRules.apply(entry.data);
-    const tagged: Stored<T> = {
+    const data = entryRules.apply(entry.data, entry.rulesVersion);
+    const made: Stored<T> = {
       ...entry,
       ...measure(data),
       data,
       rulesVersion: entryRules.version,
     };
-    void save(spec, tagged, { expect: entry.hash, notify: false, generation });
-    return tagged;
+    void save(spec, made, { expect: entry.hash, notify: false, generation });
+    return made;
   }
 
   /** Moves `lastUsedAt`, at most once a minute per entry; a failure only costs LRU precision. */
@@ -735,6 +769,15 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
             }
             return items;
           },
+          // A channel's title is its name.
+          ...(kind === 'live'
+            ? {}
+            : {
+                rules: {
+                  version: TITLE_RULES.dataVersion,
+                  apply: (items, storedBy) => items.map((item) => titled(item, storedBy)),
+                },
+              }),
         },
         o,
       );
@@ -755,6 +798,7 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
           fetch: (call) =>
             source.getMovieDetail?.(id, call) ??
             Promise.reject(fail('UNKNOWN', 'load-detail', { details: 'not-supported' })),
+          rules: { version: TITLE_RULES.dataVersion, apply: movieTitled },
         },
         o,
       );
@@ -775,6 +819,7 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
           fetch: (call) =>
             source.getSeriesDetail?.(id, call) ??
             Promise.reject(fail('UNKNOWN', 'load-detail', { details: 'not-supported' })),
+          rules: { version: TITLE_RULES.dataVersion, apply: seriesTitled },
         },
         o,
       );

@@ -14,6 +14,7 @@ import {
   type LibraryKey,
   type LibrarySnapshot,
 } from '../../domain/index.ts';
+import type { StoredSnapshot } from './records.ts';
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
@@ -39,9 +40,15 @@ export interface SnapshotExtras {
   readonly image?: string;
 }
 
-/** The snapshot of `item` (03 §5.2): the clean title, never the stream URL or a credential. */
+/**
+ * The snapshot of `item` (03 §5.2): the clean title, never the stream URL or a credential. A film's
+ * or a series' raw name goes with it when it is another text (`StoredSnapshot`, US-29b).
+ */
 export function itemSnapshotOf(item: ItemSummary, extras: SnapshotExtras = {}): ItemSnapshot {
-  const out: Mutable<ItemSnapshot> = { title: item.title === '' ? item.name : item.title };
+  const out: Mutable<StoredSnapshot> = { title: item.title === '' ? item.name : item.title };
+  if ((item.kind === 'movie' || item.kind === 'series') && item.name !== out.title) {
+    out.name = item.name;
+  }
   const image = extras.image ?? item.image;
   if (image !== undefined) out.image = image;
   if (item.year !== undefined) out.year = item.year;
@@ -70,6 +77,14 @@ export function librarySnapshotOf(
 }
 
 /**
+ * The provider's raw name of a saved item: `ItemSummary.name` for whoever builds one from a record.
+ * Its title when none was saved: the two are the same text, or the record is older than clean titles
+ * and its title is the provider's own, not cleaned yet.
+ */
+export const savedNameOf = (snapshot: ItemSnapshot): string =>
+  (snapshot as StoredSnapshot).name ?? snapshot.title;
+
+/**
  * The ItemSummary of a library record, from its saved details: what a row shows and what plays, with
  * no category request (US-25 AC3). Null for a damaged key. It has no EPG channel ID: the snapshot
  * keeps none.
@@ -81,7 +96,7 @@ export function itemOfRecord({ itemKey, kind, snapshot }: LibrarySnapshot): Item
   const item: Mutable<ItemSummary> = {
     kind,
     id: parts.providerId,
-    name: title,
+    name: savedNameOf(snapshot),
     title,
     categoryIds,
   };

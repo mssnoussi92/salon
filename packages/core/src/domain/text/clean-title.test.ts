@@ -9,28 +9,36 @@ import { foldWords } from './normalise.ts';
 import { TITLE_RULES, type TitleRules } from './title-rules.ts';
 
 /** What a reader wants, title and year (AC4): the measure of the test set. */
-const isClean = ({ raw, want, year }: NameCase): boolean => {
-  const got = cleanTitle(raw);
+const isClean = ({ raw, given, want, year }: NameCase): boolean => {
+  const got = cleanTitle(raw, given);
   return got.title === want && got.year === year;
 };
-const titleOf = (raw: string, rules?: TitleRules): string => cleanTitle(raw, rules).title;
+const titleOf = (raw: string, rules?: TitleRules): string =>
+  cleanTitle(raw, undefined, rules).title;
+/** The title when the provider's own year field says `year`. */
+const titleIn = (year: number, raw: string): string => cleanTitle(raw, year).title;
 const FILM = 'Umbrella Court';
 
 describe('the test set (US-29 AC4)', () => {
   it('holds at least 200 names, each once', () => {
     expect(NAME_CASES.length).toBeGreaterThanOrEqual(200);
-    expect(new Set(NAME_CASES.map(({ raw }) => raw)).size).toBe(NAME_CASES.length);
+    // A year without brackets is another case with another year field.
+    const keys = NAME_CASES.map(({ raw, given }) => `${raw}|${String(given)}`);
+    expect(new Set(keys).size).toBe(NAME_CASES.length);
   });
 
-  it.each(NAME_CASES.map((name) => [name.raw, name] as const))('%j', (raw, name) => {
-    const { kept } = name;
-    const got = cleanTitle(raw);
-    expect(got.title).toBe(kept?.title ?? name.want);
-    expect(got.year).toBe(kept === undefined ? name.year : kept.year);
-    if (kept !== undefined) return;
-    expect(got.tags).toStrictEqual(name.tags);
-    expect(got.langTags).toStrictEqual(name.lang);
-  });
+  it.each(NAME_CASES.map((name) => [name.raw, name.given, name] as const))(
+    '%j, %s',
+    (raw, given, name) => {
+      const { kept } = name;
+      const got = cleanTitle(raw, given);
+      expect(got.title).toBe(kept?.title ?? name.want);
+      expect(got.year).toBe(kept === undefined ? name.year : kept.year);
+      if (kept !== undefined) return;
+      expect(got.tags).toStrictEqual(name.tags);
+      expect(got.langTags).toStrictEqual(name.lang);
+    },
+  );
 
   it('is clean in 95 % of the names or more: the table of docs/briefs/US-29b.md §7', () => {
     const table = Object.fromEntries(
@@ -40,13 +48,14 @@ describe('the test set (US-29 AC4)', () => {
       ]),
     );
     expect(table).toStrictEqual({
-      French: '50 of 53',
-      English: '50 of 55',
-      Arabic: '52 of 53',
-      'Turkish and others': '20 of 21',
+      French: '51 of 53',
+      English: '52 of 55',
+      Arabic: '53 of 53',
+      'Turkish and others': '21 of 21',
       'Must stay': '38 of 38',
-      'Title is a code': '11 of 13',
+      'Title is a code': '12 of 13',
       'Country kept': '5 of 5',
+      'Bare year': '19 of 19',
       'Nothing left': '8 of 8',
     });
     expect(NAME_CASES.filter(isClean).length / NAME_CASES.length).toBeGreaterThanOrEqual(0.95);
@@ -73,8 +82,8 @@ describe('what never happens', () => {
     ].flatMap(foldWords),
   );
 
-  it.each(NAME_CASES.map(({ raw }) => [raw] as const))('%j loses only tags and its year', (raw) => {
-    const { title, year } = cleanTitle(raw);
+  it.each(NAME_CASES)('$raw, $given, loses only tags and its year', ({ raw, given }) => {
+    const { title, year } = cleanTitle(raw, given);
     const left = foldWords(title);
     // The title's words are the raw name's, in the same order: what is between them went.
     const gone = foldWords(raw).filter((word) => {
@@ -90,21 +99,23 @@ describe('what never happens', () => {
   });
 
   it('cleans a clean title no further, but for a second year in brackets or a second code', () => {
-    for (const { raw } of NAME_CASES) {
-      const { title } = cleanTitle(raw);
+    for (const { raw, given } of NAME_CASES) {
+      const { title } = cleanTitle(raw, given);
       if (/\(\d{4}\)|^(US|IT) /.test(title)) continue;
       expect(titleOf(title), raw).toBe(title);
     }
   });
 
   it('gives an empty title only for an empty name', () => {
-    for (const { raw } of NAME_CASES) expect(titleOf(raw) === '', raw).toBe(raw === '');
+    for (const { raw, given } of NAME_CASES) {
+      expect(cleanTitle(raw, given).title === '', raw).toBe(raw === '');
+    }
   });
 
   it('shows no private-use mark, in a title or in a tag', () => {
     // Every two of these, joined each way.
     const pieces = ['FR', 'US', 'It', '4K', '(Full [FR] HD)', '(UK [4K] HD)', '|FR|', '(US 2019)'];
-    pieces.push('[MULTI [4K] SUB]', FILM, 'مترجم عربي', '\uE000', '\uE001');
+    pieces.push('[MULTI [4K] SUB]', FILM, 'مترجم عربي', '2021', '\uE000', '\uE001', '\uE002');
     const raws = NAME_CASES.map(({ raw }) => raw);
     for (const joint of [' ', ' | ', '|', ' - ', ': ', '']) {
       for (const a of pieces) {
@@ -112,7 +123,7 @@ describe('what never happens', () => {
       }
     }
     for (const raw of raws) {
-      const { title, tags } = cleanTitle(raw);
+      const { title, tags } = cleanTitle(raw, 2021);
       // A name that comes back as it is keeps what the provider wrote.
       const shown = title === raw ? tags : [title, ...tags];
       expect(shown.join(), raw).not.toMatch(/[\uE000-\uF8FF]/);
@@ -208,7 +219,9 @@ describe('where a tag may go', () => {
   });
 
   it('gives the raw name when only codes are left: any of them may be the title', () => {
-    for (const raw of ['EN | IT', 'EN | IT (2031)', 'IT - FR (2031)', 'FR | US HD', '4K (US)']) {
+    const raws = ['EN | IT', 'EN | IT (2031)', 'IT - FR (2031)', 'FR | US HD', '4K (US)'];
+    // First in the name, a code tells no two series apart: it is a tag, and nothing is left.
+    for (const raw of [...raws, 'US HD (2019)', 'UK 4K']) {
       expect(cleanTitle(raw)).toStrictEqual({ title: raw, tags: [], langTags: [] });
     }
   });
@@ -277,6 +290,9 @@ describe('where a tag may go', () => {
     expect(titleOf(`${FILM} 4K US`)).toBe(`${FILM} US`);
     expect(titleOf(`${FILM} [HD] UK - Part 2`)).toBe(`${FILM} UK - Part 2`);
     expect(titleOf(`${FILM} [HD] UK 4K Part 2`)).toBe(`${FILM} UK Part 2`);
+    // After a pipe the code is a tag, with a dash after it too: it tells no two series apart.
+    expect(titleOf(`${FILM} | US`)).toBe(FILM);
+    expect(titleOf(`${FILM} | US - Part 2`)).toBe(`${FILM} | Part 2`);
     // Too many codes to tell which is which: all of it stays.
     expect(titleOf(`${FILM} HD FR EN - UK`)).toBe(`${FILM} HD FR EN - UK`);
     // Before the title, in square brackets, or the subtitles' language: a tag.
@@ -337,6 +353,70 @@ describe('the year', () => {
 
   it('is absent, not undefined, when the name has none', () => {
     expect(cleanTitle(`FR - ${FILM}`)).not.toHaveProperty('year');
+    expect(cleanTitle(`FR - ${FILM}`, 2021)).not.toHaveProperty('year');
+  });
+
+  it('goes without brackets only where the provider’s own year says the same (OD-19)', () => {
+    for (const raw of [
+      `${FILM} 2021`,
+      `${FILM} - 2021`,
+      `${FILM} -2021`,
+      `${FILM} – 2021 –`,
+      `${FILM} | 2021`,
+      `${FILM}, 2021`,
+      `${FILM}: 2021`,
+      `${FILM} ٢٠٢١`,
+      `EN | ${FILM} | 2021 | HD`,
+      `${FILM} 2021 [FR] VOSTFR`,
+      `${FILM} HD 2021`,
+    ]) {
+      expect(cleanTitle(raw, 2021), raw).toMatchObject({ title: FILM, year: 2021 });
+      for (const other of [undefined, 2020]) {
+        expect(cleanTitle(raw, other), raw).not.toHaveProperty('year');
+        expect(cleanTitle(raw, other).title, raw).toMatch(/2021|٢٠٢١/);
+      }
+    }
+    expect(titleIn(2021, `${FILM} 2021 | Part 2`)).toBe(`${FILM} | Part 2`);
+    expect(titleIn(2021, `${FILM} | 2021 | Part 2`)).toBe(`${FILM} | Part 2`);
+  });
+
+  it('stays without brackets where it is not after the title, or is part of a word', () => {
+    for (const kept of [
+      '2021',
+      `2021 - ${FILM}`,
+      `2021 | ${FILM}`,
+      `${FILM} 2021: Part 2`,
+      `${FILM} - 2021 - Part 2`,
+      `${FILM} 2021!`,
+      `${FILM} "2021"`,
+      `${FILM} (Part One 2021)`,
+      `${FILM}-2021`,
+      `${FILM} 2018-2021`,
+      `${FILM} 05.2021`,
+      `${FILM} & 2021`,
+      `${FILM} 2021+`,
+    ]) {
+      expect(cleanTitle(kept, 2021)).toStrictEqual({ title: kept, tags: [], langTags: [] });
+    }
+    expect(cleanTitle('FR | 2021', 2021)).toMatchObject({ title: '2021', langTags: ['fr'] });
+    // Nothing but a code is left: the raw name.
+    expect(titleIn(2021, 'EN | US 2021')).toBe('EN | US 2021');
+  });
+
+  it('stays after a word that wants one after it', () => {
+    for (const word of [...TITLE_RULES.leadingWords, ...TITLE_RULES.beforeYear]) {
+      expect(titleIn(2021, `Umbrella ${word} 2021`)).toBe(`Umbrella ${word} 2021`);
+    }
+    expect(titleIn(2000, 'L’An 2000')).toBe('L’An 2000');
+  });
+
+  it('is the title’s where another says it: in brackets, or after it', () => {
+    for (const raw of ['(2021)', '[2021]', '|2021|', '2021', '- 2021', '| 2021', '2021 [HD]']) {
+      expect(cleanTitle(`Larkhollow 2021 ${raw}`, 2021), raw).toMatchObject({
+        title: 'Larkhollow 2021',
+        year: 2021,
+      });
+    }
   });
 });
 
@@ -362,10 +442,10 @@ describe('the languages and the tags', () => {
 });
 
 describe('the rules are data', () => {
-  it('is typed, and is dataVersion 2', () => {
+  it('is typed, and is dataVersion 3', () => {
     expectTypeOf(TITLE_RULES).toEqualTypeOf<TitleRules>();
     expectTypeOf(cleanTitle).returns.toEqualTypeOf<CleanTitle>();
-    expect(TITLE_RULES.dataVersion).toBe(2);
+    expect(TITLE_RULES.dataVersion).toBe(3);
   });
 
   it('takes a new word where the rules let it, and only there', () => {
@@ -385,7 +465,8 @@ describe('speed (loose bounds: a shared laptop and CI)', () => {
   it('cleans a category of 5,000 films', () => {
     const start = Date.now();
     for (let at = 0; at < 5000; at += 1) {
-      cleanTitle((NAME_CASES[at % NAME_CASES.length] as NameCase).raw);
+      const { raw, given } = NAME_CASES[at % NAME_CASES.length] as NameCase;
+      cleanTitle(raw, given);
     }
     expect(Date.now() - start).toBeLessThan(3000);
   });
@@ -394,8 +475,21 @@ describe('speed (loose bounds: a shared laptop and CI)', () => {
     const long = `FR - ${'Umbrella '.repeat(40)}`;
     expect(titleOf(long)).toBe(long);
     const start = Date.now();
-    for (const piece of ['- ', ' -', '| ', '(', '[]', ':FR ', '4K :', 'FR - ', ' - a', ' HD|']) {
-      cleanTitle(piece.repeat(150).slice(0, 300));
+    for (const piece of [
+      '- ',
+      ' -',
+      '| ',
+      '(',
+      '[]',
+      ':FR ',
+      '4K :',
+      'FR - ',
+      ' - a',
+      ' HD|',
+      ' 2021',
+      '2021|',
+    ]) {
+      cleanTitle(piece.repeat(150).slice(0, 300), 2021);
     }
     expect(Date.now() - start).toBeLessThan(1000);
   });

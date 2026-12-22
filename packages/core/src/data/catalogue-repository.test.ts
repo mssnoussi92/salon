@@ -5,16 +5,18 @@ import {
   CONTENT_LANGUAGE_RULES,
   fail,
   parseAccountId,
+  TITLE_RULES,
   type AccountId,
   type ContentLanguageRules,
   type ItemSummary,
 } from '../domain/index.ts';
-import { MB } from '../ports/index.ts';
+import { MB, type Db } from '../ports/index.ts';
 import type { Revalidated } from './api.ts';
 import {
   CACHE_STORES,
   openCatalogueCache,
   type OversizeRecord,
+  type PayloadRecord,
   type UsageRecord,
 } from './catalogue-cache.ts';
 import {
@@ -180,6 +182,147 @@ describe('categories', () => {
     expect(storage.rows('salon-cache', CACHE_STORES.categories)).toMatchObject([
       { rulesVersion: 3, data: [{ id: '1' }, { id: '2' }] },
     ]);
+  });
+});
+
+describe('clean titles of what is stored (US-29b)', () => {
+  /** A film or a series as `readItem` gives it. */
+  const titled = (kind: 'movie' | 'series', name: string, title: string, year?: number) => ({
+    ...item(kind, '1', name),
+    title,
+    ...(year === undefined ? {} : { year }),
+  });
+
+  /** A row as it was stored before clean titles: with no version. */
+  function beforeRules(row: PayloadRecord<unknown>): PayloadRecord<unknown> {
+    const { rulesVersion, ...rest } = row;
+    expect(rulesVersion).toBe(TITLE_RULES.dataVersion);
+    return rest;
+  }
+
+  /** Rewrites what is stored as another version of the app left it. */
+  async function storeAs(
+    storage: MemoryStorage,
+    db: Db,
+    store: 'items' | 'details',
+    change: (row: PayloadRecord<unknown>) => PayloadRecord<unknown>,
+  ): Promise<void> {
+    for (const row of storage.rows('salon-cache', store) as PayloadRecord<unknown>[]) {
+      await db.put(store, change(row));
+    }
+  }
+
+  it('stores films and series with the rules’ version, and channels with none', async () => {
+    const { storage, repo } = await setup();
+    await repo.items('movie', '1');
+    await repo.items('series', '1');
+    await repo.items('live', '1');
+    await repo.movieDetail('1');
+    await repo.seriesDetail('1');
+    await flush();
+    const versions = (store: string): unknown[] =>
+      (storage.rows('salon-cache', store) as PayloadRecord<unknown>[]).map((row) => [
+        row.kind,
+        row.rulesVersion,
+      ]);
+    const { dataVersion } = TITLE_RULES;
+    expect(new Map(versions('items') as [string, unknown][])).toEqual(
+      new Map([
+        ['live', undefined],
+        ['movie', dataVersion],
+        ['series', dataVersion],
+      ]),
+    );
+    expect(versions('details')).toEqual([
+      ['movie', dataVersion],
+      ['series', dataVersion],
+    ]);
+  });
+
+  it('cleans a list stored before clean titles once, with no request and no event', async () => {
+    const { storage, db, source, repo, events } = await setup();
+    const raws = [
+      titled('movie', 'FR - Umbrella Court (2019) 4K', 'FR - Umbrella Court (2019) 4K'),
+      titled('movie', 'Umbrella Court 2021', 'Umbrella Court 2021', 2021),
+      // The provider's own title is the one it showed, and cleans.
+      titled('movie', 'Umbrella Court', 'EN | Le Parapluie'),
+      // Cleaned a second time, this one would lose its first year.
+      titled('movie', 'Larkhollow (1931) (2014)', 'Larkhollow (1931) (2014)'),
+    ];
+    source.items.set('1', raws);
+    await repo.items('movie', '1');
+    await flush();
+    await storeAs(storage, db, 'items', beforeRules);
+
+    const read = await repo.items('movie', '1');
+    expect(read).toMatchObject({ origin: 'cache', stale: false, fetchedAt: NOW });
+    expect(read.data.map(({ name, title, year }) => [name, title, year])).toEqual([
+      ['FR - Umbrella Court (2019) 4K', 'Umbrella Court', 2019],
+      ['Umbrella Court 2021', 'Umbrella Court', 2021],
+      ['Umbrella Court', 'Le Parapluie', undefined],
+      ['Larkhollow (1931) (2014)', 'Larkhollow (1931)', 2014],
+    ]);
+    await flush();
+    expect(storage.rows('salon-cache', CACHE_STORES.items)).toMatchObject([
+      { rulesVersion: TITLE_RULES.dataVersion, data: read.data },
+    ]);
+    expect((await repo.items('movie', '1')).data).toEqual(read.data);
+    expect(source.count('listItems')).toBe(1);
+    expect(events).toEqual([]);
+  });
+
+  it('cleans a list stored by other rules from the raw names, never from the clean titles', async () => {
+    const { storage, db, source, repo } = await setup();
+    source.items.set('1', [
+      titled('series', 'EN - IT - Season 2', 'IT - Season 2'),
+      titled('series', 'Umbrella Court [WEB-DL] 4K', 'Umbrella Court [WEB-DL] 4K'),
+    ]);
+    await repo.items('series', '1');
+    await flush();
+    await storeAs(storage, db, 'items', (row) => ({ ...row, rulesVersion: 1 }));
+    const read = await repo.items('series', '1');
+    expect(read.data.map(({ title }) => title)).toEqual([
+      'IT - Season 2',
+      'Umbrella Court [WEB-DL]',
+    ]);
+    expect(source.count('listItems')).toBe(1);
+  });
+
+  it('leaves a channel as it is stored', async () => {
+    const { source, repo } = await setup();
+    source.items.set('1', [item('live', '1', 'FR - Example News HD')]);
+    await repo.items('live', '1');
+    await flush();
+    expect((await repo.items('live', '1')).data[0]?.title).toBe('FR - Example News HD');
+  });
+
+  it('cleans stored details too: a film’s with its tags, and one with no item as it is', async () => {
+    const { storage, db, source, repo } = await setup();
+    const film = titled('movie', 'Umbrella Court [MULTI] 4K', 'Umbrella Court [MULTI] 4K');
+    const series = titled('series', 'AR | Umbrella Court', 'AR | Umbrella Court');
+    const noItem = { id: '2', tags: [] };
+    source.movies.set('1', { id: '1', tags: [], summary: film });
+    source.movies.set('2', noItem);
+    source.series.set('1', { id: '1', seasons: [], episodes: [], fetchedAt: NOW, summary: series });
+    source.series.set('2', { id: '2', seasons: [], episodes: [], fetchedAt: NOW });
+    const readAll = async () => ({
+      film: (await repo.movieDetail('1')).data,
+      series: (await repo.seriesDetail('1')).data,
+      filmWithout: (await repo.movieDetail('2')).data,
+      seriesWithout: (await repo.seriesDetail('2')).data,
+    });
+    await readAll();
+    await flush();
+    await storeAs(storage, db, 'details', beforeRules);
+    const read = await readAll();
+    expect(read.film).toMatchObject({
+      tags: ['MULTI', '4K'],
+      summary: { name: film.name, title: 'Umbrella Court' },
+    });
+    expect(read.series.summary).toMatchObject({ name: series.name, title: 'Umbrella Court' });
+    expect(read.filmWithout).toEqual(noItem);
+    expect(read.seriesWithout).not.toHaveProperty('summary');
+    expect(source.count('getMovieDetail') + source.count('getSeriesDetail')).toBe(4);
   });
 });
 

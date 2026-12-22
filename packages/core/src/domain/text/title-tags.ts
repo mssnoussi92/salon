@@ -37,6 +37,7 @@ export interface TagRules {
   /** Every word of a phrase that may go outside brackets: most names end on none. */
   readonly openWords: ReadonlySet<string>;
   readonly leadingWords: ReadonlySet<string>;
+  readonly beforeYear: ReadonlySet<string>;
   readonly tellApart: ReadonlySet<string>;
   readonly yearMin: number;
   readonly yearMax: number;
@@ -57,8 +58,8 @@ export interface FoundTag {
   readonly end: number;
 }
 
-/** What the words of a tag stand between: spaces, dashes, pipes, dots, slashes, U+E000–1 (cuts). */
-const WORD = /[^\s\u2010-\u2015\u2212|\u2502\u2503\u2758\u00A6\uFF5C\uE000\uE001_/\\+.,&-]+/g;
+/** What the words of a tag stand between: spaces, dashes, pipes, dots, slashes, U+E000–2 (cuts). */
+const WORD = /[^\s\u2010-\u2015\u2212|\u2502\u2503\u2758\u00A6\uFF5C\uE000-\uE002_/\\+.,&-]+/g;
 
 /** Folds to itself in lower case: most words, and folding is most of the work. */
 const PLAIN = /^[A-Za-z0-9]+$/;
@@ -132,6 +133,7 @@ export function tagRulesOf(rules: TitleRules): TagRules {
     phrases,
     openWords,
     leadingWords: keysOf(rules.leadingWords),
+    beforeYear: keysOf(rules.beforeYear),
     tellApart: keysOf(rules.tellApart),
     yearMin: rules.match.yearMin,
     yearMax: rules.match.yearMax,

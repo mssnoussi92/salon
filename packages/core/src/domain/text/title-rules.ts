@@ -1,7 +1,9 @@
-// The clean-title rules, v2 (US-29b; PRD US-29 AC1, MOV-05). DATA: the words `cleanTitle` takes off a
+// The clean-title rules, v3 (US-29b; PRD US-29 AC1, MOV-05). DATA: the words `cleanTitle` takes off a
 // film's or a series' raw name, and where in the name it may take them. The PO tunes it in a data PR
-// with names in clean-title.names.ts, bumping `dataVersion`. Languages, markers and quality words
-// only, never a real title, provider or service (ADR-0001).
+// with names in clean-title.names.ts, bumping `dataVersion`: the lists a device has saved are then
+// cleaned again, from their raw names (core/data/catalogue-repository.ts). Bump it too when the code
+// beside this file gives another title. Languages, markers and quality words only, never a real title,
+// provider or service (ADR-0001).
 //
 // The words themselves are mostly not here: the language codes, the markers and the language words
 // are the classifier's (ADR-0019 §1), the quality and version words are matching's (ADR-0020 §2.2),
@@ -10,7 +12,8 @@
 // language word, goes only in brackets: a new word in the other files can never eat a title.
 //
 // Left out on purpose, because no document names them (docs/briefs/US-29b.md §11): source words
-// (WEB-DL, BluRay, CAM), codes of services and collections, country names, a year without brackets.
+// (WEB-DL, BluRay, CAM), codes of services and collections, country names. A year without brackets
+// goes only where the provider's own year field says the same (OD-19): clean-title.ts.
 import type { LangTag } from '../catalogue.ts';
 import { CONTENT_LANGUAGE_RULES } from '../language/rules.ts';
 import type { ContentLanguageRules, LanguagePhrases, MarkerTag } from '../language/types.ts';
@@ -47,10 +50,12 @@ export interface TitleRules {
   readonly tellApart: readonly string[];
   /** Words that want one after them: a tag right after one stays (`A Village in HD`). */
   readonly leadingWords: readonly string[];
+  /** Words that want a year after them, besides those: `أغاني عام 2019` stays. */
+  readonly beforeYear: readonly string[];
 }
 
 export const TITLE_RULES: TitleRules = {
-  dataVersion: 2,
+  dataVersion: 3,
   language: CONTENT_LANGUAGE_RULES,
   match: MATCH_RULES,
 
@@ -188,4 +193,5 @@ export const TITLE_RULES: TitleRules = {
     've',
     'ile',
   ],
+  beforeYear: ['year', 'année', 'عام', 'العام', 'سنة', 'السنة'],
 };

@@ -3,13 +3,14 @@
 // `get_series_info` (`seasons`, `info`, `episodes`). Pure: the provider sends the request and logs
 // what was skipped. Fields outside the domain model (`direct_source`, `bitrate`, `subtitles`,
 // `tmdb_id`, `youtube_trailer`, …) are never read; an image URL holding a credential is dropped.
-import type {
-  Codecs,
-  Episode,
-  ItemSummary,
-  MovieDetail,
-  OperationId,
-  SeriesDetail,
+import {
+  cleanTitle,
+  type Codecs,
+  type Episode,
+  type ItemSummary,
+  type MovieDetail,
+  type OperationId,
+  type SeriesDetail,
 } from '../../domain/index.ts';
 import { accountBlockFailure } from './account.ts';
 import { notXtream } from './answer.ts';
@@ -144,7 +145,8 @@ const readPlot = (info: Fields): string | undefined =>
 
 /**
  * The film itself, from `movie_data` (as a list item) completed by `info`: the name, poster, year
- * and rating the list would have shown. Undefined when neither has a name.
+ * and rating the list would have shown. The title is cleaned with the year of either (US-29b).
+ * Undefined when neither has a name.
  */
 function movieSummary(
   id: string,
@@ -154,7 +156,15 @@ function movieSummary(
 ): ItemSummary | undefined {
   // Duplicate fields in a fixed order (03 §3.4.2): `o_name`, then `name_o`.
   const name = firstOf(readText, [data['name'], info['name'], info['o_name'], info['name_o']]);
-  const item = readItem('movie', { ...data, stream_id: id, name }, undefined, secrets);
+  const year = firstOf(readYear, [
+    data['year'],
+    data['releaseDate'],
+    data['release_date'],
+    info['releasedate'],
+    info['release_date'],
+    info['releaseDate'],
+  ]);
+  const item = readItem('movie', { ...data, stream_id: id, name, year }, undefined, secrets);
   if (item === undefined) return undefined;
   const summary: Mutable<ItemSummary> = { ...item };
   if (summary.image === undefined) {
@@ -164,14 +174,6 @@ function movieSummary(
     );
     if (image !== undefined) summary.image = image;
   }
-  if (summary.year === undefined) {
-    const year = firstOf(readYear, [
-      info['releasedate'],
-      info['release_date'],
-      info['releaseDate'],
-    ]);
-    if (year !== undefined) summary.year = year;
-  }
   if (summary.rating === undefined) {
     const rating = readRating(info);
     if (rating !== undefined) summary.rating = rating;
@@ -180,8 +182,8 @@ function movieSummary(
 }
 
 /**
- * A `get_vod_info` answer for film `id` (already checked to be a provider ID). `tags` stays `[]`:
- * clean titles are US-29b's. Duplicate fields in a fixed order (03 §3.4.2): `plot` then
+ * A `get_vod_info` answer for film `id` (already checked to be a provider ID). `tags` are the ones
+ * its raw name holds (US-29 AC3). Duplicate fields in a fixed order (03 §3.4.2): `plot` then
  * `description`, `cast` then `actors`, `releasedate` then `release_date` then `releaseDate`.
  */
 export function readMovieDetail(
@@ -195,7 +197,10 @@ export function readMovieDetail(
   const data = fieldsOf(root['movie_data']) ?? {};
   const detail: Mutable<MovieDetail> = { id, tags: [] };
   const summary = movieSummary(id, data, info, secrets);
-  if (summary !== undefined) detail.summary = summary;
+  if (summary !== undefined) {
+    detail.summary = summary;
+    detail.tags = cleanTitle(summary.name, summary.year).tags;
+  }
   const plot = readPlot(info);
   if (plot !== undefined) detail.plot = plot;
   const genre = readShownText(info['genre']);

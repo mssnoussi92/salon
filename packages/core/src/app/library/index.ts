@@ -58,5 +58,6 @@ export {
   adultCategoryRule,
   itemSnapshotOf,
   librarySnapshotOf,
+  savedNameOf,
   type SnapshotExtras,
 } from './snapshot.ts';
