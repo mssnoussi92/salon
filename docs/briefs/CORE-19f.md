@@ -8,7 +8,7 @@
 | Reviewer | A different agent: FE-3 (US-69c builds the screens on it) or BE-2's CORE-11c; the TL for the open points |
 | Design PR first? | no: ADR-0020 §11 decided the rules; the rail's code is CORE-19d's |
 | Brief written by, date | BE-2 for the orchestrator, 2026-12-22, from ADR-0020 §2.1, §4.2–§4.4, §8, §11, §12.2 (07 has no row for it); review: TL |
-| Status | In review (PR #56) |
+| Status | Merged (PR #56); its open point 2 closed by `CHORE-LIB-15` |
 
 ## 1. Goal
 Under "All accounts", Movies and Series will each show one rail across the accounts and one account's grid at a time (US-69c). This item is the model behind those screens, with **no UI and nothing wired**: the rail, by grouped Live TV's rules and from the same code; the member an entry shows; what the "From:" source switch offers; and Favourites across libraries. One saved account, or one account chosen, keeps today's Movies and Series.
@@ -25,7 +25,7 @@ Under "All accounts", Movies and Series will each show one rail across the accou
 ## 3. Contracts and types
 - **Frozen, used as is:** `CatalogueRepository`, `LibraryRepository`, `LoadOpts`, `Category`, `CatalogueKind`, `ItemSummary`, `Favourite`. **No contract change.**
 - **L3's own, new** (`core/app/sources/types.ts`, exported from `@salon/core/app`):
-  - `createGroupedTitles(kind, deps)` → `GroupedTitles`, one per kind (`TitleKind`: `'movie' | 'series'`), made and kept by the root as `GroupedLive` is, with the same deps, less `catalogues`; its `view` also gives `together`.
+  - `createGroupedTitles(kind, deps)` → `GroupedTitles`, one per kind (`TitleKind`: `'movie' | 'series'`), made and kept by the root as `GroupedLive` is, with the same deps, less `catalogues`; its `view` also gives `together`. `turns` is one object for Live TV, Movies and Series (`createAccountTurns`, `CHORE-LIB-15`).
     - `rail(o?)` → `GroupedRail { groups, notes }`, with `onPartial`; `hide(group)`; `onChanged(listener)`: `{ what: 'rail' }`, `{ what: 'items', accountId, categoryId }`, `{ what: 'favourites' }`; `dispose()`.
     - `shown(group)` → the member the grid shows and the route names. `choose(group, accountId, categoryId)` → chooses it, for the switch and for a route's `?acc=` once `entryHolding` found the entry. `sources(group)` → `CategorySource[]`: `{ member, nickname, category?, shown }`.
     - `items(member, o?)` → that member's films or series: one category of one account.
@@ -62,6 +62,6 @@ The screens, the switch and their words (US-69c); wiring in `apps/web`; badges, 
 
 ## 11. Open points
 1. **PO, TL:** one account with two categories whose names fold the same, and no other account with that key: ADR-0020 §11.2 and 05 §4.7 show the switch only "when two or more accounts have the category", so the second category would be out of reach. `sources` offers both; US-69c should show the switch from two **sources**, not two accounts.
-2. **US-69c, CORE-11c:** the favourites here are read from each library's own service, as grouped Live TV's are. A film starred in another account's library by another service is seen at the next start only: whatever writes another library's stars (CORE-11c) should be the one these lists read (`library-favourites.ts` is the one place to change).
+2. **Closed by `CHORE-LIB-15`:** a film starred in another account's library by another service shows here at once: `library-favourites.ts` follows what is stored (`onStored`).
 3. **TL:** a chosen member stays chosen when the account in use changes under "All accounts" ("Use this account"): the person's choice in that entry wins over the new first account. §11.2 doesn't say.
 4. **TL:** docs/03 §2.3 doesn't list `GroupedTitles`.

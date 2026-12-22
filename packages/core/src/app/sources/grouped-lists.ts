@@ -8,8 +8,9 @@
 //   one category of a member it is asked for, through the byte guard; never another category, never
 //   `listAllItems`. Each call is under a `lookup` hold, the account in use's too (on its open
 //   session that opens nothing).
-// - At most as many accounts at once as the pool keeps lookup sessions (./turns.ts): four. A fifth
-//   waits for one to answer or fail, so four that are down keep it waiting; never the account in use.
+// - At most as many accounts at once as the pool keeps lookup sessions (./turns.ts), whatever the
+//   kinds being read: four. A fifth waits for one to answer or fail, so four that are down keep it
+//   waiting; never the account in use.
 // - An account that fails is left out with a note; what is in so far goes to `onPartial` as each
 //   account answers.
 // - Who is shown, and in which order: AccountsView's taking-part accounts, the account in use first.
@@ -44,8 +45,6 @@ import { failAs } from '../accounts/rules.ts';
 import { adultCategoryRule, itemOfRecord } from '../library/snapshot.ts';
 import { groupCategories, type AccountCategories } from './grouping.ts';
 import { createLibraryFavourites, type LibraryFavourites } from './library-favourites.ts';
-import { POOL_LIMITS } from './limits.ts';
-import { createTurns, type Turns } from './turns.ts';
 import type {
   AccountItem,
   CategoryGroup,
@@ -113,8 +112,6 @@ export interface GroupedLists {
     o: GroupedLoadOpts<R>,
     build: (loaded: readonly T[], notes: readonly GroupNote[]) => R,
   ): Promise<R>;
-  /** Shared by every read: an entry can open while the rail is still being read. */
-  readonly turns: Turns;
   /** The favourites of the kind, by library. */
   readonly favourites: LibraryFavourites;
   /**
@@ -131,16 +128,13 @@ export interface GroupedLists {
 }
 
 export function createGroupedLists(kind: CatalogueKind, deps: GroupedListsDeps): GroupedLists {
-  const { pool, data, view, languages, library, records, clock, log } = deps;
+  const { pool, data, view, languages, library, records, turns, clock, log } = deps;
   const rules = deps.rules ?? MATCHING_RULES;
 
   // --- Reading ----------------------------------------------------------------------------------
   const memos = new Map<AccountId, Memo>();
   /** The last code logged for an account that was left out: once until it answers. */
   const logged = new Map<AccountId, AppError['code']>();
-  const turns = createTurns(POOL_LIMITS.maxLookupSessions, (id) =>
-    deps.accounts.get().some((one) => one.isActive && one.id === id),
-  );
 
   /** One call to an account's catalogue, under a `lookup` hold. */
   async function read<T>(
@@ -156,7 +150,7 @@ export function createGroupedLists(kind: CatalogueKind, deps: GroupedListsDeps):
         return await call(data.catalogue(id));
       } catch (caught) {
         // Its session ended under the call: the account was replaced, or another service's lookup
-        // needed the room (the pool's limit, §1.4; `turns` keeps this one's own calls within it).
+        // needed the room (the pool's limit, §1.4; `turns` keeps these lists' own calls within it).
         // Once more, on the session a new hold opens.
         if (tries > 0 || !hold.ended.aborted) throw caught;
       } finally {
@@ -412,7 +406,6 @@ export function createGroupedLists(kind: CatalogueKind, deps: GroupedListsDeps):
     },
 
     gather,
-    turns,
     favourites,
 
     async favouriteItems() {

@@ -18,6 +18,7 @@ import {
   type TestGrouped,
 } from './grouped-live.test-support.ts';
 import { entryHolding } from './grouping.ts';
+import { deferred } from './sources.test-support.ts';
 import type { CategoryGroup, CategoryGroupMember, GroupedTitles, TitleKind } from './types.ts';
 
 interface FixtureCategory {
@@ -483,6 +484,50 @@ describe('Favourites (ADR-0020 §11.1, §10.2, §10.4)', () => {
     expect(t.log.lines.map(({ fields }) => fields)).toEqual([{ code: 'STORAGE_LOST' }]);
   });
 
+  it.each(['movie', 'series'] as const)(
+    'a %s of another server starred, then cleared, by another service: said and shown, nothing read again',
+    async (kind) => {
+      const t = await setup({
+        seed: starred([2, title('movie', '624002')], [2, title('series', '627002')]),
+      });
+      const before = await favouritesIn(t, kind);
+      await t.titles.series.favourites();
+      await t.titles.movie.favourites();
+      const read = vi.spyOn(t.library.repo, 'favourites');
+      const seen: string[] = [];
+      t.titles.movie.onChanged(({ what }) => seen.push(`movie ${what}`));
+      t.titles.series.onChanged(({ what }) => seen.push(`series ${what}`));
+      t.grouped.onChanged(({ what }) => seen.push(`live ${what}`));
+      // Its page stars it through the app's LibraryService (CORE-11c).
+      const item = librarySnapshotOf(t.key(2), title(kind, '629001'), {});
+      await t.app.setFavourite(item, true);
+      await flush();
+      expect(seen).toEqual([`${kind} favourites`]);
+      expect(await favouritesIn(t, kind)).toEqual([...before, '2:629001']);
+      await t.app.setFavourite(item, false);
+      await flush();
+      expect(seen).toEqual([`${kind} favourites`, `${kind} favourites`]);
+      expect(await favouritesIn(t, kind)).toEqual(before);
+      expect(read).not.toHaveBeenCalled();
+    },
+  );
+
+  it('a star stored while the library is being read is in the first answer', async () => {
+    const t = await setup({ accounts: [1, 2] });
+    const answered = deferred<void>();
+    const read = t.library.repo.favourites.bind(t.library.repo);
+    vi.spyOn(t.library.repo, 'favourites').mockImplementation(async (key, kind) => {
+      const found = await read(key, kind);
+      await answered.promise;
+      return found;
+    });
+    const asked = favouritesIn(t, 'movie');
+    await flush();
+    await t.app.setFavourite(librarySnapshotOf(t.key(2), title('movie', '629001'), {}), true);
+    answered.resolve();
+    expect(await asked).toEqual(['2:629001']);
+  });
+
   it('a star on another screen: said for its own kind', async () => {
     const t = await setup();
     const seen: string[] = [];
@@ -496,6 +541,43 @@ describe('Favourites (ADR-0020 §11.1, §10.2, §10.4)', () => {
 });
 
 describe('hide, and what changes behind the screen', () => {
+  it('a category its panel renumbered: hide moves the choice made under its old ID', async () => {
+    const t = await setup({
+      accounts: [1, 2],
+      seed: (s) =>
+        s.library.repo.setCategoryPref({
+          kind: 'movie',
+          reason: 'user',
+          updatedAt: NOW,
+          libraryKey: s.key(1),
+          categoryId: '6140',
+          visibility: 'show',
+          nameSnapshot: 'fr example films',
+        }),
+    });
+    const { movie } = t.titles;
+    // The plain Movies, one account chosen, showed the list as it was.
+    const { data } = await t.client.catalogue(t.id(1)).categories('movie');
+    t.languages.visibleCategories('movie', data);
+    const a = catalogues.get(1) as FixtureCatalogue;
+    const [first, ...rest] = a.vod as readonly [FixtureCategory, ...FixtureCategory[]];
+    catalogues.set(1, { ...a, vod: [{ ...first, id: 6190 }, ...rest] });
+    t.clock.advance(13 * HOUR);
+    await movie.rail();
+    await flush();
+    const films = await entry(t, movie, 1, '6190');
+    await movie.hide(films);
+    const stored = await t.library.repo.categoryPrefs(t.key(1), 'movie');
+    // One choice, on the new ID: the old one is gone, not left for another category of that name.
+    expect(stored.map(({ categoryId, visibility }) => `${categoryId} ${visibility}`)).toEqual([
+      '6190 hide',
+    ]);
+    expect(railOf(t, await movie.rail())).toEqual([
+      'Example Films [مترجم]: 1:6141',
+      ...['EN | Example Movies: 1:6142 2:6242', 'أفلام مثال عربية: 1:6143'],
+    ]);
+  });
+
   it('hides every visible member, each in its own library, for its kind only; one change', async () => {
     const t = await setup({ films: { 2: [TWICE] } });
     const { movie } = t.titles;

@@ -7,11 +7,12 @@
 //   in use, so Home and the plain Live TV follow a star pressed here; another library's is made
 //   here at its first use and kept.
 // - One service at a time holds a library: when the app's moves to it (a switch), the one kept here
-//   goes, and is made again, from what is stored, once the app's has left. While one is kept here,
-//   that library's favourites of the kind are written through it alone.
+//   goes, and is made again, from what is stored, once the app's has left.
+// - The ones kept here follow what is stored in their library, whoever writes it (`onStored`): the
+//   app's service (the player's star, a page of another account's item) as well. Nothing is read
+//   again.
 // - The ones kept here hold the favourites of that kind only: they read and write no other kind and
 //   no progress. Home's rows across libraries are CORE-11c's (../library/accounts-library.ts).
-import type { LibraryRepository } from '../../data/index.ts';
 import type {
   CatalogueKind,
   Favourite,
@@ -26,6 +27,7 @@ import {
   type ReadableStore,
   type Unsubscribe,
 } from '../../ports/index.ts';
+import type { LibraryStore } from '../library/library-repository.ts';
 import { createLibraryService } from '../library/library-service.ts';
 import { choicesOf } from './library-languages.ts';
 import type { AppFavourites, LibraryLanguages } from './types.ts';
@@ -34,8 +36,8 @@ export interface LibraryFavouritesDeps {
   readonly kind: CatalogueKind;
   /** The app's: the library of the account in use. */
   readonly library: AppFavourites;
-  /** The records of the others. */
-  readonly records: Pick<LibraryRepository, 'favourites' | 'setFavourite'>;
+  /** The records of the others, and what is stored in them. */
+  readonly records: Pick<LibraryStore, 'favourites' | 'setFavourite' | 'onStored'>;
   readonly languages: Pick<LibraryLanguages, 'of' | 'onChanged'>;
   readonly clock: Clock;
   readonly log: Logger;
@@ -89,6 +91,11 @@ export function createLibraryFavourites(deps: LibraryFavouritesDeps): LibraryFav
         removeProgress: () => Promise.resolve(),
         clearProgress: () => Promise.resolve(),
       },
+      onStored: (listener) =>
+        records.onStored((stored) => {
+          const favourites = stored.favourites.filter((favourite) => favourite.kind === kind);
+          if (favourites.length > 0) listener({ ...stored, favourites, progress: [] });
+        }),
       languages: choicesOf(languages, libraryKey),
       clock,
       log,

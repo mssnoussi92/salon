@@ -40,8 +40,9 @@ export interface LibraryServiceDeps {
   /** The page lifecycle: the paced progress writes are flushed on `hidden` and `frozen` (03 §4.6). */
   readonly lifecycle?: Pick<Lifecycle, 'on'>;
   /**
-   * What others store in the library this service holds (CORE-11c): its memory follows it. Never
-   * this service's own writes. Absent for the app's own service: it is the one that writes there.
+   * What is stored in the library this service holds, its own writes included (CORE-11c): its memory
+   * follows it. For a service that records no position itself: an older one of its own would come
+   * back over a newer one. Absent for the app's own service, whose memory is ahead of the library.
    */
   readonly onStored?: LibraryStore['onStored'];
 }
