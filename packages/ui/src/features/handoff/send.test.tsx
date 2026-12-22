@@ -108,6 +108,28 @@ describe('the code (05 §4.3.2: six boxes that behave as one field)', () => {
     desktop.typeCode(CODE);
     expect(document.activeElement).toBe(desktop.codeInput());
   });
+
+  it('the desktop: Enter in the code moves the focus to the list and ticks nothing', async () => {
+    // From an account's menu: that account ticked, and it stays the only one.
+    const menu = await startSend(two(), `/send?id=${idOf(2)}`);
+    expect(plain(menu.sendButton().textContent)).toBe('Send 1 account');
+    sync(() => menu.codeInput().click());
+    menu.typeCode(CODE);
+    menu.enter();
+    expect(menu.focused()).toBe('all');
+    expect(document.activeElement).not.toBe(menu.codeInput());
+    expect(menu.ticks().map(ticked)).toEqual([false, false, true]);
+    expect(plain(menu.sendButton().textContent)).toBe('Send 1 account');
+    stopSend();
+    // From the top action: still nothing ticked.
+    const top = await startSend(two());
+    top.typeCode(CODE);
+    top.enter();
+    expect(top.focused()).toBe('all');
+    expect(top.ticks().some(ticked)).toBe(false);
+    expect(top.sendButton().textContent).toContain('Send');
+    expect(top.reason()).toBe('Tick at least one account.');
+  });
 });
 
 describe('the saved accounts (05 §4.3.2; OD-16)', () => {

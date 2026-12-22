@@ -45,6 +45,7 @@ import { PasteBox } from '../onboarding/paste-box.tsx';
 import type { LoginField } from '../onboarding/types.ts';
 import { CodeField } from './code-field.tsx';
 import {
+  CODE_LENGTH,
   createSendModel,
   type FocusAsk,
   type SendBlock,
@@ -585,7 +586,7 @@ function SendView({ model }: ScreenProps<SendModel>) {
   if (available === 'no') entry = 'none';
   else if (available === 'yes') {
     if (sent) entry = 'sent';
-    else if (code.length < 6) entry = CODE_ID;
+    else if (code.length < CODE_LENGTH) entry = CODE_ID;
     else entry = sendMode === 'saved' ? LIST_ID : FORM_ID;
   }
   return (

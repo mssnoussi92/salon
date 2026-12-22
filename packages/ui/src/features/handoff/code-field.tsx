@@ -6,6 +6,9 @@
 // - `inputmode="numeric"`, `autocomplete="one-time-code"`; anything but digits is dropped.
 // - Focus as the kit's TextField (05 §4.2): on TV the box takes the engine's focus and OK starts
 //   editing (the keyboard opens), Enter ends it; touch and desktop edit on a tap, a click or Tab.
+//   Enter (TV's OK) ends the editing only through the engine's `ok` (`useControl`'s `onAction`),
+//   which it consumes: a keydown of its own would move the focus first, and the same `ok` would
+//   then press, and tick, the row it landed on.
 // - After the sixth digit the editing ends on a touch screen and on TV, so the keyboard closes and
 //   the list shows (`onComplete`); on the desktop Enter moves on (`onCommit`), as 05 says.
 import type { InputEvent } from '@salon/core/ports';
@@ -147,13 +150,6 @@ export function CodeField(props: CodeFieldProps) {
           }}
           onFocus={(event) => toEnd(event.currentTarget)}
           onClick={(event) => toEnd(event.currentTarget)}
-          onKeyDown={(event) => {
-            // The desktop's Enter (TV's OK is the engine's): the list is next (05 §4.3.2).
-            if (event.key === 'Enter' && mode !== 'tv') {
-              event.preventDefault();
-              commit();
-            }
-          }}
         />
       </div>
       {error !== undefined && (

@@ -214,6 +214,11 @@ export interface SendHarness {
   boxes(): string;
   /** Text arriving in the code's field, as the browser sends it (typed, pasted, suggested). */
   typeCode(text: string): void;
+  /**
+   * Enter in the focused field, as the browser and the root deliver it: the keydown on the field
+   * itself, then the same key through the shell as the engine's `ok`.
+   */
+  enter(): void;
   /** The tick rows (`role="checkbox"`), All first. */
   ticks(): HTMLElement[];
   /** The tick row whose text holds `text`. */
@@ -321,6 +326,16 @@ export async function startSend(
         input.value = text;
         input.dispatchEvent(new Event('input', { bubbles: true }));
       });
+    },
+    enter() {
+      const target = document.activeElement ?? document.body;
+      sync(() => {
+        target.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+        );
+      });
+      harness.press('ok');
+      harness.press('ok', 'up');
     },
     ticks: () => [...host.querySelectorAll<HTMLElement>('[role="checkbox"]')],
     tick(text) {
