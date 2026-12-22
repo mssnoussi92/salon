@@ -18,6 +18,7 @@ Status: **planning consolidated on 2026-12-07** (owner decisions OD-01 to OD-05 
 | 04 | [04-tech-stack.md](04-tech-stack.md) | Tech lead | Libraries, tooling, testing, repository layout |
 | — | [toolchain-lock.md](toolchain-lock.md) | Tech lead | The exact pinned versions (14-day rule); re-resolved and signed off in `FND-02` |
 | 05 | [05-ux-design.md](05-ux-design.md) | UX designer | Design system, screens (TV and phone), remote navigation, English and French copy |
+| — | [design/](design/README.md) | UX designer | One picture per screen of the look "Le salon" (OD-22), its icons and ornaments; everything in them is invented. 05 wins where they differ |
 | 06 | [06-infrastructure.md](06-infrastructure.md) | DevOps | Proxmox CT 110, Caddy (production and staging), Tailscale, deploys, backups, the bootstrap runbook (§8) |
 | 07 | [07-delivery-plan.md](07-delivery-plan.md) | Delivery lead + QA | Work order: Step A, v0.1 milestones M0–M6, v0.2, Later; backlog, Definitions of Ready and Done, test strategy, risks, owner inputs |
 | 08 | [08-cto-review.md](08-cto-review.md) | CTO | Independent review (B-1, B-2, C-1 to C-17, M-1 to M-9, m-1 to m-16); all items resolved, see OD-06 |
