@@ -8,16 +8,16 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 Owner decision, given in chat on 2026-12-22, after OD-20. Recorded by the orchestrator, with the results of two feasibility studies of the same evening.
 
 **Decision:**
-1. **Ramadan evenings, prayer times and the adhkar of the morning and evening are in the plan, as options.** They are off until a household turns them on. This answers O-35 and the fourth question of the ideas list.
-2. **Films and episodes can be kept on the phone, on the phone only.** This answers Q18 for downloads (`MOV-13`) and replaces PRD L9 and [ADR-0001](adr/0001-content-free-household-only-player.md) item 7 for them. Recording (`LIVE-22`) stays parked.
+1. **Ramadan evenings, prayer times and the adhkar of the morning and evening are in the plan, as options.** They are off until a household turns them on. O-35 and the fourth question of the ideas list are closed.
+2. **Films and episodes can be kept on the phone, on the phone only.** This answers Q18 for downloads (`MOV-13`) and replaces PRD L9, [ADR-0001](adr/0001-content-free-household-only-player.md) item 7 and the parking in OD-20 item 1 for them. Recording (`LIVE-22`) stays parked.
 
 **How, proposed by the orchestrator:**
 - **When:** the Ramadan evenings come right after the new look, to be ready before Ramadan 2027 (expected on 8 February). Films on the phone are in the films and series phase (07 §6.2).
-- **Prayer times come from a mosque's own yearly calendar, imported as a file.** Mawaqit's API isn't open to other apps, so Salon neither calls it nor reads its pages. A Mawaqit user may download a mosque's calendar and keep it. A calculation serves only to check the file, or when there is none, and then says "calculated": it can be a few minutes early at maghrib.
+- **Prayer times come from a mosque's own yearly calendar, imported as a file.** Mawaqit states that its API isn't authorised outside its official applications, so Salon neither calls it nor reads its pages. Its help page says a user of its app can download a mosque's yearly calendar, then print, share or save it. UNVERIFIED: the format of that file, and whether loading it into another app is accepted. The ADR settles both first. A calculation serves only to check the file, or when there is none, and then says "calculated": it can be a few minutes early at maghrib.
 - **The start of the month and Eid** are shown as expected and confirmed by the household.
 - **Private:** the mosque and the city are settings on the home server. They are never in the repository, a build, a log, a fixture or a report.
 - **Exact texts:** a program copies the adhkar and the Quran verses from named sources whose terms allow it, with their references. Nobody and no agent types, completes, corrects or translates them. The texts stay on the server, not in the repository or a build.
-- **Films on the phone:** a small Android app that downloads and plays without the network is recommended. A page over plain HTTP can't open without it (ADR-0013). An ADR decides first. A download counts as a stream: one per account, and watching goes first. It is for the household's own use, of what its account gives access to, and is never shared. Nothing is kept on the server.
+- **Films on the phone: the way isn't decided; an ADR chooses it first.** Recommended: a small Android app that downloads and plays without the network, because a page over plain HTTP can't open without the network (ADR-0013). It leaves the iPhone out: there is no iOS app (PRD §1.3). The other way: the browser saves the file in the phone's Downloads and another app plays it, without Salon's list or resume point (UNVERIFIED on each phone). In both, a download counts as a stream: one per account, and watching goes first. It is for the household's own use, of what its account gives access to, and is never shared. Nothing is kept on the server.
 
 ---
 

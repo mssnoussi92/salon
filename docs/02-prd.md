@@ -5,7 +5,7 @@
 | **Stage** | Requirements (planning only, no code) |
 | **Role** | Product Owner |
 | **Date** | 2026-12-07 (v1); consolidated the same day with owner decisions OD-01 to OD-05 and the CTO review (v2) |
-| **Status** | v2, consolidated. The owner decisions in [`decisions-log.md`](decisions-log.md) outrank this document ([`README.md`](README.md), precedence rule). Amended 2026-12-20 (`DOC-0020`) for OD-14 and OD-15: `ACC-05` moves to v0.1, `ACC-14` gets a v0.1 lite, `NAV-08` a v0.1 lite; new epic E12 (US-65 to US-69); §5.1's CSS row. Amended 2026-12-21 (`DOC-0012b`) for OD-16 and OD-17: the phone-to-TV handoff comes forward to round 14 with several accounts at once (`ONB-05`, `SRV-19`, J2, US-05, US-08, US-09); new story US-70, previous and next film (`MOV-14`). |
+| **Status** | v2, consolidated. The owner decisions in [`decisions-log.md`](decisions-log.md) outrank this document ([`README.md`](README.md), precedence rule). Amended 2026-12-20 (`DOC-0020`) for OD-14 and OD-15: `ACC-05` moves to v0.1, `ACC-14` gets a v0.1 lite, `NAV-08` a v0.1 lite; new epic E12 (US-65 to US-69); §5.1's CSS row. Amended 2026-12-21 (`DOC-0012b`) for OD-16 and OD-17: the phone-to-TV handoff comes forward to round 14 with several accounts at once (`ONB-05`, `SRV-19`, J2, US-05, US-08, US-09); new story US-70, previous and next film (`MOV-14`). Amended 2026-12-22 for OD-20 and OD-21 (`PERS-11`, `MOV-13`, L9, Q18). |
 | **Inputs** | [`00-context.md`](00-context.md), [`decisions-log.md`](decisions-log.md), [`08-cto-review.md`](08-cto-review.md), [`adr/0019-content-languages.md`](adr/0019-content-languages.md), and the historical discovery documents in [`01-discovery/`](01-discovery/) |
 | **Feeds** | Architect, tech lead (stack), UX/UI designer, QA, delivery plan |
 
@@ -1563,7 +1563,7 @@ Legend: ✓ works · **✓?** expected but UNVERIFIED (checked at G0a) · ⚠ pa
 | L6 | **Disclaimer** on the first-launch screen (short) and in About (full): *"Salon is a media player. It contains no channels, videos or playlists. You are responsible for having the rights to the sources you add."* | `ONB-01`, `SET-05` |
 | L7 | **No store publication.** We install by sideloading and self-hosting only. If that ever changes, review again: Google Play and App Store rules, the GPLv3 FFmpeg extension (a native APK), TMDB attribution if we ever call TMDB ourselves, and the app's name. | Release checklist |
 | L8 | **Metadata:** we show only what the provider returns. We don't scrape panels or websites. Any later TMDB use goes through the owner's own key and follows TMDB's terms (UNVERIFIED: their current terms). | `SEC-07` (Later) |
-| L9 | **Recording stays parked** (`LIVE-22`): it carries legal and provider-terms questions and contradicts "the relay stores nothing". **Downloads (`MOV-13`) are allowed since OD-21,** on the phone only, for the household's own use, of what its account gives access to; nothing is kept on the server. | This PRD (Won't), OD-21 |
+| L9 | **Recording stays parked** (`LIVE-22`): it carries legal and provider-terms questions and contradicts "the relay stores nothing". **Downloads (`MOV-13`) are in the plan since OD-21,** on the phone only, for the household's own use, of what its account gives access to; nothing is kept on the server. The provider's terms still count: the ADR that chooses the way weighs them. | This PRD (Won't), OD-21 |
 
 L1–L9 are recorded as [ADR-0001 "Content-free, household-only player"](adr/0001-content-free-household-only-player.md). Any feature that touches L1–L9 needs a PO review.
 
