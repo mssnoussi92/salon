@@ -91,10 +91,10 @@ const lastPlayed = (l: Live) => l.playback.play.mock.lastCall?.[0];
 interface Watching {
   readonly l: Live;
   /** What is in of Sports so far, and its whole answer. */
-  soFar(part: GroupedChannels): void;
-  whole(answer: GroupedChannels): Promise<void>;
+  readonly soFar: (part: GroupedChannels) => void;
+  readonly whole: (answer: GroupedChannels) => Promise<void>;
   /** A second, and what it brings. */
-  second(): Promise<void>;
+  readonly second: () => Promise<void>;
 }
 
 /** Channel 1 of News playing, its list open over the video, then Sports chosen: no answer yet. */

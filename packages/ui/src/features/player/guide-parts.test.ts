@@ -69,9 +69,9 @@ interface Setup {
     typeof vi.fn<(ctx: PlayContext, from: readonly ZapEntry[]) => boolean>
   >;
   /** The reading of `asked`'s rows made last. */
-  reading(asked?: LiveGroup): Pending;
+  readonly reading: (asked?: LiveGroup) => Pending;
   /** How often `asked`'s rows were asked for. */
-  times(asked: LiveGroup): number;
+  readonly times: (asked: LiveGroup) => number;
 }
 
 const guides: ChannelGuide[] = [];
@@ -80,13 +80,13 @@ afterEach(() => {
 });
 
 /** Channel 1 or 2 of `handed` playing from News; each reading of rows waits for the test. */
-async function setup(
+function setup(
   options: {
     readonly handed?: readonly GroupedChannel[];
     readonly index?: number;
     readonly rail?: FakeLists['rail'];
   } = {},
-): Promise<Setup> {
+): Setup {
   const { handed = HANDED, index = 0 } = options;
   const lists = options.rail === undefined ? fakeLists() : { ...fakeLists(), rail: options.rail };
   if (options.rail === undefined) lists.rail.mockResolvedValue(RAIL);
@@ -97,8 +97,8 @@ async function setup(
       group: asked,
       signal,
       soFar: (part) => onPartial?.(part),
-      whole: answer.resolve,
-      fail: answer.reject,
+      whole: (rows) => answer.resolve(rows),
+      fail: (failure) => answer.reject(failure),
     });
     return answer.promise;
   });
@@ -154,7 +154,7 @@ async function setup(
 
 /** The list open, News' own reading done, and Sports opened: not cached, its accounts awaited. */
 async function sports(): Promise<Setup> {
-  const all = await setup();
+  const all = setup();
   all.guide.open();
   await flush();
   all.reading(NEWS).whole({ rows: HANDED, notes: [] });
@@ -192,7 +192,7 @@ describe('an entry that isn’t cached', () => {
     expect(guide.channels.get().s).toBe('ready');
   });
 
-  it('it answers: its rows join, each other row keeps its key; now/next goes on for the rows seen', async () => {
+  it('its answer comes: its rows join, each other row keeps its key; now/next goes on for the rows seen', async () => {
     const { guide, lists, clock, reading } = await sports();
     reading().soFar(LATE);
     clock.advance(PARTIAL_WAIT_MS);
@@ -316,7 +316,7 @@ describe('the zaps walk what was seen', () => {
     expect(times(SPORTS)).toBe(1);
   });
 
-  it('it can’t yet (a press waits, the channel failed): asked again the next time it closes', async () => {
+  it('not yet possible (a press waits, the channel failed): asked again the next time it closes', async () => {
     const { guide, clock, reading, relist } = await sports();
     reading().soFar(LATE);
     clock.advance(PARTIAL_WAIT_MS);
@@ -336,8 +336,8 @@ describe('the zaps walk what was seen', () => {
 describe('the list Live TV handed over', () => {
   const REST = [row(0, BACKUP), ...HANDED, row(3, BACKUP)];
 
-  it('it may be a part too: read once behind its rows, which stay', async () => {
-    const { guide, reading, times, relist } = await setup();
+  it('may be a part too: read once behind its rows, which stay', async () => {
+    const { guide, reading, times, relist } = setup();
     guide.open();
     expect(titles(guide)).toEqual(['Channel 1', 'Channel 2']);
     await flush();
@@ -355,7 +355,7 @@ describe('the list Live TV handed over', () => {
   });
 
   it('closing and another entry’s rows: the reading behind goes on only while it can be seen', async () => {
-    const { guide, reading, times } = await setup();
+    const { guide, reading, times } = setup();
     guide.open();
     await flush();
     guide.close();
@@ -370,7 +370,7 @@ describe('the list Live TV handed over', () => {
   });
 
   it('read to its end, it isn’t read again after another entry, and its foot is its own', async () => {
-    const { guide, reading, times } = await setup();
+    const { guide, reading, times } = setup();
     guide.open();
     await flush();
     reading(NEWS).whole({ rows: HANDED, notes: [note(BACKUP)] });
@@ -386,7 +386,7 @@ describe('the list Live TV handed over', () => {
   });
 
   it('rows on screen never leave: their account answers later, then fails', async () => {
-    const { guide, clock, reading } = await setup();
+    const { guide, clock, reading } = setup();
     guide.open();
     await flush();
     reading(NEWS).soFar({ rows: [row(3, BACKUP)], notes: [] });
@@ -400,8 +400,8 @@ describe('the list Live TV handed over', () => {
     expect(awaiting(guide)).toBe(false);
   });
 
-  it('it can’t be read: its rows stay, with no failure', async () => {
-    const { guide, reading } = await setup();
+  it('can’t be read: its rows stay, with no failure', async () => {
+    const { guide, reading } = setup();
     guide.open();
     await flush();
     reading(NEWS).fail(new AppFailure(appError('PROVIDER_DOWN', 'load-category')));
@@ -420,7 +420,11 @@ describe('the categories', () => {
       soFar = ask?.onPartial;
       return whole.promise;
     });
-    return { rail, whole: whole.resolve, soFar: (part: GroupedRail) => soFar?.(part) };
+    return {
+      rail,
+      whole: (all: GroupedRail) => whole.resolve(all),
+      soFar: (part: GroupedRail) => soFar?.(part),
+    };
   }
   const names = (guide: ChannelGuide): string[] => {
     const rail = guide.rail.get();
@@ -429,7 +433,7 @@ describe('the categories', () => {
 
   it('those that are in, with an account that never answers: at once with the first one’s', async () => {
     const answer = answered();
-    const { guide } = await setup({ rail: answer.rail });
+    const { guide } = setup({ rail: answer.rail });
     guide.open();
     answer.soFar({ groups: [group('News', 1, [MONDAY])], notes: [] });
     await flush();
@@ -443,7 +447,7 @@ describe('the categories', () => {
 
   it('without the first one’s, or the entry on screen: after a second', async () => {
     const answer = answered();
-    const { guide, clock } = await setup({ rail: answer.rail });
+    const { guide, clock } = setup({ rail: answer.rail });
     guide.open();
     answer.soFar({ groups: [group('Cinema', 3, [BACKUP])], notes: [] });
     clock.advance(PARTIAL_WAIT_MS - 1);
@@ -458,7 +462,7 @@ describe('the categories', () => {
 
   it('one brings the entry on screen another account: its rows are read again, behind', async () => {
     const answer = answered();
-    const { guide, reading, times } = await setup({ rail: answer.rail });
+    const { guide, reading, times } = setup({ rail: answer.rail });
     guide.open();
     answer.soFar({ groups: [group('News', 1, [MONDAY])], notes: [] });
     await flush();
@@ -474,7 +478,7 @@ describe('the categories', () => {
   });
 
   it('Favourites come from the libraries: no account is awaited for them', async () => {
-    const all = await setup();
+    const all = setup();
     all.lists.favourites.mockResolvedValue([row(7, SPARE)]);
     all.guide.open();
     await flush();

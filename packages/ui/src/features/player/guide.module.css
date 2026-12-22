@@ -12,6 +12,7 @@
   --guide-categories: 18rem;
   --guide-pad: var(--space-4);
   --ring-room: 0.5rem;
+
   /* The list's foot (live/foot.module.css) starts where the status line's words do. */
   --foot-inset: var(--space-3);
 
