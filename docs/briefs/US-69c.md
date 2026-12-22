@@ -48,7 +48,7 @@ CORE-11c, CORE-19f, CHORE-LIB-15, US-67, US-69a, US-69b part 1: merged. US-29b p
 ## 7. Test plan
 - `browse/grouped-model.test.ts`: the member shown, one list at a time, answers in any order, routes, Back and visits, a source that fails, Favourites, chips and badges by library, hiding, aborts.
 - `browse/grouped.test.tsx`: the real shell and focus engine, with keys, a mouse and touch, in English and French; one account as before.
-- `browse/browse-layout.browser.test.tsx`: at 344, 412, 884 and 882 × 344 in French with long nicknames, nothing is cut but the name, and nothing moves when the other accounts answer.
+- `browse/browse-layout.browser.test.tsx`: from 344 to 884 px, upright and on its side, in French with long nicknames, in this font and a wider one: nothing is cut but the name, and nothing moves when the other accounts answer.
 - `grouped-titles.test.ts`, `navigation.test.ts`, `choice.test.tsx`, `chips.test.ts` for the additions; `app.test.ts`: the real root with two accounts.
 - **Device checks (owner, staging, the Fold 4 first).** With two accounts or more: Films → a category both have → **Depuis** → the other account; open a film, play it, come back: same account, same place. Then one account chosen: the screen is today's.
 

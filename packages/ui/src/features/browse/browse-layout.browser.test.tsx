@@ -310,15 +310,35 @@ describe('under All accounts: whose films these are, in the touch header (US-69c
     expect(box(element).right).toBeLessThanOrEqual(width + 0.5);
   };
 
-  for (const [width, height] of [
-    [344, 882],
-    [412, 915],
-    [884, 1104],
-    [882, 344],
+  // `wide`: a system font wider than this one (CI's is), as above.
+  let wideFont: HTMLStyleElement | null = null;
+  afterEach(() => {
+    wideFont?.remove();
+    wideFont = null;
+  });
+
+  for (const [width, height, font] of [
+    [344, 882, ''],
+    [344, 882, ' in a wide font'],
+    [412, 915, ''],
+    [412, 915, ' in a wide font'],
+    [640, 360, ''],
+    [640, 360, ' in a wide font'],
+    [740, 360, ''],
+    [740, 360, ' in a wide font'],
+    [884, 1104, ''],
+    [884, 1104, ' in a wide font'],
+    [882, 344, ''],
+    [882, 344, ' in a wide font'],
   ] as const) {
-    it(`${String(width)} × ${String(height)} fr-FR, long names: whole on its line, and nothing moves when the others answer`, async () => {
+    it(`${String(width)} × ${String(height)} fr-FR${font}, long names: whole on its line, and nothing moves when the others answer`, async () => {
       await browser.viewport(width, height);
       document.documentElement.setAttribute('data-ui', 'touch');
+      if (font !== '') {
+        wideFont = document.createElement('style');
+        wideFont.textContent = 'main { letter-spacing: 0.15em; }';
+        document.head.append(wideFont);
+      }
       const titles = fakeTitles('movie', LONG);
       const whenAll = deferred<GroupedRail>();
       titles.rail.mockReturnValue(whenAll.promise);
@@ -360,6 +380,8 @@ describe('under All accounts: whose films these are, in the touch header (US-69c
       // One line, its label whole: only the account's name is cut.
       expect(box(from).height).toBeLessThanOrEqual(one());
       expect(whole(parts(from).label)).toBe(true);
+      // And enough of it to tell the accounts apart: a dozen letters, in a usual font.
+      expect(box(parts(from).value).width).toBeGreaterThanOrEqual(font === '' ? 96 : 0);
       const count = [...(main?.querySelectorAll('p') ?? [])].find((line) =>
         line.textContent?.includes('240'),
       );

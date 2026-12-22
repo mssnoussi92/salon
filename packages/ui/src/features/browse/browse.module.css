@@ -321,14 +321,28 @@
     margin-block-start: var(--space-2);
   }
 
-  /* Under All accounts, always a second line: From ▾, the count, then Sort ▾. */
+  /* Under All accounts, always under the Category ▾ line. */
   :root[data-ui='touch'] .countRow.withSource {
     flex-basis: 100%;
+  }
+}
+
+/* From ▾ beside the count and Sort ▾ from the width that leaves its name some room (a small phone on
+   its side keeps the three lines). One line whatever the name and the font: only the account's name
+   gives way, so the grid doesn't move when it becomes a switch. */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered to min-width at build time (04 §1.6) */
+@media (width >= 720px) {
+  :root[data-ui='touch'] .countRow.withSource {
+    flex-wrap: nowrap;
   }
 
   :root[data-ui='touch'] .sourceSlot {
     flex: 0 1 auto;
     margin-block-end: 0;
     margin-inline-end: var(--space-4);
+  }
+
+  :root[data-ui='touch'] .withSource .sortSlot {
+    flex: none;
   }
 }
