@@ -29,6 +29,7 @@ import {
 import {
   writable,
   type Db,
+  type ExternalOutcome,
   type Logger,
   type PlayContext,
   type UiMode,
@@ -37,11 +38,13 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { labelFor } from '../errors/test-support.ts';
+import { streamLinkEn } from '../stream-link/messages.en.ts';
 import { playerEn } from './messages.en.ts';
 import { playerFr } from './messages.fr.ts';
 import {
   contextOf,
   FILM,
+  handOver,
   HOME_TITLE,
   liveChannels,
   settle,
@@ -588,9 +591,16 @@ describe('the sheet (05 §4.11.7)', () => {
     const { p } = s;
     const ctx = await film(s);
     await fail(p, ctx);
-    // Nothing found: Down from the panel's actions reaches Other sources…, and stays there.
+    // Nothing found: Down from the panel's actions reaches Other sources…, then ⋯ More in the
+    // failed film's row (CHORE-PLAYER-13), and stays there; Back goes up to the panel.
     p.press('down');
     expect(p.focused()).toBe('sources-more');
+    p.press('down');
+    expect(p.focused()).toBe('more');
+    p.press('down');
+    expect(p.focused()).toBe('more');
+    p.press('back');
+    expect(p.focused()).toBe('retry');
     p.press('down');
     expect(p.focused()).toBe('sources-more');
     p.press('ok');
@@ -631,6 +641,182 @@ describe('the sheet (05 §4.11.7)', () => {
     p.act(() => p.playback.playing());
     await settle();
     expect(p.focused()).toBe('seek');
+  });
+});
+
+describe('⋯ More under a failure (CHORE-PLAYER-13)', () => {
+  const COPY = streamLinkEn['link.copy'];
+  const source = {
+    url: 'http://provider.example:8080/movie/USER/PASS/92002.mkv',
+    mode: 'vod',
+    container: 'mkv',
+  } as const;
+  const menuItems = (): string[] =>
+    [...document.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent ?? '');
+  const anywhere = (text: string): HTMLButtonElement => {
+    const found = [...document.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === text,
+    );
+    if (found === undefined) throw new Error(`no "${text}" button`);
+    return found;
+  };
+
+  /** The desktop, which offers Copy stream link; the controller's link once it let go (PLY-13). */
+  async function desktop(): Promise<Setup> {
+    const s = await setup({ uiMode: 'desktop' });
+    s.p.playback.externalOptions.mockReturnValue(['copy-link']);
+    s.p.playback.openExternally.mockImplementation((_kind, ctx) =>
+      handOver(s.p.playback, ctx).then((): ExternalOutcome => ({ result: 'show-link', source })),
+    );
+    return s;
+  }
+
+  /** ⋯ More, Copy stream link, Continue on the warning, then Close on the link. */
+  async function copyLink(p: Player): Promise<void> {
+    p.act(() => p.button(playerEn['player.more']).click());
+    await settle();
+    p.act(() => anywhere(COPY).click());
+    await settle();
+    p.act(() => anywhere(streamLinkEn['link.warning.continue']).click());
+    await settle();
+    expect(document.querySelector('textarea')?.value).toBe(source.url);
+    p.act(() => anywhere(streamLinkEn['link.close']).click());
+    await settle();
+  }
+
+  it('"Do nothing": no offer and no Other sources… on the panel, but ⋯ More has Other sources, whose sheet plays a copy', async () => {
+    const s = await setup({ uiMode: 'desktop' });
+    const { p, finder } = s;
+    finder.give(copyOf(FILM, B));
+    await s.policy().setMode('off');
+    const ctx = await film(s);
+    await fail(p, ctx);
+    expect(plainButtons(p)).not.toContain(plain(offer('Backup')));
+    expect(buttons(p)).not.toContain(playerEn['player.sources.more']);
+    p.act(() => p.button(playerEn['player.more']).click());
+    await settle();
+    expect(menuItems()).toEqual([playerEn['player.sources.title']]);
+    p.act(() => anywhere(playerEn['player.sources.title']).click());
+    await settle();
+    const words = plain(document.querySelector('[role="dialog"]')?.textContent ?? '');
+    // The source that failed reads Try again; Backup's copy is there to choose.
+    expect(words).toContain(playerEn['player.sources.retry']);
+    expect(p.focused()).toBe('player-sources.copy-0-0');
+    p.press('ok');
+    await settle();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(p.playback.last()).toMatchObject({ accountId: B });
+    expect(p.playback.last().origin?.itemKey).toBe(ctx.itemKey);
+  });
+
+  it('the link of the first source while its failure is the controller’s: nothing stops, the offers and Other sources stay', async () => {
+    const s = await desktop();
+    const { p, finder } = s;
+    finder.give(copyOf(FILM, B));
+    const ctx = await film(s);
+    await fail(p, ctx);
+    expect(plainButtons(p)).toContain(plain(offer('Backup')));
+    await copyLink(p);
+    expect(p.playback.openExternally).toHaveBeenCalledExactlyOnceWith('copy-link', ctx);
+    expect(p.playback.stop).not.toHaveBeenCalled();
+    expect(plainButtons(p)).toContain(plain(offer('Backup')));
+    p.act(() => p.button(playerEn['player.more']).click());
+    await settle();
+    expect(menuItems()).toEqual([COPY, playerEn['player.sources.title']]);
+  });
+
+  it('the link of the first source after a copy failed: the panel keeps its words, the run ends, Try again plays the first source', async () => {
+    const s = await desktop();
+    const { p, finder } = s;
+    finder.give(copyOf(FILM, B));
+    const ctx = await film(s);
+    await fail(p, ctx);
+    p.act(() => p.button(offer('Backup')).click());
+    await fail(p, p.playback.last());
+    expect(p.playback.state.get()).toMatchObject({ s: 'failed', ctx: { accountId: B } });
+    await copyLink(p);
+    // The link asked for is the first source's, whose failure the panel words; the controller was
+    // on Backup's copy, so it let that go first.
+    expect(p.playback.openExternally).toHaveBeenCalledExactlyOnceWith('copy-link', ctx);
+    expect(p.playback.stop).toHaveBeenCalledWith('external');
+    expect(s.policy().state.get().s).toBe('idle');
+    // The failure's panel stays, never "Playback stopped"; the run's part has gone with it.
+    expect(p.text()).toContain(labelFor('retry'));
+    expect(p.text()).not.toContain(playerEn['player.stopped']);
+    expect(buttons(p)).not.toContain(playerEn['player.sources.more']);
+    // Nothing for the sheet to list now: ⋯ More holds the link alone.
+    p.act(() => p.button(playerEn['player.more']).click());
+    await settle();
+    expect(menuItems()).toEqual([COPY]);
+    p.press('back');
+    await settle();
+    p.playback.play.mockClear();
+    p.act(() => p.button(labelFor('retry')).click());
+    expect(p.playback.play).toHaveBeenCalledOnce();
+    expect(p.playback.last()).toMatchObject({ accountId: A, itemKey: ctx.itemKey });
+    expect(p.playback.last().origin).toBeUndefined();
+    // It plays: the view follows the controller again.
+    p.act(() => p.playback.playing());
+    expect(p.text()).not.toContain(labelFor('retry'));
+  });
+
+  it("a channel's first source after a copy failed: Try again plays the first channel, not the copy tuned last", async () => {
+    const LIST = liveChannels(4);
+    const s = await desktop();
+    const { p, finder } = s;
+    finder.give(copyOf(LIST[1] ?? FILM, B));
+    const ctx = await p.openContext(zapContextOf(LIST, 1));
+    p.act(() => p.playback.playing());
+    await fail(p, ctx);
+    p.act(() => p.button(offer('Backup')).click());
+    await fail(p, p.playback.last());
+    expect(p.playback.state.get()).toMatchObject({ s: 'failed', ctx: { accountId: B } });
+    await copyLink(p);
+    expect(p.playback.openExternally).toHaveBeenCalledExactlyOnceWith('copy-link', ctx);
+    expect(p.playback.stop).toHaveBeenCalledWith('external');
+    expect(s.policy().state.get().s).toBe('idle');
+    expect(p.text()).toContain(labelFor('retry'));
+    p.playback.play.mockClear();
+    p.act(() => p.button(labelFor('retry')).click());
+    // The channel the controller tuned last is Backup's copy: Try again plays the first source,
+    // from its own account, with its list (F2; 05 §4.11.7).
+    expect(p.playback.play).toHaveBeenCalledOnce();
+    expect(p.playback.last()).toMatchObject({ accountId: A, itemKey: ctx.itemKey });
+    expect(p.playback.last().origin).toBeUndefined();
+    expect(p.playback.last().zapList).toEqual(ctx.zapList);
+    p.act(() => p.playback.playing());
+    expect(p.text()).not.toContain(labelFor('retry'));
+  });
+
+  it("a channel's copy chosen alone, then another, both failed: Try again after the link plays the copy's origin", async () => {
+    const LIST = liveChannels(4);
+    const s = await desktop();
+    const { p, finder } = s;
+    finder.give(copyOf(LIST[1] ?? FILM, B), copyOf(LIST[1] ?? FILM, C));
+    const ctx = await p.openContext(zapContextOf(LIST, 1));
+    p.act(() => p.playback.playing());
+    // Backup's copy from ⋯ More's sheet while the channel plays: a play of its own (A15).
+    p.act(() => p.button(playerEn['player.more']).click());
+    p.act(() => p.button(playerEn['player.sources.title']).click());
+    await settle();
+    expect(p.focused()).toBe('player-sources.copy-0-0');
+    p.press('ok');
+    await settle();
+    const copy = p.playback.last();
+    expect(copy).toMatchObject({ accountId: B, origin: { accountId: A, itemKey: ctx.itemKey } });
+    // Its failure is the run's, which offers Spare's copy; that one fails too.
+    await fail(p, copy);
+    p.act(() => p.button(offer('Spare')).click());
+    await fail(p, p.playback.last());
+    expect(p.playback.state.get()).toMatchObject({ s: 'failed', ctx: { accountId: C } });
+    await copyLink(p);
+    expect(p.playback.openExternally).toHaveBeenCalledExactlyOnceWith('copy-link', copy);
+    expect(p.playback.stop).toHaveBeenCalledWith('external');
+    p.playback.play.mockClear();
+    p.act(() => p.button(labelFor('retry')).click());
+    // The panel words Backup's copy; Try again plays its origin, as the policy's Try again does.
+    expect(p.playback.play).toHaveBeenCalledOnce();
+    expect(p.playback.last()).toEqual(ctx);
   });
 });
 

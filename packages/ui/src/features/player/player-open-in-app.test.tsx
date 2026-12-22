@@ -25,6 +25,7 @@ import styles from './player.module.css';
 import {
   CHANNEL,
   FILM,
+  handOver,
   HOME_TITLE,
   liveChannels,
   settle,
@@ -98,7 +99,9 @@ async function playing(
   });
   p.playback.externalOptions.mockReturnValue(options.external ?? ['android-intent']);
   const answer = options.answer ?? (() => Promise.resolve<ExternalOutcome>({ result: 'unknown' }));
-  p.playback.openExternally.mockImplementation(() => p.playback.stop('external').then(answer));
+  p.playback.openExternally.mockImplementation((_kind, ctx) =>
+    handOver(p.playback, ctx).then(answer),
+  );
   await p.open(options.item ?? FILM);
   p.act(() => {
     p.playback.position.set({ current: 600, duration: 6000 });
@@ -285,12 +288,10 @@ describe('a channel handed over while it played: it still zaps (BUG-PLY-13; DESI
     const link = locale === undefined ? streamLinkEn : streamLinkFr;
     const words = locale === undefined ? playerEn : playerFr;
     p.playback.externalOptions.mockReturnValue([kind]);
-    p.playback.openExternally.mockImplementation(() =>
-      p.playback
-        .stop('external')
-        .then((): ExternalOutcome =>
-          kind === 'copy-link' ? { result: 'show-link', source } : { result: 'opened' },
-        ),
+    p.playback.openExternally.mockImplementation((_kind, ctx) =>
+      handOver(p.playback, ctx).then((): ExternalOutcome =>
+        kind === 'copy-link' ? { result: 'show-link', source } : { result: 'opened' },
+      ),
     );
     await p.openContext(zapContextOf(LIST, 2));
     p.act(() => p.playback.playing());
@@ -429,8 +430,8 @@ describe('the failure panel (05 §4.14.2)', () => {
   it('Open in another app in Copy stream link’s place; a failure says so and the panel stays', async () => {
     const p = await startPlayer({ uiMode: 'touch' });
     const ctx = await p.open({ ...FILM, container: 'avi' });
-    p.playback.openExternally.mockImplementation(() =>
-      p.playback.stop('external').then((): ExternalOutcome => ({ result: 'failed' })),
+    p.playback.openExternally.mockImplementation((_kind, failed) =>
+      handOver(p.playback, failed).then((): ExternalOutcome => ({ result: 'failed' })),
     );
     p.act(() =>
       p.playback.state.set({ s: 'failed', ctx, error: UNSUPPORTED, external: ['android-intent'] }),
@@ -446,6 +447,8 @@ describe('the failure panel (05 §4.14.2)', () => {
       'android-intent',
       p.playback.last(),
     );
+    // The controller keeps the failure (BUG-PLY-12): nothing to stop, the panel the controller's.
+    expect(p.playback.stop).not.toHaveBeenCalled();
     expect(dialog()?.querySelector('[role="alert"]')?.textContent).toBe(
       streamLinkEn['link.app.failed'],
     );
