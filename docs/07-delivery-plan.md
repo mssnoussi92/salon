@@ -58,7 +58,7 @@ Up to five AI agents work in parallel lanes after a contracts-first step, each i
 >
 > **Every remaining feature has a place since [OD-20](decisions-log.md) (2026-12-22):** the new look right after round 15, then the Ramadan evenings of [OD-21](decisions-log.md) (the orchestrator's order), then the rest of the plan in OD-14's order, then films and series, then five more phases. The whole order is in **§6**.
 >
-> **The device order changed again with [OD-22](decisions-log.md) (2026-12-22).** The TV is the target: the Fold 4 stays the first test device, **the CHiQ comes next, as the Android app** (ADR-0021, which replaces §4.4's launcher), before the companion's next items and the iPhone; the LG stays last.
+> **The device order changed again with [OD-22](decisions-log.md) (2026-12-22).** The TV is the target: the Fold 4 stays the first test device, **the CHiQ comes next, as the Android app** ([ADR-0021](adr/0021-android-app.md), which replaces §4.4's launcher), before the companion's next items and the iPhone; the LG stays last.
 
 ```mermaid
 flowchart LR
@@ -437,7 +437,7 @@ stateDiagram-v2
 **Demo (≈ 20 min, laptop in TV mode, arrow keys only, French menus).** The language step; Home → Live, five quick zaps (only the last channel tunes); the channel list; a film to 40 %, reload, **Resume**; a subtitled series episode with subtitles on by themselves; **Play S01E02**, then the next-episode card.
 
 ### 4.4 M3: the CHiQ launcher
-**(OD-22, 2026-12-22)** The launcher below is replaced by the one Android app of ADR-0021 and its `AND-xx` items (§6, step 3). What the rows ask for (media keys, the L1 screen, the banner, other apps) stays asked of that app; the rows aren't built as they stand.
+**(OD-22, 2026-12-22)** The launcher below is replaced by the one Android app of [ADR-0021](adr/0021-android-app.md) and its `AND-xx` items (§6, step 3; listed in the ADR's "Delivery"). What the rows ask for (media keys, the L1 screen, the banner, other apps) stays asked of that app; the rows aren't built as they stand.
 
 **Goal.** v0.1 on the real CHiQ, through the complete launcher.
 
@@ -693,7 +693,7 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 |---|---|---|
 | 1 | Round 15: every account on Home, Movies and Series; clean titles; the player on the phone | §4.9 |
 | 2 | **The new look** (the TV first), then **Ramadan evenings**, ready before 8 February 2027 (OD-21) | §6.1, §6.1.1 |
-| 3 | The rest of the existing plan, in OD-22's order (item 8): **the CHiQ,** as the Android app of ADR-0021, whose items (`AND-01` and on) replace §4.4's launcher; the companion's search and the rest of v0.2 (§5); the iPhone (§4.7); the LG (§4.5). `AND-00`, the measure on the TV, goes ahead of all this, beside step 2. Production (§4.6): decided at the end of each device's phase (OD-14 item 1) | §4, §5 |
+| 3 | The rest of the existing plan, in OD-22's order (item 8): **the CHiQ,** as the Android app of [ADR-0021](adr/0021-android-app.md), whose items (`AND-01` and on, in its "Delivery") replace §4.4's launcher; the companion's search and the rest of v0.2 (§5); the iPhone (§4.7); the LG (§4.5). [`AND-00`](briefs/AND-00.md), the measure on the TV, goes ahead of all this, beside step 2. Production (§4.6): decided at the end of each device's phase (OD-14 item 1) | §4, §5 |
 | 4 | **Films and series** | §6.2 |
 | 5 | Everyday comfort | §6.3 |
 | 6 | Live TV and sport | §6.4 |
@@ -903,7 +903,7 @@ One lane = one agent at a time, writing only inside its folders. Others contribu
 | L4 Companion | BE-1, BE-2 | `server/companion`, one sub-folder per module | `core/schemas` (BE-2) | v0.2 |
 | L5 Shell, focus, design system | FE-1 | `packages/focus`, `ui/shell`, `ui/components`, `ui/virtual`, `ui/styles`, `ui/icons`, the `ui/i18n` aggregator, `apps/web/src/main.ts`, `apps/web/index.html`; since OD-08 also the `e2e/` harness and helpers (`QA-03`) | — | M1 → M6 |
 | L6 Features | FE-2, FE-3 | `ui/features/<id>/**` with `messages.en.ts` and `messages.fr.ts`; `e2e/<area>/*.spec.ts` for their own stories | the registration line in `main.ts` (FE-1) | M1 → v0.2 |
-| L7 Playback and platform | PLT | `core/app/playback`, `core/capabilities` (data), `platform-web` except `db/`, the fetch transport and the web `Clock` (L2, `CORE-04d`), `apps/android-launcher` | key-map data shared with WOS | Step A (probe) → v0.2 |
+| L7 Playback and platform | PLT | `core/app/playback`, `core/capabilities` (data), `platform-web` except `db/`, the fetch transport and the web `Clock` (L2, `CORE-04d`), `apps/android` and `packages/platform-android` (ADR-0021) | key-map data shared with WOS | Step A (probe) → v0.2 |
 | L8 LG | WOS | Nothing alone: LG rows of `core/capabilities` and the key maps through PLT; pointer mode in `packages/focus` through FE-1; `apps/webos` only under D-9 | L5, L7 | Step A, M4 |
 | L9 QA | **No agent** (OD-08) | Nothing. Its paths moved: `packages/test-fixtures/**` and `tools/make-test-media` to L2, the `e2e/` harness to L5, `tools/smoke-*` to L1, `docs/qa/` and `docs/09-gate0-results.md` to the orchestrator. `tools/{record-fixtures,anonymise-fixtures,gate0-probe,provider-probe}` are not run or built | — | — |
 | Contract owner | TL | `core/ports`, `core/domain/ids`, the Data API types, the error-code list, the `SalonHost` bridge. Changed only through a contract PR. | — | Always |

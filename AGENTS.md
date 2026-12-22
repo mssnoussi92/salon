@@ -4,7 +4,7 @@ Read this file first. Then read your item's brief (`docs/briefs/<ID>.md`). If yo
 
 ## What Salon is
 - A **content-free** Xtream-Codes IPTV player for one household. It ships with no channels, servers, logos or playlists. The user logs in with their own provider account.
-- **One web app** (TypeScript, Preact 10, a framework-free core) served over **plain HTTP** by Caddy on the home server (Proxmox CT 110 `salon`), on the LAN and over Tailscale, and **one Android app** (phone, tablet, Android TV) made of the same screens with Android's own player under them (ADR-0021, [OD-22](docs/decisions-log.md)). Devices: the Fold 4 and the CHiQ Android TV (the Android app; the browser until it exists), the iPhone (Safari Home Screen app over Tailscale), laptop browsers and the LG TV browser.
+- **One web app** (TypeScript, Preact 10, a framework-free core) served over **plain HTTP** by Caddy on the home server (Proxmox CT 110 `salon`), on the LAN and over Tailscale, and **one Android app** (phone, tablet, Android TV) made of the same screens with Android's own player under them ([ADR-0021](docs/adr/0021-android-app.md), [OD-22](docs/decisions-log.md)). Devices: the Fold 4 and the CHiQ Android TV (the Android app; the browser until it exists), the iPhone (Safari Home Screen app over Tailscale), laptop browsers and the LG TV browser.
 - Devices talk to the provider **directly**. From v0.2 a small Node companion on the same server adds search and phone-to-TV login.
 - **Releases:** Step A (server; its G0a device sessions were dropped by [OD-08](docs/decisions-log.md)) → **v0.1 "Watch"** (static app, Caddy only) → **v0.2** (companion: handoff, search, export/import) → **Later**. **Device order since [OD-22](docs/decisions-log.md):** the Fold 4 (Android phone and tablet) first, then the CHiQ, the companion's next items, the iPhone, and the LG last. **The look** is "Le salon", colouring Velours, designed for the TV with its remote first: rules in [05](docs/05-ux-design.md), pictures in [docs/design/](docs/design/README.md). The plan: [docs/07-delivery-plan.md](docs/07-delivery-plan.md).
 
@@ -34,6 +34,8 @@ Never implement the lower version. If two sources at the same level disagree, st
 15. **No new dependency without the tech lead**, and every version at least 14 days old ([toolchain-lock](docs/toolchain-lock.md)). Ports change only through an ADR, contracts only through a contract PR.
 16. **Say UNVERIFIED** for anything nobody has tested. Never guess silently.
 
+**The Android app** keeps all these rules and adds its own to rules 4 (a second lock on the stream, in the app), 8 (WebView 83), 11 (the app sends the CSP), 12 (Logcat) and 15 (Gradle's versions): [ADR-0021](docs/adr/0021-android-app.md). They are written out here with `AND-01`, once `AND-00` has measured the TV.
+
 ## Repository layout
 ```
 docs/               planning set 00–08, adr/, decisions-log.md, toolchain-lock.md, briefs/,
@@ -44,7 +46,7 @@ infra/              the server as code: render.sh, bin/infra-push.sh, runbook/ (
 tools/gate0-probe/  hand-written G0a probe page (no build step, ES5, imports nothing from the workspace); unused since OD-08
 --- created from v0.1 M0 on (FND-03; full tree in docs/04 §7.1) ---
 packages/           @salon/core (framework-free, no DOM), focus, ui, platform-web, test-fixtures
-apps/               web (composition root, data worker), android-launcher (DIST-07)
+apps/               web (composition root, data worker), android (the Android app, ADR-0021; arrives with AND-02)
 server/             companion (v0.2)
 e2e/                Playwright projects and helpers
 tools/              gates, lint rules, fixture tools, git-hooks/pre-push, smoke tests, provider-probe/
@@ -59,7 +61,7 @@ tools/              gates, lint rules, fixture tools, git-hooks/pre-push, smoke 
 | L4 Companion (v0.2) | BE-1, BE-2 | `server/companion` |
 | L5 Shell, focus, design system | FE-1 | `packages/focus`, `ui/shell`, `ui/components`, `ui/virtual`, `ui/styles`, `ui/icons`, the i18n aggregator, `apps/web/src/main.ts`, `index.html`, the `e2e/` harness |
 | L6 Features | FE-2, FE-3 | `ui/features/<id>/**` (with `messages.en.ts` and `messages.fr.ts`) and their E2E specs |
-| L7 Playback and platform | PLT | `core/app/playback`, `core/capabilities` (data), `platform-web` (not `db`, the fetch transport or the web `Clock`), `apps/android-launcher` |
+| L7 Playback and platform | PLT | `core/app/playback`, `core/capabilities` (data), `platform-web` (not `db`, the fetch transport or the web `Clock`), `apps/android`, `packages/platform-android` (ADR-0021) |
 | L8 LG | WOS | nothing alone: LG data through PLT, pointer mode through FE-1 |
 | L9 QA | **no agent** ([OD-08](docs/decisions-log.md): the owner tests the real app) | Its paths are written by the lane that needs them: `packages/test-fixtures` (with the mock provider) and `tools/make-test-media` by L2, the `e2e/` harness by L5, `tools/smoke-*` by L1, `docs/qa/` and `docs/09-gate0-results.md` by the orchestrator. `tools/{record-fixtures,anonymise-fixtures,gate0-probe,provider-probe}` are not run or built. |
 | Contracts | TL | `core/ports`, `core/domain/ids`, Data API types (`core/data/api.ts`), `core/app/catalogue.ts`, error codes (contract PR only) |
