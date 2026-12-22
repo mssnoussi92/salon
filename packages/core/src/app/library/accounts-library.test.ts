@@ -534,6 +534,38 @@ describe('badges and writes stay per library (ADR-0020 §10.5)', () => {
     expect(second.isFavourite(item.itemKey)).toBe(false);
   });
 
+  it('a position stored while a star of the same film is being written shows', async () => {
+    const t = await setup({ seed: EACH });
+    await rows(t);
+    const second = t.all.of(t.key(2));
+    const itemKey = t.keyOf(2, 'movie', '21');
+    // Back from the player, then the star on the film's page: both wait in the app's queue.
+    t.app.recordProgress(film(t.key(2), '21', 50));
+    const flushed = t.app.flush();
+    const starred = second.toggleFavourite(star(t.key(2), 'movie', '21'));
+    await Promise.all([flushed, starred]);
+    await flush();
+    expect(await t.library.repo.progress(t.key(2))).toMatchObject([{ itemKey, positionSec: 3000 }]);
+    expect(second.resumeAt(itemKey)).toBe(3000);
+    expect(second.isFavourite(itemKey)).toBe(true);
+  });
+
+  it('a star stored while a removal of the same film is being written shows', async () => {
+    const t = await setup({ seed: EACH });
+    await rows(t);
+    const second = t.all.of(t.key(2));
+    const itemKey = t.keyOf(2, 'movie', '21');
+    const starred = t.app.setFavourite(star(t.key(2), 'movie', '21'), true);
+    const removed = second.removeProgress(itemKey);
+    await Promise.all([starred, removed]);
+    await flush();
+    expect((await t.library.repo.favourites(t.key(2))).map((one) => one.itemKey)).toContain(
+      itemKey,
+    );
+    expect(second.isFavourite(itemKey)).toBe(true);
+    expect(second.progressOf(itemKey)).toBeUndefined();
+  });
+
   it('a write that fails puts the card back and rejects with the app’s failure', async () => {
     const t = await setup({ seed: EACH });
     await rows(t);

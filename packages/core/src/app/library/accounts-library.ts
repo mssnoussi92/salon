@@ -156,25 +156,32 @@ export function createAccountsLibrary(deps: AccountsLibraryDeps): AccountsLibrar
   /**
    * The repository as the service of another library uses it: it reads its records, writes through
    * the app's service, and hears what others store. Not its own write: it knows that one, and may
-   * have changed the item again since. It makes one write at a time.
+   * have changed the item again since. It makes one write at a time, of a favourite or of a
+   * position: the item's other record, stored meanwhile, is still somebody else's.
    */
   function storeOf(): Pick<LibraryServiceDeps, 'library' | 'onStored'> {
-    let writing: ItemKey | null = null;
-    const write = async (itemKey: ItemKey, run: () => Promise<void>): Promise<void> => {
-      writing = itemKey;
+    type Kind = 'favourite' | 'position';
+    let writing: { readonly kind: Kind; readonly itemKey: ItemKey } | null = null;
+    const write = async (kind: Kind, itemKey: ItemKey, run: () => Promise<void>): Promise<void> => {
+      writing = { kind, itemKey };
       try {
         await run();
       } finally {
         writing = null;
       }
     };
-    const byOthers = ({ itemKey }: Favourite | Progress): boolean => itemKey !== writing;
+    const byOthers =
+      (kind: Kind) =>
+      ({ itemKey }: Favourite | Progress): boolean =>
+        writing?.kind !== kind || writing.itemKey !== itemKey;
     return {
       library: {
         favourites: (key) => records.favourites(key),
         progress: (key) => records.progress(key),
-        setFavourite: (item, on) => write(item.itemKey, () => library.setFavourite(item, on)),
-        removeProgress: (itemKey) => write(itemKey, () => library.removeProgress(itemKey)),
+        setFavourite: (item, on) =>
+          write('favourite', item.itemKey, () => library.setFavourite(item, on)),
+        removeProgress: (itemKey) =>
+          write('position', itemKey, () => library.removeProgress(itemKey)),
         // Not part of OneLibrary: the app's own service saves and clears positions.
         saveProgress: () => Promise.resolve(),
         clearProgress: () => Promise.resolve(),
@@ -183,8 +190,8 @@ export function createAccountsLibrary(deps: AccountsLibraryDeps): AccountsLibrar
         records.onStored((stored: StoredRecords) => {
           listener({
             libraryKey: stored.libraryKey,
-            favourites: stored.favourites.filter(byOthers),
-            progress: stored.progress.filter(byOthers),
+            favourites: stored.favourites.filter(byOthers('favourite')),
+            progress: stored.progress.filter(byOthers('position')),
           });
         }),
     };
