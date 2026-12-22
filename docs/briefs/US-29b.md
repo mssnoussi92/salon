@@ -8,7 +8,7 @@
 | Reviewer | A different agent (BE-1: the rule will run in its data worker); PO for the test set and §11 |
 | Design PR first? | no: a pure function over the frozen `LangTag` |
 | Brief written by, date | BE-2 for the orchestrator, 2026-12-22; review: PO, TL |
-| Status | Part 1: In review (PR #n). Part 2: not Ready, it waits for the owner's test of round 14 |
+| Status | Part 1: In review (PR #60). Part 2: not Ready, it waits for the owner's test of round 14 |
 
 ## 1. Goal
 Films and series show the title a person would say: "Le Phare de Brumeval", not "FR - Le Phare de Brumeval (2019) 4K". Part 1 builds and measures the rule, and **no screen changes**: nothing calls it yet. Part 2 switches the screens, with the raw name kept and shown small.
