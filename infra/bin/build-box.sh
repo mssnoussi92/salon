@@ -13,7 +13,9 @@
 # What it sends: the commit (HEAD and origin/main, by git) and the uncommitted changes git would
 # list (changed, deleted and new files that no .gitignore covers). So infra/local.env, transcripts,
 # node_modules and dist never leave the laptop. Dependencies are installed there from the lockfile.
-#   --get brings a git-ignored folder back (dist, a folder of screenshots), replacing the local one.
+#   --get brings a git-ignored folder back, replacing the local one. Only what a command makes: a
+#   folder named dist, coverage or .vitest, or one under out/ (screenshots). Links aren't copied:
+#   what runs on the container must not choose which files the laptop reads or writes.
 # Output streams as it comes and the exit code is the command's. 75 = the container isn't set up
 # or doesn't answer: run the command on the laptop instead.
 set -euo pipefail
@@ -62,7 +64,8 @@ if [ -z "$BUILD_IP" ]; then
 fi
 
 key=${SALON_BUILD_KEY:-$HOME/.ssh/salon_deploy}
-SSH=(ssh -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5
+# -F none: a personal setting (agent or port forwarding) must not apply to this container.
+SSH=(ssh -F none -a -x -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=5
 	-o ServerAliveInterval=30 -o ServerAliveCountMax=4
 	-o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$HOME/.ssh/salon_build_known_hosts")
 box=builder@$BUILD_IP
@@ -80,7 +83,18 @@ fi
 
 for p in "${get[@]}"; do
 	case /$p/ in *//* | */../* | */./*) die "--get takes a plain path inside the checkout" ;; esac
-	git -C "$top" check-ignore -q "$p" || die "--get $p: only a git-ignored folder (it replaces the local one)"
+	case /$p in
+	*/node_modules/* | */.claude/*) die "--get $p: not a folder a command makes" ;;
+	*/dist | */coverage | */.vitest | /out/?*) ;;
+	*) die "--get $p: only dist, coverage, .vitest or a folder under out/" ;;
+	esac
+	# The / says it's a folder: git can't tell when it doesn't exist yet.
+	git -C "$top" check-ignore -q "$p/" || die "--get $p: only a git-ignored folder (it replaces the local one)"
+	part=$top
+	while IFS= read -r -d / piece; do
+		part=$part/$piece
+		[ ! -L "$part" ] || die "--get $p: ${part#"$top"/} is a link on the laptop"
+	done <<<"$p/"
 done
 
 name=$(basename "$top" | tr -c 'A-Za-z0-9._\n-' '-')-$(printf '%s' "$top" | sha256sum | cut -c1-8)
@@ -95,7 +109,7 @@ remote "mkdir -p '$work' && cd '$work' && { [ -d .git ] || git init -q -b box; }
 # The laptop's hooks guard GitHub; this push only copies commits to the container.
 GIT_SSH_COMMAND=$(printf '%q ' "${SSH[@]}") git -C "$top" -c core.hooksPath=/dev/null push -q --force \
 	"$box:$work" HEAD:refs/heads/box refs/remotes/origin/main:refs/remotes/origin/main
-remote "cd '$work' && git symbolic-ref HEAD refs/heads/box && git reset -q --hard && git clean -fdq"
+remote "cd '$work' && git symbolic-ref HEAD refs/heads/box && git reset -q --hard && git clean -ffdq"
 
 # --- the uncommitted changes ---
 list=$(mktemp)
@@ -107,8 +121,12 @@ if [ -s "$list" ]; then
 fi
 {
 	git -C "$top" diff --no-renames --name-only -z --diff-filter=d HEAD
-	git -C "$top" ls-files --others --exclude-standard -z
+	# An entry that ends in / is another git repository in this one: its own .gitignore counts there,
+	# so rsync would send files that must stay here.
+	git -C "$top" ls-files --others --exclude-standard -z | grep -zv '/$' || true
 } >"$list"
+nested=$(git -C "$top" ls-files --others --exclude-standard -z | grep -zc '/$' || true)
+[ "$nested" = 0 ] || echo "build-box: $nested git repositories inside this checkout aren't sent" >&2
 if [ -s "$list" ]; then
 	rsync -lptz --from0 --files-from="$list" -e "$(printf '%q ' "${SSH[@]}")" "$top/" "$box:$work/"
 fi
@@ -122,11 +140,12 @@ if [ "$rc" = 255 ]; then
 fi
 
 for p in "${get[@]}"; do
-	if remote "test -d '$work/$p'"; then
-		mkdir -p "$top/$p"
-		rsync -rlptz --delete -e "$(printf '%q ' "${SSH[@]}")" "$box:$work/$p/" "$top/$p/"
-	else
-		echo "build-box: --get $p: the command made no such folder" >&2
+	# No -l: links stay on the container.
+	if remote "test -d '$work/$p'" && mkdir -p "$top/$p" &&
+		rsync -rptz --delete -e "$(printf '%q ' "${SSH[@]}")" "$box:$work/$p/" "$top/$p/"; then
+		continue
 	fi
+	echo "build-box: --get $p: the folder didn't come back, the local one isn't this command's" >&2
+	[ "$rc" != 0 ] || rc=1
 done
 exit "$rc"

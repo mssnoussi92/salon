@@ -301,7 +301,7 @@ describe('scanRepo: placeholders and generic values pass', () => {
     'a bare MagicDNS suffix such as tailXXXX.ts.net',
     'whole ranges: 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 100.64.0.0/10',
     'documentation addresses 192.0.2.11, 198.51.100.7 and 203.0.113.0/24; loopback 127.0.0.1',
-    'the emulator host 10.0.2.2 and the tailnet resolver 100.100.100.100',
+    'the emulator host 10.0.2.2, the tailnet resolver 100.100.100.100, a FRITZ!Box at 169.254.1.1',
     'versions 10.29.8, Chrome/120.0.0.0 and 1.2.3.4',
     '/home/deploy/.ssh /home/runner/work /home/USER/.cache /home/USER2/x ~/.config /home/<name>/',
     "import { summaryOf } from '../home/rows.ts'; features/home/rows.ts ct/salon/home/deploy",

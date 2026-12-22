@@ -27,6 +27,12 @@ if [ -s "/etc/pve/firewall/$ID.fw" ] && ! grep -q 'CT 112 "salon-build"' "/etc/p
 	stop "/etc/pve/firewall/$ID.fw exists and isn't ours"
 fi
 cp "$BUNDLE/proxmox/firewall/$ID.fw" "/etc/pve/firewall/$ID.fw" # plain cp: pmxcfs has fixed modes
+# A rule that pve-firewall can't read is only a warning, and the others still apply.
+if ! pve-firewall compile >"$BUNDLE/fw-compiled.txt" 2>"$BUNDLE/fw-errors.txt" || grep -q "/$ID\.fw" "$BUNDLE/fw-errors.txt"; then
+	cat "$BUNDLE/fw-errors.txt" >&2
+	pct stop "$ID" >/dev/null 2>&1 || true
+	stop "pve-firewall doesn't accept $ID.fw; CT $ID isn't running"
+fi
 ok "$ID.fw"
 
 say "Create"
@@ -36,6 +42,7 @@ if pct status "$ID" >/dev/null 2>&1; then
 	ok "CT $ID already exists ($NAME): create skipped"
 else
 	! ping -c1 -W1 "$BUILD_IP" >/dev/null 2>&1 || stop "the address in BUILD_IP answers ping: it is in use"
+	! ip neigh show | grep -qE "^${BUILD_IP//./\\.} .*lladdr" || stop "the address in BUILD_IP has a neighbour entry: it is in use"
 	pct create "$ID" "$TEMPLATE_VOL" \
 		--hostname "$NAME" \
 		--description "Salon build container (OD-18): the agents' tests and builds. No secrets, not backed up, safe to destroy. docs/06-infrastructure.md section 1.8" \
@@ -47,38 +54,60 @@ else
 		--rootfs "local-zfs:$DISK" \
 		--net0 "name=eth0,bridge=vmbr0,ip=$BUILD_IP/${LAN_CIDR#*/},gw=$GW,firewall=1" \
 		--timezone host \
-		--onboot 1 --startup order=3
+		--onboot 0 --startup order=3
 	ok "CT $ID created"
 fi
-pct set "$ID" --cores "$CORES" --cpuunits "$UNITS" --memory "$MEM" --swap 0
+# Off until the last check: a container that failed one must not come back at the next boot.
+pct set "$ID" --onboot 0 --cores "$CORES" --cpuunits "$UNITS" --memory "$MEM" --swap 0
 pct status "$ID" | grep -q 'status: running' || pct start "$ID"
-wait_for 60 "CT $ID has its address on eth0" pct exec "$ID" -- sh -c "ip -4 -br addr show eth0 | grep -q ' $BUILD_IP/'"
+# ct <command...>: run it in the container without this step's environment (the values of local.env).
+ct() { pct exec "$ID" --keep-env 0 -- env PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LC_ALL=C.UTF-8 "$@"; }
+wait_for 60 "commands run in CT $ID" ct true
+wait_for 60 "CT $ID has its address on eth0" ct sh -c "ip -4 -br addr show eth0 | grep -q ' $BUILD_IP/'"
 sleep 20 # pve-firewall applies a new guest's rules within about 10 s
 
 say "Isolation (before anything is installed)"
-# refused <what> <host> <port>: a TCP connection from the container must fail. Each of these answers
-# on that port, so a success means the rules don't act: the container is stopped at once.
+tcp() { timeout 4 bash -c "exec 3<>/dev/tcp/$1/$2" >/dev/null 2>&1; }
+# refused <what> <host> <port> [<the host as pve1 writes it>]: the port answers pve1, and a
+# connection from the container must fail. If it succeeds, the rules don't act: the container is
+# stopped at once.
 refused() {
-	if pct exec "$ID" -- timeout 4 bash -c "exec 3<>/dev/tcp/$2/$3" >/dev/null 2>&1; then
+	if ! tcp "${4:-$2}" "$3"; then
+		warn "$1 doesn't answer pve1 either: this check proves nothing"
+		silent="$silent, $1"
+	fi
+	if ct timeout 4 bash -c "exec 3<>/dev/tcp/$2/$3" >/dev/null 2>&1; then
 		pct stop "$ID"
 		fail "$1 answers from CT $ID: its firewall rules don't act; the container is stopped"
 	fi
 	ok "$1 can't be reached"
 }
-check "the test itself works: the container reaches the internet" pct exec "$ID" -- timeout 8 bash -c "exec 3<>/dev/tcp/deb.debian.org/80"
+silent=""
+check "the test itself works: the container reaches the internet" ct timeout 8 bash -c "exec 3<>/dev/tcp/deb.debian.org/80"
 refused "pve1's web interface" "$PVE_HOST" 8006
 refused "pve1's SSH" "$PVE_HOST" 22
 refused "Salon (production)" "$CT_IP" 80
 refused "Salon (staging)" "$CT_IP" 8080
 refused "Salon's SSH" "$CT_IP" 22
 refused "the router's web interface" "$GW" 80
+if [ -n "$silent" ]; then
+	pct stop "$ID"
+	stop "the isolation isn't proven for: ${silent#, }; the container is stopped"
+fi
+refused "the router's fallback address" 169.254.1.1 80
+ll=$(ip -6 -o addr show dev vmbr0 scope link | awk '{sub("/.*", "", $4); print $4; exit}')
+if [ -n "$ll" ]; then
+	refused "pve1 over IPv6" "$ll%eth0" 8006 "$ll%vmbr0"
+else
+	ok "pve1 has no IPv6 address on the bridge"
+fi
 
 say "Inside the container"
 cat >"$BUNDLE/build-inner.sh" <<'INNER'
 set -euo pipefail
 umask 022
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin HOME=/root LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive
-# IPv6 off on the LAN side: 112.fw blocks the household by its IPv4 subnet only.
+# IPv6 off on the LAN side, so programs don't try it: 112.fw drops all of it.
 echo 'net.ipv6.conf.eth0.disable_ipv6 = 1' >/etc/sysctl.d/90-salon-build.conf
 sysctl -q -p /etc/sysctl.d/90-salon-build.conf
 
@@ -108,8 +137,9 @@ apt-get -y install nodejs
 [ "$(pnpm --version 2>/dev/null || true)" = "$PNPM" ] || npm install --global --no-fund --no-audit "pnpm@$PNPM"
 
 id builder >/dev/null 2>&1 || adduser --disabled-password --gecos '' builder
-install -d -m 0700 -o builder -g builder /home/builder/.ssh /home/builder/work
-install -m 0600 -o builder -g builder /root/.salon-build/authorized_keys /home/builder/.ssh/authorized_keys
+# As builder, not as root: root would follow a link that builder made in its own home folder.
+runuser -u builder -- sh -c 'umask 077 && mkdir -p ~builder/.ssh ~builder/work && cat >~builder/.ssh/authorized_keys' \
+	</root/.salon-build/authorized_keys
 install -m 0644 -o root -g root /root/.salon-build/10-salon-build.conf /etc/ssh/sshd_config.d/10-salon-build.conf
 install -m 0755 -o root -g root /root/.salon-build/salon-build-run /usr/local/bin/salon-build-run
 echo "$SLOTS" >/etc/salon-build-slots
@@ -122,12 +152,12 @@ INNER
 sed -E 's/^from="([^",]+)[^"]*"/from="\1"/; s/ salon-deploy$/ salon-build/' \
 	"$BUNDLE/ct/salon/home/deploy/.ssh/authorized_keys" >"$BUNDLE/build-authorized_keys"
 grep -qF "from=\"$LAN_CIDR\"," "$BUNDLE/build-authorized_keys" || fail "the key line isn't restricted to the LAN"
-pct exec "$ID" -- install -d -m 0700 /root/.salon-build
+ct install -d -m 0700 /root/.salon-build
 pct push "$ID" "$BUNDLE/build-authorized_keys" /root/.salon-build/authorized_keys --perms 0600
 pct push "$ID" "$BUNDLE/ct/salon-build/etc/ssh/sshd_config.d/10-salon-build.conf" /root/.salon-build/10-salon-build.conf
 pct push "$ID" "$BUNDLE/ct/salon-build/usr/local/bin/salon-build-run" /root/.salon-build/salon-build-run
 pct push "$ID" "$BUNDLE/build-inner.sh" /root/.salon-build/inner.sh
-pct exec "$ID" -- env NODE_MAJOR="$NODE_MAJOR" PNPM="$PNPM" SLOTS="$SLOTS" bash /root/.salon-build/inner.sh
+ct env NODE_MAJOR="$NODE_MAJOR" PNPM="$PNPM" SLOTS="$SLOTS" bash /root/.salon-build/inner.sh
 
 say "Verification"
 conf=$(pct config "$ID")
@@ -135,14 +165,16 @@ for line in 'unprivileged: 1' "cores: $CORES" "memory: $MEM" 'swap: 0' "cpuunits
 	check "$line" has_line "$conf" "^$line\$"
 done
 check "firewall=1 on net0" has_line "$conf" '^net0:.*firewall=1'
-check "no IPv6 address on eth0" test -z "$(pct exec "$ID" -- ip -6 -o addr show eth0)"
-check "root password is locked" has_line "$(pct exec "$ID" -- passwd -S root)" '^root L '
-check "builder has no sudo and no privileged group" lacks_line "$(pct exec "$ID" -- id -nG builder)" '(^| )(sudo|root|adm|disk)( |$)'
-check "pnpm $PNPM for builder" test "$(pct exec "$ID" -- runuser -u builder -- pnpm --version)" = "$PNPM"
-check "it reaches the npm registry" pct exec "$ID" -- curl -fsS -m 10 -o /dev/null https://registry.npmjs.org/pnpm
+check "no IPv6 address on eth0" test -z "$(ct ip -6 -o addr show eth0)"
+check "root password is locked" has_line "$(ct passwd -S root)" '^root L '
+check "builder has no sudo and no privileged group" lacks_line "$(ct id -nG builder)" '(^| )(sudo|root|adm|disk)( |$)'
+check "pnpm $PNPM for builder" test "$(ct runuser -l builder -c 'pnpm --version')" = "$PNPM"
+check "it reaches the npm registry" ct curl -fsS -m 10 -o /dev/null https://registry.npmjs.org/pnpm
 job=$(pvesh get /cluster/backup --output-format json)
 check "no backup job takes it" lacks_line "$job" "\"vmid\" *: *\"([0-9]+,)*${ID}[,\"]|\"all\" *: *\"?1"
 check "Salon still answers" test "$(http_code -H "Host: $CT_IP" "http://$CT_IP/version.json")" = 200
+pct set "$ID" --onboot 1
+ok "it starts with pve1"
 echo "Host key (compare it on the laptop's first connection):"
-pct exec "$ID" -- ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+ct ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
 echo "Next on the laptop: infra/bin/build-box.sh --status"

@@ -1,12 +1,17 @@
 # /etc/pve/firewall/112.fw: CT 112 "salon-build" (docs/06-infrastructure.md §1.8, OD-18)
 # Rendered by infra/render.sh. First match wins; replies to allowed traffic always pass.
 # It runs the workspace's tests and npm packages, so it reaches the internet and nothing at home:
-# not the router, not pve1, not CT 110, not a household device. IPv6 is off inside the CT.
+# not the router, not pve1, not CT 110, not a household device, and nothing over IPv6.
+# dhcp and ndp are off because pve-firewall accepts both before these rules; ipfilter ties the
+# container to its own address.
 [OPTIONS]
 enable: 1
 policy_in: DROP
 policy_out: ACCEPT
 macfilter: 1
+ipfilter: 1
+dhcp: 0
+ndp: 0
 log_level_in: nolog
 
 [RULES]
@@ -15,3 +20,11 @@ IN ACCEPT -source @@LAN_CIDR@@ -p icmp -log nolog # ping from the LAN
 OUT ACCEPT -dest @@GW@@ -p udp -dport 53 -log nolog # DNS via the FRITZ!Box
 OUT ACCEPT -dest @@GW@@ -p tcp -dport 53 -log nolog # DNS via the FRITZ!Box (TCP)
 OUT DROP -dest @@LAN_CIDR@@ -log nolog # everything else at home
+OUT DROP -dest 10.0.0.0/8 -log nolog # every other private network, such as the router's guest network
+OUT DROP -dest 172.16.0.0/12 -log nolog
+OUT DROP -dest 192.168.0.0/16 -log nolog
+OUT DROP -dest 169.254.0.0/16 -log nolog # link-local, with the FRITZ!Box's fallback address
+OUT DROP -dest 100.64.0.0/10 -log nolog # the tailnet
+OUT DROP -dest 224.0.0.0/4 -log nolog # multicast: device discovery on the LAN
+OUT DROP -dest 255.255.255.255 -log nolog # broadcast
+OUT DROP -dest ::/0 -log nolog # all of IPv6

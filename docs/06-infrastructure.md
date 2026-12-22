@@ -318,12 +318,13 @@ dev0: /dev/dri/renderD128,gid=<RENDER_GID>,mode=0660
 | Resources | 6 cores, `cpuunits` 50 (Salon's CT has 200, so Salon wins any contention), 16 GB, no swap, 40 GB on `local-zfs` |
 | Address | `<salon-build-address>`, static; IPv6 off |
 | Login | `builder` over SSH, from the LAN only, with the laptop's existing deploy key; no sudo |
-| Firewall (`112.fw`) | In: SSH and ping from the LAN. Out: the internet and the router's DNS. **Nothing else at home:** not the router's pages, not pve1, not CT 110, no household device |
+| Firewall (`112.fw`, §4.8) | In: SSH and ping from the LAN. Out: the internet and the router's DNS. **Nothing else at home:** not the router's pages, not pve1, not CT 110, no household device; every private range, link-local, multicast, broadcast and all of IPv6 are dropped |
 | Backup | None |
 
 - **It holds no secret:** no key, no GitHub login, no `infra/local.env`, no household or QA account. It gets the repository's commits and the uncommitted changes git would list, and nothing git ignores.
-- **Created by** `infra/runbook/build/B1-build-ct.sh`, in a window the owner approves. The step tests the isolation before it installs anything, and stops the container if a household address answers.
-- **Used through** `infra/bin/build-box.sh -- <command>`, and `SALON_BUILD_BOX=1 git push` for the pre-push hook. At most 3 commands run at once (`/etc/salon-build-slots`), so tests don't time out under load. When the container doesn't answer, the script exits 75 and the command runs on the laptop.
+- **Created by** `infra/runbook/build/B1-build-ct.sh`, in a window the owner approves. The step tests the isolation before it installs anything, and stops the container if pve1, CT 110 or the router answers. The container starts with pve1 only once every check has passed.
+- **UNVERIFIED:** the router may answer on its own public address from inside the house. That address changes, so a fixed rule can't drop it. The router's pages ask for its password there too.
+- **Used through** `infra/bin/build-box.sh -- <command>`, and `SALON_BUILD_BOX=1 git push` for the pre-push hook. At most 3 commands run at once (`/etc/salon-build-slots`), so tests don't time out under load. When the container doesn't answer, the script exits 75 and the command runs on the laptop. `--get` brings back only what a command makes (`dist`, `coverage`, `.vitest`, a folder under `out/`), without links.
 - **The gates don't change:** the same commands, lockfile and pinned Node; a review by another agent; and GitHub's CI still has to pass on every PR.
 - **The launcher APK stays in GitHub Actions** (`DIST-07`, OD-02 D-3), signed on the laptop (§5.3). What the laptop needs for that:
   - `openjdk-21-jdk-headless` from the Mint/Ubuntu apt repositories. It needs `sudo`, so **installing it needs the owner's approval** (or the owner runs the one command).
@@ -786,20 +787,23 @@ infra/
 ├── README.md                      how to render and run a step; the step order
 ├── .gitignore                     local.env, out/, transcripts/
 ├── local.env.example              PVE_HOST, CTID=110, CT_IP, LAN_CIDR, GW, CT_MEM=1536, CT_CORES=2,
-│                                  SALON_TS_FQDN (filled at step 12), SALON_PROBE, SALON_COMPANION, NODE_MAJOR
+│                                  SALON_TS_FQDN (filled at step 12), SALON_PROBE, SALON_COMPANION, NODE_MAJOR,
+│                                  BUILD_IP (CT 112, optional)
 ├── lib/env.sh                     loads and validates local.env (CT_IP and GW inside LAN_CIDR, FQDN shape, …)
 ├── render.sh                      renders ct/, proxmox/, tailscale/ into out/; packs out/bundle.tgz (deterministic)
 ├── bin/
 │   ├── infra-push.sh              THE way a step reaches pve1 (§8.1)
+│   ├── build-box.sh               runs a heavy command of a work tree on CT 112 (§1.8)
 │   ├── check-from-laptop.sh       read-only checks from the laptop (origins, headers, blocked ports, deploy login)
 │   └── review-transcript.sh       makes the redacted copy of a raw transcript (the only one to quote)
 ├── runbook/
 │   ├── lib.sh                     helpers prepended to every step: say, ok, warn, fail, stop, check, put_file, …
 │   ├── 01-preflight.sh … 12b-finish.sh   one script per step (§8.2)
-│   └── v0.2/E1-node.sh, E2-companion.sh   the v0.2 extension (§8.5)
+│   ├── v0.2/E1-node.sh, E2-companion.sh   the v0.2 extension (§8.5)
+│   └── build/B1-build-ct.sh       CT 112 (§8.4)
 ├── proxmox/
 │   ├── lxc-110.conf.reference     expected `pct config 110` (§1.2)
-│   └── firewall/{host,cluster,110}.fw    §4.8
+│   └── firewall/{host,cluster,110,112}.fw    §4.8
 ├── tailscale/policy.hujson.example       §4.4
 ├── ct/salon/                      mirrors the CT's filesystem
 │   ├── etc/caddy/Caddyfile
@@ -817,6 +821,7 @@ infra/
 │   ├── srv/salon/web/releases/bootstrap/{index.html,version.json}
 │   ├── srv/salon/probe/index.html                                   placeholder until the real probe is deployed
 │   └── usr/local/bin/{salon-activate,salon-healthcheck}
+├── ct/salon-build/                CT 112: etc/ssh/sshd_config.d/10-salon-build.conf, usr/local/bin/salon-build-run
 ├── transcripts/                   step transcripts, raw/ and reviewed: git-ignored, kept on the laptop (OD-12)
 └── out/                           rendered files and the bundle (git-ignored, rebuilt on every push)
 ```
@@ -1076,11 +1081,11 @@ OUT ACCEPT -dest <router-address> -p udp -dport 53 -log nolog
 OUT ACCEPT -dest <router-address> -p tcp -dport 53 -log nolog
 OUT DROP -dest <lan-subnet> -log nolog # no LAN access at all (replies are still allowed)
 ```
-`112.fw` (CT 112, OD-18; `infra/proxmox/firewall/112.fw`): like 111, but with `IN` limited to `tcp/22` and ping from the LAN. Outbound to the internet is needed (Debian, NodeSource, npm, Playwright).
+`112.fw` (CT 112, OD-18; `infra/proxmox/firewall/112.fw`): like 111, but with `IN` limited to `tcp/22` and ping from the LAN. Outbound to the internet is needed (Debian, NodeSource, npm, Playwright). Because it runs code from npm, it also drops every private range, link-local, multicast, broadcast and IPv6, and sets `dhcp: 0` and `ndp: 0` (pve-firewall accepts both before a guest's rules otherwise) and `ipfilter: 1`.
 
 **Not used:** the `nftables: 1` backend (`proxmox-firewall`). It's opt-in, every guest has to restart after switching it, and it can't `REJECT` guest traffic. Stay on the default backend.
 
-**Rollback (any time):** set `enable: 0` in `cluster.fw` (`printf '[OPTIONS]\nenable: 0\n' > /etc/pve/firewall/cluster.fw`), or click Datacenter → Firewall → Options. In an emergency, from the console, `pve-firewall stop`.
+**Rollback (any time):** set `enable: 0` in `cluster.fw` (`printf '[OPTIONS]\nenable: 0\n' > /etc/pve/firewall/cluster.fw`), or click Datacenter → Firewall → Options. In an emergency, from the console, `pve-firewall stop`. **Stop CT 112 first** (`pct stop 112`): both ways also remove its isolation.
 
 ### 4.9 nftables inside the CT
 (amended 2026-12-07: `tcp/8080`)
@@ -1729,7 +1734,7 @@ Each step script is **idempotent where practical** (re-running a finished step o
 - **What 10b does:** it can only run if a **new** SSH connection to pve1 works, which proves host SSH is unchanged. It disarms the timer if `cluster.fw` still says `enable: 1`.
 - **Then, from the laptop:** `infra/bin/check-from-laptop.sh` confirms pve1's UI on 8006 still answers and both LAN origins work, and that 8787, 8788 and Caddy's admin port 2019 aren't reachable.
 - **STOP if:** the node directory is missing; `net0` lacks `firewall=1`; a firewall file has foreign content; `pve-firewall compile` fails; **GI-4 fails** (decide with the owner: keep the firewall and add nftables output rules in the CT, or let the dead man's switch revert); in 10b, `cluster.fw` has already been reverted (re-run 10 when ready).
-- **Undo:** `printf '[OPTIONS]\nenable: 0\n' > /etc/pve/firewall/cluster.fw`. In an emergency, from the console: `pve-firewall stop`.
+- **Undo:** `printf '[OPTIONS]\nenable: 0\n' > /etc/pve/firewall/cluster.fw`. In an emergency, from the console: `pve-firewall stop`. Stop CT 112 first: this also removes its isolation.
 
 #### Step 11: backups (A4)
 - **Script:** `11-backups.sh` (host). Creates the job "Salon daily" once (03:15, CT 110, `local`, snapshot, zstd, keep 7 daily / 4 weekly / 3 monthly), and a first backup unless one from today exists. Prints the same-disk risk (OD-05).
@@ -1823,7 +1828,7 @@ Inside CT 111:
 The design is in §1.8. Root on pve1, so the owner approves each window (OD-02 D-6).
 
 1. **Laptop:** set `BUILD_IP` (`<salon-build-address>`) in `infra/local.env`.
-2. **`B1-build-ct.sh`** (host): `112.fw`, the container, its isolation test, then the packages, Node, pnpm, the `builder` user and `salon-build-run`. **STOP if** the guest firewall is off, the address is in use, or CT 112 exists and isn't ours.
+2. **`B1-build-ct.sh`** (host): `112.fw`, the container, its isolation test, then the packages, Node, pnpm, the `builder` user and `salon-build-run`. **STOP if** the guest firewall is off or doesn't accept `112.fw`, the address is in use, CT 112 exists and isn't ours, or an address of the isolation test doesn't answer pve1 (the test would prove nothing).
 3. **Laptop:** `infra/bin/build-box.sh --status` (compare the host key with the one step B1 printed), then `infra/bin/build-box.sh -- pnpm exec playwright install chromium`.
 
 **Remove it:** `pct stop 112 && pct destroy 112` on pve1, delete `/etc/pve/firewall/112.fw`, and empty `BUILD_IP`.
