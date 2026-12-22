@@ -81,22 +81,30 @@ const SIZES: Readonly<Record<RailScreen, RailSizes>> = {
   },
 };
 
-/** A card's size along the rail and across it. */
-function tileOf(kind: RailKind, s: RailSizes): { readonly inline: number; readonly block: number } {
+/** A card's size along the rail and across it; `named`: a line for its account under the title. */
+function tileOf(
+  kind: RailKind,
+  s: RailSizes,
+  named: boolean,
+): { readonly inline: number; readonly block: number } {
+  const account = named ? s.line : 0;
   if (kind === 'channels') {
-    return { inline: s.channel.inline, block: s.channel.block + s.wordsGap + s.line };
+    return { inline: s.channel.inline, block: s.channel.block + s.wordsGap + s.line + account };
   }
   // The sub-label may take two lines: "S02E04 · 12 min left" is wider than a poster (05 §4.5);
   // Up next's "S02E05" takes one.
   const sub = kind === 'continue' ? 2 : kind === 'upnext' ? 1 : 0;
-  const words = s.titleLines * s.line + sub * s.line;
+  const words = s.titleLines * s.line + account + sub * s.line;
   return { inline: s.poster, block: s.poster * 1.5 + s.wordsGap + words };
 }
 
-/** The rail's layout for one screen: a VirtualList on the inline axis, its card first when focused. */
-export function railLayout(kind: RailKind, screen: RailScreen): ListLayout {
+/**
+ * The rail's layout for one screen: a VirtualList on the inline axis, its card first when focused.
+ * `named`: some of its cards name their account (05 §4.5), so every card has the line's room.
+ */
+export function railLayout(kind: RailKind, screen: RailScreen, named = false): ListLayout {
   const s = SIZES[screen];
-  const tile = tileOf(kind, s);
+  const tile = tileOf(kind, s, named);
   // On touch the rail starts at the screen's edge, its first card at the page margin.
   const start = s.ring === 0 ? s.margin : s.ring;
   return {

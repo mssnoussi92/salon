@@ -254,6 +254,9 @@ function watchedController() {
 }
 
 const heading = () => document.querySelector('#app h1')?.textContent;
+/** Home's rows by their titles: happy-dom lays nothing out, so the rails draw no card here. */
+const homeRows = (): string[] =>
+  [...document.querySelectorAll('#app main h2')].map((title) => title.textContent ?? '');
 const html = document.documentElement;
 const LOGIN = 'Add your IPTV account';
 /** The TV welcome's heading, the app's name (US-01). */
@@ -657,7 +660,8 @@ describe('the account switcher (US-07)', () => {
     expect(library.favourites.live.get()).toEqual([]);
     // Two accounts now: the chip names the view, All accounts by default (US-69 AC1, AC4).
     expect(chip()?.textContent).toBe('All accounts');
-    expect(document.querySelector('#app')?.textContent).not.toContain('Example TV');
+    // Home has the first one's favourites with it (US-69 AC3).
+    await vi.waitFor(() => expect(homeRows()).toEqual(['Favourite channels', 'Browse']));
 
     // Back to the first, one row up: the chooser's focus starts on the one in use (US-69 AC9).
     const stopping = started.playback.stop.bind(started.playback);
@@ -681,13 +685,14 @@ describe('the account switcher (US-07)', () => {
     const row = [...document.querySelectorAll<HTMLButtonElement>('#app [role="dialog"] li button')];
     row.find((each) => each.textContent?.includes('pro•••') === true)?.click();
     await vi.waitFor(() => expect(started.session.active.get()?.libraryKey).toBe(first.libraryKey));
-    // Playback stopped before the session opened (US-07 AC2).
+    // Playback stopped before the sessions changed (US-07 AC2): the one left closes after it. The
+    // first one's was open already, for its live categories (Home's warm-up, US-69b).
     expect(stop).toHaveBeenCalledWith('account-switch');
-    const opened = worker.posted
+    const closed = worker.posted
       .slice(postedAtStop)
-      .some((message) => (message as { method?: unknown }).method === 'openSession');
+      .some((message) => (message as { method?: unknown }).method === 'closeSession');
     expect(postedAtStop).toBeGreaterThanOrEqual(0);
-    expect(opened).toBe(true);
+    expect(closed).toBe(true);
     await vi.waitFor(() => expect(heading()).toBe(HOME));
     await library.ready();
     expect(library.favourites.live.get().map((f) => f.snapshot.title)).toEqual(['Example TV']);
@@ -766,6 +771,62 @@ describe('the account chooser (US-69)', () => {
     navigation.navigate('/movie/1?acc=ffffffffffffffffffffffffffffffff');
     expect(navigation.path.get()).toBe('/home');
   });
+
+  it('Home: one account, its rows and its one list, as before; All accounts, every library’s rows and every account’s list; one alone again, its own (US-69 AC3, AC8)', async () => {
+    const answers = {
+      ...SESSION_ANSWERS,
+      'catalogue.categories': { data: [], fetchedAt: 0, stale: false, origin: 'network' },
+    };
+    const worker = fakeWorker(answers);
+    const player = watchedController();
+    const started = await start(randomPage({ calls: 0 }), {
+      worker: () => worker,
+      storage: createMemoryStorage(),
+      createPlaybackController: player.create,
+    });
+    let from = 0;
+    /** What Home asked the provider for since the last call: the account and the arguments. */
+    const asked = (): unknown[] => {
+      const calls = worker.posted.slice(from) as { method?: string; args?: unknown[] }[];
+      from = worker.posted.length;
+      return calls.flatMap(({ method = '', args = [] }) =>
+        method.startsWith('catalogue.') && !JSON.stringify(args).includes('"user"')
+          ? [[method.slice('catalogue.'.length), ...args]]
+          : [],
+      );
+    };
+    const warmed = (id: string | undefined): unknown[] => [
+      'categories',
+      id,
+      'live',
+      { priority: 'background' },
+    ];
+    await logIn();
+    const first = started.session.active.get();
+    if (first === null) throw new Error('no account');
+    expect(homeRows()).toEqual(['Start here']);
+    player.left({ ...FILM, accountId: first.id }, 600, 6000);
+    await vi.waitFor(() => expect(homeRows()).toEqual(['Continue watching', 'Browse']));
+    expect(asked()).toEqual([warmed(first.id)]);
+
+    chip()?.click();
+    await vi.waitFor(() => button('Add account').click(), FIRST_CHUNK);
+    await logIn('http://second.example:8080', 'Add an account');
+    const second = started.session.active.get();
+    // The first account's film, though the other one is in use.
+    await vi.waitFor(() => expect(homeRows()).toEqual(['Continue watching', 'Browse']));
+    await vi.waitFor(() =>
+      expect(worker.posted.slice(from).map((call) => JSON.stringify(call))).toContainEqual(
+        expect.stringContaining(`"${first.id}","live"`),
+      ),
+    );
+    expect(asked()).toEqual([warmed(second?.id), warmed(first.id)]);
+
+    await choose('In use');
+    await vi.waitFor(() => expect(homeRows()).toEqual(['Start here']));
+    // The view changed on Home itself, then Home opened again: its list once more, from the cache.
+    expect(asked()).toEqual([warmed(second?.id)]);
+  }, 20_000);
 });
 
 describe('Live TV across the accounts (US-67)', () => {

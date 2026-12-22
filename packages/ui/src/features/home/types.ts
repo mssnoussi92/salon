@@ -1,5 +1,6 @@
 // What Home takes and shows (US-16; 05 §4.5). In their own file so the feature's entry (index.ts,
 // in the first download) and its lazy screen share them without an import cycle.
+import type { AccountsView, GroupedChannel } from '@salon/core/app';
 import type {
   AccountId,
   Favourite,
@@ -9,6 +10,7 @@ import type {
   SeriesDetail,
 } from '@salon/core/domain';
 import type { ReadableStore } from '@salon/core/ports';
+import type { GroupedZapLists } from '../live/zap-rows.ts';
 import type { PlayerLauncher } from '../player/types.ts';
 import type { MainAction } from '../series-detail/episodes.ts';
 
@@ -23,7 +25,29 @@ export interface HomeDeps {
   readonly account: ReadableStore<HomeAccount | null>;
   /** The player feature's launcher (US-42): a Continue watching card or a channel plays at once. */
   readonly player: PlayerLauncher;
+  /** Several saved accounts together (US-69b); absent, Home is always the account in use's. */
+  readonly accounts?: HomeAccounts;
 }
+
+/** What Home takes for "All accounts", beside `AppContext.accounts` and `AppServices.across`. */
+export interface HomeAccounts {
+  /** The accounts whose live categories Home warms (CORE-19e; ADR-0020 §10.6), the one in use first. */
+  readonly takingPart: AccountsView['takingPart'];
+  /**
+   * Where the favourite channels' zap list keeps its rows, as Live TV's Favourites does (US-67b): a
+   * channel that fails then has its other sources, and the list over the video its stars.
+   */
+  readonly zap: Pick<GroupedZapLists, 'keep'>;
+}
+
+/**
+ * A library record and, under All accounts, the account its card opens or plays from (CORE-11c's
+ * `OnAccount`). None: the account in use, whose Home names no account.
+ */
+export type HomeRecord<T extends Favourite | Progress> = T & { readonly accountId?: AccountId };
+
+/** A favourite channel: the account in use's record, or a channel and its sources (CORE-19d2). */
+export type HomeChannel = HomeRecord<Favourite> | GroupedChannel;
 
 /**
  * Home's rows, in 05 §4.5's order: Continue watching, Up next (US-34), the favourite channels,
@@ -42,8 +66,11 @@ export interface UpNextCard {
   /** The series' title and poster. */
   readonly title: string;
   readonly image?: string;
-  /** The series' episode played last: its category facts give the chips and the player's hint. */
-  readonly last: Progress;
+  /**
+   * The series' episode played last: its category facts give the chips and the player's hint, and
+   * its account, under All accounts, is the one the card plays from.
+   */
+  readonly last: HomeRecord<Progress>;
   /** What OK plays: the series page's main button (US-34 AC1), the episode and where it starts. */
   readonly action: MainAction;
   /** The episode as the player takes it, and its key in the library. */
@@ -55,13 +82,14 @@ export interface UpNextCard {
 
 /**
  * One row with something in it (05 §4.15.2: an empty row is hidden, never shown empty). Its
- * `items` are the LibraryService's own arrays (Up next's, Home's own), so a row keeps its array
- * (and the rail its place) until the library changes it.
+ * `items` are the library's own arrays (Up next's, Home's own), so a row keeps its array (and the
+ * rail its place) until the library changes it.
  */
 export type HomeRow =
-  | { readonly id: 'continue'; readonly items: readonly Progress[] }
+  | { readonly id: 'continue'; readonly items: readonly HomeRecord<Progress>[] }
   | { readonly id: 'upnext'; readonly items: readonly UpNextCard[] }
-  | { readonly id: 'channels' | 'movies' | 'series'; readonly items: readonly Favourite[] };
+  | { readonly id: 'channels'; readonly items: readonly HomeChannel[] }
+  | { readonly id: 'movies' | 'series'; readonly items: readonly HomeRecord<Favourite>[] };
 
 /**
  * Up next's series details, kept by the feature for the app's life (not by a screen, which closes

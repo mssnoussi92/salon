@@ -6,9 +6,9 @@ import type { AccountId } from '@salon/core/domain';
 import { writable, type ReadableStore } from '@salon/core/ports';
 import type { ComponentChildren } from 'preact';
 import { useTranslator } from '../../i18n/use-translator.ts';
+import { useNicknames } from '../../shell/nicknames.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { AboutAccount } from '../errors/index.ts';
-import { useNicknames } from './foot.tsx';
 import styles from './from.module.css';
 import type { AcrossAccounts } from './live-view.ts';
 

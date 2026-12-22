@@ -18,4 +18,5 @@ export const homeFr = {
   'home.card.episode.left': (episode: string, duration: string) =>
     `${episode} · il reste ${duration}`,
   'home.card.actions': (title: string) => `Plus d’actions : ${isolate(title)}`,
+  'home.card.from': (nickname: string) => `, depuis ${isolate(nickname)}`,
 } satisfies typeof homeEn;

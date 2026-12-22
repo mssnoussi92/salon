@@ -134,6 +134,7 @@ The composition root still adds a feature in one line (`apps/web/src/app.ts`, 03
   `accountScreen()`: its model gets that account's catalogue, and `useAccountName()` the nickname
   for its meta line (null with one saved account), and `ctx.services.library` is that account's
   server's: ☆, the resume point and the watched marks read and write there (US-69b).
+  `ctx.services.languages` is that server's content-language choices.
 - **What a screen shows, in the address:** Movies and Series open at `/movies` and move from one
   category to another, and from one account to another, without navigating. `navigation.locate(path)`
   writes what is shown (`accountPath()` again) in the address bar for the top screen; `null` gives
@@ -144,7 +145,13 @@ The composition root still adds a feature in one line (`apps/web/src/app.ts`, 03
   A screen that shows them wraps its route's `load` in `acrossAccounts()` (`account-routes.ts`):
   the route waits for them beside its chunk, and the model reads `across?.loaded()` at once, with
   `ctx.accounts?.together` for whether to show them. Null with one saved account, where nothing
-  loads, and when the chunk didn't load: the screen is then the account in use's.
+  loads, and when the chunk didn't load: the screen is then the account in use's. Home is the
+  example (`features/home/sources.ts`): one source of rows per view, swapped in place under the
+  focus.
+- **A card or a row that names its account** takes `from` (the end of its accessible name) and
+  `account` (a line under its title, only when another account's card has the same title) from the
+  kit's `PosterCard` and `ChannelTile`; the nicknames come from `useNicknames()`
+  (`shell/nicknames.ts`).
 - **An account that is gone:** the navigation asks `accountRedirect()` before it shows a route, on
   Back too, and opens Home. A category of another account opens its section while one account is
   shown alone.

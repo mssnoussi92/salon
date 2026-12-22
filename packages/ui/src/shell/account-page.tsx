@@ -9,7 +9,9 @@
 //   that server too, else the one CORE-11c's AccountsLibrary keeps, so ☆, the resume point, the
 //   watched marks and "Remove from Continue watching" read and write there. The page's route waited
 //   for it (account-routes.ts `acrossAccounts`); when its chunk didn't load there is none, so ☆
-//   and the resume point don't show rather than show the wrong server's.
+//   and the resume point don't show rather than show the wrong server's;
+// - what it shows is judged by that server's content-language choices too (ADR-0019 §3): the
+//   player's previous and next film come from its category list.
 // With two or more saved accounts, `useAccountName()` gives the page its account's nickname for the
 // end of its meta line, the account in use's too; null with one. In the lazy chunks only.
 import { derived, writable, type ReadableStore } from '@salon/core/ports';
@@ -60,12 +62,18 @@ function contextOf(
   inUse: PageAccount | null,
 ): AppContext {
   const { id, libraryKey } = account;
-  const { library: own, ...rest } = ctx.services;
-  const library =
-    inUse?.libraryKey === libraryKey ? own : rest.across?.loaded()?.library.of(libraryKey);
+  const { library: own, languages: ownChoices, ...rest } = ctx.services;
+  const sameServer = inUse?.libraryKey === libraryKey;
+  const lists = sameServer ? null : (rest.across?.loaded() ?? null);
+  const library = sameServer ? own : lists?.library.of(libraryKey);
+  // Another server's choices are the lists' to end, never a page's. Without them, the account in
+  // use's still hide what the household hides.
+  const languages =
+    lists === null ? ownChoices : { ...lists.languages.of(libraryKey), dispose: () => undefined };
   const services: AppServices = {
     ...rest,
     ...(library === undefined ? {} : { library }),
+    ...(languages === undefined ? {} : { languages }),
     catalogue: accounts.catalogue(id),
     accountStatus: derived(
       [accounts.list],

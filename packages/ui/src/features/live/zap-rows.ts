@@ -2,10 +2,11 @@
 // channel and the channel list over the video walk when a channel was chosen from a grouped entry.
 // Each row is one entry, from its source that plays (the first, or the one the row's menu chose),
 // with its own account (`ZapEntry.accountId`), so a zap crosses accounts. The rows a list was built
-// from are kept by the entries array the controller keeps (ports `PlayContext.zapList`: the same
-// reference from zap to zap), so the other-sources policy finds a failed row's other sources with no
-// lookup (`sourcesOf`, §4.9), and the list over the video draws the rows' stars. In the first
-// download (the root makes one): tiny and pure, no I/O, nothing logged.
+// from, Home's favourite channels under All accounts too (US-69b), are kept by the entries array
+// the controller keeps (ports `PlayContext.zapList`: the same reference from zap to zap), so the
+// other-sources policy finds a failed row's other sources with no lookup (`sourcesOf`, §4.9), and
+// the list over the video draws the rows' stars. In the first download (the root makes one): tiny
+// and pure, no I/O, nothing logged.
 import type { ChannelSource, GroupedChannel, SourceCandidate } from '@salon/core/app';
 import type { PlayContext, ZapEntry } from '@salon/core/ports';
 
@@ -53,7 +54,7 @@ const candidateOf = ({ accountId, item, itemKey, langHint }: ChannelSource): Sou
 export interface GroupedZapLists {
   /** Keeps the rows `entries` was built from, a row each, in order. */
   keep(entries: readonly ZapEntry[], rows: readonly GroupedChannel[]): void;
-  /** The rows of a grouped zap list; null for a list built otherwise (a category's, Home's). */
+  /** The rows of a grouped zap list; null for a list built otherwise (a category's, or one account's Home). */
   rowsOf(entries: readonly ZapEntry[]): readonly GroupedChannel[] | null;
   /**
    * The other-sources policy's `sourcesOf` (ADR-0020 §4.9): every source of the row `ctx` plays, in

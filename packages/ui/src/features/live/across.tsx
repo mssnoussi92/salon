@@ -7,7 +7,7 @@ import { cx } from '../../components/control.ts';
 import { isolate } from '../../i18n/bidi.ts';
 import { ProviderText } from '../../i18n/provider-text.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
-import { useNicknames } from './foot.tsx';
+import { useNicknames } from '../../shell/nicknames.ts';
 import styles from './live.module.css';
 
 /** What a channel row says of its other sources; undefined with one (05 §4.6). */
