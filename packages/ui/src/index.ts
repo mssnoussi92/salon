@@ -2,12 +2,13 @@
 // (UI-02b), i18n (UI-03) and the virtualiser (UI-04); the features follow with their items: the
 // player (US-42), Settings (UI-08), Movies browse (US-26), audio and subtitles (US-44a), Home
 // (US-16), Live TV (US-19), film detail (US-27), series detail (US-33), the first-run language
-// step (US-63a), the welcome (US-01), Diagnostics (US-52a) and the account form (US-02). The
-// global stylesheet is the separate `@salon/ui/styles.css`.
+// step (US-63a), the welcome (US-01), Diagnostics (US-52a), the account form (US-02) and Send to TV
+// (US-05b). The global stylesheet is the separate `@salon/ui/styles.css`.
 export * from './components/index.ts';
 export * from './features/accounts/index.ts';
 export * from './features/browse/index.ts';
 export * from './features/diagnostics/index.ts';
+export * from './features/handoff/index.ts';
 export * from './features/home/index.ts';
 export * from './features/languages/index.ts';
 export * from './features/live/index.ts';

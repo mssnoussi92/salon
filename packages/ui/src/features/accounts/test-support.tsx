@@ -43,6 +43,7 @@ import type {
   ChooserView,
   ManagedAccount,
   SavedAccounts,
+  SendToTvEntry,
 } from './types.ts';
 
 export { settle };
@@ -197,6 +198,7 @@ const STAND_INS: FeatureModule = {
     { pattern: '/welcome', topLevel: true, load: () => Promise.resolve(page('Welcome')) },
     { pattern: '/add', load: () => Promise.resolve(page('Add your IPTV account')) },
     { pattern: '/replace/:id', load: () => Promise.resolve(page('Replace details')) },
+    { pattern: '/send', load: () => Promise.resolve(page('Send to TV')) },
   ],
 };
 
@@ -223,6 +225,8 @@ export interface AccountsOptions {
   readonly clock?: ShellOptions['clock'];
   /** The account switcher the root makes over the same deps (default: none). */
   readonly switcher?: boolean;
+  /** Send to TV's entry (US-05b): the root's with the companion (default: none). */
+  readonly send?: SendToTvEntry;
 }
 
 export interface AccountsHarness {
@@ -259,9 +263,14 @@ export function stopAccounts(): void {
 }
 
 /** The deps the root hands to the manager and the switcher, over the fake accounts. */
-const depsOf = (accounts: FakeAccounts, view?: ChooserView): AccountsDeps => ({
+const depsOf = (
+  accounts: FakeAccounts,
+  view?: ChooserView,
+  send?: SendToTvEntry,
+): AccountsDeps => ({
   accounts,
   ...(view === undefined ? {} : { view }),
+  ...(send === undefined ? {} : { send }),
   add: '/add',
   replace: (id) => `/replace/${id}`,
   home: '/home',
@@ -358,7 +367,7 @@ export async function startAccounts(
   options: AccountsOptions = {},
 ): Promise<AccountsHarness> {
   const harness = await mountShell(accounts, options, {
-    features: [STAND_INS, accountsFeature(depsOf(accounts))],
+    features: [STAND_INS, accountsFeature(depsOf(accounts, undefined, options.send))],
     rowsIn: 'main',
   });
   sync(() => void harness.shell.context.navigation.navigate(ACCOUNTS_PATH));

@@ -89,6 +89,17 @@ export type ChooserView = Pick<
   'view' | 'takingPart' | 'together' | 'expiry' | 'chooseAccount' | 'chooseAll'
 >;
 
+/**
+ * Send to TV (US-05b; 05 §4.3, §4.4): the manager's top action and each account's menu open it on
+ * the phone, the tablet and the desktop, only while the companion offers the handoff.
+ */
+export interface SendToTvEntry {
+  /** A companion that offers the handoff answered (ADR-0012 §11): nothing shows before, or without. */
+  readonly shown: ReadableStore<boolean>;
+  /** Its route; with an account, that account comes ticked. */
+  path(id?: AccountId): string;
+}
+
 /** What `accountsFeature` and `accountSwitcher` take. */
 export interface AccountsDeps {
   readonly accounts: SavedAccounts;
@@ -108,4 +119,6 @@ export interface AccountsDeps {
    * removed (05 §4.15.2).
    */
   readonly welcome: string;
+  /** Send to TV (US-05b). Absent when the browser keeps nothing: no saved account to send. */
+  readonly send?: SendToTvEntry;
 }

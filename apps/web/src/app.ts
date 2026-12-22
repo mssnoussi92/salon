@@ -48,7 +48,9 @@
 //      "Update available" there, Reload now on a screen whose chunk didn't load after a deploy);
 //      mounted on #app: at Home when a saved account opened, else at the welcome;
 //  10. the CompanionClient (CORE-12): `/api/v1/capabilities` asked once, after the first paint,
-//      never waited for; v0.1's 404 means no companion, so every feature that needs it stays hidden.
+//      never waited for; v0.1's 404 means no companion, so every feature that needs it stays hidden:
+//      Send to TV (US-05b: Accounts' entries and `#/send?code=`, read at start from the TV's QR
+//      code; CORE-17's HandoffService in a lazy chunk, ./handoff.ts).
 // PLT's `createWebPlatform()` (it takes over the SecretStore line and `exit`) replaces parts of it.
 import {
   adultCategoryRule,
@@ -144,6 +146,8 @@ import {
   pseudoCatalogue,
   replaceAccountPath,
   seriesDetailFeature,
+  SEND_PATH,
+  sendToTvFeature,
   seriesFeature,
   settingsFeature,
   trackSettingsPage,
@@ -164,6 +168,7 @@ import {
 } from './accounts.ts';
 import { afterFirstPaint, WEB_COMPANION_BASE_URL } from './companion.ts';
 import { createDataPrivacy } from './data-privacy.ts';
+import { createHandoffSlot } from './handoff.ts';
 import { homeReadyKeeper, watchImages } from './diagnostics.ts';
 import { createAutoplaySetting } from './stored-setting.ts';
 import { webDevice } from './platform/device.ts';
@@ -250,12 +255,19 @@ function asksForPseudoLocale(search: string): boolean {
 }
 
 /**
- * The address bar, written but never read: every load starts at Home (a saved account opened) or
- * at the login. The player takes what the screen before it chose, so a reload can't reopen it;
- * the real screens' routes bring that back (03 §3.6).
+ * The address bar, written but read only where `opens` says: every load starts at Home (a saved
+ * account opened) or at the login, but for Send to TV from the TV's QR code (US-05b: `#/send?code=`
+ * above it). The player takes what the screen before it chose, so a reload can't reopen it; the
+ * real screens' routes bring that back (03 §3.6).
  */
-function writeOnly(bar: AddressBar): AddressBar {
-  return { read: () => '', write: (hash) => bar.write(hash) };
+function writeOnly(bar: AddressBar, opens: (hash: string) => boolean): AddressBar {
+  return {
+    read: () => {
+      const hash = bar.read();
+      return opens(hash) ? hash : '';
+    },
+    write: (hash) => bar.write(hash),
+  };
 }
 
 /**
@@ -511,6 +523,23 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
             : { settings: stored.db, details: { db: stored.db, secrets: stored.secrets } }),
         });
   const catalogue = createCatalogueService({ data, active: session.active, log });
+  // Phone-to-TV login (US-05b, CORE-17): shown once the companion says it offers it (step 10); the
+  // saved accounts only, so not for the page's one account.
+  const companionHttp =
+    parts.companionHttp ??
+    createFetchTransport({ clock, isOnline: () => browser.navigator.onLine });
+  const handoff =
+    accounts === undefined || stored === undefined
+      ? undefined
+      : createHandoffSlot({
+          services: accounts.services,
+          secrets: stored.secrets,
+          session,
+          http: companionHttp,
+          baseUrl: WEB_COMPANION_BASE_URL,
+          clock,
+          log,
+        });
   // The view (US-69: All accounts, or the account in use alone), read before the shell mounts, and
   // any saved account's catalogue, for the banner and a route that names one (./several-accounts.ts).
   let several: SeveralAccounts | undefined;
@@ -638,6 +667,8 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     replace: replaceAccountPath,
     home: HOME_PATH,
     welcome: WELCOME_PATH,
+    // Send to TV (US-05b) after Add account and in each account's menu, with the companion.
+    ...(handoff === undefined ? {} : { send: handoff.entry }),
   };
   // Every poster and logo loads through one queue, at the size its use needs on this screen.
   const imageScreen = watchImageScreen(browser.window, ui.mode);
@@ -671,6 +702,8 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       onboardingFeature({ form: addAccount.slot, problem: session.problem }),
       addAccount.feature,
       accountsFeature(accountsDeps),
+      // Send to TV (US-05b; S05 at `#/send?code=`), over CORE-17's HandoffService.
+      ...(handoff === undefined ? [] : [sendToTvFeature(handoff.send)]),
       // "What does your family watch?" (US-63a): after the first save on a host with no choice yet.
       languagesFeature(),
       homeFeature({ account: session.active, player }),
@@ -735,7 +768,10 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     statusActive: derived([session.active], ([active]) =>
       active === null ? null : accountStatusPath(active.id),
     ),
-    address: writeOnly(browserAddressBar(browser)),
+    address: writeOnly(
+      browserAddressBar(browser),
+      (hash) => handoff !== undefined && hash.startsWith(`#${SEND_PATH}`),
+    ),
     engine,
     // The first screen taking the focus, when it is Home, ends the cold start (M1, CORE-14).
     focus: homeReadyKeeper(engineFocusKeeper(engine, doc), {
@@ -778,13 +814,14 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
 
   // 10. The companion (CORE-12): asked once the first screen has painted, never waited for.
   const companion = createCompanionClient({
-    http:
-      parts.companionHttp ??
-      createFetchTransport({ clock, isOnline: () => browser.navigator.onLine }),
+    http: companionHttp,
     baseUrl: WEB_COMPANION_BASE_URL,
     log,
   });
-  const stopAsking = afterFirstPaint(frame, clock, () => void companion.start());
+  // Its answer turns the handoff's screens on, or keeps them hidden (US-05b; ADR-0012 §11).
+  const stopAsking = afterFirstPaint(frame, clock, () => {
+    void companion.start().then(() => handoff?.settle(companion.capabilities.get()));
+  });
 
   return {
     shell,

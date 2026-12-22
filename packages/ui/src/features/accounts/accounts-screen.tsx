@@ -12,6 +12,8 @@
 //   opens its menu: **Use this account** (not on the one in use) · **Replace details…** (US-08:
 //   the account form's replace mode) · **Status** (US-50: the account's Status, S08) ·
 //   **Rename** · **Delete**; a panel on TV and desktop, the kit's Sheet on the phone (05 §8.2).
+//   With the companion (US-05b), **Send to TV** after Add account and after Status in the menu, on
+//   the phone, the tablet and the desktop: S05, that account ticked from its menu.
 // - Mouse and touch: a click or a tap on a row opens the same menu (05 §5.8: the ⋯ is visible).
 // - Rename asks in a dialog whose field takes the focus (05 §4.14.1: an empty name is a field
 //   message); Delete asks first with **Cancel** focused (05 §4.16), saying what follows when it is
@@ -313,6 +315,17 @@ function useRowMenu(model: AccountsModel): (account: ManagedAccount) => void {
         icon: 'info' as const,
         onPress: () => model.status(account.id),
       },
+      // Send to TV after Status (05 §4.4), only with the companion; not on TV, which receives.
+      ...(mode !== 'tv' && model.canSend.get()
+        ? [
+            {
+              key: 'send',
+              label: t('accounts.menu.send'),
+              icon: 'live-tv' as const,
+              onPress: () => model.send(account.id),
+            },
+          ]
+        : []),
       {
         key: 'rename',
         label: t('accounts.menu.rename'),
@@ -426,6 +439,7 @@ function AccountsView({ model }: ScreenProps<AccountsModel>) {
   // The phone's first line holds ‹ Back and "+ Add" (05 §4.4 phone, UI-06b): "Ajouter un compte"
   // beside "Retour" is wider than the Fold's 344 px cover screen; the title Accounts says what.
   const phone = useTouchLayout(mode) === 'phone';
+  const sendable = useStore(model.canSend) && any && mode !== 'tv';
   return (
     <div class={cx(styles.page, mode === 'touch' && styles.touch)}>
       <FocusZone id="page" layout="column" defaultChild={any ? LIST_ID : 'top'} class={styles.zone}>
@@ -454,6 +468,19 @@ function AccountsView({ model }: ScreenProps<AccountsModel>) {
               onPress={() => model.add()}
             />
           </div>
+          {/* Send to TV after Add account (05 §4.4), with the companion and an account to send; an
+              icon with its name on the phone. TV receives instead (US-05a). */}
+          {sendable && (
+            <div class={styles.sendSlot}>
+              <Button
+                id="send"
+                label={t('accounts.send')}
+                icon="live-tv"
+                iconOnly={phone}
+                onPress={() => model.send()}
+              />
+            </div>
+          )}
         </FocusZone>
         {any && (
           <p class={styles.intro}>{t(mode === 'tv' ? 'accounts.intro.tv' : 'accounts.intro')}</p>

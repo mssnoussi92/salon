@@ -8,6 +8,8 @@ export const accountsEn = {
   'accounts.add': 'Add account',
   /** The phone's top line (05 §4.4 phone: "‹ Back   Accounts   + Add"), under the title Accounts. */
   'accounts.add.short': 'Add',
+  /** US-05b: Accounts' top action with the companion, after Add account (05 §4.4). */
+  'accounts.send': 'Send to TV',
   'accounts.intro':
     'The accounts saved on this device. Choose one to use it, replace its details, see its status, rename it or delete it.',
   /** TV: OK on a row opens its menu (05 §4.4 TV wireframe's line under the list). */
@@ -40,6 +42,8 @@ export const accountsEn = {
   'accounts.menu.replace': 'Replace details…',
   /** US-50: the account's Status (S08). */
   'accounts.menu.status': 'Status',
+  /** US-05b: with the companion, after Status (05 §4.4). */
+  'accounts.menu.send': 'Send to TV',
   'accounts.menu.rename': 'Rename',
   'accounts.menu.delete': 'Delete',
 
