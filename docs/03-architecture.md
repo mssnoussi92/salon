@@ -5,7 +5,7 @@
 | **Stage** | Architecture (planning only, no code) |
 | **Role** | Software Architect |
 | **Date** | 2026-12-07 |
-| **Status** | v2, accepted 2026-12-07 (OD-02 D-11). Amended in place after the owner's decisions ([`decisions-log.md`](decisions-log.md) OD-01 to OD-05) and the CTO review ([`08-cto-review.md`](08-cto-review.md)). §3.4, §3.7 and §6.1 aligned with the `CORE-01` contracts on 2026-12-08 (see §3.4); §3.4.5 with `CORE-01b` (ADR-0020 §6: `PlayOrigin`, `PlayContext.origin`, `ZapEntry.accountId`) on 2026-12-20. §3.1, §3.2, §3.4.1 and §4.4 place the Arabic-aware normaliser in `core/domain/text` (ADR-0019, AM-21, 2026-12-08). §3.4.7 and §3.7 add the `android-browser` family and OD-13's category limits (PLT-03b, 2026-12-19). §2.3, §3.3, §3.4.4, §3.4.5, §3.5, §3.6, §4.5, §4.9, §4.11, §5.1, §5.2, §6.3, §6.4 and §7.2 add several accounts together: lookup sessions, other sources, grouped Live TV and the "All accounts" view ([ADR-0020](adr/0020-several-accounts-together.md), OD-14, OD-15; DOC-0020, 2026-12-20). §2.4, §3.4.8, §3.6, §4.5, §4.7, §6.1, §6.2, §6.4, §7.2 and §7.5 take in the handoff with several accounts (OD-16) and the previous and next film (OD-17; DOC-0012b, 2026-12-21). §2.3, §3.4.1, §3.4.4, §3.5, §3.6, §4.11 and §6.4 name what rounds 14 and 15 built: `AccountsLibrary`, `GroupedTitles`, `cleanTitle`'s language tags, `#/send` and `/api/*` without a companion (DOC-R15, 2026-12-22). §3.4.2 and §3.4.8 aligned with `CORE-01c` (ADR-0012 §3: `HandoffEnvelope` version 2, `HandoffAccount`; `PUT` in `HttpRequest.method`) on 2026-12-22. When documents disagree, the precedence rule in [`adr/README.md`](adr/README.md) applies. |
+| **Status** | v2, accepted 2026-12-07 (OD-02 D-11). Amended in place after the owner's decisions ([`decisions-log.md`](decisions-log.md) OD-01 to OD-05) and the CTO review ([`08-cto-review.md`](08-cto-review.md)). §3.4, §3.7 and §6.1 aligned with the `CORE-01` contracts on 2026-12-08 (see §3.4); §3.4.5 with `CORE-01b` (ADR-0020 §6: `PlayOrigin`, `PlayContext.origin`, `ZapEntry.accountId`) on 2026-12-20. §3.1, §3.2, §3.4.1 and §4.4 place the Arabic-aware normaliser in `core/domain/text` (ADR-0019, AM-21, 2026-12-08). §3.4.7 and §3.7 add the `android-browser` family and OD-13's category limits (PLT-03b, 2026-12-19). §2.3, §3.3, §3.4.4, §3.4.5, §3.5, §3.6, §4.5, §4.9, §4.11, §5.1, §5.2, §6.3, §6.4 and §7.2 add several accounts together: lookup sessions, other sources, grouped Live TV and the "All accounts" view ([ADR-0020](adr/0020-several-accounts-together.md), OD-14, OD-15; DOC-0020, 2026-12-20). §2.4, §3.4.8, §3.6, §4.5, §4.7, §6.1, §6.2, §6.4, §7.2 and §7.5 take in the handoff with several accounts (OD-16) and the previous and next film (OD-17; DOC-0012b, 2026-12-21). §2.3, §3.4.1, §3.4.4, §3.5, §3.6, §4.11 and §6.4 name what rounds 14 and 15 built: `AccountsLibrary`, `GroupedTitles`, `cleanTitle`'s language tags, `#/send` and `/api/*` without a companion (DOC-R15, 2026-12-22). §3.4.2 and §3.4.8 aligned with `CORE-01c` (ADR-0012 §3: `HandoffEnvelope` version 2, `HandoffAccount`; `PUT` in `HttpRequest.method`) on 2026-12-22. §3.4.1, §3.4.2, §4.3, §5.2, §5.3 and §5.7 say how films and series get their clean title (US-29b, OD-19, 2026-12-22). When documents disagree, the precedence rule in [`adr/README.md`](adr/README.md) applies. |
 | **Inputs** | [`00-context.md`](00-context.md) and [`decisions-log.md`](decisions-log.md) (owner decisions), [`02-prd.md`](02-prd.md), [`01-discovery/feature-brainstorm.md`](01-discovery/feature-brainstorm.md), [`01-discovery/market-and-api-research.md`](01-discovery/market-and-api-research.md) |
 | **Decisions** | [`adr/`](adr/README.md): ADR-0001 to ADR-0020 |
 | **Feeds** | Tech lead ([`04-tech-stack.md`](04-tech-stack.md)), UX/UI designer, QA, infrastructure ([`06-infrastructure.md`](06-infrastructure.md)), implementation plan |
@@ -560,7 +560,7 @@ interface AccountStatus {
 }
 ```
 
-Pure rules in `domain` (no I/O, all unit-tested, shared with the server): `cleanTitle(raw)` (in `core/domain/text`, `US-29b`) returning `{ title, year?, tags[], langTags[] }`: `tags` are the quality, version and dubbing tags it took off, as written, and `langTags` the languages named by what it took off, for the item's chips (ADR-0019 §5); `categoryPrefix(name)`; `isAdultCategory(name, keywords)`; `classifyCategory(name, kind, rules)` returning `{ tags, matched }`, `languageChips(tags)` and `isCategoryVisible(category, selection, override, showAdult)` (ADR-0019 §1, §2, §5); `progressState(posSec, durSec)` returning `none | inProgress | watched`; `nextEpisode(detail, progressByKey)`; `continueSeriesAction(...)` (US-34); `formatCountdown(...)` (with the offset); `normaliseText(s)` in `core/domain/text`, the Arabic-aware normaliser that the classifier and `core/search` share (ADR-0019 §7).
+Pure rules in `domain` (no I/O, all unit-tested, shared with the server): `cleanTitle(raw, providerYear?)` (in `core/domain/text`, `US-29b`) returning `{ title, year?, tags[], langTags[] }`: `providerYear` is the year of the provider's own field, the only one that leaves a title without brackets (OD-19), `tags` are the quality, version and dubbing tags it took off, as written, and `langTags` the languages named by what it took off, for the item's chips (ADR-0019 §5); it reads raw names only, never a title it gave; `categoryPrefix(name)`; `isAdultCategory(name, keywords)`; `classifyCategory(name, kind, rules)` returning `{ tags, matched }`, `languageChips(tags)` and `isCategoryVisible(category, selection, override, showAdult)` (ADR-0019 §1, §2, §5); `progressState(posSec, durSec)` returning `none | inProgress | watched`; `nextEpisode(detail, progressByKey)`; `continueSeriesAction(...)` (US-34); `formatCountdown(...)` (with the offset); `normaliseText(s)` in `core/domain/text`, the Arabic-aware normaliser that the classifier and `core/search` share (ADR-0019 §7).
 
 `normaliseServerUrl(input)` (ONB-02, §7.5) is not in `domain`: it strips Xtream paths, so it lives in `core/sources/xtream` (`CORE-04a`, #31; BE-2, the `domain` owner, agreed), and `AccountService` imports it from `@salon/core/sources/xtream`.
 
@@ -668,7 +668,7 @@ interface RequestScheduler extends HttpTransport {
 - An HTML page or a body that isn't JSON raises the typed error `NOT_XTREAM`. A broken item is skipped and counted (`DATA_PARTIAL` in the log). It never breaks a list.
 - `direct_source` and any field outside the domain model are **dropped**. An image URL that contains the account's username or password is dropped too.
 - Image URLs are accepted only with the `http:` or `https:` scheme.
-- Until clean titles (`US-29b`), `ItemSummary.title` is the provider's own `title` field (films, series), else `name` (`CORE-04b`, #39; an owner question, 07 §14).
+- `ItemSummary.name` is the provider's raw name, always. For films and series, `title` is `cleanTitle` of the provider's own `title` field, else of the name, and `year` is the provider's, else the one the cleaning took off (on the film page, after `info`'s release date); `MovieDetail.tags` come from the raw name (`US-29b`). A channel's `title` is its name: `HD` and `FHD` tell two copies apart.
 - **Huge categories** (ADR-0004 §7): on a device, `listItems` sends its request with `maxBytes = deps.maxCategoryBytes`. When the transport aborts past the limit, it rejects with `CATEGORY_TOO_LARGE` and the approximate size (`approxBytes`), `listItems` passes it on, and the repository stores an oversize marker, so the next visit shows the message without downloading again. From v0.2, a `SourceProvider` decorator reads such a category from the companion's paged index endpoint instead (ADR-0011 §7), so no screen changes.
 
 #### 3.4.3 Data layer (`core/data`): ADR-0007
@@ -1458,6 +1458,7 @@ sequenceDiagram
 - **Cancellation:** leaving a screen aborts its `user` and `visible` requests. Background revalidation finishes, so the cache stays useful.
 - **Partial failure:** if the refresh fails, the stale list stays and the screen shows "Showing the list saved ‹time›". A list with skipped items still renders.
 - **Language tags** are computed when the category lists load (about 350 names, a few milliseconds; UNVERIFIED on the TV) and cached with them. When the rules' `dataVersion` changes, the next load re-classifies.
+- **Clean titles** (`US-29b`) are made in the adapter and cached with the lists and the details of films and series, with the title rules' `dataVersion`. What was cached before, or by other rules, is cleaned again from the raw names when it is read: no request, and no new download.
 
 ### 4.4 Search: server index and on-device fallback (v0.2: SRCH-01, SRCH-02, SRCH-03 lite, SRCH-10, SRV-07 lite)
 
@@ -1749,7 +1750,7 @@ The catalogue cache is keyed by **account**, not by host. Two accounts on the sa
 |---|---|---|
 | `Account` | `id`, `sourceType`, `nickname`, `config` (`{ baseUrl }`), `sourceKey`, `libraryKey`, `order`, `isActive`, `status: AccountStatus`, `indexRef?: { indexId, builtAt }`, `createdAt`, `updatedAt` | No secrets in the record. On the web, the secrets live in a separate store; in a later APK, in the Keystore. |
 | `SourceSecrets` | `username`, `password` (Xtream) | Only in the `SecretStore` and in the worker's session memory |
-| `Favourite` | `itemKey`, `libraryKey`, `kind`, `addedAt`, `updatedAt`, `deletedAt?`, `snapshot { title, image?, year?, num?, seriesId? }` | Order = `addedAt` (US-25 AC2) |
+| `Favourite` | `itemKey`, `libraryKey`, `kind`, `addedAt`, `updatedAt`, `deletedAt?`, `snapshot { title, name?, image?, year?, num?, seriesId? }` | Order = `addedAt` (US-25 AC2). `name`: a film's or a series' raw name, when its clean title is another text; matching across accounts reads it (`US-29b`) |
 | `Progress` | `itemKey`, `libraryKey`, `kind` (movie, episode), `positionSec`, `durationSec?`, `watched`, `updatedAt`, `deletedAt?`, `seriesId?`, `season?`, `episode?`, `snapshot` | Live never creates progress (US-40 AC5) |
 | `CategoryPref` | `libraryKey`, `kind`, `categoryId`, `visibility` (`show` or `hide`), `nameSnapshot` (normalised name, to re-match after renumbering), `reason: 'user'`, `updatedAt`, `deletedAt?` | PERS-01, ADR-0019 §3. Only user overrides are stored; automatic visibility is computed from the tags and the selection. |
 | `SourcePrefs` | `libraryKey`, `contentLanguages?: { fr, ar, en, sub }` (absent = first-run step not done on this host), `sort` per kind, `showAdult`, `updatedAt` | OD-01, US-26 AC3. `contentLanguages` replaces the prefix filter (`allowedPrefixes`, US-48 AC2). |
@@ -1781,8 +1782,8 @@ The catalogue cache is keyed by **account**, not by host. Two accounts on the sa
 | Store | keyPath | Indexes | Content |
 |---|---|---|---|
 | `categories` | [`accountId`,`kind`] | — | `{ categories: Category[] (with langTags), rulesVersion, fetchedAt, hash, bytes }` |
-| `items` | [`accountId`,`kind`,`categoryId`] | `by_account`, `by_source_lastUsed` [`sourceKey`,`lastUsedAt`] | `{ items: ItemSummary[], fetchedAt, hash, bytes, lastUsedAt }`, one record per category, so one read opens a screen |
-| `details` | [`accountId`,`kind`,`id`] | `by_fetched` | Film or series detail |
+| `items` | [`accountId`,`kind`,`categoryId`] | `by_account`, `by_source_lastUsed` [`sourceKey`,`lastUsedAt`] | `{ items: ItemSummary[], rulesVersion (films, series: the title rules'), fetchedAt, hash, bytes, lastUsedAt }`, one record per category, so one read opens a screen |
+| `details` | [`accountId`,`kind`,`id`] | `by_fetched` | Film or series detail, with the title rules' `rulesVersion` |
 | `epg` | [`accountId`,`channelId`] | — | Now/next, 5 min |
 | `oversize` | [`accountId`,`kind`,`categoryId`] | — | `{ approxBytes, seenAt }`: the category raised `CATEGORY_TOO_LARGE` on this device; expires with the category-list TTL |
 | `budget` | `sourceKey` | — | `{ totalBytes }`, the 50 MB LRU budget (US-55 AC5) |
@@ -1873,7 +1874,7 @@ CREATE TABLE vault (account_id TEXT PRIMARY KEY, nonce BLOB NOT NULL, ciphertext
 - The export file has its own `schemaVersion`, with one importer per version.
 - The companion API is versioned by path (`/api/v1`). The client reads `apiVersion` from `/capabilities` and disables any feature it doesn't understand.
 - The capability table and the key maps carry a `dataVersion`, shown in Diagnostics.
-- The content-language rules carry their own `dataVersion`. A change re-classifies on the next category load; nothing is migrated, and user overrides are kept.
+- The content-language rules carry their own `dataVersion`. A change re-classifies on the next category load; nothing is migrated, and user overrides are kept. The title rules (`TITLE_RULES`) do the same for cached films and series (§4.3).
 
 ---
 

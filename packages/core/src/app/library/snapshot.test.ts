@@ -19,14 +19,26 @@ const film: ItemSummary = {
 };
 
 describe('itemSnapshotOf (US-16 AC4, AC5)', () => {
-  it('keeps the clean title, the picture, the year, the container and the categories', () => {
+  it('keeps the title, clean and raw, the picture, the year, the container and the categories', () => {
     expect(itemSnapshotOf(film)).toEqual({
       title: 'Example Film',
+      name: 'FR | Example Film (2020)',
       image: 'http://img.example/42.jpg',
       year: 2020,
       container: 'mkv',
       categoryIds: ['10', '11'],
     });
+  });
+
+  it('keeps a raw name only where the title is another text, and only of a film or a series', () => {
+    const { name, ...rest } = film;
+    expect(itemSnapshotOf({ ...film, title: name })).not.toHaveProperty('name');
+    expect(itemSnapshotOf({ ...film, title: '' })).toMatchObject({ title: name });
+    expect(itemSnapshotOf({ ...film, title: '' })).not.toHaveProperty('name');
+    expect(itemSnapshotOf({ ...rest, kind: 'series', name })).toHaveProperty('name', name);
+    for (const kind of ['live', 'episode'] as const) {
+      expect(itemSnapshotOf({ ...film, kind })).not.toHaveProperty('name');
+    }
   });
 
   it('adds what the screen knows: tags, duration, series, a better picture, adult', () => {
@@ -90,11 +102,11 @@ describe('librarySnapshotOf (LIB-05)', () => {
 });
 
 describe('itemOfRecord (US-25 AC3)', () => {
-  it('gives back what the snapshot keeps, its name the clean title: what a row shows and plays', () => {
+  it('gives back what the snapshot keeps, the raw name too: what a row shows and plays', () => {
     expect(itemOfRecord(librarySnapshotOf(LIBRARY, film))).toEqual({
       kind: 'movie',
       id: '42',
-      name: 'Example Film',
+      name: 'FR | Example Film (2020)',
       title: 'Example Film',
       year: 2020,
       image: 'http://img.example/42.jpg',
