@@ -381,6 +381,24 @@ describe('Try again asks the accounts missing from the rail too', () => {
     expect(whole.lists.channels).toHaveBeenCalledTimes(2);
     expect(whole.lists.rail).toHaveBeenCalledTimes(1);
   });
+
+  it('OK on the entry that failed is a Try again; on another entry, it only opens it', async () => {
+    const lists = fakeLists();
+    lists.rail.mockResolvedValue({ groups: [CINEMA, NEWS], notes: [note(SPARE)] });
+    lists.channels.mockRejectedValue(fail('PROVIDER_DOWN', 'load-category'));
+    const { model } = await setup({ lists });
+    expect(model.list.get().s).toBe('failed');
+    model.select(entry(model, 'Cinema').id);
+    expect(lists.channels).toHaveBeenCalledTimes(2);
+    expect(lists.rail).toHaveBeenCalledTimes(2);
+    expect(left(model)).toEqual([]);
+    await flush();
+    // Spare still didn't answer: its note is back.
+    expect(left(model)).toEqual([SPARE.id]);
+    model.select(entry(model, 'News').id);
+    expect(lists.channels).toHaveBeenCalledTimes(3);
+    expect(lists.rail).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('an entry’s rows', () => {

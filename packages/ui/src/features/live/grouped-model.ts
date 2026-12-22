@@ -14,8 +14,8 @@
 // - The rail never shows without an entry open: past that second the first one opens, and stays
 //   open when the one asked for comes later.
 // - An account that failed is a note at the list's foot; the panel shows only when none answered,
-//   and is about the first one asked (`failing`). Try again asks the accounts the rail is without
-//   too: they are none of the entry's members.
+//   and is about the first one asked (`failing`). Try again (OK on the entry that failed too) asks
+//   the accounts the rail is without as well: they are none of the entry's members.
 // - Play: the row's first source, from its own account, as the person's choice (no `origin`,
 //   §4.8). It hands over no zap list: zapping across accounts is US-67b's.
 // - The star (§4.7), and now/next from each row's own account (§4.8, PRD US-67 AC8).
@@ -294,6 +294,14 @@ export function createGroupedModel(
     );
   }
 
+  /** Try again: the accounts the rail is without are asked too, none of them an entry's member. */
+  function askMissing(): void {
+    if (railNotes.get().length === 0) return;
+    railNotes.set(NO_NOTES);
+    railPartial.set(true);
+    loadRail(false);
+  }
+
   /**
    * Partial answers as they come: at once when one is `settled` (the first account is in it, so the
    * others only add to its end) or once one has shown, else a second after the first of them.
@@ -391,8 +399,11 @@ export function createGroupedModel(
     if (entry === undefined) return;
     wanted = null;
     const was = list.get().s;
-    if (selected.get()?.id === entryId && was !== 'failed' && was !== 'cancelled') return;
+    const again = selected.get()?.id === entryId;
+    if (again && was !== 'failed' && was !== 'cancelled') return;
     choose(entry);
+    // OK on the entry that failed, or was stopped, is a Try again.
+    if (again) askMissing();
   }
 
   /** Now/next for the rows on screen: none while the list loads or before it reports a range. */
@@ -443,11 +454,7 @@ export function createGroupedModel(
       }
       const current = selected.get();
       if (current !== null) loadChannels(current, true);
-      if (railNotes.get().length > 0) {
-        railNotes.set(NO_NOTES);
-        railPartial.set(true);
-        loadRail(false);
-      }
+      askMissing();
     },
 
     cancel() {

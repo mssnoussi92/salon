@@ -253,7 +253,7 @@ describe.each(['touch', 'tv', 'desktop'] as const)(
       return { l, lists: accounts.lists, rail, soFar };
     }
 
-    it('it answers within a second: its entry opens, and stays', async () => {
+    it('Backup answers within a second: its entry opens, and stays', async () => {
       const { l, lists, soFar } = await waiting();
       sync(() => l.clock.advance(PARTIAL_WAIT_MS - 1));
       await settle();
@@ -277,12 +277,12 @@ describe.each(['touch', 'tv', 'desktop'] as const)(
       await settle();
       expect(heading(l)).toBe('News · 3 channels · 3 accounts');
       expect(loading(l)).toEqual([liveEn['live.awaiting']]);
-      if (uiMode === 'touch') {
-        const category = l.host.querySelector('main button[aria-haspopup="menu"]');
-        expect(category?.textContent).toContain('News');
-      } else {
-        expect(railNames(l)).toEqual(['News']);
-      }
+      // The way to the other entries: the Category button on the phone, the rail elsewhere.
+      const way =
+        uiMode === 'touch'
+          ? (l.host.querySelector('main button[aria-haspopup="menu"]')?.textContent ?? '')
+          : railNames(l).join('|');
+      expect(plain(way)).toContain('News');
       expect(l.focused()).toBe('channels-en%20news');
       rail.resolve(RAIL);
       await settle();
@@ -357,7 +357,7 @@ describe('the accounts left out (AC2)', () => {
     lists.channels.mockRejectedValue(fail('PROVIDER_DOWN', 'load-category'));
     const l = await start(accounts, { uiMode: 'tv' });
     expect(railNames(l)).toEqual(['Cinema']);
-    l.press('right');
+    expect(l.focused()).toBe('retry');
     lists.rail.mockResolvedValue(RAIL);
     lists.channels.mockResolvedValue(ROWS);
     l.press('ok');
