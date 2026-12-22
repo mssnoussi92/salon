@@ -207,6 +207,54 @@
   text-overflow: ellipsis;
 }
 
+/* A select as wide as its column (`wide`, US-68): the value takes the room between the label and
+   the chevron, cut with an ellipsis when it is longer. Its words start where a Switch's do. */
+.select.wide {
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-4);
+  text-align: start;
+}
+
+.wide .selectLabel {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.wide .selectValue {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The label over the value, the chevron beside both (05 §4.17, the phone's and tablet's frames). */
+.select.stackedSelect {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding-block-start: var(--space-2);
+  padding-block-end: var(--space-2);
+}
+
+.stackedSelect .selectLabel {
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+.stackedSelect .selectValue {
+  grid-row: 2;
+  grid-column: 1;
+  margin-inline-start: 0;
+}
+
+.stackedSelect > :last-child {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+}
+
 /* ---- OptionsMenu: a level-2 panel (UX §2.7) of options with a check on the chosen one ---- */
 .menu {
   display: flex;

@@ -71,7 +71,7 @@ function deps(count: number) {
 
 function fakeLoader() {
   const dispose = vi.fn();
-  const parts = { lists: {}, dispose } as unknown as GroupedParts;
+  const parts = { lists: {}, languages: {}, dispose } as unknown as GroupedParts;
   const load = vi.fn<LoadGroupedParts>(() => Promise.resolve({ createGroupedParts: () => parts }));
   return { load, parts, dispose };
 }
@@ -105,6 +105,19 @@ describe('the slot in the first download', () => {
     expect(await slot.live.lists()).toBe(loader.parts.lists);
   });
 
+  it('Settings → Content languages gets every server’s choices, the instance Live TV reads (US-68)', async () => {
+    const { given, accounts } = deps(1);
+    const loader = fakeLoader();
+    const slot = createGroupedLiveSlot(given, loader.load);
+    expect(await slot.languages()).toBeNull();
+    accounts.set([view(A, 1), view(B, 2)]);
+    expect(await slot.languages()).toBe(loader.parts.languages);
+    expect(await slot.live.lists()).toBe(loader.parts.lists);
+    expect(loader.load).toHaveBeenCalledOnce();
+    slot.dispose();
+    expect(await slot.languages()).toBeNull();
+  });
+
   it('stopped while the chunk loads: nothing is made', async () => {
     const loader = fakeLoader();
     const slot = createGroupedLiveSlot(deps(2).given, loader.load);
@@ -120,6 +133,10 @@ describe('the parts', () => {
     const { given } = deps(2);
     const parts = createGroupedParts(given);
     expect(parts.lists.starred.get()).toBeTypeOf('function');
+    // Two accounts of one server: one entry, read from the first.
+    expect(parts.languages.libraries.get()).toEqual([
+      { libraryKey: KEY, accountIds: [A, B], readFrom: A },
+    ]);
     expect(given.pool.hold).not.toHaveBeenCalled();
     parts.dispose();
   });
