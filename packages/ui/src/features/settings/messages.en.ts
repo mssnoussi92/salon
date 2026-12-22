@@ -34,6 +34,17 @@ export const settingsEn = {
   'settings.diagnostics': 'Diagnostics',
   'settings.diagnostics.hint': 'Version, timings, keys received and recent errors.',
 
+  /**
+   * Accounts → Live TV from every account (US-66 AC2, US-67; 05 §4.12.4's words): shown with two or
+   * more saved accounts; its help says when it acts.
+   */
+  'settings.live': 'Live TV from every account',
+  'settings.live.hint': 'Under All accounts, Live TV puts every account’s channels together.',
+  'settings.live.hint.one': 'Acts when All accounts is shown.',
+  'settings.live.on': 'Live TV from every account, on',
+  'settings.live.off': 'Live TV from every account, off',
+  'settings.live.failed': 'That didn’t change: this device couldn’t keep the choice. Try again.',
+
   /** Playback → Autoplay next episode (US-35 AC2, AC3; 05 §4.12). */
   'settings.autoplay': 'Autoplay next episode',
   'settings.autoplay.hint': 'After 3 episodes with no input, Salon asks if you’re still watching.',

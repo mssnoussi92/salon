@@ -5,7 +5,7 @@
 | **Stage** | Design (planning only, no code) |
 | **Role** | Senior UI/UX designer (10-foot TV interfaces and responsive mobile) |
 | **Date** | 2026-12-07 |
-| **Status** | Draft v2, amended 2026-12-07 after the owner decisions OD-01 to OD-05 and the CTO review ([`decisions-log.md`](decisions-log.md), [`08-cto-review.md`](08-cto-review.md)). Amended 2026-12-20 (`DOC-0020`) for OD-14 and OD-15 and [ADR-0020](adr/0020-several-accounts-together.md): several accounts together, the player's touch gestures, the failure panel above the bottom row. Amended 2026-12-21 (`DOC-0012b`) for OD-16 and OD-17: the handoff with several accounts, previous and next film |
+| **Status** | Draft v2, amended 2026-12-07 after the owner decisions OD-01 to OD-05 and the CTO review ([`decisions-log.md`](decisions-log.md), [`08-cto-review.md`](08-cto-review.md)). Amended 2026-12-20 (`DOC-0020`) for OD-14 and OD-15 and [ADR-0020](adr/0020-several-accounts-together.md): several accounts together, the player's touch gestures, the failure panel above the bottom row. Amended 2026-12-21 (`DOC-0012b`) for OD-16 and OD-17: the handoff with several accounts, previous and next film. Amended 2026-12-22 (`DOC-R15`) with what rounds 14 and 15 built (§4.3, §4.7, §4.17) |
 | **Inputs** | [`00-context.md`](00-context.md) (source of truth), [`decisions-log.md`](decisions-log.md) (wins over every other document), [`02-prd.md`](02-prd.md), [ADR-0019](adr/0019-content-languages.md) (content languages), [`01-discovery/market-and-api-research.md`](01-discovery/market-and-api-research.md), [`01-discovery/feature-brainstorm.md`](01-discovery/feature-brainstorm.md). Routes, the Back pipeline and the focus engine are aligned with [`03-architecture.md`](03-architecture.md) and ADR-0006 |
 | **Feeds** | Architect (focus engine, routes, platform adapters), tech lead, developers, QA (design checklist in §9) |
 
@@ -15,6 +15,7 @@
 - **TV px** means CSS pixels on the 1920×1080 TV design canvas (§3.2). Phone and desktop values are plain CSS px, which equal points on the iPhone.
 - Placeholders only: `http://provider.example:8080`, `USER`, `PASS`. Names such as "Trial Monday", "Channel A", "FR | News" and "The Long Film Title" are invented examples.
 - The product is called **Salon** (OD-04). The wordmark in the frames is the plain word "Salon".
+- **What changed on 2026-12-22 (`DOC-R15`):** what `#/send` says without the companion (§4.3, §4.3.2); the **From:** switch of Movies and Series shows from two sources on, not two accounts, and a chosen source stays chosen (§4.7, §5.5, §8.2); the status line of Content languages names all the accounts of the server (§4.17).
 - **What changed on 2026-12-21 (`DOC-0012b`; OD-16, OD-17, [ADR-0012](adr/0012-phone-to-tv-account-handoff.md)):** the phone-to-TV handoff comes forward to round 14 and carries several accounts: **Receive from my phone** (S04) with the TV's list of received accounts, and **Send to TV** (S05) with checkboxes and All (§4.3, and its places in §4.1, §4.2, §4.4, §4.5). In the player, **Previous film** and **Next film** with the channel keys and the sideways swipe, and the end card of a film (§4.11.2, §4.11.8, §5.8, §6.2). Placeholder account names in the frames: Trial Monday, Backup, Spare, Fourth, Old trial.
 - **What changed on 2026-12-20 (`DOC-0020`; OD-14, OD-15, ADR-0020):** the account chooser with **All accounts** (§4.4); Home, Live TV, Movies and Series under All accounts (§4.5–§4.7); other sources in the player: the failure panel's offers, the Other sources sheet, the source line and the notice (§4.11.7); **When a stream fails** and **Live TV from every account** in Settings (§4.12); Content languages' account chooser (§4.17); the player's touch gestures are v0.1 (§4.11.4, §5.8); a failure shows as a panel above the player's bottom row (§4.14.2). Placeholder account names in the frames: Trial Monday, Backup, Spare, Old trial.
 - **What changed in v2 (2026-12-07):** the content-language step S20 and its Settings screen (§4.17); language chips and track notices (§4.18); the audio and subtitle preferences (§4.12.2); the interface-language setting (§4.12.3); the French interface in v0.1 (§7.6); index-based focus (§5.3, CTO C-8); Back row 7 tied to US-12 (§5.2, C-15); release marks everywhere: Search (S14) and Receive from phone (S04, S05) are v0.2.
@@ -636,7 +637,7 @@ Accounts that come from the phone don't use this card: they have their own list,
 
 **Purpose:** move the accounts saved on the phone to the TV with a one-time code, several at once, so nobody types a password with a remote (US-05).
 
-**Only where the companion answers.** Every entry point below depends on `capabilities.features.handoff`. Without a companion (a 404, or no answer when the app starts) **none of them is shown**, on the TV or the phone: no disabled button and no reason to read, just today's screens. `#/receive` and `#/send` typed by hand then open Accounts, or Welcome with no saved account.
+**Only where the companion answers.** Every entry point below depends on `capabilities.features.handoff`. Without a companion (a 404, an error such as a 502, or no answer when the app starts) **none of them is shown**, on the TV or the phone: no disabled button and no reason to read, just today's screens. Nothing in the app leads to `#/send` then, but its address can still be opened, typed by hand or from a TV's QR code. It opens Send to TV, which says **Sending to a TV needs the home server** and why, with **OK** to Accounts, or to Welcome with no saved account (words in §4.3.2). `#/receive` typed by hand opens Salon as usual: today `#/send` is the only address the app reads when it starts.
 
 **Where it's offered**
 
@@ -860,6 +861,8 @@ flowchart TB
 | Too many wrong codes | Too many wrong codes. Wait a minute, then try again. | Trop de codes erronés. Attendez une minute, puis réessayez. |
 | The helper refuses it (503) | The home server's helper isn't responding. Nothing was sent. · Try again | L’assistant du serveur de la maison ne répond pas. Rien n’a été envoyé. · Réessayer |
 | No answer, or the connection was lost | The home server didn't answer, but the TV may have what you sent. Look at the TV first. If nothing is there, go back on the TV, choose Receive from my phone again, then enter the new code here. | Le serveur de la maison n’a pas répondu, mais la TV a peut-être reçu votre envoi. Regardez d’abord la TV. S’il n’y a rien, revenez en arrière sur la TV, choisissez de nouveau Recevoir depuis mon téléphone, puis saisissez ici le nouveau code. |
+| `#/send` opened from its address, before the companion has answered | Asking the home server… | Connexion au serveur de la maison… |
+| … without the companion (§4.3) | Sending to a TV needs the home server · Salon's helper on your home server isn't answering, so this device can't send accounts to a TV. On the TV, you can still type the details. · OK | L’envoi vers une TV passe par le serveur de la maison · L’assistant de Salon sur le serveur de la maison ne répond pas, donc cet appareil ne peut pas envoyer de comptes vers une TV. Sur la TV, vous pouvez toujours saisir les informations. · OK |
 | The foot line | They go through your home server, which deletes them as soon as the TV has them. | Ils passent par le serveur de la maison, qui les supprime dès que la TV les a reçus. |
 
 **Focus and order:** ‹ Back · code · All · each account · Send a new account instead · Send. On the desktop, Tab follows that order, Space ticks and Enter in the code field moves to the list. Rows are 56 px tall and tap anywhere on the row to tick. **Tablet and desktop:** the same column, 480 px wide, centred.
@@ -1494,21 +1497,21 @@ flowchart TB
 
 **Under All accounts** (US-69, [ADR-0020](adr/0020-several-accounts-together.md) §11): **one rail across the accounts, one account's grid at a time.**
 - **The rail** is grouped as grouped Live TV's (§4.6): one entry per category across the taking-part accounts; ★ Favourites first (every account's favourite films or series, not merged: two servers' records of one film are two cards); then the entries the account in use has, in its order; then the others, account by account in the saved order.
-- **The grid shows one account's category:** the account in use's when it has the category, else the first account that does. The toolbar's count is that category's.
-- **The source switch** ("From: ‹nickname› ▾") sits in the toolbar between the count and **Sort ▾** when two or more accounts have the category. OK opens a popover (TV, desktop) or a sheet (phone, tablet) listing them, the one shown checked and focused; a row reads "‹nickname›", or "‹nickname› · ‹category›" when one account has two categories whose names fold the same ("Action" and "ACTION"; "Action HD" is another entry, [ADR-0020](adr/0020-several-accounts-together.md) §2.1). Choosing another drops the grid and loads that one category, skeleton first (§4.15), through the same size guard: one account's category in memory at a time, as with one account. The focus stays on the switch; Down enters the new grid.
-- **When only another account has the category,** the toolbar shows "From: ‹nickname›" as plain text, not focusable.
+- **The grid shows one account's category:** the source the person chose, else the account in use's when it has the category, else the first account that does. The toolbar's count is that category's.
+- **The source switch** ("From: ‹nickname› ▾") sits in the toolbar between the count and **Sort ▾** when the entry has **two or more sources**: two accounts have the category, or one account has it twice. A category hidden on its server is no source. OK opens a popover (TV, desktop) or a sheet (phone, tablet) listing the sources, the one shown checked and focused; a row reads "‹nickname›", or "‹nickname› · ‹category›" when one account has two categories whose names fold the same ("Action" and "ACTION"; "Action HD" is another entry, [ADR-0020](adr/0020-several-accounts-together.md) §2.1). Choosing another drops the grid and loads that one category, skeleton first (§4.15), through the same size guard: one account's category in memory at a time, as with one account. The focus stays on the switch; Down enters the new grid.
+- **With one source,** there is no switch. When it is another account's than the one in use, the toolbar shows "From: ‹nickname›" as plain text, not focusable.
 - **Cards open their account:** the detail page, the series page and the player read the account of the category shown; ticks and bars come from that account's library.
-- **Remembered:** the account shown, per entry, for the session (§5.5); the route names it (`?acc=`, 03 §3.6), so Back and a reload come back to it.
+- **Remembered:** the source chosen, per entry, for the session (§5.5), until the view leaves All accounts. It stays chosen when the account in use changes meanwhile (**Use this account**, §4.4). The route names the one shown (`?acc=`, 03 §3.6), so Back and a reload come back to it.
 - **One account chosen:** Movies and Series exactly as above, with no source switch.
 
 | Where | English | Français |
 |---|---|---|
 | The source switch | From: ‹nickname› ▾ | Depuis : ‹nickname› ▾ |
-| Its accessible name | Source: ‹nickname›. ‹2› accounts have this category. | Source : ‹nickname›. ‹2› comptes ont cette catégorie. |
+| Its accessible name | Source: ‹nickname›. ‹2› sources for this category. | Source : ‹nickname›. ‹2› sources pour cette catégorie. |
 | Its list's title | Show this category from | Afficher cette catégorie depuis |
 | A row, two categories whose names fold the same | ‹nickname› · ‹category› | ‹nickname› · ‹category› |
 | Loading another account's category | Loading Action from “‹nickname›”… | Chargement d'Action depuis « ‹nickname› »… |
-| Only another account has it | From: ‹nickname› | Depuis : ‹nickname› |
+| One source, another account's | From: ‹nickname› | Depuis : ‹nickname› |
 
 ```text
 ┌─ TV · Movies ────────────────────────────────────────────────────────────────────────────────────┐
@@ -2877,7 +2880,7 @@ Empty rows on Home are hidden, never shown empty. Elsewhere, an empty area says 
 | The chooser | Choices for: ‹nickname› · ‹nickname› ▾ | Choix pour : ‹nickname› · ‹nickname› ▾ |
 | Its list's title | Choices for | Choix pour |
 | Under it | Accounts on the same server share these choices. | Les comptes du même serveur partagent ces choix. |
-| Status line after a change of server | Showing the choices for “‹nickname›”. | Choix de « ‹nickname› » affichés. |
+| Status line after a change of server, for 4 s: all its accounts, as in the chooser | Showing the choices for “‹nickname› · ‹nickname›”. | Choix de « ‹nickname› · ‹nickname› » affichés. |
 
 ```text
 ┌─ TV · Content languages: the account chooser open (Settings variant) ────────────────────────────┐
@@ -3296,7 +3299,7 @@ stateDiagram-v2
 - **When it's used:** returning with Back (US-11 AC2), switching back to a tab within the session, and reopening the player's channel list (the playing channel wins).
 - **How long:** for the session, in memory, the 30 most recent screens. A reload restores the screen from its path and starts with default focus.
 - **Cleared:** when the account changes (a different catalogue), when the chooser's view changes between All accounts and one account (OD-15; [ADR-0020](adr/0020-several-accounts-together.md) §9.8: the rails, lists and Home rows it changes, and Home opens on its first row), and for a category when its contents change so much that the item is gone (the focus then follows rule 8 in §5.3).
-- **Under All accounts:** a grouped rail entry is remembered by its entry (the category across the accounts), not by one account's category; the Movies and Series source switch's account is remembered per entry for the session (§4.7).
+- **Under All accounts:** a grouped rail entry is remembered by its entry (the category across the accounts), not by one account's category; the source chosen in a Movies or Series entry is remembered per entry for the session, also when the account in use changes (§4.7).
 
 ### 5.6 LG Magic Remote pointer
 - **Hover = focus.** Pointing at an element focuses it with the normal ring; there is never a separate hover look, so two elements never look focused (US-13 AC2).
@@ -3570,7 +3573,7 @@ Components are named as the design system will name them in code. Each lists its
 | `VirtualList` | Channels, episodes, categories, accounts | Anchored third slot; only visible rows + one screen rendered (US-56) |
 | `CategoryRail` | Live, Movies, Series (TV, desktop, tablet); a `Sheet` with a filter field on the phone | Select-on-focus with 350 ms pause; Favourites first |
 | `Toolbar` | Above lists and grids | Title + count, `SourceSwitch` (Movies and Series under All accounts), `Select` (Sort), ⋯ Options; Later adds Filter |
-| `SourceSwitch` | Movies and Series toolbar, under All accounts | "From: ‹nickname› ▾"; plain text when one account has the category; popover or `Sheet` (§4.7) |
+| `SourceSwitch` | Movies and Series toolbar, under All accounts | "From: ‹nickname› ▾" from two sources on; plain text for the one source of another account; popover or `Sheet` (§4.7) |
 | `Button` family | Everywhere | 64 TV px / 48 px tall; primary uses accent fill with inverse text |
 | `Select` / `OptionsMenu` | Sort, audio, subtitles, ⋯ menus | Popover on TV and desktop, `Sheet` on phone; current value shown in the trigger |
 | `TextField`, `PasteBox` | Login, search, rename | TV two-state editing; `PasteBox` only on touch and desktop |

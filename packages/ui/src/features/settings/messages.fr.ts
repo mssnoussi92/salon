@@ -33,6 +33,15 @@ export const settingsFr = {
   'settings.diagnostics': 'Diagnostic',
   'settings.diagnostics.hint': 'Version, temps de réponse, touches reçues et dernières erreurs.',
 
+  'settings.live': 'TV en direct de tous les comptes',
+  'settings.live.hint':
+    'Avec Tous les comptes, la TV en direct réunit les chaînes de chaque compte.',
+  'settings.live.hint.one': 'S’applique quand Tous les comptes est affiché.',
+  'settings.live.on': 'TV en direct de tous les comptes\u202F: activé',
+  'settings.live.off': 'TV en direct de tous les comptes\u202F: désactivé',
+  'settings.live.failed':
+    'Rien n’a changé\u202F: cet appareil n’a pas pu enregistrer ce choix. Réessayez.',
+
   'settings.autoplay': 'Épisode suivant automatique',
   'settings.autoplay.hint':
     'Après 3 épisodes sans aucune action, Salon demande si vous regardez toujours.',
