@@ -8,7 +8,7 @@
 | Reviewer | A different agent; the PO for §11 |
 | Design PR first? | no |
 | Brief written by, date | FE-1 for the orchestrator, 2026-12-22 |
-| Status | In review |
+| Status | In review (PR #71) |
 
 ## 1. Goal
 Finish the player on a phone held upright, which the owner tests first: a Last channel icon that can't be read as Back, every control on one line, and a live banner that doesn't jump as a channel starts. With it, the small points the reviews of #59, #64 and #65 left open: the channel list over the video when an account fails, grey words on the TV's white focus fill, and the Staging badge over titles and buttons.
