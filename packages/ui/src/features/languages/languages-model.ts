@@ -159,7 +159,7 @@ export interface LanguagesModel extends ScreenModel {
 }
 
 /** Whose lists show: what the view keys them by, and whom an error of theirs is about. */
-export interface SourceView {
+interface SourceView {
   /** Counts the servers shown since the page opened: each one's lists start at their top. */
   readonly turn: number;
   /** The saved account the lists are read from; null: the account in use. */
