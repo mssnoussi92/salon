@@ -1,7 +1,8 @@
 // The test set of clean titles (US-29b; PRD US-29 AC4): names in the shapes providers use, and the
 // title a reader wants from each. Every title is INVENTED for this file: no real film, series,
 // channel or provider, and nothing from anybody's playlist (ADR-0001; the repository is public).
-// Only the shapes are real: prefixes, brackets, pipes, markers, quality tags, years.
+// Only the shapes are real: prefixes, brackets, pipes, markers, quality tags, years. The one-word
+// titles that are also a code ("It", "Us") are ordinary words, taken because they are codes.
 //
 // `want` is written from the reader's side, before the rule: a name the rule leaves untidy, because
 // no document decides it (docs/briefs/US-29b.md §11), counts as NOT clean and says in `kept` what
@@ -411,6 +412,10 @@ const ARABIC: readonly NameCase[] = [
   name('قبعة المترجم', 'قبعة المترجم'),
   name('شاي مترجم', 'شاي مترجم'),
   name('قبعة المترجم [مترجم]', 'قبعة المترجم', undefined, 'sub'),
+  name('خباز شارع النعناع مترجم عربي', 'خباز شارع النعناع', undefined, 'sub'),
+  name('خباز شارع النعناع (2020) مترجم عربي', 'خباز شارع النعناع', 2020, 'sub'),
+  name('مظلة العم زعتر مدبلج عربي', 'مظلة العم زعتر', undefined, 'dub-ar'),
+  name('شاي مترجم عربي', 'شاي مترجم عربي'),
   untidy(
     name('فيلم فانوس الحديقة الزرقاء 2019 مترجم', 'فيلم فانوس الحديقة الزرقاء', 2019, 'sub'),
     'a year without brackets',
@@ -505,6 +510,36 @@ const MUST_STAY: readonly NameCase[] = [
   name('Пароход на крыше (2012)', 'Пароход на крыше', 2012),
 ];
 
+/** One word is the title, and it is also a code, a language or a marker (CHORE-TITLE-15). */
+const TITLE_IS_A_CODE: readonly NameCase[] = [
+  untidy(name('EN | It | 2031', 'It', 2031, 'en'), 'a year without brackets', 'It | 2031'),
+  name('EN | It (2031)', 'It', 2031, 'en'),
+  name('EN | Us | Season 2', 'Us | Season 2', undefined, 'en'),
+  name('Us | نحن', 'Us | نحن'),
+  name('EN | Greek | Season 1', 'Greek | Season 1', undefined, 'en'),
+  name('EN | Greek (2031)', 'Greek', 2031, 'en'),
+  name('Greek | Season 1', 'Greek | Season 1'),
+  name('EN | Sub | Season 1', 'Sub | Season 1', undefined, 'en'),
+  name('AR | المترجم | الموسم الأول', 'المترجم | الموسم الأول', undefined, 'ar'),
+  name('EN | US | SEASON 2', 'US | SEASON 2', undefined, 'en'),
+  name('EN - IT - SEASON 2', 'IT - SEASON 2', undefined, 'en'),
+  name('[EN] IT (2031)', 'IT', 2031, 'en'),
+  untidy(
+    name('Fr | Le Phare de Brumeval', 'Le Phare de Brumeval', undefined, 'fr'),
+    'a code between pipes, not in capitals',
+    'Fr | Le Phare de Brumeval',
+  ),
+];
+
+/** The code that tells two series of one name apart stays, whatever stands beside it. */
+const COUNTRY_KEPT: readonly NameCase[] = [
+  name('Umbrella Court (US 2019)', 'Umbrella Court (US)', 2019),
+  name('Umbrella Court (UK HD)', 'Umbrella Court (UK)', undefined, '', 'HD'),
+  name('Umbrella Court - UK HD', 'Umbrella Court - UK', undefined, '', 'HD'),
+  name('Umbrella Court (2019) US HD', 'Umbrella Court US', 2019, '', 'HD'),
+  name('EN | Umbrella Court - 4K USA (2019)', 'Umbrella Court - USA', 2019, 'en', '4K'),
+];
+
 /** Nothing but tags: the raw name comes back, with no year and no tag (PRD US-29 AC4). */
 const NOTHING_LEFT: readonly NameCase[] = [
   name('4K', '4K'),
@@ -523,6 +558,8 @@ export const NAME_GROUPS = {
   Arabic: ARABIC,
   'Turkish and others': TURKISH_AND_OTHERS,
   'Must stay': MUST_STAY,
+  'Title is a code': TITLE_IS_A_CODE,
+  'Country kept': COUNTRY_KEPT,
   'Nothing left': NOTHING_LEFT,
 } as const satisfies Record<string, readonly NameCase[]>;
 

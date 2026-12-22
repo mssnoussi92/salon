@@ -1,4 +1,4 @@
-// The clean-title rules, v1 (US-29b; PRD US-29 AC1, MOV-05). DATA: the words `cleanTitle` takes off a
+// The clean-title rules, v2 (US-29b; PRD US-29 AC1, MOV-05). DATA: the words `cleanTitle` takes off a
 // film's or a series' raw name, and where in the name it may take them. The PO tunes it in a data PR
 // with names in clean-title.names.ts, bumping `dataVersion`. Languages, markers and quality words
 // only, never a real title, provider or service (ADR-0001).
@@ -6,8 +6,8 @@
 // The words themselves are mostly not here: the language codes, the markers and the language words
 // are the classifier's (ADR-0019 §1), the quality and version words are matching's (ADR-0020 §2.2),
 // so the lists, the chips, the matching across accounts and the titles know the same words. This
-// file adds the few they lack, and says WHERE each may go. A word that says nothing here goes only
-// in brackets or between pipes: a new word in the other files can never eat a title.
+// file adds the few they lack, and says WHERE each may go. A word that says nothing here, like every
+// language word, goes only in brackets: a new word in the other files can never eat a title.
 //
 // Left out on purpose, because no document names them (docs/briefs/US-29b.md §11): source words
 // (WEB-DL, BluRay, CAM), codes of services and collections, country names, a year without brackets.
@@ -39,18 +39,18 @@ export interface TitleRules {
   readonly atTheEnd: readonly string[];
   /** Taken only when alone between separators (`Title - SUB`), as the language codes are. */
   readonly betweenSeparators: readonly string[];
-  /** Also words of a title: outside brackets and pipes, taken in capitals only. Codes are too. */
+  /** Also words of a title: outside brackets, taken in capitals only. Codes are too. */
   readonly inCapitals: readonly string[];
   /** Also a title's last word: taken there only after two words or more (`شاي مترجم` stays). */
   readonly afterTwoWords: readonly string[];
-  /** Codes that tell two series of one name apart: after a title, `(US)` and ` - UK` stay. */
+  /** Codes that tell two series of one name apart: after a title, `(US)` and ` - UK HD` keep them. */
   readonly tellApart: readonly string[];
   /** Words that want one after them: a tag right after one stays (`A Village in HD`). */
   readonly leadingWords: readonly string[];
 }
 
 export const TITLE_RULES: TitleRules = {
-  dataVersion: 1,
+  dataVersion: 2,
   language: CONTENT_LANGUAGE_RULES,
   match: MATCH_RULES,
 
@@ -58,6 +58,7 @@ export const TITLE_RULES: TitleRules = {
     sub: [
       'English Subs',
       'Eng Subs',
+      'مترجم عربي',
       'مترجم للعربية',
       'مترجم بالعربية',
       'Sous-titré',
@@ -122,11 +123,13 @@ export const TITLE_RULES: TitleRules = {
     'Multi-Subs',
     'MultiSub',
     'مترجم',
+    'مترجم عربي',
     'Altyazılı',
     'ALTYAZILI',
     'Türkçe Altyazılı',
     'TÜRKÇE ALTYAZILI',
     'مدبلج',
+    'مدبلج عربي',
     'MODBLJ',
     'Modablaj',
     '[AR-DUB]',
@@ -147,7 +150,6 @@ export const TITLE_RULES: TitleRules = {
     'مترجم بالعربية',
     'مدبلج للعربية',
     'مدبلج بالعربية',
-    'مدبلج عربي',
     'Dub',
     'Dubbed',
     'Doublé',
@@ -155,7 +157,7 @@ export const TITLE_RULES: TitleRules = {
     'Dublaj',
   ],
   inCapitals: ['Sub', 'Subs', 'MULTI', 'VF', 'VFF', 'VFQ', 'VO', 'Dub'],
-  afterTwoWords: ['مترجم'],
+  afterTwoWords: ['مترجم', 'مترجم عربي', 'مدبلج عربي'],
   tellApart: ['US', 'USA', 'UK'],
   leadingWords: [
     'the',
