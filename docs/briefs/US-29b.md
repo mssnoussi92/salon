@@ -8,7 +8,7 @@
 | Reviewer | A different agent; PO for the test set and §11 |
 | Design PR first? | no: a pure function over the frozen `LangTag` |
 | Brief written by, date | BE-2, 2026-12-22; part 2 by BE-1, part 3 by FE-3, the same day |
-| Status | Part 1: merged (PR #60). `CHORE-TITLE-15`: merged (PR #63). Part 2: merged (PR #70). Part 3: In review (PR #PRNUM) |
+| Status | Part 1: merged (PR #60). `CHORE-TITLE-15`: merged (PR #63). Part 2: merged (PR #70). Part 3: In review (PR #78) |
 
 ## 1. Goal
 Films and series show the title a person would say: "Le Phare de Brumeval", not "FR - Le Phare de Brumeval (2019) 4K". Part 1 built and measured the rule. Part 2 uses it in the data worker: every film and series reaches the screens with its clean title and its year, and with its raw name beside them. **Part 3 shows what the title lost:** the languages as chips, the other tags and the raw name on the pages; it also cleans what the library saved before.
