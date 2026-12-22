@@ -819,11 +819,12 @@ interface GroupedTitles {                    // §11 (CORE-19f): one for 'movie'
   favourites(): Promise<readonly AccountItem[]>;          // every library's, by date added, not merged
 }                                            // and hide, onChanged, dispose, as GroupedLive has them
 /** A library record and the account its card opens or plays from (§10.4). */
-type OnAccount<T extends Favourite | Progress> = T & { accountId: AccountId };
+type OnAccount<T extends LibrarySnapshot> = T & { accountId: AccountId };
 interface AccountsLibrary {                  // §10 (CORE-11c): LibraryService's names and shapes, across libraries
   readonly continueWatching: ReadableStore<readonly OnAccount<Progress>[]>;  // newest first, 20 in all
   readonly lastEpisodes: ReadableStore<readonly OnAccount<Progress>[]>;      // Up next's: per series, watched or not
   readonly favourites: Record<'movie' | 'series', ReadableStore<readonly OnAccount<Favourite>[]>>;
+  readonly lastChannel: ReadableStore<OnAccount<LastChannel> | null>;        // CORE-11e: null when not shown here
   readonly badges: ReadableStore<BadgeIndex>;             // each item's from its own library
   of(libraryKey: LibraryKey): OneLibrary;    // one library whole, whatever the view
 }                                            // and state, ready, progressOf, dispose
@@ -1739,7 +1740,7 @@ UNVERIFIED: the TVs' cost of grouping a few hundred names and folding a 5,000-it
 |---|---|---|
 | **Account** | `AccountId` | Secrets, account status, catalogue cache, `indexId` |
 | **Library** (≈ the provider host) | `LibraryKey` | Favourites, progress and watched state, the content-language selection and category overrides, sort choices, per-item track choices. **Never a username or password** (US-08 AC5). |
-| **Device** | — | Settings (including track preferences and the UI language), UI mode, learned format failures, logs, perf log, `deviceId` |
+| **Device** | — | Settings (including track preferences and the UI language), the channel watched last (one, with its `LibraryKey`; `CORE-11e`), UI mode, learned format failures, logs, perf log, `deviceId` |
 
 **Several accounts together** ([ADR-0020](adr/0020-several-accounts-together.md) §10): under All accounts a screen reads several libraries at once, each by its own `LibraryKey`; nothing is merged in storage. A record's card opens from the account in use when its `libraryKey` matches, else from the first taking-part account with that key. Two subscriptions on one host share one library, so their `ItemKey`s can be equal: comparisons across accounts use `(accountId, itemKey)`.
 
@@ -1751,12 +1752,13 @@ The catalogue cache is keyed by **account**, not by host. Two accounts on the sa
 |---|---|---|
 | `Account` | `id`, `sourceType`, `nickname`, `config` (`{ baseUrl }`), `sourceKey`, `libraryKey`, `order`, `isActive`, `status: AccountStatus`, `indexRef?: { indexId, builtAt }`, `createdAt`, `updatedAt` | No secrets in the record. On the web, the secrets live in a separate store; in a later APK, in the Keystore. |
 | `SourceSecrets` | `username`, `password` (Xtream) | Only in the `SecretStore` and in the worker's session memory |
-| `Favourite` | `itemKey`, `libraryKey`, `kind`, `addedAt`, `updatedAt`, `deletedAt?`, `snapshot { title, name?, image?, year?, num?, seriesId? }` | Order = `addedAt` (US-25 AC2). `name`: a film's or a series' raw name, when its clean title is another text; matching across accounts reads it (`US-29b`) |
+| `Favourite` | `itemKey`, `libraryKey`, `kind`, `addedAt`, `updatedAt`, `deletedAt?`, `snapshot { title, name?, image?, backdrop?, year?, num?, seriesId? }` | Order = `addedAt` (US-25 AC2). `name`: a film's or a series' raw name, when its clean title is another text; matching across accounts reads it (`US-29b`). `backdrop`: the address of its wide picture, which only a page knows (`CORE-11e`, `UI-16`); a later write without one keeps it |
 | `Progress` | `itemKey`, `libraryKey`, `kind` (movie, episode), `positionSec`, `durationSec?`, `watched`, `updatedAt`, `deletedAt?`, `seriesId?`, `season?`, `episode?`, `snapshot` | Live never creates progress (US-40 AC5) |
 | `CategoryPref` | `libraryKey`, `kind`, `categoryId`, `visibility` (`show` or `hide`), `nameSnapshot` (normalised name, to re-match after renumbering), `reason: 'user'`, `updatedAt`, `deletedAt?` | PERS-01, ADR-0019 §3. Only user overrides are stored; automatic visibility is computed from the tags and the selection. |
 | `SourcePrefs` | `libraryKey`, `contentLanguages?: { fr, ar, en, sub }` (absent = first-run step not done on this host), `sort` per kind, `showAdult`, `updatedAt` | OD-01, US-26 AC3. `contentLanguages` replaces the prefix filter (`allowedPrefixes`, US-48 AC2). |
 | `ItemPrefs` | `itemKey`, `audioTrack?`, `textTrack?`, `updatedAt` | US-44 AC1 |
-| `Setting` | `key`, `value`, `updatedAt` | Device settings: autoplay next, UI mode override, UI language, track preferences (`playback.trackPrefs`, ADR-0019 §6), adult keyword list, warning dismissals; with ADR-0020: `playback.otherSources` (`'auto' \| 'ask' \| 'off'`, default `'ask'`), `live.allAccounts` (boolean, default `true`), `accounts.view` (`'all' \| 'one'`, default `'all'`) |
+| `Setting` | `key`, `value`, `updatedAt` | Device settings: autoplay next, UI mode override, UI language, track preferences (`playback.trackPrefs`, ADR-0019 §6), adult keyword list, warning dismissals; with ADR-0020: `playback.otherSources` (`'auto' \| 'ask' \| 'off'`, default `'ask'`), `live.allAccounts` (boolean, default `true`), `accounts.view` (`'all' \| 'one'`, default `'all'`); with `CORE-11e`: `live.lastChannel` (a `LastChannel` or null) |
+| `LastChannel` | `itemKey`, `libraryKey`, `kind: 'live'`, `snapshot`, `watchedAt` | The value of `live.lastChannel`: the channel watched last on this device (OD-22, J1), one record, never a history and never a `Progress`. Written once a channel has played 60 s without a pause; gone with the last account of its server, with Clear watch progress and with Reset app; read through `LibraryService.lastChannel` and `AccountsLibrary.lastChannel`, which hide it as the rows hide theirs |
 | `CapabilityMemo` | `profileId`, `container`, `video`, `audio`, `engine`, `failedAt` | Learned failures (US-28 AC3). Missing codecs are stored as `''`, because IndexedDB keys can't contain `undefined`. |
 | Catalogue cache entries | §5.3 | Disposable; categories carry their language tags |
 | `LogEntry`, `PerfEvent`, `KeyEvent` | §5.3 | Diagnostics, redacted |

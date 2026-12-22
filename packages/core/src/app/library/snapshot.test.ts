@@ -41,7 +41,7 @@ describe('itemSnapshotOf (US-16 AC4, AC5)', () => {
     }
   });
 
-  it('adds what the screen knows: tags, duration, series, a better picture, adult', () => {
+  it('adds what the screen knows: tags, duration, series, a better picture, the wide one, adult', () => {
     const episode: ItemSummary = {
       kind: 'episode',
       id: '7',
@@ -56,11 +56,13 @@ describe('itemSnapshotOf (US-16 AC4, AC5)', () => {
         seriesId: '3',
         categoryIds: ['20'],
         image: 'http://img.example/still.jpg',
+        backdrop: 'http://img.example/wide.jpg',
         adult: true,
       }),
     ).toEqual({
       title: 'Example',
       image: 'http://img.example/still.jpg',
+      backdrop: 'http://img.example/wide.jpg',
       seriesId: '3',
       durationSec: 2400,
       categoryIds: ['20'],

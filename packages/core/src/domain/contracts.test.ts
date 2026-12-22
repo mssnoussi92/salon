@@ -20,6 +20,8 @@ import {
   type ItemSnapshot,
   type ItemSummary,
   type LangTag,
+  type LastChannel,
+  type LibrarySnapshot,
   type MovieDetail,
   type SeriesDetail,
   type ProgressInput,
@@ -147,8 +149,24 @@ describe('library records (03 §5.2; ADR-0007)', () => {
     const old: ItemSnapshot = { title: 'Example Title' };
     expect(old.categoryIds).toBeUndefined();
     expect(old.name).toBeUndefined();
+    expect(old.backdrop).toBeUndefined();
     expectTypeOf<ItemSnapshot['langTags']>().toEqualTypeOf<readonly LangTag[] | undefined>();
     expectTypeOf<ItemSnapshot['name']>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<ItemSnapshot['backdrop']>().toEqualTypeOf<string | undefined>();
+  });
+
+  it('the channel watched last is a live item of a library with its date, and no progress (US-40 AC5)', () => {
+    const last: LastChannel = {
+      itemKey: itemKeyOf(lk, 'live', '1'),
+      libraryKey: lk,
+      kind: 'live',
+      snapshot: { title: 'Example Channel', num: 1 },
+      watchedAt: 1,
+    };
+    expect(last.watchedAt).toBe(1);
+    expectTypeOf<LastChannel>().toExtend<LibrarySnapshot>();
+    expectTypeOf<Exclude<keyof LastChannel, keyof LibrarySnapshot>>().toEqualTypeOf<'watchedAt'>();
+    expectTypeOf<LastChannel>().not.toExtend<ProgressInput>();
   });
 
   it('every record is keyed by LibraryKey, never by a raw string', () => {
