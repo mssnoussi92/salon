@@ -466,6 +466,7 @@ export const REPO_ALLOWED_FILES: readonly AllowedFile[] = [
 /** Private addresses that are the same everywhere, so they name no household. */
 const KNOWN_PRIVATE_ADDRESSES = new Set([
   '10.0.2.2', // the Android emulator's alias for the host's loopback
+  '169.254.1.1', // the fallback address of every FRITZ!Box
   '100.100.100.100', // Tailscale's DNS resolver, the same in every tailnet
 ]);
 /** A private network in CIDR notation; its whole range (10.0.0.0/8, …) names no household. */

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Stage** | Infrastructure design, runbook and `infra/` as code. **Runbook step 1 (read-only preflight) ran on 2026-12-07** (facts in [`decisions-log.md`](decisions-log.md) OD-05). Steps 2–12 haven't run yet. |
+| **Stage** | Infrastructure design, runbook and `infra/` as code. **Runbook step 1 (read-only preflight) ran on 2026-12-07** (facts in [`decisions-log.md`](decisions-log.md) OD-05). Steps 2–12 were finished on 2026-12-08 ([`09-gate0-results.md`](09-gate0-results.md)). **The v0.2 extension (steps E1 and E2, and step 7 with the companion) ran on 2026-12-21** (`INF-7`; results in §8.5). |
 | **Role** | DevOps / Infrastructure Engineer |
 | **Date** | 2026-12-07 |
 | **Status** | v2, amended 2026-12-07 for the owner decisions OD-02 to OD-05 and the CTO review ([`08-cto-review.md`](08-cto-review.md): B-1, C-1 to C-6, C-10 to C-12, C-16, M-2, m-1, m-2, m-13). Ready for the bootstrap window. |
@@ -47,7 +47,7 @@
 
 Work that needs a host device or lots of CPU gets **its own small container from the same template**, and only when it's needed:
 - `salon-media` (CT 111, Later): the ffmpeg relay, with the iGPU passed through
-- `salon-build` (CT 112): **not needed** (OD-02 D-3). The CHiQ launcher APK is built unsigned in GitHub Actions and signed on the laptop. CT 112 stays a documented fallback only (§8.4).
+- `salon-build` (CT 112): the agents' tests and builds (OD-18, §1.8). Not part of Salon. The CHiQ launcher APK is still built unsigned in GitHub Actions and signed on the laptop (OD-02 D-3).
 
 Nothing is reachable from the internet. Four filter layers stack up:
 1. Proxmox's guest firewall
@@ -152,7 +152,7 @@ No guests existed at the preflight (OD-05). IDs 110–119 are reserved for Salon
 |---|---|---|---|---|---|
 | **110** | `salon` | **Step A** | Caddy (production and staging sites), tailscaled; companion instances from v0.2 | `<salon-address>/24` | yes / 1 |
 | 111 | `salon-media` | Later (remux, then transcode) | ffmpeg relay, iGPU | `<salon-media-address>/24` | yes / 2 |
-| 112 | `salon-build` | **Not planned** (OD-02 D-3); fallback only if GitHub Actions can't build the launcher | Gradle, Android SDK, JDK 21 | `<salon-build-address>/24` | yes / 3 |
+| 112 | `salon-build` | Development tool, not a release (OD-18, §1.8) | The agents' tests and builds: git, Node, pnpm, Chromium | `<salon-build-address>/24` | yes / 3 |
 | 199 | (temporary) | — | Restore tests only, never networked | none | no |
 
 All of them are **unprivileged**, built from the same Debian 13 template, and tagged `salon`.
@@ -228,7 +228,7 @@ Step A and v0.1 use about 150 MB of the 1536 MB. In v0.2, the two `MemoryMax` ca
 | Index files from v0.2 (budgets in the env files: production 500 MB, staging 200 MB) | ≤ 0.7 GB |
 | **Headroom** | ≥ 1.5 GB |
 
-The health check warns at 80 % (§6.3). Later, the catalogue cache needs about 1 GB, so the plan grows the root disk to 8 GB then.
+Used after the first deploy with a companion part (2026-12-21): 20 % of the 4 GB. The health check warns at 80 % (§6.3). Later, the catalogue cache needs about 1 GB, so the plan grows the root disk to 8 GB then.
 
 ### 1.4 Addressing, names and origins
 
@@ -307,14 +307,29 @@ dev0: /dev/dri/renderD128,gid=<RENDER_GID>,mode=0660
   #   expect: "speed=" well above 1x (UNVERIFIED target: ≥ 4x for 1080p on UHD 630)
   ```
 
-### 1.8 The build container (`salon-build`, CT 112): not needed (amended 2026-12-07, OD-02 D-3)
-- **Decision:** the GitHub repository `salon` (public since OD-12) builds the **unsigned** CHiQ launcher APK (`DIST-07`) in GitHub Actions. The laptop downloads the artifact and signs it (§5.3). CT 112 is not created for Step A, v0.1 or v0.2.
-- **What the laptop still needs:** a JDK for `keytool` and `apksigner`. The preflight found **none** (OD-05). Two ways, and the owner picks (open question §10.3):
-  - `openjdk-21-jdk-headless` from the Mint/Ubuntu apt repositories. It needs `sudo`, so **installing it needs the owner's approval** (or the owner runs the one command).
-  - the tech stack's user-space JDK (a Temurin tarball under `~/.local/`, no sudo; tech stack §4.2).
+### 1.8 The build container (`salon-build`, CT 112)
+(amended 2026-12-22, OD-18; before, OD-02 D-3 had it as "not needed")
 
-  `apksigner` and `zipalign` come from the Android build-tools, installed in user space (§5.3).
-- **CT 112 stays a documented fallback** (§8.4) if GitHub Actions ever can't build the launcher. It would hold no secrets and wouldn't be backed up.
+**What it is for:** the agents' heavy commands (tests, coverage, builds, browser checks), which are slow on the laptop (a 4-core Celeron N5100). It is a development tool, not part of Salon: nothing Salon serves depends on it, and it can be stopped or destroyed at any time.
+
+| Setting | Value |
+|---|---|
+| Type | Unprivileged, `nesting=1`, the same Debian 13 template |
+| Resources | 6 cores, `cpuunits` 50 (Salon's CT has 200, so Salon wins any contention), 16 GB, no swap, 40 GB on `local-zfs` |
+| Address | `<salon-build-address>`, static; IPv6 off |
+| Login | `builder` over SSH, from the LAN only, with the laptop's existing deploy key; no sudo |
+| Firewall (`112.fw`, §4.8) | In: SSH and ping from the LAN. Out: the internet and the router's DNS. **Nothing else at home:** not the router's pages, not pve1, not CT 110, no household device; every private range, link-local, multicast, broadcast and all of IPv6 are dropped |
+| Backup | None |
+
+- **It holds no secret:** no key, no GitHub login, no `infra/local.env`, no household or QA account. It gets the repository's commits and the uncommitted changes git would list, and nothing git ignores.
+- **Created by** `infra/runbook/build/B1-build-ct.sh`, in a window the owner approves. The step tests the isolation before it installs anything, and stops the container if pve1, CT 110 or the router answers. The container starts with pve1 only once every check has passed.
+- **UNVERIFIED:** the router may answer on its own public address from inside the house. That address changes, so a fixed rule can't drop it. The router's pages ask for its password there too.
+- **Used through** `infra/bin/build-box.sh -- <command>`, and `SALON_BUILD_BOX=1 git push` for the pre-push hook. At most 3 commands run at once (`/etc/salon-build-slots`), so tests don't time out under load. When the container doesn't answer, the script exits 75 and the command runs on the laptop. `--get` brings back only what a command makes (`dist`, `coverage`, `.vitest`, a folder under `out/`), without links.
+- **The gates don't change:** the same commands, lockfile and pinned Node; a review by another agent; and GitHub's CI still has to pass on every PR.
+- **The launcher APK stays in GitHub Actions** (`DIST-07`, OD-02 D-3), signed on the laptop (§5.3). What the laptop needs for that:
+  - `openjdk-21-jdk-headless` from the Mint/Ubuntu apt repositories. It needs `sudo`, so **installing it needs the owner's approval** (or the owner runs the one command).
+  - or the tech stack's user-space JDK (a Temurin tarball under `~/.local/`, no sudo; tech stack §4.2). The owner picks (open question §10.3).
+  - `apksigner` and `zipalign` come from the Android build-tools, installed in user space (§5.3).
 
 ---
 
@@ -362,7 +377,7 @@ dev0: /dev/dri/renderD128,gid=<RENDER_GID>,mode=0660
 | **8788** | tcp | `salon-companion@staging.service` | **`127.0.0.1` only** | The staging Caddy site only | **v0.2** |
 | 8790 | tcp | Relay (CT 111, `salon-relay.service`) | `<salon-media-address>` | **CT 110 only** | Later |
 
-In Step A and v0.1, `/api/*` on either site falls through to the static file server and returns **404** (ADR-0010). Nothing listens on 8787 or 8788 until the v0.2 extension (§8.5).
+In Step A and v0.1, `/api/*` on either site falls through to the static file server and returns **404** (ADR-0010). Nothing listens on 8787 or 8788 until the v0.2 extension (§8.5). Since 2026-12-21, staging's companion answers `/api/*` on `:8080`. Production's `/api/*` answers **502** until its first promote: the route is there, and its companion starts with its first release.
 
 ### 3.2 Users and groups
 
@@ -428,7 +443,7 @@ One user per companion instance means the staging process can't read production'
 
 Installed from **Caddy's official apt repository** (step 7), so security fixes arrive through unattended-upgrades. The file is `infra/ct/salon/etc/caddy/Caddyfile`, rendered by `infra/render.sh` with the values in `infra/local.env` (§3.7). Step 7 runs `caddy validate` on the new file before it replaces the live one, then restarts Caddy.
 
-Below is the file **as rendered for Step A** (`SALON_PROBE=1`, `SALON_COMPANION=0`, tailnet name set). Lines still starting with `#@companion` are switched on by `SALON_COMPANION=1` in v0.2. Before the first production deploy (delivery plan `GZ-09`; since OD-08 it no longer waits for the go/no-go or the 8-day iPhone storage check), `SALON_PROBE=0` removes the probe lines and step 7 is re-run, so **production then carries no beacon at all** (ADR-0010).
+Below is the file **as rendered for Step A** (`SALON_PROBE=1`, `SALON_COMPANION=0`, tailnet name set). Lines still starting with `#@companion` are switched on by `SALON_COMPANION=1` in v0.2 (on the server since 2026-12-21). Before the first production deploy (delivery plan `GZ-09`; since OD-08 it no longer waits for the go/no-go or the 8-day iPhone storage check), `SALON_PROBE=0` removes the probe lines and step 7 is re-run, so **production then carries no beacon at all** (ADR-0010).
 
 ```caddyfile
 # /etc/caddy/Caddyfile: Salon
@@ -651,7 +666,7 @@ http://<salon-address>:8080, http://salon:8080, http://salon.<tailnet>.ts.net:80
 - **Client address for the companion (v0.2):** Caddy overwrites `X-Forwarded-For` for untrusted clients. Each companion instance trusts that header **only** when the TCP peer is `127.0.0.1`.
 - **`systemctl reload caddy` doesn't work with `admin off`.** Always `restart` (about 1 s).
 - **UNVERIFIED** (all checked by step 7 or QA, §9):
-  - that `request>headers delete` removes the whole header map from the access log (the docs show deleting single headers); QA's US-05 AC6 inspects a log line
+  - that `request>headers delete` removes the whole header map from the access log (the docs show deleting single headers); QA's US-05 AC6 inspects a log line. The same filter on Caddy's own log passed step 7 on 2026-12-21 (GI-5)
   - that Caddy ignores `:80` in the `Host` header when matching the production site
   - that `log_name` sends a beacon request **only** to its named logger, and never also to the main log (GI-11)
   - that `hide *.html …` in the production `/r/*` file server also hides the index file of a directory request, so `/r/<buildId>/` gets `404` (step 9 checks `/r/bootstrap/index.html` and `/r/bootstrap/` on `:80`)
@@ -659,7 +674,7 @@ http://<salon-address>:8080, http://salon:8080, http://salon.<tailnet>.ts.net:80
 ### 3.5 Companion service (v0.2 only)
 (amended 2026-12-07: templated unit with two instances, CTO B-1; memory per ADR-0011, C-1/M-2; Node from NodeSource, C-6)
 
-**Not installed in Step A or v0.1.** The files exist in `infra/` now so the design can be reviewed; the v0.2 extension (§8.5, steps E1 and E2) installs them.
+**Not installed in Step A or v0.1.** The v0.2 extension (§8.5, steps E1 and E2) installed it on 2026-12-21. `salon-companion@staging` runs; `salon-companion@prod` is enabled but stays inactive until production has a release.
 
 One templated unit, `/etc/systemd/system/salon-companion@.service`, runs two instances:
 
@@ -725,7 +740,7 @@ CapabilityBoundingSet=
 WantedBy=multi-user.target
 ```
 - **The drop-ins** hold `MemoryHigh` (90 % of `MemoryMax`), `MemoryMax` and `Environment=NODE_OPTIONS=--max-old-space-size=…`, copied from the ADR-0011 table. **Change the table first**, then the drop-in.
-- **`ExecCondition`** keeps an instance "skipped" instead of "failed" until its channel has a companion release, so the health check and `systemctl --failed` stay quiet in between. UNVERIFIED: that systemd expands `${SALON_ENTRY}` from the `EnvironmentFile` in `ExecCondition=` as it does in `ExecStart=` (E2 checks it with `systemd-analyze verify` and a start).
+- **`ExecCondition`** keeps an instance "skipped" instead of "failed" until its channel has a companion release, so the health check and `systemctl --failed` stay quiet in between. systemd expands `${SALON_ENTRY}` from the `EnvironmentFile` in `ExecCondition=` as it does in `ExecStart=`: staging started with its first release (2026-12-21), which a literal `${SALON_ENTRY}` would have prevented.
 
 **Settings** (`/etc/salon/prod.env`; `staging.env` differs only where noted):
 ```sh
@@ -750,7 +765,7 @@ SALON_INDEX_HMAC_KEY_FILE=/etc/salon/secrets/prod/index-hmac.key   # …/secrets
 - **Each instance allowlists only its own channel's two origins.** A staging page can't call the production API, and the other way round.
 - The variable names are proposals. The tech lead finalises them (ADR-0016). **No secret is ever passed as an environment variable:** only the *path* to a key file.
 
-**Node runtime** (CTO C-6, step E1): from the **NodeSource apt repository**, pinned to the major named in the tech-stack document (`NODE_MAJOR` in `infra/local.env`, 26 today), with an apt pin at priority 600 so Debian's own `nodejs` never wins. Debian 13's `nodejs` is the 20.x line, which upstream stopped supporting in April 2026. Within one major, the native-addon ABI is stable, so unattended patch updates are safe. A major upgrade is a planned change. Node is **not** installed before v0.2.
+**Node runtime** (CTO C-6, step E1): from the **NodeSource apt repository**, pinned to the major named in the tech-stack document (`NODE_MAJOR` in `infra/local.env`, 26 today), with an apt pin at priority 600 so Debian's own `nodejs` never wins. Debian 13's `nodejs` is the 20.x line, which upstream stopped supporting in April 2026. Within one major, the native-addon ABI is stable, so unattended patch updates are safe. A major upgrade is a planned change. Node is **not** installed before v0.2; E1 installed 26.15.1 on 2026-12-21.
 
 ### 3.6 Optional services (Later)
 
@@ -772,20 +787,23 @@ infra/
 ├── README.md                      how to render and run a step; the step order
 ├── .gitignore                     local.env, out/, transcripts/
 ├── local.env.example              PVE_HOST, CTID=110, CT_IP, LAN_CIDR, GW, CT_MEM=1536, CT_CORES=2,
-│                                  SALON_TS_FQDN (filled at step 12), SALON_PROBE, SALON_COMPANION, NODE_MAJOR
+│                                  SALON_TS_FQDN (filled at step 12), SALON_PROBE, SALON_COMPANION, NODE_MAJOR,
+│                                  BUILD_IP (CT 112, optional)
 ├── lib/env.sh                     loads and validates local.env (CT_IP and GW inside LAN_CIDR, FQDN shape, …)
 ├── render.sh                      renders ct/, proxmox/, tailscale/ into out/; packs out/bundle.tgz (deterministic)
 ├── bin/
 │   ├── infra-push.sh              THE way a step reaches pve1 (§8.1)
+│   ├── build-box.sh               runs a heavy command of a work tree on CT 112 (§1.8)
 │   ├── check-from-laptop.sh       read-only checks from the laptop (origins, headers, blocked ports, deploy login)
 │   └── review-transcript.sh       makes the redacted copy of a raw transcript (the only one to quote)
 ├── runbook/
 │   ├── lib.sh                     helpers prepended to every step: say, ok, warn, fail, stop, check, put_file, …
 │   ├── 01-preflight.sh … 12b-finish.sh   one script per step (§8.2)
-│   └── v0.2/E1-node.sh, E2-companion.sh   the v0.2 extension (§8.5)
+│   ├── v0.2/E1-node.sh, E2-companion.sh   the v0.2 extension (§8.5)
+│   └── build/B1-build-ct.sh       CT 112 (§8.4)
 ├── proxmox/
 │   ├── lxc-110.conf.reference     expected `pct config 110` (§1.2)
-│   └── firewall/{host,cluster,110}.fw    §4.8
+│   └── firewall/{host,cluster,110,112}.fw    §4.8
 ├── tailscale/policy.hujson.example       §4.4
 ├── ct/salon/                      mirrors the CT's filesystem
 │   ├── etc/caddy/Caddyfile
@@ -803,6 +821,7 @@ infra/
 │   ├── srv/salon/web/releases/bootstrap/{index.html,version.json}
 │   ├── srv/salon/probe/index.html                                   placeholder until the real probe is deployed
 │   └── usr/local/bin/{salon-activate,salon-healthcheck}
+├── ct/salon-build/                CT 112: etc/ssh/sshd_config.d/10-salon-build.conf, usr/local/bin/salon-build-run
 ├── transcripts/                   step transcripts, raw/ and reviewed: git-ignored, kept on the laptop (OD-12)
 └── out/                           rendered files and the bundle (git-ignored, rebuilt on every push)
 ```
@@ -1062,11 +1081,11 @@ OUT ACCEPT -dest <router-address> -p udp -dport 53 -log nolog
 OUT ACCEPT -dest <router-address> -p tcp -dport 53 -log nolog
 OUT DROP -dest <lan-subnet> -log nolog # no LAN access at all (replies are still allowed)
 ```
-`112.fw` (only if CT 112 is ever built): like 111, but with `IN` limited to `tcp/22` from the LAN. Outbound to the internet is needed (Maven, Google, npm).
+`112.fw` (CT 112, OD-18; `infra/proxmox/firewall/112.fw`): like 111, but with `IN` limited to `tcp/22` and ping from the LAN. Outbound to the internet is needed (Debian, NodeSource, npm, Playwright). Because it runs code from npm, it also drops every private range, link-local, multicast, broadcast and IPv6, and sets `dhcp: 0` and `ndp: 0` (pve-firewall accepts both before a guest's rules otherwise) and `ipfilter: 1`.
 
 **Not used:** the `nftables: 1` backend (`proxmox-firewall`). It's opt-in, every guest has to restart after switching it, and it can't `REJECT` guest traffic. Stay on the default backend.
 
-**Rollback (any time):** set `enable: 0` in `cluster.fw` (`printf '[OPTIONS]\nenable: 0\n' > /etc/pve/firewall/cluster.fw`), or click Datacenter → Firewall → Options. In an emergency, from the console, `pve-firewall stop`.
+**Rollback (any time):** set `enable: 0` in `cluster.fw` (`printf '[OPTIONS]\nenable: 0\n' > /etc/pve/firewall/cluster.fw`), or click Datacenter → Firewall → Options. In an emergency, from the console, `pve-firewall stop`. **Stop CT 112 first** (`pct stop 112`): both ways also remove its isolation.
 
 ### 4.9 nftables inside the CT
 (amended 2026-12-07: `tcp/8080`)
@@ -1524,10 +1543,10 @@ MaxRetentionSec=7day
 |---|---|---|---|---|---|---|
 | 110 `salon` | **ADR-0011 table** (2) | — (`cores` is the cap) | **200** | **ADR-0011 table** (1536) / 0 | 4 GB (8 GB Later) | Companion instances (v0.2): `MemoryMax` and V8 heap **per the ADR-0011 table**, set in the drop-ins of §3.5; `TasksMax=64` each |
 | 111 `salon-media` (Later) | 4 | **2** | **50** | 2048 / 0 | 8 GB | relay: `CPUQuota=180%`, `MemoryMax=1536M` (includes the tmpfs), `TasksMax=256`, `Nice=5`; tmpfs segments `size=768M`; **at most 2 sessions** |
-| 112 `salon-build` (not planned, §1.8) | 4 | **3** | **25** | 6144 / 0 | 32 GB | Gradle `-Xmx3g`, `--no-daemon` |
+| 112 `salon-build` (OD-18, §1.8) | 6 | — (`cores` is the cap) | **50** | 16384 / 0 | 40 GB | `salon-build-run`: 3 commands at once, 40 min each |
 | **Worst case with 110 and 111** | — | **≤ 4 of 8 threads** | | **≤ 3.5 GB of 31 GB** | ≤ 12 GB of about 456 GB free | |
 
-- **Host headroom.** At least 4 threads and about 27 GB of RAM stay free for Proxmox, the ZFS ARC (which shrinks under pressure) and anything the owner adds later. Even with CT 112 it would still be 1 thread and about 21 GB.
+- **Host headroom.** At least 4 threads and about 27 GB of RAM stay free for Proxmox, the ZFS ARC (which shrinks under pressure) and anything the owner adds later. CT 112 changes that while agents work: with 110 and 112 busy, about 13 GB stay free and the threads are shared by weight. Before CT 111 is created, lower CT 112 or stop it while the relay runs.
 - **Weights decide under contention.** The app (200) beats a relay (50). A TV browsing while the relay transcodes still feels instant.
 - **Swap 0 everywhere.** An out-of-memory condition stays inside one CT's cgroup (and, in CT 110, inside one companion instance's cgroup) and is handled by `Restart=` there. It never pushes the host into swap.
 - The iGPU isn't shared with anything else on the host, so there's nothing to arbitrate.
@@ -1596,7 +1615,7 @@ Tick every item during the bootstrap (§8; most are checked by the step scripts)
 - [ ] Caddy sends the CSP (`worker-src 'self'`) and the other headers on both sites (§3.4, architecture §7.3), and the probe CSP on `/probe/*`. Unknown `Host` → 421 on both ports. Outside source → 403.
 - [ ] Access logs contain no query strings or request headers. Only the two beacon logs keep queries, and they hold no credentials (§6.4).
 - [ ] Before the first production deploy (delivery plan `GZ-09`; since OD-08 it no longer waits for the go/no-go or the 8-day iPhone check): `SALON_PROBE=0`, step 7 re-run, `/probe/` gone, `/srv/salon/probe/` and `probe-report.log*` deleted.
-- [ ] From v0.2: each instance runs as its own user with the sandboxing from §3.5. `systemd-analyze security salon-companion@prod` scores "OK" or better, or every deviation is documented. `LimitCORE=0`; no secrets in environment variables; key files 0640 or tighter; `UMask=0077`. **`SALON_QA_SINK` appears only in `staging.env`.**
+- [ ] From v0.2: each instance runs as its own user with the sandboxing from §3.5. `systemd-analyze security salon-companion@prod` scores "OK" or better, or every deviation is documented (2026-12-21: **3.0 "OK"** for both instances, with every line of §3.5 in place). `LimitCORE=0`; no secrets in environment variables; key files 0640 or tighter; `UMask=0077`. **`SALON_QA_SINK` appears only in `staging.env`.**
 
 **Deploy path and supply chain**
 - [ ] The deploy key is ed25519, limited with `from=` and no forwarding, ideally with a passphrase. Only `deploy` may log in over SSH.
@@ -1690,16 +1709,18 @@ Each step script is **idempotent where practical** (re-running a finished step o
 - **Verification:**
   - Caddy listens on 80 and 8080; an unknown `Host` gets 421 on both
   - both sites answer (200, or 404 before step 9 puts the placeholder in); the header checks run once both return 200
-  - **probe beacon** (Step A): `GET /probe/r?dev=salon-selftest&run=step07&seq=1&of=1&d=e30` → 204 with the probe CSP; the line lands in `probe-report.log` (mode 0644) and **not** in the journal
-  - **QA beacon:** `/qa/r` on staging → 204, logged to `qa-report.log`; production has **no** `/qa/r`
+  - **probe beacon** (Step A): `GET /probe/r?dev=salon-selftest&run=step07-<unix time>&seq=1&of=1&d=e30` → 204 with the probe CSP; the line lands in `probe-report.log` (mode 0644) and **not** in the journal. `run` is new each time, so a line from an earlier run can't pass the check. With `SALON_PROBE=0`: `/probe/r` no longer answers 204
+  - **QA beacon:** `/qa/r` on staging → 204, logged to `qa-report.log` with the same `run`; production has **no** `/qa/r`
   - the main access log has no query strings
+  - **`/api` routes** (`SALON_COMPANION=1`): `/api/v1/health` on both sites → 200, or 502 while that channel has no companion running; a 404 means the route is missing
+  - **Caddy's own log** (`SALON_COMPANION=1`): a request to production's `/api/v1/selftest/<token>` that fails inside Caddy, with the token also in `X-Poll-Token` and in the query, leaves no token in the journal (§6.4). It warns if it finds no line for that request, because the check then proves nothing. It needs a production without a companion: once production has one, the step skips it and says so
   - when `SALON_TS_FQDN` is set, the tailnet names are configured on both sites
 - **Re-run** after step 12 (tailnet names), after `SALON_PROBE=0` (`GZ-09`, before the first production deploy), and after `SALON_COMPANION=1` (v0.2, `/api/*` routes).
 - **STOP if:** the repository line isn't signed. A failing `caddy validate` fails the step and leaves the live file untouched.
 
 #### Step 8: the deploy user's SSH, and `salon-activate`
-- **Script:** `08-deploy-user.sh` (`--ct 110`). Installs `~deploy/.ssh/authorized_keys` (0600, the restricted line from §5.2), `sshd_config.d/10-salon.conf` (`sshd -t` first; reloads ssh only if the service is active, because Debian 13 may use socket activation), and `/usr/local/bin/salon-activate` (root 0755).
-- **Verification:** `sshd -T` shows the hardening values; the key line carries `from=` and no-forwarding options; `deploy` owns its `.ssh`; **`deploy` has no sudo rights**; `salon-activate --list` runs as `deploy`. Prints the host key fingerprint for the transcript.
+- **Script:** `08-deploy-user.sh` (`--ct 110`). Installs `~deploy/.ssh/authorized_keys` (0600, the restricted line from §5.2), `sshd_config.d/10-salon.conf` (`sshd -t` first; then restarts `ssh.service`, because a reload fails under Debian 13's socket activation; open sessions survive), and `/usr/local/bin/salon-activate` (root 0755).
+- **Verification:** `sshd -T` shows the hardening values; the key line carries `from=` and no-forwarding options; `deploy` owns its `.ssh`; **`deploy` has no sudo rights**, checked only until E2 has installed its one rule (§8.5; E2 checks that rule); `salon-activate --list` runs as `deploy`. Prints the host key fingerprint for the transcript.
 - **STOP if:** `deploy` is missing (step 5); the bundle has no deploy key (step 0).
 - **Undo:** remove `authorized_keys` (deploy can no longer log in).
 
@@ -1715,7 +1736,7 @@ Each step script is **idempotent where practical** (re-running a finished step o
 - **What 10b does:** it can only run if a **new** SSH connection to pve1 works, which proves host SSH is unchanged. It disarms the timer if `cluster.fw` still says `enable: 1`.
 - **Then, from the laptop:** `infra/bin/check-from-laptop.sh` confirms pve1's UI on 8006 still answers and both LAN origins work, and that 8787, 8788 and Caddy's admin port 2019 aren't reachable.
 - **STOP if:** the node directory is missing; `net0` lacks `firewall=1`; a firewall file has foreign content; `pve-firewall compile` fails; **GI-4 fails** (decide with the owner: keep the firewall and add nftables output rules in the CT, or let the dead man's switch revert); in 10b, `cluster.fw` has already been reverted (re-run 10 when ready).
-- **Undo:** `printf '[OPTIONS]\nenable: 0\n' > /etc/pve/firewall/cluster.fw`. In an emergency, from the console: `pve-firewall stop`.
+- **Undo:** `printf '[OPTIONS]\nenable: 0\n' > /etc/pve/firewall/cluster.fw`. In an emergency, from the console: `pve-firewall stop`. Stop CT 112 first: this also removes its isolation.
 
 #### Step 11: backups (A4)
 - **Script:** `11-backups.sh` (host). Creates the job "Salon daily" once (03:15, CT 110, `local`, snapshot, zstd, keep 7 daily / 4 weekly / 3 monthly), and a first backup unless one from today exists. Prints the same-disk risk (OD-05).
@@ -1805,21 +1826,25 @@ Inside CT 111:
 7. Add `/relay/*` to the production Caddyfile in CT 110 (and to staging if a staging relay is wanted).
 8. Add `111` to the backup job's `--vmid` list (`pvesh set /cluster/backup/<job-id> --vmid 110,111`).
 
-### 8.4 CT 112 `salon-build`: not needed (OD-02 D-3)
-The launcher APK is built in GitHub Actions (§5.3). CT 112 is created **only** if CI can't build it, after the owner agrees. Kept for that case:
-```
-pve1# pct create 112 "local:vztmpl/${TEMPLATE}" --hostname salon-build --tags salon \
-        --description "Salon build box: JDK 21, Android SDK, Gradle. No secrets. Not backed up." \
-        --unprivileged 1 --features nesting=1 \
-        --cores 4 --cpulimit 3 --cpuunits 25 --memory 6144 --swap 0 \
-        --rootfs local-zfs:32 \
-        --net0 name=eth0,bridge=vmbr0,ip=<salon-build-address>/24,gw=<router-address>,firewall=1 \
-        --timezone host --onboot 1 --startup order=3
-```
-Inside: `openjdk-21-jdk-headless unzip git rsync ca-certificates curl`; a `builder` user with its own `from=`-restricted key; the Android command-line tools in `/opt/android-sdk` (SHA-256 checked); `sdkmanager --licenses` and the pinned `platform-tools`, `platforms;android-<API>`, `build-tools;<ver>`; `112.fw`; **not** in the backup job; no signing key, ever.
+### 8.4 CT 112 `salon-build` (OD-18)
+The design is in §1.8. Root on pve1, so the owner approves each window (OD-02 D-6).
+
+1. **Laptop:** set `BUILD_IP` (`<salon-build-address>`) in `infra/local.env`.
+2. **`B1-build-ct.sh`** (host): `112.fw`, the container, its isolation test, then the packages, Node, pnpm, the `builder` user and `salon-build-run`. **STOP if** the guest firewall is off or doesn't accept `112.fw`, the address is in use, CT 112 exists and isn't ours, or an address of the isolation test doesn't answer pve1 (the test would prove nothing).
+3. **Laptop:** `infra/bin/build-box.sh --status` (compare the host key with the one step B1 printed), then `infra/bin/build-box.sh -- pnpm exec playwright install chromium`.
+
+**Remove it:** `pct stop 112 && pct destroy 112` on pve1, delete `/etc/pve/firewall/112.fw`, and empty `BUILD_IP`.
 
 ### 8.5 v0.2 extension: Node and the two companion instances
-**Not part of the Step A / v0.1 window.** It needs a new owner approval (root in the CT) when v0.2 is ready.
+**Not part of the Step A / v0.1 window.** It needs its own owner approval (root in the CT). **Items 1 to 4, and item 5 for staging, were done on 2026-12-21** (`INF-7`, OD-16; PRs #43 and #45), in a window the owner approved:
+- **E1:** Node **26.15.1**, from NodeSource's `node_26.x` repository.
+- **E2:** passed on its second run. The first stopped at a check of its own that read a comment in `prod.env` as a setting; #45 fixed the check.
+- **Sandboxing (GI-3):** every line of §3.5 works in the CT. `systemd-analyze security` gives **3.0 "OK"** for `salon-companion@prod` and `salon-companion@staging`. Staging's instance started, so `${SALON_ENTRY}` expands in `ExecCondition=` and `WorkingDirectory=` works together with `StateDirectory=` (both were UNVERIFIED).
+- **Step 7** with `SALON_COMPANION=1`: both sites route `/api`. A request that failed inside Caddy (502) left no header, path detail or query in its log.
+- **First staging deploy with a companion part:** the smoke test passed on the LAN and the tailnet. `salon-companion@staging` ran with 0 restarts and about 54 MB of its 384 MB; the root disk was at 20 % of 4 GB.
+- **Production:** `salon-companion@prod` is installed and enabled but inactive, because production has no release. Its `/api` answers 502 until the first promote, and `GZ-09` still comes before that.
+
+The steps, for a rebuild:
 
 1. **Laptop:** set `SALON_COMPANION=1` and check `NODE_MAJOR` in `infra/local.env`. `render.sh` then includes both env files and switches on the `/api/*` routes.
 2. **`E1-node.sh`** (`--ct 110`): NodeSource's key and repository for `node_<NODE_MAJOR>.x`, an apt pin at priority 600, `nodejs`. **Verification:** `node --version` has the right major and comes from NodeSource. **STOP if** `NODE_MAJOR` is empty.
@@ -1844,9 +1869,9 @@ These add to Gate 0 (PRD §9.1, architecture §1.4). Each has a fallback that's 
 |---|---|---|---|
 | **GI-1** | Tailscale in **kernel TUN mode** in an unprivileged CT on PVE 9.3 with `dev0: /dev/net/tun`; Caddy logs `100.x` client addresses | Step 12 (12a, then 12b) | Raw `lxc.*` lines (§1.6); then, with the owner's approval, Tailscale on the host |
 | **GI-2** | iPhone Safari opens `http://salon/` (the MagicDNS short name, OD-07) **without being upgraded to HTTPS**, and Add to Home Screen works. Chrome 158 on the laptop passes; it fails on `http://salon.<tailnet>.ts.net/` (2026-12-08) | V9 / G0-3 | The tailnet IP literal as the iPhone origin (§5.5; already an allowed alias) |
-| **GI-3** | The systemd sandboxing in §3.5 works in the CT (no `226/NAMESPACE`) | v0.2, step E2 and the first companion deploy | Drop only the failing directive and document it |
+| **GI-3** | The systemd sandboxing in §3.5 works in the CT (no `226/NAMESPACE`). **Passes (2026-12-21):** `salon-companion@staging` runs with every directive, 0 restarts and about 54 MB of its 384 MB | v0.2, step E2 and the first companion deploy | Drop only the failing directive and document it |
 | **GI-4** | Guest `OUT` rules block CT → pve1 and CT → router admin | Step 10 (STOP if not) | nftables output rules in the CT; note the weaker guarantee |
-| **GI-5** | Caddy's log filter (`request>headers delete`, the query regexp) gives clean logs; `Host` matching ignores `:80` | Step 7 / QA US-05 AC6 | Delete headers one by one (`request>headers>X-Poll-Token delete`, …) |
+| **GI-5** | Caddy's log filter (`request>headers delete`, the query regexp) gives clean logs; `Host` matching ignores `:80`. **Partly settled (2026-12-21):** a request that failed inside Caddy left no header, path detail or query in Caddy's own log. The access log and `:80` are still UNVERIFIED | Step 7 / QA US-05 AC6 | Delete headers one by one (`request>headers>X-Poll-Token delete`, …) |
 | ~~GI-6~~ | Dropped 2026-12-07: the handoff polls every 2 s (OD-03), so no long-poll goes through Caddy | — | — |
 | **GI-7** | Peak memory of an index build fits the production and staging `MemoryMax` of the **ADR-0011 table** | A CI benchmark on the generated catalogue (M1–M2, ADR-0011), confirmed by `CMP-04` on staging (v0.2) | Change the ADR-0011 table first (a streaming parser, or a bigger CT), then the drop-ins and `CT_MEM` |
 | **GI-8** (Later) | `vainfo` shows the iHD driver with H.264 `EncSlice`; ffmpeg `h264_vaapi` ≥ 4× real time at 1080p | §8.3 | Check that the non-free driver is installed; try `enable_guc=2` on the host (owner approval); CPU transcoding as a last resort, capped |
@@ -1861,9 +1886,8 @@ These add to Gate 0 (PRD §9.1, architecture §1.4). Each has a fallback that's 
 - that step 11 finds its own job in `pvesh get /cluster/backup --output-format json` by the comment "Salon daily" (otherwise a re-run would create a second job; check after the first run)
 - the `tailscale up --timeout` and `tailscale status --peers=false` flags on the installed Tailscale version (step 12a)
 - the unattended-upgrades `site=` patterns for the vendor repositories (§6.2; checked by the dry runs in steps 7 and 12a)
-- Debian 13's ssh socket activation in the template (step 8 reloads ssh only if the service is active)
+- Debian 13's ssh socket activation in the template (step 8 restarts `ssh.service`)
 - `adduser --comment` on Debian 13's `adduser` (step 5)
-- v0.2: `${SALON_ENTRY}` expansion in `ExecCondition=` and `WorkingDirectory=%S/salon/%i` together with `StateDirectory=` (step E2)
 - FRITZ!OS menu names (§1.4, §4.5)
 - `autogroup:self` in grants (§4.4)
 - `LoadCredential=` in an unprivileged CT (§3.8)
@@ -1904,10 +1928,10 @@ These add to Gate 0 (PRD §9.1, architecture §1.4). Each has a fallback that's 
 - **INF-4 (changed):** no CT 112. The launcher's GitHub Actions workflow (tech lead), the laptop signing setup (JDK and build-tools, **after the owner approves the JDK**), the keystore ceremony with two offline copies, and an `apk-install` helper.
 - **INF-5 (Later):** CT 111, the relay unit, the `/relay` route, adding 111 to the backups, the SQLite backup timer, an external backup target.
 - **INF-6 (Later, or with D-9):** the `.ipk` pipeline and the Developer Mode keep-alive timer.
-- **INF-7 (v0.2, new):** run the extension (§8.5) after a new owner approval, re-run step 7, record `systemd-analyze security` for both instances.
+- **INF-7: done 2026-12-21** (v0.2; PRs #43 and #45). The extension (§8.5) in an owner-approved window, step 7 re-run, `systemd-analyze security` recorded for both instances. The results are in §8.5.
 
 **Open items for other owners** (found while building `infra/`; amended 2026-12-07: QA confirmed `/qa/r` (delivery plan §9.3, OD-06); the probe's decoder skips `dev=salon-selftest` and its clean-up removes only its own storage keys):
-- **Tech lead (v0.2):** `/api/v1/health` must report the running `buildId` and answer through Caddy with the channel's `Host` header (both `salon-activate` and the health check use that path).
+- **Tech lead (v0.2):** `/api/v1/health` must report the running `buildId` and answer through Caddy with the channel's `Host` header (both `salon-activate` and the health check use that path). **Done:** `CMP-01` (#43); the first staging deploy with a companion part passed through it on 2026-12-21.
 
 ### 10.3 Questions only the owner can answer
 Answered on 2026-12-07 (OD-02): A1–A4 (yes), hypervisor access (D-6), staging (D-4), the iPhone kept on the tailnet (D-15), the launcher route and two offline keystore copies (D-2). Still open:

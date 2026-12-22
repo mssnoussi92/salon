@@ -73,6 +73,7 @@ Available now:
 - CI (GitHub Actions, `FND-09`): `ci.yml` runs `pnpm verify`, `pnpm build` and `pnpm build:check` on every PR and push to `main`; `pr-title.yml` checks the PR title; `nightly.yml` adds knip, `pnpm audit` and the Chromium 79 / key 461 checks; `release.yml` (by hand) uploads `dist/web` as an artifact. CI holds no secret and deploys nothing.
 - `scripts/deploy.sh --channel staging|prod [--dry-run]` (`INF-2`): **orchestrator only**. Staging deploys by the `deploy` user are pre-approved; production only after the G0a probe is removed (`GZ-09`), with a `buildId` staging has shown.
 - `pnpm smoke:old-chromium` (GT-1: Chromium 79 headless takes CDP keys) and `pnpm smoke:key-461` (GT-4); also nightly in CI. `GZ-04`.
+- `infra/bin/build-box.sh -- <command>` runs a heavy command (`pnpm verify`, coverage, a build) on the build container instead of the laptop, and `SALON_BUILD_BOX=1 git push` runs the pre-push checks there ([OD-18](docs/decisions-log.md), [06 §1.8](docs/06-infrastructure.md)). Exit 75: it isn't available, use the laptop.
 - `./infra/bin/infra-push.sh [--dry-run] <step> <script>`: **orchestrator only**, in an approved window.
 - `node tools/gate0-probe/dev-serve.mjs` and `node tools/gate0-probe/decode-reports.mjs <logs>` (unused since OD-08).
 
