@@ -759,6 +759,65 @@ describe('⋯ More under a failure (CHORE-PLAYER-13)', () => {
     p.act(() => p.playback.playing());
     expect(p.text()).not.toContain(labelFor('retry'));
   });
+
+  it("a channel's first source after a copy failed: Try again plays the first channel, not the copy tuned last", async () => {
+    const LIST = liveChannels(4);
+    const s = await desktop();
+    const { p, finder } = s;
+    finder.give(copyOf(LIST[1] ?? FILM, B));
+    const ctx = await p.openContext(zapContextOf(LIST, 1));
+    p.act(() => p.playback.playing());
+    await fail(p, ctx);
+    p.act(() => p.button(offer('Backup')).click());
+    await fail(p, p.playback.last());
+    expect(p.playback.state.get()).toMatchObject({ s: 'failed', ctx: { accountId: B } });
+    await copyLink(p);
+    expect(p.playback.openExternally).toHaveBeenCalledExactlyOnceWith('copy-link', ctx);
+    expect(p.playback.stop).toHaveBeenCalledWith('external');
+    expect(s.policy().state.get().s).toBe('idle');
+    expect(p.text()).toContain(labelFor('retry'));
+    p.playback.play.mockClear();
+    p.act(() => p.button(labelFor('retry')).click());
+    // The channel the controller tuned last is Backup's copy: Try again plays the first source,
+    // from its own account, with its list (F2; 05 §4.11.7).
+    expect(p.playback.play).toHaveBeenCalledOnce();
+    expect(p.playback.last()).toMatchObject({ accountId: A, itemKey: ctx.itemKey });
+    expect(p.playback.last().origin).toBeUndefined();
+    expect(p.playback.last().zapList).toEqual(ctx.zapList);
+    p.act(() => p.playback.playing());
+    expect(p.text()).not.toContain(labelFor('retry'));
+  });
+
+  it("a channel's copy chosen alone, then another, both failed: Try again after the link plays the copy's origin", async () => {
+    const LIST = liveChannels(4);
+    const s = await desktop();
+    const { p, finder } = s;
+    finder.give(copyOf(LIST[1] ?? FILM, B), copyOf(LIST[1] ?? FILM, C));
+    const ctx = await p.openContext(zapContextOf(LIST, 1));
+    p.act(() => p.playback.playing());
+    // Backup's copy from ⋯ More's sheet while the channel plays: a play of its own (A15).
+    p.act(() => p.button(playerEn['player.more']).click());
+    p.act(() => p.button(playerEn['player.sources.title']).click());
+    await settle();
+    expect(p.focused()).toBe('player-sources.copy-0-0');
+    p.press('ok');
+    await settle();
+    const copy = p.playback.last();
+    expect(copy).toMatchObject({ accountId: B, origin: { accountId: A, itemKey: ctx.itemKey } });
+    // Its failure is the run's, which offers Spare's copy; that one fails too.
+    await fail(p, copy);
+    p.act(() => p.button(offer('Spare')).click());
+    await fail(p, p.playback.last());
+    expect(p.playback.state.get()).toMatchObject({ s: 'failed', ctx: { accountId: C } });
+    await copyLink(p);
+    expect(p.playback.openExternally).toHaveBeenCalledExactlyOnceWith('copy-link', copy);
+    expect(p.playback.stop).toHaveBeenCalledWith('external');
+    p.playback.play.mockClear();
+    p.act(() => p.button(labelFor('retry')).click());
+    // The panel words Backup's copy; Try again plays its origin, as the policy's Try again does.
+    expect(p.playback.play).toHaveBeenCalledOnce();
+    expect(p.playback.last()).toEqual(ctx);
+  });
 });
 
 describe('with one saved account nothing new shows', () => {

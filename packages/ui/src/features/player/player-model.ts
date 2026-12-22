@@ -407,6 +407,24 @@ const keepsFailure = (state: PlaybackState, failed: PlayContext): boolean =>
   state.ctx.accountId === failed.accountId &&
   state.ctx.itemKey === failed.itemKey;
 
+/**
+ * The first source of a failed play, from its own account and with no origin (05 §4.11.7: Try
+ * again always plays it again): a copy's origin, with the copy's list; else the play itself.
+ */
+const firstSource = (failed: PlayContext): PlayContext => {
+  const { origin, ...own } = failed;
+  if (origin === undefined) return own;
+  const { accountId, itemKey, item, seriesId, langHint } = origin;
+  return {
+    accountId,
+    item,
+    itemKey,
+    ...(seriesId === undefined ? {} : { seriesId }),
+    ...(langHint === undefined ? {} : { langHint }),
+    ...(failed.zapList === undefined ? {} : { zapList: failed.zapList }),
+  };
+};
+
 /** This screen's item showed a frame since its last start: it plays, or recovery tries again. */
 const playedBefore = (view: PlayerView): boolean =>
   view.s === 'playing' ||
@@ -1004,10 +1022,12 @@ export function createPlayerModel(
       if (!left && turn === plays) settled.set(true);
     });
   };
-  const start = (startAtSec?: number): void => {
+  const start = (
+    startAtSec?: number,
     // After a zap, the channel zapped to; after Next episode, that episode: Try again and Play
     // again start it (US-20, US-36).
-    const ctxNow = live ? zapping.current() : onScreen.get();
+    ctxNow: PlayContext = live ? zapping.current() : onScreen.get(),
+  ): void => {
     const request = startAtSec === undefined ? ctxNow : { ...ctxNow, startAtSec };
     begin(() => playback.play(request));
   };
@@ -1125,10 +1145,15 @@ export function createPlayerModel(
     }
     // A film goes on from where it was, or was seeking to (BUG-SEEK-1): after a stop, and after
     // a failure, whether it came before the first frame of a retry or after a frame. Once it
-    // played to its end, Play again plays it from its start (CHORE-UI-9).
+    // played to its end, Play again plays it from its start (CHORE-UI-9). A film's screen item is
+    // its first source: a copy never takes its place.
     const now = view.get();
-    if (live) start();
-    else start(now.s === 'stopped' && now.ended === true ? 0 : resumeAt());
+    if (!live) start(now.s === 'stopped' && now.ended === true ? 0 : resumeAt());
+    // A channel's last tuned context is the copy other sources tried: once a copied link or
+    // another app ended their run (`kept`), Try again plays the first source of the failure the
+    // panel words, from its own account, as a plain start (F2; 05 §4.11.7).
+    else if (kept !== null && failedOn !== null) start(undefined, firstSource(failedOn));
+    else start();
   };
 
   const subtitleFiles: PlayerSubtitleFiles | null =
