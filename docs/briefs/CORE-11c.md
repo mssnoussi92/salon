@@ -8,7 +8,7 @@
 | Reviewer | A different agent: FE-2 (US-69b builds Home on it); the TL for the open points |
 | Design PR first? | no: ADR-0020 §10 is the design |
 | Brief written by, date | BE-2 for the orchestrator, 2026-12-22, from ADR-0020 §8, §9.3, §10, §12 and PRD US-69; review: TL |
-| Status | In review (PR #n) |
+| Status | In review (PR #58) |
 
 ## 1. Goal
 Under "All accounts", Home's rows come from every taking-part account's library, each card with the account it plays from. This item is the reads behind that Home (US-69b, later), with **no UI and no wiring**: nothing a person sees changes. One saved account, or one account chosen, keeps today's rows and today's reads.
