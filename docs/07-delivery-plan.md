@@ -5,7 +5,7 @@
 | **Stage** | Delivery planning (no application code yet) |
 | **Role** | Delivery Lead (the orchestrator) with the QA Lead |
 | **Date** | 2026-12-07 |
-| **Status** | **v2**, rewritten 2026-12-07 for the lean release plan ([`decisions-log.md`](decisions-log.md) OD-03) and the CTO review (B-1, B-2, M-1, M-3, M-4, M-9). It replaces v1 completely; Appendix B says what happened to every v1 item. **Amended 2026-12-08** for [OD-08](decisions-log.md) (no G0a device sessions, no go/no-go, no QA agent) and for the plan changes of the `CORE-01` freeze (PR #13). **Amended 2026-12-21** (`DOC-0012b`) for OD-14 to OD-17: the Fold 4 phase, rounds 12 to 14, has its own table (§4.9), and the phone-to-TV handoff (V2.0 rows 1–2, V2.1) comes forward into round 14. |
+| **Status** | **v2**, rewritten 2026-12-07 for the lean release plan ([`decisions-log.md`](decisions-log.md) OD-03) and the CTO review (B-1, B-2, M-1, M-3, M-4, M-9). It replaces v1 completely; Appendix B says what happened to every v1 item. **Amended 2026-12-08** for [OD-08](decisions-log.md) (no G0a device sessions, no go/no-go, no QA agent) and for the plan changes of the `CORE-01` freeze (PR #13). **Amended 2026-12-21** (`DOC-0012b`) for OD-14 to OD-17: the Fold 4 phase, rounds 12 to 14, has its own table (§4.9), and the phone-to-TV handoff (V2.0 rows 1–2, V2.1) comes forward into round 14. **Amended 2026-12-22** (`DOC-R15`, `DOC-R14`): round 14 as merged and round 15's technical part. |
 | **Precedence** | This document **only orders work**. It never overrides 02–06 or an ADR (precedence rule in [`adr/README.md`](adr/README.md)). If it seems to, the other document wins and this one gets fixed. |
 | **Inputs** | [`decisions-log.md`](decisions-log.md) OD-01 to OD-17, [`02-prd.md`](02-prd.md) v2, [`03-architecture.md`](03-architecture.md) v2, [`04-tech-stack.md`](04-tech-stack.md) v2 with [`toolchain-lock.md`](toolchain-lock.md), [`05-ux-design.md`](05-ux-design.md) v2, [`06-infrastructure.md`](06-infrastructure.md) v2, [`adr/`](adr/README.md) 0001–0020, [`08-cto-review.md`](08-cto-review.md) |
 | **Feeds** | The orchestrator; every implementation agent, through [`AGENTS.md`](../AGENTS.md) and the briefs in [`briefs/`](briefs/README.md); QA; the owner |
@@ -40,7 +40,7 @@ Up to five AI agents work in parallel lanes after a contracts-first step, each i
 | DL-3 | **TVs first** (OD-03, D-11): the CHiQ (M3), then the LG (M4), then production for both TVs (M5), then the iPhone (M6). | The household's daily pain is on the TVs. The CHiQ comes first because its route has a native bridge we control. The LG's big risks are retired earlier, by G0a and G0b, so M4 is mostly hardening. |
 | DL-4 | **G0a runs in Step A, on a hand-written probe with no toolchain** (CTO M-1). M0 toolchain work may run in parallel; only the `CORE-01` freeze waits for the go/no-go. **OD-08:** only the provider run happened (`GZ-03`); the device sessions and the go/no-go were dropped. | The riskiest assumptions are tested in week 1, not after weeks of tooling. |
 | DL-5 | **Contracts first.** `CORE-01` (ports, domain types, error codes, Data API, capability profile, launcher bridge) was frozen on 2026-12-08 (PR #13) with OD-08's starting values, after the TL's review and one agent from each consuming lane. OD-08 replaced the go/no-go it was to wait for. | It carries the values G0a would have decided (`dataRuntime`, `limits.maxCategoryBytes`, `backDelivery`), marked "OD-08 default; revisit after the owner's device test", and five agents can code against fakes from M1's first day. |
-| DL-6 | **All pre-release testing uses the staging channel** (`:8080`, LAN and tailnet). In v0.1 staging is **static only** (Caddy; `/api/*` answers 404). Staging only ever sees the QA account (D-8). **Promote** points production at a `buildId` staging has shown; nothing is rebuilt (06 §3.9). | Storage belongs to the origin, so test data can't touch the household's library, and production serves exactly the bytes QA tested (CTO B-1). |
+| DL-6 | **All pre-release testing uses the staging channel** (`:8080`, LAN and tailnet). In v0.1 staging was **static only** (Caddy; `/api/*` answers 404) until `INF-7` (2026-12-21); it runs the companion since. Staging only ever sees the QA account (D-8). **Promote** points production at a `buildId` staging has shown; nothing is rebuilt (06 §3.9). | Storage belongs to the origin, so test data can't touch the household's library, and production serves exactly the bytes QA tested (CTO B-1). |
 | DL-7 | **No automated test talks to the real provider.** CI uses anonymised fixtures and a mock provider that enforces the single-connection rule. | Accounts expire, allow one stream and may block repeated logins. CI must be deterministic and hold no credentials. |
 | DL-8 | **Shoulds come last in each milestone and follow the PRD cut order** (§4.8). Musts and the owner's never-cut list are never cut. | Late milestones shrink by dropping Shoulds, never by breaking a Must. |
 | DL-9 | **Work-in-progress cap: 5 implementation agents.** One item per agent, one branch and git worktree per item, review by a different agent. | Hosted CI exists (D-3), but the laptop is slow and review by a second agent is the main quality control. |
@@ -577,7 +577,7 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 | 27 | US-70 | Previous and next film from the player, and the end card; with `US-35` (§4.3 row 52), so "next" has one design for films and episodes | US-70, US-35, OD-17, UX §4.11.2, §4.11.8 | S | M | US-36, US-42c, US-51c | FE-2 + PLT | Merged (#44) |
 | 28 | CHORE-PLAYER-13 | The player's follow-ups from round 13 (the list is in its brief) | US-42, US-65 | M | S | 18 | FE-2 | Merged (#50) |
 | 29 | DOC-0012b | ADR-0012 amended for several accounts; US-05 and US-70 in 02; S04, S05 and the player's "next" in 05; 03 §4.7; this section | OD-16, OD-17 | M | M | OD-16, OD-17 | TL | Merged (#39) |
-| 30 | CORE-01c (proposed ID) | Contract PR: `HandoffEnvelope` v2 with a list of accounts, and its schema | ADR-0012 §3 | M | S | 29 | TL | Merged with row 32 (#46) |
+| 30 | CORE-01c (proposed ID) | Contract PR: `HandoffEnvelope` v2 with a list of accounts, and its schema | ADR-0012 §3 | M | S | 29 | TL | **Not done.** The contract is still version 1; `CMP-02` (#46) and `CORE-17` (#49) each carry a temporary copy of version 2 until it is |
 | 31 | CMP-01 | Companion skeleton (§5 row 2), without the server: `capabilities` answers `handoff: false` until row 32 | §5 row 2 | M | M | CORE-01 | BE-1 | Merged (#43) |
 | 32 | CMP-02 | Handoff module (§5 row 5): 1 to 20 accounts, 32 KB, 16 codes | §5 row 5, ADR-0012 | M | M | 30, 31 | BE-2 | Merged (#46) |
 | 33 | CORE-17 | `HandoffService` (§5 row 6): receive, check, match, keep several at once; send | §5 row 6, 03 §4.7 | M | M | 30, CORE-12 | BE-2 | Merged (#49) |
@@ -594,7 +594,7 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 | 37 | CORE-19f | The grouped film and series rails, by grouped Live TV's rules and code; the source an entry shows; favourites across libraries | US-69 AC3, AC7, ADR-0020 §11 | M | S | 13, 19, 20 | BE-2 | Merged (#56), nothing wired |
 | 38 | CORE-11c | The library across the accounts: Continue watching, Up next's records, favourites and badges from every taking-part library | US-69 AC3, ADR-0020 §10 | M | M | 19, 20 | BE-2 | Merged (#58), nothing wired |
 | 39 | US-29b, part 1 | Clean titles (§4.3 row 50), the rules only: `cleanTitle`, measured on 224 invented names. Part 2 is the screens | MOV-05, US-29 AC1, AC4 | S (cut 1) | M | CORE-18a, 13 | BE-2 | Merged (#60), nothing wired |
-| 40 | CHORE-LIB-15 | The open points of rows 37 and 38 found in review, before a screen uses them | ADR-0020 §10, §11 | E | S | 37, 38 | BE-2 | Merged (#62) |
+| 40 | CHORE-LIB-15 | The open points of rows 37 and 38 found in review, before a screen uses them | ADR-0020 §10, §11 | M | S | 37, 38 | BE-2 | Merged (#62) |
 | 41 | CHORE-TITLE-15 | The open points of row 39 found in review | US-29 AC1 | E | S | 39 | BE-2 | Merged (#63), nothing wired |
 
 - **Production has no companion until its first promote:** its `/api/*` answers 502, and the handoff screens stay hidden there (US-05 AC7).
@@ -726,7 +726,7 @@ One lane = one agent at a time, writing only inside its folders. Others contribu
 11. The handoff (round 14, OD-16): `DOC-0012b` → the envelope's contract PR → `CMP-02` and `CORE-17` → `US-05a`, `US-05b`; `CMP-01` → `CMP-02`; `INF-7` by the orchestrator after `CMP-01`, in an owner window. v0.2: `QA-15` before `CMP-03a`'s implementation; `US-38` → `CMP-03a` and `CORE-16`.
 
 ### 7.4 Waves
-> The original waves. Since OD-14 the work goes in rounds, one device at a time; rounds 12 to 14 are in §4.9, and wave 4's companion skeleton, handoff, S04 and S05 are in round 14.
+> The original waves. Since OD-14 the work goes in rounds, one device at a time; rounds 12 to 15 are in §4.9, and wave 4's companion skeleton, handoff, S04 and S05 are in round 14.
 
 ```mermaid
 flowchart TB
@@ -795,7 +795,7 @@ flowchart TB
 - [ ] i18n and accessibility: every string in the catalogue with its `en` and `fr` keys (French may be a UX draft); logical CSS; exactly one focused element; `dir="auto"` on provider text.
 
 **Verification**
-- [ ] **Deployed to the staging origin (`:8080`)** by the next staging deploy of `main`, and smoke-tested on the desktop. In v0.1 staging is static only (Caddy; `/api/*` answers 404); from v0.2 the staging companion instance is included (CTO B-1).
+- [ ] **Deployed to the staging origin (`:8080`)** by the next staging deploy of `main`, and smoke-tested on the desktop. The staging companion instance is included since `INF-7` (2026-12-21; before it staging was static only) (CTO B-1).
 - [ ] Device-specific criteria are listed for the next owner session; until they pass there, the item is "Done, device pending".
 
 **Documentation**
@@ -1303,4 +1303,4 @@ Every v0.1 and v0.2 story in PRD Appendix A is covered, so every committed featu
 - v2 (2026-12-07): rewritten for the lean plan (OD-03), content languages and French menus (OD-01, OD-02), the name Salon (OD-04) and the CTO review: Step A with G0a and the go/no-go (M-1, M-6, M-7); v0.1 milestones TVs first with G0b (M-3); v0.2 with the handoff first; lean gates, E2E scope and milestone-exit performance (M-4); briefs and design PRs (M-9); staging in every Definition of Done (B-1); `FND-11` done (B-2).
 - v2.1 (2026-12-08): OD-08 (no G0a device sessions, no go/no-go, no QA agent; the owner tests the real app on staging) and the plan changes of the `CORE-01` freeze (PR #13): `CORE-10` added; `CORE-06`, `CORE-04d`, `CORE-07b`, `CORE-11a`, `CORE-18a` changed; `QA-01` became `QA-01b`; QA roles moved to BE-1, FE-1 and OPS; `QA-08` dropped; `QA-11` became the owner's test; `WSK-01` no longer waits for `US-18d`; §13 is the M1 wave.
 - v2.2 (2026-12-21, `DOC-0012b`): §4.9, the Fold 4 phase with rounds 12 to 14 and their status; OD-16 brings V2.0 rows 1–2 and V2.1 forward (rows, dependencies, §7.3 item 11, O-31); OD-17's `US-70`; Appendix A gains US-65 to US-70.
-- v2.3 (2026-12-22, `DOC-R14`): §4.9 with round 14 done and round 15's technical part; O-31 settled.
+- v2.3 (2026-12-22, `DOC-R14`): §4.9 with round 14 merged, but for `CORE-01c`, and round 15's technical part; O-31 settled.

@@ -8,7 +8,7 @@
 | Reviewer | A different agent: FE-2 (US-69a builds the chooser on it) or BE-2's CORE-19d (`GroupedLive.enabled` reads the view); the TL for the open points |
 | Design PR first? | no: ADR-0020 §9–§12 (DOC-0020, #24) decided the shapes; 03 §3.4.4 sketches `AccountsView` and `AccountCatalogues` ("the code is the reference") |
 | Brief written by, date | BE-2 for the orchestrator, 2026-12-20, from ADR-0020 §1.5, §9, §10.4, §12.1 and §8 (07 has no row for it yet); review: TL |
-| Status | In review (PR #36) |
+| Status | Merged (PR #36) |
 
 ## 1. Goal
 With two or more saved accounts, OD-15 makes "All accounts" the default and adds a chooser to see one account alone. Before any screen can show that (US-69a, US-67, US-69b), the core needs the view itself, kept on the device; the rules of each choice in the chooser; which account a library record plays from when several share Home; any saved account's catalogue for a screen; and the expiry facts across the accounts. No UI here, and one saved account behaves exactly as today.

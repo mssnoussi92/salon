@@ -8,7 +8,7 @@
 | Reviewer | A different agent; the TL for the CSP reading (no policy change) |
 | Design PR first? | no |
 | Brief written by, date | PLT for the orchestrator, 2026-12-20 |
-| Status | In review (PR #38) |
+| Status | Merged (PR #38) |
 
 ## 1. Goal
 On staging the console showed "Loading media from 'data:,WEBVTT' violates the following Content Security Policy directive: media-src 'self' http: https: blob:" while a live channel's copy played on hls.js (mock account a). hls.js 1.7.4's `createTrackNode` gives every `<track>` it makes `src = 'data:,WEBVTT'` (an empty WebVTT file: Chrome then counts the track loaded, Safari keeps the cues). Stop every such load without loosening the CSP, keeping the subtitle and audio features as they are.
