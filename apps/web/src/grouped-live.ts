@@ -2,8 +2,9 @@
 // download. It answers whether Live TV is grouped (CORE-19d's setting, read with the view before
 // the shell mounts: ./several-accounts.ts) and fetches the lists themselves, a lazy chunk
 // (./grouped-live-parts.ts, 04 B7), the first time Live TV opens with two or more saved accounts.
-// With one, nothing loads and Live TV is as before.
-import type { GroupedLists, LiveAccounts } from '@salon/ui';
+// With one, nothing loads and Live TV is as before. The zap lists Live TV hands the player are kept
+// with their rows in the root's `zap` (US-67b), for other sources and the list over the video.
+import type { GroupedLists, GroupedZapLists, LiveAccounts } from '@salon/ui';
 import type { GroupedLiveSetting } from '@salon/core/app';
 import type { GroupedParts, GroupedPartsDeps } from './grouped-live-parts.ts';
 
@@ -11,11 +12,15 @@ export interface GroupedLiveDeps extends GroupedPartsDeps {
   /** CORE-19d: whether Live TV is grouped now. */
   readonly setting: Pick<GroupedLiveSetting, 'enabled'>;
   readonly view: GroupedPartsDeps['view'] & LiveAccounts['view'];
+  /** Where Live TV keeps its grouped zap lists' rows (US-67b). */
+  readonly zap: Pick<GroupedZapLists, 'keep'>;
 }
 
 export interface GroupedLiveSlot {
   /** Live TV's `accounts` dep. */
   readonly live: LiveAccounts;
+  /** The lists once loaded (the player's list over the video, US-67b); null before. */
+  readonly loaded: () => GroupedLists | null;
   /** The root's stop: the lists let go, before the library and the account services. */
   dispose(): void;
 }
@@ -40,6 +45,7 @@ export function createGroupedLiveSlot(
       view: deps.view,
       grouped: deps.setting.enabled,
       several,
+      zap: deps.zap,
       lists() {
         if (parts !== null) return Promise.resolve(parts.lists);
         if (disposed || !several()) return Promise.resolve(null);
@@ -62,6 +68,7 @@ export function createGroupedLiveSlot(
         return making;
       },
     },
+    loaded: () => parts?.lists ?? null,
     dispose() {
       disposed = true;
       parts?.dispose();

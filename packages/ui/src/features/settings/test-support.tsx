@@ -6,7 +6,13 @@
 // Chromium's (settings-layout.browser.test.tsx, which leaves out `width`).
 import { DEFAULT_OTHER_SOURCES_MODE, type OtherSourcesMode } from '@salon/core/app';
 import type { AppError } from '@salon/core/domain';
-import { writable, type InputAction, type InputEvent, type UiMode } from '@salon/core/ports';
+import {
+  writable,
+  type InputAction,
+  type InputEvent,
+  type UiMode,
+  type WritableStore,
+} from '@salon/core/ports';
 import { createFocusEngine, type FocusEngine } from '@salon/focus';
 import { act } from 'preact/test-utils';
 import { vi, type Mock } from 'vitest';
@@ -31,6 +37,7 @@ import type {
   SettingsAdult,
   SettingsAutoplay,
   SettingsData,
+  SettingsLiveTogether,
   SettingsOtherSources,
   SettingsPages,
 } from './types.ts';
@@ -157,6 +164,48 @@ export function fakeOtherSources(
 }
 
 /** Data and privacy's actions as the root gives them (US-53), each one recorded. */
+export interface FakeLiveTogether extends SettingsLiveTogether {
+  readonly accounts: FakeAccounts;
+  readonly on: WritableStore<boolean>;
+  readonly view: { readonly view: WritableStore<'all' | 'one'> };
+  readonly calls: Mock<(on: boolean) => void>;
+  /** The next writes fail: the old value comes back and the call rejects, as CORE-19d's does. */
+  failing: boolean;
+}
+
+/**
+ * Live TV from every account (US-67): on, as a new device has it, under All accounts, with two
+ * saved accounts by default (made-up nicknames); a change applies at once.
+ */
+export function fakeLiveTogether(
+  accounts: FakeAccounts = fakeAccounts([
+    account(1, { nickname: 'Trial Monday', isActive: true }),
+    account(2, { nickname: 'Backup' }),
+  ]),
+): FakeLiveTogether {
+  const on = writable(true);
+  const calls = vi.fn<(on: boolean) => void>();
+  const fake: FakeLiveTogether = {
+    accounts,
+    on,
+    view: { view: writable<'all' | 'one'>('all') },
+    calls,
+    failing: false,
+    setting: {
+      setting: on,
+      setSetting(next) {
+        calls(next);
+        const before = on.get();
+        on.set(next);
+        if (!fake.failing) return Promise.resolve();
+        on.set(before);
+        return Promise.reject(new Error('the library refused the write'));
+      },
+    },
+  };
+  return fake;
+}
+
 export interface FakeData extends SettingsData {
   readonly accounts: FakeAccounts;
   readonly clearCache: Mock<() => Promise<AppError | null>>;
@@ -250,6 +299,8 @@ export interface SettingsOptions {
   readonly autoplay?: SettingsAutoplay;
   /** When a stream fails (US-66); absent: no group. */
   readonly otherSources?: SettingsOtherSources;
+  /** Live TV from every account (US-67); absent: no switch. */
+  readonly liveTogether?: SettingsLiveTogether;
   readonly version?: () => Promise<unknown>;
   /** The build's licence list (US-54); absent: no Open-source licences row. */
   readonly licences?: () => Promise<unknown>;
@@ -334,6 +385,7 @@ export async function startSettings(options: SettingsOptions = {}): Promise<Sett
         ...(options.adult === undefined ? {} : { adult: options.adult }),
         ...(options.autoplay === undefined ? {} : { autoplay: options.autoplay }),
         ...(options.otherSources === undefined ? {} : { otherSources: options.otherSources }),
+        ...(options.liveTogether === undefined ? {} : { liveTogether: options.liveTogether }),
         ...(options.licences === undefined ? {} : { licences: options.licences }),
         ...(options.pages === undefined ? {} : { pages: options.pages }),
         ...(options.data === undefined ? {} : { data: options.data }),

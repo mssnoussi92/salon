@@ -215,6 +215,30 @@ function AccountsRow({ model }: { readonly model: SettingsModel }) {
 }
 
 /**
+ * Accounts → Live TV from every account (US-66 AC2, US-67; 05 §4.12.4): a switch, on by default,
+ * that changes at once; its help line says what it does, or, with one account chosen, that it acts
+ * when All accounts is shown.
+ */
+function LiveTogetherRow({ model }: { readonly model: SettingsModel }) {
+  const { t } = useTranslator();
+  const on = useStore(model.liveTogether);
+  const view = useStore(model.accountsView);
+  return (
+    <>
+      <div class={styles.switchRow}>
+        <SettingsRow
+          id={rowFocusId('live-together')}
+          label={t('settings.live')}
+          on={on}
+          onSelect={() => model.setLiveTogether(!on)}
+        />
+      </div>
+      <Hint text={t(view === 'one' ? 'settings.live.hint.one' : 'settings.live.hint')} />
+    </>
+  );
+}
+
+/**
  * Content → Show adult categories (US-49 AC2; 05 §4.12): a switch, off by default, that changes at
  * once (no Save button) and says its state in words; under it, that a PIN comes later (OD-02 D-13).
  */
@@ -339,6 +363,8 @@ export function RowView({ model, row }: { readonly model: SettingsModel; readonl
   switch (row) {
     case 'accounts':
       return <AccountsRow model={model} />;
+    case 'live-together':
+      return <LiveTogetherRow model={model} />;
     case 'autoplay':
       return <AutoplayRow model={model} />;
     case 'other-sources':

@@ -34,7 +34,8 @@
 //      and the `?acc=` pages (US-69a: several-accounts.ts); then the active host's content
 //      languages (CORE-18b, with the adult keywords) and library (CORE-11b: favourites, progress,
 //      badges, Home's rows); Live TV across the accounts over them all (US-67: grouped-live.ts, its
-//      lists a lazy chunk); Data and privacy's actions over them (US-53: data-privacy.ts);
+//      lists a lazy chunk; its zap lists' rows kept for other sources and the player, US-67b);
+//      Data and privacy's actions over them (US-53: data-privacy.ts);
 //   8. the focus engine (US-11a), whose free zones are measured again after a UI-mode switch;
 //   9. the shell with the UI mode, the image pipeline (US-30: sizes for this screen, 6 at a time;
 //      CORE-14 times a category's list and its first images, and the cold start to Home),
@@ -122,6 +123,7 @@ import {
   browserAddressBar,
   channelProgrammes,
   createFocusEngine,
+  createGroupedZapLists,
   createI18n,
   createImagePipeline,
   createInputSource,
@@ -434,6 +436,9 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   // Other sources (US-65): the resolver holds a copy's account session, and the policy refuses a
   // start from an account it holds out, once its lazy parts are made (./other-sources.ts).
   const sources = createSourcesSlot(data);
+  // Grouped Live TV's zap lists and their rows (US-67b): a failed row's other sources are known at
+  // once (ADR-0020 §4.9), and the list over the video shows the entry's rows.
+  const zap = createGroupedZapLists();
   const playback = (parts.createPlaybackController ?? createPlaybackController)({
     clock,
     log,
@@ -543,6 +548,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       accounts: accounts.services.session.accounts,
       catalogues: several.catalogues,
       mode: otherSources.mode,
+      sourcesOf: zap.sourcesOf,
       db: stored.db,
       clock,
       log,
@@ -571,6 +577,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   let groupedLive: GroupedLiveSlot | undefined;
   if (several !== undefined && accounts !== undefined && stored !== undefined) {
     groupedLive = createGroupedLiveSlot({
+      zap,
       setting: several.groupedLive,
       view: several.view,
       catalogues: several.catalogues,
@@ -640,6 +647,8 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     // gets the other sources once a second is saved.
     session,
     several: () => session.saved.list.get().length >= 2,
+    // A channel chosen from grouped Live TV (US-67b): the list over the video shows its entry.
+    ...(groupedLive === undefined ? {} : { grouped: { zap, lists: groupedLive.loaded } }),
   });
   // A chosen film opens its detail page (US-27), whose Play hands it to the player.
   const movieDetail = movieDetailFeature({ session, player, links });
@@ -718,8 +727,18 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       settingsFeature({
         accounts: ACCOUNTS_PATH,
         adult: library,
-        // Playback → When a stream fails (US-66): shown with two or more saved accounts.
+        // Playback → When a stream fails (US-66): shown with two or more saved accounts; so is
+        // Accounts → Live TV from every account (US-67).
         otherSources: { setting: otherSources, accounts: session.saved },
+        ...(several === undefined
+          ? {}
+          : {
+              liveTogether: {
+                setting: several.groupedLive,
+                view: several.view,
+                accounts: session.saved,
+              },
+            }),
         autoplay: { on: autoplay.value, set: autoplay.set },
         // About → Open-source licences (US-54): the build's own list, read when the page opens.
         licences: fetchLicences,

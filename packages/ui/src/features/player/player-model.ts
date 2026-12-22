@@ -107,7 +107,7 @@ import {
 import { createAutoplay, type Autoplay } from './autoplay.ts';
 import { createFilms, type Films } from './films.ts';
 import type { GestureOffers } from './gestures.ts';
-import { createChannelGuide, type ChannelGuide } from './guide-model.ts';
+import { createChannelGuide, groupedGuide, type ChannelGuide } from './guide-model.ts';
 import { createKeyHintCount, type KeyHintCount } from './hint-count.ts';
 import { createEpisodeNext } from './next-episode.ts';
 import { clampTo, CONTROLS_HIDE_MS, SEEK_COMMIT_MS, stepFor } from './seek.ts';
@@ -586,8 +586,8 @@ export function createPlayerModel(
   volumeMemory: VolumeMemory = { level: null },
   /** Other sources (US-65; `PlayerDeps.sources`): null with one saved account. */
   sources: PlayerSources | null = null,
-  /** Autoplay next episode (US-35). */
-  more: Pick<PlayerDeps, 'autoplay'> = {},
+  /** Autoplay next episode (US-35); grouped Live TV's lists for the list over the video (US-67b). */
+  more: Pick<PlayerDeps, 'autoplay' | 'grouped'> = {},
 ): PlayerModel {
   const playback = playbackOf(ctx);
   const { clock } = ctx;
@@ -788,6 +788,7 @@ export function createPlayerModel(
           ctx,
           catalogue,
           item,
+          ...groupedGuide(more.grouped),
           channel: zapping.channel,
           // A channel chosen there is a zap's target: the banner names it, the controls stay hidden.
           tune(next) {

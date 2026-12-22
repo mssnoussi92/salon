@@ -476,7 +476,7 @@ describe('an entry’s rows', () => {
 });
 
 describe('a row', () => {
-  it('plays its first source, from that source’s account: no origin, no zap list, its category’s hint', async () => {
+  it('plays its first source, from that source’s account: no origin, its category’s hint', async () => {
     const { model, play } = await setup({
       rows: {
         rows: [row(source(1, MONDAY), source(1, BACKUP)), row(source(3, BACKUP, { hint: ['fr'] }))],
@@ -484,18 +484,26 @@ describe('a row', () => {
       },
     });
     model.play(at(model, 0));
-    expect(play).toHaveBeenLastCalledWith(expect.anything(), {
-      accountId: MONDAY.id,
-      item: source(1, MONDAY).item,
-      itemKey: itemKeyOf(MONDAY.libraryKey, 'live', '1001'),
-    });
+    expect(play).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        accountId: MONDAY.id,
+        item: source(1, MONDAY).item,
+        itemKey: itemKeyOf(MONDAY.libraryKey, 'live', '1001'),
+      }),
+    );
+    expect(play.mock.lastCall?.[1]).not.toHaveProperty('origin');
+    expect(play.mock.lastCall?.[1]).not.toHaveProperty('langHint');
     model.play(at(model, 1));
-    expect(play).toHaveBeenLastCalledWith(expect.anything(), {
-      accountId: BACKUP.id,
-      item: source(3, BACKUP).item,
-      itemKey: itemKeyOf(BACKUP.libraryKey, 'live', '2003'),
-      langHint: ['fr'],
-    });
+    expect(play).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        accountId: BACKUP.id,
+        item: source(3, BACKUP).item,
+        itemKey: itemKeyOf(BACKUP.libraryKey, 'live', '2003'),
+        langHint: ['fr'],
+      }),
+    );
   });
 
   it('the star: added or removed by GroupedLive, a toast each time; a failed write says so', async () => {
@@ -546,6 +554,189 @@ describe('a row', () => {
     const lines = model.programmes.get();
     expect(lines.get(model.epgKeyOf(at(model, 0)))?.[0]?.title).toBe('On a');
     expect(lines.get(model.epgKeyOf(at(model, 1)))?.[0]?.title).toBe('On b');
+  });
+});
+
+describe('zapping across the accounts (US-67b; ADR-0020 §4.8, §4.9)', () => {
+  it('the entry’s rows are the zap list, a row each from its own account, in the list’s order', async () => {
+    const { model, play } = await setup();
+    model.play(at(model, 2));
+    const ctx = play.mock.lastCall?.[1];
+    expect(ctx?.zapList?.listId).toBe('group:en news');
+    expect(ctx?.zapList?.index).toBe(2);
+    expect(ctx?.zapList?.entries.map((each) => [each.item.id, each.accountId])).toEqual([
+      ['1001', MONDAY.id],
+      ['1002', MONDAY.id],
+      ['2003', BACKUP.id],
+    ]);
+    // The same array while the rows stay: the controller walks the list it has.
+    model.play(at(model, 0));
+    expect(play.mock.lastCall?.[1].zapList?.entries).toBe(ctx?.zapList?.entries);
+  });
+
+  it('a failed row’s other sources are known at once, with no lookup (§4.9)', async () => {
+    const { model, play, accounts } = await setup();
+    model.play(at(model, 0));
+    const ctx = play.mock.lastCall?.[1];
+    const list = ctx?.zapList;
+    if (ctx === undefined || list === undefined) throw new Error('no list handed over');
+    expect(accounts.zap.sourcesOf(ctx)?.map((each) => [each.accountId, each.level])).toEqual([
+      [MONDAY.id, 'exact'],
+      [BACKUP.id, 'exact'],
+    ]);
+    // A zap to the next row: its own sources.
+    const { item, itemKey } = source(2, MONDAY);
+    const zapped = { ...ctx, item, itemKey, zapList: { ...list, index: 1 } };
+    expect(accounts.zap.sourcesOf(zapped)?.map((each) => each.item.id)).toEqual(['1002']);
+    // A list that isn't a grouped entry's (one account's Live TV) is the finder's.
+    expect(accounts.zap.sourcesOf({ ...ctx, zapList: { ...list, entries: [] } })).toBeNull();
+    // Nor is a channel the row doesn't have.
+    expect(accounts.zap.sourcesOf({ ...ctx, itemKey: source(9, SPARE).itemKey })).toBeNull();
+  });
+
+  it('the row’s menu plays another of its sources, from its account, in the same list', async () => {
+    const { model, play, accounts } = await setup();
+    const first = at(model, 0);
+    const backup = first.sources[1];
+    if (backup === undefined) throw new Error('one source');
+    model.across?.playFrom(first, backup);
+    const ctx = play.mock.lastCall?.[1];
+    expect(ctx).toMatchObject({ accountId: BACKUP.id, itemKey: backup.itemKey });
+    expect(ctx?.zapList?.index).toBe(0);
+    expect(ctx?.zapList?.entries.map((each) => each.accountId)).toEqual([
+      BACKUP.id,
+      MONDAY.id,
+      BACKUP.id,
+    ]);
+    if (ctx === undefined) throw new Error('nothing played');
+    expect(accounts.zap.sourcesOf(ctx)?.map((each) => each.accountId)).toEqual([
+      MONDAY.id,
+      BACKUP.id,
+    ]);
+    // Not a source of this row: nothing plays.
+    model.across?.playFrom(first, source(9, SPARE));
+    expect(play).toHaveBeenCalledTimes(1);
+  });
+
+  it('Back from the player lands on the row a zap moved it to, in the entry it came from', async () => {
+    const zapped = {
+      accountId: BACKUP.id,
+      item: source(3, BACKUP).item,
+      itemKey: source(3, BACKUP).itemKey,
+      zapList: { listId: `group:${SPORTS.key}`, entries: [], index: 2 },
+    };
+    const lists = fakeLists();
+    lists.rail.mockResolvedValue(RAIL);
+    lists.channels.mockResolvedValue(ROWS);
+    const accounts = fakeAccounts([MONDAY, BACKUP, SPARE], { lists });
+    const { model } = await setup({
+      lists,
+      shared: {
+        session: { active: writable<LiveAccount | null>(MONDAY) },
+        player: { play: () => true, lastChannel: () => zapped },
+        accounts: accounts.live,
+        visit: null,
+        lists,
+      },
+      saved: { categoryId: NEWS.key, positions: [] },
+    });
+    expect(selected(model)).toBe('Sports');
+    expect(model.landing()).toBe(2);
+    // Once.
+    expect(model.landing()).toBeNull();
+    expect(model.entryIndex()).toBe(2);
+  });
+});
+
+describe('Favourites across the accounts (US-67b; ADR-0020 §4.7)', () => {
+  const FAVOURITES = [
+    row(source(5, BACKUP, { epg: false })),
+    row(source(6, MONDAY, { epg: false })),
+  ];
+
+  async function withFavourites(rows: typeof FAVOURITES = FAVOURITES): Promise<Setup> {
+    const lists = fakeLists();
+    lists.rail.mockResolvedValue(RAIL);
+    lists.channels.mockResolvedValue(ROWS);
+    lists.favourites.mockResolvedValue(rows);
+    return setup({ lists });
+  }
+
+  it('heads the rail while it has channels, and opens first: its rows, no category read', async () => {
+    const { model, lists } = await withFavourites();
+    const rail = model.rail.get();
+    expect(rail.s === 'ready' && rail.shown.map((each) => each.id)).toEqual([
+      ':favourites',
+      NEWS.key,
+      SPORTS.key,
+      CINEMA.key,
+    ]);
+    expect(model.selected.get()?.id).toBe(':favourites');
+    expect(names(model)).toEqual(['Channel 5', 'Channel 6']);
+    expect(lists.channels).not.toHaveBeenCalled();
+    expect(model.canHide(model.selected.get())).toBe(false);
+  });
+
+  it('the rail waits for the favourites the first time', async () => {
+    const lists = fakeLists();
+    lists.rail.mockResolvedValue(RAIL);
+    lists.channels.mockResolvedValue(ROWS);
+    const favourites = deferred<typeof FAVOURITES>();
+    lists.favourites.mockReturnValue(favourites.promise);
+    const { model } = await setup({ lists });
+    expect(model.rail.get().s).toBe('loading');
+    favourites.resolve(FAVOURITES);
+    await flush();
+    expect(model.selected.get()?.id).toBe(':favourites');
+  });
+
+  it('a star removed keeps its row until the entry is left, then Favourites goes when empty', async () => {
+    const { model, lists } = await withFavourites([row(source(5, BACKUP, { epg: false }))]);
+    lists.favourites.mockResolvedValue([]);
+    lists.change({ what: 'favourites' });
+    await flush();
+    expect(names(model)).toEqual(['Channel 5']);
+    model.select(entry(model, 'Sports').id);
+    await flush();
+    const rail = model.rail.get();
+    expect(rail.s === 'ready' && rail.shown.map((each) => each.name)).toEqual([
+      'News',
+      'Sports',
+      'Cinema',
+    ]);
+  });
+
+  it('a favourite added elsewhere joins at the end; the rail gets Favourites back', async () => {
+    const { model, lists } = await setup();
+    expect(railNames(model)).toEqual(['News', 'Sports', 'Cinema']);
+    lists.favourites.mockResolvedValue(FAVOURITES);
+    lists.change({ what: 'favourites' });
+    await flush();
+    expect(model.rail.get().s === 'ready' && entry(model, '').id).toBe(':favourites');
+    // The entry open stays open.
+    expect(selected(model)).toBe('News');
+    model.select(':favourites');
+    expect(names(model)).toEqual(['Channel 5', 'Channel 6']);
+    lists.favourites.mockResolvedValue([...FAVOURITES, row(source(7, SPARE))]);
+    lists.change({ what: 'rail' });
+    await flush();
+    expect(names(model)).toEqual(['Channel 5', 'Channel 6', 'Channel 7']);
+  });
+
+  it('plays across the accounts as Favourites’ own list; now/next for each row on screen', async () => {
+    const { model, play, lists, clock } = await withFavourites();
+    model.play(at(model, 0));
+    const ctx = play.mock.lastCall?.[1];
+    expect(ctx).toMatchObject({ accountId: BACKUP.id, zapList: { listId: 'group::favourites' } });
+    expect(ctx?.zapList?.entries.map((each) => each.accountId)).toEqual([BACKUP.id, MONDAY.id]);
+    model.visible({ start: 0, end: 2 });
+    clock.advance(EPG_DELAY_MS);
+    await flush();
+    // The saved details hold no guide ID: each row is asked of its own account all the same.
+    expect(lists.nowNext.mock.calls.map(([id, [item]]) => [id, item?.id])).toEqual([
+      [BACKUP.id, '2005'],
+      [MONDAY.id, '1006'],
+    ]);
   });
 });
 

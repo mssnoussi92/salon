@@ -38,11 +38,23 @@ import {
   type FakeLibraryStore,
 } from '../live/test-support.tsx';
 import {
+  BACKUP,
+  fakeLists,
+  group,
+  MONDAY,
+  row,
+  source,
+  SPARE,
+  type FakeLists,
+} from '../live/grouped.test-support.ts';
+import { createGroupedZapLists, zapEntriesOfRows } from '../live/zap-rows.ts';
+import {
   createChannelGuide,
   GUIDE_IDLE_MS,
   GUIDE_SLOW_MS,
   type ChannelGuide,
   type GuideChannels,
+  type GuideGrouped,
 } from './guide-model.ts';
 import { manualClock, type ManualClock } from './test-support.tsx';
 
@@ -95,6 +107,7 @@ interface SetupOptions {
   readonly catalogue?: FakeCatalogue;
   readonly languages?: FakeLanguages;
   readonly store?: FakeLibraryStore;
+  readonly grouped?: GuideGrouped;
 }
 
 async function setup(options: SetupOptions = {}): Promise<Setup> {
@@ -118,7 +131,14 @@ async function setup(options: SetupOptions = {}): Promise<Setup> {
     overlays: { showToast: toast },
     i18n: { translator: writable({ t: (key: string) => key }) },
   } as unknown as AppContext;
-  const guide = createChannelGuide({ ctx, catalogue, item, channel, tune });
+  const guide = createChannelGuide({
+    ctx,
+    catalogue,
+    item,
+    channel,
+    tune,
+    ...(options.grouped === undefined ? {} : { grouped: options.grouped }),
+  });
   guides.push(guide);
   await flush();
   return { guide, catalogue, languages, clock, tune, toast, store, library, channel };
@@ -421,7 +441,12 @@ describe('now and next (US-23b)', () => {
     clock.advance(1);
     expect(asked(catalogue)).toEqual(['1', '2', '3']);
     await flush();
-    expect([...guide.programmes.get().keys()]).toEqual(['1', '2', '3']);
+    // By each channel's ItemKey: two accounts' channels may share an ID.
+    expect([...guide.programmes.get().keys()]).toEqual(
+      listOf('100')
+        .slice(0, 3)
+        .map((item) => keyOf(item)),
+    );
   });
 
   it('a row that leaves, another list or the list closing aborts its request', async () => {
@@ -504,5 +529,116 @@ describe('now and next (US-23b)', () => {
     clock.advance(5 * MINUTE);
     expect(guide.now.get()).toBe(at);
     expect(clock.pending()).toBe(0);
+  });
+});
+
+describe('across the accounts (US-67b; ADR-0020 §4.8)', () => {
+  const NEWS = group('News', 1, [MONDAY, BACKUP]);
+  const SPORTS = group('Sports', 2, [BACKUP, SPARE]);
+  const ROWS = [row(source(1, MONDAY), source(1, BACKUP)), row(source(3, BACKUP))];
+  const SPORTS_ROWS = [row(source(4, SPARE)), row(source(5, BACKUP), source(5, SPARE))];
+
+  /** Grouped Live TV handed over row `index` of News; its lists answer at once. */
+  async function grouped(
+    index = 0,
+  ): Promise<Setup & { readonly lists: FakeLists; readonly zap: GuideGrouped['zap'] }> {
+    const lists = fakeLists();
+    lists.rail.mockResolvedValue({ groups: [NEWS, SPORTS], notes: [] });
+    lists.channels.mockResolvedValue({ rows: SPORTS_ROWS, notes: [] });
+    lists.favourites.mockResolvedValue([row(source(7, SPARE, { epg: false }))]);
+    const zap = createGroupedZapLists();
+    const entries = zapEntriesOfRows(ROWS);
+    zap.keep(entries, ROWS);
+    const chosen = ROWS[index]?.sources[0];
+    if (chosen === undefined) throw new Error('no such row');
+    const item: PlayContext = {
+      accountId: chosen.accountId,
+      item: chosen.item,
+      itemKey: chosen.itemKey,
+      zapList: { listId: `group:${NEWS.key}`, entries, index },
+    };
+    const set = await setup({ item, grouped: { lists, zap } });
+    return { ...set, lists, zap };
+  }
+
+  it('shows the entry’s rows in their order; the categories are grouped Live TV’s, Favourites first', async () => {
+    const { guide, catalogue } = await grouped();
+    guide.open();
+    expect(titles(guide.channels.get())).toEqual(['Channel 1', 'Channel 3']);
+    await flush();
+    expect(railIds(guide)).toEqual([FAVOURITES_ID, NEWS.key, SPORTS.key]);
+    expect(guide.category.get()?.name).toBe('News');
+    expect(catalogue.categories).not.toHaveBeenCalled();
+  });
+
+  it('another entry’s rows, read across its accounts; a row of another account tunes from it', async () => {
+    const { guide, lists, tune, catalogue, zap } = await grouped();
+    guide.open();
+    await flush();
+    guide.select(SPORTS.key);
+    await flush();
+    expect(lists.channels).toHaveBeenLastCalledWith(SPORTS, expect.anything());
+    expect(catalogue.items).not.toHaveBeenCalled();
+    const state = guide.channels.get();
+    if (state.s !== 'ready') throw new Error('not ready');
+    const second = state.list.entries[1];
+    if (second === undefined) throw new Error('no second row');
+    guide.choose(second);
+    expect(tune.mock.lastCall?.[0]).toMatchObject({
+      accountId: BACKUP.id,
+      itemKey: source(5, BACKUP).itemKey,
+      zapList: { listId: `group:${SPORTS.key}`, index: 1 },
+    });
+    // Kept with its rows: a failure there finds its other sources at once (§4.9).
+    expect(zap.rowsOf(state.list.entries)).toBe(SPORTS_ROWS);
+  });
+
+  it('Favourites across the accounts, from the libraries', async () => {
+    const { guide } = await grouped();
+    guide.open();
+    await flush();
+    guide.select(FAVOURITES_ID);
+    expect(titles(guide.channels.get())).toEqual(['Channel 7']);
+  });
+
+  it('a row’s star is the row’s: one of its sources; OK sets the first source’s', async () => {
+    const { guide, lists, toast } = await grouped();
+    const first = ROWS[0];
+    if (first === undefined) throw new Error('no row');
+    lists.starred.set((each) => each.key === first.key);
+    expect(guide.starred.get()(source(1, MONDAY).itemKey)).toBe(true);
+    expect(guide.starred.get()(source(3, BACKUP).itemKey)).toBe(false);
+    guide.open();
+    const state = guide.channels.get();
+    const entry = state.s === 'ready' ? state.list.entries[1] : undefined;
+    if (entry === undefined) throw new Error('no second row');
+    guide.toggleFavourite(entry);
+    expect(lists.setFavourite).toHaveBeenLastCalledWith(ROWS[1], true);
+    await flush();
+    expect(toast).toHaveBeenLastCalledWith({ text: 'live.favourite.added' });
+  });
+
+  it('now/next of each row from its own account, never the catalogue of the channel handed (AC8)', async () => {
+    const { guide, lists, catalogue, clock } = await grouped();
+    guide.open();
+    guide.visible({ start: 0, end: 2 });
+    clock.advance(EPG_DELAY_MS);
+    await flush();
+    expect(lists.nowNext.mock.calls.map(([id, [item]]) => [id, item?.id])).toEqual([
+      [MONDAY.id, '1001'],
+      [BACKUP.id, '2003'],
+    ]);
+    expect(catalogue.nowNext).not.toHaveBeenCalled();
+  });
+
+  it('a list that isn’t a grouped entry’s stays one account’s, whatever the lists', async () => {
+    const lists = fakeLists();
+    const { guide, catalogue } = await setup({
+      grouped: { lists, zap: createGroupedZapLists() },
+    });
+    guide.open();
+    await flush();
+    expect(catalogue.categories).toHaveBeenCalledTimes(1);
+    expect(lists.rail).not.toHaveBeenCalled();
   });
 });
