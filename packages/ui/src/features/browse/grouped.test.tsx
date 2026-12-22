@@ -286,6 +286,67 @@ describe('TV and desktop', () => {
   });
 });
 
+describe('a desktop window too narrow for one line', () => {
+  /** The rail fits (900 wide), the toolbar's line doesn't (1,280). */
+  const narrow = (): void =>
+    void vi.stubGlobal('matchMedia', (query: string) => ({
+      media: query,
+      matches: query === '(min-width: 900px)',
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+
+  it('by keys: Up from the grid is the switch, then ⋯ over it, then the header; Right is Sort ▾', async () => {
+    narrow();
+    const b = await start(answering());
+    b.press('ok');
+    await settle();
+    expect(b.index()).toBe(0);
+    b.press('up');
+    expect(b.focused()).toBe('source');
+    b.press('right');
+    expect(b.focused()).toBe('sort');
+    b.press('up');
+    expect(b.focused()).toBe('options');
+    b.press('down');
+    expect(b.focused()).toBe('sort');
+    b.press('left');
+    b.press('left');
+    expect(b.focused()).toBe('rail');
+  });
+
+  it('while others are read, the one source already has its place', async () => {
+    narrow();
+    const all = together({ titles: fakeTitles() });
+    give(all.titles);
+    const whole = deferred<GroupedRail>();
+    all.titles.rail.mockReturnValue(whole.promise);
+    const b = await start(all);
+    railSoFar(all.titles, { groups: [group('Action', { n: 1, in: [MONDAY] })], notes: [] });
+    await settle();
+    expect(main(b)).toContain('From: Trial Monday');
+    whole.resolve(RAIL);
+    await settle();
+    expect(shownIn(b)).toBe('From: Trial Monday');
+  });
+
+  it('one account chosen: the toolbar as before, on one line', async () => {
+    narrow();
+    const catalogue = fakeCatalogue();
+    catalogue.categories.mockResolvedValue(cached(categories(2)));
+    catalogue.items.mockResolvedValue(cached(films(4)));
+    const all = answering();
+    all.grouped.set(false);
+    const b = await start(all, { catalogue });
+    b.press('ok');
+    await settle();
+    b.press('up');
+    expect(b.focused()).toBe('sort');
+    b.press('up');
+    expect(b.focused()).not.toBe('options');
+  });
+});
+
 describe('routes (§12.2)', () => {
   it('/movies/c/:catId?acc= opens that account’s category in its entry', async () => {
     const all = answering();
@@ -320,6 +381,44 @@ describe('accounts that are slow, or down (AC10)', () => {
     expect(railNames(b)).toEqual(['Action', 'Westerns']);
     expect(b.posters()).toEqual(before);
     expect(shownIn(b)).toBe('From: Trial Monday');
+    expect(all.titles.items).toHaveBeenCalledOnce();
+  });
+
+  it('the account in use late: the open switch is on the one on screen, and OK there changes nothing', async () => {
+    const all = together({ titles: fakeTitles() });
+    give(all.titles);
+    const whole = deferred<GroupedRail>();
+    all.titles.rail.mockReturnValue(whole.promise);
+    const b = await start(all, { uiMode: 'tv' });
+    railSoFar(all.titles, { groups: [group('Action', { n: 1, in: [BACKUP] })], notes: [] });
+    sync(() => b.clock.advance(PARTIAL_WAIT_MS));
+    await settle();
+    expect(posters(b)[0]).toBe('Film 1 (Backup)');
+    whole.resolve(RAIL);
+    await settle();
+    expect(shownIn(b)).toBe('From: Backup');
+    b.press('ok');
+    await settle();
+    b.press('up');
+    expect(b.focused()).toBe('source');
+    b.press('ok');
+    await settle();
+    expect(choices().map((each) => plain(each.textContent))).toEqual([
+      'Trial Monday',
+      'Backup',
+      'Spare',
+    ]);
+    expect(choices().map((each) => each.getAttribute('aria-checked'))).toEqual([
+      'false',
+      'true',
+      'false',
+    ]);
+    expect(document.activeElement).toBe(choices()[1]);
+    b.press('ok');
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(shownIn(b)).toBe('From: Backup');
+    expect(posters(b)[0]).toBe('Film 1 (Backup)');
     expect(all.titles.items).toHaveBeenCalledOnce();
   });
 

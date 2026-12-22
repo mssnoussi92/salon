@@ -107,6 +107,12 @@ const CATEGORY_SHEET = 'browse-categories';
 const RAIL_QUERY = '(min-width: 900px)';
 
 /**
+ * Under All accounts the toolbar has the source too (US-69). Its line needs about 920 px beside the
+ * rail for both names to be read; a narrower desktop window has it on two (`TwoLineToolbar`).
+ */
+const ONE_LINE_QUERY = '(min-width: 1280px)';
+
+/**
  * The touch family's poster grids (05 §3.1, PRD §5.3; UI-06b): **3** columns on a phone held
  * upright, stretched to its width (about 99 px at 344, the Fold's cover screen; 112 at 390); 5–6 on
  * its side (at least 112 each); 4–6 on a tablet or the Fold opened (at least 140 each). Constants:
@@ -692,12 +698,81 @@ function GridFoot({ model }: { readonly model: BrowseModel }) {
   return <Foot across={model.across} ready={list.s !== 'loading' && list.s !== 'none'} />;
 }
 
+interface ToolbarProps {
+  readonly model: BrowseModel;
+  readonly titleId: string;
+}
+
+/** The toolbar on one line (05 §4.7): the title, whose films these are, Sort ▾ and ⋯. */
+function Toolbar({ model, titleId }: ToolbarProps) {
+  const category = useStore(model.selected);
+  const source = useSource(model);
+  return (
+    <div class={cx(styles.toolbar, model.across !== undefined && styles.shared)}>
+      <Title model={model} titleId={titleId} />
+      {category !== null && (
+        <FocusZone id="toolbar" layout="row" order={0} class={styles.tools}>
+          {source?.named === true && (
+            <div class={styles.sourceCell}>
+              <Source model={model} source={source} />
+            </div>
+          )}
+          <SortSelect model={model} />
+          {model.canHide(category) && (
+            <CategoryOptionsButton category={category} hide={(c) => model.hide(c)} />
+          )}
+        </FocusZone>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Under All accounts in a desktop window too narrow for one line: the title and ⋯, then the source
+ * and Sort ▾. Both lines are there for every entry, so the grid stays in place along the rail. Up
+ * from the grid is the second line, then ⋯.
+ */
+function TwoLineToolbar({ model, titleId }: ToolbarProps) {
+  const category = useStore(model.selected);
+  const source = useSourceLine(model);
+  return (
+    <FocusZone
+      id="toolbar"
+      layout="column"
+      order={0}
+      defaultChild="choices"
+      class={styles.twoLines}
+    >
+      <div class={cx(styles.titleLine, styles.shared)}>
+        <Title model={model} titleId={titleId} />
+        <FocusZone id="head" layout="row" order={0} class={styles.moreSlot}>
+          {model.canHide(category) && category !== null && (
+            <CategoryOptionsButton category={category} hide={(c) => model.hide(c)} />
+          )}
+        </FocusZone>
+      </div>
+      <FocusZone id="choices" layout="row" order={1} class={styles.choicesLine}>
+        {source !== null && (
+          <div class={styles.sourceCell}>
+            <Source model={model} source={source} />
+          </div>
+        )}
+        {category !== null && (
+          <div class={styles.sortSlot}>
+            <SortSelect model={model} />
+          </div>
+        )}
+      </FocusZone>
+    </FocusZone>
+  );
+}
+
 /** TV and desktop: the rail beside the toolbar, the info line (TV) and the grid. */
 function PanedBrowse({ model, mode, restore }: LayoutProps) {
   const { engine, scoped } = useFocusEngine();
   const titleId = scoped('title');
-  const category = useStore(model.selected);
-  const source = useSource(model);
+  const oneLine = useMediaQuery(mode === 'desktop' ? ONE_LINE_QUERY : null, true);
+  const Bar = oneLine || model.across === undefined ? Toolbar : TwoLineToolbar;
   const entry = useMainEntry(model);
   const gone = useRailGone(model);
   const toRail = (): void => engine.focus(scoped('rail'));
@@ -726,18 +801,7 @@ function PanedBrowse({ model, mode, restore }: LayoutProps) {
             {...(entry === undefined ? {} : { defaultChild: entry })}
             class={styles.mainZone}
           >
-            <div class={styles.toolbar}>
-              <Title model={model} titleId={titleId} />
-              {category !== null && (
-                <FocusZone id="toolbar" layout="row" order={0} class={styles.tools}>
-                  {source?.named === true && <Source model={model} source={source} />}
-                  <SortSelect model={model} />
-                  {model.canHide(category) && (
-                    <CategoryOptionsButton category={category} hide={(c) => model.hide(c)} />
-                  )}
-                </FocusZone>
-              )}
-            </div>
+            <Bar model={model} titleId={titleId} />
             <StatusLine model={model} mode={mode} />
             <GridArea
               model={model}

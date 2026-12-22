@@ -44,7 +44,10 @@ export interface SourceShown {
    * failed (its panel's title can be the account's own state).
    */
   readonly named: boolean;
-  /** What the source switch offers: two sources or more; empty, there is no switch. */
+  /**
+   * What the source switch offers: two sources or more, the one on screen `shown`; empty, there is
+   * no switch.
+   */
   readonly choices: readonly CategorySource[];
 }
 

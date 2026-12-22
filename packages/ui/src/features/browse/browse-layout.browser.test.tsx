@@ -6,7 +6,7 @@
 // is the one thing cut when room runs short (05 §3), and the count and Sort ▾ take another line
 // rather than be cut (05 UX-18). happy-dom lays nothing out, so category-options.test.tsx checks the
 // behaviour and this file the boxes. Under All accounts (US-69c), "From: ‹account› ▾" too, with names
-// longer than the line. Placeholders only: made-up category and account names, no provider.
+// longer than the line, on touch and in the toolbar beside the rail (TV, desktop). Placeholders only: made-up category and account names, no provider.
 import type { GroupedRail } from '@salon/core/app';
 import type { Category } from '@salon/core/domain';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -282,7 +282,7 @@ describe('the touch poster grid: 3 columns upright on a phone, more on its side 
   }
 });
 
-describe('under All accounts: whose films these are, in the touch header (US-69c)', () => {
+describe('under All accounts: whose films these are (US-69c)', () => {
   /** Nicknames longer than a phone is wide. */
   const LONG = [
     { ...MONDAY, nickname: 'Abonnement principal du salon, essai de décembre' },
@@ -317,6 +317,55 @@ describe('under All accounts: whose films these are, in the touch header (US-69c
     wideFont = null;
   });
 
+  /** Movies with the first account's films, the others still to answer: `answer` gives them all. */
+  async function open(
+    ui: 'tv' | 'desktop' | 'touch',
+    width: number,
+    height: number,
+    o: { readonly font?: string; readonly accounts?: typeof LONG } = {},
+  ) {
+    const { font = '', accounts = LONG } = o;
+    await browser.viewport(width, height);
+    document.documentElement.setAttribute('data-ui', ui);
+    if (font !== '') {
+      wideFont = document.createElement('style');
+      wideFont.textContent = 'main { letter-spacing: 0.15em; }';
+      document.head.append(wideFont);
+    }
+    const titles = fakeTitles('movie', accounts);
+    const whenAll = deferred<GroupedRail>();
+    titles.rail.mockReturnValue(whenAll.promise);
+    titles.items.mockResolvedValue(films(COUNT));
+    const b = await startBrowse({
+      uiMode: ui,
+      locale: 'fr-FR',
+      accounts: together({ accounts, titles }),
+    });
+    railSoFar(titles, ALONE);
+    await settle();
+    await frames();
+    const main = b.host.querySelector('main');
+    if (main === null) throw new Error('no screen');
+    const poster = b.posters()[0];
+    if (poster === undefined) throw new Error('no poster');
+    return {
+      b,
+      main,
+      poster,
+      answer: async (): Promise<void> => {
+        whenAll.resolve(ALL);
+        await settle();
+        await frames();
+      },
+      menu: (label: string): HTMLButtonElement => {
+        const menus = [...main.querySelectorAll<HTMLButtonElement>('[aria-haspopup="menu"]')];
+        const found = menus.find((each) => each.textContent?.startsWith(label) === true);
+        if (found === undefined) throw new Error(`no "${label}"`);
+        return found;
+      },
+    };
+  }
+
   for (const [width, height, font] of [
     [344, 882, ''],
     [344, 882, ' in a wide font'],
@@ -332,57 +381,25 @@ describe('under All accounts: whose films these are, in the touch header (US-69c
     [882, 344, ' in a wide font'],
   ] as const) {
     it(`${String(width)} × ${String(height)} fr-FR${font}, long names: whole on its line, and nothing moves when the others answer`, async () => {
-      await browser.viewport(width, height);
-      document.documentElement.setAttribute('data-ui', 'touch');
-      if (font !== '') {
-        wideFont = document.createElement('style');
-        wideFont.textContent = 'main { letter-spacing: 0.15em; }';
-        document.head.append(wideFont);
-      }
-      const titles = fakeTitles('movie', LONG);
-      const whenAll = deferred<GroupedRail>();
-      titles.rail.mockReturnValue(whenAll.promise);
-      titles.items.mockResolvedValue(films(COUNT));
-      const b = await startBrowse({
-        uiMode: 'touch',
-        locale: 'fr-FR',
-        accounts: together({ accounts: LONG, titles }),
-      });
-      railSoFar(titles, ALONE);
-      await settle();
-      await frames();
-      const main = b.host.querySelector('main');
-      const poster = (): Element | undefined => b.posters()[0];
-      const alone = [...(main?.querySelectorAll('p') ?? [])].find((line) =>
+      const { b, main, poster, answer, menu } = await open('touch', width, height, { font });
+      const alone = [...main.querySelectorAll('p')].find((line) =>
         line.textContent?.startsWith(browseFr['browse.source']),
       );
       if (alone === undefined) throw new Error('no "Depuis : …"');
-      const before = poster();
-      if (before === undefined) throw new Error('no poster');
-      const top = box(before).top;
+      const { top } = box(poster);
       inside(alone, width);
       expect(box(alone).height).toBeLessThanOrEqual(one());
 
-      whenAll.resolve(ALL);
-      await settle();
-      await frames();
-      const menus = [
-        ...(main?.querySelectorAll<HTMLButtonElement>('[aria-haspopup="menu"]') ?? []),
-      ];
-      const menu = (label: string): HTMLButtonElement => {
-        const found = menus.find((each) => each.textContent?.startsWith(label) === true);
-        if (found === undefined) throw new Error(`no "${label}"`);
-        return found;
-      };
+      await answer();
       const from = menu(browseFr['browse.source']);
-      expect(poster()).toBe(before);
-      expect(Math.abs(box(before).top - top)).toBeLessThanOrEqual(0.5);
+      expect(b.posters()[0]).toBe(poster);
+      expect(Math.abs(box(poster).top - top)).toBeLessThanOrEqual(0.5);
       // One line, its label whole: only the account's name is cut.
       expect(box(from).height).toBeLessThanOrEqual(one());
       expect(whole(parts(from).label)).toBe(true);
       // And enough of it to tell the accounts apart: a dozen letters, in a usual font.
       expect(box(parts(from).value).width).toBeGreaterThanOrEqual(font === '' ? 96 : 0);
-      const count = [...(main?.querySelectorAll('p') ?? [])].find((line) =>
+      const count = [...main.querySelectorAll('p')].find((line) =>
         line.textContent?.includes('240'),
       );
       if (count === undefined) throw new Error('no count line');
@@ -403,6 +420,92 @@ describe('under All accounts: whose films these are, in the touch header (US-69c
       expect(rows[3]?.textContent).toContain('FR: EXAMPLE FILMS');
       const sheet = document.querySelector('[role="dialog"]');
       expect(sheet === null ? 1 : sheet.scrollWidth - sheet.clientWidth).toBeLessThanOrEqual(0);
+    });
+  }
+
+  /** The toolbar beside the rail: the title's name and count, then the controls. */
+  function toolbar({ main, menu }: Awaited<ReturnType<typeof open>>) {
+    const title = main.querySelector('h1');
+    const [name, count] = title?.children ?? [];
+    const options = main.querySelector(`[aria-label="${languagesFr['languages.options']}"]`);
+    if (title === null || name === undefined || count === undefined || options === null) {
+      throw new Error('no title');
+    }
+    const from = menu(browseFr['browse.source']);
+    const sort = menu(browseFr['browse.sort']);
+    return { title, name, count, from, sort, options, account: parts(from).value };
+  }
+  /** Its own font size: how many letters fit in a width. */
+  const em = (element: Element): number => Number.parseFloat(getComputedStyle(element).fontSize);
+
+  // TV is one page scaled by its width (UX-2). A desktop window has the rail from 900 wide, and the
+  // source on the title's line from 1,280.
+  for (const [ui, width, height] of [
+    ['tv', 1920, 1080],
+    ['tv', 1280, 720],
+    ['desktop', 1920, 1080],
+    ['desktop', 1366, 768],
+    ['desktop', 1280, 720],
+    ['desktop', 1279, 720],
+    ['desktop', 1024, 768],
+    ['desktop', 900, 700],
+  ] as const) {
+    for (const font of ['', ' in a wide font']) {
+      it(`${ui} ${String(width)} × ${String(height)} fr-FR${font}, long names: only the names are cut, and nothing moves when the others answer`, async () => {
+        const screen = await open(ui, width, height, { font });
+        const { top } = box(screen.poster);
+        await screen.answer();
+        expect(screen.b.posters()[0]).toBe(screen.poster);
+        expect(Math.abs(box(screen.poster).top - top)).toBeLessThanOrEqual(0.5);
+
+        const at = toolbar(screen);
+        expect(at.count.textContent).toContain('240');
+        expect(whole(at.count)).toBe(true);
+        expect(box(at.count).right).toBeLessThanOrEqual(box(at.title).right + 0.5);
+        for (const label of [parts(at.from).label, ...Object.values(parts(at.sort))]) {
+          expect(whole(label)).toBe(true);
+          // Buttons may wrap outside TV: these don't.
+          const line = Number.parseFloat(getComputedStyle(label).lineHeight);
+          expect(box(label).height).toBeLessThan(2 * line);
+        }
+        // Enough of each name to tell it, in a usual font: about ten letters.
+        const letters = font === '' ? 5 : 2;
+        expect(box(at.name).width).toBeGreaterThanOrEqual(letters * em(at.name));
+        expect(box(at.account).width).toBeGreaterThanOrEqual(letters * em(at.account));
+
+        const all = [at.name, at.count, at.from, at.sort, at.options];
+        const [rail] = screen.main.querySelectorAll('nav');
+        for (const each of all) {
+          inside(each, width);
+          expect(rail === undefined ? 1 : box(rail).right - box(each).left).toBeLessThanOrEqual(0);
+        }
+        for (const [i, a] of all.entries()) {
+          for (const other of all.slice(i + 1)) expect(apart(box(a), box(other))).toBe(true);
+        }
+        // Each control within its own box: nothing runs out of it.
+        for (const control of [at.from, at.sort]) {
+          const last = control.lastElementChild;
+          expect(last === null ? 1 : box(last).right - box(control).right).toBeLessThanOrEqual(0);
+        }
+        const beside = box(at.from).top < box(at.count).bottom - 1;
+        expect(beside).toBe(ui === 'tv' || width >= 1280);
+      });
+    }
+  }
+
+  for (const [ui, width, height] of [
+    ['tv', 1920, 1080],
+    ['desktop', 1280, 720],
+    ['desktop', 1024, 768],
+    ['desktop', 900, 700],
+  ] as const) {
+    it(`${ui} ${String(width)} × ${String(height)} fr-FR, a short nickname: nothing is cut`, async () => {
+      const short = [{ ...MONDAY, nickname: 'Trial Friday' }, BACKUP, SPARE];
+      const screen = await open(ui, width, height, { accounts: short });
+      await screen.answer();
+      const { title, name, count, account } = toolbar(screen);
+      for (const each of [name, count, account]) expect(whole(each)).toBe(true);
+      expect(box(count).right).toBeLessThanOrEqual(box(title).right + 0.5);
     });
   }
 });

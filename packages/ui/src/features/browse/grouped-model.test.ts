@@ -414,6 +414,12 @@ describe('accounts answer at their own pace', () => {
     await flush();
     expect(source(s)).toBe('Backup');
     expect(read(s)).toEqual(['Backup 2001']);
+    // The switch marks the one on screen, not the one the entry would open on now.
+    expect(s.across.source.get()?.choices.map((each) => [each.nickname, each.shown])).toEqual([
+      ['Trial Monday', false],
+      ['Backup', true],
+      ['Spare', false],
+    ]);
     select(s, 'Drama');
     select(s, 'Action');
     expect(source(s)).toBe('Trial Monday');
@@ -615,6 +621,21 @@ describe('Favourites across the accounts (§11.1)', () => {
     expect(s.model.chips.get().card(THEIRS.item)).toEqual(['AR']);
     s.model.remember(MINE.item);
     expect(s.model.entryIndex()).toBe(1);
+  });
+
+  it('an account’s categories that come later give its favourites their chips', async () => {
+    const titles = answering(fakeTitles());
+    const whole = deferred<GroupedRail>();
+    titles.rail.mockReturnValue(whole.promise);
+    titles.favourites.mockResolvedValue([THEIRS]);
+    const s = await setup({ titles });
+    railSoFar(titles, { groups: [DRAMA], notes: [] });
+    await flush();
+    expect(s.model.chips.get().card(THEIRS.item)).toEqual([]);
+    starred(titles);
+    whole.resolve(RAIL);
+    await flush();
+    expect(s.model.chips.get().card(THEIRS.item)).toEqual(['AR']);
   });
 
   it('a star on another screen: they follow; emptied, they stay until left', async () => {

@@ -236,8 +236,12 @@ export function createGroupedModel(
     source: derived([selected, list], ([entry, { s }]): SourceShown | null => {
       if (entry === null || entry.group === null || entry.member === null) return null;
       const { member } = entry;
-      const sources = titles.sources(entry.group);
-      const shown = sources.find((each) => same(each.member, member));
+      // `shown`: the one on screen, which can be another than the entry would open on now (the
+      // account in use that answered later).
+      const sources = titles
+        .sources(entry.group)
+        .map((each) => ({ ...each, shown: same(each.member, member) }));
+      const shown = sources.find((each) => each.shown);
       if (shown === undefined) return null;
       const other = member.accountId !== inUse();
       return {
@@ -263,7 +267,8 @@ export function createGroupedModel(
     },
   };
 
-  const chips = derived([selected, favourites], ([entry]) => {
+  // The rail too: the categories of an account that answers later name its favourites' languages.
+  const chips = derived([selected, favourites, rail], ([entry]) => {
     if (entry === null) return NO_CHIPS;
     const { member } = entry;
     const tagsOf = (accountId: AccountItem['accountId']) =>

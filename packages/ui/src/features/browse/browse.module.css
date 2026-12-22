@@ -117,6 +117,11 @@
   flex: none;
   align-items: center;
   margin-inline-start: var(--space-5);
+  white-space: nowrap;
+}
+
+.tools > * {
+  flex: none;
 }
 
 .tools > * + * {
@@ -141,6 +146,79 @@
   max-inline-size: 14em;
   color: var(--color-text-primary);
   text-overflow: ellipsis;
+}
+
+/* Under All accounts the source shares the toolbar with the title (US-69; 05 §4.7). Only the
+   category's and the account's names give way; the count, Sort ▾ and ⋯ stay whole. Each side starts
+   as wide as what can't be cut, and both grow by as much until the name is whole: a short name leaves
+   its room to the other. */
+.shared {
+  display: grid;
+  grid-template-columns: minmax(min-content, auto) minmax(min-content, auto);
+  justify-content: space-between;
+}
+
+.shared .title {
+  display: grid;
+  grid-template-columns: minmax(0, auto) auto;
+  justify-content: start;
+}
+
+.shared .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shared .count {
+  white-space: pre;
+}
+
+/* The switch, or its plain words. Its least width keeps the label, the chevron and the padding whole; it
+   is a set one because a flex button counts its whole name, and a button can't be a grid at the
+   engine floor (from Chromium 83). */
+.sourceCell {
+  display: grid;
+  grid-template-columns: minmax(calc(10.5 * var(--type-body-size)), auto);
+  justify-items: end;
+}
+
+.sourceCell > * {
+  max-inline-size: 100%;
+}
+
+.tools > .sourceCell {
+  flex: 0 1 auto;
+}
+
+/* Desktop windows under 1,280 wide: the title and ⋯, then the source and Sort ▾. A font too wide for
+   the second line puts Sort ▾ on a third rather than cut the name to a letter or two. */
+.twoLines {
+  flex: none;
+  margin-block-end: var(--space-3);
+  padding-inline-start: var(--ring-room);
+  padding-inline-end: var(--ring-room);
+}
+
+.titleLine {
+  align-items: center;
+  min-block-size: var(--control-height);
+}
+
+.choicesLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-block-size: calc(var(--control-height) + var(--space-2));
+}
+
+.choicesLine > * {
+  margin-block-start: var(--space-2);
+}
+
+.choicesLine > .sourceCell {
+  flex: 1 1 13rem;
+  justify-items: start;
+  margin-inline-end: var(--space-3);
 }
 
 /* One line above the grid: the TV focus info line, or what is loading. On TV it always takes its
