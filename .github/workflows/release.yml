@@ -1,7 +1,8 @@
 # Release build, skeleton (FND-09; docs/04 §7.5, docs/06 §5.1–§5.2). Run by hand from main or a
-# vX.Y.Z tag: the gates, a production-mode build, and dist/web uploaded as the artifact
-# `web-<buildId>`, so the tested bytes are the deployed bytes.
-# Nothing is deployed from CI: the laptop downloads the artifact (`gh run download`) and deploys it
+# vX.Y.Z tag: the gates, a production-mode build, and its two parts uploaded as the artifacts
+# `web-<buildId>` (dist/web) and `companion-<buildId>` (dist/companion), so the tested bytes are the
+# deployed bytes.
+# Nothing is deployed from CI: the laptop downloads the artifacts (`gh run download`) and deploys them
 # with scripts/deploy.sh (INF-2). git-cliff, the tag and refusing a dirty tree arrive with REL-05;
 # the release-only gates (Chromium 79, E2E, devices) with QA-03, QA-05 and the release checklist.
 name: Release build
@@ -72,6 +73,7 @@ jobs:
             echo "### Release build ${build_id}"
             echo
             echo "On the laptop: \`gh run download ${GITHUB_RUN_ID} -n web-${build_id} -D out/web/${build_id}\`"
+            echo "and \`gh run download ${GITHUB_RUN_ID} -n companion-${build_id} -D out/companion/${build_id}\`"
           } >> "${GITHUB_STEP_SUMMARY}"
 
       - name: Upload dist/web
@@ -80,6 +82,16 @@ jobs:
           name: web-${{ steps.version.outputs.build_id }}
           path: dist/web
           # .vite/manifest.json is part of the release folder (check-budgets reads it).
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Upload dist/companion
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: companion-${{ steps.version.outputs.build_id }}
+          path: dist/companion
+          # The whole folder, as build:check started it (packages may hold dot files).
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 90
