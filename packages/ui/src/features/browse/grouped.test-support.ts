@@ -206,6 +206,8 @@ export interface Together {
   readonly pages: AccountPages;
   /** `AccountPages.together`. */
   readonly grouped: WritableStore<boolean>;
+  /** `BrowseDeps.view`: the chooser's; it leaves `grouped` to the test. */
+  readonly view: WritableStore<'all' | 'one'>;
   /** `AppServices.across`, loaded at once. */
   readonly across: AcrossAccounts;
   readonly badges: WritableStore<BadgeIndex>;
@@ -247,6 +249,7 @@ export function together(
     titles,
     takingPart: writable(accounts.map(({ id }) => id)),
     grouped,
+    view: writable('all'),
     badges,
     pages: {
       list,

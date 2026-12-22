@@ -104,11 +104,11 @@ export function rowLine(row: ReceivedAccount, translator: Translator): string {
 
 /** The offer's box: "Replace “Trial Monday” (expired) with this account" (ADR-0012 §10). */
 export function offerText(offer: ReplaceOffer, words: Words): string {
-  const { t, format } = words;
+  const { t } = words;
   let why: string;
   switch (offer.why) {
     case 'expiring':
-      why = t('handoff.receive.offer.expiring', timeLeft(offer.countdown, format));
+      why = t('handoff.receive.offer.expiring', timeLeft(offer.countdown, words));
       break;
     case 'disabled':
       why = t('handoff.receive.offer.disabled');

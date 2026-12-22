@@ -43,11 +43,12 @@ const idOf = (notice: ExpiryNotice): string =>
 function wordsOf(
   notice: ExpiryNotice,
   short: boolean,
-  { t, format }: Pick<Translator, 't' | 'format'>,
+  translator: Pick<Translator, 't' | 'format'>,
 ): string {
+  const { t, format } = translator;
   const name = notice.name === undefined ? undefined : isolate(notice.name);
   if (notice.kind === 'expiring') {
-    const left = timeLeft(notice.countdown, format);
+    const left = timeLeft(notice.countdown, translator);
     if (name !== undefined) return t('accounts.banner.expiring.named', name, left);
     return short ? t('accounts.banner.expiring.short', left) : t('accounts.banner.expiring', left);
   }

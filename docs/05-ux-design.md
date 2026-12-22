@@ -354,7 +354,7 @@ flowchart TD
 | Content | 198 → 1026 | 828 | Screen content (rows, rail + grid, lists) |
 | Safe area | 1026 → 1080 | 54 | Empty |
 
-When a grid or list scrolls past its first row, both header lines slide up out of view (a 150 ms translate) and the content gains 176 TV px. Moving the focus back to the first row brings them back.
+When a grid or list scrolls past its first row, both header lines slide up out of view (a 150 ms translate) and the content gains 176 TV px. Moving the focus back to the first row brings them back; the room they give the list never does, so a row that fits only without them doesn't make them come and go (CHORE-SHELL-15).
 
 **TV Movies and Series columns (TV px):**
 
@@ -992,7 +992,7 @@ flowchart TB
 ### 4.4 Account chooser and switcher (S06) and Accounts manager (S07)
 **Purpose:** see every account's health at a glance, choose between **All accounts** and one account (US-69, OD-15), switch in at most 4 presses (US-07), replace an expiring one in place (US-08).
 
-**Account chip (header).** With one saved account: nickname + status. With two or more (OD-15, [ADR-0020](adr/0020-several-accounts-together.md) §9): it names the **view**, either **◫ All accounts** (the default) or the chosen account's nickname. The expiry chip from §2.3 sits next to it when the account expires within 7 days; nothing when there's no expiry (US-09 AC2). Under All accounts the expiry chip follows the **soonest-expiring taking-part account** within 7 days, and its accessible name names it ("“Trial Monday” expires in 23 h 41 min" in the frames below, where Trial Monday expires before Backup). The chip carries no status dot under All accounts: no single status applies, and each account's status is in the list. The countdown corrects for a wrong device clock (US-09 AC3).
+**Account chip (header).** With one saved account: nickname + status. With two or more (OD-15, [ADR-0020](adr/0020-several-accounts-together.md) §9): it names the **view**, either **◫ All accounts** (the default) or the chosen account's nickname. The expiry chip from §2.3 sits next to it when the account expires within 7 days; nothing when there's no expiry (US-09 AC2). Under All accounts the expiry chip follows the **soonest-expiring taking-part account** within 7 days, and its accessible name names it ("“Trial Monday” expires in 23 h 41 min" in the frames below, where Trial Monday expires before Backup). The chip carries no status dot under All accounts: no single status applies, and each account's status is in the list. The countdown corrects for a wrong device clock (US-09 AC3). In its **last minute** it says "less than a minute", here and in Home's banner (§4.5), never "0 s"; the chip in the strip of a phone or a narrow window has no room for the words and says "< 1 min".
 
 **Switcher rules** (one saved account; with two or more, the same list becomes the chooser below)
 - TV: Up from the tabs reaches the account chip; OK opens a popover under it. **The focus starts on the most recently used other account**, the likely target, so the switch is Up, Up, OK, OK from the first row of any top-level screen. The active account carries a check mark and "In use".
@@ -1020,6 +1020,8 @@ flowchart TB
 | An account that is out (under All accounts) | Left out of All accounts | Exclu de Tous les comptes |
 | Toasts | Showing all accounts. · Now using “‹nickname›”. | Affichage de tous les comptes. · Compte utilisé : « ‹nickname› ». |
 | The expiry chip's accessible name (All accounts) | “‹nickname›” expires in ‹3 d 4 h› | « ‹nickname› » expire dans ‹3 j 4 h› |
+| The countdown's last minute (chip, banners) | less than a minute | moins d’une minute |
+| The same on a phone's chip | < 1 min | < 1 min |
 
 **Manager rules**
 - One row per account, in the user's order: nickname, partly hidden host, status chip, countdown or "No expiry", and "In use" on the active one (US-06 AC1).
@@ -1509,7 +1511,8 @@ flowchart TB
 - **A source that fails:** the panel's title names it ("Couldn't load Action from “Backup”"), except where the error has a title of its own (§4.14.2: "Login refused"); the toolbar names it too, the panel's **Replace details** and **Check account** are that account's, and the switch stays usable. When no account's categories came, the panel is about the first one, with "From “‹nickname›”" above it (§4.6).
 - **Cards open their account:** the detail page, the series page and the player read the account of the category shown; ticks and bars come from that account's library.
 - **Remembered:** the source chosen, per entry, for the session (§5.5), until the view leaves All accounts. It stays chosen when the account in use changes meanwhile (**Use this account**, §4.4). The route names the one shown (`?acc=`, 03 §3.6), so Back comes back to it, and a reload does once a page load reads these routes (today every load opens Home, 03 §3.6).
-- **One account chosen:** Movies and Series exactly as above, with no source switch.
+- **Only one account taking part under All accounts** (the others have expired, or are out): Movies and Series as the account in use's, with **From “‹nickname›”** above the toolbar, as Live TV (§4.6), and no source switch.
+- **One account chosen:** Movies and Series exactly as above, with no source switch and no such line.
 
 | Where | English | Français |
 |---|---|---|
@@ -3505,7 +3508,7 @@ The target is WCAG 2.2 AA where it applies (PRD §5.7). The measured ratios are 
   | Expiry line | Expires Tue 8 Dec, 21:40 | Expire le mar. 8 déc. à 21:40 |
   | Number | 1,240 | 1 240 (narrow no-break space) |
   | Duration | 1 h 52 min | 1 h 52 min |
-  | Countdown | 3 d 4 h · 23 h 41 min | 3 j 4 h · 23 h 41 min |
+  | Countdown | 3 d 4 h · 23 h 41 min · less than a minute | 3 j 4 h · 23 h 41 min · moins d’une minute |
   | Relative time | 2 min ago | il y a 2 min |
   | Position pill (v0.1, TV) | 1,240 of 5,000 | 1 240 sur 5 000 |
 

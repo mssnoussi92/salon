@@ -12,6 +12,8 @@ export const headerFr = {
   'header.sections': 'Rubriques',
 
   'header.expiry.in': 'Expire dans',
+  'header.expiry.last': 'moins d’une minute',
+  'header.expiry.last.short': '<\u00a01\u00a0min',
   'header.expired': 'Expiré',
 
   'header.account': (name: string) => `Compte : ${name}`,

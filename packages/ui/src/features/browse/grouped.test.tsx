@@ -26,7 +26,7 @@ import {
   type FakeTitles,
   type Together,
 } from './grouped.test-support.ts';
-import { SERIES } from './index.ts';
+import { MOVIES, SERIES } from './index.ts';
 import { browseEn } from './messages.en.ts';
 import { browseFr } from './messages.fr.ts';
 import {
@@ -517,6 +517,7 @@ describe('one account’s screen (AC8)', () => {
 
   it('one chosen in the view: today’s screen and requests, no source, the section’s address', async () => {
     const all = answering();
+    all.view.set('one');
     all.grouped.set(false);
     const b = await start(all, { catalogue: own() });
     expect(railNames(b)).toEqual(['Category 1', 'Category 2']);
@@ -525,6 +526,38 @@ describe('one account’s screen (AC8)', () => {
     expect(all.titles.rail).not.toHaveBeenCalled();
     expect(all.titles.items).not.toHaveBeenCalled();
     expect(b.writes).toEqual(['#/movies']);
+  });
+
+  // The others expired, or are out: Live TV names the account left, so do Movies and Series.
+  for (const [name, section] of [
+    ['Movies', MOVIES],
+    ['Series', SERIES],
+  ] as const) {
+    it(`one alone taking part under All accounts: ${name} says whose it is, in place, in every layout`, async () => {
+      for (const uiMode of ['tv', 'desktop', 'touch'] as const) {
+        if (uiMode === 'touch') phone();
+        const all = answering();
+        const b = await start(all, { uiMode, sections: [section], catalogue: own() });
+        expect(main(b)).not.toContain('From “');
+        sync(() => all.grouped.set(false));
+        await settle();
+        expect(main(b)).toContain('From “Trial Monday”');
+        // The account chosen in the view: the chooser says which, no line here.
+        sync(() => all.view.set('one'));
+        expect(main(b)).not.toContain('From “');
+        stopBrowses();
+      }
+    });
+  }
+
+  it('one alone taking part, none of its categories shown: named above the panel too', async () => {
+    const all = answering();
+    all.grouped.set(false);
+    const catalogue = own();
+    catalogue.categories.mockResolvedValue(cached([]));
+    const b = await start(all, { locale: 'fr-FR', catalogue });
+    expect(main(b)).toContain('Depuis «\u00a0Trial Monday\u00a0»');
+    expect(main(b)).toContain(browseFr['browse.movie.none']);
   });
 
   it('chosen while the screen is open: in place, and back', async () => {
