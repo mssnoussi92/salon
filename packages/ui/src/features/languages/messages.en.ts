@@ -69,6 +69,15 @@ export const languagesEn = {
   'languages.settings.title': 'Content languages',
   'languages.settings.intro': 'Salon shows the categories in these languages.',
   'languages.back': 'Back',
+  /**
+   * Whose choices show, with two or more servers among the saved accounts (US-68; 05 §4.17):
+   * "Choices for: Trial Monday · Backup ▾", its list's title, and the line under it when the
+   * server shown has two or more accounts.
+   */
+  'languages.servers': 'Choices for',
+  'languages.servers.shared': 'Accounts on the same server share these choices.',
+  /** The status line for 4 s after another server was chosen. */
+  'languages.status.server': (names: string) => `Showing the choices for “${names}”.`,
   'languages.reset': 'Reset to automatic',
   /** The disabled button's hint (05 §4.15.2). */
   'languages.reset.none': 'Nothing to reset',

@@ -23,13 +23,23 @@
 // at once, and Reset to automatic in Save and continue's place (after the list on the phone held
 // upright), disabled with "Nothing to reset" until a category was changed by hand, then asking
 // first (05 §4.16, Cancel focused). Back in the review pane returns to the choice pane; Back there,
-// and on the phone anywhere, is the previous screen's.
-import type { CatalogueKind } from '@salon/core/domain';
-import type { InputEvent, UiMode } from '@salon/core/ports';
+// and on the phone anywhere, is the previous screen's. With two or more servers among the saved
+// accounts, "Choices for: ‹accounts› ▾" is the choice pane's first control (US-68): Up from
+// Français reaches it, OK opens the list of servers, and the one chosen replaces the switches, the
+// counts and the review lists.
+import type { AccountId, CatalogueKind } from '@salon/core/domain';
+import { derived, writable, type InputEvent, type UiMode } from '@salon/core/ports';
 import type { ActionResult, FocusSource, FocusTarget } from '@salon/focus';
-import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
+import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
-import { SegmentedTabs, Switch, type Segment } from '../../components/choice.tsx';
+import {
+  OptionsMenu,
+  SegmentedTabs,
+  Select,
+  Switch,
+  type Segment,
+} from '../../components/choice.tsx';
 import { cx } from '../../components/control.ts';
 import { EmptyState, ErrorPanel } from '../../components/feedback.tsx';
 import { Dialog } from '../../components/overlays.tsx';
@@ -38,11 +48,11 @@ import { LoadingLine } from '../../components/spinner.tsx';
 import { isolate } from '../../i18n/bidi.ts';
 import type { MessageKey } from '../../i18n/types.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
-import { useApp, useUiMode } from '../../shell/context.ts';
+import { AppContextProvider, useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { useMediaQuery } from '../../shell/touch-layout.ts';
-import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
+import type { AppContext, ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
 import { LIST_ANCHOR, type ListLayout } from '../../virtual/geometry.ts';
@@ -59,6 +69,7 @@ import {
   type StatusLine,
   type SwitchId,
 } from './languages-model.ts';
+import type { LanguageServer, LanguageServersView, LoadLanguageServers } from './servers.ts';
 import styles from './languages.module.css';
 
 /**
@@ -151,16 +162,24 @@ const tabId = (kind: CatalogueKind): string => `tab-${kind}`;
 const kindOfTab = (id: string): CatalogueKind | undefined =>
   KINDS.find((kind) => id === tabId(kind) || id.endsWith(`/${tabId(kind)}`));
 
-/** Each section's list has its own focus node, so each keeps its own row (UI-04 DESIGN.md §5). */
-const listId = (kind: CatalogueKind): string => `list-${kind}`;
+/**
+ * Each section's list has its own focus node, so each keeps its own row (UI-04 DESIGN.md §5); and
+ * so does each server shown after the first (US-68), whose categories are other ones.
+ */
+const listId = (kind: CatalogueKind, turn: number): string =>
+  turn === 0 ? `list-${kind}` : `list-${kind}.${String(turn)}`;
 
 const itemKey = (item: ReviewItem): string => item.key;
+
+/** A server by its accounts' nicknames, "Trial Monday · Backup" (US-68 AC1), each its own isolate. */
+const serverName = (names: readonly string[]): string => names.map(isolate).join(' · ');
 
 /** The status line's words (05 §4.17). */
 function useStatusWords(status: StatusLine): string {
   const { t } = useTranslator();
   if (status.s === 'failed') return t('languages.status.failed');
   if (status.s === 'reset') return t('languages.status.reset', status.count);
+  if (status.s === 'server') return t('languages.status.server', serverName(status.names));
   if (status.s === 'changed') {
     const name = t(SWITCH_WORDS[status.id]);
     return status.on
@@ -243,7 +262,7 @@ function ReviewList(props: {
   // The handlers read the list on screen, not the one they were made with.
   const latest = useRef(items);
   latest.current = items;
-  const id = listId(kind);
+  const id = listId(kind, useStore(model.source).turn);
   const entryIndex = (): number => {
     const now = latest.current;
     const remembered = engine.remembered(scoped(id));
@@ -297,6 +316,35 @@ function ReviewList(props: {
 
 const NO_ITEMS: readonly ReviewItem[] = [];
 
+/** The app context of an error about `id`: its Replace details, its Status, its facts (US-08, US-50). */
+function contextAbout(ctx: AppContext, id: AccountId | null): AppContext {
+  const { accounts } = ctx;
+  if (accounts === undefined || id === null) return ctx;
+  return {
+    ...ctx,
+    services: {
+      ...ctx.services,
+      accountStatus: derived(
+        [accounts.list],
+        ([list]) => list.find((account) => account.id === id)?.status ?? null,
+      ),
+    },
+    replaceActive: writable(accounts.replace(id)),
+    statusActive: writable(accounts.status(id)),
+  };
+}
+
+/** Around an error panel: it is about the account the lists are read from (US-68). */
+function AboutSource(props: {
+  readonly model: LanguagesModel;
+  readonly children: ComponentChildren;
+}) {
+  const ctx = useApp();
+  const { account } = useStore(props.model.source);
+  const about = useMemo(() => contextAbout(ctx, account), [ctx, account]);
+  return <AppContextProvider value={about}>{props.children}</AppContextProvider>;
+}
+
 /** The selected section: its list, the skeleton rows, the empty line, or the panel in place. */
 function ReviewArea(props: {
   readonly model: LanguagesModel;
@@ -325,7 +373,9 @@ function ReviewArea(props: {
         ) : (
           // The error table's words and Details (US-51a), "Couldn't load ‹the live categories›"
           // where the condition lets the section name itself.
-          <AppErrorPanel id="panel" error={error} title={t(FAILED_WORDS[kind])} on={{ retry }} />
+          <AboutSource model={model}>
+            <AppErrorPanel id="panel" error={error} title={t(FAILED_WORDS[kind])} on={{ retry }} />
+          </AboutSource>
         )}
       </div>
     );
@@ -360,8 +410,9 @@ function ReviewArea(props: {
 function useReviewEntry(model: LanguagesModel): string {
   const kind = useStore(model.selected);
   const view = useStore(model.sections)[kind];
+  const { turn } = useStore(model.source);
   if (view.s === 'failed') return 'panel';
-  if (view.s === 'ready' && view.items.length > 0) return listId(kind);
+  if (view.s === 'ready' && view.items.length > 0) return listId(kind, turn);
   return 'tabs';
 }
 
@@ -392,6 +443,69 @@ function SectionTabs({
         }}
         stacked={stacked}
       />
+    </div>
+  );
+}
+
+const SERVERS_MENU = 'languages-servers';
+
+/**
+ * "Choices for: ‹accounts› ▾" (US-68; 05 §4.17): its list has one row per server, the one shown
+ * checked and focused, in the middle on TV and the desktop, a Sheet on touch. Choosing one closes
+ * it, and the focus is back here. Under it, when the server shown has two or more accounts, that
+ * they share these choices.
+ */
+function ServerSelect(props: {
+  readonly model: LanguagesModel;
+  readonly view: LanguageServersView;
+  readonly mode: UiMode;
+}) {
+  const { model, view, mode } = props;
+  const { t } = useTranslator();
+  const { overlays } = useApp();
+  const [expanded, setExpanded] = useState(false);
+  const label = t('languages.servers');
+  const open = (): void => {
+    const { servers, shown } = model.servers.get() ?? view;
+    setExpanded(true);
+    overlays.openDialog({
+      labelledBy: `${SERVERS_MENU}-title`,
+      onClose: () => setExpanded(false),
+      render: (close) => (
+        <div class={cx(mode !== 'touch' && styles.serversMenu)}>
+          <OptionsMenu
+            id={SERVERS_MENU}
+            title={label}
+            options={servers.map(({ id, names }: LanguageServer) => ({
+              key: id,
+              label: serverName(names),
+            }))}
+            chosen={shown.id}
+            onChoose={(id) => {
+              close();
+              model.chooseServer(id);
+            }}
+            {...(mode === 'touch' ? { sheet: { onClose: close } } : {})}
+          />
+        </div>
+      ),
+    });
+  };
+  return (
+    <div class={styles.servers}>
+      <Select
+        id="servers"
+        label={label}
+        value={serverName(view.shown.names)}
+        wide={mode === 'touch' ? 'stacked' : 'line'}
+        expanded={expanded}
+        onOpen={open}
+        // First in the pane even when it joins after the switches (its chunk just loaded).
+        focus={{ order: -1 }}
+      />
+      {view.shown.names.length > 1 && (
+        <p class={styles.serversShared}>{t('languages.servers.shared')}</p>
+      )}
     </div>
   );
 }
@@ -593,6 +707,7 @@ function LanguagesView({ model }: ScreenProps<LanguagesModel>) {
   const titleId = scoped('title');
   const switchesId = scoped('switches-title');
   const reviewEntry = useReviewEntry(model);
+  const servers = useStore(model.servers);
   const page = useRef<HTMLDivElement>(null);
   const review = useRef<HTMLElement>(null);
   const refs = useMemo(() => ({ page, review }), []);
@@ -650,13 +765,16 @@ function LanguagesView({ model }: ScreenProps<LanguagesModel>) {
               {t('languages.title')}
             </h1>
           )}
+          {servers !== null && <ServerSelect model={model} view={servers} mode={mode} />}
           <p class={styles.intro}>{t(INTRO[model.variant])}</p>
           <h2 id={switchesId} class={UTILITY_CLASSES.visuallyHidden}>
             {t('languages.switches')}
           </h2>
           <Switches model={model} labelledBy={switchesId} />
           <StatusText model={model} />
-          {!column && <div class={styles.saveSlot}>{main}</div>}
+          {!column && (
+            <div class={cx(styles.saveSlot, servers !== null && styles.afterServers)}>{main}</div>
+          )}
         </FocusZone>
       </section>
       <section ref={review} class={styles.review} aria-label={t('languages.review')}>
@@ -708,8 +826,12 @@ export const languagesScreen: ScreenModule = defineScreen({
   View: LanguagesView,
 });
 
-/** Settings → Content languages (US-63b), in the same chunk: Settings registers its route. */
-export const languagesSettingsScreen: ScreenModule = defineScreen({
-  createModel: (ctx) => createLanguagesModel(ctx, 'settings'),
-  View: LanguagesView,
-});
+/**
+ * Settings → Content languages (US-63b), in the same chunk: Settings registers its route. With
+ * `servers`, the choices of every saved server (US-68).
+ */
+export const languagesSettingsScreen = (servers?: LoadLanguageServers): ScreenModule =>
+  defineScreen({
+    createModel: (ctx) => createLanguagesModel(ctx, 'settings', servers),
+    View: LanguagesView,
+  });

@@ -16,6 +16,9 @@
 //   applies at once as above, Back is the previous screen's, and Reset to automatic removes the
 //   host's hand choices (the service's overrides, its count under the button) and keeps the
 //   switches; the status line then says how many came back for 4 s.
+// - With two or more servers among the saved accounts, the Settings variant shows one server's
+//   choices at a time (US-68; ./servers.ts chooses it): what belongs to a server (its switches, its
+//   three lists, its writes under way) is a `Shown`, dropped whole when another one shows.
 // Codes and parameters only: the view translates (UI-03).
 import type { ContentLanguageService, ReviewRow, ReviewSection } from '@salon/core/app';
 import {
@@ -24,6 +27,7 @@ import {
   isCategoryVisible,
   languageChips,
   toAppError,
+  type AccountId,
   type AppError,
   type CatalogueKind,
   type Category,
@@ -34,6 +38,12 @@ import {
 import { derived, writable, type ReadableStore, type Unsubscribe } from '@salon/core/ports';
 import type { AppContext, ScreenModel } from '../../shell/types.ts';
 import { HOME_ROUTE } from './first-run.ts';
+import {
+  createServerChooser,
+  type LanguageServersView,
+  type LanguageSource,
+  type LoadLanguageServers,
+} from './servers.ts';
 
 /** The four switches, in 05 §4.17's order: Français, العربية, English, Subtitled. */
 export const SWITCHES = [
@@ -98,10 +108,12 @@ export type StatusLine =
   | { readonly s: 'changed'; readonly id: SwitchId; readonly on: boolean; readonly count: number }
   /** For 4 s after Reset to automatic (Settings): "12 categories back to automatic". */
   | { readonly s: 'reset'; readonly count: number }
+  /** For 4 s after another server was chosen: "Showing the choices for “Backup”." (US-68). */
+  | { readonly s: 'server'; readonly names: readonly string[] }
   | { readonly s: 'switches'; readonly on: readonly SwitchId[] };
 
 /** What the status line says for 4 s after a change. */
-type Said = Extract<StatusLine, { s: 'changed' | 'reset' }>;
+type Said = Extract<StatusLine, { s: 'changed' | 'reset' | 'server' }>;
 
 /**
  * The step after the first save on a host (`#/languages`), or Settings → Content languages
@@ -136,6 +148,22 @@ export interface LanguagesModel extends ScreenModel {
   reset(): void;
   /** ‹ Back (Settings, 05 P4): the previous screen; nothing to save. */
   back(): void;
+  /**
+   * Settings, with two or more servers among the saved accounts (US-68): "Choices for: ‹names› ▾",
+   * the server everything above is about. Null otherwise: no chooser.
+   */
+  readonly servers: ReadableStore<LanguageServersView | null>;
+  /** A server of the chooser, by its `id`: its choices replace the ones shown once they are read. */
+  chooseServer(id: string): void;
+  readonly source: ReadableStore<SourceView>;
+}
+
+/** Whose lists show: what the view keys them by, and whom an error of theirs is about. */
+interface SourceView {
+  /** Counts the servers shown since the page opened: each one's lists start at their top. */
+  readonly turn: number;
+  /** The saved account the lists are read from; null: the account in use. */
+  readonly account: AccountId | null;
 }
 
 /** One section's load. */
@@ -161,6 +189,16 @@ const newTrack = (): Track => ({
   timers: [],
   items: new Map(),
 });
+
+/** One server's choices while they show. */
+interface Shown extends LanguageSource {
+  readonly tracks: Readonly<Record<CatalogueKind, Track>>;
+  readonly stops: Unsubscribe[];
+  /** Switch writes not settled yet: the service's value replaces the shown one only after them. */
+  writing: number;
+  /** Another server shows, or the screen is gone: what still answers changes nothing here. */
+  gone: boolean;
+}
 
 /** The switch a tick-free row answers to: how many rows a switch moved, for the status line. */
 const automaticShown = (row: ReviewRow, selection: ContentLanguageSelection): boolean =>
@@ -205,6 +243,8 @@ function itemsOf(
   return items;
 }
 
+const NO_SERVERS: ReadableStore<LanguageServersView | null> = writable(null);
+
 function serviceOf(ctx: AppContext): ContentLanguageService {
   const { languages } = ctx.services;
   if (languages === undefined)
@@ -215,31 +255,29 @@ function serviceOf(ctx: AppContext): ContentLanguageService {
 export function createLanguagesModel(
   ctx: AppContext,
   variant: LanguagesVariant = 'first-run',
+  loadServers?: LoadLanguageServers,
 ): LanguagesModel {
-  const languages = serviceOf(ctx);
-  const { catalogue } = ctx.services;
+  const inUse: LanguageSource = {
+    languages: serviceOf(ctx),
+    catalogue: ctx.services.catalogue,
+    account: null,
+  };
   const { clock } = ctx;
   const t = () => ctx.i18n.translator.get().t;
-  const tracks: Record<CatalogueKind, Track> = {
-    live: newTrack(),
-    movie: newTrack(),
-    series: newTrack(),
-  };
-  const stops: Unsubscribe[] = [];
   let disposed = false;
   let finished = false;
 
-  const switches = writable<ContentLanguageSelection>(
-    languages.selection.get() ?? DEFAULT_CONTENT_LANGUAGES,
-  );
-  /** Switch writes not settled yet: the service's value replaces the shown one only after them. */
-  let writing = 0;
+  const choiceOf = ({ languages }: LanguageSource): ContentLanguageSelection =>
+    languages.selection.get() ?? DEFAULT_CONTENT_LANGUAGES;
+  const switches = writable<ContentLanguageSelection>(choiceOf(inUse));
   const selected = writable<CatalogueKind>('live');
   const sections = writable<Sections>({
     live: { s: 'loading', slow: false },
     movie: { s: 'loading', slow: false },
     series: { s: 'loading', slow: false },
   });
+  const changed = writable(0);
+  const source = writable<SourceView>({ turn: 0, account: null });
   const said = writable<Said | null>(null);
   let saidTimer: Unsubscribe | undefined;
   let tabTimer: Unsubscribe | undefined;
@@ -248,17 +286,20 @@ export function createLanguagesModel(
     ctx.overlays.showToast({ text: t()('languages.unsaved') });
   };
 
-  /** The status line says what a change did, for 4 s (05 §4.17). */
-  function say(line: Said): void {
+  function hush(): void {
     saidTimer?.();
-    said.set(line);
-    saidTimer = clock.after(SAID_MS, () => {
-      saidTimer = undefined;
-      said.set(null);
-    });
+    saidTimer = undefined;
+    said.set(null);
   }
 
-  function viewOf(kind: CatalogueKind): SectionView {
+  /** The status line says what a change did, for 4 s (05 §4.17). */
+  function say(line: Said): void {
+    hush();
+    said.set(line);
+    saidTimer = clock.after(SAID_MS, hush);
+  }
+
+  function viewOf({ languages, tracks }: Shown, kind: CatalogueKind): SectionView {
     const track = tracks[kind];
     if (track.categories !== null) {
       const review = languages.reviewOf(kind, track.categories);
@@ -270,9 +311,15 @@ export function createLanguagesModel(
     return { s: 'loading', slow: track.slow };
   }
 
-  function publish(): void {
-    if (disposed) return;
-    sections.set({ live: viewOf('live'), movie: viewOf('movie'), series: viewOf('series') });
+  function publish(shown: Shown): void {
+    if (shown.gone) return;
+    const { overrides } = shown.languages.state.get();
+    changed.set(CATALOGUE_KINDS.reduce((sum, kind) => sum + overrides[kind].length, 0));
+    sections.set({
+      live: viewOf(shown, 'live'),
+      movie: viewOf(shown, 'movie'),
+      series: viewOf(shown, 'series'),
+    });
   }
 
   function stopTimers(track: Track): void {
@@ -280,8 +327,8 @@ export function createLanguagesModel(
   }
 
   /** Asks for a section's categories; `quiet`: a revalidation, which keeps what is shown. */
-  function load(kind: CatalogueKind, quiet: boolean): void {
-    const track = tracks[kind];
+  function load(shown: Shown, kind: CatalogueKind, quiet: boolean): void {
+    const track = shown.tracks[kind];
     track.abort?.abort();
     const controller = new AbortController();
     track.abort = controller;
@@ -294,28 +341,28 @@ export function createLanguagesModel(
       track.timers.push(
         clock.after(LOADING_LINE_MS, () => {
           track.slow = true;
-          publish();
+          publish(shown);
         }),
         clock.after(LISTS_LATE_MS, () => {
           track.late = true;
-          publish();
+          publish(shown);
         }),
       );
     }
-    catalogue?.categories(kind, { priority: 'user', signal: controller.signal }).then(
+    shown.catalogue?.categories(kind, { priority: 'user', signal: controller.signal }).then(
       (cached) => {
-        if (controller.signal.aborted || disposed) return;
+        if (controller.signal.aborted || shown.gone) return;
         stopTimers(track);
         track.categories = cached.data;
         track.phase = 'ready';
-        publish();
+        publish(shown);
       },
       (caught: unknown) => {
-        if (controller.signal.aborted || disposed || quiet) return;
+        if (controller.signal.aborted || shown.gone || quiet) return;
         stopTimers(track);
         track.phase = 'failed';
         track.error = toAppError(caught, 'load-categories');
-        publish();
+        publish(shown);
       },
     );
   }
@@ -350,25 +397,62 @@ export function createLanguagesModel(
     return { s: 'switches', on: SWITCHES.filter((id) => now[id]) };
   });
 
-  stops.push(languages.state.subscribe(publish));
-  stops.push(
-    languages.selection.subscribe((choice) => {
-      if (writing === 0) switches.set(choice ?? DEFAULT_CONTENT_LANGUAGES);
-    }),
-  );
-  if (catalogue !== undefined) {
-    stops.push(
-      catalogue.onRevalidated(({ ref, changed }) => {
-        if (changed && ref.store === 'categories')
-          load(ref.kind, tracks[ref.kind].categories !== null);
+  /** Shows a server's choices, and asks for its three lists. */
+  function show(from: LanguageSource): Shown {
+    const { languages, catalogue } = from;
+    const shown: Shown = {
+      ...from,
+      tracks: { live: newTrack(), movie: newTrack(), series: newTrack() },
+      stops: [],
+      writing: 0,
+      gone: false,
+    };
+    switches.set(choiceOf(from));
+    shown.stops.push(
+      languages.state.subscribe(() => publish(shown)),
+      languages.selection.subscribe(() => {
+        if (shown.writing === 0) switches.set(choiceOf(from));
       }),
     );
+    if (catalogue !== undefined) {
+      shown.stops.push(
+        catalogue.onRevalidated(({ ref, changed: other }) => {
+          if (other && ref.store === 'categories')
+            load(shown, ref.kind, shown.tracks[ref.kind].categories !== null);
+        }),
+      );
+    }
+    for (const kind of CATALOGUE_KINDS) load(shown, kind, false);
+    publish(shown);
+    return shown;
   }
-  for (const kind of CATALOGUE_KINDS) load(kind, false);
 
-  const changed = derived([languages.state], ([state]) =>
-    CATALOGUE_KINDS.reduce((sum, kind) => sum + state.overrides[kind].length, 0),
-  );
+  function leave(shown: Shown): void {
+    shown.gone = true;
+    for (const stop of shown.stops.splice(0)) stop();
+    for (const kind of CATALOGUE_KINDS) {
+      shown.tracks[kind].abort?.abort();
+      stopTimers(shown.tracks[kind]);
+    }
+  }
+
+  let at = show(inUse);
+  const chooser =
+    variant === 'settings' && loadServers !== undefined && ctx.accounts !== undefined
+      ? createServerChooser({
+          load: loadServers,
+          accounts: ctx.accounts,
+          inUse,
+          follow(next, chosen) {
+            leave(at);
+            // What a change on the server before said is not about this one.
+            hush();
+            source.update(({ turn }) => ({ turn: turn + 1, account: next.account }));
+            at = show(next);
+            if (chosen !== null) say({ s: 'server', names: chosen.names });
+          },
+        })
+      : undefined;
 
   return {
     variant,
@@ -377,22 +461,29 @@ export function createLanguagesModel(
     sections,
     status,
     changed,
+    source,
+    servers: chooser?.view ?? NO_SERVERS,
+
+    chooseServer(id) {
+      chooser?.choose(id);
+    },
 
     toggle(id) {
       if (finished) return;
+      const shown = at;
       const before = switches.get();
       const next: ContentLanguageSelection = { ...before, [id]: !before[id] };
       switches.set(next);
       say({ s: 'changed', id, on: next[id], count: moved(before, next) });
-      writing += 1;
-      void languages.setSelection(next).then(
+      shown.writing += 1;
+      void shown.languages.setSelection(next).then(
         () => {
-          writing -= 1;
+          shown.writing -= 1;
         },
         () => {
-          writing -= 1;
+          shown.writing -= 1;
           if (disposed) return;
-          if (writing === 0) switches.set(languages.selection.get() ?? DEFAULT_CONTENT_LANGUAGES);
+          if (!shown.gone && shown.writing === 0) switches.set(choiceOf(shown));
           unsaved();
         },
       );
@@ -400,7 +491,7 @@ export function createLanguagesModel(
 
     tick(kind, row) {
       if (finished) return;
-      void languages.setShown(kind, row.category, !row.shown).catch(() => {
+      void at.languages.setShown(kind, row.category, !row.shown).catch(() => {
         if (!disposed) unsaved();
       });
     },
@@ -421,11 +512,11 @@ export function createLanguagesModel(
 
     retry(kind) {
       for (const other of CATALOGUE_KINDS) {
-        const track = tracks[other];
+        const track = at.tracks[other];
         const failed = track.phase === 'failed' || (track.late && track.categories === null);
-        if (other === kind || failed) load(other, false);
+        if (other === kind || failed) load(at, other, false);
       }
-      publish();
+      publish(at);
     },
 
     finish() {
@@ -433,14 +524,15 @@ export function createLanguagesModel(
       finished = true;
       // The step never blocks the way to Home (AC7): a choice the device can't keep is said, and
       // the step may open again at the next login on this host.
-      void languages.setSelection(switches.get()).catch(unsaved);
+      void at.languages.setSelection(switches.get()).catch(unsaved);
       ctx.navigation.reset(HOME_ROUTE);
     },
 
     reset() {
-      languages.resetToAutomatic().then(
+      const shown = at;
+      shown.languages.resetToAutomatic().then(
         (count) => {
-          if (!disposed) say({ s: 'reset', count });
+          if (!shown.gone) say({ s: 'reset', count });
         },
         () => {
           if (!disposed) unsaved();
@@ -454,13 +546,10 @@ export function createLanguagesModel(
 
     dispose() {
       disposed = true;
+      chooser?.dispose();
       cancelTab();
       saidTimer?.();
-      for (const stop of stops.splice(0)) stop();
-      for (const kind of CATALOGUE_KINDS) {
-        tracks[kind].abort?.abort();
-        stopTimers(tracks[kind]);
-      }
+      leave(at);
     },
   };
 }

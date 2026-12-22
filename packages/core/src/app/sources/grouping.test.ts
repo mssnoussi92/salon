@@ -18,6 +18,8 @@ import {
   mergeSources,
   rowHolding,
   rowsOf,
+  shownMember,
+  sourcesOf,
   zapEntriesOfRows,
   type AccountCategories,
   type MemberItems,
@@ -355,5 +357,23 @@ describe('found again by a member or an item (ADR-0020 §4.10, §12.2)', () => {
     const rows = rowsOf([first, second]);
     expect(rowHolding(rows, itemKey)).toBe(rows[0]);
     expect(rowHolding(rowsOf([first]), itemKey)).toBeUndefined();
+  });
+});
+
+describe('the member a film or series entry shows (ADR-0020 §11.2)', () => {
+  it('sourcesOf leaves out an account that is no longer saved; an entry with no visible member has none to show', () => {
+    const [group] = groupCategories([
+      listOf(1, [['10', 'FR | Example Films']]),
+      listOf(2, [['20', 'FR: Example Films']]),
+    ]);
+    if (group === undefined) throw new Error('no entry');
+    const shown = shownMember(group);
+    expect(shown.category.id).toBe('10');
+    const { id, nickname } = recordOf(1);
+    expect(sourcesOf(group, [{ id, nickname }], shown)).toEqual([
+      { member: shown, nickname, shown: true },
+    ]);
+    const hidden = group.members.map((member) => ({ ...member, visible: false }));
+    expect(() => shownMember({ ...group, members: hidden })).toThrow();
   });
 });

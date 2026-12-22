@@ -6,12 +6,18 @@
 #   - A new command for the same work tree stops the one an interrupted SSH session left behind.
 #   - Every command has a limit of 40 minutes, and what it leaves in the background ends with it.
 # The exit code is the command's.
+# salon-build-run --stop <name>: only stop what is left over, before the laptop sends new files.
 set -uo pipefail
-name=${1:?name} cmd=${2:?command}
-[[ $name =~ ^[A-Za-z0-9._-]+$ ]] || exit 2
 # Its own process group, so that the next run for this work tree can stop all of it.
 [ "$(ps -o pgid= -p $$ | tr -d ' ')" = "$$" ] || exec setsid --wait "$0" "$@"
+if [ "${1:-}" = --stop ]; then
+	name=${2:?name} cmd=""
+else
+	name=${1:?name} cmd=${2:?command}
+fi
+[[ $name =~ ^[A-Za-z0-9._][A-Za-z0-9._-]*$ ]] || exit 2
 work=${HOME:?}/work/$name run=${HOME:?}/.salon-build
+[ -n "$cmd" ] || [ -d "$work" ] || exit 0
 cd "$work" || exit 2
 mkdir -p "$run"
 
@@ -33,9 +39,10 @@ if ! flock -w 15 7; then
 	echo "build container: another command still runs in this work tree" >&2
 	exit 1
 fi
+[ -n "$cmd" ] || exit 0
 echo "$$" >"$run/$name.pids"
 
-slots=$(cat /etc/salon-build-slots 2>/dev/null || echo 3)
+slots=$(cat /etc/salon-build-slots 2>/dev/null || echo 2)
 waited=0 slot=""
 while [ -z "$slot" ]; do
 	for ((i = 1; i <= slots; i++)); do

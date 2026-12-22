@@ -206,6 +206,12 @@ export interface SelectProps extends FocusableProps {
    * label stays in the button's name for screen readers ("Category: Action"), as `Tab`'s.
    */
   readonly labelHidden?: boolean;
+  /**
+   * As wide as its column, the chevron at its end (05 §4.17's Choices for, US-68): `line`, the
+   * label then the value; `stacked`, the label over the value, the touch frame's. The value is
+   * outside text, one line cut with an ellipsis where the column ends, as `truncate`'s.
+   */
+  readonly wide?: 'line' | 'stacked';
 }
 
 /** A select's trigger: "Sort: Provider order ▾", the current value always shown (05 §8.2). */
@@ -225,6 +231,8 @@ export function Select(props: SelectProps) {
           styles.select,
           props.truncate === true && styles.cut,
           props.labelHidden === true && styles.labelHidden,
+          props.wide !== undefined && styles.wide,
+          props.wide === 'stacked' && styles.stackedSelect,
           ...CONTROL,
         )}
         aria-haspopup="menu"

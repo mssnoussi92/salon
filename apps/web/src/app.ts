@@ -795,8 +795,9 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
         licences: fetchLicences,
         pages: {
           tracks: trackSettingsPage,
-          // Content languages (US-63b): the step's screen in its Settings variant.
-          languages: languagesSettingsPage,
+          // Content languages (US-63b): the step's screen in its Settings variant; with two or more
+          // saved accounts, for each server (US-68).
+          languages: languagesSettingsPage(groupedLive?.languages),
           // Diagnostics (US-52a): CORE-14's logs and the facts only the root knows; the host of
           // every account this page has known is masked wherever it would show (US-10), as every
           // URL and IP address is.

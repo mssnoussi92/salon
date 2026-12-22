@@ -1,7 +1,8 @@
-// Helpers for grouped Live TV's specs (CORE-19d), imported by tests only. Placeholders only
-// (AGENTS.md rule 2): provider.example, USER, PASS, "Example" nicknames.
+// Helpers for the specs of grouped Live TV (CORE-19d) and of the grouped film and series rails
+// (CORE-19f), imported by tests only. Placeholders only (AGENTS.md rule 2): provider.example, USER,
+// PASS, "Example" nicknames.
 //
-// GroupedLive reads what the app would: the finder's setup (finder.test-support.ts: one panel per
+// They read what the app would: the finder's setup (finder.test-support.ts: one panel per
 // account behind the real data runtime and the in-process RPC, under CORE-19a's pool, account 1 in
 // use), AccountsView and AccountCatalogues (CORE-19e) over its accounts, and each library's choices
 // and favourites from a real `salon-library` through CORE-18b's and CORE-11b's services.
@@ -26,6 +27,7 @@ import { createAccountsView } from './accounts-view.ts';
 import { setupFinder, type FinderSetup, type TestFinder } from './finder.test-support.ts';
 import { createGroupedLiveSetting } from './grouped-live-setting.ts';
 import { createGroupedLive } from './grouped-live.ts';
+import { createGroupedTitles } from './grouped-titles.ts';
 import { createLibraryLanguages } from './library-languages.ts';
 import type {
   AccountsView,
@@ -34,7 +36,10 @@ import type {
   GroupedLive,
   GroupedLiveSetting,
   GroupedRail,
+  GroupedTitles,
+  GroupedTitlesDeps,
   LibraryLanguages,
+  TitleKind,
 } from './types.ts';
 
 export interface GroupedSetup extends FinderSetup {
@@ -46,9 +51,10 @@ export interface GroupedSetup extends FinderSetup {
   readonly db?: (db: Db) => Db;
 }
 
-/** `log` and `holds` are GroupedLive's and its setting's, `clear` forgets its holds too. */
+/** `log` and `holds` are those of the grouped lists and the setting, `clear` forgets the holds too. */
 export interface TestGrouped extends Omit<TestFinder, 'finder'> {
   readonly grouped: GroupedLive;
+  readonly titles: Readonly<Record<TitleKind, GroupedTitles>>;
   readonly setting: GroupedLiveSetting;
   readonly view: AccountsView;
   readonly library: TestLibrary;
@@ -154,10 +160,9 @@ export async function setupGrouped(setup: GroupedSetup): Promise<TestGrouped> {
     clock: t.clock,
     log,
   });
-  const grouped = createGroupedLive({
+  const lists: GroupedTitlesDeps = {
     pool,
     data: t.client,
-    catalogues,
     accounts: t.views,
     view,
     languages: choices,
@@ -166,11 +171,17 @@ export async function setupGrouped(setup: GroupedSetup): Promise<TestGrouped> {
     account,
     clock: t.clock,
     log,
-  });
+  };
+  const grouped = createGroupedLive({ ...lists, catalogues });
+  const titles = {
+    movie: createGroupedTitles('movie', lists),
+    series: createGroupedTitles('series', lists),
+  };
 
   return {
     ...t,
     grouped,
+    titles,
     setting,
     view,
     library,
@@ -198,6 +209,8 @@ export async function setupGrouped(setup: GroupedSetup): Promise<TestGrouped> {
     },
     close() {
       grouped.dispose();
+      titles.movie.dispose();
+      titles.series.dispose();
       catalogues.dispose();
       choices.dispose();
       app.dispose();

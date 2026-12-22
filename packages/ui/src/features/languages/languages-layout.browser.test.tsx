@@ -18,6 +18,8 @@ import styles from './languages.module.css';
 import { languagesEn } from './messages.en.ts';
 import { languagesFr } from './messages.fr.ts';
 import {
+  LIBRARY,
+  SECOND,
   category,
   listsCatalogue,
   settle,
@@ -383,5 +385,56 @@ describe('a finger or a wheel on the rows moves what scrolls them (US-63a review
     expect(await settled(p.list)).toBeGreaterThanOrEqual(100);
     expect(p.page.scrollTop).toBe(0);
     expect(document.scrollingElement?.scrollTop ?? 0).toBe(0);
+  });
+});
+
+describe('Settings on the folded phone on its side, 882 × 344 (US-68)', () => {
+  const settingsPane = async (
+    second: typeof LIBRARY,
+  ): Promise<{ readonly s: Languages; readonly pane: Element }> => {
+    await browser.viewport(882, 344);
+    document.documentElement.setAttribute('data-ui', 'touch');
+    const catalogue = listsCatalogue(LISTS);
+    const s = await startLanguages({
+      uiMode: 'touch',
+      locale: 'fr-FR',
+      settings: true,
+      catalogue,
+      saved: [
+        { nickname: 'Trial Monday', libraryKey: LIBRARY, catalogue },
+        { nickname: 'Spare', libraryKey: second, catalogue: listsCatalogue(LISTS) },
+      ],
+    });
+    await frames();
+    expect(part(s.host, 'page').classList.contains(styles['sideBySide'] ?? 'none')).toBe(true);
+    return { s, pane: part(s.host, 'choice') };
+  };
+  const inPane = (pane: Element, element: Element): boolean =>
+    box(element).top >= box(pane).top - 0.5 && box(element).bottom <= box(pane).bottom + 0.5;
+
+  it('two servers: the chooser first, then each switch and Reset scroll into view', async () => {
+    const { s, pane } = await settingsPane(SECOND);
+    const chooser = s.host.querySelector<HTMLElement>('main [aria-haspopup="menu"]');
+    if (chooser === null) throw new Error('no chooser');
+    expect(inPane(pane, chooser)).toBe(true);
+    expect(tappable(chooser)).toBe(true);
+    const reset = s.button(languagesFr['languages.reset']);
+    // Reset doesn't stay over the pane: the switches have all of it.
+    expect(inPane(pane, reset)).toBe(false);
+    for (const each of [s.switchOf('Français'), s.switchOf(languagesFr['languages.switch.sub'])]) {
+      each.scrollIntoView({ block: 'nearest' });
+      await frames();
+      expect(inPane(pane, each)).toBe(true);
+      expect(tappable(each)).toBe(true);
+    }
+    reset.scrollIntoView({ block: 'nearest' });
+    await frames();
+    expect(inPane(pane, reset)).toBe(true);
+  });
+
+  it('one server: no chooser, and Reset stays at the bottom of the pane, as before', async () => {
+    const { s, pane } = await settingsPane(LIBRARY);
+    expect(s.host.querySelector('main [aria-haspopup="menu"]')).toBeNull();
+    expect(inPane(pane, s.button(languagesFr['languages.reset']))).toBe(true);
   });
 });
