@@ -329,7 +329,8 @@ describe('under All accounts: whose films these are (US-69c)', () => {
     document.documentElement.setAttribute('data-ui', ui);
     if (font !== '') {
       wideFont = document.createElement('style');
-      wideFont.textContent = 'main { letter-spacing: 0.15em; }';
+      // A button doesn't take its spacing from the page.
+      wideFont.textContent = 'main, main button { letter-spacing: 0.15em; }';
       document.head.append(wideFont);
     }
     const titles = fakeTitles('movie', accounts);
@@ -499,13 +500,18 @@ describe('under All accounts: whose films these are (US-69c)', () => {
     ['desktop', 1024, 768],
     ['desktop', 900, 700],
   ] as const) {
-    it(`${ui} ${String(width)} × ${String(height)} fr-FR, a short nickname: nothing is cut`, async () => {
+    it(`${ui} ${String(width)} × ${String(height)} fr-FR, a short nickname: whole, its room left to the category’s name`, async () => {
       const short = [{ ...MONDAY, nickname: 'Trial Friday' }, BACKUP, SPARE];
       const screen = await open(ui, width, height, { accounts: short });
       await screen.answer();
-      const { title, name, count, account } = toolbar(screen);
-      for (const each of [name, count, account]) expect(whole(each)).toBe(true);
+      const { title, name, count, from, account } = toolbar(screen);
+      for (const each of [count, account]) expect(whole(each)).toBe(true);
       expect(box(count).right).toBeLessThanOrEqual(box(title).right + 0.5);
+      // On a line of its own, whole; beside the source, cut only once there is no room between them:
+      // a wide font (CI's) fills the line.
+      const gap = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) * 2;
+      const beside = box(from).top < box(count).bottom - 1;
+      expect(whole(name) || (beside && box(from).left - box(count).right <= gap)).toBe(true);
     });
   }
 });

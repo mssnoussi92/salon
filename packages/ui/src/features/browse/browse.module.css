@@ -215,9 +215,12 @@
   margin-block-start: var(--space-2);
 }
 
+/* As tall as the switch (a desktop button: a line, its padding, its edges) while it is plain words, so
+   the grid doesn't move when it becomes one on a line of its own. */
 .choicesLine > .sourceCell {
-  flex: 1 1 13rem;
+  flex: 1 1 15rem;
   justify-items: start;
+  min-block-size: calc(var(--type-body-line) + 2 * var(--space-2) + 2 * var(--edge-width));
   margin-inline-end: var(--space-3);
 }
 
