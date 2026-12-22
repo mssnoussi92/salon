@@ -1,43 +1,14 @@
-// What Live TV says of its accounts (US-67; 05 §4.6), drawn by ./live-screen.tsx: whose channels
-// these are when the accounts aren't together, and the accounts a row plays from and in which
-// order. The lines about the accounts a list is without are ./foot.tsx's.
+// What Live TV says of its rows' accounts (US-67; 05 §4.6), drawn by ./live-screen.tsx: the accounts
+// a row plays from and in which order. Whose channels these are when the accounts aren't together
+// is ./from.tsx's; the lines about the accounts a list is without are ./foot.tsx's.
 import type { ChannelSource } from '@salon/core/app';
 import type { AccountId } from '@salon/core/domain';
-import { writable, type ReadableStore } from '@salon/core/ports';
-import type { ComponentChildren } from 'preact';
 import { cx } from '../../components/control.ts';
 import { isolate } from '../../i18n/bidi.ts';
 import { ProviderText } from '../../i18n/provider-text.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
-import { useStore } from '../../shell/use-store.ts';
-import { AboutAccount } from '../errors/index.ts';
 import { useNicknames } from './foot.tsx';
-import type { AcrossAccounts } from './live-view.ts';
 import styles from './live.module.css';
-
-const NO_ACCOUNT: ReadableStore<AccountId | null> = writable(null);
-
-/** "From “Trial Monday”" (05 §4.6): one account's channels, or its failure, under All accounts. */
-export function FromLine({ name }: { readonly name: string | null }) {
-  const { t } = useTranslator();
-  return name === null ? null : <p class={styles.from}>{t('live.from', name)}</p>;
-}
-
-/** The nickname of the account a failure on screen is about; null when there is none. */
-export function useFailing(across: AcrossAccounts<never> | undefined): string | null {
-  const id = useStore(across?.failing ?? NO_ACCOUNT);
-  const nickname = useNicknames();
-  return id === null ? null : (nickname(id) ?? null);
-}
-
-/** Around an error panel: under All accounts, it is about the account that failed (US-08, US-50). */
-export function AboutFailing(props: {
-  readonly across: AcrossAccounts<never> | undefined;
-  readonly children: ComponentChildren;
-}) {
-  const id = useStore(props.across?.failing ?? NO_ACCOUNT);
-  return <AboutAccount id={id}>{props.children}</AboutAccount>;
-}
 
 /** What a channel row says of its other sources; undefined with one (05 §4.6). */
 export function useRowSources(

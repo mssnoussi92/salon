@@ -766,6 +766,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
         player,
         details: movieDetail,
         ...(stored === undefined ? {} : { prefs: stored.library }),
+        ...(several === undefined ? {} : { takingPart: several.view.takingPart }),
       }),
       movieDetail,
       // Series (US-32): the same grid, its sort in the same record; US-33's page is its `details`.
@@ -774,6 +775,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
         player,
         details: seriesDetail,
         ...(stored === undefined ? {} : { prefs: stored.library }),
+        ...(several === undefined ? {} : { takingPart: several.view.takingPart }),
       }),
       seriesDetail,
       player,

@@ -66,6 +66,8 @@ const LABELS: Readonly<Record<CatalogueKind, string>> = {
   series: 'grouped series',
 };
 
+const NO_CATEGORIES: readonly Category[] = [];
+
 /** What crosses to the data runtime: a callback (`onPartial`) can't. */
 const loadOf = ({ priority, signal, forceRefresh }: LoadOpts): LoadOpts => ({
   ...(priority === undefined ? {} : { priority }),
@@ -94,6 +96,8 @@ interface Memo {
 export interface GroupedLists {
   /** The rail (§4.2, §11.1), as `GroupedLive.rail` says it. */
   rail(o?: GroupedLoadOpts<GroupedRail>): Promise<GroupedRail>;
+  /** Every category of an account as the rail last read it, the hidden ones too; empty before. */
+  categories(id: AccountId): readonly Category[];
   /** Hides an entry (§4.4), as `GroupedLive.hide` says it. */
   hide(group: CategoryGroup): Promise<void>;
   /**
@@ -374,6 +378,8 @@ export function createGroupedLists(kind: CatalogueKind, deps: GroupedListsDeps):
         notes,
       }));
     },
+
+    categories: (id) => memos.get(id)?.list.data ?? NO_CATEGORIES,
 
     async hide(group) {
       const written = new Set<string>();

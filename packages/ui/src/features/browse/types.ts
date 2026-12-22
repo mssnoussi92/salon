@@ -77,6 +77,12 @@ export interface BrowseDeps {
   readonly details?: ItemOpener;
   /** Where the sort is remembered; omitted (the browser keeps nothing): for the page only. */
   readonly prefs?: SourcePrefsStore;
+  /**
+   * Who takes part under All accounts, the account in use first (US-69; CORE-19e): a rail nobody
+   * answered is told as the first one's failure. The rails themselves come with
+   * `AppServices.across`. Absent: one account at most (the page session, a test's shell).
+   */
+  readonly takingPart?: ReadableStore<readonly AccountId[]>;
 }
 
 /**
@@ -93,12 +99,21 @@ export interface SortMemory {
   choose(kind: BrowseKind, order: SortOrder): Promise<void>;
 }
 
-/** Where a section was left, for the next visit in this session (05 §5.5): cleared per account. */
+/** The place kept in one list: the list's key, and the key of the poster the focus was last on. */
+export type Place = readonly [list: string, item: string];
+
+/**
+ * Where a section was left, for the next visit in this session (05 §5.5), for whose lists it showed
+ * only: another account's catalogue differs, and an entry across the accounts is no category
+ * (ADR-0020 §9.8).
+ */
 interface Visit {
-  readonly accountId: AccountId;
+  /** The account, or `all`: the accounts together. */
+  readonly accountId: AccountId | 'all';
+  /** The rail entry's ID: the category's, or the key of the entry across the accounts. */
   readonly categoryId: string;
-  /** The focused poster's key (`itemKey` of the list), if the focus was in the grid. */
-  readonly itemKey: string | null;
+  /** The poster the focus was last on in the list shown, if it was in the grid. */
+  readonly place: Place | null;
 }
 
 /** Shared by the screens of one feature instance. */

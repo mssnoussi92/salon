@@ -30,11 +30,18 @@ export const browseFr = {
   'browse.sort.unsaved':
     'Cet appareil n’a pas pu garder l’ordre de tri. Il s’applique jusqu’au rechargement de la page.',
 
+  'browse.source': 'Depuis',
+  'browse.source.name': (source: string, n: number) =>
+    `Source\u202f: ${source}. ${plural('fr', n, { one: '# source', other: '# sources' })} pour cette catégorie.`,
+  'browse.source.title': 'Afficher cette catégorie depuis',
+
   'browse.rating': (value: string) => `★ ${value}`,
   'browse.left': (duration: string) => `Il reste ${duration}`,
   'browse.position': (position: string, total: string) => `${position} sur ${total}`,
 
   'browse.loading': (name: string) => `Chargement de ${isolate(name)}…`,
+  'browse.loading.from': (name: string, nickname: string) =>
+    `Chargement de ${isolate(name)} depuis «\u00a0${isolate(nickname)}\u00a0»…`,
   'browse.loading.categories': 'Chargement des catégories…',
   'browse.slow': 'Le fournisseur met du temps à répondre.',
   'browse.cancel': 'Annuler',
@@ -44,6 +51,8 @@ export const browseFr = {
   'browse.hidden.action': 'Langues des contenus',
 
   'browse.failed': (name: string) => `Impossible de charger ${isolate(name)}`,
+  'browse.failed.from': (name: string, nickname: string) =>
+    `Impossible de charger ${isolate(name)} depuis «\u00a0${isolate(nickname)}\u00a0»`,
   'browse.failed.cancelled': 'Le chargement a été arrêté.',
   'browse.retry': 'Réessayer',
 } satisfies typeof browseEn;

@@ -207,6 +207,12 @@ export interface Navigation {
   navigate(path: string, options?: NavigateOptions): boolean;
   /** Pops the top screen; the one below comes back with its snapshot and focus. False at the bottom. */
   back(): boolean;
+  /**
+   * What the address bar says of the top screen: `path`, what it shows now (Movies and Series under
+   * All accounts: the category and its account, ADR-0020 §11.2), so a reload comes back to it; null:
+   * the route's own. The screen, the stack and `path` stay as they are.
+   */
+  locate(path: string | null): void;
   /** Starts a new stack with `path` alone (after the first login, after removing the last account). */
   reset(path: string): boolean;
   /**

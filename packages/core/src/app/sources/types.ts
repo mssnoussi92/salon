@@ -844,6 +844,11 @@ export interface GroupedTitles {
    */
   sources(group: CategoryGroup): readonly CategorySource[];
   /**
+   * Every category of a taking-part account as the rail last read it, the hidden ones too: a film's
+   * language chips come from all of its categories' tags (US-29 AC2). Reads nothing.
+   */
+  categories(accountId: AccountId): readonly Category[];
+  /**
    * One member's films or series, as its library's lists show them: one category of one account
    * (AGENTS.md rule 5), through the byte guard, in the `visible` lane unless `o` names another, and
    * within the accounts read at once (`GroupedListsDeps.turns`). The screen

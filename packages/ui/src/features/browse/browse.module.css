@@ -123,6 +123,26 @@
   margin-inline-start: var(--space-3);
 }
 
+/* "From: Backup" where there is nothing to choose (US-69; 05 §4.7): as tall as the switch it stands in
+   for, its words on Sort ▾'s line. */
+.source {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  min-block-size: var(--control-height);
+  margin-block-start: 0;
+  margin-block-end: 0;
+  color: var(--color-text-secondary);
+  white-space: pre;
+}
+
+.sourceName {
+  overflow: hidden;
+  max-inline-size: 14em;
+  color: var(--color-text-primary);
+  text-overflow: ellipsis;
+}
+
 /* One line above the grid: the TV focus info line, or what is loading. On TV it always takes its
    line, so the grid doesn't move as the focus or the loading changes. */
 .status,
@@ -223,6 +243,17 @@
 }
 
 .categorySlot > * {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+/* "From: Backup ▾" on a line of its own, between the category and its count (US-69; 05 §4.7). */
+.sourceSlot {
+  display: flex;
+  margin-block-end: var(--space-2);
+}
+
+.sourceSlot > * {
   min-inline-size: 0;
   max-inline-size: 100%;
 }
