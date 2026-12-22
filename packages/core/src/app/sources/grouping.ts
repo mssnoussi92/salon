@@ -1,7 +1,8 @@
 // The groups, the rows and the zap order of several accounts' lists (CORE-19d; ADR-0020 §4.2, §4.6
 // to §4.8; OD-15), pure: grouped Live TV reads them (./grouped-live.ts), and the grouped film and
 // series rails group their categories the same way (§11.1, CORE-19f). Then what a screen finds
-// again by a member or an item: the entry of a route, the row the player left (§4.10, §12.2).
+// again by a member or an item: the entry of a route, the row the player left (§4.10, §12.2); and
+// the one member a film or series entry shows, with what its source switch offers (§11.2).
 //
 // The order given is the order kept: the accounts come with the account in use first, then in saved
 // order; within an account, the provider's order stands.
@@ -20,7 +21,14 @@ import {
   type MatchingRules,
 } from '../../domain/index.ts';
 import type { ZapEntry } from '../../ports/index.ts';
-import type { ChannelSource, GroupedChannel, LiveGroup, LiveGroupMember } from './types.ts';
+import type { AccountView } from '../accounts/types.ts';
+import type {
+  CategoryGroup,
+  CategoryGroupMember,
+  CategorySource,
+  ChannelSource,
+  GroupedChannel,
+} from './types.ts';
 
 /** One account's category list of a kind, each with its key and its library's answer. */
 export interface AccountCategories {
@@ -36,7 +44,7 @@ export interface AccountCategories {
 
 /** One member's items, as its account's list gives them. */
 export interface MemberItems {
-  readonly member: LiveGroupMember;
+  readonly member: CategoryGroupMember;
   readonly items: readonly ItemSummary[];
 }
 
@@ -52,18 +60,18 @@ const ownKey = (accountId: AccountId, id: string): string => `|${accountId}|${id
  * entry whose members are all hidden is left out; a hidden member keeps its entry's place, so
  * hiding it in one library moves nothing, but never names the entry.
  */
-export function groupCategories(accounts: readonly AccountCategories[]): LiveGroup[] {
-  const byKey = new Map<string, LiveGroupMember[]>();
+export function groupCategories(accounts: readonly AccountCategories[]): CategoryGroup[] {
+  const byKey = new Map<string, CategoryGroupMember[]>();
   for (const { accountId, libraryKey, categories } of accounts) {
     for (const { category, key, visible } of categories) {
       const at = key ?? ownKey(accountId, category.id);
-      const member: LiveGroupMember = { accountId, libraryKey, category, visible };
+      const member: CategoryGroupMember = { accountId, libraryKey, category, visible };
       const members = byKey.get(at);
       if (members === undefined) byKey.set(at, [member]);
       else members.push(member);
     }
   }
-  const groups: LiveGroup[] = [];
+  const groups: CategoryGroup[] = [];
   for (const [key, members] of byKey) {
     const first = members.find((member) => member.visible);
     if (first !== undefined) groups.push({ key, name: first.category.name, members });
@@ -148,22 +156,33 @@ export function zapEntryOf({ accountId, item, itemKey, langHint }: ChannelSource
 export const zapEntriesOfRows = (rows: readonly GroupedChannel[]): readonly ZapEntry[] =>
   rows.map((row) => zapEntryOf(row.sources[0]));
 
+/** A member of an entry, by its account and its category's ID. */
+export interface MemberRef {
+  readonly accountId: AccountId;
+  readonly categoryId: string;
+}
+
+/** The entry's visible member that is this account's category; undefined when it has none. */
+export const memberOf = (
+  { members }: CategoryGroup,
+  { accountId, categoryId }: MemberRef,
+): CategoryGroupMember | undefined =>
+  members.find(
+    (member) =>
+      member.visible && member.accountId === accountId && member.category.id === categoryId,
+  );
+
 /**
  * The entry that holds an account's category (§12.2): the one a route names (`?acc=`), or the one
  * the player's list came from. By a visible member only: undefined for a category that is gone,
  * hidden or left out, and the screen takes the rail's first entry.
  */
 export const entryHolding = (
-  groups: readonly LiveGroup[],
+  groups: readonly CategoryGroup[],
   accountId: AccountId,
   categoryId: string,
-): LiveGroup | undefined =>
-  groups.find(({ members }) =>
-    members.some(
-      (member) =>
-        member.visible && member.accountId === accountId && member.category.id === categoryId,
-    ),
-  );
+): CategoryGroup | undefined =>
+  groups.find((group) => memberOf(group, { accountId, categoryId }) !== undefined);
 
 /**
  * The row that has this channel as one of its sources: where the focus lands after a zap, or when a
@@ -174,3 +193,42 @@ export const rowHolding = (
   itemKey: ItemKey,
 ): GroupedChannel | undefined =>
   rows.find(({ sources }) => sources.some((source) => source.itemKey === itemKey));
+
+/**
+ * The member a film or series entry shows (§11.2): the chosen one while it is a visible member, else
+ * the first visible one, which is the account in use's when it has one (the order given).
+ */
+export function shownMember(group: CategoryGroup, chosen?: MemberRef): CategoryGroupMember {
+  const member =
+    (chosen === undefined ? undefined : memberOf(group, chosen)) ??
+    group.members.find((one) => one.visible);
+  // `groupCategories` leaves such an entry out.
+  if (member === undefined) throw new Error('an entry with no visible member');
+  return member;
+}
+
+/**
+ * What the source switch offers (§11.2; 05 §4.7): the entry's visible members, in its order, each
+ * with its account's nickname, and with its category's name when the account has two or more here.
+ * An account that is no longer saved offers nothing.
+ */
+export function sourcesOf(
+  group: CategoryGroup,
+  accounts: readonly Pick<AccountView, 'id' | 'nickname'>[],
+  shown: CategoryGroupMember,
+): CategorySource[] {
+  const visible = group.members.filter((member) => member.visible);
+  return visible.flatMap((member): CategorySource[] => {
+    const nickname = accounts.find((account) => account.id === member.accountId)?.nickname;
+    if (nickname === undefined) return [];
+    const own = visible.filter((other) => other.accountId === member.accountId).length;
+    return [
+      {
+        member,
+        nickname,
+        ...(own > 1 ? { category: member.category.name } : {}),
+        shown: member === shown,
+      },
+    ];
+  });
+}

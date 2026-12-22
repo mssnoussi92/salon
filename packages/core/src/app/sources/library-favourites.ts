@@ -1,5 +1,6 @@
-// The live favourites of any library (CORE-19d2; ADR-0020 §4.7, §10.2): what grouped Live TV's
-// Favourites entry, its rows' stars and its star button read and write. Main thread.
+// The favourites of one kind in any library (CORE-19d2, CORE-19f; ADR-0020 §4.7, §10.2, §11.1): what
+// grouped Live TV's Favourites entry, its rows' stars and its star button read and write, and what
+// the Favourites of the grouped film and series rails read. Main thread.
 //
 // - One LibraryService per library, so the order, the visibility rule, the write queue and the undo
 //   of a failed write are CORE-11b's for every host. The app's own serves the library of the account
@@ -7,11 +8,17 @@
 //   here at its first use and kept.
 // - One service at a time holds a library: when the app's moves to it (a switch), the one kept here
 //   goes, and is made again, from what is stored, once the app's has left. While one is kept here,
-//   that library's live favourites are written through it alone.
-// - The ones kept here hold live favourites only: they read and write no film, no series and no
-//   progress. Home's rows across libraries are CORE-11c's (../library/accounts-library.ts).
+//   that library's favourites of the kind are written through it alone.
+// - The ones kept here hold the favourites of that kind only: they read and write no other kind and
+//   no progress. Home's rows across libraries are CORE-11c's (../library/accounts-library.ts).
 import type { LibraryRepository } from '../../data/index.ts';
-import type { Favourite, ItemKey, LibraryKey, LibrarySnapshot } from '../../domain/index.ts';
+import type {
+  CatalogueKind,
+  Favourite,
+  ItemKey,
+  LibraryKey,
+  LibrarySnapshot,
+} from '../../domain/index.ts';
 import {
   writable,
   type Clock,
@@ -24,6 +31,7 @@ import { choicesOf } from './library-languages.ts';
 import type { AppFavourites, LibraryLanguages } from './types.ts';
 
 export interface LibraryFavouritesDeps {
+  readonly kind: CatalogueKind;
   /** The app's: the library of the account in use. */
   readonly library: AppFavourites;
   /** The records of the others. */
@@ -36,15 +44,15 @@ export interface LibraryFavouritesDeps {
 export interface LibraryFavourites {
   /** Resolves once the library's favourites and choices are read; never rejects. */
   ready(libraryKey: LibraryKey): Promise<void>;
-  /** The favourite channels its choices show, in the order they were added; read when needed. */
-  live(libraryKey: LibraryKey): Promise<readonly Favourite[]>;
+  /** The favourites its choices show, in the order they were added; read when needed. */
+  list(libraryKey: LibraryKey): Promise<readonly Favourite[]>;
   /** Whether it is a favourite, shown or not; false in a library not read yet. */
   has(libraryKey: LibraryKey, itemKey: ItemKey): boolean;
   /** Applied at once, then stored; a failed write is undone and rejects, op `save-library`. */
   set(item: LibrarySnapshot, on: boolean): Promise<void>;
   /** Moves each time an answer of `has` may have changed. */
   readonly stars: ReadableStore<number>;
-  /** What `live` answers for one of the libraries changed, once they were read. */
+  /** What `list` answers for one of the libraries changed, once they were read. */
   onChanged(listener: () => void): Unsubscribe;
   /** Stops following the app's service, and ends the ones kept here. */
   dispose(): void;
@@ -56,7 +64,7 @@ interface Kept {
 }
 
 export function createLibraryFavourites(deps: LibraryFavouritesDeps): LibraryFavourites {
-  const { library, records, languages, clock, log } = deps;
+  const { kind, library, records, languages, clock, log } = deps;
   /** The services of the other libraries. */
   const own = new Map<LibraryKey, Kept>();
   const stars = writable(0);
@@ -74,7 +82,7 @@ export function createLibraryFavourites(deps: LibraryFavouritesDeps): LibraryFav
     const service = createLibraryService({
       active: writable({ libraryKey }),
       library: {
-        favourites: (key) => records.favourites(key, 'live'),
+        favourites: (key) => records.favourites(key, kind),
         setFavourite: (item, on) => records.setFavourite(item, on),
         progress: () => Promise.resolve([]),
         saveProgress: () => Promise.resolve(),
@@ -98,7 +106,7 @@ export function createLibraryFavourites(deps: LibraryFavouritesDeps): LibraryFav
     // The first read is no change of the list: whoever asked for it waits for it.
     void Promise.all([service.ready(), languages.of(libraryKey).ready()]).then(() => {
       if (own.get(libraryKey) !== kept) return;
-      stops = [...stops, service.favourites.live.subscribe(changed)];
+      stops = [...stops, service.favourites[kind].subscribe(changed)];
     });
     return kept;
   }
@@ -126,7 +134,7 @@ export function createLibraryFavourites(deps: LibraryFavouritesDeps): LibraryFav
       changed();
     }),
     library.badges.subscribe(starred),
-    library.favourites.live.subscribe(() => {
+    library.favourites[kind].subscribe(() => {
       // While a new library is read its list fills: said once, above, when it is all there.
       if (library.state.get().loaded) changed();
     }),
@@ -136,8 +144,8 @@ export function createLibraryFavourites(deps: LibraryFavouritesDeps): LibraryFav
     async ready(libraryKey) {
       await read(libraryKey);
     },
-    async live(libraryKey) {
-      return (await read(libraryKey)).favourites.live.get();
+    async list(libraryKey) {
+      return (await read(libraryKey)).favourites[kind].get();
     },
     has(libraryKey, itemKey) {
       const service =

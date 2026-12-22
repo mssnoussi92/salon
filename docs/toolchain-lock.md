@@ -98,7 +98,7 @@ Added by `FND-09` on 2026-12-08, with the same rule: the newest release at least
 |---|---|---|---|---|---|
 | actions/checkout | **v7.0.1** | 2026-07-20 | `3d3c42e5aac5ba805825da76410c181273ba90b1` | — | Every workflow; `persist-credentials: false` |
 | pnpm/action-setup | **v6.1.1** | 2026-11-03 | `73e46992e05b19abd31f2f3c20e0e7370d762115` (annotated tag `9bbca1e9…`) | — | Installs pnpm from `packageManager` (pnpm 12 support since v6.1.0) and caches the store. Node comes from `devEngines.runtime`, so `actions/setup-node` isn't used. |
-| actions/upload-artifact | **v7.0.2** | 2026-10-07 | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` | — | `release.yml`: `dist/web` as `web-<buildId>` |
+| actions/upload-artifact | **v7.0.2** | 2026-10-07 | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` | — | `release.yml`: `dist/web` as `web-<buildId>`, `dist/companion` as `companion-<buildId>` |
 | actions/setup-node | not used | — | — | v7.2.0 (2026-12-02) | Listed so the next resolver knows it was left out on purpose |
 
 ## Removed from the earlier plan
