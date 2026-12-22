@@ -8,7 +8,7 @@
 | Reviewer | A different agent (BE-1: the rule will run in its data worker); PO for the test set and §11 |
 | Design PR first? | no: a pure function over the frozen `LangTag` |
 | Brief written by, date | BE-2 for the orchestrator, 2026-12-22 (`CHORE-TITLE-15` the same day: §5, §7, §8, §10.5, §11.5, .6, .9); review: PO, TL |
-| Status | Part 1: merged (PR #60). The four points of its review, `CHORE-TITLE-15`: In review (PR #62). Part 2: not Ready, it waits for the owner's test of round 14 |
+| Status | Part 1: merged (PR #60). The four points of its review, `CHORE-TITLE-15`: In review (PR #63). Part 2: not Ready, it waits for the owner's test of round 14 |
 
 ## 1. Goal
 Films and series show the title a person would say: "Le Phare de Brumeval", not "FR - Le Phare de Brumeval (2019) 4K". Part 1 builds and measures the rule, and **no screen changes**: nothing calls it yet. Part 2 switches the screens, with the raw name kept and shown small.
@@ -57,7 +57,7 @@ CORE-18a, CORE-19b (their word lists), US-27 and US-29a (the places on the scree
 | Nothing left (tags only: the raw name) | 8 | 8 | 8 | 100 % |
 | **All** | **246** | **216** | **234** | **95.1 %** |
 
-Part 1's 224 names give the same title, year and tags as before, each one (214 clean). The four groups of ordinary names alone give 172 of 182, 94.5 %. The 12 untidy names all keep too much, never too little: a year without brackets (6), a code joined by a hyphen (1), a bare code after the title (1), a file name with dots (1), a source word (1), a service code (1), a small-letter code between pipes (1). **What the number does not say:** the names and their shares are the author's, and the rule was written with the set in view; the 22 new names are the review's points, so they show those are closed, not how often they occur. The other three prices of §5 are pinned in the tests, not counted here. How often each shape comes in a real catalogue is UNVERIFIED; the owner sees it on staging in part 2.
+Part 1's 224 names give the same title, year and tags as before, each one (214 clean). The four groups of ordinary names alone give 172 of 182, 94.5 %. The 12 untidy names all keep too much, never too little: a year without brackets (6), a code joined by a hyphen (1), a bare code after the title (1), a file name with dots (1), a source word (1), a service code (1), a small-letter code between pipes (1). **What the number does not say:** the names and their shares are the author's, and the rule was written with the set in view; the 22 new names are the review's points, so they show those are closed, not how often they occur. The other three prices of §5 are pinned in the tests, not counted here (with them: 234 of 249, 94.0 %). How often each shape comes in a real catalogue is UNVERIFIED; the owner sees it on staging in part 2.
 
 **Also tested:** every phrase of `TITLE_RULES` at each place it may and may not go; every word of the classifier and the matching known in brackets; nothing but tags and the year ever goes, in any name of the set; each separator; every code and language word as a one-word title between pipes; no internal mark (U+E000, U+E001) in a title or a tag; hostile and very long names. **Device checks:** none in part 1.
 
