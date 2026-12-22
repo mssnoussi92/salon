@@ -57,6 +57,8 @@ Up to five AI agents work in parallel lanes after a contracts-first step, each i
 > **Changed again by [OD-16](decisions-log.md) (2026-12-20), for the handoff only.** Phone-to-TV login, now with several accounts at once, comes forward into **round 14**, beside the rest of the Fold 4 phase: the companion skeleton (`CMP-01`), the handoff (`CMP-02`, `CORE-17`, `US-05a`, `US-05b`) and the server extension (`INF-7`, in its own owner window). `QA-15`, `GZ-02`, whole-catalogue search and the rest of v0.2 keep their place after the Fold 4. [OD-17](decisions-log.md) adds previous and next film (`US-70`) to the same round. The rounds and their items are in **§4.9**.
 >
 > **Every remaining feature has a place since [OD-20](decisions-log.md) (2026-12-22):** the new look right after round 15, then the Ramadan evenings of [OD-21](decisions-log.md) (the orchestrator's order), then the rest of the plan in OD-14's order, then films and series, then five more phases. The whole order is in **§6**.
+>
+> **The device order changed again with [OD-22](decisions-log.md) (2026-12-22).** The TV is the target: the Fold 4 stays the first test device, **the CHiQ comes next, as the Android app** (ADR-0021, which replaces §4.4's launcher), before the companion's next items and the iPhone; the LG stays last.
 
 ```mermaid
 flowchart LR
@@ -146,7 +148,7 @@ stateDiagram-v2
 | **M6** iPhone and desktop | v0.1 complete | M5 (touch work starts in M2) | 9 (+4) | ≈ 65 min, then 2 weeks of use |
 | **The new look** | §6.1 | Round 15 | — | — |
 | **Ramadan evenings** (an option) | §6.1.1 | The new look; the companion | — | — |
-| **v0.2** | Companion: search, then export/import (its skeleton and the handoff come forward to round 14, OD-16, §4.9) | The Fold 4 phase (OD-14); the new look (§6.1); an owner window for the server extension | 25 (+6), +1.5 conditional | ≈ 2 h |
+| **v0.2** | Companion: search, then export/import (its skeleton and the handoff come forward to round 14, OD-16, §4.9) | The Fold 4 phase (OD-14); the new look (§6.1); the CHiQ (OD-22 item 8); an owner window for the server extension | 25 (+6), +1.5 conditional | ≈ 2 h |
 | **Later: six phases** | §6.2 to §6.7, then §6.8 | v0.2 and v0.1 complete | — | — |
 
 ---
@@ -435,6 +437,8 @@ stateDiagram-v2
 **Demo (≈ 20 min, laptop in TV mode, arrow keys only, French menus).** The language step; Home → Live, five quick zaps (only the last channel tunes); the channel list; a film to 40 %, reload, **Resume**; a subtitled series episode with subtitles on by themselves; **Play S01E02**, then the next-episode card.
 
 ### 4.4 M3: the CHiQ launcher
+**(OD-22, 2026-12-22)** The launcher below is replaced by the one Android app of ADR-0021 and its `AND-xx` items (§6, step 3). What the rows ask for (media keys, the L1 screen, the banner, other apps) stays asked of that app; the rows aren't built as they stand.
+
 **Goal.** v0.1 on the real CHiQ, through the complete launcher.
 
 | # | ID | Item | Links | Pri | Size | Depends on | Role |
@@ -615,7 +619,7 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 `CORE-01c` (row 30) is made in this round too.
 
 - **Production has no companion until its first promote:** its `/api/*` answers 502, and the handoff screens stay hidden there (US-05 AC7).
-- **After round 15** come the new look and the Ramadan evenings (§6.1, §6.1.1; the orchestrator's order, OD-20, OD-21), then OD-14's order: what is left of the Fold 4 phase, the companion's search, the iPhone, the CHiQ, the LG.
+- **After round 15** come the new look and the Ramadan evenings (§6.1, §6.1.1; the orchestrator's order, OD-20, OD-21), then OD-22's order: what is left of the Fold 4 phase, the CHiQ, the companion's search, the iPhone, the LG.
 
 ---
 
@@ -689,7 +693,7 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 |---|---|---|
 | 1 | Round 15: every account on Home, Movies and Series; clean titles; the player on the phone | §4.9 |
 | 2 | **The new look** (the TV first), then **Ramadan evenings**, ready before 8 February 2027 (OD-21) | §6.1, §6.1.1 |
-| 3 | The rest of the existing plan, in OD-14's order (another one, with the CHiQ earlier, is proposed and waits for the owner: OD-22, "Still open"): the companion's search and the rest of v0.2 (§5), the iPhone (§4.7), the CHiQ (§4.4), the LG (§4.5). Production (§4.6): decided at the end of each device's phase (OD-14 item 1) | §4, §5 |
+| 3 | The rest of the existing plan, in OD-22's order (item 8): **the CHiQ,** as the Android app of ADR-0021, whose items (`AND-01` and on) replace §4.4's launcher; the companion's search and the rest of v0.2 (§5); the iPhone (§4.7); the LG (§4.5). `AND-00`, the measure on the TV, goes ahead of all this, beside step 2. Production (§4.6): decided at the end of each device's phase (OD-14 item 1) | §4, §5 |
 | 4 | **Films and series** | §6.2 |
 | 5 | Everyday comfort | §6.3 |
 | 6 | Live TV and sport | §6.4 |
@@ -701,28 +705,28 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 **Why this order.** Films and series right after the existing plan (step 4) is the owner's choice. The new look at step 2 is the orchestrator's order, proposed to the owner, who has since chosen its direction (OD-22). The Ramadan evenings follow it because they are tied to a date; that is the orchestrator's order too. Then the small things that need no server and no outside account come first. Live TV follows, because the household uses it every day. The screens together need one shared base in the companion, and profiles are worth more once the screens share a library. The relay comes last: it needs a new container, the graphics chip and an owner window. **A phase isn't a wall:** a small item may ride along with a round that already changes the same screen, and the owner may pull anything forward.
 
 ### 6.1 The new look
-Starts right after round 15. The owner chose the direction on 2026-12-22 ([OD-22](decisions-log.md)): "Le salon", modern and simple, **the TV with its remote as the target**, ready to become an Android app. [docs/05](05-ux-design.md) has the rules. (refined 2026-12-22, `UI-12`)
+Starts right after round 15. The owner chose the direction on 2026-12-22 ([OD-22](decisions-log.md)), "Le salon" in its colouring Velours, and said yes to its 18 changes: modern and simple, **the TV with its remote as the target**, to ship as an Android app. [docs/05](05-ux-design.md) has the rules and [docs/design](design/README.md) the pictures. (refined 2026-12-22, `UI-12`)
 
 **What the order is for.** A usable TV version as early as possible (Home, Live TV and the player are what a household uses every day), with the Fold and the phone in the same items; the app works after every merge; two looks never show side by side.
 
 | # | ID | Item | Size | Lane; files | Depends on |
 |---|---|---|---|---|---|
-| 1 | UI-12 | The directions as pictures; the owner's choice; docs/05 rewritten, the cost measured. **Part 2, once the owner has chosen:** the chosen colouring alone in 05 §2.2, the font (05 §2.4), the answers to J1 to J18 (05 §5.4; the seven to ask first are marked there), one picture per screen in `docs/design/`, the pictures still to draw (05 §4.0) | M | Docs | — |
-| 2 | UI-13a | **The paint:** the tokens under their old names, the font (files, tool, licence, budget lines), the icons, the shared pieces' shapes, the TV's four signs of focus. Every screen changes colour on the same day | M | L5 FE-1; `ui/{styles,components,icons,virtual}`, `index.html`; the budget and licence tools with L1 | 1, part 2 (values and font) |
+| 1 | UI-12 | The directions as pictures; the owner's choice; docs/05 rewritten, the cost measured; then the owner's answers (Velours, Rubik, J1 to J18) and one picture per screen in `docs/design/`. The pictures still to draw are in 05 §4.0, each with the item that needs it | M | Docs | — |
+| 2 | UI-13a | **The paint:** the tokens under their old names, the font (files, tool, licence, budget lines), the icons, the shared pieces' shapes, the TV's four signs of focus. Every screen changes colour on the same day. **Can start as soon as 1 is merged;** its brief says what it must leave open for `AND-00` | M | L5 FE-1; `ui/{styles,components,icons,virtual}`, `index.html`; the budget and licence tools with L1 | 1 |
 | 2a | CORE-11e (proposed ID) | Two small data pieces for the look: the picture's address in a library record (`ItemSnapshot.backdrop`), and the channel watched last, kept on the device with its time. Contract PR, then the code | S | TL; L3 BE-2 | — ; beside 2 |
-| 3 | UI-13b | **The TV's stage,** in two pull requests. *First:* one top line, the wall, the table, side sheets, the stage's API frozen, Back in a section, the plain stage for the screens not redrawn yet; the laptop with it. *Second:* the accounts' side sheet with its second group (From, Sort, Hide), and the expiry line in the banner's place | L (two PRs) | L5 FE-1; `ui/shell`, `ui/components`, and **by name, lent by L6:** `features/accounts/{switcher.tsx,chooser.ts,switcher-model.ts,expiry-banner.tsx,expiry-banner-model.ts}` with their tests and styles | 2 |
-| 4 | UI-13c | **The touch stage:** the table at the foot of the phone and the Fold, with its slot and tabs; the title's line with the round accounts button (J16); bottom sheets | S | L5 FE-1; `ui/shell`, `ui/components` | 3; may run beside 5 to 7 |
+| 3 | UI-13b | **The TV's stage,** in two pull requests. *First:* one top line, the wall, the table, side sheets, the stage's API frozen, Back in a section, the plain stage for the screens not redrawn yet; the laptop with it. *Second:* the accounts' side sheet with its second group (From, Sort, Hide), and the expiry line in the banner's place | L (two PRs) | L5 FE-1; `ui/shell`, `ui/components`, and **by name, lent by L6:** `features/accounts/{switcher.tsx,chooser.ts,switcher-model.ts,expiry-banner.tsx,expiry-banner-model.ts}` with their tests and styles | 2; **the result of `AND-00`** (ADR-0021) before the stage's API is frozen: its design pull request can be written and reviewed meanwhile, not merged |
+| 4 | UI-13c | **The touch stage:** the table at the foot of the phone and the Fold, with its slot and tabs; the title's line with the round accounts button (J16); bottom sheets | S | L5 FE-1; `ui/shell`, `ui/components` | 3; may run beside 5 to 7. If `AND-00` is late, its touch parts go first: they share only the API's names with the TV |
 | 5 | UI-14 | **Home,** with the evening grid | M | L6 FE-2; `features/home` | 3, 2a (else the poster and no last channel), US-69b (merged) |
 | 6 | UI-17 | **Live TV** and the channel's side sheet | M | L6 FE-3; `features/live` | 3 (its second pull request for Hide) |
 | 7 | UI-18 | **The player:** the live table, the film's keys, sheets, failure, end cards | L (two PRs: live; films and ends) | L6, a third agent, with L7 as reviewer; `features/{player,tracks,errors}` | 3 |
-| 7a | CHORE-PLAYER-16 | **Only after the owner's yes to J9:** "When a stream fails" is on **Switch automatically** by default, for films, episodes and channels. One constant, its tests, and ADR-0020's open question 2 closed; a device that has a choice keeps it. Without the yes the item doesn't exist | XS | L7 PLT; `core/app/playback/other-sources-setting.ts` | The answer to J9; not before 7's first pull request, whose failure screen says what happens |
+| 7a | CHORE-PLAYER-16 | "When a stream fails" is on **Switch automatically** by default, for films, episodes and channels (J9). One constant, its tests, and ADR-0020's open question 2 closed; a device that has a choice keeps it | XS | L7 PLT; `core/app/playback/other-sources-setting.ts` | 7's first pull request, whose failure screen says what happens |
 | 8 | UI-15 | Movies and Series: categories, grid | M | L6; `features/browse` | 3 (both), US-69c |
 | 9 | UI-16 | The film and series pages, with their sheet "About this film" or "About this series" | M | L6; `features/{movie-detail,series-detail}` | 3, US-29b part 3 |
 | 10 | UI-19 | Accounts, Settings, sign-in, the phone-to-TV screens, languages, Diagnostics, empty and error states | L (two PRs: accounts and handoff; the rest) | L6; `features/{accounts,onboarding,handoff,languages,settings,diagnostics,stream-link}` | 3 |
 | 11 | UI-20 | **The look measured on a TV** and the clean-up: Chromium 79 with a slowed processor on every screen, what is left of the old styles and names deleted; the owner checks it on the CHiQ and the LG at their turn | M | L5 FE-1 | 5 to 10 |
 
 **What runs in parallel**
-- **First wave, one after the other:** 2, then 3. Three merges, one agent, about the most the shell's files allow. 2a goes beside them; 5, 6 and 7 can start on 3's first pull request.
+- **First wave, one after the other:** 2, then 3. Three merges, one agent, about the most the shell's files allow. 2a goes beside them, and so does `AND-00` (lane L7, the owner's TV): its result must be known when 3 freezes the stage. 5, 6 and 7 can start on 3's first pull request.
 - **Second wave, together:** 5, 6 and 7 (three folders that share no file), with 4 beside them. After it, everything a household does every day is in the new look on the TV, the Fold and the phone.
 - **Third wave, together:** 8, 9 and 10. They can start as soon as an agent is free and round 15's part is merged.
 - **Shared files are written by L5 only** (`ui/components`, `ui/shell`, `ui/styles`). The accounts' sheet and the expiry line are drawn over every section by the shell, so their five files go to 3 too; `UI-14`, `UI-15`, `UI-17` and `UI-19` use them and write none of them. A screen that needs a change there asks for it in a small PR of its own, before or after, never inside its own.
@@ -738,11 +742,11 @@ Starts right after round 15. The owner chose the direction on 2026-12-22 ([OD-22
 | Item | Deletes (gzip, today) |
 |---|---|
 | UI-13a | `--color-tile-*`, the initials of posters, the old ring; the selection bars of `rows`, `choice` and `badges` |
-| UI-13b, UI-13c | The two header lines, their slide, the side rail and the tab bar in `shell.module.css` and `header.module.css` (without J3 the TV keeps the two lines, without their slide); the expiry banner's boxes |
-| UI-14 | `home` (1.0 KB): tiles as last row (with J1) |
+| UI-13b, UI-13c | The two header lines, their slide, the side rail and the tab bar in `shell.module.css` and `header.module.css`; the expiry banner's boxes |
+| UI-14 | `home` (1.0 KB): the row Up next, the tiles as last row, the row of favourite channels |
 | UI-17 | `live` (1.4 KB): the third column, the star as a control on the TV |
 | UI-18 | `player-screen` (4.7 KB, the largest), `error-dialog` (1.3), `tracks` (0.8): the banner, the info panel, the old bars |
-| UI-15 | `browse` (0.9 KB): the TV's toolbar (with J3) |
+| UI-15 | `browse` (0.9 KB): the TV's toolbar |
 | UI-16 | `movie-detail` (1.5 KB), `series-detail` (1.4 KB) |
 | UI-19 | `receive` (1.8), `send` (1.5), `diagnostics` (1.5), `settings` (1.4), `languages` (1.4), `account-form` (0.8), `welcome` (0.6): what §4's frames no longer use |
 | UI-20 | The aliases (`color-scrim`…), any class without a user, the popovers on TV |
@@ -804,7 +808,7 @@ Salon can't alert anyone while it is closed (a web notification needs HTTPS), an
 | 10 | Night mode for the sound; zoom and aspect | PLY-23, PLY-09 | S |
 | 11 | "Last film standing": five posters, each person removes one, the last one plays | | S |
 | 12 | Half-folded mode on the Fold (UNVERIFIED on the Fold 4) | | M |
-| 13 | Text size, start screen, colour keys, a warning on mobile data | A11Y-02, PERS-05, NAV-04 | S each |
+| 13 | Text size, colour keys, a warning on mobile data (the start screen, `PERS-05`, comes with `UI-19`: OD-22, J14) | A11Y-02, NAV-04 | S each |
 
 ### 6.4 Live TV and sport
 | # | Item | IDs | Needs | Size |
@@ -874,9 +878,9 @@ Every feature that PRD §3 marks **Later**, wholly or in part. The ones named in
 
 | Phase | PRD features |
 |---|---|
-| §6.1 New look | A11Y-04, HOME-06, PERS-06 (W), PERS-07 |
+| §6.1 New look | A11Y-04, HOME-06, PERS-05 (with `UI-19`), PERS-06 (W), PERS-07 |
 | §6.2 Films and series | HOME-01 (rest), HOME-03, HOME-07, HOME-10, HOME-11, HOME-12, LIB-04, LIB-07, MOV-07, MOV-08, MOV-09, MOV-11, MOV-12, MOV-13, NOTIF-03, PERF-07, PERF-08, PERS-11, SEC-07 (with `PLY-07b`, V2.4), SER-06, SER-07, SER-08 (W), SER-09, SER-11, SRCH-07, SRCH-08, SRCH-09, SRCH-11 (W) |
-| §6.3 Everyday comfort | A11Y-02, A11Y-03 (rest), A11Y-06, A11Y-07, DIAG-02, DIAG-04, DIAG-06, HOME-09, NAV-04, NAV-06 (rest), NAV-07, NAV-08 (rest), NAV-09, NAV-12 (W), ONB-04, ONB-07, ONB-08, PERF-10, PERF-13, PERS-02, PERS-03, PERS-04, PERS-05, PERS-08 (W), PERS-09, PERS-10 (the idle screensaver), PLY-08, PLY-09, PLY-10 (W), PLY-11, PLY-12, PLY-15, PLY-20, PLY-21, PLY-23, PLY-24 (W), SET-01, SET-02, SET-07, SET-08, SRCH-05 |
+| §6.3 Everyday comfort | A11Y-02, A11Y-03 (rest), A11Y-06, A11Y-07, DIAG-02, DIAG-04, DIAG-06, HOME-09, NAV-04, NAV-06 (rest), NAV-07, NAV-08 (rest), NAV-09, NAV-12 (W), ONB-04, ONB-07, ONB-08, PERF-10, PERF-13, PERS-02, PERS-03, PERS-04, PERS-08 (W), PERS-09, PERS-10 (the idle screensaver), PLY-08, PLY-09, PLY-10 (W), PLY-11, PLY-12, PLY-15, PLY-20, PLY-21, PLY-23, PLY-24 (W), SET-01, SET-02, SET-07, SET-08, SRCH-05 |
 | §6.4 Live TV and sport | ACC-06, CU-01 to CU-04, DIAG-08, EPG-02 to EPG-07, HOME-08, LIB-06, LIVE-03, LIVE-09 (rest), LIVE-10 to LIVE-12, LIVE-14 to LIVE-21, LIVE-23, LIVE-24, NOTIF-04, SRV-08 |
 | §6.5 The home's screens together | DIAG-07, NAV-11, NOTIF-02, PLY-16, SET-03, SRV-09, SRV-15, SRV-18 (W), SYNC-01 to SYNC-10 |
 | §6.6 The people at home | HOME-13, I18N-03, LIB-09, PAR-01, PAR-02 (rest), PAR-03 to PAR-07, PAR-08 (W), PAR-09, PAR-10, SEC-06 |
@@ -1509,4 +1513,4 @@ Every v0.1 and v0.2 story in PRD Appendix A is covered, so every committed featu
 - v2.2 (2026-12-21, `DOC-0012b`): §4.9, the Fold 4 phase with rounds 12 to 14 and their status; OD-16 brings V2.0 rows 1–2 and V2.1 forward (rows, dependencies, §7.3 item 11, O-31); OD-17's `US-70`; Appendix A gains US-65 to US-70.
 - v2.3 (2026-12-22, `DOC-R14`): §4.9 with round 14 merged, but for `CORE-01c`, and round 15's technical part; O-31 settled.
 - v2.4 (2026-12-22, OD-19): §4.9 gains round 15's screens, rows 42 to 47.
-- v2.5 (2026-12-22, `UI-12`, OD-22): §6.1 refined (order, lanes, waves, where the old styles go, what each item proves); §6.1.1 in Arabic only, the adhkar on the TV too.
+- v2.5 (2026-12-22, `UI-12`, OD-22): the device order (the CHiQ before the companion's next items and the iPhone); §6.1 refined (order, lanes, waves, where the old styles go, what each item proves); §6.1.1 in Arabic only, the adhkar on the TV too.

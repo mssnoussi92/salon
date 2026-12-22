@@ -5,28 +5,28 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 ---
 
 ## OD-22 · The new look: "Le salon", drawn for the TV first, simple, and ready to be an Android app (2026-12-22)
-Owner decision, given in chat on 2026-12-22, after seeing three directions drawn as pictures of the main screens (OD-20 item 2). Recorded by the orchestrator.
-- **Decided by the owner:** items 1 to 5, and in item 6 the principle of a bundled font.
-- **The orchestrator's part, not recorded here as the owner's decision:** the font proposed in item 6, the two points marked "Orchestrator's reading", and everything under "How" and "Still open".
+Owner decision, given in chat on 2026-12-22, after seeing three directions drawn as pictures of the main screens (OD-20 item 2), and completed the same evening. Recorded by the orchestrator.
+- **Decided by the owner:** items 1 to 5 and the principle of a bundled font (item 6); then, in the evening, the colouring (item 2), the Android app (item 4) and the changes to today's app (item 7).
+- **Told to the owner, who answered without objecting:** the font's family (item 6) and the device order (item 8).
+- **The orchestrator's part:** the points marked "Orchestrator's reading", and everything under "How".
 
 **Decision:**
 1. **The look is direction C, "Le salon":** a dark wall lit by one lamp, one large picture in an arch, and a table at the foot of the screen that holds what one does. Two things are added from the other directions: **the evening's programmes as a grid**, on the unfolded Fold and on the TV, and **the hour a thing ends** ("ends at 22:06").
-2. **Better colours and more attractive icons** than in the pictures. Three colourings of the same layout are drawn (Velours, Minuit, Émeraude; values and contrasts in [05 §2.2](05-ux-design.md)) and a new set of icons with them; the owner chooses the colouring. The designers recommend Velours.
+2. **Better colours and more attractive icons** than in the first pictures. Three colourings of the same layout were drawn, with a new set of icons. **The owner chose Velours:** a plum wall, a warm lamp, a table of a cooler violet. Its values and contrasts are in [05 §2.2](05-ux-design.md), and [one picture per screen](design/README.md) shows it.
 3. **The TV with its remote is the target,** and the look is **modern and simple.** Its paths are thought through for four arrows, OK and Back. The phone has more possibilities, simple ones.
    - Orchestrator's reading: the phone's extras sit one level down (a long press as a shortcut, a visible "…" sheet always), and each screen is drawn for the TV first, then the Fold, then the phone.
-4. **It is designed from now on to ship as an Android app,** for the phone and the tablet and for Android TV. What that app is technically is ADR-0021's subject (proposed the same day, not decided here).
+4. **It is designed from now on to ship as an Android app,** for the phone and the tablet and for Android TV. **The owner said yes to how:** one app for both, made of these same web screens with Android's own player under them, **and to measuring it on the CHiQ first.** ADR-0021 holds the technical decision; its pull request comes right after this one.
    - Orchestrator's reading, not the owner's words: the iPhone, the laptop and the LG stay on the web version, with the same screens.
 5. **Digits are always 0 to 9,** everywhere in the app.
-6. **A bundled font: accepted in principle, its family still to confirm.** With the three directions the owner was told that choosing one meant accepting its font unless they said no, and chose without objecting. That font is El Messiri: about 24 KB for Latin, and 22 KB more for Arabic, loaded only when Arabic is on screen. This is the written exception that US-57 AC1 and OD-20 item 2 ask for, **for that weight.** Since item 3 the designers compared it with three modern families and **propose Rubik instead** (SIL Open Font Licence, Latin and Arabic of one design, figures of equal width):
+6. **A bundled font: Rubik** (SIL Open Font Licence; Latin and Arabic of one design, figures of equal width). With the three directions the owner was told that choosing one meant accepting its font unless they said no, and chose without objecting. In the evening the owner was told that Rubik, about 47 KB for Latin and Arabic together, is kept unless they prefer another one, and answered without objecting. This is the written exception that US-57 AC1 and OD-20 item 2 ask for:
 
-   | `woff2`, measured on 2026-12-22 | Latin (first download) | Arabic (on demand) | Together |
-   |---|---|---|---|
-   | El Messiri, as accepted | about 24 KB | about 22 KB | about 46 KB |
-   | Rubik, cut as Google Fonts does | 31.5 KB (the designers measured 35.3 KB with one more weight) | 30.1 KB (32.5 KB) | 61.7 KB (67.8 KB) |
-   | **Rubik, cut for Salon** (Western European letters, the Arabic language): **proposed** | **27.6 KB** | **19.0 KB** | **46.6 KB** |
-   | The same without kerning in Latin | 19.7 KB | 19.0 KB | 38.7 KB |
+   | `woff2`, measured on 2026-12-22 | Size | Limit (PRD §5.1) |
+   |---|---|---|
+   | Latin, in the first download | 27.6 KB | 28 KB |
+   | Arabic, only when Arabic is on screen | 19.0 KB | 20 KB |
 
-   Until the owner confirms it, `UI-13` doesn't ship it.
+7. **Yes to the 18 changes of today's app, J1 to J18** ([05 §5.4](05-ux-design.md) has them all), on the TV and on the phone. **How they were asked:** seven were explained in plain words in the chat, because they change what one does every day, or what Salon does by itself: J1, J5, J7, J9, J15, J16 and J17. The other eleven were shown in the pictures or named in one line, and not explained one by one. If one of them turns out not to be what the owner wants, the owner changes it, and 05 §5.4 says where the older design is.
+8. **The device order.** The owner was told that the CHiQ (Android TV) moves ahead of the companion's next items and of the iPhone unless they object, and answered without objecting. The Fold 4 stays the first test device, because it is in the owner's hands. So: **the Fold 4, the CHiQ, the companion's next items, the iPhone, and the LG last.** This changes OD-14 item 1 and the order in OD-20 item 3.
 
 **What it costs against the budgets** (PRD §5.1; checked by the build). Only the font needs an exception: it was 0 KB. The rest is measured on a prototype of the shell, the wall, the table, the window, the font and the evening grid, laid over today's app with nothing removed:
 
@@ -41,15 +41,13 @@ Owner decision, given in chat on 2026-12-22, after seeing three directions drawn
 **How, proposed by the orchestrator:**
 - docs/05 holds the rules (§2 to §5, §11 for what was dropped on purpose), docs/07 §6.1 the order: the shared parts and the TV's shell first, then Home, Live TV and the player, which give a usable TV version, then the rest.
 - **The option "prayer times and adhkar"** (OD-21; off by default): its screens, notices and lines are in Arabic only, the original language of the texts, whatever the language of the menus, and changing the app's language doesn't touch them. It works on the TV and on the phone. The labels and hours use the app's font; the Arabic texts get a second one, a naskh made for full vowel marks (Scheherazade New or Noto Naskh Arabic, about 30 KB, OFL), loaded on those screens only, outside the first download. The app's font lacks six of the signs and never carries a verse ([05 §7.8](05-ux-design.md)).
-- **Small changes to the PRD that follow from the pictures,** marked there with this entry: the accounts control is a round button beside the title of the four main screens on the phone and the Fold (US-69 AC1), and the banner before an account ends is one line (US-09 AC4); with J3 below, on the TV the accounts control is an icon, with the name beside it when one account is chosen and its words whenever the remote is on it, and a warning mark from 6 h before an account ends (US-69 AC1, US-09 AC1); on the TV a film's title and an episode's stand above the grid and not under each picture, while on the phone and the laptop title and year stay under the poster (US-26 AC2, US-33 AC2); the live banner shows the hour a programme ends, its start being one press further (US-23 AC2); a film's whole plot, its people, its tags and the provider's own name are in a sheet, "About this film", the same on every device (US-27, US-29 AC3); "Resume" and "From the start" (US-40 AC2); when nothing plays, the wall says why and the player keeps its keys, as OD-14 item 3 asks (US-65); a missing poster shows an ornament with its title instead of initials, and the font (§5.1, its two limits proposed until the family is confirmed).
-- **The TV's paths** were drawn for seventeen screens and their presses counted ([05 §5.9](05-ux-design.md)). The new look changes **18 things of today's app** ([05 §5.4](05-ux-design.md)): J1 to J14 come from the TV's paths (a few of them, such as J5 and J9, change the phone too), J15 to J17 are the phone's and the Fold's, J18 is on every device. **None is decided: each needs the owner's yes,** and until then the app is built without it, as 05 §5.4 describes for each. Seven change what one does every day, or what Salon does by itself, and are asked first: one row on Home that mixes the last channel, the last film and the next episode (J1); no question when leaving the Android app (J5); in a film on the TV, Down goes to the keys, Next film among them, with Favourite and Previous film inside More (J7); Salon goes on by itself with another account when a source fails, for channels, films and episodes (J9; today it asks for all three); on an upright phone the channel list in a sheet and not under the picture (J15); on the phone, Settings and the time left before an account ends in the accounts' sheet (J16); on the unfolded Fold, the picture at the top and the list always open under it (J17).
+- **Small changes to the PRD that follow from the pictures,** marked there with this entry: the accounts control is a round button beside the title of the four main screens on the phone and the Fold, and on the TV an icon, with the name beside it when one account is chosen, its words whenever the remote is on it, and a warning mark from 6 h before an account ends (US-69 AC1, US-09 AC1); the banner before an account ends is one line (US-09 AC4); on the TV a film's title and an episode's stand above the grid and not under each picture, while on the phone and the laptop title and year stay under the poster (US-26 AC2, US-33 AC2); the live banner shows the hour a programme ends, its start being one press further (US-23 AC2); a film's whole plot, its people, its tags and the provider's own name are in a sheet, "About this film", the same on every device (US-27, US-29 AC3); "Resume" and "From the start" (US-40 AC2); when nothing plays, the wall says why and the player keeps its keys, as OD-14 item 3 asks (US-65); a missing poster shows an ornament with its title instead of initials, and the font (§5.1).
+- **The TV's paths** were drawn for seventeen screens and their presses counted ([05 §5.9](05-ux-design.md)).
 
-**Still open, for the owner:**
-- the colouring (item 2);
-- the font (item 6);
-- J1 to J18 (above), each a yes or a no;
-- **the device order.** The look aims at the TV first, and OD-14's order (the Fold 4, the companion, the iPhone, the CHiQ, the LG) doesn't say so yet. **Proposed by the orchestrator, not decided:** the Fold 4 stays the first test device, because it is in the owner's hands; the CHiQ (Android TV) moves ahead of the companion's next items and of the iPhone; the LG stays last. Until the owner answers, OD-14's order holds;
-- the points marked as the orchestrator's reading or proposal.
+**Still open:**
+- **J11** (a TV without any account keeps the accounts it receives, without asking) also needs the tech lead's yes, because it changes [ADR-0012](adr/0012-phone-to-tv-account-handoff.md) §8, "the TV checks, then asks, then saves". It is asked at `UI-19`;
+- the open points of ADR-0021, listed there;
+- the points marked as the orchestrator's reading: the owner can correct them at any time.
 
 ---
 
