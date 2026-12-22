@@ -235,6 +235,24 @@ const FILM: PlayContext = {
   ),
 };
 
+/** The real controller, whose observer a test calls as a film left in the player does. */
+function watchedController() {
+  let deps: Parameters<CreatePlaybackController>[0] | undefined;
+  const create: CreatePlaybackController = (given) => {
+    deps = given;
+    return createPlaybackController(given);
+  };
+  return {
+    create,
+    /** Back from `film` at `current` of `duration` seconds: its position is saved at once. */
+    left(film: PlayContext, current: number, duration: number): void {
+      const observer = deps?.observer;
+      if (observer?.position === undefined) throw new Error('not wired');
+      observer.position(film, { current, duration }, 'back');
+    },
+  };
+}
+
 const heading = () => document.querySelector('#app h1')?.textContent;
 const html = document.documentElement;
 const LOGIN = 'Add your IPTV account';
@@ -564,14 +582,20 @@ describe('the saved account (WSK-02)', () => {
 describe('the library and the content languages (CORE-11b, CORE-18b)', () => {
   it('reach the screens through AppServices; a favourite and a position survive a reload', async () => {
     const memory = createMemoryStorage();
-    const parts = { worker: () => fakeWorker(SESSION_ANSWERS), storage: memory };
+    const player = watchedController();
+    const parts = {
+      worker: () => fakeWorker(SESSION_ANSWERS),
+      storage: memory,
+      createPlaybackController: player.create,
+    };
     const started = await start(browser(''), parts);
     await logIn();
     const { library, languages } = started.shell.context.services;
-    const libraryKey = started.session.active.get()?.libraryKey;
-    if (library === undefined || languages === undefined || libraryKey === undefined) {
+    const active = started.session.active.get();
+    if (library === undefined || languages === undefined || active === null) {
       throw new Error('not wired');
     }
+    const { libraryKey } = active;
     await library.ready();
     expect(library.state.get()).toEqual({ libraryKey, loaded: true });
     const channel = itemKeyOf(libraryKey, 'live', '5');
@@ -580,14 +604,7 @@ describe('the library and the content languages (CORE-11b, CORE-18b)', () => {
       { itemKey: channel, libraryKey, kind: 'live', snapshot: { title: 'Example TV' } },
       true,
     );
-    library.recordProgress({
-      itemKey: film,
-      libraryKey,
-      kind: 'movie',
-      positionSec: 300,
-      durationSec: 1000,
-      snapshot: { title: 'Example' },
-    });
+    player.left({ ...FILM, accountId: active.id, itemKey: film }, 300, 1000);
     // The adult keywords (CORE-09a) reach the visibility rule.
     const category = { kind: 'live', id: '9', order: 0, adult: false, langTags: [] } as const;
     expect(languages.isVisible('live', { ...category, name: 'Example XXX' })).toBe(false);
@@ -861,6 +878,70 @@ describe('Live TV across the accounts (US-67)', () => {
     await openLive(started, 'Example News · 1 channel · 2 accounts');
     expect(main()).toContain('2 sources');
     // Two log-ins and five pages, each with its chunk: over Vitest's 5 s on a busy machine.
+  }, 20_000);
+});
+
+describe('another account’s film page (US-69b)', () => {
+  it('☆ and Resume are its own server’s: what the player saved shows, a press is kept there, a reload has both', async () => {
+    const summary = { ...FILM_ITEM, categoryIds: [] };
+    const cached = (data: unknown): unknown => ({
+      data,
+      fetchedAt: 0,
+      stale: false,
+      origin: 'cache',
+    });
+    const memory = createMemoryStorage();
+    const player = watchedController();
+    const parts = {
+      worker: () =>
+        fakeWorker({
+          ...SESSION_ANSWERS,
+          'catalogue.movieDetail': cached({ id: '1', summary, durationSec: 6000, tags: [] }),
+        }),
+      storage: memory,
+      createPlaybackController: player.create,
+    };
+    const page = twoAccountsBrowser();
+    const started = await start(page, parts);
+    await logIn();
+    const first = started.session.active.get();
+    const { library, across } = started.shell.context.services;
+    if (first === null || library === undefined || across === undefined) {
+      throw new Error('not wired');
+    }
+    // One saved account: nothing across accounts is made, whatever page opens.
+    expect(await across.load()).toBeNull();
+    document.querySelector<HTMLButtonElement>('#app header [aria-haspopup="dialog"]')?.click();
+    await vi.waitFor(() => button('Add account').click(), FIRST_CHUNK);
+    await logIn('http://second.example:8080', 'Add an account');
+
+    const itemKey = itemKeyOf(first.libraryKey, 'movie', '1');
+    const film: PlayContext = { ...FILM, accountId: first.id, itemKey };
+    const star = (): HTMLButtonElement => button('Favourite');
+    player.left(film, 300, 6000);
+    started.shell.context.navigation.navigate(`/movie/1?acc=${first.id}`);
+    await vi.waitFor(() => expect(button('Resume from 5:00')).toBeDefined(), FIRST_CHUNK);
+    expect(star().getAttribute('aria-pressed')).toBe('false');
+    // Another position saved while the page is open.
+    player.left(film, 600, 6000);
+    await vi.waitFor(() => expect(button('Resume from 10:00')).toBeDefined());
+    star().click();
+    await vi.waitFor(() => expect(star().getAttribute('aria-pressed')).toBe('true'));
+    await vi.waitFor(() =>
+      expect(memory.rows('salon-library', 'favourites')).toEqual([
+        expect.objectContaining({ itemKey, libraryKey: first.libraryKey }),
+      ]),
+    );
+    // The account in use's library is another server's.
+    expect(library.isFavourite(itemKey)).toBe(false);
+    expect(library.resumeAt(itemKey)).toBeUndefined();
+    await app?.stop();
+    document.body.replaceChildren();
+
+    const next = await start(browser(''), parts);
+    next.shell.context.navigation.navigate(`/movie/1?acc=${first.id}`);
+    await vi.waitFor(() => expect(button('Resume from 10:00')).toBeDefined(), FIRST_CHUNK);
+    expect(star().getAttribute('aria-pressed')).toBe('true');
   }, 20_000);
 });
 

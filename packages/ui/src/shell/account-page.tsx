@@ -5,9 +5,11 @@
 // - the catalogue is that account's (CORE-19e `AccountCatalogues.of`: each call under a `lookup`
 //   hold), and `active` is that account, for its plays and its library keys;
 // - an error offers its Replace details and Check account, and words its expiry and its screens;
-// - the library is the account in use's when both are on one host (they share it). LibraryService
-//   follows one host's library until CORE-11c: on another host's page there is none, so ☆ and
-//   the resume point don't show rather than show the wrong host's.
+// - the library is that account's server's (US-69b): the app's own when the account in use is on
+//   that server too, else the one CORE-11c's AccountsLibrary keeps, so ☆, the resume point, the
+//   watched marks and "Remove from Continue watching" read and write there. The page's route waited
+//   for it (account-routes.ts `acrossAccounts`); when its chunk didn't load there is none, so ☆
+//   and the resume point don't show rather than show the wrong server's.
 // With two or more saved accounts, `useAccountName()` gives the page its account's nickname for the
 // end of its meta line, the account in use's too; null with one. In the lazy chunks only.
 import { derived, writable, type ReadableStore } from '@salon/core/ports';
@@ -58,10 +60,12 @@ function contextOf(
   inUse: PageAccount | null,
 ): AppContext {
   const { id, libraryKey } = account;
-  const { library, ...rest } = ctx.services;
+  const { library: own, ...rest } = ctx.services;
+  const library =
+    inUse?.libraryKey === libraryKey ? own : rest.across?.loaded()?.library.of(libraryKey);
   const services: AppServices = {
     ...rest,
-    ...(library !== undefined && inUse?.libraryKey === libraryKey ? { library } : {}),
+    ...(library === undefined ? {} : { library }),
     catalogue: accounts.catalogue(id),
     accountStatus: derived(
       [accounts.list],

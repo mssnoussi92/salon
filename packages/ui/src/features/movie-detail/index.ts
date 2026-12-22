@@ -1,11 +1,12 @@
 // Film detail (US-27; 05 §4.8, screen S12): one FeatureModule with the route `/movie/:id` (03 §3.6),
 // and US-26's ItemOpener, through which the Movies grid opens it with the film it already knows.
 // The page itself is a lazy chunk (04 B7): this entry stays in the first download, so it holds the
-// route and the hand-over. Home's favourite films (US-16) and a reload of the player (03 §3.6) open
-// the same route by its path alone.
+// route and the hand-over. With two or more saved accounts the route's load also waits for their
+// libraries (US-69b: ☆ and Resume on another account's film). Home's favourite films (US-16) and a
+// reload of the player (03 §3.6) open the same route by its path alone.
 import type { ItemOpener } from '../browse/types.ts';
 import { createLinkWarning } from '../stream-link/link-warning.ts';
-import { accountPath } from '../../shell/account-routes.ts';
+import { accountPath, acrossAccounts } from '../../shell/account-routes.ts';
 import type { FeatureModule } from '../../shell/types.ts';
 import { MOVIE_PATH, moviePath } from './path.ts';
 import type { Handoff, MovieDetailDeps } from './types.ts';
@@ -24,8 +25,9 @@ export function movieDetailFeature(given: MovieDetailDeps): MovieDetailFeature {
     routes: [
       {
         pattern: `${MOVIE_PATH}:id`,
-        load: () =>
+        ...acrossAccounts(() =>
           import('./movie-detail-screen.tsx').then((m) => m.movieDetailScreen(deps, handoff)),
+        ),
       },
     ],
     // `nav`, not `navigation`: that name is the browser's Navigation API to the compat lint.

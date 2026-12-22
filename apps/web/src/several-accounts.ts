@@ -17,13 +17,14 @@ import {
   createGroupedLiveSetting,
   type AccountCatalogues,
   type AccountServices,
+  type AccountsView,
   type CatalogueService,
   type GroupedLiveSetting,
 } from '@salon/core/app';
 import type { DataClient } from '@salon/core/data';
 import { AppFailure, parseAccountId } from '@salon/core/domain';
 import type { Clock, Db, Logger } from '@salon/core/ports';
-import type { AccountPages, ChooserView, SavedAccounts } from '@salon/ui';
+import type { AccountPages, SavedAccounts } from '@salon/ui';
 
 export interface SeveralAccountsDeps {
   readonly services: Pick<AccountServices, 'pool' | 'activeId' | 'account' | 'session'>;
@@ -42,8 +43,8 @@ export interface SeveralAccountsDeps {
 }
 
 export interface SeveralAccounts {
-  /** The chooser's and the header's (AccountsDeps.view). */
-  readonly view: ChooserView;
+  /** The chooser's and the header's (AccountsDeps.view), and the lists' across the accounts. */
+  readonly view: AccountsView;
   /** The shell's (ShellOptions.accounts). */
   readonly pages: AccountPages;
   readonly catalogues: AccountCatalogues;

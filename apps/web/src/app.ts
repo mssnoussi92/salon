@@ -34,7 +34,8 @@
 //      and the `?acc=` pages (US-69a: several-accounts.ts); then the active host's content
 //      languages (CORE-18b, with the adult keywords) and library (CORE-11b: favourites, progress,
 //      badges, Home's rows); Live TV across the accounts over them all (US-67: grouped-live.ts, its
-//      lists a lazy chunk; its zap lists' rows kept for other sources and the player, US-67b);
+//      lists a lazy chunk; its zap lists' rows kept for other sources and the player, US-67b), with
+//      the household's library and the film and series rails across them (US-69b);
 //      Data and privacy's actions over them (US-53: data-privacy.ts);
 //   8. the focus engine (US-11a), whose free zones are measured again after a UI-mode switch;
 //   9. the shell with the UI mode, the image pipeline (US-30: sizes for this screen, 6 at a time;
@@ -585,7 +586,8 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     ...keep,
   });
   late.library = library;
-  // Live TV across the accounts (US-67): its lists load with the first Live TV of two or more.
+  // Live TV, the library and the film and series rails across the accounts (US-67, US-69b): one
+  // lazy chunk, loaded by the first screen that needs it with two or more saved accounts.
   let groupedLive: GroupedLiveSlot | undefined;
   if (several !== undefined && accounts !== undefined && stored !== undefined) {
     groupedLive = createGroupedLiveSlot({
@@ -849,6 +851,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       playback,
       languages,
       library,
+      ...(groupedLive === undefined ? {} : { across: groupedLive.across }),
       tracks: trackService,
       playability: routes,
       // An offline panel tries again once the device is back; an error about the active account

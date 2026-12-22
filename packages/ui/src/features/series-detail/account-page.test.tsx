@@ -1,11 +1,14 @@
 // The series page and the player of another saved account (US-69 AC3; ADR-0020 §12; 05 §4.9) in the
 // real shell: the page reads that account's series, its meta line ends with the account's name, an
-// episode plays from it, and the player's next episode comes from its catalogue too. An account
-// no longer saved never shows the account in use's series. Placeholders only.
-import { itemKeyOf } from '@salon/core/domain';
+// episode plays from it, and the player's next episode comes from its catalogue too; its resume
+// point and watched marks are its own server's (US-69b). An account no longer saved never shows
+// the account in use's series. Placeholders only.
+import { itemKeyOf, type Progress } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
-import { fakePages, OTHER } from '../movie-detail/test-support.tsx';
+import { testLibrary } from '../browse/test-support.tsx';
+import { movieEn } from '../movie-detail/messages.en.ts';
+import { fakeAcross, fakePages, OTHER } from '../movie-detail/test-support.tsx';
 import {
   ACCOUNT,
   cached,
@@ -17,6 +20,7 @@ import {
   startShow,
   stopShows,
   sync,
+  type ShowOptions,
 } from './test-support.tsx';
 
 let dom: Dom;
@@ -28,7 +32,7 @@ afterEach(() => {
   dom.restore();
 });
 
-async function start() {
+async function start(options: Partial<ShowOptions> = {}) {
   const mine = showCatalogue();
   const theirs = showCatalogue();
   mine.seriesDetail.mockResolvedValue(cached(showDetail('42', season(1, 1))));
@@ -37,7 +41,7 @@ async function start() {
     { ...ACCOUNT, nickname: 'Main', catalogue: mine },
     { ...OTHER, nickname: 'Backup', catalogue: theirs },
   ]);
-  const d = await startShow({ catalogue: mine, accounts });
+  const d = await startShow({ catalogue: mine, accounts, ...options });
   return { d, mine, theirs, accounts };
 }
 
@@ -79,5 +83,51 @@ describe('the series page of another account (AC3)', () => {
     await d.open(`/show/42?acc=${OTHER.id}`);
     expect(d.host.textContent).not.toContain('Episode Title');
     expect(mine.seriesDetail).not.toHaveBeenCalled();
+  });
+
+  it('its episodes’ marks, resume point, ☆ and removal are its own server’s (US-69b)', async () => {
+    const keyOf = (id: string) => itemKeyOf(OTHER.libraryKey, 'episode', id);
+    const played = (id: string, positionSec: number, watched: boolean, at: number): Progress => ({
+      itemKey: keyOf(id),
+      libraryKey: OTHER.libraryKey,
+      kind: 'episode',
+      positionSec,
+      durationSec: 2400,
+      seriesId: '42',
+      snapshot: { title: 'Series 42', seriesId: '42' },
+      watched,
+      updatedAt: at,
+    });
+    const mine = testLibrary();
+    const theirs = testLibrary({
+      libraryKey: OTHER.libraryKey,
+      progress: [played('101', 2400, true, 1), played('102', 750, false, 2)],
+    });
+    const { d } = await start({
+      library: mine.service,
+      across: fakeAcross(theirs.service).across,
+    });
+    sync(() => void d.feature.open(d.shell.context.navigation, chosenShow('42'), OTHER.id));
+    await settle();
+    expect(d.text()).toContain('Watched');
+    sync(() => d.button(movieEn['movie.favourite']).click());
+    await settle();
+    expect([...theirs.stored.keys()]).toEqual([itemKeyOf(OTHER.libraryKey, 'series', '42')]);
+    expect(mine.stored.size).toBe(0);
+    sync(() => d.button('Resume S01E02 at 12:30').click());
+    await settle();
+    expect(d.playback.play.mock.lastCall?.[0]).toMatchObject({
+      accountId: OTHER.id,
+      itemKey: keyOf('102'),
+      startAtSec: 750,
+    });
+    d.press('back');
+    await settle();
+    sync(() => d.button(movieEn['movie.actions']).click());
+    await settle();
+    sync(() => d.button(movieEn['movie.continue.remove']).click());
+    await settle();
+    expect(theirs.service.resumeAt(keyOf('102'))).toBeUndefined();
+    expect(d.button('Play S01E02')).toBeDefined();
   });
 });
