@@ -4,6 +4,8 @@
 // (on main Last channel's word pushed Full screen off a 412 px screen). The account that plays, with
 // two or more saved accounts, never cut in the title and the live banner: the channel's name is
 // (on main both were, "FR: Example Monde · Exa…", as grouped Live TV zapped to another account).
+// The banner's card keeps its height and its clock as a channel starts, and the Staging badge lies
+// on nothing (CHORE-PLAYER-15).
 // TV and the desktop keep their one line and Last channel's word. happy-dom lays nothing out:
 // player-last, player-banner and player-sources.test.tsx check the behaviour. Placeholders only.
 import { lineOf, type AccountView } from '@salon/core/app';
@@ -11,6 +13,7 @@ import { accountIdFromBytes, appError, type AccountId } from '@salon/core/domain
 import { writable, type PlaybackTracks, type UiMode } from '@salon/core/ports';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page as browser } from 'vitest/browser';
+import { shellFr } from '../../shell/messages.fr.ts';
 import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
 import statesCss from '../../styles/states.css?raw';
@@ -107,6 +110,7 @@ async function start(
   [width, height]: readonly [number, number],
   locale: Locale,
   accounts: readonly string[] = [ACCOUNT, 'Backup'],
+  staging = false,
 ): Promise<Player> {
   await browser.viewport(width, height);
   // The root keeps the attribute the stylesheets read in step with the mode (03 §3.4.10).
@@ -121,6 +125,7 @@ async function start(
   return startPlayer({
     uiMode: mode,
     locale,
+    staging,
     services: { catalogue: fakeCatalogue() },
     sources: () => ({
       state: writable({ s: 'idle' }),
@@ -175,7 +180,7 @@ const rowNames = (locale: Locale, last: boolean): string[] => [
   WORDS[locale]['player.fullscreen'],
 ];
 
-/** Last channel's word is drawn beside its arrow. */
+/** Last channel's word is drawn beside its icon. */
 const lastWord = (p: Player): boolean => box(part(p, 'pillWord')).width > 0;
 
 describe('the live bottom row on touch: every control whole', () => {
@@ -190,7 +195,7 @@ describe('the live bottom row on touch: every control whole', () => {
         p.act(() => p.playback.playing());
         await still();
         expectWhole(part(p, 'liveRow'), rowNames(locale, true));
-        // The phone upright has no room for its word: the arrow, named for screen readers.
+        // The phone upright has no room for its word: the icon, named for screen readers.
         expect(lastWord(p)).toBe(size[0] >= 600);
         // Audio, Subtitles and ⋯ More are in the top bar, whole too.
         for (const button of part(p, 'top').querySelectorAll('button')) {
@@ -243,7 +248,7 @@ describe('the account that plays, with two or more saved accounts', () => {
         expect(box(tag).right).toBeLessThanOrEqual(box(title).right + 0.5);
         expect(box(tag).top).toBeLessThan(box(name).bottom);
         const banner = part(p, 'banner');
-        const inBanner = expectAccountWhole(part(p, 'bannerHead'), ACCOUNT);
+        const inBanner = expectAccountWhole(banner, ACCOUNT);
         const bannerName = part(p, 'bannerName');
         const phone = size[0] < 600;
         // On the phone a line of its own under the name; else beside it.
@@ -272,9 +277,13 @@ describe('the account that plays, with two or more saved accounts', () => {
       p.clock.advance(400);
       await still();
       expect(part(p, 'banner').textContent).toContain(playerFr['player.starting']);
-      expectAccountWhole(part(p, 'bannerHead'), ACCOUNT);
+      // Beside "Starting…" and the clock, the narrowest phone may cut it: most of it stays.
+      if (size[0] >= 400) expectAccountWhole(part(p, 'banner'), ACCOUNT);
+      const source = part(p, 'bannerSource');
+      const em = Number.parseFloat(getComputedStyle(source).fontSize);
+      expect(box(source).width).toBeGreaterThanOrEqual(5 * em);
       const state = box(part(p, 'bannerState'));
-      expect(state.right).toBeLessThanOrEqual(box(part(p, 'bannerHead')).right + 0.5);
+      expect(state.right).toBeLessThanOrEqual(box(part(p, 'bannerClock')).left + 0.5);
       // The sound prompt, in the state chip under the top bar.
       p.act(() => p.playback.playing({ muted: true }));
       await still();
@@ -305,6 +314,63 @@ describe('the account that plays, with two or more saved accounts', () => {
       Number.parseFloat(getComputedStyle(title).lineHeight) + 0.5,
     );
   });
+});
+
+describe('the banner’s card while a channel starts (CHORE-PLAYER-15)', () => {
+  const OLD = 'A long account name of the whole house';
+  for (const size of TOUCH) {
+    for (const accounts of [[ACCOUNT], [ACCOUNT, 'Backup'], [OLD, 'Backup']]) {
+      const [name = ''] = accounts;
+      it(`touch ${size.join('×')}, fr-FR, ${String(accounts.length)} saved, “${name}”: one height, the clock in its place`, async () => {
+        const p = await start('touch', size, 'fr-FR', accounts);
+        await live(p);
+        const clock = () => box(part(p, 'bannerClock'));
+        const [before, at] = [box(part(p, 'banner')), clock()];
+        p.act(() => p.playback.zap(1));
+        p.clock.advance(400);
+        await still();
+        const state = part(p, 'bannerState');
+        expect(state.textContent).toBe(playerFr['player.starting']);
+        const card = box(part(p, 'banner'));
+        expect(card.height).toBeCloseTo(before.height, 0);
+        expect(clock().top).toBeCloseTo(at.top, 0);
+        expect(clock().right).toBeCloseTo(at.right, 0);
+        expect(clock().right).toBeLessThanOrEqual(card.right);
+        // Whole, on screen, over nothing.
+        expect(box(state).right).toBeLessThanOrEqual(card.right);
+        expect(box(state).bottom).toBeLessThanOrEqual(card.bottom);
+        const apart =
+          box(state).right <= clock().left + 0.5 || box(state).top >= clock().bottom - 0.5;
+        expect(apart).toBe(true);
+      });
+    }
+  }
+});
+
+describe('the Staging badge on touch (CHORE-PLAYER-15)', () => {
+  for (const size of TOUCH) {
+    it(`${size.join('×')}, fr-FR: on no title, no button and not on the banner`, async () => {
+      const p = await start('touch', size, 'fr-FR', [ACCOUNT, 'Backup'], true);
+      await live(p);
+      const badge = [...p.host.querySelectorAll('p')].find(
+        (each) => each.textContent === shellFr['shell.staging'],
+      );
+      if (badge === undefined) throw new Error('no badge');
+      const at = box(badge);
+      expect(at.right).toBeLessThanOrEqual(window.innerWidth + 0.5);
+      expect(at.height).toBeGreaterThan(at.width);
+      const buttons = [...p.host.querySelectorAll('button')].filter((each) => each !== p.picture());
+      for (const each of [...buttons, part(p, 'title'), part(p, 'banner')]) {
+        const other = box(each);
+        const over =
+          at.left < other.right - 0.5 &&
+          at.right > other.left + 0.5 &&
+          at.top < other.bottom - 0.5 &&
+          at.bottom > other.top + 0.5;
+        expect(over ? each.textContent : '').toBe('');
+      }
+    });
+  }
 });
 
 describe('TV and the desktop, unchanged: one line, and Last channel’s word', () => {

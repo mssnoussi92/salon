@@ -3,5 +3,4 @@
 // (`describeError`, core/app/errors) and these words. US-04's check card shows its message with it
 // too; US-51b adds the playback and list conditions' automatic parts. `AboutAccount` around a panel
 // makes it about a saved account other than the one in use (US-67, US-68).
-export { AboutAccount } from './about-account.tsx';
-export { AppErrorPanel } from './app-error-panel.tsx';
+export { AboutAccount, AppErrorPanel, type AppErrorPanelProps } from './app-error-panel.tsx';

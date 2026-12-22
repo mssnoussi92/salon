@@ -128,6 +128,22 @@ describe('by keys (TV, desktop): Left on the live picture', () => {
   });
 });
 
+describe('its icon (OD-19; 05 §2.10)', () => {
+  it.each([
+    ['touch', '#last-channel'],
+    ['desktop', '#chevron-start'],
+    ['tv', '#chevron-start'],
+  ] as const)('%s: %s, and its word', async (uiMode, icon) => {
+    const p = await watchedTwo({ uiMode });
+    if (!p.shown()) p.act(() => p.picture().click());
+    const button = lastButton(p);
+    expect(button?.querySelector('use')?.getAttribute('href')).toContain(icon);
+    expect(button?.getAttribute('aria-label')).toBe(
+      playerEn['player.channel.last.to']('Channel 14'),
+    );
+  });
+});
+
 describe('by the mouse and the finger (05 §4.11.4, §5.6)', () => {
   it('desktop: "◄ Last channel" names the channel it goes to; a click goes back, the controls stay', async () => {
     const p = await watchedTwo({ uiMode: 'desktop' });

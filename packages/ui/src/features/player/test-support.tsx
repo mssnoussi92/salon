@@ -492,6 +492,8 @@ export function stopPlayers(): void {
 export interface PlayerOptions {
   readonly uiMode?: UiMode;
   readonly locale?: 'en-GB' | 'fr-FR';
+  /** Under the staging origin: the shell's badge over the player (FND-07). Default: no. */
+  readonly staging?: boolean;
   /** More services beside the stand-in controller: a catalogue, a library (US-36). */
   readonly services?: Omit<AppServices, 'playback'>;
   /** More pages beside Home and the player: a film's (US-70 AC10). */
@@ -528,7 +530,7 @@ export async function startPlayer(options: PlayerOptions = {}): Promise<Player> 
     ...(options.autoplay === undefined ? {} : { autoplay: options.autoplay }),
   });
   const shell = createShell({
-    env: { staging: false },
+    env: { staging: options.staging === true },
     clock,
     i18n,
     features: [home, feature, ...(options.pages ?? [])],

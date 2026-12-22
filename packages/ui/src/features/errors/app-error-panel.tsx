@@ -8,14 +8,18 @@
 // account check's own card passes its facts itself). Replace details (US-08) and Check account (US-50)
 // are the panel's own too: an error about the account in use (refused, expired, disabled; not the
 // account check's) opens that account's replace form (`AppContext.replaceActive`) or its Status
-// (`AppContext.statusActive`), unless the screen handles them itself.
+// (`AppContext.statusActive`), unless the screen handles them itself. `AboutAccount` around a panel
+// makes it about another saved account. It lives here, not in a file of its own: the build made that
+// one a chunk too small to compress, which every screen that uses it paid for (CHORE-PLAYER-15).
 import { describeError, placeOf, type ErrorAction, type ErrorContext } from '@salon/core/app';
-import type { AccountStatus, AppError } from '@salon/core/domain';
-import { writable, type ReadableStore } from '@salon/core/ports';
+import type { AccountId, AccountStatus, AppError } from '@salon/core/domain';
+import { derived, writable, type ReadableStore } from '@salon/core/ports';
+import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef } from 'preact/hooks';
 import { ErrorPanel, type PanelAction } from '../../components/feedback.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
-import { useApp, useUiMode } from '../../shell/context.ts';
+import { AppContextProvider, useApp, useUiMode } from '../../shell/context.ts';
+import type { AppContext } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { actionLabel, errorWords } from './words.ts';
 
@@ -130,4 +134,38 @@ export function AppErrorPanel(props: AppErrorPanelProps) {
       {...(props.compact === true ? { compact: true } : {})}
     />
   );
+}
+
+/** The app context of an error about `id`: its Replace details, its Status and its facts. */
+function contextAbout(ctx: AppContext, id: AccountId | null): AppContext {
+  const { accounts } = ctx;
+  if (accounts === undefined || id === null) return ctx;
+  return {
+    ...ctx,
+    services: {
+      ...ctx.services,
+      accountStatus: derived(
+        [accounts.list],
+        ([list]) => list.find((account) => account.id === id)?.status ?? null,
+      ),
+    },
+    replaceActive: writable(accounts.replace(id)),
+    statusActive: writable(accounts.status(id)),
+  };
+}
+
+/**
+ * Around an error panel that is about one saved account, which may not be the one in use: grouped
+ * Live TV's (US-67), another server's lists in Content languages (US-68), the channel list over the
+ * video. The panel then words that account's expiry and offers its Replace details and its Status
+ * (US-08, US-50). `id` null, or one account saved: the one in use's.
+ */
+export function AboutAccount(props: {
+  readonly id: AccountId | null;
+  readonly children: ComponentChildren;
+}) {
+  const ctx = useApp();
+  const { id } = props;
+  const about = useMemo(() => contextAbout(ctx, id), [ctx, id]);
+  return <AppContextProvider value={about}>{props.children}</AppContextProvider>;
 }

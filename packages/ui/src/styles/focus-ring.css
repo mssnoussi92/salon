@@ -3,7 +3,10 @@
    on the one focused element; these classes draw the look from it:
    - focusRing: every focusable element. A 4 TV px white ring with a 2 TV px canvas gap, 6 TV px
      outside the element, so it shows on a white poster and on the dark page alike.
-   - focusFill: text controls (buttons, rows, tabs): white fill and inverse text, on TV.
+   - focusFill: text controls (buttons, rows, tabs): white fill and inverse text, on TV. The greys of
+     secondary and tertiary words inside turn inverse too, whatever component drew them: on white they
+     had 1.9:1 and 2.9:1 (CHORE-PLAYER-15: a switch's "On", "Changed by you"). A chip keeps its own
+     fill and its primary words.
    - focusScale: posters and tiles: scale 1.08 above their neighbours, on TV. Use with focusRing.
    The ring is a pseudo-element, not an outline: Chromium before 94 (the TVs) draws outlines as
    square boxes around rounded corners, and `:focus-visible` needs Chromium 86. A component whose
@@ -53,6 +56,9 @@
 }
 
 :root[data-ui='tv'] .focusFill.is-focused {
+  --color-text-secondary: var(--color-text-inverse);
+  --color-text-tertiary: var(--color-text-inverse);
+
   background-color: var(--color-focus);
   color: var(--color-text-inverse);
 }
