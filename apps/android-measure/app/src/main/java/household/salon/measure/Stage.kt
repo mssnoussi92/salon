@@ -1,0 +1,29 @@
+package household.salon.measure
+
+import android.view.KeyEvent
+import android.view.View
+
+/** One of the two things compared: Salon's page, or the same screens in Compose. */
+interface Stage {
+    val name: String
+    val view: View
+
+    /** The position the focus is on, -1 when it isn't in the list. */
+    val index: Int
+
+    /** Tiles on one line: one arrow down moves by this many. */
+    val columns: Int
+
+    /** Told at every change of the focus, right after it and before it is drawn. */
+    var onFocus: () -> Unit
+
+    /** Opens the 2,000 channels (`list`) or the 5,000 films (`wall`), the focus on the first. */
+    suspend fun open(screen: String)
+
+    fun press(event: KeyEvent)
+
+    /** Calls back when a frame that shows the state of now has been given to the screen. */
+    fun whenShown(done: (Long) -> Unit)
+
+    fun close()
+}

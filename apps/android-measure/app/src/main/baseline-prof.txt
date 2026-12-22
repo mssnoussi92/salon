@@ -1,0 +1,2 @@
+HSPLhousehold/salon/measure/**->**(**)**
+Lhousehold/salon/measure/**;

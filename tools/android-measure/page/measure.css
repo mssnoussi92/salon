@@ -1,0 +1,10 @@
+/* AND-00 (never merged): over the video, the page's ground is see-through, with a plain dark veil
+   under the words (05 §3.7: nothing that reads the picture). The app sets the attribute. */
+:root[data-measure='video'],
+:root[data-measure='video'] body {
+  background-color: transparent;
+}
+
+:root[data-measure='video'] #app {
+  background-color: rgb(8 8 16 / 55%);
+}

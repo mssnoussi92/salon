@@ -1,0 +1,127 @@
+# AND-00 (docs/briefs/AND-00.md): builds the measuring app and tries the whole session on an
+# Android TV 11 emulator. It lives on exp/and-00-measure-tv only and is never merged.
+# Everything here is synthetic: the app holds test patterns and a made-up catalogue, no provider,
+# no address and nothing about a household. No secret is used.
+# A commit message with [full] runs the real durations (about 3 hours) instead of the short ones.
+name: Android measure (AND-00)
+
+on:
+  push:
+    branches: [exp/and-00-measure-tv]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-measure
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the workspace
+        uses: ./.github/actions/setup
+
+      - name: Web build and the mock's answers
+        run: pnpm build && pnpm exec node tools/android-measure/prepare.ts
+
+      - name: Pictures and films
+        run: |
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y -q ffmpeg > /dev/null
+          tools/android-measure/media.sh
+
+      - name: Build the app
+        run: |
+          export JAVA_HOME="${JAVA_HOME_17_X64}"
+          gradle --version | grep -E 'Gradle|Launcher'
+          gradle -p apps/android-measure --no-daemon --console=plain assembleRelease
+          mkdir -p out/apk
+          cp apps/android-measure/app/build/outputs/apk/release/app-release.apk out/apk/salon-measure.apk
+
+      - name: Size and SHA-256
+        run: |
+          cd out/apk
+          {
+            echo "salon-measure.apk: $(stat -c %s salon-measure.apk) bytes"
+            sha256sum salon-measure.apk
+          } | tee -a "${GITHUB_STEP_SUMMARY}"
+
+      - name: Keep the APK for 7 days
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: salon-measure-apk
+          path: out/apk/salon-measure.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  dry-run:
+    name: Dry run on an emulator (Android TV 11)
+    needs: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    permissions:
+      contents: read
+      actions: read
+    env:
+      IMAGE: system-images;android-30;android-tv;x86
+      FULL: ${{ contains(github.event.head_commit.message, '[full]') && '--full' || '' }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the workspace
+        uses: ./.github/actions/setup
+
+      - name: Fetch the APK of this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "${GITHUB_RUN_ID}" --name salon-measure-apk --dir out/apk
+
+      - name: Let the runner use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Start the emulator
+        run: |
+          tools="${ANDROID_HOME}/cmdline-tools/latest/bin"
+          (yes || true) | "${tools}/sdkmanager" --install emulator platform-tools "${IMAGE}" > /dev/null
+          echo no | "${tools}/avdmanager" create avd --name tv --package "${IMAGE}" --device tv_1080p
+          mkdir -p out/dry-run
+          nohup "${ANDROID_HOME}/emulator/emulator" -avd tv -port 5554 -no-window -no-audio -no-boot-anim \
+            -no-snapshot -gpu swiftshader_indirect -memory 2048 > out/dry-run/emulator.txt 2>&1 &
+          timeout 300 "${ANDROID_HOME}/platform-tools/adb" wait-for-device shell \
+            'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done; getprop ro.build.version.release'
+          sleep 20
+
+      - name: The whole session, with a robot in the person's place
+        run: |
+          export PATH="${ANDROID_HOME}/platform-tools:${PATH}"
+          pnpm exec node tools/android-measure/dry-run.ts --apk out/apk/salon-measure.apk \
+            --out "${RUNNER_TEMP}/dry-run" ${FULL}
+
+      - name: What the app wrote in the log, when something failed
+        if: failure()
+        run: |
+          "${ANDROID_HOME}/platform-tools/adb" -s emulator-5554 logcat -d > "${RUNNER_TEMP}/dry-run/logcat.txt" || true
+          cp out/dry-run/emulator.txt "${RUNNER_TEMP}/dry-run/" || true
+
+      - name: Keep the table and the pictures for 7 days
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dry-run
+          path: ${{ runner.temp }}/dry-run
+          retention-days: 7

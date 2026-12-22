@@ -88,7 +88,8 @@ module.exports = {
       name: 'fixtures-in-tests-only',
       severity: 'error',
       comment: '04 §1.7: nothing outside the test packages and test files imports test-fixtures.',
-      from: { pathNot: ['^packages/test-fixtures/', '^e2e/', ...TESTS] },
+      // tools/android-measure: AND-00's throwaway branch only, its app carries the mock's answers.
+      from: { pathNot: ['^packages/test-fixtures/', '^e2e/', '^tools/android-measure/', ...TESTS] },
       to: { path: '^packages/test-fixtures/' },
     },
     {

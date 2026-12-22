@@ -1,0 +1,629 @@
+// AND-00 (never merged): from the app's report and the TV script's samples to the brief's table.
+// Pure functions: measure.ts reads the files and prints.
+
+export interface ReportLine {
+  readonly t: number;
+  readonly token: string;
+  readonly step: string;
+  readonly what: string;
+  readonly [field: string]: unknown;
+}
+
+/** A block of samples.txt: `@ <token> <kind> <time or words>` and the raw lines under it. */
+export interface Sample {
+  readonly token: string;
+  readonly kind: string;
+  readonly rest: string;
+  readonly lines: readonly string[];
+}
+
+export interface Row {
+  readonly row: string;
+  readonly what: string;
+  readonly value: string;
+  readonly limit: string;
+  /** null: recorded, no limit. */
+  readonly ok: boolean | null;
+}
+
+export function parseReport(text: string): ReportLine[] {
+  const lines: ReportLine[] = [];
+  for (const line of text.split('\n')) {
+    // The last line may be cut: the TV was switched off while it was written.
+    try {
+      if (line !== '') lines.push(JSON.parse(line) as ReportLine);
+    } catch {
+      continue;
+    }
+  }
+  return lines;
+}
+
+export function parseSamples(text: string): Sample[] {
+  const samples: { token: string; kind: string; rest: string; lines: string[] }[] = [];
+  for (const line of text.split('\n')) {
+    const head = /^@ (\S+) (\S+) ?(.*)$/.exec(line);
+    if (head !== null) {
+      samples.push({ token: head[1] ?? '', kind: head[2] ?? '', rest: head[3] ?? '', lines: [] });
+    } else if (line.trim() !== '') samples.at(-1)?.lines.push(line);
+  }
+  return samples;
+}
+
+/** Nearest rank: P90 of 100 moves is the 90th smallest. */
+export function percentile(values: readonly number[], share: number): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.max(0, Math.ceil(share * sorted.length) - 1)] ?? null;
+}
+
+const NONE = BigInt(0);
+const NEVER = BigInt('9223372036854775807');
+
+export interface Presented {
+  /** Frames that reached the screen, and frames that should have in the time that was read. */
+  readonly shown: number;
+  readonly expected: number;
+  /** Seconds between two readings that don't overlap: not read, never counted as lost. */
+  readonly notRead: number;
+  readonly readings: number;
+}
+
+/**
+ * `dumpsys SurfaceFlinger --latency` keeps the last 128 frames of a layer: the readings are merged
+ * by the time each frame was shown (its second column, ns).
+ */
+export function presentedFrames(readings: readonly (readonly string[])[], fps: number): Presented {
+  let shown = 0;
+  let expected = 0;
+  let notRead = 0;
+  let used = 0;
+  let piece: bigint[] = [];
+  const close = (): void => {
+    const [first, last] = [piece[0], piece.at(-1)];
+    if (first !== undefined && last !== undefined && piece.length > 1) {
+      shown += piece.length;
+      expected += Math.max(piece.length, Math.round((Number(last - first) / 1e9) * fps) + 1);
+    }
+    piece = [];
+  };
+  for (const lines of readings) {
+    const times = lines
+      .map((line) => line.trim().split(/\s+/))
+      .filter((columns) => columns.length === 3)
+      .map((columns) => BigInt(columns[1] ?? '0'))
+      .filter((time) => time > NONE && time < NEVER)
+      .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    const [first] = times;
+    if (first === undefined) continue;
+    used += 1;
+    const last = piece.at(-1);
+    if (last !== undefined && first > last) {
+      notRead += Number(first - last) / 1e9;
+      close();
+    }
+    const from = piece.at(-1);
+    piece.push(...times.filter((time) => from === undefined || time > from));
+  }
+  close();
+  return { shown, expected, notRead, readings: used };
+}
+
+/** KB of one `dumpsys meminfo`: TOTAL counts the swapped pages already when they are PSS. */
+export function memoryOf(lines: readonly string[]): number | null {
+  let total: number | null = null;
+  let swap = 0;
+  for (const line of lines) {
+    const pss = /TOTAL(?: PSS)?:\s+([\d,]+)/.exec(line) ?? /^\s*TOTAL\s+([\d,]+)/.exec(line);
+    if (pss !== null && total === null) total = Number((pss[1] ?? '').replaceAll(',', ''));
+    const raw = /TOTAL SWAP \(KB\):\s+([\d,]+)/.exec(line);
+    if (raw !== null) swap = Number((raw[1] ?? '').replaceAll(',', ''));
+  }
+  return total === null ? null : total + swap;
+}
+
+/** A memory sample: the app, plus the page's renderer when it is a process of its own. */
+export function memorySample(sample: Sample): number | null {
+  const processes: string[][] = [];
+  for (const line of sample.lines) {
+    if (line.startsWith('pid ')) processes.push([]);
+    else processes.at(-1)?.push(line);
+  }
+  const totals = processes.map(memoryOf).filter((kb) => kb !== null);
+  return totals.length === 0 ? null : totals.reduce((sum, kb) => sum + kb, 0);
+}
+
+/** How the video's layer was shown: DEVICE (its own plane) or CLIENT (redrawn by the GPU). */
+export function layerKinds(sample: Sample): string[] {
+  const kinds: string[] = [];
+  let mine = false;
+  for (const line of sample.lines) {
+    if (line.includes('SurfaceView')) mine = !/background/i.test(line);
+    const kind = /\b(DEVICE|CLIENT|SIDEBAND|SOLID_COLOR)\b/.exec(line)?.[1];
+    if (kind !== undefined) {
+      if (mine) kinds.push(kind);
+      mine = false;
+    }
+  }
+  return kinds;
+}
+
+const number = (value: unknown): number | null => (typeof value === 'number' ? value : null);
+const words = (value: unknown): string =>
+  typeof value === 'string' ? value : JSON.stringify(value);
+
+export class Results {
+  private readonly lines: readonly ReportLine[];
+  private readonly samples: readonly Sample[];
+
+  constructor(report: string, samples: string) {
+    this.lines = parseReport(report);
+    this.samples = parseSamples(samples);
+  }
+
+  /** The last complete run of a step (its token without the time): a stopped one doesn't count. */
+  token(name: string): string | null {
+    const done = this.lines.filter(
+      (line) =>
+        line.what === 'state' && line.value === 'done' && line.token.replace(/-\d+$/, '') === name,
+    );
+    return done.at(-1)?.token ?? null;
+  }
+
+  of(name: string, what: string): ReportLine[] {
+    const token = this.token(name);
+    return token === null
+      ? []
+      : this.lines.filter((line) => line.token === token && line.what === what);
+  }
+
+  taken(name: string, kind: string): Sample[] {
+    const token = this.token(name);
+    return token === null
+      ? []
+      : this.samples.filter((sample) => sample.token === token && sample.kind === kind);
+  }
+
+  /** What went wrong, whatever the step: killed, failed, stopped by the person, a stray key. */
+  events(): string[] {
+    const events = this.samples
+      .filter((sample) => ['killed', 'failed', 'stopped', 'late'].includes(sample.kind))
+      .map((sample) => `${sample.token.replace(/-\d+$/, '')}: ${sample.kind}`);
+    const count = (what: string): number => this.lines.filter((line) => line.what === what).length;
+    for (const what of ['error', 'renderer-gone', 'mock-gone', 'player-error', 'stray-key']) {
+      if (count(what) > 0) events.push(`${what}: ${String(count(what))}`);
+    }
+    return events;
+  }
+
+  rows(): Row[] {
+    return [
+      ...this.focus(),
+      ...this.frames(),
+      ...this.memory(),
+      ...this.staying(),
+      ...this.start(),
+      ...this.answers(),
+      ...this.facts(),
+      ...this.person(),
+    ];
+  }
+
+  private focus(): Row[] {
+    const rows: Row[] = [];
+    for (const kind of ['page', 'native']) {
+      for (const screen of ['list', 'wall']) {
+        for (const video of ['false', 'true']) {
+          const name = `1-focus-${kind}-${screen}-${video}`;
+          const label = `${kind === 'page' ? 'page' : 'Compose'}, ${screen === 'list' ? '2,000 channels' : '5,000 films'}${video === 'true' ? ', over the video' : ''}`;
+          const moves = this.of(name, 'move').map((line) => number(line.ms));
+          const ms = moves.filter((value) => value !== null);
+          const p50 = percentile(ms, 0.5);
+          const p90 = percentile(ms, 0.9);
+          const missed = moves.length - ms.length;
+          rows.push({
+            row: '1',
+            what: `Focus: ${label}`,
+            value:
+              p50 === null
+                ? 'not measured'
+                : `P50 ${String(p50)} ms, P90 ${String(p90)} ms, ${String(ms.length)} moves${missed > 0 ? `, ${String(missed)} never shown` : ''}`,
+            limit: 'P50 ≤ 100, P90 ≤ 150 ms',
+            ok: p50 === null || p90 === null ? null : p50 <= 100 && p90 <= 150 && missed === 0,
+          });
+          const holds = this.of(name, 'hold');
+          const late = percentile(
+            holds.map((line) => number(line.ms) ?? Infinity),
+            0.5,
+          );
+          const moved = holds.map((line) => number(line.rows) ?? 0);
+          rows.push({
+            row: '1b',
+            what: `Arrow held: ${label}`,
+            value:
+              late === null
+                ? 'not measured'
+                : `${String(late)} ms after the last repeat (median); rows moved: ${moved.join(', ')}`,
+            limit: '≤ 100 ms, 100 rows each time',
+            ok: late === null ? null : late <= 100 && moved.every((count) => count >= 100),
+          });
+        }
+      }
+    }
+    const page = this.of('1-focus-page-list-false', 'message').map(
+      (line) => (number(line.us) ?? 0) / 1000,
+    );
+    const cost = percentile(page, 0.5);
+    if (cost !== null) {
+      rows.push({
+        row: '1',
+        what: "The page's message to the app (in its figures, not in Compose's)",
+        value: `${cost.toFixed(1)} ms`,
+        limit: '',
+        ok: null,
+      });
+    }
+    for (const kind of ['page', 'native']) {
+      const input = this.of(`1-agree-${kind}`, 'move').map((line) => number(line.ms));
+      const p50 = percentile(
+        input.filter((value) => value !== null),
+        0.5,
+      );
+      if (p50 === null) continue;
+      rows.push({
+        row: '1',
+        what: `The same with adb's own keys: ${kind === 'page' ? 'page' : 'Compose'}`,
+        value: `P50 ${String(p50)} ms`,
+        limit: '',
+        ok: null,
+      });
+    }
+    return rows;
+  }
+
+  private frames(): Row[] {
+    const rows: Row[] = [];
+    const lost: Record<string, number | null> = {};
+    for (const kind of ['none', 'page', 'native']) {
+      const name = `1-steady-${kind}`;
+      const read = presentedFrames(
+        this.taken(name, 'latency').map((sample) => sample.lines),
+        50,
+      );
+      const counted = this.of(name, 'frames').at(-1);
+      lost[kind] =
+        read.expected < 1_000 ? null : (1000 * (read.expected - read.shown)) / read.expected;
+      const decoder =
+        counted === undefined
+          ? 'not measured'
+          : `decoder: ${String(counted.dropped)} dropped of ${String((number(counted.dropped) ?? 0) + (number(counted.shown) ?? 0))}`;
+      const screen =
+        lost[kind] === null
+          ? "the TV doesn't give --latency"
+          : `screen: ${lost[kind].toFixed(1)} per 1,000 of ${String(read.expected)}, not read ${read.notRead.toFixed(0)} s`;
+      rows.push({
+        row: '2',
+        what: `Frames lost, ${kind === 'none' ? 'video alone' : kind === 'page' ? 'page over it' : 'Compose over it'}`,
+        value: counted === undefined ? decoder : `${screen}; ${decoder}`,
+        limit: '',
+        ok: null,
+      });
+    }
+    for (const kind of ['page', 'native']) {
+      const [with_, alone] = [lost[kind] ?? null, lost.none ?? null];
+      const more = with_ === null || alone === null ? null : with_ - alone;
+      rows.push({
+        row: '2',
+        what: `Lost because of the ${kind === 'page' ? 'page' : 'Compose screens'}`,
+        value:
+          more === null
+            ? 'not known'
+            : `${more.toFixed(1)} per 1,000 more${more > 0.5 && more < 2 ? ' (near the limit: do it again)' : ''}`,
+        limit: '≤ 1 per 1,000 more',
+        ok: more === null ? null : more <= 1,
+      });
+    }
+    const kinds = this.taken('1-steady-page', 'composer').flatMap(layerKinds);
+    rows.push({
+      row: '3',
+      what: "The video's layer",
+      value:
+        kinds.length === 0
+          ? 'not found in dumpsys SurfaceFlinger'
+          : `${[...new Set(kinds)].join(', ')} (${String(kinds.length)} readings)`,
+      limit: 'DEVICE each time',
+      ok: kinds.length === 0 ? null : kinds.every((kind) => kind === 'DEVICE'),
+    });
+    return rows;
+  }
+
+  private memory(): Row[] {
+    const total = number(this.of('setup-facts', 'memory').at(-1)?.totalMb);
+    const small = total !== null && total < 1_300;
+    return [
+      ['1-steady-page', 'page over the video'],
+      ['1-steady-native', 'Compose over the video'],
+      ['2-long', 'page, 2 hours'],
+    ].map(([name = '', label = '']) => {
+      const totals = this.taken(name, 'memory')
+        .map(memorySample)
+        .filter((kb) => kb !== null);
+      const highest = totals.length === 0 ? null : Math.round(Math.max(...totals) / 1024);
+      return {
+        row: '4',
+        what: `Memory: ${label}`,
+        value:
+          highest === null
+            ? 'not measured'
+            : `${String(highest)} MB at most (${String(totals.length)} readings)`,
+        limit: small ? '≤ 280 MB' : '≤ 280 MB on a 1 GB TV',
+        ok: highest === null || !small ? null : highest <= 280,
+      };
+    });
+  }
+
+  private staying(): Row[] {
+    const zaps = this.of('1-zaps', 'zap').map((line) => number(line.ms));
+    const good = zaps.filter((ms) => ms !== null);
+    const trips = this.of('1-trips', 'trip').filter((line) => line.way === 'back');
+    const same = trips.filter((line) => line.sameProcess === true).length;
+    const long = this.of('2-long', 'frames').at(-1);
+    const killed = this.samples.filter((sample) => sample.kind === 'killed').length;
+    const gone = this.lines.filter((line) => line.what === 'renderer-gone').length;
+    return [
+      {
+        row: '5',
+        what: 'Zaps to the first picture',
+        value:
+          zaps.length === 0
+            ? 'not measured'
+            : `${String(good.length)} of ${String(zaps.length)}, P50 ${String(percentile(good, 0.5))} ms, P90 ${String(percentile(good, 0.9))} ms`,
+        limit: 'each one shows a picture',
+        ok: zaps.length === 0 ? null : good.length === zaps.length,
+      },
+      {
+        row: '5',
+        what: 'Trips Home',
+        value:
+          trips.length === 0
+            ? 'not measured'
+            : `${String(trips.length)} back on the same screen, ${String(same)} in the same process`,
+        limit: '3, on the same screen',
+        ok:
+          trips.length === 0
+            ? null
+            : trips.length >= 3 && trips.every((line) => (number(line.index) ?? -1) >= 0),
+      },
+      {
+        row: '5',
+        what: 'The long run',
+        value:
+          long === undefined
+            ? 'not measured'
+            : `${String(Math.round((number(long.seconds) ?? 0) / 60))} min, ${String(long.dropped)} frames dropped by the decoder`,
+        limit: '2 hours',
+        ok: long === undefined ? null : (number(long.seconds) ?? 0) >= 7_190,
+      },
+      {
+        row: '5',
+        what: 'Killed while in front',
+        value: `app ${String(killed)}, renderer ${String(gone)}`,
+        limit: 'never',
+        ok: killed + gone === 0,
+      },
+    ];
+  }
+
+  private start(): Row[] {
+    const webview = this.of('setup-facts', 'webview').at(-1);
+    const version = typeof webview?.version === 'string' ? webview.version : null;
+    const cold = Array.from({ length: 10 }, (_, at) => this.of(`1-cold-${String(at + 1)}`, 'cold'))
+      .flat()
+      .map((line) => number(line.ms))
+      .filter((ms) => ms !== null);
+    const p50 = percentile(cold, 0.5);
+    const p90 = percentile(cold, 0.9);
+    return [
+      {
+        row: '6',
+        what: 'WebView',
+        value:
+          version === null
+            ? 'not known'
+            : `${version}, renderer ${webview?.separateProcess === true ? 'in its own process' : webview?.separateProcess === false ? "in the app's process" : 'process not known'}`,
+        limit: '≥ 83',
+        ok: version === null ? null : Number.parseInt(version, 10) >= 83,
+      },
+      {
+        row: '7',
+        what: 'Cold start',
+        value:
+          p50 === null
+            ? 'not measured'
+            : `P50 ${String(p50)} ms, P90 ${String(p90)} ms, ${String(cold.length)} starts`,
+        limit: 'P50 ≤ 2,500, P90 ≤ 4,000 ms (recorded)',
+        ok: p50 === null || p90 === null ? null : p50 <= 2_500 && p90 <= 4_000,
+      },
+    ];
+  }
+
+  private answers(): Row[] {
+    const checks = this.of('setup-checks', 'checks').at(-1)?.value as
+      | {
+          big?: { status: number; real: string; final: boolean; bytes: number };
+          missing?: { status: number; real: string; retry: string };
+          redirectRefused?: boolean;
+          ownFile?: boolean;
+        }
+      | undefined;
+    const reason = this.of('setup-checks', 'redirect').map((line) => words(line.error));
+    const none = checks === undefined;
+    const big = checks?.big;
+    const read = big?.status === 200 && big.real === '200' && big.final && big.bytes === 12_000_000;
+    const real =
+      checks?.missing?.status === 200 &&
+      checks.missing.real === '404' &&
+      checks.missing.retry === '7';
+    const refused = checks?.redirectRefused === true && checks.ownFile === true;
+    const ours = reason.length > 0 && reason.every((text) => text.includes('CLEARTEXT'));
+    const yes = (value: boolean): string => (value ? 'yes' : 'no');
+    return [
+      {
+        row: '8',
+        what: "The page's own data worker is served from the APK",
+        value: none ? 'not checked' : yes(this.of('setup-signin', 'worker').length > 0),
+        limit: 'yes',
+        ok: none ? null : this.of('setup-signin', 'worker').length > 0,
+      },
+      {
+        row: '8',
+        what: 'A worker reads 12 MB from /native/, with a header sent and three read',
+        value: none ? 'not checked' : `${yes(read && real)} (${String(big?.bytes ?? 0)} bytes)`,
+        limit: 'yes',
+        ok: none ? null : read && real,
+      },
+      {
+        row: '8',
+        what: "A redirect to the app's own host is refused, its files still load",
+        value: none ? 'not checked' : `${yes(refused)}: ${reason.join(', ') || 'no reason given'}`,
+        limit: 'yes, by the cleartext rule',
+        ok: none ? null : refused && ours,
+      },
+    ];
+  }
+
+  private facts(): Row[] {
+    const fact = (what: string): ReportLine[] => this.of('setup-facts', what);
+    const row = (what: string, value: string): Row => ({
+      row: '9',
+      what,
+      value,
+      limit: '',
+      ok: null,
+    });
+    const rows: Row[] = [];
+    const android = fact('android').at(-1);
+    if (android === undefined) return rows;
+    const memory = fact('memory').at(-1);
+    const screen = fact('screen').at(-1);
+    rows.push(row('Android', `${words(android.release)} (SDK ${String(android.sdk)})`));
+    rows.push(
+      row(
+        'Memory',
+        `${String(memory?.totalMb)} MB, ${String(memory?.freeMb)} free, low RAM: ${String(memory?.lowRam)}, heap ${String(memory?.heapMb)} MB`,
+      ),
+    );
+    rows.push(
+      row(
+        'Screen',
+        `${words(screen?.now)}, ${String(screen?.widthDp)} dp wide; modes ${words(screen?.modes)}; HDR ${words(screen?.hdr)}`,
+      ),
+    );
+    for (const group of ['video', 'sound']) {
+      for (const line of fact('decoder').filter((entry) => entry.group === group)) {
+        const found = line.found as {
+          name: string;
+          hardware?: boolean;
+          '1080p50'?: boolean;
+          '2160p50'?: boolean;
+          channels?: number;
+        }[];
+        const value = found.map((codec) => {
+          const notes = [
+            ...(codec.hardware === undefined ? [] : [codec.hardware ? 'hardware' : 'software']),
+            ...(codec['2160p50'] === true
+              ? ['4K 50']
+              : codec['1080p50'] === true
+                ? ['1080p 50']
+                : []),
+            ...(codec.channels === undefined ? [] : [`${String(codec.channels)} channels`]),
+          ];
+          return `${codec.name}${notes.length > 0 ? ` (${notes.join(', ')})` : ''}`;
+        });
+        rows.push(
+          row(
+            `${group === 'video' ? 'Video' : 'Sound'} ${words(line.kind)}`,
+            value.length === 0 ? 'NO DECODER' : value.join('; '),
+          ),
+        );
+      }
+    }
+    rows.push(
+      row(
+        'Sound outputs (2: built-in speaker, 9 and 10: HDMI)',
+        fact('output')
+          .map((line) => `type ${String(line.type)}`)
+          .join(', '),
+      ),
+    );
+    rows.push(
+      row(
+        'Sound passed on undecoded',
+        fact('passed-on')
+          .map((line) => `${words(line.kind)}: ${line.supported === true ? 'yes' : 'no'}`)
+          .join(', '),
+      ),
+    );
+    return rows;
+  }
+
+  private person(): Row[] {
+    const row = (what: string, value: string): Row => ({
+      row: 'You',
+      what,
+      value,
+      limit: '',
+      ok: null,
+    });
+    const rows: Row[] = [];
+    const better = this.of('feel-feel', 'better').at(-1)?.value;
+    const hole = this.of('feel-feel', 'hole').at(-1)?.value;
+    if (better !== undefined)
+      rows.push(
+        row(
+          'Which answers better',
+          better === '=' ? 'the same' : better === 'page' ? 'the page' : 'Compose',
+        ),
+      );
+    if (hole !== undefined) rows.push(row('A hole, a flash, a shifted picture', words(hole)));
+    const keys = this.of('feel-feel', 'key');
+    if (keys.length > 0) {
+      rows.push(
+        row(
+          'Keys of the remote',
+          keys
+            .map(
+              (line) =>
+                `${words(line.asked)}: ${line.code === null ? '—' : `${words(line.code)}${line.same === true ? '' : ' (another code)'}`}`,
+            )
+            .join(', '),
+        ),
+      );
+    }
+    for (const kind of ['page', 'native']) {
+      const ms = this.of('feel-feel', 'move')
+        .filter((line) => line.kind === kind && line.repeat === 0)
+        .map((line) => number(line.ms))
+        .filter((value) => value !== null);
+      if (ms.length > 0)
+        rows.push(
+          row(
+            `Focus with the real remote: ${kind === 'page' ? 'page' : 'Compose'}`,
+            `P50 ${String(percentile(ms, 0.5))} ms, P90 ${String(percentile(ms, 0.9))} ms, ${String(ms.length)} moves`,
+          ),
+        );
+    }
+    return rows;
+  }
+}
+
+/** The table as text, for the terminal and result.txt. */
+export function print(rows: readonly Row[], events: readonly string[]): string {
+  const mark = (ok: boolean | null): string => (ok === null ? ' · ' : ok ? 'OK ' : 'NO ');
+  const lines = rows.map(
+    ({ row, what, value, limit, ok }) =>
+      `${mark(ok)} ${row.padEnd(3)} ${what}: ${value}${limit === '' ? '' : `   [${limit}]`}`,
+  );
+  if (events.length > 0) lines.push('', 'Events:', ...events.map((event) => `  ${event}`));
+  return lines.join('\n');
+}

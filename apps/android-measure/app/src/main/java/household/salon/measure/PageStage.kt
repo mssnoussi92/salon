@@ -1,0 +1,255 @@
+package household.salon.measure
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.graphics.Color
+import android.net.Uri
+import android.view.KeyEvent
+import android.view.View
+import android.webkit.ConsoleMessage
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.webkit.WebMessageCompat
+import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewCompat
+import java.io.ByteArrayInputStream
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeout
+import org.json.JSONObject
+
+const val PAGE_ORIGIN = "http://appassets.androidplatform.net"
+
+/** Today's production build of Salon, from the APK, in a see-through WebView (ADR-0021 §1 to §3). */
+@SuppressLint("SetJavaScriptEnabled")
+class PageStage(
+    private val activity: Activity,
+    private val report: Report,
+    private val overVideo: Boolean,
+) : Stage {
+    override val name = "page"
+    private val web = WebView(activity)
+    override val view: View get() = web
+    override var index = -1
+        private set
+    override var columns = 1
+        private set
+    override var onFocus: () -> Unit = {}
+
+    /** The first focus on Home, for the cold start. */
+    var onHome: () -> Unit = {}
+
+    private var hello = CompletableDeferred<Unit>()
+    private val waiting = HashMap<String, CompletableDeferred<Any?>>()
+    private var asked = 0
+    private var frames = 0L
+    private var reply: androidx.webkit.JavaScriptReplyProxy? = null
+    private var list = ""
+    private var home = false
+
+    private val loader = WebViewAssetLoader.Builder()
+        .setHttpAllowed(true)
+        .addPathHandler("/", ::file)
+        .build()
+
+    init {
+        web.setBackgroundColor(Color.TRANSPARENT)
+        web.isFocusableInTouchMode = true
+        web.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            allowFileAccess = false
+            allowContentAccess = false
+            // Salon's TV layout has 8 px letters on a 960 px page: the default floor would swell them.
+            minimumFontSize = 1
+            minimumLogicalFontSize = 1
+            // The launcher's token: the TV's limits, whatever this WebView calls itself.
+            userAgentString = "$userAgentString SalonLauncher/1"
+        }
+        web.webViewClient = Client()
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(message: ConsoleMessage): Boolean = true
+        }
+        WebViewCompat.addWebMessageListener(web, "SalonMeasure", setOf(PAGE_ORIGIN)) { _, message, _, _, proxy ->
+            reply = proxy
+            hear(message)
+        }
+        load()
+    }
+
+    private fun load() {
+        web.loadUrl("$PAGE_ORIGIN/?ui=tv")
+    }
+
+    private fun hear(message: WebMessageCompat) {
+        val json = JSONObject(message.data ?: return)
+        when (json.getString("what")) {
+            "hello" -> {
+                report.line("page", "width" to json.get("width"), "ratio" to json.get("ratio"))
+                if (overVideo) script("document.documentElement.setAttribute('data-measure','video')")
+                hello.complete(Unit)
+            }
+            "focus" -> {
+                val inList = list.isNotEmpty() && json.getString("id").contains(list) &&
+                    !json.getString("id").endsWith("-star")
+                index = if (inList) json.getInt("index") else -1
+                onFocus()
+                if (!home && json.getString("at").startsWith("#/home")) {
+                    home = true
+                    onHome()
+                }
+            }
+            "done" -> waiting.remove(json.getString("id"))?.complete(json.opt("value"))
+            "failed" -> waiting.remove(json.getString("id"))
+                ?.completeExceptionally(IllegalStateException(json.optString("value")))
+            else -> report.line("page-says", "value" to json)
+        }
+    }
+
+    private fun script(code: String) = web.evaluateJavascript(code, null)
+
+    /** Asks the page's helper (tools/android-measure/page/measure.js) to do something. */
+    suspend fun ask(act: String, vararg args: Pair<String, String>): Any? {
+        withTimeout(60_000) { hello.await() }
+        asked += 1
+        val id = "c$asked"
+        val answer = CompletableDeferred<Any?>()
+        waiting[id] = answer
+        val json = JSONObject().put("id", id).put("act", act)
+        for ((name, value) in args) json.put(name, value)
+        requireNotNull(reply).postMessage(json.toString())
+        return withTimeout(90_000) { answer.await() }
+    }
+
+    override suspend fun open(screen: String) {
+        val large = Catalogue.large(activity, screen)
+        columns = if (screen == "list") 1 else 6
+        list = ask(
+            "open",
+            "tab" to if (screen == "list") "live" else "movies",
+            "category" to large.id,
+            "name" to large.name,
+        ) as String
+        web.requestFocus()
+        // The rail keeps the focus: one or two arrows to the list.
+        repeat(5) {
+            val where = ask("where") as? JSONObject
+            val id = where?.optString("id").orEmpty()
+            if (id.contains(list) && !id.endsWith("-star")) {
+                index = where?.optInt("index") ?: 0
+                return
+            }
+            val now = android.os.SystemClock.uptimeMillis()
+            press(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT, 0))
+            press(KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_RIGHT, 0))
+            delay(600)
+        }
+        error("the focus didn't reach the $screen")
+    }
+
+    override fun press(event: KeyEvent) {
+        web.dispatchKeyEvent(event)
+    }
+
+    /** Back is a step of the page's history (the launcher's token asks for it). */
+    fun back() {
+        if (web.canGoBack()) web.goBack()
+    }
+
+    override fun whenShown(done: (Long) -> Unit) {
+        frames += 1
+        web.postVisualStateCallback(frames, object : WebView.VisualStateCallback() {
+            override fun onComplete(requestId: Long) = web.whenDrawn(done)
+        })
+    }
+
+    override fun close() {
+        web.stopLoading()
+        web.destroy()
+    }
+
+    /** The files of the APK, with the CSP of 03 §7.3 on the page and its workers. */
+    private fun file(path: String): WebResourceResponse? {
+        // Vite's addresses: /r/<buildId>/assets/…
+        val name = path.replace(Regex("^r/[^/]+/"), "").ifEmpty { "index.html" }
+        val stream = try {
+            activity.assets.open("web/$name")
+        } catch (_: IOException) {
+            return null
+        }
+        val type = TYPES[name.substringAfterLast('.')] ?: "application/octet-stream"
+        return WebResourceResponse(type, "utf-8", 200, "OK", mapOf("Content-Security-Policy" to CSP), stream)
+    }
+
+    /**
+     * ADR-0021 §3: the page asks here with the real address in a header; the answer is always 200
+     * and the real status travels in a header.
+     */
+    private fun native(request: WebResourceRequest): WebResourceResponse {
+        val address = request.requestHeaders.entries
+            .firstOrNull { it.key.equals("X-Salon-Url", ignoreCase = true) }?.value
+            ?: return missing()
+        val connection = URL(address).openConnection() as HttpURLConnection
+        val status = connection.responseCode
+        val body = if (status >= 400) connection.errorStream else connection.inputStream
+        val headers = mapOf(
+            "X-Salon-Status" to status.toString(),
+            "X-Salon-Final-Url" to connection.url.toString(),
+            "X-Salon-Retry-After" to connection.getHeaderField("Retry-After").orEmpty(),
+        )
+        return WebResourceResponse(
+            "application/octet-stream", null, 200, "OK", headers,
+            body ?: ByteArrayInputStream(ByteArray(0)),
+        )
+    }
+
+    private fun missing() = WebResourceResponse(
+        "text/plain", "utf-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0)),
+    )
+
+    private inner class Client : WebViewClient() {
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+            if (request.url.host != Uri.parse(PAGE_ORIGIN).host) return null
+            if (request.url.path?.contains("data-worker") == true) report.line("worker", "asked" to true)
+            if (request.url.path == "/native/") return native(request)
+            return loader.shouldInterceptRequest(request.url) ?: missing()
+        }
+
+        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+            // Row 8 needs the reason: a refusal by our own rule, not a name nobody resolved.
+            if (request.url.path == "/to-app") report.line("redirect", "error" to error.description.toString())
+        }
+
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
+
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            report.line("renderer-gone", "crashed" to detail.didCrash())
+            report.state("failed")
+            activity.finish()
+            return true
+        }
+    }
+
+    private companion object {
+        val TYPES = mapOf(
+            "html" to "text/html",
+            "js" to "text/javascript",
+            "css" to "text/css",
+            "json" to "application/json",
+            "svg" to "image/svg+xml",
+            "woff2" to "font/woff2",
+        )
+        const val CSP = "default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self'; " +
+            "img-src 'self' http: https: data: blob:; media-src 'self' http: https: blob:; " +
+            "connect-src 'self' http: https:; font-src 'self'; object-src 'none'; base-uri 'none'; " +
+            "form-action 'self'; frame-ancestors 'none'"
+    }
+}
