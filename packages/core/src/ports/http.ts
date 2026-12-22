@@ -10,7 +10,8 @@ export type RequestPriority = (typeof REQUEST_PRIORITIES)[number];
 export interface HttpRequest {
   /** Holds credentials for Xtream: never logged raw (the Logger redacts it), never stored. */
   readonly url: string;
-  readonly method?: 'GET' | 'POST';
+  /** `PUT`: what a phone sends to a TV's code (ADR-0012 §1). */
+  readonly method?: 'GET' | 'POST' | 'PUT';
   readonly headers?: Readonly<Record<string, string>>;
   readonly body?: string;
   /** The whole exchange, body included; the raw transport enforces it. */

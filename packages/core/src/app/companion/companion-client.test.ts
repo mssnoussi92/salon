@@ -3,9 +3,10 @@
 // that isn't valid all leave `capabilities` null ("no companion"); nothing in the way of the start.
 // A fake transport (the HttpTransport port's contract: any status resolves, failures reject with
 // an AppFailure, the timeout is the transport's) and a fake clock. Build IDs are made up.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { AppFailure, fail, parseIndexId, type IndexId } from '../../domain/index.ts';
 import type {
+  CompanionClient,
   HttpRequest,
   HttpResponse,
   HttpTransport,
@@ -14,6 +15,7 @@ import type {
   ServerCapabilities,
 } from '../../ports/index.ts';
 import { createLogger } from '../diagnostics/logger.ts';
+import type { HandoffCalls } from '../handoff/index.ts';
 import { createFakeClock, flush, type FakeClock } from '../playback/testing/fake-clock.ts';
 import {
   CAPABILITIES_MAX_BYTES,
@@ -391,36 +393,31 @@ const SEARCH: SearchRequest = {
   limitPerKind: 50,
 };
 
-describe('the v0.2 calls (CORE-16, CORE-17): COMPANION_UNAVAILABLE until then', () => {
-  it.each<[string, string, (client: CompanionClientLite) => Promise<unknown>]>([
-    ['handoff.open', 'receive-handoff', (c) => c.handoff.open()],
-    [
-      'handoff.poll',
-      'receive-handoff',
-      (c) => c.handoff.poll('123456', 'token', new AbortController().signal),
-    ],
-    [
-      'handoff.send',
-      'send-handoff',
-      (c) =>
-        c.handoff.send('123456', {
-          v: 1,
-          enc: 'none',
-          account: { sourceType: 'xtream', config: {}, secrets: { username: 'USER' } },
-        }),
-    ],
-    ['index.ensure', 'search', (c) => c.index.ensure({ type: 'xtream', config: {}, secrets: {} })],
-    ['index.status', 'search', (c) => c.index.status(INDEX)],
-    ['index.search', 'search', (c) => c.index.search(INDEX, SEARCH)],
-    ['index.items', 'search', (c) => c.index.items(INDEX, 'movie', '1', { offset: 0, limit: 500 })],
-  ])('%s rejects, and sends nothing', async (_, op, call) => {
+describe('the port’s other parts', () => {
+  it('has no handoff calls of its own: with createHandoffCalls they make the whole port', () => {
+    expectTypeOf<CompanionClientLite>().not.toHaveProperty('handoff');
+    expectTypeOf<
+      CompanionClientLite & { readonly handoff: HandoffCalls }
+    >().toExtend<CompanionClient>();
+    expect(setup(reply(404)).client).not.toHaveProperty('handoff');
+  });
+
+  it.each<[string, (client: CompanionClientLite) => Promise<unknown>]>([
+    ['index.ensure', (c) => c.index.ensure({ type: 'xtream', config: {}, secrets: {} })],
+    ['index.status', (c) => c.index.status(INDEX)],
+    ['index.search', (c) => c.index.search(INDEX, SEARCH)],
+    ['index.items', (c) => c.index.items(INDEX, 'movie', '1', { offset: 0, limit: 500 })],
+  ])('%s rejects until CORE-16, and sends nothing', async (_, call) => {
     const { client, requests } = setup(reply(200));
     const failure = await call(client).then(
       () => undefined,
       (caught: unknown) => caught,
     );
     expect(failure).toBeInstanceOf(AppFailure);
-    expect((failure as AppFailure).error).toStrictEqual({ code: 'COMPANION_UNAVAILABLE', op });
+    expect((failure as AppFailure).error).toStrictEqual({
+      code: 'COMPANION_UNAVAILABLE',
+      op: 'search',
+    });
     expect(requests).toEqual([]);
   });
 });

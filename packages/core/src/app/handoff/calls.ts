@@ -6,55 +6,37 @@
 // - 404 `unknown-code` and 410: HANDOFF_CODE_EXPIRED (never given, ended, read or sent to already;
 //   the companion doesn't say which). 429 on `send`: HANDOFF_RATE_LIMITED.
 // - Any other refusal, a 404 that isn't the companion's (Caddy's, with no companion installed) and
-//   no answer at all: COMPANION_UNAVAILABLE. `httpStatus` is there when something answered.
+//   no answer at all: COMPANION_UNAVAILABLE. `httpStatus` is there when something answered. A
+//   device that knows it is offline says DEVICE_OFFLINE.
+// - Something came for the TV that this build can't read, another version among it: UNKNOWN, with
+//   the fields' names. It's gone from the companion then.
 // - The code is in the URL and the token in a header: neither is logged, nor is any body. Nothing
 //   here logs.
-// Two frozen contracts don't have what this needs yet, so its own shapes stand in for them:
-// `CompanionClient.handoff` carries the version 1 envelope (./envelope.ts), and `HttpRequest.method`
-// has no `PUT`. The platform's fetch transport passes the method on as it is.
 import type { GenericSchema, InferOutput } from 'valibot';
 import { fail, toAppError, type AppFailure, type OperationId } from '../../domain/index.ts';
-import type { HandoffSession, HttpRequest, HttpResponse } from '../../ports/index.ts';
-import { parseWith } from '../../schemas/index.ts';
-import {
-  HandoffEnvelopeV2Schema,
-  HandoffSessionSchema,
-  type HandoffEnvelopeV2,
-} from './envelope.ts';
+import type {
+  CompanionClient,
+  HttpRequest,
+  HttpResponse,
+  HttpTransport,
+} from '../../ports/index.ts';
+import { HandoffEnvelopeSchema, parseWith } from '../../schemas/index.ts';
+import { HandoffSessionSchema } from './session.ts';
 
 const HANDOFF_CALL_TIMEOUT_MS = 10_000;
 const HANDOFF_POLL_TIMEOUT_MS = 5_000;
 /** Above any answer: the companion takes envelopes of 32 KB at most (ADR-0012 §6). */
 const MAX_BYTES = 64_000;
 
-/** `HttpRequest` with the method the phone sends with. */
-export interface HandoffRequest extends Omit<HttpRequest, 'method'> {
-  readonly method?: 'GET' | 'POST' | 'PUT';
-}
-
-/** What the calls go through: the platform's transport on the main thread, as CORE-12's client. */
-export interface HandoffHttp {
-  send(request: HandoffRequest): Promise<HttpResponse>;
-}
-
 export interface HandoffCallsDeps {
-  readonly http: HandoffHttp;
+  /** The platform's transport on the main thread, as CORE-12's client. */
+  readonly http: Pick<HttpTransport, 'send'>;
   /** `Platform.companionBaseUrl()`: same-origin `/api/v1` on the web. */
   readonly baseUrl: string;
 }
 
-/** `CompanionClient.handoff`'s three methods, with the version 2 envelope. */
-export interface HandoffCalls {
-  /** Rejects COMPANION_UNAVAILABLE (also while 16 codes are open) or DEVICE_OFFLINE. */
-  open(): Promise<HandoffSession>;
-  /**
-   * One GET, answered at once; null: nothing yet. Rejects HANDOFF_CODE_EXPIRED; UNKNOWN when
-   * something came that this build can't read (it's gone from the companion then); else as `open`.
-   */
-  poll(code: string, pollToken: string, signal: AbortSignal): Promise<HandoffEnvelopeV2 | null>;
-  /** Rejects HANDOFF_CODE_EXPIRED, HANDOFF_RATE_LIMITED, or as `open`. */
-  send(code: string, envelope: HandoffEnvelopeV2): Promise<void>;
-}
+/** `CompanionClient`'s handoff part (core/ports). What each call rejects with is said above. */
+export type HandoffCalls = CompanionClient['handoff'];
 
 interface Answer {
   readonly response: HttpResponse;
@@ -116,7 +98,7 @@ export function createHandoffCalls(deps: HandoffCallsDeps): HandoffCalls {
 
   /** The answer with its body when it is a 2xx; every other end rejects with its code. */
   async function ask(
-    request: Pick<HandoffRequest, 'url' | 'method' | 'headers' | 'body' | 'signal' | 'op'> & {
+    request: Pick<HttpRequest, 'url' | 'method' | 'headers' | 'body' | 'signal' | 'op'> & {
       readonly endpoint: string;
       readonly timeoutMs: number;
     },
@@ -181,7 +163,7 @@ export function createHandoffCalls(deps: HandoffCallsDeps): HandoffCalls {
         op,
       });
       if (answer.response.status === 204) return null;
-      return read(HandoffEnvelopeV2Schema, answer, op);
+      return read(HandoffEnvelopeSchema, answer, op);
     },
     async send(code, envelope) {
       await ask({

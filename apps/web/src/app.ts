@@ -245,7 +245,7 @@ export interface App {
   /** The perf log, the key log, the M8 counters and the last errors: US-52a shows `snapshot()`. */
   readonly diagnostics: DiagnosticsService;
   /** CORE-12: `capabilities` is null without a companion (v0.1); `requires.server` reads it (v0.2). */
-  readonly companion: CompanionClient;
+  readonly companion: Pick<CompanionClient, 'capabilities'>;
   /**
    * Tests (and a reload's stand-in): unmounts the shell, stops the playback, removes every
    * listener, and closes the library and the data client.

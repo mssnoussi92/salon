@@ -5,9 +5,9 @@
 // - Reading needs the poll token, which only the TV has. A guessed code can only send, and the TV
 //   checks and shows every account before it keeps one.
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
-import type { HandoffSession } from '@salon/core/ports';
+import type { HandoffEnvelope, HandoffSession } from '@salon/core/ports';
+import { HandoffEnvelopeSchema } from '@salon/core/schemas';
 import { ApiError } from '../errors.ts';
-import { HandoffEnvelopeV2Schema, type HandoffEnvelopeV2 } from './handoff-envelope.ts';
 import type { CompanionModule } from './module.ts';
 
 /** How long a code lives, and the longest an account stays here (ADR-0012 §6). */
@@ -23,7 +23,7 @@ export const WRONG_CODE_WINDOW_MS = 60_000;
 interface OpenCode {
   readonly pollToken: Buffer;
   /** null until the phone has sent. */
-  envelope: HandoffEnvelopeV2 | null;
+  envelope: HandoffEnvelope | null;
   readonly expiry: NodeJS.Timeout;
 }
 
@@ -78,9 +78,9 @@ export const handoff: CompanionModule = {
 
     // The phone sends. The limit is checked and counted here in one step, so requests sent at the
     // same moment can't all pass it; the body is checked before and says nothing about the code.
-    app.put<{ Params: { code: string }; Body: HandoffEnvelopeV2 }>(
+    app.put<{ Params: { code: string }; Body: HandoffEnvelope }>(
       '/sessions/:code',
-      { bodyLimit: ENVELOPE_LIMIT, schema: { body: HandoffEnvelopeV2Schema } },
+      { bodyLimit: ENVELOPE_LIMIT, schema: { body: HandoffEnvelopeSchema } },
       (request, reply) => {
         if (wrongCodes.isBlocked(request.ip)) {
           reply.header('retry-after', WRONG_CODE_WINDOW_MS / 1000);

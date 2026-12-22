@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Release / milestone | v0.1 M2 (07 §4.3 row 50, cut 1); its technical part starts in round 15 (decisions log, 2026-12-22, item 3) |
+| Release / milestone | v0.1 M2 (07 §4.3 row 50, cut 1); rounds 14 and 15, rows 39, 45 and 46 (OD-18, OD-19) |
 | Priority, size | S; M |
 | Lane, author | **Part 1 and `CHORE-TITLE-15`, the rules:** L3, BE-2. **Part 2, the data:** L2 and L3's `domain/text`, `app/library`, BE-1. **Part 3, the screens:** L6, after `US-69c` |
 | Reviewer | A different agent; PO for the test set and §11 |
@@ -18,7 +18,7 @@ Films and series show the title a person would say: "Le Phare de Brumeval", not 
 - **US-29 AC2 (the part that needs the name):** "… plus any marker removed from the item's own name (ADR-0019 §5)." **Part 3**; `cleanTitle` gives the tags.
 - **US-29 AC3:** "Nothing is lost: the other removed tags (quality, `MULTI`…) appear as small chips on the detail page, and the raw provider name shows there in small text when it differs (US-27 AC4)." **Part 2 for films** (the page draws both already), **part 3 for series**.
 - **US-29 AC4:** "A test set of at least 200 realistic, anonymised names is cleaned correctly in **≥ 95 %** of cases, as judged by the PO. If cleaning would leave an empty name, the raw name is used." Parts 1 and 2; the PO's judgment is open (§11.8).
-- **OD-19 (owner, 2026-12-22):** a year without brackets leaves the title only when the provider's own year field says the same year; it then shows once, as the year. No provider year, or another one: the title keeps it. A title that is nothing but that year stays.
+- **OD-19 item 3 (owner, 2026-12-22):** a year without brackets leaves the title only when the provider's own year field says the same year; it then shows once, as the year. No provider year, or another one: the title keeps it. A title that is nothing but that year stays.
 
 ## 3. Contracts and types
 - **Frozen, used as is:** `LangTag`, `ItemSummary.name` / `title` / `year`, `MovieDetail.tags`.

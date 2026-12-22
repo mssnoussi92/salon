@@ -1,6 +1,7 @@
 // The handoff over HTTP with `inject()` (CMP-02; ADR-0012; US-05 AC4–AC6): read once, ten minutes,
 // the poll token, five wrong codes, the limits, and nothing of it in the log. Every value is
 // invented. Only the timers and the date are fake: Fastify's own steps run as they are.
+import { HANDOFF_MAX_ACCOUNTS } from '@salon/core/schemas';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   LAN_CLIENT,
@@ -10,7 +11,6 @@ import {
   type Ask,
   type TestApp,
 } from '../test-support.ts';
-import { HANDOFF_MAX_ACCOUNTS } from './handoff-envelope.ts';
 import {
   CODE_LIFETIME_MS,
   ENVELOPE_LIMIT,
@@ -288,8 +288,11 @@ describe('five wrong codes a minute (US-05 AC5)', () => {
     // They still count: one more is the fifth.
     await mistype(1, code);
     expect((await send(code)).statusCode).toBe(429);
+    // A minute from the fifth, not from an earlier one (#46's review).
+    await vi.advanceTimersByTimeAsync(WRONG_CODE_WINDOW_MS - 1);
+    expect((await send(code)).statusCode).toBe(429);
 
-    await vi.advanceTimersByTimeAsync(WRONG_CODE_WINDOW_MS);
+    await vi.advanceTimersByTimeAsync(1);
     // One every 20 s: never five within a minute.
     for (let i = 0; i < 2 * MAX_WRONG_CODES; i += 1) {
       await mistype(1, code);
