@@ -23,6 +23,7 @@ import {
   type Favourite,
   type ItemKey,
   type ItemSummary,
+  type LibraryKey,
   type LibrarySnapshot,
   type Progress,
   type SourcePrefs,
@@ -275,6 +276,8 @@ export function testLibrary(
     readonly languages?: FakeLanguages;
     /** The host's read waits for `release()`. */
     readonly hold?: boolean;
+    /** The host: `ACCOUNT`'s by default. */
+    readonly libraryKey?: LibraryKey;
   } = {},
 ): TestLibrary {
   const stored = new Map<ItemKey, LibrarySnapshot>();
@@ -284,7 +287,7 @@ export function testLibrary(
   const gate = deferred<void>();
   if (o.hold !== true) gate.resolve();
   const service = createLibraryService({
-    active: writable({ libraryKey: ACCOUNT.libraryKey }),
+    active: writable({ libraryKey: o.libraryKey ?? ACCOUNT.libraryKey }),
     library: {
       favourites: async () => {
         await gate.promise;

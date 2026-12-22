@@ -16,7 +16,7 @@
 import {
   adultCategoryRule,
   librarySnapshotOf,
-  type LibraryService,
+  type OneLibrary,
   type SnapshotExtras,
 } from '@salon/core/app';
 import { itemKeyOf, type Category, type ItemSummary, type LangTag } from '@salon/core/domain';
@@ -75,7 +75,7 @@ export function categoryExtras(
 }
 
 /** Whether the item is a favourite, from the badge index (false with no account). */
-function starOf(library: LibraryService, deps: FavouriteDeps): ReadableStore<boolean> {
+function starOf(library: OneLibrary, deps: FavouriteDeps): ReadableStore<boolean> {
   return derived(
     [library.badges, deps.active],
     ([badges, active]) =>

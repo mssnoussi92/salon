@@ -34,7 +34,7 @@ import { createI18n } from '../../i18n/create-i18n.ts';
 import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
 import { warmUp } from '../../shell/test-support.tsx';
-import type { AccountPages } from '../../shell/types.ts';
+import type { AccountPages, AcrossAccounts } from '../../shell/types.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
 import { seriesFeature } from '../browse/index.ts';
 import {
@@ -221,6 +221,8 @@ export interface ShowOptions {
   readonly root?: string;
   /** The saved accounts (US-69): a route may name another than `ACCOUNT`; none by default. */
   readonly accounts?: AccountPages;
+  /** What they have together (US-69b): another server's library; none by default. */
+  readonly across?: AcrossAccounts;
 }
 
 /** The shell with Series at `/series`, the series page it opens, and the player. No header. */
@@ -250,6 +252,7 @@ export async function startShow(options: ShowOptions = {}): Promise<Show> {
       catalogue,
       playback,
       ...(options.library === undefined ? {} : { library: options.library }),
+      ...(options.across === undefined ? {} : { across: options.across }),
       ...(options.playability === undefined ? {} : { playability: options.playability }),
       ...(options.tracks === undefined ? {} : { tracks: options.tracks }),
     },

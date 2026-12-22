@@ -4,9 +4,10 @@
 // (04 B7): this entry stays in the first download, so it holds the route table and the hand-over.
 // With two or more saved accounts the route's load also waits for the other-sources policy (US-65,
 // the root's lazy chunk), so the screen has it from its start; a policy that didn't load leaves
-// the player as it is with one account.
+// the player as it is with one account. So it does for their libraries (US-69b): another account's
+// next film or episode starts where that account's library says it was left.
 import type { PlayContext } from '@salon/core/ports';
-import { ACCOUNT_PARAM, accountPath } from '../../shell/account-routes.ts';
+import { ACCOUNT_PARAM, accountPath, acrossAccounts } from '../../shell/account-routes.ts';
 import type { FeatureModule, RouteParams } from '../../shell/types.ts';
 import { createLinkWarning } from '../stream-link/link-warning.ts';
 import { createKeyHintCount } from './hint-count.ts';
@@ -46,21 +47,23 @@ export function playerFeature(deps: PlayerDeps): PlayerFeature {
   const volume: VolumeMemory = { level: null };
   /** The screen was loaded without other sources. */
   let alone = false;
+  const screen = acrossAccounts(() =>
+    Promise.all([
+      import('./player-screen.tsx'),
+      (deps.sources?.() ?? Promise.resolve(null)).catch(() => null),
+    ]).then(([m, sources]) => {
+      alone = sources === null;
+      return m.playerScreen(deps, handoff, hints, links, volume, sources);
+    }),
+  );
   return {
     id: 'player',
     routes: [
       {
         pattern: '/play/:kind/:id',
         reload: reloadPathOf,
-        load: () =>
-          Promise.all([
-            import('./player-screen.tsx'),
-            (deps.sources?.() ?? Promise.resolve(null)).catch(() => null),
-          ]).then(([m, sources]) => {
-            alone = sources === null;
-            return m.playerScreen(deps, handoff, hints, links, volume, sources);
-          }),
-        stale: () => alone && deps.several?.() === true,
+        load: screen.load,
+        stale: (ctx) => screen.stale(ctx) || (alone && deps.several?.() === true),
       },
     ],
     // `nav`, not `navigation`: that name is the browser's Navigation API to the compat lint.
