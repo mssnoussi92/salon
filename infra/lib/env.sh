@@ -4,7 +4,7 @@
 # infra/bin/check-from-laptop.sh. docs/06-infrastructure.md §3.7.
 
 # Keys allowed in local.env. Anything else is rejected, which catches typos.
-SALON_ENV_KEYS=(PVE_HOST CTID CT_IP LAN_CIDR GW CT_MEM CT_CORES SALON_TS_FQDN SALON_TS_IP SALON_PROBE SALON_COMPANION NODE_MAJOR)
+SALON_ENV_KEYS=(PVE_HOST CTID CT_IP LAN_CIDR GW CT_MEM CT_CORES SALON_TS_FQDN SALON_TS_IP SALON_PROBE SALON_COMPANION NODE_MAJOR BUILD_IP)
 SALON_ENV_REQUIRED=(PVE_HOST CTID CT_IP LAN_CIDR GW CT_MEM CT_CORES)
 
 salon_env_die() {
@@ -59,7 +59,7 @@ salon_env_load() {
 		printf -v "$key" '%s' "$value"
 	done <"$file"
 
-	: "${SALON_TS_FQDN:=}" "${SALON_TS_IP:=}" "${SALON_PROBE:=1}" "${SALON_COMPANION:=0}" "${NODE_MAJOR:=}"
+	: "${SALON_TS_FQDN:=}" "${SALON_TS_IP:=}" "${SALON_PROBE:=1}" "${SALON_COMPANION:=0}" "${NODE_MAJOR:=}" "${BUILD_IP:=}"
 	salon_env_validate
 }
 
@@ -97,6 +97,14 @@ salon_env_validate() {
 	[[ $SALON_PROBE =~ ^[01]$ ]] || salon_env_die "SALON_PROBE must be 0 or 1"
 	[[ $SALON_COMPANION =~ ^[01]$ ]] || salon_env_die "SALON_COMPANION must be 0 or 1"
 	[ -z "$NODE_MAJOR" ] || [[ $NODE_MAJOR =~ ^[0-9]{2}$ ]] || salon_env_die "NODE_MAJOR must be a two-digit major"
+	if [ -n "$BUILD_IP" ]; then
+		if ! salon_is_ipv4 "$BUILD_IP" || ! salon_in_cidr "$BUILD_IP" "$LAN_CIDR"; then
+			salon_env_die "BUILD_IP must be an IPv4 address inside LAN_CIDR"
+		fi
+		for k in PVE_HOST CT_IP GW; do
+			[ "$BUILD_IP" != "${!k}" ] || salon_env_die "BUILD_IP must differ from $k"
+		done
+	fi
 	if [ "$SALON_COMPANION" = 1 ]; then
 		[ -n "$NODE_MAJOR" ] || salon_env_die "SALON_COMPANION=1 needs NODE_MAJOR"
 		[ -n "$SALON_TS_FQDN" ] || salon_env_die "SALON_COMPANION=1 needs SALON_TS_FQDN (the v0.2 extension runs after step 12)"

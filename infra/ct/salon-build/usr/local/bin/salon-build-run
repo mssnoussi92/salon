@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# /usr/local/bin/salon-build-run <name> <command>: run one command in ~/work/<name> on the build
+# container (docs/06 §1.8). Called by infra/bin/build-box.sh, as the unprivileged user builder.
+#   - At most SLOTS commands run at once, so a busy container doesn't make tests time out; the
+#     others wait for a slot. The number is in /etc/salon-build-slots.
+#   - A new command for the same work tree stops the one an interrupted SSH session left behind.
+#   - Every command has a limit of 40 minutes, and what it leaves in the background ends with it.
+# The exit code is the command's.
+set -uo pipefail
+name=${1:?name} cmd=${2:?command}
+[[ $name =~ ^[A-Za-z0-9._-]+$ ]] || exit 2
+# Its own process group, so that the next run for this work tree can stop all of it.
+[ "$(ps -o pgid= -p $$ | tr -d ' ')" = "$$" ] || exec setsid --wait "$0" "$@"
+work=${HOME:?}/work/$name run=${HOME:?}/.salon-build
+cd "$work" || exit 2
+mkdir -p "$run"
+
+# The laptop runs one command per work tree, so whatever still runs here is left over. Only process
+# groups that still work in this tree are ours.
+olds=() left=()
+[ ! -s "$run/$name.pids" ] || read -ra olds <"$run/$name.pids"
+for old in "${olds[@]}"; do
+	[[ $old =~ ^[0-9]+$ ]] && [ "$(readlink "/proc/$old/cwd" 2>/dev/null)" = "$work" ] && left+=("-$old")
+done
+if [ "${#left[@]}" -gt 0 ]; then
+	echo "build container: stopping the command left from an earlier session" >&2
+	kill -TERM -- "${left[@]}" 2>/dev/null
+	sleep 1
+	kill -KILL -- "${left[@]}" 2>/dev/null
+fi
+exec 7>"$run/$name.lock"
+if ! flock -w 15 7; then
+	echo "build container: another command still runs in this work tree" >&2
+	exit 1
+fi
+echo "$$" >"$run/$name.pids"
+
+slots=$(cat /etc/salon-build-slots 2>/dev/null || echo 3)
+waited=0 slot=""
+while [ -z "$slot" ]; do
+	for ((i = 1; i <= slots; i++)); do
+		exec 8>"$run/slot.$i"
+		if flock -n 8; then
+			slot=$i
+			break
+		fi
+	done
+	[ -n "$slot" ] && break
+	[ "$waited" -gt 0 ] || echo "build container: all $slots slots busy, waiting" >&2
+	waited=$((waited + 3))
+	sleep 3 7>&- 8>&-
+done
+echo "build container: slot $slot of $slots, waited ${waited}s" >&2
+
+# 7 and 8 are the locks: a child that kept them open would hold them after this script.
+if ! pnpm install --frozen-lockfile --prefer-offline >"$run/$name.install.log" 2>&1 7>&- 8>&-; then
+	tail -n 30 "$run/$name.install.log" >&2
+	echo "build container: pnpm install failed" >&2
+	exit 1
+fi
+start=$(date +%s)
+setsid timeout --kill-after=10 2400 bash -c "$cmd" </dev/null 7>&- 8>&- &
+pid=$!
+echo "$$ $pid" >"$run/$name.pids"
+rc=0
+wait "$pid" || rc=$?
+kill -KILL -- "-$pid" 2>/dev/null
+: >"$run/$name.pids"
+echo "build container: exit $rc after $(($(date +%s) - start))s" >&2
+exit "$rc"

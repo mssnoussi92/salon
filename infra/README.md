@@ -18,9 +18,12 @@ The companion (Node) arrives in v0.2 through the extension steps `E1` and `E2`.
 | `bin/review-transcript.sh` | Makes the redacted copy of a raw transcript, the only form in which one may be quoted. |
 | `runbook/NN-*.sh` | One script per bootstrap step (docs/06 §8). Each is idempotent where practical and ends with its own verification. |
 | `runbook/lib.sh` | Helpers prepended to every step (`say`, `check`, `stop`, `put_file`, …). |
+| `bin/build-box.sh` | Runs a heavy command (tests, a build) of a work tree on the build container instead of the laptop (OD-18). |
+| `runbook/build/B1-build-ct.sh` | Creates that container, CT 112 `salon-build` (docs/06 §1.8). Not part of Salon. |
 | `runbook/v0.2/E*.sh` | v0.2 extension: Node, then the two companion instances. **Not part of the v0.1 window.** |
 | `ct/salon/` | Files for CT 110, laid out like its filesystem: Caddyfile, nftables, systemd units, `salon-activate`, `salon-healthcheck`, sshd, journald, apt and needrestart settings, the placeholder release. |
-| `proxmox/` | `firewall/{host,cluster,110}.fw` and `lxc-110.conf.reference` (what `pct config 110` should show). |
+| `ct/salon-build/` | Files for CT 112: its sshd settings and `salon-build-run`. |
+| `proxmox/` | `firewall/{host,cluster,110,112}.fw` and `lxc-110.conf.reference` (what `pct config 110` should show). |
 | `tailscale/policy.hujson.example` | The tailnet policy draft the owner merges before step 12a. |
 | `transcripts/` | Step transcripts, raw (`raw/`) and reviewed: git-ignored, kept on the laptop (OD-12). |
 | `out/` | Rendered files and the bundle (git-ignored, rebuilt on every push). |
