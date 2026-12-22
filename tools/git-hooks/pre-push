@@ -31,5 +31,14 @@ fi
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY \
   GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_PREFIX GIT_NAMESPACE
 
+# SALON_BUILD_BOX=1: the same checks on the build container (OD-18, docs/06 §1.8). When it doesn't
+# answer (exit 75), they run here as usual.
+if [ "${SALON_BUILD_BOX:-}" = 1 ]; then
+  echo "pre-push: pnpm verify:fast on the build container" >&2
+  infra/bin/build-box.sh -- pnpm verify:fast && exit 0
+  rc=$?
+  [ "$rc" = 75 ] || exit "$rc"
+fi
+
 echo "pre-push: pnpm verify:fast" >&2
 exec pnpm verify:fast
