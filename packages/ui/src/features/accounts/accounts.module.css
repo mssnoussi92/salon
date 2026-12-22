@@ -76,6 +76,11 @@
   margin-inline-start: var(--space-4);
 }
 
+/* Add account after Receive from my phone (TV, with the companion; US-05a): closer to it. */
+.nextSlot {
+  margin-inline-start: var(--space-3);
+}
+
 /* The phone: ‹ Back and Add account share the first line, the title has the next one to itself,
    so neither the words nor a French title are cut (the focus order stays Back, Add account). */
 .touch .top {

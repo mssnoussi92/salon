@@ -16,6 +16,7 @@ import {
   writable,
   type InputAction,
   type InputEvent,
+  type ReadableStore,
   type UiMode,
   type WritableStore,
 } from '@salon/core/ports';
@@ -220,6 +221,7 @@ const STAND_INS: FeatureModule = {
     { pattern: '/home', topLevel: true, section: 'home', load: () => page(HOME_HEADING) },
     { pattern: ABOUT_PATH, load: () => page(ABOUT_HEADING) },
     { pattern: '/accounts', load: () => page(ACCOUNTS_HEADING) },
+    { pattern: '/receive', load: () => page('Receive accounts') },
   ],
 };
 
@@ -262,6 +264,8 @@ export interface FormOptions {
   readonly root?: string;
   /** The account switcher (US-07) the shell gives screens; none by default. */
   readonly switcher?: AccountSwitcher;
+  /** Receive from my phone's store (US-05a): the companion offers the handoff. Default none. */
+  readonly receive?: ReadableStore<boolean>;
 }
 
 /** The form's own page (03 §3.6), where the TV welcome's Add an account goes. */
@@ -293,7 +297,12 @@ export async function startForm(options: FormOptions = {}): Promise<FormHarness>
   document.body.append(host);
   const ui = createUiMode({ detected: options.uiMode ?? 'desktop' });
   ui.connect('auto', () => Promise.resolve());
-  const form = accountForm({ session });
+  const form = accountForm({
+    session,
+    ...(options.receive === undefined
+      ? {}
+      : { receive: { path: '/receive?from=form', available: options.receive } }),
+  });
   const shell = createShell({
     env: { staging: false },
     clock: { now: () => 0, monotonic: () => 0, after: () => () => undefined },

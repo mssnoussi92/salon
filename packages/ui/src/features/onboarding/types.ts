@@ -23,6 +23,7 @@ import type {
 } from '@salon/core/domain';
 import type { ReadableStore } from '@salon/core/ports';
 import type { ScreenModel, ScreenModule } from '../../shell/types.ts';
+import type { ReceiveEntry } from '../handoff/receive-types.ts';
 import type { LoginFields, ServerChange } from './fields.ts';
 
 export type { LoginField, LoginFields, ServerChange } from './fields.ts';
@@ -59,6 +60,11 @@ export interface OnboardingDeps {
   readonly form: AccountForm;
   /** Said on the TV welcome until an account is signed in or out; the form says it elsewhere. */
   readonly problem: ReadableStore<WelcomeProblem | null>;
+  /**
+   * **Receive from my phone** (US-05a; 05 §4.1): the TV welcome's first action while the companion
+   * offers the handoff. Absent: never.
+   */
+  readonly receive?: ReceiveEntry;
 }
 
 /** The active account: what a PlayContext and an ItemKey need (CORE-11a's `ActiveSession` fits). */
@@ -192,6 +198,11 @@ export interface AccountSession {
 /** What `accountForm` takes. */
 export interface AccountFormDeps {
   readonly session: AccountSession;
+  /**
+   * **Receive from my phone** (US-05a; 05 §4.2): the TV add form's button above the fields while
+   * the companion offers the handoff; never in replace mode. Absent: never.
+   */
+  readonly receive?: ReceiveEntry;
 }
 
 /**

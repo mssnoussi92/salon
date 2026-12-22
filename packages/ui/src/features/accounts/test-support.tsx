@@ -11,6 +11,7 @@ import {
   writable,
   type InputAction,
   type InputEvent,
+  type ReadableStore,
   type UiMode,
   type WritableStore,
 } from '@salon/core/ports';
@@ -197,6 +198,7 @@ const STAND_INS: FeatureModule = {
     { pattern: '/welcome', topLevel: true, load: () => Promise.resolve(page('Welcome')) },
     { pattern: '/add', load: () => Promise.resolve(page('Add your IPTV account')) },
     { pattern: '/replace/:id', load: () => Promise.resolve(page('Replace details')) },
+    { pattern: '/receive', load: () => Promise.resolve(page('Receive accounts')) },
   ],
 };
 
@@ -223,6 +225,8 @@ export interface AccountsOptions {
   readonly clock?: ShellOptions['clock'];
   /** The account switcher the root makes over the same deps (default: none). */
   readonly switcher?: boolean;
+  /** Receive from my phone's store (US-05a): the companion offers the handoff. Default none. */
+  readonly receive?: ReadableStore<boolean>;
 }
 
 export interface AccountsHarness {
@@ -259,9 +263,14 @@ export function stopAccounts(): void {
 }
 
 /** The deps the root hands to the manager and the switcher, over the fake accounts. */
-const depsOf = (accounts: FakeAccounts, view?: ChooserView): AccountsDeps => ({
+const depsOf = (
+  accounts: FakeAccounts,
+  view?: ChooserView,
+  receive?: ReadableStore<boolean>,
+): AccountsDeps => ({
   accounts,
   ...(view === undefined ? {} : { view }),
+  ...(receive === undefined ? {} : { receive: { path: '/receive', available: receive } }),
   add: '/add',
   replace: (id) => `/replace/${id}`,
   home: '/home',
@@ -358,7 +367,7 @@ export async function startAccounts(
   options: AccountsOptions = {},
 ): Promise<AccountsHarness> {
   const harness = await mountShell(accounts, options, {
-    features: [STAND_INS, accountsFeature(depsOf(accounts))],
+    features: [STAND_INS, accountsFeature(depsOf(accounts, undefined, options.receive))],
     rowsIn: 'main',
   });
   sync(() => void harness.shell.context.navigation.navigate(ACCOUNTS_PATH));
@@ -425,6 +434,7 @@ const SECTIONS: FeatureModule = {
     { pattern: '/welcome', topLevel: true, load: () => Promise.resolve(page('Welcome')) },
     { pattern: '/add', load: () => Promise.resolve(page('Add your IPTV account')) },
     { pattern: '/replace/:id', load: () => Promise.resolve(page('Replace details')) },
+    { pattern: '/receive', load: () => Promise.resolve(page('Receive accounts')) },
   ],
 };
 
@@ -456,7 +466,7 @@ export async function startSwitcher(
   options: AccountsOptions = {},
   extras: SwitcherExtras = {},
 ): Promise<SwitcherHarness> {
-  const deps = depsOf(accounts, extras.view);
+  const deps = depsOf(accounts, extras.view, options.receive);
   const active = derived([accounts.list], ([list]): HeaderAccountView | null => {
     const now = list.find((each) => each.isActive);
     if (now === undefined) return null;
