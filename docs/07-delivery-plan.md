@@ -707,24 +707,25 @@ Starts right after round 15. The owner chose the direction on 2026-12-22 ([OD-22
 
 | # | ID | Item | Size | Lane; files | Depends on |
 |---|---|---|---|---|---|
-| 1 | UI-12 | The directions as pictures; the owner's choice; docs/05 rewritten, the cost measured. **Part 2, once the owner has chosen:** the colouring's values and the four missing ones (05 §2.2), the font (05 §2.4), the answers to J1 to J15 (05 §5.4), one picture per screen in `docs/design/`, the pictures still to draw (05 §4.0) | M | Docs | — |
+| 1 | UI-12 | The directions as pictures; the owner's choice; docs/05 rewritten, the cost measured. **Part 2, once the owner has chosen:** the chosen colouring alone in 05 §2.2, the font (05 §2.4), the answers to J1 to J18 (05 §5.4; the seven to ask first are marked there), one picture per screen in `docs/design/`, the pictures still to draw (05 §4.0) | M | Docs | — |
 | 2 | UI-13a | **The paint:** the tokens under their old names, the font (files, tool, licence, budget lines), the icons, the shared pieces' shapes, the TV's four signs of focus. Every screen changes colour on the same day | M | L5 FE-1; `ui/{styles,components,icons,virtual}`, `index.html`; the budget and licence tools with L1 | 1, part 2 (values and font) |
 | 2a | CORE-11e (proposed ID) | Two small data pieces for the look: the picture's address in a library record (`ItemSnapshot.backdrop`), and the channel watched last, kept on the device with its time. Contract PR, then the code | S | TL; L3 BE-2 | — ; beside 2 |
-| 3 | UI-13b | **The TV's stage:** one top line, the wall, the table, side sheets, `useTableSlot` with its API frozen, Back in a section, the plain stage for the screens not redrawn yet; the laptop with it | M | L5 FE-1; `ui/shell`, `ui/components` | 2 |
-| 4 | UI-13c | **The touch stage:** the table at the foot of the phone and the Fold, with its slot and tabs; bottom sheets | S | L5 FE-1; `ui/shell` | 3; may run beside 5 to 7 |
+| 3 | UI-13b | **The TV's stage,** in two pull requests. *First:* one top line, the wall, the table, side sheets, the stage's API frozen, Back in a section, the plain stage for the screens not redrawn yet; the laptop with it. *Second:* the accounts' side sheet with its second group (From, Sort, Hide), and the expiry line in the banner's place | L (two PRs) | L5 FE-1; `ui/shell`, `ui/components`, and **by name, lent by L6:** `features/accounts/{switcher.tsx,chooser.ts,switcher-model.ts,expiry-banner.tsx,expiry-banner-model.ts}` with their tests and styles | 2 |
+| 4 | UI-13c | **The touch stage:** the table at the foot of the phone and the Fold, with its slot and tabs; the title's line with the round accounts button (J16); bottom sheets | S | L5 FE-1; `ui/shell`, `ui/components` | 3; may run beside 5 to 7 |
 | 5 | UI-14 | **Home,** with the evening grid | M | L6 FE-2; `features/home` | 3, 2a (else the poster and no last channel), US-69b (merged) |
-| 6 | UI-17 | **Live TV** and the channel's side sheet | M | L6 FE-3; `features/live` | 3 |
+| 6 | UI-17 | **Live TV** and the channel's side sheet | M | L6 FE-3; `features/live` | 3 (its second pull request for Hide) |
 | 7 | UI-18 | **The player:** the live table, the film's keys, sheets, failure, end cards | L (two PRs: live; films and ends) | L6, a third agent, with L7 as reviewer; `features/{player,tracks,errors}` | 3 |
-| 8 | UI-15 | Movies and Series: categories, grid | M | L6; `features/browse` | 3, US-69c |
-| 9 | UI-16 | The film and series pages | M | L6; `features/{movie-detail,series-detail}` | 3, US-29b part 3 |
+| 7a | CHORE-PLAYER-16 (proposed ID) | **Only after the owner's yes to J9:** "When a stream fails" is on **Switch automatically** by default, for films, episodes and channels. One constant, its tests, and ADR-0020's open question 2 closed; a device that has a choice keeps it. Without the yes the item doesn't exist | XS | L7 PLT; `core/app/playback/other-sources-setting.ts` | The answer to J9; not before 7's first pull request, whose failure screen says what happens |
+| 8 | UI-15 | Movies and Series: categories, grid | M | L6; `features/browse` | 3 (both), US-69c |
+| 9 | UI-16 | The film and series pages, with their sheet "About this film" or "About this series" | M | L6; `features/{movie-detail,series-detail}` | 3, US-29b part 3 |
 | 10 | UI-19 | Accounts, Settings, sign-in, the phone-to-TV screens, languages, Diagnostics, empty and error states | L (two PRs: accounts and handoff; the rest) | L6; `features/{accounts,onboarding,handoff,languages,settings,diagnostics,stream-link}` | 3 |
 | 11 | UI-20 | **The look measured on a TV** and the clean-up: Chromium 79 with a slowed processor on every screen, what is left of the old styles and names deleted; the owner checks it on the CHiQ and the LG at their turn | M | L5 FE-1 | 5 to 10 |
 
 **What runs in parallel**
-- **First wave, one after the other:** 2, then 3. Two merges, one agent, about the most the shell's files allow. 2a goes beside them.
+- **First wave, one after the other:** 2, then 3. Three merges, one agent, about the most the shell's files allow. 2a goes beside them; 5, 6 and 7 can start on 3's first pull request.
 - **Second wave, together:** 5, 6 and 7 (three folders that share no file), with 4 beside them. After it, everything a household does every day is in the new look on the TV, the Fold and the phone.
 - **Third wave, together:** 8, 9 and 10. They can start as soon as an agent is free and round 15's part is merged.
-- **Shared files are written by L5 only** (`ui/components`, `ui/shell`, `ui/styles`). A screen that needs a change there asks for it in a small PR of its own, before or after, never inside its own.
+- **Shared files are written by L5 only** (`ui/components`, `ui/shell`, `ui/styles`). The accounts' sheet and the expiry line are drawn over every section by the shell, so their five files go to 3 too; `UI-14`, `UI-15`, `UI-17` and `UI-19` use them and write none of them. A screen that needs a change there asks for it in a small PR of its own, before or after, never inside its own.
 
 **How the app stays whole**
 - **After 2:** old layouts, new colours, font, icons and focus, on every screen at once. It works because the tokens keep their names as roles (05 §2.1).
@@ -737,11 +738,11 @@ Starts right after round 15. The owner chose the direction on 2026-12-22 ([OD-22
 | Item | Deletes (gzip, today) |
 |---|---|
 | UI-13a | `--color-tile-*`, the initials of posters, the old ring; the selection bars of `rows`, `choice` and `badges` |
-| UI-13b, UI-13c | The two header lines, their slide, the side rail and the tab bar in `shell.module.css` and `header.module.css` |
-| UI-14 | `home` (1.0 KB): tiles as last row, banner boxes |
+| UI-13b, UI-13c | The two header lines, their slide, the side rail and the tab bar in `shell.module.css` and `header.module.css` (without J3 the TV keeps the two lines, without their slide); the expiry banner's boxes |
+| UI-14 | `home` (1.0 KB): tiles as last row (with J1) |
 | UI-17 | `live` (1.4 KB): the third column, the star as a control on the TV |
 | UI-18 | `player-screen` (4.7 KB, the largest), `error-dialog` (1.3), `tracks` (0.8): the banner, the info panel, the old bars |
-| UI-15 | `browse` (0.9 KB): the toolbar |
+| UI-15 | `browse` (0.9 KB): the TV's toolbar (with J3) |
 | UI-16 | `movie-detail` (1.5 KB), `series-detail` (1.4 KB) |
 | UI-19 | `receive` (1.8), `send` (1.5), `diagnostics` (1.5), `settings` (1.4), `languages` (1.4), `account-form` (0.8), `welcome` (0.6): what §4's frames no longer use |
 | UI-20 | The aliases (`color-scrim`…), any class without a user, the popovers on TV |
@@ -750,7 +751,7 @@ Starts right after round 15. The owner chose the direction on 2026-12-22 ([OD-22
 - **On the TV first:** every path of 05 §5.9 that crosses the screen, by keys alone, in a test; the focus never lost, never under anything.
 - **On Chromium 79,** headless with the processor slowed 6 times: the focus moves within 100 ms while the wall changes (`UI-20` repeats it on all screens together). Not at the end only: a slow idea must be found while it is cheap to drop.
 - Pictures of the four devices, with mock data, in both languages, one with a long Arabic title and one without any image.
-- The budgets: first download ≤ 150 KB (147.0 today, 148.1 with the prototype: **about 2 KB are left for everything after UI-13b**), entry styles ≤ 15 KB, all styles ≤ 45 KB, a lazy chunk ≤ 60 KB (the player's is at 57.7).
+- The budgets: first download ≤ 150 KB (147.0 today, 148.1 with the prototype: **about 2 KB are left for everything after UI-13b**, whose brief says what leaves the first download to make room), entry styles ≤ 15 KB, all styles ≤ 45 KB, a lazy chunk ≤ 60 KB (the player's is at 57.7).
 
 **Two known defects are solved here**
 - **Pale marks on the TV's white focus** (`CHORE-PLAYER-15`: the greys were fixed, not the coloured marks): **UI-13a** turns every mark token to ink inside a focused control (05 §2.3), in one stylesheet, with a test per mark. UI-20 looks at every screen for one that escaped.
