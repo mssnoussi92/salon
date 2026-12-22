@@ -1,3 +1,6 @@
 // Text rules in the domain (CORE-18a; ADR-0019 §7, AM-21): the Arabic-aware normaliser that the
-// content-language classifier and, from v0.2, `core/search` share.
+// content-language classifier and, from v0.2, `core/search` share; and the clean titles of films and
+// series (US-29b; PRD US-29), with their rules as data.
+export { cleanTitle, type CleanTitle } from './clean-title.ts';
 export { normaliseText } from './normalise.ts';
+export { TITLE_RULES, type TitleRules } from './title-rules.ts';

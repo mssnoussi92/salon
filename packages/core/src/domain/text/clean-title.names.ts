@@ -1,0 +1,529 @@
+// The test set of clean titles (US-29b; PRD US-29 AC4): names in the shapes providers use, and the
+// title a reader wants from each. Every title is INVENTED for this file: no real film, series,
+// channel or provider, and nothing from anybody's playlist (ADR-0001; the repository is public).
+// Only the shapes are real: prefixes, brackets, pipes, markers, quality tags, years.
+//
+// `want` is written from the reader's side, before the rule: a name the rule leaves untidy, because
+// no document decides it (docs/briefs/US-29b.md §11), counts as NOT clean and says in `kept` what
+// the rule gives today. When the owner decides one, its `kept` goes and the count goes up.
+import type { LangTag } from '../catalogue.ts';
+
+export interface NameCase {
+  /** The provider's raw name. */
+  readonly raw: string;
+  /** The title a reader wants. */
+  readonly want: string;
+  readonly year?: number;
+  /** The language tags the removed text gives, for the chips. */
+  readonly lang: readonly LangTag[];
+  /** The other removed tags, as the provider wrote them. */
+  readonly tags: readonly string[];
+  /** Set when the rule keeps more than the reader wants: the title and the year it gives today. */
+  readonly kept?: { readonly title: string; readonly year?: number; readonly why: string };
+}
+
+const words = (text: string): string[] => text.split(' ').filter((word) => word !== '');
+
+/** `lang` and `tags` are space-separated; a tag of two words is written with `_`. */
+function name(raw: string, want: string, year?: number, lang = '', tags = ''): NameCase {
+  return {
+    raw,
+    want,
+    ...(year === undefined ? {} : { year }),
+    lang: words(lang) as LangTag[],
+    tags: words(tags).map((tag) => tag.replace(/_/g, ' ')),
+  };
+}
+
+/** A name the cautious rule leaves untidy. */
+function untidy(wanted: NameCase, why: string, title: string, year?: number): NameCase {
+  return { ...wanted, kept: { title, why, ...(year === undefined ? {} : { year }) } };
+}
+
+const FRENCH: readonly NameCase[] = [
+  name('FR - Le Phare de Brumeval', 'Le Phare de Brumeval', undefined, 'fr'),
+  name('FR - Le Phare de Brumeval (2019)', 'Le Phare de Brumeval', 2019, 'fr'),
+  name('FR | Trois Casseroles pour Mireille', 'Trois Casseroles pour Mireille', undefined, 'fr'),
+  name('|FR| La Girafe du Onzième Étage', 'La Girafe du Onzième Étage', undefined, 'fr'),
+  name('| FR | La Girafe du Onzième Étage (2016)', 'La Girafe du Onzième Étage', 2016, 'fr'),
+  name('FR: Le Boulanger de Montgrivel', 'Le Boulanger de Montgrivel', undefined, 'fr'),
+  name('FR : Le Boulanger de Montgrivel (2021)', 'Le Boulanger de Montgrivel', 2021, 'fr'),
+  name('[FR] L’Été des Parapluies Jaunes', 'L’Été des Parapluies Jaunes', undefined, 'fr'),
+  name('(FR) L’Été des Parapluies Jaunes [2014]', 'L’Été des Parapluies Jaunes', 2014, 'fr'),
+  name("L'Été des Parapluies Jaunes [FR]", "L'Été des Parapluies Jaunes", undefined, 'fr'),
+  name('FR- Où Dorment les Cerfs-Volants', 'Où Dorment les Cerfs-Volants', undefined, 'fr'),
+  name('FRA | Où Dorment les Cerfs-Volants', 'Où Dorment les Cerfs-Volants', undefined, 'fr'),
+  name('FR – Le Dernier Bus pour Valombrelle', 'Le Dernier Bus pour Valombrelle', undefined, 'fr'),
+  name('FR ┃ Le Dernier Bus pour Valombrelle', 'Le Dernier Bus pour Valombrelle', undefined, 'fr'),
+  name('FR - À Côté du Lac Quenouille (2020) 4K', 'À Côté du Lac Quenouille', 2020, 'fr', '4K'),
+  name('FR - 4K - À Côté du Lac Quenouille', 'À Côté du Lac Quenouille', undefined, 'fr', '4K'),
+  name(
+    '4K | FR | Les Cousins de la Rue Tournesac',
+    'Les Cousins de la Rue Tournesac',
+    undefined,
+    'fr',
+    '4K',
+  ),
+  name(
+    'FR-4K - Les Cousins de la Rue Tournesac',
+    'Les Cousins de la Rue Tournesac',
+    undefined,
+    'fr',
+    '4K',
+  ),
+  name(
+    '4K-FR | Les Cousins de la Rue Tournesac (2023)',
+    'Les Cousins de la Rue Tournesac',
+    2023,
+    'fr',
+    '4K',
+  ),
+  name('Mission Confiture de Navet (VF)', 'Mission Confiture de Navet', undefined, 'fr', 'VF'),
+  name('Mission Confiture de Navet VF', 'Mission Confiture de Navet', undefined, 'fr', 'VF'),
+  name(
+    'Mission Confiture de Navet [VFF] [1080p]',
+    'Mission Confiture de Navet',
+    undefined,
+    'fr',
+    'VFF 1080p',
+  ),
+  name('Mission Confiture de Navet (VFQ) (2012)', 'Mission Confiture de Navet', 2012, 'fr', 'VFQ'),
+  name('Cœur de Moquette VOSTFR', 'Cœur de Moquette', undefined, 'sub'),
+  name('Cœur de Moquette [VOSTFR] (2018)', 'Cœur de Moquette', 2018, 'sub'),
+  name('Cœur de Moquette (2018) VOSTFR', 'Cœur de Moquette', 2018, 'sub'),
+  name('VOSTFR - Cœur de Moquette', 'Cœur de Moquette', undefined, 'sub'),
+  name('VOSTFR | Cœur de Moquette (2018)', 'Cœur de Moquette', 2018, 'sub'),
+  name(
+    'FR | Sept Escargots et un Commissaire | VOSTFR',
+    'Sept Escargots et un Commissaire',
+    undefined,
+    'fr sub',
+  ),
+  name(
+    'Sept Escargots et un Commissaire (2022 VOSTFR)',
+    'Sept Escargots et un Commissaire',
+    2022,
+    'sub',
+  ),
+  name(
+    'Sept Escargots et un Commissaire MULTI 1080p',
+    'Sept Escargots et un Commissaire',
+    undefined,
+    '',
+    'MULTI 1080p',
+  ),
+  name(
+    'Sept Escargots et un Commissaire [MULTI]',
+    'Sept Escargots et un Commissaire',
+    undefined,
+    '',
+    'MULTI',
+  ),
+  name(
+    'La Brocante Infinie TRUEFRENCH HEVC',
+    'La Brocante Infinie',
+    undefined,
+    'fr',
+    'TRUEFRENCH HEVC',
+  ),
+  name('La Brocante Infinie [FRENCH] (2009)', 'La Brocante Infinie', 2009, 'fr'),
+  name('La Brocante Infinie (Français)', 'La Brocante Infinie', undefined, 'fr'),
+  name('La Brocante Infinie - FHD', 'La Brocante Infinie', undefined, '', 'FHD'),
+  name('Le Notaire et la Mouette - VF - HD', 'Le Notaire et la Mouette', undefined, 'fr', 'VF HD'),
+  name('Le Notaire et la Mouette | FR', 'Le Notaire et la Mouette', undefined, 'fr'),
+  name('Le Notaire et la Mouette - FR', 'Le Notaire et la Mouette', undefined, 'fr'),
+  name('Le Notaire et la Mouette (2017) FR', 'Le Notaire et la Mouette', 2017, 'fr'),
+  name('Le Notaire et la Mouette 4K FR', 'Le Notaire et la Mouette', undefined, 'fr', '4K'),
+  name(
+    'FR - Ma Tante Fait du Karting : Le Retour (2015)',
+    'Ma Tante Fait du Karting : Le Retour',
+    2015,
+    'fr',
+  ),
+  name(
+    'FR - Ma Tante Fait du Karting - Partie 2 [HD]',
+    'Ma Tante Fait du Karting - Partie 2',
+    undefined,
+    'fr',
+    'HD',
+  ),
+  name('Ma Tante Fait du Karting (2015) Partie 2', 'Ma Tante Fait du Karting Partie 2', 2015),
+  name('Ma Tante Fait du Karting (2015) : Partie 2', 'Ma Tante Fait du Karting : Partie 2', 2015),
+  name(
+    'FR | Les Cousins de la Rue Tournesac S02',
+    'Les Cousins de la Rue Tournesac S02',
+    undefined,
+    'fr',
+  ),
+  name(
+    'FR | Les Cousins de la Rue Tournesac (Saison 2) [VF]',
+    'Les Cousins de la Rue Tournesac (Saison 2)',
+    undefined,
+    'fr',
+    'VF',
+  ),
+  name('Le Phare de Brumeval [Sous-titré]', 'Le Phare de Brumeval', undefined, 'sub'),
+  name('Le Phare de Brumeval (VF+VOSTFR)', 'Le Phare de Brumeval', undefined, 'fr sub', 'VF'),
+  name('Le Phare de Brumeval ()', 'Le Phare de Brumeval'),
+  untidy(
+    name('FR - Le Boulanger de Montgrivel - 2018', 'Le Boulanger de Montgrivel', 2018, 'fr'),
+    'a year without brackets',
+    'Le Boulanger de Montgrivel - 2018',
+  ),
+  untidy(
+    name('FR-Le Notaire et la Mouette', 'Le Notaire et la Mouette', undefined, 'fr'),
+    'a code joined by a hyphen without a space',
+    'FR-Le Notaire et la Mouette',
+  ),
+  untidy(
+    name(
+      'Où Dorment les Cerfs-Volants FR HD',
+      'Où Dorment les Cerfs-Volants',
+      undefined,
+      'fr',
+      'HD',
+    ),
+    'a bare code right after the title',
+    'Où Dorment les Cerfs-Volants FR',
+  ),
+];
+
+const ENGLISH: readonly NameCase[] = [
+  name('EN - The Lantern of Oxwick', 'The Lantern of Oxwick', undefined, 'en'),
+  name('EN - The Lantern of Oxwick (2011)', 'The Lantern of Oxwick', 2011, 'en'),
+  name('EN | Nine Teapots for Gwendoline', 'Nine Teapots for Gwendoline', undefined, 'en'),
+  name('|EN| Nine Teapots for Gwendoline [2005]', 'Nine Teapots for Gwendoline', 2005, 'en'),
+  name('[EN] Harbour of Paper Boats', 'Harbour of Paper Boats', undefined, 'en'),
+  name('EN: Harbour of Paper Boats (1998)', 'Harbour of Paper Boats', 1998, 'en'),
+  name('EN:Harbour of Paper Boats', 'Harbour of Paper Boats', undefined, 'en'),
+  name('ENG | The Marmalade Affidavit', 'The Marmalade Affidavit', undefined, 'en'),
+  name('UK | The Marmalade Affidavit (2024)', 'The Marmalade Affidavit', 2024, 'en'),
+  name('US - The Marmalade Affidavit', 'The Marmalade Affidavit', undefined, 'en'),
+  name('The Marmalade Affidavit (English)', 'The Marmalade Affidavit', undefined, 'en'),
+  name(
+    'Captain Biscuit and the Foggy Reef 4K',
+    'Captain Biscuit and the Foggy Reef',
+    undefined,
+    '',
+    '4K',
+  ),
+  name(
+    'Captain Biscuit and the Foggy Reef [4K]',
+    'Captain Biscuit and the Foggy Reef',
+    undefined,
+    '',
+    '4K',
+  ),
+  name(
+    'Captain Biscuit and the Foggy Reef (4K)',
+    'Captain Biscuit and the Foggy Reef',
+    undefined,
+    '',
+    '4K',
+  ),
+  name(
+    '4K - Captain Biscuit and the Foggy Reef',
+    'Captain Biscuit and the Foggy Reef',
+    undefined,
+    '',
+    '4K',
+  ),
+  name(
+    '4K: Captain Biscuit and the Foggy Reef',
+    'Captain Biscuit and the Foggy Reef',
+    undefined,
+    '',
+    '4K',
+  ),
+  name(
+    '4K Captain Biscuit and the Foggy Reef',
+    'Captain Biscuit and the Foggy Reef',
+    undefined,
+    '',
+    '4K',
+  ),
+  name(
+    '[4K] EN - Captain Biscuit and the Foggy Reef',
+    'Captain Biscuit and the Foggy Reef',
+    undefined,
+    'en',
+    '4K',
+  ),
+  name('Umbrella Court HD', 'Umbrella Court', undefined, '', 'HD'),
+  name('Umbrella Court hd', 'Umbrella Court', undefined, '', 'hd'),
+  name('Umbrella Court FHD HEVC', 'Umbrella Court', undefined, '', 'FHD HEVC'),
+  name('Umbrella Court [FHD] [x265]', 'Umbrella Court', undefined, '', 'FHD x265'),
+  name('Umbrella Court (2020) 1080p x265', 'Umbrella Court', 2020, '', '1080p x265'),
+  name('Umbrella Court (2020) [1080p] [H.265]', 'Umbrella Court', 2020, '', '1080p H.265'),
+  name('Umbrella Court 2160p UHD HDR', 'Umbrella Court', undefined, '', '2160p UHD HDR'),
+  name('Umbrella Court Full HD', 'Umbrella Court', undefined, '', 'Full_HD'),
+  name('Sergeant Thimble English Sub', 'Sergeant Thimble', undefined, 'sub'),
+  name('Sergeant Thimble [English Sub]', 'Sergeant Thimble', undefined, 'sub'),
+  name('Sergeant Thimble (Eng Sub) (2013)', 'Sergeant Thimble', 2013, 'sub'),
+  name('Sergeant Thimble [Multi-Sub]', 'Sergeant Thimble', undefined, 'sub'),
+  name('Sergeant Thimble Multi-Sub', 'Sergeant Thimble', undefined, 'sub'),
+  name('Sergeant Thimble (Subtitled)', 'Sergeant Thimble', undefined, 'sub'),
+  name('Sergeant Thimble - SUB', 'Sergeant Thimble', undefined, 'sub'),
+  name('Sergeant Thimble [AR-DUB]', 'Sergeant Thimble', undefined, 'dub-ar'),
+  name('Sergeant Thimble MODBLJ (2010)', 'Sergeant Thimble', 2010, 'dub-ar'),
+  name('Sergeant Thimble [Dubbed]', 'Sergeant Thimble', undefined, '', 'Dubbed'),
+  name('The Quiet Elevator {2021}', 'The Quiet Elevator', 2021),
+  name('The Quiet Elevator |2021|', 'The Quiet Elevator', 2021),
+  name('The Quiet Elevator (2021) (2021)', 'The Quiet Elevator', 2021),
+  name('The Quiet Elevator (2021-)', 'The Quiet Elevator', 2021),
+  name('The Quiet Elevator (EN, 2021)', 'The Quiet Elevator', 2021, 'en'),
+  untidy(
+    name('EN | The Quiet Elevator | 2021 | HD', 'The Quiet Elevator', 2021, 'en', 'HD'),
+    'a year without brackets',
+    'The Quiet Elevator | 2021',
+  ),
+  name(
+    'A Goose Called Thursday [HD] (Part One)',
+    'A Goose Called Thursday (Part One)',
+    undefined,
+    '',
+    'HD',
+  ),
+  name(
+    'A Goose Called Thursday: The Pond Years (2003)',
+    'A Goose Called Thursday: The Pond Years',
+    2003,
+  ),
+  name(
+    'EN - A Goose Called Thursday - The Pond Years',
+    'A Goose Called Thursday - The Pond Years',
+    undefined,
+    'en',
+  ),
+  name('Postcards from Dullmere S01 E04', 'Postcards from Dullmere S01 E04'),
+  name('Postcards from Dullmere (US)', 'Postcards from Dullmere (US)'),
+  name('EN - Postcards from Dullmere (UK) (2016)', 'Postcards from Dullmere (UK)', 2016, 'en'),
+  name(
+    '[EN][4K] The Button Thieves of Larkhollow',
+    'The Button Thieves of Larkhollow',
+    undefined,
+    'en',
+    '4K',
+  ),
+  name('The Button Thieves of Larkhollow(2002)', 'The Button Thieves of Larkhollow', 2002),
+  name(
+    '  EN  -  The   Button Thieves of Larkhollow  ',
+    'The Button Thieves of Larkhollow',
+    undefined,
+    'en',
+  ),
+  untidy(
+    name('Two Spoons North 2021 4K', 'Two Spoons North', 2021, '', '4K'),
+    'a year without brackets',
+    'Two Spoons North 2021',
+  ),
+  untidy(
+    name('Two.Spoons.North.2021.1080p.x265', 'Two Spoons North', 2021, '', '1080p x265'),
+    'a file name, its words joined by dots',
+    'Two.Spoons.North.2021.1080p.x265',
+  ),
+  untidy(
+    name('Velvet Wrench (2022) WEB-DL', 'Velvet Wrench', 2022, '', 'WEB-DL'),
+    'a source word (WEB-DL, BluRay, CAM)',
+    'Velvet Wrench WEB-DL',
+    2022,
+  ),
+  untidy(
+    name('QX+ - Velvet Wrench', 'Velvet Wrench', undefined, '', 'QX+'),
+    'a service or collection code',
+    'QX+ - Velvet Wrench',
+  ),
+];
+
+const ARABIC: readonly NameCase[] = [
+  name('AR - فانوس الحديقة الزرقاء', 'فانوس الحديقة الزرقاء', undefined, 'ar'),
+  name('AR | فانوس الحديقة الزرقاء', 'فانوس الحديقة الزرقاء', undefined, 'ar'),
+  name('|AR| فانوس الحديقة الزرقاء (2019)', 'فانوس الحديقة الزرقاء', 2019, 'ar'),
+  name('AR: فانوس الحديقة الزرقاء', 'فانوس الحديقة الزرقاء', undefined, 'ar'),
+  name('[AR] سبعة أباريق وقمر', 'سبعة أباريق وقمر', undefined, 'ar'),
+  name('سبعة أباريق وقمر [AR]', 'سبعة أباريق وقمر', undefined, 'ar'),
+  name('سبعة أباريق وقمر | AR', 'سبعة أباريق وقمر', undefined, 'ar'),
+  name('EG | سبعة أباريق وقمر', 'سبعة أباريق وقمر', undefined, 'ar'),
+  name('TN | سبعة أباريق وقمر (2008)', 'سبعة أباريق وقمر', 2008, 'ar'),
+  name('حكاية البطيخة الطائرة (2019)', 'حكاية البطيخة الطائرة', 2019),
+  name('حكاية البطيخة الطائرة (٢٠١٩)', 'حكاية البطيخة الطائرة', 2019),
+  name('حكاية البطيخة الطائرة [2019]', 'حكاية البطيخة الطائرة', 2019),
+  name('حكاية البطيخة الطائرة HD', 'حكاية البطيخة الطائرة', undefined, '', 'HD'),
+  name('حكاية البطيخة الطائرة 4K (2019)', 'حكاية البطيخة الطائرة', 2019, '', '4K'),
+  name('حكاية البطيخة الطائرة FHD', 'حكاية البطيخة الطائرة', undefined, '', 'FHD'),
+  name('خباز شارع النعناع [مترجم]', 'خباز شارع النعناع', undefined, 'sub'),
+  name('خباز شارع النعناع (مترجم)', 'خباز شارع النعناع', undefined, 'sub'),
+  name('خباز شارع النعناع مترجم', 'خباز شارع النعناع', undefined, 'sub'),
+  name('خباز شارع النعناع - مترجم', 'خباز شارع النعناع', undefined, 'sub'),
+  name('خباز شارع النعناع | مترجم', 'خباز شارع النعناع', undefined, 'sub'),
+  name('خباز شارع النعناع [مُترجَم]', 'خباز شارع النعناع', undefined, 'sub'),
+  name('خباز شارع النعناع مترجم (2020)', 'خباز شارع النعناع', 2020, 'sub'),
+  name('خباز شارع النعناع (2020) مترجم', 'خباز شارع النعناع', 2020, 'sub'),
+  name('خباز شارع النعناع [مترجم عربي]', 'خباز شارع النعناع', undefined, 'sub'),
+  name('خباز شارع النعناع (مترجم للعربية)', 'خباز شارع النعناع', undefined, 'sub'),
+  name('مترجم | خباز شارع النعناع', 'خباز شارع النعناع', undefined, 'sub'),
+  name('مظلة العم زعتر [مدبلج]', 'مظلة العم زعتر', undefined, 'dub-ar'),
+  name('مظلة العم زعتر مدبلج', 'مظلة العم زعتر', undefined, 'dub-ar'),
+  name('مظلة العم زعتر (مدبلجة)', 'مظلة العم زعتر', undefined, 'dub-ar'),
+  name('مظلة العم زعتر [مدبلج بالعربية]', 'مظلة العم زعتر', undefined, 'dub-ar'),
+  name('مظلة العم زعتر مدبلج HD', 'مظلة العم زعتر', undefined, 'dub-ar', 'HD'),
+  name('AR | مظلة العم زعتر | مدبلج | 4K', 'مظلة العم زعتر', undefined, 'ar dub-ar', '4K'),
+  name('سر الملعقة الخشبية - الجزء الثاني', 'سر الملعقة الخشبية - الجزء الثاني'),
+  name(
+    'AR - سر الملعقة الخشبية - الجزء الثاني (2017)',
+    'سر الملعقة الخشبية - الجزء الثاني',
+    2017,
+    'ar',
+  ),
+  name(
+    'سر الملعقة الخشبية الموسم الأول [مترجم]',
+    'سر الملعقة الخشبية الموسم الأول',
+    undefined,
+    'sub',
+  ),
+  name('سِرُّ المِلْعَقَةِ (2015)', 'سِرُّ المِلْعَقَةِ', 2015),
+  name('\u200FAR -\u200F قطار الساعة الثالثة عشرة', 'قطار الساعة الثالثة عشرة', undefined, 'ar'),
+  name(
+    '\u202Bقطار الساعة الثالثة عشرة\u202C [مترجم]',
+    'قطار الساعة الثالثة عشرة',
+    undefined,
+    'sub',
+  ),
+  name('قطار الساعة الثالثة عشرة [عربي]', 'قطار الساعة الثالثة عشرة', undefined, 'ar'),
+  name('قطار الساعة الثالثة عشرة (تركي)', 'قطار الساعة الثالثة عشرة', undefined, 'other'),
+  name(
+    'Harbour of Paper Boats | مرفأ القوارب الورقية',
+    'Harbour of Paper Boats | مرفأ القوارب الورقية',
+  ),
+  name(
+    'EN | Harbour of Paper Boats | مرفأ القوارب الورقية [مترجم]',
+    'Harbour of Paper Boats | مرفأ القوارب الورقية',
+    undefined,
+    'en sub',
+  ),
+  name(
+    'Harbour of Paper Boats (2006) مرفأ القوارب الورقية',
+    'Harbour of Paper Boats مرفأ القوارب الورقية',
+    2006,
+  ),
+  name('Umbrella Court [مترجم] (2020)', 'Umbrella Court', 2020, 'sub'),
+  name('Umbrella Court مدبلج', 'Umbrella Court', undefined, 'dub-ar'),
+  name('قبعة المترجم', 'قبعة المترجم'),
+  name('شاي مترجم', 'شاي مترجم'),
+  name('قبعة المترجم [مترجم]', 'قبعة المترجم', undefined, 'sub'),
+  untidy(
+    name('فيلم فانوس الحديقة الزرقاء 2019 مترجم', 'فيلم فانوس الحديقة الزرقاء', 2019, 'sub'),
+    'a year without brackets',
+    'فيلم فانوس الحديقة الزرقاء 2019',
+  ),
+];
+
+const TURKISH_AND_OTHERS: readonly NameCase[] = [
+  name('TR - Mavi Çaydanlık Sokağı', 'Mavi Çaydanlık Sokağı', undefined, 'other'),
+  name('TR | Mavi Çaydanlık Sokağı (2022)', 'Mavi Çaydanlık Sokağı', 2022, 'other'),
+  name('TR: Mavi Çaydanlık Sokağı', 'Mavi Çaydanlık Sokağı', undefined, 'other'),
+  name('[TR] Uçan Karpuzun Hikâyesi', 'Uçan Karpuzun Hikâyesi', undefined, 'other'),
+  name('|TR| Uçan Karpuzun Hikâyesi FHD', 'Uçan Karpuzun Hikâyesi', undefined, 'other', 'FHD'),
+  name('Uçan Karpuzun Hikâyesi [مترجم]', 'Uçan Karpuzun Hikâyesi', undefined, 'sub'),
+  name(
+    'Üç Kaşık ve Bir Martı (Türkçe Dublaj)',
+    'Üç Kaşık ve Bir Martı',
+    undefined,
+    'other',
+    'Türkçe_Dublaj',
+  ),
+  name(
+    'Üç Kaşık ve Bir Martı Türkçe Dublaj',
+    'Üç Kaşık ve Bir Martı',
+    undefined,
+    'other',
+    'Türkçe_Dublaj',
+  ),
+  name('Üç Kaşık ve Bir Martı [Altyazılı]', 'Üç Kaşık ve Bir Martı', undefined, 'sub'),
+  name('Üç Kaşık ve Bir Martı (Türkçe Altyazılı) (2018)', 'Üç Kaşık ve Bir Martı', 2018, 'sub'),
+  name('ÜÇ KAŞIK VE BİR MARTI ALTYAZILI', 'ÜÇ KAŞIK VE BİR MARTI', undefined, 'sub'),
+  name('Şemsiyeci Amca [English Sub]', 'Şemsiyeci Amca', undefined, 'sub'),
+  name('Şemsiyeci Amca (Turkish)', 'Şemsiyeci Amca', undefined, 'other'),
+  name(
+    'TR - Kırmızı Düğme Çetesi - 1. Bölüm',
+    'Kırmızı Düğme Çetesi - 1. Bölüm',
+    undefined,
+    'other',
+  ),
+  name('Gece Yarısı Turşucusu 1080p', 'Gece Yarısı Turşucusu', undefined, '', '1080p'),
+  name('TUR | İğne Deliği Köyü HD', 'İğne Deliği Köyü', undefined, 'other', 'HD'),
+  name('DE - Der Zwölfte Regenschirm (2014)', 'Der Zwölfte Regenschirm', 2014, 'other'),
+  name('IT | Il Violino di Zucchero', 'Il Violino di Zucchero', undefined, 'other'),
+  name('ES: La Lámpara del Calamar [HD]', 'La Lámpara del Calamar', undefined, 'other', 'HD'),
+  name('KR | 종이 고래의 우산 [مترجم]', '종이 고래의 우산', undefined, 'sub other'),
+  untidy(
+    name('Tahta Kaşığın Sırrı - 2016', 'Tahta Kaşığın Sırrı', 2016),
+    'a year without brackets',
+    'Tahta Kaşığın Sırrı - 2016',
+  ),
+];
+
+/** Titles that look like tags, numbers or years: nothing of them may go. */
+const MUST_STAY: readonly NameCase[] = [
+  name('4718', '4718'),
+  name('FR - 4718 (2010)', '4718', 2010, 'fr'),
+  name('1926', '1926'),
+  name('1926 (2013)', '1926', 2013),
+  name('AR | 1926', '1926', undefined, 'ar'),
+  name('EN - Larkhollow 2071 (2019)', 'Larkhollow 2071', 2019, 'en'),
+  name('Larkhollow 2071 [4K]', 'Larkhollow 2071', undefined, '', '4K'),
+  name('Larkhollow (1931) (2014)', 'Larkhollow (1931)', 2014),
+  name('Room (614) of the Oxwick Hotel', 'Room (614) of the Oxwick Hotel'),
+  name('2 Spoons, 3 Forks', '2 Spoons, 3 Forks'),
+  name('Umbrella Court 2', 'Umbrella Court 2'),
+  name('Umbrella Court 2 HD', 'Umbrella Court 2', undefined, '', 'HD'),
+  name('The Train of 10:45', 'The Train of 10:45'),
+  name('Fr: The Monk of Dullmere', 'Fr: The Monk of Dullmere'),
+  name('Ma - Une Tante de Trop', 'Ma - Une Tante de Trop'),
+  name('AR-27 Down', 'AR-27 Down'),
+  name('Sub: Forty Days Under Dullmere', 'Sub: Forty Days Under Dullmere'),
+  name('The Yellow Sub of Oxwick', 'The Yellow Sub of Oxwick'),
+  name('The French Sub', 'The French Sub'),
+  name('Grandma Learns 4K Filming', 'Grandma Learns 4K Filming'),
+  name('A Village in HD', 'A Village in HD'),
+  name('Semi-HD', 'Semi-HD'),
+  name('The French Teapot', 'The French Teapot'),
+  name('English for Geese', 'English for Geese'),
+  name('Turkish Umbrellas (2004)', 'Turkish Umbrellas', 2004),
+  name('Le Multi de Tante Odile', 'Le Multi de Tante Odile'),
+  name('Bring It Back to Us', 'Bring It Back to Us'),
+  name('Nonna Ti Vo', 'Nonna Ti Vo'),
+  name('NONNA TI VO', 'NONNA TI VO'),
+  name('Oxwick - UK (2018)', 'Oxwick - UK', 2018),
+  name('Oxwick (Director’s Cut)', 'Oxwick (Director’s Cut)'),
+  name('Oxwick (Live) [HD]', 'Oxwick (Live)', undefined, '', 'HD'),
+  name('Cerf-Volant - Un Conte', 'Cerf-Volant - Un Conte'),
+  name('Mireille & Odile: L’Affaire du Tricot', 'Mireille & Odile: L’Affaire du Tricot'),
+  name('Quoi (?)', 'Quoi (?)'),
+  name('Oh! La Mouette!', 'Oh! La Mouette!'),
+  name('Mireille and the Backup', 'Mireille and the Backup'),
+  name('Пароход на крыше (2012)', 'Пароход на крыше', 2012),
+];
+
+/** Nothing but tags: the raw name comes back, with no year and no tag (PRD US-29 AC4). */
+const NOTHING_LEFT: readonly NameCase[] = [
+  name('4K', '4K'),
+  name('FR - 4K', 'FR - 4K'),
+  name('[مترجم]', '[مترجم]'),
+  name('(2019)', '(2019)'),
+  name('FR | [2012]', 'FR | [2012]'),
+  name('|FR| VOSTFR HD', '|FR| VOSTFR HD'),
+  name('---', '---'),
+  name('', ''),
+];
+
+export const NAME_GROUPS = {
+  French: FRENCH,
+  English: ENGLISH,
+  Arabic: ARABIC,
+  'Turkish and others': TURKISH_AND_OTHERS,
+  'Must stay': MUST_STAY,
+  'Nothing left': NOTHING_LEFT,
+} as const satisfies Record<string, readonly NameCase[]>;
+
+export const NAME_CASES: readonly NameCase[] = Object.values(NAME_GROUPS).flat();
