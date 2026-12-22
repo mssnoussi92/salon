@@ -107,7 +107,7 @@
       row.click();
       const list = tab === 'live' ? `/channels-${category}` : `/grid-${category}-`;
       await until(
-        () => document.querySelector(`[data-focus-id*="${list}"] [data-focus-index="1"]`),
+        () => document.querySelector(`[data-focus-id*="${list}"] [data-focus-index]`),
         'the list',
       );
       return list;

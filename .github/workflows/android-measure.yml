@@ -95,6 +95,8 @@ jobs:
           log="${RUNNER_TEMP}/dry-run/emulator.txt"
           tools="${ANDROID_HOME}/cmdline-tools/latest/bin"
           adb="${ANDROID_HOME}/platform-tools/adb"
+          export ANDROID_AVD_HOME="${RUNNER_TEMP}/avd"
+          mkdir -p "${ANDROID_AVD_HOME}"
           (yes || true) | "${tools}/sdkmanager" --install emulator platform-tools "${IMAGE}" > /dev/null
           echo no | "${tools}/avdmanager" create avd --name tv --package "${IMAGE}" --device tv_1080p
           nohup "${ANDROID_HOME}/emulator/emulator" -avd tv -port 5554 -no-window -no-audio -no-boot-anim \
@@ -129,15 +131,22 @@ jobs:
           pnpm exec node tools/android-measure/dry-run.ts --apk out/apk/salon-measure.apk \
             --out "${RUNNER_TEMP}/dry-run" ${FULL}
 
-      - name: What the app wrote in the log, when something failed
-        if: failure()
+      # Major versions only in what is published: the full table never leaves the runner, and any
+      # version left in the raw lines is cut (tools/android-measure/measure.ts says why).
+      - name: What may be kept
+        if: always()
         run: |
-          "${ANDROID_HOME}/platform-tools/adb" -s emulator-5554 logcat -d > "${RUNNER_TEMP}/dry-run/logcat.txt" || true
+          cd "${RUNNER_TEMP}/dry-run"
+          mkdir -p public
+          cp -r screens raw/report.jsonl raw/samples.txt public/ || true
+          timeout 30 "${ANDROID_HOME}/platform-tools/adb" -s emulator-5554 logcat -d -s \
+            SalonMeasure:I AndroidRuntime:E chromium:E libc:F DEBUG:F ActivityManager:W > public/logcat.txt || true
+          find public -type f ! -name '*.png' -exec sed -i -E 's/\b([0-9]+)(\.[0-9]+){2,3}\b/\1/g' {} +
 
-      - name: Keep the table and the pictures for 7 days
+      - name: Keep the public table and the pictures for 7 days
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dry-run
-          path: ${{ runner.temp }}/dry-run
+          path: ${{ runner.temp }}/dry-run/public
           retention-days: 7

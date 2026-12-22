@@ -7,6 +7,7 @@ import {
   parseSamples,
   percentile,
   presentedFrames,
+  print,
 } from './table.ts';
 
 const line = (fields: object): string => `${JSON.stringify({ t: 1, ...fields })}\n`;
@@ -105,7 +106,7 @@ describe('the table', () => {
       moves('1-focus-page-list-false-2', 60) +
       done('1-focus-page-list-false-2') +
       moves('1-focus-page-list-false-3', 900);
-    const row = new Results(report, '').rows()[0];
+    const row = new Results(report, '').rows(true)[0];
     expect(row?.value).toContain('P50 60 ms');
     expect(row?.ok).toBe(true);
   });
@@ -113,7 +114,7 @@ describe('the table', () => {
   test('an arrow held with fewer than 100 rows is not OK, however fast', () => {
     const token = '1-focus-page-list-false-1';
     const report = line({ token, step: 'focus', what: 'hold', ms: 10, rows: 12 }) + done(token);
-    const row = new Results(report, '').rows().find((entry) => entry.row === '1b');
+    const row = new Results(report, '').rows(true).find((entry) => entry.row === '1b');
     expect(row?.ok).toBe(false);
   });
 
@@ -125,8 +126,45 @@ describe('the table', () => {
     const token = '1-steady-page-1';
     const report =
       line({ token, step: 'steady', what: 'frames', dropped: 2, shown: 98 }) + done(token);
-    const rows = new Results(report, '').rows().filter((entry) => entry.row === '2');
+    const rows = new Results(report, '').rows(true).filter((entry) => entry.row === '2');
     expect(rows.map((row) => row.ok)).toEqual([null, null, null, null, null]);
     expect(rows[1]?.value).toContain("doesn't give --latency");
+  });
+
+  test('the public table has major versions only, and no codec name', () => {
+    const token = 'setup-facts-1';
+    const report =
+      line({ token, step: 'facts', what: 'android', sdk: 30, release: '11' }) +
+      line({ token, step: 'facts', what: 'webview', version: '83.0.4103.106' }) +
+      line({
+        token,
+        step: 'facts',
+        what: 'decoder',
+        group: 'sound',
+        kind: 'AC-3',
+        found: [{ name: 'OMX.chip.ac3', hardware: true, channels: 6 }],
+      }) +
+      done(token);
+    const table = (exact: boolean): string => print(new Results(report, '').rows(exact), []);
+    expect(table(true)).toContain('83.0.4103.106');
+    expect(table(true)).toContain('OMX.chip.ac3');
+    expect(table(false)).toContain('WebView: 83,');
+    expect(table(false)).not.toMatch(/83\.0|OMX/);
+    expect(table(false)).toContain('Can this TV play AC-3 sound by itself: YES');
+    expect(table(false)).toContain('Can this TV play DTS sound by itself: NO');
+  });
+
+  test('the hot TV: the last five minutes of part 2 against the first', () => {
+    const token = '2-long-1';
+    const report =
+      line({ token, step: 'steady', what: 'frames-first', dropped: 3, shown: 14_997 }) +
+      line({ token, step: 'steady', what: 'frames-last', dropped: 60, shown: 14_940 }) +
+      done(token);
+    const row = new Results(report, `@ ${token} heat 5\nThermal Status: 2\n`)
+      .rows(false)
+      .filter((entry) => entry.what.includes('last 5 minutes') || entry.what.includes('heat'));
+    expect(row[0]?.value).toBe('0.2 then 4.0 per 1,000 (3 and 60 frames)');
+    expect(row[0]?.ok).toBe(false);
+    expect(row[1]?.value).toBe('2 at most');
   });
 });

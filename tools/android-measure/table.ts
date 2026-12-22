@@ -152,6 +152,9 @@ const number = (value: unknown): number | null => (typeof value === 'number' ? v
 const words = (value: unknown): string =>
   typeof value === 'string' ? value : JSON.stringify(value);
 
+/** `83.0.4103.106` → `83`. */
+export const major = (version: string | null): string | null => version?.split('.')[0] ?? null;
+
 export class Results {
   private readonly lines: readonly ReportLine[];
   private readonly samples: readonly Sample[];
@@ -196,15 +199,20 @@ export class Results {
     return events;
   }
 
-  rows(): Row[] {
+  /**
+   * `exact`: for the owner's own folder. Without it, for the public repository: major versions
+   * only, and no codec's name (it tells the chip).
+   */
+  rows(exact: boolean): Row[] {
     return [
       ...this.focus(),
       ...this.frames(),
       ...this.memory(),
       ...this.staying(),
-      ...this.start(),
+      ...this.heat(),
+      ...this.start(exact),
       ...this.answers(),
-      ...this.facts(),
+      ...this.facts(exact),
       ...this.person(),
     ];
   }
@@ -414,9 +422,48 @@ export class Results {
     ];
   }
 
-  private start(): Row[] {
+  /** The same work at the beginning and at the end of the 2 hours: is the hot TV slower? */
+  private heat(): Row[] {
+    const share = (line: ReportLine | undefined): number | null => {
+      const [dropped, shown] = [number(line?.dropped), number(line?.shown)];
+      return dropped === null || shown === null || dropped + shown === 0
+        ? null
+        : (1000 * dropped) / (dropped + shown);
+    };
+    const [first, last] = [
+      this.of('2-long', 'frames-first').at(-1),
+      this.of('2-long', 'frames-last').at(-1),
+    ];
+    const [cold, hot] = [share(first), share(last)];
+    const status = this.taken('2-long', 'heat')
+      .map((sample) => /Status: (\d+)/.exec(sample.lines.join(' '))?.[1])
+      .filter((value) => value !== undefined)
+      .map(Number);
+    return [
+      {
+        row: '5',
+        what: 'Frames dropped by the decoder, first then last 5 minutes',
+        value:
+          cold === null || hot === null
+            ? 'not measured'
+            : `${cold.toFixed(1)} then ${hot.toFixed(1)} per 1,000 (${String(first?.dropped)} and ${String(last?.dropped)} frames)`,
+        limit: '≤ 1 per 1,000 more at the end (proposed)',
+        ok: cold === null || hot === null ? null : hot - cold <= 1,
+      },
+      {
+        row: '5',
+        what: "Android's word on the heat (0: none, 3 and above: slowed down)",
+        value: status.length === 0 ? 'not told' : `${String(Math.max(...status))} at most`,
+        limit: '',
+        ok: null,
+      },
+    ];
+  }
+
+  private start(exact: boolean): Row[] {
     const webview = this.of('setup-facts', 'webview').at(-1);
-    const version = typeof webview?.version === 'string' ? webview.version : null;
+    const told = typeof webview?.version === 'string' ? webview.version : null;
+    const version = exact ? told : major(told);
     const cold = Array.from({ length: 10 }, (_, at) => this.of(`1-cold-${String(at + 1)}`, 'cold'))
       .flat()
       .map((line) => number(line.ms))
@@ -492,7 +539,7 @@ export class Results {
     ];
   }
 
-  private facts(): Row[] {
+  private facts(exact: boolean): Row[] {
     const fact = (what: string): ReportLine[] => this.of('setup-facts', what);
     const row = (what: string, value: string): Row => ({
       row: '9',
@@ -506,7 +553,9 @@ export class Results {
     if (android === undefined) return rows;
     const memory = fact('memory').at(-1);
     const screen = fact('screen').at(-1);
-    rows.push(row('Android', `${words(android.release)} (SDK ${String(android.sdk)})`));
+    rows.push(
+      row('Android', exact ? words(android.release) : (major(words(android.release)) ?? '')),
+    );
     rows.push(
       row(
         'Memory',
@@ -519,6 +568,7 @@ export class Results {
         `${words(screen?.now)}, ${String(screen?.widthDp)} dp wide; modes ${words(screen?.modes)}; HDR ${words(screen?.hdr)}`,
       ),
     );
+    rows.push(...this.sound());
     for (const group of ['video', 'sound']) {
       for (const line of fact('decoder').filter((entry) => entry.group === group)) {
         const found = line.found as {
@@ -538,6 +588,7 @@ export class Results {
                 : []),
             ...(codec.channels === undefined ? [] : [`${String(codec.channels)} channels`]),
           ];
+          if (!exact) return notes.join(', ') || 'yes';
           return `${codec.name}${notes.length > 0 ? ` (${notes.join(', ')})` : ''}`;
         });
         rows.push(
@@ -556,15 +607,27 @@ export class Results {
           .join(', '),
       ),
     );
-    rows.push(
-      row(
-        'Sound passed on undecoded',
-        fact('passed-on')
-          .map((line) => `${words(line.kind)}: ${line.supported === true ? 'yes' : 'no'}`)
-          .join(', '),
-      ),
-    );
     return rows;
+  }
+
+  /**
+   * The three film sounds, in one line each. Without a soundbar the TV must turn them into sound
+   * itself: with an Android decoder, or by taking them undecoded (its own sound chip does it).
+   */
+  private sound(): Row[] {
+    return ['AC-3', 'E-AC-3', 'DTS'].map((kind) => {
+      const found = this.of('setup-facts', 'decoder').find((line) => line.kind === kind)?.found;
+      const decoder = Array.isArray(found) && found.length > 0;
+      const taken =
+        this.of('setup-facts', 'passed-on').find((line) => line.kind === kind)?.supported === true;
+      return {
+        row: '9',
+        what: `Can this TV play ${kind} sound by itself`,
+        value: `${decoder || taken ? 'YES' : 'NO'} (Android decoder: ${decoder ? 'yes' : 'no'}; taken undecoded by its own output: ${taken ? 'yes' : 'no'})`,
+        limit: '',
+        ok: null,
+      };
+    });
   }
 
   private person(): Row[] {

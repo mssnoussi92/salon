@@ -1,6 +1,6 @@
 // AND-00 (never merged): adb for measure.ts and dry-run.ts. The TV's address never reaches the
 // screen, a file or an error: every text that comes out of adb has it replaced by <tv>.
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -56,17 +56,32 @@ export class Adb {
     return spawnSync(ADB, ['-s', this.serial, ...args], { maxBuffer: 64 * 1024 * 1024 }).stdout;
   }
 
-  /** Runs a part of on-tv.sh and waits for its end; `false` when the shell was cut or it failed. */
-  follow(command: string): Promise<boolean> {
-    return new Promise((done) => {
-      const child = spawn(ADB, ['-s', this.serial, 'shell', command], { stdio: 'ignore' });
-      child.on('exit', (code) => done(code === 0));
-      child.on('error', () => done(false));
-    });
+  /** True when the TV answers; over the network, tries to find it again first. */
+  there(): boolean {
+    if (this.run(['get-state'], 10_000).text === 'device') return true;
+    if (!this.serial.startsWith('emulator-')) {
+      this.host('disconnect', this.serial);
+      this.host('connect', this.serial);
+    }
+    return this.run(['get-state'], 10_000).text === 'device';
   }
 
-  /** The state of a part, as on-tv.sh writes it: running, stopped, done, or nothing. */
+  leave(): void {
+    this.host('disconnect', this.serial);
+  }
+
+  /** Is on-tv.sh at work? (The brackets: this command must not find itself.) */
+  busy(): boolean {
+    return this.shell("ps -A -o ARGS | grep -c 'on-tv[.]sh'") !== '0';
+  }
+
+  /**
+   * The state of a part: running, stopped, done, or nothing. `cut`: it said "running", but nothing
+   * runs any more, the TV was switched off at the plug or it started again by itself.
+   */
   part(name: string): string {
-    return this.shell(`cat ${TV_DIR}/part${name}.state 2>/dev/null`);
+    const read = (): string => this.shell(`cat ${TV_DIR}/part${name}.state 2>/dev/null`);
+    if (read() === 'running' && !this.busy() && read() === 'running') return 'cut';
+    return read();
   }
 }

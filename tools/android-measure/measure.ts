@@ -1,29 +1,33 @@
 // AND-00 (docs/briefs/AND-00.md; branch exp/and-00-measure-tv, never merged): the one command.
-//   node tools/android-measure/measure.ts --apk <file> --out <folder outside the repository>
+//   node tools/android-measure/measure.ts --apk <file>
 //        asks for the TV's address, installs, prepares, waits for the person, starts part 1
-//   … --out <folder> --part 1        starts part 1 again (the missing steps only)
-//   … --out <folder> --part 1 --again  the three videos only: the lost frames were near the limit
-//   … --out <folder> --part 2        starts the 2-hour run, when the person chooses
-//   … --out <folder> --collect       fetches the files and prints the table
-//   … --out <folder> --remove        the same, then uninstalls the app and disconnects
-//   --serial emulator-5554           an emulator instead of an address; --short: the dry run
-//   --pair                           Android's own wireless pairing (an address and a code)
+//   … --part 1            starts part 1 again (the missing steps only)
+//   … --part 1 --again    the three videos only: the lost frames were near the limit
+//   … --part 2            starts the 2-hour run, when the person chooses
+//   … --collect           fetches the files and prints the table
+//   … --remove            the same, then uninstalls the app and disconnects
+//   --out <folder>        in place of ~/salon-mesure; never inside a git repository
+//   --pair                Android's own wireless pairing (an address and a code)
+//   --short               the dry run's durations
+// Two tables: resultat-complet.* with the exact versions and the codecs' names stays in that
+// folder; public/resultat.* has major versions only and may be published. The screen shows the
+// second one, so that a workflow's log or a copied terminal never tells more.
 // It is the person who starts it. What it prints for them is in French. The TV's address is asked
 // for, never written: not in a file, not on the command line, and adb's texts say <tv>.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { APP_FILES, Adb, PACKAGE, TV_DIR, sleep } from './adb.ts';
-import { Results, print } from './table.ts';
+import { Results, major, print } from './table.ts';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const { values } = parseArgs({
   options: {
     apk: { type: 'string' },
     out: { type: 'string' },
-    serial: { type: 'string' },
     part: { type: 'string' },
     collect: { type: 'boolean', default: false },
     remove: { type: 'boolean', default: false },
@@ -40,11 +44,11 @@ function stop(text: string): never {
 }
 const seconds = (since: number): string => `${String(Math.round((Date.now() - since) / 1000))} s`;
 
-if (values.out === undefined) stop('Il manque --out <dossier, hors du dépôt>.');
-const out = resolve(values.out);
-const inside = relative(resolve(HERE, '../..'), out);
-if (!inside.startsWith('..')) stop('--out doit être un dossier hors du dépôt.');
-mkdirSync(out, { recursive: true });
+const out = resolve(values.out ?? join(homedir(), 'salon-mesure'));
+for (let folder = out; folder !== dirname(folder); folder = dirname(folder)) {
+  if (existsSync(join(folder, '.git'))) stop('--out doit être un dossier hors de tout dépôt git.');
+}
+mkdirSync(join(out, 'public'), { recursive: true });
 
 // ---- Which device
 
@@ -56,7 +60,6 @@ async function ask(question: string): Promise<string> {
 }
 
 async function connect(): Promise<Adb> {
-  if (values.serial !== undefined) return new Adb(values.serial);
   if (values.pair) {
     const where = await ask("Adresse d'association affichée par la télé (avec son port) : ");
     const code = await ask('Code affiché par la télé : ');
@@ -96,7 +99,7 @@ async function allowed(adb: Adb): Promise<void> {
 function webview(adb: Adb): void {
   const text = adb.shell('dumpsys webviewupdate');
   const version = /Current WebView package[^:]*: \(([^,]+), ([\d.]+)/.exec(text)?.[2];
-  say(`WebView de la télé : ${version ?? 'version inconnue'}`);
+  say(`WebView de la télé : ${major(version ?? null) ?? 'version inconnue'}`);
   if (version !== undefined && Number.parseInt(version, 10) < 83) {
     stop(
       'Trop ancien (il faut 83). Sur la télé : Google Play → « Android System WebView » → Mettre à jour, puis relance.',
@@ -130,28 +133,47 @@ function install(adb: Adb, apk: string): void {
   if (!compiled.includes('Success')) say(`(profil non compilé : ${compiled})`);
 }
 
-const short = values.short ? ' short' : '';
-const command = (part: string): string => `sh ${TV_DIR}/on-tv.sh ${part}${short}`;
-
 /** Nothing is replaced or erased under a part that runs. */
 function free(adb: Adb): void {
-  if (adb.shell('ps -A -o ARGS').includes('on-tv.sh')) {
+  if (adb.busy()) {
     stop('Une partie tourne déjà. Pour l’arrêter : Accueil ou Retour sur la télécommande.');
   }
 }
 
-/** The part goes on by itself on the TV, the laptop may be closed. */
+/** The part goes on by itself on the TV: the network may drop, the laptop may be closed. */
 async function start(adb: Adb, part: string): Promise<void> {
   free(adb);
+  if (!adb.shell('dumpsys power').includes('mWakefulness=Awake')) {
+    stop("L'écran de la télé est éteint. Allume-la, puis relance la même commande.");
+  }
   adb.run(['push', join(HERE, 'on-tv.sh'), `${TV_DIR}/on-tv.sh`]);
   adb.shell(`rm -f ${TV_DIR}/part${part}.state`);
   if (values.again) adb.shell(`sed -i '/^steady-/d' ${TV_DIR}/part1.done`);
-  adb.shell(`nohup setsid ${command(part)} > ${TV_DIR}/part${part}.txt 2>&1 < /dev/null &`);
+  adb.shell(
+    `nohup setsid sh ${TV_DIR}/on-tv.sh ${part}${values.short ? ' short' : ''} > ${TV_DIR}/part${part}.txt 2>&1 < /dev/null &`,
+  );
   for (let tries = 0; tries < 20; tries += 1) {
     await sleep(500);
-    if (adb.part(part) === 'running') return;
+    if (adb.part(part) !== '') return;
   }
   stop(`La partie ${part} n'a pas démarré.`);
+}
+
+/** Waits for the end of a part, through any cut of the network: `done`, `stopped` or `cut`. */
+async function ending(adb: Adb, part: string): Promise<string> {
+  let lost = false;
+  for (const end = Date.now() + 45 * 60_000; Date.now() < end; await sleep(2_000)) {
+    if (!adb.there()) {
+      if (!lost) say('(La télé ne répond plus. Elle continue toute seule, je réessaie.)');
+      lost = true;
+      continue;
+    }
+    if (lost) say('(La télé répond de nouveau.)');
+    lost = false;
+    const state = adb.part(part);
+    if (state !== 'running' && state !== '') return state;
+  }
+  return 'cut';
 }
 
 async function session(adb: Adb, apk: string): Promise<void> {
@@ -160,25 +182,30 @@ async function session(adb: Adb, apk: string): Promise<void> {
   webview(adb);
   sleepSettings(adb);
   adb.shell(`rm -rf ${TV_DIR}; mkdir -p ${TV_DIR}`);
+  // A former session's files are kept beside the new ones.
+  if (existsSync(join(out, 'raw')))
+    renameSync(join(out, 'raw'), join(out, `raw-${String(Date.now())}`));
   install(adb, apk);
-  adb.run(['push', join(HERE, 'on-tv.sh'), `${TV_DIR}/on-tv.sh`]);
   const since = Date.now();
   say("L'application se prépare toute seule sur la télé. Ne touche à rien.");
-  await adb.follow(command('setup'));
+  await start(adb, 'setup');
+  const prepared = await ending(adb, 'setup');
   const results = await fetch_(adb);
   for (const name of ['setup-facts', 'setup-signin', 'setup-checks']) {
     if (results.token(name) === null) {
       stop(
-        `L'étape ${name} a échoué. Dis-le-nous : ${results.events().join(', ') || 'aucune raison donnée'}`,
+        prepared === 'stopped'
+          ? 'La télé a été utilisée pendant la préparation. Relance la même commande quand tu veux.'
+          : `L'étape ${name} a échoué. Dis-le-nous : ${results.events().join(', ') || 'aucune raison donnée'}`,
       );
     }
   }
   say(`Prête (${seconds(since)}). Regarde la télé et prends ta télécommande : elle te guide.`);
-  await adb.follow(command('feel'));
+  await start(adb, 'feel');
+  await ending(adb, 'feel');
   if ((await fetch_(adb)).token('feel-feel') === null) {
     stop('Interrompu. Relance la même commande quand tu veux.');
   }
-  await start(adb, '1');
   say(
     [
       '',
@@ -209,30 +236,41 @@ async function fetch_(adb: Adb): Promise<Results> {
   return Promise.resolve(new Results(report, pull(`${TV_DIR}/samples.txt`, 'samples.txt')));
 }
 
-async function collect(adb: Adb): Promise<void> {
+async function collect(adb: Adb): Promise<boolean> {
   await allowed(adb);
   const results = await fetch_(adb);
-  const rows = results.rows();
   const events = results.events();
-  const text = print(rows, events);
-  writeFileSync(join(out, 'result.txt'), `${text}\n`);
-  writeFileSync(join(out, 'result.json'), `${JSON.stringify({ rows, events }, null, 2)}\n`);
-  say(text);
+  if (results.token('setup-facts') === null) {
+    say("Aucun résultat lu sur la télé. Les fichiers d'avant, s'il y en a, ne sont pas remplacés.");
+    return false;
+  }
+  for (const [name, exact] of [
+    ['resultat-complet', true],
+    ['public/resultat', false],
+  ] as const) {
+    const rows = results.rows(exact);
+    writeFileSync(join(out, `${name}.txt`), `${print(rows, events)}\n`);
+    writeFileSync(join(out, `${name}.json`), `${JSON.stringify({ rows, events }, null, 2)}\n`);
+  }
+  say(print(results.rows(false), events));
   const words: Record<string, string> = {
     done: 'complète',
     running: 'en cours',
     stopped: 'arrêtée, à relancer',
+    cut: 'coupée (la télé a redémarré ?), à relancer',
     '': 'pas encore lancée',
   };
   say(`\nPartie 1 : ${words[adb.part('1')] ?? '?'}. Partie 2 : ${words[adb.part('2')] ?? '?'}.`);
-  say(`Résultats : ${join(out, 'result.txt')}`);
+  say(`Tableau complet, à garder pour toi : ${join(out, 'resultat-complet.txt')}`);
+  return true;
 }
 
 function remove(adb: Adb): void {
+  adb.shell("pkill -f 'on-tv[.]sh'");
   adb.shell(`am force-stop ${PACKAGE}`);
   adb.run(['uninstall', PACKAGE]);
   adb.shell(`rm -rf ${TV_DIR}`);
-  if (values.serial === undefined) adb.host('disconnect');
+  adb.leave();
   say(
     "L'application est effacée. Sur la télé, remets « Économiseur d'énergie » comme avant et, si tu veux, coupe « Débogage USB ».",
   );
@@ -240,11 +278,19 @@ function remove(adb: Adb): void {
 
 const adb = await connect();
 if (values.collect || values.remove) {
-  await collect(adb);
-  if (values.remove) remove(adb);
+  const read = await collect(adb);
+  if (values.remove) {
+    const there = adb.shell(`pm path ${PACKAGE}`).includes('package:');
+    if (!read && there && !/^o/i.test(await ask('Effacer quand même ? (oui / non) ')))
+      stop('Rien n’est effacé.');
+    remove(adb);
+  }
 } else if (values.part !== undefined) {
   if (values.part !== '1' && values.part !== '2') stop('--part 1 ou --part 2.');
   await allowed(adb);
+  if (!adb.shell(`cat ${TV_DIR}/partsetup.done`).includes('checks')) {
+    stop("L'application n'est pas prête sur cette télé : commence par la commande avec --apk.");
+  }
   await start(adb, values.part);
   say(
     values.part === '1'

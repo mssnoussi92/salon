@@ -2,9 +2,10 @@
 # AND-00 (never merged): runs on the TV, as adb's shell user, so that a part goes on when the laptop
 # is gone. It starts the app once per step, waits for the app's `state`, and takes what only the
 # shell may read (SurfaceFlinger, memory). It touches this app only, and changes no setting.
-#   sh on-tv.sh setup|feel|1|2 [short]
-# Using the TV (Home or Back) stops the part: the app says `stopped`, this script ends. A later run
-# of the same part does the steps that are missing.
+#   sh on-tv.sh setup|feel|1|2 [short]        (feel goes on with part 1 by itself)
+# Using the TV (Home, Back, another app, the power key) stops the part: the app says `stopped`, or
+# this script sees it between two steps, and ends. A later run of the same part does the steps that
+# are missing.
 PART="$1"
 SHORT="$2"
 P=household.salon.measure
@@ -15,9 +16,9 @@ S="$D/samples.txt"
 mkdir -p "$D"
 
 if [ -n "$SHORT" ]; then
-  RUN=40; LONG=60; MOVES=20; HOLDS=2; COLD=2; ZAPS=4; AWAY=6
+  RUN=40; LONG=80; WINDOW=20; MOVES=20; HOLDS=2; COLD=2; ZAPS=4; AWAY=6
 else
-  RUN=300; LONG=7200; MOVES=100; HOLDS=5; COLD=10; ZAPS=20; AWAY=20
+  RUN=300; LONG=7200; WINDOW=300; MOVES=100; HOLDS=5; COLD=10; ZAPS=20; AWAY=20
 fi
 
 # Milliseconds since the TV started, the clock of Android's elapsedRealtime.
@@ -32,12 +33,31 @@ app() { pidof "$P"; }
 renderers() { ps -A -o PID,NAME 2>/dev/null | grep sandboxed_process | while read -r id _; do echo "$id"; done; }
 front() { dumpsys activity activities 2>/dev/null | grep -m 1 -E 'mResumedActivity|topResumedActivity' | sed -e 's/.* u[0-9]* //' -e 's/[ }].*//'; }
 
+stopped() {
+  echo "@ $token stopped $(now)" >> "$S"
+  echo stopped > "$D/part$PART.state"
+  exit 0
+}
+
+awake() { dumpsys power 2>/dev/null | grep -q 'mWakefulness=Awake'; }
+
+# Between two steps the app isn't in front, so it can't see that the person took the TV back:
+# another app is open, or the screen is off.
+ours_still() {
+  awake || stopped
+  case "$(front)" in
+    "" | "$P"/* | "$HOME_APP"/* | "$UNDER") ;;
+    *) stopped ;;
+  esac
+}
+
 begin() { # step, extras…
   step="$1"
   shift
   token="$PART-$step-$(date +%s)"
   am force-stop "$P"
   sleep 2
+  ours_still
   before=" $(renderers | tr '\n' ' ') "
   echo "@ $token begin $(now)" >> "$S"
   am start -n "$A" --es step "$kind_step" --es token "$token" "$@" > /dev/null 2>&1
@@ -56,6 +76,12 @@ memory() {
     echo "pid $id" >> "$S"
     dumpsys meminfo "$id" 2>/dev/null | grep -E 'TOTAL|Graphics:|Native Heap:|Java Heap:' >> "$S"
   done
+}
+
+# Android's own word on the heat: 0 is none, 3 and above slows the TV down.
+heat() {
+  note heat
+  dumpsys thermalservice 2>/dev/null | grep -m 1 'Thermal Status' >> "$S"
 }
 
 layer() {
@@ -88,7 +114,7 @@ finish() {
     tick_start="$(now)"
     case "$(state)" in
       "$token done") echo "$step" >> "$D/part$PART.done"; return 0 ;;
-      "$token stopped") echo "@ $token stopped $(now)" >> "$S"; echo stopped > "$D/part$PART.state"; exit 0 ;;
+      "$token stopped") stopped ;;
       "$token failed") echo "@ $token failed $(now)" >> "$S"; return 1 ;;
       "$token running")
         case "$watch" in
@@ -98,7 +124,7 @@ finish() {
             [ $((tick % 15)) -eq 7 ] && composer
             [ $((tick % 30)) -eq 12 ] && memory
             ;;
-          long) [ $((tick % 150)) -eq 12 ] && memory ;;
+          long) [ $((tick % 150)) -eq 12 ] && memory && heat ;;
         esac
         ;;
     esac
@@ -135,6 +161,7 @@ cold() {
       token="$PART-$step-$(date +%s)"
       am force-stop "$P"
       sleep 4
+      ours_still
       before=""
       am start -n "$A" --es step cold --es token "$token" --es from "$(now)" > /dev/null 2>&1
       finish 90 ""
@@ -178,11 +205,9 @@ trips() {
     sleep 3
     there="$(front)"
     sleep "$AWAY"
-    if [ "$(front)" != "$there" ]; then
-      # Someone opened something else: the TV is theirs.
-      echo "@ $token stopped $(now)" >> "$S"
-      echo stopped > "$D/part$PART.state"
-      exit 0
+    if [ "$(front)" != "$there" ] || ! awake; then
+      # Someone opened something else, or switched the TV off: it is theirs.
+      stopped
     fi
     am start -n "$A" --es step trips --es token "$token" --es order back > /dev/null 2>&1
     sleep 8
@@ -193,6 +218,13 @@ trips() {
 }
 
 echo running > "$D/part$PART.state"
+token="$PART-start"
+# What is behind the app: the TV's home screen, or what was open when the part was started.
+HOME_APP="$(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | tail -n 1)"
+HOME_APP="${HOME_APP%%/*}"
+am force-stop "$P"
+sleep 2
+UNDER="$(front)"
 case "$PART" in
   setup)
     rm -f "$D/partsetup.done"
@@ -220,7 +252,11 @@ case "$PART" in
     do_step zaps 400 "" zaps --ei zaps "$ZAPS"
     trips
     ;;
-  2) do_step long "$((LONG + 300))" long steady --es kind page --ei seconds "$LONG" ;;
+  2) do_step long "$((LONG + 300))" long steady --es kind page --ei seconds "$LONG" --ei window "$WINDOW" ;;
 esac
 am force-stop "$P"
 echo "done" > "$D/part$PART.state"
+# The laptop may be gone: the person has pressed OK, part 1 follows.
+if [ "$PART" = feel ] && grep -q -x feel "$D/partfeel.done" 2>/dev/null; then
+  exec sh "$D/on-tv.sh" 1 $SHORT
+fi

@@ -269,7 +269,7 @@ class MeasureActivity : ComponentActivity() {
             "cold" -> cold()
             "focus" -> focus(kind, screen, overVideo)
             "agree" -> agree(kind)
-            "steady" -> steady(kind, seconds)
+            "steady" -> steady(kind, seconds, intent.getIntExtra("window", seconds))
             "zaps" -> zaps()
             "trips" -> trips()
             else -> error("no such step: $step")
@@ -368,10 +368,12 @@ class MeasureActivity : ComponentActivity() {
     }
 
     /**
-     * Rows 2 to 5: the film, and an arrow every 400 ms over it: half the time in the list, half on
-     * the wall. `kind` none is the same page, hidden: what the video loses by itself.
+     * Rows 2 to 5: the film, and an arrow every 400 ms over it: half of each window in the list,
+     * half on the wall. `kind` none is the same page, hidden: what the video loses by itself.
+     * The counters are told for the first and the last window: the same work, so that the 2 hours
+     * show a TV that slows down when it is hot.
      */
-    private suspend fun steady(kind: String, seconds: Int) {
+    private suspend fun steady(kind: String, seconds: Int, window: Int) {
         val picture = video()
         val stage = show(if (kind == "none") "page" else kind, "list", overVideo = true)
         if (kind == "none") stage.view.visibility = View.INVISIBLE
@@ -379,13 +381,23 @@ class MeasureActivity : ComponentActivity() {
         val before = picture.counters()
         val start = SystemClock.uptimeMillis()
         report.state("running")
-        for (screen in listOf("list", "wall")) {
-            if (screen == "wall" && kind != "none") stage.open(screen)
-            walk(start + seconds * (if (screen == "list") 500L else 1_000L))
+        val windows = seconds / window
+        repeat(windows) { at ->
+            val here = picture.counters()
+            val from = SystemClock.uptimeMillis()
+            for ((half, screen) in listOf("list", "wall").withIndex()) {
+                if (kind != "none" && at + half > 0) stage.open(screen)
+                walk(start + at * window * 1_000L + (half + 1) * window * 500L)
+            }
+            if (windows > 1 && at == 0) frames("frames-first", kind, from, here, picture.counters())
+            if (windows > 1 && at == windows - 1) frames("frames-last", kind, from, here, picture.counters())
         }
-        val after = picture.counters()
+        frames("frames", kind, start, before, picture.counters())
+    }
+
+    private fun frames(what: String, kind: String, start: Long, before: Counters, after: Counters) {
         report.line(
-            "frames",
+            what,
             "kind" to kind,
             "seconds" to (SystemClock.uptimeMillis() - start) / 1_000,
             "dropped" to after.dropped - before.dropped,
@@ -394,12 +406,13 @@ class MeasureActivity : ComponentActivity() {
         )
     }
 
-    /** An arrow every 400 ms, 300 down then 300 up, until `end`. */
+    /** An arrow every 400 ms until `end`: down half of the time, then up to where it began. */
     private suspend fun walk(end: Long) {
         var made = 0
+        val turn = (SystemClock.uptimeMillis() + end) / 2
         while (SystemClock.uptimeMillis() < end) {
             val at = SystemClock.uptimeMillis()
-            val code = if (made / 300 % 2 == 0) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_UP
+            val code = if (at < turn) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_UP
             press(code, at)
             release(code, at)
             made += 1

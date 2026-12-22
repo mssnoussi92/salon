@@ -1,13 +1,15 @@
 // AND-00 (never merged): the whole session on an emulator, with a robot in the person's place. Its
-// figures mean nothing; it shows that every step runs, that a part can be stopped by using the TV
-// and started again, and that a part goes on when adb is cut.
-//   node tools/android-measure/dry-run.ts --apk <file> --out <folder> [--serial …] [--full]
+// figures mean nothing; it shows that every step runs, and that the awkward cases are harmless:
+// the person stops in the middle, the screen goes dark, the network drops, the app is already
+// there, the TV is started again and part 2 comes a day later, everything is removed at the end.
+//   node tools/android-measure/dry-run.ts --apk <file> --out <folder> [--port 5554] [--full]
+// It talks to an emulator only, and reaches it as measure.ts reaches the TV: by address.
 import { spawn } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { APP_FILES, Adb, TV_DIR, sleep } from './adb.ts';
+import { APP_FILES, Adb, PACKAGE, TV_DIR, sleep } from './adb.ts';
 import { parseReport } from './table.ts';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
@@ -15,14 +17,18 @@ const { values } = parseArgs({
   options: {
     apk: { type: 'string' },
     out: { type: 'string' },
-    serial: { type: 'string', default: 'emulator-5554' },
+    port: { type: 'string', default: '5554' },
     full: { type: 'boolean', default: false },
   },
 });
 if (values.apk === undefined || values.out === undefined) throw new Error('--apk and --out');
+const apk = values.apk;
 const out = resolve(values.out);
 mkdirSync(join(out, 'screens'), { recursive: true });
-const adb = new Adb(values.serial);
+const adb = new Adb(`emulator-${values.port}`);
+/** The emulator's adb port is its console port plus one: the "TV's address" typed at the question. */
+const address = `127.0.0.1:${String(Number(values.port) + 1)}`;
+
 const began = Date.now();
 const log = (text: string): void =>
   console.log(`[${String(Math.round((Date.now() - began) / 1000)).padStart(5)} s] ${text}`);
@@ -32,125 +38,235 @@ const check = (ok: boolean, what: string): void => {
   if (!ok) failures.push(what);
 };
 
-function measure(...args: readonly string[]): Promise<number> {
-  const all = [join(HERE, 'measure.ts'), '--serial', values.serial, '--out', out, ...args];
+/** The owner's command, with its answer to the only question; what it prints is shown and kept. */
+function measure(...args: readonly string[]): Promise<{ code: number; text: string }> {
+  const all = [join(HERE, 'measure.ts'), '--out', out, ...args];
   if (!values.full) all.push('--short');
   return new Promise((done) => {
-    const child = spawn(process.execPath, all, { stdio: ['ignore', 'inherit', 'inherit'] });
-    child.on('exit', (code) => done(code ?? 1));
+    const child = spawn(process.execPath, all, { stdio: ['pipe', 'pipe', 'pipe'] });
+    let text = '';
+    const show = (piece: Buffer): void => {
+      text += piece.toString();
+      process.stdout.write(piece);
+    };
+    child.stdout.on('data', show);
+    child.stderr.on('data', show);
+    child.stdin.end(`${address}\n`);
+    child.on('close', (code) => done({ code: code ?? 1, text }));
   });
 }
 const screen = (name: string): void => {
   writeFileSync(join(out, 'screens', `${name}.png`), adb.bytes(['exec-out', 'screencap', '-p']));
 };
-const key = (code: number, long = false): void => {
-  adb.shell(`input keyevent ${long ? '--longpress ' : ''}${String(code)}`);
+const KEYS = { home: 3, back: 4, up: 19, down: 20, right: 22, ok: 23, sleep: 223, wake: 224 };
+const key = (code: number): void => {
+  adb.shell(`input keyevent ${String(code)}`);
 };
-const report = (): ReturnType<typeof parseReport> =>
-  parseReport(adb.shell(`tail -n 400 ${APP_FILES}/report.jsonl 2>/dev/null`));
+const steps = (part = '1'): string => adb.shell(`cat ${TV_DIR}/part${part}.done 2>/dev/null`);
+const current = (): string => adb.shell(`cat ${APP_FILES}/state 2>/dev/null`);
+const settings = (): string =>
+  ['global', 'secure', 'system'].map((space) => adb.shell(`settings list ${space}`)).join('\n');
 
 async function until(what: string, seconds: number, look: () => boolean): Promise<boolean> {
   const end = Date.now() + seconds * 1000;
   while (Date.now() < end) {
-    if (look()) return true;
+    if (look()) {
+      log(`ok   ${what}`);
+      return true;
+    }
     await sleep(1_000);
   }
   check(false, `${what} (waited ${String(seconds)} s)`);
   return false;
 }
 
-/** Answers what the TV asks, as a person with the remote would. */
-async function person(over: () => boolean): Promise<void> {
+/** Answers what the TV asks, as a person with the remote would; `turn` may do something else. */
+async function person(
+  over: () => boolean,
+  turn?: (list: number) => Promise<boolean>,
+): Promise<void> {
   let seen = 0;
   let lists = 0;
   while (!over()) {
-    const prompt = report()
-      .filter((line) => line.what === 'prompt')
-      .at(-1);
+    const report = parseReport(adb.shell(`tail -n 400 ${APP_FILES}/report.jsonl 2>/dev/null`));
+    const prompt = report.filter((line) => line.what === 'prompt').at(-1);
     if (prompt !== undefined && prompt.t !== seen) {
       seen = prompt.t;
       if (prompt.wants === 'arrows') {
         lists += 1;
-        for (let press = 0; press < 8; press += 1) key(20);
-        for (let press = 0; press < 3; press += 1) key(19);
+        for (let press = 0; press < 8; press += 1) key(KEYS.down);
+        for (let press = 0; press < 3; press += 1) key(KEYS.up);
         await sleep(1_500);
         screen(`feel-${String(lists)}`);
-        key(23);
+        if (turn !== undefined && (await turn(lists))) return;
+        key(KEYS.ok);
       } else if (prompt.wants === 'choice') {
-        if (lists > 0) screen('question');
-        key(22);
+        screen('question');
+        key(KEYS.right);
       } else if (prompt.wants === 'key') key(Number(prompt.code));
-      else key(23);
+      else {
+        screen('ready');
+        key(KEYS.ok);
+      }
     }
     await sleep(500);
   }
 }
 
-const steps = (): string => adb.shell(`cat ${TV_DIR}/part1.done 2>/dev/null`);
-const current = (): string => adb.shell(`cat ${APP_FILES}/state 2>/dev/null`);
+async function session(
+  turn?: (list: number) => Promise<boolean>,
+): Promise<{ code: number; text: string }> {
+  let ended = false;
+  const running = measure('--apk', apk).finally(() => {
+    ended = true;
+  });
+  await person(() => ended, turn);
+  return running;
+}
 
-log('the session: install, prepare, the person, part 1');
-let ended = false;
-const session = measure('--apk', values.apk).finally(() => {
-  ended = true;
+/** Android's own switch, as after a power cut; the emulator's address answers again after it. */
+async function restart(): Promise<void> {
+  adb.run(['reboot']);
+  await sleep(15_000);
+  await until(
+    'the TV has started again',
+    300,
+    () => adb.shell('getprop sys.boot_completed') === '1',
+  );
+  await sleep(15_000);
+}
+
+const before = settings();
+
+if (!values.full) {
+  log('== Part 2 before anything else');
+  const early = await measure('--part', '2');
+  check(early.code === 1 && early.text.includes('--apk'), 'it says to start with --apk');
+
+  log('== The session, left with Home at the first list');
+  const left = await session(() => {
+    key(KEYS.home);
+    return Promise.resolve(true);
+  });
+  check(
+    left.code === 1 && left.text.includes('Interrompu'),
+    'the command says that it was stopped',
+  );
+  check(adb.part('1') === '', 'part 1 did not start');
+}
+
+log('== The session, the app already there or not; the network drops at the first list');
+const whole = await session(async (list) => {
+  if (!values.full && list === 1) {
+    adb.host('disconnect', address);
+    await sleep(6_000);
+  }
+  return false;
 });
-await person(() => ended);
-check((await session) === 0, 'the session ends with part 1 started');
+check(whole.code === 0, 'the session ends with part 1 started');
+check(!whole.text.includes(address), 'the address is never printed');
+const partOne = Date.now();
 
 if (!values.full) {
   await until('part 1 reaches its second step', 180, () => steps().includes('cold-1'));
   adb.host('kill-server');
-  log('adb cut for 25 s');
+  log('adb is cut for 25 s');
   await sleep(25_000);
-  adb.host('start-server');
-  await adb.follow('true');
   await until('part 1 went on without adb', 60, () => steps().includes('cold-2'));
+
+  log('== Back in the middle of a step');
   await until('the page is measured', 180, () =>
     /focus-page-list-false-\d+ running/.test(current()),
   );
+  await sleep(4_000);
   screen('focus-page-list');
-  key(4);
+  key(KEYS.back);
   await until('Back stops part 1', 30, () => adb.part('1') === 'stopped');
   check(!steps().includes('focus-page-list-false'), 'the stopped step is not counted as done');
-  const kept = steps();
+
+  log('== The screen goes dark');
+  let kept = steps();
   await measure('--part', '1');
-  check(steps().startsWith(kept), 'part 1 starts again with what was missing');
+  await until('part 1 runs again', 60, () => / running/.test(current()));
+  key(KEYS.sleep);
+  await until('a dark screen stops part 1', 40, () => adb.part('1') === 'stopped');
+  const dark = await measure('--part', '1');
+  check(dark.code === 1 && dark.text.includes('éteint'), 'the command says that the screen is off');
+  key(KEYS.wake);
+  await sleep(4_000);
+
+  log('== Another app is opened between two steps');
+  await measure('--part', '1');
+  await sleep(3_000);
+  adb.shell('am start -a android.settings.SETTINGS');
+  await until('another app stops part 1', 60, () => adb.part('1') === 'stopped');
+  key(KEYS.home);
+  await sleep(2_000);
+  check(steps().startsWith(kept), 'nothing that was done is lost');
+  kept = steps();
+  await measure('--part', '1');
+  const twice = await measure('--part', '1');
+  check(twice.code === 1 && twice.text.includes('déjà'), 'a part is never started twice');
 }
 
 const shots = new Set<string>();
-const partOne = Date.now();
 await until('part 1 ends', values.full ? 7_200 : 2_400, () => {
-  const step = /^\S+-((?:focus|steady|zaps|trips)\S*)-\d+ running/.exec(current())?.[1];
+  const step = /^\S+?-((?:focus|agree|steady|zaps|trips)\S*)-\d+ running/.exec(current())?.[1];
   if (step !== undefined && !shots.has(step)) {
     shots.add(step);
     screen(step);
     log(step);
   }
-  return adb.part('1') === 'done' || adb.part('1') === 'stopped';
+  return ['done', 'stopped', 'cut'].includes(adb.part('1'));
 });
 check(adb.part('1') === 'done', 'part 1 is complete');
-log(`part 1 took ${String(Math.round((Date.now() - partOne) / 60_000))} min from here`);
+log(`part 1 took ${String(Math.round((Date.now() - partOne) / 60_000))} min`);
+check((await measure('--collect')).code === 0, 'the table of part 1');
 
 if (!values.full) {
+  log('== A day later: the TV was switched off, part 2, stopped with Home, then again');
+  await restart();
+  adb.shell(
+    'su 0 settings put global auto_time 0; su 0 date $(date -d @$(($(date +%s) + 86400)) +%m%d%H%M%Y.%S)',
+  );
+  log(`the emulator's day: ${adb.shell('date +%F')}`);
+  const kept = steps();
   await measure('--part', '2');
   await until('part 2 runs', 120, () => /long-\d+ running/.test(current()));
   await sleep(8_000);
-  key(3);
+  key(KEYS.home);
   await until('Home stops part 2', 30, () => adb.part('2') === 'stopped');
-  check(steps().includes('zaps'), 'part 1 is still complete');
+  check(kept.includes('trips') && steps() === kept, 'part 1 is still complete');
+
+  log('== The TV loses its power in part 2');
+  await measure('--part', '2');
+  await until('part 2 runs', 120, () => /long-\d+ running/.test(current()));
+  await restart();
+  check(adb.part('2') === 'cut', 'part 2 is known to be cut');
 }
 await measure('--part', '2');
 const partTwo = Date.now();
 await until('part 2 ends', values.full ? 9_000 : 600, () =>
-  ['done', 'stopped'].includes(adb.part('2')),
+  ['done', 'stopped', 'cut'].includes(adb.part('2')),
 );
 check(adb.part('2') === 'done', 'part 2 is complete');
 log(`part 2 took ${String(Math.round((Date.now() - partTwo) / 60_000))} min`);
 
-check((await measure('--collect')) === 0, 'the table');
-check((await measure('--remove')) === 0, 'the app is removed');
-check(!adb.shell('pm list packages').includes('household.salon'), 'nothing is left installed');
-check(adb.shell(`ls ${TV_DIR} 2>&1`).includes('No such file'), 'nothing is left in the TV');
+log('== The end');
+check((await measure('--remove')).code === 0, 'the table, then the app is removed');
+const table = readFileSync(join(out, 'public/resultat.txt'), 'utf8');
+const full = readFileSync(join(out, 'resultat-complet.txt'), 'utf8');
+check(!full.includes(address) && !table.includes(address), 'no address in the tables');
+check(/\d+\.\d+\.\d+\.\d+/.test(full), 'the full table has the exact WebView version');
+check(!/\d+\.\d+\.\d+\.\d+/.test(table), 'the public one has not');
+check(!adb.shell('pm list packages').includes(PACKAGE), 'no app is left');
+check(adb.shell(`ls -d ${TV_DIR} ${APP_FILES} 2>/dev/null`) === '', 'no file is left');
+check(!adb.busy(), 'nothing runs any more');
+const now = new Set(settings().split('\n'));
+const changed = before
+  .split('\n')
+  .filter((line) => !now.has(line) && !line.startsWith('auto_time='));
+log(`settings of the TV that are not as before: ${changed.join(' ') || 'none'}`);
 if (failures.length > 0) {
   console.error(`\n${String(failures.length)} failed:\n${failures.join('\n')}`);
   process.exit(1);
