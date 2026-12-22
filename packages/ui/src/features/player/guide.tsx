@@ -102,7 +102,7 @@ function channelTile(guide: ChannelGuide) {
     const programmes = useStore(guide.programmes);
     const now = useStore(guide.now);
     const { item } = entry;
-    const programme = nowNextAt(programmes.get(item.id), now).now?.title;
+    const programme = nowNextAt(programmes.get(entry.itemKey), now).now?.title;
     return (
       <ChannelRow
         control={control}

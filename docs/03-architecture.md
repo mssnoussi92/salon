@@ -5,7 +5,7 @@
 | **Stage** | Architecture (planning only, no code) |
 | **Role** | Software Architect |
 | **Date** | 2026-12-07 |
-| **Status** | v2, accepted 2026-12-07 (OD-02 D-11). Amended in place after the owner's decisions ([`decisions-log.md`](decisions-log.md) OD-01 to OD-05) and the CTO review ([`08-cto-review.md`](08-cto-review.md)). §3.4, §3.7 and §6.1 aligned with the `CORE-01` contracts on 2026-12-08 (see §3.4); §3.4.5 with `CORE-01b` (ADR-0020 §6: `PlayOrigin`, `PlayContext.origin`, `ZapEntry.accountId`) on 2026-12-20. §3.1, §3.2, §3.4.1 and §4.4 place the Arabic-aware normaliser in `core/domain/text` (ADR-0019, AM-21, 2026-12-08). §3.4.7 and §3.7 add the `android-browser` family and OD-13's category limits (PLT-03b, 2026-12-19). §2.3, §3.3, §3.4.4, §3.4.5, §3.5, §3.6, §4.5, §4.9, §4.11, §5.1, §5.2, §6.3, §6.4 and §7.2 add several accounts together: lookup sessions, other sources, grouped Live TV and the "All accounts" view ([ADR-0020](adr/0020-several-accounts-together.md), OD-14, OD-15; DOC-0020, 2026-12-20). §2.4, §3.4.8, §3.6, §4.5, §4.7, §6.1, §6.2, §6.4, §7.2 and §7.5 take in the handoff with several accounts (OD-16) and the previous and next film (OD-17; DOC-0012b, 2026-12-21). When documents disagree, the precedence rule in [`adr/README.md`](adr/README.md) applies. |
+| **Status** | v2, accepted 2026-12-07 (OD-02 D-11). Amended in place after the owner's decisions ([`decisions-log.md`](decisions-log.md) OD-01 to OD-05) and the CTO review ([`08-cto-review.md`](08-cto-review.md)). §3.4, §3.7 and §6.1 aligned with the `CORE-01` contracts on 2026-12-08 (see §3.4); §3.4.5 with `CORE-01b` (ADR-0020 §6: `PlayOrigin`, `PlayContext.origin`, `ZapEntry.accountId`) on 2026-12-20. §3.1, §3.2, §3.4.1 and §4.4 place the Arabic-aware normaliser in `core/domain/text` (ADR-0019, AM-21, 2026-12-08). §3.4.7 and §3.7 add the `android-browser` family and OD-13's category limits (PLT-03b, 2026-12-19). §2.3, §3.3, §3.4.4, §3.4.5, §3.5, §3.6, §4.5, §4.9, §4.11, §5.1, §5.2, §6.3, §6.4 and §7.2 add several accounts together: lookup sessions, other sources, grouped Live TV and the "All accounts" view ([ADR-0020](adr/0020-several-accounts-together.md), OD-14, OD-15; DOC-0020, 2026-12-20). §2.4, §3.4.8, §3.6, §4.5, §4.7, §6.1, §6.2, §6.4, §7.2 and §7.5 take in the handoff with several accounts (OD-16) and the previous and next film (OD-17; DOC-0012b, 2026-12-21). §2.3, §3.4.1, §3.4.4, §3.5, §3.6, §4.11 and §6.4 name what rounds 14 and 15 built: `AccountsLibrary`, `GroupedTitles`, `cleanTitle`'s language tags, `#/send` and `/api/*` without a companion (DOC-R15, 2026-12-22). When documents disagree, the precedence rule in [`adr/README.md`](adr/README.md) applies. |
 | **Inputs** | [`00-context.md`](00-context.md) and [`decisions-log.md`](decisions-log.md) (owner decisions), [`02-prd.md`](02-prd.md), [`01-discovery/feature-brainstorm.md`](01-discovery/feature-brainstorm.md), [`01-discovery/market-and-api-research.md`](01-discovery/market-and-api-research.md) |
 | **Decisions** | [`adr/`](adr/README.md): ADR-0001 to ADR-0020 |
 | **Feeds** | Tech lead ([`04-tech-stack.md`](04-tech-stack.md)), UX/UI designer, QA, infrastructure ([`06-infrastructure.md`](06-infrastructure.md)), implementation plan |
@@ -319,7 +319,7 @@ flowchart LR
 | Request scheduler | worker | At most 4 concurrent requests per provider, priority lanes, timeouts, backoff (no circuit breakers); the device byte guard per profile | PERF-09, CTO m-11 |
 | Local search | worker | Fallback search over cached categories, with the same matcher the server uses (v0.2) | US-37 AC5 |
 
-**Several accounts together** ([ADR-0020](adr/0020-several-accounts-together.md), rounds 13 and 14). New components, none in the frozen contracts:
+**Several accounts together** ([ADR-0020](adr/0020-several-accounts-together.md), rounds 13 to 15). New components, none in the frozen contracts:
 
 | Component | Package (lane) | Job |
 |---|---|---|
@@ -329,6 +329,8 @@ flowchart LR
 | Matching | `core/domain/matching` (L3) | Category keys, item facts and levels (`exact`, `likely`, `differs`), with `MATCH_RULES` as data (§2) |
 | Other-sources policy | `core/app/playback` (L7) | Starts a lookup on a trigger failure, by the setting `playback.otherSources`; automatic tries through the lease; out marks and `refuse(ctx)` (§3) |
 | `GroupedLive` | `core/app/sources` (L3) | Grouped Live TV's rail, rows, favourites, hide and now/next across accounts (§4) |
+| `GroupedTitles` | `core/app/sources` (L3, `CORE-19f`) | Movies' and Series' rail across accounts, one instance per kind; the one source an entry's grid shows, and what the **From:** switch offers; one category of one account at a time; every library's favourites (§11). The rail, its order, the visibility per library and "Hide this category" are grouped Live TV's, from the same internal module (`grouped-lists.ts`). No caller yet: `US-69c` |
+| `AccountsLibrary` | `core/app/library` (L3, `CORE-11c`) | Home's rows under All accounts, from every taking-part library, each record with the account its card opens or plays from; the badges across libraries; `of(libraryKey)`: one library whole, for another account's grid or page (§10). It keeps one `LibraryService` per other library and writes through the app's own. No caller yet: `US-69b` |
 | `AccountCatalogues` | `core/app/sources` (L3, `CORE-19e`) | `of(accountId)`: `CatalogueService` for the account in use, another account's reader under a `lookup` hold (§12) |
 | `AccountsView` | `core/app/sources` (L3, `CORE-19e`) | The chooser's view, `'all'` or `'one'` (device `Setting` `accounts.view`), and the taking-part accounts (§9) |
 | Screens | `ui/shell/header`, `ui/features/{accounts,home,live,browse,detail,player,settings,languages}` (L5, L6) | The chooser, Home across libraries, the grouped rails, the source switch, the player's offers and sheet (05 §4.4–§4.17) |
@@ -558,7 +560,7 @@ interface AccountStatus {
 }
 ```
 
-Pure rules in `domain` (no I/O, all unit-tested, shared with the server): `cleanTitle(raw)` returning `{ title, year?, tags[] }`; `categoryPrefix(name)`; `isAdultCategory(name, keywords)`; `classifyCategory(name, kind, rules)` returning `{ tags, matched }`, `languageChips(tags)` and `isCategoryVisible(category, selection, override, showAdult)` (ADR-0019 §1, §2, §5); `progressState(posSec, durSec)` returning `none | inProgress | watched`; `nextEpisode(detail, progressByKey)`; `continueSeriesAction(...)` (US-34); `formatCountdown(...)` (with the offset); `normaliseText(s)` in `core/domain/text`, the Arabic-aware normaliser that the classifier and `core/search` share (ADR-0019 §7).
+Pure rules in `domain` (no I/O, all unit-tested, shared with the server): `cleanTitle(raw)` (in `core/domain/text`, `US-29b`) returning `{ title, year?, tags[], langTags[] }`: `tags` are the quality, version and dubbing tags it took off, as written, and `langTags` the languages named by what it took off, for the item's chips (ADR-0019 §5); `categoryPrefix(name)`; `isAdultCategory(name, keywords)`; `classifyCategory(name, kind, rules)` returning `{ tags, matched }`, `languageChips(tags)` and `isCategoryVisible(category, selection, override, showAdult)` (ADR-0019 §1, §2, §5); `progressState(posSec, durSec)` returning `none | inProgress | watched`; `nextEpisode(detail, progressByKey)`; `continueSeriesAction(...)` (US-34); `formatCountdown(...)` (with the offset); `normaliseText(s)` in `core/domain/text`, the Arabic-aware normaliser that the classifier and `core/search` share (ADR-0019 §7).
 
 `normaliseServerUrl(input)` (ONB-02, §7.5) is not in `domain`: it strips Xtream paths, so it lives in `core/sources/xtream` (`CORE-04a`, #31; BE-2, the `domain` owner, agreed), and `AccountService` imports it from `@salon/core/sources/xtream`.
 
@@ -790,7 +792,7 @@ type EventMap = { accountSwitched: { from?: AccountId; to: AccountId };
   libraryChanged: { store: string; key: string }; error: AppError };
 ```
 
-**Several accounts together** ([ADR-0020](adr/0020-several-accounts-together.md) §1, §4, §9–§12; L3's own services in `core/app/sources`, not contracts; the code is the reference, this is the shape):
+**Several accounts together** ([ADR-0020](adr/0020-several-accounts-together.md) §1, §4, §9–§12; L3's own services in `core/app/sources` and `core/app/library`, not contracts; the code is the reference, this is the shape):
 
 ```ts
 interface SourceSessionPool {                // §1: the worker's sessions, opened and closed by holds
@@ -806,10 +808,32 @@ interface AccountsView {                     // §9 (CORE-19e)
   readonly takingPart: ReadableStore<readonly AccountId[]>; // §1.5: saved, not out, the account in use first
   setView(v: 'all' | 'one'): Promise<void>;
 }
+interface GroupedTitles {                    // §11 (CORE-19f): one for 'movie', one for 'series'
+  rail(o?: GroupedLoadOpts<GroupedRail>): Promise<GroupedRail>;     // category lists only
+  shown(group: CategoryGroup): CategoryGroupMember;       // the one chosen, else the account in use's, else the first
+  choose(group: CategoryGroup, accountId: AccountId, categoryId: string): CategoryGroupMember;  // kept in memory
+  sources(group: CategoryGroup): readonly CategorySource[];         // the From: switch shows from two on
+  items(member: CategoryGroupMember, o?: LoadOpts): Promise<readonly ItemSummary[]>;  // one category, one account
+  favourites(): Promise<readonly AccountItem[]>;          // every library's, by date added, not merged
+}                                            // and hide, onChanged, dispose, as GroupedLive has them
+/** A library record and the account its card opens or plays from (§10.4). */
+type OnAccount<T extends Favourite | Progress> = T & { accountId: AccountId };
+interface AccountsLibrary {                  // §10 (CORE-11c): LibraryService's names and shapes, across libraries
+  readonly continueWatching: ReadableStore<readonly OnAccount<Progress>[]>;  // newest first, 20 in all
+  readonly lastEpisodes: ReadableStore<readonly OnAccount<Progress>[]>;      // Up next's: per series, watched or not
+  readonly favourites: Record<'movie' | 'series', ReadableStore<readonly OnAccount<Favourite>[]>>;
+  readonly badges: ReadableStore<BadgeIndex>;             // each item's from its own library
+  of(libraryKey: LibraryKey): OneLibrary;    // one library whole, whatever the view
+}                                            // and state, ready, progressOf, dispose
+interface LibraryStore extends LibraryRepository {        // what createLibraryRepository returns (L3's own)
+  /** Each favourite or position once it is stored, whoever wrote it; a removed one with its deletedAt. */
+  onStored(listener: (stored: StoredRecords) => void): Unsubscribe;
+}                                            // and pruneTombstones, run once at the start
 ```
 - **`SessionService` runs on the pool:** `activate` moves the `active` hold (§4.9); `refreshStatus(id, 'play-refused')` checks any account, through `checkDraft` for one that isn't active (§6.3).
 - **`CatalogueService` (frozen) still follows only the account in use;** screens that show another account read `AccountCatalogues.of(id)`. `SourceFinder`, `GroupedLive` and `PlayHolds` are listed in §2.3.
-- **`LibraryService` under All accounts** reads every taking-part library, one read per distinct `libraryKey`, and keeps one badge index per library (`CORE-11c`, ADR-0020 §10).
+- **`LibraryService` holds one library,** that of the account in use. **`AccountsLibrary` reads the others** (`CORE-11c`, ADR-0020 §10): each distinct `libraryKey` once and whole, from the first use of a row on, with one badge index per library; it writes through the app's `LibraryService`, to the record's own library. What the player or grouped Live TV stores in a library it keeps (the position of another account's film, a channel's star) reaches it through `LibraryStore.onStored`; the frozen `LibraryRepository` doesn't change. With one saved account, or one chosen, its rows are the `LibraryService`'s and nothing more is read.
+- **`GroupedTitles` and `GroupedLive` share one module,** `grouped-lists.ts` (internal): the rail, one member's items, hiding, the favourites of each library and `onChanged`. Live TV reads every member of an entry, because its rows merge them; films and series read the one shown.
 
 #### 3.4.5 Playback (`core/app/playback` and `platform-*`): ADR-0005
 > **Several accounts ([ADR-0020](adr/0020-several-accounts-together.md) §3, §6):** the contract PR `CORE-01b` (#23) added `PlayOrigin`, `PlayContext.origin` (the item first chosen, when a copy from another account plays) and `ZapEntry.accountId` (a zap list that crosses accounts); the block below carries them. The other-sources policy (`core/app/playback/other-sources.ts`), its `refuse(ctx)` hook in `PlaybackControllerDeps` and the now/next lookup by account are L7's, not contracts.
@@ -1187,10 +1211,12 @@ The root also injects what isn't a `Platform` port: the `Clock`, and an `Account
 | Store | Owner | Lifetime | Content |
 |---|---|---|---|
 | `session.accounts`, `session.active` | SessionService | app | Account views without secrets, the active account, its status and countdown |
-| `library.index` | LibraryService | per active `libraryKey`; under All accounts one per taking-part library (`CORE-11c`) | `Map<ItemKey, { fav, pct, watched }>` loaded on activation (another library's when first needed), for O(1) badges on grids |
+| `library.index` | LibraryService | per active `libraryKey`; one more per other library that `AccountsLibrary` keeps (`CORE-11c`) | `Map<ItemKey, { fav, pct, watched }>` loaded on activation (another library's when first needed), for O(1) badges on grids |
+| `accountsLibrary.continueWatching`, `.lastEpisodes`, `.favourites`, `.badges` | AccountsLibrary (ADR-0020 §10) | app; the other libraries are read at the first use | Home's rows and badges over every taking-part library, each record with its account; it follows what others store through `LibraryStore.onStored` |
 | `accounts.view`, `accounts.takingPart` | AccountsView (ADR-0020 §9) | app; the view is the device `Setting` `accounts.view` | `'all'` (the default) or `'one'` (the account in use); the accounts that take part, the account in use first |
 | `pool.open` | SourceSessionPool | app | The accounts whose session is open in the worker (Diagnostics) |
 | `groupedLive.enabled`, `.setting` | GroupedLive | app | Grouped Live TV on (view `all`, the setting on, two or more taking part); the setting `live.allAccounts` |
+| The source chosen in a film or series entry (no store: `GroupedTitles.shown` answers) | GroupedTitles (ADR-0020 §11.2) | in memory, until the view leaves All accounts | The account and category whose grid the entry shows instead of the account in use's; `onChanged` says what moved behind the screen |
 | `otherSources.state` | Other-sources policy (L7) | per failure | Idle, looking, offers, trying, or none played, with the first failure (ADR-0020 §3) |
 | `contentLanguage.selection`, `.overrides` | ContentLanguageService | per active `libraryKey` | The four switches (null until the first-run step is done on this host) and the per-category overrides: the inputs of the visibility function |
 | `playback.state`, `.position`, `.banner` | PlaybackController | app | The state machine; position at most 4 times a second |
@@ -1212,7 +1238,7 @@ The root also injects what isn't a `Platform` port: the `Clock`, and an `Account
 | `#/welcome`, `#/about` | First launch, legal |
 | `#/languages` | First-run step "What does your family watch?", after the first login on a provider host with no language choice yet (ADR-0019 §4) |
 | `#/accounts`, `#/accounts/new`, `#/accounts/:id`, `#/accounts/:id/replace` | Accounts |
-| `#/receive`, `#/send?code=` | Handoff on the TV and on the phone (round 14, `features.handoff`; without it both open Accounts, or Welcome with no saved account). The six digits are the only thing in the URL: they expire, and they can only send |
+| `#/receive`, `#/send?code=` | Handoff on the TV and on the phone (round 14, `features.handoff`). Without it nothing leads to them; the address `#/send` still opens Send to TV, which says that sending needs the home server, with OK to Accounts, or Welcome with no saved account (05 §4.3). The six digits are the only thing in the URL: they expire, and they can only send |
 | `#/home` | Home |
 | `#/live`, `#/live/c/:catId` | Live categories and channels |
 | `#/movies`, `#/movies/c/:catId`, `#/movie/:id` | Films (each `:id` route may carry `?acc=`, below) |
@@ -1669,7 +1695,7 @@ Who reads what when two or more accounts are saved:
 |---|---|---|
 | Grouped Live TV's rail | Each taking-part account's live category list (cached 6 h), grouped by category key on the main thread | One list per account; warmed by Home in the `background` lane |
 | Opening a grouped entry | One category per account, side by side through the one scheduler (`visible` lane), under `lookup` holds | The byte guard per category; a failed or too-big member is left out with a foot line |
-| Home under All accounts | Every taking-part library (IndexedDB, one read per `libraryKey`); up-next series details through `AccountCatalogues` (24 h) | No catalogue request for the rows (US-16 AC4) |
+| Home under All accounts | Every taking-part library, whole (IndexedDB, one read per `libraryKey`, through `AccountsLibrary`); up-next series details through `AccountCatalogues` (24 h) | No catalogue request for the rows (US-16 AC4) |
 | Movies and Series under All accounts | Each account's film or series category list; **one** category of **one** account in the grid | Non-negotiable 5 unchanged: the source switch loads one category at a time |
 | A detail page, series page or player of another account | `AccountCatalogues.of(id)` under a `lookup` hold; the route's `?acc=` | One session per account; at most 4 lookup sessions |
 | A failure with other sources | `SourceFinder`: a category list, then at most 2 categories per account | Never `listAllItems`; results in memory only (200, 12 h) |
@@ -1942,7 +1968,8 @@ The thresholds and the order of the last two branches are **data** (one profile 
 |---|---|---|---|
 | Provider API down | Home (library), cached categories, search (index or cache) | Playback, fresh lists, account checks | `PROVIDER_DOWN` on Play; "Showing the list saved ‹time›" |
 | Device offline | Same as above, without the companion | Playback | `DEVICE_OFFLINE` |
-| Companion not installed (v0.1; staging and production until `INF-7`) | Everything in v0.1 | Search and the handoff | Nothing: `/api/*` answers 404 and the client hides companion features, with no disabled button |
+| Companion not installed (both channels until `INF-7`, 2026-12-21; any server without it) | Everything in v0.1 | Search and the handoff | Nothing: Caddy has no `/api` route, `/api/*` answers **404** and the client hides companion features, with no disabled button. Only the address `#/send` says that sending needs the home server (05 §4.3) |
+| Companion installed, but its channel has no release yet (production since `INF-7`, until its first promote) | The same | The same | The same: Caddy has the route and nothing runs behind it, so `/api/*` answers **502**. The client takes every answer but a valid 2xx as "no companion"; only the log line differs |
 | Companion API down (v0.2; static files still served) | Everything else | Whole-catalogue search, handoff, paged huge categories | "Search is limited right now". The handoff's buttons aren't shown when it was down at the start; if it stops while S04 or S05 is open, that screen says so and offers Type the details instead (05 §4.3) |
 | M920q off | v0.1 and v0.2: nothing (the app can't load; accepted, Q13). A later APK: everything except whole-catalogue search, handoff, sync and the relay. | — | Browser error page; the CHiQ launcher shows "server unreachable" |
 | Worker can't start | A profile known to fail GA-1 already uses `dataRuntime: 'main'` (ADR-0008 §5); there's no automatic fallback at start-up | Lists on that device | An error screen with the code; logged; shown in Diagnostics |
