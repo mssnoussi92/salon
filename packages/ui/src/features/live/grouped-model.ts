@@ -31,13 +31,13 @@
 //   account answers later and becomes its first source.
 import { entryHolding, rowHolding } from '@salon/core/app';
 import type {
+  ChannelSource,
   GroupedChannel,
   GroupedChannels,
   GroupedRail,
   GroupNote,
   LiveGroup,
 } from '@salon/core/app';
-import type { ChannelSource } from '@salon/core/app';
 import { parseAccountId, type AccountId, type ItemKey } from '@salon/core/domain';
 import { derived, writable, type Unsubscribe, type ZapEntry } from '@salon/core/ports';
 import type { MessageKey } from '../../i18n/types.ts';
