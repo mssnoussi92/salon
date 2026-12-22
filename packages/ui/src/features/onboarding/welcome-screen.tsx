@@ -10,15 +10,18 @@
 //   disclaimer. The form is the root's slot (`AccountForm`): US-02's account form. Its check card
 //   (US-04) takes the whole column, as 05 §4.2's "Phone · Check card" draws it: the name, About
 //   and the disclaimer give it their place until it returns to the form.
-// v0.2 puts **Receive from phone** first among the TV's actions when the companion answers (US-05
-// AC7); without CORE-12 nothing here knows of a companion, so every companion action stays hidden.
+// With the companion (US-05a; 05 §4.1), TV mode puts **Receive from my phone** first, focused, with
+// "The easiest way: no typing with the remote" under it; without it the button isn't there (US-05
+// AC7). A companion that answers after the screen is drawn adds the button and leaves the focus
+// where it is, unless no key was pressed yet: then the button takes it.
 import { writable } from '@salon/core/ports';
 import type { ComponentType } from 'preact';
+import { useLayoutEffect, useRef } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
 import { Notice } from '../../components/feedback.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useUiMode } from '../../shell/context.ts';
-import { FocusZone } from '../../shell/focus/index.ts';
+import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
@@ -58,12 +61,43 @@ function Rights() {
   return <p class={styles.rights}>{t('onboarding.welcome.rights')}</p>;
 }
 
-/** TV: the centred welcome, Add an account focused (05 §4.1 TV wireframe, §5.4). */
+/**
+ * Receive from my phone shows: when it comes after the screen was drawn (the companion answered
+ * late), it takes the focus unless a key was pressed already (05 §4.1). The page's `onAction`
+ * marks the first key.
+ */
+function useLateReceive(receiving: boolean): () => void {
+  const { engine, scoped } = useFocusEngine();
+  const pressed = useRef(false);
+  const shown = useRef(receiving);
+  useLayoutEffect(() => {
+    if (receiving && !shown.current && !pressed.current) engine.focus(scoped('receive'));
+    shown.current = receiving;
+  }, [receiving, engine, scoped]);
+  return () => {
+    pressed.current = true;
+  };
+}
+
+/**
+ * TV: the centred welcome, Add an account focused (05 §4.1 TV wireframe, §5.4); with the companion,
+ * Receive from my phone above it, focused, and the line that says why.
+ */
 function TvWelcome({ model }: { readonly model: WelcomeModel }) {
   const { t } = useTranslator();
   const problem = useStore(model.problem);
+  const receiving = useStore(model.receiving);
+  const pressed = useLateReceive(receiving);
   return (
-    <FocusZone id="page" layout="column" defaultChild="actions" class={styles.tv}>
+    <FocusZone
+      id="page"
+      layout="column"
+      defaultChild="actions"
+      onAction={() => {
+        pressed();
+      }}
+      class={styles.tv}
+    >
       <FocusZone id="top" layout="row" order={0} class={styles.top}>
         <AboutButton model={model} />
       </FocusZone>
@@ -76,13 +110,33 @@ function TvWelcome({ model }: { readonly model: WelcomeModel }) {
             <Notice text={t(PROBLEM_WORDS[problem])} />
           </div>
         )}
-        {/* v0.2: Receive from phone (easiest) above, first and focused (05 §4.1, US-05 AC7). */}
-        <FocusZone id="actions" layout="column" order={1} class={styles.actions}>
+        {/* With the companion, Receive from my phone above, first and focused (05 §4.1). */}
+        <FocusZone
+          id="actions"
+          layout="column"
+          order={1}
+          defaultChild={receiving ? 'receive' : 'add'}
+          class={styles.actions}
+        >
+          {receiving && (
+            <>
+              <Button
+                id="receive"
+                variant="primary"
+                label={t('handoff.receive.open')}
+                class={styles.add}
+                focus={{ order: 0 }}
+                onPress={() => model.receive()}
+              />
+              <p class={styles.easiest}>{t('handoff.receive.easiest')}</p>
+            </>
+          )}
           <Button
             id="add"
-            variant="primary"
+            variant={receiving ? 'secondary' : 'primary'}
             label={t('onboarding.welcome.add')}
             class={styles.add}
+            focus={{ order: 1 }}
             onPress={() => model.addAccount()}
           />
         </FocusZone>

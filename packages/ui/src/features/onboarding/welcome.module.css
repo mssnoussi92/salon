@@ -71,6 +71,13 @@
   min-inline-size: 36rem;
 }
 
+/* Under Receive from my phone: why it comes first (05 §4.1 "Welcome with the companion"). */
+.easiest {
+  margin-block-start: var(--space-2);
+  margin-block-end: var(--space-5);
+  color: var(--color-text-secondary);
+}
+
 /* ---- Phone and desktop (05 §4.1, §4.2 phone wireframe): one column, as wide as the form, with
    the name and About on its first line and the disclaimer at its foot. ---- */
 .page {

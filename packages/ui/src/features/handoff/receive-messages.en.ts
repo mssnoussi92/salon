@@ -1,0 +1,94 @@
+// Receive from my phone's words in English (US-05a; 05 §4.1, §4.3.1's table, §4.16). A nickname
+// inside a sentence comes in as an isolate (UI-03 `isolate`). The send side (S05, US-05b) has its
+// own part.
+import { plural } from '../../i18n/plural.ts';
+
+export const receiveEn = {
+  /** The button that opens it: Welcome, the TV form, Accounts, Home's expiry banner (05 §4.3). */
+  'handoff.receive.open': 'Receive from my phone',
+  /** Under it on the TV welcome (05 §4.1). */
+  'handoff.receive.easiest': 'The easiest way: no typing with the remote',
+
+  /** The code (05 §4.3.1). */
+  'handoff.receive.title': 'Receive accounts from your phone',
+  'handoff.receive.back': 'Back',
+  'handoff.receive.step1': 'On your phone, open Salon, then Accounts → Send to TV.',
+  'handoff.receive.step2': 'Tick the accounts to send.',
+  'handoff.receive.step3': 'Enter this code:',
+  'handoff.receive.scan':
+    'Or scan this code with your phone: Salon opens there with the code filled in.',
+  /** "Valid for 9:41": minutes and seconds left. */
+  'handoff.receive.valid': (left: string) => `Valid for ${left}`,
+  'handoff.receive.waiting': 'Waiting for your phone…',
+  'handoff.receive.type': 'Type the details instead',
+  'handoff.receive.opening': 'Getting a code…',
+  'handoff.receive.expired': 'This code has expired',
+  'handoff.receive.expired.sentence': 'Codes last 10 minutes.',
+  'handoff.receive.newcode': 'Get a new code',
+  /** The helper stopped answering (US-05 AC7): the panel's title, then its sentence. */
+  'handoff.receive.unavailable': 'The home server’s helper isn’t responding.',
+  'handoff.receive.unavailable.sentence': 'You can still type the details.',
+  'handoff.receive.retry': 'Try again',
+  /** What came can't be read (ADR-0012 §3): nothing of it is kept. */
+  'handoff.receive.unreadable': 'Salon couldn’t read what your phone sent.',
+  'handoff.receive.unreadable.sentence': 'Reload Salon on both devices, then try again.',
+
+  /** The accounts received (05 §4.3.1). */
+  'handoff.receive.received': (n: number) =>
+    plural('en', n, { one: '# account received', other: '# accounts received' }),
+  'handoff.receive.choose.one': 'Keep it on this TV?',
+  'handoff.receive.choose.many': 'Choose the ones to keep on this TV.',
+  /** The list's accessible name (05 §7.3). */
+  'handoff.receive.list': 'Accounts received',
+  'handoff.receive.all': 'All',
+  'handoff.receive.result.checking': 'Checking…',
+  'handoff.receive.result.active': 'Active',
+  'handoff.receive.result.expired': 'Expired',
+  'handoff.receive.result.disabled': 'Disabled',
+  'handoff.receive.result.refused': 'Login refused',
+  'handoff.receive.result.notxtream': 'Not an Xtream server',
+  'handoff.receive.result.noanswer': 'Didn’t answer',
+  /** Under a row: what Keep does with it. */
+  'handoff.receive.new': 'New',
+  'handoff.receive.updates': 'Already on this TV: its details will be updated',
+  'handoff.receive.stays': 'The one on this TV stays as it is.',
+  'handoff.receive.cannot.expired': 'Can’t be kept: this account has expired',
+  'handoff.receive.cannot.disabled': 'Can’t be kept: the provider has disabled it',
+  'handoff.receive.cannot.refused': 'Can’t be kept: the provider refused this login',
+  'handoff.receive.cannot.notxtream':
+    'Can’t be kept: this address doesn’t answer like an Xtream server',
+  'handoff.receive.anyway': 'Tick it to keep it anyway',
+  /** A row an earlier Keep saved, while another couldn't be (STORAGE_FULL). */
+  'handoff.receive.kept': 'Saved on this TV',
+  /** Why the last Keep couldn't save this row: the error table's title. */
+  'handoff.receive.notsaved': (why: string) => `Not saved: ${why}`,
+  /** The offer to replace a saved account that is out (ADR-0012 §10). */
+  'handoff.receive.offer': (name: string, why: string) =>
+    `Replace “${name}” (${why}) with this account`,
+  'handoff.receive.offer.expired': 'expired',
+  'handoff.receive.offer.disabled': 'disabled',
+  'handoff.receive.offer.refused': 'login refused',
+  'handoff.receive.offer.expiring': (left: string) => `expires in ${left}`,
+  /** The main button. */
+  'handoff.receive.keep': (n: number) =>
+    plural('en', n, { one: 'Keep # account', other: 'Keep # accounts' }),
+  'handoff.receive.keep.checking': (answered: number, total: number) =>
+    `Checking… ${String(answered)} of ${String(total)}`,
+  'handoff.receive.keep.none': 'Keep accounts',
+  'handoff.receive.keep.none.reason': 'Tick at least one account.',
+  'handoff.receive.checkagain': 'Check again',
+  /** The toast after Keep (US-05 AC11). */
+  'handoff.receive.toast.saved': (n: number) =>
+    plural('en', n, { one: '# account saved.', other: '# accounts saved.' }),
+  'handoff.receive.toast.updated': (n: number) =>
+    plural('en', n, { one: '# account updated.', other: '# accounts updated.' }),
+  'handoff.receive.toast.both': (saved: number, updated: number) =>
+    `${plural('en', saved, { one: '# account saved', other: '# accounts saved' })}, ${plural('en', updated, { one: '# updated.', other: '# updated.' })}`,
+  /** The account to use didn't open after Keep: the dialog's button. */
+  'handoff.receive.ok': 'OK',
+  /** Back once accounts came (05 §4.16). */
+  'handoff.receive.leave.title': 'Leave without keeping them?',
+  'handoff.receive.leave.sentence': 'The accounts you received won’t be saved on this TV.',
+  'handoff.receive.leave.stay': 'Keep choosing',
+  'handoff.receive.leave.go': 'Leave',
+};

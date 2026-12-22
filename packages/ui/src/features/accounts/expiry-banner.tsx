@@ -9,13 +9,14 @@
 //   replace form (US-08: same nickname, place and favourites); **Switch account** ("Switch" on the
 //   phone) opens the account switcher (US-07), or the Accounts manager where there is none, while
 //   another saved account is Active; ✕ hides it until the next start or the 1 h mark
-//   (expiry-banner-model.ts). **Receive from phone** (TV) comes with v0.2.
+//   (expiry-banner-model.ts). With the companion, TV mode adds **Receive from my phone** between
+//   Replace and Switch account (US-05a; 05 §4.5), for the account in use's banner.
 // - Under All accounts (US-69 AC6; 05 §4.5): up to two, each naming its account ("“Backup” expires
 //   in 5 h 12 min."; the account in use's once it has expired: "“Trial” has expired. Its channels
 //   and films are left out until you replace its details."), with Replace for it and ✕ only.
 // - It never takes the focus: Up from Home's first row reaches it, Up again the tabs (05 §5.4).
 // The view is small and stays in the first download, with the rules it draws.
-import { derived } from '@salon/core/ports';
+import { derived, writable } from '@salon/core/ports';
 import { Banner, type PanelAction } from '../../components/feedback.tsx';
 import { isolate } from '../../i18n/bidi.ts';
 import type { Translator } from '../../i18n/types.ts';
@@ -64,14 +65,21 @@ interface ExpiryBannerProps {
   readonly replace: AccountsDeps['replace'];
   /** The Accounts manager: Switch account's way where the shell has no switcher. */
   readonly manager: string;
+  /** Receive from my phone (US-05a), while the companion offers it. */
+  readonly receive: AccountsDeps['receive'];
 }
 
-function ExpiryBanner({ notice, order, model, replace, manager }: ExpiryBannerProps) {
+/** No companion: Receive from my phone never shows. */
+const NEVER = writable(false);
+
+function ExpiryBanner({ notice, order, model, replace, manager, receive }: ExpiryBannerProps) {
   const translator = useTranslator();
   const { t } = translator;
   const ctx = useApp();
-  const short = useUiMode() === 'touch';
+  const mode = useUiMode();
+  const short = mode === 'touch';
   const canSwitch = useStore(model.canSwitch);
+  const receiving = useStore(receive?.available ?? NEVER);
   const id = idOf(notice);
   const actions: PanelAction[] = [
     {
@@ -80,6 +88,14 @@ function ExpiryBanner({ notice, order, model, replace, manager }: ExpiryBannerPr
       onPress: () => void ctx.navigation.navigate(replace(notice.id)),
     },
   ];
+  // The account in use's banner on TV, with the companion (05 §4.5): Receive from my phone.
+  if (receive !== undefined && receiving && mode === 'tv' && notice.name === undefined) {
+    actions.push({
+      id: `${id}.receive`,
+      label: t('handoff.receive.open'),
+      onPress: () => void ctx.navigation.navigate(receive.path),
+    });
+  }
   if (canSwitch) {
     actions.push({
       id: `${id}.switch`,
@@ -120,9 +136,11 @@ function ExpiryBanners(props: Omit<ExpiryBannerProps, 'notice' | 'order'>) {
  */
 export function expiryBannerOf(deps: AccountsDeps, manager: string): HomeBanner {
   const model = createExpiryBanner(deps.accounts, deps.view);
-  const { replace } = deps;
+  const { replace, receive } = deps;
   return {
     count: derived([model.notices], ([notices]) => notices.length),
-    View: () => <ExpiryBanners model={model} replace={replace} manager={manager} />,
+    View: () => (
+      <ExpiryBanners model={model} replace={replace} manager={manager} receive={receive} />
+    ),
   };
 }
