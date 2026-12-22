@@ -767,7 +767,7 @@ An option, off until a household turns it on ([OD-21](decisions-log.md)). It has
 | 2 | One quiet line by the clock on Home, in Arabic: the next prayer, or the hour of iftar with the time left. The start of Ramadan and Eid: expected, then confirmed by the household | 1; the new Home (`UI-14`) | S |
 | 3 | In the player, one short notice at prayer time, in Arabic, that never takes the focus. For each device: nothing, the notice, or the notice and a pause; a live channel is released, then joined again. No sound in the first version | 1 | S–M |
 | 4 | Tonight's new episodes of the series the household follows | The device asks for the followed series only; §6.2 row 2 replaces it later | S |
-| 5 | Adhkar of the morning and evening **on the TV and on the phone**, one per screen, with their count and source, in their time of day; on the TV with the arrows, OK and Back. In a naskh typeface made for full vowel marks, loaded on these screens only. It may come after 8 February | 1; the texts with their terms, checked against a printed edition | M–L |
+| 5 | Adhkar of the morning and evening **on the TV and on the phone**, one per screen, with their count and source, in their time of day; on the TV with the arrows, OK and Back. The texts in a naskh typeface of about 30 KB made for full vowel marks, loaded on these screens only; the app cuts their lines itself (05 §7.8). It may come after 8 February | 1; the texts with their terms, checked against a printed edition | M–L |
 
 Salon can't alert anyone while it is closed (a web notification needs HTTPS), and says so. On production this needs the companion there first.
 
