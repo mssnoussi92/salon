@@ -2,6 +2,7 @@
 //   node tools/android-measure/measure.ts --apk <file> --out <folder outside the repository>
 //        asks for the TV's address, installs, prepares, waits for the person, starts part 1
 //   … --out <folder> --part 1        starts part 1 again (the missing steps only)
+//   … --out <folder> --part 1 --again  the three videos only: the lost frames were near the limit
 //   … --out <folder> --part 2        starts the 2-hour run, when the person chooses
 //   … --out <folder> --collect       fetches the files and prints the table
 //   … --out <folder> --remove        the same, then uninstalls the app and disconnects
@@ -26,6 +27,7 @@ const { values } = parseArgs({
     part: { type: 'string' },
     collect: { type: 'boolean', default: false },
     remove: { type: 'boolean', default: false },
+    again: { type: 'boolean', default: false },
     pair: { type: 'boolean', default: false },
     short: { type: 'boolean', default: false },
   },
@@ -143,6 +145,7 @@ async function start(adb: Adb, part: string): Promise<void> {
   free(adb);
   adb.run(['push', join(HERE, 'on-tv.sh'), `${TV_DIR}/on-tv.sh`]);
   adb.shell(`rm -f ${TV_DIR}/part${part}.state`);
+  if (values.again) adb.shell(`sed -i '/^steady-/d' ${TV_DIR}/part1.done`);
   adb.shell(`nohup setsid ${command(part)} > ${TV_DIR}/part${part}.txt 2>&1 < /dev/null &`);
   for (let tries = 0; tries < 20; tries += 1) {
     await sleep(500);

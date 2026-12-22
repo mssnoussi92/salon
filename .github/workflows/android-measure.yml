@@ -64,8 +64,8 @@ jobs:
           retention-days: 7
 
   dry-run:
+    # Beside the APK's job, not after it: the emulator starts while the app is built.
     name: Dry run on an emulator (Android TV 11)
-    needs: apk
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     permissions:
@@ -83,11 +83,6 @@ jobs:
       - name: Set up the workspace
         uses: ./.github/actions/setup
 
-      - name: Fetch the APK of this run
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh run download "${GITHUB_RUN_ID}" --name salon-measure-apk --dir out/apk
-
       - name: Let the runner use KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -96,15 +91,37 @@ jobs:
 
       - name: Start the emulator
         run: |
+          mkdir -p "${RUNNER_TEMP}/dry-run"
+          log="${RUNNER_TEMP}/dry-run/emulator.txt"
           tools="${ANDROID_HOME}/cmdline-tools/latest/bin"
+          adb="${ANDROID_HOME}/platform-tools/adb"
           (yes || true) | "${tools}/sdkmanager" --install emulator platform-tools "${IMAGE}" > /dev/null
           echo no | "${tools}/avdmanager" create avd --name tv --package "${IMAGE}" --device tv_1080p
-          mkdir -p out/dry-run
           nohup "${ANDROID_HOME}/emulator/emulator" -avd tv -port 5554 -no-window -no-audio -no-boot-anim \
-            -no-snapshot -gpu swiftshader_indirect -memory 2048 > out/dry-run/emulator.txt 2>&1 &
-          timeout 300 "${ANDROID_HOME}/platform-tools/adb" wait-for-device shell \
-            'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done; getprop ro.build.version.release'
-          sleep 20
+            -no-snapshot -gpu swiftshader_indirect -memory 2048 > "${log}" 2>&1 &
+          emulator=$!
+          for _ in $(seq 1 100); do
+            if ! kill -0 "${emulator}" 2> /dev/null; then echo 'the emulator died'; tail -n 40 "${log}"; exit 1; fi
+            if [ "$("${adb}" -s emulator-5554 shell getprop sys.boot_completed 2> /dev/null)" = 1 ]; then
+              "${adb}" -s emulator-5554 shell getprop ro.build.version.release
+              sleep 20
+              exit 0
+            fi
+            sleep 3
+          done
+          echo 'the emulator never finished to start'
+          tail -n 40 "${log}"
+          exit 1
+
+      - name: Wait for the APK of this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 1 90); do
+            if gh run download "${GITHUB_RUN_ID}" --name salon-measure-apk --dir out/apk 2> /dev/null; then exit 0; fi
+            sleep 15
+          done
+          exit 1
 
       - name: The whole session, with a robot in the person's place
         run: |
@@ -116,7 +133,6 @@ jobs:
         if: failure()
         run: |
           "${ANDROID_HOME}/platform-tools/adb" -s emulator-5554 logcat -d > "${RUNNER_TEMP}/dry-run/logcat.txt" || true
-          cp out/dry-run/emulator.txt "${RUNNER_TEMP}/dry-run/" || true
 
       - name: Keep the table and the pictures for 7 days
         if: always()
