@@ -2,11 +2,15 @@
 // own, not a CORE-01 contract. In one file so the shell's modules share them without an import
 // cycle (dependency-cruiser counts type-only imports).
 import type {
+  AccountsLibrary,
   CatalogueService,
   ContentLanguageService,
   Countdown,
-  LibraryService,
+  GroupedLive,
+  GroupedTitles,
+  OneLibrary,
   PlayabilityService,
+  TitleKind,
   TrackService,
   UpdateService,
 } from '@salon/core/app';
@@ -47,8 +51,11 @@ export interface ScreenModule<M extends ScreenModel = ScreenModel> {
 export interface RouteDef {
   /** `/movies/c/:catId`: literal segments and `:name` parameters (03 §3.6 lists the routes). */
   readonly pattern: string;
-  /** The screen's lazy chunk (04 B7): `() => import('./screen.tsx').then((m) => m.screen)`. */
-  readonly load: () => Promise<ScreenModule>;
+  /**
+   * The screen's lazy chunk (04 B7): `() => import('./screen.tsx').then((m) => m.screen)`. The
+   * context is for a load that waits for more than its chunk (account-routes.ts `acrossAccounts`).
+   */
+  readonly load: (ctx: AppContext) => Promise<ScreenModule>;
   /**
    * A top-level section (Home, Live TV, Movies, Series, Settings). Opening one replaces whatever is
    * above the bottom of the stack (UX-6), so Back from it goes to Home (05 §5.2 rule 9).
@@ -71,7 +78,7 @@ export interface RouteDef {
    * What `load` gave no longer holds: it runs again at the next opening (the player's other
    * sources, once a second account is saved in this page). Default: a loaded screen is kept.
    */
-  readonly stale?: () => boolean;
+  readonly stale?: (ctx: AppContext) => boolean;
 }
 
 /**
@@ -97,6 +104,37 @@ export interface AppEnv {
 }
 
 /**
+ * What every taking-part account has together (US-69b; ADR-0020 §10, §11), each with the shape core
+ * gives it. The screens show it while `AccountPages.together` says so; one server's library (`of`)
+ * answers whatever the view is.
+ */
+export interface TogetherLists {
+  /**
+   * The household's library: Home's rows and badges across the accounts, each record with the
+   * account it opens, and any one server's library for a page or a grid of it (CORE-11c).
+   */
+  readonly library: Omit<AccountsLibrary, 'dispose'>;
+  /** Live TV's rail and rows, the ones the Live TV screen shows (CORE-19d): Home's favourite channels. */
+  readonly live: Omit<GroupedLive, 'dispose'>;
+  /** Movies' and Series' rails, one account's category at a time (CORE-19f). */
+  readonly titles: Readonly<Record<TitleKind, Omit<GroupedTitles, 'dispose'>>>;
+}
+
+/** Brings {@link TogetherLists}, a lazy chunk of the root's, with two or more saved accounts. */
+export interface AcrossAccounts {
+  /**
+   * Made once, then kept. Null with one saved account, where nothing loads, and when the chunk didn't
+   * load (the next call tries again): the screen is then the account in use's. Never rejects. A
+   * route that needs them waits in its load (account-routes.ts `acrossAccounts`).
+   */
+  load(): Promise<TogetherLists | null>;
+  /** What `load` brought, at once; null before. */
+  loaded(): TogetherLists | null;
+  /** Two or more accounts are saved and the lists aren't in: a screen loaded without them loads again. */
+  missing(): boolean;
+}
+
+/**
  * The app services screen models use (03 §2.3, §3.4.4); views never call them. One field per
  * service, added by the item that builds it (`catalogue`: CORE-10; `playback`: the one
  * PlaybackController, PLY-01a, wired by WSK-01; session and accounts: CORE-11a; `languages`:
@@ -108,7 +146,13 @@ export interface AppServices {
   readonly catalogue?: CatalogueService;
   readonly playback?: PlaybackController;
   readonly languages?: ContentLanguageService;
-  readonly library?: LibraryService;
+  /**
+   * The account in use's library; on a page of another account (account-page.tsx), that account's.
+   * Positions are the player's to save, through the root.
+   */
+  readonly library?: OneLibrary;
+  /** Every taking-part account's together (US-69b). Absent: the browser keeps no account. */
+  readonly across?: AcrossAccounts;
   readonly tracks?: TrackService;
   /** Before Play, on this device: plays, may not play, or won't play here, and why (US-43; US-28, US-45a). */
   readonly playability?: PlayabilityService;

@@ -132,8 +132,15 @@ The composition root still adds a feature in one line (`apps/web/src/app.ts`, 03
   `?acc=‹AccountId›`, never a nickname or a host. Write it with `accountPath()` (the openers and
   the play launcher do, from the `account` they are given). Declare the page with
   `accountScreen()`: its model gets that account's catalogue, and `useAccountName()` the nickname
-  for its meta line (null with one saved account). The library is there only when both accounts
-  are on one host, until CORE-11c.
+  for its meta line (null with one saved account), and `ctx.services.library` is that account's
+  server's: ☆, the resume point and the watched marks read and write there (US-69b).
+- **What the accounts have together** (`ctx.services.across`, US-69b): the library across the
+  accounts (Home's rows; `library.of(libraryKey)` for one server's), grouped Live TV's lists, and
+  the film and series rails, in one lazy chunk of the root's (`apps/web/src/grouped-live-parts.ts`).
+  A screen that shows them wraps its route's `load` in `acrossAccounts()` (`account-routes.ts`):
+  the route waits for them beside its chunk, and the model reads `across?.loaded()` at once, with
+  `ctx.accounts?.together` for whether to show them. Null with one saved account, where nothing
+  loads, and when the chunk didn't load: the screen is then the account in use's.
 - **An account that is gone:** the navigation asks `accountRedirect()` before it shows a route, on
   Back too, and opens Home. A category of another account opens its section while one account is
   shown alone.

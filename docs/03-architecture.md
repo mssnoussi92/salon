@@ -329,8 +329,8 @@ flowchart LR
 | Matching | `core/domain/matching` (L3) | Category keys, item facts and levels (`exact`, `likely`, `differs`), with `MATCH_RULES` as data (§2) |
 | Other-sources policy | `core/app/playback` (L7) | Starts a lookup on a trigger failure, by the setting `playback.otherSources`; automatic tries through the lease; out marks and `refuse(ctx)` (§3) |
 | `GroupedLive` | `core/app/sources` (L3) | Grouped Live TV's rail, rows, favourites, hide and now/next across accounts (§4) |
-| `GroupedTitles` | `core/app/sources` (L3, `CORE-19f`) | Movies' and Series' rail across accounts, one instance per kind; the one source an entry's grid shows, and what the **From:** switch offers; one category of one account at a time; every library's favourites (§11). The rail, its order, the visibility per library and "Hide this category" are grouped Live TV's, from the same internal module (`grouped-lists.ts`). No caller yet: `US-69c` |
-| `AccountsLibrary` | `core/app/library` (L3, `CORE-11c`) | Home's rows under All accounts, from every taking-part library, each record with the account its card opens or plays from; the badges across libraries; `of(libraryKey)`: one library whole, for another account's grid or page (§10). It keeps one `LibraryService` per other library and writes through the app's own. No caller yet: `US-69b` |
+| `GroupedTitles` | `core/app/sources` (L3, `CORE-19f`) | Movies' and Series' rail across accounts, one instance per kind; the one source an entry's grid shows, and what the **From:** switch offers; one category of one account at a time; every library's favourites (§11). The rail, its order, the visibility per library and "Hide this category" are grouped Live TV's, from the same internal module (`grouped-lists.ts`). The root makes one per kind, with grouped Live TV's turns, and the screens get them through `AppServices.across` (`US-69b`); no screen shows them yet: `US-69c` |
+| `AccountsLibrary` | `core/app/library` (L3, `CORE-11c`) | Home's rows under All accounts, from every taking-part library, each record with the account its card opens or plays from; the badges across libraries; `of(libraryKey)`: one library whole, for another account's grid or page (§10). It keeps one `LibraryService` per other library and writes through the app's own. The root makes it beside grouped Live TV's lists, in the same lazy chunk (`AppServices.across`, `US-69b` part 1): a film's or series' page of another account's server has its library; Home's rows: `US-69b` part 2 |
 | `AccountCatalogues` | `core/app/sources` (L3, `CORE-19e`) | `of(accountId)`: `CatalogueService` for the account in use, another account's reader under a `lookup` hold (§12) |
 | `AccountsView` | `core/app/sources` (L3, `CORE-19e`) | The chooser's view, `'all'` or `'one'` (device `Setting` `accounts.view`), and the taking-part accounts (§9) |
 | Screens | `ui/shell/header`, `ui/features/{accounts,home,live,browse,detail,player,settings,languages}` (L5, L6) | The chooser, Home across libraries, the grouped rails, the source switch, the player's offers and sheet (05 §4.4–§4.17) |
@@ -1180,7 +1180,7 @@ interface FeatureModule {
   requires?: { source?: (keyof SourceCapabilities)[];
                server?: (keyof ServerCapabilities['features'])[];
                platform?: ('externalPlayer' | 'pointer' | 'touch')[] };
-  routes?: { pattern: string; load: () => Promise<ScreenModule> }[];   // each one is a lazy chunk (≤ 60 KB)
+  routes?: { pattern: string; load: (ctx: AppContext) => Promise<ScreenModule> }[];   // each one is a lazy chunk (≤ 60 KB)
   menu?: MenuEntry[];
   homeRows?: HomeRowProvider[];
   settings?: SettingsSection[];

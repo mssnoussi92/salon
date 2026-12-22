@@ -1,11 +1,11 @@
 // The film page of another saved account (US-69 AC3; ADR-0020 §12; 05 §4.8) in the real shell: the
 // route names the account, the page reads that account's catalogue and never the one in use's, ends
-// its meta line with the account's name, and Play plays from it; ☆ shows on a page of the same host
-// only (CORE-11c); a removed account's route opens Home's place; one saved account: as before.
-// Placeholders only.
-import { appError, AppFailure, itemKeyOf } from '@salon/core/domain';
+// its meta line with the account's name, and Play plays from it; ☆ and the resume point are that
+// account's server's (US-69b), read and written in its own library; a removed account's route opens
+// Home's place; one saved account: as before. Placeholders only.
+import { appError, AppFailure, itemKeyOf, type Progress } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AccountPages } from '../../shell/types.ts';
+import type { AccountPages, PageAccount } from '../../shell/types.ts';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { testLibrary } from '../browse/test-support.tsx';
 import { movieEn } from './messages.en.ts';
@@ -15,6 +15,7 @@ import {
   chosenFilm,
   detail,
   detailCatalogue,
+  fakeAcross,
   fakePages,
   OTHER,
   settle,
@@ -114,19 +115,6 @@ describe('the film page of another account (AC3)', () => {
     expect(navigate).toHaveBeenCalledExactlyOnceWith(`/accounts/${OTHER.id}/replace`);
   });
 
-  it('☆ on a page of the same host, not on another host’s, whose library isn’t loaded', async () => {
-    const { d } = await start({ library: testLibrary().service });
-    await d.open(ofOther);
-    expect(() => d.button(movieEn['movie.favourite'])).toThrow();
-    stopDetails();
-    const same = await start(
-      { library: testLibrary().service },
-      { ...OTHER, libraryKey: ACCOUNT.libraryKey },
-    );
-    await same.d.open(ofOther);
-    expect(same.d.button(movieEn['movie.favourite'])).toBeDefined();
-  });
-
   it('one saved account: no name on the page', async () => {
     const mine = detailCatalogue();
     mine.movieDetail.mockResolvedValue(cached(detail('42')));
@@ -134,5 +122,100 @@ describe('the film page of another account (AC3)', () => {
     const d = await startDetail({ catalogue: mine, accounts });
     await d.choose(chosenFilm('42'));
     expect(meta(d)).toBe('2021·1 h 42 min·★ 7.2Rated 7.2 out of 10·Drama, Comedy');
+  });
+});
+
+describe('☆ and Resume on another server’s page (US-69b; ADR-0020 §10.5)', () => {
+  /** Film 42 of the account's server, left at `positionSec` of 1 h 42 min. */
+  const left = ({ libraryKey }: PageAccount, positionSec: number): Progress => ({
+    itemKey: itemKeyOf(libraryKey, 'movie', '42'),
+    libraryKey,
+    kind: 'movie',
+    positionSec,
+    durationSec: 6120,
+    snapshot: { title: 'Film 42' },
+    watched: false,
+    updatedAt: 1,
+  });
+  const has = (d: Detail, text: string): boolean =>
+    [...d.host.querySelectorAll('button')].some((each) => each.textContent?.trim() === text);
+  const star = (d: Detail): HTMLButtonElement => d.button(movieEn['movie.favourite']);
+  const THEIRS = itemKeyOf(OTHER.libraryKey, 'movie', '42');
+
+  /** The same film ID on both servers: left at 5:00 on the account in use's, at 42:10 on the other. */
+  async function two(works = true) {
+    const mine = testLibrary({ progress: [left(ACCOUNT, 300)] });
+    const theirs = testLibrary({
+      libraryKey: OTHER.libraryKey,
+      progress: [left(OTHER, 2530)],
+    });
+    const { across, of } = fakeAcross(theirs.service, { works });
+    const pair = await start({ library: mine.service, across });
+    return { ...pair, mine, theirs, across, of };
+  }
+
+  it('are that server’s: Resume starts at its point, the star is written there, a removal too', async () => {
+    const { d, mine, theirs } = await two();
+    await d.open(ofOther);
+    expect(has(d, 'Resume from 42:10')).toBe(true);
+    expect(star(d).getAttribute('aria-pressed')).toBe('false');
+    sync(() => star(d).click());
+    await settle();
+    expect(star(d).getAttribute('aria-pressed')).toBe('true');
+    expect([...theirs.stored.keys()]).toEqual([THEIRS]);
+    expect(mine.stored.size).toBe(0);
+    sync(() => d.button('Resume from 42:10').click());
+    await settle();
+    expect(d.playback.play.mock.lastCall?.[0]).toMatchObject({
+      accountId: OTHER.id,
+      itemKey: THEIRS,
+      startAtSec: 2530,
+    });
+    // A position saved there while the player is open: the page Back opens has it.
+    theirs.service.recordProgress({ ...left(OTHER, 3000), itemKey: THEIRS });
+    d.press('back');
+    await settle();
+    expect(has(d, 'Resume from 50:00')).toBe(true);
+    sync(() => d.button(movieEn['movie.actions']).click());
+    await settle();
+    sync(() => d.button(movieEn['movie.continue.remove']).click());
+    await settle();
+    expect(has(d, movieEn['movie.play'])).toBe(true);
+    expect(theirs.service.resumeAt(THEIRS)).toBeUndefined();
+    expect(mine.service.resumeAt(itemKeyOf(ACCOUNT.libraryKey, 'movie', '42'))).toBe(300);
+  });
+
+  it('a page of the account in use, or of another account on its server, keeps the app’s own', async () => {
+    const { d, of } = await two();
+    await d.choose(chosenFilm('42'));
+    expect(has(d, 'Resume from 5:00')).toBe(true);
+    expect(of).not.toHaveBeenCalled();
+    stopDetails();
+    const theirs = testLibrary({ libraryKey: OTHER.libraryKey });
+    const shared = fakeAcross(theirs.service);
+    const same = await start(
+      {
+        library: testLibrary({ progress: [left(ACCOUNT, 300)] }).service,
+        across: shared.across,
+      },
+      { ...OTHER, libraryKey: ACCOUNT.libraryKey },
+    );
+    await same.d.open(ofOther);
+    expect(has(same.d, 'Resume from 5:00')).toBe(true);
+    expect(star(same.d)).toBeDefined();
+    expect(shared.of).not.toHaveBeenCalled();
+  });
+
+  it('their chunk didn’t load: neither shows, never the wrong server’s; the next opening tries again', async () => {
+    const { d, across } = await two(false);
+    const load = vi.spyOn(across, 'load');
+    await d.open(ofOther);
+    expect(has(d, movieEn['movie.play'])).toBe(true);
+    expect(() => star(d)).toThrow();
+    expect(load).toHaveBeenCalledOnce();
+    d.press('back');
+    await settle();
+    await d.open(ofOther);
+    expect(load).toHaveBeenCalledTimes(2);
   });
 });

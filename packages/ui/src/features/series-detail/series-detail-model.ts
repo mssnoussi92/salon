@@ -21,7 +21,7 @@
 // - Its language chips (US-29a; 05 §4.18), all of them, from the section's categories read once in
 //   the background (US-27's categories.ts); with a Sub chip and a main episode whose container's
 //   subtitles this device can't show, "Subtitles may not show on this device" (US-44 AC9).
-import type { BadgeIndex, CatalogueService, LibraryService } from '@salon/core/app';
+import type { BadgeIndex, CatalogueService, OneLibrary } from '@salon/core/app';
 import {
   itemKeyOf,
   toAppError,
@@ -164,7 +164,7 @@ function merge(given: ItemSummary | null, state: DetailState): ItemSummary | nul
 }
 
 /** The library's stores the page reads, or still ones without a library (the page session). */
-function libraryStores(library: LibraryService | undefined): {
+function libraryStores(library: OneLibrary | undefined): {
   readonly badges: ReadableStore<BadgeIndex | null>;
   readonly loaded: ReadableStore<boolean>;
 } {

@@ -2,9 +2,9 @@
 // route opens when its account is gone or the view can't show it. Placeholders only.
 import { accountIdFromBytes, type AccountId } from '@salon/core/domain';
 import { writable } from '@salon/core/ports';
-import { describe, expect, it } from 'vitest';
-import { accountPath, accountRedirect } from './account-routes.ts';
-import type { AccountPages, RouteDef, ScreenModule } from './types.ts';
+import { describe, expect, it, vi } from 'vitest';
+import { accountPath, accountRedirect, acrossAccounts } from './account-routes.ts';
+import type { AccountPages, AppContext, RouteDef, ScreenModule } from './types.ts';
 
 const idOf = (n: number): AccountId => accountIdFromBytes(new Array<number>(16).fill(n));
 const A = idOf(1);
@@ -57,5 +57,40 @@ describe('accountRedirect', () => {
     expect(accountRedirect(pages(false), other)).toBe('/live');
     const own = { route: category, params: { catId: '3', acc: A } };
     expect(accountRedirect(pages(false), own)).toBeNull();
+  });
+});
+
+describe('acrossAccounts (US-69b)', () => {
+  const screen = {} as ScreenModule;
+  const chunk = (): Promise<ScreenModule> => Promise.resolve(screen);
+
+  it('the screen waits for what the accounts have together, and loads again while that is missing', async () => {
+    let arrive: () => void = () => undefined;
+    const across = {
+      load: () =>
+        new Promise<null>((resolve) => {
+          arrive = () => resolve(null);
+        }),
+      missing: vi.fn(() => true),
+    };
+    const ctx = { services: { across } } as unknown as AppContext;
+    const route = acrossAccounts(chunk);
+    const opened = vi.fn();
+    const loading = route.load(ctx).then(opened);
+    await Promise.resolve();
+    expect(opened).not.toHaveBeenCalled();
+    arrive();
+    await loading;
+    expect(opened).toHaveBeenCalledExactlyOnceWith(screen);
+    expect(route.stale(ctx)).toBe(true);
+    across.missing.mockReturnValue(false);
+    expect(route.stale(ctx)).toBe(false);
+  });
+
+  it('a browser that keeps no account: its chunk alone', async () => {
+    const ctx = { services: {} } as unknown as AppContext;
+    const route = acrossAccounts(chunk);
+    expect(await route.load(ctx)).toBe(screen);
+    expect(route.stale(ctx)).toBe(false);
   });
 });

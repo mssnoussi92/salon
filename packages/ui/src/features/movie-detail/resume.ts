@@ -10,7 +10,7 @@
 // - "Remove from Continue watching" (AC4) takes the item's record out of the library (the row, the
 //   badge and the resume point with it) and says so in a toast; a failure says that instead, and the
 //   library has put the record back.
-import type { LibraryService } from '@salon/core/app';
+import type { OneLibrary } from '@salon/core/app';
 import type { ItemKey } from '@salon/core/domain';
 import { derived, type ReadableStore } from '@salon/core/ports';
 import type { AppContext } from '../../shell/types.ts';
@@ -24,7 +24,7 @@ export type ResumePoint = ProgressFacts;
 
 /** The item's resume point on the active host, or null: never started, 60 s or less, watched. */
 export function resumePointOf(
-  library: Pick<LibraryService, 'resumeAt' | 'progressOf'>,
+  library: Pick<OneLibrary, 'resumeAt' | 'progressOf'>,
   itemKey: ItemKey,
 ): ResumePoint | null {
   const at = library.resumeAt(itemKey);
@@ -44,7 +44,7 @@ export function samePoint(a: ResumePoint | null, b: ResumePoint | null): boolean
  * `inputs` (the active account): see the header. Null for good without a library.
  */
 export function resumePoint(
-  library: LibraryService | undefined,
+  library: OneLibrary | undefined,
   inputs: readonly ReadableStore<unknown>[],
   key: () => ItemKey | null,
 ): ReadableStore<ResumePoint | null> {
