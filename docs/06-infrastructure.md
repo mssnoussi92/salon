@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Stage** | Infrastructure design, runbook and `infra/` as code. **Runbook step 1 (read-only preflight) ran on 2026-12-07** (facts in [`decisions-log.md`](decisions-log.md) OD-05). Steps 2–12 haven't run yet. |
+| **Stage** | Infrastructure design, runbook and `infra/` as code. **Runbook step 1 (read-only preflight) ran on 2026-12-07** (facts in [`decisions-log.md`](decisions-log.md) OD-05). Steps 2–12 were finished on 2026-12-08 ([`09-gate0-results.md`](09-gate0-results.md)). **The v0.2 extension (steps E1 and E2, and step 7 with the companion) ran on 2026-12-21** (`INF-7`; results in §8.5). |
 | **Role** | DevOps / Infrastructure Engineer |
 | **Date** | 2026-12-07 |
 | **Status** | v2, amended 2026-12-07 for the owner decisions OD-02 to OD-05 and the CTO review ([`08-cto-review.md`](08-cto-review.md): B-1, C-1 to C-6, C-10 to C-12, C-16, M-2, m-1, m-2, m-13). Ready for the bootstrap window. |
@@ -228,7 +228,7 @@ Step A and v0.1 use about 150 MB of the 1536 MB. In v0.2, the two `MemoryMax` ca
 | Index files from v0.2 (budgets in the env files: production 500 MB, staging 200 MB) | ≤ 0.7 GB |
 | **Headroom** | ≥ 1.5 GB |
 
-The health check warns at 80 % (§6.3). Later, the catalogue cache needs about 1 GB, so the plan grows the root disk to 8 GB then.
+Used after the first deploy with a companion part (2026-12-21): 20 % of the 4 GB. The health check warns at 80 % (§6.3). Later, the catalogue cache needs about 1 GB, so the plan grows the root disk to 8 GB then.
 
 ### 1.4 Addressing, names and origins
 
@@ -377,7 +377,7 @@ dev0: /dev/dri/renderD128,gid=<RENDER_GID>,mode=0660
 | **8788** | tcp | `salon-companion@staging.service` | **`127.0.0.1` only** | The staging Caddy site only | **v0.2** |
 | 8790 | tcp | Relay (CT 111, `salon-relay.service`) | `<salon-media-address>` | **CT 110 only** | Later |
 
-In Step A and v0.1, `/api/*` on either site falls through to the static file server and returns **404** (ADR-0010). Nothing listens on 8787 or 8788 until the v0.2 extension (§8.5).
+In Step A and v0.1, `/api/*` on either site falls through to the static file server and returns **404** (ADR-0010). Nothing listens on 8787 or 8788 until the v0.2 extension (§8.5). Since 2026-12-21, staging's companion answers `/api/*` on `:8080`. Production's `/api/*` answers **502** until its first promote: the route is there, and its companion starts with its first release.
 
 ### 3.2 Users and groups
 
@@ -443,7 +443,7 @@ One user per companion instance means the staging process can't read production'
 
 Installed from **Caddy's official apt repository** (step 7), so security fixes arrive through unattended-upgrades. The file is `infra/ct/salon/etc/caddy/Caddyfile`, rendered by `infra/render.sh` with the values in `infra/local.env` (§3.7). Step 7 runs `caddy validate` on the new file before it replaces the live one, then restarts Caddy.
 
-Below is the file **as rendered for Step A** (`SALON_PROBE=1`, `SALON_COMPANION=0`, tailnet name set). Lines still starting with `#@companion` are switched on by `SALON_COMPANION=1` in v0.2. Before the first production deploy (delivery plan `GZ-09`; since OD-08 it no longer waits for the go/no-go or the 8-day iPhone storage check), `SALON_PROBE=0` removes the probe lines and step 7 is re-run, so **production then carries no beacon at all** (ADR-0010).
+Below is the file **as rendered for Step A** (`SALON_PROBE=1`, `SALON_COMPANION=0`, tailnet name set). Lines still starting with `#@companion` are switched on by `SALON_COMPANION=1` in v0.2 (on the server since 2026-12-21). Before the first production deploy (delivery plan `GZ-09`; since OD-08 it no longer waits for the go/no-go or the 8-day iPhone storage check), `SALON_PROBE=0` removes the probe lines and step 7 is re-run, so **production then carries no beacon at all** (ADR-0010).
 
 ```caddyfile
 # /etc/caddy/Caddyfile: Salon
@@ -666,7 +666,7 @@ http://<salon-address>:8080, http://salon:8080, http://salon.<tailnet>.ts.net:80
 - **Client address for the companion (v0.2):** Caddy overwrites `X-Forwarded-For` for untrusted clients. Each companion instance trusts that header **only** when the TCP peer is `127.0.0.1`.
 - **`systemctl reload caddy` doesn't work with `admin off`.** Always `restart` (about 1 s).
 - **UNVERIFIED** (all checked by step 7 or QA, §9):
-  - that `request>headers delete` removes the whole header map from the access log (the docs show deleting single headers); QA's US-05 AC6 inspects a log line
+  - that `request>headers delete` removes the whole header map from the access log (the docs show deleting single headers); QA's US-05 AC6 inspects a log line. The same filter on Caddy's own log passed step 7 on 2026-12-21 (GI-5)
   - that Caddy ignores `:80` in the `Host` header when matching the production site
   - that `log_name` sends a beacon request **only** to its named logger, and never also to the main log (GI-11)
   - that `hide *.html …` in the production `/r/*` file server also hides the index file of a directory request, so `/r/<buildId>/` gets `404` (step 9 checks `/r/bootstrap/index.html` and `/r/bootstrap/` on `:80`)
@@ -674,7 +674,7 @@ http://<salon-address>:8080, http://salon:8080, http://salon.<tailnet>.ts.net:80
 ### 3.5 Companion service (v0.2 only)
 (amended 2026-12-07: templated unit with two instances, CTO B-1; memory per ADR-0011, C-1/M-2; Node from NodeSource, C-6)
 
-**Not installed in Step A or v0.1.** The files exist in `infra/` now so the design can be reviewed; the v0.2 extension (§8.5, steps E1 and E2) installs them.
+**Not installed in Step A or v0.1.** The v0.2 extension (§8.5, steps E1 and E2) installed it on 2026-12-21. `salon-companion@staging` runs; `salon-companion@prod` is enabled but stays inactive until production has a release.
 
 One templated unit, `/etc/systemd/system/salon-companion@.service`, runs two instances:
 
@@ -740,7 +740,7 @@ CapabilityBoundingSet=
 WantedBy=multi-user.target
 ```
 - **The drop-ins** hold `MemoryHigh` (90 % of `MemoryMax`), `MemoryMax` and `Environment=NODE_OPTIONS=--max-old-space-size=…`, copied from the ADR-0011 table. **Change the table first**, then the drop-in.
-- **`ExecCondition`** keeps an instance "skipped" instead of "failed" until its channel has a companion release, so the health check and `systemctl --failed` stay quiet in between. UNVERIFIED: that systemd expands `${SALON_ENTRY}` from the `EnvironmentFile` in `ExecCondition=` as it does in `ExecStart=` (E2 checks it with `systemd-analyze verify` and a start).
+- **`ExecCondition`** keeps an instance "skipped" instead of "failed" until its channel has a companion release, so the health check and `systemctl --failed` stay quiet in between. systemd expands `${SALON_ENTRY}` from the `EnvironmentFile` in `ExecCondition=` as it does in `ExecStart=`: staging started with its first release (2026-12-21), which a literal `${SALON_ENTRY}` would have prevented.
 
 **Settings** (`/etc/salon/prod.env`; `staging.env` differs only where noted):
 ```sh
@@ -765,7 +765,7 @@ SALON_INDEX_HMAC_KEY_FILE=/etc/salon/secrets/prod/index-hmac.key   # …/secrets
 - **Each instance allowlists only its own channel's two origins.** A staging page can't call the production API, and the other way round.
 - The variable names are proposals. The tech lead finalises them (ADR-0016). **No secret is ever passed as an environment variable:** only the *path* to a key file.
 
-**Node runtime** (CTO C-6, step E1): from the **NodeSource apt repository**, pinned to the major named in the tech-stack document (`NODE_MAJOR` in `infra/local.env`, 26 today), with an apt pin at priority 600 so Debian's own `nodejs` never wins. Debian 13's `nodejs` is the 20.x line, which upstream stopped supporting in April 2026. Within one major, the native-addon ABI is stable, so unattended patch updates are safe. A major upgrade is a planned change. Node is **not** installed before v0.2.
+**Node runtime** (CTO C-6, step E1): from the **NodeSource apt repository**, pinned to the major named in the tech-stack document (`NODE_MAJOR` in `infra/local.env`, 26 today), with an apt pin at priority 600 so Debian's own `nodejs` never wins. Debian 13's `nodejs` is the 20.x line, which upstream stopped supporting in April 2026. Within one major, the native-addon ABI is stable, so unattended patch updates are safe. A major upgrade is a planned change. Node is **not** installed before v0.2; E1 installed 26.15.1 on 2026-12-21.
 
 ### 3.6 Optional services (Later)
 
@@ -1615,7 +1615,7 @@ Tick every item during the bootstrap (§8; most are checked by the step scripts)
 - [ ] Caddy sends the CSP (`worker-src 'self'`) and the other headers on both sites (§3.4, architecture §7.3), and the probe CSP on `/probe/*`. Unknown `Host` → 421 on both ports. Outside source → 403.
 - [ ] Access logs contain no query strings or request headers. Only the two beacon logs keep queries, and they hold no credentials (§6.4).
 - [ ] Before the first production deploy (delivery plan `GZ-09`; since OD-08 it no longer waits for the go/no-go or the 8-day iPhone check): `SALON_PROBE=0`, step 7 re-run, `/probe/` gone, `/srv/salon/probe/` and `probe-report.log*` deleted.
-- [ ] From v0.2: each instance runs as its own user with the sandboxing from §3.5. `systemd-analyze security salon-companion@prod` scores "OK" or better, or every deviation is documented. `LimitCORE=0`; no secrets in environment variables; key files 0640 or tighter; `UMask=0077`. **`SALON_QA_SINK` appears only in `staging.env`.**
+- [ ] From v0.2: each instance runs as its own user with the sandboxing from §3.5. `systemd-analyze security salon-companion@prod` scores "OK" or better, or every deviation is documented (2026-12-21: **3.0 "OK"** for both instances, with every line of §3.5 in place). `LimitCORE=0`; no secrets in environment variables; key files 0640 or tighter; `UMask=0077`. **`SALON_QA_SINK` appears only in `staging.env`.**
 
 **Deploy path and supply chain**
 - [ ] The deploy key is ed25519, limited with `from=` and no forwarding, ideally with a passphrase. Only `deploy` may log in over SSH.
@@ -1709,16 +1709,18 @@ Each step script is **idempotent where practical** (re-running a finished step o
 - **Verification:**
   - Caddy listens on 80 and 8080; an unknown `Host` gets 421 on both
   - both sites answer (200, or 404 before step 9 puts the placeholder in); the header checks run once both return 200
-  - **probe beacon** (Step A): `GET /probe/r?dev=salon-selftest&run=step07&seq=1&of=1&d=e30` → 204 with the probe CSP; the line lands in `probe-report.log` (mode 0644) and **not** in the journal
-  - **QA beacon:** `/qa/r` on staging → 204, logged to `qa-report.log`; production has **no** `/qa/r`
+  - **probe beacon** (Step A): `GET /probe/r?dev=salon-selftest&run=step07-<unix time>&seq=1&of=1&d=e30` → 204 with the probe CSP; the line lands in `probe-report.log` (mode 0644) and **not** in the journal. `run` is new each time, so a line from an earlier run can't pass the check. With `SALON_PROBE=0`: `/probe/r` no longer answers 204
+  - **QA beacon:** `/qa/r` on staging → 204, logged to `qa-report.log` with the same `run`; production has **no** `/qa/r`
   - the main access log has no query strings
+  - **`/api` routes** (`SALON_COMPANION=1`): `/api/v1/health` on both sites → 200, or 502 while that channel has no companion running; a 404 means the route is missing
+  - **Caddy's own log** (`SALON_COMPANION=1`): a request to production's `/api/v1/selftest/<token>` that fails inside Caddy, with the token also in `X-Poll-Token` and in the query, leaves no token in the journal (§6.4). It warns if it finds no line for that request, because the check then proves nothing. It needs a production without a companion: once production has one, the step skips it and says so
   - when `SALON_TS_FQDN` is set, the tailnet names are configured on both sites
 - **Re-run** after step 12 (tailnet names), after `SALON_PROBE=0` (`GZ-09`, before the first production deploy), and after `SALON_COMPANION=1` (v0.2, `/api/*` routes).
 - **STOP if:** the repository line isn't signed. A failing `caddy validate` fails the step and leaves the live file untouched.
 
 #### Step 8: the deploy user's SSH, and `salon-activate`
-- **Script:** `08-deploy-user.sh` (`--ct 110`). Installs `~deploy/.ssh/authorized_keys` (0600, the restricted line from §5.2), `sshd_config.d/10-salon.conf` (`sshd -t` first; reloads ssh only if the service is active, because Debian 13 may use socket activation), and `/usr/local/bin/salon-activate` (root 0755).
-- **Verification:** `sshd -T` shows the hardening values; the key line carries `from=` and no-forwarding options; `deploy` owns its `.ssh`; **`deploy` has no sudo rights**; `salon-activate --list` runs as `deploy`. Prints the host key fingerprint for the transcript.
+- **Script:** `08-deploy-user.sh` (`--ct 110`). Installs `~deploy/.ssh/authorized_keys` (0600, the restricted line from §5.2), `sshd_config.d/10-salon.conf` (`sshd -t` first; then restarts `ssh.service`, because a reload fails under Debian 13's socket activation; open sessions survive), and `/usr/local/bin/salon-activate` (root 0755).
+- **Verification:** `sshd -T` shows the hardening values; the key line carries `from=` and no-forwarding options; `deploy` owns its `.ssh`; **`deploy` has no sudo rights**, checked only until E2 has installed its one rule (§8.5; E2 checks that rule); `salon-activate --list` runs as `deploy`. Prints the host key fingerprint for the transcript.
 - **STOP if:** `deploy` is missing (step 5); the bundle has no deploy key (step 0).
 - **Undo:** remove `authorized_keys` (deploy can no longer log in).
 
@@ -1834,7 +1836,15 @@ The design is in §1.8. Root on pve1, so the owner approves each window (OD-02 D
 **Remove it:** `pct stop 112 && pct destroy 112` on pve1, delete `/etc/pve/firewall/112.fw`, and empty `BUILD_IP`.
 
 ### 8.5 v0.2 extension: Node and the two companion instances
-**Not part of the Step A / v0.1 window.** It needs a new owner approval (root in the CT) when v0.2 is ready.
+**Not part of the Step A / v0.1 window.** It needs its own owner approval (root in the CT). **Items 1 to 4, and item 5 for staging, were done on 2026-12-21** (`INF-7`, OD-16; PRs #43 and #45), in a window the owner approved:
+- **E1:** Node **26.15.1**, from NodeSource's `node_26.x` repository.
+- **E2:** passed on its second run. The first stopped at a check of its own that read a comment in `prod.env` as a setting; #45 fixed the check.
+- **Sandboxing (GI-3):** every line of §3.5 works in the CT. `systemd-analyze security` gives **3.0 "OK"** for `salon-companion@prod` and `salon-companion@staging`. Staging's instance started, so `${SALON_ENTRY}` expands in `ExecCondition=` and `WorkingDirectory=` works together with `StateDirectory=` (both were UNVERIFIED).
+- **Step 7** with `SALON_COMPANION=1`: both sites route `/api`. A request that failed inside Caddy (502) left no header, path detail or query in its log.
+- **First staging deploy with a companion part:** the smoke test passed on the LAN and the tailnet. `salon-companion@staging` ran with 0 restarts and about 54 MB of its 384 MB; the root disk was at 20 % of 4 GB.
+- **Production:** `salon-companion@prod` is installed and enabled but inactive, because production has no release. Its `/api` answers 502 until the first promote, and `GZ-09` still comes before that.
+
+The steps, for a rebuild:
 
 1. **Laptop:** set `SALON_COMPANION=1` and check `NODE_MAJOR` in `infra/local.env`. `render.sh` then includes both env files and switches on the `/api/*` routes.
 2. **`E1-node.sh`** (`--ct 110`): NodeSource's key and repository for `node_<NODE_MAJOR>.x`, an apt pin at priority 600, `nodejs`. **Verification:** `node --version` has the right major and comes from NodeSource. **STOP if** `NODE_MAJOR` is empty.
@@ -1859,9 +1869,9 @@ These add to Gate 0 (PRD §9.1, architecture §1.4). Each has a fallback that's 
 |---|---|---|---|
 | **GI-1** | Tailscale in **kernel TUN mode** in an unprivileged CT on PVE 9.3 with `dev0: /dev/net/tun`; Caddy logs `100.x` client addresses | Step 12 (12a, then 12b) | Raw `lxc.*` lines (§1.6); then, with the owner's approval, Tailscale on the host |
 | **GI-2** | iPhone Safari opens `http://salon/` (the MagicDNS short name, OD-07) **without being upgraded to HTTPS**, and Add to Home Screen works. Chrome 158 on the laptop passes; it fails on `http://salon.<tailnet>.ts.net/` (2026-12-08) | V9 / G0-3 | The tailnet IP literal as the iPhone origin (§5.5; already an allowed alias) |
-| **GI-3** | The systemd sandboxing in §3.5 works in the CT (no `226/NAMESPACE`) | v0.2, step E2 and the first companion deploy | Drop only the failing directive and document it |
+| **GI-3** | The systemd sandboxing in §3.5 works in the CT (no `226/NAMESPACE`). **Passes (2026-12-21):** `salon-companion@staging` runs with every directive, 0 restarts and about 54 MB of its 384 MB | v0.2, step E2 and the first companion deploy | Drop only the failing directive and document it |
 | **GI-4** | Guest `OUT` rules block CT → pve1 and CT → router admin | Step 10 (STOP if not) | nftables output rules in the CT; note the weaker guarantee |
-| **GI-5** | Caddy's log filter (`request>headers delete`, the query regexp) gives clean logs; `Host` matching ignores `:80` | Step 7 / QA US-05 AC6 | Delete headers one by one (`request>headers>X-Poll-Token delete`, …) |
+| **GI-5** | Caddy's log filter (`request>headers delete`, the query regexp) gives clean logs; `Host` matching ignores `:80`. **Partly settled (2026-12-21):** a request that failed inside Caddy left no header, path detail or query in Caddy's own log. The access log and `:80` are still UNVERIFIED | Step 7 / QA US-05 AC6 | Delete headers one by one (`request>headers>X-Poll-Token delete`, …) |
 | ~~GI-6~~ | Dropped 2026-12-07: the handoff polls every 2 s (OD-03), so no long-poll goes through Caddy | — | — |
 | **GI-7** | Peak memory of an index build fits the production and staging `MemoryMax` of the **ADR-0011 table** | A CI benchmark on the generated catalogue (M1–M2, ADR-0011), confirmed by `CMP-04` on staging (v0.2) | Change the ADR-0011 table first (a streaming parser, or a bigger CT), then the drop-ins and `CT_MEM` |
 | **GI-8** (Later) | `vainfo` shows the iHD driver with H.264 `EncSlice`; ffmpeg `h264_vaapi` ≥ 4× real time at 1080p | §8.3 | Check that the non-free driver is installed; try `enable_guc=2` on the host (owner approval); CPU transcoding as a last resort, capped |
@@ -1876,9 +1886,8 @@ These add to Gate 0 (PRD §9.1, architecture §1.4). Each has a fallback that's 
 - that step 11 finds its own job in `pvesh get /cluster/backup --output-format json` by the comment "Salon daily" (otherwise a re-run would create a second job; check after the first run)
 - the `tailscale up --timeout` and `tailscale status --peers=false` flags on the installed Tailscale version (step 12a)
 - the unattended-upgrades `site=` patterns for the vendor repositories (§6.2; checked by the dry runs in steps 7 and 12a)
-- Debian 13's ssh socket activation in the template (step 8 reloads ssh only if the service is active)
+- Debian 13's ssh socket activation in the template (step 8 restarts `ssh.service`)
 - `adduser --comment` on Debian 13's `adduser` (step 5)
-- v0.2: `${SALON_ENTRY}` expansion in `ExecCondition=` and `WorkingDirectory=%S/salon/%i` together with `StateDirectory=` (step E2)
 - FRITZ!OS menu names (§1.4, §4.5)
 - `autogroup:self` in grants (§4.4)
 - `LoadCredential=` in an unprivileged CT (§3.8)
@@ -1919,10 +1928,10 @@ These add to Gate 0 (PRD §9.1, architecture §1.4). Each has a fallback that's 
 - **INF-4 (changed):** no CT 112. The launcher's GitHub Actions workflow (tech lead), the laptop signing setup (JDK and build-tools, **after the owner approves the JDK**), the keystore ceremony with two offline copies, and an `apk-install` helper.
 - **INF-5 (Later):** CT 111, the relay unit, the `/relay` route, adding 111 to the backups, the SQLite backup timer, an external backup target.
 - **INF-6 (Later, or with D-9):** the `.ipk` pipeline and the Developer Mode keep-alive timer.
-- **INF-7 (v0.2, new):** run the extension (§8.5) after a new owner approval, re-run step 7, record `systemd-analyze security` for both instances.
+- **INF-7: done 2026-12-21** (v0.2; PRs #43 and #45). The extension (§8.5) in an owner-approved window, step 7 re-run, `systemd-analyze security` recorded for both instances. The results are in §8.5.
 
 **Open items for other owners** (found while building `infra/`; amended 2026-12-07: QA confirmed `/qa/r` (delivery plan §9.3, OD-06); the probe's decoder skips `dev=salon-selftest` and its clean-up removes only its own storage keys):
-- **Tech lead (v0.2):** `/api/v1/health` must report the running `buildId` and answer through Caddy with the channel's `Host` header (both `salon-activate` and the health check use that path).
+- **Tech lead (v0.2):** `/api/v1/health` must report the running `buildId` and answer through Caddy with the channel's `Host` header (both `salon-activate` and the health check use that path). **Done:** `CMP-01` (#43); the first staging deploy with a companion part passed through it on 2026-12-21.
 
 ### 10.3 Questions only the owner can answer
 Answered on 2026-12-07 (OD-02): A1–A4 (yes), hypervisor access (D-6), staging (D-4), the iPhone kept on the tailnet (D-15), the launcher route and two offline keystore copies (D-2). Still open:

@@ -5,7 +5,7 @@ lives in [`docs/06-infrastructure.md`](../docs/06-infrastructure.md); this folde
 reference blocks into real files (task INF-1). When the two disagree, fix the doc first.
 
 **Step A and v0.1 run Caddy only** (a production site on `:80`, a staging site on `:8080`).
-The companion (Node) arrives in v0.2 through the extension steps `E1` and `E2`.
+The companion (Node) came with v0.2's extension steps `E1` and `E2`, run on 2026-12-21 (docs/06 §8.5).
 
 ## What is here
 
