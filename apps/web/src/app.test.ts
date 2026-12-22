@@ -21,6 +21,7 @@ import {
   itemKeyOf,
   libraryKeyOf,
   sourceKeyOf,
+  type AccountId,
   type ItemSummary,
 } from '@salon/core/domain';
 import type {
@@ -290,6 +291,17 @@ async function logIn(server = 'http://provider.example:8080', title = LOGIN): Pr
   await vi.waitFor(() => expect([LANGUAGES, HOME]).toContain(heading()), FIRST_CHUNK);
   if (heading() === LANGUAGES) button('Save and continue').click();
   await vi.waitFor(() => expect(heading()).toBe(HOME), FIRST_CHUNK);
+}
+
+/** Each account its own AccountId: random bytes that differ from one call to the next. */
+function twoAccountsBrowser(): Browser {
+  let calls = 0;
+  const getRandomValues = <T extends ArrayBufferView | null>(array: T): T => {
+    calls += 1;
+    if (array instanceof Uint8Array) array.fill(calls);
+    return array;
+  };
+  return { ...browser(''), crypto: { getRandomValues } };
 }
 
 describe('startApp', () => {
@@ -593,17 +605,10 @@ describe('the library and the content languages (CORE-11b, CORE-18b)', () => {
 describe('the account switcher (US-07)', () => {
   it('two accounts: the chip’s switcher adds the second, then switches back with playback stopped first; nothing of one shows under the other', async () => {
     const worker = fakeWorker(SESSION_ANSWERS);
-    // Each account its own AccountId: random bytes that differ from one call to the next.
-    let calls = 0;
-    const getRandomValues = <T extends ArrayBufferView | null>(array: T): T => {
-      calls += 1;
-      if (array instanceof Uint8Array) array.fill(calls);
-      return array;
-    };
-    const started = await start(
-      { ...browser(''), crypto: { getRandomValues } },
-      { worker: () => worker, storage: createMemoryStorage() },
-    );
+    const started = await start(twoAccountsBrowser(), {
+      worker: () => worker,
+      storage: createMemoryStorage(),
+    });
     await logIn();
     const { library } = started.shell.context.services;
     const first = started.session.active.get();
@@ -1154,7 +1159,7 @@ describe('the failure classifier and resume saving (PLY-01b)', () => {
 });
 
 describe('the live banner’s now/next (US-23b)', () => {
-  it('the controller’s lookup asks the active account’s catalogue for the channel, and nothing for another account’s copy (ADR-0020 §4.8)', async () => {
+  it('the controller’s lookup asks the catalogue of the account the channel plays from (ADR-0020 §4.8)', async () => {
     let deps: Parameters<CreatePlaybackController>[0] | undefined;
     const controller: CreatePlaybackController = (given) => {
       deps = given;
@@ -1172,30 +1177,41 @@ describe('the live banner’s now/next (US-23b)', () => {
       ...SESSION_ANSWERS,
       'catalogue.nowNext': new Map([['7', programmes]]),
     });
-    const started = await start(browser(''), {
+    const started = await start(twoAccountsBrowser(), {
       worker: () => worker,
       storage: createMemoryStorage(),
       createPlaybackController: controller,
     });
     await logIn();
     const lookup = deps?.nowNext;
-    const active = started.session.active.get();
-    if (lookup === undefined || active === null) throw new Error('not wired');
-    const asked = (): unknown[] =>
-      worker.posted.filter(
-        (message) => (message as { method?: unknown }).method === 'catalogue.nowNext',
-      );
-    // Another account's channel 7 is another channel: the account in use is not asked for it.
-    const other = accountIdFromBytes(new Array<number>(16).fill(2));
-    await expect(lookup(channel, new AbortController().signal, other)).resolves.toEqual([]);
-    expect(asked()).toEqual([]);
-    // The controller names the account the channel plays from.
-    await expect(lookup(channel, new AbortController().signal, active.id)).resolves.toEqual(
-      programmes,
-    );
-    expect(asked()).toHaveLength(1);
-    expect(JSON.stringify(asked())).toContain('"id":"7"');
-    await expect(lookup(channel, new AbortController().signal)).resolves.toEqual(programmes);
+    const first = started.session.active.get();
+    if (lookup === undefined || first === null) throw new Error('not wired');
+    /** The accounts asked for channel 7, in order. */
+    const asked = (): string[] =>
+      worker.posted
+        .filter((message) => (message as { method?: unknown }).method === 'catalogue.nowNext')
+        .map((message) => {
+          const text = JSON.stringify(message);
+          expect(text).toContain('"id":"7"');
+          return text.includes(first.id) ? 'first' : 'other';
+        });
+    const ask = (accountId?: AccountId): Promise<unknown> =>
+      lookup(channel, new AbortController().signal, accountId);
+    await expect(ask(first.id)).resolves.toEqual(programmes);
+    await expect(ask()).resolves.toEqual(programmes);
+    expect(asked()).toEqual(['first', 'first']);
+
+    // A second account in use: the first one's channel 7 is still asked of the first.
+    document.querySelector<HTMLButtonElement>('#app header [aria-haspopup="dialog"]')?.click();
+    await vi.waitFor(() => button('Add account').click(), FIRST_CHUNK);
+    await logIn('http://second.example:8080', 'Add an account');
+    expect(started.session.active.get()?.id).not.toBe(first.id);
+    await expect(ask(first.id)).resolves.toEqual(programmes);
+    await expect(ask()).resolves.toEqual(programmes);
+    expect(asked()).toEqual(['first', 'first', 'first', 'other']);
+    // One that is saved no more is asked nowhere.
+    await expect(ask(accountIdFromBytes(new Array<number>(16).fill(99)))).rejects.toThrow();
+    expect(asked()).toHaveLength(4);
   });
 });
 

@@ -1,6 +1,7 @@
-// GroupedLive, part 1 (CORE-19d1; ADR-0020 §4; OD-14 item 4, OD-15 item 1): one Live TV over every
-// taking-part account. The setting and when it shows, the rail's entries, an entry's rows and "Hide
-// this category". Main thread. Favourites across libraries and now/next by account are CORE-19d2's.
+// GroupedLive (CORE-19d; ADR-0020 §4; OD-14 item 4, OD-15 item 1): one Live TV over every taking-part
+// account. The rail's entries, an entry's rows, "Hide this category", the favourites of every
+// library and their stars, and now/next by account. Main thread. When it shows, and the setting,
+// are ./grouped-live-setting.ts's.
 //
 // - What it reads (AGENTS.md rule 5): each taking-part account's live category list, and of an
 //   opened entry its visible members' categories, one per account at a time, through the byte
@@ -14,7 +15,12 @@
 //   Each account's categories are judged by its own library's choices (./library-languages.ts,
 //   ADR-0019 §2), and an adult item of a category that isn't goes with that library's adult switch
 //   (US-49 AC1), as in every list.
-// - Category keys are memoised per account and `fetchedAt` (ADR-0020 §2.5).
+// - Favourites are library records: one library read per server, no request, the rows merged by the
+//   same rule (./library-favourites.ts; §4.7). They play from the first taking-part account on that
+//   library, the account in use first (§10.4).
+// - Now/next is the source's own account's, through AccountCatalogues (§4.8), in its turn too.
+// - Category keys are memoised per account and `fetchedAt` (ADR-0020 §2.5), for the accounts that
+//   take part.
 // - Logs carry codes, ops and counts: never an AccountId, a nickname, a host or a name.
 import {
   AppFailure,
@@ -23,40 +29,41 @@ import {
   isCategoryVisible,
   MATCHING_RULES,
   matchOverrides,
-  toAppError,
   type AccountId,
   type AppError,
   type Category,
   type CategoryMatchKey,
+  type Favourite,
   type ItemSummary,
+  type LibraryKey,
+  type LibrarySnapshot,
   type OperationId,
+  type Programme,
 } from '../../domain/index.ts';
 import type { Cached, CatalogueRepository, LoadOpts, Revalidated } from '../../data/index.ts';
-import { derived, writable, type Unsubscribe } from '../../ports/index.ts';
+import { derived, type Unsubscribe } from '../../ports/index.ts';
 import { failAs } from '../accounts/rules.ts';
-import type { LIBRARY_STORES } from '../library/library-db.ts';
-import { adultCategoryRule } from '../library/snapshot.ts';
-import { groupCategories, rowsOf, type AccountCategories, type MemberItems } from './grouping.ts';
-import { DEFAULT_GROUPED_LIVE, GROUPED_LIVE_SETTING, POOL_LIMITS } from './limits.ts';
+import { adultCategoryRule, itemOfRecord, librarySnapshotOf } from '../library/snapshot.ts';
+import {
+  groupCategories,
+  mergeSources,
+  rowsOf,
+  type AccountCategories,
+  type MemberItems,
+} from './grouping.ts';
+import { createLibraryFavourites } from './library-favourites.ts';
+import { POOL_LIMITS } from './limits.ts';
 import { createTurns } from './turns.ts';
 import type {
+  ChannelSource,
   GroupedChange,
+  GroupedChannel,
+  GroupedLive,
   GroupedLiveDeps,
-  GroupedLiveHandle,
   GroupedLoadOpts,
   GroupNote,
   LiveGroupMember,
 } from './types.ts';
-
-/** A device `Setting` record (03 §5.2). */
-interface SettingRecord {
-  readonly key: string;
-  readonly value: unknown;
-  readonly updatedAt: number;
-}
-
-/** salon-library's `settings` store, checked by its type only (as ./accounts-view.ts does). */
-const SETTINGS_STORE: typeof LIBRARY_STORES.settings = 'settings';
 
 /** The default adult rule until the household's keyword list exists (US-49): the root's own. */
 const isAdult = adultCategoryRule();
@@ -67,6 +74,18 @@ const loadOf = ({ priority, signal, forceRefresh }: LoadOpts): LoadOpts => ({
   ...(signal === undefined ? {} : { signal }),
   ...(forceRefresh === undefined ? {} : { forceRefresh }),
 });
+
+/** A favourite as a row's source, played from `accountId`; none for a damaged record. */
+function sourcesOfRecord(accountId: AccountId, record: Favourite): ChannelSource[] {
+  const item = itemOfRecord(record);
+  if (item === null) return [];
+  const { libraryKey, itemKey, snapshot } = record;
+  return [{ accountId, libraryKey, item, itemKey, langHint: snapshot.langTags ?? [] }];
+}
+
+/** What the library keeps of a source: its item, with its category's tags when it has any. */
+const recordOf = ({ libraryKey, item, langHint }: ChannelSource): LibrarySnapshot =>
+  librarySnapshotOf(libraryKey, item, langHint.length === 0 ? {} : { langTags: langHint });
 
 /** One list of one account, to be read. */
 interface Part<T> {
@@ -80,17 +99,9 @@ interface Memo {
   readonly keys: ReadonlyMap<string, CategoryMatchKey | null>;
 }
 
-export function createGroupedLive(deps: GroupedLiveDeps): GroupedLiveHandle {
-  const { pool, data, view, languages, db, clock, log } = deps;
+export function createGroupedLive(deps: GroupedLiveDeps): GroupedLive {
+  const { pool, data, catalogues, view, languages, library, records, clock, log } = deps;
   const rules = deps.rules ?? MATCHING_RULES;
-
-  // --- The setting ------------------------------------------------------------------------------
-  const setting = writable<boolean>(DEFAULT_GROUPED_LIVE);
-  /** What the device keeps, as far as this page knows: a failed write goes back to it. */
-  let kept = DEFAULT_GROUPED_LIVE;
-  /** Counts `setSetting`: a stored value read after one, or an older write that fails, sets none. */
-  let writes = 0;
-  const enabled = derived([view.together, setting], ([together, on]) => together && on);
 
   // --- Reading ----------------------------------------------------------------------------------
   const memos = new Map<AccountId, Memo>();
@@ -237,11 +248,35 @@ export function createGroupedLive(deps: GroupedLiveDeps): GroupedLiveHandle {
     return items.filter((item) => item.adult !== true);
   }
 
+  // --- Favourites -------------------------------------------------------------------------------
+  const favourites = createLibraryFavourites({ library, records, languages, clock, log });
+  const isFavourite = ({ libraryKey, itemKey }: ChannelSource): boolean =>
+    favourites.has(libraryKey, itemKey);
+  const starred = derived(
+    [favourites.stars],
+    () =>
+      ({ sources }: GroupedChannel): boolean =>
+        sources.some(isFavourite),
+  );
+
+  /** The libraries of the accounts that take part, each with the account its records play from. */
+  function libraries(): readonly (readonly [LibraryKey, AccountId])[] {
+    const firsts = new Map<LibraryKey, AccountId>();
+    for (const id of view.takingPart.get()) {
+      const libraryKey = deps.account(id)?.libraryKey;
+      if (libraryKey !== undefined && !firsts.has(libraryKey)) firsts.set(libraryKey, id);
+    }
+    return [...firsts];
+  }
+
   // --- Changes ----------------------------------------------------------------------------------
   const listeners = new Set<{ readonly run: (change: GroupedChange) => void }>();
   const following = new Map<AccountId, Unsubscribe>();
   let stops: readonly Unsubscribe[] = [];
   let hiding = 0;
+  /** Stars being written: their changes are said once, at the end. */
+  let starring = 0;
+  let favouritesMoved = false;
   let shownBefore = '';
 
   function notify(change: GroupedChange): void {
@@ -255,6 +290,11 @@ export function createGroupedLive(deps: GroupedLiveDeps): GroupedLiveHandle {
     if (ref.store === 'items' && ref.kind === 'live') {
       notify({ what: 'channels', accountId, categoryId: ref.categoryId });
     }
+  }
+
+  function favouritesChanged(): void {
+    if (starring > 0) favouritesMoved = true;
+    else notify({ what: 'favourites' });
   }
 
   /** Who takes part, in order, and on which server: what the rail is made of. */
@@ -294,6 +334,7 @@ export function createGroupedLive(deps: GroupedLiveDeps): GroupedLiveHandle {
       languages.onChanged(() => {
         if (hiding === 0) notify({ what: 'rail' });
       }),
+      favourites.onChanged(favouritesChanged),
     ];
     follow();
   }
@@ -305,51 +346,11 @@ export function createGroupedLive(deps: GroupedLiveDeps): GroupedLiveHandle {
   }
 
   return {
-    enabled,
-    setting,
-
-    setSetting(on) {
-      writes += 1;
-      const mine = writes;
-      setting.set(on);
-      const record: SettingRecord = {
-        key: GROUPED_LIVE_SETTING,
-        value: on,
-        updatedAt: clock.now(),
-      };
-      return new Promise<void>((resolve) => {
-        resolve(db.put<SettingRecord>(SETTINGS_STORE, record));
-      }).then(
-        () => {
-          kept = on;
-        },
-        (caught: unknown) => {
-          const failure = failAs(caught, 'save-settings');
-          log.warn('grouped live: the setting was not saved', { code: failure.error.code });
-          if (mine === writes) setting.set(kept);
-          throw failure;
-        },
-      );
-    },
-
-    async load() {
-      try {
-        const record = await db.get<SettingRecord>(SETTINGS_STORE, GROUPED_LIVE_SETTING);
-        const value = record?.value;
-        if (writes === 0 && typeof value === 'boolean') {
-          kept = value;
-          setting.set(value);
-        }
-      } catch (caught) {
-        log.warn('grouped live: the setting was not read', {
-          code: toAppError(caught, 'load-library').code,
-        });
-      }
-    },
-
     rail(o = {}) {
       const load = loadOf(o);
-      const parts = view.takingPart.get().map((accountId): Part<AccountCategories> => ({
+      const ids = view.takingPart.get();
+      for (const id of memos.keys()) if (!ids.includes(id)) memos.delete(id);
+      const parts = ids.map((accountId): Part<AccountCategories> => ({
         accountId,
         load: () => categoriesOf(accountId, load),
       }));
@@ -372,6 +373,7 @@ export function createGroupedLive(deps: GroupedLiveDeps): GroupedLiveHandle {
                 c.items('live', category.id, load),
               ),
               languages.of(libraryKey).ready(),
+              favourites.ready(libraryKey),
             ]);
             return { member, items: shownIn(member, items.data) };
           },
@@ -380,6 +382,55 @@ export function createGroupedLive(deps: GroupedLiveDeps): GroupedLiveHandle {
         rows: rowsOf(loaded, rules),
         notes,
       }));
+    },
+
+    async favourites() {
+      const sources = await Promise.all(
+        libraries().map(async ([libraryKey, accountId]) => {
+          const list = await favourites.live(libraryKey);
+          return list.flatMap((record) => sourcesOfRecord(accountId, record));
+        }),
+      );
+      return mergeSources(sources.flat(), rules);
+    },
+
+    starred,
+
+    async setFavourite(row, on) {
+      const [first] = row.sources;
+      const failed: unknown[] = [];
+      starring += 1;
+      try {
+        if (!on) {
+          await Promise.all(row.sources.map(({ libraryKey }) => favourites.ready(libraryKey)));
+        }
+        // Two accounts on one server have one record between them.
+        const starredKeys = new Map(
+          row.sources.filter(isFavourite).map((source) => [source.itemKey, source]),
+        );
+        await Promise.all(
+          (on ? [first] : [...starredKeys.values()]).map((source) =>
+            favourites.set(recordOf(source), on).catch((caught: unknown) => failed.push(caught)),
+          ),
+        );
+      } finally {
+        starring -= 1;
+        if (starring === 0 && favouritesMoved) {
+          favouritesMoved = false;
+          notify({ what: 'favourites' });
+        }
+      }
+      if (failed.length > 0) throw failAs(failed[0], 'save-library');
+    },
+
+    async nowNext(accountId, channels, o = {}) {
+      let answer: ReadonlyMap<string, readonly Programme[]> | undefined;
+      await turns.run(accountId, o.signal, async () => {
+        answer = await catalogues.of(accountId).nowNext(channels, o);
+      });
+      // Aborted before its turn.
+      if (answer === undefined) throw fail('UNKNOWN', 'load-epg');
+      return answer;
     },
 
     async hide(group) {
@@ -414,6 +465,7 @@ export function createGroupedLive(deps: GroupedLiveDeps): GroupedLiveHandle {
     dispose() {
       listeners.clear();
       stop();
+      favourites.dispose();
     },
   };
 }

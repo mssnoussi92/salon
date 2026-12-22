@@ -13,7 +13,10 @@ import {
 } from '../../domain/index.ts';
 import { recordOf } from './accounts-view.test-support.ts';
 import {
+  entryHolding,
   groupCategories,
+  mergeSources,
+  rowHolding,
   rowsOf,
   zapEntriesOfRows,
   type AccountCategories,
@@ -295,5 +298,62 @@ describe('zapEntriesOfRows (ADR-0020 §4.8, §6)', () => {
       },
       { accountId: two.id, itemKey: `${two.libraryKey}|live|9`, item: rows[2]?.sources[0].item },
     ]);
+  });
+});
+
+describe('mergeSources (ADR-0020 §4.7)', () => {
+  it('channels of no category: merged by the same rule, on the tags each one carries', () => {
+    const [one, two, three] = [recordOf(1), recordOf(2), recordOf(3)];
+    const starred = [
+      ...rowsOf([itemsOf(1, 'live', 'FR | Example News', named('Example Info', 'Example Monde'))]),
+      ...rowsOf([itemsOf(2, 'live', 'Example', named('FR: Example Monde HD'))]),
+      ...rowsOf([itemsOf(3, 'live', 'Example', named('Example Info HD'))]),
+    ].flatMap((row) => row.sources);
+    const rows = mergeSources(starred);
+    expect(rows.map(({ sources }) => sources.map(({ accountId }) => accountId))).toEqual([
+      // Its language is unknown in account 3: a `likely` pair stays two rows (§2.3).
+      [one.id],
+      [one.id, two.id],
+      [three.id],
+    ]);
+  });
+});
+
+describe('found again by a member or an item (ADR-0020 §4.10, §12.2)', () => {
+  it('entryHolding: the entry with that account’s category, by a visible member only', () => {
+    const groups = groupCategories([
+      listOf(1, [
+        ['10', 'FR | Example News'],
+        ['11', 'Example Kids'],
+      ]),
+      listOf(
+        2,
+        [
+          ['10', 'Example Kids'],
+          ['11', 'fr - EXAMPLE NEWS'],
+        ],
+        ['11'],
+      ),
+    ]);
+    const [one, two] = [recordOf(1).id, recordOf(2).id];
+    const nameOf = (id: typeof one, categoryId: string): string | undefined =>
+      entryHolding(groups, id, categoryId)?.name;
+    expect(nameOf(one, '10')).toBe('FR | Example News');
+    // The same ID is another category in another account.
+    expect(nameOf(two, '10')).toBe('Example Kids');
+    expect(nameOf(two, '11')).toBeUndefined();
+    expect(nameOf(one, '12')).toBeUndefined();
+  });
+
+  it('rowHolding: the row that has the channel as any of its sources, whatever its key became', () => {
+    const [first, second] = [
+      itemsOf(1, 'live', 'FR | Example News', named('Example Info')),
+      itemsOf(2, 'live', 'FR | Example News', [{ id: 9, name: 'Example Info HD' }]),
+    ];
+    const itemKey = rowsOf([second])[0]?.sources[0].itemKey;
+    if (itemKey === undefined) throw new Error('no row');
+    const rows = rowsOf([first, second]);
+    expect(rowHolding(rows, itemKey)).toBe(rows[0]);
+    expect(rowHolding(rowsOf([first]), itemKey)).toBeUndefined();
   });
 });
