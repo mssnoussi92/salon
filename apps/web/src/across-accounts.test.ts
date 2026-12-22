@@ -1,0 +1,230 @@
+// What the saved accounts have together in the composition root (US-69b; ./grouped-live.ts and its
+// lazy ./grouped-live-parts.ts), over the root's real parts: the account services, the view, the
+// choices and the LibraryService on an in-memory `salon-library`. The household's library with two
+// servers, with two accounts on one server, and with one saved account, where nothing is made and
+// nothing more is read; what the player saves for another account's film reaches it. Placeholders
+// only (AGENTS.md rule 2).
+import {
+  adultCategoryRule,
+  createCatalogueService,
+  createContentLanguageService,
+  createLibraryService,
+  createResumeSaver,
+  type OneLibrary,
+} from '@salon/core/app';
+import { itemKeyOf, type ItemSummary, type LibrarySnapshot } from '@salon/core/domain';
+import type { PlayContext } from '@salon/core/ports';
+import { afterEach, describe, expect, it } from 'vitest';
+import { device, savedSession, SERVER, signIn, startOn } from './accounts.test-support.ts';
+import { createGroupedLiveSlot } from './grouped-live.ts';
+import { startSeveralAccounts } from './several-accounts.ts';
+
+const SECOND = 'http://second.example:8080';
+
+/** An account of the library: its ID and its server's key. */
+type Saved = Pick<PlayContext, 'accountId'> & Pick<LibrarySnapshot, 'libraryKey'>;
+
+let stop: () => void = () => undefined;
+afterEach(() => stop());
+
+/** The root's steps 4 and 7, one account saved on each of `servers`: the last one is in use. */
+async function setup(...servers: readonly string[]) {
+  const on = device();
+  const started = await startOn(on);
+  const { stored, accounts, data, log } = started;
+  if (stored === undefined || accounts === undefined) throw new Error('no library');
+  const { services } = accounts;
+  const session = savedSession(started, on.clock);
+  const add = async (server: string): Promise<Saved> => {
+    const username = `USER${String(services.session.accounts.get().length)}`;
+    const result = await signIn(session, { server, username, password: 'PASS' });
+    const active = session.active.get();
+    if (result.kind !== 'signed-in' || active === null) throw new Error('not saved');
+    return { accountId: active.id, libraryKey: active.libraryKey };
+  };
+  const saved: Saved[] = [];
+  for (const server of servers) saved.push(await add(server));
+
+  /** The libraries read, each read once per store: the favourites, the positions. */
+  const reads: string[] = [];
+  const records: typeof stored.library = {
+    ...stored.library,
+    favourites(libraryKey, kind) {
+      reads.push(`favourites ${libraryKey}`);
+      return stored.library.favourites(libraryKey, kind);
+    },
+    progress(libraryKey, only) {
+      reads.push(`progress ${libraryKey}`);
+      return stored.library.progress(libraryKey, only);
+    },
+  };
+  const own = { active: session.active, library: records, clock: on.clock, log };
+  const catalogue = createCatalogueService({ data, active: session.active, log });
+  const several = await startSeveralAccounts({
+    services,
+    saved: session.saved,
+    catalogue,
+    data,
+    db: stored.db,
+    clock: on.clock,
+    log,
+    replace: (id) => id,
+    status: (id) => id,
+  });
+  const languages = createContentLanguageService({
+    ...own,
+    catalogue,
+    isAdult: adultCategoryRule(),
+  });
+  const app = createLibraryService({ ...own, languages });
+  const slot = createGroupedLiveSlot({
+    zap: { keep: () => undefined },
+    setting: several.groupedLive,
+    view: several.view,
+    catalogues: several.catalogues,
+    accounts: services.session.accounts,
+    account: services.account,
+    pool: services.pool,
+    data,
+    languages,
+    library: app,
+    records,
+    clock: on.clock,
+    log,
+  });
+  stop = () => {
+    slot.dispose();
+    app.dispose();
+    languages.dispose();
+    accounts.dispose();
+  };
+  await app.ready();
+  /** What the root gives the PlaybackController: it saves through the app's LibraryService. */
+  const saver = createResumeSaver({ library: () => app });
+  return {
+    across: slot.across,
+    app,
+    add,
+    saved,
+    reads,
+    /** The film was left at `minutes` in the player (Back), and the position is stored. */
+    async left({ accountId, libraryKey }: Saved, id: string, minutes: number): Promise<void> {
+      const itemKey = itemKeyOf(libraryKey, 'movie', id);
+      const context = { accountId, item: film(id), itemKey };
+      saver.position?.(context, { current: minutes * 60, duration: 6000 }, 'back');
+      await app.flush();
+    },
+  };
+}
+
+const film = (id: string): ItemSummary => ({
+  kind: 'movie',
+  id,
+  name: `Example ${id}`,
+  title: `Example ${id}`,
+  categoryIds: ['1'],
+});
+
+const recordOf = ({ libraryKey }: Saved, id: string): LibrarySnapshot => ({
+  itemKey: itemKeyOf(libraryKey, 'movie', id),
+  libraryKey,
+  kind: 'movie',
+  snapshot: { title: `Example ${id}` },
+});
+
+function two(saved: readonly Saved[]): readonly [Saved, Saved] {
+  const [first, second] = saved;
+  if (first === undefined || second === undefined) throw new Error('two accounts');
+  return [first, second];
+}
+
+describe('two servers (ADR-0020 §10)', () => {
+  it('one instance for every screen: each server’s records, each with the account it opens', async () => {
+    const t = await setup(SERVER, SECOND);
+    const [first, second] = two(t.saved);
+    await t.left(first, '11', 10);
+    await t.left(second, '22', 20);
+    expect(t.across.loaded()).toBeNull();
+    expect(t.across.missing()).toBe(true);
+    const [lists, again] = await Promise.all([t.across.load(), t.across.load()]);
+    if (lists === null) throw new Error('not loaded');
+    expect(again).toBe(lists);
+    expect(t.across.loaded()).toBe(lists);
+    expect(t.across.missing()).toBe(false);
+    // Made with nothing read: the app's own server alone so far.
+    expect(new Set(t.reads)).toEqual(
+      new Set([`favourites ${second.libraryKey}`, `progress ${second.libraryKey}`]),
+    );
+    const { library } = lists;
+    await library.ready();
+    const going = (): unknown[] =>
+      library.continueWatching.get().map(({ accountId, itemKey }) => [accountId, itemKey]);
+    expect(going()).toHaveLength(2);
+    expect(going()).toContainEqual([first.accountId, itemKeyOf(first.libraryKey, 'movie', '11')]);
+    expect(going()).toContainEqual([second.accountId, itemKeyOf(second.libraryKey, 'movie', '22')]);
+    expect(t.reads).toHaveLength(4);
+  });
+
+  it('what the app’s service stores for the other account (the player’s position, a star) reaches the rows, the page’s library and the film rail', async () => {
+    const t = await setup(SERVER, SECOND);
+    const [first] = two(t.saved);
+    const lists = await t.across.load();
+    if (lists === null) throw new Error('not loaded');
+    const { library, titles } = lists;
+    await library.ready();
+    const page: OneLibrary = library.of(first.libraryKey);
+    expect(page).not.toBe(t.app);
+    const { itemKey } = recordOf(first, '11');
+    await t.left(first, '11', 10);
+    await expect.poll(() => page.resumeAt(itemKey)).toBe(600);
+    expect(library.continueWatching.get()).toHaveLength(1);
+    await t.left(first, '11', 30);
+    await expect.poll(() => page.resumeAt(itemKey)).toBe(1800);
+    // The player's star, then the page's: each seen by the other, in that server's library only.
+    await t.app.setFavourite(recordOf(first, '11'), true);
+    await expect.poll(() => page.isFavourite(itemKey)).toBe(true);
+    await page.setFavourite(recordOf(first, '12'), true);
+    const starred = await titles.movie.favourites();
+    expect(starred.map(({ accountId, item }) => [accountId, item.id])).toEqual([
+      [first.accountId, '11'],
+      [first.accountId, '12'],
+    ]);
+    expect(library.favourites.movie.get()).toHaveLength(2);
+    expect(t.app.favourites.movie.get()).toEqual([]);
+    // Removed on the page: gone from the rows too, and the app's own server is untouched.
+    await page.removeProgress(itemKey);
+    expect(library.continueWatching.get()).toEqual([]);
+  });
+});
+
+describe('two accounts on one server', () => {
+  it('share the app’s own library: one card, from the account in use, and nothing read again', async () => {
+    const t = await setup(SERVER, SERVER);
+    const [first, second] = two(t.saved);
+    expect(second.libraryKey).toBe(first.libraryKey);
+    await t.left(first, '11', 10);
+    const before = [...t.reads];
+    const lists = await t.across.load();
+    await lists?.library.ready();
+    expect(lists?.library.of(first.libraryKey)).toBe(t.app);
+    expect(lists?.library.continueWatching.get().map(({ accountId }) => accountId)).toEqual([
+      second.accountId,
+    ]);
+    expect(t.reads).toEqual(before);
+  });
+});
+
+describe('one saved account (ADR-0020 §9.7)', () => {
+  it('nothing is made and nothing more is read; a second one saved since brings the lists', async () => {
+    const t = await setup(SERVER);
+    expect(t.reads).toHaveLength(2);
+    expect(t.across.missing()).toBe(false);
+    expect(await t.across.load()).toBeNull();
+    expect(t.across.loaded()).toBeNull();
+    expect(t.reads).toHaveLength(2);
+    await t.add(SECOND);
+    // A page loaded before loads again (`RouteDef.stale`).
+    expect(t.across.missing()).toBe(true);
+    expect(await t.across.load()).not.toBeNull();
+  });
+});

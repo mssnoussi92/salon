@@ -134,7 +134,7 @@ export function createNavigation(options: NavigationOptions): NavigationControll
   function load(route: RouteDef): Promise<ScreenModule> {
     let pending = loading.get(route);
     if (pending === undefined) {
-      pending = route.load().then(
+      pending = route.load(options.context()).then(
         (module) => {
           loaded.set(route, module);
           loading.delete(route);
@@ -190,7 +190,7 @@ export function createNavigation(options: NavigationOptions): NavigationControll
   function enter(entry: Entry): void {
     shown = entry;
     const { route } = entry.match;
-    const module = route.stale?.() === true ? undefined : loaded.get(route);
+    const module = route.stale?.(options.context()) === true ? undefined : loaded.get(route);
     if (module !== undefined) {
       materialise(entry, module);
       return;

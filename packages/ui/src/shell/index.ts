@@ -9,6 +9,7 @@ export { defineScreen } from './screen.ts';
 export type {
   AccountPages,
   AccountSwitcher,
+  AcrossAccounts,
   AddressBar,
   AppContext,
   AppEnv,
@@ -34,6 +35,7 @@ export type {
   ScreenProps,
   SwitcherOpening,
   ToastSpec,
+  TogetherLists,
   TopSection,
   UiModeChoice,
   UiModeControl,

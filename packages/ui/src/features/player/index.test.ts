@@ -3,7 +3,7 @@
 import { accountIdFromBytes, libraryKeyOf, sourceKeyOf } from '@salon/core/domain';
 import { writable } from '@salon/core/ports';
 import { describe, expect, it, vi } from 'vitest';
-import type { Navigation, PageAccount } from '../../shell/types.ts';
+import type { AppContext, Navigation, PageAccount } from '../../shell/types.ts';
 import { playerFeature, reloadPathOf } from './index.ts';
 import { CHANNEL, contextOf, FILM } from './test-support.tsx';
 import type { PlayerSources } from './types.ts';
@@ -57,12 +57,24 @@ describe('the player feature', () => {
     const sources = vi.fn(() => Promise.resolve(saved < 2 ? null : ({} as PlayerSources)));
     const feature = playerFeature({ uiMode: 'tv', sources, several: () => saved >= 2 });
     const [route] = feature.routes ?? [];
-    expect(route?.stale?.()).toBe(false);
-    await route?.load();
-    expect(route?.stale?.()).toBe(false);
+    const ctx = { services: {} } as unknown as AppContext;
+    expect(route?.stale?.(ctx)).toBe(false);
+    await route?.load(ctx);
+    expect(route?.stale?.(ctx)).toBe(false);
     saved = 2;
-    expect(route?.stale?.()).toBe(true);
-    await route?.load();
-    expect(route?.stale?.()).toBe(false);
+    expect(route?.stale?.(ctx)).toBe(true);
+    await route?.load(ctx);
+    expect(route?.stale?.(ctx)).toBe(false);
+  });
+
+  it('the route waits for what the accounts have together, and loads again without it (US-69b)', async () => {
+    const across = { load: vi.fn(() => Promise.resolve(null)), missing: vi.fn(() => true) };
+    const ctx = { services: { across } } as unknown as AppContext;
+    const [route] = playerFeature({ uiMode: 'tv' }).routes ?? [];
+    await route?.load(ctx);
+    expect(across.load).toHaveBeenCalledOnce();
+    expect(route?.stale?.(ctx)).toBe(true);
+    across.missing.mockReturnValue(false);
+    expect(route?.stale?.(ctx)).toBe(false);
   });
 });

@@ -8,6 +8,7 @@ import {
   createTrackService,
   type CatalogueService,
   type LibraryService,
+  type OneLibrary,
   type PlayabilityService,
   type RouteSelectorHandle,
   type TrackService,
@@ -19,6 +20,7 @@ import {
   sourceKeyOf,
   type AccountId,
   type ItemSummary,
+  type LibraryKey,
   type MovieDetail,
 } from '@salon/core/domain';
 import {
@@ -39,7 +41,12 @@ import { createI18n } from '../../i18n/create-i18n.ts';
 import { createShell, type Shell } from '../../shell/create-shell.ts';
 import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
 import { warmUp } from '../../shell/test-support.tsx';
-import type { AccountPages, PageAccount } from '../../shell/types.ts';
+import type {
+  AccountPages,
+  AcrossAccounts,
+  PageAccount,
+  TogetherLists,
+} from '../../shell/types.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
 import { moviesFeature } from '../browse/index.ts';
 import {
@@ -119,6 +126,28 @@ export function fakePages(
     status: (id) => `/accounts/${id}`,
     remove: (id) => list.set(list.get().filter((each) => each.id !== id)),
   };
+}
+
+/**
+ * What the accounts have together, as the root brings it (US-69b), for the pages: `other` is the
+ * library of `OTHER`'s server. `works: false`: its chunk doesn't load.
+ */
+export function fakeAcross(other: OneLibrary, o: { works: boolean } = { works: true }) {
+  const of = vi.fn((libraryKey: LibraryKey): OneLibrary => {
+    if (libraryKey !== OTHER.libraryKey) throw new Error('not the other server');
+    return other;
+  });
+  const lists = { library: { of } } as unknown as TogetherLists;
+  let loaded: TogetherLists | null = null;
+  const across: AcrossAccounts = {
+    load() {
+      if (o.works) loaded = lists;
+      return Promise.resolve(loaded);
+    },
+    loaded: () => loaded,
+    missing: () => loaded === null,
+  };
+  return { across, of };
 }
 
 /** A film's detail as `get_vod_info` gives it, with made-up words. */
@@ -255,6 +284,8 @@ export interface DetailOptions {
   readonly root?: string;
   /** The saved accounts (US-69): a route may name another than `ACCOUNT`; none by default. */
   readonly accounts?: AccountPages;
+  /** What they have together (US-69b): another server's library; none by default. */
+  readonly across?: AcrossAccounts;
 }
 
 /** The shell with Movies at `/movies`, the film detail it opens, and the player. No header. */
@@ -285,6 +316,7 @@ export async function startDetail(options: DetailOptions = {}): Promise<Detail> 
       catalogue,
       playback,
       ...(options.library === undefined ? {} : { library: options.library }),
+      ...(options.across === undefined ? {} : { across: options.across }),
       ...(options.playability === undefined ? {} : { playability: options.playability }),
       ...(options.tracks === undefined ? {} : { tracks: options.tracks }),
     },

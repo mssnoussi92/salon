@@ -1,10 +1,11 @@
 // Series detail (US-33; 05 §4.9, screen S13): one FeatureModule with the route `/show/:id` (03 §3.6),
 // and US-26's ItemOpener, through which the Series grid (US-32) opens it with the series it already
 // knows. The page itself is a lazy chunk (04 B7): this entry stays in the first download, so it
-// holds the route and the hand-over. Home's favourite series (US-16) open the same route by its
-// path alone.
+// holds the route and the hand-over. With two or more saved accounts the route's load also waits for
+// their libraries (US-69b), as the film's page does. Home's favourite series (US-16) open the same
+// route by its path alone.
 import type { ItemOpener } from '../browse/types.ts';
-import { accountPath } from '../../shell/account-routes.ts';
+import { accountPath, acrossAccounts } from '../../shell/account-routes.ts';
 import type { FeatureModule } from '../../shell/types.ts';
 import type { Handoff, SeriesDetailDeps } from './types.ts';
 
@@ -23,8 +24,9 @@ export function seriesDetailFeature(deps: SeriesDetailDeps): SeriesDetailFeature
     routes: [
       {
         pattern: '/show/:id',
-        load: () =>
+        ...acrossAccounts(() =>
           import('./series-detail-screen.tsx').then((m) => m.seriesDetailScreen(deps, handoff)),
+        ),
       },
     ],
     // `nav`, not `navigation`: that name is the browser's Navigation API to the compat lint.

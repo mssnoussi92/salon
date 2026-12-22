@@ -2,9 +2,10 @@
 // `#/movie/:id?acc=‹AccountId›`, `#/show/:id?acc=…`, `#/play/:kind/:id?acc=…` and a category's
 // `#/live/c/:catId?acc=…`. An AccountId is random: never a nickname, a host or a credential. No
 // `acc`: the account in use. In the first download, with the launchers and openers that write it.
+// And how a route waits for what the accounts have together (US-69b), beside its screen's chunk.
 import { sectionDef } from './header/sections.ts';
 import type { RouteMatch } from './router.ts';
-import type { AccountPages } from './types.ts';
+import type { AccountPages, RouteDef } from './types.ts';
 
 /** The query parameter a route names its account with. */
 export const ACCOUNT_PARAM = 'acc';
@@ -38,3 +39,16 @@ export function accountRedirect(
   if (section === undefined || account.isActive || accounts.together.get()) return null;
   return sectionDef(section).path;
 }
+
+/**
+ * The load of a screen that shows more than the account in use (US-69b): beside its chunk, it waits
+ * for what the accounts have together (`AppServices.across`), so its model reads them at once, and
+ * loads again once there is more to wait for (a second account saved, a chunk that didn't load).
+ * With one saved account it waits for nothing.
+ */
+export const acrossAccounts = (
+  load: RouteDef['load'],
+): Required<Pick<RouteDef, 'load' | 'stale'>> => ({
+  load: (ctx) => Promise.all([load(ctx), ctx.services.across?.load()]).then(([screen]) => screen),
+  stale: (ctx) => ctx.services.across?.missing() === true,
+});
