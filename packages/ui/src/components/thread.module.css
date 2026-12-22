@@ -1,0 +1,63 @@
+/* Thread (UI-13a; UX §2.15): the track, the line from accent-2 to accent, and the dot at the place
+   reached. The dot stays inside the ends: at 0 it stands at the start and at 1 at the end, whole. dir is
+   ltr on the element, so `left` is the start of time. */
+.thread {
+  --thread-line: var(--thread-card);
+  --thread-dot: var(--thread-card-dot);
+  --thread-start: var(--color-accent-2);
+  --thread-end: var(--color-accent);
+  --thread-ground: var(--color-thread-track);
+
+  position: relative;
+  display: block;
+  inline-size: 100%;
+  block-size: var(--thread-dot);
+}
+
+.small {
+  --thread-line: var(--thread-small);
+  --thread-dot: var(--thread-small-dot);
+}
+
+.player {
+  --thread-line: var(--thread-player);
+  --thread-dot: var(--thread-player-dot);
+}
+
+.ink {
+  --thread-start: var(--color-text-inverse);
+  --thread-end: var(--color-text-inverse);
+  --thread-ground: var(--color-focus-track);
+}
+
+.thread::before,
+.done {
+  position: absolute;
+  top: calc(50% - var(--thread-line) / 2);
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- time runs left to right, see above */
+  left: 0;
+  block-size: var(--thread-line);
+  border-radius: var(--radius-pill);
+}
+
+.thread::before {
+  inline-size: 100%;
+  background-color: var(--thread-ground);
+  content: '';
+}
+
+.done {
+  inline-size: calc(var(--thread-dot) / 2 + (100% - var(--thread-dot)) * var(--at));
+  background-image: linear-gradient(to right, var(--thread-start), var(--thread-end));
+}
+
+.dot {
+  position: absolute;
+  top: calc(50% - var(--thread-dot) / 2);
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- time runs left to right, see above */
+  left: calc((100% - var(--thread-dot)) * var(--at));
+  inline-size: var(--thread-dot);
+  block-size: var(--thread-dot);
+  border-radius: var(--radius-pill);
+  background-color: var(--thread-end);
+}

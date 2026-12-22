@@ -44,9 +44,9 @@ import { writable, type ReadableStore } from '@salon/core/ports';
 import type { ComponentChildren, JSX } from 'preact';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { cx } from '../../components/control.ts';
-import { ProgressBar } from '../../components/badges.tsx';
 import { ErrorPanel } from '../../components/feedback.tsx';
 import { Spinner } from '../../components/spinner.tsx';
+import { Thread } from '../../components/thread.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { Icon } from '../../icons/index.ts';
 import { useApp } from '../../shell/context.ts';
@@ -537,7 +537,7 @@ function VolumeBar({ feedback }: { readonly feedback: ReadableStore<VolumeFeedba
       {now !== null && (
         <p class={styles.status}>
           <Icon name="audio" size="feature" />
-          <ProgressBar value={now.level} class={styles.level} />
+          <Thread at={now.level} size="card" class={styles.level} />
         </p>
       )}
     </FadeLayer>

@@ -18,6 +18,7 @@ export const componentsFr = {
   'components.account.checking': 'Vérification…',
   'components.watched': 'Vu',
   'components.inprogress': 'En cours',
+  'components.endsat': (time: string) => `Fin à ${time}`,
   'components.tick.shown': 'affichée',
   'components.tick.hidden': 'masquée',
   'components.tick.changed': 'Modifié par vous',

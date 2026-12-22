@@ -125,6 +125,9 @@
    below them: each part carries that step and the banner's top padding gives it back, so one
    line keeps its height (no flexbox gap). */
 .banner {
+  --color-text-secondary: var(--color-text-on-table);
+  --color-text-tertiary: var(--color-text-on-table);
+
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -132,9 +135,13 @@
   padding-block-end: var(--space-3);
   padding-inline-start: var(--space-5);
   padding-inline-end: var(--space-3);
-  border: var(--edge-width) solid var(--color-line-subtle);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background-color: var(--color-bg-surface-2);
+  background-image: var(--table-edge), var(--matter-table);
+  background-repeat: no-repeat;
+  background-size:
+    100% 2px,
+    100% 100%;
 }
 
 .bannerIcon {

@@ -27,12 +27,13 @@ import type { ExternalKind, UiMode } from '@salon/core/ports';
 import type { VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Artwork } from '../../components/artwork.tsx';
-import { LanguageChips, PlayabilityBadge, ProgressBar, TagChip } from '../../components/badges.tsx';
+import { LanguageChips, PlayabilityBadge, TagChip } from '../../components/badges.tsx';
 import { Button } from '../../components/button.tsx';
 import { cx } from '../../components/control.ts';
 import { ErrorPanel } from '../../components/feedback.tsx';
 import { Dialog } from '../../components/overlays.tsx';
 import { LoadingLine, Skeleton } from '../../components/spinner.tsx';
+import { Thread } from '../../components/thread.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
@@ -471,7 +472,7 @@ function ProgressLine({ point }: { readonly point: ResumePoint | null }) {
   if (point === null || point.durationSec === undefined) return null;
   return (
     <p class={styles.progress}>
-      <ProgressBar value={point.atSec / point.durationSec} class={styles.progressBar} />
+      <Thread at={point.atSec / point.durationSec} size="player" class={styles.progressBar} />
       <span class={styles.progressWords}>
         {t(
           'movie.progress',

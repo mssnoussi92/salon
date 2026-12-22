@@ -1,0 +1,207 @@
+/* Ornament (UI-13a; UX §2.11 "How it is drawn"). A field of 120 × 180 units, as wide as its box and
+   centred in its height: three rows of 120 × 60. The element is the row in the middle; ::before and
+   ::after are the ones above and below it, which are the same. A half circle has three rings, of its
+   radius, two thirds and one third; the stops overlap by about a pixel, or the edges would be jagged.
+   Percentages of padding and margin are of the width: a row is 50 % high, half of it 25 %. */
+.ornament {
+  /* An arch (standing) and a bowl (lying), each in the arch's (a) or the bowl's (b) colours. */
+  --arch-a: radial-gradient(
+    circle farthest-side at 50% 100%,
+    var(--a-3) 32.5%,
+    var(--a-2) 34% 66%,
+    var(--a-1) 67.5% 99%,
+    transparent
+  );
+  --arch-b: radial-gradient(
+    circle farthest-side at 50% 100%,
+    var(--b-3) 32.5%,
+    var(--b-2) 34% 66%,
+    var(--b-1) 67.5% 99%,
+    transparent
+  );
+  --bowl-a: radial-gradient(
+    circle farthest-side at 50% 0%,
+    var(--a-3) 32.5%,
+    var(--a-2) 34% 66%,
+    var(--a-1) 67.5% 99%,
+    transparent
+  );
+  --bowl-b: radial-gradient(
+    circle farthest-side at 50% 0%,
+    var(--b-3) 32.5%,
+    var(--b-2) 34% 66%,
+    var(--b-1) 67.5% 99%,
+    transparent
+  );
+
+  position: absolute;
+  top: 50%;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, the same in both directions */
+  left: 0;
+  display: block;
+  inline-size: 100%;
+  margin-block-start: -25%;
+  padding-block-start: 50%;
+}
+
+.ornament::before,
+.ornament::after {
+  position: absolute;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, the same in both directions */
+  left: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  content: '';
+}
+
+.ornament::before {
+  bottom: 100%;
+}
+
+.ornament::after {
+  top: 100%;
+}
+
+.ornament,
+.ornament::before,
+.ornament::after {
+  background-color: var(--ground);
+  background-repeat: no-repeat;
+}
+
+.archInner,
+.archOuter::before,
+.archOuter::after {
+  background-image: var(--arch-a);
+}
+
+.bowlInner,
+.bowlOuter::before,
+.bowlOuter::after {
+  background-image: var(--bowl-b);
+}
+
+/* Two arches over a bowl and an arch, the dot, 5 units, at 90, 20; and the other way up, at 30, 8. */
+.upInner,
+.upOuter::before,
+.upOuter::after {
+  background-image:
+    radial-gradient(circle closest-side at 75% 33.33%, var(--dot) 23%, transparent 26%),
+    var(--arch-a), var(--arch-b), var(--bowl-b), var(--arch-a);
+  background-position:
+    0 0,
+    0 0,
+    100% 0,
+    0 100%,
+    100% 100%;
+  background-size:
+    100% 100%,
+    50% 50%,
+    50% 50%,
+    50% 50%,
+    50% 50%;
+}
+
+.downInner,
+.downOuter::before,
+.downOuter::after {
+  background-image:
+    radial-gradient(circle closest-side at 25% 13.33%, var(--dot) 58%, transparent 66%),
+    var(--bowl-a), var(--bowl-b), var(--arch-b), var(--bowl-a);
+  background-position:
+    0 0,
+    0 0,
+    100% 0,
+    0 100%,
+    100% 100%;
+  background-size:
+    100% 100%,
+    50% 50%,
+    50% 50%,
+    50% 50%,
+    50% 50%;
+}
+
+.way1 {
+  --ground: var(--color-orn-1-ground);
+  --a-1: var(--color-orn-1-arch-1);
+  --a-2: var(--color-orn-1-arch-2);
+  --a-3: var(--color-orn-1-arch-3);
+  --b-1: var(--color-orn-1-bowl-1);
+  --b-2: var(--color-orn-1-bowl-2);
+  --b-3: var(--color-orn-1-bowl-3);
+  --dot: var(--color-orn-1-dot);
+}
+
+.way2 {
+  --ground: var(--color-orn-2-ground);
+  --a-1: var(--color-orn-2-arch-1);
+  --a-2: var(--color-orn-2-arch-2);
+  --a-3: var(--color-orn-2-arch-3);
+  --b-1: var(--color-orn-2-bowl-1);
+  --b-2: var(--color-orn-2-bowl-2);
+  --b-3: var(--color-orn-2-bowl-3);
+  --dot: var(--color-orn-2-dot);
+}
+
+.way3 {
+  --ground: var(--color-orn-3-ground);
+  --a-1: var(--color-orn-3-arch-1);
+  --a-2: var(--color-orn-3-arch-2);
+  --a-3: var(--color-orn-3-arch-3);
+  --b-1: var(--color-orn-3-bowl-1);
+  --b-2: var(--color-orn-3-bowl-2);
+  --b-3: var(--color-orn-3-bowl-3);
+  --dot: var(--color-orn-3-dot);
+}
+
+.way4 {
+  --ground: var(--color-orn-4-ground);
+  --a-1: var(--color-orn-4-arch-1);
+  --a-2: var(--color-orn-4-arch-2);
+  --a-3: var(--color-orn-4-arch-3);
+  --b-1: var(--color-orn-4-bowl-1);
+  --b-2: var(--color-orn-4-bowl-2);
+  --b-3: var(--color-orn-4-bowl-3);
+  --dot: var(--color-orn-4-dot);
+}
+
+/* The title on linen, the full width, opaque: ink, semibold, three lines at most. */
+.foot {
+  position: absolute;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, the same in both directions */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, the same in both directions */
+  right: 0;
+  display: block;
+}
+
+.plate {
+  display: block;
+  padding-block-start: var(--space-2);
+  padding-block-end: var(--space-2);
+  padding-inline-start: var(--space-3);
+  padding-inline-end: var(--space-3);
+  background-color: var(--color-focus);
+  color: var(--color-text-inverse);
+  font-size: var(--type-secondary-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--type-secondary-line);
+  text-align: start;
+}
+
+.title {
+  overflow: hidden;
+  /* stylelint-disable-next-line value-no-vendor-prefix -- line clamping needs the prefixed box on Chromium 79 and iOS 16 */
+  display: -webkit-box;
+  /* stylelint-disable-next-line property-no-vendor-prefix -- see above */
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow-wrap: anywhere;
+}
+
+.year {
+  color: var(--color-text-inverse-soft);
+  font-weight: var(--font-weight-regular);
+}

@@ -1,6 +1,7 @@
 // Controls that choose (UI-02b; 05 §2.8, §7.3, §8.1): Switch, Tab, SegmentedTabs, Select (the
-// trigger) and OptionsMenu (the list it opens). Selected is a 4 TV px accent bar at the inline
-// start and semibold words, or a check in option lists, never colour alone (05 §2.8, §7.5).
+// trigger) and OptionsMenu (the list it opens). Open is one dot of the lamp's colour and semibold
+// words (on touch a lit icon, or a key); chosen, in option lists, is a tick; never colour alone
+// (05 §2.3, §2.8, §7.5).
 import type { ComponentChildren } from 'preact';
 import { useTranslator } from '../i18n/use-translator.ts';
 import { Icon, type IconName } from '../icons/index.ts';
@@ -75,8 +76,8 @@ export interface TabProps extends FocusableProps {
   /** A count after the label (SegmentedTabs): "98", or "–" while loading or after an error. */
   readonly count?: string;
   /**
-   * `inline` (default): the icon before the label, the bar at the inline start · `stacked`: the
-   * icon over the label, the bar above them, for a row of equal tabs across the phone (05 §3.1).
+   * `inline` (default): the icon before the label · `stacked`: the icon over the label, for a row of
+   * equal tabs across the phone (05 §3.1).
    */
   readonly layout?: 'inline' | 'stacked';
   /**
@@ -97,13 +98,20 @@ export function Tab(props: TabProps) {
       ref={ref}
       type="button"
       role={kind === 'tab' ? 'tab' : undefined}
-      class={cx(styles.tab, stacked && styles.stacked, selected && styles.selected, ...CONTROL)}
+      class={cx(
+        styles.tab,
+        kind === 'page' && !stacked && styles.section,
+        stacked && styles.stacked,
+        hidden && styles.bare,
+        selected && styles.selected,
+        ...CONTROL,
+      )}
       aria-current={kind === 'page' && selected ? 'page' : undefined}
       aria-selected={kind === 'tab' ? (selected ? 'true' : 'false') : undefined}
       onClick={() => props.onSelect()}
     >
-      <span class={styles.bar} aria-hidden="true" />
-      {icon !== undefined && <Icon name={icon} />}
+      <span class={styles.lamp} aria-hidden="true" />
+      {icon !== undefined && <Icon name={icon} lit={selected} />}
       <span
         class={cx(
           icon !== undefined && !stacked && !hidden && styles.afterIcon,

@@ -1,9 +1,12 @@
-/* Button and ToggleButton (UI-02b; UX §2.8, §3.3, §7.6, §8.1). The ring, the TV fill, hover and
-   press come from the global classes (focus-ring.css, states.css); this sheet holds the variants,
-   the sizes and the disabled and loading looks. Buttons never truncate: on TV they grow with their
-   label, elsewhere they may wrap to a second line (UX §7.6). */
+/* Button and ToggleButton (UI-02b; UI-13a; UX §2.7, §2.8, §2.16 "Key", §3.3, §7.6, §8.1). A key: a pill
+   of the key's matter with its lit top edge. The ring, the TV fill, hover and press come from the
+   global classes (focus-ring.css, states.css); this sheet holds the variants, the sizes and the
+   disabled and loading looks. Buttons never truncate: on TV they grow with their label, elsewhere
+   they may wrap to a second line (UX §7.6). */
 
 .button {
+  --focus-ring-radius: var(--radius-pill);
+
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -13,9 +16,11 @@
   padding-block-end: var(--space-2);
   padding-inline-start: var(--space-6);
   padding-inline-end: var(--space-6);
-  border: var(--edge-width) solid transparent;
-  border-radius: var(--radius-md);
-  background-color: var(--color-bg-surface-2);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-key-low);
+  background-image: var(--matter-key);
+  box-shadow: var(--key-edge);
   color: var(--color-text-primary);
   font-size: var(--type-body-size);
   font-weight: var(--type-button-weight);
@@ -28,21 +33,24 @@
   white-space: nowrap;
 }
 
-.secondary {
-  border-color: var(--color-line-subtle);
-}
+/* The main key: the lamp's three stops and ink words, on touch and desktop. On TV every key looks the
+   same, and the focus says which one is the main (UX §2.16). */
+:root:not([data-ui='tv']) .primary {
+  --state-edge: inset 0 1px 0 var(--color-text-primary);
 
-.primary {
-  background-color: var(--color-accent);
+  background-color: var(--color-accent-2-button);
+  background-image: var(--matter-button);
+  box-shadow: none;
   color: var(--color-text-inverse);
 }
 
 .ghost {
   background-color: transparent;
+  background-image: none;
+  box-shadow: none;
 }
 
 .destructive {
-  border-color: var(--color-line-subtle);
   color: var(--color-danger);
 }
 
@@ -94,26 +102,11 @@
   cursor: default;
 }
 
-.primary[aria-disabled='true'] {
-  border-color: var(--color-line-subtle);
-  background-color: var(--color-bg-surface-2);
+:root:not([data-ui='tv']) .primary[aria-disabled='true'] {
+  color: var(--color-text-disabled);
+  background-color: var(--color-key-low);
+  background-image: var(--matter-key);
 }
-
-/* Under the desktop pointer or pressed, a primary button takes states.css's surface-3 fill: its
-   words switch to text-primary so they stay readable (UX §2.8). One-argument :not() only, as there. */
-/* stylelint-disable plugin/no-unsupported-browser-features */
-@media (hover: hover) {
-  /* stylelint-disable-next-line selector-not-notation -- the list form needs Chromium 88 */
-  :root:not([data-ui='tv']):not([data-ui='touch']) .primary:not([aria-disabled='true']):hover {
-    color: var(--color-text-primary);
-  }
-}
-
-:root:not([data-ui='tv']) .primary:not([aria-disabled='true']):active,
-:root:not([data-ui='tv']) .primary:not([aria-disabled='true'])[data-pressed] {
-  color: var(--color-text-primary);
-}
-/* stylelint-enable plugin/no-unsupported-browser-features */
 
 .reason {
   margin-block-start: var(--space-2);

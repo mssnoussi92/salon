@@ -1,6 +1,6 @@
-/* Switch, Tab, SegmentedTabs, Select, OptionsMenu (UI-02b; UX §2.8, §3.3, §8.1, §8.2). The ring,
-   the TV fill, hover and press come from the global classes; labels wrap, never truncate (§7.6).
-   Only a Select's value that is outside text is cut (`.cut`, UX §3 truncation). */
+/* Switch, Tab, SegmentedTabs, Select, OptionsMenu (UI-02b; UI-13a; UX §2.8, §2.16, §3.3, §8.1, §8.2).
+   The ring, the TV fill, hover and press come from the global classes; labels wrap, never truncate
+   (§7.6). Only a Select's value that is outside text is cut (`.cut`, UX §3 truncation). */
 
 /* ---- Switch: the line is the control, the word and the track at its inline end ---- */
 .switch {
@@ -58,7 +58,7 @@
 }
 
 .trackOn .thumb {
-  background-color: var(--color-text-inverse);
+  background-color: var(--color-text-on-mark);
 }
 
 .switch[aria-disabled='true'],
@@ -67,15 +67,17 @@
   cursor: default;
 }
 
-/* ---- Tab: pills on TV; the selected one has the accent bar and semibold words ---- */
+/* ---- Tab: a pill of words; the open one has the lamp's dot and semibold words (UX §2.8) ---- */
 .tab {
+  --focus-ring-radius: var(--radius-pill);
+
   display: inline-flex;
   align-items: center;
   min-block-size: var(--control-height);
-  padding-inline-start: var(--space-3);
-  padding-inline-end: var(--space-5);
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-4);
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   background-color: transparent;
   color: var(--color-text-secondary);
   cursor: pointer;
@@ -92,20 +94,15 @@
 }
 
 :root[data-ui='tv'] .tab {
-  --focus-ring-radius: var(--radius-pill);
-
-  border-radius: var(--radius-pill);
   white-space: nowrap;
 }
 
-/* The bar is always there and coloured when selected, so selecting moves nothing. It stays
-   visible inside the ring and on the white fill (UX §2.8). */
-.bar {
+/* The dot is always there and lit when selected, so selecting moves nothing: before the word, or
+   under it for a section of the top line. It turns to ink on the linen fill (UX §2.3). */
+.lamp {
   flex-shrink: 0;
-  align-self: stretch;
-  inline-size: var(--focus-ring-width);
-  margin-block-start: var(--space-2);
-  margin-block-end: var(--space-2);
+  inline-size: var(--lamp-dot-size);
+  block-size: var(--lamp-dot-size);
   margin-inline-end: var(--space-2);
   border-radius: var(--radius-pill);
 }
@@ -115,32 +112,55 @@
   font-weight: var(--font-weight-semibold);
 }
 
-.selected .bar {
+.selected .lamp {
   background-color: var(--color-accent);
+}
+
+/* Left and right are equal, so either direction works; the dot is centred by its margins. */
+.section .lamp {
+  position: absolute;
+  bottom: calc(var(--space-1) / 2);
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the same on both sides, see above */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the same on both sides, see above */
+  right: 0;
+  margin-inline-start: auto;
+  margin-inline-end: auto;
+}
+
+/* Touch: a tab lights its icon and a segment becomes a key; neither has the dot (UX §2.3). */
+:root[data-ui='touch'] .lamp {
+  display: none;
+}
+
+:root[data-ui='touch'] .selected[aria-selected='true'],
+:root[data-ui='touch'] .selected.bare {
+  background-color: var(--color-key-low);
+  background-image: var(--matter-key);
+  box-shadow: var(--key-edge);
 }
 
 .afterIcon {
   margin-inline-start: var(--space-2);
 }
 
-/* Stacked: the icon over the label, centred, the bar a short line above them (the phone's row of
-   equal tabs, 05 §3.1). The words stay whole: a tab never truncates (05 §7.6). */
+/* Stacked: the icon over the label, centred (the phone's row of equal tabs, 05 §3.1). The words stay
+   whole: a tab never truncates (05 §7.6). */
 .stacked {
+  --focus-ring-radius: var(--radius-md);
+
   flex-direction: column;
   justify-content: center;
+  padding-block-start: var(--space-1);
   padding-block-end: var(--space-1);
   padding-inline-start: var(--space-1);
   padding-inline-end: var(--space-1);
+  border-radius: var(--radius-md);
   font-size: var(--type-label-size);
   line-height: var(--type-label-line);
 }
 
-.stacked .bar {
-  align-self: center;
-  inline-size: var(--space-6);
-  block-size: var(--focus-ring-width);
-  margin-block-start: 0;
-  margin-block-end: var(--space-1);
+.stacked .lamp {
   margin-inline-end: 0;
 }
 
@@ -210,10 +230,13 @@
 /* A select as wide as its column (`wide`, US-68): the value takes the room between the label and
    the chevron, cut with an ellipsis when it is longer. Its words start where a Switch's do. */
 .select.wide {
+  --focus-ring-radius: var(--radius-md);
+
   inline-size: 100%;
   min-inline-size: 0;
   padding-inline-start: var(--space-4);
   padding-inline-end: var(--space-4);
+  border-radius: var(--radius-md);
   text-align: start;
 }
 
@@ -255,8 +278,11 @@
   grid-column: 2;
 }
 
-/* ---- OptionsMenu: a level-2 panel (UX §2.7) of options with a check on the chosen one ---- */
+/* ---- OptionsMenu: a piece of the table (UX §2.7) of options with a tick on the chosen one ---- */
 .menu {
+  --color-text-secondary: var(--color-text-on-table);
+  --color-text-tertiary: var(--color-text-on-table);
+
   display: flex;
   flex-direction: column;
   min-inline-size: calc(var(--control-min-inline-size) * 2);
@@ -264,9 +290,13 @@
   padding-block-end: var(--space-4);
   padding-inline-start: var(--space-3);
   padding-inline-end: var(--space-3);
-  border: var(--edge-width) solid var(--color-line-subtle);
   border-radius: var(--radius-lg);
   background-color: var(--color-bg-surface-2);
+  background-image: var(--table-edge), var(--matter-table);
+  background-repeat: no-repeat;
+  background-size:
+    100% 2px,
+    100% 100%;
   box-shadow: var(--shadow-raised);
 }
 
@@ -301,6 +331,7 @@
   flex-shrink: 0;
   inline-size: var(--icon-size-control);
   margin-inline-end: var(--space-3);
+  color: var(--color-accent);
 }
 
 .chosen {
@@ -322,22 +353,6 @@
   margin-inline-start: var(--space-2);
   color: var(--color-text-secondary);
 }
-
-/* On the TV's white focus fill, the secondary words take the fill's inverse colour too, so a
-   Select's "Subtitles:" and an option's "(automatic)" keep their contrast (UX §2.8 focusFill).
-   Two rules or one list, the same since BUG-CSS-IS-1: Lightning CSS's CSS Modules step now has the
-   Chromium 79 targets, so a list with :global() no longer becomes :is(…), which the TVs drop;
-   tools/check-css-floor.ts fails the build if one comes back. */
-
-/* stylelint-disable selector-pseudo-class-no-unknown, selector-class-pattern -- `is-focused` is the focus engine's global class (FOCUS_CLASS in packages/focus), not a CSS Module class */
-:root[data-ui='tv'] :global(.is-focused) .selectLabel {
-  color: inherit;
-}
-
-:root[data-ui='tv'] :global(.is-focused) .note {
-  color: inherit;
-}
-/* stylelint-enable selector-pseudo-class-no-unknown, selector-class-pattern */
 
 .option[aria-disabled='true'],
 :root[data-ui] .option[aria-disabled='true'] {

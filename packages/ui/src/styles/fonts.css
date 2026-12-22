@@ -1,0 +1,27 @@
+/* The app's font (UX §2.4; UI-13a): Rubik, Latin and Arabic drawn as one design, weights 400 to 700,
+   under the SIL Open Font Licence (fonts/OFL.txt). The files are cut by tools/fonts/build-font.py; each
+   unicode-range is that script's list. The browser asks for a file only when a letter of its range is
+   on the page: index.html preloads the Latin one, the Arabic one comes with the first Arabic letter.
+   `swap`: the words are never invisible, and the line heights are tokens, so the swap moves no line. */
+@font-face {
+  font-family: 'Salon';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./fonts/salon-latin.woff2') format('woff2');
+  unicode-range:
+    U+0020-007E, U+00A0, U+00A1, U+00A3, U+00A9, U+00AB, U+00AE, U+00B0, U+00B7, U+00BB,
+    U+00BF-00FF, U+0152-0153, U+0178, U+2010-2015, U+2018-201A, U+201C-201E, U+2022, U+2026, U+202F,
+    U+2039, U+203A, U+20AC, U+2212;
+}
+
+@font-face {
+  font-family: 'Salon';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./fonts/salon-arabic.woff2') format('woff2');
+  unicode-range:
+    U+060C, U+061B, U+061F, U+0621-063A, U+0640-0652, U+0670-0671, U+067E, U+0686, U+0698, U+06A4,
+    U+06A9, U+06AF, U+06CC, U+06D2, U+06D5, U+066A-066C, U+200C-200F;
+}

@@ -1,4 +1,4 @@
-// Chips, badges and the progress bar (UI-02b; 05 §2.3 status recipes, §4.18, §8.2). Never colour
+// Chips and badges (UI-02b; 05 §2.3 status recipes, §4.18, §8.2). Never colour
 // alone: every status is a shape (icon) and a word (A11Y-05, US-60 AC3). None of them is focusable:
 // a card or a row is one control, named from its content (05 §7.3).
 import type { LanguageChip as ChipCode } from '@salon/core/domain';
@@ -166,7 +166,7 @@ export interface WatchedBadgeProps {
   readonly class?: string | undefined;
 }
 
-/** The round success tick on a watched card or row, "Watched" for screen readers (05 §2.3). */
+/** The round tick of a watched card or row, in the lamp's colour, "Watched" for screen readers (05 §2.3). */
 export function WatchedBadge({ word = false, class: className }: WatchedBadgeProps) {
   const { t } = useTranslator();
   if (!word) {
@@ -182,26 +182,6 @@ export function WatchedBadge({ word = false, class: className }: WatchedBadgePro
         <Icon name="check" size="inline" />
       </span>
       <span class={styles.watchedWord}>{t('components.watched')}</span>
-    </span>
-  );
-}
-
-export interface ProgressBarProps {
-  /** From 0 to 1; outside, it is clamped. */
-  readonly value: number;
-  readonly class?: string | undefined;
-}
-
-/**
- * Watch progress: the accent fill on a surface-3 track (05 §2.3, §8.2). Time runs left to right in
- * both writing directions (05 §7.7), so the bar doesn't mirror. Decorative: the words beside it
- * ("32 min left") carry the value.
- */
-export function ProgressBar({ value, class: className }: ProgressBarProps) {
-  const part = Math.min(1, Math.max(0, Number.isFinite(value) ? value : 0));
-  return (
-    <span class={cx(styles.progress, className)} dir="ltr" aria-hidden="true">
-      <span class={styles.progressFill} style={{ transform: `scaleX(${part})` }} />
     </span>
   );
 }

@@ -27,8 +27,10 @@ export const componentsEn = {
   'components.account.checking': 'Checking…',
   /** The round tick on a card (05 §2.3), for screen readers; beside the tick on a row (05 §4.9). */
   'components.watched': 'Watched',
-  /** A poster's progress bar, for screen readers (05 §2.3 "In progress"); a row without a duration. */
+  /** A poster's thread, for screen readers (05 §2.3 "In progress"); a row without a duration. */
   'components.inprogress': 'In progress',
+  /** The hour a film or a programme ends, "Ends at 22:06" (05 §2.15). */
+  'components.endsat': (time: string) => `Ends at ${time}`,
   /** The S20 review rows (05 §4.17, §7.3: "FR | News, shown"). */
   'components.tick.shown': 'shown',
   'components.tick.hidden': 'hidden',

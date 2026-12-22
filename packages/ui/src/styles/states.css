@@ -1,8 +1,9 @@
-/* Hover and pressed looks (UI-02b; UX §2.8), shared by the component kit. Their names are
-   INTERACTION_CLASSES in classes.ts:
-   - stateControl: buttons, rows, tabs, switches. Desktop hover and press: surface-3 fill. Touch
-     press: surface-3 fill and scale 0.98. TV press: scale 0.96 (the focused white fill stays).
-   - stateTile: posters and tiles. Desktop hover: scale 1.04. Press: scale 0.96 (TV), 0.98 (touch).
+/* Hover and pressed looks (UI-02b; the new look: UI-13a; UX §2.8), shared by the component kit. Their
+   names are INTERACTION_CLASSES in classes.ts:
+   - stateControl: buttons, rows, tabs, switches. Desktop hover: a key's matter, its top edge at 80 %
+     (a component's own edge through --state-edge). Press: the same matter, and the pressed scale:
+     0.96 on TV (the linen fill stays), 0.97 on touch, 0.98 on the desktop.
+   - stateTile: posters and tiles. Desktop hover: scale 1.04. Press: the pressed scale.
    A press is `:active` for the pointer and touch, and `[data-pressed]` for OK on the keys: the
    engine clicks the element itself, so a key has no :active (createPressFeedback, components/).
    A disabled control (`aria-disabled`, still focusable on TV) shows neither. The desktop is the
@@ -17,11 +18,16 @@
   transition: transform var(--motion-fast) var(--ease-out);
 }
 
-/* Hover: a precise pointer on the desktop only. The LG pointer's hover is the focus (UX §5.6). */
+/* Hover: a precise pointer on the desktop only. The LG pointer's hover is the focus (UX §5.6). On a
+   key's matter the wall's soft words turn to the table's (UX §2.2 text-on-table). */
 @media (hover: hover) {
   /* stylelint-disable-next-line selector-not-notation -- the list form needs Chromium 88 */
   :root:not([data-ui='tv']):not([data-ui='touch']) .stateControl:not([aria-disabled='true']):hover {
+    --color-text-secondary: var(--color-text-on-table);
+    --color-text-tertiary: var(--color-text-on-table);
+
     background-color: var(--color-bg-surface-3);
+    box-shadow: var(--state-edge, var(--key-edge-hover));
   }
 
   /* stylelint-disable-next-line selector-not-notation -- the list form needs Chromium 88 */
@@ -32,6 +38,9 @@
 
 :root:not([data-ui='tv']) .stateControl:not([aria-disabled='true']):active,
 :root:not([data-ui='tv']) .stateControl:not([aria-disabled='true'])[data-pressed] {
+  --color-text-secondary: var(--color-text-on-table);
+  --color-text-tertiary: var(--color-text-on-table);
+
   background-color: var(--color-bg-surface-3);
 }
 
@@ -39,9 +48,11 @@
    specificity, and index.css imports this sheet after that one. */
 :root[data-ui='tv'] .stateControl:not([aria-disabled='true']):active,
 :root[data-ui='tv'] .stateControl:not([aria-disabled='true'])[data-pressed],
-:root[data-ui='touch'] .stateControl:not([aria-disabled='true']):active,
 :root[data-ui='tv'] .stateTile:active,
 :root[data-ui='tv'] .stateTile[data-pressed],
-:root[data-ui='touch'] .stateTile:active {
+:root[data-ui='touch'] .stateControl:not([aria-disabled='true']):active,
+:root[data-ui='touch'] .stateTile:active,
+:root:not([data-ui='tv']):not([data-ui='touch']) .stateControl:not([aria-disabled='true']):active,
+:root:not([data-ui='tv']):not([data-ui='touch']) .stateTile:active {
   transform: scale(var(--pressed-scale));
 }

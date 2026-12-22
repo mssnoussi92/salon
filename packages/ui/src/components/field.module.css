@@ -1,6 +1,7 @@
-/* TextField and PasswordField (UI-02b; UX §2.2, §2.8, §4.2, §8.1). Fields sit on surface-1 with a
-   line-strong edge (3:1, never on surface-3). The ring is on the box (focus-ring.css) and stays
-   while the <input> is edited; editing shows the caret and an accent edge. */
+/* TextField and PasswordField (UI-02b; UI-13a; UX §2.2, §2.8, §2.16 "Field", §4.2, §8.1). Fields sit on
+   surface-1 with a line-strong edge (3:1, never on surface-3). The ring, and on TV the linen fill, are
+   on the box (focus-ring.css) and stay while the <input> is edited; editing shows the caret and an
+   edge in the lamp's colour. */
 
 .field {
   display: flex;
@@ -32,9 +33,16 @@
   cursor: text;
 }
 
-/* Editing: the DOM focus is in the <input> (UX §4.2). */
+/* Editing: the DOM focus is in the <input> (UX §4.2). On the TV's linen the lamp's own colour, which
+   the focused control turned to ink for its marks, and wide enough to see from the sofa. */
 .box:focus-within {
   border-color: var(--color-accent);
+}
+
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- one-argument :not() only: Chromium 79 has it */
+:root[data-ui='tv'] .box:focus-within:not(:focus) {
+  border-color: var(--focus-ring-color);
+  box-shadow: inset 0 0 0 0.1875rem var(--focus-ring-color);
 }
 
 .input {
