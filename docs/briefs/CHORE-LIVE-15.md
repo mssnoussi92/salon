@@ -8,10 +8,10 @@
 | Reviewer | A different agent (FE-2: the player's list) |
 | Design PR first? | no: ADR-0020 §4.5, 05 §4.6 and §4.17 have the design; no contract change |
 | Brief written by, date | FE-3 for the orchestrator, 2026-12-22, from the round's task and the two reviews (no row in 07) |
-| Status | In progress |
+| Status | In review (PR #65) |
 
 ## 1. Goal
-Three points the reviews of #57 (note 2) and #59 (suggestions 1 and 2) left. The first is one the owner meets with trial accounts that expire: with one account down, a category opened in the channel list over the video showed nothing for up to 47 s, while Live TV shows the other accounts' channels after a second. Merged before the owner's test on the Fold 4.
+Three points the reviews of #57 (note 2) and #59 (suggestions 1 and 2) left. The first is one the owner meets with trial accounts that expire: with one account down, a category opened in the channel list over the video showed nothing until that one failed (03 §6.2: up to 47 s for the categories, and 127 s for a category's channels when the server never answers), while Live TV shows the other accounts' channels after a second. Merged before the owner's test on the Fold 4.
 
 ## 2. Acceptance criteria (from the task, as checks)
 - **F1. A part answer shows.** An entry opened in the list over the video, not cached, with an account slow or down: the others' rows show by Live TV's rule (at once when the entry's first account is in or has failed, else 1 s after the first part), with Live TV's foot: "Loading the other accounts…" while one is awaited, "“‹nickname›” didn't answer." (or "too big for this device") once it is left out.
@@ -26,7 +26,7 @@ Three points the reviews of #57 (note 2) and #59 (suggestions 1 and 2) left. The
 - The features' own: `live/parts.ts` (`PARTIAL_WAIT_MS`, `held`, `firstIsIn`, …: the rule, moved out of `grouped-model.ts`); `live/foot.tsx` (`Foot`, `listExtent`); `errors/about-account.tsx` (`<AboutAccount id>`); `ChannelGuide.across` and `ChannelGuide.keyOf` (the grouped row's key: `ZapEntry.itemKey` changes with the first source); `Zapping.relist(ctx, from): boolean`.
 
 ## 4. Doc sections that apply
-ADR-0020 §4.5 (part answers, notes), §4.8 (zap lists); 03 §6.2 (timeouts: 47 s for an account that is down); 05 §4.6 (the foot's words), §4.11.3 (the list over the video), §4.17 (the chooser's frames), §5.5 (positions). Reviews of #57 and #59.
+ADR-0020 §4.5 (part answers, notes), §4.8 (zap lists); 03 §6.2 (timeouts and retries: 47 s for the categories, 127 s for a category's channels); 05 §4.6 (the foot's words), §4.11.3 (the list over the video), §4.17 (the chooser's frames), §5.5 (positions). Reviews of #57 and #59.
 
 ## 5. Files and lane
 - **L6:** `features/player/{guide-model,zapping,player-model}.ts`, `guide.tsx`, `guide.module.css`; `features/live/{parts.ts,foot.tsx,foot.module.css}` (new), `grouped-model.ts`, `across.tsx`, `live-screen.tsx`, `live.module.css`; `features/languages/languages-screen.tsx`; `features/errors/about-account.tsx` (new); their tests; this brief.

@@ -1,6 +1,6 @@
 // An answer across the accounts while some of them are still being read (US-67; ADR-0020 §4.5), for
 // Live TV (./grouped-model.ts) and the channel list over the video (CHORE-LIVE-15,
-// ../player/guide-model.ts): an account that is slow or down (03 §6.2: 47 s to fail) never hides
+// ../player/guide-model.ts): an account that is slow or down (03 §6.2: a minute or two to fail) never hides
 // what the others gave. A part shows at once when nothing of it can move any more (the first
 // account is in it, or failed: the others only add to its end), else after a second, so the lists
 // don't jump under the eyes while two quick accounts answer. Framework-free; nothing is logged.

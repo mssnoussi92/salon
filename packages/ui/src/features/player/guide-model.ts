@@ -21,8 +21,8 @@
 //   are grouped Live TV's entries (Favourites first while it has channels), each read through
 //   GroupedLive, one category per account at a time; each row's star is its row's (§4.7), and its
 //   now/next its own account's, never another provider's guide with this channel's ID (AC8).
-// - Accounts answer at their own pace there (CHORE-LIVE-15), and one that is down takes 47 s to fail
-//   (03 §6.2): the categories and an entry's rows show what is in by Live TV's rule (live/parts.ts),
+// - Accounts answer at their own pace there (CHORE-LIVE-15), and one that is down takes a minute or
+//   two to fail (03 §6.2): the categories and an entry's rows show what is in by Live TV's rule (live/parts.ts),
 //   and the list's foot says who is awaited or didn't answer. The rest joins the rows on screen,
 //   each known by its row's key, so the focus and the scroll stay on their channel.
 // - A channel chosen from a part zaps through that part, in the order seen. The list the playing
