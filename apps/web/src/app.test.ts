@@ -11,6 +11,8 @@ import {
   createAccountServices,
   createPlaybackController,
   createUpdateService,
+  GROUPED_LIVE_SETTING,
+  openLibraryDb,
   type CreatePlaybackController,
   type TrackPolicy,
   type UpdateService,
@@ -33,6 +35,7 @@ import type {
   StorageFactory,
 } from '@salon/core/ports';
 import type { DataWorkerPort } from '@salon/core/worker';
+import { createWebClock } from '@salon/platform-web';
 import { createFocusEngine, type CreateFocusEngine } from '@salon/ui';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ACTIVE, createMemoryStorage } from './accounts.test-support.ts';
@@ -745,6 +748,67 @@ describe('the account chooser (US-69)', () => {
     await vi.waitFor(() => expect(heading()).toBe(HOME));
     navigation.navigate('/movie/1?acc=ffffffffffffffffffffffffffffffff');
     expect(navigation.path.get()).toBe('/home');
+  });
+});
+
+describe('Live TV across the accounts (US-67)', () => {
+  const cached = (data: unknown): unknown => ({
+    data,
+    fetchedAt: 0,
+    stale: false,
+    origin: 'cache',
+  });
+  /** Both accounts list one channel, in a category of the same name. */
+  const LIVE_ANSWERS = {
+    ...SESSION_ANSWERS,
+    'catalogue.categories': cached([
+      { kind: 'live', id: '7', name: 'Example News', order: 0, adult: false, langTags: [] },
+    ]),
+    'catalogue.items': cached([
+      { kind: 'live', id: '70', name: 'Example Info', title: 'Example Info', categoryIds: ['7'] },
+    ]),
+  };
+  const openLive = async (started: App, title: string): Promise<void> => {
+    started.shell.context.navigation.navigate('/live');
+    await vi.waitFor(() => expect(heading()).toBe(title), FIRST_CHUNK);
+  };
+
+  it('one account: its own Live TV; two: one row for their channel; the setting off: the account in use’s, named', async () => {
+    let calls = 0;
+    const page = (): Browser => ({
+      ...browser(''),
+      crypto: {
+        getRandomValues: <T extends ArrayBufferView | null>(array: T): T => {
+          calls += 1;
+          if (array instanceof Uint8Array) array.fill(calls);
+          return array;
+        },
+      },
+    });
+    const memory = createMemoryStorage();
+    const parts = { worker: () => fakeWorker(LIVE_ANSWERS), storage: memory };
+    const started = await start(page(), parts);
+    await logIn();
+    await openLive(started, 'Example News · 1 channel');
+
+    // A second account saved in this page: Live TV's route loads again, with the lists.
+    document.querySelector<HTMLButtonElement>('#app header [aria-haspopup="dialog"]')?.click();
+    await vi.waitFor(() => button('Add account').click(), FIRST_CHUNK);
+    await logIn('http://second.example:8080', 'Add an account');
+    await openLive(started, 'Example News · 1 channel · 2 accounts');
+    expect(document.querySelector('#app main')?.textContent).toContain('2 sources');
+    await app?.stop();
+    document.body.replaceChildren();
+
+    // "Live TV from every account" off, as Settings stores it (US-67b): read before the first paint.
+    const { log } = started;
+    const clock = createWebClock();
+    const stored = await openLibraryDb({ storage: memory, clock, log });
+    await stored.put('settings', { key: GROUPED_LIVE_SETTING, value: false, updatedAt: 1 });
+    stored.close();
+    const next = await start(page(), parts);
+    await openLive(next, 'Example News · 1 channel');
+    expect(document.querySelector('#app main')?.textContent).toMatch(/From “\u2068sec••• /);
   });
 });
 

@@ -8,13 +8,17 @@
 // - Any saved account's catalogue (`AccountCatalogues`) and what a route that names an account
 //   needs (`?acc=`): the film's, the series' and the player's pages, and an episode's place in its
 //   series for other sources.
+// - "Live TV from every account" (CORE-19d's `GroupedLiveSetting`), read with the view: Live TV's
+//   lists across the accounts are a lazy chunk (./grouped-live.ts).
 // Nothing here logs a nickname, a host or an AccountId.
 import {
   createAccountCatalogues,
   createAccountsView,
+  createGroupedLiveSetting,
   type AccountCatalogues,
   type AccountServices,
   type CatalogueService,
+  type GroupedLiveSetting,
 } from '@salon/core/app';
 import type { DataClient } from '@salon/core/data';
 import { AppFailure, parseAccountId } from '@salon/core/domain';
@@ -28,7 +32,7 @@ export interface SeveralAccountsDeps {
   /** The account in use's catalogue (CORE-10). */
   readonly catalogue: CatalogueService;
   readonly data: Pick<DataClient, 'catalogue'>;
-  /** salon-library: the view's setting record. */
+  /** salon-library: the records of the view and of "Live TV from every account". */
   readonly db: Db;
   readonly clock: Clock;
   readonly log: Logger;
@@ -43,6 +47,8 @@ export interface SeveralAccounts {
   /** The shell's (ShellOptions.accounts). */
   readonly pages: AccountPages;
   readonly catalogues: AccountCatalogues;
+  /** "Live TV from every account", and whether Live TV is grouped now. */
+  readonly groupedLive: GroupedLiveSetting;
 }
 
 export async function startSeveralAccounts(deps: SeveralAccountsDeps): Promise<SeveralAccounts> {
@@ -70,10 +76,12 @@ export async function startSeveralAccounts(deps: SeveralAccountsDeps): Promise<S
     accounts,
     log,
   });
-  await view.load();
+  const groupedLive = createGroupedLiveSetting({ view, accounts, db, clock, log });
+  await Promise.all([view.load(), groupedLive.load()]);
   return {
     view,
     catalogues,
+    groupedLive,
     pages: {
       list: saved.list,
       together: view.together,

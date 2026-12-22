@@ -1,0 +1,126 @@
+// Live TV across the accounts in the composition root (US-67; ./grouped-live.ts, its lazy
+// ./grouped-live-parts.ts): nothing loads with one saved account; the lists are made once with
+// two, let go with the root, and a chunk that didn't load leaves the account in use's Live TV and
+// is tried again. Then the parts over stand-ins. Placeholders only (AGENTS.md rule 2).
+import type { AccountView } from '@salon/core/app';
+import { accountIdFromBytes, libraryKeyOf, sourceKeyOf, type AccountId } from '@salon/core/domain';
+import { writable, type Clock, type Logger } from '@salon/core/ports';
+import { describe, expect, it, vi } from 'vitest';
+import { createGroupedParts, type GroupedParts } from './grouped-live-parts.ts';
+import {
+  createGroupedLiveSlot,
+  type GroupedLiveDeps,
+  type LoadGroupedParts,
+} from './grouped-live.ts';
+
+const idOf = (byte: number): AccountId => accountIdFromBytes(new Array<number>(16).fill(byte));
+const A = idOf(1);
+const B = idOf(2);
+const KEY = libraryKeyOf(
+  sourceKeyOf('xtream', { scheme: 'http', host: 'provider.example', port: 8080 }),
+);
+
+const view = (id: AccountId, order: number): AccountView => ({
+  id,
+  sourceType: 'xtream',
+  nickname: `Example ${String(order)}`,
+  maskedHost: 'http://pro•••:8080',
+  order,
+  isActive: order === 1,
+  status: { state: 'active', checkedAt: 0 },
+  countdown: { band: 'never', minutesLeft: null },
+  checkError: null,
+  checking: false,
+});
+
+const clock: Clock = { now: () => 0, monotonic: () => 0, after: () => () => undefined };
+const warnings: string[] = [];
+const log: Logger = {
+  debug() {},
+  info() {},
+  warn(message) {
+    warnings.push(message);
+  },
+  error() {},
+};
+
+/** The root's parts, with `count` accounts saved: no category is asked for. */
+function deps(count: number) {
+  const accounts = writable([view(A, 1), view(B, 2)].slice(0, count));
+  const given = {
+    setting: { enabled: writable(count > 1) },
+    view: { view: writable('all'), takingPart: writable([A, B].slice(0, count)) },
+    accounts,
+    account: (id: AccountId) => ({ id, libraryKey: KEY }),
+    catalogues: { of: vi.fn() },
+    pool: { hold: vi.fn() },
+    data: { catalogue: vi.fn() },
+    languages: { state: writable({ version: 0 }) },
+    library: {
+      state: writable({ libraryKey: KEY, loaded: true }),
+      badges: writable(new Map()),
+      favourites: { live: writable([]) },
+      isFavourite: () => false,
+    },
+    records: {},
+    clock,
+    log,
+  } as unknown as GroupedLiveDeps;
+  return { given, accounts };
+}
+
+function fakeLoader() {
+  const dispose = vi.fn();
+  const parts = { lists: {}, dispose } as unknown as GroupedParts;
+  const load = vi.fn<LoadGroupedParts>(() => Promise.resolve({ createGroupedParts: () => parts }));
+  return { load, parts, dispose };
+}
+
+describe('the slot in the first download', () => {
+  it('one saved account: nothing loads; a second one saved since: the lists, made once', async () => {
+    const { given, accounts } = deps(1);
+    const loader = fakeLoader();
+    const slot = createGroupedLiveSlot(given, loader.load);
+    expect(slot.live.several()).toBe(false);
+    expect(await slot.live.lists()).toBeNull();
+    expect(loader.load).not.toHaveBeenCalled();
+    accounts.set([view(A, 1), view(B, 2)]);
+    expect(slot.live.several()).toBe(true);
+    const [first, second] = await Promise.all([slot.live.lists(), slot.live.lists()]);
+    expect(first).toBe(loader.parts.lists);
+    expect(second).toBe(first);
+    expect(loader.load).toHaveBeenCalledOnce();
+    slot.dispose();
+    expect(loader.dispose).toHaveBeenCalledOnce();
+    expect(await slot.live.lists()).toBeNull();
+  });
+
+  it('a chunk that did not load: null, a warning with no detail, and the next opening tries again', async () => {
+    warnings.length = 0;
+    const loader = fakeLoader();
+    loader.load.mockImplementationOnce(() => Promise.reject(new TypeError('offline')));
+    const slot = createGroupedLiveSlot(deps(2).given, loader.load);
+    expect(await slot.live.lists()).toBeNull();
+    expect(warnings).toEqual(['grouped live: the lists did not load']);
+    expect(await slot.live.lists()).toBe(loader.parts.lists);
+  });
+
+  it('stopped while the chunk loads: nothing is made', async () => {
+    const loader = fakeLoader();
+    const slot = createGroupedLiveSlot(deps(2).given, loader.load);
+    const asked = slot.live.lists();
+    slot.dispose();
+    expect(await asked).toBeNull();
+    expect(loader.dispose).not.toHaveBeenCalled();
+  });
+});
+
+describe('the parts', () => {
+  it('make the lists over every library’s choices, and ask nothing by themselves', () => {
+    const { given } = deps(2);
+    const parts = createGroupedParts(given);
+    expect(parts.lists.starred.get()).toBeTypeOf('function');
+    expect(given.pool.hold).not.toHaveBeenCalled();
+    parts.dispose();
+  });
+});

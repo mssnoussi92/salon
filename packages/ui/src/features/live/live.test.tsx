@@ -17,7 +17,7 @@ import { byClass } from '../../components/test-support.tsx';
 import { SELECT_DELAY_MS } from '../../shell/header/header-model.ts';
 import { installDom, pageElements, type Dom } from '../../virtual/test-support.tsx';
 import { labelFor, wordsFor } from '../errors/test-support.ts';
-import { SLOW_MS } from './live-model.ts';
+import { SLOW_MS } from './live-view.ts';
 import { EPG_DELAY_MS } from './now-next.ts';
 import { liveEn } from './messages.en.ts';
 import styles from './live.module.css';

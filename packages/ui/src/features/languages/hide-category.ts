@@ -9,7 +9,10 @@ import type { CatalogueKind, Category } from '@salon/core/domain';
 import type { AppContext } from '../../shell/types.ts';
 
 /** Where the selection goes when `category` leaves the rail: the next one, else the one before. */
-export function neighbourOf(shown: readonly Category[], category: Category): Category | undefined {
+export function neighbourOf<C extends { readonly id: string }>(
+  shown: readonly C[],
+  category: Pick<C, 'id'>,
+): C | undefined {
   const at = shown.findIndex((each) => each.id === category.id);
   if (at < 0) return undefined;
   return shown[at + 1] ?? shown[at - 1];
@@ -19,18 +22,28 @@ export function neighbourOf(shown: readonly Category[], category: Category): Cat
  * Hides `category` (the service applies it at once, then stores it) and says so; resolves with
  * whether it stayed hidden. A write the device refused has put it back: the toast says that.
  */
-export function hideCategory(
+export const hideCategory = (
   ctx: AppContext,
   languages: ContentLanguageService,
   kind: CatalogueKind,
   category: Category,
+): Promise<boolean> => sayHidden(ctx, category.name, languages.setShown(kind, category, false));
+
+/**
+ * Says how `hiding` the category `name` ended (one library's, or every account's: US-67); resolves
+ * with whether it is hidden.
+ */
+export function sayHidden(
+  ctx: AppContext,
+  name: string,
+  hiding: Promise<unknown>,
 ): Promise<boolean> {
   // In the interface's language when it is said.
   const words = () => ctx.i18n.translator.get().t;
   const say = (text: string): void => void ctx.overlays.showToast({ text });
-  return languages.setShown(kind, category, false).then(
+  return hiding.then(
     () => {
-      say(words()('languages.options.hidden', category.name));
+      say(words()('languages.options.hidden', name));
       return true;
     },
     () => {

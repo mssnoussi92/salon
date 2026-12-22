@@ -27,14 +27,19 @@ const CATEGORY_OPTIONS = 'category-options';
 /** The toolbar's ⋯ focus ID (05 §5.4: "Up from the first row → toolbar"). */
 const OPTIONS_ID = 'options';
 
+/** A category of a rail: a provider's, or one across several accounts (US-67). */
+interface Named {
+  readonly name: string;
+}
+
 /**
  * Opens the options of a category (`onClose`: however the menu closes). Hide this category is
  * first, so on TV it takes one OK; on TV and the desktop, Cancel follows (05 §4.16); the phone's
  * Sheet has its ✕ for that.
  */
-export function useCategoryOptions(
-  hide: (category: Category) => void,
-): (category: Category, onClose?: () => void) => void {
+export function useCategoryOptions<C extends Named = Category>(
+  hide: (category: C) => void,
+): (category: C, onClose?: () => void) => void {
   const { t } = useTranslator();
   const { overlays } = useApp();
   const sheet = useUiMode() === 'touch';
@@ -67,9 +72,9 @@ export function useCategoryOptions(
 }
 
 /** ⋯ Category options (05 §4.6, §4.7): the selected category's menu, from the toolbar. */
-export function CategoryOptionsButton(props: {
-  readonly category: Category;
-  readonly hide: (category: Category) => void;
+export function CategoryOptionsButton<C extends Named>(props: {
+  readonly category: C;
+  readonly hide: (category: C) => void;
 }) {
   const { t } = useTranslator();
   const open = useCategoryOptions(props.hide);
@@ -97,9 +102,9 @@ export function CategoryOptionsButton(props: {
  * list's box. A touch's own context menu (Android's long press) belongs to the long press: once it
  * has opened the menu, the browser's stays shut and nothing opens twice.
  */
-export function useCategoryPress(
-  categoryAt: (index: number) => Category | undefined,
-  open: (category: Category) => void,
+export function useCategoryPress<C>(
+  categoryAt: (index: number) => C | undefined,
+  open: (category: C) => void,
 ): LongPressHandlers {
   const fire = (index: number): void => {
     const category = categoryAt(index);

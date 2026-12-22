@@ -11,6 +11,8 @@
 //   when its row is on screen 5 min later; the lines it had stay until the new answer comes.
 // - No answer, an empty one or a failure is never an error: the channel has no programme lines
 //   (US-23 AC3: "no error, no empty boxes").
+// - A list of rows of its own (grouped Live TV's, US-67) says how a row is asked for and what it is
+//   kept by (`createProgrammes`); a list of channels asks its catalogue by their IDs.
 import type { CatalogueService, NowNextLookup } from '@salon/core/app';
 import type { ItemSummary, Programme } from '@salon/core/domain';
 import { writable, type Clock, type ReadableStore, type Unsubscribe } from '@salon/core/ports';
@@ -24,21 +26,21 @@ export const EPG_KEEP_MS = 5 * 60_000;
 /** Channels whose answer is kept; the oldest goes first (a 2,000-channel list scrolled through). */
 const KEPT_CHANNELS = 500;
 
-/** Each channel's programmes, by `ItemSummary.id`; a channel with none is absent. */
+/** Each row's programmes, by its key (a channel's `ItemSummary.id`); one with none is absent. */
 export type Programmes = ReadonlyMap<string, readonly Programme[]>;
 
 const NO_PROGRAMMES: Programmes = new Map();
 
-export interface RowProgrammes {
+export interface RowProgrammes<R = ItemSummary> {
   /** The lines to draw: a new map each time an answer changes one channel's programmes. */
   readonly programmes: ReadableStore<Programmes>;
   /**
    * The channels on screen now, the ones that can have a programme: a request still running for a
    * channel that left is aborted at once; the others are asked for 300 ms after the last change.
    */
-  show(channels: readonly ItemSummary[]): void;
+  show(channels: readonly R[]): void;
   /** Asks again for the channels on screen whose answer is older than 5 min (each minute). */
-  refresh(): void;
+  readonly refresh: () => void;
   /** Aborts every request; nothing is asked or written after. */
   dispose(): void;
 }
@@ -48,14 +50,32 @@ export interface NowNextDeps {
   readonly clock: Clock;
 }
 
-export function createRowProgrammes(deps: NowNextDeps): RowProgrammes {
-  const { catalogue, clock } = deps;
+/** The channels of one catalogue: the account in use's, or the page's. */
+export function createRowProgrammes({ catalogue, clock }: NowNextDeps): RowProgrammes {
+  return createProgrammes({
+    clock,
+    keyOf: (channel: ItemSummary) => channel.id,
+    ask: (channel, signal) =>
+      catalogue.nowNext([channel], { signal }).then((answers) => answers.get(channel.id)),
+  });
+}
+
+export interface ProgrammesDeps<R> {
+  readonly clock: Clock;
+  /** What a row's answer is kept by: one channel of one provider. */
+  readonly keyOf: (row: R) => string;
+  /** One row's programmes; `undefined`: no answer, so the lines it had stay. */
+  readonly ask: (row: R, signal: AbortSignal) => Promise<readonly Programme[] | undefined>;
+}
+
+export function createProgrammes<R>(deps: ProgrammesDeps<R>): RowProgrammes<R> {
+  const { clock, keyOf } = deps;
   const programmes = writable<Programmes>(NO_PROGRAMMES);
   /** When each channel was last answered (monotonic), empty answers and failures included. */
   const answered = new Map<string, number>();
   /** The request running for each channel. */
   const asking = new Map<string, AbortController>();
-  let wanted: readonly ItemSummary[] = [];
+  let wanted: readonly R[] = [];
   let timer: Unsubscribe | undefined;
   let disposed = false;
 
@@ -94,7 +114,7 @@ export function createRowProgrammes(deps: NowNextDeps): RowProgrammes {
     timer = undefined;
     if (disposed) return;
     for (const channel of wanted) {
-      const { id } = channel;
+      const id = keyOf(channel);
       if (asking.has(id) || fresh(id)) continue;
       const control = new AbortController();
       asking.set(id, control);
@@ -103,8 +123,8 @@ export function createRowProgrammes(deps: NowNextDeps): RowProgrammes {
         asking.delete(id);
         settle(id, found);
       };
-      catalogue.nowNext([channel], { signal: control.signal }).then(
-        (answers) => done(answers.get(id)),
+      deps.ask(channel, control.signal).then(
+        done,
         // No now/next is never an error (US-23 AC3): the lines it had stay, or none.
         () => done(undefined),
       );
@@ -122,7 +142,7 @@ export function createRowProgrammes(deps: NowNextDeps): RowProgrammes {
     show(channels) {
       if (disposed) return;
       wanted = channels;
-      const shown = new Set(channels.map((channel) => channel.id));
+      const shown = new Set(channels.map(keyOf));
       for (const [id, control] of asking) {
         if (shown.has(id)) continue;
         control.abort();
