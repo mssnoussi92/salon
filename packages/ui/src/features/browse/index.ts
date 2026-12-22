@@ -4,7 +4,9 @@
 // a lazy chunk (04 B7): this entry stays in the first download, so it holds the route table and the
 // sort memory. Series (US-32) is the same template on `/series`, with its own words and kind: its
 // categories and one category's series (`get_series_categories`, `get_series&category_id`), its
-// own sort order and its own place; a chosen series opens US-33's page through `details`.
+// own sort order and its own place; a chosen series opens US-33's page through `details`. With two
+// saved accounts or more, both wait for what the accounts have together (US-69), as Home does.
+import { acrossAccounts } from '../../shell/account-routes.ts';
 import type { FeatureModule } from '../../shell/types.ts';
 import { createSortMemory } from './sort-memory.ts';
 import type { BrowseDeps, BrowseSection, BrowseShared, SortMemory } from './types.ts';
@@ -34,7 +36,9 @@ export function browseFeature(section: BrowseSection, deps: BrowseDeps): Feature
       (memory ??= createSortMemory({ active: deps.session.active, prefs: deps.prefs, clock })),
     visits: {},
   };
-  const load = () => import('./browse-screen.tsx').then((m) => m.browseScreen(shared, section));
+  const screen = acrossAccounts(() =>
+    import('./browse-screen.tsx').then((m) => m.browseScreen(shared, section)),
+  );
   /** The accounts' view changed (US-69): the section opens as on a first visit. */
   const forget = (): void => {
     delete shared.visits[section.kind];
@@ -42,8 +46,8 @@ export function browseFeature(section: BrowseSection, deps: BrowseDeps): Feature
   return {
     id: section.section,
     routes: [
-      { pattern: section.path, topLevel: true, section: section.section, load, forget },
-      { pattern: `${section.path}/c/:catId`, section: section.section, load },
+      { pattern: section.path, topLevel: true, section: section.section, ...screen, forget },
+      { pattern: `${section.path}/c/:catId`, section: section.section, ...screen },
     ],
   };
 }

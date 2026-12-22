@@ -1,0 +1,14 @@
+/* "From “Trial Monday”" (US-67; 05 §4.6): whose channels these are, over the toolbar. */
+.from {
+  flex: none;
+  overflow: hidden;
+  margin-block-start: 0;
+  margin-block-end: var(--space-1);
+  padding-inline-start: var(--ring-room);
+  padding-inline-end: var(--ring-room);
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

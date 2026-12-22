@@ -9,6 +9,7 @@
 // - The TV focus info line and the detail pages show every chip.
 // US-29b (clean titles) adds the markers it removes from an item's own name ("[مترجم]"): they join
 // the tags through `own`, keyed by the item's ID, and nothing else changes here.
+import type { AccountItem } from '@salon/core/app';
 import {
   languageChips,
   type Category,
@@ -101,6 +102,32 @@ export function listChips(
     card: (item) => lookUp(item).card,
     all: (item) => lookUp(item).all,
   };
+}
+
+/**
+ * Favourites' chips under All accounts (US-69; ADR-0020 §11.1): two servers can number two films the
+ * same, so they go by the item itself. The tags its record saved (CORE-11b), else those of its
+ * categories in its own account; every chip on its card, as in one account's Favourites.
+ */
+export function favouriteChips(
+  accountOf: ReadonlyMap<object, AccountItem>,
+  tagsOf: (accountId: AccountItem['accountId']) => TagIndex,
+): ListChips {
+  const indexes = new Map<AccountItem['accountId'], TagIndex>();
+  const memo = new Map<object, readonly LanguageChip[]>();
+  const all: ListChips['all'] = (item) => {
+    const at = accountOf.get(item);
+    if (at === undefined) return NONE;
+    let chips = memo.get(item);
+    if (chips === undefined) {
+      const index = indexes.get(at.accountId) ?? tagsOf(at.accountId);
+      indexes.set(at.accountId, index);
+      chips = chipsOfTags(at.langHint.length > 0 ? at.langHint : itemTags(index, item.categoryIds));
+      memo.set(item, chips);
+    }
+    return chips;
+  };
+  return { card: all, all };
 }
 
 /** No chip for anything: a list before its categories are known. */

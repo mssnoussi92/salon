@@ -135,6 +135,10 @@ The composition root still adds a feature in one line (`apps/web/src/app.ts`, 03
   for its meta line (null with one saved account), and `ctx.services.library` is that account's
   server's: ☆, the resume point and the watched marks read and write there (US-69b).
   `ctx.services.languages` is that server's content-language choices.
+- **What a screen shows, in the address:** Movies and Series open at `/movies` and move from one
+  category to another, and from one account to another, without navigating. `navigation.locate(path)`
+  writes what is shown (`accountPath()` again) in the address bar for the top screen; `null` gives
+  its route's own back. The stack, the screen and `navigation.path` stay (US-69c).
 - **What the accounts have together** (`ctx.services.across`, US-69b): the library across the
   accounts (Home's rows; `library.of(libraryKey)` for one server's), grouped Live TV's lists, and
   the film and series rails, in one lazy chunk of the root's (`apps/web/src/grouped-live-parts.ts`).

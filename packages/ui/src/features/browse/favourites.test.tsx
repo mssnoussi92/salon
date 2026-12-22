@@ -7,7 +7,7 @@
 import type { Category, ItemSummary } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
-import { FAVOURITES_ID } from './browse-model.ts';
+import { FAVOURITES_ID } from '../live/lists.ts';
 import { MOVIES, SERIES } from './index.ts';
 import { browseEn } from './messages.en.ts';
 import {

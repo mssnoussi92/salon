@@ -37,6 +37,15 @@ export const browseEn = {
   'browse.sort.unsaved':
     'This device couldn’t keep the sort order. It applies until the page is reloaded.',
 
+  /**
+   * Under All accounts (US-69; 05 §4.7): whose category the grid shows, "From: Backup ▾", its name
+   * for screen readers, and its list's title.
+   */
+  'browse.source': 'From',
+  'browse.source.name': (source: string, n: number) =>
+    `Source: ${source}. ${plural('en', n, { one: '# source', other: '# sources' })} for this category.`,
+  'browse.source.title': 'Show this category from',
+
   /** The TV focus info line (05 §4.7): "★ 7.2". */
   'browse.rating': (value: string) => `★ ${value}`,
   /** The focused poster's progress in the info line (05 §2.3: "32 min left"), from the duration format. */
@@ -46,6 +55,8 @@ export const browseEn = {
 
   /** 05 §4.15.1: after 500 ms, and after 8 s. */
   'browse.loading': (name: string) => `Loading ${isolate(name)}…`,
+  'browse.loading.from': (name: string, nickname: string) =>
+    `Loading ${isolate(name)} from “${isolate(nickname)}”…`,
   'browse.loading.categories': 'Loading the categories…',
   'browse.slow': 'The provider is slow to answer.',
   'browse.cancel': 'Cancel',
@@ -58,6 +69,8 @@ export const browseEn = {
 
   /** 05 §4.14.2: "Category failed to load", the title of the error table's words (US-51a). */
   'browse.failed': (name: string) => `Couldn’t load ${isolate(name)}`,
+  'browse.failed.from': (name: string, nickname: string) =>
+    `Couldn’t load ${isolate(name)} from “${isolate(nickname)}”`,
   'browse.failed.cancelled': 'Loading was stopped.',
   'browse.retry': 'Try again',
 };

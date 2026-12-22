@@ -212,6 +212,11 @@ export interface SelectProps extends FocusableProps {
    * outside text, one line cut with an ellipsis where the column ends, as `truncate`'s.
    */
   readonly wide?: 'line' | 'stacked';
+  /**
+   * What screen readers hear of the button in place of its label and value, when it has more to say
+   * (05 §4.7: "Source: Backup. 3 sources for this category."); it names the value too.
+   */
+  readonly name?: string;
 }
 
 /** A select's trigger: "Sort: Provider order ▾", the current value always shown (05 §8.2). */
@@ -237,6 +242,7 @@ export function Select(props: SelectProps) {
         )}
         aria-haspopup="menu"
         aria-expanded={props.expanded === true ? 'true' : 'false'}
+        aria-label={props.name}
         aria-disabled={disabled ? 'true' : undefined}
         aria-describedby={describedBy}
         onClick={() => {

@@ -63,15 +63,9 @@ import {
   useCategoryOptions,
   useCategoryPress,
 } from '../languages/category-options.tsx';
-import {
-  AboutFailing,
-  FromLine,
-  Sources,
-  useFailing,
-  useOtherSources,
-  useRowSources,
-} from './across.tsx';
+import { Sources, useOtherSources, useRowSources } from './across.tsx';
 import { Foot, listExtent } from './foot.tsx';
+import { AboutFailing, FromLine, useFailing } from './from.tsx';
 import { isFavourites } from './lists.ts';
 import { createLiveHost, type LiveHost } from './live-host.ts';
 import { starIdOf } from './live-model.ts';

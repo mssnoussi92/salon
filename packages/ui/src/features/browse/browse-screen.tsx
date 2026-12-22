@@ -14,8 +14,11 @@
 // at the end of the Category ▾ line on the phone, a right click on a category of the rail or the
 // sheet, a long press there on touch: Hide this category. With every category hidden, Content
 // languages (05 §4.15.2).
+// Under All accounts (US-69; ADR-0020 §11; 05 §4.7) the same screen has the rail of every account and
+// one account's grid: whose it is, and the switch to another's, in the toolbar (./source.tsx), and
+// the accounts still being read or left out at the grid's foot, as Live TV's (../live/foot.tsx).
 import type { LibraryBadge } from '@salon/core/app';
-import type { Category, ItemSummary, SortOrder } from '@salon/core/domain';
+import type { ItemSummary, SortOrder } from '@salon/core/domain';
 import type { InputEvent, UiMode } from '@salon/core/ports';
 import { isArrow, type ActionResult } from '@salon/focus';
 import type { VNode } from 'preact';
@@ -51,15 +54,14 @@ import {
   useCategoryOptions,
   useCategoryPress,
 } from '../languages/category-options.tsx';
-import {
-  createBrowseModel,
-  isFavourites,
-  itemKey,
-  type BrowseModel,
-  type ListState,
-} from './browse-model.ts';
+import { Foot } from '../live/foot.tsx';
+import { AboutFailing, FromLine, useFailing } from '../live/from.tsx';
+import { isFavourites } from '../live/lists.ts';
+import { createBrowseHost, type BrowseHost } from './browse-host.ts';
+import type { BrowseEntry, BrowseModel, ListState } from './browse-view.ts';
 import styles from './browse.module.css';
 import { markerOf, progressFacts } from './markers.ts';
+import { CATEGORY_ORDER, Source, useSource, useSourceLine } from './source.tsx';
 import type { BrowseKind, BrowseSection, BrowseShared } from './types.ts';
 
 const { visuallyHidden } = UTILITY_CLASSES;
@@ -92,7 +94,7 @@ const ORDER_NAME = {
   rating: 'browse.sort.rating',
 } as const satisfies Readonly<Record<SortOrder, MessageKey>>;
 
-const NO_CATEGORIES: readonly Category[] = [];
+const NO_CATEGORIES: readonly BrowseEntry[] = [];
 const NO_ITEMS: readonly ItemSummary[] = [];
 const SORT_MENU = 'browse-sort';
 const CATEGORY_SHEET = 'browse-categories';
@@ -103,6 +105,12 @@ const CATEGORY_SHEET = 'browse-categories';
  * layout's Category ▾ instead. TV scales its whole page with the width (UX-2), so it keeps the rail.
  */
 const RAIL_QUERY = '(min-width: 900px)';
+
+/**
+ * Under All accounts the toolbar has the source too (US-69). Its line needs about 920 px beside the
+ * rail for both names to be read; a narrower desktop window has it on two (`TwoLineToolbar`).
+ */
+const ONE_LINE_QUERY = '(min-width: 1280px)';
 
 /**
  * The touch family's poster grids (05 §3.1, PRD §5.3; UI-06b): **3** columns on a phone held
@@ -116,10 +124,10 @@ const TOUCH_GRIDS: Readonly<Record<TouchLayout, GridLayout>> = {
   tablet: { ...POSTER_GRID.touch, columns: { minTileInline: 140 } },
 };
 
-const categoryKey = (category: Category): string => category.id;
+const categoryKey = (category: BrowseEntry): string => category.id;
 
 /** A category's name: the provider's, or "Favourites" in the interface language. */
-function useCategoryName(): (category: Category) => string {
+function useCategoryName(): (category: BrowseEntry) => string {
   const { t } = useTranslator();
   return (category) => (isFavourites(category) ? t('browse.favourites') : category.name);
 }
@@ -156,7 +164,10 @@ function selectedIndex(model: BrowseModel): number {
   const rail = model.rail.get();
   const current = model.selected.get();
   if (rail.s !== 'ready' || current === null) return 0;
-  return Math.max(0, rail.shown.indexOf(current));
+  return Math.max(
+    0,
+    rail.shown.findIndex(({ id }) => id === current.id),
+  );
 }
 
 /** The item's badge in the library's index (CORE-11b): one O(1) lookup, none without a library. */
@@ -190,7 +201,7 @@ function posterTile(model: BrowseModel) {
 
 /** A category of the rail, or of the phone's sheet (`then`: the sheet closes). */
 function categoryTile(model: BrowseModel, then?: () => void) {
-  return function CategoryTile({ item, control }: TileProps<Category>) {
+  return function CategoryTile({ item, control }: TileProps<BrowseEntry>) {
     const selected = useStore(model.selected);
     const nameOf = useCategoryName();
     return (
@@ -383,6 +394,7 @@ function StatusLine({ model, mode }: { readonly model: BrowseModel; readonly mod
   const rail = useStore(model.rail);
   const list = useStore(model.list);
   const category = useStore(model.selected);
+  const source = useSource(model);
   if (list.s === 'loading' && list.slow) {
     return (
       <FocusZone id="slow" layout="row" order={1} class={cx(styles.status, styles.slow)}>
@@ -402,7 +414,9 @@ function StatusLine({ model, mode }: { readonly model: BrowseModel; readonly mod
     rail.s === 'loading'
       ? t('browse.loading.categories')
       : list.s === 'loading' && category !== null
-        ? t('browse.loading', category.name)
+        ? source?.other === true
+          ? t('browse.loading.from', category.name, source.nickname)
+          : t('browse.loading', category.name)
         : null;
   if (loading !== null) {
     return (
@@ -424,12 +438,16 @@ function Panel(props: {
   const { t } = useTranslator();
   const { model, mode, list } = props;
   const category = useStore(model.selected);
+  const source = useSource(model);
   if (list.s === 'ready') {
     const words = WORDS[model.section.kind];
     return <EmptyState text={t(isFavourites(category) ? words.noFavourites : 'browse.empty')} />;
   }
   if (list.s !== 'failed' && list.s !== 'cancelled') return null;
   const name = category?.name ?? '';
+  // Under All accounts, whose category it is.
+  const title =
+    source === null ? t('browse.failed', name) : t('browse.failed.from', name, source.nickname);
   const retry = () => model.retry();
   if (list.s === 'cancelled') {
     // The user stopped a slow load (05 §4.15.1): not an error, so not the error table's.
@@ -438,7 +456,7 @@ function Panel(props: {
         id="panel"
         icon="info"
         alert={false}
-        title={t('browse.failed', name)}
+        title={title}
         sentence={t('browse.failed.cancelled')}
         actions={[{ id: 'retry', label: t('browse.retry'), onPress: retry }]}
       />
@@ -449,12 +467,14 @@ function Panel(props: {
   // one can be chosen; the phone has no rail beside the grid, so its Back is the screen's (05 §5.2
   // row 9: Home).
   return (
-    <AppErrorPanel
-      id="panel"
-      error={list.error}
-      title={t('browse.failed', name)}
-      on={{ retry, back: mode === 'touch' ? () => model.back() : props.toRail }}
-    />
+    <AboutFailing across={model.across}>
+      <AppErrorPanel
+        id="panel"
+        error={list.error}
+        title={title}
+        on={{ retry, back: mode === 'touch' ? () => model.back() : props.toRail }}
+      />
+    </AboutFailing>
   );
 }
 
@@ -543,7 +563,7 @@ function GridArea(props: {
           order={2}
           items={shown ? items : NO_ITEMS}
           loading={loading}
-          itemKey={itemKey}
+          itemKey={model.keyOf}
           Tile={Tile}
           Placeholder={PosterPlaceholder}
           label={{ labelledBy: titleId }}
@@ -564,7 +584,7 @@ function Rail({ model, mode }: { readonly model: BrowseModel; readonly mode: UiM
   const rail = useStore(model.rail);
   const Tile = useMemo(() => categoryTile(model), [model]);
   const label = t(WORDS[model.section.kind].categories);
-  const options = useCategoryOptions((category) => model.hide(category));
+  const options = useCategoryOptions<BrowseEntry>((category) => model.hide(category));
   const press = useCategoryPress(
     (index) => {
       const category = rail.s === 'ready' ? rail.shown[index] : undefined;
@@ -610,16 +630,20 @@ function Rail({ model, mode }: { readonly model: BrowseModel; readonly mode: UiM
 function RailPanel({ model }: { readonly model: BrowseModel }) {
   const { t } = useTranslator();
   const rail = useStore(model.rail);
+  const failing = useFailing(model.across);
   const words = WORDS[model.section.kind];
   if (rail.s === 'failed') {
     return (
       <div class={styles.panelArea}>
-        <AppErrorPanel
-          id="panel"
-          error={rail.error}
-          title={t(words.failed)}
-          on={{ retry: () => model.retry() }}
-        />
+        <FromLine name={failing} />
+        <AboutFailing across={model.across}>
+          <AppErrorPanel
+            id="panel"
+            error={rail.error}
+            title={t(words.failed)}
+            on={{ retry: () => model.retry() }}
+          />
+        </AboutFailing>
       </div>
     );
   }
@@ -668,11 +692,87 @@ interface LayoutProps {
   readonly restore: Restore;
 }
 
+/** The accounts still being read and the ones left out, under the grid (US-69; 05 §4.6, §4.7). */
+function GridFoot({ model }: { readonly model: BrowseModel }) {
+  const list = useStore(model.list);
+  return <Foot across={model.across} ready={list.s !== 'loading' && list.s !== 'none'} />;
+}
+
+interface ToolbarProps {
+  readonly model: BrowseModel;
+  readonly titleId: string;
+}
+
+/** The toolbar on one line (05 §4.7): the title, whose films these are, Sort ▾ and ⋯. */
+function Toolbar({ model, titleId }: ToolbarProps) {
+  const category = useStore(model.selected);
+  const source = useSource(model);
+  return (
+    <div class={cx(styles.toolbar, model.across !== undefined && styles.shared)}>
+      <Title model={model} titleId={titleId} />
+      {category !== null && (
+        <FocusZone id="toolbar" layout="row" order={0} class={styles.tools}>
+          {source?.named === true && (
+            <div class={styles.sourceCell}>
+              <Source model={model} source={source} />
+            </div>
+          )}
+          <SortSelect model={model} />
+          {model.canHide(category) && (
+            <CategoryOptionsButton category={category} hide={(c) => model.hide(c)} />
+          )}
+        </FocusZone>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Under All accounts in a desktop window too narrow for one line: the title and ⋯, then the source
+ * and Sort ▾. Both lines are there for every entry, so the grid stays in place along the rail. Up
+ * from the grid is the second line, then ⋯.
+ */
+function TwoLineToolbar({ model, titleId }: ToolbarProps) {
+  const category = useStore(model.selected);
+  const source = useSourceLine(model);
+  return (
+    <FocusZone
+      id="toolbar"
+      layout="column"
+      order={0}
+      defaultChild="choices"
+      class={styles.twoLines}
+    >
+      <div class={cx(styles.titleLine, styles.shared)}>
+        <Title model={model} titleId={titleId} />
+        <FocusZone id="head" layout="row" order={0} class={styles.moreSlot}>
+          {model.canHide(category) && category !== null && (
+            <CategoryOptionsButton category={category} hide={(c) => model.hide(c)} />
+          )}
+        </FocusZone>
+      </div>
+      <FocusZone id="choices" layout="row" order={1} class={styles.choicesLine}>
+        {source !== null && (
+          <div class={styles.sourceCell}>
+            <Source model={model} source={source} />
+          </div>
+        )}
+        {category !== null && (
+          <div class={styles.sortSlot}>
+            <SortSelect model={model} />
+          </div>
+        )}
+      </FocusZone>
+    </FocusZone>
+  );
+}
+
 /** TV and desktop: the rail beside the toolbar, the info line (TV) and the grid. */
 function PanedBrowse({ model, mode, restore }: LayoutProps) {
   const { engine, scoped } = useFocusEngine();
   const titleId = scoped('title');
-  const category = useStore(model.selected);
+  const oneLine = useMediaQuery(mode === 'desktop' ? ONE_LINE_QUERY : null, true);
+  const Bar = oneLine || model.across === undefined ? Toolbar : TwoLineToolbar;
   const entry = useMainEntry(model);
   const gone = useRailGone(model);
   const toRail = (): void => engine.focus(scoped('rail'));
@@ -701,17 +801,7 @@ function PanedBrowse({ model, mode, restore }: LayoutProps) {
             {...(entry === undefined ? {} : { defaultChild: entry })}
             class={styles.mainZone}
           >
-            <div class={styles.toolbar}>
-              <Title model={model} titleId={titleId} />
-              {category !== null && (
-                <FocusZone id="toolbar" layout="row" order={0} class={styles.tools}>
-                  <SortSelect model={model} />
-                  {model.canHide(category) && (
-                    <CategoryOptionsButton category={category} hide={(c) => model.hide(c)} />
-                  )}
-                </FocusZone>
-              )}
-            </div>
+            <Bar model={model} titleId={titleId} />
             <StatusLine model={model} mode={mode} />
             <GridArea
               model={model}
@@ -720,6 +810,7 @@ function PanedBrowse({ model, mode, restore }: LayoutProps) {
               toRail={toRail}
               restore={restore}
             />
+            <GridFoot model={model} />
           </FocusZone>
         </section>
       </FocusZone>
@@ -740,7 +831,7 @@ function CategorySheet(props: {
   const shown = rail.s === 'ready' ? rail.shown : NO_CATEGORIES;
   const title = t(WORDS[model.section.kind].categories);
   // A category's options (05 §5.8): the sheet closes first, so the menu has the screen to itself.
-  const options = useCategoryOptions((category) => model.hide(category));
+  const options = useCategoryOptions<BrowseEntry>((category) => model.hide(category));
   const press = useCategoryPress(
     (index) => {
       const category = shown[index];
@@ -791,6 +882,7 @@ function CompactBrowse({ model, mode, restore }: LayoutProps) {
   const { scoped } = useFocusEngine();
   const titleId = scoped('title');
   const category = useStore(model.selected);
+  const source = useSourceLine(model);
   const nameOf = useCategoryName();
   const count = useCount(model);
   const entry = useMainEntry(model);
@@ -832,7 +924,7 @@ function CompactBrowse({ model, mode, restore }: LayoutProps) {
             {/* ⋯ ends the Category ▾ line (05 §4.6, §4.7 phone frames), so the count and Sort ▾
                 keep their line's room; the provider's name is cut when that line runs short
                 (US-63b review). */}
-            <FocusZone id="head" layout="row" class={styles.categorySlot}>
+            <FocusZone id="head" layout="row" order={CATEGORY_ORDER} class={styles.categorySlot}>
               <Select
                 id="category"
                 label={t('browse.category')}
@@ -848,7 +940,12 @@ function CompactBrowse({ model, mode, restore }: LayoutProps) {
                 </div>
               )}
             </FocusZone>
-            <div class={styles.countRow}>
+            <div class={cx(styles.countRow, source !== null && styles.withSource)}>
+              {source !== null && (
+                <div class={styles.sourceSlot}>
+                  <Source model={model} source={source} />
+                </div>
+              )}
               <p class={styles.countLine}>{count}</p>
               <div class={styles.sortSlot}>
                 <SortSelect model={model} />
@@ -864,12 +961,14 @@ function CompactBrowse({ model, mode, restore }: LayoutProps) {
           toRail={() => model.back()}
           restore={restore}
         />
+        <GridFoot model={model} />
       </FocusZone>
     </div>
   );
 }
 
-function BrowseView({ model }: ScreenProps<BrowseModel>): VNode {
+/** One model's screen. */
+function BrowseBody({ model }: { readonly model: BrowseModel }): VNode {
   // A switch (US-15) or a resize renders the other layout on the same model: the category, the
   // order and the list stay.
   const mode = useUiMode();
@@ -884,10 +983,16 @@ function BrowseView({ model }: ScreenProps<BrowseModel>): VNode {
   );
 }
 
+/** The accounts together, or the account in use's: another model is another screen (US-69). */
+function BrowseView({ model }: ScreenProps<BrowseHost>): VNode {
+  const browse = useStore(model.browse);
+  return <BrowseBody key={browse.across === undefined ? 'one' : 'together'} model={browse} />;
+}
+
 /** S11 for one section of one feature instance. */
 export function browseScreen(shared: BrowseShared, section: BrowseSection): ScreenModule {
   return defineScreen({
-    createModel: (ctx, params) => createBrowseModel(ctx, shared, section, params),
+    createModel: (ctx, params) => createBrowseHost(ctx, shared, section, params),
     View: BrowseView,
   });
 }
