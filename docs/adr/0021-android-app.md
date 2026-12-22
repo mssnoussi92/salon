@@ -17,7 +17,7 @@
 | New code | Very little | Bridge, player, shell: a few thousand lines (estimate) | 66,000 lines of interface again; 35,000 of core to port or to host |
 | Home server off | Nothing opens | Opens and plays; no search, no phone-to-TV | As (b) |
 | Formats | The browser's | Media3: HLS, `.ts`, MP4, mkv, AVI; H.264, HEVC, AC-3, E-AC-3 **where the device decodes them** [3]; subtitles in the file [4] | As (b) |
-| Passthrough, frame rate | No | Yes, if the TV allows it [5] | As (b) |
+| Frame rate; sound passed on to an amplifier | No | Yes, if the TV allows it [5] | As (b) |
 | Zapping | A playlist, then whole segments | Starts after 1 s of media [4]; reads `.ts` directly. Gain UNVERIFIED | As (b) |
 | Arrows, start, memory | The WebView's | The WebView's, but the picture no longer goes through it | Better in principle; one Compose app had 49 to 77 % late frames on a 2016 TV [6] |
 | Updates | At once | A signed APK | A signed APK |
@@ -76,7 +76,7 @@ Nobody has published a fair WebView and Compose comparison on a cheap TV: `AND-0
   - the player stops within 2 s when the app is hidden (US-47), except in picture-in-picture or sound only;
   - it stops when the page reloads or its renderer dies.
 - **It brings** real HTTP errors, no autoplay refusal, and buffers we can cap (32 MB on the TV to start with).
-- AVI, DTS and MPEG-2 depend on the device's decoders. No FFmpeg: the ready-made build is GPL-3.0 (PRD §5.6).
+- **Dolby sound (AC-3, E-AC-3), DTS, AVI and MPEG-2 depend on the device's own decoders;** a TV without a soundbar has nothing else, and `AND-00` lists what it has. Without the decoder, Salon takes another audio track of the same film if there is one, else says so in plain words. No FFmpeg: the ready-made build is GPL-3.0 (PRD §5.6).
 
 ### 5. The bridge
 **`SalonNative`, through `addWebMessageListener`,** for §2's origin and the main frame only [15]. `addJavascriptInterface` is visible to every frame, with no way to tell who calls [16]. **It needs WebView 83:** in 81 it exists for development only [17].
@@ -195,7 +195,7 @@ Sizes as in 07 §4.0. The plan's file isn't edited here.
 | | AND-07 | Nightly tests on an Android TV emulator [35] | M | AND-05a | OPS |
 | | AND-08 | Updates from the home server (§12) | M | step 1 | PLT |
 | | AND-09 | Phone: picture-in-picture, lock screen, sound only | M | step 1 | PLT |
-| | AND-10 | TV: frame rate, passthrough | M | step 1 | PLT |
+| | AND-10 | TV: frame rate | S | step 1 | PLT |
 | | AND-11 | Export and import files, open in another app | S | step 1 | PLT |
 | **3** | AND-12 | Downloads, design PR first | L | AND-03b, AND-09 | PLT |
 | | AND-13 | "On this phone" | L | AND-12, `UI-16` | FE |
@@ -209,7 +209,7 @@ Asked and answered in the chat on 2026-12-22, recorded by the orchestrator:
 | Asked | Answer |
 |---|---|
 | One Android app for the TV and the phone: the screens stay web screens, with Android's own player under them. The TV is measured first. **The price if the measure fails:** the TV's screens are made again in Android's own way, about the whole new look a second time, and every later screen twice | **Yes** |
-| May we measure on the CHiQ? 25 minutes with the owner, then the TV alone for about 3 hours | **Yes.** The owner asked whether the TV can be used meanwhile: `AND-00` now has two parts, and using the TV simply stops one |
+| May we measure on the CHiQ? 25 minutes with the owner, then the TV alone (3 hours in one go, when it was asked) | **Yes.** The owner asked whether the TV can be used meanwhile: `AND-00` now has two parts, and using the TV simply stops one |
 | Which Android the TV has | Android TV 11 |
 
 **The device order was announced, not asked:** the orchestrator told the owner that the CHiQ goes ahead of the iPhone and of the companion's next items, unless the owner objects.
@@ -219,7 +219,6 @@ Asked and answered in the chat on 2026-12-22, recorded by the orchestrator:
 2. **Google's developer verification** (§7.5): in 2027 an app needs a free account there, with a legal name and address, or `adb`, or a special setting on each device.
 3. **Updates that arrive by themselves** (`AND-08`) depend on 2. Suggested: from the laptop for now, and decide before that item.
 4. Sound that goes on when the phone's screen is off (`AND-09`). Suggested: only when the person asks for it.
-5. A soundbar or an amplifier on the CHiQ? It decides whether we work on surround sound (`AND-10`).
 
 ## 13. Sources
 Read on 2026-12-22. The date is the page's own; "dev" is developer.android.com.
