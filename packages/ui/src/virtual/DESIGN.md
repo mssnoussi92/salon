@@ -90,7 +90,7 @@ The layout carries the model, so `?ui=tv` on a laptop gets the TV behaviour (05 
 - `keys`: `listKeys(items, itemKey)`, one per `items` array (memoised on it), so memory, snapshots and revalidation follow the item (05 §5.5, US-55 AC2).
 - `reveal`: §5. `element`: §7.
 - `onAction`: the core looks first (an arrow's `repeat` and `up`: the pill, §10; motion needs nothing, §5) and returns nothing, then calls the feature's `onAction`.
-- `onBack`: the feature's first; then **Back to the start** (US-12 AC5, 05 §5.2 row 7): if the view is past its first line (what `onScrolled` said last, §11), `engine.focus(id, { index: 0 })`, which scrolls to the top, and the press is consumed; at the top it isn't, so the shell pops the screen.
+- `onBack`: the feature's first; then **Back to the start** (US-12 AC5, 05 §5.2 row 7): if the view is past its first line (what `onScrolled` said last, §11), `engine.focus(id, { index: 0 })`, which scrolls to the top, and the press is consumed; at the top it isn't, so the shell pops the screen. With the focus on index 0 already (the wheel or a finger moved the view), the engine reveals nothing, so the core reveals it itself: the first Back always goes to the top, the next one leaves (CHORE-SHELL-15).
 - **A tap or click on a tile focuses it first** (`onClickCapture` on the track → `engine.focus(id, { index, source: 'pointer' })`, with the second node's ID when the click is on a second control, below): iOS Safari doesn't focus a button on tap, and the engine's memory must know the tapped item for Back (US-11 AC2).
 - Hover-to-focus and the rail paddles are US-13's (WOS), on this core's events.
 

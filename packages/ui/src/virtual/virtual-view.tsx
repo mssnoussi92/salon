@@ -423,7 +423,10 @@ class Core<T> {
   readonly back = (at: FocusTarget): boolean => {
     if (this.props.onBack?.(at) === true) return true;
     if (!this.scrolled) return false;
+    const now = this.engine.focused.get();
     this.engine.focus(this.list, { index: 0 });
+    // Already there, and the wheel or a finger took the view away: the engine reveals nothing then.
+    if (now?.id === this.list && now.index === 0) this.reveal(now, 'program');
     return true;
   };
 

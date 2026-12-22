@@ -25,12 +25,13 @@ No contract type changes. The browse feature's own `BrowseDeps` gains an optiona
 
 ## 4. Doc sections that apply
 - 05 §3.2 (the header's slide), §4.4 and §4.5 (chip, banners), §4.6 and §4.7 ("From “‹nickname›”"), §7.6 (countdowns); ADR-0020 §9.6, §12; ADR-0019 §3.
-- **Updated here:** 05 §3.2, §4.4, §4.7, §7.6; `packages/ui/src/virtual/DESIGN.md` §8, §11, §16; `packages/ui/DESIGN.md` §2.
+- **Updated here:** 05 §4.4, §4.7, §7.6 (§3.2 is the new look's since #79: its top line stays, and today's header slides until `UI-13b`); `packages/ui/src/virtual/DESIGN.md` §8, §11, §16; `packages/ui/DESIGN.md` §2.
 
 ## 5. What was decided
 - **The cause.** The grid is 712 px tall under the header and the second row ends at 730, so the list moves by 18 px. "Moved" sent the header away, the list grew by 176 px, the row fitted without moving, the list went back to 0, and "not moved" brought the header back.
 - **The rule** (`virtual-view.tsx`, `checkScrolled`): the header leaves when the list moves off its first line; it comes back only when the **focus** is on the first line again, or when a move that follows no item (the wheel, a list that got shorter) ends at the top. **A new height of the list never brings it back.** With the focus still, the state can change once at most, so it can't oscillate.
-- **What follows from it.** Going up, the header comes back with the first line, as 05 §3.2 says, also in the channel lists, where it came back a few rows earlier. **Back** goes to the top first whenever the header is away, on the second row too, where it sometimes left the screen. The wheel no longer jumps back to the focused row when the header leaves.
+- **What follows from it.** Going up, the header comes back with the first line, also in the channel lists, where it came back a few rows earlier. **Back** goes to the top first whenever the header is away, on the second row too, where it sometimes left the screen. The wheel no longer jumps back to the focused row when the header leaves.
+- **Back after the wheel or a finger, the focus still on the first item** (review of #77): the engine reveals nothing for a focus that doesn't move, so every Back was swallowed and the screen never closed. The list now goes to its top itself: the first Back goes to the top, the second leaves (US-12 AC5), on every device.
 - **The last minute** is in words everywhere but the strip of a phone or a narrow window: beside "Tous", ⚙ and the section's name, "moins d’une minute" cuts the view's name at 412 px and pushes it under 44 px at 344. That chip says "< 1 min"; the banner under it has the words.
 - **Item 3's code was on `main`** already: since US-69b part 2 (#76) the page of another server's account gets that server's choices with its library (`shell/account-page.tsx`), and the player is such a page. Only its tests were missing.
 
@@ -43,9 +44,9 @@ No contract type changes. The browse feature's own `BrowseDeps` gains an optiona
 US-69a, US-69b (#69, #76), US-69c (#75), US-70. All merged.
 
 ## 8. Test plan
-- **Chromium (`ui-layout`), `header-slide.browser.test.tsx`:** the real shell, screens and stylesheets; every change of the header's state counted, per key at most 1 and 0 while still, in the five screens at both sizes, keys held, the wheel. On the old code 19 of its 22 tests fail.
+- **Chromium (`ui-layout`), `header-slide.browser.test.tsx`:** the real shell, screens and stylesheets; every change of the header's state counted, per key at most 1 and 0 while still, in the five screens at both sizes, keys held, the wheel, Back after the wheel. On the old code 19 of its first 22 tests fail.
 - **Chromium, `header-layout.browser.test.tsx`:** the strip with the last minute's chip at every width, both languages.
-- **Component:** the list growing under a still focus, Back, the wheel, a shorter list; the last minute's words in the chip and the banner; another account's next film, own category and next episode (3 of the 4 tests fail when the page keeps the account in use's library and choices); the line in Movies and Series in every layout.
+- **Component:** the list growing under a still focus, Back (after the wheel too, in both scroll models), the wheel, a shorter list; the last minute's words in the chip and the banner; another account's next film, own category and next episode (3 of the 4 tests fail when the page keeps the account in use's library and choices); the line in Movies and Series in every layout.
 - **Owner (staging, the TVs when chosen):** Movies, down to the second row and wait: the header stays away. Up: it comes back.
 
 ## 9. Budgets

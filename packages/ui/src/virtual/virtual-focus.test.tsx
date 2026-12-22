@@ -306,6 +306,24 @@ describe('§8 the focus engine', () => {
     expect(at(h)).toEqual({ id: 's/grid', index: 7 });
   });
 
+  it('native: Back with the focus on index 0 and the view scrolled by a finger or the wheel writes 0; a second Back is not consumed', () => {
+    const h = harness();
+    const onScrolled = vi.fn();
+    const host = mount(gridView(h, films(500), { layout: POSTER_GRID.touch, onScrolled }));
+    focus(h, 's/grid', 0);
+    viewport(host).scrollTop = 1200;
+    viewport(host).dispatchEvent(new Event('scroll'));
+    dom.frames();
+    expect(onScrolled.mock.calls).toEqual([[true]]);
+    dom.reset();
+    expect(h.press('back')).toBe(true);
+    expect(viewport(host).scrollTop).toBe(0);
+    expect(scrollWrites(dom, viewport(host))).toEqual(['animated']);
+    expect(at(h)).toEqual({ id: 's/grid', index: 0 });
+    expect(onScrolled.mock.calls).toEqual([[true], [false]]);
+    expect(h.press('back')).toBe(false);
+  });
+
   it('the feature’s onBack runs before Back to the start and wins when it consumes', () => {
     const h = harness();
     let consume = true;
@@ -734,6 +752,19 @@ describe('§11 pointer, wheel and touch', () => {
       expect(h.press('back')).toBe(true);
       still();
       expect([at(h)?.index, slides]).toEqual([0, [true, false]]);
+      expect(h.press('back')).toBe(false);
+    });
+
+    it('Back after the wheel, the focus still on the first poster, goes to the top and brings it back; a second Back isn’t consumed', () => {
+      const { h, host, slides, still, y } = underHeader(films(60));
+      wheel(host, 100);
+      wheel(host, 100);
+      still();
+      expect([at(h)?.index, slides, y()]).toEqual([0, [true], -2 * G.pitch]);
+      expect(h.press('back')).toBe(true);
+      still();
+      expect([at(h)?.index, slides, y()]).toEqual([0, [true, false], 0]);
+      expect(document.activeElement).toBe(rowButton(host, 0));
       expect(h.press('back')).toBe(false);
     });
 

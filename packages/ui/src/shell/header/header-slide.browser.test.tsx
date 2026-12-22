@@ -304,6 +304,24 @@ describe('the header and the wheel (05 §5.6): the view moves, the focus stays',
     expect(top()).toBeCloseTo(start, 0);
   });
 
+  for (const screen of ['Movies', 'Live TV'] as const) {
+    it(`${screen}: Back then goes to the top with the header, though the focus never left the first line; the next one leaves (US-12 AC5)`, async () => {
+      await tv(1920, 1080);
+      const { list, at } =
+        screen === 'Movies'
+          ? await posters('movie', 60, 'category').then(({ b, at }) => ({ list: b, at }))
+          : await channels(40, 'category').then(({ l, at }) => ({ list: l, at }));
+      at.slides();
+      const start = top();
+      expect([await notch(at, 100), await notch(at, 100), at.away()]).toEqual([1, 0, true]);
+      expect(await walk(at, ['back'])).toEqual([false]);
+      expect(list.index()).toBe(0);
+      expect(top()).toBeCloseTo(start, 0);
+      const back: InputEvent = { action: 'back', phase: 'down', heldMs: 0, at: 0, source: 'keys' };
+      sync(() => expect(list.engine.handle(back)).toBe(false));
+    });
+  }
+
   it('up, on the second row with the whole grid in view: the header comes back', async () => {
     await tv(1920, 1080);
     const { b, at } = await posters('movie', 9, 'category');
