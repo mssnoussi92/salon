@@ -266,6 +266,24 @@ describe('Select', () => {
     expect(sort?.classList.contains(visuallyHidden)).toBe(false);
     expect(k.item('sort').classList.contains(cls(styles, 'labelHidden'))).toBe(false);
   });
+
+  it('wide: as its column, on one line or the label over the value; its name keeps both (US-68)', () => {
+    k = kit();
+    const props = { label: 'Choices for', value: 'Trial · Backup', onOpen: () => undefined };
+    k.show(
+      <>
+        <Select id="line" {...props} wide="line" />
+        <Select id="stacked" {...props} wide="stacked" />
+        <Select id="sort" {...props} />
+      </>,
+    );
+    const has = (id: string, name: string): boolean =>
+      k?.item(id).classList.contains(cls(styles, name)) === true;
+    expect([has('line', 'wide'), has('line', 'stackedSelect')]).toEqual([true, false]);
+    expect([has('stacked', 'wide'), has('stacked', 'stackedSelect')]).toEqual([true, true]);
+    expect([has('sort', 'wide'), has('sort', 'stackedSelect')]).toEqual([false, false]);
+    expect(spokenText(k.item('stacked'))).toBe('Choices for: Trial · Backup');
+  });
 });
 
 describe('OptionsMenu', () => {

@@ -1,13 +1,15 @@
 // The lists of Live TV across the saved accounts (US-67; ADR-0020 §4), a lazy chunk the slot
-// (./grouped-live.ts) loads the first time Live TV opens with two or more saved accounts: every
-// library's choices (CORE-19d's LibraryLanguages: what each host hides) and the grouped rail and
-// rows over them (GroupedLive), one category per account at a time (AGENTS.md rule 5). Kept until
-// the root stops. Nothing here logs a nickname, a host, a channel's name or an AccountId.
+// (./grouped-live.ts) loads the first time Live TV or Settings → Content languages (US-68) opens
+// with two or more saved accounts: every library's choices (CORE-19d's LibraryLanguages: what each
+// host hides) and the grouped rail and rows over them (GroupedLive), one category per account at a
+// time (AGENTS.md rule 5). Kept until the root stops. Nothing here logs a nickname, a host, a
+// channel's name or an AccountId.
 import {
   createGroupedLive,
   createLibraryLanguages,
   type GroupedLive,
   type GroupedLiveDeps,
+  type LibraryLanguages,
   type LibraryLanguagesDeps,
 } from '@salon/core/app';
 
@@ -23,6 +25,8 @@ export interface GroupedPartsDeps
 
 export interface GroupedParts {
   readonly lists: GroupedLive;
+  /** The same choices, for Settings → Content languages (US-68). */
+  readonly languages: LibraryLanguages;
   dispose(): void;
 }
 
@@ -40,6 +44,7 @@ export function createGroupedParts(deps: GroupedPartsDeps): GroupedParts {
   const lists = createGroupedLive({ ...deps, languages });
   return {
     lists,
+    languages,
     dispose() {
       lists.dispose();
       languages.dispose();

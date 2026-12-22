@@ -129,6 +129,51 @@ describe('Select with truncate: a long outside value on one line, cut, inside it
   });
 });
 
+describe('Select with wide: as its column (US-68, Content languages’ Choices for)', () => {
+  const NAMES = 'Trial Monday · Backup · Living room · Spare · Old trial';
+  // The choice pane's width in each mode, and the narrowest phone's column.
+  for (const [mode, viewport, column, wide] of [
+    ['tv', [1920, 1080], 600, 'line'],
+    ['desktop', [1366, 768], 360, 'line'],
+    ['touch', [344, 882], 312, 'stacked'],
+  ] as const) {
+    it(`${mode}: fills its column, the chevron at its end, a long value cut on one line`, async () => {
+      await inMode(mode, viewport[0], viewport[1]);
+      const k = kit('fr');
+      const props = { label: 'Choix pour', onOpen: () => undefined, wide };
+      k.show(
+        <div data-slot="" style={{ inlineSize: `${String(column)}px` }}>
+          <Select id="long" {...props} value={NAMES} />
+          <Select id="short" {...props} value="Backup" />
+        </div>,
+      );
+      await frames();
+      const slot = box(k.host.querySelector('[data-slot]') ?? k.host);
+      for (const id of ['long', 'short']) {
+        const trigger = k.item(id);
+        const at = box(trigger);
+        const label = part(trigger, 'selectLabel');
+        const value = part(trigger, 'selectValue');
+        const chevron = box(trigger.querySelector('svg') ?? trigger);
+        expect(at.width).toBeCloseTo(slot.width, 0);
+        expect(at.right - chevron.right).toBeLessThan(at.width / 8);
+        expect(box(value).right).toBeLessThanOrEqual(chevron.left + 0.5);
+        expect([oneLine(label), oneLine(value)]).toEqual([true, true]);
+        expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth + 0.5);
+        expect(value.scrollWidth > value.clientWidth).toBe(id === 'long');
+        // Over the value and starting with it, or before it on its line.
+        const over =
+          box(value).top >= box(label).bottom - 0.5 &&
+          Math.abs(box(value).left - box(label).left) < 1;
+        const before = box(value).left > box(label).right;
+        expect({ over, before }).toEqual({ over: wide === 'stacked', before: wide === 'line' });
+        // A finger's target on touch (05 §3); the pointer's and the keys' are taller than 32.
+        expect(at.height).toBeGreaterThanOrEqual(mode === 'touch' ? 48 : 32);
+      }
+    });
+  }
+});
+
 describe('OptionsMenu: a long option name wraps inside the menu', () => {
   // The player's popover panel (tracks.module.css: 22 to 32 rem, scrolling down), and the phone's
   // width for the sheet's list.
