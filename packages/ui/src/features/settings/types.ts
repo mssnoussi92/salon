@@ -1,6 +1,6 @@
 // What the Settings feature takes and shares (UI-08; 05 §4.12). In their own file so the feature's
 // entry (index.ts, in the first download) and its lazy screens share them without an import cycle.
-import type { OtherSources } from '@salon/core/app';
+import type { AccountsView, GroupedLiveSetting, OtherSources } from '@salon/core/app';
 import type { AppError } from '@salon/core/domain';
 import type { ReadableStore } from '@salon/core/ports';
 import type { ScreenModule } from '../../shell/types.ts';
@@ -59,6 +59,23 @@ export interface SettingsOtherSources {
 }
 
 /**
+ * Accounts → Live TV from every account (US-66 AC2, US-67; ADR-0020 §4.1, 05 §4.12.4): CORE-19d's
+ * device setting (`live.allAccounts`), on by default. The row shows with two or more saved
+ * accounts (US-66 AC3); it acts under All accounts only, and its help line says so otherwise.
+ */
+export interface SettingsLiveTogether {
+  /**
+   * The setting and its setter: applies at once, then is stored on this device; a write that fails
+   * puts the old value back and rejects.
+   */
+  readonly setting: Pick<GroupedLiveSetting, 'setting' | 'setSetting'>;
+  /** The chooser's view (US-69): with one account chosen, the switch changes nothing on screen. */
+  readonly view: Pick<AccountsView, 'view'>;
+  /** Every saved account (OD-11), read when Settings opens: two or more show the row. */
+  readonly accounts: Pick<SavedAccounts, 'list'>;
+}
+
+/**
  * Data and privacy (US-53, SET-04; 05 §4.12): what the root does for each row. Each action stops
  * playback first, so nothing is left playing and no stream is held (AGENTS.md rule 4), and
  * resolves with null once done, or with its AppError (nothing logged here: the root logs codes).
@@ -107,6 +124,8 @@ export interface SettingsDeps {
   readonly autoplay?: SettingsAutoplay;
   /** Playback → When a stream fails (US-66). Absent: the group is hidden. */
   readonly otherSources?: SettingsOtherSources;
+  /** Accounts → Live TV from every account (US-67). Absent: the row is hidden. */
+  readonly liveTogether?: SettingsLiveTogether;
   /**
    * `/version.json`'s body (FND-07), parsed as JSON: the About pane checks it field by field.
    * Default: `fetchVersionJson`, the page's own server. Tests give their own.
@@ -130,6 +149,7 @@ export type SectionId =
 /** The rows Settings can show. A section's pane lists its rows in this order. */
 export type RowId =
   | 'accounts'
+  | 'live-together'
   | 'autoplay'
   | 'other-sources'
   | 'tracks'

@@ -1,8 +1,9 @@
 // What the player feature takes and gives (US-42). In their own file so the feature's entry
 // (index.ts, in the first download) and its lazy screen share them without an import cycle.
-import type { AccountView, BusyRefusal, lineOf, OtherSources } from '@salon/core/app';
+import type { AccountView, BusyRefusal, GroupedLive, lineOf, OtherSources } from '@salon/core/app';
 import type { PlayContext, ReadableStore, UiMode } from '@salon/core/ports';
 import type { Navigation, PageAccount } from '../../shell/types.ts';
+import type { GroupedZapLists } from '../live/zap-rows.ts';
 import type { LinkWarning } from '../stream-link/link-warning.ts';
 import type { SettingsStore } from './hint-count.ts';
 
@@ -51,6 +52,25 @@ export interface PlayerDeps {
    * chunk that didn't load) loads again at its next opening, so it has them.
    */
   readonly several?: () => boolean;
+  /**
+   * Grouped Live TV (US-67b): a channel chosen from one of its entries shows that entry's rows in
+   * the list over the video, and grouped Live TV's entries beside them. Absent: one account's.
+   */
+  readonly grouped?: PlayerGrouped;
+}
+
+/** What the list over the video reads of grouped Live TV's lists: its entries, rows, stars, now/next. */
+export type GuideGroupedLists = Pick<
+  GroupedLive,
+  'rail' | 'channels' | 'favourites' | 'starred' | 'setFavourite' | 'nowNext'
+>;
+
+/** What the list over the video reads of grouped Live TV (US-67b; ADR-0020 §4.8). */
+export interface PlayerGrouped {
+  /** Where Live TV keeps each grouped zap list's rows (the root's, shared with other sources). */
+  readonly zap: Pick<GroupedZapLists, 'keep' | 'rowsOf'>;
+  /** The lists across the accounts once Live TV has loaded them; null before. */
+  readonly lists: () => GuideGroupedLists | null;
 }
 
 /**

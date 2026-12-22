@@ -25,6 +25,7 @@ import { vi, type Mock } from 'vitest';
 import type { AccountPages } from '../../shell/types.ts';
 import { ACCOUNT, fakeCatalogue, sync } from './test-support.tsx';
 import type { GroupedLists, LiveAccount, LiveAccounts } from './types.ts';
+import { createGroupedZapLists, type GroupedZapLists } from './zap-rows.ts';
 
 export interface SavedAccount extends LiveAccount {
   readonly nickname: string;
@@ -112,6 +113,7 @@ export const note = (account: SavedAccount, code: ErrorCode = 'PROVIDER_DOWN'): 
 export interface FakeLists extends GroupedLists {
   readonly rail: Mock<GroupedLive['rail']>;
   readonly channels: Mock<GroupedLive['channels']>;
+  readonly favourites: Mock<GroupedLive['favourites']>;
   readonly setFavourite: Mock<GroupedLive['setFavourite']>;
   readonly hide: Mock<GroupedLive['hide']>;
   readonly nowNext: Mock<GroupedLive['nowNext']>;
@@ -120,13 +122,15 @@ export interface FakeLists extends GroupedLists {
   change(change: GroupedChange): void;
 }
 
-/** The rail and the rows wait for ever until the test gives them an answer. */
+/** The rail and the rows wait for ever until the test gives them an answer; no favourites. */
 export function fakeLists(): FakeLists {
   const listeners = new Set<(change: GroupedChange) => void>();
   const starred = writable<(row: GroupedChannel) => boolean>(() => false);
   return {
     rail: vi.fn<GroupedLive['rail']>(() => new Promise(() => undefined)),
     channels: vi.fn<GroupedLive['channels']>(() => new Promise(() => undefined)),
+    // No favourite unless the test gives some: the libraries answer at once.
+    favourites: vi.fn<GroupedLive['favourites']>(() => Promise.resolve([])),
     setFavourite: vi.fn<GroupedLive['setFavourite']>((changed, on) => {
       const before = starred.get();
       starred.set((each) => (each.key === changed.key ? on : before(each)));
@@ -157,6 +161,8 @@ export interface FakeAccounts {
   readonly view: WritableStore<'all' | 'one'>;
   readonly takingPart: WritableStore<readonly AccountId[]>;
   readonly saved: WritableStore<Saved>;
+  /** Where the grouped zap lists are kept, as the root's (US-67b). */
+  readonly zap: GroupedZapLists;
 }
 
 /** The root's part, with `accounts` saved and the first in use: grouped, under All accounts. */
@@ -176,17 +182,20 @@ export function fakeAccounts(
       isActive: i === 0,
     })),
   );
+  const zap = createGroupedZapLists();
   return {
     lists,
     grouped,
     view,
     takingPart,
     saved,
+    zap,
     live: {
       view: { view, takingPart },
       grouped,
       lists: () => Promise.resolve(options.lists === null ? null : lists),
       several: () => saved.get().length >= 2,
+      zap,
     },
     pages: {
       list: saved,

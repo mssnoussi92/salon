@@ -4,8 +4,9 @@
 // (./grouped-live-parts.ts, 04 B7), the first time Live TV opens with two or more saved accounts.
 // With one, nothing loads and Live TV is as before. The chunk also holds every saved server's
 // content-language choices, which Settings → Content languages shows and changes (US-68): one
-// instance, so the two never disagree.
-import type { LiveAccounts, LoadLanguageServers } from '@salon/ui';
+// instance, so the two never disagree. The zap lists Live TV hands the player are kept with their
+// rows in the root's `zap` (US-67b), for other sources and the list over the video.
+import type { GroupedLists, GroupedZapLists, LiveAccounts, LoadLanguageServers } from '@salon/ui';
 import type { GroupedLiveSetting } from '@salon/core/app';
 import type { GroupedParts, GroupedPartsDeps } from './grouped-live-parts.ts';
 
@@ -13,11 +14,15 @@ export interface GroupedLiveDeps extends GroupedPartsDeps {
   /** CORE-19d: whether Live TV is grouped now. */
   readonly setting: Pick<GroupedLiveSetting, 'enabled'>;
   readonly view: GroupedPartsDeps['view'] & LiveAccounts['view'];
+  /** Where Live TV keeps its grouped zap lists' rows (US-67b). */
+  readonly zap: Pick<GroupedZapLists, 'keep'>;
 }
 
 export interface GroupedLiveSlot {
   /** Live TV's `accounts` dep. */
   readonly live: LiveAccounts;
+  /** The lists once loaded (the player's list over the video, US-67b); null before. */
+  readonly loaded: () => GroupedLists | null;
   /** Settings → Content languages' `servers`: null with one saved account. */
   readonly languages: LoadLanguageServers;
   /** The root's stop: the lists let go, before the library and the account services. */
@@ -66,8 +71,10 @@ export function createGroupedLiveSlot(
       view: deps.view,
       grouped: deps.setting.enabled,
       several,
+      zap: deps.zap,
       lists: () => made().then((each) => each?.lists ?? null),
     },
+    loaded: () => parts?.lists ?? null,
     languages: () => made().then((each) => each?.languages ?? null),
     dispose() {
       disposed = true;

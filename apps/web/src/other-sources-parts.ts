@@ -20,6 +20,7 @@ import {
   type AccountCatalogues,
   type AccountServices,
   type AccountView,
+  type OtherSourcesDeps,
   type OtherSourcesMode,
   type PlaybackControllerHandle,
   type PlaybackResolver,
@@ -40,6 +41,11 @@ export interface SourcesPartsDeps {
   readonly catalogues: Pick<AccountCatalogues, 'of'>;
   /** Settings → Playback → When a stream fails (US-66): the choice the policy follows. */
   readonly mode: ReadableStore<OtherSourcesMode>;
+  /**
+   * Grouped Live TV's sources of the row playing (US-67b; ADR-0020 §4.9): its other sources are
+   * offered or tried at once, with no lookup. Absent: the finder looks, as for any item.
+   */
+  readonly sourcesOf?: OtherSourcesDeps['sourcesOf'];
   /** salon-library: the policy's setting record. */
   readonly db: Db;
   readonly clock: Clock;
@@ -92,6 +98,7 @@ export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
     finder,
     accounts,
     episodePlace,
+    ...(deps.sourcesOf === undefined ? {} : { sourcesOf: deps.sourcesOf }),
     db,
     clock,
     log,

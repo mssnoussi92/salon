@@ -63,6 +63,8 @@ export const liveEn = {
   'live.menu.watch': 'Watch',
   'live.menu.add': 'Add to Favourites',
   'live.menu.remove': 'Remove from Favourites',
+  /** The row's source chooser (US-67b): another account's copy, in 05 §4.11.7's words. */
+  'live.menu.from': (nickname: string) => `Play from “${isolate(nickname)}”`,
 
   /** 05 §4.15.1: after 500 ms, and after 8 s. */
   'live.loading': (name: string) => `Loading ${isolate(name)}…`,

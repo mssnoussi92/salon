@@ -44,6 +44,7 @@ export const liveFr = {
   'live.menu.watch': 'Regarder',
   'live.menu.add': 'Ajouter aux favoris',
   'live.menu.remove': 'Retirer des favoris',
+  'live.menu.from': (nickname: string) => `Lire depuis «\u00a0${isolate(nickname)}\u00a0»`,
 
   'live.loading': (name: string) => `Chargement de ${isolate(name)}…`,
   'live.loading.categories': 'Chargement des catégories…',

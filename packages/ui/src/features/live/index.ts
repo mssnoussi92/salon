@@ -8,6 +8,8 @@ import type { FeatureModule } from '../../shell/types.ts';
 import type { LiveDeps, LiveShared } from './types.ts';
 
 export type { GroupedLists, LiveAccount, LiveAccounts, LiveDeps, LiveSession } from './types.ts';
+/** Grouped Live TV's zap lists and their rows (US-67b): the root's, for other sources and the player. */
+export { createGroupedZapLists, type GroupedZapLists } from './zap-rows.ts';
 /** The live banner's now/next (US-23b): the PlaybackController's `nowNext`, bound by the root. */
 export { channelProgrammes } from './now-next.ts';
 
