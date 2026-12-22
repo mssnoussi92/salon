@@ -4,6 +4,18 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 
 ---
 
+## OD-18 · More agents at once, a build container on the M920q, and round 15's technical part before the test of round 14 (2026-12-22)
+Owner decision, given in chat on 2026-12-22, during round 14. Recorded by the orchestrator.
+
+**Why:** the owner wants faster development without losing quality. The agents spent about two thirds of that morning waiting for commands, mostly tests, on a 4-core laptop.
+
+**Decision:**
+1. **As many agents in parallel as the work and the machines allow,** instead of two or four. The rules on quality stay: one item per branch, a review by another agent, CI green before a merge.
+2. **A build container on the M920q: CT 112 `salon-build`** (06 §1.8). It runs the agents' tests and builds. It is separate from Salon's container, with a lower CPU priority and a memory limit, holds no secret and no account, and can't reach Salon's container or anything else at home. The owner approved its creation as root on pve1 (OD-02 D-6). This changes OD-02 D-3's "CT 112 isn't needed" for tests and builds only: the launcher APK stays in GitHub Actions.
+3. **Round 15's technical part starts before the owner has tested round 14:** `CORE-11c`, `CORE-19f` and the rules of `US-29b`, without any screen. The owner's test of round 14 may change some of it. The screens (`US-69b`, `US-69c`, the visible part of `US-29b`) still wait for that test.
+
+---
+
 ## OD-17 · Next and previous film in the category, from the player (2026-12-20)
 Owner decision, given in chat on 2026-12-20, during round 13. The owner then accepted the orchestrator's defaults in item 2, and asked for the swipe as on live TV. Recorded by the orchestrator.
 

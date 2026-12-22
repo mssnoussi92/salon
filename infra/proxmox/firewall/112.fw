@@ -1,0 +1,17 @@
+# /etc/pve/firewall/112.fw: CT 112 "salon-build" (docs/06-infrastructure.md §1.8, OD-18)
+# Rendered by infra/render.sh. First match wins; replies to allowed traffic always pass.
+# It runs the workspace's tests and npm packages, so it reaches the internet and nothing at home:
+# not the router, not pve1, not CT 110, not a household device. IPv6 is off inside the CT.
+[OPTIONS]
+enable: 1
+policy_in: DROP
+policy_out: ACCEPT
+macfilter: 1
+log_level_in: nolog
+
+[RULES]
+IN ACCEPT -source @@LAN_CIDR@@ -p tcp -dport 22 -log nolog # builder over SSH (LAN)
+IN ACCEPT -source @@LAN_CIDR@@ -p icmp -log nolog # ping from the LAN
+OUT ACCEPT -dest @@GW@@ -p udp -dport 53 -log nolog # DNS via the FRITZ!Box
+OUT ACCEPT -dest @@GW@@ -p tcp -dport 53 -log nolog # DNS via the FRITZ!Box (TCP)
+OUT DROP -dest @@LAN_CIDR@@ -log nolog # everything else at home

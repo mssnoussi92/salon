@@ -47,7 +47,7 @@
 
 Work that needs a host device or lots of CPU gets **its own small container from the same template**, and only when it's needed:
 - `salon-media` (CT 111, Later): the ffmpeg relay, with the iGPU passed through
-- `salon-build` (CT 112): **not needed** (OD-02 D-3). The CHiQ launcher APK is built unsigned in GitHub Actions and signed on the laptop. CT 112 stays a documented fallback only (§8.4).
+- `salon-build` (CT 112): the agents' tests and builds (OD-18, §1.8). Not part of Salon. The CHiQ launcher APK is still built unsigned in GitHub Actions and signed on the laptop (OD-02 D-3).
 
 Nothing is reachable from the internet. Four filter layers stack up:
 1. Proxmox's guest firewall
@@ -152,7 +152,7 @@ No guests existed at the preflight (OD-05). IDs 110–119 are reserved for Salon
 |---|---|---|---|---|---|
 | **110** | `salon` | **Step A** | Caddy (production and staging sites), tailscaled; companion instances from v0.2 | `<salon-address>/24` | yes / 1 |
 | 111 | `salon-media` | Later (remux, then transcode) | ffmpeg relay, iGPU | `<salon-media-address>/24` | yes / 2 |
-| 112 | `salon-build` | **Not planned** (OD-02 D-3); fallback only if GitHub Actions can't build the launcher | Gradle, Android SDK, JDK 21 | `<salon-build-address>/24` | yes / 3 |
+| 112 | `salon-build` | Development tool, not a release (OD-18, §1.8) | The agents' tests and builds: git, Node, pnpm, Chromium | `<salon-build-address>/24` | yes / 3 |
 | 199 | (temporary) | — | Restore tests only, never networked | none | no |
 
 All of them are **unprivileged**, built from the same Debian 13 template, and tagged `salon`.
@@ -307,14 +307,28 @@ dev0: /dev/dri/renderD128,gid=<RENDER_GID>,mode=0660
   #   expect: "speed=" well above 1x (UNVERIFIED target: ≥ 4x for 1080p on UHD 630)
   ```
 
-### 1.8 The build container (`salon-build`, CT 112): not needed (amended 2026-12-07, OD-02 D-3)
-- **Decision:** the GitHub repository `salon` (public since OD-12) builds the **unsigned** CHiQ launcher APK (`DIST-07`) in GitHub Actions. The laptop downloads the artifact and signs it (§5.3). CT 112 is not created for Step A, v0.1 or v0.2.
-- **What the laptop still needs:** a JDK for `keytool` and `apksigner`. The preflight found **none** (OD-05). Two ways, and the owner picks (open question §10.3):
-  - `openjdk-21-jdk-headless` from the Mint/Ubuntu apt repositories. It needs `sudo`, so **installing it needs the owner's approval** (or the owner runs the one command).
-  - the tech stack's user-space JDK (a Temurin tarball under `~/.local/`, no sudo; tech stack §4.2).
+### 1.8 The build container (`salon-build`, CT 112)
+(amended 2026-12-22, OD-18; before, OD-02 D-3 had it as "not needed")
 
-  `apksigner` and `zipalign` come from the Android build-tools, installed in user space (§5.3).
-- **CT 112 stays a documented fallback** (§8.4) if GitHub Actions ever can't build the launcher. It would hold no secrets and wouldn't be backed up.
+**What it is for:** the agents' heavy commands (tests, coverage, builds, browser checks), which are slow on the laptop (a 4-core Celeron N5100). It is a development tool, not part of Salon: nothing Salon serves depends on it, and it can be stopped or destroyed at any time.
+
+| Setting | Value |
+|---|---|
+| Type | Unprivileged, `nesting=1`, the same Debian 13 template |
+| Resources | 6 cores, `cpuunits` 50 (Salon's CT has 200, so Salon wins any contention), 16 GB, no swap, 40 GB on `local-zfs` |
+| Address | `<salon-build-address>`, static; IPv6 off |
+| Login | `builder` over SSH, from the LAN only, with the laptop's existing deploy key; no sudo |
+| Firewall (`112.fw`) | In: SSH and ping from the LAN. Out: the internet and the router's DNS. **Nothing else at home:** not the router's pages, not pve1, not CT 110, no household device |
+| Backup | None |
+
+- **It holds no secret:** no key, no GitHub login, no `infra/local.env`, no household or QA account. It gets the repository's commits and the uncommitted changes git would list, and nothing git ignores.
+- **Created by** `infra/runbook/build/B1-build-ct.sh`, in a window the owner approves. The step tests the isolation before it installs anything, and stops the container if a household address answers.
+- **Used through** `infra/bin/build-box.sh -- <command>`, and `SALON_BUILD_BOX=1 git push` for the pre-push hook. At most 3 commands run at once (`/etc/salon-build-slots`), so tests don't time out under load. When the container doesn't answer, the script exits 75 and the command runs on the laptop.
+- **The gates don't change:** the same commands, lockfile and pinned Node; a review by another agent; and GitHub's CI still has to pass on every PR.
+- **The launcher APK stays in GitHub Actions** (`DIST-07`, OD-02 D-3), signed on the laptop (§5.3). What the laptop needs for that:
+  - `openjdk-21-jdk-headless` from the Mint/Ubuntu apt repositories. It needs `sudo`, so **installing it needs the owner's approval** (or the owner runs the one command).
+  - or the tech stack's user-space JDK (a Temurin tarball under `~/.local/`, no sudo; tech stack §4.2). The owner picks (open question §10.3).
+  - `apksigner` and `zipalign` come from the Android build-tools, installed in user space (§5.3).
 
 ---
 
@@ -1062,7 +1076,7 @@ OUT ACCEPT -dest <router-address> -p udp -dport 53 -log nolog
 OUT ACCEPT -dest <router-address> -p tcp -dport 53 -log nolog
 OUT DROP -dest <lan-subnet> -log nolog # no LAN access at all (replies are still allowed)
 ```
-`112.fw` (only if CT 112 is ever built): like 111, but with `IN` limited to `tcp/22` from the LAN. Outbound to the internet is needed (Maven, Google, npm).
+`112.fw` (CT 112, OD-18; `infra/proxmox/firewall/112.fw`): like 111, but with `IN` limited to `tcp/22` and ping from the LAN. Outbound to the internet is needed (Debian, NodeSource, npm, Playwright).
 
 **Not used:** the `nftables: 1` backend (`proxmox-firewall`). It's opt-in, every guest has to restart after switching it, and it can't `REJECT` guest traffic. Stay on the default backend.
 
@@ -1524,10 +1538,10 @@ MaxRetentionSec=7day
 |---|---|---|---|---|---|---|
 | 110 `salon` | **ADR-0011 table** (2) | — (`cores` is the cap) | **200** | **ADR-0011 table** (1536) / 0 | 4 GB (8 GB Later) | Companion instances (v0.2): `MemoryMax` and V8 heap **per the ADR-0011 table**, set in the drop-ins of §3.5; `TasksMax=64` each |
 | 111 `salon-media` (Later) | 4 | **2** | **50** | 2048 / 0 | 8 GB | relay: `CPUQuota=180%`, `MemoryMax=1536M` (includes the tmpfs), `TasksMax=256`, `Nice=5`; tmpfs segments `size=768M`; **at most 2 sessions** |
-| 112 `salon-build` (not planned, §1.8) | 4 | **3** | **25** | 6144 / 0 | 32 GB | Gradle `-Xmx3g`, `--no-daemon` |
+| 112 `salon-build` (OD-18, §1.8) | 6 | — (`cores` is the cap) | **50** | 16384 / 0 | 40 GB | `salon-build-run`: 3 commands at once, 40 min each |
 | **Worst case with 110 and 111** | — | **≤ 4 of 8 threads** | | **≤ 3.5 GB of 31 GB** | ≤ 12 GB of about 456 GB free | |
 
-- **Host headroom.** At least 4 threads and about 27 GB of RAM stay free for Proxmox, the ZFS ARC (which shrinks under pressure) and anything the owner adds later. Even with CT 112 it would still be 1 thread and about 21 GB.
+- **Host headroom.** At least 4 threads and about 27 GB of RAM stay free for Proxmox, the ZFS ARC (which shrinks under pressure) and anything the owner adds later. CT 112 changes that while agents work: with 110 and 112 busy, about 13 GB stay free and the threads are shared by weight. Before CT 111 is created, lower CT 112 or stop it while the relay runs.
 - **Weights decide under contention.** The app (200) beats a relay (50). A TV browsing while the relay transcodes still feels instant.
 - **Swap 0 everywhere.** An out-of-memory condition stays inside one CT's cgroup (and, in CT 110, inside one companion instance's cgroup) and is handled by `Restart=` there. It never pushes the host into swap.
 - The iGPU isn't shared with anything else on the host, so there's nothing to arbitrate.
@@ -1805,18 +1819,14 @@ Inside CT 111:
 7. Add `/relay/*` to the production Caddyfile in CT 110 (and to staging if a staging relay is wanted).
 8. Add `111` to the backup job's `--vmid` list (`pvesh set /cluster/backup/<job-id> --vmid 110,111`).
 
-### 8.4 CT 112 `salon-build`: not needed (OD-02 D-3)
-The launcher APK is built in GitHub Actions (§5.3). CT 112 is created **only** if CI can't build it, after the owner agrees. Kept for that case:
-```
-pve1# pct create 112 "local:vztmpl/${TEMPLATE}" --hostname salon-build --tags salon \
-        --description "Salon build box: JDK 21, Android SDK, Gradle. No secrets. Not backed up." \
-        --unprivileged 1 --features nesting=1 \
-        --cores 4 --cpulimit 3 --cpuunits 25 --memory 6144 --swap 0 \
-        --rootfs local-zfs:32 \
-        --net0 name=eth0,bridge=vmbr0,ip=<salon-build-address>/24,gw=<router-address>,firewall=1 \
-        --timezone host --onboot 1 --startup order=3
-```
-Inside: `openjdk-21-jdk-headless unzip git rsync ca-certificates curl`; a `builder` user with its own `from=`-restricted key; the Android command-line tools in `/opt/android-sdk` (SHA-256 checked); `sdkmanager --licenses` and the pinned `platform-tools`, `platforms;android-<API>`, `build-tools;<ver>`; `112.fw`; **not** in the backup job; no signing key, ever.
+### 8.4 CT 112 `salon-build` (OD-18)
+The design is in §1.8. Root on pve1, so the owner approves each window (OD-02 D-6).
+
+1. **Laptop:** set `BUILD_IP` (`<salon-build-address>`) in `infra/local.env`.
+2. **`B1-build-ct.sh`** (host): `112.fw`, the container, its isolation test, then the packages, Node, pnpm, the `builder` user and `salon-build-run`. **STOP if** the guest firewall is off, the address is in use, or CT 112 exists and isn't ours.
+3. **Laptop:** `infra/bin/build-box.sh --status` (compare the host key with the one step B1 printed), then `infra/bin/build-box.sh -- pnpm exec playwright install chromium`.
+
+**Remove it:** `pct stop 112 && pct destroy 112` on pve1, delete `/etc/pve/firewall/112.fw`, and empty `BUILD_IP`.
 
 ### 8.5 v0.2 extension: Node and the two companion instances
 **Not part of the Step A / v0.1 window.** It needs a new owner approval (root in the CT) when v0.2 is ready.
