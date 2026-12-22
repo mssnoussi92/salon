@@ -8,7 +8,7 @@
 | Reviewer | A different agent; the TL also reviews (security: credentials in memory; the contract still to come) |
 | Design PR first? | no: ADR-0012, amended by `DOC-0012b`, fixes the protocol, the match, the offers and Keep |
 | Brief written by, date | BE-2 for the orchestrator, 2026-12-21, from 07 §5 row 6, ADR-0012, US-05, 03 §4.7 and §6.2, 05 §4.3; review: TL |
-| Status | In review (PR #49) |
+| Status | Merged (PR #49) |
 
 ## 1. Goal
 The part of the phone-to-TV login that isn't a screen. The TV gets a code from the companion, polls for it, checks every account that comes and saves those the person keeps, in one go. The phone sends its saved accounts, or a new one. `US-05a` (S04) and `US-05b` (S05) only show its state and call it. Nothing shows for the household yet: no screen uses it, and staging has no companion before `INF-7`.

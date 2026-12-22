@@ -8,7 +8,7 @@
 | Reviewer | A different agent: BE-2 (docs/03 and ADR-0020 against the code), or FE-3 (05 §4.7, which `US-69c` builds from) |
 | Design PR first? | no: documents only, no code |
 | Brief written by, date | TL for the orchestrator, 2026-12-22, from the open points of those PRs' briefs and reviews |
-| Status | In review (PR #61) |
+| Status | Merged (PR #61) |
 
 ## 1. Goal
 Rounds 14 and 15 built things the documents don't name, or describe otherwise. This item writes down what is on `main`, so that `US-69b`, `US-69c` and part 2 of `US-29b` start from documents that are right.

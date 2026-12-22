@@ -8,7 +8,7 @@
 | Reviewer | A different agent (FE-2: the player's list) |
 | Design PR first? | no: ADR-0020 §4.5, 05 §4.6 and §4.17 have the design; no contract change |
 | Brief written by, date | FE-3 for the orchestrator, 2026-12-22, from the round's task and the two reviews (no row in 07) |
-| Status | In review (PR #65) |
+| Status | Merged (PR #65) |
 
 ## 1. Goal
 Three points the reviews of #57 (note 2) and #59 (suggestions 1 and 2) left. The first is one the owner meets with trial accounts that expire: with one account down, a category opened in the channel list over the video showed nothing until that one failed (03 §6.2: up to 47 s for the categories, and 127 s for a category's channels when the server never answers), while Live TV shows the other accounts' channels after a second. Merged before the owner's test on the Fold 4.

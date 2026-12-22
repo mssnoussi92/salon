@@ -8,7 +8,7 @@
 | Reviewer | A different agent: FE-3 or FE-1 (the screen, focus, layouts); BE-2 (the HandoffService as used); the TL for the open points and lean-qr's first use |
 | Design PR first? | no: ADR-0012 (amended by `DOC-0012b`, #39), 05 §4.3.1 and US-05 decide the rules, words and frames; CORE-17 (#49) built the service |
 | Brief written by, date | FE-2 for the orchestrator, 2026-12-22, from those sections; review: PO |
-| Status | In review (PR #52) |
+| Status | Merged (PR #52) |
 
 ## 1. Goal
 On the TV, **Receive from my phone** shows a 6-digit code, a QR code for the same channel's tailnet origin and the time left. When the phone sends one or several accounts, the TV lists them, one row each with its check result, all that can be kept ticked; **Keep ‹n› accounts** saves the ticked ones in one go, a match updating the saved account in place. Nothing of it shows without the companion (staging until `INF-7`, and any outage).

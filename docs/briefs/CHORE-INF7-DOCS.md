@@ -8,7 +8,7 @@
 | Reviewer | A different agent; the TL also reviews (ADR-0016's text, `release.yml`) |
 | Design PR first? | no |
 | Brief written by, date | OPS for the orchestrator, 2026-12-22 |
-| Status | In review (PR #53) |
+| Status | Merged (PR #53) |
 
 ## 1. Goal
 `INF-7` installed the companion on 2026-12-21 (PRs #43 and #45). The documents still described it as

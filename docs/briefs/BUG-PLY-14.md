@@ -8,7 +8,7 @@
 | Reviewer | A different agent; the PO for the open points (§11) |
 | Design PR first? | no |
 | Brief written by, date | FE-2 for the orchestrator, 2026-12-22 |
-| Status | In review (PR #64) |
+| Status | Merged (PR #64) |
 
 ## 1. Goal
 Two layout defects of the player on touch, found by the review of US-67b (#57). At 412 px in French, once **Last channel** shows, the live bottom row is wider than the screen and Full screen is cut by its edge (x 399 to 447). And with several saved accounts, the title and the live banner cut the account's name, just when grouped Live TV zaps from one account to another.

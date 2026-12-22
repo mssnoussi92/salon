@@ -5,7 +5,7 @@
 | **Stage** | Design (planning only, no code) |
 | **Role** | Senior UI/UX designer (10-foot TV interfaces and responsive mobile) |
 | **Date** | 2026-12-07 |
-| **Status** | Draft v2, amended 2026-12-07 after the owner decisions OD-01 to OD-05 and the CTO review ([`decisions-log.md`](decisions-log.md), [`08-cto-review.md`](08-cto-review.md)). Amended 2026-12-20 (`DOC-0020`) for OD-14 and OD-15 and [ADR-0020](adr/0020-several-accounts-together.md): several accounts together, the player's touch gestures, the failure panel above the bottom row. Amended 2026-12-21 (`DOC-0012b`) for OD-16 and OD-17: the handoff with several accounts, previous and next film. Amended 2026-12-22 (`DOC-R15`) with what rounds 14 and 15 built (§4.3, §4.7, §4.17) |
+| **Status** | Draft v2, amended 2026-12-07 after the owner decisions OD-01 to OD-05 and the CTO review ([`decisions-log.md`](decisions-log.md), [`08-cto-review.md`](08-cto-review.md)). Amended 2026-12-20 (`DOC-0020`) for OD-14 and OD-15 and [ADR-0020](adr/0020-several-accounts-together.md): several accounts together, the player's touch gestures, the failure panel above the bottom row. Amended 2026-12-21 (`DOC-0012b`) for OD-16 and OD-17: the handoff with several accounts, previous and next film. Amended 2026-12-22 (`DOC-R15`, `DOC-R14`) with what rounds 14 and 15 built (§4.3, §4.6, §4.7, §4.11.3, §4.11.4, §4.16, §4.17) |
 | **Inputs** | [`00-context.md`](00-context.md) (source of truth), [`decisions-log.md`](decisions-log.md) (wins over every other document), [`02-prd.md`](02-prd.md), [ADR-0019](adr/0019-content-languages.md) (content languages), [`01-discovery/market-and-api-research.md`](01-discovery/market-and-api-research.md), [`01-discovery/feature-brainstorm.md`](01-discovery/feature-brainstorm.md). Routes, the Back pipeline and the focus engine are aligned with [`03-architecture.md`](03-architecture.md) and ADR-0006 |
 | **Feeds** | Architect (focus engine, routes, platform adapters), tech lead, developers, QA (design checklist in §9) |
 
@@ -1360,6 +1360,7 @@ flowchart TB
 | A row with more than one source | 2 sources | 2 sources |
 | A row's accessible name, end | …, also on ‹nickname› | …, aussi sur ‹nickname› |
 | Information column | Sources · ‹nickname› (plays first) · ‹nickname› | Sources · ‹nickname› (lue en premier) · ‹nickname› |
+| List foot, while an account is awaited | Loading the other accounts… | Chargement des autres comptes… |
 | List foot, an account that failed | “‹nickname›” didn't answer. | « ‹nickname› » n'a pas répondu. |
 | List foot, a category too big | “‹nickname›”: this category is too big for this device. | « ‹nickname› » : cette catégorie est trop volumineuse pour cet appareil. |
 | Not grouped (All accounts, the setting off) | From “‹nickname›” | Depuis « ‹nickname› » |
@@ -1976,7 +1977,7 @@ One card design for both (OD-17, round 14): it says what comes next, at the bott
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-**Channel list over the video (OK).** A side panel on the inline-start side shows the current list with the **playing channel focused** and marked ▶. Up/Down browse without changing channel; OK switches and closes; Right on a row focuses its star; **Left opens the category panel** next to it (US-21 AC3); Back closes one panel at a time. It closes after 10 s without input (US-21 AC4). The video keeps playing.
+**Channel list over the video (OK).** A side panel on the inline-start side shows the current list with the **playing channel focused** and marked ▶. Up/Down browse without changing channel; OK switches and closes; Right on a row focuses its star; **Left opens the category panel** next to it (US-21 AC3); Back closes one panel at a time. It closes after 10 s without input (US-21 AC4). The video keeps playing. A grouped entry (§4.6) doesn't wait for a slow account: the channels already in show after about a second, with §4.6's line at the list's foot, and the rows on screen stay where they are when the rest arrives. (`CHORE-LIVE-15`)
 
 ```text
 ┌─ TV · Live: channel list over the video (OK) ────────────────────────────────────────────────────┐
@@ -2026,7 +2027,7 @@ One card design for both (OD-17, round 14): it says what comes next, at the bott
 - All touch targets are at least 44×44 pt; the centre buttons are 64 pt.
 - Video starts with sound after the user's tap on Play, which counts as the gesture iOS requires; `playsinline` is always set (research §3.3).
 - **Touch gestures on the picture** (v0.1 since OD-14 item 2, `NAV-08` lite, US-42c; §5.8): a **double-tap on the left or right third** seeks −10 / +10 s, and each further tap within 0.7 s seeks 10 s more on that side (a tap in the middle third shows or hides the controls, as a single tap anywhere does); a **vertical swipe that starts on the right half** sets the volume where the browser lets the page set it (not on the iPhone, where the hardware buttons do); on **live**, a **sideways swipe** zaps: left for the next channel, right for the previous one; on a **film** the same swipe opens the next or the previous film (round 14, OD-17, §4.11.8). A swipe that starts within 24 px of the left or right edge belongs to the system (Android's back gesture); a second finger ends the gesture. **Swipe down to close** and pinch stay Later.
-- **With two or more saved accounts:** the source line follows the title ("The Long Film Title · Backup" in portrait under the video and in the landscape top bar), and ⋯ gains **Other sources** (§4.11.7). The account is never cut for the title, in the top bar and the live banner: the title gives way, with an ellipsis. On a phone upright the account has a line of its own under the title, without the dot (BUG-PLY-14).
+- **With two or more saved accounts:** the source line follows the title ("The Long Film Title · Backup" in portrait under the video and in the landscape top bar), and ⋯ gains **Other sources** (§4.11.7). The account is never cut to make room for the title, in the top bar and the live banner: the title gives way, with an ellipsis. Only a nickname longer than half the line (the whole line on a phone upright) is cut. On a phone upright the account has a line of its own under the title, without the dot (BUG-PLY-14).
 
 ```text
 ┌─ Phone · Player: film, portrait ─────┐
@@ -2822,7 +2823,7 @@ Empty rows on Home are hidden, never shown empty. Elsewhere, an empty area says 
 | **Still watching?** | Still watching? Playback stops in 60 s to free the account for other devices. | **Continue** · Stop | US-35 AC3, US-47 AC2 |
 | **Reset to automatic** (Settings → Content languages) | Reset your category choices? The ‹12› categories you changed by hand go back to the automatic choice. The four switches stay as they are. | **Cancel** · Reset | US-63 AC10. Destructive action never focused first |
 | **Other sources** (player ⋯ More, or Other sources… on the failure panel; two or more saved accounts) | Other sources · the title · one block per account | Rows; the first copy is focused; Back closes | §4.11.7, US-65. A side sheet on TV and desktop, a bottom sheet on the phone, the centred sheet on the tablet |
-| **Source switch** (Movies and Series under All accounts) | Show this category from | Rows, ✓ on the account shown, which is focused | §4.7, US-69 |
+| **Source switch** (Movies and Series under All accounts) | Show this category from | Rows, ✓ on the source shown, which is focused | §4.7, US-69 |
 | **Choices for** (Settings → Content languages, two or more servers) | Choices for | Rows, ✓ on the server shown, which is focused | §4.17, US-68 |
 | **Home Screen tip** (iPhone Safari, when not opened from the Home Screen; shown once) | Add Salon to your Home Screen: tap Share, then Add to Home Screen. The Home Screen app keeps your accounts and is the supported way to use Salon on iPhone. | **Got it** | US-17 AC1, AC4. A sheet at the bottom, never blocking |
 
@@ -2871,6 +2872,7 @@ Empty rows on Home are hidden, never shown empty. Elsewhere, an empty area says 
 **The account chooser (Settings variant; two or more servers among the saved accounts; US-68, [ADR-0020](adr/0020-several-accounts-together.md) §4.4).** Content-language choices belong to a server (ADR-0019 §3), so another server's categories, hidden from grouped Live TV or the Movies and Series rails, are ticked again here.
 - **Where:** the first control of the choice pane (TV, desktop), or the first row of the phone and tablet screen: **Choices for: ‹names› ▾**. Its list has one row per server, named by the nicknames of its saved accounts in the saved order ("Trial Monday · Backup"), never by the server's address; rows in the saved order of each server's first account; ✓ on the one shown.
 - **It starts on the server of the account in use** (with one account chosen, that account's). Choosing another reloads the switches, the status line, the section counts and the review list for that server; **Reset to automatic** acts on the server shown only.
+- **It takes the place of the sentence** under the title ("Salon shows the categories in these languages…"), so three of the four switches show before any scroll on the folded phone held sideways. With one server, the sentence stays.
 - **Under it,** when the server shown has two or more saved accounts: "Accounts on the same server share these choices."
 - **Focus:** the initial focus stays on **Français**; Up from Français reaches the chooser; OK opens its list (a popover on TV and desktop, a sheet on the phone and tablet) with the focus on the server shown. Choosing one closes the list and leaves the focus on the chooser.
 - **Not shown** in the first-run variant (it is for the new server), nor with one server.

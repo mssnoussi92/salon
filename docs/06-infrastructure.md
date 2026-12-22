@@ -867,7 +867,7 @@ infra/
 | Shared | the same headers, CSP, `household_only` check, access log and `/r/<buildId>/` release assets | the same |
 | Extras | Step A only: `/probe/` and its beacon `/probe/r` | the QA beacon `/qa/r` (below) |
 | `/api/*`, Step A and v0.1 | 404 (static only) | 404 (static only) |
-| `/api/*`, from v0.2 | `salon-companion@prod`, `127.0.0.1:8787` | `salon-companion@staging`, `127.0.0.1:8788` |
+| `/api/*`, from v0.2 (502 while the channel's companion has no release yet) | `salon-companion@prod`, `127.0.0.1:8787` | `salon-companion@staging`, `127.0.0.1:8788` |
 | Companion user, state, settings | `salon-prod`, `/var/lib/salon/prod`, `/etc/salon/prod.env` | `salon-staging`, `/var/lib/salon/staging`, `/etc/salon/staging.env` |
 | QA sink (`GZ-02`) | **Never** | `SALON_QA_SINK=1`, in `staging.env` only |
 | Memory (v0.2) | ADR-0011 table (production row) | ADR-0011 table (staging row); QA account only |

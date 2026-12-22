@@ -8,7 +8,7 @@
 | Reviewer | A different agent (FE-1 or FE-3) |
 | Design PR first? | no: follow-ups only; no contract change |
 | Brief written by, date | FE-2 for the orchestrator, 2026-12-22, from the round's task and the three reviews |
-| Status | In review (PR #50) |
+| Status | Merged (PR #50) |
 
 ## 1. Goal
 Five loose ends the reviews of BUG-PLY-12 (#27), CHORE-PLAYER-12 (#32) and US-65 (#35) left. The owner tests the player on the Fold 4 first (folded 344 px, unfolded 884 px), then the laptop: each one is something the owner meets there. Fix each with a test that fails on main, and look at the player in the three modes.

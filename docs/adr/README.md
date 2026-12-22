@@ -45,7 +45,7 @@ Release names follow the lean plan (OD-03): **Step A** (server setup + G0a devic
 **Numbering:** the next free number is **0021**.
 
 ## How ADRs change
-- **Small amendments are made in place:** the decision text is replaced (never left in two versions), the ADR gets a row in its own "Amendments" section, and the change is listed in the table below and in [`decisions-log.md`](../decisions-log.md).
+- **Small amendments are made in place:** the decision text is replaced (never left in two versions), the ADR gets a row in its own "Amendments" section, and the change is listed in the table below. The decisions log keeps the owner's decisions only.
 - **Reversing a decision needs a new ADR** that supersedes the old one. The old one's status becomes "Superseded by ADR-XXXX".
 - An ADR is "Proposed" until the owner (or, for purely technical choices, the tech lead) accepts it.
 
@@ -80,6 +80,7 @@ AM-01 to AM-20 are dated 2026-12-07, after the owner's answers (OD-01 to OD-05) 
 | AM-24 | 0012 | 2026-12-21. Several accounts in one handoff: the envelope is v2 with a list of 1 to 20 accounts (v1 was never sent), the `PUT` body limit goes from 8 to 32 KB, 16 open codes at most per instance; the phone ticks saved accounts, with "All"; the TV checks each one and the person keeps all or some; the same server and user name updates the saved account; Replace is no longer the default but an unticked offer for an account that is out; everything is hidden while `capabilities.features.handoff` isn't true. The protocol, the 10 minutes, read-once, memory-only and the rate limit don't change. `HandoffEnvelope` needs a contract PR before `CMP-02`. `DOC-0012b` | OD-16 item 2 |
 | AM-25 | 0016 | 2026-12-22. §2 names the companion's bundle `dist/companion/server.mjs` (was `dist/companion.mjs`), as `CMP-01` builds it and as `salon-activate` and the systemd unit expect it. A name only; the decision doesn't change. Drafted by OPS in `CHORE-INF7-DOCS`; accepted when the TL approves that PR | PR #43 (`CMP-01`), question 3 |
 | AM-26 | 0020 | 2026-12-22. Home and the film and series rails under "All accounts", as `CORE-11c` and `CORE-19f` built them: Up next also takes a series whose last episode is watched (§10.2); each taking-part library is read whole (§10.8); the **From:** switch shows from two sources on, not two accounts, and a chosen source stays chosen when the account in use changes (§11.2). No decision is reversed. `DOC-R15` | PRs #56 and #58, open points for the TL |
+| AM-27 | 0012 | 2026-12-22. §11: a 502 counts as no companion too, and the page behind the address `#/send` says that sending needs the home server | #51, #61 |
 
 ## Template
 ```markdown
