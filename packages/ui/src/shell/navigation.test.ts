@@ -380,6 +380,50 @@ describe('reopen: the accounts’ view changed under the section (US-69; ADR-002
   });
 });
 
+describe('locate: what the top screen shows now, in the address (US-69; ADR-0020 §12.2)', () => {
+  it('writes the address alone: the screen, the stack and the path stay', async () => {
+    const s = setup();
+    s.nav.start();
+    s.nav.navigate('/movies');
+    await flush();
+    const model = shownModel(s.nav);
+    s.nav.locate('/movies/c/7?acc=b');
+    s.nav.locate('/movies/c/7?acc=b');
+    expect(s.writes).toEqual(['#/home', '#/movies', '#/movies/c/7?acc=b']);
+    expect(shownModel(s.nav)).toBe(model);
+    expect(s.nav.path.get()).toBe('/movies');
+    // null: the route's own again.
+    s.nav.locate(null);
+    expect(s.writes).toEqual(['#/home', '#/movies', '#/movies/c/7?acc=b', '#/movies']);
+  });
+
+  it('Back and the mirror write it again; another screen has its own address', async () => {
+    const s = setup();
+    s.nav.start();
+    s.nav.navigate('/movies');
+    await flush();
+    s.nav.locate('/movies/c/7');
+    s.nav.navigate('/movie/1');
+    await flush();
+    expect(s.writes.pop()).toBe('#/movie/1');
+    s.nav.back();
+    await flush();
+    expect(s.writes.pop()).toBe('#/movies/c/7');
+    s.nav.mirror();
+    expect(s.writes.pop()).toBe('#/movies/c/7');
+    // The section opened again starts at its own.
+    s.nav.navigate('/live');
+    s.nav.navigate('/movies');
+    expect(s.writes.pop()).toBe('#/movies');
+  });
+
+  it('nothing before the start', () => {
+    const s = setup();
+    s.nav.locate('/movies/c/7');
+    expect(s.writes).toEqual([]);
+  });
+});
+
 describe('redirect: a route that can’t show opens another (US-69; ADR-0020 §12.2)', () => {
   it('asked on navigate, on Back and for the address', async () => {
     const gone = new Set<string>();

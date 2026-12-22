@@ -34,6 +34,7 @@ export function createGroupedTitles(kind: TitleKind, deps: GroupedTitlesDeps): G
       return shown(group);
     },
 
+    categories: (accountId) => lists.categories(accountId),
     sources: (group) => sourcesOf(group, deps.accounts.get(), shown(group)),
 
     items(member, o = {}) {

@@ -329,7 +329,7 @@ flowchart LR
 | Matching | `core/domain/matching` (L3) | Category keys, item facts and levels (`exact`, `likely`, `differs`), with `MATCH_RULES` as data (§2) |
 | Other-sources policy | `core/app/playback` (L7) | Starts a lookup on a trigger failure, by the setting `playback.otherSources`; automatic tries through the lease; out marks and `refuse(ctx)` (§3) |
 | `GroupedLive` | `core/app/sources` (L3) | Grouped Live TV's rail, rows, favourites, hide and now/next across accounts (§4) |
-| `GroupedTitles` | `core/app/sources` (L3, `CORE-19f`) | Movies' and Series' rail across accounts, one instance per kind; the one source an entry's grid shows, and what the **From:** switch offers; one category of one account at a time; every library's favourites (§11). The rail, its order, the visibility per library and "Hide this category" are grouped Live TV's, from the same internal module (`grouped-lists.ts`). The root makes one per kind, with grouped Live TV's turns, and the screens get them through `AppServices.across` (`US-69b`); no screen shows them yet: `US-69c` |
+| `GroupedTitles` | `core/app/sources` (L3, `CORE-19f`) | Movies' and Series' rail across accounts, one instance per kind; the one source an entry's grid shows, and what the **From:** switch offers; one category of one account at a time; every library's favourites (§11). The rail, its order, the visibility per library and "Hide this category" are grouped Live TV's, from the same internal module (`grouped-lists.ts`). The root makes one per kind, with grouped Live TV's turns, and the screens get them through `AppServices.across` (`US-69b`): Movies and Series (`US-69c`) |
 | `AccountsLibrary` | `core/app/library` (L3, `CORE-11c`) | Home's rows under All accounts, from every taking-part library, each record with the account its card opens or plays from; the badges across libraries; `of(libraryKey)`: one library whole, for another account's grid or page (§10). It keeps one `LibraryService` per other library and writes through the app's own. The root makes it beside grouped Live TV's lists, in the same lazy chunk (`AppServices.across`, `US-69b`): Home's rows under All accounts (`ui/features/home/sources.ts`), and a film's or series' page of another account's server has its library |
 | `AccountCatalogues` | `core/app/sources` (L3, `CORE-19e`) | `of(accountId)`: `CatalogueService` for the account in use, another account's reader under a `lookup` hold (§12) |
 | `AccountsView` | `core/app/sources` (L3, `CORE-19e`) | The chooser's view, `'all'` or `'one'` (device `Setting` `accounts.view`), and the taking-part accounts (§9) |
@@ -814,6 +814,7 @@ interface GroupedTitles {                    // §11 (CORE-19f): one for 'movie'
   shown(group: CategoryGroup): CategoryGroupMember;       // the one chosen, else the account in use's, else the first
   choose(group: CategoryGroup, accountId: AccountId, categoryId: string): CategoryGroupMember;  // kept in memory
   sources(group: CategoryGroup): readonly CategorySource[];         // the From: switch shows from two on
+  categories(accountId: AccountId): readonly Category[];  // as the rail last read them, hidden ones too: a film's language chips
   items(member: CategoryGroupMember, o?: LoadOpts): Promise<readonly ItemSummary[]>;  // one category, one account
   favourites(): Promise<readonly AccountItem[]>;          // every library's, by date added, not merged
 }                                            // and hide, onChanged, dispose, as GroupedLive has them
@@ -1266,7 +1267,7 @@ flowchart TD
   Q -->|"Leave"| E["platform.exit() or go back past the trap entry"]
 ```
 
-- **History trap:** the app keeps its **own** navigation stack. It mirrors the current screen into the URL with `replaceState`, so a reload reopens it. After the first user input, it also pushes **one** extra history entry. Every `popstate` re-pushes that entry and emits `back`. This is how a Back can be **consumed** (A2). Pushing only after user input avoids Chrome's history-manipulation intervention (GA-3).
+- **History trap:** the app keeps its **own** navigation stack. It mirrors the current screen into the URL with `replaceState`, so a reload reopens it (not yet: today the root reads the address for `#/send` alone, and every other load opens Home). A screen that shows something its route doesn't name says so with `Navigation.locate(path)`: Movies and Series under All accounts write the category and the account shown (`#/movies/c/:catId?acc=`, `US-69c`); only the address changes, not the stack nor the screen. After the first user input, it also pushes **one** extra history entry. Every `popstate` re-pushes that entry and emits `back`. This is how a Back can be **consumed** (A2). Pushing only after user input avoids Chrome's history-manipulation intervention (GA-3).
 
 ### 3.7 Capability table (data, not `if`s): ADR-0005
 The table is a versioned data file in `core/capabilities/`. Gate 0 results change **this file only**.

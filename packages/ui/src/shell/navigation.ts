@@ -101,6 +101,8 @@ interface Entry {
   /** Saved when another screen opened on top; given back when Back returns here. */
   snapshot?: unknown;
   focus?: unknown;
+  /** What the screen says it shows (`locate`), in the address bar in place of its route's path. */
+  address?: string | null;
   /** Opened with `keepFocus` (a tab selected on focus): it doesn't take the focus when it shows. */
   keepFocus?: boolean;
 }
@@ -223,7 +225,7 @@ export function createNavigation(options: NavigationOptions): NavigationControll
   function mirror(): void {
     const entry = top();
     if (entry === undefined) return;
-    options.address.write(`#${entry.match.path}`);
+    options.address.write(`#${entry.address ?? entry.match.path}`);
     path.set(entry.match.path);
   }
 
@@ -298,6 +300,13 @@ export function createNavigation(options: NavigationOptions): NavigationControll
       else if (match.path === bottom.match.path) commit([bottom]);
       else commit([...under, entryFor(match)]);
       return true;
+    },
+
+    locate(target) {
+      const entry = top();
+      if (entry === undefined || (entry.address ?? null) === target) return;
+      entry.address = target;
+      mirror();
     },
 
     reset(target) {

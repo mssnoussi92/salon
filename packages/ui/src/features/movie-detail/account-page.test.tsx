@@ -215,7 +215,9 @@ describe('☆ and Resume on another server’s page (US-69b; ADR-0020 §10.5)', 
     expect(load).toHaveBeenCalledOnce();
     d.press('back');
     await settle();
+    // Movies under it needs them too (US-69c), and has tried again.
+    load.mockClear();
     await d.open(ofOther);
-    expect(load).toHaveBeenCalledTimes(2);
+    expect(load).toHaveBeenCalledOnce();
   });
 });

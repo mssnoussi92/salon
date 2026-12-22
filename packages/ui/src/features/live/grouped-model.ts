@@ -1,51 +1,39 @@
 // Live TV across the accounts (S10 under All accounts; US-67; ADR-0020 §4, §12.2; 05 §4.6):
 // framework-free, over GroupedLive (CORE-19d). The same screen as the account in use's
 // (./live-model.ts), with entries and rows of several accounts:
-// - The rail: one entry per category across the taking-part accounts, the account in use's first.
-//   The one selected first: what Back brings back, else the entry that holds the route's category
-//   (`/live/c/:catId`, `?acc=` naming its account), else where Live was left in the session, else
-//   the first.
+// - The rail (./grouped-rail.ts, shared with Movies and Series): one entry per category across the
+//   taking-part accounts, the account in use's first. The one selected first: what Back brings back,
+//   else the entry that holds the route's category (`/live/c/:catId`, `?acc=` naming its account),
+//   else where Live was left in the session, else the first.
 // - An entry's rows: one per channel, with its sources; one category per account at a time, side by
 //   side, each through the byte guard (AGENTS.md rule 5).
-// - Accounts answer at their own pace, and one that is down takes 47 s to fail (03 §6.2): what is
-//   in shows meanwhile. It shows at once when the first account is in it (the others only add to
-//   its end) and, for the rail, the entry to open too; else after a second, so the lists don't jump
-//   under the eyes while two quick accounts answer. `awaiting` says that more is to come.
-// - The rail never shows without an entry open: past that second the first one opens, and stays
-//   open when the one asked for comes later.
+// - Accounts answer at their own pace, and one that is down takes 47 s to fail (03 §6.2): the rows
+//   that are in show meanwhile, by the rail's rule: at once when the first account is in them (the
+//   others only add to their end), else after a second. `awaiting` says that more is to come.
 // - An account that failed is a note at the list's foot; the panel shows only when none answered,
 //   and is about the first one asked (`failing`). Try again (OK on the entry that failed too) asks
 //   the accounts the rail is without as well: they are none of the entry's members.
 // - Favourites (§4.7; US-67b): every taking-part account's favourite channels, merged into rows
 //   as an entry's are, head the rail while there are some, from the libraries alone (no catalogue
-//   request). The rail waits for them the first time, so Live opens on Favourites when there are
-//   some. A star removed inside Favourites keeps its row (☆) until the entry is left.
+//   request). A star removed inside Favourites keeps its row (☆) until the entry is left.
 // - Play: the row's first source, from its own account, as the person's choice (no `origin`,
 //   §4.8), or the source the row's menu chose (US-67b). The entry's rows are the zap list, each
 //   from its own account (./zap-rows.ts), so CH±, the live swipe, previous channel and the list
 //   over the video cross accounts, and a failed row's other sources are known at once (§4.9).
 //   Back from the player lands on the row it was last on, a zap having moved it.
 // - The star (§4.7), and now/next from each row's own account (§4.8, PRD US-67 AC8).
-// - Hide this category (§4.4): on every account that has it. The entry leaves the rail at once.
 // - What it remembers goes by the entry's key and the channel's ItemKey, which a row keeps when an
 //   account answers later and becomes its first source.
 import { entryHolding, rowHolding } from '@salon/core/app';
-import type {
-  ChannelSource,
-  GroupedChannel,
-  GroupedChannels,
-  GroupedRail,
-  GroupNote,
-  LiveGroup,
-} from '@salon/core/app';
-import { parseAccountId, type AccountId, type ItemKey } from '@salon/core/domain';
+import type { ChannelSource, GroupedChannel, GroupedChannels, GroupNote } from '@salon/core/app';
+import { parseAccountId, type ItemKey } from '@salon/core/domain';
 import { derived, writable, type Unsubscribe, type ZapEntry } from '@salon/core/ports';
 import type { MessageKey } from '../../i18n/types.ts';
 import { ACCOUNT_PARAM } from '../../shell/account-routes.ts';
 import type { AppContext, RouteParams } from '../../shell/types.ts';
 import type { IndexRange } from '../../virtual/window.ts';
-import { neighbourOf, sayHidden } from '../languages/hide-category.ts';
-import { FAVOURITES_ID } from './lists.ts';
+import { createGroupedRail, type AskedEntry, type RailEntry } from './grouped-rail.ts';
+import { isFavourites } from './lists.ts';
 import {
   createMinutes,
   createSelectOnFocus,
@@ -54,39 +42,18 @@ import {
   runLatest,
   SLOW_MS,
   type ListState,
-  type LiveEntry,
   type LivePlace,
   type LiveTv,
-  type RailState,
 } from './live-view.ts';
 import { createProgrammes } from './now-next.ts';
-import { accountsIn, accountsOf, firstIsIn, firstOf, held, membersOf, noted } from './parts.ts';
+import { accountsIn, firstIsIn, firstOf, held, membersOf, noted } from './parts.ts';
 import type { GroupedLists, LiveShared } from './types.ts';
 import { entryOfList, groupListIdOf, zapEntriesWith } from './zap-rows.ts';
 
-/**
- * A rail entry: its key across the accounts, its first visible member's name (05 §4.6); or
- * Favourites (`group` null), whose name is the view's.
- */
-interface GroupedEntry extends LiveEntry {
-  readonly group: LiveGroup | null;
-}
-
-export type GroupedModel = LiveTv<GroupedEntry, GroupedChannel>;
-
-/** The entry to select once the rail is known: by its key, or by one account's category. */
-type Wanted =
-  { readonly key: string } | { readonly accountId: AccountId; readonly categoryId: string };
+export type GroupedModel = LiveTv<RailEntry, GroupedChannel>;
 
 const NO_ROWS: readonly GroupedChannel[] = [];
 const NO_NOTES: readonly GroupNote[] = [];
-
-const entryOf = (group: LiveGroup): GroupedEntry => ({ id: group.key, name: group.name, group });
-
-/** Favourites across the accounts (ADR-0020 §4.7): first in the rail while it has channels. */
-const FAVOURITES_ENTRY: GroupedEntry = { id: FAVOURITES_ID, name: '', group: null };
-
-const isFavouritesEntry = (entry: GroupedEntry | null): boolean => entry?.id === FAVOURITES_ID;
 
 const keyOfRow = (row: GroupedChannel): ItemKey => row.sources[0].itemKey;
 
@@ -125,33 +92,17 @@ export function createGroupedModel(
   // Where Live was left in the session, when it showed the accounts together then too.
   const visit = shared.visit?.accountId === 'all' ? shared.visit : null;
   shared.visit = visit;
-  let wanted = wantedFirst();
   /** Per entry: the channel the list's focus was last on. */
   let positions = new Map<string, string>();
   if (visit !== null && visit.channelId !== null) positions.set(visit.categoryId, visit.channelId);
 
-  const rail = writable<RailState<GroupedEntry>>({ s: 'loading' });
-  const selected = writable<GroupedEntry | null>(null);
+  const selected = writable<RailEntry | null>(null);
   const list = writable<ListState<GroupedChannel>>({ s: 'none' });
-  const railNotes = writable(NO_NOTES);
   const listNotes = writable(NO_NOTES);
-  /** The rail, or the rows, on screen miss accounts that are still being read. */
-  const railPartial = writable(false);
+  /** The rows on screen miss accounts that are still being read. */
   const listPartial = writable(false);
-  /** The account the rail's own failure is about. */
-  let railFirst: AccountId | null = null;
-  let groups: readonly LiveGroup[] = [];
-  /** The notes of the rail on screen: they are back when it can't be read again. */
-  let railLeft = NO_NOTES;
-  /** Entries being hidden: out of the rail before their accounts' choices are stored. */
-  const leaving = new Set<string>();
-  let hiding = 0;
   /** Every taking-part library's favourite channels, merged into rows, as last read. */
   let favourites: readonly GroupedChannel[] = NO_ROWS;
-  /** They were read once: the rail shows with them, so Live opens on Favourites when there are some. */
-  let favouritesIn = false;
-  /** The rail's entries were read once (in part, or all). */
-  let railIn = false;
   /** Favourites' rows while it is selected (`keepFavourites`); empty otherwise. */
   let favouriteRows: readonly GroupedChannel[] = NO_ROWS;
   /** The zap list of the rows on screen, built once per list (the controller keeps the array). */
@@ -160,13 +111,26 @@ export function createGroupedModel(
   /** The row the player was last on, after Back (a zap moved it): the list's focus lands on it. */
   let landOn: { readonly entryId: string; readonly itemKey: ItemKey } | null = null;
 
-  let railLoad: AbortController | undefined;
   let channelsLoad: AbortController | undefined;
-  let railHold: Unsubscribe | undefined;
   let listHold: Unsubscribe | undefined;
   let slowTimer: Unsubscribe | undefined;
   let onScreen: IndexRange | null = null;
-  let disposed = false;
+
+  const entries = createGroupedRail<GroupedChannel>({
+    ctx,
+    lists,
+    first: () => shared.accounts?.view.takingPart.get()[0] ?? null,
+    open: () => selected.get(),
+    asked: askedFirst(),
+    // Open with its rows still shown: the stars just removed there (☆).
+    favouritesStay: () => isFavourites(selected.get()) && favouriteRows.length > 0,
+    onFavourites(latest) {
+      favourites = latest;
+      if (isFavourites(selected.get())) setFavouriteRows(keepFavourites(favouriteRows, latest));
+    },
+    onEntries: (keep, { reread }) => show(keep, reread),
+  });
+  const { rail } = entries;
 
   const pause = createSelectOnFocus(clock, () => selected.get()?.id, select);
   const channels = derived([list], ([state]) => (state.s === 'ready' ? state.channels : NO_ROWS));
@@ -174,13 +138,13 @@ export function createGroupedModel(
     entry === null ? 'channels' : `channels-${encodeURIComponent(entry.id)}`,
   );
   const spans = derived([channels], ([rows]) => accountsIn(rows).size);
-  const notes = derived([railNotes, listNotes], ([of, on]) => [
+  const notes = derived([entries.notes, listNotes], ([of, on]) => [
     ...on,
     ...of.filter((note) => !noted(on, note.accountId)),
   ]);
-  const awaiting = derived([railPartial, listPartial], ([a, b]) => a || b);
+  const awaiting = derived([entries.partial, listPartial], ([a, b]) => a || b);
   const failing = derived([rail, list, selected], ([of, on, entry]) => {
-    if (of.s === 'failed') return railFirst;
+    if (of.s === 'failed') return entries.failing();
     const group = entry?.group ?? null;
     return on.s === 'failed' && group !== null ? firstOf(group) : null;
   });
@@ -195,7 +159,7 @@ export function createGroupedModel(
   });
   const minutes = createMinutes(clock, rowProgrammes.refresh);
 
-  function wantedFirst(): Wanted | null {
+  function askedFirst(): AskedEntry | null {
     const categoryId = params['catId'];
     // `acc`: absent, the account in use (ADR-0020 §12.2).
     const named = params[ACCOUNT_PARAM];
@@ -213,59 +177,11 @@ export function createGroupedModel(
     slowTimer = undefined;
   };
 
-  // --- The rail ---------------------------------------------------------------------------------
-
-  /** Nothing to wait for: the entry asked for is in, or its account answered without it, or failed. */
-  function wantedIn(soFar: GroupedRail): boolean {
-    if (wanted === null) return true;
-    if ('key' in wanted) {
-      const { key } = wanted;
-      // Favourites comes from the libraries, not from the accounts' lists.
-      return key === FAVOURITES_ID || soFar.groups.some((group) => group.key === key);
-    }
-    return noted(soFar.notes, wanted.accountId) || accountsOf(soFar.groups).has(wanted.accountId);
-  }
-
-  /** The entry to select now: the one asked for, else the one open, else the first. */
-  function pick(shown: readonly GroupedEntry[]): GroupedEntry | null {
-    const asked = wanted;
-    wanted = null;
-    const key =
-      asked === null
-        ? undefined
-        : 'key' in asked
-          ? asked.key
-          : entryHolding(groups, asked.accountId, asked.categoryId)?.key;
-    const open = selected.get()?.id;
-    return (
-      shown.find((entry) => entry.id === key) ??
-      shown.find((entry) => entry.id === open) ??
-      shown[0] ??
-      null
-    );
-  }
-
-  /** Favourites is in the rail: it has channels, or it is selected with its rows still shown. */
-  const withFavourites = (): boolean =>
-    favourites.length > 0 || (isFavouritesEntry(selected.get()) && favouriteRows.length > 0);
-
-  /** The rail's entries now: Favourites first while it is in (05 §4.6), then the entries. */
-  function entriesNow(): GroupedEntry[] {
-    const shown = groups.filter((group) => !leaving.has(group.key)).map(entryOf);
-    return withFavourites() ? [FAVOURITES_ENTRY, ...shown] : shown;
-  }
-
   /**
-   * The rail's entries now, and the selected one's channels when its members changed. The first
-   * time, it waits for the favourites too: Live opens on Favourites when there are some.
+   * The rail's entries now, and the selected one's channels when its members changed. `reread`: the
+   * channels of the entry shown may have changed too (`GroupedChange` 'rail').
    */
-  function show(reread: boolean): void {
-    railIn = true;
-    if (!favouritesIn) return;
-    const shown = entriesNow();
-    // The model leaves out what the household's choices hide, so an empty rail reads as hidden.
-    rail.set({ s: 'ready', shown, total: Math.max(1, shown.length) });
-    const keep = pick(shown);
+  function show(keep: RailEntry | null, reread: boolean): void {
     const current = selected.get();
     if (keep === null) {
       channelsLoad?.abort();
@@ -277,7 +193,7 @@ export function createGroupedModel(
     } else if (keep.id !== current?.id) {
       choose(keep);
     } else if (keep.group === null) {
-      // Favourites' rows follow the favourites themselves (`loadFavourites`).
+      // Favourites' rows follow the favourites themselves (`onFavourites`).
       selected.set(keep);
     } else {
       selected.set(keep);
@@ -287,85 +203,6 @@ export function createGroupedModel(
       // A load the household stopped stays stopped.
       if ((changed || reread) && list.get().s !== 'cancelled') loadChannels(keep, false);
     }
-  }
-
-  /** Whether every account with a category on screen is in `soFar`: showing it takes none away. */
-  function joins(soFar: GroupedRail): boolean {
-    const answered = accountsOf(soFar.groups);
-    return [...accountsOf(groups)].every((id) => answered.has(id));
-  }
-
-  /**
-   * Reads the rail: from nothing (it says so), or behind the one on screen. `reread`: the channels
-   * of the entry shown may have changed too (`GroupedChange` 'rail'). Behind one that still misses
-   * accounts, what is in joins it as they answer, once it has every account on screen.
-   */
-  function loadRail(reread: boolean): void {
-    const quiet = rail.get().s === 'ready';
-    if (!quiet) rail.set({ s: 'loading' });
-    railHold?.();
-    railFirst = shared.accounts?.view.takingPart.get()[0] ?? null;
-    const first = railFirst;
-    const take = (soFar: GroupedRail, final: boolean): void => {
-      groups = soFar.groups;
-      railLeft = soFar.notes;
-      railNotes.set(railLeft);
-      railPartial.set(!final);
-      if (final && hiding === 0) leaving.clear();
-      show(final && reread);
-    };
-    const partial = held(
-      clock,
-      (soFar: GroupedRail) =>
-        wantedIn(soFar) && (noted(soFar.notes, first) || accountsOf(soFar.groups).has(first)),
-      (soFar) => take(soFar, false),
-      (stop) => (railHold = stop),
-    );
-    railLoad = runLatest(
-      railLoad,
-      'load-categories',
-      (signal) =>
-        lists.rail({
-          priority: 'user',
-          signal,
-          onPartial: (soFar) => {
-            if (soFar.groups.length === 0) return;
-            if (!quiet) partial(soFar);
-            else if (railPartial.get() && joins(soFar)) take(soFar, false);
-          },
-        }),
-      (result) => {
-        railHold?.();
-        railPartial.set(false);
-        if (result.ok) take(result.data, true);
-        else if (quiet) railNotes.set(railLeft);
-        else rail.set({ s: 'failed', error: result.error });
-      },
-    );
-  }
-
-  /**
-   * Every taking-part library's favourite channels (ADR-0020 §4.7): never a catalogue request, and
-   * never a failure (a library that couldn't be read gives nothing). The latest answer wins.
-   */
-  let favouritesAsked = 0;
-  function loadFavourites(): void {
-    favouritesAsked += 1;
-    const asked = favouritesAsked;
-    lists.favourites().then(
-      (latest) => tookFavourites(asked, latest),
-      () => tookFavourites(asked, favourites),
-    );
-  }
-
-  function tookFavourites(asked: number, latest: readonly GroupedChannel[]): void {
-    if (disposed || asked !== favouritesAsked) return;
-    favourites = latest;
-    favouritesIn = true;
-    if (isFavouritesEntry(selected.get())) {
-      setFavouriteRows(keepFavourites(favouriteRows, latest));
-    }
-    if (railIn && rail.get().s !== 'failed') show(false);
   }
 
   /** Favourites' list: its rows, ready at once (US-25 AC3). */
@@ -384,21 +221,13 @@ export function createGroupedModel(
     setFavouriteRows(favourites);
   }
 
-  /** Try again: the accounts the rail is without are asked too, none of them an entry's member. */
-  function askMissing(): void {
-    if (railNotes.get().length === 0) return;
-    railNotes.set(NO_NOTES);
-    railPartial.set(true);
-    loadRail(false);
-  }
-
   // --- An entry's channels ----------------------------------------------------------------------
 
   /**
    * `fresh`: chosen or tried again, so from nothing; else behind the rows on screen, if any.
    * Favourites has no channels to load (`openFavourites`).
    */
-  function loadChannels(entry: GroupedEntry, fresh: boolean): void {
+  function loadChannels(entry: RailEntry, fresh: boolean): void {
     const { group } = entry;
     if (group === null) return;
     const quiet = !fresh && list.get().s === 'ready';
@@ -450,7 +279,7 @@ export function createGroupedModel(
     );
   }
 
-  function choose(entry: GroupedEntry): void {
+  function choose(entry: RailEntry): void {
     pause.cancel();
     onScreen = null;
     selected.set(entry);
@@ -460,36 +289,25 @@ export function createGroupedModel(
     }
     favouriteRows = NO_ROWS;
     loadChannels(entry, true);
-    // Leaving an emptied Favourites takes it out of the rail.
-    const state = rail.get();
-    if (state.s === 'ready' && !withFavourites() && isFavouritesEntry(state.shown[0] ?? null)) {
-      const shown = state.shown.slice(1);
-      rail.set({ s: 'ready', shown, total: Math.max(1, shown.length) });
-    }
+    entries.leftFavourites();
   }
 
   function select(entryId: string): void {
     pause.cancel();
-    const state = rail.get();
-    if (state.s !== 'ready') {
-      wanted = { key: entryId };
-      return;
-    }
-    const entry = state.shown.find((each) => each.id === entryId);
+    const entry = entries.find(entryId);
     if (entry === undefined) return;
-    wanted = null;
     const was = list.get().s;
     const again = selected.get()?.id === entryId;
     if (again && was !== 'failed' && was !== 'cancelled') return;
     choose(entry);
     // OK on the entry that failed, or was stopped, is a Try again.
-    if (again) askMissing();
+    if (again) entries.askMissing();
   }
 
   /** Now/next for the rows on screen: none while the list loads or before it reports a range. */
   function showRows(): void {
     const rows = channels.get();
-    const askable = isFavouritesEntry(selected.get()) ? anyRow : hasEpg;
+    const askable = isFavourites(selected.get()) ? anyRow : hasEpg;
     rowProgrammes.show(
       onScreen === null ? NO_ROWS : rows.slice(onScreen.start, onScreen.end).filter(askable),
     );
@@ -536,9 +354,9 @@ export function createGroupedModel(
 
   const stops = [
     lists.onChanged((change) => {
-      if (change.what === 'rail') loadRail(true);
+      if (change.what === 'rail') entries.load(true);
       // The rail's change may be a library's choices, or the accounts taking part: Favourites too.
-      if (change.what !== 'channels') loadFavourites();
+      if (change.what !== 'channels') entries.loadFavourites();
       const current = selected.get();
       if (change.what !== 'channels' || current === null || current.group === null) return;
       const { accountId, categoryId } = change;
@@ -549,8 +367,8 @@ export function createGroupedModel(
     // The rows on screen change with the list too: another entry, an account that answered later.
     channels.subscribe(showRows),
   ];
-  loadRail(false);
-  loadFavourites();
+  entries.load(false);
+  entries.loadFavourites();
 
   return {
     rail,
@@ -581,13 +399,13 @@ export function createGroupedModel(
 
     retry() {
       if (rail.get().s === 'failed') {
-        loadRail(false);
+        entries.load(false);
         return;
       }
       const current = selected.get();
       if (current?.group === null) openFavourites();
       else if (current !== null) loadChannels(current, true);
-      askMissing();
+      entries.askMissing();
     },
 
     cancel() {
@@ -645,61 +463,43 @@ export function createGroupedModel(
 
     openLanguages: () => openLanguages(ctx),
 
-    canHide: (entry): entry is GroupedEntry => entry !== null && entry.group !== null,
+    canHide: (entry): entry is RailEntry => entry !== null && entry.group !== null,
 
-    hide(entry) {
-      const { group } = entry;
-      if (group === null) return;
-      const state = rail.get();
-      if (state.s === 'ready' && selected.get()?.id === entry.id) {
-        const next = neighbourOf(state.shown, entry);
-        wanted = next === undefined ? null : { key: next.id };
-      }
-      leaving.add(entry.id);
-      hiding += 1;
-      show(false);
-      // GroupedLive says the rail changed as it ends, stored or not: it is read again then.
-      void sayHidden(ctx, entry.name, lists.hide(group)).then((hidden) => {
-        hiding -= 1;
-        if (hidden) return;
-        leaving.delete(entry.id);
-        if (!disposed && rail.get().s === 'ready') show(false);
-      });
-    },
+    hide: entries.hide,
 
     back() {
       ctx.navigation.back();
     },
 
     snapshot(): LivePlace {
-      const asked = wanted !== null && 'key' in wanted ? wanted.key : null;
-      return { categoryId: selected.get()?.id ?? asked, positions: [...positions] };
+      return {
+        categoryId: selected.get()?.id ?? entries.askedKey(),
+        positions: [...positions],
+      };
     },
 
     restore(saved) {
       if (!isLivePlace(saved)) return;
       positions = new Map(saved.positions);
-      if (saved.categoryId !== null) wanted = { key: saved.categoryId };
+      if (saved.categoryId !== null) entries.ask({ key: saved.categoryId });
       // Back from the player: the row it was last on, if a zap moved it within one of the entries'
       // lists (05 §4.11.3: "land on the channel in Live TV"), or the list over the video chose it
       // in another entry: Live TV opens on that entry.
       const last = shared.player.lastChannel();
       const entryId = last?.zapList === undefined ? null : entryOfList(last.zapList.listId);
       if (last === null || entryId === null) return;
-      wanted = { key: entryId };
+      entries.ask({ key: entryId });
       if (positions.get(entryId) === last.itemKey) return;
       positions.set(entryId, last.itemKey);
       landOn = { entryId, itemKey: last.itemKey };
     },
 
     dispose() {
-      disposed = true;
       for (const stop of stops.splice(0)) stop();
       pause.cancel();
       stopSlow();
-      railHold?.();
       listHold?.();
-      railLoad?.abort();
+      entries.dispose();
       channelsLoad?.abort();
       rowProgrammes.dispose();
       minutes.stop();

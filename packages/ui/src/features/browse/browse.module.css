@@ -117,10 +117,111 @@
   flex: none;
   align-items: center;
   margin-inline-start: var(--space-5);
+  white-space: nowrap;
+}
+
+.tools > * {
+  flex: none;
 }
 
 .tools > * + * {
   margin-inline-start: var(--space-3);
+}
+
+/* "From: Backup" where there is nothing to choose (US-69; 05 §4.7): as tall as the switch it stands in
+   for, its words on Sort ▾'s line. */
+.source {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  min-block-size: var(--control-height);
+  margin-block-start: 0;
+  margin-block-end: 0;
+  color: var(--color-text-secondary);
+  white-space: pre;
+}
+
+.sourceName {
+  overflow: hidden;
+  max-inline-size: 14em;
+  color: var(--color-text-primary);
+  text-overflow: ellipsis;
+}
+
+/* Under All accounts the source shares the toolbar with the title (US-69; 05 §4.7). Only the
+   category's and the account's names give way; the count, Sort ▾ and ⋯ stay whole. Each side starts
+   as wide as what can't be cut, and both grow by as much until the name is whole: a short name leaves
+   its room to the other. */
+.shared {
+  display: grid;
+  grid-template-columns: minmax(min-content, auto) minmax(min-content, auto);
+  justify-content: space-between;
+}
+
+.shared .title {
+  display: grid;
+  grid-template-columns: minmax(0, auto) auto;
+  justify-content: start;
+}
+
+.shared .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shared .count {
+  white-space: pre;
+}
+
+/* The switch, or its plain words. Its least width keeps the label, the chevron and the padding whole; it
+   is a set one because a flex button counts its whole name, and a button can't be a grid at the
+   engine floor (from Chromium 83). */
+.sourceCell {
+  display: grid;
+  grid-template-columns: minmax(calc(10.5 * var(--type-body-size)), auto);
+  justify-items: end;
+}
+
+.sourceCell > * {
+  max-inline-size: 100%;
+}
+
+.tools > .sourceCell {
+  flex: 0 1 auto;
+}
+
+/* Desktop windows under 1,280 wide: the title and ⋯, then the source and Sort ▾. A font too wide for
+   the second line puts Sort ▾ on a third rather than cut the name to a letter or two. */
+.twoLines {
+  flex: none;
+  margin-block-end: var(--space-3);
+  padding-inline-start: var(--ring-room);
+  padding-inline-end: var(--ring-room);
+}
+
+.titleLine {
+  align-items: center;
+  min-block-size: var(--control-height);
+}
+
+.choicesLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-block-size: calc(var(--control-height) + var(--space-2));
+}
+
+.choicesLine > * {
+  margin-block-start: var(--space-2);
+}
+
+/* As tall as the switch (a desktop button: a line, its padding, its edges) while it is plain words, so
+   the grid doesn't move when it becomes one on a line of its own. */
+.choicesLine > .sourceCell {
+  flex: 1 1 15rem;
+  justify-items: start;
+  min-block-size: calc(var(--type-body-line) + 2 * var(--space-2) + 2 * var(--edge-width));
+  margin-inline-end: var(--space-3);
 }
 
 /* One line above the grid: the TV focus info line, or what is loading. On TV it always takes its
@@ -252,6 +353,20 @@
   white-space: nowrap;
 }
 
+/* "From: Backup ▾" on a line of its own, over the count's (US-69; 05 §4.7), so a long name has the
+   line's room, and one that becomes a switch when another account answers moves nothing. */
+.sourceSlot {
+  display: flex;
+  flex: 1 0 100%;
+  min-inline-size: 0;
+  margin-block-end: var(--space-2);
+}
+
+.sourceSlot > * {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
 /* Sort ▾ at the line's end, alone on its line too. */
 .sortSlot {
   display: flex;
@@ -285,5 +400,30 @@
     flex: 1 1 auto;
     min-inline-size: 0;
     margin-block-start: var(--space-2);
+  }
+
+  /* Under All accounts, always under the Category ▾ line. */
+  :root[data-ui='touch'] .countRow.withSource {
+    flex-basis: 100%;
+  }
+}
+
+/* From ▾ beside the count and Sort ▾ from the width that leaves its name some room (a small phone on
+   its side keeps the three lines). One line whatever the name and the font: only the account's name
+   gives way, so the grid doesn't move when it becomes a switch. */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered to min-width at build time (04 §1.6) */
+@media (width >= 800px) {
+  :root[data-ui='touch'] .countRow.withSource {
+    flex-wrap: nowrap;
+  }
+
+  :root[data-ui='touch'] .sourceSlot {
+    flex: 0 1 auto;
+    margin-block-end: 0;
+    margin-inline-end: var(--space-4);
+  }
+
+  :root[data-ui='touch'] .withSource .sortSlot {
+    flex: none;
   }
 }
