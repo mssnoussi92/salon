@@ -13,7 +13,8 @@
 //   second at most, ../live/parts.ts).
 // - The first entry shown: what Back brings back, else the entry that holds the route's category,
 //   else where the section was left in the session, else the first (Favourites when there are some).
-// - Favourites: every taking-part account's, not merged (§11.1), each card its own account's.
+// - Favourites: every taking-part account's, not merged (§11.1), each card its own account's; one
+//   saved before clean titles is cleaned for the screen (US-29b).
 // - A card opens its account's page (§11.3), over the grid's films: the next film stays in that
 //   account's category (US-70 AC2, OD-17). Ticks and bars come from that account's library.
 import type {
@@ -38,6 +39,7 @@ import { createSelectOnFocus, openLanguages } from '../live/live-view.ts';
 import { createPosterGrid, isSaved, openPoster, type Saved } from './browse-grid.ts';
 import type { AcrossTitles, BrowseModel, SourceShown } from './browse-view.ts';
 import { favouriteChips, listChips, NO_CHIPS, tagIndexOf } from './chips.ts';
+import { cleanSaved } from './raw-name.ts';
 import type { BrowseSection, BrowseShared } from './types.ts';
 
 /** An entry as it is open: with the member whose category the grid shows; null in Favourites. */
@@ -114,7 +116,9 @@ export function createGroupedModel(
     asked: askedFirst(),
     // An emptied Favourites stays while it is open ("No favourite films yet", 05 §4.15.2).
     favouritesStay: (asked) => asked || isFavourites(selected.get()),
-    onFavourites(latest) {
+    onFavourites(saved) {
+      // Cleaned as they are drawn, never in the library, as `summaryOf` does with one account's.
+      const latest = saved.map((each) => ({ ...each, item: cleanSaved(each.item) }));
       accountOf = new Map(latest.map((each) => [each.item, each]));
       favourites.set(latest);
       if (isFavourites(selected.get())) grid.give(latest.map(({ item }) => item));

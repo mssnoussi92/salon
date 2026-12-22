@@ -1830,6 +1830,7 @@ On the TV it is a side sheet; its text is one block that has the focus, Up and D
 - Episode: still (16:9), else the series' backdrop, else the ornament; "E4" and its title ("Episode 4" when there's no title), duration, thread or watched tick (US-33 AC2, US-31 AC2), and on touch and desktop two lines of plot. OK plays it (resuming if started).
 - A season with more than 200 episodes is virtualised (US-33 AC4).
 - Phone: the seasons are chips above the episodes; past six seasons, one key "Season 2 ▾" opens a sheet with them.
+- **Until the look reaches this page** (as built, `US-29b`): the other tags removed from the raw name (`MULTI`, `4K`) end the meta line, after the chips, and the raw provider name is under the plot, as on the film page. Then both go into **About this series**.
 
 
 ### 4.10 Search (S14), v0.2
@@ -3243,10 +3244,11 @@ Arabic text in these frames may shift the right border in some viewers; the layo
 
 **Rules**
 - **Text only, never colour.** A chip is a short word on a solid dark fill (`surface-3`, `type-label`, `radius-sm`), the same recipe as the playability badge (§2.3). Every chip looks the same: no flags, no colour per language; the word is the meaning (`A11Y-05`). Chips keep their dark fill on a focused card, so they stay readable beside the linen frame and on the scaled poster.
+- **Where they come from** (US-29b): the item's categories, joined with the marks its clean title took off its own name. A film named `Title [مترجم]` says `Sub` wherever its poster is drawn, whatever its category says.
 - **Fixed order:** FR, AR, EN, Sub, Dub AR. **Dub AR replaces AR** when both are present, because it says more.
 - **Cards** (Home rows, grids, search results in v0.2): chips sit at the **top-start corner** of the art, **at most two**. When there are more, the second chip becomes a count: FR, AR and Sub show as `FR` `+2`. The playability badge and the watched tick stay at the top end (§4.7).
 - **In a category's own grid, chips that the whole category shares are left off the cards** (amended in PRD US-29 AC2): in "FR | Action" every film is French, so the cards show only what differs (for example `Sub` on a VOSTFR film). Home rows, Favourites and search results mix categories, so they show every chip. The TV focus info line and the detail page always show the full set.
-- **Detail pages** (S12, S13): all chips on one line under the meta line, before the other tags removed from the name (`MULTI`, `4K`). Those come after a gap, in tertiary text without a fill, so the two kinds don't mix (US-29 AC3).
+- **Detail pages:** all chips on one line under the meta line (S12) or at the end of the meta line (S13, so the TV header stays short), before the other tags removed from the name (`MULTI`, `4K`). Those come after a gap, in tertiary text without a fill, so the two kinds don't mix (US-29 AC3).
 - **Accessible names:** chips aren't focus stops. The card's name includes their spoken names: "The Long Film Title, 2019, French, subtitled, 32 minutes left".
 - **No chips** on live channel rows and channel tiles (the category already says the language), or when an item's categories carry only "other" tags or none.
 

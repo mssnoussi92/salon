@@ -1,14 +1,17 @@
 // Language chips on the series page (US-29a; PRD US-29 AC2; 05 §4.9, §4.18) and "Subtitles may not
 // show on this device" (US-44 AC9) in the real shell, focus engine, page and kit: every chip at the
 // end of the meta line ("4 seasons   [ Sub ]"), from the section's categories; the notice for a
-// subtitled series whose next episode is an MKV on a device that can't show its subtitles; French.
-// Placeholders only.
+// subtitled series whose next episode is an MKV on a device that can't show its subtitles; what the
+// clean title took off the name (US-29b): its marks among the chips, its other tags after them, the
+// provider's raw name under the plot; French. Placeholders only.
 import type { Category } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import badgeStyles from '../../components/badges.module.css';
 import { spokenText } from '../../components/test-support.tsx';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { trackService } from '../movie-detail/test-support.tsx';
+import { movieEn } from '../movie-detail/messages.en.ts';
+import { movieFr } from '../movie-detail/messages.fr.ts';
 import { tracksEn } from '../tracks/messages.en.ts';
 import styles from './series-detail.module.css';
 import {
@@ -92,6 +95,42 @@ describe('the series page’s chips (05 §4.9, §4.18)', () => {
   it('none for a category the classifier wasn’t sure of', async () => {
     const d = await page(['109'], {});
     expect(chipsOf(meta(d.host))).toEqual([]);
+  });
+});
+
+describe('what the clean title took off the name (US-29b; PRD US-29 AC3)', () => {
+  const RAW = 'Series 42 [مترجم] MULTI 4K';
+  async function marked(options: ShowOptions = {}) {
+    const d = await startShow({ uiMode: 'tv', catalogue: catalogueWith('mp4'), ...options });
+    await d.choose(chosenShow('42', { name: RAW, categoryIds: ['100'] }));
+    return d;
+  }
+
+  it('its marks join the chips, its other tags follow them, the raw name is under the plot', async () => {
+    const d = await marked();
+    const line = meta(d.host);
+    expect(chipsOf(line)).toEqual(['Sub', 'Dub AR']);
+    expect(spokenText(line ?? d.host)).toBe(
+      '2016 Rated 8.1 out of 10 1 season Subtitled, Dubbed in Arabic MULTI 4K',
+    );
+    expect(line?.querySelector('button, [tabindex]')).toBeNull();
+    const last = d.host.querySelector(`.${styles['info'] ?? 'none'}`)?.lastElementChild;
+    expect(last?.textContent).toBe(`${movieEn['movie.raw.name']}${RAW}`);
+    // The provider's own words keep their direction in the line.
+    expect(last?.querySelector('bdi')?.getAttribute('dir')).toBe('auto');
+    expect(d.focused()).toBe('main');
+  });
+
+  it('the phone and French', async () => {
+    const d = await marked({ uiMode: 'touch', locale: 'fr-FR' });
+    expect(meta(d.host)?.textContent).toMatch(/MULTI4K$/);
+    expect(d.text()).toContain(`${movieFr['movie.raw.name']}${RAW}`);
+  });
+
+  it('a series named as its title says neither', async () => {
+    const d = await page(['100'], {});
+    expect(d.text()).not.toContain(movieEn['movie.raw.name']);
+    expect(meta(d.host)?.lastElementChild?.className).toContain(styles['metaChips']);
   });
 });
 

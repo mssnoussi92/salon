@@ -2,7 +2,8 @@
 // tested without a view.
 // - The series: what the list knew, handed over in memory, shown at once; a page opened by its
 //   path alone (Home's favourites, a reload) shows the detail's own summary when it arrives. The
-//   list's fields win, the detail fills what the list lacked (as US-27's film page).
+//   list's fields win, the detail fills what the list lacked, and the title goes with the year (as
+//   US-27's film page: `completed`).
 // - The details: one `seriesDetail` call through the CatalogueService (cached 24 h by the
 //   repository), aborted when the page closes (03 §4.3); a failure is a panel in place of the lists
 //   (05 §4.14.1), with Try again. A revalidation that changed the detail swaps it in quietly.
@@ -18,8 +19,8 @@
 //   from its series' page): every started episode of the series, from the badge index.
 // - Each episode's playability on this device (US-28): US-43's answer for its container and
 //   codecs, the badge on its row; read for the rows on screen, again when a failure is learned.
-// - Its language chips (US-29a; 05 §4.18), all of them, from the section's categories read once in
-//   the background (US-27's categories.ts); with a Sub chip and a main episode whose container's
+// - Its language chips (US-29a, US-29b; 05 §4.18), all of them, from its own name and from the
+//   section's categories, read once in the background (US-27's categories.ts); with a Sub chip and a main episode whose container's
 //   subtitles this device can't show, "Subtitles may not show on this device" (US-44 AC9).
 import type { BadgeIndex, CatalogueService, OneLibrary } from '@salon/core/app';
 import {
@@ -43,7 +44,7 @@ import {
 import type { AppContext, RouteParams, ScreenModel } from '../../shell/types.ts';
 import { itemLanguages, readCategories } from '../movie-detail/categories.ts';
 import { createFavourite, type FavouriteToggle } from '../movie-detail/favourite.ts';
-import { takeHandoff } from '../movie-detail/handoff.ts';
+import { completed, takeHandoff } from '../movie-detail/handoff.ts';
 import { playabilityReader, type Playable } from '../movie-detail/playability.ts';
 import { removeFromContinue } from '../movie-detail/resume.ts';
 import {
@@ -78,7 +79,7 @@ export interface SeriesDetailModel extends ScreenModel {
   readonly badges: ReadableStore<BadgeIndex | null>;
   /** ☆ Favourite (US-39): the series in the library's Favourites, or not. */
   readonly favourite: FavouriteToggle;
-  /** Every language chip of the series (US-29a; 05 §4.18); none until its categories are known. */
+  /** Every language chip of the series (US-29a, US-29b; 05 §4.18): its name's, then its categories'. */
   readonly chips: ReadableStore<readonly LanguageChip[]>;
   /**
    * "Subtitles may not show on this device" (US-44 AC9; 05 §4.18): a Sub chip, and the main
@@ -150,19 +151,6 @@ function catalogueOf(ctx: AppContext): CatalogueService {
   return catalogue;
 }
 
-/** The list's item over the detail's summary: the list's fields win, the detail fills the gaps. */
-function merge(given: ItemSummary | null, state: DetailState): ItemSummary | null {
-  const summary = state.s === 'ready' ? state.detail.summary : undefined;
-  if (given === null) return summary ?? null;
-  if (summary === undefined) return given;
-  const merged: Record<string, unknown> = { ...summary };
-  for (const [key, value] of Object.entries(given)) {
-    if (value !== undefined) merged[key] = value;
-  }
-  // Every field of ItemSummary comes from one of the two, each a whole ItemSummary.
-  return merged as unknown as ItemSummary;
-}
-
 /** The library's stores the page reads, or still ones without a library (the page session). */
 function libraryStores(library: OneLibrary | undefined): {
   readonly badges: ReadableStore<BadgeIndex | null>;
@@ -188,7 +176,9 @@ export function createSeriesDetailModel(
     takeHandoff(handoff, 'series', id, deps.session.active.get()),
   );
   const detail = writable<DetailState>({ s: 'loading' });
-  const item = derived([given, detail], ([list, state]) => merge(list, state));
+  const item = derived([given, detail], ([list, state]) =>
+    completed(list, state.s === 'ready' ? state.detail.summary : undefined),
+  );
   const index = derived([detail], ([state]) =>
     state.s === 'ready' ? seasonIndexOf(state.detail) : NO_INDEX,
   );

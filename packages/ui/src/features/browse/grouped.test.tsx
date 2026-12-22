@@ -131,7 +131,7 @@ describe('TV and desktop', () => {
     const b = await start(answering(), { uiMode: 'tv' });
     expect(railNames(b)).toEqual(['Action', 'Drama', 'Westerns']);
     expect(heading(b)).toBe('Action · 2 films');
-    expect(posters(b)).toEqual(['Film 1 (Trial Monday)', 'Film 2 (Trial Monday)']);
+    expect(posters(b)).toEqual(['Film 1 of Trial Monday', 'Film 2 of Trial Monday']);
     const from = sourceSwitch(b);
     expect(shownIn(b)).toBe('From: Trial Monday');
     expect(plain(from.getAttribute('aria-label'))).toBe(
@@ -177,7 +177,7 @@ describe('TV and desktop', () => {
     expect(main(b)).toContain('Loading Action from “Backup”…');
     answer.resolve(filmsOf(BACKUP, 3));
     await settle();
-    expect(posters(b)[0]).toBe('Film 1 (Backup)');
+    expect(posters(b)[0]).toBe('Film 1 of Backup');
     expect(b.focused()).toBe('source');
     expect(shownIn(b)).toBe('From: Backup');
     expect(lastRoute(b)).toBe(`#/movies/c/2001?acc=${BACKUP.id}`);
@@ -258,7 +258,7 @@ describe('TV and desktop', () => {
     expect(lastRoute(b)).toBe('#/settings/languages');
     b.press('back');
     await settle();
-    expect(posters(b)[0]).toBe('Film 1 (Spare)');
+    expect(posters(b)[0]).toBe('Film 1 of Spare');
     expect(b.index()).toBe(3);
     expect(lastRoute(b)).toBe(`#/movies/c/3001?acc=${SPARE.id}`);
   });
@@ -279,7 +279,7 @@ describe('TV and desktop', () => {
     ]);
     const b = await start(all);
     expect(railNames(b)[0]).toContain(browseEn['browse.favourites']);
-    expect(posters(b)).toEqual(['Film 1 (Backup)', 'Film 1 (Trial Monday)']);
+    expect(posters(b)).toEqual(['Film 1 of Backup', 'Film 1 of Trial Monday']);
     expect(findSwitch(b)).toBeUndefined();
     expect(main(b)).not.toContain('From:');
     expect(all.titles.items).not.toHaveBeenCalled();
@@ -393,7 +393,7 @@ describe('accounts that are slow, or down (AC10)', () => {
     railSoFar(all.titles, { groups: [group('Action', { n: 1, in: [BACKUP] })], notes: [] });
     sync(() => b.clock.advance(PARTIAL_WAIT_MS));
     await settle();
-    expect(posters(b)[0]).toBe('Film 1 (Backup)');
+    expect(posters(b)[0]).toBe('Film 1 of Backup');
     whole.resolve(RAIL);
     await settle();
     expect(shownIn(b)).toBe('From: Backup');
@@ -418,7 +418,7 @@ describe('accounts that are slow, or down (AC10)', () => {
     await settle();
     expect(dialog()).toBeNull();
     expect(shownIn(b)).toBe('From: Backup');
-    expect(posters(b)[0]).toBe('Film 1 (Backup)');
+    expect(posters(b)[0]).toBe('Film 1 of Backup');
     expect(all.titles.items).toHaveBeenCalledOnce();
   });
 
@@ -430,7 +430,7 @@ describe('accounts that are slow, or down (AC10)', () => {
     expect(shownIn(b)).toBe('From: Backup');
     expect(main(b)).toContain('Couldn’t load Action from “Backup”');
     await choose(b, 2);
-    expect(posters(b)[0]).toBe('Film 1 (Spare)');
+    expect(posters(b)[0]).toBe('Film 1 of Spare');
     all.titles.items.mockRejectedValueOnce(fail('AUTH_REFUSED', 'load-category'));
     await choose(b, 1);
     // The condition's own title: the toolbar names the account, and the panel's actions are its own.
@@ -447,7 +447,7 @@ describe('accounts that are slow, or down (AC10)', () => {
     await choose(b, 1);
     sync(() => b.button(labelFor('retry')).click());
     await settle();
-    expect(posters(b)[0]).toBe('Film 1 (Backup)');
+    expect(posters(b)[0]).toBe('Film 1 of Backup');
   });
 
   it('no category list came: the panel in place of the screen, about the first account', async () => {
@@ -477,7 +477,7 @@ describe('touch', () => {
     sync(() => choices()[1]?.click());
     await settle();
     expect(dialog()).toBeNull();
-    expect(posters(b)[0]).toBe('Film 1 (Backup)');
+    expect(posters(b)[0]).toBe('Film 1 of Backup');
   });
 
   it('while others are read, one source already has its line, and keeps it until another entry opens', async () => {

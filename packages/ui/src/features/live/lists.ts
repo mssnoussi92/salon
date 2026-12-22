@@ -1,7 +1,14 @@
 // Live TV's lists as the zap lists name them (US-19, US-20, US-25), shared with the channel list
 // over the video (US-21): the Favourites pseudo-category, the zap list IDs and the category a list
-// ID names, and a category's channels as zap entries. Pure.
-import { itemKeyOf, type Category, type ItemSummary, type LibraryKey } from '@salon/core/domain';
+// ID names, and a category's channels, or the favourite ones, as zap entries. Pure.
+import { itemOfRecord } from '@salon/core/app';
+import {
+  itemKeyOf,
+  type Category,
+  type Favourite,
+  type ItemSummary,
+  type LibraryKey,
+} from '@salon/core/domain';
 import type { ZapEntry } from '@salon/core/ports';
 
 /** The Favourites category's ID: never a provider's (Xtream's are numbers; this starts with ':'). */
@@ -47,4 +54,21 @@ export function categoryEntriesOf(
     const itemKey = itemKeyOf(libraryKey, item.kind, item.id);
     return hint.length === 0 ? { itemKey, item } : { itemKey, item, langHint: hint };
   });
+}
+
+/**
+ * The favourite channels as a zap list: what Up and Down walk through (US-20, US-25), each with its
+ * own category hint, since favourites mix categories (ADR-0019 §6). A record whose key isn't one is
+ * left out.
+ */
+export function zapEntriesOf(channels: readonly Favourite[]): readonly ZapEntry[] {
+  const entries: ZapEntry[] = [];
+  for (const record of channels) {
+    const item = itemOfRecord(record);
+    if (item === null) continue;
+    const { itemKey } = record;
+    const tags = record.snapshot.langTags;
+    entries.push(tags === undefined ? { itemKey, item } : { itemKey, item, langHint: tags });
+  }
+  return entries;
 }
