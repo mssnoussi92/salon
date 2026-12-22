@@ -61,7 +61,7 @@ CORE-11c, CORE-19d, CORE-19e, CORE-19f, CHORE-LIB-15, US-67, US-69a: merged. US-
 - **Device checks (owner, staging).** Part 1: under All accounts, play a channel that only the second account has and open the channel list: each row has its ☆. Part 2: play a film of the second account a few minutes, then Back: its card is first in Continue watching; choose that account alone, then All accounts again: the rows follow, on the first card.
 
 ## 8. Budgets
-First download ≤ 150 KB; each lazy chunk ≤ 60 KB. Part 1 keeps one lazy chunk for everything the accounts have together (Live TV's lists, the two rails, the library): they share the visibility rules, the turns and the languages. It reads nothing before a screen asks.
+First download ≤ 150 KB; each lazy chunk ≤ 60 KB. Part 1 keeps one lazy chunk for everything the accounts have together (Live TV's lists, the two rails, the library): they share the visibility rules, the turns and the languages. It reads nothing before a screen asks. Part 2 adds to Home's chunk only.
 
 ## 9. Privacy and safety notes
 No nickname, host, title or `AccountId` in a log. Most at risk: 5 (never a full list: the rails read one category of one account at a time) and 4 (nothing here starts a stream).

@@ -343,7 +343,7 @@ function page(title: string) {
 }
 
 /** What several saved accounts bring to Home: household.test-support.ts makes one. */
-export interface HouseholdParts {
+interface HouseholdParts {
   readonly first: { readonly library: FakeLibrary; readonly catalogue: FakeCatalogue };
   readonly pages: AccountPages;
   readonly across: AcrossAccounts;

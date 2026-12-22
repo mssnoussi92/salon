@@ -23,7 +23,7 @@ import type { AccountPages } from '../../shell/types.ts';
 export const HOME_TURNS = POOL_LIMITS.maxLookupSessions - 1;
 
 /** One account's catalogue as Home reads it, in its turn. */
-export type HomeCatalogue = Pick<CatalogueService, 'categories' | 'seriesDetail' | 'onRevalidated'>;
+type HomeCatalogue = Pick<CatalogueService, 'categories' | 'seriesDetail' | 'onRevalidated'>;
 
 export interface HomeCatalogues {
   /** The account's, the same object at each call. */

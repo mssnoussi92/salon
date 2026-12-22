@@ -171,10 +171,10 @@ function sameCards(a: readonly UpNextCard[], b: readonly UpNextCard[]): boolean 
 }
 
 /** A catalogue as Up next reads it. */
-export type UpNextCatalogue = Pick<CatalogueService, 'seriesDetail' | 'onRevalidated'>;
+type UpNextCatalogue = Pick<CatalogueService, 'seriesDetail' | 'onRevalidated'>;
 
 /** The records Up next reads: a LibraryService's, or every taking-part account's (CORE-11c). */
-export type UpNextLibrary = Pick<AccountsLibrary, 'badges' | 'progressOf'> & {
+type UpNextLibrary = Pick<AccountsLibrary, 'badges' | 'progressOf'> & {
   readonly [Row in 'lastEpisodes' | 'continueWatching']: ReadableStore<
     readonly HomeRecord<Progress>[]
   >;

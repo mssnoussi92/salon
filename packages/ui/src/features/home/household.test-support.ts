@@ -53,7 +53,7 @@ export function movedTo<T extends Favourite | Progress>(record: T, { libraryKey 
   return { ...record, libraryKey, itemKey: itemKeyOf(libraryKey, record.kind, id) };
 }
 
-export interface Member extends PageAccount {
+interface Member extends PageAccount {
   readonly nickname: string;
   readonly library: FakeLibrary;
   readonly catalogue: FakeCatalogue;
