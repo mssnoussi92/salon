@@ -61,6 +61,8 @@ export interface PosterCardProps extends CardAccountProps {
    * ("32 min left") says it, or, without one, "In progress" for screen readers (05 §2.3, §7.2).
    */
   readonly progress?: number;
+  /** The screen puts a menu button over the art's top end (05 §4.5): the chips keep clear of it. */
+  readonly menuRoom?: boolean;
   readonly onSelect?: () => void;
 }
 
@@ -103,7 +105,7 @@ export function PosterCard(props: PosterCardProps) {
       <span class={styles.artBox}>
         <Artwork name={title} shape="poster" {...POSTER} src={props.art} />
         <span class={styles.overlay}>
-          <span class={styles.overlayTop}>
+          <span class={cx(styles.overlayTop, props.menuRoom === true && styles.menuRoom)}>
             <LanguageChips chips={chips} max={CARD_CHIPS} spoken={false} wrap />
             <span class={styles.overlayEnd}>
               {badge !== undefined && <PlayabilityBadge text={badge} />}

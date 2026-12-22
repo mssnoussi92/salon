@@ -43,7 +43,13 @@ describe('the chips and the ⋯ of a Continue watching card', () => {
           <span class={styles.continueTile}>
             <Bound
               tile={(control) => (
-                <PosterCard control={control} title="Film" chips={['FR', 'SUB']} progress={0.4} />
+                <PosterCard
+                  control={control}
+                  title="Film"
+                  chips={['FR', 'SUB']}
+                  progress={0.4}
+                  menuRoom
+                />
               )}
             />
             <span class={styles.cardMoreRow}>

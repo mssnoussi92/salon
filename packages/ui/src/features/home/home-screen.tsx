@@ -193,6 +193,7 @@ function ContinueTile({ item, control }: TileProps<HomeRecord<Progress>>) {
       {...(sub === undefined ? {} : { subLabel: sub })}
       {...(facts.share === undefined ? {} : { progress: facts.share })}
       {...account}
+      menuRoom={mode === 'touch'}
       onSelect={() => model.resume(item)}
     />
   );

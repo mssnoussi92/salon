@@ -198,10 +198,6 @@
 .continueTile {
   position: relative;
   display: block;
-
-  /* The chips stay clear of the ⋯: its disc and the 0.375rem beside it, less the art's own padding,
-     and a chip's gap. */
-  --art-end-room: calc(2.375rem - var(--space-2) + var(--space-1));
 }
 
 /* The ⋯ line over the art's top: its button at the line's end in either direction (the chips keep

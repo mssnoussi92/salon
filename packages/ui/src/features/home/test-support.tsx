@@ -36,7 +36,7 @@ import {
 } from '@salon/core/ports';
 import { createFocusEngine, type FocusEngine } from '@salon/focus';
 import { act } from 'preact/test-utils';
-import { vi, type Mock } from 'vitest';
+import { afterAll, vi, type Mock } from 'vitest';
 import cardStyles from '../../components/cards.module.css';
 import { createI18n } from '../../i18n/create-i18n.ts';
 import { createShell, type Shell } from '../../shell/create-shell.ts';
@@ -63,6 +63,12 @@ warmUp(
   () => import('./home-screen.tsx'),
   () => import('../../shell/header/coming-soon.tsx'),
 );
+
+// Rows come in after a promise (Up next's series, the channels across the accounts), a render outside
+// `sync`: Preact runs its effects up to 35 ms later, by when the last test's document may be gone
+// ("cancelAnimationFrame is not defined"). So the file ends after them.
+const PREACT_EFFECTS_MS = 50;
+afterAll(() => new Promise<void>((resolve) => setTimeout(resolve, PREACT_EFFECTS_MS)));
 
 /** Runs `fn` and flushes Preact's renders and effects. */
 export const sync = (fn: () => void): void => void act(fn);

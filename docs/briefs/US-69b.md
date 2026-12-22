@@ -8,7 +8,7 @@
 | Reviewer | A different agent: FE-3 (US-69c builds on part 1); the TL for the open points |
 | Design PR first? | no: ADR-0020 §10 to §12 and 05 §4.5 are the design |
 | Brief written by, date | FE-2 for the orchestrator, 2026-12-22, from ADR-0020 §8 to §12, PRD US-69 and 05 §4.5; review: PO, TL |
-| Status | Part 1: merged (PR #69). Part 2: In review (PR #75) |
+| Status | Part 1: merged (PR #69). Part 2: In review (PR #76) |
 
 ## 1. Goal
 **Part 1 (the wiring):** `CORE-11c`'s library across the accounts and `CORE-19f`'s film and series rails are built, and no screen could reach them. The root now makes them, beside grouped Live TV's, and the screens get them in one place, for Home (part 2) and Movies and Series (US-69c). One thing changes: the page of a film or series of **another account's server** has its ☆, its resume point, its watched marks and its removal. Home's cards open such pages since part 2; Movies' and Series' will with US-69c.
