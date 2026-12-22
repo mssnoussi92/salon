@@ -17,7 +17,11 @@ export function entryOfList(listId: string): string | null {
   return listId.startsWith('group:') ? listId.slice('group:'.length) : null;
 }
 
-/** One source as a zap entry: it plays from its own account, with its category's tags. */
+/**
+ * One source as a zap entry: it plays from its own account, with its category's tags. CORE-19d's
+ * `zapEntryOf` does the same, but this file is in the first download, and importing it would bring
+ * its whole module there (4 KB).
+ */
 function zapEntryOf({ accountId, item, itemKey, langHint }: ChannelSource): ZapEntry {
   return langHint.length === 0
     ? { itemKey, item, accountId }
@@ -25,10 +29,10 @@ function zapEntryOf({ accountId, item, itemKey, langHint }: ChannelSource): ZapE
 }
 
 /**
- * A grouped list's zap entries, a row each, from its first source; `chosen` plays another source of
- * the row at `index` (the row's menu, US-67b).
+ * A grouped list's zap entries, a row each, from its first source (as CORE-19d's
+ * `zapEntriesOfRows`); `chosen` plays another source of the row at `index` (the row's menu, US-67b).
  */
-export function zapEntriesOfRows(
+export function zapEntriesWith(
   rows: readonly GroupedChannel[],
   chosen?: { readonly index: number; readonly source: ChannelSource },
 ): readonly ZapEntry[] {

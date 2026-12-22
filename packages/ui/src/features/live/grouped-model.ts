@@ -61,7 +61,7 @@ import {
 } from './live-view.ts';
 import { createProgrammes } from './now-next.ts';
 import type { GroupedLists, LiveShared } from './types.ts';
-import { entryOfList, groupListIdOf, zapEntriesOfRows } from './zap-rows.ts';
+import { entryOfList, groupListIdOf, zapEntriesWith } from './zap-rows.ts';
 
 /** An answer without the first account, or the entry to open, waits this long before it shows. */
 export const PARTIAL_WAIT_MS = 1_000;
@@ -464,6 +464,9 @@ export function createGroupedModel(
     }
     listHold?.();
     const first = firstOf(entry);
+    // Back from the player on a row a zap moved it to: a part answer waits for that row too (the
+    // same second at most), or the list would show without it and the focus would land elsewhere.
+    const land = landOn?.entryId === entry.id ? landOn.itemKey : null;
     const take = (soFar: GroupedChannels, final: boolean): void => {
       stopSlow();
       listNotes.set(soFar.notes);
@@ -472,8 +475,9 @@ export function createGroupedModel(
     };
     const partial = held(
       (soFar: GroupedChannels) =>
-        noted(soFar.notes, first) ||
-        soFar.rows.some(({ sources }) => sources.some((source) => source.accountId === first)),
+        (noted(soFar.notes, first) ||
+          soFar.rows.some(({ sources }) => sources.some((source) => source.accountId === first))) &&
+        (land === null || rowHolding(soFar.rows, land) !== undefined),
       (soFar) => take(soFar, false),
       (stop) => (listHold = stop),
     );
@@ -553,7 +557,7 @@ export function createGroupedModel(
     chosen?: { readonly index: number; readonly source: ChannelSource },
   ): readonly ZapEntry[] {
     if (chosen === undefined && zapFor.rows === rows) return zapFor.entries;
-    const entries = zapEntriesOfRows(rows, chosen);
+    const entries = zapEntriesWith(rows, chosen);
     if (chosen === undefined) zapFor = { rows, entries };
     shared.accounts?.zap?.keep(entries, rows);
     return entries;

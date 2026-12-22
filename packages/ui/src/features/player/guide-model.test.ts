@@ -47,7 +47,7 @@ import {
   SPARE,
   type FakeLists,
 } from '../live/grouped.test-support.ts';
-import { createGroupedZapLists, zapEntriesOfRows } from '../live/zap-rows.ts';
+import { createGroupedZapLists, zapEntriesWith } from '../live/zap-rows.ts';
 import {
   createChannelGuide,
   GUIDE_IDLE_MS,
@@ -547,7 +547,7 @@ describe('across the accounts (US-67b; ADR-0020 §4.8)', () => {
     lists.channels.mockResolvedValue({ rows: SPORTS_ROWS, notes: [] });
     lists.favourites.mockResolvedValue([row(source(7, SPARE, { epg: false }))]);
     const zap = createGroupedZapLists();
-    const entries = zapEntriesOfRows(ROWS);
+    const entries = zapEntriesWith(ROWS);
     zap.keep(entries, ROWS);
     const chosen = ROWS[index]?.sources[0];
     if (chosen === undefined) throw new Error('no such row');

@@ -66,7 +66,7 @@ import { createProgrammes, type Programmes } from '../live/now-next.ts';
 import {
   entryOfList,
   groupListIdOf,
-  zapEntriesOfRows,
+  zapEntriesWith,
   type GroupedZapLists,
 } from '../live/zap-rows.ts';
 import type { GuideGroupedLists, PlayerGrouped } from './types.ts';
@@ -515,7 +515,7 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
 
   /** Grouped rows as a list, kept with them so a failed row's other sources are known (§4.9). */
   function groupedList(id: string, found: readonly GroupedChannel[]): GuideList {
-    const entries = zapEntriesOfRows(found);
+    const entries = zapEntriesWith(found);
     grouped?.zap.keep(entries, found);
     return { listId: groupListIdOf(id), categoryId: id, entries };
   }

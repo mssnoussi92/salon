@@ -502,6 +502,36 @@ describe('the zap list and the source chooser (US-67b)', () => {
     ]);
   });
 
+  it('Back after a zap across accounts lands on the row it was on (05 §4.11.3)', async () => {
+    const accounts = answering();
+    const l = await start(accounts, { uiMode: 'tv' });
+    l.press('ok');
+    await settle();
+    sync(() => l.playback.playing());
+    // In the player: Up twice, from Monday's Channel 1 to Backup's Channel 3.
+    l.press('up');
+    l.press('up');
+    l.clock.advance(400);
+    sync(() => l.playback.playing());
+    expect(l.playback.tuned.map((ctx) => [ctx.item.id, ctx.accountId])).toEqual([
+      ['2003', BACKUP.id],
+    ]);
+    // Back: the account in use answers first, without Backup's channel; the list waits for it.
+    const rows = deferred<GroupedChannels>();
+    accounts.lists.channels.mockReturnValue(rows.promise);
+    l.press('back');
+    await settle();
+    const soFar = { rows: [row(source(1, MONDAY)), row(source(2, MONDAY))], notes: [] };
+    sync(() => accounts.lists.channels.mock.lastCall?.[1]?.onPartial?.(soFar));
+    await settle();
+    expect(() => l.row('Channel 1')).toThrow();
+    rows.resolve(ROWS);
+    await settle();
+    expect(heading(l)).toContain('News');
+    expect(l.focused()).toBe('channels-en%20news');
+    expect(l.index()).toBe(2);
+  });
+
   it('a right click opens the row’s menu; its account’s second copy plays from it', async () => {
     const l = await start(answering());
     const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
