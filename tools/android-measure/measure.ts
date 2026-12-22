@@ -144,7 +144,9 @@ function free(adb: Adb): void {
 async function start(adb: Adb, part: string): Promise<void> {
   free(adb);
   if (!adb.shell('dumpsys power').includes('mWakefulness=Awake')) {
-    stop("L'écran de la télé est éteint. Allume-la, puis relance la même commande.");
+    stop(
+      "L'écran de la télé est éteint ou en veille. Appuie sur une touche de la télécommande, puis relance la même commande.",
+    );
   }
   adb.run(['push', join(HERE, 'on-tv.sh'), `${TV_DIR}/on-tv.sh`]);
   adb.shell(`rm -f ${TV_DIR}/part${part}.state`);
