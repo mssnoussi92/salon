@@ -51,7 +51,8 @@
 //      mounted on #app: at Home when a saved account opened, else at the welcome;
 //  10. the CompanionClient (CORE-12, made before the shell): `/api/v1/capabilities` asked once,
 //      after the first paint, never waited for; v0.1's 404 means no companion, so every feature
-//      that needs it stays hidden (US-05a: Receive from my phone, handoff.ts).
+//      that needs it stays hidden (handoff.ts: US-05a's Receive from my phone on TV; US-05b's Send
+//      to TV, Accounts' entries and `#/send?code=`, read at start from the TV's QR code).
 // PLT's `createWebPlatform()` (it takes over the SecretStore line and `exit`) replaces parts of it.
 import {
   adultCategoryRule,
@@ -149,6 +150,7 @@ import {
   receiveFeature,
   replaceAccountPath,
   seriesDetailFeature,
+  sendToTvFeature,
   seriesFeature,
   settingsFeature,
   trackSettingsPage,
@@ -170,7 +172,7 @@ import {
 import { afterFirstPaint, WEB_COMPANION_BASE_URL } from './companion.ts';
 import { createDataPrivacy } from './data-privacy.ts';
 import { homeReadyKeeper, watchImages } from './diagnostics.ts';
-import { handoffParts } from './handoff.ts';
+import { handoffParts, opensSend } from './handoff.ts';
 import { createAutoplaySetting } from './stored-setting.ts';
 import { webDevice } from './platform/device.ts';
 import {
@@ -257,12 +259,19 @@ function asksForPseudoLocale(search: string): boolean {
 }
 
 /**
- * The address bar, written but never read: every load starts at Home (a saved account opened) or
- * at the login. The player takes what the screen before it chose, so a reload can't reopen it;
- * the real screens' routes bring that back (03 §3.6).
+ * The address bar, written but read only where `opens` says: every load starts at Home (a saved
+ * account opened) or at the login, but for Send to TV from the TV's QR code (US-05b: `#/send?code=`
+ * above it). The player takes what the screen before it chose, so a reload can't reopen it; the
+ * real screens' routes bring that back (03 §3.6).
  */
-function writeOnly(bar: AddressBar): AddressBar {
-  return { read: () => '', write: (hash) => bar.write(hash) };
+function writeOnly(bar: AddressBar, opens: (hash: string) => boolean): AddressBar {
+  return {
+    read: () => {
+      const hash = bar.read();
+      return opens(hash) ? hash : '';
+    },
+    write: (hash) => bar.write(hash),
+  };
 }
 
 /**
@@ -657,8 +666,9 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   const movieDetail = movieDetailFeature({ session, player, links });
   // A chosen series opens its page (US-33): its seasons, its episodes, and Play through the player.
   const seriesDetail = seriesDetailFeature({ session, player });
-  // The companion (CORE-12), asked at step 10; Receive from my phone (US-05a) shows on TV while it
-  // offers the handoff and accounts can be saved here, and its calls go through the same transport.
+  // The companion (CORE-12), asked at step 10; Receive from my phone (US-05a, TV) and Send to TV
+  // (US-05b, the other modes) show while it offers the handoff and accounts can be saved here, and
+  // their calls go through the same transport.
   const companionHttp =
     parts.companionHttp ??
     createFetchTransport({ clock, isOnline: () => browser.navigator.onLine });
@@ -689,6 +699,8 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     ...(several === undefined ? {} : { view: several.view }),
     add: addAccount.slot.path,
     receive: handoff.entry,
+    // Send to TV (US-05b) after Add account and in each account's menu, with the companion.
+    ...(handoff.send === null ? {} : { send: handoff.send.entry }),
     replace: replaceAccountPath,
     home: HOME_PATH,
     welcome: WELCOME_PATH,
@@ -737,6 +749,8 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
           accounts: ACCOUNTS_PATH,
         }),
       ),
+      // Send to TV (US-05b; S05 at `#/send?code=`), over the same HandoffService.
+      ...(handoff.send === null ? [] : [sendToTvFeature(handoff.send.deps)]),
       // "What does your family watch?" (US-63a): after the first save on a host with no choice yet.
       languagesFeature(),
       homeFeature({ account: session.active, player }),
@@ -815,7 +829,10 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     statusActive: derived([session.active], ([active]) =>
       active === null ? null : accountStatusPath(active.id),
     ),
-    address: writeOnly(browserAddressBar(browser)),
+    address: writeOnly(
+      browserAddressBar(browser),
+      (hash) => handoff.send !== null && opensSend(hash),
+    ),
     engine,
     // The first screen taking the focus, when it is Home, ends the cold start (M1, CORE-14).
     focus: homeReadyKeeper(engineFocusKeeper(engine, doc), {
@@ -857,7 +874,11 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   if (workerFailed) reportFailure();
 
   // 10. The companion (CORE-12): asked once the first screen has painted, never waited for.
-  const stopAsking = afterFirstPaint(frame, clock, () => void companion.start());
+  // Its answer turns the handoff's screens on, or keeps them hidden; once it is in, Send to TV
+  // stops saying it is asking (US-05b; ADR-0012 §11).
+  const stopAsking = afterFirstPaint(frame, clock, () => {
+    void companion.start().then(() => handoff.answered());
+  });
 
   return {
     shell,

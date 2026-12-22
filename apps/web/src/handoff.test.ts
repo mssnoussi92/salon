@@ -1,13 +1,22 @@
-// The TV's side of the handoff in the composition root (US-05a; ADR-0012; CORE-17 open point 5):
-// when Receive from my phone shows, the QR code's origin, the receiver from its lazy chunk, and
-// what Keep does after the browser deleted Salon's data. Fakes only: placeholder origins, no
-// credential.
+// The handoff in the composition root, both sides (ADR-0012; CORE-17 open point 5): when Receive
+// from my phone (US-05a) and Send to TV (US-05b) show, the QR code's origin, the one HandoffService
+// from its lazy chunk, S05's new account through the login's tools, and what Keep does after the
+// browser deleted Salon's data. Fakes only: placeholder origins, no real credential.
 import type { AccountServices, AccountView, AppLogger, KeptAccounts } from '@salon/core/app';
 import type { AccountChange, WelcomeProblem } from '@salon/ui';
-import { appError } from '@salon/core/domain';
+import { accountIdFromBytes, appError } from '@salon/core/domain';
 import { writable, type ServerCapabilities } from '@salon/core/ports';
 import { describe, expect, it, vi } from 'vitest';
-import { handoffParts, keepingAfterLoss, matchable, type HandoffAccounts } from './handoff.ts';
+import {
+  handoffParts,
+  keepingAfterLoss,
+  matchable,
+  opensSend,
+  type HandoffAccounts,
+} from './handoff.ts';
+
+/** 2026-12-10, noon UTC. */
+const NOW = Date.UTC(2026, 11, 10, 12);
 
 const CAPABILITIES: ServerCapabilities = {
   apiVersion: 1,
@@ -24,6 +33,11 @@ const CAPABILITIES: ServerCapabilities = {
   appOrigins: { lan: 'http://lan.example:8080', tailnet: 'http://salon.tailnet.example' },
 };
 
+const WITHOUT_HANDOFF: ServerCapabilities = {
+  ...CAPABILITIES,
+  features: { ...CAPABILITIES.features, handoff: false },
+};
+
 const PATHS = { form: '/accounts/new', welcome: '/welcome', accounts: '/accounts' };
 
 const view = (n: number) => ({ id: `id-${String(n)}` }) as unknown as AccountView;
@@ -36,10 +50,21 @@ function fakeAccounts(problem: WelcomeProblem | null, saved: number) {
     list.set([]);
     return Promise.resolve({ kind: 'done' });
   });
+  const draft = vi.fn(() => ({
+    ok: true as const,
+    value: { sourceType: 'xtream', config: {}, secrets: { username: 'USER', password: 'PASS' } },
+  }));
+  const parsePaste = vi.fn(() => null);
+  const cleanServer = vi.fn((text: string) => ({
+    ok: true as const,
+    server: text,
+    changes: [],
+    https: false,
+  }));
   const services = {
     session: { accounts: list },
     accounts: {
-      draft: vi.fn(),
+      draft,
       validate: vi.fn(),
       keepAll,
     },
@@ -51,9 +76,11 @@ function fakeAccounts(problem: WelcomeProblem | null, saved: number) {
     session: {
       problem: writable(problem),
       saved: { removeAll } as unknown as HandoffAccounts['session']['saved'],
+      parsePaste,
+      cleanServer,
     },
   };
-  return { accounts, keepAll, removeAll, list };
+  return { accounts, keepAll, removeAll, list, draft, parsePaste, cleanServer };
 }
 
 function partsWith(capabilities: ServerCapabilities | null, accounts?: HandoffAccounts) {
@@ -64,7 +91,7 @@ function partsWith(capabilities: ServerCapabilities | null, accounts?: HandoffAc
     http: { kind: 'fetch', canSetRestrictedHeaders: false, send },
     baseUrl: '/api/v1',
     accounts,
-    clock: { now: () => 0, monotonic: () => 0, after: () => () => undefined },
+    clock: { now: () => NOW, monotonic: () => 0, after: () => () => undefined },
     log: {
       debug: vi.fn(),
       info: vi.fn(),
@@ -75,6 +102,12 @@ function partsWith(capabilities: ServerCapabilities | null, accounts?: HandoffAc
   return { parts, store, send };
 }
 
+/** Send to TV's parts: there whenever the browser keeps accounts. */
+function sendOf(parts: ReturnType<typeof handoffParts>) {
+  if (parts.send === null) throw new Error('no Send to TV');
+  return parts.send;
+}
+
 describe('when Receive from my phone shows (US-05 AC7)', () => {
   it('only while the companion offers the handoff and accounts can be saved here', () => {
     const { accounts } = fakeAccounts(null, 1);
@@ -83,7 +116,7 @@ describe('when Receive from my phone shows (US-05 AC7)', () => {
     store.set(CAPABILITIES);
     expect(parts.entry.available.get()).toBe(true);
     expect(parts.formEntry.available.get()).toBe(true);
-    store.set({ ...CAPABILITIES, features: { ...CAPABILITIES.features, handoff: false } });
+    store.set(WITHOUT_HANDOFF);
     expect(parts.entry.available.get()).toBe(false);
     expect(partsWith(CAPABILITIES).parts.entry.available.get()).toBe(false);
   });
@@ -104,8 +137,77 @@ describe('when Receive from my phone shows (US-05 AC7)', () => {
   });
 });
 
-describe('the receiver', () => {
-  it('comes from the lazy chunk and asks the companion for a code at once', async () => {
+describe('when Send to TV shows (US-05b; ADR-0012 §11)', () => {
+  it('from the same capabilities as Receive: unknown until the answer is in, yes only with the handoff', () => {
+    const { accounts } = fakeAccounts(null, 1);
+    const { parts, store } = partsWith(null, accounts);
+    const send = sendOf(parts);
+    expect(send.deps.available.get()).toBe('unknown');
+    expect(send.entry.shown.get()).toBe(false);
+    store.set(CAPABILITIES);
+    expect(send.deps.available.get()).toBe('yes');
+    expect(send.entry.shown.get()).toBe(true);
+    expect(parts.entry.available.get()).toBe(true);
+    // A companion that stops offering it: hidden on both sides at once.
+    store.set(WITHOUT_HANDOFF);
+    expect(send.entry.shown.get()).toBe(false);
+    expect(parts.entry.available.get()).toBe(false);
+    expect(send.deps.available.get()).toBe('unknown');
+    parts.answered();
+    expect(send.deps.available.get()).toBe('no');
+  });
+
+  it('v0.1’s 404 (capabilities stay null): no once the answer is in', () => {
+    const { accounts } = fakeAccounts(null, 1);
+    const { parts } = partsWith(null, accounts);
+    parts.answered();
+    expect(sendOf(parts).deps.available.get()).toBe('no');
+    expect(sendOf(parts).entry.shown.get()).toBe(false);
+  });
+
+  it('isn’t there when the browser keeps no account (the page session)', () => {
+    expect(partsWith(CAPABILITIES).parts.send).toBeNull();
+  });
+
+  it('the route: an account’s random ID, never a credential; Accounts and Welcome to go back to', () => {
+    const { accounts } = fakeAccounts(null, 1);
+    const send = sendOf(partsWith(CAPABILITIES, accounts).parts);
+    const id = accountIdFromBytes(new Uint8Array(16).fill(7));
+    expect(send.entry.path()).toBe('/send');
+    expect(send.entry.path(id)).toBe(`/send?id=${id}`);
+    expect(send.deps.manage).toBe('/accounts');
+    expect(send.deps.welcome).toBe('/welcome');
+  });
+
+  it('a load reads `#/send` and `#/send?…` only (the TV’s QR code)', () => {
+    expect(opensSend('#/send')).toBe(true);
+    expect(opensSend('#/send?code=482913')).toBe(true);
+    expect(opensSend('#/sendx')).toBe(false);
+    expect(opensSend('#/accounts')).toBe(false);
+    expect(opensSend('')).toBe(false);
+  });
+
+  it('a new account: the account service’s draft, the login’s paste and clean-up, the login’s nickname', () => {
+    const { accounts, draft, parsePaste, cleanServer } = fakeAccounts(null, 0);
+    const { form } = sendOf(partsWith(CAPABILITIES, accounts).parts).deps;
+    const fields = { server: 'http://provider.example:8080', username: 'USER', password: 'PASS' };
+    expect(form.draft(fields).ok).toBe(true);
+    expect(draft).toHaveBeenCalledWith('xtream', {
+      baseUrl: 'http://provider.example:8080',
+      username: 'USER',
+      password: 'PASS',
+    });
+    form.parsePaste('text');
+    expect(parsePaste).toHaveBeenCalledWith('text');
+    form.cleanServer('provider.example:8080');
+    expect(cleanServer).toHaveBeenCalledWith('provider.example:8080');
+    // The host partly hidden and the date: never a user name.
+    expect(form.nickname('http://provider.example:8080')).toMatch(/^pro•+.* 2026-12-10$/);
+  });
+});
+
+describe('the page’s one HandoffService', () => {
+  it('the receiver comes from the lazy chunk and asks the companion for a code at once', async () => {
     const { accounts } = fakeAccounts(null, 0);
     const { parts, send } = partsWith(CAPABILITIES, accounts);
     const receiver = await parts.deps(PATHS).receive();
@@ -116,9 +218,21 @@ describe('the receiver', () => {
     receiver.dispose();
   });
 
-  it('isn’t made without saved accounts', async () => {
+  it('the receiver isn’t made without saved accounts', async () => {
     const { parts } = partsWith(CAPABILITIES);
     await expect(parts.deps(PATHS).receive()).rejects.toThrow('COMPANION_UNAVAILABLE');
+  });
+
+  it('S05’s sender is the same service, made once, whichever side asked first', async () => {
+    const { accounts } = fakeAccounts(null, 0);
+    const { parts } = partsWith(CAPABILITIES, accounts);
+    const sender = await sendOf(parts).deps.sender();
+    expect(typeof sender.send).toBe('function');
+    expect(typeof sender.sendNew).toBe('function');
+    expect(await sendOf(parts).deps.sender()).toBe(sender);
+    const receiver = await parts.deps(PATHS).receive();
+    expect(typeof (sender as unknown as { receive: unknown }).receive).toBe('function');
+    receiver.dispose();
   });
 });
 

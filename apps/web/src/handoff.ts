@@ -1,34 +1,59 @@
-// The TV's side of the phone-to-TV handoff in the composition root (US-05a; ADR-0012; CORE-17):
-// whether **Receive from my phone** shows, the QR code's origin, and S04's receiver.
-// - It shows while the companion says `features.handoff` (CORE-12's capabilities, asked once after
+// The phone-to-TV handoff in the composition root (ADR-0012; CORE-17), both sides in one slot:
+// the TV's **Receive from my phone** (US-05a: S04, its QR code's origin, its receiver) and the
+// phone's, the tablet's and the desktop's **Send to TV** (US-05b: S05 and Accounts' entries to it).
+// - Both show while the companion says `features.handoff` (CORE-12's capabilities, asked once after
 //   the first paint) and accounts can be saved here (salon-library opened). Without the companion
-//   (v0.1's 404, staging today) nothing shows (US-05 AC7).
+//   (v0.1's 404, staging today) nothing shows (US-05 AC7). `companion.capabilities` is the one
+//   source; S05 also says "Asking the home server…" until the root says the answer is in
+//   (`answered`, once `CompanionClient.start()` resolved: null before and after a 404 look alike).
 // - The QR code opens the send page of the same channel's tailnet origin (`appOrigins.tailnet`).
-// - The HandoffService, with Valibot, is a lazy chunk of its own (./handoff-service.ts), loaded the
-//   first time S04 opens; each opening gets its own receiver, which S04 disposes when it closes.
+// - One HandoffService for the page, with Valibot, in a lazy chunk of its own
+//   (./handoff-service.ts), loaded the first time S04 opens or S05 sends; each S04 opening gets
+//   its own receiver, which S04 disposes when it closes. A chunk that didn't load is asked for
+//   again at the next use.
 // - After the browser deleted Salon's data (`storage-lost`, 03 §6.5), what is left of the accounts
-//   can't open: no received account is matched with them or offered to replace one, and Keep
-//   removes them first, as the account form's save does (CORE-17 open point 5).
-// Nothing here holds or logs a credential: the receiver's drafts go to the redactor (CORE-11a).
-import type { AccountServices, AppLogger, HandoffReceiver } from '@salon/core/app';
+//   can't open: no received account is matched with them or offered to replace one, and Keep (and
+//   S05's "Save it on this phone too") removes them first, as the account form's save does
+//   (CORE-17 open point 5).
+// - A new account typed on S05 goes through the login form's tools (smart paste and the server's
+//   clean-up put what they find in the redactor) and `AccountService.draft` (the draft's
+//   credentials too).
+// Nothing here holds or logs a credential: the drafts go to the redactor (CORE-11a).
+import type { AccountServices, AppLogger, HandoffService } from '@salon/core/app';
 import { fail, type AccountId, type AppError, type Result } from '@salon/core/domain';
 import {
   derived,
+  writable,
   type Clock,
   type CompanionClient,
   type HttpTransport,
   type ReadableStore,
   type SecretStore,
 } from '@salon/core/ports';
-import { RECEIVE_FROM_FORM, RECEIVE_PATH, type ReceiveDeps, type ReceiveEntry } from '@salon/ui';
-import type { WebSession } from './session.ts';
+import {
+  ACCOUNTS_PATH,
+  RECEIVE_FROM_FORM,
+  RECEIVE_PATH,
+  SEND_PATH,
+  sendToTvPath,
+  WELCOME_PATH,
+  type HandoffAvailability,
+  type ReceiveDeps,
+  type ReceiveEntry,
+  type SendToTvDeps,
+  type SendToTvEntry,
+} from '@salon/ui';
+import { nicknameOf, type WebSession } from './session.ts';
 
 /** What the handoff needs of the saved accounts: absent when the browser keeps none. */
 export interface HandoffAccounts {
   readonly services: AccountServices;
   readonly secrets: SecretStore;
-  /** The web session over them: its start-up problem and Remove all accounts. */
-  readonly session: Pick<WebSession, 'problem' | 'saved'>;
+  /**
+   * The web session over them: its start-up problem and Remove all accounts (S04's Keep), the
+   * login form's smart paste and server clean-up (S05's new account).
+   */
+  readonly session: Pick<WebSession, 'problem' | 'saved' | 'parsePaste' | 'cleanServer'>;
 }
 
 export interface HandoffPartsDeps {
@@ -41,6 +66,12 @@ export interface HandoffPartsDeps {
   readonly log: AppLogger;
 }
 
+/** Send to TV's parts (US-05b): S05's deps and the Accounts manager's entry to it. */
+interface SendParts {
+  readonly deps: SendToTvDeps;
+  readonly entry: SendToTvEntry;
+}
+
 export interface HandoffParts {
   /** Receive from my phone on Welcome, Accounts and Home's expiry banner. */
   readonly entry: ReceiveEntry;
@@ -48,6 +79,16 @@ export interface HandoffParts {
   readonly formEntry: ReceiveEntry;
   /** `receiveFeature`'s deps, with the routes S04 goes back to. */
   deps(paths: Pick<ReceiveDeps, 'form' | 'welcome' | 'accounts'>): ReceiveDeps;
+  /** Send to TV (US-05b); null when the browser keeps no account (nothing saved to send from). */
+  readonly send: SendParts | null;
+  /** `CompanionClient.start()` resolved: its answer, or its silence, is in `capabilities`. */
+  answered(): void;
+}
+
+/** `#/send` or `#/send?…`: the one route a load reads from the address (the TV's QR code). */
+export function opensSend(hash: string): boolean {
+  const route = `#${SEND_PATH}`;
+  return hash === route || hash.startsWith(`${route}?`);
 }
 
 /**
@@ -83,6 +124,42 @@ export function keepingAfterLoss(accounts: HandoffAccounts): KeepAll {
   };
 }
 
+/** S05 and its entries over the saved accounts and the page's one HandoffService. */
+function sendParts(
+  accounts: HandoffAccounts,
+  available: ReadableStore<boolean>,
+  answered: ReadableStore<boolean>,
+  service: () => Promise<HandoffService>,
+  clock: Clock,
+): SendParts {
+  const { services, session } = accounts;
+  const availability: ReadableStore<HandoffAvailability> = derived(
+    [available, answered],
+    ([on, known]) => (on ? 'yes' : known ? 'no' : 'unknown'),
+  );
+  return {
+    deps: {
+      available: availability,
+      accounts: services.session.accounts,
+      sender: service,
+      form: {
+        draft: (fields) =>
+          services.accounts.draft('xtream', {
+            baseUrl: fields.server,
+            username: fields.username,
+            password: fields.password,
+          }),
+        parsePaste: (text) => session.parsePaste(text),
+        cleanServer: (text) => session.cleanServer(text),
+        nickname: (server) => nicknameOf(server, clock.now()),
+      },
+      manage: ACCOUNTS_PATH,
+      welcome: WELCOME_PATH,
+    },
+    entry: { shown: available, path: sendToTvPath },
+  };
+}
+
 export function handoffParts(deps: HandoffPartsDeps): HandoffParts {
   const { companion, accounts } = deps;
   const available: ReadableStore<boolean> = derived(
@@ -93,37 +170,46 @@ export function handoffParts(deps: HandoffPartsDeps): HandoffParts {
     [companion.capabilities],
     ([capabilities]) => capabilities?.appOrigins.tailnet ?? null,
   );
-  let service: Promise<() => HandoffReceiver> | null = null;
-  const receive = async (): Promise<HandoffReceiver> => {
+  const known = writable(false);
+  let made: Promise<HandoffService> | null = null;
+  const service = (op: 'receive-handoff' | 'send-handoff'): Promise<HandoffService> => {
     // Never offered without saved accounts (`available`): the helper isn't there for this page.
-    if (accounts === undefined) throw fail('COMPANION_UNAVAILABLE', 'receive-handoff');
-    const saved = accounts.services.accounts;
-    service ??= import('./handoff-service.ts').then((m) =>
-      m.receiverMaker({
-        http: deps.http,
-        baseUrl: deps.baseUrl,
-        accounts: {
-          draft: saved.draft.bind(saved),
-          validate: saved.validate.bind(saved),
-          keepAll: keepingAfterLoss(accounts),
-        },
-        session: matchable(accounts),
-        account: accounts.services.account,
-        secrets: accounts.secrets,
-        clock: deps.clock,
-        log: deps.log,
-      }),
-    );
-    // A chunk that didn't load is asked for again at the next opening.
-    service.catch(() => {
-      service = null;
-    });
-    const make = await service;
-    return make();
+    if (accounts === undefined) return Promise.reject(fail('COMPANION_UNAVAILABLE', op));
+    if (made === null) {
+      const saved = accounts.services.accounts;
+      const loading = import('./handoff-service.ts').then((m) =>
+        m.webHandoffService({
+          http: deps.http,
+          baseUrl: deps.baseUrl,
+          accounts: {
+            draft: saved.draft.bind(saved),
+            validate: saved.validate.bind(saved),
+            keepAll: keepingAfterLoss(accounts),
+          },
+          session: matchable(accounts),
+          account: accounts.services.account,
+          secrets: accounts.secrets,
+          clock: deps.clock,
+          log: deps.log,
+        }),
+      );
+      made = loading;
+      // A chunk that didn't load is asked for again at the next use.
+      loading.catch(() => {
+        if (made === loading) made = null;
+      });
+    }
+    return made;
   };
+  const receive = async () => (await service('receive-handoff')).receive();
   return {
     entry: { path: RECEIVE_PATH, available },
     formEntry: { path: RECEIVE_FROM_FORM, available },
     deps: (paths) => ({ available, tailnet, receive, ...paths }),
+    send:
+      accounts === undefined
+        ? null
+        : sendParts(accounts, available, known, () => service('send-handoff'), deps.clock),
+    answered: () => known.set(true),
   };
 }
