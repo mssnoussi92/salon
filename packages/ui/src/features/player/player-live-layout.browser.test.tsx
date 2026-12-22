@@ -249,10 +249,13 @@ describe('the account that plays, with two or more saved accounts', () => {
         // On the phone a line of its own under the name; else beside it.
         expect(account.top >= box(name).bottom - 0.5).toBe(phone);
         expect(inBanner.top >= box(bannerName).bottom - 0.5).toBe(phone);
-        // The name gives way (always on the phone), with enough of it left to know the channel by.
+        // The name gives way (always on the phone), with enough of it left to know the channel by:
+        // five times the font's size, not pixels, as each machine has its own font.
         expect(!phone || (cut(name) && cut(bannerName))).toBe(true);
-        expect(box(name).width).toBeGreaterThanOrEqual(120);
-        expect(box(bannerName).width).toBeGreaterThanOrEqual(120);
+        for (const shown of [name, bannerName]) {
+          const em = Number.parseFloat(getComputedStyle(shown).fontSize);
+          expect(box(shown).width).toBeGreaterThanOrEqual(5 * em);
+        }
         const clock = box(part(p, 'bannerClock'));
         expect(clock.right).toBeLessThanOrEqual(box(banner).right);
         expect(clock.bottom).toBeLessThanOrEqual(box(banner).bottom);
