@@ -40,7 +40,7 @@ None changed. `ChannelGuide.across` (the player's own) gains `failing`, as Live 
 - **The Staging badge on touch** is turned and sits on the end edge, in the page's 16 px margin, under the top bar's height.
 
 ## 6. Files and lane
-- `packages/ui/src/features/player/`: `controls.tsx`, `player.module.css`, `banner.tsx` (comment), `guide-model.ts`, `guide.tsx`, tests. `packages/ui/src/icons/`. `packages/ui/src/styles/focus-ring.css`. `packages/ui/src/shell/shell.module.css` (the badge). `docs/05-ux-design.md`.
+- `packages/ui/src/features/player/`: `controls.tsx`, `player.module.css`, `banner.tsx` (comment), `guide-model.ts`, `guide.tsx`, tests. `packages/ui/src/icons/`. `packages/ui/src/styles/focus-ring.css`. `packages/ui/src/shell/shell.module.css` (the badge) and its header test. `packages/ui/src/features/errors/`: `AboutAccount` moves into `app-error-panel.tsx`, unchanged (§9). `docs/05-ux-design.md`.
 - **Not touched:** contracts, `apps/web`, `server/`, the other features' folders.
 
 ## 7. Dependencies
@@ -52,7 +52,7 @@ US-22, US-36, US-65, US-67b, CHORE-LIVE-15 (#65), BUG-PLY-14 (#64). All merged.
 - **Owner (staging, the Fold 4, French, two accounts or more):** Live TV, zap: the card doesn't jump but for the programmes; Last channel is ⇄; an episode's row is one line, folded and unfolded.
 
 ## 9. Budgets
-Player chunk 56.9 of 60 KB gzip on `main`, at most +0.5 KB. First-download JS 150 KB, CSS 15 KB on entry and 45 KB in all. Numbers in the PR.
+Player chunk 56.9 of 60 KB gzip on `main`, at most +0.5 KB: 57.4 here. `AboutAccount` in a file of its own was a chunk too small to compress (482 B); beside the panel it wraps it costs less, and Live TV and Content languages lose 0.3 and 0.4 KB. First-download JS 150 KB, CSS 15 KB on entry and 45 KB in all. Numbers in the PR.
 
 ## 10. Privacy and safety notes
 None: no new data, URL, host or log. Asking an account again is one list request through the same service (one category at a time); no stream. Placeholders in the tests.
