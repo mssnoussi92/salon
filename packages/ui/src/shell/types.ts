@@ -8,6 +8,7 @@ import type {
   Countdown,
   GroupedLive,
   GroupedTitles,
+  LibraryLanguages,
   OneLibrary,
   PlayabilityService,
   TitleKind,
@@ -118,6 +119,8 @@ export interface TogetherLists {
   readonly live: Omit<GroupedLive, 'dispose'>;
   /** Movies' and Series' rails, one account's category at a time (CORE-19f). */
   readonly titles: Readonly<Record<TitleKind, Omit<GroupedTitles, 'dispose'>>>;
+  /** Any one server's content-language choices (CORE-19d): what a page of its account shows. */
+  readonly languages: Pick<LibraryLanguages, 'of'>;
 }
 
 /** Brings {@link TogetherLists}, a lazy chunk of the root's, with two or more saved accounts. */

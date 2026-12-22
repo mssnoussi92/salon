@@ -12,7 +12,11 @@
 // - The details are kept by the feature (UpNextMemory), so Back to Home draws the row at once; each
 //   is read again when older than UP_NEXT_FRESH_MS, or when the repository says it changed. A read
 //   that fails leaves the series out until the next visit, or keeps the copy already known.
-import type { CatalogueService, LibraryService } from '@salon/core/app';
+// - Under All accounts (US-69 AC3; ADR-0020 §10.1) the records are every taking-part account's, and
+//   each series' details come from the account its card plays from. Listening to another account
+//   keeps its session open, so Home does so only once that account gave a copy older than 24 h,
+//   which its repository then reads again behind.
+import type { AccountsLibrary, CatalogueService } from '@salon/core/app';
 import {
   itemKeyOf,
   progressShare,
@@ -32,7 +36,7 @@ import {
 } from '@salon/core/ports';
 import { shownText } from '../movie-detail/meta.ts';
 import { codeOf, continueSeries, episodeItem } from '../series-detail/episodes.ts';
-import type { UpNextCard, UpNextMemory } from './types.ts';
+import type { HomeRecord, UpNextCard, UpNextMemory } from './types.ts';
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
@@ -45,7 +49,7 @@ export const UP_NEXT_FRESH_MS = 10 * 60_000;
 export interface UpNextSeries {
   readonly key: ItemKey;
   readonly seriesId: string;
-  readonly last: Progress;
+  readonly last: HomeRecord<Progress>;
 }
 
 /**
@@ -53,7 +57,7 @@ export interface UpNextSeries {
  * {@link UP_NEXT_LIMIT}, without those whose last episode is a Continue watching card.
  */
 export function upNextSeries(
-  lastEpisodes: readonly Progress[],
+  lastEpisodes: readonly HomeRecord<Progress>[],
   continueWatching: readonly Progress[],
 ): readonly UpNextSeries[] {
   const shown = new Set(continueWatching.map((record) => record.itemKey));
@@ -166,12 +170,25 @@ function sameCards(a: readonly UpNextCard[], b: readonly UpNextCard[]): boolean 
   );
 }
 
-export interface UpNextDeps {
-  readonly library: Pick<
-    LibraryService,
-    'lastEpisodes' | 'continueWatching' | 'badges' | 'progressOf'
+/** A catalogue as Up next reads it. */
+export type UpNextCatalogue = Pick<CatalogueService, 'seriesDetail' | 'onRevalidated'>;
+
+/** The records Up next reads: a LibraryService's, or every taking-part account's (CORE-11c). */
+export type UpNextLibrary = Pick<AccountsLibrary, 'badges' | 'progressOf'> & {
+  readonly [Row in 'lastEpisodes' | 'continueWatching']: ReadableStore<
+    readonly HomeRecord<Progress>[]
   >;
-  readonly catalogue: Pick<CatalogueService, 'seriesDetail' | 'onRevalidated'> | undefined;
+};
+
+export interface UpNextDeps {
+  readonly library: UpNextLibrary;
+  /**
+   * The catalogue of the account a series' card plays from, the same object at each call; undefined
+   * when there is none, and the series has no card.
+   */
+  readonly catalogueOf: (last: HomeRecord<Progress>) => UpNextCatalogue | undefined;
+  /** Listened to from the start: the account in use's, whose session is open anyway. */
+  readonly listenTo?: UpNextCatalogue | undefined;
   readonly clock: Pick<Clock, 'monotonic'>;
   readonly memory: UpNextMemory;
 }
@@ -188,7 +205,7 @@ const NO_CARDS: readonly UpNextCard[] = [];
 
 /** Up next for Home's model: the cards, and the details read for them. */
 export function createUpNext(deps: UpNextDeps): UpNext {
-  const { library, catalogue, clock, memory } = deps;
+  const { library, catalogueOf, clock, memory } = deps;
   const series = derived(
     [library.lastEpisodes, library.continueWatching],
     ([last, continueWatching]) => upNextSeries(last, continueWatching),
@@ -199,9 +216,27 @@ export function createUpNext(deps: UpNextDeps): UpNext {
   /** The series whose details failed with nothing known: left out until the next visit. */
   const failed = new Set<ItemKey>();
   const reading = new Set<ItemKey>();
+  const stops: Unsubscribe[] = [];
+  const heard = new Set<UpNextCatalogue>();
   let disposed = false;
 
+  /** Reads a series again when its catalogue says its details changed. */
+  function listen(catalogue: UpNextCatalogue): void {
+    if (disposed || heard.has(catalogue)) return;
+    heard.add(catalogue);
+    stops.push(
+      catalogue.onRevalidated(({ ref, changed }) => {
+        if (!changed || ref.store !== 'series-detail') return;
+        const one = series
+          .get()
+          .find((s) => s.seriesId === ref.id && catalogueOf(s.last) === catalogue);
+        if (one !== undefined) read(one);
+      }),
+    );
+  }
+
   function read(one: UpNextSeries): void {
+    const catalogue = catalogueOf(one.last);
     if (catalogue === undefined || reading.has(one.key)) return;
     reading.add(one.key);
     const done = (): void => {
@@ -212,6 +247,7 @@ export function createUpNext(deps: UpNextDeps): UpNext {
       (cached) => {
         memory.details.set(one.key, { detail: cached.data, readAt: clock.monotonic() });
         failed.delete(one.key);
+        if (cached.stale) listen(catalogue);
         done();
       },
       () => {
@@ -238,17 +274,9 @@ export function createUpNext(deps: UpNextDeps): UpNext {
     }
   }
 
-  const stops: Unsubscribe[] = [series.subscribe(refresh)];
+  stops.push(series.subscribe(refresh));
   refresh(series.get());
-  if (catalogue !== undefined) {
-    stops.push(
-      catalogue.onRevalidated(({ ref, changed }) => {
-        if (!changed || ref.store !== 'series-detail') return;
-        const one = series.get().find((s) => s.seriesId === ref.id);
-        if (one !== undefined) read(one);
-      }),
-    );
-  }
+  if (deps.listenTo !== undefined) listen(deps.listenTo);
 
   const cards = derived(
     [series, library.continueWatching, library.badges, reads],
@@ -268,11 +296,11 @@ export function createUpNext(deps: UpNextDeps): UpNext {
     sameCards,
   );
 
-  const settled = derived(
-    [series, reads],
-    ([list]) =>
-      catalogue === undefined ||
-      list.every((one) => memory.details.has(one.key) || failed.has(one.key)),
+  const settled = derived([series, reads], ([list]) =>
+    list.every(
+      (one) =>
+        memory.details.has(one.key) || failed.has(one.key) || catalogueOf(one.last) === undefined,
+    ),
   );
 
   return {

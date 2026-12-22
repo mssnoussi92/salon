@@ -49,6 +49,7 @@ import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { manualClock, type ManualClock } from '../player/test-support.tsx';
 import styles from './home.module.css';
 import { homeFeature } from './index.ts';
+import type { Household } from './household.test-support.ts';
 import type { HomeAccount } from './types.ts';
 
 // Home's chunk, and the header's stand-in for the sections these tests don't register, before the
@@ -79,10 +80,11 @@ export function favourite(
   kind: 'live' | 'movie' | 'series',
   id: string,
   snapshot: Partial<ItemSnapshot> = {},
+  addedAt = 1,
 ): Favourite {
   const title =
     kind === 'live' ? `Channel ${id}` : kind === 'movie' ? `Film ${id}` : `Series ${id}`;
-  return { ...base(kind, id, { title, ...snapshot }), addedAt: 1 };
+  return { ...base(kind, id, { title, ...snapshot }), addedAt };
 }
 
 /** A film or an episode in progress: `positionSec` of `durationSec`. */
@@ -344,6 +346,8 @@ export interface HomeOptions extends LibraryContent {
   readonly details?: boolean;
   /** The series details the catalogue answers with (Up next, US-34). */
   readonly seriesDetails?: readonly SeriesDetail[];
+  /** Several saved accounts (US-69b), the first in use; its library and catalogue are the app's. */
+  readonly household?: Household;
   /** The viewport every rail measures, in CSS px. */
   readonly viewport?: { readonly inline: number; readonly block: number };
 }
@@ -396,8 +400,9 @@ export async function startHome(options: HomeOptions = {}): Promise<HomeHarness>
   const ui = createUiMode({ detected: options.mode ?? 'tv' });
   document.documentElement.setAttribute('data-ui', ui.mode.get());
   const clock = manualClock();
-  const library = fakeLibrary(options);
-  const catalogue = fakeCatalogue(options.seriesDetails);
+  const { household } = options;
+  const library = household?.first.library ?? fakeLibrary(options);
+  const catalogue = household?.first.catalogue ?? fakeCatalogue(options.seriesDetails);
   const player = fakePlayer();
   const account = writable<HomeAccount | null>(ACCOUNT);
   const routes: FeatureModule = {
@@ -419,7 +424,15 @@ export async function startHome(options: HomeOptions = {}): Promise<HomeHarness>
     clock,
     i18n,
     ui,
-    features: [routes, homeFeature({ account, player })],
+    features: [
+      routes,
+      homeFeature({
+        account,
+        player,
+        ...(household === undefined ? {} : { accounts: household.home }),
+      }),
+    ],
+    ...(household === undefined ? {} : { accounts: household.pages }),
     root: '/home',
     header: {
       account: { active: writable(HEADER_ACCOUNT) },
@@ -430,6 +443,7 @@ export async function startHome(options: HomeOptions = {}): Promise<HomeHarness>
     services: {
       catalogue: catalogue.service,
       ...(options.noLibrary === true ? {} : { library: library.service }),
+      ...(household === undefined ? {} : { across: household.across }),
     },
   });
   sync(() => shell.mount(host));

@@ -1,0 +1,220 @@
+// Where Home's rows come from (US-16, US-69; 05 §4.5; ADR-0020 §10): the account in use's library,
+// or every taking-part account's together. Both give the same rows, so Home draws them the same
+// way and changes from one to the other in place, under the focus (home-model.ts).
+// - One account saved, or one chosen: today's Home. Its LibraryService's lists, its catalogue for Up
+//   next and its live categories in the background; nothing of the other accounts is read (§10.7).
+// - Together: CORE-11c's AccountsLibrary, each record with the account its card opens or plays from,
+//   and grouped Live TV's favourite channels, a tile per channel whatever the accounts that have it.
+//   Library reads only (US-16 AC4): an account that is slow or down is missing nothing here.
+import type { BadgeIndex, GroupedChannel, OneLibrary } from '@salon/core/app';
+import type { AccountId, LibraryKey } from '@salon/core/domain';
+import { derived, writable, type ReadableStore, type Unsubscribe } from '@salon/core/ports';
+import type { AccountPages, AppContext, TogetherLists } from '../../shell/types.ts';
+import { createHomeCatalogues, warmLiveTv } from './accounts.ts';
+import { homeRows, sameRows } from './rows.ts';
+import type { HomeAccounts, HomeDeps, HomeRow, UpNextMemory } from './types.ts';
+import { createUpNext, type UpNext } from './up-next.ts';
+
+export interface HomeSource {
+  /** The rows with something in them; a new value only when one changed. */
+  readonly rows: ReadableStore<readonly HomeRow[]>;
+  readonly badges: ReadableStore<BadgeIndex | null>;
+  /** Every library shown is read: the rows are whole. */
+  readonly read: ReadableStore<boolean>;
+  /** Up next's series details are known or failed. */
+  readonly settled: ReadableStore<boolean>;
+  /**
+   * The rows on screen stay while a library is read, instead of the ones still coming in: an
+   * account that joins, or another account put in use, moves a library for a moment. The records
+   * name their account, so a card kept on screen still plays from the right one. Not with one
+   * account, whose cards play from the account in use: a switch empties its Home at once.
+   */
+  readonly keepsRows: boolean;
+  /** The library a record is in: its resume point and its removal (ADR-0020 §10.5). */
+  libraryOf(libraryKey: LibraryKey): OneLibrary | undefined;
+  dispose(): void;
+}
+
+export interface SourceDeps {
+  readonly ctx: AppContext;
+  readonly deps: HomeDeps;
+  readonly memory: UpNextMemory;
+  /** Home drew its rows. */
+  readonly drawn: ReadableStore<boolean>;
+  /** The accounts whose live categories this Home has asked for: once each, whatever the view. */
+  readonly warmed: Set<AccountId>;
+}
+
+const always = <T>(value: T): ReadableStore<T> => writable(value);
+
+/** Home's rows from a library's lists, Up next's cards and the favourite channels. */
+function rowsOf(
+  library: Pick<TogetherLists['library'], 'continueWatching' | 'favourites'> | OneLibrary,
+  upNext: UpNext,
+  channels: ReadableStore<Extract<HomeRow, { id: 'channels' }>['items']>,
+): ReadableStore<readonly HomeRow[]> {
+  return derived(
+    [
+      library.continueWatching,
+      upNext.cards,
+      channels,
+      library.favourites.movie,
+      library.favourites.series,
+    ],
+    ([continueWatching, next, live, movies, series]) =>
+      homeRows(continueWatching, next, live, movies, series),
+    sameRows,
+  );
+}
+
+/** The account in use's Home. */
+function ownSource({ ctx, deps, memory, warmed }: SourceDeps): HomeSource {
+  const { library, catalogue } = ctx.services;
+  const inUse = deps.account.get()?.id;
+  if (inUse === undefined || !warmed.has(inUse)) {
+    if (inUse !== undefined) warmed.add(inUse);
+    // The live categories, so Live TV opens on cached data. Background: it never delays a screen,
+    // and its failure is Live TV's to show.
+    catalogue?.categories('live', { priority: 'background' }).catch(() => undefined);
+  }
+  if (library === undefined) {
+    return {
+      rows: always([]),
+      badges: always(null),
+      read: always(true),
+      settled: always(true),
+      keepsRows: false,
+      libraryOf: () => undefined,
+      dispose: () => undefined,
+    };
+  }
+  const upNext = createUpNext({
+    library,
+    catalogueOf: () => catalogue,
+    listenTo: catalogue,
+    clock: ctx.clock,
+    memory,
+  });
+  return {
+    rows: rowsOf(library, upNext, library.favourites.live),
+    badges: library.badges,
+    read: derived([library.state], ([state]) => state.loaded),
+    settled: upNext.settled,
+    keepsRows: false,
+    libraryOf: () => library,
+    dispose: () => upNext.dispose(),
+  };
+}
+
+/** Two answers draw and play the same: the row keeps its array. */
+function sameChannels(
+  a: readonly GroupedChannel[] | null,
+  b: readonly GroupedChannel[] | null,
+): boolean {
+  if (a === null || b === null) return a === b;
+  return (
+    a.length === b.length &&
+    a.every((row, i) => {
+      const other = b[i];
+      return (
+        row.key === other?.key &&
+        row.sources.length === other.sources.length &&
+        row.sources.every(({ accountId, itemKey, item }, at) => {
+          const source = other.sources[at];
+          return (
+            source?.accountId === accountId &&
+            source.itemKey === itemKey &&
+            source.item.title === item.title &&
+            source.item.image === item.image
+          );
+        })
+      );
+    })
+  );
+}
+
+/** The favourite channels of every taking-part account; null until they are read. */
+function favouriteChannels(live: TogetherLists['live']): {
+  readonly channels: ReadableStore<readonly GroupedChannel[] | null>;
+  readonly stop: Unsubscribe;
+} {
+  const channels = writable<readonly GroupedChannel[] | null>(null, sameChannels);
+  let asked = 0;
+  const read = (): void => {
+    asked += 1;
+    const mine = asked;
+    // Library reads: they never reject, and wait for no account.
+    void live.favourites().then((rows) => {
+      if (mine === asked) channels.set(rows);
+    });
+  };
+  const stopLive = live.onChanged(({ what }) => {
+    if (what !== 'channels') read();
+  });
+  read();
+  return {
+    channels,
+    stop() {
+      asked += 1;
+      stopLive();
+    },
+  };
+}
+
+/** Every taking-part account's Home. */
+function togetherSource(
+  { ctx, deps, memory, drawn, warmed }: SourceDeps,
+  { library, live }: TogetherLists,
+  accounts: AccountPages,
+  { takingPart }: HomeAccounts,
+): HomeSource {
+  const catalogues = createHomeCatalogues(accounts);
+  const upNext = createUpNext({
+    library,
+    catalogueOf: ({ accountId }) =>
+      accountId === undefined ? undefined : catalogues.of(accountId),
+    clock: ctx.clock,
+    memory,
+  });
+  const { channels, stop } = favouriteChannels(live);
+  const stopWarming = warmLiveTv({
+    takingPart,
+    catalogues,
+    inUse: () => deps.account.get()?.id,
+    drawn,
+    warmed,
+  });
+  return {
+    rows: rowsOf(
+      library,
+      upNext,
+      derived([channels], ([rows]) => rows ?? []),
+    ),
+    badges: library.badges,
+    read: derived([library.state, channels], ([state, rows]) => state.loaded && rows !== null),
+    settled: upNext.settled,
+    keepsRows: true,
+    libraryOf: (libraryKey) => library.of(libraryKey),
+    dispose() {
+      stopWarming();
+      stop();
+      upNext.dispose();
+      catalogues.dispose();
+    },
+  };
+}
+
+/** What Home shows now: the lists together, or null for the account in use's alone. */
+export function listsShown(ctx: AppContext, deps: HomeDeps): TogetherLists | null {
+  if (deps.accounts === undefined || ctx.accounts?.together.get() !== true) return null;
+  return ctx.services.across?.loaded() ?? null;
+}
+
+/** Home's source for `lists` ({@link listsShown}). */
+export function sourceFor(from: SourceDeps, lists: TogetherLists | null): HomeSource {
+  const { accounts } = from.ctx;
+  const together = from.deps.accounts;
+  return lists === null || accounts === undefined || together === undefined
+    ? ownSource(from)
+    : togetherSource(from, lists, accounts, together);
+}

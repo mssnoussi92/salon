@@ -8,11 +8,11 @@
 | Reviewer | A different agent: FE-3 (US-69c builds on part 1); the TL for the open points |
 | Design PR first? | no: ADR-0020 §10 to §12 and 05 §4.5 are the design |
 | Brief written by, date | FE-2 for the orchestrator, 2026-12-22, from ADR-0020 §8 to §12, PRD US-69 and 05 §4.5; review: PO, TL |
-| Status | Part 1: In review (PR #69). Part 2: Ready once part 1 is merged |
+| Status | Part 1: merged (PR #69). Part 2: In review (PR #74) |
 
 ## 1. Goal
-**Part 1 (the wiring):** `CORE-11c`'s library across the accounts and `CORE-19f`'s film and series rails are built, and no screen could reach them. The root now makes them, beside grouped Live TV's, and the screens get them in one place, for Home (part 2) and Movies and Series (US-69c). One thing changes: the page of a film or series of **another account's server** has its ☆, its resume point, its watched marks and its removal. No card opens such a page yet: Home (part 2) and Movies and Series (US-69c) will. What shows today is the ☆ in the list over the video while another server's channel plays.
-**Part 2 (Home):** under All accounts, Home's rows come from every taking-part account.
+**Part 1 (the wiring):** `CORE-11c`'s library across the accounts and `CORE-19f`'s film and series rails are built, and no screen could reach them. The root now makes them, beside grouped Live TV's, and the screens get them in one place, for Home (part 2) and Movies and Series (US-69c). One thing changes: the page of a film or series of **another account's server** has its ☆, its resume point, its watched marks and its removal. Home's cards open such pages since part 2; Movies' and Series' will with US-69c.
+**Part 2 (Home):** under All accounts, Home's rows come from every taking-part account, each card opening and playing from its own.
 
 ## 2. Acceptance criteria
 **Both parts**
@@ -27,10 +27,11 @@
 **Part 2**
 - **US-69 AC3** (Home's part): "Under All accounts: Home's Continue watching, Up next and Favourites come from every taking-part account's library (library reads only, no catalogue request, US-16 AC4) … A card opens its own account's detail page and plays from it."
 - **ADR-0020 §10.2:** Continue watching newest first, at most 20 in all; Up next by today's rule; favourite films and series by date added, not merged; favourite channels merged as grouped Live TV's Favourites, one tile each, the first source playing.
-- **05 §4.5:** when one row has the same title twice, each of those cards' second line names its account; every card's accessible name ends with "…, from ‹nickname›" / « …, depuis ‹nickname› ».
+- **05 §4.5:** when one row has the same title from two accounts, each of those cards names its account under its title; every card's accessible name ends with "…, from ‹nickname›" / « …, depuis ‹nickname› ».
 - **US-69 AC6** (Home's banners): at most two: the account in use's when it expired, and the soonest under 6 h, each named, with **Replace** (US-69a built them: check them with the rows).
 - **§10.6:** Home warms each taking-part account's live categories in the background lane.
-- **US-69 AC10:** changing the view opens Home on its first row.
+- **US-69 AC10:** changing the view opens Home on its first row; no row of the other view flashes, and the focus is never on nothing.
+- **US-69 AC8, §10.7:** one account saved, or one chosen: today's Home, its reads and its requests (a test counts them).
 
 ## 3. Contracts and types
 **No contract change.** The shell's own types (`packages/ui/src/shell/types.ts`), new in part 1:
@@ -41,23 +42,23 @@
 
 **How a screen uses them:** wrap the route's `load` in `acrossAccounts`; in the model, while `ctx.accounts?.together` is true and `loaded()` isn't null, take `library` (rows, badges) or `titles[kind]`; otherwise the services of today. `library.of(libraryKey)` gives one server's library whatever the view is (a grid's badges, US-69c).
 
-**For part 2:** favourite channels are `live.favourites()` (the library across the accounts has none), a card's progress is `library.progressOf(itemKey)`, and `createUpNext` takes `library` in place of the `LibraryService`.
+**Part 2** (all in `features/home`, no contract): `sources.ts` gives Home one `HomeSource` per view (the rows, the badges, whether they are read, the library a record is in), `ownSource` and `togetherSource`; `home-model.ts` changes from one to the other in place, and keeps the rows on screen until the new ones are read. `accounts.ts` reads what isn't a library (Up next's series, the live categories) in turns: three accounts at a time at most, so one of the pool's four lookup sessions stays free for what opens in front. `HomeDeps.accounts` is new: who takes part, and the grouped zap lists. `TogetherLists.languages` too: another server's page has that server's content-language choices.
 
 ## 4. Doc sections that apply
 ADR-0020 §1.5, §9.3, §9.7, §10, §11, §12; 03 §2.3, §3.4.4; 05 §4.5, §4.8, §4.9; `packages/ui/DESIGN.md` §3; briefs CORE-11c §3, CORE-19f §3; PRD US-16, US-34, US-39, US-40, US-69.
 
 ## 5. Files and lane
 - **Part 1:** `apps/web/src/{app,grouped-live,grouped-live-parts,several-accounts}.ts` and specs; `ui/shell/{types,navigation,account-routes,account-page,index}`; the routes of `ui/features/{movie-detail,series-detail,player}/index.ts`; the `OneLibrary` type in those details' models; docs/03 §2.3, §3.4; DESIGN.md §3.
-- **Part 2:** `ui/features/home/**`, and one line in the root if Home's warm-up needs it.
-- **Must not touch:** the contracts, `packages/core`, `ui/features/browse` (US-69c; part 1 adds one option to its test support), docs/07.
+- **Part 2:** `ui/features/home/**`. Outside it: `ui/components/cards` (a card's account line and its name's end), `ui/shell/{types,account-page,nicknames}` (`useNicknames` moved from `features/live`), two imports and a comment in `ui/features/live`, `createTurns` exported from `core/app/sources`, one line in `apps/web/src/app.ts`.
+- **Must not touch:** the contracts, `ui/features/browse` (US-69c; part 1 adds one option to its test support), docs/07.
 
 ## 6. Dependencies
 CORE-11c, CORE-19d, CORE-19e, CORE-19f, CHORE-LIB-15, US-67, US-69a: merged. US-69c and part 2 need part 1.
 
 ## 7. Test plan
 - **Part 1.** `apps/web/src/across-accounts.test.ts`: the root's parts with the real core over a salon-library in memory: two servers, two accounts on one server, one saved account (nothing made, no read more). `grouped-live.test.ts`: one chunk, one instance, let go in order. `app.test.ts`: in the real app, another server's film page shows what the player saved, a press is kept there, a reload has both. `movie-detail` and `series-detail/account-page.test.tsx`: ☆, Resume, marks, removal on another server. `account-routes.test.ts`: the wait, and with one account none.
-- **Part 2.** Home's model and screen over the same lists (`fakeAcross` in `movie-detail/test-support.tsx`), and the root's test with rows from two servers.
-- **Device checks (owner, staging).** Part 1: under All accounts, play a channel that only the second account has and open the channel list: each row has its ☆. After part 2: a film of the second account, played a few minutes, then back: Resume and ☆ are there.
+- **Part 2.** `home/across-model.test.ts` and `home/across.test.tsx` over a household of three accounts on three servers (`household.test-support.ts`, over `fakeAcross`): the rows and their order, plays and pages by account, removal, an account that expires and comes back with the focus on its cards, the view changed, slow and failed accounts, the turns, French. `shell/account-page.test.tsx`: a page's services. `app.test.ts`: one account's Home in the real app, its requests counted.
+- **Device checks (owner, staging).** Part 1: under All accounts, play a channel that only the second account has and open the channel list: each row has its ☆. Part 2: play a film of the second account a few minutes, then Back: its card is first in Continue watching; choose that account alone, then All accounts again: the rows follow, on the first card.
 
 ## 8. Budgets
 First download ≤ 150 KB; each lazy chunk ≤ 60 KB. Part 1 keeps one lazy chunk for everything the accounts have together (Live TV's lists, the two rails, the library): they share the visibility rules, the turns and the languages. It reads nothing before a screen asks.
@@ -69,5 +70,7 @@ No nickname, host, title or `AccountId` in a log. Most at risk: 5 (never a full 
 Movies and Series across the accounts (US-69c); one card per title (the companion); "Clear watch progress" on every server; any change to grouped Live TV.
 
 ## 11. Open points
-1. **The languages on another account's page** are still the account in use's (`ctx.services.languages`): the next film's category list is filtered by the wrong server's choices when the player opened from another account's page without a list. `LibraryLanguages.of(libraryKey)` has the right ones, in the same chunk. A small follow-up; TL to say where.
-2. UNVERIFIED on the TVs, and with a very large library (each other server's is read whole, once per page load, ADR-0020 §10.8).
+1. UNVERIFIED on the TVs, and with a very large library (each other server's is read whole, once per page load, ADR-0020 §10.8).
+2. Up next listens for a newer copy of another account's series only after an old one was shown: listening all the time would hold that account's session. A series read fresh is asked again on the next visit to Home.
+3. The same title is compared as it is shown: a provider that writes one series "FR - Example Saga" and another "Example Saga (2020)" gives two Up next cards with no account name (the accessible names have it). Clean titles (US-29b) make them alike.
+4. 05 §4.5 lists an **Accounts** tile that Home doesn't have (one account or more). Not part of US-69.

@@ -16,16 +16,20 @@
 //   Continue watching (AC4). TV and desktop remove a card from its detail page's ⋯ More (05 §4.5).
 // - Up next (US-34 AC2): one card per series, its poster and title over "S02E05"; OK or a tap plays
 //   that episode as the series page's main button would, with one press.
-import type { Favourite, Progress } from '@salon/core/domain';
+// - Under All accounts (US-69; 05 §4.5): the same rows from every taking-part account. Each card's
+//   accessible name ends with its account; it shows on the second line only when another account's
+//   card of the row has the same title.
+import type { Favourite, ItemKey, Progress } from '@salon/core/domain';
 import type { UiMode } from '@salon/core/ports';
 import type { FocusSource, FocusTarget } from '@salon/focus';
 import { createContext } from 'preact';
-import { useContext, useLayoutEffect, useRef } from 'preact/hooks';
+import { useContext, useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import {
   ChannelTile,
   PosterCard,
   PosterCardSkeleton,
   SectionTile,
+  type CardAccountProps,
 } from '../../components/cards.tsx';
 import { cx } from '../../components/control.ts';
 import { LoadingLine, Skeleton } from '../../components/spinner.tsx';
@@ -35,6 +39,7 @@ import { useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
 import { useHeaderSlide } from '../../shell/header/header.tsx';
 import { sectionDef } from '../../shell/header/sections.ts';
+import { useNicknames } from '../../shell/nicknames.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { TABLET_QUERY, useMediaQuery } from '../../shell/touch-layout.ts';
 import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
@@ -50,8 +55,25 @@ import styles from './home.module.css';
 import { railBox, railLayout, type RailKind, type RailScreen } from './layouts.ts';
 import { useLongPress } from './long-press.ts';
 import { codeOf } from '../series-detail/episodes.ts';
-import { chipsOf, continueFacts, episodeCode } from './rows.ts';
-import type { HomeDeps, HomeRow, HomeRowId, UpNextCard, UpNextMemory } from './types.ts';
+import {
+  accountOf,
+  cardKey,
+  chipsOf,
+  continueFacts,
+  episodeCode,
+  isGrouped,
+  twinsOf,
+  type HomeItem,
+} from './rows.ts';
+import type {
+  HomeChannel,
+  HomeDeps,
+  HomeRecord,
+  HomeRow,
+  HomeRowId,
+  UpNextCard,
+  UpNextMemory,
+} from './types.ts';
 
 /** A record's poster, when its snapshot has one (the initials tile otherwise). */
 function artOf(record: Favourite | Progress): { readonly art?: string } {
@@ -67,6 +89,21 @@ function useHomeModel(): HomeModel {
   return model;
 }
 
+/** The rail's cards that name their account (`twinsOf`). */
+const TwinsContext = createContext<ReadonlySet<ItemKey>>(new Set());
+
+/** What a card says of its account: nothing with one account's Home (US-69 AC8). */
+function useCardAccount(item: HomeItem): CardAccountProps {
+  const { t } = useTranslator();
+  const nickname = useNicknames();
+  const twins = useContext(TwinsContext);
+  const id = accountOf(item);
+  const name = id === undefined ? undefined : nickname(id);
+  if (name === undefined) return {};
+  const from = t('home.card.from', name);
+  return twins.has(cardKey(item)) ? { from, account: name } : { from };
+}
+
 /** The card menu's focus ID: its trap, and the prefix of its actions'. */
 const CARD_MENU = 'home-continue';
 
@@ -74,7 +111,7 @@ const CARD_MENU = 'home-continue';
  * A Continue watching card's ⋯ menu (05 §4.5, §5.8; US-40): ▶ Resume from 42:10, ↺ Start over and
  * Remove from Continue watching, in the kit's Sheet on touch (05 §8.2).
  */
-function useContinueMenu(model: HomeModel): (record: Progress) => void {
+function useContinueMenu(model: HomeModel): (record: HomeRecord<Progress>) => void {
   const { t } = useTranslator();
   const { overlays } = useApp();
   const mode = useUiMode();
@@ -112,15 +149,16 @@ function useContinueMenu(model: HomeModel): (record: Progress) => void {
  * button"), over the poster's top end, where a Continue watching card has no badge. A sibling of
  * the card's button, which can't hold another; the rail's focus never lands on it (touch has none).
  */
-function CardMore({ record }: { readonly record: Progress }) {
+function CardMore({ record }: { readonly record: HomeRecord<Progress> }) {
   const { t } = useTranslator();
+  const { from = '' } = useCardAccount(record);
   const open = useContinueMenu(useHomeModel());
   return (
     <span class={styles.cardMoreRow}>
       <button
         type="button"
         class={styles.cardMore}
-        aria-label={t('home.card.actions', record.snapshot.title)}
+        aria-label={t('home.card.actions', record.snapshot.title) + from}
         aria-haspopup="menu"
         onClick={() => open(record)}
       >
@@ -133,8 +171,9 @@ function CardMore({ record }: { readonly record: Progress }) {
 }
 
 /** A Continue watching card: the poster, its progress, "32 min left" or "S02E04 · 12 min left". */
-function ContinueTile({ item, control }: TileProps<Progress>) {
+function ContinueTile({ item, control }: TileProps<HomeRecord<Progress>>) {
   const model = useHomeModel();
+  const account = useCardAccount(item);
   const mode = useUiMode();
   const { t, format } = useTranslator();
   const facts = continueFacts(item);
@@ -153,6 +192,7 @@ function ContinueTile({ item, control }: TileProps<Progress>) {
       chips={chipsOf(item)}
       {...(sub === undefined ? {} : { subLabel: sub })}
       {...(facts.share === undefined ? {} : { progress: facts.share })}
+      {...account}
       onSelect={() => model.resume(item)}
     />
   );
@@ -171,6 +211,7 @@ function ContinueTile({ item, control }: TileProps<Progress>) {
  */
 function UpNextTile({ item, control }: TileProps<UpNextCard>) {
   const model = useHomeModel();
+  const account = useCardAccount(item);
   return (
     <PosterCard
       control={control}
@@ -179,6 +220,7 @@ function UpNextTile({ item, control }: TileProps<UpNextCard>) {
       chips={chipsOf(item.last)}
       subLabel={codeOf(item.action.episode)}
       {...(item.share === undefined ? {} : { progress: item.share })}
+      {...account}
       onSelect={() => model.playNext(item)}
     />
   );
@@ -188,8 +230,9 @@ function UpNextTile({ item, control }: TileProps<UpNextCard>) {
  * A favourite film or series: the poster, the title and the year (05 §4.7), and a film's watched
  * tick or progress bar from the library's badge index (US-31).
  */
-function PosterTile({ item, control }: TileProps<Favourite>) {
+function PosterTile({ item, control }: TileProps<HomeRecord<Favourite>>) {
   const model = useHomeModel();
+  const account = useCardAccount(item);
   const badges = useStore(model.badges);
   const { year } = item.snapshot;
   return (
@@ -200,19 +243,23 @@ function PosterTile({ item, control }: TileProps<Favourite>) {
       chips={chipsOf(item)}
       {...(year === undefined ? {} : { year: String(year) })}
       {...markerOf(badges?.get(item.itemKey))}
+      {...account}
       onSelect={() => model.open(item)}
     />
   );
 }
 
-/** A favourite channel: its logo box and its name (05 §3.3). */
-function ChannelCard({ item, control }: TileProps<Favourite>) {
+/** A favourite channel: its logo box and its name (05 §3.3), its first source's (§4.5). */
+function ChannelCard({ item, control }: TileProps<HomeChannel>) {
   const model = useHomeModel();
+  const account = useCardAccount(item);
+  const { title, image } = isGrouped(item) ? item.sources[0].item : item.snapshot;
   return (
     <ChannelTile
       control={control}
-      name={item.snapshot.title}
-      {...(item.snapshot.image === undefined ? {} : { logo: item.snapshot.image })}
+      name={title}
+      {...(image === undefined ? {} : { logo: image })}
+      {...account}
       onSelect={() => model.open(item)}
     />
   );
@@ -236,11 +283,15 @@ const RAIL_OF: Readonly<Record<HomeRowId, RailKind>> = {
 
 /** One layout object per rail and screen: a new object makes the list measure again. */
 const layouts = new Map<string, ReturnType<typeof railLayout>>();
-function layoutOf(kind: RailKind, screen: RailScreen): ReturnType<typeof railLayout> {
-  const key = `${kind}:${screen}`;
+function layoutOf(
+  kind: RailKind,
+  screen: RailScreen,
+  named = false,
+): ReturnType<typeof railLayout> {
+  const key = `${kind}:${screen}${named ? ':named' : ''}`;
   let layout = layouts.get(key);
   if (layout === undefined) {
-    layout = railLayout(kind, screen);
+    layout = railLayout(kind, screen, named);
     layouts.set(key, layout);
   }
   return layout;
@@ -278,7 +329,8 @@ function Rail(props: {
   const { row, screen } = props;
   const { t } = useTranslator();
   const { scoped } = useFocusEngine();
-  const layout = layoutOf(RAIL_OF[row.id], screen);
+  const twins = useMemo(() => twinsOf(row.items), [row.items]);
+  const layout = layoutOf(RAIL_OF[row.id], screen, twins.size > 0);
   const box = railBox(layout);
   const titleId = scoped(`title-${row.id}`);
   const pressable = row.id === 'continue' && (screen === 'phone' || screen === 'tablet');
@@ -300,36 +352,41 @@ function Rail(props: {
         style={{ '--rail-block': box.block, '--rail-pad-start': box.start }}
         {...press}
       >
-        {row.id === 'continue' ? (
-          <VirtualList<Progress>
-            {...common}
-            items={row.items}
-            itemKey={keyOf}
-            Tile={ContinueTile}
-          />
-        ) : row.id === 'upnext' ? (
-          <VirtualList<UpNextCard>
-            {...common}
-            items={row.items}
-            itemKey={cardKeyOf}
-            Tile={UpNextTile}
-          />
-        ) : (
-          <VirtualList<Favourite>
-            {...common}
-            items={row.items}
-            itemKey={keyOf}
-            Tile={row.id === 'channels' ? ChannelCard : PosterTile}
-          />
-        )}
+        <TwinsContext.Provider value={twins}>
+          {row.id === 'continue' ? (
+            <VirtualList<HomeRecord<Progress>>
+              {...common}
+              items={row.items}
+              itemKey={cardKey}
+              Tile={ContinueTile}
+            />
+          ) : row.id === 'upnext' ? (
+            <VirtualList<UpNextCard>
+              {...common}
+              items={row.items}
+              itemKey={cardKey}
+              Tile={UpNextTile}
+            />
+          ) : row.id === 'channels' ? (
+            <VirtualList<HomeChannel>
+              {...common}
+              items={row.items}
+              itemKey={cardKey}
+              Tile={ChannelCard}
+            />
+          ) : (
+            <VirtualList<HomeRecord<Favourite>>
+              {...common}
+              items={row.items}
+              itemKey={cardKey}
+              Tile={PosterTile}
+            />
+          )}
+        </TwinsContext.Provider>
       </div>
     </section>
   );
 }
-
-const keyOf = (record: Progress | Favourite): string => record.itemKey;
-/** An Up next card's key is its series': the focus stays on it when its episode moves on. */
-const cardKeyOf = (card: UpNextCard): string => card.key;
 
 /** The browse tiles (05 §4.5): first under "Start here" on a new account, else last under "Browse". */
 function Tiles(props: {

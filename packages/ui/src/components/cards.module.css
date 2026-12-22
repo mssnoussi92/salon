@@ -72,6 +72,13 @@
   white-space: normal;
 }
 
+/* The account's name under a title another account's card has too (UX §4.5): one line, cut at its
+   end. The rail keeps the line for the whole row (Home's layouts.ts). */
+.account {
+  display: block;
+  color: var(--color-text-secondary);
+}
+
 /* "32 min left", "S02E04 · 12 min left" (UX §4.5): at most the two lines a rail keeps under the
    title for it (Home's layouts.ts), cut with an ellipsis; "S01E04 · il reste 1 h 52 min" took a
    third on a TV poster, over the next row (CHORE-UI-9). The card's name keeps the whole label. */

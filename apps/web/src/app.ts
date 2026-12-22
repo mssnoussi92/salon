@@ -755,7 +755,13 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       ...(handoff.send === null ? [] : [sendToTvFeature(handoff.send.deps)]),
       // "What does your family watch?" (US-63a): after the first save on a host with no choice yet.
       languagesFeature(),
-      homeFeature({ account: session.active, player }),
+      homeFeature({
+        account: session.active,
+        player,
+        ...(several === undefined
+          ? {}
+          : { accounts: { takingPart: several.view.takingPart, zap } }),
+      }),
       liveFeature({
         session,
         player,

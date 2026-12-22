@@ -284,7 +284,7 @@ describe('the series details (background reads, the feature’s memory)', () => 
     const library = fakeLibrary({ records: [played(episode('40', 1, 1), WATCHED, 1)] });
     const upNext = createUpNext({
       library: library.service,
-      catalogue: undefined,
+      catalogueOf: () => undefined,
       clock: manualClock(),
       memory: { details: new Map() },
     });

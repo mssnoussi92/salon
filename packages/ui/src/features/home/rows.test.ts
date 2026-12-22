@@ -9,9 +9,11 @@ import {
   homeRows,
   sameRows,
   summaryOf,
+  twinsOf,
   zapEntriesOf,
 } from './rows.ts';
 import { favourite, inProgress, LIBRARY_KEY, untimed } from './test-support.tsx';
+import { BACKUP, MAIN, movedTo } from './household.test-support.ts';
 import type { UpNextCard } from './types.ts';
 
 describe('homeRows', () => {
@@ -157,5 +159,28 @@ describe('zapEntriesOf', () => {
     expect(entries[0]?.langHint).toEqual(['fr']);
     expect(entries[1]).not.toHaveProperty('langHint');
     expect(entries[1]?.item.id).toBe('8');
+  });
+});
+
+describe('twinsOf (05 §4.5: a title two accounts have)', () => {
+  const film = (id: string, title: string) => favourite('movie', id, { title });
+  const mine = (id: string, title: string) => ({ ...film(id, title), accountId: MAIN.id });
+  const theirs = (id: string, title: string) => ({
+    ...movedTo(film(id, title), BACKUP),
+    accountId: BACKUP.id,
+  });
+
+  it('every card with the title, whatever its case or its spaces', () => {
+    const again = mine('3', 'Example film');
+    const both = [mine('1', 'Example Film'), theirs('1', ' example film '), again];
+    expect([...twinsOf([...both, theirs('2', 'Other film')])]).toEqual(
+      both.map(({ itemKey }) => itemKey),
+    );
+  });
+
+  it('none when one account has it twice, nor with one account’s Home', () => {
+    expect(twinsOf([mine('1', 'Example film'), mine('2', 'Example film')]).size).toBe(0);
+    expect(twinsOf([film('1', 'Example film'), film('2', 'Example film')]).size).toBe(0);
+    expect(twinsOf([]).size).toBe(0);
   });
 });
