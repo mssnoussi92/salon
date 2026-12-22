@@ -11,7 +11,7 @@ import { isolate } from '../../i18n/bidi.ts';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { labelFor } from '../errors/test-support.ts';
 import { languagesEn } from '../languages/messages.en.ts';
-import { PARTIAL_WAIT_MS } from './grouped-model.ts';
+import { PARTIAL_WAIT_MS } from './parts.ts';
 import {
   BACKUP,
   fakeAccounts,

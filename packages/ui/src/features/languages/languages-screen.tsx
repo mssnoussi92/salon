@@ -26,9 +26,9 @@
 // and on the phone anywhere, is the previous screen's. With two or more servers among the saved
 // accounts, "Choices for: ‹accounts› ▾" is the choice pane's first control (US-68): Up from
 // Français reaches it, OK opens the list of servers, and the one chosen replaces the switches, the
-// counts and the review lists.
-import type { AccountId, CatalogueKind } from '@salon/core/domain';
-import { derived, writable, type InputEvent, type UiMode } from '@salon/core/ports';
+// counts and the review lists. It takes the sentence's place (CHORE-LIVE-15; 05 §4.17's frames).
+import type { CatalogueKind } from '@salon/core/domain';
+import type { InputEvent, UiMode } from '@salon/core/ports';
 import type { ActionResult, FocusSource, FocusTarget } from '@salon/focus';
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
@@ -48,17 +48,17 @@ import { LoadingLine } from '../../components/spinner.tsx';
 import { isolate } from '../../i18n/bidi.ts';
 import type { MessageKey } from '../../i18n/types.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
-import { AppContextProvider, useApp, useUiMode } from '../../shell/context.ts';
+import { useApp, useUiMode } from '../../shell/context.ts';
 import { FocusZone, useFocusEngine } from '../../shell/focus/index.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { useMediaQuery } from '../../shell/touch-layout.ts';
-import type { AppContext, ScreenModule, ScreenProps } from '../../shell/types.ts';
+import type { ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
 import { LIST_ANCHOR, type ListLayout } from '../../virtual/geometry.ts';
 import type { TileProps } from '../../virtual/types.ts';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
-import { AppErrorPanel } from '../errors/index.ts';
+import { AboutAccount, AppErrorPanel } from '../errors/index.ts';
 import {
   createLanguagesModel,
   SWITCHES,
@@ -316,33 +316,13 @@ function ReviewList(props: {
 
 const NO_ITEMS: readonly ReviewItem[] = [];
 
-/** The app context of an error about `id`: its Replace details, its Status, its facts (US-08, US-50). */
-function contextAbout(ctx: AppContext, id: AccountId | null): AppContext {
-  const { accounts } = ctx;
-  if (accounts === undefined || id === null) return ctx;
-  return {
-    ...ctx,
-    services: {
-      ...ctx.services,
-      accountStatus: derived(
-        [accounts.list],
-        ([list]) => list.find((account) => account.id === id)?.status ?? null,
-      ),
-    },
-    replaceActive: writable(accounts.replace(id)),
-    statusActive: writable(accounts.status(id)),
-  };
-}
-
 /** Around an error panel: it is about the account the lists are read from (US-68). */
 function AboutSource(props: {
   readonly model: LanguagesModel;
   readonly children: ComponentChildren;
 }) {
-  const ctx = useApp();
   const { account } = useStore(props.model.source);
-  const about = useMemo(() => contextAbout(ctx, account), [ctx, account]);
-  return <AppContextProvider value={about}>{props.children}</AppContextProvider>;
+  return <AboutAccount id={account}>{props.children}</AboutAccount>;
 }
 
 /** The selected section: its list, the skeleton rows, the empty line, or the panel in place. */
@@ -689,7 +669,10 @@ function SettingsTop(props: {
   );
 }
 
-/** The sentence under the title: the first run says Settings can change it later (05 §4.17). */
+/**
+ * The sentence under the title: the first run says Settings can change it later (05 §4.17). With two
+ * or more servers, the chooser is in its place.
+ */
 const INTRO = {
   'first-run': 'languages.intro',
   settings: 'languages.settings.intro',
@@ -765,8 +748,12 @@ function LanguagesView({ model }: ScreenProps<LanguagesModel>) {
               {t('languages.title')}
             </h1>
           )}
-          {servers !== null && <ServerSelect model={model} view={servers} mode={mode} />}
-          <p class={styles.intro}>{t(INTRO[model.variant])}</p>
+          {/* The chooser takes the sentence's place (05 §4.17's frames): the switches need the room. */}
+          {servers === null ? (
+            <p class={styles.intro}>{t(INTRO[model.variant])}</p>
+          ) : (
+            <ServerSelect model={model} view={servers} mode={mode} />
+          )}
           <h2 id={switchesId} class={UTILITY_CLASSES.visuallyHidden}>
             {t('languages.switches')}
           </h2>

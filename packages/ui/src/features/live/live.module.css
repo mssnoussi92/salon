@@ -189,31 +189,6 @@
   -webkit-touch-callout: none;
 }
 
-/* The list's foot (US-67; 05 §4.6), right under the last row of a short list: the accounts still
-   being read, then one quiet line for each account left out. With many of them the list keeps most
-   of the column. */
-.foot {
-  flex: none;
-  max-block-size: 30%;
-  overflow-y: auto;
-  margin-block-start: var(--space-2);
-  padding-block-end: var(--space-3);
-  padding-inline-start: var(--ring-room);
-  padding-inline-end: var(--ring-room);
-}
-
-.foot > p,
-.footLine {
-  margin-block-start: 0;
-  margin-block-end: 0;
-}
-
-.footLine {
-  color: var(--color-text-secondary);
-  font-size: var(--type-secondary-size);
-  line-height: var(--type-secondary-line);
-}
-
 /* A panel in place of the list, or of the whole screen (05 §4.14). */
 .panelArea {
   flex: 1 1 auto;

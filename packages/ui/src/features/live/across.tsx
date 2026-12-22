@@ -1,34 +1,21 @@
 // What Live TV says of its accounts (US-67; 05 §4.6), drawn by ./live-screen.tsx: whose channels
-// these are when the accounts aren't together, the accounts a row plays from and in which order,
-// and the quiet lines at the list's foot about the accounts it is without. The nicknames are the
-// shell's (`AppContext.accounts`, US-69): an account removed meanwhile has none, and no line.
-import type { ChannelSource, GroupNote } from '@salon/core/app';
+// these are when the accounts aren't together, and the accounts a row plays from and in which
+// order. The lines about the accounts a list is without are ./foot.tsx's.
+import type { ChannelSource } from '@salon/core/app';
 import type { AccountId } from '@salon/core/domain';
-import { derived, writable, type ReadableStore } from '@salon/core/ports';
+import { writable, type ReadableStore } from '@salon/core/ports';
 import type { ComponentChildren } from 'preact';
-import { useMemo } from 'preact/hooks';
 import { cx } from '../../components/control.ts';
-import { LoadingLine } from '../../components/spinner.tsx';
 import { isolate } from '../../i18n/bidi.ts';
 import { ProviderText } from '../../i18n/provider-text.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
-import { AppContextProvider, useApp } from '../../shell/context.ts';
-import type { AccountPages, AppContext } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
+import { AboutAccount } from '../errors/index.ts';
+import { useNicknames } from './foot.tsx';
 import type { AcrossAccounts } from './live-view.ts';
 import styles from './live.module.css';
 
-const NO_ACCOUNTS: AccountPages['list'] = writable([]);
 const NO_ACCOUNT: ReadableStore<AccountId | null> = writable(null);
-
-/** The nickname of a saved account; undefined for one that isn't saved any more. */
-function useNicknames(): (id: AccountId) => string | undefined {
-  const list = useStore(useApp().accounts?.list ?? NO_ACCOUNTS);
-  return useMemo(
-    () => (id: AccountId) => list.find((account) => account.id === id)?.nickname,
-    [list],
-  );
-}
 
 /** "From “Trial Monday”" (05 §4.6): one account's channels, or its failure, under All accounts. */
 export function FromLine({ name }: { readonly name: string | null }) {
@@ -43,33 +30,13 @@ export function useFailing(across: AcrossAccounts<never> | undefined): string | 
   return id === null ? null : (nickname(id) ?? null);
 }
 
-/** The app context of a failure about `id`: its Replace details, its Status and its facts. */
-function contextAbout(ctx: AppContext, id: AccountId | null): AppContext {
-  const { accounts } = ctx;
-  if (accounts === undefined || id === null) return ctx;
-  return {
-    ...ctx,
-    services: {
-      ...ctx.services,
-      accountStatus: derived(
-        [accounts.list],
-        ([list]) => list.find((account) => account.id === id)?.status ?? null,
-      ),
-    },
-    replaceActive: writable(accounts.replace(id)),
-    statusActive: writable(accounts.status(id)),
-  };
-}
-
 /** Around an error panel: under All accounts, it is about the account that failed (US-08, US-50). */
 export function AboutFailing(props: {
   readonly across: AcrossAccounts<never> | undefined;
   readonly children: ComponentChildren;
 }) {
-  const ctx = useApp();
   const id = useStore(props.across?.failing ?? NO_ACCOUNT);
-  const about = useMemo(() => contextAbout(ctx, id), [ctx, id]);
-  return <AppContextProvider value={about}>{props.children}</AppContextProvider>;
+  return <AboutAccount id={id}>{props.children}</AboutAccount>;
 }
 
 /** What a channel row says of its other sources; undefined with one (05 §4.6). */
@@ -151,49 +118,6 @@ export function Sources(props: {
           )}
         </p>
       ))}
-    </div>
-  );
-}
-
-const NO_NOTES: ReadableStore<readonly GroupNote[]> = writable([]);
-const NOT_AWAITING = writable(false);
-
-/**
- * The list's foot (05 §4.6): other accounts still being read (the kit's line shows itself after
- * 500 ms), then one quiet line for each account left out. Never focusable; screen readers hear the
- * lines as they come. `ready`: rows are on screen, or none came; while the list loads, the line
- * over it says so.
- */
-export function Foot(props: {
-  readonly across: AcrossAccounts<never> | undefined;
-  readonly ready: boolean;
-}) {
-  const { t } = useTranslator();
-  const nickname = useNicknames();
-  const notes = useStore(props.across?.notes ?? NO_NOTES);
-  const awaiting = useStore(props.across?.awaiting ?? NOT_AWAITING);
-  if (props.across === undefined) return null;
-  const lines = props.ready
-    ? notes.flatMap(({ accountId, error }) => {
-        const name = nickname(accountId);
-        if (name === undefined) return [];
-        const tooBig = error.code === 'CATEGORY_TOO_LARGE';
-        return [
-          { key: accountId, text: t(tooBig ? 'live.left.out.large' : 'live.left.out', name) },
-        ];
-      })
-    : [];
-  const waits = props.ready && awaiting;
-  return (
-    <div class={cx((waits || lines.length > 0) && styles.foot)}>
-      {waits && <LoadingLine text={t('live.awaiting')} />}
-      <div role="status">
-        {lines.map(({ key, text }) => (
-          <p key={key} class={styles.footLine}>
-            {text}
-          </p>
-        ))}
-      </div>
     </div>
   );
 }

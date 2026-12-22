@@ -21,6 +21,14 @@
 //   are grouped Live TV's entries (Favourites first while it has channels), each read through
 //   GroupedLive, one category per account at a time; each row's star is its row's (§4.7), and its
 //   now/next its own account's, never another provider's guide with this channel's ID (AC8).
+// - Accounts answer at their own pace there (CHORE-LIVE-15), and one that is down takes 47 s to fail
+//   (03 §6.2): the categories and an entry's rows show what is in by Live TV's rule (live/parts.ts),
+//   and the list's foot says who is awaited or didn't answer. The rest joins the rows on screen,
+//   each known by its row's key, so the focus and the scroll stay on their channel.
+// - A channel chosen from a part zaps through that part, in the order seen. The list the playing
+//   channel came from is read behind the rows on screen the first time it shows, as Live TV or a
+//   choice here may have handed over a part; what an account adds joins it, and as the panels close
+//   the channel playing walks the longer list (`relist`: no new stream).
 // It holds items and keys only, never a stream URL (AGENTS.md rule 12), and logs nothing.
 import {
   contextAt,
@@ -28,13 +36,15 @@ import {
   type BadgeIndex,
   type CatalogueService,
   type GroupedChannel,
+  type GroupedChannels,
+  type GroupedRail,
+  type GroupNote,
   type LiveGroup,
 } from '@salon/core/app';
 import {
-  appError,
-  AppFailure,
   splitItemKey,
   toAppError,
+  type AccountId,
   type AppError,
   type Category,
   type ItemKey,
@@ -50,7 +60,7 @@ import {
   type ZapEntry,
 } from '@salon/core/ports';
 import type { MessageKey } from '../../i18n/types.ts';
-import type { AppContext } from '../../shell/types.ts';
+import type { AccountPages, AppContext } from '../../shell/types.ts';
 import type { IndexRange } from '../../virtual/window.ts';
 import { visibleItemsOf } from '../browse/visible-items.ts';
 import { zapEntriesOf } from '../home/rows.ts';
@@ -62,7 +72,17 @@ import {
   FAVOURITES_LIST,
   zapListIdOf,
 } from '../live/lists.ts';
+import type { AcrossAccounts } from '../live/live-view.ts';
 import { createProgrammes, type Programmes } from '../live/now-next.ts';
+import {
+  accountsIn,
+  accountsOf,
+  firstIsIn,
+  firstOf,
+  held,
+  membersOf,
+  noted,
+} from '../live/parts.ts';
 import {
   entryOfList,
   groupListIdOf,
@@ -121,6 +141,10 @@ export interface ChannelGuide {
   readonly starred: ReadableStore<(itemKey: ItemKey) => boolean>;
   /** The rows have a star: the app has a library (CORE-11b). */
   readonly stars: boolean;
+  /** Across the accounts: who is still being read, and who is left out (CHORE-LIVE-15). */
+  readonly across?: Pick<AcrossAccounts<never>, 'notes' | 'awaiting'>;
+  /** The row's key in its list, the same when an account that answers later becomes its first. */
+  readonly keyOf: (entry: ZapEntry) => string;
   /** Each channel's programmes, by `ItemSummary.id`, for the rows on screen (US-23b). */
   readonly programmes: ReadableStore<Programmes>;
   /** The wall clock of the programme lines, moved on at each minute while the list is open. */
@@ -143,7 +167,10 @@ export interface ChannelGuide {
   choose(entry: ZapEntry): void;
   /** The star (US-25 AC1): a toast says which, or that it couldn't be saved. */
   toggleFavourite(entry: ZapEntry): void;
-  /** Loads again what failed or was cancelled: the categories, or the category shown. */
+  /**
+   * Loads again what failed or was cancelled, or a category that came empty without an account:
+   * the categories, or the category shown.
+   */
   retry(): void;
   /** Stops a slow load (05 §4.15.1). */
   cancel(): void;
@@ -174,6 +201,11 @@ export interface GuideDeps {
   readonly channel: ReadableStore<ChannelBanner | null>;
   /** The zap path (`Zapping.tune`, through the model): plays `ctx` as a zap's target. */
   readonly tune: (ctx: PlayContext) => void;
+  /**
+   * `Zapping.relist`: the channel playing, `ctx`, goes on in `ctx`'s zap list instead of `from`.
+   * False when it isn't playing in `from` any more. Absent: grouped lists only (a test).
+   */
+  readonly relist?: (ctx: PlayContext, from: readonly ZapEntry[]) => boolean;
 }
 
 /** The handed-over list as the guide shows it; null with none, or an empty one. */
@@ -196,8 +228,36 @@ function categoryIdOf(state: GuideChannels): string | null {
   }
 }
 
+const leftOf = (lefts: ReadonlyMap<string, Left>, state: GuideChannels): Left =>
+  lefts.get(categoryIdOf(state) ?? FAVOURITES_ID) ?? NOTHING_LEFT;
+
 const NO_BADGES = writable<BadgeIndex | null>(null);
 const NO_ROWS: readonly ZapEntry[] = [];
+const NO_NOTES: readonly GroupNote[] = [];
+const NO_ACCOUNTS: AccountPages['list'] = writable([]);
+
+/** What an answer across the accounts is without. */
+interface Left {
+  readonly notes: readonly GroupNote[];
+  readonly awaiting: boolean;
+}
+
+const NOTHING_LEFT: Left = { notes: NO_NOTES, awaiting: false };
+const AWAITING: Left = { notes: NO_NOTES, awaiting: true };
+
+/** The same rows, from the same sources in the same order. */
+const sameRows = (a: readonly GroupedChannel[], b: readonly GroupedChannel[]): boolean =>
+  a.length === b.length &&
+  a.every(({ sources }, i) => {
+    const others = b[i]?.sources ?? [];
+    return (
+      sources.length === others.length &&
+      sources.every(
+        ({ accountId, itemKey }, j) =>
+          accountId === others[j]?.accountId && itemKey === others[j].itemKey,
+      )
+    );
+  });
 
 /** A channel the provider gives an EPG ID: the others have no programme to ask for (US-19). */
 const hasEpg = (channel: ItemSummary): boolean =>
@@ -256,6 +316,22 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
   );
   const rail = writable<GuideRail>({ s: 'loading' });
 
+  // Across the accounts (CHORE-LIVE-15).
+  const railLeft = writable(NOTHING_LEFT);
+  /** Each entry's rows', by its key. */
+  const listsLeft = writable<ReadonlyMap<string, Left>>(new Map());
+  /** The members each entry's rows were read with, to their end or on their way: `reading`'s. */
+  const asked = new Map<string, string>();
+  let reading: string | null = null;
+  /** Stops the second a part answer waits. */
+  let railHold: Unsubscribe | undefined;
+  let listHold: Unsubscribe | undefined;
+  /** The entries the controller walks: `home`'s, until more joined them. */
+  let walked: readonly ZapEntry[] | null = home?.entries ?? null;
+  /** The key of the row each entry stands for. */
+  const rowKeys = new WeakMap<ZapEntry, string>();
+  if (grouped !== null && home !== null) keepKeys(home.entries);
+
   let railLoad: AbortController | undefined;
   let channelsLoad: AbortController | undefined;
   let slowTimer: Unsubscribe | undefined;
@@ -304,6 +380,38 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
           const row = rowOf(itemKey);
           return row !== undefined && isStarred(row);
         });
+
+  const across: ChannelGuide['across'] =
+    grouped === null
+      ? undefined
+      : {
+          // The list's own first; then the accounts whose categories didn't come, unless the list
+          // has channels of theirs (the one handed over).
+          notes: derived([railLeft, listsLeft, channels], ([of, on, state]) => {
+            const own = leftOf(on, state).notes;
+            const here = state.s === 'ready' ? state.list.entries : NO_ROWS;
+            return [
+              ...own,
+              ...of.notes.filter(
+                ({ accountId }) =>
+                  !noted(own, accountId) && !here.some((entry) => entry.accountId === accountId),
+              ),
+            ];
+          }),
+          awaiting: derived(
+            [railLeft, listsLeft, channels],
+            ([of, on, state]) => of.awaiting || leftOf(on, state).awaiting,
+          ),
+        };
+
+  /** Grouped: the entries' rows give them their keys, once: one that goes on keeps its own. */
+  function keepKeys(entries: readonly ZapEntry[]): void {
+    const kept = grouped?.zap.rowsOf(entries);
+    entries.forEach((entry, i) => {
+      const key = kept?.[i]?.key;
+      if (key !== undefined && !rowKeys.has(entry)) rowKeys.set(entry, key);
+    });
+  }
 
   /** Grouped: the row of the list shown whose entry is `itemKey`. */
   function rowOf(itemKey: ItemKey): GroupedChannel | undefined {
@@ -368,23 +476,55 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
     });
   }
 
+  /** The rail's categories came: the provider's, or what is in of grouped Live TV's entries. */
+  function tookRail(categories: readonly Category[]): void {
+    all = categories;
+    loaded = true;
+    publish();
+  }
+
   /**
-   * The rail's categories: the provider's, or grouped Live TV's entries with the favourites across
-   * the accounts (which never fail).
+   * Grouped Live TV's entries, with the favourites across the accounts (which never fail). What is
+   * in shows as accounts answer: at once when the first account and the entry of the list shown are
+   * in it, else after a second.
    */
-  function railOf(signal: AbortSignal): Promise<readonly Category[]> {
-    if (grouped === null) {
-      return catalogue.categories('live', { priority: 'user', signal }).then(({ data }) => data);
-    }
-    const { lists } = grouped;
-    return Promise.all([
-      lists.rail({ priority: 'user', signal }),
-      lists.favourites().catch(() => groupedFavourites),
-    ]).then(([{ groups }, liked]) => {
-      groupedFavourites = liked;
-      groupsByKey = new Map(groups.map((group) => [group.key, group]));
-      return groups.map(categoryOfGroup);
-    });
+  function readRail({ lists }: GuideGrouped, signal: AbortSignal): Promise<void> {
+    const liked = lists.favourites().then(
+      (rows) => {
+        groupedFavourites = rows;
+      },
+      () => undefined,
+    );
+    const take = (soFar: GroupedRail, awaiting: boolean): Promise<void> =>
+      liked.then(() => {
+        if (signal.aborted || disposed) return;
+        groupsByKey = new Map(soFar.groups.map((group) => [group.key, group]));
+        railLeft.set({ notes: soFar.notes, awaiting });
+        tookRail(soFar.groups.map(categoryOfGroup));
+        // The list shown: its entry is known now, or has another account's channels too.
+        follow();
+      });
+    const inUse = (ctx.accounts?.list ?? NO_ACCOUNTS).get().find((each) => each.isActive)?.id;
+    const first = inUse ?? null;
+    const shown = home?.categoryId ?? FAVOURITES_ID;
+    const partial = held(
+      clock,
+      ({ groups, notes }: GroupedRail) =>
+        (noted(notes, first) || accountsOf(groups).has(first)) &&
+        (shown === FAVOURITES_ID || groups.some((group) => group.key === shown)),
+      (soFar) => void take(soFar, true),
+      (stop) => (railHold = stop),
+    );
+    return lists
+      .rail({
+        priority: 'user',
+        signal,
+        onPartial: (soFar) => {
+          if (soFar.groups.length > 0) partial(soFar);
+        },
+      })
+      .finally(() => railHold?.())
+      .then((whole) => take(whole, false));
   }
 
   function loadRail(): void {
@@ -392,13 +532,17 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
     const ask = new AbortController();
     railLoad = ask;
     rail.set({ s: 'loading' });
-    railOf(ask.signal).then(
-      (categories) => {
-        if (ask.signal.aborted || disposed) return;
-        railLoad = undefined;
-        all = categories;
-        loaded = true;
-        publish();
+    const read =
+      grouped === null
+        ? catalogue
+            .categories('live', { priority: 'user', signal: ask.signal })
+            .then(({ data }) => {
+              if (!ask.signal.aborted && !disposed) tookRail(data);
+            })
+        : readRail(grouped, ask.signal);
+    read.then(
+      () => {
+        if (!ask.signal.aborted) railLoad = undefined;
       },
       (caught: unknown) => {
         if (ask.signal.aborted || disposed) return;
@@ -419,9 +563,17 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
     slowTimer = undefined;
   };
   const stopLoad = (): void => {
+    // One let go is read again the next time it shows.
+    if (channelsLoad !== undefined && reading !== null) asked.delete(reading);
+    reading = null;
     channelsLoad?.abort();
     channelsLoad = undefined;
+    listHold?.();
     stopSlow();
+  };
+  /** Stops a load, but not the reading behind the list the playing channel came from. */
+  const stopOthers = (): void => {
+    if (reading === null || reading !== home?.categoryId) stopLoad();
   };
   const stopIdle = (): void => {
     idleTimer?.();
@@ -445,11 +597,25 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
 
   function close(): void {
     stopIdle();
-    stopLoad();
+    stopOthers();
     stopTick();
     panel.set('closed');
     onScreen = null;
     showRows();
+    walkOn();
+  }
+
+  /**
+   * More channels joined the list the playing one came from while it was open: the zaps walk what
+   * was seen last, from the channel playing.
+   */
+  function walkOn(): void {
+    if (home === null || walked === null || home.entries === walked) return;
+    const { listId, entries } = home;
+    const on = playing.get();
+    const index = entries.findIndex((entry) => entry.itemKey === on);
+    const next = contextAt({ ...item, zapList: { listId, entries, index } }, index);
+    if (next !== null && deps.relist?.(next, walked) === true) walked = entries;
   }
 
   function closeCategories(): void {
@@ -463,7 +629,7 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
     input();
   }
 
-  /** A provider category's channels, through the CatalogueService alone (AGENTS.md rule 5). */
+  /** A category's channels, from nothing: it says so, "slow" after 8 s (05 §4.15.1). */
   function loadChannels(chosen: Category): void {
     stopLoad();
     channels.set({ s: 'loading', categoryId: chosen.id, slow: false });
@@ -472,51 +638,179 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
       const now = channels.get();
       if (now.s === 'loading' && now.categoryId === chosen.id) channels.set({ ...now, slow: true });
     });
+    const group = groupsByKey.get(chosen.id);
+    if (grouped !== null && group !== undefined) readGroup(grouped, group);
+    else readCategory(chosen);
+  }
+
+  /** `load`'s answer goes to `took`, or its failure is `id`'s, unless a newer load took its place. */
+  function run<T>(
+    id: string,
+    load: (signal: AbortSignal) => Promise<T>,
+    took: (answer: T) => void,
+    failed: () => void = () => undefined,
+  ): void {
     const ask = new AbortController();
     channelsLoad = ask;
-    listFor(chosen, ask.signal).then(
-      (list) => {
-        if (ask.signal.aborted || disposed) return;
-        stopSlow();
-        channels.set({ s: 'ready', list });
+    const mine = (): boolean => {
+      if (ask.signal.aborted || disposed) return false;
+      channelsLoad = undefined;
+      reading = null;
+      listHold?.();
+      return true;
+    };
+    load(ask.signal).then(
+      (answer) => {
+        if (mine()) took(answer);
       },
       (caught: unknown) => {
-        if (ask.signal.aborted || disposed) return;
+        if (!mine()) return;
+        failed();
+        const now = channels.get();
+        // Rows on screen stay when they can't be read again.
+        if (now.s !== 'loading' || now.categoryId !== id) return;
+        stopSlow();
+        channels.set({ s: 'failed', categoryId: id, error: toAppError(caught, 'load-category') });
+      },
+    );
+  }
+
+  /**
+   * A provider category's channels, through the CatalogueService alone (AGENTS.md rule 5) and the
+   * visibility rule.
+   */
+  function readCategory(chosen: Category): void {
+    run(
+      chosen.id,
+      (signal) => catalogue.items('live', chosen.id, { priority: 'user', signal }),
+      ({ data }) => {
+        const shown = visibleChannels(data, chosen);
+        const entries = libraryKey === null ? [] : categoryEntriesOf(libraryKey, chosen, shown);
         stopSlow();
         channels.set({
-          s: 'failed',
-          categoryId: chosen.id,
-          error: toAppError(caught, 'load-category'),
+          s: 'ready',
+          list: { listId: zapListIdOf(chosen.id), categoryId: chosen.id, entries },
         });
       },
     );
   }
 
   /**
-   * A category's channels as a list: the provider's through the visibility rule, or a grouped
-   * entry's rows, each from its own account, kept with their rows (US-67b).
+   * A grouped entry's rows (CHORE-LIVE-15), one category per account at a time: from nothing, or
+   * behind the rows on screen, which stay until what is in has them too. Accounts still awaited, or
+   * left out, are the foot's.
    */
-  function listFor(chosen: Category, signal: AbortSignal): Promise<GuideList> {
-    if (grouped === null) {
-      return catalogue.items('live', chosen.id, { priority: 'user', signal }).then((cached) => {
-        const shown = visibleChannels(cached.data, chosen);
-        const entries = libraryKey === null ? [] : categoryEntriesOf(libraryKey, chosen, shown);
-        return { listId: zapListIdOf(chosen.id), categoryId: chosen.id, entries };
-      });
-    }
-    const group = groupsByKey.get(chosen.id);
-    if (group === undefined) {
-      return Promise.reject(new AppFailure(appError('UNKNOWN', 'load-category')));
-    }
-    return grouped.lists
-      .channels(group, { signal })
-      .then(({ rows: found }) => groupedList(chosen.id, found));
+  function readGroup({ lists }: GuideGrouped, group: LiveGroup): void {
+    const { key } = group;
+    const first = firstOf(group);
+    asked.set(key, membersOf(group));
+    reading = key;
+    setLeft(key, AWAITING);
+    const partial = held(
+      clock,
+      (soFar: GroupedChannels) => firstIsIn(soFar, first),
+      (soFar) => tookRows(key, soFar, true),
+      (stop) => (listHold = stop),
+    );
+    run(
+      key,
+      (signal) =>
+        lists.channels(group, {
+          signal,
+          onPartial: (soFar) => {
+            if (soFar.rows.length > 0) partial(soFar);
+          },
+        }),
+      (whole) => tookRows(key, whole, false),
+      () => setLeft(key, NOTHING_LEFT),
+    );
   }
 
-  /** Grouped rows as a list, kept with them so a failed row's other sources are known (§4.9). */
-  function groupedList(id: string, found: readonly GroupedChannel[]): GuideList {
-    const entries = zapEntriesWith(found);
+  /** What the rows of the entry `key` are without. */
+  function setLeft(key: string, left: Left): void {
+    listsLeft.set(new Map(listsLeft.get()).set(key, left));
+  }
+
+  /** The rows of the entry `key` that are in: they show, or join the ones on screen. */
+  function tookRows(key: string, { rows: found, notes }: GroupedChannels, awaiting: boolean): void {
+    const state = channels.get();
+    const shown = categoryIdOf(state) === key;
+    const mine = home?.categoryId === key ? home : null;
+    const before = shown && state.s === 'ready' ? state.list : mine;
+    const missing = before === null ? [] : missingFrom(found, before.entries);
+    if (missing.length > 0) {
+      // Rows on screen never leave because their account answers later, or not this time.
+      const others = notes.filter(({ accountId }) => !missing.includes(accountId));
+      if (!awaiting) setLeft(key, { notes: others, awaiting });
+      return;
+    }
+    setLeft(key, { notes, awaiting });
+    if (before !== null && sameRows(grouped?.zap.rowsOf(before.entries) ?? [], found)) return;
+    const next = groupedList(key, found, mine?.entries);
+    if (mine !== null) home = next;
+    if (!shown || (state.s !== 'ready' && state.s !== 'loading')) return;
+    stopSlow();
+    // The rows on screen stay in their place: their programmes are asked on.
+    if (before !== null && rangeOf === before.entries) rangeOf = next.entries;
+    channels.set({ s: 'ready', list: next });
+  }
+
+  /**
+   * The accounts of `entries` with nothing in `found`; the playing channel's when `found` is
+   * without it, as the list it came from stays.
+   */
+  function missingFrom(
+    found: readonly GroupedChannel[],
+    entries: readonly ZapEntry[],
+  ): readonly AccountId[] {
+    const answered = accountsIn(found);
+    const on = playing.get();
+    const missing = entries.filter(
+      ({ accountId, itemKey }) =>
+        !answered.has(accountId ?? null) || (itemKey === on && rowIn(found, itemKey) < 0),
+    );
+    return [...new Set(missing.map(({ accountId }) => accountId ?? item.accountId))];
+  }
+
+  /** The row of `found` that has this channel as a source; -1 with none. */
+  const rowIn = (found: readonly GroupedChannel[], itemKey: ItemKey): number =>
+    found.findIndex(({ sources }) => sources.some((source) => source.itemKey === itemKey));
+
+  /**
+   * Grouped: the list shown is read when it may be without an account: the one handed over, the
+   * first time its entry is known; any, when the rail brought it another member.
+   */
+  function follow(): void {
+    if (grouped === null || panel.get() === 'closed') return;
+    const state = channels.get();
+    const group = groupsByKey.get(categoryIdOf(state) ?? FAVOURITES_ID);
+    if (group === undefined || (state.s !== 'ready' && state.s !== 'loading')) return;
+    if (asked.get(group.key) === membersOf(group)) return;
+    channelsLoad?.abort();
+    listHold?.();
+    readGroup(grouped, group);
+  }
+
+  /**
+   * Grouped rows as a list, kept with them so a failed row's other sources are known (§4.9). `had`:
+   * the list the playing channel came from, whose rows go on with the source each one had, so the
+   * zaps made meanwhile are still in it.
+   */
+  function groupedList(
+    id: string,
+    found: readonly GroupedChannel[],
+    had: readonly ZapEntry[] = NO_ROWS,
+  ): GuideList {
+    const before = new Map(had.map((entry) => [entry.itemKey, entry]));
+    const entries = zapEntriesWith(found).map((entry, i) => {
+      for (const { accountId, itemKey } of found[i]?.sources ?? []) {
+        const same = before.get(itemKey);
+        if (same !== undefined && same.accountId === accountId) return same;
+      }
+      return entry;
+    });
     grouped?.zap.keep(entries, found);
+    keepKeys(entries);
     return { listId: groupListIdOf(id), categoryId: id, entries };
   }
 
@@ -532,6 +826,7 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
     stopLoad();
     if (home !== null && home.categoryId === chosen.id) {
       channels.set({ s: 'ready', list: home });
+      follow();
     } else if (chosen.id === FAVOURITES_ID && grouped !== null) {
       channels.set({ s: 'ready', list: groupedList(FAVOURITES_ID, groupedFavourites) });
     } else if (chosen.id === FAVOURITES_ID) {
@@ -579,6 +874,8 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
     playing,
     starred,
     stars: library !== undefined,
+    ...(across === undefined ? {} : { across }),
+    keyOf: (entry) => rowKeys.get(entry) ?? entry.itemKey,
     programmes: rows.programmes,
     now,
 
@@ -592,7 +889,7 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
     open() {
       if (disposed) return;
       wantRail();
-      stopLoad();
+      stopOthers();
       stopIdle();
       if (minuteTimer === undefined) tick();
       if (home === null) {
@@ -602,6 +899,7 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
         // 05 §5.5: reopened, the list shows the playing channel again.
         channels.set({ s: 'ready', list: home });
         panel.set('channels');
+        follow();
       }
       input();
     },
@@ -649,6 +947,7 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
         zapList: { listId: list.listId, entries: list.entries, index },
       };
       home = list;
+      walked = list.entries;
       close();
       tune(contextAt(base, index) ?? base);
     },
@@ -687,8 +986,9 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
       input();
       if (rail.get().s === 'failed') loadRail();
       const now = channels.get();
-      if (now.s !== 'failed' && now.s !== 'cancelled') return;
-      const chosen = categoryById(now.categoryId);
+      const empty = now.s === 'ready' && now.list.entries.length === 0;
+      if (now.s !== 'failed' && now.s !== 'cancelled' && !empty) return;
+      const chosen = categoryById(categoryIdOf(now) ?? FAVOURITES_ID);
       if (chosen !== undefined) show(chosen);
     },
 
@@ -709,6 +1009,7 @@ export function createChannelGuide(deps: GuideDeps): ChannelGuide {
       stopTick();
       rows.dispose();
       railLoad?.abort();
+      railHold?.();
       for (const stop of stops.splice(0)) stop();
     },
   };

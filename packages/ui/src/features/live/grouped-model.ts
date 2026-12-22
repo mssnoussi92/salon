@@ -60,11 +60,9 @@ import {
   type RailState,
 } from './live-view.ts';
 import { createProgrammes } from './now-next.ts';
+import { accountsIn, accountsOf, firstIsIn, firstOf, held, membersOf, noted } from './parts.ts';
 import type { GroupedLists, LiveShared } from './types.ts';
 import { entryOfList, groupListIdOf, zapEntriesWith } from './zap-rows.ts';
-
-/** An answer without the first account, or the entry to open, waits this long before it shows. */
-export const PARTIAL_WAIT_MS = 1_000;
 
 /**
  * A rail entry: its key across the accounts, its first visible member's name (05 §4.6); or
@@ -89,19 +87,6 @@ const entryOf = (group: LiveGroup): GroupedEntry => ({ id: group.key, name: grou
 const FAVOURITES_ENTRY: GroupedEntry = { id: FAVOURITES_ID, name: '', group: null };
 
 const isFavouritesEntry = (entry: GroupedEntry | null): boolean => entry?.id === FAVOURITES_ID;
-
-/** The members that give channels, as one value: another set means other rows. */
-const membersOf = ({ group }: GroupedEntry): string =>
-  group === null
-    ? ''
-    : group.members
-        .filter((member) => member.visible)
-        .map((member) => `${member.accountId} ${member.category.id}`)
-        .join('|');
-
-/** The account asked first for the entry's channels: a failure of them all is told as its own. */
-const firstOf = ({ group }: GroupedEntry): AccountId | null =>
-  group?.members.find((member) => member.visible)?.accountId ?? null;
 
 const keyOfRow = (row: GroupedChannel): ItemKey => row.sources[0].itemKey;
 
@@ -128,13 +113,6 @@ function keepFavourites(
   const known = new Set(kept);
   return [...kept, ...latest.filter((each) => !known.has(each))];
 }
-
-/** The accounts with a category among `groups`. */
-const accountsOf = (groups: readonly LiveGroup[]): ReadonlySet<AccountId | null> =>
-  new Set(groups.flatMap(({ members }) => members.map((member) => member.accountId)));
-
-const noted = (notes: readonly GroupNote[], id: AccountId | null): boolean =>
-  notes.some((note) => note.accountId === id);
 
 export function createGroupedModel(
   ctx: AppContext,
@@ -195,10 +173,7 @@ export function createGroupedModel(
   const listId = derived([selected], ([entry]) =>
     entry === null ? 'channels' : `channels-${encodeURIComponent(entry.id)}`,
   );
-  const spans = derived(
-    [channels],
-    ([rows]) => new Set(rows.flatMap((row) => row.sources.map((source) => source.accountId))).size,
-  );
+  const spans = derived([channels], ([rows]) => accountsIn(rows).size);
   const notes = derived([railNotes, listNotes], ([of, on]) => [
     ...on,
     ...of.filter((note) => !noted(on, note.accountId)),
@@ -206,7 +181,8 @@ export function createGroupedModel(
   const awaiting = derived([railPartial, listPartial], ([a, b]) => a || b);
   const failing = derived([rail, list, selected], ([of, on, entry]) => {
     if (of.s === 'failed') return railFirst;
-    return on.s === 'failed' && entry !== null ? firstOf(entry) : null;
+    const group = entry?.group ?? null;
+    return on.s === 'failed' && group !== null ? firstOf(group) : null;
   });
 
   const rowProgrammes = createProgrammes<GroupedChannel>({
@@ -305,7 +281,8 @@ export function createGroupedModel(
       selected.set(keep);
     } else {
       selected.set(keep);
-      const changed = membersOf(keep) !== membersOf(current);
+      const before = current?.group ?? null;
+      const changed = before === null || membersOf(keep.group) !== membersOf(before);
       if (changed && list.get().s === 'ready') listPartial.set(true);
       // A load the household stopped stays stopped.
       if ((changed || reread) && list.get().s !== 'cancelled') loadChannels(keep, false);
@@ -338,6 +315,7 @@ export function createGroupedModel(
       show(final && reread);
     };
     const partial = held(
+      clock,
       (soFar: GroupedRail) =>
         wantedIn(soFar) && (noted(soFar.notes, first) || accountsOf(soFar.groups).has(first)),
       (soFar) => take(soFar, false),
@@ -414,35 +392,6 @@ export function createGroupedModel(
     loadRail(false);
   }
 
-  /**
-   * Partial answers as they come: at once when one is `settled` (the first account is in it, so the
-   * others only add to its end) or once one has shown, else a second after the first of them.
-   */
-  function held<T>(
-    settled: (soFar: T) => boolean,
-    take: (soFar: T) => void,
-    keep: (stop: Unsubscribe | undefined) => void,
-  ): (soFar: T) => void {
-    let open = false;
-    let waiting: { soFar: T; readonly stop: Unsubscribe } | undefined;
-    return (soFar) => {
-      if (open || settled(soFar)) {
-        open = true;
-        waiting?.stop();
-        take(soFar);
-      } else if (waiting !== undefined) {
-        waiting.soFar = soFar;
-      } else {
-        const stop = clock.after(PARTIAL_WAIT_MS, () => {
-          open = true;
-          if (waiting !== undefined) take(waiting.soFar);
-        });
-        waiting = { soFar, stop };
-        keep(stop);
-      }
-    };
-  }
-
   // --- An entry's channels ----------------------------------------------------------------------
 
   /**
@@ -463,7 +412,7 @@ export function createGroupedModel(
       });
     }
     listHold?.();
-    const first = firstOf(entry);
+    const first = firstOf(group);
     // Back from the player on a row a zap moved it to: a part answer waits for that row too (the
     // same second at most), or the list would show without it and the focus would land elsewhere.
     const land = landOn?.entryId === entry.id ? landOn.itemKey : null;
@@ -474,10 +423,9 @@ export function createGroupedModel(
       list.set({ s: 'ready', channels: soFar.rows });
     };
     const partial = held(
+      clock,
       (soFar: GroupedChannels) =>
-        (noted(soFar.notes, first) ||
-          soFar.rows.some(({ sources }) => sources.some((source) => source.accountId === first))) &&
-        (land === null || rowHolding(soFar.rows, land) !== undefined),
+        firstIsIn(soFar, first) && (land === null || rowHolding(soFar.rows, land) !== undefined),
       (soFar) => take(soFar, false),
       (stop) => (listHold = stop),
     );
