@@ -21,7 +21,7 @@ Release names follow the lean plan (OD-03): **Step A** (server setup + G0a devic
 
 | ADR | Title | Status |
 |---|---|---|
-| [0001](0001-content-free-household-only-player.md) | Content-free, household-only player | Accepted (2026-12-07) |
+| [0001](0001-content-free-household-only-player.md) | Content-free, household-only player | Accepted (2026-12-07); item 7 amended, OD-21 (AM-29) |
 | [0002](0002-monorepo-and-shared-core.md) | Monorepo with a shared, framework-free core | Accepted (2026-12-07) |
 | [0003](0003-client-side-first-with-optional-server.md) | Client-side-first; the server hosts the app and offers optional services | Accepted (2026-12-07) |
 | [0004](0004-source-provider-plugin-interface.md) | Pluggable sources behind `SourceProvider` | Accepted (2026-12-07) |
@@ -82,6 +82,7 @@ AM-01 to AM-20 are dated 2026-12-07, after the owner's answers (OD-01 to OD-05) 
 | AM-26 | 0020 | 2026-12-22. Home and the film and series rails under "All accounts", as `CORE-11c` and `CORE-19f` built them: Up next also takes a series whose last episode is watched (§10.2); each taking-part library is read whole (§10.8); the **From:** switch shows from two sources on, not two accounts, and a chosen source stays chosen when the account in use changes (§11.2). No decision is reversed. `DOC-R15` | PRs #56 and #58, open points for the TL |
 | AM-27 | 0012 | 2026-12-22. §11: a 502 counts as no companion too, and the page behind the address `#/send` says that sending needs the home server | #51, #61 |
 | AM-28 | 0012 | 2026-12-22. The contract that AM-24 asked for is made: `HandoffEnvelope` and `HandoffEnvelopeSchema` in core are version 2 with a list of 1 to 20 `HandoffAccount`, and `HttpRequest.method` takes `PUT`. The temporary copies of `CMP-02` and `CORE-17` are gone, and nothing changes on the wire. No decision is reversed. `CORE-01c` | #46 and #49, "Contract change needed" |
+| AM-29 | 0001 | 2026-12-22. Item 7: films and episodes may be kept on the phone, on the phone only, once an ADR has chosen the way; recording stays parked | OD-21 |
 
 ## Template
 ```markdown

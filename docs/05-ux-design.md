@@ -10,7 +10,7 @@
 | **Feeds** | Architect (focus engine, routes, platform adapters), tech lead, developers, QA (design checklist in §9) |
 
 **How to read this document**
-- Requirement IDs (`US-xx`, `ONB-02`, `LIVE-04`…) come from the PRD. **Release tags follow PRD §3: Step A, v0.1, v0.2 and Later** ("Later (was R2)" is only an ordering hint). The screen inventory (§4.0) gives each screen's release. Anything designed ahead of its release is marked, so nobody builds it early.
+- Requirement IDs (`US-xx`, `ONB-02`, `LIVE-04`…) come from the PRD. **Release tags follow PRD §3: Step A, v0.1, v0.2 and Later** ("Later (was R2)" is the old order; 07 §6 replaces it). The screen inventory (§4.0) gives each screen's release. Anything designed ahead of its release is marked, so nobody builds it early.
 - **UNVERIFIED:** marks a design assumption that needs a real device. The PRD's Gate 0 check is named when one exists (for example G0-1). **G0a** is the device probe in Step A; **G0b** checks the first app build on the devices (PRD §9.1).
 - **TV px** means CSS pixels on the 1920×1080 TV design canvas (§3.2). Phone and desktop values are plain CSS px, which equal points on the iPhone.
 - Placeholders only: `http://provider.example:8080`, `USER`, `PASS`. Names such as "Trial Monday", "Channel A", "FR | News" and "The Long Film Title" are invented examples.
