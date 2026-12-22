@@ -5,16 +5,19 @@
 // (sources.test.ts); the implementations are round 13's `CORE-19a` (pool), `CORE-19c` (finder),
 // round 14's `CORE-19d` (grouped Live TV, in two parts: `CORE-19d1` the groups, the rows and hide;
 // `CORE-19d2` the setting on its own, favourites across libraries, now/next by account and every
-// server's content languages) and `CORE-19e` (the view, `AccountCatalogues`).
+// server's content languages), `CORE-19e` (the view, `AccountCatalogues`) and `CORE-19f` (the
+// grouped film and series rails, on what grouped Live TV shares).
 //
 // Keys: sessions, lookups and connection facts by AccountId (two subscriptions on one host share a
 // SourceKey); library records by each account's LibraryKey, as now (OD-11 item 3).
 // Privacy (ADR-0020 §1.3): nothing here holds a secret, a stream URL, a host or a nickname; screens
-// read nicknames from SessionService.accounts. Logs carry purposes, states and codes only.
+// read nicknames from SessionService.accounts, and so does the source switch's list
+// (`GroupedTitles.sources`) at each call. Logs carry purposes, states and codes only.
 import type {
   Account,
   AccountId,
   AppError,
+  CatalogueKind,
   Category,
   ItemKey,
   ItemSummary,
@@ -554,11 +557,12 @@ export interface GroupedLiveSettingDeps {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Grouped Live TV (ADR-0020 §4; CORE-19d)
+// The lists of a kind over several accounts (ADR-0020 §4.2 to §4.5, §11.1; CORE-19d, CORE-19f):
+// what grouped Live TV and the grouped film and series rails share
 // ---------------------------------------------------------------------------------------------
 
 /** One account's category inside a rail entry. */
-export interface LiveGroupMember {
+export interface CategoryGroupMember {
   readonly accountId: AccountId;
   readonly libraryKey: LibraryKey;
   readonly category: Category;
@@ -567,7 +571,7 @@ export interface LiveGroupMember {
 }
 
 /** One rail entry: the categories of every account that share a category key (ADR-0020 §2.1). */
-export interface LiveGroup {
+export interface CategoryGroup {
   /**
    * The entry's ID and the focus memory's key: the category key, or for a category without one
    * (never grouped) a key of its own.
@@ -575,15 +579,20 @@ export interface LiveGroup {
   readonly key: string;
   /**
    * The first visible member's name, as its provider writes it: the account in use's when it shows.
-   * That member names the entry's route too (ADR-0020 §12.2).
+   * That member names a Live TV entry's route too (ADR-0020 §12.2); Movies' and Series' name the
+   * member the grid shows (`GroupedTitles.shown`).
    */
   readonly name: string;
   /**
    * The account in use first, then saved order; within an account, provider order. At least one is
-   * visible; the hidden ones keep the entry's place, and give no channels.
+   * visible; the hidden ones keep the entry's place, and give no channels, films or series.
    */
-  readonly members: readonly LiveGroupMember[];
+  readonly members: readonly CategoryGroupMember[];
 }
+
+/** Grouped Live TV's names of the two. */
+export type LiveGroupMember = CategoryGroupMember;
+export type LiveGroup = CategoryGroup;
 
 /** An account left out of a list, said in a quiet line at its foot (ADR-0020 §4.5): one each. */
 export interface GroupNote {
@@ -592,8 +601,23 @@ export interface GroupNote {
   readonly error: AppError;
 }
 
-/** One account's copy of a channel in a row. Whether it is a favourite: `GroupedLive.starred`. */
-export interface ChannelSource {
+export interface GroupedRail {
+  /** Visible entries in rail order (ADR-0020 §4.2): the account in use's order first. */
+  readonly groups: readonly CategoryGroup[];
+  readonly notes: readonly GroupNote[];
+}
+
+export interface GroupedLoadOpts<T> extends LoadOpts {
+  /**
+   * What is in so far, each time an account answers while others are still awaited: in the order
+   * of the final answer, so an earlier account's entries or rows may still come above. A provider
+   * that is down takes 47 s to fail (03 §6.2: 4 tries of a category list): nobody waits for it.
+   */
+  readonly onPartial?: (soFar: T) => void;
+}
+
+/** An item of one account: what a screen needs to show it, open it and play it there. */
+export interface AccountItem {
   readonly accountId: AccountId;
   readonly libraryKey: LibraryKey;
   /** Marked adult when its category is (US-49 AC1), as every list marks it. */
@@ -605,6 +629,51 @@ export interface ChannelSource {
    */
   readonly langHint: readonly LangTag[];
 }
+
+/** What changed behind a screen of one kind (`GroupedTitles.onChanged`). */
+export type GroupedListChange =
+  /**
+   * A category list, a library's choices, or the accounts that take part: read the rail again, then
+   * the entry shown, Favourites included (its members, or an adult switch, may have changed).
+   */
+  | { readonly what: 'rail' }
+  /** One category's items: a screen that shows them reads them again. */
+  | { readonly what: 'items'; readonly accountId: AccountId; readonly categoryId: string }
+  /** What `favourites()` answers: a star on another screen, or a library's choices. */
+  | { readonly what: 'favourites' };
+
+/** What these lists use of the app's LibraryService. */
+export type AppFavourites = Pick<
+  LibraryService,
+  'state' | 'ready' | 'favourites' | 'badges' | 'isFavourite' | 'setFavourite'
+>;
+
+export interface GroupedListsDeps {
+  readonly pool: Pick<SourceSessionPool, 'hold'>;
+  readonly data: Pick<DataClient, 'catalogue'>;
+  /** SessionService.accounts: when who takes part, or an account's server, may have changed. */
+  readonly accounts: ReadableStore<readonly AccountView[]>;
+  /** AccountsView (CORE-19e): who takes part, the account in use first. */
+  readonly view: Pick<AccountsView, 'takingPart'>;
+  /** Each account's library: overrides, content languages, adult switch. */
+  readonly languages: Pick<LibraryLanguages, 'of' | 'onChanged'>;
+  /** The app's: the favourites of the library of the account in use (CORE-11b). */
+  readonly library: AppFavourites;
+  /** The favourites of the other libraries (CORE-08). */
+  readonly records: Pick<LibraryRepository, 'favourites' | 'setFavourite'>;
+  /** The saved account records: each account's LibraryKey. */
+  readonly account: (id: AccountId) => Account | undefined;
+  readonly clock: Clock;
+  readonly log: Logger;
+  readonly rules?: MatchingRules;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Grouped Live TV (ADR-0020 §4; CORE-19d)
+// ---------------------------------------------------------------------------------------------
+
+/** One account's copy of a channel in a row. Whether it is a favourite: `GroupedLive.starred`. */
+export type ChannelSource = AccountItem;
 
 /** One row: one channel and its sources (ADR-0020 §4.6). */
 export interface GroupedChannel {
@@ -621,24 +690,9 @@ export interface GroupedChannel {
   readonly sources: readonly [ChannelSource, ...ChannelSource[]];
 }
 
-export interface GroupedRail {
-  /** Visible entries in rail order (ADR-0020 §4.2): the account in use's order first. */
-  readonly groups: readonly LiveGroup[];
-  readonly notes: readonly GroupNote[];
-}
-
 export interface GroupedChannels {
   readonly rows: readonly GroupedChannel[];
   readonly notes: readonly GroupNote[];
-}
-
-export interface GroupedLoadOpts<T> extends LoadOpts {
-  /**
-   * What is in so far, each time an account answers while others are still awaited: in the order
-   * of the final answer, so an earlier account's entries or rows may still come above. A provider
-   * that is down takes 47 s to fail (03 §6.2: 4 tries of a category list): nobody waits for it.
-   */
-  readonly onPartial?: (soFar: T) => void;
 }
 
 /** What changed behind the screen (`GroupedLive.onChanged`). */
@@ -718,30 +772,90 @@ export interface GroupedLive {
   dispose(): void;
 }
 
-/** What grouped Live TV uses of the app's LibraryService. */
-export type AppFavourites = Pick<
-  LibraryService,
-  'state' | 'ready' | 'favourites' | 'badges' | 'isFavourite' | 'setFavourite'
->;
-
-export interface GroupedLiveDeps {
-  readonly pool: Pick<SourceSessionPool, 'hold'>;
-  readonly data: Pick<DataClient, 'catalogue'>;
+export interface GroupedLiveDeps extends GroupedListsDeps {
   /** Now/next of any saved account (CORE-19e). */
   readonly catalogues: Pick<AccountCatalogues, 'of'>;
-  /** SessionService.accounts: when who takes part, or an account's server, may have changed. */
-  readonly accounts: ReadableStore<readonly AccountView[]>;
-  /** AccountsView (CORE-19e): who takes part, the account in use first. */
-  readonly view: Pick<AccountsView, 'takingPart'>;
-  /** Each account's library: overrides, content languages, adult switch. */
-  readonly languages: Pick<LibraryLanguages, 'of' | 'onChanged'>;
-  /** The app's: the favourites of the library of the account in use (CORE-11b). */
-  readonly library: AppFavourites;
-  /** The favourites of the other libraries (CORE-08). */
-  readonly records: Pick<LibraryRepository, 'favourites' | 'setFavourite'>;
-  /** The saved account records: each account's LibraryKey. */
-  readonly account: (id: AccountId) => Account | undefined;
-  readonly clock: Clock;
-  readonly log: Logger;
-  readonly rules?: MatchingRules;
+}
+
+// ---------------------------------------------------------------------------------------------
+// The grouped film and series rails (ADR-0020 §11.1 to §11.3; CORE-19f)
+// ---------------------------------------------------------------------------------------------
+
+/** The kinds whose sections show one account's category at a time under "All accounts". */
+export type TitleKind = Exclude<CatalogueKind, 'live'>;
+
+/** One row of the source switch, "Show this category from" (ADR-0020 §11.2; 05 §4.7). */
+export interface CategorySource {
+  readonly member: CategoryGroupMember;
+  /** The account's nickname, as the Accounts manager shows it (US-10). */
+  readonly nickname: string;
+  /**
+   * Its category's name, as its provider writes it, when the account has two or more in the entry:
+   * the row reads "‹nickname› · ‹category›".
+   */
+  readonly category?: string;
+  /** The one the grid shows: checked, and focused when the list opens. */
+  readonly shown: boolean;
+}
+
+/**
+ * Movies' or Series' lists over every taking-part account (ADR-0020 §11.1 to §11.3), one of these
+ * per kind: one rail across the accounts, one account's grid at a time. The rail is grouped Live
+ * TV's, from the same code. The screens are grouped while `AccountsView.together` says so (the view
+ * `all`, two or more accounts taking part) and have no setting of their own; otherwise they keep
+ * CatalogueService, as with one saved account. Every call answers whatever it says.
+ */
+export interface GroupedTitles {
+  readonly kind: TitleKind;
+  /**
+   * The rail: each taking-part account's category list of the kind, as `GroupedLive.rail` reads
+   * Live TV's. Categories only: no film or series list is read for it.
+   */
+  rail(o?: GroupedLoadOpts<GroupedRail>): Promise<GroupedRail>;
+  /**
+   * The member the grid shows, and the entry's route names (ADR-0020 §11.2, §12.2): the one chosen
+   * in this entry, while it is one of its visible members; else the account in use's, else the
+   * first visible one. While accounts are still answering (`onPartial`) a later answer may bring
+   * the account in use's: a screen that shows a member already may `choose` it to keep it.
+   */
+  shown(group: CategoryGroup): CategoryGroupMember;
+  /**
+   * The source switch, or a route's `catId` and `?acc=` once `entryHolding` found its entry: that
+   * member is shown, and remembered for the entry until the view leaves "All accounts" (05 §5.5,
+   * ADR-0020 §9.8), whichever account is in use meanwhile. One that isn't a visible member changes
+   * nothing. Reads nothing; answers the member `shown` now gives.
+   */
+  choose(group: CategoryGroup, accountId: AccountId, categoryId: string): CategoryGroupMember;
+  /**
+   * What the source switch offers: the entry's visible members in its order. With one, the toolbar
+   * names its account when it isn't the account in use; with two or more, the switch opens this.
+   */
+  sources(group: CategoryGroup): readonly CategorySource[];
+  /**
+   * One member's films or series, as its library's lists show them: one category of one account
+   * (AGENTS.md rule 5), through the byte guard, in the `visible` lane unless `o` names another, and
+   * within the accounts read at once (`PoolLimits.maxLookupSessions`, `rail` included). The screen
+   * drops the list it shows, and aborts a call it no longer waits for, before the next. Rejects with
+   * the call's failure (CATEGORY_TOO_LARGE among them), op `load-category`; with UNKNOWN when aborted.
+   */
+  items(member: CategoryGroupMember, o?: LoadOpts): Promise<readonly ItemSummary[]>;
+  /**
+   * Favourites, the rail's first entry when there are some (ADR-0020 §11.1, §10.2): every
+   * taking-part account's library's, each shown or not by its own library's choices, by the date
+   * they were added across the libraries, not merged (two servers' records of one film are two
+   * cards). Each names the account its card opens (§10.4). A library is read once, whatever its
+   * number of accounts. No catalogue request. Never rejects: a library that couldn't be read is
+   * logged and gives nothing.
+   */
+  favourites(): Promise<readonly AccountItem[]>;
+  /** "Hide this category" on every account that has it, as `GroupedLive.hide`. */
+  hide(group: CategoryGroup): Promise<void>;
+  /** What the screen shows has changed. The accounts' lists are followed only while someone listens. */
+  onChanged(listener: (change: GroupedListChange) => void): Unsubscribe;
+  dispose(): void;
+}
+
+export interface GroupedTitlesDeps extends GroupedListsDeps {
+  /** AccountsView (CORE-19e): who takes part, and when the view leaves "All accounts". */
+  readonly view: Pick<AccountsView, 'takingPart' | 'together'>;
 }
