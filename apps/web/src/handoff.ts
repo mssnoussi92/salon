@@ -67,7 +67,7 @@ export interface HandoffPartsDeps {
 }
 
 /** Send to TV's parts (US-05b): S05's deps and the Accounts manager's entry to it. */
-export interface SendParts {
+interface SendParts {
   readonly deps: SendToTvDeps;
   readonly entry: SendToTvEntry;
 }
