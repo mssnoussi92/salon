@@ -1,13 +1,13 @@
 # ADR-0021: Salon as an Android app, for the TV and for the phone
 
-- **Status:** **Proposed** (2026-12-22; revised twice the same day after an independent review). Nothing is built; `AND-00` measures the TV first. The owner's questions: §12.
+- **Status:** **Accepted by the owner** (2026-12-22, in chat: §12), after two independent reviews. Nothing is built yet: `AND-00` measures the TV first, and its result can still send the TV's screens to Compose (§1.5).
 - **Related:** OD-22 (the TV is the target, and Salon becomes an Android app; its entry arrives with `UI-12`, merged first); OD-21, OD-20, OD-14, OD-10, OD-08; PRD `DIST-01`, `DIST-04`, `DIST-07`, `PLY-02`, `ACC-15`, `MOV-13`, `SET-06`, M1, M3, M5, M10, US-47; ADR-0001, 0002, 0005, 0006, 0008, 0009, 0013, 0018; 03 §7; 06 §5.3
 - `[n]` points to §13. **UNVERIFIED** means that nobody can tell without the device.
 
 ## Context
 - **Today:** one hosted web page, and a thin launcher for the CHiQ (`DIST-07`), never built. The iPhone, the laptops and the LG keep the web version.
 - **What a browser can't do for us:** AC-3 and E-AC-3 sound (off in Chromium's Android builds [1]); the languages inside a film (no `audioTracks`); providers without CORS (three of five are unknown, docs/09); a lock on the screen's sleep, a Keystore, downloads; starting without the home server.
-- **Unknown:** the CHiQ's model, Android and WebView versions, and memory. One CHiQ sheet says Android 11, four Cortex-A55 cores, **1 GB** [2]. We plan for that one.
+- **The CHiQ runs Android TV 11.** Unknown: its memory and its WebView version (the store updates it). One CHiQ sheet with Android 11 says four Cortex-A55 cores and **1 GB** [2]; we plan for that.
 
 ## Options
 
@@ -24,7 +24,7 @@
 
 Nobody has published a fair WebView and Compose comparison on a cheap TV: `AND-00` makes ours. YouTube's TV engine recommends the video in its own layer, as (b) does [7]. Jellyfin uses (b) on the phone and **(c) on the TV** [8].
 
-## Decision (proposed)
+## Decision
 
 ### 1. Option (b)
 1. **One Gradle project, `apps/android`, one APK** for phone, tablet and TV: one activity with `LAUNCHER` and `LEANBACK_LAUNCHER`, no touchscreen or leanback required [9]. No Capacitor. The app tells the page `tv` or `touch` (`UiModeManager`).
@@ -163,8 +163,8 @@ JSON messages with a type, an id and a schema in `core/ports`, checked on both s
 ## Consequences
 - **Positive:** one interface everywhere, open with the server off; what a browser refuses (Context); picture-in-picture and downloads without a second app.
 - **Negative:** the TV still depends on a WebView, **the strongest objection**; each release is signed and installed; Kotlin, a second language, enters the project; the app starts with an empty library (`LIB-08` and the phone-to-TV code fill it).
-- **Amends, once accepted** (OD-22 is merged first):
-  - **OD-14 item 1, OD-20 item 3** (the device order): a proposal, question 8.
+- **Amends** (OD-22 is merged first; those documents change with `AND-01`, when `AND-00`'s result is known):
+  - **OD-14 item 1, OD-20 item 3** (the device order): §12.
   - ADR-0001 item 7 (the way: §8). ADR-0002 (`apps/android`, `packages/platform-android` replace three planned packages). ADR-0005 (`underlay`; Media3 comes now). ADR-0006 (no history trap in the app). ADR-0009 (the CHiQ row, the app's address, updates). ADR-0013 (its baseline holds in the app too). **ADR-0018** (its exit path covers the web version only; the app's is §2).
   - **07 DL-2** (the launcher, no APK before Later): replaced by `AND-00` to `AND-05a`.
   - PRD: `DIST-01`, `DIST-04`, `PLY-02`, `ACC-15`, `SET-06` come forward, `DIST-07` goes; US-18's launcher criteria move to the app; US-47 gains "sound only".
@@ -181,8 +181,8 @@ Sizes as in 07 §4.0. The plan's file isn't edited here.
 
 | # | ID | Item | Size | Depends on | Role |
 |---|---|---|---|---|---|
-| **0** | **AND-00** | **Measure the real TV** (§1.5), [brief](../briefs/AND-00.md). Built in GitHub Actions with a throwaway key and its own id, never merged. **Before AND-01, and before `UI-13b` freezes the TV's stage** | M | the owner: about 25 minutes, then the TV on for about 3 hours | PLT |
-| **1** | AND-01 | Contract PR: `underlay`, two families, the bridge's schemas, the fake `SalonNative` | M | 0, this ADR accepted | TL |
+| **0** | **AND-00** | **Measure the real TV** (§1.5), [brief](../briefs/AND-00.md). Built in GitHub Actions with a throwaway key and its own id, never merged. **Before AND-01, and before `UI-13b` freezes the TV's stage** | M | the owner: about 25 minutes, then the TV alone, in two parts | PLT |
+| **1** | AND-01 | Contract PR: `underlay`, two families, the bridge's schemas, the fake `SalonNative` | M | 0 | TL |
 | | INF-4a, INF-4b | Signing tools on the laptop; the key and its copies | S + S | the owner | OPS |
 | | AND-02 | The shell: loader, refusal of §2, CSP, navigation lock, Back, keys, insets, banner, screen on, WebView check, §10's rules, silent console with its Logcat test, CI | L | AND-01 | PLT |
 | | AND-03 | `platform-android`: composition, bridge, `/native/`, `POST` and `PUT`, server address, databases that survive a rollback and the way forward | M | AND-01 | PLT, BE-1 |
@@ -193,7 +193,7 @@ Sizes as in 07 §4.0. The plan's file isn't edited here.
 | **2** | AND-05b | The player in the new look: track menus, subtitles | M | AND-05a, `UI-18` | FE |
 | | AND-06 | The device's facts in Diagnostics | S | AND-04 | PLT |
 | | AND-07 | Nightly tests on an Android TV emulator [35] | M | AND-05a | OPS |
-| | AND-08 | Updates from the home server (question 5) | M | step 1 | PLT |
+| | AND-08 | Updates from the home server (§12) | M | step 1 | PLT |
 | | AND-09 | Phone: picture-in-picture, lock screen, sound only | M | step 1 | PLT |
 | | AND-10 | TV: frame rate, passthrough | M | step 1 | PLT |
 | | AND-11 | Export and import files, open in another app | S | step 1 | PLT |
@@ -201,22 +201,30 @@ Sizes as in 07 §4.0. The plan's file isn't edited here.
 | | AND-13 | "On this phone" | L | AND-12, `UI-16` | FE |
 | | AND-14 | Next episodes kept, watched ones deleted | M | AND-13 | FE, PLT |
 
-**Device order, a proposal** (OD-14's holds until the owner's yes): the TV is the target (OD-22), so the CHiQ moves ahead of the companion's next items and of the iPhone. The Fold stays the first test device: it is in the owner's hands. The LG stays last.
+**Device order** (§12): the TV is the target (OD-22), so the CHiQ moves ahead of the companion's next items and of the iPhone. The Fold stays the first test device: it is in the owner's hands. The LG stays last.
 
-## 12. Questions for the owner
-1. **Do we go with this?** The same screens as today in a real Android app, with Android's own player. If the arrows are slow on the CHiQ even with a lighter look, the TV's screens are remade in Android's own way: about the whole new look a second time, and every later screen made twice. That's why we measure first.
-2. **May we measure on the TV?** About 25 minutes with you, the sound turned down, then the TV stays on alone for about 3 hours. The computer controls the TV over the home network meanwhile, for this test only.
-3. **Who keeps the two copies of the app's signature?** The place isn't written here. If all are lost, the app must be deleted and installed again on each device.
-4. **What is the CHiQ's model?** On its label, or in Settings → About.
-5. **In 2027 Google will want to know who makes each app.** Then updates that arrive by themselves need a free account there, with your name and address. We suggest: from the laptop for now, and decide before we build the updates (`AND-08`).
-6. **On the phone, should the sound go on when the screen is off?** Suggested: only when you ask for it.
-7. **Is there a soundbar or an amplifier on the CHiQ?** It decides whether we work on surround sound.
-8. **The CHiQ before the home server's next parts and the iPhone?** The Fold stays the first one you test on.
+## 12. What the owner was asked, and what is still open
+Asked and answered in the chat on 2026-12-22, recorded by the orchestrator:
+
+| Asked | Answer |
+|---|---|
+| One Android app for the TV and the phone: the screens stay web screens, with Android's own player under them. The TV is measured first. **The price if the measure fails:** the TV's screens are made again in Android's own way, about the whole new look a second time, and every later screen twice | **Yes** |
+| May we measure on the CHiQ? 25 minutes with the owner, then the TV alone for about 3 hours | **Yes.** The owner asked whether the TV can be used meanwhile: `AND-00` now has two parts, and using the TV simply stops one |
+| Which Android the TV has | Android TV 11 |
+
+**The device order was announced, not asked:** the orchestrator told the owner that the CHiQ goes ahead of the iPhone and of the companion's next items, unless the owner objects.
+
+**Still open, not asked yet:**
+1. **Who keeps the two copies of the app's signature** (`INF-4b`). The place isn't written here. If all are lost, the app must be deleted and installed again on each device.
+2. **Google's developer verification** (§7.5): in 2027 an app needs a free account there, with a legal name and address, or `adb`, or a special setting on each device.
+3. **Updates that arrive by themselves** (`AND-08`) depend on 2. Suggested: from the laptop for now, and decide before that item.
+4. Sound that goes on when the phone's screen is off (`AND-09`). Suggested: only when the person asks for it.
+5. A soundbar or an amplifier on the CHiQ? It decides whether we work on surround sound (`AND-10`).
 
 ## 13. Sources
 Read on 2026-12-22. The date is the page's own; "dev" is developer.android.com.
 1. `media/media_options.gni`, Chromium's main branch that day
-2. CHiQ L32D6C, a seller's copy of the sheet, no date; not known to be this model
+2. CHiQ L32D6C, a seller's copy of the sheet, no date; not known to be this TV
 3. dev/media/media3/exoplayer/supported-formats, 2026-11-16
 4. Media3 1.11.1 source (`MatroskaExtractor`, `DefaultLoadControl`), 2026-09-11
 5. dev/media/optimize/performance/frame-rate, 2026-12-22
@@ -259,3 +267,4 @@ Read on 2026-12-22. The date is the page's own; "dev" is developer.android.com.
 |---|---|---|
 | 2026-12-22 | `AND-00` first, WebView 83, API calls through the loader, §2's refusal, silent console, privacy, fixed names, rollback, a smaller first version | Independent review |
 | 2026-12-22 | `POST`, `/native/`'s answer, the library's copy, forward after a rollback, the Keystore earlier, the device order (proposal); `AND-00` compares like with like | Second look |
+| 2026-12-22 | **Accepted by the owner;** §12 says what was asked and what is still open; Android TV 11 | The owner, in chat |
