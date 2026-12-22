@@ -18,7 +18,7 @@ export const REACH = {
 } as const;
 export type Reach = (typeof REACH)[keyof typeof REACH];
 
-export interface TagPhrase {
+interface TagPhrase {
   /** Folded, in order. */
   readonly words: readonly string[];
   /** `language`: a code or a language word; `label`: a quality, version or dubbing word. */
