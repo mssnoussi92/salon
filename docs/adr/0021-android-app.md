@@ -1,7 +1,7 @@
 # ADR-0021: Salon as an Android app, for the TV and for the phone
 
 - **Status:** **Accepted by the owner** (2026-12-22, in chat: §12), after two independent reviews. Nothing is built yet: `AND-00` measures the TV first, and its result can still send the TV's screens to Compose (§1.5).
-- **Related:** OD-22 (the TV is the target, and Salon becomes an Android app; its entry arrives with `UI-12`, merged first); OD-21, OD-20, OD-14, OD-10, OD-08; PRD `DIST-01`, `DIST-04`, `DIST-07`, `PLY-02`, `ACC-15`, `MOV-13`, `SET-06`, M1, M3, M5, M10, US-47; ADR-0001, 0002, 0005, 0006, 0008, 0009, 0013, 0018; 03 §7; 06 §5.3
+- **Related:** OD-22 (the TV is the target, and Salon becomes an Android app; `UI-12`, #79); OD-21, OD-20, OD-14, OD-10, OD-08; PRD `DIST-01`, `DIST-04`, `DIST-07`, `PLY-02`, `ACC-15`, `MOV-13`, `SET-06`, M1, M3, M5, M10, US-47; ADR-0001, 0002, 0005, 0006, 0008, 0009, 0013, 0018; 03 §7; 06 §5.3
 - `[n]` points to §13. **UNVERIFIED** means that nobody can tell without the device.
 
 ## Context
@@ -39,7 +39,7 @@ Nobody has published a fair WebView and Compose comparison on a cheap TV: `AND-0
 |---|---|---|
 | Key to the frame that shows the focus, pictures loading: Salon's list of 2,000 channels and its wall of films, idle and over a 1080p video | P50 ≤ 100 ms, P90 ≤ 150 ms (M5) | Lighter look, measure again. Still failing **and the same screens in Compose pass:** the TV alone goes to Compose, on the same player. Compose fails too: only a lighter look helps |
 | An arrow held: 100 repeats at 50 ms | The focus stops within 100 ms (05 §5.3, rule 5) | As above |
-| Frames lost in 10 min of video with the overlay moving, against the same run with the WebView hidden | At most 1 in 1,000 more (proposed) | The player becomes its own full-screen activity on that device (`native-fullscreen`, already in the port) |
+| Frames lost in 5 min of video with the overlay moving, against the same run with the WebView hidden | At most 1 in 1,000 more (proposed) | The player becomes its own full-screen activity on that device (`native-fullscreen`, already in the port) |
 | The video's layer in `dumpsys SurfaceFlinger` | `DEVICE` | As above |
 | Memory on a 1 GB TV over the video, **the page's and the Compose screens'** | ≤ 280 MB, Google's limit [11] | Smaller buffers and lists; then Compose, if it passes |
 | 2 hours, 20 zaps, 3 trips Home | No kill while the app is in front | As above |
@@ -163,7 +163,7 @@ JSON messages with a type, an id and a schema in `core/ports`, checked on both s
 ## Consequences
 - **Positive:** one interface everywhere, open with the server off; what a browser refuses (Context); picture-in-picture and downloads without a second app.
 - **Negative:** the TV still depends on a WebView, **the strongest objection**; each release is signed and installed; Kotlin, a second language, enters the project; the app starts with an empty library (`LIB-08` and the phone-to-TV code fill it).
-- **Amends** (OD-22 is merged first; those documents change with `AND-01`, when `AND-00`'s result is known):
+- **Amends** (those documents change with `AND-01`, when `AND-00`'s result is known):
   - **OD-14 item 1, OD-20 item 3** (the device order): §12.
   - ADR-0001 item 7 (the way: §8). ADR-0002 (`apps/android`, `packages/platform-android` replace three planned packages). ADR-0005 (`underlay`; Media3 comes now). ADR-0006 (no history trap in the app). ADR-0009 (the CHiQ row, the app's address, updates). ADR-0013 (its baseline holds in the app too). **ADR-0018** (its exit path covers the web version only; the app's is §2).
   - **07 DL-2** (the launcher, no APK before Later): replaced by `AND-00` to `AND-05a`.
@@ -177,7 +177,7 @@ JSON messages with a type, an id and a schema in `core/ports`, checked on both s
 - **Two APKs; Google Play:** two builds; a review of an app that opens any address.
 
 ## Delivery (a new section for docs/07)
-Sizes as in 07 §4.0. The plan's file isn't edited here.
+Sizes as in 07 §4.0. docs/07 points here for them.
 
 | # | ID | Item | Size | Depends on | Role |
 |---|---|---|---|---|---|
@@ -208,11 +208,11 @@ Asked and answered in the chat on 2026-12-22, recorded by the orchestrator:
 
 | Asked | Answer |
 |---|---|
-| One Android app for the TV and the phone: the screens stay web screens, with Android's own player under them. The TV is measured first. **The price if the measure fails:** the TV's screens are made again in Android's own way, about the whole new look a second time, and every later screen twice | **Yes** |
+| One Android app for the TV and the phone: the screens stay web screens, with Android's own player under them. The TV is measured first. **The price if the measure fails,** as the owner was told: the TV's screens may have to be made a second time. In full: in Android's own way, about the whole new look again, and every later screen twice | **Yes** |
 | May we measure on the CHiQ? 25 minutes with the owner, then the TV alone (3 hours in one go, when it was asked) | **Yes.** The owner asked whether the TV can be used meanwhile: `AND-00` now has two parts, and using the TV simply stops one |
 | Which Android the TV has | Android TV 11 |
 
-**The device order was announced, not asked:** the orchestrator told the owner that the CHiQ goes ahead of the iPhone and of the companion's next items, unless the owner objects.
+**The device order was announced, not asked:** the orchestrator told the owner that the CHiQ goes ahead of the iPhone and of the companion's next items, unless the owner objects; the answer raised no objection (OD-22 item 8).
 
 **Still open, not asked yet:**
 1. **Who keeps the two copies of the app's signature** (`INF-4b`). The place isn't written here. If all are lost, the app must be deleted and installed again on each device.

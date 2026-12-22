@@ -89,7 +89,7 @@ Those of §2. APK about 40 MB.
 - No account, no provider, no Internet: placeholders and synthetic pictures only.
 - **The TV's address is typed by the owner on the laptop,** at a question, not on the command line. It is never written in a file, a report, a pull request or the chat; the report holds no maker, model or serial number.
 - The owner starts the command. No agent connects to the TV by itself (the plan's open question on `adb`).
-- `docs/qa/and-00-results.md` gets the table, by the orchestrator: figures, Android and WebView versions, memory.
+- `docs/qa/and-00-results.md` gets the table, by the orchestrator: figures, Android's and the WebView's **major** versions, memory. The app's full table, with the exact versions, stays outside the repository, which is public.
 
 ## 10. Out of scope
 The bridge, sign-in on the TV by hand, AC-3 and HEVC by ear and eye, frame-rate matching, the JavaScript engine that Compose would need for our core (the result says that it isn't counted), any change to the web app, any polish.
