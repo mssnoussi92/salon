@@ -17,7 +17,8 @@ import type { AppContext, Navigation, RouteParams } from '../../shell/types.ts';
 import { manualClock, type ManualClock } from '../player/test-support.tsx';
 import type { PlayerLauncher } from '../player/types.ts';
 import { zapListIdOf } from './lists.ts';
-import { createLiveModel, SLOW_MS, type LiveModel } from './live-model.ts';
+import { createLiveModel, type LiveModel } from './live-model.ts';
+import { SLOW_MS } from './live-view.ts';
 import { EPG_DELAY_MS, EPG_KEEP_MS } from './now-next.ts';
 import {
   ACCOUNT,
@@ -83,6 +84,7 @@ async function setup(options: SetupOptions = {}): Promise<Setup> {
     session: { active },
     player: { play, lastChannel: () => options.lastChannel ?? null },
     visit: null,
+    lists: null,
   };
   const ctx = {
     clock,
@@ -640,7 +642,11 @@ describe('play and the other ways out', () => {
 
   it('a model needs the CatalogueService', () => {
     const ctx = { services: {}, clock: manualClock() } as unknown as AppContext;
-    const shared = { session: { active: writable(null) }, visit: null } as unknown as LiveShared;
+    const shared = {
+      session: { active: writable(null) },
+      visit: null,
+      lists: null,
+    } as unknown as LiveShared;
     expect(() => createLiveModel(ctx, shared, {})).toThrow(/CatalogueService/);
   });
 });

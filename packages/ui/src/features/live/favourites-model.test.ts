@@ -83,6 +83,7 @@ async function setup(options: SetupOptions = {}): Promise<Setup> {
     session: { active },
     player: { play, lastChannel: () => null },
     visit: null,
+    lists: null,
   };
   const store = options.store ?? fakeLibraryStore();
   const library = testLibrary(store, shared.session.active, languages.service, clock);
@@ -270,7 +271,12 @@ describe('the star (US-25 AC1)', () => {
     const active = writable<LiveAccount | null>(ACCOUNT);
     const model = createLiveModel(
       ctx,
-      { session: { active }, player: { play: vi.fn(), lastChannel: () => null }, visit: null },
+      {
+        session: { active },
+        player: { play: vi.fn(), lastChannel: () => null },
+        visit: null,
+        lists: null,
+      },
       {},
     );
     models.push(model);

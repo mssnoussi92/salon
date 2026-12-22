@@ -39,6 +39,11 @@ export interface ChannelRowProps {
   readonly logo?: string;
   /** The programme on now, when EPG data exists (05 §4.6). */
   readonly programme?: string;
+  /**
+   * Two accounts or more have the channel (US-67; 05 §4.6): "2 sources" at the end of the second
+   * line, and what ends the row's accessible name instead, ", also on Backup".
+   */
+  readonly sources?: { readonly count: string; readonly also: string };
   readonly favourite: boolean;
   /** The channel playing now: ▶, "Playing" for screen readers (05 §2.3). */
   readonly playing?: boolean;
@@ -49,7 +54,10 @@ export interface ChannelRowProps {
 /** A Live TV channel: number, logo, name, programme, and its star (05 §3.3, §4.6). No chips. */
 export function ChannelRow(props: ChannelRowProps) {
   const { t } = useTranslator();
-  const { favourite, star } = props;
+  const { favourite, star, sources } = props;
+  const programme = props.programme !== undefined && (
+    <ProviderText text={props.programme} as="span" class={cx(styles.secondary, truncate)} />
+  );
   return (
     <span class={styles.pair}>
       <button
@@ -64,8 +72,16 @@ export function ChannelRow(props: ChannelRowProps) {
         </span>
         <span class={styles.words}>
           <ProviderText text={props.name} as="span" class={cx(styles.line, truncate)} />
-          {props.programme !== undefined && (
-            <ProviderText text={props.programme} as="span" class={cx(styles.secondary, truncate)} />
+          {sources === undefined ? (
+            programme
+          ) : (
+            <span class={styles.second}>
+              {programme}
+              <span class={cx(styles.tertiary, styles.sources)} aria-hidden="true">
+                {sources.count}
+              </span>
+              <span class={visuallyHidden}>{sources.also}</span>
+            </span>
           )}
         </span>
         {props.playing === true && (
