@@ -1903,9 +1903,9 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
 - Every rule, key and time of v2 below holds unless this block, or the one of the sub-section, says otherwise.
 
 #### 4.11.1 Films and episodes (TV)
-**The look, TV:** the table holds four lines: the title (`type-display`), with "Season 2, episode 4" and, with two or more accounts, the account after it in secondary words, and **"ends at 21:32"** at the end in the same size as the title; the thread, 10 thick, its dot 30: this is the seek bar; the time reached at its start and "18 min left" at its end; the keys, 88 high: **Next episode** (episodes) · **Audio** French · **Subtitles** off · **More** (J7: Favourite is first in it, then for a film Next film and Previous film). The clock isn't shown: the hour it ends says what one wants to know, and the clock comes with the paused state.
-- **The seek bar keeps the focus on arrival** (UX-8): its dot grows to 44 with the linen frame around it, and the time label stands above it on a plate of the table's matter. **OK** pauses, **Left, Right** seek, **Down** goes to the keys, **Up** back, **Back** hides the table, then leaves. **From the bare picture** OK, Left and Right act at once and bring the table with the focus on the bar; **Down brings it with the focus on the first key** (J7: the next episode is 2 presses, the subtitles 5 or 6), Up with the focus on the bar. Without J7: §5.4.
-- **−10, play, +10** aren't on the TV's row any more: the arrows and OK do them on the bar. They show as three keys before the others **in pointer mode only** (LG), where every action needs a target (§5.6). Favourite moves into More (J7).
+**The look, TV:** the table holds four lines: the title (`type-display`), with "Season 2, episode 4" and, with two or more accounts, the account after it in secondary words, and **"ends at 21:32"** at the end in the same size as the title; the thread, 10 thick, its dot 30: this is the seek bar; the time reached at its start and "18 min left" at its end; the keys, 88 high. **An episode: Next episode · Audio** French **· Subtitles** off **· More. A film: Audio** French **· Subtitles** off **· Next film** (when the list has one after it, §4.11.8) **· More.** Audio and Subtitles are there only when there is a choice; the first focus is the first key there is. In More (J7): Favourite first, then for a film Previous film, then the rest. The clock isn't shown: the hour it ends says what one wants to know, and the clock comes with the paused state.
+- **The seek bar keeps the focus on arrival** (UX-8): its dot grows to 44 with the linen frame around it, and the time label stands above it on a plate of the table's matter. **OK** pauses, **Left, Right** seek, **Down** goes to the keys, **Up** back, **Back** hides the table, then leaves. **From the bare picture** OK, Left and Right act at once and bring the table with the focus on the bar; **Down brings it with the focus on the first key** (J7: the next episode is 2 presses, the next film 4, the subtitles 5 in a film and 6 in an episode), Up with the focus on the bar. Without J7: §5.4.
+- **−10, play, +10** aren't on the TV's row any more: the arrows and OK do them on the bar. They show as three keys before the others **in pointer mode only** (LG), where every action needs a target (§5.6). Favourite and Previous film move into More (J7); **Next film stays a key in sight,** as the owner asked for it by name (OD-17).
 - **Audio and Subtitles** open one sheet with two groups; each key opens it on the choice in use in its own group. A choice applies at once **and the sheet stays** (J18, §5.4), so that one can listen or try the next one; Back, or a tap outside, closes it. The same on every device. (Later: a track that turns out not to play here goes back by itself to the one before. Nothing tells the app today that a track doesn't play.)
 - **Subtitles the app draws** stand 34 TV px above whatever covers the foot of the picture, and centre in the width a side sheet leaves.
 
@@ -1926,7 +1926,7 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
 **Focus model (UX-8)**
 - **Controls hidden:** OK, Play/Pause → play or pause and show the controls. Left/Right → seek −10/+10 s and show the controls with the focus on the seek bar. FF/RW → ±30 s. Any other key shows the controls.
 - **Controls shown, focus on the seek bar** (the default): Left/Right move the seek head by 10 s (held: 30 s steps after 1 s, 60 s steps after 3 s, US-42 AC2). The time label above the head updates within 100 ms; **the actual seek happens 500 ms after the last press**. OK plays or pauses. Down moves to the button row.
-- **Button row** (its order and its conditions; −10, play and +10 in pointer mode only, Favourite in More, above): «10 · ▶/❚❚ · 10» · **Audio ▾** (when the engine exposes more than one audio track) and **Subtitles ▾** (when it exposes at least one text track; both hidden otherwise, US-44 AC1–AC3) · ☆ Favourite · **Next episode ›** (episodes) or **|‹ Previous** and **Next ›|** (films, §4.11.8) · ⋯ More (Open in another app, Copy link, where offered; **Other sources** with two or more saved accounts, §4.11.7). Up returns to the seek bar.
+- **Button row** (its order and its conditions; −10, play and +10 in pointer mode only, Favourite and Previous film in More, above): «10 · ▶/❚❚ · 10» · **Audio ▾** (when the engine exposes more than one audio track) and **Subtitles ▾** (when it exposes at least one text track; both hidden otherwise, US-44 AC1–AC3) · ☆ Favourite · **Next episode ›** (episodes) or **|‹ Previous** and **Next ›|** (films, §4.11.8) · ⋯ More (Open in another app, Copy link, where offered; **Other sources** with two or more saved accounts, §4.11.7). Up returns to the seek bar.
 - **The source line** (two or more saved accounts; US-65, ADR-0020 §3.6): the top bar names the account playing after the title, in secondary text: "‹ The Long Film Title (2019) · Backup". It changes when a copy from another account plays (§4.11.7). With one saved account the top bar is as below.
 - **Automatic sound and subtitles** (`PLY-06`): applied once the tracks are known, with a passive 4 s line such as "Subtitles: العربية · automatic"; the menus mark the automatic choice. Details and a frame in §4.18.
 - **Auto-hide** after 5 s without input (US-42 AC2). Any key brings the controls back (PRD §5.7).
@@ -2376,7 +2376,8 @@ One card design for both (OD-17, round 14): it says what comes next, at the bott
   |---|---|---|
   | Phone, tablet | **›\|** in the bottom bar, before Full screen; or a swipe to the left on the picture | **\|‹**, just before it; or a swipe to the right |
   | TV remote with channel keys (CHiQ) | CH+, or the button | CH−, or the button |
-  | TV remote without them (LG), a pointer | **Next ›\|** in the button row | **\|‹ Previous** |
+  | TV remote without them (LG) | The key **Next film** | In More, after Favourite (J7; without it the button **\|‹ Previous**) |
+  | A pointer (LG) | The key **Next film** | A key too, before it: every action needs a target (§5.6) |
   | Desktop | **Next ›\|** in the button row, or PageUp | **\|‹ Previous**, or PageDown |
 
 - **One press, one film.** The new title shows at once (top bar, and "Starting…" after 500 ms). Presses in a row move through the list, and **only the film showing 400 ms after the last press is opened**, as in a zap (§4.11.3). The film playing goes on until then; then it stops, its position is saved, and the next one starts (one stream, the same lease).
@@ -2389,12 +2390,13 @@ One card design for both (OD-17, round 14): it says what comes next, at the bott
 
 | Where | English | Français |
 |---|---|---|
-| The buttons on TV and desktop | Previous · Next | Précédent · Suivant |
+| The TV's key (J7) | Next film | Film suivant |
+| The buttons on the desktop, and on the TV without J7 | Previous · Next | Précédent · Suivant |
 | Their names (screen readers, tooltips, the icon buttons) | Previous film · Next film | Film précédent · Film suivant |
 | … with the title | Next film: ‹title› · Previous film: ‹title› | Film suivant : ‹title› · Film précédent : ‹title› |
 | At the ends | This is the last film in this category · This is the first film in this category | C’est le dernier film de cette catégorie · C’est le premier film de cette catégorie |
 
-**On the TV with J7 (§5.4) the two are in More,** after Favourite, and CH± are their shortcut; the button row below is the laptop's, and the TV's without J7.
+**On the TV with J7 (§5.4) Next film is a key in sight,** after Audio and Subtitles and before More: Down, Right, Right, OK. **Previous film is in More,** after Favourite. CH+ and CH− stay the shortcuts of both. The focus stays on Next film after a press, so OK, OK moves two films on; at the last film the key goes away and the focus moves to More. If the row doesn't fit, Next film keeps its icon and loses its word; its name stays for screen readers. The button row below is the laptop's, and the TV's without J7.
 
 **Focus (TV, without J7):** in the button row, **|‹ Previous** and **Next ›|** sit after Favourite and before ⋯. If the row doesn't fit (French, with both menus), these two keep their icons and lose their words; their names stay for screen readers. After a press the focus stays on the button pressed, so OK, OK moves two films on. If that button goes away (the end of the list), the focus moves to the other one. With CH± the controls show for 5 s with the focus on the seek bar, as after any key.
 
@@ -3354,7 +3356,7 @@ Dashed arrows and screens marked v0.2 aren't part of v0.1. S04 and S05 come in r
 |---|---|---|
 | ● J1 | Home starts with one row that mixes your usual channel, the film you are in the middle of and the next episode | The film may stand second: one press more. The tiles go once there is something to continue |
 | ● J5 | In the Android app, Back on Home closes Salon without asking "Leave Salon?" | A Back too many leaves; coming back is one press |
-| ● J7 | In a film on the TV, Down goes straight to Audio, Subtitles or Next episode | Pause and ±10 s are done with OK and the arrows, without keys on the screen; Favourite and Next film are inside More |
+| ● J7 | In a film or an episode on the TV, Down goes straight to the keys: Audio, Subtitles, Next film; or Next episode first | Pause and ±10 s are done with OK and the arrows, without keys on the screen; Favourite and Previous film are inside More. Next film stays in sight |
 | ● J9 | When a channel or a film stops, Salon goes on by itself with another of your accounts and says so, instead of asking | It can take a connection that another screen at home is using |
 | ● J15 | On the phone held upright, the channel list no longer takes the place under the picture: List opens it as a sheet, and the picture never moves | The list covers the programme and the channel keys while it is open |
 | ● J16 | On the phone, Settings is in the accounts' sheet, and the time left before an account ends too | Settings: two taps instead of one. The time left: one tap, the header shows a mark only (and Home a line under 6 h) |
@@ -3368,7 +3370,7 @@ Dashed arrows and screens marked v0.2 aren't part of v0.1. S04 and S05 come in r
 | J4 | **Back in a section goes to the top of the page and the top line together,** then Home | The first item, then Home (§5.2 rows 7 and 9) | `UI-13b` | US-12 AC5 |
 | J5 ● | **No question when leaving the Android app from Home,** on the TV and on the phone | "Leave Salon?" as today, on both | The Android app's shell | US-12 AC3 |
 | J6 | **Right on a channel opens one side sheet** for everything, in Live TV and on the picture. A favourite stays at 2 presses | The star in the row; a row of keys on the picture (below) | `UI-17`, `UI-18` | — |
-| J7 ● | **In a film on the TV, Down lands on the keys,** the first being Next episode, or Audio for a film; −10, pause and +10 leave the screen (the arrows and OK do them; they come back with a pointer); **Favourite, Previous film and Next film move into More**, CH± stay the films' shortcut | Down brings the bar first; the row keeps −10, pause, +10, Favourite, Previous and Next film (§4.11.1's button row, §4.11.8) | `UI-18` | US-42 AC1, US-70 AC1, OD-17 item 2 for a remote without channel keys |
+| J7 ● | **In a film on the TV, Down lands on the keys,** the first being Next episode, or Audio for a film; −10, pause and +10 leave the screen (the arrows and OK do them; they come back with a pointer); **Favourite and Previous film move into More. Next film stays a key** (Audio · Subtitles · Next film · More); CH± stay the films' shortcut | Down brings the bar first; the row keeps −10, pause, +10, Favourite, Previous and Next film (§4.11.1's button row, §4.11.8) | `UI-18` | US-42 AC1; for Previous film, US-70 AC1 and OD-17 item 2 (a remote without channel keys) |
 | J8 | **The series page opens on the episode to watch,** seasons under it, Favourite above | The main button above, focused; then the episodes (below) | `UI-16` | US-34 AC1 |
 | J9 ● | **When a source fails, Salon tries the next account by itself:** "Switch automatically" becomes the default for films, episodes **and** channels. Today "Ask me" is the default for all three. A household that has chosen keeps its choice | "Ask me" stays the default | A small item of lane L7 (07 §6.1 row 7a), one constant; the screens are `UI-18`'s either way | US-65 AC1, US-66 AC1; ADR-0020 open question 2, OD-15 item 4 |
 | J10 | **The category is remembered after Salon was closed,** and one arrives in the grid, not on the categories | For the session only; the first visit lands on the categories | `UI-15`, `UI-17` | — |
@@ -3527,7 +3529,7 @@ The sides are physical, as the seek bar's: time runs left to right in both writi
 | 6 | Next episode while one plays · at its end · another season | Down, OK · nothing · Down, Left or Right, Up, OK | 2 · 0 · 4 | 5 to 8 · 0 · 5 | J7, J8 |
 | 7 | Subtitles in a film · in an episode · sound on a channel | Down, Right, OK, Down, OK · one Right more · Right, Down, OK, Down, OK. The sheet then stays (J18): Back closes it, 1 more | 5 · 6 · 5 | 7 to 8 · 5 | J6, J7 |
 | 8 | A source fails: by itself · by hand | nothing · OK (Choose the source, focused), `n`, OK; `n` is 0 for the surest copy | 0 · 2 + n | not by default · 2 for an offer, 4 or more in the sheet | J9 for "by itself" |
-| 9 | Favourite: a channel · a film's or series' page · a film while it plays | Right, OK · Right (series: Up), OK · Down, Right, Right, OK, OK | 2 · 2 · 5 | 2 · 2 · 6 to 8 | J6, J7 |
+| 9 | Favourite: a channel · a film's or series' page · a film while it plays | Right, OK · Right (series: Up), OK · Down, Right × 3 (More), OK, OK; one Right less on the last film | 2 · 2 · 6 | 2 · 2 · 6 to 8 | J6, J7 |
 | 10 | One account instead of all | Up, Up, OK, `n`, OK | 4 + n | 4 + n | — |
 | 11 | First start, on the TV's side | OK | 1 | 3 | J11 |
 | 12 | Change a setting | Up, Right × 4 (Settings), Down (the sections, on Accounts), Down (Playback), Right (its rows), Down, OK, for the second row of Playback | 10; 12 without J12 (the options open: Down, OK) | about 10 | J12 |
@@ -3552,7 +3554,8 @@ The sides are physical, as the seek bar's: time runs left to right in both writi
 | Favourite the playing channel | ≤ 2 (US-25) | Right (options sheet, Favourite focused) · OK | 2 |
 | Favourite a film or series on its detail page | ≤ 2 (US-39) | Right · OK | 2 |
 | Play a favourite channel after launch (P3, M12) | Unaided, first try | Down (the evening) · Down to the channel · OK | 2 + n (n the channels above it; 1 + n when Continue is empty) |
-| Next film | — (US-70) | CH+; on a remote without channel keys: Down · Right, Right to More · OK · Down to Next film · OK (without J7: Down, Right to **Next ›\|**, OK) | 1; else 6 (without J7: 2 + n) |
+| Next film | — (US-70) | CH+; on a remote without channel keys: Down · Right, Right (Next film) · OK (without J7: Down, Right to **Next ›\|**, OK) | 1; else 4, fewer when the film has no choice of audio or subtitles (without J7: 2 + n) |
+| Previous film | — (US-70) | CH−; on a remote without channel keys: Down · Right × 3 (More) · OK · Down (Previous film) · OK (without J7: Down, Right to **\|‹ Previous**, OK) | 1; else 7 (without J7: 2 + n) |
 | Play the next film at the end of one | — (US-70) | OK on **Play next film** (focused) | 1 |
 | Leave the player | 1–2 (US-12) | Back (hide controls) · Back | 1–2 |
 | Accept the language step's defaults (S20) | 1 (US-63 AC7) | OK on **Save and continue** (focused on arrival) | 1 |
@@ -3927,7 +3930,7 @@ For whoever knew v2, and for the reviewer of each item.
 | The TV header always names the view (All accounts or the account) | An icon alone for All accounts; the name of a chosen account stays beside it; the words always come while the remote is on it. The laptop keeps the words | §2.3, §3.2, §4.4 |
 | The series page's header button on the TV, (J8), and its season list beside the episodes | The focus lands on the episode to watch; seasons under the row, because the episodes are pictures now and need the width | §4.9 |
 | The live banner and the info panel as two things; the key hint of the first 10 zaps | One table that shows its keys by their place | §4.11.3 |
-| −10, play, +10 and Favourite in the TV player's row; Previous and Next film in it (J7) | The seek bar and the arrows; keys in pointer mode only; the others in More | §4.11.1 |
+| −10, play, +10, Favourite and Previous film in the TV player's row (J7) | The seek bar and the arrows; keys in pointer mode only; Favourite and Previous film in More. Next film stays in the row | §4.11.1 |
 | The channel list under the picture on an upright phone | A sheet over the table, behind **List**; the rocker and the last channel stay in sight (J15) | §4.11.4 |
 | "Popover" menus on the TV | Side sheets | §2.16 |
 | The toolbar of Movies, Series and Live TV on the TV | The accounts' side sheet, second group (J3) | §4.4, §4.7 |
