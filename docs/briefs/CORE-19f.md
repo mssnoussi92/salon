@@ -8,7 +8,7 @@
 | Reviewer | A different agent: FE-3 (US-69c builds the screens on it) or BE-2's CORE-11c; the TL for the open points |
 | Design PR first? | no: ADR-0020 §11 decided the rules; the rail's code is CORE-19d's |
 | Brief written by, date | BE-2 for the orchestrator, 2026-12-22, from ADR-0020 §2.1, §4.2–§4.4, §8, §11, §12.2 (07 has no row for it); review: TL |
-| Status | In review (PR #0) |
+| Status | In review (PR #56) |
 
 ## 1. Goal
 Under "All accounts", Movies and Series will each show one rail across the accounts and one account's grid at a time (US-69c). This item is the model behind those screens, with **no UI and nothing wired**: the rail, by grouped Live TV's rules and from the same code; the member an entry shows; what the "From:" source switch offers; and Favourites across libraries. One saved account, or one account chosen, keeps today's Movies and Series.
