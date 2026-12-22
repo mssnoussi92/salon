@@ -504,7 +504,11 @@ function FadeLayer(props: {
   );
 }
 
-/** The double-tap's "+20 s" on the side tapped, with the skip button's icon (US-42c). */
+/**
+ * The double-tap's "+20 s" on the side tapped (US-42c), after a plain arrow that points the way it
+ * went (CHORE-PLAYER-13): the skip buttons' icon draws a 10, which a held "−4 s" or a run's "+30 s"
+ * would contradict. The arrow is physical, as time runs left to right in both directions (05 §5.8).
+ */
 function SeekBubble({ feedback }: { readonly feedback: ReadableStore<SeekFeedback | null> }) {
   const { t, format } = useTranslator();
   const now = useStore(feedback);
@@ -513,7 +517,9 @@ function SeekBubble({ feedback }: { readonly feedback: ReadableStore<SeekFeedbac
     <FadeLayer shown={now?.shown === true} side={back ? -1 : 1}>
       {now !== null && (
         <p class={styles.status}>
-          <Icon name={back ? 'skip-back-10' : 'skip-forward-10'} size="feature" />
+          <span class={cx(styles.arrow, !back && styles.ahead)}>
+            <Icon name="back" size="feature" />
+          </span>
           <span class={UTILITY_CLASSES.tabularNums}>
             {t(back ? 'player.gesture.back' : 'player.gesture.forward', format.number(now.seconds))}
           </span>
@@ -608,7 +614,8 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
   // A dialog holds it while open too: ⋯ More's other app stops the playback under it (US-45d), and
   // the panel takes the focus once the dialog has gone (its opener went with the controls). Not
   // when the shell gave it back to the panel's action that opened a dialog: the stopped panel's,
-  // or the failure's (Open in another app, Copy stream link), whose panel is in the controls now.
+  // or the failure's (Open in another app, Copy stream link), whose panel is in the controls now;
+  // nor to ⋯ More under a failure (CHORE-PLAYER-13), which stays on screen with the panel.
   // "Still watching?" opens over the picture, which stays: when the controller stops at its
   // deadline, or a channel fails under it (the failure closes it), the dialog gives the focus back
   // to the picture after this effect has run (the shell's overlays render after the screen), so
@@ -658,14 +665,17 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
       const boxNow = (): HTMLElement | null =>
         card === null ? (panelBox.current ?? dockBox.current) : cardBox.current;
       const to = scoped(card === null ? 'panel' : CARD_ZONE);
-      // Not when the shell gave it back to the panel's action that opened a dialog.
-      if (boxNow()?.contains(document.activeElement) !== true) engine.focus(to);
+      // Not when the shell gave it back to the panel's action that opened a dialog, nor to ⋯ More
+      // under a failure (CHORE-PLAYER-13), which stays there with the panel.
+      const stays = (): boolean =>
+        boxNow()?.contains(document.activeElement) === true ||
+        (uncovered && engine.focused.get()?.id === scoped('more'));
+      if (!stays()) engine.focus(to);
       if (uncovered) {
         void Promise.resolve().then(() => {
           // null once the screen or its panel has gone
-          const now = boxNow();
-          if (now === null || overlays.dialogOpen.get()) return;
-          if (!now.contains(document.activeElement)) engine.focus(to);
+          if (boxNow() === null || overlays.dialogOpen.get()) return;
+          if (!stays()) engine.focus(to);
         });
       }
     } else if (controlsUp === true && (phase === 'playing' || rowUp)) {

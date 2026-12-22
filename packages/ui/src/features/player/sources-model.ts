@@ -43,6 +43,12 @@ export interface PlayerSourcesModel {
   /** The panel's line for a run (the policy's `lineOf`). */
   readonly lineOf: typeof lineOf;
   /**
+   * ⋯ More has a sheet to open (CHORE-PLAYER-13: under a failure too): not once another app or a
+   * copied link ended a run whose copy the controller was on (it has stopped then, so the policy
+   * has nothing to list from), until something starts here again.
+   */
+  listable(): boolean;
+  /**
    * The sheet's model (ADR-0020 §3.7): a find over every other account, aborted by `signal` (the
    * sheet closed). Null when nothing plays or failed.
    */

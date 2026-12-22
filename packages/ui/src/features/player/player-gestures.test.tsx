@@ -7,7 +7,8 @@
 // the level comes back on the next screen; a sideways swipe on live zaps with the banner, a failed
 // channel's too (US-51c). TV and the desktop ignore the same touch events. A slow double-tap seeks
 // too, the controls its first tap showed taking no tap meanwhile (`data-settling`), and the
-// "+10 s" says what a double-tap held at the film's start or end really did (CHORE-PLAYER-12).
+// "+10 s" says what a double-tap held at the film's start or end really did (CHORE-PLAYER-12),
+// after a plain arrow that points the way, never the skip buttons' "10" (CHORE-PLAYER-13).
 // Placeholders only.
 import { appError } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -141,6 +142,23 @@ const seekWords = (p: Player): string | null => {
   );
   return layer === undefined ? null : (layer.textContent ?? '');
 };
+/**
+ * The bubble's icon (CHORE-PLAYER-13): its symbol, and whether its box turns it to point ahead.
+ * A plain arrow, never the skip buttons' "10" beside a "−4 s" or a "+30 s".
+ */
+function seekIcon(
+  p: Player,
+): { readonly name: string | undefined; readonly ahead: boolean } | null {
+  const layer = shownFeedback(p).find(
+    (el) => el.querySelector(`.${styles.level ?? 'none'}`) === null,
+  );
+  const use = layer?.querySelector('use');
+  if (layer === undefined || use == null) return null;
+  return {
+    name: use.getAttribute('href')?.split('#')[1],
+    ahead: layer.querySelector(`.${styles.ahead ?? 'none'}`) !== null,
+  };
+}
 /** The controls a side tap just showed take no tap: a slow double-tap may still come. */
 const settling = (p: Player): boolean =>
   p.host.querySelector(`.${styles.player ?? 'none'}`)?.hasAttribute('data-settling') === true;
@@ -163,6 +181,7 @@ describe('a double-tap on a film (touch)', () => {
     tap(p, RIGHT);
     tap(p, RIGHT);
     expect(seekWords(p)).toBe(playerEn['player.gesture.forward']('10'));
+    expect(seekIcon(p)).toEqual({ name: 'back', ahead: true });
     expect(seekSide(p)).toBe('right');
     expect(p.shown()).toBe(false);
     expect(p.playback.seekTo).not.toHaveBeenCalled();
@@ -179,6 +198,7 @@ describe('a double-tap on a film (touch)', () => {
     tap(p, LEFT);
     tap(p, LEFT);
     expect(seekWords(p)).toBe(playerEn['player.gesture.back']('10'));
+    expect(seekIcon(p)).toEqual({ name: 'back', ahead: false });
     expect(seekSide(p)).toBe('left');
     p.clock.advance(500);
     expect(p.playback.seekTo).toHaveBeenCalledExactlyOnceWith(590);
@@ -191,6 +211,7 @@ describe('a double-tap on a film (touch)', () => {
       p.clock.advance(150);
     }
     expect(seekWords(p)).toBe(playerEn['player.gesture.forward']('30'));
+    expect(seekIcon(p)).toEqual({ name: 'back', ahead: true });
     p.clock.advance(500);
     expect(p.playback.seekTo).toHaveBeenCalledExactlyOnceWith(630);
   });
@@ -320,6 +341,7 @@ describe('a double-tap on a film (touch)', () => {
     tap(p, RIGHT);
     tap(p, RIGHT);
     expect(seekWords(p)).toBe(playerEn['player.gesture.forward']('5'));
+    expect(seekIcon(p)).toEqual({ name: 'back', ahead: true });
     tap(p, RIGHT);
     expect(seekWords(p)).toBe(playerEn['player.gesture.forward']('5'));
     p.clock.advance(500);
@@ -332,6 +354,7 @@ describe('a double-tap on a film (touch)', () => {
     tap(p, LEFT);
     tap(p, LEFT);
     expect(seekWords(p)).toBe(playerEn['player.gesture.back']('4'));
+    expect(seekIcon(p)).toEqual({ name: 'back', ahead: false });
     p.clock.advance(500);
     expect(p.playback.seekTo).toHaveBeenCalledExactlyOnceWith(0);
     p.clock.advance(SEEK_RUN_MS);

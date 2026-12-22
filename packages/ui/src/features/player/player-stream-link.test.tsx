@@ -2,7 +2,8 @@
 // "Open in VLC / Open in another app / Copy link (per device) · Back"), in the real shell and focus
 // engine over the stand-in controller: shown where the table offers another app and the device
 // offers `copy-link`, first and focused; the warning, then the link asked for at the press, the
-// stream let go first (PLY-13) while the panel stays; Try here anyway (US-51b) and Back after it.
+// failure kept by the controller (PLY-13, BUG-PLY-12) and its panel with it; Try here anyway
+// (US-51b) and Back after it.
 // Placeholder URLs only.
 import { appError } from '@salon/core/domain';
 import type { ExternalKind, PlaybackSource } from '@salon/core/ports';
@@ -14,6 +15,7 @@ import { streamLinkFr } from '../stream-link/messages.fr.ts';
 import { playerEn } from './messages.en.ts';
 import {
   FILM,
+  handOver,
   HOME_TITLE,
   settle,
   startPlayer,
@@ -63,8 +65,8 @@ async function failedFilm(
     ...(options.locale === undefined ? {} : { locale: options.locale }),
   });
   const ctx = await p.open({ ...FILM, container: 'mkv' });
-  p.playback.openExternally.mockImplementation(() =>
-    p.playback.stop('external').then(() => ({ result: 'show-link' as const, source })),
+  p.playback.openExternally.mockImplementation((_kind, failed) =>
+    handOver(p.playback, failed).then(() => ({ result: 'show-link' as const, source })),
   );
   p.act(() =>
     p.playback.state.set({
@@ -100,10 +102,11 @@ describe('the format panel on the desktop (05 §4.14.2)', () => {
       'copy-link',
       p.playback.last(),
     );
-    expect(p.playback.stop).toHaveBeenCalledWith('external');
+    // From its failure nothing is held in-app: the controller keeps the failure (BUG-PLY-12).
+    expect(p.playback.stop).not.toHaveBeenCalled();
     expect(field()?.value).toBe(source.url);
     expect(dialog()?.textContent).toContain('Film 92002');
-    // The stop before the link isn't "Playback stopped": the format panel stays under the dialog.
+    // Never "Playback stopped": the format panel stays under the dialog.
     expect(p.text()).toContain(title);
     expect(p.text()).not.toContain(playerEn['player.stopped']);
     p.press('back');

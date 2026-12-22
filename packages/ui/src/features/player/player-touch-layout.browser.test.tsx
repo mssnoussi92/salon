@@ -5,7 +5,8 @@
 // controls a side tap has just shown leave the next tap to the picture while a slow double-tap may
 // still come, then take taps again; keys move the focus as before. The live title keeps "En
 // direct" on one line in French (on main it wrapped at 344, 412 and 700 px wide on touch), the
-// provider's name cut instead. Placeholders only.
+// provider's name cut instead. The double-tap's plain arrow points the way the head went in both
+// writing directions (CHORE-PLAYER-13). Placeholders only.
 import type { UiMode } from '@salon/core/ports';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page as browser } from 'vitest/browser';
@@ -168,6 +169,43 @@ describe('a side tap’s controls while a slow double-tap may still come (CHORE-
     expect(p.playback.seekTo).toHaveBeenCalledExactlyOnceWith(590);
     expect(p.playback.stop).not.toHaveBeenCalled();
   });
+});
+
+describe('the double-tap’s arrow (CHORE-PLAYER-13)', () => {
+  /** Whether `element` draws turned over sideways: its own transform and its ancestors' up to `top`. */
+  function turned(element: Element, top: Element): boolean {
+    let flips = 0;
+    for (let at: Element | null = element; at !== null && at !== top; at = at.parentElement) {
+      const transform = getComputedStyle(at).transform;
+      if (transform !== 'none' && new DOMMatrix(transform).a < 0) flips += 1;
+    }
+    return flips % 2 === 1;
+  }
+
+  /** The bubble's arrow after a double-tap at `x`: whether it points right, the way time runs. */
+  function arrowAfter(p: Player, x: number): boolean {
+    tapPicture(p, x, 600);
+    tapPicture(p, x, 600);
+    const arrow = p.host.querySelector(`[data-shown] .${styles.arrow ?? 'none'} svg`);
+    if (arrow === null) throw new Error('no arrow');
+    // The back arrow is drawn pointing left: turned, it points right.
+    return turned(arrow, p.host);
+  }
+
+  for (const dir of ['ltr', 'rtl'] as const) {
+    it(`touch 412×915, ${dir}: left for −10 s, right for +10 s, as the seek bar runs`, async () => {
+      document.documentElement.setAttribute('dir', dir);
+      try {
+        const left = await film('touch', 412, 915);
+        expect(arrowAfter(left, 60)).toBe(false);
+        stopPlayers();
+        const right = await film('touch', 412, 915);
+        expect(arrowAfter(right, 350)).toBe(true);
+      } finally {
+        document.documentElement.removeAttribute('dir');
+      }
+    });
+  }
 });
 
 describe('the live title (CHORE-PLAYER-12)', () => {
