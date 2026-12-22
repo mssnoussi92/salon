@@ -87,7 +87,7 @@ export interface BrowseModel extends ScreenModel {
   /** Under All accounts, two or more taking part (US-69); absent: one account's screen. */
   readonly across?: AcrossTitles;
   /** The item's key in its list: focus memory and anchoring follow it. */
-  keyOf(item: ItemSummary): string;
+  readonly keyOf: (item: ItemSummary) => string;
   /** Selects a category at once (OK, a click, a tap, the phone's sheet) and loads its items. */
   select(entryId: string): void;
   /** The rail's focus: the category is selected 350 ms later unless the focus moves on; null cancels. */

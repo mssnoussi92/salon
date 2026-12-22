@@ -249,7 +249,7 @@ describe('TV and desktop', () => {
   it('another film’s page and Back: the source, the place, the address', async () => {
     const all = answering();
     const b = await start(all, {
-      details: { open: (navigation) => navigation.navigate('/settings/languages') },
+      details: { open: (shell) => shell.navigate('/settings/languages') },
     });
     await choose(b, 2);
     expect(posters(b)).toHaveLength(4);

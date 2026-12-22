@@ -93,7 +93,7 @@ export interface GroupedRail {
   askMissing(): void;
   /** Leaving an emptied Favourites takes it out of the rail. */
   leftFavourites(): void;
-  hide(entry: RailEntry): void;
+  readonly hide: (entry: RailEntry) => void;
   dispose(): void;
 }
 

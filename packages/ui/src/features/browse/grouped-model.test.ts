@@ -53,8 +53,8 @@ const RAIL: GroupedRail = { groups: [ACTION, DRAMA, WESTERNS], notes: [] };
 function answering(titles: FakeTitles, rail: GroupedRail = RAIL): FakeTitles {
   titles.rail.mockResolvedValue(rail);
   titles.items.mockImplementation((of) => {
-    const at = [MONDAY, BACKUP, SPARE].findIndex(({ id }) => id === of.accountId);
-    return Promise.resolve(filmsOf([MONDAY, BACKUP, SPARE][at] ?? MONDAY, at + 2));
+    const index = [MONDAY, BACKUP, SPARE].findIndex(({ id }) => id === of.accountId);
+    return Promise.resolve(filmsOf([MONDAY, BACKUP, SPARE][index] ?? MONDAY, index + 2));
   });
   return titles;
 }
@@ -266,7 +266,7 @@ describe('one rail, one account’s grid', () => {
     expect(source(s)).toBe('Trial Monday');
   });
 
-  it('it survives "Use this account": Backup in use, Spare still chosen', async () => {
+  it('"Use this account" keeps it: Backup in use, Spare still chosen', async () => {
     const s = await setup();
     chooseSource(s, SPARE);
     const again = await setup({ all: s.all, inUse: BACKUP });

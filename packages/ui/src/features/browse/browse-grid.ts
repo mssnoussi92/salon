@@ -76,11 +76,11 @@ export interface PosterGrid {
   give(items: readonly ItemSummary[]): void;
   /** No list: no category is left. */
   clear(): void;
-  cancel(): void;
-  chooseOrder(order: SortOrder): Promise<void>;
-  remember(item: ItemSummary | null): void;
-  entryIndex(): number;
-  landing(): number | null;
+  readonly cancel: () => void;
+  readonly chooseOrder: (order: SortOrder) => Promise<void>;
+  readonly remember: (item: ItemSummary | null) => void;
+  readonly entryIndex: () => number;
+  readonly landing: () => number | null;
   /** The place kept in the list shown, for the next visit. */
   place(): Place | null;
   saved(categoryId: string | null): Saved;

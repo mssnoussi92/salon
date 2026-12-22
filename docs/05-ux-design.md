@@ -15,6 +15,7 @@
 - **TV px** means CSS pixels on the 1920×1080 TV design canvas (§3.2). Phone and desktop values are plain CSS px, which equal points on the iPhone.
 - Placeholders only: `http://provider.example:8080`, `USER`, `PASS`. Names such as "Trial Monday", "Channel A", "FR | News" and "The Long Film Title" are invented examples.
 - The product is called **Salon** (OD-04). The wordmark in the frames is the plain word "Salon".
+- **What changed on 2026-12-22 (`US-69c`):** Movies and Series under All accounts as built (§4.7): the source has its own line on a phone, its failure and its accounts still being read are worded, and an answer that comes later moves nothing.
 - **What changed on 2026-12-22 (`DOC-R15`):** what `#/send` says without the companion (§4.3, §4.3.2); the **From:** switch of Movies and Series shows from two sources on, not two accounts, and a chosen source stays chosen (§4.7, §5.5, §8.2); the status line of Content languages names all the accounts of the server (§4.17).
 - **What changed on 2026-12-21 (`DOC-0012b`; OD-16, OD-17, [ADR-0012](adr/0012-phone-to-tv-account-handoff.md)):** the phone-to-TV handoff comes forward to round 14 and carries several accounts: **Receive from my phone** (S04) with the TV's list of received accounts, and **Send to TV** (S05) with checkboxes and All (§4.3, and its places in §4.1, §4.2, §4.4, §4.5). In the player, **Previous film** and **Next film** with the channel keys and the sideways swipe, and the end card of a film (§4.11.2, §4.11.8, §5.8, §6.2). Placeholder account names in the frames: Trial Monday, Backup, Spare, Fourth, Old trial.
 - **What changed on 2026-12-20 (`DOC-0020`; OD-14, OD-15, ADR-0020):** the account chooser with **All accounts** (§4.4); Home, Live TV, Movies and Series under All accounts (§4.5–§4.7); other sources in the player: the failure panel's offers, the Other sources sheet, the source line and the notice (§4.11.7); **When a stream fails** and **Live TV from every account** in Settings (§4.12); Content languages' account chooser (§4.17); the player's touch gestures are v0.1 (§4.11.4, §5.8); a failure shows as a panel above the player's bottom row (§4.14.2). Placeholder account names in the frames: Trial Monday, Backup, Spare, Old trial.
@@ -1499,10 +1500,12 @@ flowchart TB
 **Under All accounts** (US-69, [ADR-0020](adr/0020-several-accounts-together.md) §11): **one rail across the accounts, one account's grid at a time.**
 - **The rail** is grouped as grouped Live TV's (§4.6): one entry per category across the taking-part accounts; ★ Favourites first (every account's favourite films or series, not merged: two servers' records of one film are two cards); then the entries the account in use has, in its order; then the others, account by account in the saved order.
 - **The grid shows one account's category:** the source the person chose, else the account in use's when it has the category, else the first account that does. The toolbar's count is that category's.
-- **The source switch** ("From: ‹nickname› ▾") sits in the toolbar between the count and **Sort ▾** when the entry has **two or more sources**: two accounts have the category, or one account has it twice. A category hidden on its server is no source. OK opens a popover (TV, desktop) or a sheet (phone, tablet) listing the sources, the one shown checked and focused; a row reads "‹nickname›", or "‹nickname› · ‹category›" when one account has two categories whose names fold the same ("Action" and "ACTION"; "Action HD" is another entry, [ADR-0020](adr/0020-several-accounts-together.md) §2.1). Choosing another drops the grid and loads that one category, skeleton first (§4.15), through the same size guard: one account's category in memory at a time, as with one account. The focus stays on the switch; Down enters the new grid.
-- **With one source,** there is no switch. When it is another account's than the one in use, the toolbar shows "From: ‹nickname›" as plain text, not focusable.
+- **The source switch** ("From: ‹nickname› ▾") sits in the toolbar between the count and **Sort ▾** when the entry has **two or more sources**: two accounts have the category, or one account has it twice. A category hidden on its server is no source. OK opens a popover (TV, desktop) or a sheet (phone, tablet) listing the sources, the one shown checked and focused; a row reads "‹nickname›", or "‹nickname› · ‹category›" when one account has two categories whose names fold the same ("Action" and "ACTION"; "Action HD" is another entry, [ADR-0020](adr/0020-several-accounts-together.md) §2.1). Choosing another drops the grid and loads that one category, skeleton first (§4.15), through the same size guard: one account's category in memory at a time, as with one account. The focus stays on the switch; Down enters the new grid. Up from the grid's first row reaches the switch.
+- **With one source,** there is no switch. When it is another account's than the one in use, the toolbar shows "From: ‹nickname›" as plain text, not focusable. So it does when the source fails, whichever account's it is.
+- **Accounts still being read, or left out:** as in grouped Live TV (§4.6): the categories of the accounts that answered show after a second at most, the others join the end of the rail, and the grid's foot has the same quiet lines ("Loading the other accounts…", "“Backup” didn't answer."). Nothing on screen moves: the source shown stays the source shown, even when the account in use answers later (the entry's next visit has that one), unless it failed.
+- **A source that fails:** the panel's title names it ("Couldn't load Action from “Backup”"), except where the error has a title of its own (§4.14.2: "Login refused"); the toolbar names it too, the panel's **Replace details** and **Check account** are that account's, and the switch stays usable. When no account's categories came, the panel is about the first one, with "From “‹nickname›”" above it (§4.6).
 - **Cards open their account:** the detail page, the series page and the player read the account of the category shown; ticks and bars come from that account's library.
-- **Remembered:** the source chosen, per entry, for the session (§5.5), until the view leaves All accounts. It stays chosen when the account in use changes meanwhile (**Use this account**, §4.4). The route names the one shown (`?acc=`, 03 §3.6), so Back and a reload come back to it.
+- **Remembered:** the source chosen, per entry, for the session (§5.5), until the view leaves All accounts. It stays chosen when the account in use changes meanwhile (**Use this account**, §4.4). The route names the one shown (`?acc=`, 03 §3.6), so Back comes back to it, and a reload does once a page load reads these routes (today every load opens Home, 03 §3.6).
 - **One account chosen:** Movies and Series exactly as above, with no source switch.
 
 | Where | English | Français |
@@ -1511,7 +1514,8 @@ flowchart TB
 | Its accessible name | Source: ‹nickname›. ‹2› sources for this category. | Source : ‹nickname›. ‹2› sources pour cette catégorie. |
 | Its list's title | Show this category from | Afficher cette catégorie depuis |
 | A row, two categories whose names fold the same | ‹nickname› · ‹category› | ‹nickname› · ‹category› |
-| Loading another account's category | Loading Action from “‹nickname›”… | Chargement d'Action depuis « ‹nickname› »… |
+| Loading an account's category | Loading Action from “‹nickname›”… | Chargement de Action depuis « ‹nickname› »… |
+| It failed | Couldn't load Action from “‹nickname›” | Impossible de charger Action depuis « ‹nickname› » |
 | One source, another account's | From: ‹nickname› | Depuis : ‹nickname› |
 
 ```text
@@ -1580,8 +1584,9 @@ flowchart TB
 ```text
 ┌─ Phone · Movies, All accounts ───────┐
 │ Movies               ◫ All ▾  ⚙      │
-│ [ Action ▾ ]   [ Sort ▾ ]          ⋯ │
-│ [ From: Trial Monday ▾ ]  1,240 films│
+│ [ Action ▾ ]                       ⋯ │
+│ [ From: Trial Monday ▾ ]             │
+│ 1,240 films   [ Provider order ▾ ]   │
 │ ┌─────────┐ ┌─────────┐ ┌─────────┐  │
 │ │ Sub     │ │      MKV│ │AR      ✓│  │
 │ │         │ │         │ │         │  │
@@ -1600,7 +1605,9 @@ flowchart TB
 └──────────────────────────────────────┘
 ```
 
-**Tablet:** the phone's three lines above a 4- or 5-column grid (§3.3) beside the side rail; the source switch opens the 480 px centred sheet of §4.4.
+**Phone:** the source has a line of its own, so a long nickname is cut at the screen's edge and nothing else is. The line is there from the start while other accounts are still being read, and stays until another entry is opened: the grid doesn't move when a second source comes.
+
+**Tablet, and a phone on its side:** Category ▾ and ⋯, then one line with the source, the count and Sort ▾, above a 4- or 5-column grid (§3.3) beside the side rail; the source switch opens the 480 px centred sheet of §4.4.
 
 ### 4.8 Movie details (S12)
 **Purpose:** decide and play (US-27, US-28, US-29, US-39, US-40).
