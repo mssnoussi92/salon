@@ -64,7 +64,15 @@ import {
   useCategoryOptions,
   useCategoryPress,
 } from '../languages/category-options.tsx';
-import { AboutFailing, Foot, FromLine, Sources, useFailing, useRowSources } from './across.tsx';
+import {
+  AboutFailing,
+  Foot,
+  FromLine,
+  Sources,
+  useFailing,
+  useOtherSources,
+  useRowSources,
+} from './across.tsx';
 import { isFavourites } from './lists.ts';
 import { createLiveHost, type LiveHost } from './live-host.ts';
 import { starIdOf } from './live-model.ts';
@@ -503,8 +511,10 @@ function MenuAction(props: {
 }
 
 /**
- * A channel's ⋯ menu, from a long press on the phone (05 §5.8): Watch, and Add to or Remove from
- * Favourites, whose visible button is the row's star. A sheet; an action closes it.
+ * A channel's ⋯ menu, from a long press on the phone (05 §5.8) or a right click: Watch, and Add to
+ * or Remove from Favourites, whose visible button is the row's star. A sheet; an action closes it.
+ * Across the accounts, the row's sources in the order they play, and its source chooser (US-67b):
+ * "Play from “Backup”" for each source after the first.
  */
 function ChannelMenu<E extends LiveEntry, R>(
   props: ModelProps<E, R> & { readonly row: R; readonly close: () => void },
@@ -512,6 +522,7 @@ function ChannelMenu<E extends LiveEntry, R>(
   const { model, row, close } = props;
   const { t } = useTranslator();
   const starred = useStore(model.starred);
+  const others = useOtherSources(model.across?.sourcesOf(row) ?? NONE);
   const on = starred(row);
   const titleId = `${CHANNEL_MENU}-title`;
   return (
@@ -535,6 +546,18 @@ function ChannelMenu<E extends LiveEntry, R>(
             model.play(row);
           }}
         />
+        {others.map(({ key, source, label }, i) => (
+          <MenuAction
+            key={key}
+            id={`${CHANNEL_MENU}.from-${String(i)}`}
+            icon="play"
+            label={label}
+            onPress={() => {
+              close();
+              model.across?.playFrom(row, source);
+            }}
+          />
+        ))}
         {model.stars && (
           <MenuAction
             id={`${CHANNEL_MENU}.favourite`}
@@ -583,6 +606,16 @@ function swallowLiftClick(clock: Clock, pointer: number): void {
   document.addEventListener('pointercancel', lifted, true);
 }
 
+/** The row of the list a pointer event is on, by its tile's `data-focus-index`. */
+function rowAt<E extends LiveEntry, R>(
+  model: LiveTv<E, R>,
+  target: EventTarget | null,
+): R | undefined {
+  const tile = target instanceof Element ? target.closest('[data-focus-index]') : null;
+  const index = Number(tile?.getAttribute('data-focus-index') ?? NaN);
+  return Number.isInteger(index) ? model.channels.get()[index] : undefined;
+}
+
 interface Press<R> {
   readonly pointer: number;
   readonly x: number;
@@ -616,10 +649,7 @@ function useLongPress<E extends LiveEntry, R>(model: LiveTv<E, R>) {
     onPointerDown(event: PointerEvent): void {
       end();
       if (event.pointerType !== 'touch' || !event.isPrimary) return;
-      const tile =
-        event.target instanceof Element ? event.target.closest('[data-focus-index]') : null;
-      const index = Number(tile?.getAttribute('data-focus-index') ?? NaN);
-      const row = Number.isInteger(index) ? model.channels.get()[index] : undefined;
+      const row = rowAt(model, event.target);
       if (row === undefined) return;
       const pointer = event.pointerId;
       press.current = {
@@ -638,12 +668,23 @@ function useLongPress<E extends LiveEntry, R>(model: LiveTv<E, R>) {
     },
     onPointerUp: end,
     onPointerCancel: end,
-    // Android's own long press: the same gesture, so the menu opens at once instead.
-    onContextMenu(event: Event): void {
+    // Android's own long press: the same gesture, so the menu opens at once instead. Across the
+    // accounts a right click (a mouse) opens the row's menu too, for its source chooser (US-67b);
+    // one account's list keeps the browser's own menu.
+    onContextMenu(event: MouseEvent): void {
       const now = press.current;
-      if (now === null) return;
+      if (now !== null) {
+        event.preventDefault();
+        open(now.row, now.pointer);
+        return;
+      }
+      const row = model.across === undefined ? undefined : rowAt(model, event.target);
+      if (row === undefined) return;
       event.preventDefault();
-      open(now.row, now.pointer);
+      overlays.openDialog({
+        labelledBy: `${CHANNEL_MENU}-title`,
+        render: (close) => <ChannelMenu model={model} row={row} close={close} />,
+      });
     },
   };
 }

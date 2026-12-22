@@ -4,9 +4,9 @@
 // shows. Accounts opens the Accounts manager (US-06); Data and privacy holds US-53's four actions;
 // Playback's When a stream fails (US-66) shows with two or more saved accounts, counted when
 // Settings opens: the count changes only on other screens (the Accounts manager, the form,
-// Welcome), and Settings is built again each time it opens. Rows still to come, with the item that
-// adds them: Live TV from every account (US-67), Adult keywords (US-49's open point: the keyword
-// editor), Export and Import library (LIB-08, v0.2).
+// Welcome), and Settings is built again each time it opens; so does Accounts' Live TV from every
+// account (US-67), under Manage accounts. Rows still to come, with the item that adds them: Adult
+// keywords (US-49's open point: the keyword editor), Export and Import library (LIB-08, v0.2).
 import type { DataRowId, RowId, Section, SectionId, SettingsDeps } from './types.ts';
 
 /** Data and privacy's rows (US-53), in 05 §4.12's order. */
@@ -33,11 +33,20 @@ function severalAccounts(deps: SettingsDeps): boolean {
   return (deps.otherSources?.accounts.list.get().length ?? 0) >= 2;
 }
 
+/** So does Live TV from every account (US-66 AC2, AC3; ADR-0020 §4.1). */
+function liveTogether(deps: SettingsDeps): boolean {
+  return (deps.liveTogether?.accounts.list.get().length ?? 0) >= 2;
+}
+
 function rowsOf(id: SectionId, deps: SettingsDeps): RowId[] {
   const pages = deps.pages ?? {};
   switch (id) {
     case 'accounts':
-      return deps.accounts === undefined ? [] : ['accounts'];
+      // Manage accounts, then Live TV from every account (05 §4.12: "the pane also has").
+      return [
+        ...(deps.accounts === undefined ? [] : (['accounts'] as const)),
+        ...(liveTogether(deps) ? (['live-together'] as const) : []),
+      ];
     case 'playback':
       // Autoplay next episode (US-35), When a stream fails (US-66), then Audio and subtitles
       // (US-44a), as 05 §4.12 lists them.

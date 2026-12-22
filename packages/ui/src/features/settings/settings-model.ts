@@ -10,7 +10,11 @@
 // stream fails (US-66) is the other-sources policy's device setting: the choice moves at once, and
 // the toast says so once it is stored (05 §4.12 "The new state is announced"). Data and privacy's
 // actions are their own model (US-53, data-model.ts).
-import { DEFAULT_OTHER_SOURCES_MODE, type OtherSourcesMode } from '@salon/core/app';
+import {
+  DEFAULT_OTHER_SOURCES_MODE,
+  type AccountsViewMode,
+  type OtherSourcesMode,
+} from '@salon/core/app';
 import { AppFailure } from '@salon/core/domain';
 import { writable, type ReadableStore, type UiMode } from '@salon/core/ports';
 import type { MessageKey } from '../../i18n/types.ts';
@@ -36,6 +40,9 @@ export const MODE_NAME = {
 
 /** A switch's value without the switch (a test's shell): never on. */
 const OFF: ReadableStore<boolean> = writable(false);
+
+/** Without the chooser (one saved account): All accounts, the view's default. */
+const ALL: ReadableStore<AccountsViewMode> = writable('all');
 
 /** When a stream fails, in 05 §4.12.4's order. */
 export const OTHER_SOURCES_CHOICES: readonly OtherSourcesMode[] = ['auto', 'ask', 'off'];
@@ -87,6 +94,12 @@ export interface SettingsModel extends SettingsBaseModel {
   readonly showAdult: ReadableStore<boolean>;
   /** Shows or hides adult categories everywhere at once (PAR-02 lite), for the active host. */
   setShowAdult(on: boolean): void;
+  /** Accounts → Live TV from every account (US-67): on by default; off without the switch. */
+  readonly liveTogether: ReadableStore<boolean>;
+  /** The chooser's view: with one account chosen, the switch's help says when it acts. */
+  readonly accountsView: ReadableStore<AccountsViewMode>;
+  /** Live TV puts the accounts' channels together under All accounts, or doesn't, on this device. */
+  setLiveTogether(on: boolean): void;
   /** Playback → Autoplay next episode (US-35 AC2): on by default; off without the switch. */
   readonly autoplay: ReadableStore<boolean>;
   /** The next episode starts by itself, or doesn't, from now on, on this device. */
@@ -155,7 +168,7 @@ export function createSettingsModel(ctx: AppContext, shared: SettingsShared): Se
   const selected = writable<SectionId>(sections[0]?.id ?? 'about');
   const words = () => ctx.i18n.translator.get();
   const announce = (text: string): void => void ctx.overlays.showToast({ text });
-  const { adult, autoplay } = shared;
+  const { adult, autoplay, liveTogether } = shared;
   const sources = shared.otherSources?.setting;
   /**
    * The last toast of a switch or a group (the two switches, When a stream fails): a new one
@@ -227,6 +240,17 @@ export function createSettingsModel(ctx: AppContext, shared: SettingsShared): Se
       adult.setShowAdult(on).then(
         () => sayAdult(on ? 'settings.adult.on' : 'settings.adult.off'),
         () => sayAdult('settings.adult.failed'),
+      );
+    },
+    liveTogether: liveTogether?.setting.setting ?? OFF,
+    accountsView: liveTogether?.view.view ?? ALL,
+    setLiveTogether(on) {
+      const setting = liveTogether?.setting;
+      if (setting === undefined || setting.setting.get() === on) return;
+      // As the other switches: at once, then the toast once it is stored or put back.
+      setting.setSetting(on).then(
+        () => say(words().t(on ? 'settings.live.on' : 'settings.live.off')),
+        () => say(words().t('settings.live.failed')),
       );
     },
     autoplay: autoplay?.on ?? OFF,

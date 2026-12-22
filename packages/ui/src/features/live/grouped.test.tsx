@@ -1,11 +1,13 @@
 // Live TV across the accounts on screen (US-67 AC1, AC2, AC3, AC6, AC7, AC8; ADR-0020 §4, §12.2;
 // 05 §4.6's words), through the real shell, engine and virtualiser: the rail, the rows and their
 // sources with keys, a mouse and touch, the accounts left out, the failure of them all, and one
-// account's Live TV as before, in English and French.
+// account's Live TV as before, in English and French. Part 2 (US-67b): the row's source chooser,
+// the zap list each row plays with, and Favourites across the libraries.
 import type { GroupedChannels, GroupedRail } from '@salon/core/app';
 import { fail } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { spokenText } from '../../components/test-support.tsx';
+import { isolate } from '../../i18n/bidi.ts';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { labelFor } from '../errors/test-support.ts';
 import { languagesEn } from '../languages/messages.en.ts';
@@ -458,6 +460,133 @@ describe('touch', () => {
     await settle();
     expect(lastRoute(l)).toBe('#/play/live/1001');
   });
+
+  it('the row’s menu chooses its source: "Play from “Backup”" plays Backup’s copy (US-67b)', async () => {
+    const l = await start(answering(), { uiMode: 'touch' });
+    const first = l.row('Channel 1');
+    touch('pointerdown', first);
+    l.clock.advance(LONG_PRESS_MS);
+    await settle();
+    touch('pointerup', first);
+    touch('pointerdown', dialog() ?? first);
+    sync(() => l.button(liveEn['live.menu.from']('Backup')).click());
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(lastRoute(l)).toBe(`#/play/live/2001?acc=${BACKUP.id}`);
+    expect(playing(l)).toMatchObject({
+      accountId: BACKUP.id,
+      item: { id: '2001' },
+      zapList: { index: 0 },
+    });
+  });
+});
+
+describe('the zap list and the source chooser (US-67b)', () => {
+  /** Each entry of what the player zaps through: its channel and the account it plays from. */
+  const zapped = (l: Live): unknown =>
+    (
+      playing(l) as { zapList: { entries: { item: { id: string }; accountId: string }[] } }
+    ).zapList.entries.map((entry) => [entry.item.id, entry.accountId]);
+
+  it('OK plays a row with the list in the grouped order, each row from its first source', async () => {
+    const l = await start(answering(), { uiMode: 'tv' });
+    l.press('down');
+    l.press('down');
+    l.press('ok');
+    await settle();
+    expect(playing(l)).toMatchObject({ zapList: { index: 2 } });
+    expect(zapped(l)).toEqual([
+      ['1001', MONDAY.id],
+      ['1002', MONDAY.id],
+      ['2003', BACKUP.id],
+    ]);
+  });
+
+  it('Back after a zap across accounts lands on the row it was on (05 §4.11.3)', async () => {
+    const accounts = answering();
+    const l = await start(accounts, { uiMode: 'tv' });
+    l.press('ok');
+    await settle();
+    sync(() => l.playback.playing());
+    // In the player: Up twice, from Monday's Channel 1 to Backup's Channel 3.
+    l.press('up');
+    l.press('up');
+    l.clock.advance(400);
+    sync(() => l.playback.playing());
+    expect(l.playback.tuned.map((ctx) => [ctx.item.id, ctx.accountId])).toEqual([
+      ['2003', BACKUP.id],
+    ]);
+    // Back: the account in use answers first, without Backup's channel; the list waits for it.
+    const rows = deferred<GroupedChannels>();
+    accounts.lists.channels.mockReturnValue(rows.promise);
+    l.press('back');
+    await settle();
+    const soFar = { rows: [row(source(1, MONDAY)), row(source(2, MONDAY))], notes: [] };
+    sync(() => accounts.lists.channels.mock.lastCall?.[1]?.onPartial?.(soFar));
+    await settle();
+    expect(() => l.row('Channel 1')).toThrow();
+    rows.resolve(ROWS);
+    await settle();
+    expect(heading(l)).toContain('News');
+    expect(l.focused()).toBe('channels-en%20news');
+    expect(l.index()).toBe(2);
+  });
+
+  it('a right click opens the row’s menu; its account’s second copy plays from it', async () => {
+    const l = await start(answering());
+    const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
+    sync(() => l.row('Channel 3').dispatchEvent(menu));
+    await settle();
+    expect(menu.defaultPrevented).toBe(true);
+    const from = liveEn['live.menu.from']('Spare');
+    // Spare has it twice: each line names its channel.
+    expect(l.button(`${from} · ${isolate('Channel 3')}`)).toBeDefined();
+    sync(() => l.button(`${from} · ${isolate('Channel 3 HD')}`).click());
+    await settle();
+    expect(lastRoute(l)).toBe(`#/play/live/3004?acc=${SPARE.id}`);
+    // The chosen copy stands in its row's place; the others play their first source.
+    expect(zapped(l)).toEqual([
+      ['1001', MONDAY.id],
+      ['1002', MONDAY.id],
+      ['3004', SPARE.id],
+    ]);
+  });
+
+  it('a row with one source has no "Play from" line', async () => {
+    const l = await start(answering());
+    const menu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
+    sync(() => l.row('Channel 2').dispatchEvent(menu));
+    await settle();
+    expect(dialog()?.textContent).toContain(liveEn['live.menu.watch']);
+    expect(plain(dialog()?.textContent ?? '')).not.toContain('Play from');
+  });
+});
+
+describe('Favourites across the accounts (US-67b)', () => {
+  it('heads the rail with ★, one row per channel, and no ⋯ to hide it', async () => {
+    const accounts = answering();
+    accounts.lists.favourites.mockResolvedValue(
+      [ROWS.rows[2], ROWS.rows[0]].flatMap((r) => r ?? []),
+    );
+    const l = await start(accounts);
+    expect(railNames(l)).toEqual([liveEn['live.favourites'], 'News', 'Sports', 'Cinema']);
+    expect(heading(l)).toBe(`${liveEn['live.favourites']} · 2 channels · 3 accounts`);
+    expect(l.row('Channel 3').textContent).toContain('3 sources');
+    expect(accounts.lists.channels).not.toHaveBeenCalled();
+    expect(() => l.button(languagesEn['languages.options'])).toThrow();
+    sync(() => l.row('Channel 1').click());
+    await settle();
+    expect(playing(l)).toMatchObject({
+      accountId: MONDAY.id,
+      zapList: { listId: 'group::favourites', index: 1 },
+    });
+  });
+
+  it('no favourites: no entry, and the first category opens as before', async () => {
+    const l = await start(answering());
+    expect(railNames(l)).toEqual(['News', 'Sports', 'Cinema']);
+    expect(heading(l)).toContain('News');
+  });
 });
 
 describe('one account’s Live TV (AC7)', () => {
@@ -505,5 +634,14 @@ describe('French', () => {
     await settle();
     expect(main(l)).toContain('Depuis «\u00a0Trial Monday\u00a0»');
     expect(liveFr['live.accounts.short'](2)).toBe('2 cptes');
+  });
+
+  it('the row’s source chooser', async () => {
+    const l = await start(answering(), { uiMode: 'touch', locale: 'fr-FR' });
+    const first = l.row('Channel 1');
+    touch('pointerdown', first);
+    l.clock.advance(LONG_PRESS_MS);
+    await settle();
+    expect(plain(dialog()?.textContent ?? '')).toContain('Lire depuis «\u00a0Backup\u00a0»');
   });
 });

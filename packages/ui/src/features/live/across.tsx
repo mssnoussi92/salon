@@ -89,6 +89,32 @@ export function useRowSources(
   };
 }
 
+/** One source a row's menu can play instead of its first (US-67b). */
+export interface OtherSource {
+  readonly key: string;
+  readonly source: ChannelSource;
+  /** "Play from “Backup”" (05 §4.11.7's words); "… · Channel A HD" when the account has two. */
+  readonly label: string;
+}
+
+/**
+ * The row's source chooser (its menu, US-67b): every source after the first, in the order they
+ * play, named by its account. One of an account that isn't saved any more has no line.
+ */
+export function useOtherSources(sources: readonly ChannelSource[]): readonly OtherSource[] {
+  const { t } = useTranslator();
+  const nickname = useNicknames();
+  const times = (id: AccountId): number =>
+    sources.filter((source) => source.accountId === id).length;
+  return sources.slice(1).flatMap((source) => {
+    const name = nickname(source.accountId);
+    if (name === undefined) return [];
+    const which = times(source.accountId) > 1 ? ` · ${isolate(source.item.title)}` : '';
+    const label = `${t('live.menu.from', name)}${which}`;
+    return [{ key: `${source.accountId} ${source.itemKey}`, source, label }];
+  });
+}
+
 /**
  * A row's sources in the order they play, a line each, the first "(plays first)" (05 §4.6): the
  * information column's (TV) and the row's menu (touch). An account that has the channel more than

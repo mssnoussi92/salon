@@ -4,6 +4,7 @@ import type { AccountsView, GroupedLive, GroupedLiveSetting } from '@salon/core/
 import type { AccountId, LibraryKey } from '@salon/core/domain';
 import type { ReadableStore } from '@salon/core/ports';
 import type { LiveLauncher } from '../player/types.ts';
+import type { GroupedZapLists } from './zap-rows.ts';
 
 /** The active account: what a PlayContext and an ItemKey need (CORE-11a's `ActiveSession` fits). */
 export interface LiveAccount {
@@ -19,7 +20,7 @@ export interface LiveSession {
 /** The lists of every taking-part account (ADR-0020 §4), as the grouped screen uses them. */
 export type GroupedLists = Pick<
   GroupedLive,
-  'rail' | 'channels' | 'starred' | 'setFavourite' | 'hide' | 'nowNext' | 'onChanged'
+  'rail' | 'channels' | 'favourites' | 'starred' | 'setFavourite' | 'hide' | 'nowNext' | 'onChanged'
 >;
 
 /**
@@ -41,6 +42,11 @@ export interface LiveAccounts {
   readonly lists: () => Promise<GroupedLists | null>;
   /** Two or more accounts are saved: a screen loaded without the lists loads again. */
   readonly several: () => boolean;
+  /**
+   * Where the zap lists of grouped entries are kept with their rows (US-67b; ./zap-rows.ts): the
+   * root's, shared with the other-sources policy and the player. Absent: kept nowhere (a test).
+   */
+  readonly zap?: Pick<GroupedZapLists, 'keep'>;
 }
 
 /** What `liveFeature` takes from the composition root. The catalogue comes through AppServices. */

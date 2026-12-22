@@ -64,6 +64,11 @@ export interface AcrossAccounts<R> {
   readonly failing: ReadableStore<AccountId | null>;
   /** The row's sources, in the order they play. */
   sourcesOf(row: R): readonly ChannelSource[];
+  /**
+   * The row's source chooser (its menu, US-67b): plays `source`, one of the row's, instead of its
+   * first, with the entry as its list, as OK on the row does.
+   */
+  playFrom(row: R, source: ChannelSource): void;
 }
 
 export interface LiveTv<E extends LiveEntry, R> extends ScreenModel {

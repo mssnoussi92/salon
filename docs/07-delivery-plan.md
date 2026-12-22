@@ -585,8 +585,16 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 | 35 | US-05b | Send to TV (S05) (§5 row 8) | §5 row 8, UX §4.3.2 | M | M | 33 | FE-2 | Round 14 |
 | 36 | INF-7 | Server extension (§5 row 1), **by the orchestrator after `CMP-01` is merged,** in a window the owner approves (O-31); staging first | §5 row 1, OD-16 item 4 | E | S | 31, O-31 | Orchestrator | Round 14 |
 
+**Round 15, the technical part:** three pieces without a screen, built before the owner's test of round 14 (OD-18 item 3). "Nothing wired" means that no screen uses them yet. (added 2026-12-22, `DOC-R15`)
+
+| # | ID | Item | Links | Pri | Size | Depends on | Role | Status |
+|---|---|---|---|---|---|---|---|---|
+| 37 | CORE-19f | The grouped film and series rails, by grouped Live TV's rules and code; the source an entry shows; favourites across libraries | US-69 AC3, AC7, ADR-0020 §11 | M | S | 13, 19, 20 | BE-2 | Merged (#56), nothing wired |
+| 38 | CORE-11c | The library across the accounts: Continue watching, Up next's records, favourites and badges from every taking-part library | US-69 AC3, ADR-0020 §10 | M | M | 19, 20 | BE-2 | Merged (#58), nothing wired |
+| 39 | US-29b, part 1 | Clean titles (§4.3 row 50), the rules only: `cleanTitle`, measured on 224 invented names. Part 2 is the screens | MOV-05, US-29 AC1, AC4 | S (cut 1) | M | CORE-18a, 13 | BE-2 | Merged (#60), nothing wired |
+
 - **Until `INF-7`, `/api/*` answers 404 on staging,** so the merged handoff screens stay hidden there and every other screen works as without them (US-05 AC7).
-- **Not in this round's list:** ADR-0020 §8 also has `CORE-19f`, `CORE-11c`, `US-69b` (Home across accounts) and `US-69c` (Movies and Series across accounts). They follow when the orchestrator schedules them.
+- **Not in these lists:** ADR-0020 §8 also has `US-69b` (Home across accounts, on row 38) and `US-69c` (Movies and Series across accounts, on rows 37 and 38). They and part 2 of `US-29b` wait for the owner's test of round 14 (OD-18 item 3).
 - **After round 14** the order is OD-14's: the rest of the Fold 4 phase, the companion's search, the iPhone, the CHiQ, the LG.
 
 ---

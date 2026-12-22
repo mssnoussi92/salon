@@ -40,7 +40,7 @@ Release names follow the lean plan (OD-03): **Step A** (server setup + G0a devic
 | [0017](0017-build-vs-buy-runtime-pieces.md) | Build vs buy for small runtime pieces | Accepted (2026-12-07) |
 | [0018](0018-https-mode-deferred.md) | HTTPS mode (deferred) | Accepted as deferred (2026-12-07) |
 | [0019](0019-content-languages.md) | Content languages: category classifier, track preferences, Arabic-aware search | Accepted (2026-12-07) |
-| [0020](0020-several-accounts-together.md) | Several accounts together: other sources, grouped Live TV and "All accounts" (OD-14 item 4, OD-15) | Accepted (2026-12-20); proposed 2026-12-19, amended for OD-15 (AM-23) |
+| [0020](0020-several-accounts-together.md) | Several accounts together: other sources, grouped Live TV and "All accounts" (OD-14 item 4, OD-15) | Accepted (2026-12-20); proposed 2026-12-19, amended for OD-15 (AM-23) and with round 15's findings (AM-26) |
 
 **Numbering:** the next free number is **0021**.
 
@@ -79,6 +79,7 @@ AM-01 to AM-20 are dated 2026-12-07, after the owner's answers (OD-01 to OD-05) 
 | AM-23 | 0020 | 2026-12-20. Accepted, and amended for the owner's answers (OD-15): the account chooser on the header's chip with "All accounts" first and the default, one account chosen = that account in use, the view kept per device (§9); Home's rows from every taking-part library (§10); Movies and Series before the companion as one rail across the accounts and one account's grid at a time (§11); another account's catalogue through `AccountCatalogues` and routes with `acc` (§12). Open questions 1, 3 and 4 closed; 2 ("Ask me") stays open. §8 adds round 14's items. `DOC-0020` | OD-15; ADR-0020 open questions |
 | AM-24 | 0012 | 2026-12-21. Several accounts in one handoff: the envelope is v2 with a list of 1 to 20 accounts (v1 was never sent), the `PUT` body limit goes from 8 to 32 KB, 16 open codes at most per instance; the phone ticks saved accounts, with "All"; the TV checks each one and the person keeps all or some; the same server and user name updates the saved account; Replace is no longer the default but an unticked offer for an account that is out; everything is hidden while `capabilities.features.handoff` isn't true. The protocol, the 10 minutes, read-once, memory-only and the rate limit don't change. `HandoffEnvelope` needs a contract PR before `CMP-02`. `DOC-0012b` | OD-16 item 2 |
 | AM-25 | 0016 | 2026-12-22. §2 names the companion's bundle `dist/companion/server.mjs` (was `dist/companion.mjs`), as `CMP-01` builds it and as `salon-activate` and the systemd unit expect it. A name only; the decision doesn't change. Drafted by OPS in `CHORE-INF7-DOCS`; accepted when the TL approves that PR | PR #43 (`CMP-01`), question 3 |
+| AM-26 | 0020 | 2026-12-22. Home and the film and series rails under "All accounts", as `CORE-11c` and `CORE-19f` built them: Up next also takes a series whose last episode is watched (§10.2); each taking-part library is read whole (§10.8); the **From:** switch shows from two sources on, not two accounts, and a chosen source stays chosen when the account in use changes (§11.2). No decision is reversed. `DOC-R15` | PRs #56 and #58, open points for the TL |
 
 ## Template
 ```markdown
