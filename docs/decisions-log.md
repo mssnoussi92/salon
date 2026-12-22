@@ -9,7 +9,7 @@ Owner decision, given in chat on 2026-12-22, when round 14 was put on staging fo
 
 **Decision:**
 1. **The work goes on during the test.** Round 15's screens (`US-69b`, `US-69c`, the visible part of `US-29b`) start now. This replaces the last sentence of OD-18 item 3. What the owner reports on round 14 comes first as it arrives, and may change some of the new screens.
-2. **Last channel gets an icon of its own** in the player. On a phone the button had only an arrow to the left, which can be taken for Back.
+2. **On the phone, Last channel gets an icon of its own** in the player. The button had only an arrow to the left there, which can be taken for Back.
 3. **A year without brackets in a title** ("Title 2021 4K") goes only when the provider's own year for that film or series is the same one; it is then shown once, as the year. In any other case the title keeps it.
 
 ---
