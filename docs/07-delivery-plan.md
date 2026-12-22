@@ -5,9 +5,9 @@
 | **Stage** | Delivery planning (no application code yet) |
 | **Role** | Delivery Lead (the orchestrator) with the QA Lead |
 | **Date** | 2026-12-07 |
-| **Status** | **v2**, rewritten 2026-12-07 for the lean release plan ([`decisions-log.md`](decisions-log.md) OD-03) and the CTO review (B-1, B-2, M-1, M-3, M-4, M-9). It replaces v1 completely; Appendix B says what happened to every v1 item. **Amended 2026-12-08** for [OD-08](decisions-log.md) (no G0a device sessions, no go/no-go, no QA agent) and for the plan changes of the `CORE-01` freeze (PR #13). **Amended 2026-12-21** (`DOC-0012b`) for OD-14 to OD-17: the Fold 4 phase, rounds 12 to 14, has its own table (§4.9), and the phone-to-TV handoff (V2.0 rows 1–2, V2.1) comes forward into round 14. **Amended 2026-12-22** (`DOC-R15`, `DOC-R14`): round 14 as merged and round 15's technical part; then for OD-19: round 15's screens. |
+| **Status** | **v2**, rewritten 2026-12-07 for the lean release plan ([`decisions-log.md`](decisions-log.md) OD-03) and the CTO review (B-1, B-2, M-1, M-3, M-4, M-9). It replaces v1 completely; Appendix B says what happened to every v1 item. **Amended 2026-12-08** for [OD-08](decisions-log.md) (no G0a device sessions, no go/no-go, no QA agent) and for the plan changes of the `CORE-01` freeze (PR #13). **Amended 2026-12-21** (`DOC-0012b`) for OD-14 to OD-17: the Fold 4 phase, rounds 12 to 14, has its own table (§4.9), and the phone-to-TV handoff (V2.0 rows 1–2, V2.1) comes forward into round 14. **Amended 2026-12-22** (`DOC-R15`, `DOC-R14`): round 14 as merged and round 15's technical part; then for OD-19: round 15's screens; then for OD-20 and OD-21: §6. |
 | **Precedence** | This document **only orders work**. It never overrides 02–06 or an ADR (precedence rule in [`adr/README.md`](adr/README.md)). If it seems to, the other document wins and this one gets fixed. |
-| **Inputs** | [`decisions-log.md`](decisions-log.md) OD-01 to OD-20, [`02-prd.md`](02-prd.md) v2, [`03-architecture.md`](03-architecture.md) v2, [`04-tech-stack.md`](04-tech-stack.md) v2 with [`toolchain-lock.md`](toolchain-lock.md), [`05-ux-design.md`](05-ux-design.md) v2, [`06-infrastructure.md`](06-infrastructure.md) v2, [`adr/`](adr/README.md) 0001–0020, [`08-cto-review.md`](08-cto-review.md) |
+| **Inputs** | [`decisions-log.md`](decisions-log.md) OD-01 to OD-21, [`02-prd.md`](02-prd.md) v2, [`03-architecture.md`](03-architecture.md) v2, [`04-tech-stack.md`](04-tech-stack.md) v2 with [`toolchain-lock.md`](toolchain-lock.md), [`05-ux-design.md`](05-ux-design.md) v2, [`06-infrastructure.md`](06-infrastructure.md) v2, [`adr/`](adr/README.md) 0001–0020, [`08-cto-review.md`](08-cto-review.md) |
 | **Feeds** | The orchestrator; every implementation agent, through [`AGENTS.md`](../AGENTS.md) and the briefs in [`briefs/`](briefs/README.md); QA; the owner |
 
 **How to read this document**
@@ -56,7 +56,7 @@ Up to five AI agents work in parallel lanes after a contracts-first step, each i
 >
 > **Changed again by [OD-16](decisions-log.md) (2026-12-20), for the handoff only.** Phone-to-TV login, now with several accounts at once, comes forward into **round 14**, beside the rest of the Fold 4 phase: the companion skeleton (`CMP-01`), the handoff (`CMP-02`, `CORE-17`, `US-05a`, `US-05b`) and the server extension (`INF-7`, in its own owner window). `QA-15`, `GZ-02`, whole-catalogue search and the rest of v0.2 keep their place after the Fold 4. [OD-17](decisions-log.md) adds previous and next film (`US-70`) to the same round. The rounds and their items are in **§4.9**.
 >
-> **Every remaining feature has a place since [OD-20](decisions-log.md) (2026-12-22):** the new look right after round 15 (the orchestrator's order), then the rest of the plan in OD-14's order, then films and series, then five more phases. The whole order is in **§6**.
+> **Every remaining feature has a place since [OD-20](decisions-log.md) (2026-12-22):** the new look right after round 15, then the Ramadan evenings of [OD-21](decisions-log.md) (the orchestrator's order), then the rest of the plan in OD-14's order, then films and series, then five more phases. The whole order is in **§6**.
 
 ```mermaid
 flowchart LR
@@ -145,6 +145,7 @@ stateDiagram-v2
 | **M5** TVs in production | `0.1.0` promoted to production for both TVs | M4 | 8 (+5) | ≈ 2 h |
 | **M6** iPhone and desktop | v0.1 complete | M5 (touch work starts in M2) | 9 (+4) | ≈ 65 min, then 2 weeks of use |
 | **The new look** | §6.1 | Round 15 | — | — |
+| **Ramadan evenings** (an option) | §6.1.1 | The new look; the companion | — | — |
 | **v0.2** | Companion: search, then export/import (its skeleton and the handoff come forward to round 14, OD-16, §4.9) | The Fold 4 phase (OD-14); the new look (§6.1); an owner window for the server extension | 25 (+6), +1.5 conditional | ≈ 2 h |
 | **Later: six phases** | §6.2 to §6.7, then §6.8 | v0.2 and v0.1 complete | — | — |
 
@@ -614,7 +615,7 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 `CORE-01c` (row 30) is made in this round too.
 
 - **Production has no companion until its first promote:** its `/api/*` answers 502, and the handoff screens stay hidden there (US-05 AC7).
-- **After round 15** comes the new look (§6.1; the orchestrator's order, OD-20), then OD-14's order: what is left of the Fold 4 phase, the companion's search, the iPhone, the CHiQ, the LG.
+- **After round 15** come the new look and the Ramadan evenings (§6.1, §6.1.1; the orchestrator's order, OD-20, OD-21), then OD-14's order: what is left of the Fold 4 phase, the companion's search, the iPhone, the CHiQ, the LG.
 
 ---
 
@@ -668,7 +669,7 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 |---|---|---|---|---|---|---|---|
 | 22 | PLY-07b | Online subtitles through the companion: search by title, year and TMDB id, a list to pick from, the timing offset of `PLY-07a`; the account and key stay on the server; only titles and ids leave the house | PLY-07, OD-09 | M | M | CMP-01, PLY-07a, O-33 | BE-1 + FE-2 |
 | 23 | US-64 | **Smart categories:** saved filters (rating ≥ N, year, language chips, genre where given) over the whole-catalogue index, shown first in the Movies and Series rails and as Home rows (HOME-04, HOME-05), result pages through `CMP-05` | MOV-03, HOME-04, HOME-05, OD-09 | M | M | CMP-03b, CMP-05 | BE-1 + FE-3 |
-| 24 | CMP-06 | **Only if O-34 says yes:** ratings and genres from an outside metadata service where the provider's are empty, cached on the server, the key on the server | OD-09 | C | M | CMP-03a, O-34 | BE-1 |
+| 24 | CMP-06 | **Once the account and its key exist (O-34):** ratings and genres from an outside metadata service where the provider's are empty, cached on the server, the key on the server | OD-09 | C | M | CMP-03a, O-34 | BE-1 |
 
 **Exit criteria** (PRD §9.3)
 1. Every v0.2 Must story passes on all four device types.
@@ -687,7 +688,7 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 | Step | What | Where |
 |---|---|---|
 | 1 | Round 15: every account on Home, Movies and Series; clean titles; the player on the phone | §4.9 |
-| 2 | **The new look** | §6.1 |
+| 2 | **The new look**, then **Ramadan evenings**, ready before 8 February 2027 (OD-21) | §6.1, §6.1.1 |
 | 3 | The rest of the existing plan, in OD-14's order: the companion's search and the rest of v0.2 (§5), the iPhone (§4.7), the CHiQ (§4.4), the LG (§4.5). Production (§4.6): decided at the end of each device's phase (OD-14 item 1) | §4, §5 |
 | 4 | **Films and series** | §6.2 |
 | 5 | Everyday comfort | §6.3 |
@@ -697,7 +698,7 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 | 9 | The relay | §6.7 |
 | 10 | When something calls for it | §6.8 |
 
-**Why this order.** Films and series right after the existing plan (step 4) is the owner's choice. The new look at step 2 is the orchestrator's order, proposed to the owner and not answered yet. Then the small things that need no server and no outside account come first. Live TV follows, because the household uses it every day. The screens together need one shared base in the companion, and profiles are worth more once the screens share a library. The relay comes last: it needs a new container, the graphics chip and an owner window. **A phase isn't a wall:** a small item may ride along with a round that already changes the same screen, and the owner may pull anything forward.
+**Why this order.** Films and series right after the existing plan (step 4) is the owner's choice. The new look at step 2 is the orchestrator's order, proposed to the owner and not answered yet. The Ramadan evenings follow it because they are tied to a date; that is the orchestrator's order too. Then the small things that need no server and no outside account come first. Live TV follows, because the household uses it every day. The screens together need one shared base in the companion, and profiles are worth more once the screens share a library. The relay comes last: it needs a new container, the graphics chip and an owner window. **A phase isn't a wall:** a small item may ride along with a round that already changes the same screen, and the owner may pull anything forward.
 
 ### 6.1 The new look
 Starts right after round 15. The directions are drawn first and the owner picks one, or a mix, before any code.
@@ -714,6 +715,19 @@ Starts right after round 15. The directions are drawn first and the owner picks 
 | 8 | UI-19 | Accounts, Settings, sign-in, the phone-to-TV screens, empty and error states | M | 2 |
 | 9 | UI-20 | The look on a TV: the 10-foot layouts and the focus, measured on Chromium 79 with a slowed processor; the owner checks it on the CHiQ and the LG at their turn | M | 3 to 8 |
 
+#### 6.1.1 Ramadan evenings, prayer times and adhkar
+An option, off until a household turns it on ([OD-21](decisions-log.md)). It has a date: Ramadan 2027 is expected on 8 February. The mosque, the city and the texts stay on the home server, never in the repository.
+
+| # | Item | Needs | Size |
+|---|---|---|---|
+| 1 | Prayer times: the companion imports a mosque's yearly calendar from a file, checks it (order, jumps, clock changes, maghrib against the sun) and shows sample days to confirm. A calculation only checks it, or stands in for it with the word "calculated" | The companion; a short ADR first (where the times and texts come from, what is stored, the calendar file's format and terms: UNVERIFIED) | M |
+| 2 | One quiet line by the clock on Home: the next prayer, or "Iftar at ‹time›, in 42 min". The start of Ramadan and Eid: expected, then confirmed by the household | 1 | S |
+| 3 | In the player, one short notice at prayer time that never takes the focus. For each device: nothing, the notice, or the notice and a pause; a live channel is released, then joined again. No sound in the first version | 1 | S–M |
+| 4 | Tonight's new episodes of the series the household follows | The device asks for the followed series only; §6.2 row 2 replaces it later | S |
+| 5 | Adhkar of the morning and evening on the phone, one per screen, with their count and source, in their time of day. In Arabic first; in French once its text is approved. It may come after 8 February | 1; the texts with their terms, checked against a printed edition | M |
+
+Salon can't alert anyone while it is closed (a web notification needs HTTPS), and says so. On production this needs the companion there first.
+
 ### 6.2 Films and series
 | # | Item | IDs | Needs | Size |
 |---|---|---|---|---|
@@ -728,7 +742,8 @@ Starts right after round 15. The directions are drawn first and the owner picks 
 | 9 | "Tell me when it arrives", for a film no account has | | 3, 2 | M |
 | 10 | Pick by time and by mood: "I have 1 h 30", "We have until ten"; **Tonight**, six films not seen yet, the same on every screen that day; genres and children's films read from the category names; one Action rail instead of three | US-64 grows, HOME-07, SRCH-08 | The index, film lengths from 3. "Not seen yet" is per screen until §6.5 row 3 shares the history | M |
 | 11 | "What's inside, before Play": the real languages and resolution of a file | | **An ADR first:** the companion would open a stream address and use the account's connection for a moment | M |
-| 12 | "You may like", from the household's own history, computed at home | PERS-11 (`REC-01`), HOME-11 | 1, 3. The history is on each device until §6.5 row 3: the first version uses one screen's own history, sent with the request and not kept | L |
+| 12 | **Films and episodes kept on the phone,** on the phone only: "On this phone", the next episodes of a series, deleted after watching, the resume point kept. Recommended: a small Android app that downloads and plays without the network | MOV-13, DIST-04 (part) | **An ADR first** (OD-21, ADR-0013): the app, or a file in Downloads. For the app: the JDK and the keystore (O-20). §6.5 row 1 before a download can give way to the other screens (OD-10 item 3) | More than one L |
+| 13 | "You may like", from the household's own history, computed at home | PERS-11 (`REC-01`), HOME-11 | 1, 3. The history is on each device until §6.5 row 3: the first version uses one screen's own history, sent with the request and not kept | L |
 
 ### 6.3 Everyday comfort (the device alone, mostly small)
 | # | Item | IDs | Size |
@@ -787,7 +802,6 @@ Row 1 is the base of most of the others: which screens exist, what each one play
 | 5 | Choose together: everyone swipes on their phone, the first film all agree on appears | | §6.5 row 1 | M |
 | 6 | Family skips: a scene marked once is skipped from then on | | §6.5 row 3 | M |
 | 7 | The interface in Arabic, right to left | I18N-03 | Earlier if someone at home reads only Arabic (Q19) | L |
-| 8 | **Ramadan evenings**, only if the owner wants it: iftar countdown, the season's series, tonight's new episodes, a pause at maghrib | | §6.2 row 2; times computed at home (O-35) | M |
 
 ### 6.7 The relay
 A new container (`CT 111 salon-media`, `INF-5`) with the graphics chip, in an owner window.
@@ -817,14 +831,14 @@ Every feature that PRD §3 marks **Later**, wholly or in part. The ones named in
 | Phase | PRD features |
 |---|---|
 | §6.1 New look | A11Y-04, HOME-06, PERS-06 (W), PERS-07 |
-| §6.2 Films and series | HOME-01 (rest), HOME-03, HOME-07, HOME-10, HOME-11, HOME-12, LIB-04, LIB-07, MOV-07, MOV-08, MOV-09, MOV-11, MOV-12, NOTIF-03, PERF-07, PERF-08, PERS-11, SEC-07 (with `PLY-07b`, V2.4), SER-06, SER-07, SER-08 (W), SER-09, SER-11, SRCH-07, SRCH-08, SRCH-09, SRCH-11 (W) |
+| §6.2 Films and series | HOME-01 (rest), HOME-03, HOME-07, HOME-10, HOME-11, HOME-12, LIB-04, LIB-07, MOV-07, MOV-08, MOV-09, MOV-11, MOV-12, MOV-13, NOTIF-03, PERF-07, PERF-08, PERS-11, SEC-07 (with `PLY-07b`, V2.4), SER-06, SER-07, SER-08 (W), SER-09, SER-11, SRCH-07, SRCH-08, SRCH-09, SRCH-11 (W) |
 | §6.3 Everyday comfort | A11Y-02, A11Y-03 (rest), A11Y-06, A11Y-07, DIAG-02, DIAG-04, DIAG-06, HOME-09, NAV-04, NAV-06 (rest), NAV-07, NAV-08 (rest), NAV-09, NAV-12 (W), ONB-04, ONB-07, ONB-08, PERF-10, PERF-13, PERS-02, PERS-03, PERS-04, PERS-05, PERS-08 (W), PERS-09, PERS-10 (the idle screensaver), PLY-08, PLY-09, PLY-10 (W), PLY-11, PLY-12, PLY-15, PLY-20, PLY-21, PLY-23, PLY-24 (W), SET-01, SET-02, SET-07, SET-08, SRCH-05 |
 | §6.4 Live TV and sport | ACC-06, CU-01 to CU-04, DIAG-08, EPG-02 to EPG-07, HOME-08, LIB-06, LIVE-03, LIVE-09 (rest), LIVE-10 to LIVE-12, LIVE-14 to LIVE-21, LIVE-23, LIVE-24, NOTIF-04, SRV-08 |
 | §6.5 The home's screens together | DIAG-07, NAV-11, NOTIF-02, PLY-16, SET-03, SRV-09, SRV-15, SRV-18 (W), SYNC-01 to SYNC-10 |
 | §6.6 The people at home | HOME-13, I18N-03, LIB-09, PAR-01, PAR-02 (rest), PAR-03 to PAR-07, PAR-08 (W), PAR-09, PAR-10, SEC-06 |
 | §6.7 The relay | CU-05, PLY-22, PLY-25 (W), PLY-26, SRV-02 to SRV-06 |
-| §6.8 When something calls for it | ACC-07 to ACC-11, ACC-12 (W), ACC-13 (W), ACC-15 (rest), DIAG-09, DIST-01, DIST-02, DIST-04, DIST-05 (W), NAV-10 and SRCH-06 (the microphone needs HTTPS or a native app), NOTIF-05, NOTIF-06 (W), ONB-09, PERF-06, PLY-02, PLY-17, PLY-18 (W), PLY-19, SET-06, SRCH-03 (rest), SRCH-04, SRV-07 (rest), SRV-10 to SRV-14, SRV-16, SRV-17 (W), SYNC-11 |
-| **Parked,** not in a phase | LIVE-22 (recording) and MOV-13 (downloads): the PRD parks them for legal and storage reasons, and they need the owner's own decision |
+| §6.8 When something calls for it | ACC-07 to ACC-11, ACC-12 (W), ACC-13 (W), ACC-15 (rest), DIAG-09, DIST-01, DIST-02, DIST-04 (rest), DIST-05 (W), NAV-10 and SRCH-06 (the microphone needs HTTPS or a native app), NOTIF-05, NOTIF-06 (W), ONB-09, PERF-06, PLY-02, PLY-17, PLY-18 (W), PLY-19, SET-06, SRCH-03 (rest), SRCH-04, SRV-07 (rest), SRV-10 to SRV-14, SRV-16, SRV-17 (W), SYNC-11 |
+| **Parked,** not in a phase | LIVE-22 (recording): the PRD parks it for legal and storage reasons, and it needs the owner's own decision |
 
 ---
 
@@ -1212,7 +1226,7 @@ Answered on 2026-12-07: OD-01 to OD-05. Open questions go out batched in the wee
 | O-32 | **Confirm two interpretations** recorded in OD-06: the QA account on the production `/probe/` page in Step A; `NAV-01`/`-02`/`-03`/`-05`/`-13` in v0.1 although OD-03 doesn't list them | The first is moot (OD-08: no agent uses the QA account on the probe); the second is open | — | Proceed as written |
 | O-33 | **Online subtitles (OD-09):** which service, and the owner's account with it (the key stays on the home server) | Open | V2.4 (`PLY-07b`) | `PLY-07b` waits; files from the device (`PLY-07a`) work |
 | O-34 | **Outside metadata (OD-09):** the account with the film database (for example TMDB) and its key, kept on the home server, for ratings, genres and more where the provider's are empty | Wanted (OD-20 item 4); the account and its key are still needed | V2.4 (`CMP-06`), §6.2 row 3 | Provider ratings only |
-| O-35 | **Ramadan evenings (OD-20):** wanted? If so, which way of computing the times. The city would be a setting in the app and is never written here | Open | §6.6 row 8. It would have to come forward to be ready for Ramadan 2027 (about 8 February) | Not built |
+| O-35 | **Prayer times and adhkar (OD-21):** the files an installation needs to turn the option on (a calendar, the texts), put on its own home server and nowhere else | Closed: an option, off by default | — | The option stays off |
 | O-36 | **Teams and competitions to follow (OD-20)** | Open | §6.4 row 8 | The matches phase starts by asking |
 
 ---
