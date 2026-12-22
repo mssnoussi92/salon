@@ -8,7 +8,7 @@
 | Reviewer | A different agent; the TL also reviews (credentials on the screen, the root's lazy chunk) |
 | Design PR first? | no: ADR-0012 (amended by `DOC-0012b`) and 05 §4.3.2 fix the screen and its words |
 | Brief written by, date | FE-3 for the orchestrator, 2026-12-22, from 07 §5 row 8, 05 §4.3, §4.4, ADR-0012 §5, §7, §11, US-05 |
-| Status | In review (PR #51) |
+| Status | Merged (PR #51) |
 
 ## 1. Goal
 The phone's half of the phone-to-TV login (OD-16). On the phone, the tablet and the desktop, **Send to TV** sends the saved accounts the person ticks (with **All**), or a new one typed there, to the TV that shows a 6-digit code. It goes through CORE-17's `HandoffService`; the TV (US-05a) checks and keeps them. Without the companion nothing of it shows.

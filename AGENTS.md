@@ -70,7 +70,8 @@ Available now:
 - `pnpm verify` before every PR (all of the above plus every unit test with coverage). `FND-06`.
 - `pnpm build` then `pnpm build:check` (es-check, `SEC-08` on `dist/`, gzip budgets, `.gz` only). `pnpm build:test` for test-mode builds. `FND-07`, `FND-08`.
 - `pnpm knip` (unused code; runs nightly in CI). `FND-09`.
-- CI (GitHub Actions, `FND-09`): `ci.yml` runs `pnpm verify`, `pnpm build` and `pnpm build:check` on every PR and push to `main`; `pr-title.yml` checks the PR title; `nightly.yml` adds knip, `pnpm audit` and the Chromium 79 / key 461 checks; `release.yml` (by hand) uploads `dist/web` as an artifact. CI holds no secret and deploys nothing.
+- `pnpm build:test && pnpm companion:dev` (`CMP-01`): serves the test build with the server's CSP and passes `/api/*` to the companion, on loopback only. `127.0.0.1` and `localhost` are two origins, so one browser can play the TV and the phone ([server/companion/README.md](server/companion/README.md)).
+- CI (GitHub Actions, `FND-09`): `ci.yml` runs `pnpm verify`, `pnpm build` and `pnpm build:check` on every PR and push to `main`; `pr-title.yml` checks the PR title; `nightly.yml` adds knip, `pnpm audit` and the Chromium 79 / key 461 checks; `release.yml` (by hand) uploads `dist/web` and `dist/companion` as artifacts. CI holds no secret and deploys nothing.
 - `scripts/deploy.sh --channel staging|prod [--dry-run]` (`INF-2`): **orchestrator only**. Staging deploys by the `deploy` user are pre-approved; production only after the G0a probe is removed (`GZ-09`), with a `buildId` staging has shown.
 - `pnpm smoke:old-chromium` (GT-1: Chromium 79 headless takes CDP keys) and `pnpm smoke:key-461` (GT-4); also nightly in CI. `GZ-04`.
 - `infra/bin/build-box.sh -- <command>` runs a heavy command (`pnpm verify`, coverage, a build) on the build container instead of the laptop, and `SALON_BUILD_BOX=1 git push` runs the pre-push checks there ([OD-18](docs/decisions-log.md), [06 §1.8](docs/06-infrastructure.md)). Exit 75: it isn't available, use the laptop.
@@ -91,7 +92,7 @@ Not yet: `pnpm e2e` (`QA-03`), `pnpm release` (`REL-05`).
 
 ## Briefs, Ready and Done
 - Every item has a brief, `docs/briefs/<ID>.md`, at most two pages; the template is [docs/briefs/README.md](docs/briefs/README.md).
-- Definition of Ready and Definition of Done: [docs/07 §8](docs/07-delivery-plan.md). Done includes "live on the staging origin". In v0.1 staging is static: Caddy only, and `/api/*` answers 404.
+- Definition of Ready and Definition of Done: [docs/07 §8](docs/07-delivery-plan.md). Done includes "live on the staging origin". Staging runs the companion since `INF-7` (2026-12-21). Production has none until its first promote: its `/api/*` answers 502.
 
 ## When unsure
 Stop and ask the orchestrator. Mark it UNVERIFIED. Don't widen scope: a new idea goes to the backlog as v0.2 or Later, never into the current PR.

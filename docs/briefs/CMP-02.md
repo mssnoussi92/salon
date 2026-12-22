@@ -8,7 +8,7 @@
 | Reviewer | A different agent; the TL also reviews (security: credentials in memory; the contract still to come) |
 | Design PR first? | no: ADR-0012, amended by `DOC-0012b`, fixes the protocol and the limits |
 | Brief written by, date | BE-1 for the orchestrator, 2026-12-21, from 07 §5 row 5, ADR-0012, 03 §4.7, §7.5 and US-05; review: TL |
-| Status | In review (PR #46) |
+| Status | Merged (PR #46) |
 
 ## 1. Goal
 The server's part of the phone-to-TV login: a TV opens a 6-digit code, a phone sends 1 to 20

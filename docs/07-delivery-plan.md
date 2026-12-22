@@ -529,10 +529,10 @@ If v0.1 runs late, the PO cuts **in this order** (PRD §3.5), each time moving t
 
 **Never cut:** any Must; the owner's decisions: the language step (`US-63a`, `US-63b`), built-in subtitles and preferred languages (`US-44a`, `PLY-01f`), French menus (`UI-09`), mixed-direction titles (`UI-03`), the CHiQ launcher (`US-18d`, `US-18e`) and the adult lock (`US-49`); and the test and measurement enablers (`QA-*`, `CORE-14`, `US-52a`).
 
-### 4.9 The Fold 4 phase: rounds 12 to 14 (OD-13 to OD-17)
+### 4.9 The Fold 4 phase: rounds 12 to 15 (OD-13 to OD-18)
 Since OD-14 the work finishes one device at a time, the Fold 4 first, in **rounds**: about a dozen items the orchestrator picks, reviews, merges and puts on staging together, then the owner tests. The rounds below cut across M2 to M6 and V2.0–V2.1. (added 2026-12-21, `DOC-0012b`; before it these items lived in the briefs and in [ADR-0020](adr/0020-several-accounts-together.md) §8)
 
-**Status** is as of 2026-12-21. "Merged" means on `main` through the pull request named; "Round 14" means planned or in progress in this round. The pull requests are those of the public repository.
+**Status** is as of 2026-12-22. "Merged" means on `main` through the pull request named. The pull requests are those of the public repository.
 
 **Round 12: the Fold 4, part 1** (OD-14 items 1 to 3). Its design PR for ADR-0020 is #16.
 
@@ -567,33 +567,37 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 | # | ID | Item | Links | Pri | Size | Depends on | Role | Status |
 |---|---|---|---|---|---|---|---|---|
 | 19 | CORE-19e | The view ("All accounts" or one) and its choices, the account a library record plays from, any account's catalogue, the expiry facts across accounts | ADR-0020 §9, §10.4, §12 | M | M | 9 | BE-2 | Merged (#36) |
-| 20 | CORE-19d | `GroupedLive`: groups, rows, visibility and favourites across libraries | ADR-0020 §4 | M | L | 9, 13, 19 | BE-2 | Round 14 |
-| 21 | US-69a | The account chooser: the chip names the view, "All accounts" first; routes with `acc` | US-69, UX §4.4 | M | M | 19 | FE-2 | Round 14 |
-| 22 | US-67 | Grouped Live TV; Settings → Accounts, "Live TV from every account" | US-67, US-66 AC2, UX §4.6 | M | L | 7, 20, 21 | FE-3 | Round 14 |
-| 23 | US-68 | Content languages: choices for each server | US-68, UX §4.17 | S | S | 20 | FE-3 | Round 14 |
+| 20 | CORE-19d | `GroupedLive`: groups, rows, visibility and favourites across libraries | ADR-0020 §4 | M | L | 9, 13, 19 | BE-2 | Merged (#41, #47) |
+| 21 | US-69a | The account chooser: the chip names the view, "All accounts" first; routes with `acc` | US-69, UX §4.4 | M | M | 19 | FE-2 | Merged (#42) |
+| 22 | US-67 | Grouped Live TV; Settings → Accounts, "Live TV from every account" | US-67, US-66 AC2, UX §4.6 | M | L | 7, 20, 21 | FE-3 | Merged (#48, #57) |
+| 23 | US-68 | Content languages: choices for each server | US-68, UX §4.17 | S | S | 20 | FE-3 | Merged (#59) |
 | 24 | CHORE-BUDGET-2 | The first download 148.0 → 134.0 KB: the `ui` and `core` packages declare their side effects | 04 B6 | E | S | — | FE-1 | Merged (#37) |
 | 25 | BUG-CSP-VTT-1 | hls.js's subtitle tracks without the `data:` loads the CSP refuses | 03 §7.3 | M | S | PLY-01d | PLT | Merged (#38) |
-| 26 | BUG-PLY-13 | Playback fixes left by round 13's reviews (the list is in its brief) | PLY-28, US-65 | M | S | 14, 18 | PLT | Round 14 |
-| 27 | US-70 | Previous and next film from the player, and the end card; with `US-35` (§4.3 row 52), so "next" has one design for films and episodes | US-70, US-35, OD-17, UX §4.11.2, §4.11.8 | S | M | US-36, US-42c, US-51c | FE-2 + PLT | Round 14 |
-| 28 | CHORE-PLAYER-13 | The player's follow-ups from round 13 (the list is in its brief) | US-42, US-65 | M | S | 18 | FE-2 | Round 14 |
-| 29 | DOC-0012b | ADR-0012 amended for several accounts; US-05 and US-70 in 02; S04, S05 and the player's "next" in 05; 03 §4.7; this section | OD-16, OD-17 | M | M | OD-16, OD-17 | TL | Round 14, in review (#39) |
-| 30 | CORE-01c (proposed ID) | Contract PR: `HandoffEnvelope` v2 with a list of accounts, and its schema | ADR-0012 §3 | M | S | 29 | TL | Round 14, before rows 32 and 33 |
-| 31 | CMP-01 | Companion skeleton (§5 row 2), without the server: `capabilities` answers `handoff: false` until row 32 | §5 row 2 | M | M | CORE-01 | BE-1 | Round 14 |
-| 32 | CMP-02 | Handoff module (§5 row 5): 1 to 20 accounts, 32 KB, 16 codes | §5 row 5, ADR-0012 | M | M | 30, 31 | BE-2 | Round 14 |
-| 33 | CORE-17 | `HandoffService` (§5 row 6): receive, check, match, keep several at once; send | §5 row 6, 03 §4.7 | M | M | 30, CORE-12 | BE-2 | Round 14 |
-| 34 | US-05a | Receive from my phone (S04, TV) (§5 row 7) | §5 row 7, UX §4.3.1 | M | M | 33 | FE-2 | Round 14 |
-| 35 | US-05b | Send to TV (S05) (§5 row 8) | §5 row 8, UX §4.3.2 | M | M | 33 | FE-2 | Round 14 |
-| 36 | INF-7 | Server extension (§5 row 1), **by the orchestrator after `CMP-01` is merged,** in a window the owner approves (O-31); staging first | §5 row 1, OD-16 item 4 | E | S | 31, O-31 | Orchestrator | Round 14 |
+| 26 | BUG-PLY-13 | Playback fixes left by round 13's reviews (the list is in its brief) | PLY-28, US-65 | M | S | 14, 18 | PLT | Merged (#40) |
+| 27 | US-70 | Previous and next film from the player, and the end card; with `US-35` (§4.3 row 52), so "next" has one design for films and episodes | US-70, US-35, OD-17, UX §4.11.2, §4.11.8 | S | M | US-36, US-42c, US-51c | FE-2 + PLT | Merged (#44) |
+| 28 | CHORE-PLAYER-13 | The player's follow-ups from round 13 (the list is in its brief) | US-42, US-65 | M | S | 18 | FE-2 | Merged (#50) |
+| 29 | DOC-0012b | ADR-0012 amended for several accounts; US-05 and US-70 in 02; S04, S05 and the player's "next" in 05; 03 §4.7; this section | OD-16, OD-17 | M | M | OD-16, OD-17 | TL | Merged (#39) |
+| 30 | CORE-01c (proposed ID) | Contract PR: `HandoffEnvelope` v2 with a list of accounts, and its schema | ADR-0012 §3 | M | S | 29 | TL | Merged with row 32 (#46) |
+| 31 | CMP-01 | Companion skeleton (§5 row 2), without the server: `capabilities` answers `handoff: false` until row 32 | §5 row 2 | M | M | CORE-01 | BE-1 | Merged (#43) |
+| 32 | CMP-02 | Handoff module (§5 row 5): 1 to 20 accounts, 32 KB, 16 codes | §5 row 5, ADR-0012 | M | M | 30, 31 | BE-2 | Merged (#46) |
+| 33 | CORE-17 | `HandoffService` (§5 row 6): receive, check, match, keep several at once; send | §5 row 6, 03 §4.7 | M | M | 30, CORE-12 | BE-2 | Merged (#49) |
+| 34 | US-05a | Receive from my phone (S04, TV) (§5 row 7) | §5 row 7, UX §4.3.1 | M | M | 33 | FE-2 | Merged (#52) |
+| 35 | US-05b | Send to TV (S05) (§5 row 8) | §5 row 8, UX §4.3.2 | M | M | 33 | FE-2 | Merged (#51) |
+| 36 | INF-7 | Server extension (§5 row 1), **by the orchestrator after `CMP-01` is merged,** in a window the owner approves (O-31); staging first | §5 row 1, OD-16 item 4 | E | S | 31, O-31 | Orchestrator | Done on 2026-12-21 (#45); staging runs the companion |
+| 36a | BUG-PLY-14 | The live bottom row on a phone once **Last channel** shows, and the account's name in the banner | US-42c, US-67, UX §5.8 | M | S | 22, 28 | FE-2 | Merged (#64) |
+| 36b | CHORE-LIVE-15 | The channel list over the video shows what is in while an account is slow or down; two follow-ups of rows 22 and 23 | US-67 AC2, US-68, UX §4.11.3, §4.17 | M | S | 22, 23 | FE-3 | Merged (#65) |
 
-**Round 15, the technical part:** three pieces without a screen, built before the owner's test of round 14 (OD-18 item 3). "Nothing wired" means that no screen uses them yet. (added 2026-12-22, `DOC-R15`)
+**Round 15, the technical part:** three pieces without a screen and their follow-ups, built before the owner's test of round 14 (OD-18 item 3). "Nothing wired" means that no screen uses them yet. (added 2026-12-22, `DOC-R15`)
 
 | # | ID | Item | Links | Pri | Size | Depends on | Role | Status |
 |---|---|---|---|---|---|---|---|---|
 | 37 | CORE-19f | The grouped film and series rails, by grouped Live TV's rules and code; the source an entry shows; favourites across libraries | US-69 AC3, AC7, ADR-0020 §11 | M | S | 13, 19, 20 | BE-2 | Merged (#56), nothing wired |
 | 38 | CORE-11c | The library across the accounts: Continue watching, Up next's records, favourites and badges from every taking-part library | US-69 AC3, ADR-0020 §10 | M | M | 19, 20 | BE-2 | Merged (#58), nothing wired |
 | 39 | US-29b, part 1 | Clean titles (§4.3 row 50), the rules only: `cleanTitle`, measured on 224 invented names. Part 2 is the screens | MOV-05, US-29 AC1, AC4 | S (cut 1) | M | CORE-18a, 13 | BE-2 | Merged (#60), nothing wired |
+| 40 | CHORE-LIB-15 | The open points of rows 37 and 38 found in review, before a screen uses them | ADR-0020 §10, §11 | E | S | 37, 38 | BE-2 | Merged (#62) |
+| 41 | CHORE-TITLE-15 | The open points of row 39 found in review | US-29 AC1 | E | S | 39 | BE-2 | Merged (#63), nothing wired |
 
-- **Until `INF-7`, `/api/*` answers 404 on staging,** so the merged handoff screens stay hidden there and every other screen works as without them (US-05 AC7).
+- **Production has no companion until its first promote:** its `/api/*` answers 502, and the handoff screens stay hidden there (US-05 AC7).
 - **Not in these lists:** ADR-0020 §8 also has `US-69b` (Home across accounts, on row 38) and `US-69c` (Movies and Series across accounts, on rows 37 and 38). They and part 2 of `US-29b` wait for the owner's test of round 14 (OD-18 item 3).
 - **After round 14** the order is OD-14's: the rest of the Fold 4 phase, the companion's search, the iPhone, the CHiQ, the LG.
 
@@ -1060,7 +1064,7 @@ Answered on 2026-12-07: OD-01 to OD-05. Open questions go out batched in the wee
 | O-28 | **Who checks the French wording;** chip labels ("VOST", "Doublé AR", or longer words) | Open | M2 exit (strings), M5 (acceptance) | UX drafts ship, fixed on feedback |
 | O-29 | Should the TVs open on Home or on Live TV favourites? | Open | M2 | Home |
 | O-30 | iPhone sessions, at home and away | — | M6 | — |
-| O-31 | A window for the companion's server extension (`INF-7`: root in CT 110, steps E1 and E2, step 7 re-run) | To be proposed once `CMP-01` is merged (OD-16 item 4) | Round 14 | The handoff stays hidden on staging and production |
+| O-31 | A window for the companion's server extension (`INF-7`: root in CT 110, steps E1 and E2, step 7 re-run) | **Settled:** the owner approved the window; done on 2026-12-21 (`INF-7`, #45) | — | Production gets its companion at its first promote |
 | O-32 | **Confirm two interpretations** recorded in OD-06: the QA account on the production `/probe/` page in Step A; `NAV-01`/`-02`/`-03`/`-05`/`-13` in v0.1 although OD-03 doesn't list them | The first is moot (OD-08: no agent uses the QA account on the probe); the second is open | — | Proceed as written |
 | O-33 | **Online subtitles (OD-09):** which service, and the owner's account with it (the key stays on the home server) | Open | V2.4 (`PLY-07b`) | `PLY-07b` waits; files from the device (`PLY-07a`) work |
 | O-34 | **Outside metadata (OD-09):** may the companion fetch ratings and genres from an outside service (for example TMDB) where the provider's are empty, with the owner's key? | Open | V2.4 (`CMP-06`) | Provider ratings only |
@@ -1299,3 +1303,4 @@ Every v0.1 and v0.2 story in PRD Appendix A is covered, so every committed featu
 - v2 (2026-12-07): rewritten for the lean plan (OD-03), content languages and French menus (OD-01, OD-02), the name Salon (OD-04) and the CTO review: Step A with G0a and the go/no-go (M-1, M-6, M-7); v0.1 milestones TVs first with G0b (M-3); v0.2 with the handoff first; lean gates, E2E scope and milestone-exit performance (M-4); briefs and design PRs (M-9); staging in every Definition of Done (B-1); `FND-11` done (B-2).
 - v2.1 (2026-12-08): OD-08 (no G0a device sessions, no go/no-go, no QA agent; the owner tests the real app on staging) and the plan changes of the `CORE-01` freeze (PR #13): `CORE-10` added; `CORE-06`, `CORE-04d`, `CORE-07b`, `CORE-11a`, `CORE-18a` changed; `QA-01` became `QA-01b`; QA roles moved to BE-1, FE-1 and OPS; `QA-08` dropped; `QA-11` became the owner's test; `WSK-01` no longer waits for `US-18d`; §13 is the M1 wave.
 - v2.2 (2026-12-21, `DOC-0012b`): §4.9, the Fold 4 phase with rounds 12 to 14 and their status; OD-16 brings V2.0 rows 1–2 and V2.1 forward (rows, dependencies, §7.3 item 11, O-31); OD-17's `US-70`; Appendix A gains US-65 to US-70.
+- v2.3 (2026-12-22, `DOC-R14`): §4.9 with round 14 done and round 15's technical part; O-31 settled.
