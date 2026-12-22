@@ -5,7 +5,7 @@
 | **Stage** | Requirements (planning only, no code) |
 | **Role** | Product Owner |
 | **Date** | 2026-12-07 (v1); consolidated the same day with owner decisions OD-01 to OD-05 and the CTO review (v2) |
-| **Status** | v2, consolidated. The owner decisions in [`decisions-log.md`](decisions-log.md) outrank this document ([`README.md`](README.md), precedence rule). Amended 2026-12-20 (`DOC-0020`) for OD-14 and OD-15: `ACC-05` moves to v0.1, `ACC-14` gets a v0.1 lite, `NAV-08` a v0.1 lite; new epic E12 (US-65 to US-69); §5.1's CSS row. Amended 2026-12-21 (`DOC-0012b`) for OD-16 and OD-17: the phone-to-TV handoff comes forward to round 14 with several accounts at once (`ONB-05`, `SRV-19`, J2, US-05, US-08, US-09); new story US-70, previous and next film (`MOV-14`). Amended 2026-12-22 for OD-20 and OD-21 (`PERS-11`, `MOV-13`, L9, Q18). |
+| **Status** | v2, consolidated. The owner decisions in [`decisions-log.md`](decisions-log.md) outrank this document ([`README.md`](README.md), precedence rule). Amended 2026-12-20 (`DOC-0020`) for OD-14 and OD-15: `ACC-05` moves to v0.1, `ACC-14` gets a v0.1 lite, `NAV-08` a v0.1 lite; new epic E12 (US-65 to US-69); §5.1's CSS row. Amended 2026-12-21 (`DOC-0012b`) for OD-16 and OD-17: the phone-to-TV handoff comes forward to round 14 with several accounts at once (`ONB-05`, `SRV-19`, J2, US-05, US-08, US-09); new story US-70, previous and next film (`MOV-14`). Amended 2026-12-22 for OD-20 and OD-21 (`PERS-11`, `MOV-13`, L9, Q18), and for OD-22: what follows from the pictures (US-09 AC4, US-16 AC2, US-23 AC2, US-26 AC2, US-27 AC1, AC2 and AC4, US-29 AC3, US-33 AC2, US-40 AC2, US-65 AC1, AC2, AC3 and AC5, US-69 AC1, §5.1's fonts, placeholder and logo rows), and the changes the owner said yes to, J1 to J18 of UX §5.4 (US-05 AC9, US-09 AC1, US-12 AC3 and AC5, US-16 AC1 and AC2, US-34 AC1 and AC2, US-42 AC1 and AC3, US-63 AC1, US-65 AC1, US-66 AC1, US-69 AC1, US-70 AC1 and AC9). |
 | **Inputs** | [`00-context.md`](00-context.md), [`decisions-log.md`](decisions-log.md), [`08-cto-review.md`](08-cto-review.md), [`adr/0019-content-languages.md`](adr/0019-content-languages.md), and the historical discovery documents in [`01-discovery/`](01-discovery/) |
 | **Feeds** | Architect, tech lead (stack), UX/UI designer, QA, delivery plan |
 
@@ -300,7 +300,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | ACC-02 | Quick switch | M | v0.1 | ≤ 4 presses; ≤ 3 later with `NAV-07` |
 | ACC-03 | Replace in place | M | v0.1 | |
 | ACC-04 | Expiry countdown | M | v0.1 | |
-| ACC-05 | Switch to another account when one fails | S | v0.1 (OD-14; was Later) | (amended 2026-12-20) Other sources: when a stream fails, Salon finds the same film, episode or channel in the other saved accounts and offers it ("Ask me", the default), switches by itself, or does nothing, by a setting (US-65, US-66; [ADR-0020](adr/0020-several-accounts-together.md) §3). The messages in `DIAG-03` still offer "Switch account". |
+| ACC-05 | Switch to another account when one fails | S | v0.1 (OD-14; was Later) | (amended 2026-12-20) Other sources: when a stream fails, Salon finds the same film, episode or channel in the other saved accounts and offers it ("Ask me"), switches by itself (the default since OD-22, J9), or does nothing, by a setting (US-65, US-66; [ADR-0020](adr/0020-several-accounts-together.md) §3). The messages in `DIAG-03` still offer "Switch account". |
 | ACC-06 | Accounts health board | C | Later (was R2) | |
 | ACC-07 | Archive expired accounts | C | Later (was R3) | |
 | ACC-08 | Several server URLs per account | C | Later (was R2) | |
@@ -499,7 +499,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | PERS-02 | Reorder categories | C | Later (was R2) | |
 | PERS-03 | Hide by keyword | C | Later (was R2) | |
 | PERS-04 | Rename | C | Later (was R3) | |
-| PERS-05 | Start screen | C | Later (was R2) | |
+| PERS-05 | Start screen | C | v0.1, with `UI-19` (OD-22, J14; was Later) | "When Salon opens": Home (the default) or the last channel |
 | PERS-06 | Themes | W | Later | One dark theme only |
 | PERS-07 | Layout density | C | Later (was R3) | |
 | PERS-08 | Custom logos | W | Later | |
@@ -683,7 +683,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 - **AC6** Given accounts in transit, then the server keeps them **in memory only**. They're never written to disk or to any log. QA checks the logs and the disk after a transfer.
 - **AC7** (amended) Given no companion answers, or it doesn't offer the handoff, then **nothing of it shows** on any device (no disabled button), and typing the details by hand works as without it. The one exception is the page behind the address `#/send` (an old QR code, or typed by hand): it says that sending needs the home server. If the companion stops answering while a handoff screen is open, that screen says so and offers to type the details. On the phone, a send that got no answer never says that nothing was sent: it says to look at the TV first.
 - **AC8** (amended, A3 / OD-02 D-11) End-to-end encryption with a key pair generated on the TV is **not built now**: the same server receives the same credentials in plain form to build the search index, and serves the app's code. The message format is versioned, so encryption can be added later (ADR-0012).
-- **AC9** (new) **The TV checks, then I choose.** Given accounts have arrived, then the TV shows one row per account and checks each one with its provider (`ONB-06`, 10 s, never retried). Each row shows its result. Active accounts are ticked; an expired, disabled or refused one can't be kept and says why; a new one whose provider didn't answer can be ticked by hand. I press **Keep ‹n› accounts**, focused on arrival, or untick some first. **Nothing is saved before that press,** and leaving asks first.
+- **AC9** (new) **The TV checks, then I choose.** Given accounts have arrived, then the TV shows one row per account and checks each one with its provider (`ONB-06`, 10 s, never retried). Each row shows its result. Active accounts are ticked; an expired, disabled or refused one can't be kept and says why; a new one whose provider didn't answer can be ticked by hand. I press **Keep ‹n› accounts**, focused on arrival, or untick some first. **Nothing is saved before that press,** and leaving asks first. (amended 2026-12-22, OD-22, J11 in UX §5.4, built once the tech lead has amended ADR-0012: a TV that has no account yet keeps the ones that can be kept by itself, and says how many)
 - **AC10** (new) **Nothing saved goes without asking.** Given a received account is new and **its check answered Active**, and the TV has a saved account on the same server that is expired, disabled or refused, or has under 6 h left, then its row offers **Replace “‹nickname›” with this account**, not ticked. Ticked, it takes that account's place (US-08). Unticked, both are kept. A saved account that a received account matches (AC3) is never offered, and each saved account is offered on one row only: the first such new account, in the phone's order.
 - **AC11** (new) After **Keep**, a toast says how many accounts were saved and updated. The account in use stays the same; if there was none, or it is **still out after the ticked accounts are saved**, the first account kept as Active is used. So an account in use that was just updated or replaced stays in use (US-08 AC1). The language step (US-63) opens once at most, for that account's server.
 
@@ -716,10 +716,10 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 
 #### US-09 · Expiry countdown and alert — `ACC-04`, `NOTIF-01` (M)
 *As P1, I want to see when the account expires, so that I replace it before it cuts out in the middle of a film.*
-- **AC1** Given the active account expires within 7 days, then the header shows a chip such as "Expires in 3 d 4 h" or "23 h 41 min". It turns amber under 6 h and red under 1 h, and always has an icon and text, never colour alone.
+- **AC1** Given the active account expires within 7 days, then the header shows a chip such as "Expires in 3 d 4 h" or "23 h 41 min". It turns amber under 6 h and red under 1 h, and always has an icon and text, never colour alone. (amended 2026-12-22, OD-22, J3 and J16 in UX §5.4. On the TV: from 6 h the header carries the warning mark on its accounts icon, beside the name when one account is chosen, and the time left shows while the remote is on it and in Home's line; before that the time left stands on the account's row in the chooser and in Accounts. On the phone and the Fold: the round accounts button carries the mark from 7 days, and the time left is on the account's row in its sheet)
 - **AC2** Given `exp_date` is `null`, then Accounts shows "No expiry" and the header shows no chip.
 - **AC3** The countdown corrects for a wrong device clock. At each check, the app stores the difference between `server_info.timestamp_now` and the device's time. The countdown is then within ±1 min of the truth.
-- **AC4** (`NOTIF-01`) Given the active account has less than 6 h left, when the app starts or the 6 h mark passes, then a banner offers **Replace**, **Receive from my phone** (TV mode, with the companion, round 14) and **Switch account**. **Dismiss** hides it until the next start, or until the 1 h mark.
+- **AC4** (`NOTIF-01`) Given the active account has less than 6 h left, when the app starts or the 6 h mark passes, then a banner offers **Replace**, **Receive from my phone** (TV mode, with the companion, round 14) and **Switch account**. **Dismiss** hides it until the next start, or until the 1 h mark. (amended 2026-12-22, OD-22, the orchestrator's proposal: the banner is one line, and OK or a tap on it opens a sheet with those actions; UX §4.5)
 - **AC5** Given the account expires while the app is open, then the expired state shows at the next play or at the next status refresh (at least every 30 min).
 
 #### US-10 · Credential storage — `ACC-15` (M)
@@ -743,13 +743,13 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 *As P3, I want Back to always go back one step, so that I never leave the app by accident.*
 - **AC1** Given any screen except Home, when I press Back (key 461 on LG, Android Back through the `DIST-07` launcher, Escape on desktop, or the browser's back button or gesture), then the app goes up exactly one level: from an overlay to its screen, and from a screen to the previous screen.
 - **AC2** Given the player with controls showing, then the first Back hides the controls and a second Back leaves the player. A VOD position is saved first.
-- **AC3** Given Home, when I press Back, then the app asks "Leave Salon?" with **Stay** as the default. A single press never leaves the app.
+- **AC3** Given Home, when I press Back, then the app asks "Leave Salon?" with **Stay** as the default. A single press never leaves the app. (amended 2026-12-22, OD-22, J5 in UX §5.4: in the Android app, on the TV and on the phone, Back on Home's first item leaves without a question, as Android's own apps do; in a browser the question stays)
 - **AC4** (rewritten, C-7 / A2) Given the app runs in a browser, then:
   - the browser's own back button, and a TV browser's history Back, do exactly what the Back key does
   - reloading the page reopens the current screen (the player reopens as the item's detail page, §5.5)
   - screen URLs hold only IDs, never credentials
   - the app keeps its own screen stack and adds **at most one** entry to the browser history (the "trap" entry, ADR-0006), however many screens are opened. That is what lets a screen consume a Back (AC2, AC5) instead of leaving.
-- **AC5** (moved from US-14 AC3, C-15) Given a grid or a long list scrolled past its first row, when I press Back, then the focus jumps to the first item and the view scrolls to the top. A second Back leaves the screen.
+- **AC5** (moved from US-14 AC3, C-15) Given a grid or a long list scrolled past its first row, when I press Back, then the focus jumps to the first item and the view scrolls to the top. A second Back leaves the screen. (amended 2026-12-22, OD-22, J4 in UX §5.4: on the TV, in Live TV, Movies and Series, Back scrolls to the top and puts the focus on the open section in the top line, from anywhere below it; a second Back goes to Home)
 - **UNVERIFIED (G0a, GA-3):** how each TV delivers Back: key 461, a history step (`popstate`), or both. The key-map data records it per device.
 
 #### US-13 · Magic Remote pointer — `NAV-03` (M)
@@ -773,8 +773,8 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 
 #### US-16 · Home — `HOME-01` (M)
 *As P1, I want Home to show what I'm in the middle of, so that I can get back to it with one press.*
-- **AC1** Given an account added with no history yet, then Home shows tiles for Live TV, Movies, Series, Accounts and Settings (a Search tile joins them in v0.2). At start-up it loads **only the live categories** (`PERF-01`).
-- **AC2** Given there's progress, then Home shows these rows in this order: Continue watching (films and episodes, newest first), Up next (series), Favourite channels, Favourite films, Favourite series. Empty rows are hidden.
+- **AC1** Given an account added with no history yet, then Home shows tiles for Live TV, Movies, Series, Accounts and Settings (a Search tile joins them in v0.2). (amended 2026-12-22, OD-22, J1 in UX §5.4: the tiles show only then; they go as soon as Home has any row) At start-up it loads **only the live categories** (`PERF-01`).
+- **AC2** Given there's progress, then Home shows these rows in this order: Continue watching (films and episodes, newest first), Up next (series), Favourite channels, Favourite films, Favourite series. Empty rows are hidden. (amended 2026-12-22, OD-22, item 1 of the owner's choice: the favourite channels show as the evening's programmes; UX §4.5) (amended 2026-12-22, OD-22, J1 and J2 in UX §5.4: Continue watching and Up next are one row, "Continue", one list by date, the last thing watched first; a next episode takes the date its series was last watched. On the TV and the laptop the channel watched last joins it, never further than second; on the phone and the Fold that channel stands in the slot at the foot instead. On the TV Down opens the evening at once)
 - **AC3** Home is usable within **2.5 s (P50)** of a launch with a warm cache, on the reference TV.
 - **AC4** Rows show only items from the active account's provider host. Rows draw from saved details (name, poster, duration), so they don't need to load categories.
 - **AC5** Rows leave out items from categories that the language choices (US-63) or the adult rule (US-49) hide.
@@ -835,7 +835,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 #### US-23 · Info banner with now/next — `LIVE-06`, `EPG-01` (M / S)
 *As P3, I want to see what's on.*
 - **AC1** Each time a channel starts or I zap, a banner shows for 4 s: number, name, logo and the time of day. It appears within **100 ms** of the key press, before the video starts.
-- **AC2** Given `get_short_epg` returns data for the channel, then the banner adds the current programme (title, start and end times, progress bar) and the next programme's title. Titles are decoded from base64 as UTF-8, so French accents and Arabic text display correctly.
+- **AC2** Given `get_short_epg` returns data for the channel, then the banner adds the current programme (title, start and end times, progress bar) and the next programme's title. Titles are decoded from base64 as UTF-8, so French accents and Arabic text display correctly. (amended 2026-12-22, OD-22, the orchestrator's proposal: the banner shows the hour the programme ends, the thread and the next one's title, without its hour; the start and the end of each programme are in "This channel's evening", one press further; UX §4.11.3)
 - **AC3** Given there's no EPG data or the endpoint fails, then the programme part is simply left out (no error, no empty boxes). After 3 failures in a row, EPG requests for that provider stop for 1 hour.
 - **AC4** EPG data is requested only for visible channels and the channel being zapped to, at most 2 requests at a time, and kept for 5 min.
 - **AC5** Times are shown in the device's local time, using the `*_timestamp` fields.
@@ -855,16 +855,16 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 
 #### US-26 · Film categories and grid — `MOV-01`, `MOV-03` lite (M / S)
 - **AC1** Categories appear in the provider's order, minus hidden ones (US-63, US-49). Opening a category requests only that category. **No device ever requests the full, unfiltered `get_vod_streams` list.** QA checks the network log.
-- **AC2** Each poster in the grid shows the clean title, the year when known, a watched or progress marker, a playability badge when relevant, and the language chips (US-29).
+- **AC2** Each poster in the grid shows the clean title, the year when known, a watched or progress marker, a playability badge when relevant, and the language chips (US-29). (amended 2026-12-22, OD-22, the orchestrator's proposal: on TV the clean title and the year of the focused poster stand in large above the grid, not under each poster; on the phone, the Fold and the laptop they stay under each poster, as in the app before the new look; UX §2.16, §4.7)
 - **AC3** Sorting within a category: **Provider order** (default), **Recently added**, **A–Z**, **Rating**. The choice is remembered on the device.
 - **AC4** For a 5,000-film category, the first posters appear within **3 s uncached and 1 s cached** on the reference TV. The list is processed in a background worker, and no task blocks the screen for more than 200 ms.
 - **AC5** (CTO m-11) Given a category bigger than the device can safely load (a byte limit per device profile, set from the G0a memory measurements), then the device stops downloading it before parsing and shows "This category is too big to open on this TV" with Back. It doesn't download it again on the next visit. From v0.2 such a category opens page by page through the home server instead.
 
 #### US-27 · Film detail — `MOV-02` (M)
-- **AC1** Opening a film shows at once what the list already knows (poster, title, year, rating). It then adds the details from `get_vod_info` as they arrive: plot, genre, duration, cast, director and backdrop. That's one request per film, cached for 24 h.
-- **AC2** Actions: **Play**; or **Resume from mm:ss** plus **Start over** when there's a resume point; **Favourite**; and **Open in…** where `PLY-13` offers it.
+- **AC1** Opening a film shows at once what the list already knows (poster, title, year, rating). It then adds the details from `get_vod_info` as they arrive: plot, genre, duration, cast, director and backdrop. That's one request per film, cached for 24 h. (amended 2026-12-22, OD-22, the orchestrator's proposal: the page shows the plot cut to two or three lines, and the whole plot, the director and the cast are in "About this film", opened from the plot or from More, the same on every device; UX §4.8)
+- **AC2** Actions: **Play**; or **Resume from mm:ss** plus **Start over** when there's a resume point; **Favourite**; and **Open in…** where `PLY-13` offers it. (amended 2026-12-22, OD-22, the orchestrator's proposal: the button says **Resume**, with its place and the hour the film ends beside it, and **Start over** is called **From the start**; UX §4.8)
 - **AC3** Missing fields are left out. "undefined", "null" and a rating of "0" are never shown.
-- **AC4** When the provider's raw name differs from the clean title, it's shown in small text (`MOV-05`).
+- **AC4** When the provider's raw name differs from the clean title, it's shown in small text (`MOV-05`). (amended 2026-12-22, OD-22, the orchestrator's proposal: in "About this film", UX §4.8)
 
 #### US-28 · Playability badge — `MOV-04` (M)
 *As P2 on the iPhone, I want to know before pressing Play whether a film will play here.*
@@ -877,7 +877,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 *As P1 or P3, I want readable titles, and to see each title's language before I press Play.*
 - **AC1** Displayed names drop the usual language and country tags (`FR -`, `[EN]`, `|AR|`, `AR:`), subtitle and dubbing markers (`[مترجم]`, `VOSTFR`, `[AR-DUB]`…) and quality tags (`4K`, `FHD`, `HD`, `HEVC`, `x265`). A year in brackets moves to the year field.
 - **AC2** (amended, OD-01) **Language chips.** Cards and detail pages show the title's languages as small text chips, in this fixed order: **FR**, **AR**, **EN**, **Sub** (subtitled), **Dub AR** (dubbed into Arabic). The chips come from the tags of the item's category (US-63's classifier), plus any marker removed from the item's own name (ADR-0019 §5). Another language gives no chip. Chips are text, never colour alone (`A11Y-05`), and have spoken names ("French", "Subtitled", "Dubbed in Arabic"). A card shows at most two chips (more become a count such as "+2"); inside a category's own grid, chips that the whole category shares are left off the cards, because the category already says it. Detail pages, the TV focus line, Home rows and search results show them all (UX §4.18).
-- **AC3** Nothing is lost: the other removed tags (quality, `MULTI`…) appear as small chips on the detail page, and the raw provider name shows there in small text when it differs (US-27 AC4).
+- **AC3** Nothing is lost: the other removed tags (quality, `MULTI`…) appear as small chips on the detail page, and the raw provider name shows there in small text when it differs (US-27 AC4). (amended 2026-12-22, OD-22, the orchestrator's proposal: both are in "About this film" or "About this series", one press or tap from the page; UX §4.8)
 - **AC4** A test set of at least 200 realistic, anonymised names is cleaned correctly in **≥ 95 %** of cases, as judged by the PO. If cleaning would leave an empty name, the raw name is used.
 - **AC5** (v0.2) Search finds titles by both the raw name and the clean name.
 - **AC6** If this story is cut (§3.5), raw names are shown, and **the language chips stay**: they come from US-63, not from name cleaning.
@@ -901,7 +901,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 #### US-70 · Previous and next film from the player — `MOV-14` (S) (OD-17, round 14)
 (new 2026-12-21, `DOC-0012b`) The screens and the words are in [`05-ux-design.md`](05-ux-design.md) §4.11.2 and §4.11.8.
 *As P2, I want to go to the next film of the category without leaving the player, so that looking for something to watch works as on live TV.*
-- **AC1** **The controls.** Given a film is open in the player and its list has a film after or before it, then the bottom bar has **Next film** and **Previous film** on touch, with a pointer and on TV. On a TV remote with channel keys, CH+ opens the next film and CH− the previous one; on the desktop, PageUp and PageDown do.
+- **AC1** **The controls.** Given a film is open in the player and its list has a film after or before it, then the bottom bar has **Next film** and **Previous film** on touch, with a pointer and on TV. On a TV remote with channel keys, CH+ opens the next film and CH− the previous one; on the desktop, PageUp and PageDown do. (amended 2026-12-22, OD-22, J7 in UX §5.4: on TV **Next film** stays a key in the bar, after Audio and Subtitles, and **Previous film** is in **More**; CH+ and CH− stay the shortcuts of both)
 - **AC2** **The order.** The list is the grid the film was opened from, in its category, with its sort and its filters. A film opened from elsewhere (Home, Continue watching, search, a favourite, a reload) uses its own category, in the provider's order, **with the same visibility rule as the Movies grid**: an item marked adult isn't in it while **Show adult categories** is off (US-49 AC1), so Next film, Previous film and the swipe never open a film that Movies hides. If the film playing is itself hidden, there's no list (AC8). Under All accounts it's the category of the account the film comes from (US-69).
 - **AC3** **The swipe.** On a film, a sideways swipe on the picture opens the next film (to the left) or the previous one (to the right), as it changes the channel on live TV (US-42c).
 - **AC4** **Where a film starts.** The film left behind keeps its position (US-40), and each film opens where I left it, as from its page. So swiping back resumes the first film where it was.
@@ -909,7 +909,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 - **AC6** **At the end of a film,** a card names the next film, with **Play next film** (focused), **Play again** and **Back**. **It never starts by itself**; autoplay is for episodes (US-35). The stream is already released.
 - **AC7** **At the ends of the list** there's no Next film on the last one and no Previous film on the first one; the keys and the swipe say so and nothing stops. A list doesn't start over.
 - **AC8** **With no list** (a category too big for this device, `CATEGORY_TOO_LARGE`, or one that didn't load), the player is as without this story: no buttons, no card. The device never loads more than the film's own category for this.
-- **AC9** Given the film fails to play, then **Previous film** and **Next film** stay in the bottom row (US-51c), so a film this device can't play can be passed.
+- **AC9** Given the film fails to play, then **Previous film** and **Next film** stay in the bottom row (US-51c), so a film this device can't play can be passed. (amended 2026-12-22, OD-22, J7 in UX §5.4: on TV **Next film** stays a key of the failure screen and **Previous film** is in **More**, as while a film plays)
 - **AC10** Back leaves the player for the page of the film now playing.
 
 ### E5 — Series
@@ -919,7 +919,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 
 #### US-33 · Series detail — `SER-02` (M)
 - **AC1** Seasons are built from the keys of `episodes`, which can arrive as an object or as an array, and are sorted by number. The `seasons` array is used only for decoration.
-- **AC2** Each episode shows its number, its title ("Episode N" if there's none), its duration when known, the start of its plot, and a progress or watched marker.
+- **AC2** Each episode shows its number, its title ("Episode N" if there's none), its duration when known, the start of its plot, and a progress or watched marker. (amended 2026-12-22, OD-22, the orchestrator's proposal: on TV the card shows the number and the marker, the title and the hour it ends stand above for the focused one, and the plot is under More; UX §4.9)
 - **AC3** The season picker works with the D-pad. It opens on the season of the next episode to watch.
 - **AC4** A season with more than 200 episodes is virtualised.
 
@@ -932,7 +932,9 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
   | Otherwise, a next episode exists | **Play S02E05** |
   | Every episode is watched | **Watch again from S01E01** |
   | Nothing has been watched | **Play S01E01** |
-- **AC2** The same item appears in Home's **Up next** row and plays with one OK.
+
+  (amended 2026-12-22, OD-22, J8 in UX §5.4: on TV there is no main button: the series' page opens with the focus on that same episode, in the row of episodes, and OK plays it)
+- **AC2** The same item appears in Home's **Up next** row and plays with one OK. (amended 2026-12-22, OD-22, J1 in UX §5.4: in Home's row "Continue", at the date the series was last watched, so an episode finished last night has its next one at the head of the row)
 - **AC3** "Next" means the next episode number, then the next season. It crosses season boundaries.
 
 #### US-35 · Autoplay next and "Still watching?" — `SER-04`, `SER-05` (S)
@@ -984,7 +986,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 
 #### US-40 · Resume points and Continue watching — `LIB-02`, `LIB-03` (M)
 - **AC1** For films and episodes, the position is saved every **10 s** while playing, and also on pause, on Back or exit, on an error, and when the page is hidden.
-- **AC2** Opening an item watched for more than 60 s and less than 95 % offers **Resume from 42:10** (focused) and **Start over**.
+- **AC2** Opening an item watched for more than 60 s and less than 95 % offers **Resume from 42:10** (focused) and **Start over**. (amended 2026-12-22, OD-22, the orchestrator's proposal: the words are **Resume**, with its place beside it, and **From the start**; UX §4.8)
 - **AC3** Resuming starts within **±5 s** of the saved position.
 - **AC4** The Continue watching row lists items in progress, newest first, **up to 20**. Each can be removed from the row.
 - **AC5** Live channels never create resume points.
@@ -997,9 +999,9 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 ### E8 — Player
 
 #### US-42 · Player controls — `PLY-01`, `NAV-05` (M)
-- **AC1** For films and episodes, the controls show the title, play/pause, a seek bar with elapsed and remaining time, −10 s and +10 s, the audio and subtitle menu (when available), the favourite switch and close. The layout is the same on every device, adapted to its input.
+- **AC1** For films and episodes, the controls show the title, play/pause, a seek bar with elapsed and remaining time, −10 s and +10 s, the audio and subtitle menu (when available), the favourite switch and close. The layout is the same on every device, adapted to its input. (amended 2026-12-22, OD-22, J7 in UX §5.4: on TV, −10 s, play/pause and +10 s are done with the arrows and OK, without buttons on the screen, and the favourite switch is in **More**; the buttons come back with a pointer)
 - **AC2** TV: OK toggles play/pause and shows the controls. Left/Right skip −10/+10 s; holding the key speeds this up to 30 s and then 60 s steps. The controls hide after 5 s without input.
-- **AC3** Touch: a tap shows or hides the controls, and buttons are at least 44 pt. On the iPhone, full screen may use the system player. **UNVERIFIED (G0-3):** how much of our own overlay is possible there.
+- **AC3** Touch: a tap shows or hides the controls, and buttons are at least 44 pt. (amended 2026-12-22, OD-22, J17 in UX §5.4: on the unfolded Fold held upright the controls and the list stand under the picture and stay; after 8 s without a touch they dim, still readable, and the next touch only lights them again. Full screen gives the picture alone) On the iPhone, full screen may use the system player. **UNVERIFIED (G0-3):** how much of our own overlay is possible there.
 - **AC4** Seeking always jumps to a position. There's no fast-forward by playback speed, because LG supports only normal speed.
 - **AC5** Live: no seek bar. The controls show the channel information and the list button.
 - **AC6** There's only one player, reused for every play. Two video elements never load at the same time.
@@ -1083,7 +1085,7 @@ stateDiagram-v2
 *As P1, I want the app to show only the categories in the languages my family watches (French, Arabic, English, and anything subtitled), so that about 350 provider categories become a list we actually use.*
 
 It appears once per provider host, as a step after the first successful login on that host, and any time in **Settings → Content languages**. [ADR-0019](adr/0019-content-languages.md) describes the classifier and the visibility rule; UX §4.17 designs the screen (S20).
-- **AC1** **When the step opens.** Given I save an account (US-04) on a provider host (scheme + host + port) that has no content-language choice yet, then "What does your family watch?" opens before Home. Given the host already has a choice (a second account, or a replacement on the same host, US-08), then the step is skipped and Home opens.
+- **AC1** **When the step opens.** Given I save an account (US-04) on a provider host (scheme + host + port) that has no content-language choice yet, then "What does your family watch?" opens before Home. Given the host already has a choice (a second account, or a replacement on the same host, US-08), then the step is skipped and Home opens. (amended 2026-12-22, OD-22, J11 in UX §5.4, built once the tech lead has amended ADR-0012: a TV without any account that receives its first ones from the phone skips the step and keeps the defaults; the step stays in Settings)
 - **AC2** **Four switches:** **Français**, **العربية**, **English** and **Subtitled** (the last one in the interface language). Each language name is written in its own language and script. All four are **on** by default, which is the household's answer (OD-01). Each switch shows its state in words, never colour alone.
 - **AC3** **Pre-ticked by the classifier.** Every live, film and series category is ticked or unticked by the keyword rules (ADR-0019 §1–2), with no request beyond the three category lists:
   - a category whose tags match a switched-on choice is ticked (Français → FR; العربية → AR and Dub AR; English → EN; Subtitled → Sub)
@@ -1233,18 +1235,18 @@ It appears once per provider host, as a step after the first successful login on
 
 #### US-65 · Other sources when a stream fails — `ACC-05` (M)
 *As P1, I want Salon to find what I was watching in my other accounts when it fails, so that a dead channel or an expired trial doesn't end the evening.*
-- **AC1** Given two or more saved accounts and the setting "When a stream fails" on **Ask me** (the default), when a film, an episode or a channel fails with a cause another account can help with (stream failed, title removed, account busy (in use elsewhere), expired, disabled or refused, provider down or unreachable, format not supported here) after the same-account tries (US-24, US-46), then the failure panel says "Looking in your other accounts…" and offers up to **3** "Play from “‹account›”" buttons, sure matches first, others labelled ("Year unknown", "Language not stated", "Other language version"), and **Other sources…**. Nothing plays by itself, and the focus stays on the panel's first action.
-- **AC2** Given the setting on **Switch automatically**, when such a failure happens, then Salon tries sure matches only, in the saved order of the accounts, at most 2 per account and 3 in all, each through the one-stream lease (the failed stream is released before the copy's first request); a copy that plays shows "Now playing from “‹account›”" for 4 s; if none plays, the panel shows the first failure with "Also tried: …", **Try again** and **Other sources…**.
-- **AC3** Given the setting on **Do nothing**, then no other account is asked anything and the panel is US-51c's.
+- **AC1** Given two or more saved accounts and the setting "When a stream fails" on **Ask me**, when a film, an episode or a channel fails with a cause another account can help with (stream failed, title removed, account busy (in use elsewhere), expired, disabled or refused, provider down or unreachable, format not supported here) after the same-account tries (US-24, US-46), then the failure panel says "Looking in your other accounts…" and offers up to **3** "Play from “‹account›”" buttons, sure matches first, others labelled ("Year unknown", "Language not stated", "Other language version"), and **Other sources…**. Nothing plays by itself, and the focus stays on the panel's first action. (amended 2026-12-22, OD-22, the orchestrator's proposal: the panel is the player's failure screen, whose keys stay (US-51c, OD-14 item 3); on TV the offers are the first rows of the sheet behind the focused key **Choose the source**, as many presses as today, and on touch and the laptop they stay keys of their own; UX §4.11.7, §4.14)
+- **AC2** Given the setting on **Switch automatically**, when such a failure happens, then Salon tries sure matches only, in the saved order of the accounts, at most 2 per account and 3 in all, each through the one-stream lease (the failed stream is released before the copy's first request); a copy that plays shows "Now playing from “‹account›”" for 4 s; if none plays, the panel shows the first failure with "Also tried: …", **Try again** and **Other sources…**. (amended 2026-12-22, OD-22, the orchestrator's proposal: the screen names the accounts tried and why each failed, with the player's keys and the focus on **Try again**; **Choose the source** opens the sheet; UX §4.14)
+- **AC3** Given the setting on **Do nothing**, then no other account is asked anything and the panel is US-51c's. (amended 2026-12-22, OD-22, the orchestrator's proposal: the failure screen without **Choose the source**; **More** still has Other sources)
 - **AC4** Given the device is offline (`DEVICE_OFFLINE`) or the failure is unknown, then no other account is searched.
-- **AC5** Given two or more saved accounts, when something plays, then the player's top line names the account playing ("‹title› · ‹account›"), and the player's ⋯ menu has **Other sources** (once playback has failed, ⋯ More is hidden, US-51c, and the panel's **Other sources…** of AC1 and AC2 leads there instead): a sheet listing the source playing, then every other saved account with its copies or its state (Looking…, Not found, Too big for this device, Didn't answer, Expired, Disabled, Login missing, In use elsewhere).
+- **AC5** Given two or more saved accounts, when something plays, then the player's top line names the account playing ("‹title› · ‹account›"), and the player's ⋯ menu has **Other sources** (⋯ More stays once playback has failed, `CHORE-PLAYER-13`; the failure's own **Other sources…**, or **Choose the source** in the new look, leads there too): a sheet listing the source playing, then every other saved account with its copies or its state (Looking…, Not found, Too big for this device, Didn't answer, Expired, Disabled, Login missing, In use elsewhere).
 - **AC6** Given a copy from another account plays, then its resume points and the favourite button belong to the title chosen first, so Continue watching and Resume on the first account keep working; the account in use and the chooser's view don't change.
 - **AC7** The search for a copy reads at most one category list and **2** categories per account, one category at a time through the size guard; it never asks for a whole catalogue (`listAllItems` stays server-only), and a zap, Back or a newer play cancels it.
 - **AC8** Given a cause that concerns the whole account (expired, disabled, login refused, unreachable), then that account is left out of automatic tries for 10 min, and a start from it fails at once without a request, unless the user asks for it (Try again, or choosing it in the list).
 
 #### US-66 · Settings for several accounts — `ACC-05`, `ACC-14` lite (S)
 *As P1, I want to choose what happens when a stream fails and whether Live TV mixes my accounts, so that Salon behaves the way my household likes.*
-- **AC1** Given two or more saved accounts, then Settings → Playback shows **When a stream fails** with **Switch automatically**, **Ask me** (the default) and **Do nothing**, each with a one-line explanation; the choice applies at once and is kept on the device.
+- **AC1** Given two or more saved accounts, then Settings → Playback shows **When a stream fails** with **Switch automatically**, **Ask me** and **Do nothing**, each with a one-line explanation; the choice applies at once and is kept on the device. The default was **Ask me**. (amended 2026-12-22, OD-22, J9 in UX §5.4: it is **Switch automatically**, for channels, films and episodes alike; a household that has chosen keeps its choice. `CHORE-PLAYER-16` brings it to the app)
 - **AC2** Given two or more saved accounts, then Settings → Accounts shows **Live TV from every account**, on by default; off, Live TV under All accounts shows the account in use's channels with the line "From “‹account›”" (US-67 AC7).
 - **AC3** Given one saved account, then neither row shows.
 - Note (plan): AC1 is built in round 13 (`US-66`); AC2 is built with grouped Live TV (`US-67`, ADR-0020 §8).
@@ -1268,7 +1270,7 @@ It appears once per provider host, as a step after the first successful login on
 
 #### US-69 · The account chooser: All accounts or one — `ACC-14` lite, `ACC-02` (M) (OD-15)
 *As P2, I want to see everything from all our accounts by default and to pick one account when I want, so that the family sees one app, not three subscriptions.*
-- **AC1** Given two or more saved accounts, then the header's account chip names the view, **All accounts** (the default) or one account's nickname, and opens the chooser: **All accounts** first, then each saved account in the saved order (status, countdown, "In use" on the account in use), then Add account and Manage accounts….
+- **AC1** Given two or more saved accounts, then the header's account chip names the view, **All accounts** (the default) or one account's nickname, and opens the chooser: **All accounts** first, then each saved account in the saved order (status, countdown, "In use" on the account in use), then Add account and Manage accounts…. (amended 2026-12-22, OD-22, the orchestrator's proposal: on the phone and the Fold the chip is a round button at the end of the title's line of Home, Live TV, Movies and Series, with the chosen account's name; UX §4.4) (amended 2026-12-22, OD-22, J3 and J16 in UX §5.4. On the TV: the chip is an icon alone while All accounts are shown; when one account is chosen its name stays beside the icon, at rest too; while the remote is on it the chip always names the view. On the phone and the Fold: its sheet ends with **Settings**, in place of the ⚙ of today's header)
 - **AC2** Given I choose an account, then Salon shows that account alone and makes it the account in use (US-07: playback stops first when the account changes); given I choose the account in use, only the view changes and playback goes on. Given I choose **All accounts**, then the view changes at once, the account in use stays, and nothing stops.
 - **AC3** Under All accounts: Home's Continue watching, Up next and Favourites come from every taking-part account's library (library reads only, no catalogue request, US-16 AC4); Live TV is grouped (US-67); Movies and Series show one rail across the accounts and one account's category at a time, with a **From: ‹account› ▾** switch when the category has two or more sources (two accounts have it, or one account has it twice; its list then names the category too). A card opens its own account's detail page and plays from it.
 - **AC4** The view is kept on the device across reloads and is the same on every screen; it is never in a route or the library.
@@ -1313,7 +1315,7 @@ The **reference TV** is the slower of the LG browser and the CHiQ launcher's Web
 | Each screen's JavaScript, loaded when needed, compressed | ≤ 60 KB |
 | Playback engine libraries (hls.js and others) | Loaded only on devices that need them; not part of the first download |
 | CSS, compressed | Entry CSS ≤ 15 KB; all CSS ≤ 45 KB (amended 2026-12-20, `DOC-0020`; accepted in [`04-tech-stack.md`](04-tech-stack.md) B6) |
-| Fonts | v0.1 uses the system fonts (0 KB). A bundled Arabic font, only if G0a calls for it (`I18N-06`): ≤ 100 KB, loaded only when Arabic text is on screen. |
+| Fonts | One bundled family, Rubik, for Latin and Arabic: **≤ 28 KB in the first download** (Latin, 27.6 KB measured) and **≤ 20 KB when Arabic text is on screen** (19.0 KB measured). (amended 2026-12-22, OD-22 item 6: the owner's written exception for US-57 AC1) On the screens of the prayer times and adhkar option only: one naskh typeface for the texts, ≤ 35 KB (30 KB measured). This replaces the Arabic font of `I18N-06`. |
 | The app's own icons and images | ≤ 50 KB in total, SVG preferred |
 | First load in total (excluding provider data and posters) | ≤ 400 KB |
 | Memory (JavaScript heap) on the TV | ≤ 120 MB in normal use, ≤ 180 MB at peak. UNVERIFIED that this is enough for the LG browser; adjusted from the G0a measurements. |
@@ -1331,8 +1333,8 @@ The **reference TV** is the slower of the LG browser and the CHiQ launcher's Web
 | Grid poster | TMDB `w185` (TV, and pixel ratio 1); `w342` when the pixel ratio is 2 or more on phone or desktop. Shown about 180–240 px wide on a 1080p TV. |
 | Detail poster | `w342` |
 | Backdrop | `w780` on TV and phone; `w1280` on desktops 1440 px wide or more |
-| Channel logo | As provided, shown at ≤ 120 px |
-| Placeholder | A solid colour with initials; no image request |
+| Channel logo | As provided, shown at ≤ 120 px; ≤ 260 px in the TV's window (OD-22) |
+| Placeholder | No image request. A channel: its initials on a plate. A film, a series or an episode: an ornament with its title (amended 2026-12-22, OD-22; UX §2.11) |
 
 **Server (v0.2 companion API).** In v0.1 the server only serves static files.
 
@@ -1779,7 +1781,7 @@ If G0b fails, the tech lead and the PO decide the fix before more features are b
 | ACC-14 lite (OD-14, OD-15) | US-66 AC2, US-67, US-68, US-69 | v0.1 lite |
 | NAV-08 lite (OD-14 item 2) | US-42c | v0.1 lite |
 
-All 85 committed v0.1 IDs, the 10 v0.2 IDs and the conditional items are covered. (amended 2026-12-20) `ACC-05`, `ACC-14` lite and `NAV-08` lite joined v0.1 with OD-14 and OD-15; their rows are above. (amended 2026-12-21) So did `MOV-14` with OD-17; `ONB-05` and `SRV-19` come forward with OD-16.
+All 85 committed v0.1 IDs, the 10 v0.2 IDs and the conditional items are covered. (amended 2026-12-20) `ACC-05`, `ACC-14` lite and `NAV-08` lite joined v0.1 with OD-14 and OD-15; their rows are above. (amended 2026-12-21) So did `MOV-14` with OD-17; `ONB-05` and `SRV-19` come forward with OD-16. (amended 2026-12-22) `PERS-05` joined v0.1 with OD-22 (J14), in `UI-19`.
 
 ## Appendix B — Changes from the discovery documents and from PRD v1
 

@@ -4,14 +4,14 @@ Read this file first. Then read your item's brief (`docs/briefs/<ID>.md`). If yo
 
 ## What Salon is
 - A **content-free** Xtream-Codes IPTV player for one household. It ships with no channels, servers, logos or playlists. The user logs in with their own provider account.
-- **One web app** (TypeScript, Preact 10, a framework-free core) served over **plain HTTP** by Caddy on the home server (Proxmox CT 110 `salon`), on the LAN and over Tailscale. Devices: the LG TV browser, the CHiQ Android TV through a tiny WebView launcher (`DIST-07`), the iPhone (Safari Home Screen app over Tailscale) and laptop browsers.
+- **One web app** (TypeScript, Preact 10, a framework-free core) served over **plain HTTP** by Caddy on the home server (Proxmox CT 110 `salon`), on the LAN and over Tailscale, and **one Android app** (phone, tablet, Android TV) made of the same screens with Android's own player under them (ADR-0021, [OD-22](docs/decisions-log.md)). Devices: the Fold 4 and the CHiQ Android TV (the Android app; the browser until it exists), the iPhone (Safari Home Screen app over Tailscale), laptop browsers and the LG TV browser.
 - Devices talk to the provider **directly**. From v0.2 a small Node companion on the same server adds search and phone-to-TV login.
-- **Releases:** Step A (server; its G0a device sessions were dropped by [OD-08](docs/decisions-log.md)) → **v0.1 "Watch"** (static app, Caddy only) → **v0.2** (companion: handoff, search, export/import) → **Later**. **Device order since [OD-14](docs/decisions-log.md):** the Fold 4 (Android phone and tablet) first, then the companion, the iPhone, the CHiQ, and the LG last. The plan: [docs/07-delivery-plan.md](docs/07-delivery-plan.md).
+- **Releases:** Step A (server; its G0a device sessions were dropped by [OD-08](docs/decisions-log.md)) → **v0.1 "Watch"** (static app, Caddy only) → **v0.2** (companion: handoff, search, export/import) → **Later**. **Device order since [OD-22](docs/decisions-log.md):** the Fold 4 (Android phone and tablet) first, then the CHiQ, the companion's next items, the iPhone, and the LG last. **The look** is "Le salon", colouring Velours, designed for the TV with its remote first: rules in [05](docs/05-ux-design.md), pictures in [docs/design/](docs/design/README.md). The plan: [docs/07-delivery-plan.md](docs/07-delivery-plan.md).
 
 ## Precedence: when documents disagree
 1. **Owner decisions:** [docs/decisions-log.md](docs/decisions-log.md) (newest first) and [docs/00-context.md](docs/00-context.md) §6.
 2. **What** the product does: [docs/02-prd.md](docs/02-prd.md).
-3. **How** it is built: the newest accepted ADR ([docs/adr/](docs/adr/README.md)), then by topic [03](docs/03-architecture.md) (contracts, modules), [04](docs/04-tech-stack.md) + [toolchain-lock](docs/toolchain-lock.md) (tools, versions), [06](docs/06-infrastructure.md) (server, operations), [05](docs/05-ux-design.md) (look, interaction).
+3. **How** it is built: the newest accepted ADR ([docs/adr/](docs/adr/README.md)), then by topic [03](docs/03-architecture.md) (contracts, modules), [04](docs/04-tech-stack.md) + [toolchain-lock](docs/toolchain-lock.md) (tools, versions), [06](docs/06-infrastructure.md) (server, operations), [05](docs/05-ux-design.md) (look, interaction; it wins over the pictures in [docs/design/](docs/design/README.md)).
 4. [07](docs/07-delivery-plan.md) only orders work.
 
 Never implement the lower version. If two sources at the same level disagree, stop and ask.
@@ -37,7 +37,8 @@ Never implement the lower version. If two sources at the same level disagree, st
 ## Repository layout
 ```
 docs/               planning set 00–08, adr/, decisions-log.md, toolchain-lock.md, briefs/,
-                    09-gate0-results.md (written after Step A)
+                    09-gate0-results.md (written after Step A),
+                    design/ (the look's pictures, icons and ornaments; everything in them is invented, never in a build)
 infra/              the server as code: render.sh, bin/infra-push.sh, runbook/ (steps 1–12, v0.2/E1–E2),
                     ct/salon/ (Caddyfile, nftables, units, salon-activate), proxmox/, tailscale/
 tools/gate0-probe/  hand-written G0a probe page (no build step, ES5, imports nothing from the workspace); unused since OD-08
