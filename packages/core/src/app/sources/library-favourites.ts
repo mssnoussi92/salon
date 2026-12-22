@@ -9,7 +9,7 @@
 //   goes, and is made again, from what is stored, once the app's has left. While one is kept here,
 //   that library's live favourites are written through it alone.
 // - The ones kept here hold live favourites only: they read and write no film, no series and no
-//   progress. Home's rows across libraries are CORE-11c's.
+//   progress. Home's rows across libraries are CORE-11c's (../library/accounts-library.ts).
 import type { LibraryRepository } from '../../data/index.ts';
 import type { Favourite, ItemKey, LibraryKey, LibrarySnapshot } from '../../domain/index.ts';
 import {
@@ -20,7 +20,7 @@ import {
   type Unsubscribe,
 } from '../../ports/index.ts';
 import { createLibraryService } from '../library/library-service.ts';
-import type { LibraryServiceDeps } from '../library/service-types.ts';
+import { choicesOf } from './library-languages.ts';
 import type { AppFavourites, LibraryLanguages } from './types.ts';
 
 export interface LibraryFavouritesDeps {
@@ -70,17 +70,6 @@ export function createLibraryFavourites(deps: LibraryFavouritesDeps): LibraryFav
     kept?.stop();
   }
 
-  /** A library's choices, asked for at each use: a switch moves them (./library-languages.ts). */
-  const choicesOf = (libraryKey: LibraryKey): LibraryServiceDeps['languages'] => ({
-    state: {
-      get: () => languages.of(libraryKey).state.get(),
-      subscribe: (listener) =>
-        languages.onChanged(() => listener(languages.of(libraryKey).state.get())),
-    },
-    isItemVisible: (kind, item) => languages.of(libraryKey).isItemVisible(kind, item),
-    setShowAdult: (on) => languages.of(libraryKey).setShowAdult(on),
-  });
-
   function make(libraryKey: LibraryKey): Kept {
     const service = createLibraryService({
       active: writable({ libraryKey }),
@@ -92,7 +81,7 @@ export function createLibraryFavourites(deps: LibraryFavouritesDeps): LibraryFav
         removeProgress: () => Promise.resolve(),
         clearProgress: () => Promise.resolve(),
       },
-      languages: choicesOf(libraryKey),
+      languages: choicesOf(languages, libraryKey),
       clock,
       log,
     });

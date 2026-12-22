@@ -20,6 +20,8 @@
 //   the service also flushes on the page's `hidden` and `frozen`). It never throws: a refused
 //   record or a failed write is logged with a code. A paced write keeps its own host, so an account
 //   switch during playback still stores the old host's position there.
+// - Several accounts (CORE-11c, accounts-library.ts): one of these per library. The app's follows the
+//   account in use; another library's is also told what the app's stores there (`onStored`).
 // - Logs carry codes, ops and kinds only: never a title, an image or a URL.
 import {
   AppFailure,
@@ -62,7 +64,7 @@ export const CONTINUE_WATCHING_LIMIT = 20;
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
 /** No star and no marker. */
-const NO_BADGE: LibraryBadge = { fav: false, progress: 'none' };
+export const NO_BADGE: LibraryBadge = { fav: false, progress: 'none' };
 
 /** One item's paced writes. */
 interface Pace {
@@ -87,7 +89,7 @@ const emptyMemory = (): Memory => ({
   badges: new Map(),
 });
 
-const sameItems = <T>(a: readonly T[], b: readonly T[]): boolean =>
+export const sameItems = <T>(a: readonly T[], b: readonly T[]): boolean =>
   a.length === b.length && a.every((value, i) => Object.is(value, b[i]));
 
 const sameBadge = (a: LibraryBadge, b: LibraryBadge): boolean =>
@@ -114,6 +116,17 @@ const durationOf = (record: Progress): number | undefined =>
 /** CORE-09a's state of a stored record: one answer for the badge, the rows and "Resume". */
 const stateOf = (record: Progress): ProgressState =>
   progressStateOf({ ...record, durationSec: durationOf(record) });
+
+/** Records as they are stored now: a removed one leaves the memory. */
+function keepStored<T extends Favourite | Progress>(
+  map: Map<ItemKey, T>,
+  records: readonly T[],
+): void {
+  for (const record of records) {
+    if (record.deletedAt === undefined) map.set(record.itemKey, record);
+    else map.delete(record.itemKey);
+  }
+}
 
 /** The badge of one item from its records: what a tile draws (US-31 AC1). */
 function badgeOf(favourite: boolean, record: Progress | undefined): LibraryBadge {
@@ -362,6 +375,19 @@ export function createLibraryService(deps: LibraryServiceDeps): LibraryService {
     });
     if (stop !== undefined) stops.push(stop);
   }
+
+  // What others stored in this host's library, once its own read is in: that read may be older.
+  const stopStored = deps.onStored?.(({ libraryKey, favourites: stars, progress }) => {
+    if (libraryKey !== followed) return;
+    const mine = generation;
+    void loading.then(() => {
+      if (mine !== generation) return;
+      keepStored(memory.favourites, stars);
+      keepStored(memory.progress, progress);
+      changed([...stars, ...progress].map(({ itemKey }) => itemKey));
+    });
+  });
+  if (stopStored !== undefined) stops.push(stopStored);
 
   // The stores the screens read.
 

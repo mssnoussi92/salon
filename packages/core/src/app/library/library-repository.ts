@@ -14,6 +14,8 @@
 //   library is never evicted (ADR-0007 §4, 03 §6.5).
 // - Every rejection is an AppFailure with the method's op: `load-library` for reads,
 //   `save-library` for writes, `clear-progress` for removing progress (US-40 AC4, US-53).
+// - `onStored` says each favourite and position once it is stored, whoever wrote it: a service that
+//   keeps another host's library in memory follows it (CORE-11c, accounts-library.ts).
 import type { LibraryRepository } from '../../data/index.ts';
 import {
   AppFailure,
@@ -36,7 +38,7 @@ import {
   type SourcePrefs,
   type Tombstoned,
 } from '../../domain/index.ts';
-import type { Clock, Db, DbKey, DbTx, Logger } from '../../ports/index.ts';
+import type { Clock, Db, DbKey, DbTx, Logger, Unsubscribe } from '../../ports/index.ts';
 import { LIBRARY_INDEXES, LIBRARY_STORES } from './library-db.ts';
 import {
   cleanLanguages,
@@ -72,8 +74,23 @@ export interface LibraryRepositoryDeps {
   readonly evictCache?: () => Promise<void>;
 }
 
-/** The frozen LibraryRepository plus the tombstone clean-up the root runs once at start. */
+/** Records of one library as they are stored now: a removed one has its `deletedAt`. */
+export interface StoredRecords {
+  readonly libraryKey: LibraryKey;
+  readonly favourites: readonly Favourite[];
+  readonly progress: readonly Progress[];
+}
+
+/**
+ * The frozen LibraryRepository, what it stores as it stores it, and the tombstone clean-up the root
+ * runs once at start.
+ */
 export interface LibraryStore extends LibraryRepository {
+  /**
+   * Called after each write of a favourite or a position that changed something, before the write's
+   * promise resolves, in the order they were stored. Never for the clean-up of old tombstones.
+   */
+  onStored(listener: (stored: StoredRecords) => void): Unsubscribe;
   /** Deletes the tombstones older than {@link TOMBSTONE_TTL_MS}; resolves with how many. */
   pruneTombstones(): Promise<number>;
 }
@@ -109,6 +126,15 @@ function tombstone<T extends Tombstoned>(record: T, now: number): T {
 
 export function createLibraryRepository(deps: LibraryRepositoryDeps): LibraryStore {
   const { db, clock, log, evictCache } = deps;
+  let listeners: readonly ((stored: StoredRecords) => void)[] = [];
+
+  function tell(
+    libraryKey: LibraryKey,
+    { favourites = [], progress = [] }: Partial<Omit<StoredRecords, 'libraryKey'>>,
+  ): void {
+    if (favourites.length + progress.length === 0) return;
+    for (const listener of listeners) listener({ libraryKey, favourites, progress });
+  }
 
   async function read<R>(stores: readonly string[], fn: (t: DbTx) => Promise<R>): Promise<R> {
     try {
@@ -177,14 +203,14 @@ export function createLibraryRepository(deps: LibraryRepositoryDeps): LibrarySto
           kind: item.kind,
         });
       }
-      await write(op, [S.favourites], async (t) => {
+      const favourites = await write(op, [S.favourites], async (t): Promise<Favourite[]> => {
         const existing = await t.get<Favourite>(S.favourites, item.itemKey);
         const now = clock.now();
         if (!on) {
-          if (existing !== undefined && isLive(existing)) {
-            await t.put(S.favourites, tombstone(existing, now));
-          }
-          return;
+          if (existing === undefined || !isLive(existing)) return [];
+          const removed = tombstone(existing, now);
+          await t.put(S.favourites, removed);
+          return [removed];
         }
         // Added again after a removal: it goes to the end (US-25 AC2).
         const addedAt = existing !== undefined && isLive(existing) ? existing.addedAt : now;
@@ -195,8 +221,11 @@ export function createLibraryRepository(deps: LibraryRepositoryDeps): LibrarySto
           snapshot,
           addedAt,
         };
-        await t.put(S.favourites, stamp<Favourite>(record, now, false));
+        const added = stamp<Favourite>(record, now, false);
+        await t.put(S.favourites, added);
+        return [added];
       });
+      tell(item.libraryKey, { favourites });
     },
 
     async progress(libraryKey, o = {}) {
@@ -247,33 +276,41 @@ export function createLibraryRepository(deps: LibraryRepositoryDeps): LibrarySto
       if (seriesId !== undefined) record.seriesId = seriesId;
       if (season !== undefined) record.season = season;
       if (episode !== undefined) record.episode = episode;
-      await write(op, [S.progress], (t) =>
-        t.put(S.progress, stamp<Progress>(record, clock.now(), false)),
-      );
+      const progress = await write(op, [S.progress], async (t) => {
+        const saved = stamp<Progress>(record, clock.now(), false);
+        await t.put(S.progress, saved);
+        return [saved];
+      });
+      tell(libraryKey, { progress });
     },
 
     async removeProgress(itemKey) {
       const op: OperationId = 'clear-progress';
       if (parseItemKey(itemKey) === null) throw invalid(op);
-      await write(op, [S.progress], async (t) => {
+      const removed = await write(op, [S.progress], async (t) => {
         const existing = await t.get<Progress>(S.progress, itemKey);
-        if (existing !== undefined && isLive(existing)) {
-          await t.put(S.progress, tombstone(existing, clock.now()));
-        }
+        if (existing === undefined || !isLive(existing)) return null;
+        const gone = tombstone(existing, clock.now());
+        await t.put(S.progress, gone);
+        return gone;
       });
+      if (removed !== null) tell(removed.libraryKey, { progress: [removed] });
     },
 
     async clearProgress(libraryKey) {
       const op: OperationId = 'clear-progress';
       if (parseLibraryKey(libraryKey) === null) throw invalid(op);
-      await write(op, [S.progress], async (t) => {
+      const progress = await write(op, [S.progress], async (t) => {
         const rows = await t.query<Progress>(S.progress, {
           index: I.byLibUpdated,
           range: startingWith(libraryKey),
         });
         const now = clock.now();
-        for (const row of rows.filter(isLive)) await t.put(S.progress, tombstone(row, now));
+        const removed = rows.filter(isLive).map((row) => tombstone(row, now));
+        for (const row of removed) await t.put(S.progress, row);
+        return removed;
       });
+      tell(libraryKey, { progress });
     },
 
     itemPrefs(itemKey) {
@@ -376,6 +413,14 @@ export function createLibraryRepository(deps: LibraryRepositoryDeps): LibrarySto
           stamp<SourcePrefs>(record, clock.now(), prefs.deletedAt !== undefined),
         ),
       );
+    },
+
+    onStored(listener) {
+      const entry = (stored: StoredRecords): void => listener(stored);
+      listeners = [...listeners, entry];
+      return () => {
+        listeners = listeners.filter((one) => one !== entry);
+      };
     },
 
     pruneTombstones() {
