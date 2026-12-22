@@ -39,19 +39,24 @@ export interface HandoffSession {
   readonly expiresAt: number;
 }
 
+/** One account in a handoff (ADR-0012 §3). */
+export interface HandoffAccount {
+  readonly sourceType: SourceType;
+  readonly nickname?: string;
+  readonly config: unknown;
+  readonly secrets: SourceSecrets;
+}
+
 /**
- * The account a phone sends to a TV (ADR-0012 §3): in server memory only, read once, never logged.
+ * The accounts a phone sends to a TV (ADR-0012 §3): in server memory only, read once, never logged.
+ * Version 1, with one `account`, was never sent, and nobody reads it.
  * `enc` leaves room for a sealed box later without an API change (ADR-0012 §4).
  */
 export interface HandoffEnvelope {
-  readonly v: 1;
+  readonly v: 2;
   readonly enc: 'none';
-  readonly account: {
-    readonly sourceType: SourceType;
-    readonly nickname?: string;
-    readonly config: unknown;
-    readonly secrets: SourceSecrets;
-  };
+  /** 1 to 20 (HANDOFF_MAX_ACCOUNTS), in the phone's order. */
+  readonly accounts: readonly HandoffAccount[];
 }
 
 export interface IndexStatus {

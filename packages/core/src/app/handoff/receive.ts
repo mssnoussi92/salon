@@ -21,13 +21,12 @@ import {
   type ErrorCode,
   type SourceKey,
 } from '../../domain/index.ts';
-import { writable, type Unsubscribe } from '../../ports/index.ts';
+import { writable, type HandoffEnvelope, type Unsubscribe } from '../../ports/index.ts';
 import { countdownOf, maskHost } from '../accounts/countdown.ts';
 import { maskNickname } from '../accounts/nickname.ts';
 import { UNCHECKED } from '../accounts/records.ts';
 import { cleanNickname, outReason } from '../accounts/rules.ts';
 import type { AccountDraft, AccountView, Countdown } from '../accounts/types.ts';
-import type { HandoffEnvelopeV2 } from './envelope.ts';
 import { draftFrom, identityOf, savedOn, serverOf } from './same-account.ts';
 import type {
   HandoffReceiver,
@@ -196,7 +195,7 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
 
   async function poll(mine: Run, current: OpenCode): Promise<void> {
     const sentAt = clock.monotonic();
-    let envelope: HandoffEnvelopeV2 | null = null;
+    let envelope: HandoffEnvelope | null = null;
     current.polling = true;
     try {
       envelope = await calls.poll(current.code, current.pollToken, mine.signal);
@@ -246,7 +245,7 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
   // --- The accounts received ---
 
   /** The envelope's accounts as this build's; null when one can't be read. The first of two alike. */
-  function read(envelope: HandoffEnvelopeV2): Entry[] | null {
+  function read(envelope: HandoffEnvelope): Entry[] | null {
     const list: Entry[] = [];
     const seen = new Set<string>();
     for (const [i, account] of envelope.accounts.entries()) {
@@ -287,7 +286,7 @@ export function createReceiver(deps: HandoffServiceDeps): HandoffReceiver {
     return list;
   }
 
-  async function receive(envelope: HandoffEnvelopeV2, mine: Run): Promise<void> {
+  async function receive(envelope: HandoffEnvelope, mine: Run): Promise<void> {
     closeCode();
     const list = read(envelope);
     if (list === null) {

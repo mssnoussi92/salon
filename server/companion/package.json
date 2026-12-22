@@ -17,7 +17,6 @@
   "devDependencies": {
     "@salon/core": "workspace:*",
     "@types/node": "catalog:",
-    "rolldown": "catalog:",
-    "valibot": "catalog:"
+    "rolldown": "catalog:"
   }
 }

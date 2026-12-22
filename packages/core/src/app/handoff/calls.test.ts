@@ -4,15 +4,16 @@
 import type * as v from 'valibot';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { fail } from '../../domain/index.ts';
-import type { HandoffSession, HttpResponse, HttpTransport } from '../../ports/index.ts';
-import { createHandoffCalls, type HandoffHttp, type HandoffRequest } from './calls.ts';
-import {
-  HANDOFF_MAX_ACCOUNTS,
-  HandoffEnvelopeV2Schema,
-  HandoffSessionSchema,
-  type HandoffEnvelopeV2,
-} from './envelope.ts';
+import type {
+  CompanionClient,
+  HandoffSession,
+  HttpRequest,
+  HttpResponse,
+} from '../../ports/index.ts';
+import { HANDOFF_MAX_ACCOUNTS } from '../../schemas/index.ts';
+import { createHandoffCalls, type HandoffCallsDeps } from './calls.ts';
 import { TOKEN, envelopeOf, sentAccount } from './handoff.test-support.ts';
+import type { HandoffSessionSchema } from './session.ts';
 
 const SESSION: HandoffSession = { code: '482913', pollToken: TOKEN, expiresAt: 1 };
 
@@ -26,9 +27,9 @@ function answer(
 }
 
 function setup(...answers: readonly (HttpResponse | Error)[]) {
-  const requests: HandoffRequest[] = [];
+  const requests: HttpRequest[] = [];
   const left = [...answers];
-  const http: HandoffHttp = {
+  const http: HandoffCallsDeps['http'] = {
     send(request) {
       requests.push(request);
       const next = left.shift() ?? fail('PROVIDER_UNREACHABLE', request.op);
@@ -45,10 +46,9 @@ const cut: Partial<HttpResponse> = {
 };
 
 describe('the shapes', () => {
-  it('the schemas give the types the calls promise, and any platform transport carries them', () => {
-    expectTypeOf<v.InferOutput<typeof HandoffEnvelopeV2Schema>>().toExtend<HandoffEnvelopeV2>();
+  it('are the port’s: `CompanionClient.handoff`, and the session its schema reads', () => {
+    expectTypeOf(createHandoffCalls).returns.toEqualTypeOf<CompanionClient['handoff']>();
     expectTypeOf<v.InferOutput<typeof HandoffSessionSchema>>().toExtend<HandoffSession>();
-    expectTypeOf<HttpTransport>().toExtend<HandoffHttp>();
   });
 });
 

@@ -17,10 +17,12 @@ import {
   type AppError,
   type ErrorCode,
 } from '../../domain/index.ts';
+import type { HandoffAccount } from '../../ports/index.ts';
+import { HANDOFF_MAX_ACCOUNTS } from '../../schemas/index.ts';
 import { cleanNickname, failAs, refuseUnusable } from '../accounts/rules.ts';
 import type { AccountDraft } from '../accounts/types.ts';
-import { HANDOFF_CODE, HANDOFF_MAX_ACCOUNTS, type HandoffAccountV2 } from './envelope.ts';
 import { draftFrom, identityOf, savedOn, serverOf } from './same-account.ts';
+import { HANDOFF_CODE } from './session.ts';
 import type {
   HandoffService,
   HandoffServiceDeps,
@@ -58,7 +60,7 @@ function problemOf({ code, httpStatus }: AppError): SendProblem {
   return httpStatus < 500 || httpStatus === 503 ? 'refused' : 'unsure';
 }
 
-const partOf = (draft: AccountDraft, nickname: string): HandoffAccountV2 => {
+const partOf = (draft: AccountDraft, nickname: string): HandoffAccount => {
   const name = cleanNickname(nickname);
   return { ...draft, ...(name === null ? {} : { nickname: name }) };
 };
@@ -68,7 +70,7 @@ export function createSender(deps: HandoffServiceDeps): Pick<HandoffService, 'se
   /** New accounts whose check passed, with its answer; `saved`: here too. */
   const passed = new WeakMap<AccountDraft, { readonly status: AccountStatus; saved: boolean }>();
 
-  async function put(code: string, list: readonly HandoffAccountV2[]): Promise<SendOutcome> {
+  async function put(code: string, list: readonly HandoffAccount[]): Promise<SendOutcome> {
     // Not a code: nothing to ask, and no try used up (US-05 AC5).
     if (!HANDOFF_CODE.test(code)) return failed('code', appError('HANDOFF_CODE_EXPIRED', OP));
     try {
@@ -85,7 +87,7 @@ export function createSender(deps: HandoffServiceDeps): Pick<HandoffService, 'se
 
   async function send(code: string, ids: readonly AccountId[]): Promise<SendOutcome> {
     const chosen = new Set(ids);
-    const list: HandoffAccountV2[] = [];
+    const list: HandoffAccount[] = [];
     const seen = new Set<string>();
     for (const { id } of session.accounts.get()) {
       const record = chosen.has(id) ? deps.account(id) : undefined;

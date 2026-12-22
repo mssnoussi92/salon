@@ -3,6 +3,7 @@
 // real `salon-library` with a DataClient the test answers per user name.
 import { flush } from '../../data/catalogue.test-support.ts';
 import { fail, type AccountId, type AccountStatus } from '../../domain/index.ts';
+import type { HandoffAccount, HandoffEnvelope } from '../../ports/index.ts';
 import {
   ACTIVE,
   SERVER,
@@ -14,7 +15,6 @@ import {
 } from '../accounts/accounts.test-support.ts';
 import type { AccountView } from '../accounts/index.ts';
 import type { HandoffCalls } from './calls.ts';
-import type { HandoffAccountV2, HandoffEnvelopeV2 } from './envelope.ts';
 import { createHandoffService, type HandoffReceiver, type HandoffService } from './index.ts';
 import type { ReceivedAccount, ReceiveState } from './types.ts';
 
@@ -25,8 +25,8 @@ class FakeCompanion implements HandoffCalls {
   /** Codes given, in order; the last one is open. */
   readonly codes: string[] = [];
   /** What the phone sent to the open code. */
-  waiting: HandoffEnvelopeV2 | null = null;
-  readonly sent: { readonly code: string; readonly envelope: HandoffEnvelopeV2 }[] = [];
+  waiting: HandoffEnvelope | null = null;
+  readonly sent: { readonly code: string; readonly envelope: HandoffEnvelope }[] = [];
   /** `Clock.monotonic()` of each poll. */
   readonly polls: number[] = [];
   /** The next calls reject with it. */
@@ -151,11 +151,7 @@ export async function setupHandoff(): Promise<TestHandoff> {
 }
 
 /** An account as a phone sends it. */
-export function sentAccount(
-  username: string,
-  server = SERVER,
-  nickname?: string,
-): HandoffAccountV2 {
+export function sentAccount(username: string, server = SERVER, nickname?: string): HandoffAccount {
   return {
     sourceType: 'xtream',
     ...(nickname === undefined ? {} : { nickname }),
@@ -164,7 +160,7 @@ export function sentAccount(
   };
 }
 
-export const envelopeOf = (...accounts: readonly HandoffAccountV2[]): HandoffEnvelopeV2 => ({
+export const envelopeOf = (...accounts: readonly HandoffAccount[]): HandoffEnvelope => ({
   v: 2,
   enc: 'none',
   accounts,
@@ -173,7 +169,7 @@ export const envelopeOf = (...accounts: readonly HandoffAccountV2[]): HandoffEnv
 /** A receiver whose accounts have arrived; their checks have run as far as the answers let them. */
 export async function received(
   h: TestHandoff,
-  ...accounts: readonly HandoffAccountV2[]
+  ...accounts: readonly HandoffAccount[]
 ): Promise<HandoffReceiver> {
   const receiver = h.service.receive();
   await flush();

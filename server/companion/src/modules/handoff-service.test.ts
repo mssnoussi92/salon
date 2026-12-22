@@ -9,7 +9,6 @@ import {
   xtreamAccountSource,
   type AccountToKeep,
   type AccountView,
-  type HandoffHttp,
   type HandoffService,
 } from '@salon/core/app';
 import {
@@ -20,10 +19,10 @@ import {
   type AccountStatus,
   type SourceSecrets,
 } from '@salon/core/domain';
-import { writable, type Clock, type Logger } from '@salon/core/ports';
+import { writable, type Clock, type HttpTransport, type Logger } from '@salon/core/ports';
+import { HANDOFF_MAX_ACCOUNTS } from '@salon/core/schemas';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LAN_CLIENT, TAILNET_CLIENT, ask, testApp, type TestApp } from '../test-support.ts';
-import { HANDOFF_MAX_ACCOUNTS } from './handoff-envelope.ts';
 import { MAX_WRONG_CODES } from './handoff.ts';
 
 const ACTIVE: AccountStatus = { state: 'active', expiresAt: null, checkedAt: 1 };
@@ -35,7 +34,7 @@ beforeEach(async () => {
 afterEach(() => test.app.close());
 
 /** The platform's transport on a device at `from`, through Caddy. */
-const transport = (from: string): HandoffHttp => ({
+const transport = (from: string): Pick<HttpTransport, 'send'> => ({
   async send({ url, method = 'GET', headers = {}, body }) {
     const answer = await ask(test.app, {
       url,
