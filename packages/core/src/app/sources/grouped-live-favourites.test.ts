@@ -287,6 +287,72 @@ describe('the star of a row (ADR-0020 §4.7)', () => {
     expect(seen).toEqual({ rail: 0, channels: 0, favourites: 1 });
   });
 
+  it('a channel of another server starred, then cleared, by another service: its star and the Favourites entry follow, nothing read again', async () => {
+    const t = await setup({ seed: starredBy({ 2: [[TUNIS_B]] }) });
+    const rows = await news(t);
+    await t.grouped.favourites();
+    const read = vi.spyOn(t.library.repo, 'favourites');
+    const seen = counted(t);
+    const drawn: number[] = [];
+    t.grouped.starred.subscribe((has) => drawn.push(rows.filter(has).length));
+    // The player and the pages of another account's item star through the app's LibraryService.
+    await t.app.setFavourite(librarySnapshotOf(t.key(2), INFO_B, FR), true);
+    await flush();
+    expect(drawn).toEqual([1]);
+    expect(seen).toEqual({ rail: 0, channels: 0, favourites: 1 });
+    expect(rowsIn(t, { rows: await t.grouped.favourites() })).toEqual(['2:621401', '2:621002']);
+    await t.app.setFavourite(librarySnapshotOf(t.key(2), INFO_B, FR), false);
+    await flush();
+    expect(drawn).toEqual([1, 0]);
+    expect(seen).toEqual({ rail: 0, channels: 0, favourites: 2 });
+    expect(rowsIn(t, { rows: await t.grouped.favourites() })).toEqual(['2:621401']);
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('a film starred there says nothing here; nor does a library nobody has read, which is read when asked', async () => {
+    const t = await setup({ seed: starredBy({ 3: [[DEBATS_C, FR]] }) });
+    const seen = counted(t);
+    await t.app.setFavourite(librarySnapshotOf(t.key(3), INFO_B), true);
+    await flush();
+    expect(seen.favourites).toBe(0);
+    expect(rowsIn(t, { rows: await t.grouped.favourites() })).toEqual(['3:631003', '3:621002']);
+    const drawn = vi.fn();
+    t.grouped.starred.subscribe(drawn);
+    await t.app.setFavourite(
+      librarySnapshotOf(t.key(3), { ...INFO_B, kind: 'movie', id: '634001' }),
+      true,
+    );
+    await flush();
+    expect(seen.favourites).toBe(0);
+    expect(drawn).not.toHaveBeenCalled();
+  });
+
+  it('a star pressed here while another service writes the same channel: what is stored last shows', async () => {
+    const t = await setup({ seed: starredBy({ 2: [[INFO_B, FR]] }) });
+    const [row] = await t.grouped.favourites();
+    if (row === undefined) throw new Error('no favourite');
+    const first = deferred<void>();
+    const write = t.library.repo.setFavourite.bind(t.library.repo);
+    vi.spyOn(t.library.repo, 'setFavourite').mockImplementationOnce(async (item, on) => {
+      await first.promise;
+      return write(item, on);
+    });
+    const seen = counted(t);
+    // Off here, slow; on again elsewhere meanwhile, then off as asked here.
+    const cleared = t.grouped.setFavourite(row, false);
+    await flush();
+    await t.app.setFavourite(librarySnapshotOf(t.key(2), INFO_B, FR), true);
+    await flush();
+    expect(starsIn(t, [row])).toEqual([]);
+    first.resolve();
+    await cleared;
+    await flush();
+    expect(await storedBy(t, 2)).toEqual([]);
+    expect(starsIn(t, [row])).toEqual([]);
+    expect(await t.grouped.favourites()).toEqual([]);
+    expect(seen.favourites).toBe(1);
+  });
+
   it('a switch: every star stays, and the app’s service knows those of the server it moves to', async () => {
     const t = await setup({ seed: starredBy({ 1: [[INFO_A, FR]] }) });
     const rows = await news(t);

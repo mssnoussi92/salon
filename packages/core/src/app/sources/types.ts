@@ -42,6 +42,7 @@ import type {
 import type { AccountView, Countdown, SessionService } from '../accounts/types.ts';
 import type { CatalogueService } from '../catalogue.ts';
 import type { ContentLanguageService } from '../languages/types.ts';
+import type { LibraryStore } from '../library/library-repository.ts';
 import type { LibraryService } from '../library/service-types.ts';
 import type { ActiveAccount } from '../catalogue-service.ts';
 
@@ -648,6 +649,12 @@ export type AppFavourites = Pick<
   'state' | 'ready' | 'favourites' | 'badges' | 'isFavourite' | 'setFavourite'
 >;
 
+/** Whose turn it is to be read, among the accounts of the grouped lists (./turns.ts). */
+export interface Turns {
+  /** Runs `work` in the account's turn. Resolves without running it when `signal` aborts first. */
+  run(id: AccountId, signal: AbortSignal | undefined, work: () => Promise<void>): Promise<void>;
+}
+
 export interface GroupedListsDeps {
   readonly pool: Pick<SourceSessionPool, 'hold'>;
   readonly data: Pick<DataClient, 'catalogue'>;
@@ -659,8 +666,13 @@ export interface GroupedListsDeps {
   readonly languages: Pick<LibraryLanguages, 'of' | 'onChanged'>;
   /** The app's: the favourites of the library of the account in use (CORE-11b). */
   readonly library: AppFavourites;
-  /** The favourites of the other libraries (CORE-08). */
-  readonly records: Pick<LibraryRepository, 'favourites' | 'setFavourite'>;
+  /** The favourites of the other libraries (CORE-08), and what is stored there, by whichever service. */
+  readonly records: Pick<LibraryStore, 'favourites' | 'setFavourite' | 'onStored'>;
+  /**
+   * The accounts' turns to be read (`createAccountTurns`): the same ones for grouped Live TV, Movies
+   * and Series, or their reads close each other's sessions, the pool's limit being shared.
+   */
+  readonly turns: Turns;
   /** The saved account records: each account's LibraryKey. */
   readonly account: (id: AccountId) => Account | undefined;
   readonly clock: Clock;
@@ -714,7 +726,7 @@ export type GroupedChange =
 export interface GroupedLive {
   /**
    * The rail: each taking-part account's live category list, side by side, at most
-   * `PoolLimits.maxLookupSessions` accounts at once (`channels` included). Cached lists at once,
+   * `PoolLimits.maxLookupSessions` accounts at once (`GroupedListsDeps.turns`). Cached lists at once,
    * revalidated behind (`onChanged`). Rejects when aborted, and with the first account's failure
    * when none answered; an account that failed is a note otherwise.
    */
@@ -834,7 +846,7 @@ export interface GroupedTitles {
   /**
    * One member's films or series, as its library's lists show them: one category of one account
    * (AGENTS.md rule 5), through the byte guard, in the `visible` lane unless `o` names another, and
-   * within the accounts read at once (`PoolLimits.maxLookupSessions`, `rail` included). The screen
+   * within the accounts read at once (`GroupedListsDeps.turns`). The screen
    * drops the list it shows, and aborts a call it no longer waits for, before the next. Rejects with
    * the call's failure (CATEGORY_TOO_LARGE among them), op `load-category`; with UNKNOWN when aborted.
    */

@@ -772,7 +772,57 @@ describe('the rows follow the one visibility rule (US-16 AC5; US-49; CORE-18b)',
   });
 });
 
-describe('what others store in its library (CORE-11c `onStored`)', () => {
+describe('what is stored in its library (CORE-11c `onStored`)', () => {
+  it('a record it writes keeps what was asked here last; then what was stored last shows, its own failure or not', async () => {
+    const lib = await openTestLibrary();
+    await lib.repo.setFavourite(favourite('movie', '1'), true);
+    const { languages } = await setup();
+    const answers: { ok: () => void; fails: () => void }[] = [];
+    const service = createLibraryService({
+      active: writable<ActiveLibrary | null>({ libraryKey: LIBRARY }),
+      library: {
+        ...lib.repo,
+        setFavourite: (item, on) =>
+          new Promise<void>((resolve, reject) => {
+            answers.push({
+              ok: () => void lib.repo.setFavourite(item, on).then(resolve, reject),
+              fails: () => reject(fail('STORAGE_FULL', 'save-library')),
+            });
+          }),
+      },
+      onStored: (listener) => lib.repo.onStored(listener),
+      languages,
+      clock: lib.clock,
+      log: lib.log,
+    });
+    await service.ready();
+    const seen: boolean[] = [];
+    service.badges.subscribe((index) => seen.push(index.get(filmKey('1')).fav));
+
+    // Off, on, off: each is stored in its turn, and the memory never goes back through them.
+    const writes = [false, true, false].map((on) =>
+      service.setFavourite(favourite('movie', '1'), on),
+    );
+    for (let i = 0; i < 3; i += 1) {
+      await settle();
+      answers[i]?.ok();
+    }
+    await Promise.all(writes);
+    await settle();
+    expect(seen).toEqual([false, true, false]);
+    expect(await lib.repo.favourites(LIBRARY)).toEqual([]);
+
+    // Its own write fails, and somebody else's of that item was stored meanwhile: theirs.
+    const failed = failureOf(service.setFavourite(favourite('movie', '2'), true));
+    await settle();
+    await lib.repo.setFavourite(favourite('movie', '2', { title: 'Example B' }), true);
+    answers[3]?.fails();
+    expect(await failed).toMatchObject({ code: 'STORAGE_FULL', op: 'save-library' });
+    await settle();
+    expect(service.favourites.movie.get()).toEqual(await lib.repo.favourites(LIBRARY));
+    expect(service.favourites.movie.get()).toMatchObject([{ snapshot: { title: 'Example B' } }]);
+  });
+
   it('its memory follows it, after its own read; another host’s, or one left meanwhile, is not its', async () => {
     const lib = await openTestLibrary();
     await lib.repo.saveProgress(filmAt('1', 300));

@@ -5,6 +5,7 @@
 // time (AGENTS.md rule 5). Kept until the root stops. Nothing here logs a nickname, a host, a
 // channel's name or an AccountId.
 import {
+  createAccountTurns,
   createGroupedLive,
   createLibraryLanguages,
   type GroupedLive,
@@ -15,7 +16,7 @@ import {
 
 export interface GroupedPartsDeps
   extends
-    Omit<GroupedLiveDeps, 'languages' | 'library' | 'records' | 'rules'>,
+    Omit<GroupedLiveDeps, 'languages' | 'library' | 'records' | 'rules' | 'turns'>,
     Pick<LibraryLanguagesDeps, 'languages'> {
   /** The app's LibraryService (CORE-11b): the favourites of the account in use's host. */
   readonly library: GroupedLiveDeps['library'];
@@ -41,7 +42,8 @@ export function createGroupedParts(deps: GroupedPartsDeps): GroupedParts {
     clock,
     log,
   });
-  const lists = createGroupedLive({ ...deps, languages });
+  // One for every kind: Movies' and Series' rails (US-69c) take these turns too.
+  const lists = createGroupedLive({ ...deps, languages, turns: createAccountTurns(accounts) });
   return {
     lists,
     languages,

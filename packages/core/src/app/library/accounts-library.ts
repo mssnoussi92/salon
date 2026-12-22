@@ -16,8 +16,8 @@
 //   switch, reads nothing again.
 // - One writer: a star or a removal here goes through the app's LibraryService, which writes to the
 //   record's own library, as today. What it stores for another library by itself (the positions of a
-//   film of another account) and what GroupedLive stores there (a channel's star) reach the ones
-//   kept here through the repository's `onStored`.
+//   film of another account) and what the grouped lists store there (a channel's star) reach the
+//   ones kept here through the repository's `onStored`.
 // - The account a record opens or plays from is AccountsView's rule (`playsFrom`, §10.4). A library
 //   with no taking-part account gives no card.
 // - Library reads only: no catalogue request (US-16 AC4). Logs are the LibraryService's: codes only.
@@ -42,7 +42,7 @@ import {
 import type { AccountView } from '../accounts/types.ts';
 import { choicesOf } from '../sources/library-languages.ts';
 import type { AccountsView, LibraryLanguages } from '../sources/types.ts';
-import type { LibraryStore, StoredRecords } from './library-repository.ts';
+import type { LibraryStore } from './library-repository.ts';
 import {
   CONTINUE_WATCHING_LIMIT,
   NO_BADGE,
@@ -153,54 +153,22 @@ export function createAccountsLibrary(deps: AccountsLibraryDeps): AccountsLibrar
     sameShown,
   );
 
-  /**
-   * The repository as the service of another library uses it: it reads its records, writes through
-   * the app's service, and hears what others store. Not its own write: it knows that one, and may
-   * have changed the item again since. It makes one write at a time, of a favourite or of a
-   * position: the item's other record, stored meanwhile, is still somebody else's.
-   */
-  function storeOf(): Pick<LibraryServiceDeps, 'library' | 'onStored'> {
-    type Kind = 'favourite' | 'position';
-    let writing: { readonly kind: Kind; readonly itemKey: ItemKey } | null = null;
-    const write = async (kind: Kind, itemKey: ItemKey, run: () => Promise<void>): Promise<void> => {
-      writing = { kind, itemKey };
-      try {
-        await run();
-      } finally {
-        writing = null;
-      }
-    };
-    const byOthers =
-      (kind: Kind) =>
-      ({ itemKey }: Favourite | Progress): boolean =>
-        writing?.kind !== kind || writing.itemKey !== itemKey;
-    return {
-      library: {
-        favourites: (key) => records.favourites(key),
-        progress: (key) => records.progress(key),
-        setFavourite: (item, on) =>
-          write('favourite', item.itemKey, () => library.setFavourite(item, on)),
-        removeProgress: (itemKey) =>
-          write('position', itemKey, () => library.removeProgress(itemKey)),
-        // Not part of OneLibrary: the app's own service saves and clears positions.
-        saveProgress: () => Promise.resolve(),
-        clearProgress: () => Promise.resolve(),
-      },
-      onStored: (listener) =>
-        records.onStored((stored: StoredRecords) => {
-          listener({
-            libraryKey: stored.libraryKey,
-            favourites: stored.favourites.filter(byOthers('favourite')),
-            progress: stored.progress.filter(byOthers('position')),
-          });
-        }),
-    };
-  }
+  /** The repository as another library's service uses it: it reads there, the app's one writes. */
+  const store: Required<LibraryServiceDeps>['library'] = {
+    favourites: (key) => records.favourites(key),
+    progress: (key) => records.progress(key),
+    setFavourite: (item, on) => library.setFavourite(item, on),
+    removeProgress: (itemKey) => library.removeProgress(itemKey),
+    // Not part of OneLibrary: the app's own service saves and clears positions.
+    saveProgress: () => Promise.resolve(),
+    clearProgress: () => Promise.resolve(),
+  };
 
   function make(libraryKey: LibraryKey): LibraryService {
     const service = createLibraryService({
-      ...storeOf(),
       active: writable({ libraryKey }),
+      library: store,
+      onStored: (listener) => records.onStored(listener),
       languages: choicesOf(languages, libraryKey),
       clock,
       log,

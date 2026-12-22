@@ -8,7 +8,7 @@
 | Reviewer | A different agent: FE-2 (US-69b builds Home on it); the TL for the open points |
 | Design PR first? | no: ADR-0020 §10 is the design |
 | Brief written by, date | BE-2 for the orchestrator, 2026-12-22, from ADR-0020 §8, §9.3, §10, §12 and PRD US-69; review: TL |
-| Status | In review (PR #58) |
+| Status | Merged (PR #58); its open points 5 and 7 closed by `CHORE-LIB-15` |
 
 ## 1. Goal
 Under "All accounts", Home's rows come from every taking-part account's library, each card with the account it plays from. This item is the reads behind that Home (US-69b, later), with **no UI and no wiring**: nothing a person sees changes. One saved account, or one account chosen, keeps today's rows and today's reads.
@@ -30,7 +30,7 @@ Under "All accounts", Home's rows come from every taking-part account's library,
   - `badges` (one index over the libraries shown), `progressOf(itemKey)`, `state` (`{ loaded }`), `ready()`: the `LibraryService`'s names and shapes, so Home's model and `createUpNext` can take this in its place.
   - `of(libraryKey)` → `OneLibrary`: one library whole, whatever the view, for a grid or a page of its account (§11.3, §12): rows, badges, `resumeAt`, `setFavourite`, `toggleFavourite`, `removeProgress`. The app's own service for the account in use's library. Ask again at each use.
   - Nothing is read before the first use of a row, `badges`, `state` or `ready()`; `of` reads that library alone.
-- **L3's own, grown:** `LibraryStore.onStored(listener)`: each favourite or position once it is stored, a removed one with its `deletedAt`. `LibraryServiceDeps.onStored?`: a service that keeps another library in memory follows it. The app's own service gets none and works as before.
+- **L3's own, grown:** `LibraryStore.onStored(listener)`: each favourite or position once it is stored, a removed one with its `deletedAt`. `LibraryServiceDeps.onStored?`: a service that keeps another library in memory follows it, its own writes included (`CHORE-LIB-15`). The app's own service gets none and works as before.
 - **What US-69b wires** (one instance, beside grouped Live TV's, with the same `LibraryLanguages`): `library` the app's `LibraryService`, `records` `stored.library`, `view` and `accounts` as `GroupedLive` has them. The player's resume saver and stars stay on the app's `LibraryService`: what it stores for another account reaches the rows by `onStored`. `AppServices.library` becomes `OneLibrary`-shaped to give another server's page its ☆ and resume point (`ui/shell/account-page.tsx` waits for this item).
 
 ## 4. Doc sections that apply
@@ -63,6 +63,5 @@ Home across accounts, its banners and the live warm-up (US-69b); Movies and Seri
 2. **TL:** §10.8 counts "at most 20 records per row and library". The badges and Up next need every record, so each library is read whole, as the account in use's is today.
 3. **TL:** 03 §2.3, §3.4.4 and §3.5 don't name `AccountsLibrary` and `onStored`.
 4. **US-69b:** a position of another account's film shows once it is stored, not at once: at most 5 s late while it plays, and after Back once the flush is written (UNVERIFIED on a device).
-5. **US-67b or later, and US-69c:** the favourites kept for grouped Live TV and for the grouped film and series rails (`library-favourites.ts`, CORE-19d2 and CORE-19f) don't follow `onStored`: a star set in another server's library by the app's `LibraryService` or by `of(libraryKey)` shows there only after a reload (CORE-19d open point 9). `onStored` can fix it.
+5. **Closed by `CHORE-LIB-15`:** the favourites kept for grouped Live TV and for the grouped film and series rails follow `onStored` too.
 6. **US-69b, a switch under "All accounts":** the app's service is empty while it reads the library it moves to, so that library's cards go and come back (mind the focus). They can also show before that library's choices are read, a hidden category's for a moment, as today's Home does with one account; every other library waits for its choices.
-7. **Rare, not fixed:** a removal that waits behind two other writes of the same library, while the app stores a position of that same film, leaves the position in memory until a reload; the stored library is right.

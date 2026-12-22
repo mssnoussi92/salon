@@ -486,6 +486,22 @@ describe('more accounts than the pool keeps lookup sessions (ADR-0020 §1.4)', (
     },
   );
 
+  it.each([7, 9])(
+    '%i accounts: the film and series rails asked for while the live one is being read cut none of its reads off',
+    async (count) => {
+      const { t, all } = await many(count);
+      const live = t.grouped.rail();
+      await flush();
+      const titles = [t.titles.movie.rail(), t.titles.series.rail()];
+      const rails = await answered(t, Promise.all([live, ...titles]));
+      expect(rails.flatMap((rail) => notesIn(t, rail))).toEqual([]);
+      expect(requests(t)).toEqual([1, 2, 3].flatMap(() => all.slice(1)).sort());
+      for (const { groups } of rails) {
+        expect(groups[0]?.members.map(({ accountId }) => String(t.number(accountId)))).toEqual(all);
+      }
+    },
+  );
+
   it('an abort: the accounts still waiting are never held, and the next call reads them all', async () => {
     const { t, all } = await many(7);
     const away = new AbortController();

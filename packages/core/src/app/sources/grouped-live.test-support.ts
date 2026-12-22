@@ -29,6 +29,7 @@ import { createGroupedLiveSetting } from './grouped-live-setting.ts';
 import { createGroupedLive } from './grouped-live.ts';
 import { createGroupedTitles } from './grouped-titles.ts';
 import { createLibraryLanguages } from './library-languages.ts';
+import { createAccountTurns } from './turns.ts';
 import type {
   AccountsView,
   GroupedChannel,
@@ -168,6 +169,7 @@ export async function setupGrouped(setup: GroupedSetup): Promise<TestGrouped> {
     languages: choices,
     library: app,
     records: library.repo,
+    turns: createAccountTurns(t.views),
     account,
     clock: t.clock,
     log,
