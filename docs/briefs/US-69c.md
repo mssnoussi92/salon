@@ -8,7 +8,7 @@
 | Reviewer | A different agent: FE-2 (US-69b part 2 uses the same lists); the TL for the open points |
 | Design PR first? | no: ADR-0020 §11, §12.2 and 05 §4.7 are the design |
 | Brief written by, date | FE-3 for the orchestrator, 2026-12-22, from ADR-0020 §11, PRD US-69 and 05 §4.7; review: PO, TL |
-| Status | In progress |
+| Status | In review (PR #75) |
 
 ## 1. Goal
 Under **All accounts**, Movies and Series show one rail with every account's categories, and the films of one account's category at a time. **From: ‹account› ▾** shows the same category from another account. Each card opens its own account's page. With one saved account, or one chosen, the screens are today's.
@@ -39,7 +39,7 @@ ADR-0020 §4.5, §9.8, §10.5, §11, §12.2; 05 §4.6 (foot), §4.7, §4.14, §4
 
 ## 5. Files and lane
 - `ui/features/browse/**`; `ui/features/live/{grouped-model,grouped-rail,from,across,live-screen}` (the move); two lines in `apps/web/src/app.ts` (`takingPart`) and a test in `app.test.ts`.
-- Outside the lane, small: the three additions of §3; docs/05 §4.7, docs/03 §2, §3.4.4, §3.6; DESIGN.md §3.
+- Outside the lane, small: the three additions of §3; one expectation in `ui/features/movie-detail/account-page.test.tsx`; docs/05 §4.7, docs/03 §2, §3.4.4, §3.6; DESIGN.md §3.
 - **Not touched:** the contracts, `ui/features/{home,player}`, `core/sources`, docs/07.
 
 ## 6. Dependencies
