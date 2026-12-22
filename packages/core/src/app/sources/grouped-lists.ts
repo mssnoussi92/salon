@@ -81,7 +81,7 @@ export interface Part<T> {
 }
 
 /** A favourite as an item of the account it opens and plays from. */
-export interface FavouriteItem {
+interface FavouriteItem {
   readonly at: AccountItem;
   readonly addedAt: number;
 }
