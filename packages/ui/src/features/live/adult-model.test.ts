@@ -76,6 +76,7 @@ async function setup(): Promise<{
     session: { active },
     player: { play, lastChannel: () => null },
     visit: null,
+    lists: null,
   };
   const ctx = {
     clock: manualClock(),

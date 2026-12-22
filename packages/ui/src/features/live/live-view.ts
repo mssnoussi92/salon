@@ -1,0 +1,229 @@
+// What Live TV's screen draws (S10; US-19, US-67; 05 §4.6), whichever model is behind it: the
+// account in use's Live TV over CatalogueService (./live-model.ts), or every taking-part account's
+// over GroupedLive (./grouped-model.ts; ADR-0020 §4). The view (./live-screen.tsx) reads this shape
+// only: a rail of entries, the entry selected, its rows. `E` is the model's entry (a provider's
+// category, or a grouped one), `R` its row (a channel, or a channel with its sources). Then the
+// machinery both models run: one load at a time, the rail's select on focus, the programme lines'
+// clock, and what Back gives back.
+import type { ChannelSource, GroupNote } from '@salon/core/app';
+import {
+  toAppError,
+  type AccountId,
+  type AppError,
+  type ItemSummary,
+  type OperationId,
+} from '@salon/core/domain';
+import { writable, type Clock, type ReadableStore, type Unsubscribe } from '@salon/core/ports';
+import { SELECT_DELAY_MS } from '../../shell/header/header-model.ts';
+import type { AppContext, ScreenModel } from '../../shell/types.ts';
+import type { IndexRange } from '../../virtual/window.ts';
+import type { Programmes } from './now-next.ts';
+
+/**
+ * "The provider is slow to answer." and Cancel show after this (05 §4.15.1). "Loading Sports…"
+ * needs no timer: the kit's LoadingLine shows itself 500 ms after it is drawn.
+ */
+export const SLOW_MS = 8_000;
+
+/** The clock of the programme lines: they move on at each minute. */
+const MINUTE_MS = 60_000;
+
+/** A line of the rail: a provider's category, Favourites, or a category across the accounts. */
+export interface LiveEntry {
+  /** Unique in the rail; the entry's list and focus memory go by it. */
+  readonly id: string;
+  /** As the provider writes it; Favourites' is the view's, in the interface language. */
+  readonly name: string;
+}
+
+export type RailState<E> =
+  | { readonly s: 'loading' }
+  /** `shown`: the entries the visibility rule keeps, in rail order; `total`: 0 when there is none. */
+  | { readonly s: 'ready'; readonly shown: readonly E[]; readonly total: number }
+  | { readonly s: 'failed'; readonly error: AppError };
+
+export type ListState<R> =
+  /** No entry is selected (the rail is loading, empty or failed). */
+  | { readonly s: 'none' }
+  /** `slow`: 8 s have passed (05 §4.15.1). */
+  | { readonly s: 'loading'; readonly slow: boolean }
+  | { readonly s: 'ready'; readonly channels: readonly R[] }
+  | { readonly s: 'failed'; readonly error: AppError }
+  /** Cancel stopped a slow load. */
+  | { readonly s: 'cancelled' };
+
+/** What a grouped Live TV says of its accounts (US-67; 05 §4.6). */
+export interface AcrossAccounts<R> {
+  /** How many accounts the entry's channels come from: "· 2 accounts" when more than one. */
+  readonly spans: ReadableStore<number>;
+  /** The accounts left out, one each: the quiet lines at the list's foot. */
+  readonly notes: ReadableStore<readonly GroupNote[]>;
+  /** What is on screen isn't all: other accounts are still being read. */
+  readonly awaiting: ReadableStore<boolean>;
+  /** The account a failure on screen is about (its login, its expiry); null when none shows. */
+  readonly failing: ReadableStore<AccountId | null>;
+  /** The row's sources, in the order they play. */
+  sourcesOf(row: R): readonly ChannelSource[];
+}
+
+export interface LiveTv<E extends LiveEntry, R> extends ScreenModel {
+  readonly rail: ReadableStore<RailState<E>>;
+  readonly selected: ReadableStore<E | null>;
+  readonly list: ReadableStore<ListState<R>>;
+  /** The selected entry's rows, in the provider's order; empty until they are ready. */
+  readonly channels: ReadableStore<readonly R[]>;
+  /** The list's focus ID: one per entry, so each keeps its own place (05 §5.5). */
+  readonly listId: ReadableStore<string>;
+  /** The programmes of the rows on screen, by `epgKeyOf`. */
+  readonly programmes: ReadableStore<Programmes>;
+  /** The wall clock for the programme lines, moved on each minute. */
+  readonly now: ReadableStore<number>;
+  /** Whether the row is a favourite (its star, US-25): a new function only when a star changed. */
+  readonly starred: ReadableStore<(row: R) => boolean>;
+  /** The rows have a star: the app has a library (CORE-11b). */
+  readonly stars: boolean;
+  /** Under All accounts, grouped (US-67); absent: one account's Live TV. */
+  readonly across?: AcrossAccounts<R>;
+  /** The channel a row shows (its first source's) and plays. */
+  itemOf(row: R): ItemSummary;
+  /** The row's key in its list: focus memory and anchoring follow it. */
+  keyOf(row: R): string;
+  /** The row's key in `programmes`. */
+  epgKeyOf(row: R): string;
+  /**
+   * The star (US-25 AC1): adds the channel to Favourites or removes it, at once; a toast says
+   * which, or that it couldn't be saved (the star then goes back).
+   */
+  toggleFavourite(row: R): void;
+  /** Selects an entry at once (OK, a click, a tap, the phone's sheet) and loads its channels. */
+  select(entryId: string): void;
+  /** The rail's focus: the entry is selected 350 ms later unless the focus moves on; null cancels. */
+  focusCategory(entryId: string | null): void;
+  /** Loads again what failed or was cancelled. */
+  retry(): void;
+  /** Stops a slow load (05 §4.15.1). */
+  cancel(): void;
+  /** OK on a row: the player (US-42), for the row's (first source's) account. */
+  play(row: R): void;
+  /** The list's focus moved to `row` (or left it): where the list is entered next time. */
+  remember(row: R | null): void;
+  /** Where the list is entered: the row remembered for the entry, else the first. */
+  entryIndex(): number;
+  /**
+   * Back from the player on another channel of this entry than the one chosen (a zap moved it,
+   * US-20): its index, once, for the list's focus to land on (05 §4.11.3). Null otherwise.
+   */
+  landing(): number | null;
+  /** The rows on screen changed: their now/next, once they stay (05 §4.6). */
+  visible(range: IndexRange): void;
+  /** Content languages (05 §4.15.2): Settings' page when it exists, else Settings. */
+  openLanguages(): void;
+  /**
+   * Whether an entry has options (US-48; 05 §4.16): a provider's, with the household's choices to
+   * write to. Favourites (the library's) has none.
+   */
+  canHide(entry: E | null): entry is E;
+  /** Hide this category (US-48 AC1, AC2): gone from the rail at once; the next one is selected. */
+  hide(entry: E): void;
+  /** Back from the screen's own action (the byte guard's panel without a rail): the shell's Back. */
+  back(): void;
+}
+
+/**
+ * One call at a time of its kind: aborts `previous`, runs `call`, and answers `done` unless a newer
+ * one (or the model's dispose) aborted it meanwhile.
+ */
+export function runLatest<T>(
+  previous: AbortController | undefined,
+  op: OperationId,
+  call: (signal: AbortSignal) => Promise<T>,
+  done: (
+    result:
+      { readonly ok: true; readonly data: T } | { readonly ok: false; readonly error: AppError },
+  ) => void,
+): AbortController {
+  previous?.abort();
+  const current = new AbortController();
+  call(current.signal).then(
+    (data) => {
+      if (!current.signal.aborted) done({ ok: true, data });
+    },
+    (caught: unknown) => {
+      if (!current.signal.aborted) done({ ok: false, error: toAppError(caught, op) });
+    },
+  );
+  return current;
+}
+
+/** The rail selects on focus after a pause (UX-7; 05 §4.6), one entry at a time. */
+export interface SelectOnFocus {
+  /** The focus is on `id`: `select(id)` after 350 ms, unless it is the selected one; null cancels. */
+  readonly focus: (id: string | null) => void;
+  cancel(): void;
+}
+
+export function createSelectOnFocus(
+  clock: Clock,
+  selectedId: () => string | undefined,
+  select: (id: string) => void,
+): SelectOnFocus {
+  let pending: { readonly id: string; readonly cancel: Unsubscribe } | undefined;
+  const cancel = (): void => {
+    pending?.cancel();
+    pending = undefined;
+  };
+  return {
+    cancel,
+    focus(id) {
+      if (pending?.id === id) return;
+      cancel();
+      if (id === null || selectedId() === id) return;
+      pending = {
+        id,
+        cancel: clock.after(SELECT_DELAY_MS, () => {
+          pending = undefined;
+          select(id);
+        }),
+      };
+    },
+  };
+}
+
+/** The wall clock for the programme lines, moved on at each minute, when `each` runs too. */
+export function createMinutes(
+  clock: Clock,
+  each: () => void,
+): { readonly now: ReadableStore<number>; stop(): void } {
+  const now = writable(clock.now());
+  let timer: Unsubscribe | undefined;
+  const wait = (): void => {
+    timer = clock.after(MINUTE_MS - (clock.now() % MINUTE_MS), () => {
+      now.set(clock.now());
+      each();
+      wait();
+    });
+  };
+  wait();
+  return { now, stop: () => timer?.() };
+}
+
+/** What Back gives back (05 §5.5): the entry, and the row remembered in each. */
+export interface LivePlace {
+  readonly categoryId: string | null;
+  readonly positions: readonly (readonly [string, string])[];
+}
+
+export const isLivePlace = (value: unknown): value is LivePlace =>
+  typeof value === 'object' &&
+  value !== null &&
+  'positions' in value &&
+  Array.isArray((value as LivePlace).positions);
+
+/** The path of Settings → Content languages (UI-08's `PAGE_PATHS.languages`, US-63b's page). */
+const LANGUAGES_PATH = '/settings/languages';
+const SETTINGS_PATH = '/settings';
+
+/** Content languages (05 §4.15.2): Settings' page when it exists, else Settings. */
+export function openLanguages({ navigation: nav }: Pick<AppContext, 'navigation'>): void {
+  if (!nav.navigate(LANGUAGES_PATH)) nav.navigate(SETTINGS_PATH);
+}

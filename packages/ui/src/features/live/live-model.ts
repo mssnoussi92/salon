@@ -40,15 +40,12 @@ import {
 } from '@salon/core/app';
 import {
   itemKeyOf,
-  toAppError,
   type AccountId,
-  type AppError,
   type Category,
   type Favourite,
   type ItemSummary,
   type LibraryKey,
   type LibrarySnapshot,
-  type OperationId,
 } from '@salon/core/domain';
 import {
   derived,
@@ -58,8 +55,7 @@ import {
   type ZapEntry,
 } from '@salon/core/ports';
 import type { MessageKey } from '../../i18n/types.ts';
-import { SELECT_DELAY_MS } from '../../shell/header/header-model.ts';
-import type { AppContext, RouteParams, ScreenModel } from '../../shell/types.ts';
+import type { AppContext, RouteParams } from '../../shell/types.ts';
 import type { IndexRange } from '../../virtual/window.ts';
 import { visibleItemsOf } from '../browse/visible-items.ts';
 import { hideCategory, neighbourOf } from '../languages/hide-category.ts';
@@ -72,17 +68,20 @@ import {
   isFavourites,
   zapListIdOf,
 } from './lists.ts';
-import { createRowProgrammes, type Programmes } from './now-next.ts';
+import {
+  createMinutes,
+  createSelectOnFocus,
+  isLivePlace,
+  openLanguages,
+  runLatest,
+  SLOW_MS,
+  type ListState,
+  type LivePlace,
+  type LiveTv,
+  type RailState,
+} from './live-view.ts';
+import { createRowProgrammes } from './now-next.ts';
 import type { LiveShared } from './types.ts';
-
-/**
- * "The provider is slow to answer." and Cancel show after this (05 §4.15.1). "Loading Sports…"
- * needs no timer: the kit's LoadingLine shows itself 500 ms after it is drawn.
- */
-export const SLOW_MS = 8_000;
-
-/** The clock of the programme lines: they move on at each minute. */
-const MINUTE_MS = 60_000;
 
 /** The star's focus ID beside a list's (UI-04 DESIGN.md §8: "Right on a row focuses its star"). */
 export const starIdOf = (listId: string): string => `${listId}-star`;
@@ -90,93 +89,11 @@ export const starIdOf = (listId: string): string => `${listId}-star`;
 /** The default adult rule until the household's keyword list exists (US-49): adult tags the record. */
 const isAdult = adultCategoryRule();
 
-type RailState =
-  | { readonly s: 'loading' }
-  /** `shown`: the categories the visibility rule keeps, in the provider's order; `total`: all. */
-  | { readonly s: 'ready'; readonly shown: readonly Category[]; readonly total: number }
-  | { readonly s: 'failed'; readonly error: AppError };
-
-export type ListState =
-  /** No category is selected (the rail is loading, empty or failed). */
-  | { readonly s: 'none' }
-  /** `slow`: 8 s have passed (05 §4.15.1). */
-  | { readonly s: 'loading'; readonly slow: boolean }
-  | { readonly s: 'ready'; readonly channels: readonly ItemSummary[] }
-  | { readonly s: 'failed'; readonly error: AppError }
-  /** Cancel stopped a slow load. */
-  | { readonly s: 'cancelled' };
-
-export interface LiveModel extends ScreenModel {
-  readonly rail: ReadableStore<RailState>;
-  readonly selected: ReadableStore<Category | null>;
-  readonly list: ReadableStore<ListState>;
-  /** The selected category's channels in the provider's order; empty until they are ready. */
-  readonly channels: ReadableStore<readonly ItemSummary[]>;
-  /** The list's focus ID: one per category, so each keeps its own place (05 §5.5). */
-  readonly listId: ReadableStore<string>;
-  readonly programmes: ReadableStore<Programmes>;
-  /** The wall clock for the programme lines, moved on each minute. */
-  readonly now: ReadableStore<number>;
-  /**
-   * Whether the channel is a favourite (its star, US-25): a new function only when a star changed
-   * (CORE-11b's badge index, one lookup per row).
-   */
-  readonly starred: ReadableStore<(channel: ItemSummary) => boolean>;
-  /** The rows have a star: the app has a library (CORE-11b). */
-  readonly stars: boolean;
-  /**
-   * The star (US-25 AC1): adds the channel to Favourites or removes it, at once; a toast says
-   * which, or that it couldn't be saved (the star then goes back).
-   */
-  toggleFavourite(channel: ItemSummary): void;
-  /** Selects a category at once (OK, a click, a tap, the phone's sheet) and loads its channels. */
-  select(categoryId: string): void;
-  /** The rail's focus: the category is selected 350 ms later unless the focus moves on; null cancels. */
-  focusCategory(categoryId: string | null): void;
-  /** Loads again what failed or was cancelled. */
-  retry(): void;
-  /** Stops a slow load (05 §4.15.1). */
-  cancel(): void;
-  /** OK on a row: the player (US-42), for the active account. */
-  play(channel: ItemSummary): void;
-  /** The list's focus moved to `channel` (or left it): where the list is entered next time. */
-  remember(channel: ItemSummary | null): void;
-  /** Where the list is entered: the channel remembered for the category, else the first. */
-  entryIndex(): number;
-  /**
-   * Back from the player on another channel of this category than the one chosen (a zap moved
-   * it, US-20): its index, once, for the list's focus to land on (05 §4.11.3). Null otherwise.
-   */
-  landing(): number | null;
-  /** The rows on screen changed: their now/next, once they stay (05 §4.6). */
-  visible(range: IndexRange): void;
-  /** Content languages (05 §4.15.2): Settings' page when it exists, else Settings. */
-  openLanguages(): void;
-  /**
-   * Whether a category has options (US-48; 05 §4.16): a provider category, with the household's
-   * choices to write to. Favourites (the library's) has none.
-   */
-  canHide(category: Category | null): category is Category;
-  /** Hide this category (US-48 AC1, AC2): gone from the rail at once; the next one is selected. */
-  hide(category: Category): void;
-  /** Back from the screen's own action (the byte guard's panel without a rail): the shell's Back. */
-  back(): void;
-}
-
-/** What Back gives back (05 §5.5): the category, and the channel remembered in each. */
-interface Saved {
-  readonly categoryId: string | null;
-  readonly positions: readonly (readonly [string, string])[];
-}
-
-const isSaved = (value: unknown): value is Saved =>
-  typeof value === 'object' &&
-  value !== null &&
-  'positions' in value &&
-  Array.isArray((value as Saved).positions);
+/** The account in use's Live TV: its provider's categories and their channels. */
+export type LiveModel = LiveTv<Category, ItemSummary>;
 
 /** A list's key: the provider's ID is unique within one category. */
-export const channelKey = (channel: ItemSummary): string => channel.id;
+const channelKey = (channel: ItemSummary): string => channel.id;
 
 const NONE: readonly ItemSummary[] = [];
 
@@ -219,10 +136,6 @@ function visibleOf(
   return languages === undefined ? all : languages.visibleCategories('live', all);
 }
 
-/** The path of Settings → Content languages (UI-08's `PAGE_PATHS.languages`, US-63b's page). */
-const LANGUAGES_PATH = '/settings/languages';
-const SETTINGS_PATH = '/settings';
-
 export function createLiveModel(
   ctx: AppContext,
   shared: LiveShared,
@@ -245,11 +158,12 @@ export function createLiveModel(
   let positions = new Map<string, string>();
   if (visited && visit.channelId !== null) positions.set(visit.categoryId, visit.channelId);
 
-  const rail = writable<RailState>({ s: 'loading' });
+  const rail = writable<RailState<Category>>({ s: 'loading' });
   const selected = writable<Category | null>(null);
-  const list = writable<ListState>({ s: 'none' });
+  const list = writable<ListState<ItemSummary>>({ s: 'none' });
   const rowProgrammes = createRowProgrammes({ catalogue, clock });
-  const now = writable(clock.now());
+  // The rows on screen whose answer is 5 min old are asked again as the lines move on.
+  const minutes = createMinutes(clock, rowProgrammes.refresh);
   /** Every live category, in the provider's order, as last loaded. */
   let all: readonly Category[] = [];
   /** `all` is loaded: the rail can show once the host's library is read too. */
@@ -279,8 +193,6 @@ export function createLiveModel(
   let railLoad: AbortController | undefined;
   let channelsLoad: AbortController | undefined;
   let slowTimer: Unsubscribe | undefined;
-  let minuteTimer: Unsubscribe | undefined;
-  let pendingSelect: { readonly id: string; readonly cancel: Unsubscribe } | undefined;
   let onScreen: IndexRange | null = null;
   const stops: Unsubscribe[] = [];
   let disposed = false;
@@ -289,34 +201,7 @@ export function createLiveModel(
     slowTimer?.();
     slowTimer = undefined;
   };
-  const cancelPending = (): void => {
-    pendingSelect?.cancel();
-    pendingSelect = undefined;
-  };
-
-  /** Runs one catalogue call; only the last of its kind writes. */
-  function run<T>(
-    previous: AbortController | undefined,
-    op: OperationId,
-    call: (signal: AbortSignal) => Promise<{ readonly data: T }>,
-    done: (
-      result: { readonly ok: true; readonly data: T } | { ok: false; error: AppError },
-    ) => void,
-  ): AbortController {
-    previous?.abort();
-    const current = new AbortController();
-    call(current.signal).then(
-      (cached) => {
-        if (!current.signal.aborted && !disposed) done({ ok: true, data: cached.data });
-      },
-      (caught: unknown) => {
-        if (!current.signal.aborted && !disposed)
-          done({ ok: false, error: toAppError(caught, op) });
-      },
-    );
-    return current;
-  }
-
+  const pause = createSelectOnFocus(clock, () => selected.get()?.id, select);
   const channels = derived([list], ([state]) => (state.s === 'ready' ? state.channels : NONE));
   const listId = derived([selected], ([category]) =>
     category === null ? 'channels' : `channels-${encodeURIComponent(category.id)}`,
@@ -462,17 +347,6 @@ export function createLiveModel(
     rowProgrammes.show(shown.slice(range.start, range.end).filter(askable));
   }
 
-  /**
-   * The programme lines move on at each minute, while the screen is open; the rows on screen whose
-   * answer is 5 min old are asked again.
-   */
-  function tick(): void {
-    const at = clock.now();
-    now.set(at);
-    rowProgrammes.refresh();
-    minuteTimer = clock.after(MINUTE_MS - (at % MINUTE_MS), tick);
-  }
-
   function loadChannels(category: Category, quiet: boolean): void {
     stopSlow();
     if (!quiet) {
@@ -482,10 +356,13 @@ export function createLiveModel(
         if (list.get().s === 'loading') list.set({ s: 'loading', slow: true });
       });
     }
-    channelsLoad = run(
+    channelsLoad = runLatest(
       channelsLoad,
       'load-category',
-      (signal) => catalogue.items('live', category.id, { priority: 'user', signal }),
+      (signal) =>
+        catalogue
+          .items('live', category.id, { priority: 'user', signal })
+          .then((cached) => cached.data),
       (result) => {
         stopSlow();
         if (result.ok) {
@@ -508,7 +385,7 @@ export function createLiveModel(
   }
 
   function choose(category: Category): void {
-    cancelPending();
+    pause.cancel();
     onScreen = null;
     selected.set(category);
     if (isFavourites(category)) {
@@ -572,7 +449,7 @@ export function createLiveModel(
   }
 
   function select(categoryId: string): void {
-    cancelPending();
+    pause.cancel();
     const state = rail.get();
     if (state.s !== 'ready') {
       wanted = categoryId;
@@ -590,10 +467,11 @@ export function createLiveModel(
       categoriesLoaded = false;
       rail.set({ s: 'loading' });
     }
-    railLoad = run(
+    railLoad = runLatest(
       railLoad,
       'load-categories',
-      (signal) => catalogue.categories('live', { priority: 'user', signal }),
+      (signal) =>
+        catalogue.categories('live', { priority: 'user', signal }).then((cached) => cached.data),
       (result) => {
         if (result.ok) {
           all = result.data;
@@ -640,7 +518,6 @@ export function createLiveModel(
   // The rows on screen change with the list too: a new category, a revalidation, the rule.
   stops.push(channels.subscribe(showRows));
   loadCategories(false);
-  tick();
 
   return {
     rail,
@@ -649,24 +526,16 @@ export function createLiveModel(
     channels,
     listId,
     programmes: rowProgrammes.programmes,
-    now,
+    now: minutes.now,
     starred,
     stars: library !== undefined,
+    itemOf: (channel) => channel,
+    keyOf: channelKey,
+    epgKeyOf: channelKey,
 
     select,
 
-    focusCategory(categoryId) {
-      if (pendingSelect?.id === categoryId) return;
-      cancelPending();
-      if (categoryId === null || selected.get()?.id === categoryId) return;
-      pendingSelect = {
-        id: categoryId,
-        cancel: clock.after(SELECT_DELAY_MS, () => {
-          pendingSelect = undefined;
-          select(categoryId);
-        }),
-      };
-    },
+    focusCategory: pause.focus,
 
     retry() {
       if (rail.get().s === 'failed') {
@@ -753,9 +622,7 @@ export function createLiveModel(
       showRows();
     },
 
-    openLanguages() {
-      if (!ctx.navigation.navigate(LANGUAGES_PATH)) ctx.navigation.navigate(SETTINGS_PATH);
-    },
+    openLanguages: () => openLanguages(ctx),
 
     canHide(category): category is Category {
       return languages !== undefined && category !== null && !isFavourites(category);
@@ -779,12 +646,12 @@ export function createLiveModel(
       ctx.navigation.back();
     },
 
-    snapshot(): Saved {
+    snapshot(): LivePlace {
       return { categoryId: selected.get()?.id ?? wanted ?? null, positions: [...positions] };
     },
 
     restore(saved) {
-      if (!isSaved(saved)) return;
+      if (!isLivePlace(saved)) return;
       positions = new Map(saved.positions);
       if (saved.categoryId !== null) wanted = saved.categoryId;
       // Back from the player: the channel it was last on, if a zap moved it within one of our
@@ -802,10 +669,10 @@ export function createLiveModel(
 
     dispose() {
       disposed = true;
-      cancelPending();
+      pause.cancel();
       stopSlow();
       rowProgrammes.dispose();
-      minuteTimer?.();
+      minutes.stop();
       railLoad?.abort();
       channelsLoad?.abort();
       for (const stop of stops.splice(0)) stop();

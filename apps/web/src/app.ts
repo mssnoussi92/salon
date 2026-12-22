@@ -33,7 +33,8 @@
 //      that follows `session.active`; the view of the saved accounts, every account's catalogue
 //      and the `?acc=` pages (US-69a: several-accounts.ts); then the active host's content
 //      languages (CORE-18b, with the adult keywords) and library (CORE-11b: favourites, progress,
-//      badges, Home's rows); Data and privacy's actions over them (US-53: data-privacy.ts);
+//      badges, Home's rows); Live TV across the accounts over them all (US-67: grouped-live.ts, its
+//      lists a lazy chunk); Data and privacy's actions over them (US-53: data-privacy.ts);
 //   8. the focus engine (US-11a), whose free zones are measured again after a UI-mode switch;
 //   9. the shell with the UI mode, the image pipeline (US-30: sizes for this screen, 6 at a time;
 //      CORE-14 times a category's list and its first images, and the cold start to Home),
@@ -177,6 +178,7 @@ import {
   type WebSession,
 } from './session.ts';
 import { bootLanguage, connectLanguageSetting } from './interface-language.ts';
+import { createGroupedLiveSlot, type GroupedLiveSlot } from './grouped-live.ts';
 import { fetchLicences } from './licences.ts';
 import { createSourcesSlot } from './other-sources.ts';
 import { createOtherSourcesSetting } from './other-sources-setting.ts';
@@ -568,6 +570,24 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     ...keep,
   });
   late.library = library;
+  // Live TV across the accounts (US-67): its lists load with the first Live TV of two or more.
+  let groupedLive: GroupedLiveSlot | undefined;
+  if (several !== undefined && accounts !== undefined && stored !== undefined) {
+    groupedLive = createGroupedLiveSlot({
+      setting: several.groupedLive,
+      view: several.view,
+      catalogues: several.catalogues,
+      accounts: accounts.services.session.accounts,
+      account: accounts.services.account,
+      pool: accounts.services.pool,
+      data,
+      languages,
+      library,
+      records: stored.library,
+      clock,
+      log,
+    });
+  }
   // Settings → Data and privacy (US-53): each action stops playback first.
   const dataPrivacy = createDataPrivacy({
     playback,
@@ -711,7 +731,11 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       // "What does your family watch?" (US-63a): after the first save on a host with no choice yet.
       languagesFeature(),
       homeFeature({ account: session.active, player }),
-      liveFeature({ session, player }),
+      liveFeature({
+        session,
+        player,
+        ...(groupedLive === undefined ? {} : { accounts: groupedLive.live }),
+      }),
       moviesFeature({
         session,
         player,
@@ -838,6 +862,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       await playback.stop('back');
       sources.dispose();
       playback.dispose();
+      groupedLive?.dispose();
       several?.catalogues.dispose();
       // The positions still paced are stored before the library closes.
       await library.flush();

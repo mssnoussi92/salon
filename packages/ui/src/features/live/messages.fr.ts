@@ -14,6 +14,18 @@ export const liveFr = {
   'live.filter': 'Rechercher une catégorie',
   'live.filter.none': (text: string) => `Aucune catégorie ne correspond à « ${isolate(text)} ».`,
 
+  'live.accounts': (n: number) => plural('fr', n, { one: '# compte', other: '# comptes' }),
+  'live.accounts.short': (n: number) => plural('fr', n, { one: '# cpte', other: '# cptes' }),
+  'live.sources': (n: number) => plural('fr', n, { one: '# source', other: '# sources' }),
+  'live.sources.also': (names: string) => `, aussi sur ${names}`,
+  'live.sources.title': (n: number) => plural('fr', n, { one: 'Source', other: 'Sources' }),
+  'live.sources.first': '(lue en premier)',
+  'live.awaiting': 'Chargement des autres comptes…',
+  'live.left.out': (nickname: string) => `«\u00a0${isolate(nickname)}\u00a0» n’a pas répondu.`,
+  'live.left.out.large': (nickname: string) =>
+    `«\u00a0${isolate(nickname)}\u00a0»\u00a0: cette catégorie est trop volumineuse pour cet appareil.`,
+  'live.from': (nickname: string) => `Depuis «\u00a0${isolate(nickname)}\u00a0»`,
+
   'live.position': (position: string, total: string) => `${position} sur ${total}`,
 
   'live.now': 'En ce moment',
