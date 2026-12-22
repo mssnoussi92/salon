@@ -15,9 +15,10 @@
 // accounts still being read, and each one left out. What they add joins the rows with the focus and
 // the scroll on their channel.
 import type { GroupNote } from '@salon/core/app';
-import type { Category } from '@salon/core/domain';
+import type { AccountId, Category } from '@salon/core/domain';
 import { writable, type InputEvent, type UiMode, type ZapEntry } from '@salon/core/ports';
 import type { ActionResult, FocusTarget } from '@salon/focus';
+import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
 import { cx, useControl } from '../../components/control.ts';
@@ -35,7 +36,7 @@ import { CATEGORY_LIST, CHANNEL_LIST } from '../../virtual/layouts.ts';
 import type { TileProps } from '../../virtual/types.ts';
 import type { IndexRange } from '../../virtual/window.ts';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
-import { AppErrorPanel } from '../errors/index.ts';
+import { AboutAccount, AppErrorPanel } from '../errors/index.ts';
 import { Foot, listExtent } from '../live/foot.tsx';
 import { isFavourites } from '../live/lists.ts';
 import { nowNextAt } from '../live/programmes.ts';
@@ -70,6 +71,7 @@ const WIDE_QUERY = '(min-width: 800px)';
 const NO_CHANNELS: readonly ZapEntry[] = [];
 const NO_CATEGORIES: readonly Category[] = [];
 const NO_NOTES = writable<readonly GroupNote[]>([]);
+const NO_ACCOUNT = writable<AccountId | null>(null);
 
 const categoryKey = (category: Category): string => category.id;
 
@@ -227,6 +229,18 @@ function StatusLine({ guide }: { readonly guide: ChannelGuide }) {
   );
 }
 
+/**
+ * Around an error panel: across the accounts, the account that failed, whose details it offers to
+ * replace (US-08) and whose Status it opens (US-50); not the one in use.
+ */
+function AboutFailing(props: {
+  readonly guide: ChannelGuide;
+  readonly children: ComponentChildren;
+}) {
+  const id = useStore(props.guide.across?.failing ?? NO_ACCOUNT);
+  return <AboutAccount id={id}>{props.children}</AboutAccount>;
+}
+
 /** In the rows' place: no list yet, an empty category, a failure, a cancelled load. */
 function ChannelsMessage(props: {
   readonly guide: ChannelGuide;
@@ -267,14 +281,16 @@ function ChannelsMessage(props: {
   // The error table's words (US-51a). The byte guard's Back (ADR-0004 §7) goes to the
   // categories, where another one can be chosen.
   return (
-    <AppErrorPanel
-      id={GUIDE_IDS.panel}
-      prefix="guide-"
-      error={state.error}
-      context={{ live: true }}
-      title={t('live.failed', name)}
-      on={{ retry, back: () => guide.openCategories() }}
-    />
+    <AboutFailing guide={guide}>
+      <AppErrorPanel
+        id={GUIDE_IDS.panel}
+        prefix="guide-"
+        error={state.error}
+        context={{ live: true }}
+        title={t('live.failed', name)}
+        on={{ retry, back: () => guide.openCategories() }}
+      />
+    </AboutFailing>
   );
 }
 
@@ -452,14 +468,16 @@ function RailMessage(props: {
   }
   if (rail.s === 'failed') {
     return (
-      <AppErrorPanel
-        id={GUIDE_IDS.railPanel}
-        prefix="guide-rail-"
-        error={rail.error}
-        context={{ live: true }}
-        title={t('live.failed.categories')}
-        on={{ retry: () => guide.retry() }}
-      />
+      <AboutFailing guide={guide}>
+        <AppErrorPanel
+          id={GUIDE_IDS.railPanel}
+          prefix="guide-rail-"
+          error={rail.error}
+          context={{ live: true }}
+          title={t('live.failed.categories')}
+          on={{ retry: () => guide.retry() }}
+        />
+      </AboutFailing>
     );
   }
   return <EmptyState text={t(rail.total === 0 ? 'live.none' : 'live.hidden')} />;

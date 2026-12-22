@@ -12,14 +12,15 @@
 // Studio Show ▓▓▓▓░░ 38 min left" and "Next 21:00 Late Edition", in the device's time and the
 // interface language's format, moved on with the banner's clock. Without them nothing takes their
 // place (US-23 AC3: no empty boxes), so "Starting…" sits beside the name, never on a line of its
-// own that would come and go above the programmes (the phone wraps it under the name). On touch
+// own that would come and go above the programmes; a phone held upright has it under the name, on a
+// line the card keeps whether it is there or not (CHORE-PLAYER-15). On touch
 // they take the card's whole width under the logo, as the phone's wireframe draws them (05
 // §4.11.4), so the titles keep their room beside a narrow column; under 600 px wide each title
 // takes a row of its own under its tag and time (player.module.css).
 // With two or more saved accounts, the name carries the source line (US-65; 05 §4.11.3):
-// " · ‹nickname›", the account the channel plays from. On touch the name is the one cut, never the
-// account, which has a line of its own under the name on a phone upright, with the clock at its end
-// (BUG-PLY-14; player.module.css).
+// " · ‹nickname›", the account the channel plays from. On touch the name is the one cut, not the
+// account, which on a phone held upright has a line across the card under the name, "Starting…" and
+// the clock at its end (BUG-PLY-14, CHORE-PLAYER-15; player.module.css).
 import type { Programme } from '@salon/core/domain';
 import { Artwork } from '../../components/artwork.tsx';
 import { ProgressBar } from '../../components/badges.tsx';

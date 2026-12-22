@@ -868,9 +868,10 @@
   block-size: 4rem;
 }
 
-/* The phone: a smaller logo, so the name keeps its room beside it; "Starting…" on its own line
-   under the name and the clock; now and next on a row of the card's own under the logo
-   (banner.tsx), as the phone's wireframe draws them (UX §4.11.4), in the secondary size. */
+/* The phone and the tablet: a smaller logo, so the name keeps its room beside it; now and next on a
+   row of the card's own under the logo (banner.tsx), as the phone's wireframe draws them (UX
+   §4.11.4), in the secondary size. The name's row is one line as on TV; a phone held upright has
+   its own below. */
 :root[data-ui='touch'] .banner {
   flex-wrap: wrap;
 }
@@ -884,24 +885,6 @@
 :root[data-ui='touch'] .bannerWords {
   flex-basis: 0;
   margin-inline-start: var(--space-3);
-}
-
-:root[data-ui='touch'] .bannerHead {
-  flex-wrap: wrap;
-}
-
-:root[data-ui='touch'] .bannerState {
-  flex-basis: 100%;
-  order: 1;
-  margin-inline-start: 0;
-}
-
-/* With the account in the row (`data-source`: two or more saved accounts), the name takes what the
-   account and the clock leave, at most its own width (BUG-PLY-14): it counts for nothing when the
-   row wraps, so a long name is cut rather than sending them to the next line. */
-:root[data-ui='touch'] .player[data-source] .bannerName {
-  flex: 1 1 0;
-  max-inline-size: max-content;
 }
 
 :root[data-ui='touch'] .programmes {
@@ -967,29 +950,65 @@
     display: none;
   }
 
-  /* The banner's: the name on the first line, then a break, then the account, "Starting…" and the
-     clock at the end, in the secondary size, on as few lines as they fit. */
+  /* The live banner keeps one height from the press to the picture (CHORE-PLAYER-15), whatever
+     comes and goes in it. With one saved account: the name and the clock, and under them the line
+     "Starting…" takes, kept while it is empty. */
+  :root[data-ui='touch'] .bannerHead {
+    flex-wrap: wrap;
+    align-content: flex-start;
+    min-block-size: calc(var(--type-title-2-line) + var(--type-secondary-line));
+  }
+
+  :root[data-ui='touch'] .bannerName {
+    flex: 1 1 0;
+  }
+
+  :root[data-ui='touch'] .bannerState {
+    flex-basis: 100%;
+    order: 1;
+    margin-inline-start: 0;
+  }
+
+  /* With two or more: the number, the logo and the name, then a line across the card, the account
+     at its start, "Starting…" and the clock at its end. The two boxes around them step aside, so
+     that line starts under the number and not beside the logo; a long account name ends in … only
+     while "Starting…" stands beside it. */
+  :root[data-ui='touch'] .player[data-source] .bannerWords,
+  :root[data-ui='touch'] .player[data-source] .bannerHead {
+    display: contents;
+  }
+
   :root[data-ui='touch'] .player[data-source] .bannerName {
-    flex: 0 1 auto;
-    max-inline-size: 100%;
+    margin-inline-start: var(--space-3);
   }
 
   :root[data-ui='touch'] .player[data-source] .bannerHead::after {
     flex: 0 0 100%;
     order: 1;
+    margin-block-start: var(--space-1);
     content: '';
   }
 
   :root[data-ui='touch'] .player[data-source] .bannerSource,
   :root[data-ui='touch'] .player[data-source] .bannerState,
   :root[data-ui='touch'] .player[data-source] .bannerClock {
-    flex-basis: auto;
     order: 2;
     align-self: center;
   }
 
+  /* A width to start from, or it would fit on the break's own line. */
+  :root[data-ui='touch'] .player[data-source] .bannerSource {
+    flex: 1 1 4em;
+    margin-inline-end: 0;
+  }
+
+  :root[data-ui='touch'] .player[data-source] .bannerState {
+    flex-basis: auto;
+    margin-inline-start: var(--space-2);
+  }
+
   :root[data-ui='touch'] .player[data-source] .bannerClock {
-    padding-inline-start: 0;
+    padding-inline-start: var(--space-2);
     font-size: var(--type-secondary-size);
     line-height: var(--type-secondary-line);
   }
@@ -1013,9 +1032,9 @@
     margin-inline-start: auto;
   }
 
-  /* A live channel's row: ▲ ▼, List, "◄ Last channel" and ⤢ need up to 463 px (French), more than
-     a phone has, so Last channel keeps its arrow only, a round button as the others and as a
-     film's Previous and Next here; its accessible name still says it (UX §2.10, §4.11.4). */
+  /* A live channel's row: ▲ ▼, List, Last channel and ⤢ need up to 463 px (French), more than a
+     phone has, so Last channel keeps its icon only, a round button as the others and as a film's
+     Previous and Next here; its accessible name still says it (UX §2.10, §4.11.4). */
   :root[data-ui='touch'] .pill {
     inline-size: var(--control-height);
     padding-inline-start: 0;
@@ -1026,9 +1045,28 @@
     display: none;
   }
 
-  /* No room for ⤢ beside Next episode's words (French): on a line of its own, at its end. */
-  :root[data-ui='touch'] .seekRow > .next ~ .button {
-    margin-inline-start: auto;
+  /* Next episode as well (CHORE-PLAYER-15): its French words sent ⤢ to a second line. The kit's
+     button in the round buttons' look; its words stay its name, for screen readers. */
+  :root[data-ui='touch'] .next {
+    --focus-ring-radius: var(--radius-pill);
+
+    position: relative;
+    inline-size: var(--control-height);
+    min-inline-size: 0;
+    padding-inline-start: 0;
+    padding-inline-end: 0;
+    border-color: transparent;
+    border-radius: var(--radius-pill);
+    background-color: var(--color-scrim);
+  }
+
+  :root[data-ui='touch'] .next > :last-child {
+    position: absolute;
+    overflow: hidden;
+    inline-size: 1px;
+    block-size: 1px;
+    white-space: nowrap;
+    clip-path: inset(50%);
   }
 
   :root[data-ui='touch'] .statusBar {
@@ -1093,6 +1131,7 @@
   :root[data-ui='touch'] .programmes {
     grid-template-columns: auto minmax(0, 1fr);
     row-gap: 0;
+    order: 3;
   }
 
   :root[data-ui='touch'] .programmeTitle,

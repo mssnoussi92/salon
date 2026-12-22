@@ -16,11 +16,12 @@
 // in every mode: the mouse, the finger and the LG pointer zap with them, keys with Up/Down. The
 // List button after them opens the channel list over the video (US-21 AC1; 05 §4.11.4, §5.6), as
 // OK on the picture does. "◄ Last channel" follows once there is a channel to go back to (US-22;
-// 05 §4.11.4 "◄ Previous", §5.6), as Left on the picture does; on a phone upright (under 600 px)
-// it keeps its arrow only, named for screen readers: its word pushed Full screen off a 412 px
-// screen (BUG-PLY-14).
+// 05 §4.11.4 "◄ Previous", §5.6), as Left on the picture does; on touch it has an icon of its own
+// (OD-19), and on a phone upright (under 600 px) that icon only, named for screen readers: its word
+// pushed Full screen off a 412 px screen (BUG-PLY-14).
 // An episode with a next one known has **Next episode** (US-36; 05 §4.11.1, §4.11.4): after the
-// menus at the end of the button row on TV and the desktop, at the end of the seek row on the phone.
+// menus at the end of the button row on TV and the desktop, at the end of the seek row on the phone
+// (its icon only under 600 px, for the same reason).
 // By keys the end of that row goes as drawn, Audio, Subtitles, Next episode, ⋯, in whatever order
 // they appear (CHORE-PLAYER-12: fixed places, `TRANSPORT_ORDER`).
 // A film with a list has **Previous** and **Next** there too (US-70; 05 §4.11.8, ./film-steps.tsx),
@@ -509,10 +510,11 @@ function ZapButtons({ model, last }: { readonly model: PlayerModel; readonly las
 }
 
 /**
- * Last channel (US-22; 05 §4.11.3 "Previous channel", §4.11.4 "◄ Previous", §5.6): there only
- * while there is a channel to go back to, so it never leads nowhere. The round buttons' look with
- * its word beside the arrow, as ◄ alone would read as Back; its accessible name names the channel
- * it goes to (the visible words first, WCAG 2.5.3).
+ * Last channel (US-22; 05 §4.11.3 "Previous channel", §4.11.4, §5.6): there only while there is a
+ * channel to go back to, so it never leads nowhere. On TV and the desktop, the arrow of the Left key
+ * that does it, always with its word. On touch, an icon of its own (OD-19, 05 §2.10): two arrows,
+ * there and back again, which a phone held upright shows without the word (player.module.css). Its
+ * accessible name names the channel it goes to (the visible words first, WCAG 2.5.3).
  */
 function LastChannel({ model }: { readonly model: PlayerModel }) {
   const last = useStore(model.lastWatched);
@@ -537,7 +539,10 @@ function LastChannelButton(props: { readonly model: PlayerModel; readonly title:
       aria-label={t('player.channel.last.to', props.title)}
       onClick={() => props.model.zapBack('button')}
     >
-      <Icon name="chevron-start" size="feature" />
+      <Icon
+        name={props.model.uiMode === 'touch' ? 'last-channel' : 'chevron-start'}
+        size="feature"
+      />
       <span class={styles.pillWord}>{t('player.channel.last')}</span>
     </button>
   );
@@ -819,7 +824,8 @@ function MoreButton({
 /**
  * Next episode (US-36; 05 §4.11.1 "Next episode ›", §4.11.4): shown once the episode after this one
  * is known from the series' details, so it never leads nowhere. It plays that episode, the details
- * read again first. `order`: its place by keys in a film's transport (`TRANSPORT_ORDER`).
+ * read again first. A phone held upright shows its icon alone (player.module.css); the word stays
+ * its accessible name. `order`: its place by keys in a film's transport (`TRANSPORT_ORDER`).
  */
 function NextEpisode({ model, order }: { readonly model: PlayerModel; readonly order?: number }) {
   const { t } = useTranslator();
