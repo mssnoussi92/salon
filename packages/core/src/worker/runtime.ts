@@ -18,6 +18,8 @@
 //   priority, and the check the refusal classifier asks for must not wait behind lists.
 // - `salon-cache` starts opening when the runtime is made, so the first session doesn't wait for
 //   it. A failed open rejects that openSession (op `start`), and the next one tries again.
+// - One search among the cached categories for all the sessions (CORE-16), so what it keeps in
+//   memory has one limit. A session that closes and a cleared cache take their share with them.
 import { fail } from '../domain/index.ts';
 import type {
   AccountId,
@@ -42,6 +44,7 @@ import type {
 } from '../ports/index.ts';
 import type { CatalogueRepository, DataClient } from '../data/index.ts';
 import {
+  createCachedSearch,
   createCatalogueRepository,
   createRequestScheduler,
   openCatalogueCache,
@@ -116,6 +119,7 @@ export function createDataRuntime(deps: DataRuntimeDeps): DataClient {
   };
   const budget =
     limits.cacheBudgetBytes === undefined ? {} : { budgetBytes: limits.cacheBudgetBytes };
+  const search = createCachedSearch({ clock, log });
   const sessions = new Map<AccountId, Session>();
   /** The open of each account still waiting for the cache; a close or a newer open replaces it. */
   const opening = new Map<AccountId, object>();
@@ -171,6 +175,7 @@ export function createDataRuntime(deps: DataRuntimeDeps): DataClient {
     if (session === undefined) return;
     sessions.delete(accountId);
     session.catalogue.dispose();
+    search.forget(accountId);
     publishSecrets();
   }
 
@@ -201,6 +206,7 @@ export function createDataRuntime(deps: DataRuntimeDeps): DataClient {
         clock,
         log,
         maxCategoryBytes: limits.maxCategoryBytes,
+        search,
         ...budget,
       });
       sessions.set(accountId, { provider, catalogue, secrets: provider.secretsForRedaction() });
@@ -242,7 +248,13 @@ export function createDataRuntime(deps: DataRuntimeDeps): DataClient {
         movieDetail: (id, o) => use('load-detail', (c) => c.movieDetail(id, o)),
         seriesDetail: (id, o) => use('load-detail', (c) => c.seriesDetail(id, o)),
         nowNext: (channels, o) => use('load-epg', (c) => c.nowNext(channels, o)),
-        clear: (scope) => use('clear-cache', (c) => c.clear(scope)),
+        searchCached: (request, o) =>
+          use('search', (c) => search.search({ accountId, cache: c.cached }, request, o?.signal)),
+        clear: (scope) =>
+          use('clear-cache', async (c) => {
+            await c.clear(scope);
+            search.forget(scope === 'all' ? undefined : accountId);
+          }),
         onRevalidated: (listener): Unsubscribe =>
           sessions.get(accountId)?.catalogue.onRevalidated(listener) ?? noop,
       };

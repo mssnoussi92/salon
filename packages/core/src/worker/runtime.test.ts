@@ -10,13 +10,15 @@ import {
   flush,
   RecordingLogger,
   testClock,
+  type TestClock,
 } from '../data/catalogue.test-support.ts';
-import { fail, type ItemSummary } from '../domain/index.ts';
+import { fail, type AccountId, type ItemSummary } from '../domain/index.ts';
 import {
   MB,
   type CapabilityLimits,
   type HttpRequest,
   type HttpResponse,
+  type SearchRequest,
   type SourceDeps,
   type SourceFactory,
 } from '../ports/index.ts';
@@ -36,6 +38,7 @@ import {
 
 interface Setup {
   readonly runtime: DataClient;
+  readonly clock: TestClock;
   readonly transport: PanelTransport;
   readonly storage: GatedStorage;
   readonly log: RecordingLogger;
@@ -62,10 +65,11 @@ function compose(options: ComposeOptions = {}): Setup {
   const storage = options.storage ?? gatedStorage();
   storage.held = options.holdCache ?? false;
   const log = new RecordingLogger();
+  const clock = testClock();
   const published: (readonly string[])[] = [];
   const runtime = createDataRuntime({
     transport,
-    clock: testClock(),
+    clock,
     log,
     storage,
     limits: options.limits ?? TV_LIMITS,
@@ -75,6 +79,7 @@ function compose(options: ComposeOptions = {}): Setup {
   });
   return {
     runtime,
+    clock,
     transport,
     storage,
     log,
@@ -192,6 +197,61 @@ describe('the data runtime', () => {
     expect(films.data.map((f) => f.id)).toEqual(['101']);
     expect(lists()).toBe(2);
     expect(transport.requests.map((r) => r.maxBytes).filter(Boolean)).toEqual([4 * MB, 12 * MB]);
+  });
+
+  it('keeps what a search prepared until its account closes or a cache is cleared (CORE-16)', async () => {
+    const { runtime, clock, log } = compose();
+    const open = async (accountId: AccountId): Promise<void> => {
+      await runtime.openSession(sessionRequest(accountId));
+      await runtime.catalogue(accountId).items('movie', '1');
+      await flush();
+    };
+    /** The films found, and the items the search had to prepare. */
+    const search = async (accountId: AccountId): Promise<readonly [number, number]> => {
+      const lines = log.find('search: cached').length;
+      let films: number | undefined;
+      const request: SearchRequest = {
+        q: 'film',
+        kinds: ['movie'],
+        excludeCategoryIds: {},
+        includeAdultItems: true,
+        limitPerKind: 50,
+      };
+      void runtime
+        .catalogue(accountId)
+        .searchCached?.(request)
+        .then(({ groups }) => (films = groups.movie?.length));
+      for (let turns = 0; turns < 10 && films === undefined; turns += 1) {
+        await flush();
+        clock.advance(0);
+      }
+      const [line] = log.find('search: cached').slice(lines);
+      return [films ?? -1, Number(line?.fields?.['items'] ?? 0)];
+    };
+    await open(A);
+    await open(B);
+    expect([await search(A), await search(B)]).toEqual([
+      [1, 1],
+      [1, 1],
+    ]);
+    expect([await search(A), await search(B)]).toEqual([
+      [1, 0],
+      [1, 0],
+    ]);
+    // Closed and opened again: its rows went, the other account's stayed.
+    await runtime.closeSession(A);
+    await open(A);
+    expect([await search(A), await search(B)]).toEqual([
+      [1, 1],
+      [1, 0],
+    ]);
+    await runtime.catalogue(A).clear('account');
+    expect([await search(A), await search(B)]).toEqual([
+      [0, 0],
+      [1, 0],
+    ]);
+    await runtime.catalogue(A).clear('all');
+    expect(await search(B)).toEqual([0, 0]);
   });
 
   it('builds a stream URL without any request', async () => {
