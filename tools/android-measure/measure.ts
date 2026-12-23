@@ -225,7 +225,10 @@ async function session(adb: Adb, apk: string): Promise<void> {
     stop(
       felt === 'stopped'
         ? 'Interrompu. Relance la même commande quand tu veux.'
-        : `Cette partie a échoué. Dis-le-nous : ${after.events().join(', ') || felt}`,
+        : [
+            `Cet essai a échoué. Dis-le-nous : ${after.events().join(', ') || felt}`,
+            'Relance la même commande. Si ça échoue encore, la mesure marche sans cet essai : --part 1.',
+          ].join('\n'),
     );
   }
   say(
