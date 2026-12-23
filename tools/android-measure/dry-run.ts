@@ -241,6 +241,17 @@ await until('part 1 ends', values.full ? 7_200 : 2_400, () => {
 });
 check(adb.part('1') === 'done', 'part 1 is complete');
 log(`part 1 took ${String(Math.round((Date.now() - partOne) / 60_000))} min`);
+if (!values.full) {
+  log('== The three videos again, as when the lost frames are near the limit');
+  const complete = steps().split('\n').sort().join();
+  await measure('--part', '1', '--again');
+  check(!steps().includes('steady-'), 'the videos are to be done again');
+  await until('the videos end', 600, () => adb.part('1') !== 'running');
+  check(
+    adb.part('1') === 'done' && steps().split('\n').sort().join() === complete,
+    'part 1 is complete again',
+  );
+}
 check((await measure('--collect')).code === 0, 'the table of part 1');
 
 if (!values.full) {

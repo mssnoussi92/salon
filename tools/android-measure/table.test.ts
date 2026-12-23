@@ -205,6 +205,22 @@ describe('the table', () => {
     expect(row[1]?.value).toBe('2 at most');
   });
 
+  test('a film that stops under the page only is a no for the page', () => {
+    const run = (kind: string, shown: number): string => {
+      const token = `1-steady-${kind}-1`;
+      const frames = { token, step: 'steady', what: 'frames', seconds: 300, dropped: 0, shown };
+      return line(frames) + done(token);
+    };
+    const lost = (page: number, none: number): Row | undefined =>
+      new Results(run('page', page) + run('none', none), '')
+        .rows(false)
+        .find((entry) => entry.what === 'Lost because of the page');
+    expect(lost(9_000, 15_000)?.ok).toBe(false);
+    expect(lost(9_000, 15_000)?.value).toContain('ONLY 60 % OF THE FILM');
+    expect(lost(9_000, 9_000)?.ok).toBeNull();
+    expect(lost(15_000, 15_000)?.ok).toBeNull();
+  });
+
   test('a picture that stopped drops nothing, and is not a good result', () => {
     const token = '2-long-1';
     const long = (shown: number, error: string): Row | undefined =>
@@ -218,7 +234,7 @@ describe('the table', () => {
         .find((entry) => entry.what === 'The long run');
     expect(long(359_996, '')?.ok).toBe(true);
     expect(long(180_000, '')?.ok).toBe(false);
-    expect(long(180_000, '')?.value).toContain('THE PICTURE STOPPED');
+    expect(long(180_000, '')?.value).toContain('ONLY 50 % OF THE FILM');
     const error = line({ token, step: 'steady', what: 'player-error', code: 'ERROR_CODE_X' });
     expect(long(359_900, error)?.ok).toBe(false);
     expect(long(359_900, error)?.value).toContain('failed 1 times');

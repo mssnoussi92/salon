@@ -114,15 +114,19 @@ export function presentedFrames(readings: readonly (readonly string[])[], fps: n
 const FPS = 50;
 
 /**
- * Did the picture play all the time? The decoder has seen all the film's frames, dropped or shown.
- * A picture that stopped drops nothing: without this it would look perfect.
+ * How much of the film was played: the decoder has seen each of its frames, dropped or shown. A
+ * picture that stops, or waits for its data, drops nothing: without this it would look perfect.
  */
-function played(line: ReportLine | undefined): boolean {
+function played(line: ReportLine | undefined): number | null {
   const seconds = number(line?.seconds);
   const seen = (number(line?.dropped) ?? 0) + (number(line?.shown) ?? 0);
-  return seconds !== null && seen >= 0.9 * FPS * seconds;
+  return seconds === null || seconds === 0 ? null : Math.min(1, seen / (FPS * seconds));
 }
-const STOPPED = '; THE PICTURE STOPPED part of the time';
+const whole = (line: ReportLine | undefined): boolean => (played(line) ?? 0) >= 0.9;
+const stopped = (line: ReportLine | undefined): string =>
+  whole(line)
+    ? ''
+    : `; ONLY ${String(Math.round(100 * (played(line) ?? 0)))} % OF THE FILM WAS PLAYED`;
 
 /** KB of one `dumpsys meminfo`: TOTAL counts the swapped pages already when they are PSS. */
 export function memoryOf(lines: readonly string[]): number | null {
@@ -332,13 +336,13 @@ export class Results {
       );
       const counted = this.of(name, 'frames').at(-1);
       lost[kind] =
-        read.expected < 1_000 || !played(counted)
+        read.expected < 1_000 || !whole(counted)
           ? null
           : (1000 * (read.expected - read.shown)) / read.expected;
       const decoder =
         counted === undefined
           ? 'not measured'
-          : `decoder: ${String(counted.dropped)} dropped of ${String((number(counted.dropped) ?? 0) + (number(counted.shown) ?? 0))}${played(counted) ? '' : STOPPED}`;
+          : `decoder: ${String(counted.dropped)} dropped of ${String((number(counted.dropped) ?? 0) + (number(counted.shown) ?? 0))}${stopped(counted)}`;
       const screen =
         lost[kind] === null
           ? read.expected < 1_000
@@ -356,15 +360,20 @@ export class Results {
     for (const kind of ['page', 'native']) {
       const [with_, alone] = [lost[kind] ?? null, lost.none ?? null];
       const more = with_ === null || alone === null ? null : with_ - alone;
+      // Alone the film is played whole, and under this it isn't: that is an answer.
+      const under = this.of(`1-steady-${kind}`, 'frames').at(-1);
+      const guilty =
+        whole(this.of('1-steady-none', 'frames').at(-1)) && under !== undefined && !whole(under);
       rows.push({
         row: '2',
         what: `Lost because of the ${kind === 'page' ? 'page' : 'Compose screens'}`,
-        value:
-          more === null
+        value: guilty
+          ? `the film stops under it${stopped(under)}`
+          : more === null
             ? 'not known'
             : `${more.toFixed(1)} per 1,000 more${more > 0.5 && more < 2 ? ' (near the limit: do it again)' : ''}`,
         limit: '≤ 1 per 1,000 more',
-        ok: more === null ? null : more <= 1,
+        ok: guilty ? false : more === null ? null : more <= 1,
       });
     }
     const kinds = this.taken('1-steady-page', 'composer').flatMap(layerKinds);
@@ -445,12 +454,12 @@ export class Results {
         value:
           long === undefined
             ? 'not measured'
-            : `${String(Math.round((number(long.seconds) ?? 0) / 60))} min, ${String(long.dropped)} frames dropped by the decoder; the player failed ${String(errors)} times${played(long) ? '' : STOPPED}`,
+            : `${String(Math.round((number(long.seconds) ?? 0) / 60))} min, ${String(long.dropped)} frames dropped by the decoder; the player failed ${String(errors)} times${stopped(long)}`,
         limit: '2 hours, the picture always there',
         ok:
           long === undefined
             ? null
-            : (number(long.seconds) ?? 0) >= 7_190 && errors === 0 && played(long),
+            : (number(long.seconds) ?? 0) >= 7_190 && errors === 0 && whole(long),
       },
       {
         row: '5',
@@ -486,9 +495,9 @@ export class Results {
         value:
           cold === null || hot === null
             ? 'not measured'
-            : `${cold.toFixed(1)} then ${hot.toFixed(1)} per 1,000 (${String(first?.dropped)} and ${String(last?.dropped)} frames)${played(first) && played(last) ? '' : STOPPED}`,
+            : `${cold.toFixed(1)} then ${hot.toFixed(1)} per 1,000 (${String(first?.dropped)} and ${String(last?.dropped)} frames)${stopped(first)}${stopped(last)}`,
         limit: '≤ 1 per 1,000 more at the end (proposed)',
-        ok: cold === null || hot === null ? null : hot - cold <= 1 && played(first) && played(last),
+        ok: cold === null || hot === null ? null : hot - cold <= 1 && whole(first) && whole(last),
       },
       {
         row: '5',
