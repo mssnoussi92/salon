@@ -1361,7 +1361,7 @@ The **reference TV** is the slower of the LG browser and the CHiQ launcher's Web
 | Static files on the LAN | ≤ 50 ms |
 | Search query | ≤ 200 ms on the server (P95); response ≤ 50 KB |
 | First build of an index | ≤ 120 s for the measured catalogue (about 31 MB of provider JSON) |
-| Memory | (amended, C-1 / M-2) As in the single budget table in ADR-0011 decision 6: build peak ≤ 300 MB, at most one resident index of ≤ 100 MB per instance, production and staging instances inside CT 110 (1.5 GB, 2 cores). |
+| Memory | (amended, C-1 / M-2, AM-36) As in the single budget table in ADR-0011 decision 6: build peak ≤ 300 MB, the indexes in memory ≤ 100 MB together per instance, production and staging instances inside CT 110 (1.5 GB, 2 cores). |
 
 ### 5.2 Minimum supported browsers
 Each device needs a minimum browser version. "Secure context" means a page served over HTTPS or from `localhost`; ours is plain HTTP.

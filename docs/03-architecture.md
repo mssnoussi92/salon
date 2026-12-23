@@ -345,7 +345,7 @@ flowchart LR
   in["HTTP from Caddy<br/>loopback only"] --> guard["Guards<br/>source-address allowlist, Host check (own channel's origins),<br/>Origin + JSON check, body limits, rate limits"]
   guard --> health["Health and capabilities"]
   guard --> hand["Handoff module<br/>in-memory slots (at most 16), 10 min TTL,<br/>read once, 1 to 20 accounts each,<br/>polls answered at once"]
-  guard --> index["Index module<br/>one build at a time in a worker_threads worker,<br/>at most 1 resident index (ADR-0011 table),<br/>search + paged category items"]
+  guard --> index["Index module<br/>one build at a time in a worker_threads worker,<br/>the resident indexes in one budget (ADR-0011 table),<br/>search + paged category items"]
   guard --> qa["QA sink<br/>staging instance only"]
   index --> xt["core/sources/xtream<br/>role = server"]
   index --> sc["core/search<br/>Arabic-aware"]
@@ -1521,6 +1521,7 @@ sequenceDiagram
 - **One matcher everywhere.** `core/search` holds the matching (each query word matches the start of a title word; one typo allowed in words of 5 letters or more) and the ranking tiers from US-38 AC4. It normalises with `normaliseText` from `core/domain/text` (case, accents, punctuation, and the Arabic rules of ADR-0019 §7: hamza and alef forms, ة/ه, ى/ي, diacritics, tatweel), the function the classifier uses too. An item is found by every word of its raw name (US-29 AC5), and a film or a series by its year too; the rank comes from the title, the name without the tags `cleanTitle` removes, so a tag alone reaches only the last rank. A tag typed with the title of a film or a series is not required and doesn't change the rank: inside a rank, the copies that have it come first. For a channel it is required. The server and the worker run **identical code**, so results agree.
 - **Right-sized algorithm.** A linear scan over rows prepared once (`US-38`): `searchRowOf` makes a row's words at build time, `createSearchEngine` packs the rows as numbers, newest first. On 85,807 synthetic rows, P95 is 11 to 14 ms, and 34 to 133 ms with two tags on every row and 95,000 distinct words, more than a real catalogue should have, on machines busy with other work; the packed rows take 3 to 7 MB. If P95 goes above 200 ms on the server, a prefix map of tokens takes its place behind the same `SearchEngine` type.
 - **Exclusions are computed on the device** by the visibility function (content languages, overrides, adult categories; ADR-0019 §2) and sent as `excludeCategoryIds`. The server never stores household preferences.
+- **One request searches one index** (`CMP-03b`): with several accounts the device sends a request for each, all at once. A query is 100 characters at most, and its words after the 16th are left out. An index is searched whenever its `builtAt` is there, whatever its state; 404 means there is none, and the device asks for a build. An answer that would pass 50 KB loses the last titles of each kind.
 - **Memory:** one build at a time, in a `worker_threads` worker, within the ADR-0011 budget table.
 - **Huge categories:** a category that a device's byte guard refused is read from `GET /api/v1/index/<indexId>/categories/<kind>/<categoryId>/items?offset=&limit=` (at most 500 items per page; ADR-0011 §7). The index records each category's item count, so the client can show the size before opening.
 - **v0.1 has no Search screen** (OD-03). The fallback search over cached categories arrives with search in v0.2.
@@ -1870,7 +1871,7 @@ The records are §5.2's, which later sync uses too, with three differences: a fa
 
 **v0.2 index rows file:** `/var/lib/salon/<instance>/index/<indexId>.rows`, where `<instance>` is `prod` or `staging`. It contains no credentials, and `source.invalid` stands in place of the provider's host: a device puts its account's own host back. The file is format 1: a header line of JSON (`builtAt`, the counts, the categories with their language tags and number of titles), then the matcher's prepared rows, then the items in compressed blocks of 500. `server/companion/src/modules/search-index/DESIGN.md` §5 describes it, and `rows.ts` beside it has its types.
 
-Files are deleted after 30 days without use. **Memory follows the ADR-0011 budget table:** at most one resident index per instance; any other index is reloaded from its rows file, within the table's reload limit, when it's used. An index is rebuilt at most once every 6 h per account. The same file serves search and the paged category endpoint.
+Files are deleted after 30 days without use. **Memory follows the ADR-0011 budget table:** the indexes in use stay resident together, within one budget, and the one unused for longest goes first; any other is reloaded from its rows file, within the table's reload limit, when it's used. An index is rebuilt at most once every 6 h per account. The same file serves search and the paged category endpoint.
 
 **Later: sync database (SQLite, sketch):**
 ```sql
@@ -2053,7 +2054,7 @@ The thresholds and the order of the last two branches are **data** (one profile 
 - **Step A and v0.1:** Caddy's access log and journald only. The G0a probe beacon writes its own JSON log, `/var/log/caddy/probe-report.log` (ADR-0010 §1). The rest of this section applies from v0.2.
 - **Format:** JSON lines on stdout go to journald, kept for 7 days (`MaxRetentionSec=7day`). Fields: time, level, module, **route template** (`/api/v1/handoff/sessions/:code`, never the raw path), status, duration. **No bodies and no query strings.**
 - **Caddy access log:** kept for static files only; `/api/*` is logged without query strings.
-- **`GET /api/v1/health`:** version, uptime, resident memory, number of indexes, builds running, number of handoff slots. No secrets. It can be opened in a browser (PRD §5.10).
+- **`GET /api/v1/health`:** version, uptime, resident memory, number of indexes, those in memory and their MB, builds running, number of handoff slots. No secrets. It can be opened in a browser (PRD §5.10).
 - Later adds an optional, redacted "send diagnostics report to the server" (`DIAG-07`).
 
 ---

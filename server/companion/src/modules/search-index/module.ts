@@ -1,9 +1,9 @@
-// The index builds over HTTP (CMP-03a; ADR-0011 §1; US-37 AC3, AC4; DESIGN.md §2): a device sends an
-// account's login once, and asks how the build goes; the login ends with the build. It turns no
-// feature on: `searchIndex` comes with the search (CMP-03b), and no device calls this before.
+// The search index over HTTP (CMP-03a, CMP-03b; ADR-0011 §1, §2; US-37; DESIGN.md §2, §12): a device
+// sends an account's login once, and asks how the build goes; the login ends with the build. Then it
+// searches, a request for each account. Neither the query nor a title is logged.
 import { parseIndexId } from '@salon/core/domain';
-import type { LogFields } from '@salon/core/ports';
-import { IndexBuildRequestSchema } from '@salon/core/schemas';
+import type { LogFields, SearchRequest } from '@salon/core/ports';
+import { IndexBuildRequestSchema, SearchRequestSchema } from '@salon/core/schemas';
 import { splitXtreamAccount } from '@salon/core/sources/xtream';
 import { ApiError } from '../../errors.ts';
 import type { CompanionModule } from '../module.ts';
@@ -11,7 +11,9 @@ import { addressRuleOf } from './address.ts';
 import { createIndexBuilds } from './builds.ts';
 import { systemClock } from './clock.ts';
 import { createIndexFiles } from './index-files.ts';
+import { createResidents } from './residents.ts';
 import { createStartBuild } from './run-build.ts';
+import { searchIn } from './search.ts';
 import type { BuildRequest } from './types.ts';
 
 /** An address and a login, each at its limit. */
@@ -20,12 +22,26 @@ export const BUILDS_PER_MINUTE = 10;
 /** A build takes one to two minutes, most of it the provider's download. */
 const RETRY_AFTER_S = 15;
 
+/**
+ * 03 §7.5. The excluded categories fill it: 458 of the largest account measured take 5 KB, and it
+ * has room for 6,500 with IDs of 7 digits.
+ */
+export const SEARCH_BODY_LIMIT = 64 * 1024;
+/**
+ * A device searches each of its accounts: this is two searches a second in 5 of them, or one every
+ * 2 s in all 20 it can have. A person types more slowly; a loop is stopped.
+ */
+export const SEARCHES_PER_MINUTE = 600;
+
+const MB = 1024 * 1024;
+
 interface OfIndex {
   readonly Params: { readonly indexId: string };
 }
 
 export const index: CompanionModule = {
   name: 'index',
+  feature: 'searchIndex',
   routes(app, { config, now, counts }) {
     const { dir, budgetBytes, hmacKey } = config.index;
     const lineOf = (level: 'info' | 'warn') => (message: string, fields?: LogFields) => {
@@ -33,16 +49,30 @@ export const index: CompanionModule = {
     };
     const log = { info: lineOf('info'), warn: lineOf('warn') };
     const files = createIndexFiles({ dir, budgetBytes, now });
+    // Production alone has the memory for a build beside the indexes that stay (ADR-0011 §6).
+    const isRoomy = config.instance === 'prod';
+    const residents = createResidents({
+      dir,
+      files,
+      isOnlyOneAllowed: () => !isRoomy && builds.count() > 0,
+      log,
+    });
+    const startBuild = createStartBuild({ clock: systemClock, log });
     const builds = createIndexBuilds({
       key: hmacKey,
       rule: addressRuleOf(config),
       files,
-      startBuild: createStartBuild({ clock: systemClock, log }),
+      startBuild(input, onStep) {
+        if (!isRoomy) residents.clear();
+        return startBuild(input, onStep);
+      },
       now,
       log,
     });
     counts.set('indexes', () => files.count());
     counts.set('indexBuilds', () => builds.count());
+    counts.set('residentIndexes', () => residents.count());
+    counts.set('residentIndexMb', () => Math.round(residents.bytes() / MB));
     app.addHook('onReady', () => builds.open());
     // Not `onClose`: that one waits for the open requests first, and the build for nobody.
     app.addHook('preClose', () => builds.close());
@@ -77,6 +107,26 @@ export const index: CompanionModule = {
       if (answer === undefined) throw new ApiError(404, 'not-found');
       return answer;
     });
+
+    // Whatever its state says: a refresh, a failure and a stop all keep the last good file.
+    app.post<OfIndex & { Body: SearchRequest }>(
+      '/:indexId/search',
+      {
+        bodyLimit: SEARCH_BODY_LIMIT,
+        config: { rateLimit: { max: SEARCHES_PER_MINUTE, timeWindow: 60_000 } },
+        schema: { body: SearchRequestSchema },
+      },
+      async ({ params, body }) => {
+        const indexId = parseIndexId(params.indexId);
+        const results =
+          indexId === null
+            ? undefined
+            : await residents.use(indexId, (index) => searchIn(index, body));
+        if (indexId === null || results === undefined) throw new ApiError(404, 'not-found');
+        files.used(indexId);
+        return results;
+      },
+    );
 
     // Whatever the ID: the device wants no build of it to run, and none does.
     app.post<OfIndex>('/builds/:indexId/cancel', async ({ params }, reply) => {
