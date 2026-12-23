@@ -262,7 +262,7 @@ describe('an edge answers (DESIGN.md §6; 05 §2.9)', () => {
     expect(nudges()).toEqual([]);
   });
 
-  it('it goes with the focus: the next element never keeps it', () => {
+  it('goes with the focus: the next element never keeps it', () => {
     vi.useFakeTimers();
     const { press, a, b } = row();
     press('left');

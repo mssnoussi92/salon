@@ -128,11 +128,7 @@
   margin-inline-end: auto;
 }
 
-/* Touch: a tab lights its icon and a segment becomes a key; neither has the dot (UX §2.3). */
-:root[data-ui='touch'] .lamp {
-  display: none;
-}
-
+/* Touch: a segment becomes a key (UX §2.3). */
 :root[data-ui='touch'] .selected[aria-selected='true'],
 :root[data-ui='touch'] .selected.bare {
   background-color: var(--color-key-low);
@@ -162,6 +158,11 @@
 
 .stacked .lamp {
   margin-inline-end: 0;
+}
+
+/* Touch: a tab lights its icon and a segment is a key; neither has the dot (UX §2.3). */
+:root[data-ui='touch'] .lamp {
+  display: none;
 }
 
 .count {

@@ -50,9 +50,7 @@
 :root[data-ui='tv'] .stateControl:not([aria-disabled='true'])[data-pressed],
 :root[data-ui='tv'] .stateTile:active,
 :root[data-ui='tv'] .stateTile[data-pressed],
-:root[data-ui='touch'] .stateControl:not([aria-disabled='true']):active,
-:root[data-ui='touch'] .stateTile:active,
-:root:not([data-ui='tv']):not([data-ui='touch']) .stateControl:not([aria-disabled='true']):active,
-:root:not([data-ui='tv']):not([data-ui='touch']) .stateTile:active {
+:root:not([data-ui='tv']) .stateControl:not([aria-disabled='true']):active,
+:root:not([data-ui='tv']) .stateTile:active {
   transform: scale(var(--pressed-scale));
 }

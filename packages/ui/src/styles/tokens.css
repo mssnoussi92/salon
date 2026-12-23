@@ -22,6 +22,7 @@
   --color-wall-top: #230a30;
   --color-wall-mid: #140720;
   --color-wall-low: #090411;
+
   /* The wall under the TV's header (156 of its 1,080), where the header fades into it. */
   --color-wall-header: #1f092b;
 

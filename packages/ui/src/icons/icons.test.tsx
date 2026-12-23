@@ -116,9 +116,8 @@ describe('the sprite', () => {
     for (const s of SYMBOLS) {
       const { id, viewBox, ...paint } = Object.fromEntries(s.attributes);
       expect(viewBox, id).toBe(id === 'mark' ? '27 27 54 54' : '0 0 24 24');
-      if (Object.keys(paint).length > 0) {
-        expect(paint, id).toEqual({ fill: 'none', stroke: 'currentColor' });
-      }
+      const lines = { fill: 'none', stroke: 'currentColor' };
+      expect([{}, lines], id).toContainEqual(paint);
     }
   });
 

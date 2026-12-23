@@ -82,12 +82,12 @@ describe('resolveGeometry: grids', () => {
 });
 
 describe('resolveGeometry: lists and rails', () => {
-  it('gives TV channel rows of 80, 8 apart, that span the list, less the ring room (05 §2.16, §3.3)', () => {
+  it('gives TV channel rows of 88 that span the list, less the ring room (05 §3.3)', () => {
     const g = resolveGeometry(CHANNEL_LIST.tv, { inline: 800, block: 1004, rootPx: 16 });
     expect(g).toMatchObject({
       axis: 'block',
       columns: 1,
-      tileSize: 80,
+      tileSize: 88,
       pitch: 88,
       tileCross: 768,
       viewport: 1004,

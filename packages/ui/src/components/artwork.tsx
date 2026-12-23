@@ -91,15 +91,11 @@ export interface SlotProps extends Pick<ArtworkProps, 'name' | 'width' | 'height
 /** The slot of a picture its caller asked for (`usePicture`): the cards', which say its words. */
 export function Slot(props: SlotProps) {
   const { name, shape, picture, titled = false, children } = props;
+  const label = titled ? 'plate' : 'none';
   return (
     <span class={cx(styles.art, styles[shape], props.class)} aria-hidden="true">
       {picture.missing ? (
-        <Ornament
-          title={name}
-          label={titled ? 'plate' : 'none'}
-          year={props.year}
-          next={props.next}
-        >
+        <Ornament title={name} label={label} year={props.year} next={props.next}>
           {children}
         </Ornament>
       ) : (

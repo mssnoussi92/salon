@@ -59,19 +59,17 @@ export const POSTER_GRID: Readonly<Record<UiMode, GridLayout>> = {
   },
 };
 
-/** Rows from one start to the next, per mode; `tvGap` of it is air on TV. */
 const rows = (
   tv: number,
   touch: number,
   desktop: number,
-  tvGap = 0,
 ): Readonly<Record<UiMode, ListLayout>> => ({
   tv: {
     kind: 'list',
     scroll: 'transform',
     axis: 'block',
-    tileSize: tv - tvGap,
-    gap: tvGap,
+    tileSize: tv,
+    gap: 0,
     padding: TV_PADDING,
     anchor: LIST_ANCHOR,
   },
@@ -95,8 +93,9 @@ const rows = (
   },
 });
 
-/** Live channel rows (S10): 80 tall and 8 apart on TV, 64 touch, 56 desktop (05 §2.16, §3.3). */
-export const CHANNEL_LIST = rows(88, 64, 56, 8);
+/** Live channel rows (S10): 88 tall on TV, 64 touch, 56 desktop (05 §3.3), the air between two
+   rows included: the row itself keeps it (rows.module.css, `.pair`). */
+export const CHANNEL_LIST = rows(88, 64, 56);
 
 /** Category rows, the rail of Live, Movies and Series: 64 on TV, 48 touch, 40 desktop (05 §3.3). */
 export const CATEGORY_LIST = rows(64, 48, 40);

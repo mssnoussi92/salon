@@ -61,11 +61,6 @@
   --clip-inline: 5rem;
 }
 
-/* At its start only: once it has moved, the lines before this one would stand over what is above. */
-.transform.grid:not([data-scrolled]) {
-  --clip-start: 12rem;
-}
-
 .transform.rail {
   --clip-start: 10rem;
   --clip-end: 10rem;
@@ -75,6 +70,11 @@
 .transform.grid,
 .transform.rail:focus-within {
   z-index: auto;
+}
+
+/* At its start only: once it has moved, the lines before this one would stand over what is above. */
+.transform.grid:not([data-scrolled]) {
+  --clip-start: 12rem;
 }
 
 /* Native model (touch, desktop): the browser's scroller. A smooth scroll animates the scrollTop a
@@ -128,8 +128,19 @@
   block-size: var(--tile-block);
 }
 
+[dir='rtl'] .tile {
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
+  left: auto;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
+  right: 0;
+}
+
 .transform .tile {
   pointer-events: auto;
+}
+
+.native.rail .tile {
+  scroll-snap-align: start;
 }
 
 /* A focused row's frame lies over the rows beside it; a focused picture's light, under the pictures. */
@@ -140,17 +151,6 @@
 .transform.grid .tile:focus-within,
 .transform.rail .tile:focus-within {
   z-index: -1;
-}
-
-[dir='rtl'] .tile {
-  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
-  left: auto;
-  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
-  right: 0;
-}
-
-.native.rail .tile {
-  scroll-snap-align: start;
 }
 
 /* The position pill at the viewport's top end (05 §4.7), above the tiles. */

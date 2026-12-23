@@ -5,7 +5,6 @@ import type { VNode } from 'preact';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useFocusItem } from '../shell/focus/index.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../styles/index.ts';
-import artworkStyles from './artwork.module.css';
 import { Artwork } from './artwork.tsx';
 import badgeStyles from './badges.module.css';
 import {

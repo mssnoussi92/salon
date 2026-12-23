@@ -180,7 +180,7 @@ describe('EndsAt (05 §2.15)', () => {
       clock,
       pending: () => timers.length,
       /** Moves the time on, minute by minute as a real clock would. */
-      advance(ms: number) {
+      advance: (ms: number) => {
         for (const end = now + ms; now < end;) {
           now = Math.min(end, now + MINUTE);
           const due = timers.filter((t) => t.at <= now);

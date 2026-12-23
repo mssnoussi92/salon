@@ -4,7 +4,7 @@
    on the page: index.html preloads the Latin one, the Arabic one comes with the first Arabic letter.
    `swap`: the words are never invisible, and the line heights are tokens, so the swap moves no line. */
 @font-face {
-  font-family: 'Salon';
+  font-family: Salon;
   font-style: normal;
   font-weight: 400 700;
   font-display: swap;
@@ -16,7 +16,7 @@
 }
 
 @font-face {
-  font-family: 'Salon';
+  font-family: Salon;
   font-style: normal;
   font-weight: 400 700;
   font-display: swap;

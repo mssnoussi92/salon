@@ -50,18 +50,11 @@
   padding-block-start: calc(220% * var(--art-ratio));
 }
 
-/* It grows from the picture's middle, and its words make room for the frame. */
+/* It grows from the picture's middle. */
 :root[data-ui='tv'] .posterCard,
 :root[data-ui='tv'] .plateCard {
   transform-origin: 50% calc(var(--tile-inline, 11rem) * var(--art-ratio) / 2);
 }
-
-/* stylelint-disable selector-pseudo-class-no-unknown, selector-class-pattern -- `is-focused` is the focus engine's global class (FOCUS_CLASS in packages/focus), not a CSS Module class */
-:root[data-ui='tv'] .posterCard:global(.is-focused) .words,
-:root[data-ui='tv'] .plateCard:global(.is-focused) .words {
-  transform: translateY(0.625rem);
-}
-/* stylelint-enable selector-pseudo-class-no-unknown, selector-class-pattern */
 
 .artBox {
   position: relative;
@@ -77,6 +70,14 @@
   font-size: var(--type-secondary-size);
   line-height: var(--type-secondary-line);
 }
+
+/* The focused card's words make room for its frame. */
+/* stylelint-disable selector-pseudo-class-no-unknown, selector-class-pattern -- `is-focused` is the focus engine's global class (FOCUS_CLASS in packages/focus), not a CSS Module class */
+:root[data-ui='tv'] .posterCard:global(.is-focused) .words,
+:root[data-ui='tv'] .plateCard:global(.is-focused) .words {
+  transform: translateY(0.625rem);
+}
+/* stylelint-enable selector-pseudo-class-no-unknown, selector-class-pattern */
 
 /* One title line with the year kept at its end (UX §4.7); the full title is in the name. */
 .titleLine {

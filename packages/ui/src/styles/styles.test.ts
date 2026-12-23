@@ -300,9 +300,8 @@ describe('tokens.css holds UX §2 value for value', () => {
   });
 
   it('nothing paints the lamp’s light yet: words would stand in it (UI-13b does)', () => {
-    for (const [file, css] of Object.entries(SHEETS)) {
-      if (file !== 'tokensCss') expect(css, file).not.toContain('var(--wall-light');
-    }
+    const painting = Object.entries(SHEETS).filter(([, css]) => css.includes('var(--wall-light'));
+    expect(painting.map(([file]) => file).filter((file) => file !== 'tokensCss')).toEqual([]);
     expect(rule(BASE, 'body::before').get('background-image')).toBe('var(--matter-wall)');
     expect(tokens('tv').get('--matter-wall')).toBe(
       'linear-gradient( to bottom, var(--color-wall-top), var(--color-wall-mid) 50%, var(--color-wall-low) )',
@@ -451,6 +450,9 @@ function over(top: string, alpha: number, under: string): string {
     .join('')}`;
 }
 
+/** The pair, words or mark, its grounds, the least it may be, what UX §2.2 publishes for each. */
+type Pair = readonly [string, string, readonly string[], number, readonly number[]];
+
 describe('contrast, measured from the tokens (PRD §5.7, A11Y-01; UX §2.2, §7.1)', () => {
   const colour = (name: string) => tokens('tv').get(`--color-${name}`) ?? '';
   // The grounds of UX §2.2's table, each at its lightest stop.
@@ -471,9 +473,9 @@ describe('contrast, measured from the tokens (PRD §5.7, A11Y-01; UX §2.2, §7.
   const HALO = over(colour('glow'), 0.42, TABLE);
   const TRACK = over(colour('text-primary'), 0.2, TABLE);
 
-  // [the pair, words or mark, its grounds, at least, what UX §2.2 publishes]. Two published numbers
-  // rest on a colour that is not in the table (the halo, the hour's tint): not compared.
-  const PAIRS: readonly (readonly [string, string, readonly string[], number, number[]?])[] = [
+  // Two numbers UX §2.2 publishes rest on a colour that is not in its table (the halo, the hour's
+  // tint): not compared.
+  const PAIRS: readonly Pair[] = [
     [
       'text-primary on the wall, the table, a key',
       'text-primary',
@@ -481,9 +483,9 @@ describe('contrast, measured from the tokens (PRD §5.7, A11Y-01; UX §2.2, §7.
       4.5,
       [16.7, 14.9, 10.8],
     ],
-    ['text-primary on the light’s mid stop, every section', 'text-primary', light(3), 4.5],
+    ['text-primary on the light’s mid stop, every section', 'text-primary', light(3), 4.5, []],
     ['text-secondary on the wall', 'text-secondary', [WALL], 4.5, [11.4]],
-    ['text-secondary on the light’s mid stop, faded to half', 'text-secondary', light(4), 4.5],
+    ['text-secondary on the light’s mid stop, faded to half', 'text-secondary', light(4), 4.5, []],
     ['text-tertiary on the wall', 'text-tertiary', [WALL], 4.5, [6.3]],
     [
       'text-on-table on the table, a key, the halo',
@@ -518,6 +520,7 @@ describe('contrast, measured from the tokens (PRD §5.7, A11Y-01; UX §2.2, §7.
       'text-inverse',
       ['success', 'warning', 'danger', 'info'].map(colour),
       4.5,
+      [],
     ],
     ['the frame against its dark gap', 'focus', [colour('bg-canvas')], 3, [18.7]],
     ['the gap against a white poster', 'bg-canvas', ['#ffffff'], 3, [20.4]],
@@ -541,7 +544,7 @@ describe('contrast, measured from the tokens (PRD §5.7, A11Y-01; UX §2.2, §7.
     const given = grounds.map((ground) => contrast(colour(foreground), ground));
     for (const ratio of given) expect(ratio).toBeGreaterThanOrEqual(least);
     // Within a tenth: the document rounds some of them down.
-    published?.forEach((ratio, i) => expect(Math.abs((given[i] ?? 0) - ratio)).toBeLessThan(0.1));
+    published.forEach((ratio, i) => expect(Math.abs((given[i] ?? 0) - ratio)).toBeLessThan(0.1));
   });
 
   it('a white and a black logo both read on the plate’s middle (2.5)', () => {
@@ -791,8 +794,7 @@ describe('hover and pressed (UX §2.8; UI-02b)', () => {
     ]);
     const scale = selectorsWith('transform', 'scale(var(--pressed-scale))');
     expect(scale.filter((s) => s.startsWith(":root[data-ui='tv']"))).toHaveLength(4);
-    expect(scale.filter((s) => s.startsWith(":root[data-ui='touch']"))).toHaveLength(2);
-    expect(scale.filter((s) => s.startsWith(':root:not'))).toHaveLength(2);
+    expect(scale.filter((s) => s.startsWith(":root:not([data-ui='tv'])"))).toHaveLength(2);
     expect(tokens('tv').get('--pressed-scale')).toBe('0.96');
     expect(tokens('touch').get('--pressed-scale')).toBe('0.97');
     expect(tokens('desktop').get('--pressed-scale')).toBe('0.98');

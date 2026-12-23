@@ -35,6 +35,7 @@
 
 /* The main key: the lamp's three stops and ink words, on touch and desktop. On TV every key looks the
    same, and the focus says which one is the main (UX §2.16). */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- one-argument :not() only */
 :root:not([data-ui='tv']) .primary {
   --state-edge: inset 0 1px 0 var(--color-text-primary);
 
@@ -102,6 +103,7 @@
   cursor: default;
 }
 
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- one-argument :not() only */
 :root:not([data-ui='tv']) .primary[aria-disabled='true'] {
   color: var(--color-text-disabled);
   background-color: var(--color-key-low);

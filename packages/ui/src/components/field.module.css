@@ -39,6 +39,11 @@
   border-color: var(--color-accent);
 }
 
+/* An error: the danger edge, and the danger shape with the words under the field (UX §2.8). */
+.invalid .box {
+  border-color: var(--color-danger);
+}
+
 /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- one-argument :not() only: Chromium 79 has it */
 :root[data-ui='tv'] .box:focus-within:not(:focus) {
   border-color: var(--focus-ring-color);
@@ -69,11 +74,6 @@
 
 .disabled .input {
   color: var(--color-text-disabled);
-}
-
-/* An error: the danger edge, and the danger shape with the words under the field (UX §2.8). */
-.invalid .box {
-  border-color: var(--color-danger);
 }
 
 .error,

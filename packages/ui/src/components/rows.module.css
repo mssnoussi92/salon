@@ -86,11 +86,21 @@
 }
 
 /* ---- ChannelRow: number 64, logo 96 × 54, words, ▶; the star beside it (TV px, UX §3.3) ---- */
+
+/* The slot of the list holds the row and the air under it and over it: 8 between two rows (UX §2.16),
+   4 on desktop, where a row is 56 with it. */
 .pair {
   display: flex;
   align-items: center;
   inline-size: 100%;
   block-size: 100%;
+  padding-block-start: var(--space-1);
+  padding-block-end: var(--space-1);
+}
+
+:root[data-ui='desktop'] .pair {
+  padding-block-start: 0.125rem;
+  padding-block-end: 0.125rem;
 }
 
 .channel {
