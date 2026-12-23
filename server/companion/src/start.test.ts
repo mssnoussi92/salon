@@ -85,14 +85,25 @@ describe('main', () => {
     expect(child.exitCode).toBe(0);
   }, 20_000);
 
-  it('says what is wrong with the settings and ends with 1', async () => {
-    const child = run({ ...ENV, SALON_LAN_CIDRS: 'nowhere' });
-    let err = '';
-    for await (const chunk of child.stderr) err += String(chunk);
-    if (child.exitCode === null) await once(child, 'exit');
-    expect(err).toBe(
-      'companion: not started: SALON_LAN_CIDRS is not a list of networks (a.b.c.d/len)\n',
-    );
-    expect(child.exitCode).toBe(1);
-  }, 20_000);
+  it.each([
+    ['SALON_LAN_CIDRS', 'nowhere', 'is not a list of networks (a.b.c.d/len)'],
+    // M16 (CMP-03a). A folder is no key.
+    [
+      'SALON_INDEX_HMAC_KEY_FILE',
+      tmpdir(),
+      'is not a file this user can read, with a key of 32 bytes or more',
+    ],
+    ['SALON_INDEX_DISK_BUDGET_MB', '', 'is missing'],
+  ])(
+    'says what is wrong with %s and ends with 1',
+    async (name, value, problem) => {
+      const child = run({ ...ENV, [name]: value });
+      let err = '';
+      for await (const chunk of child.stderr) err += String(chunk);
+      if (child.exitCode === null) await once(child, 'exit');
+      expect(err).toBe(`companion: not started: ${name} ${problem}\n`);
+      expect(child.exitCode).toBe(1);
+    },
+    20_000,
+  );
 });

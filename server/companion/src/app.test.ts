@@ -53,7 +53,7 @@ describe('GET /api/v1/health', () => {
         rssBytes: expect.any(Number) as number,
         heapUsedBytes: expect.any(Number) as number,
       },
-      counts: { handoffCodes: 0 },
+      counts: { handoffCodes: 0, indexes: 0, indexBuilds: 0 },
     });
     expect(answer.body).not.toContain('192.0.2');
   });

@@ -17,9 +17,9 @@ What the companion does between "a device sends an account's login" and "a file 
 | `index-worker.ts` | worker | The worker's entry: checks its heap, runs `build.ts`, speaks to the main thread | here, tested |
 | `run-build.ts` | main | Starts the worker with its limits, stops it, says how it ended, removes its part file | here, tested |
 | `clock.ts` | both | Core's `Clock` on Node's own time | here |
-| `builds.ts` | main | The one build, and the ones that ended badly a moment ago | PR 4 |
-| `index-files.ts` | main | The folder: the finished files, and the clean-up | PR 4 |
-| `module.ts` | main | The routes, the settings it needs, the health counts | PR 4 |
+| `builds.ts` | main | The one build, and the ones that ended badly a moment ago | here, tested |
+| `index-files.ts` | main | The folder: the finished files, and the clean-up | here, tested |
+| `module.ts` | main | The routes, their limits, the health counts | here, tested |
 
 The folder is `search-index` because `modules/index.ts` is the list of modules; the module's name, and so its path, is `index`. The module sets no feature: `searchIndex` is `false` until `CMP-03b` adds the search, so no device calls anything here before.
 
@@ -33,8 +33,8 @@ The folder is `search-index` because `modules/index.ts` is the list of modules; 
 
 - **The ID is in the first answer.** It needs no request to the provider (§4), so the device can store it, close its screen and ask again tomorrow.
 - **Progress is a step, not a percentage:** `categories`, `live`, `movie`, `series`, `saving`. Panels rarely send a list's size, and the films take most of the time: a bar would stand still, then jump. "Reading the films" is true at any moment.
-- **`cancel` is a `POST`** because `HttpRequest.method` has no `DELETE` (a contract), and answers 204 for anything: the device wants the build gone, and it is.
-- **Limits:** a body of 2 KB; 10 `POST /builds` a minute from one device. The state has the companion's own 300 a minute.
+- **`cancel` is a `POST`** because `HttpRequest.method` has no `DELETE` (a contract), and answers 204 for anything: the device wants the build gone, and it is. The answer waits for that, so a film may start when it comes; only a build that is `saving` goes on, because it has nothing left to ask the provider.
+- **Limits:** a body of 2 KB, and in it 300 characters for the address and 256 each for the user name and the password, as the login screen has them; 10 `POST /builds` a minute from one device. The state has the companion's own 300 a minute.
 - **A fresh index is not an access check.** Whoever knows the server address and user name gets `ready` with any password. It gives them the same as the household's network already does (ADR-0010: no login), and the search's answers hold no login.
 
 ## 3. The states, and one build at a time
@@ -51,8 +51,8 @@ The folder is `search-index` because `modules/index.ts` is the list of modules; 
 - **`builtAt` means it can be searched**, whatever the state. A refresh and a failure both keep the last good file, so the search never goes away because an update does.
 - **Why the second account isn't queued.** Its login would wait in the server's memory while another build runs; US-37 AC3 allows it "only while the build runs". The device keeps its own logins and asks again: the account in use first, the others after (`CORE-16`).
 - **Why a failure rests for 5 minutes.** Two devices with Search open would otherwise ask a provider that refuses them in a loop. A stopped build rests too: it was stopped for a film (§8), and the phone in the next room would bring it back at once. The price: a search opened in those minutes looks in the categories already opened, as it does before the first build.
-- **Except after `AUTH_REFUSED`, for another login** (review of PR #91; PR 4, M20). The index ID holds no password, so a corrected one would be told `AUTH_REFUSED` for 5 minutes. The companion keeps an HMAC of the refused login in memory for that time: the same login rests, another one builds.
-- **All of it but the file is in memory.** After a restart an unfinished build has never been: the device gets 404 or the older index, and asks again.
+- **Except after `AUTH_REFUSED`, for another login** (review of PR #91; M20). The index ID holds no password, so a corrected one would be told `AUTH_REFUSED` for 5 minutes. The companion keeps an HMAC of the refused login in memory for that time, and nothing else of it: the same login rests, another one builds.
+- **All of it but the file is in memory,** so a restart forgets the rests. One exception (review of PR #98): a build puts an empty part file in the folder before its worker starts, and a normal stop removes it. One found at the start is a build that ended the companion with it (§6): that index rests for 5 minutes with `UNKNOWN`, like any failure, instead of ending the companion again at once.
 
 ## 4. Which index is whose
 
@@ -94,20 +94,29 @@ Its grouping of the same film across accounts (ADR-0020 §2) is the device's: th
 - **Out:** `step`, `log` (the source's lines, the login and the host already masked) and `end`. The number of broken entries is read from the source's own warning, `DATA_PARTIAL`: `listAllItems` doesn't return it, and the port is a contract.
 - **To stop it, the main thread ends it** (`terminate()`): on `cancel`, after 5 minutes, and when the companion stops. A message would wait until a 23 MB `JSON.parse` is over; ending it closes the connection and frees the login at once. A worker that is ended cleans nothing up, so `run-build.ts` removes the part file, once the worker is gone and whatever ended it, unless the build ended well. While `saving` there is nothing left to spare the provider, and `cancel` lets it finish.
 - **Its heap:** `maxOldGenerationSizeMb: 150`, `maxYoungGenerationSizeMb: 24` (`QA-15` §8), after `v8.setFlagsFromString('--max-old-space-size=0')`, because the units' flag overrides the limits. *Measured:* with the flag left on, a worker's limit is 536 MB in production; cleared, 174. So **the worker reads its own limit first** (`v8.getHeapStatistics()`) and refuses to build when it is above that: a Node update that changes this shows as a failed build, not as a companion the kernel kills. `pnpm build:check` runs the bundled worker without limits and expects that refusal.
-- **What the limit does not hold, measured on the real build.** ADR-0011 §1 says that a worker out of memory fails that build only. That is so for every list of titles we made, up to the 100 MB of text (§7). It is not for a list of millions of tiny values, which only a broken or a hostile panel sends: `JSON.parse` is native code, takes far more memory than the text, and is not stopped at the worker's limit. Of `[[],[],…`, 10 MB failed the build alone (the process at 360 MB); **15 MB ended the whole companion** (V8 aborts, exit 134). Of `[{"a":1},…`, 30 MB failed the build alone at 393 MB, 60 MB at 673 MB, which is over both units' `MemoryMax`, and 90 MB ended the process. systemd starts it again after 2 s and the last good files are there, but a phone's transfer to a TV is lost, and the next build of that account ends it again. A limit on the bytes would refuse real catalogues first (the largest is 24 MB), and one on the number of values still lets long keys through: neither is in the code. What does hold is a **child process** in place of the worker, which costs a second Node (about 40 MB, *inferred*) and an amendment of ADR-0011: the TL's to decide, before `CORE-16` lets a device ask for builds.
+- **What the limit does not hold, measured on the real build.** ADR-0011 §1 says that a worker out of memory fails that build only. That is so for every list of titles we made, up to the 100 MB of text (§7). It is not for a list of millions of tiny values, which only a broken or a hostile panel sends: `JSON.parse` is native code, takes far more memory than the text, and is not stopped at the worker's limit. Of `[[],[],…`, 10 MB failed the build alone (the process at 360 MB); **15 MB ended the whole companion** (V8 aborts, exit 134). Of `[{"a":1},…`, 30 MB failed the build alone at 393 MB, 60 MB at 673 MB, which is over both units' `MemoryMax`, and 90 MB ended the process. systemd starts it again after 2 s and the last good files are there, but a phone's transfer to a TV is lost. That account then rests for 5 minutes (§3), and the build after that ends the companion again. A limit on the bytes would refuse real catalogues first (the largest is 24 MB), and one on the number of values still lets long keys through: neither is in the code. What does hold is a **child process** in place of the worker, which costs a second Node (about 40 MB, *inferred*) and an amendment of ADR-0011: the TL's to decide, before `CORE-16` lets a device ask for builds.
+- **What the login leaves behind in the companion,** measured with a heap snapshot of the whole process: no string of the user name or the password, during the build or after it. UNVERIFIED: the bytes of the request itself, which such a snapshot doesn't show.
 - **Its own bundle:** `index-worker.mjs` beside `server.mjs`, from a second Rolldown build. Two entries of one build would share a third file with a hash in its name, and a release has a fixed list of files (`tools/check-companion-build.ts`).
 
 ## 7. Memory and time, measured
 
-| | Limit | `QA-04`, 85,807 titles | The sizes of account-5 (docs/09 §2.7), 81,262 titles |
-|---|---|---|---|
-| Build peak, whole process | 300 MB | 234, 243 | 241, 252 |
-| Resident index, above idle | 100 MB | 20, 21 | 35, 35 |
-| Reload | 1,000 ms | 36, 38 | 42, 51 |
-| The file | | 3.8 MB | 4.0 MB |
-| Reading the titles a search found | | 25 ms (76 blocks) | 1 ms (4 blocks) |
+The real build in the companion as it ships: `pnpm companion:memory`, on the build container, four runs of each catalogue. The second is `--large-account`: invented names with the lengths and the list sizes of account-5 (docs/09 §2.7).
 
-The same two catalogues, with the same real matcher, in the other formats:
+| | Limit | `QA-04`, 85,807 titles | The sizes of account-5, 81,262 titles |
+|---|---|---|---|
+| Idle | 100 MB | 66 | 66 |
+| Build peak, whole process | 300 MB | 220, 236, 216, 238 | **278**, 244, 253, 256 |
+| Resident index, above idle, once searched | 100 MB | 20, 22, 21, 20 | 31, 31, 33, 32 |
+| Reload, the fastest of 3 | 1,000 ms | 17, 18, 18, 22 | 20, 28, 23, 112 |
+| The file | | 3.8 MB | 4.4 MB |
+| The build, on the mock provider | | 3.2 to 3.8 s | 3.0 s; 12.7 s in the last run |
+
+- **The large account has 22 MB to spare,** not the 48 of the prototype, and its peak moves by 34 MB from one run to the next (*inferred:* with the moment the garbage collector runs). 300 MB is the budget; staging's `MemoryMax` is 384.
+- **A resident index is measured after a search.** One that was only opened took 8 to 14 MB, which says nothing about one in use.
+- **Replacing an index by another** leaves the process 16 to 48 MB above idle. The benchmark prints it and doesn't judge it.
+- **Until `CMP-03b` has a search route,** `bench/resident.ts` opens the file and searches it inside the companion, loaded with `--import`: nothing of it is in the bundle.
+
+The formats that were compared on the prototype of this design, with the same two catalogues and the same real matcher. This format took 234 to 252 MB at the peak, 20 to 35 resident and 36 to 51 ms there:
 
 | Format | Build peak | Resident | Reload |
 |---|---|---|---|
@@ -117,7 +126,6 @@ The same two catalogues, with the same real matcher, in the other formats:
 
 `QA-15`'s 74 to 80 MB were a stand-in's, without the matcher. The items as objects are what costs; now none is made.
 
-- **The real build** (PR 3, the two bundles, on the build container): `QA-04` in 3.1 to 3.3 s, at **226 to 234 MB** in five builds, with the heap of either unit; the file is 3.9 MB. That is a process that only builds, 64 MB before it: PR 4's benchmark measures it in the companion.
 - **Plain `JSON.parse` stays** (ADR-0011 §6 asks). It reads the largest list the household has (71,234 films) and the largest measured (57,910 films, 21.8 MB). The real build still fits 115,000 films, with descriptions of 20 words too, at 256 and 273 MB. At 144,000 (150,000 with descriptions) the worker runs out of memory, the build fails and the process, at 250 to 285 MB, goes on. Above 100 MB of text the guard refuses the list. If a real account gets there: ask for that kind category by category, which needs no contract; a streaming parser would need one (`HttpResponse` gives a text).
 - **Time:** 2 to 6 s of work. The rest of the 120 s of US-37 is the provider's download. UNVERIFIED on CT 110 (`CMP-04`).
 - **Synthetic names compress better than real ones,** and have fewer different words. `US-38` measured 95,000 of them at 80 bytes a row at most, 7 MB; the real file is `CMP-04`'s to read.
@@ -153,22 +161,24 @@ Any list that fails, fails the build: half a catalogue would say "nothing found"
 | The login refused; the account expired or disabled | `AUTH_REFUSED`; `ACCOUNT_EXPIRED`, `ACCOUNT_DISABLED` |
 | A page, or what is no JSON | `NOT_XTREAM` |
 | No title in any kind | `UNKNOWN`: an empty answer must not replace a good index |
-| A kind that has categories and had titles in the last good file, and none now | `UNKNOWN`: the same, for one kind |
+| A kind that had titles in the last good file, and none now, or no category any more | `UNKNOWN`: the same, for one kind |
 | More than 100 MB; the worker out of memory (§6 has the exception) | `CATEGORY_TOO_LARGE`; `UNKNOWN` |
 | The worker crashes, or its heap has no limit | `UNKNOWN` |
 | The disk is full | `STORAGE_FULL` |
+| The finished file can't be given its name | `UNKNOWN` |
 | A broken entry in a list | none: it is skipped and counted, as in the app |
-| A kind without categories | none: its list isn't asked for, and its count is 0 |
+| A kind without categories, and without titles in the last good file | none: its list isn't asked for, and its count is 0 |
 | Stopped by a device | `failed` without an `error` |
-| The companion restarts | nothing is left of the build; the part file goes at the start |
+| The companion is stopped | nothing is left of the build |
+| The companion ends in the middle of a build | `UNKNOWN` for 5 minutes after the start (§3); the part file goes |
 
-**A kind that comes back empty** (review of PR #91). A panel in trouble answers `[]` for one list as easily as for all, and the films would be gone from the search until the next build. So `BuildInput.last` carries the last good file's counts, and the build fails with `details: 'no-title'`. The first build of an index has nothing to compare with and takes what it gets. The price: a provider that really empties a kind, and keeps its categories, would never get a new index while the household searches the old one. So `builds.ts` gives `last` only for a file less than 7 days old (PR 4, M19): after a week the empty list is believed. A provider that takes the categories away too gets a count of 0, as before: then the panel says itself that there is no such kind.
+**A kind that comes back empty** (review of PR #91). A panel in trouble answers `[]` for one list as easily as for all, and the films would be gone from the search until the next build. So `BuildInput.last` carries the last good file's counts, and the build fails with `details: 'no-title'`. The first build of an index has nothing to compare with and takes what it gets. An empty **category list** counts the same (review of PR #98): it is what the panel in trouble sends first, and the kind's titles are then never asked for. The price: a provider that really empties a kind, or takes it away, would never get a new index while the household searches the old one. So `builds.ts` gives `last` only for a file less than 7 days old (M19): after a week the empty list is believed.
 
 ## 10. The folder, and the settings
 
-- **30 days without use** (US-37 AC4): a file's modification time is its last use, written when a build is asked for and when it is searched, once an hour at most. `builtAt` is in the header, so nothing else needs it.
-- **The clean-up** runs at the start, once a day, and after a build: other formats, parts left behind, 30 days; then, over `SALON_INDEX_DISK_BUDGET_MB`, the longest unused first, never the file just built. At 4 MB each the budget is far away; it is there for the day it isn't.
-- **Settings:** `SALON_INDEX_DIR`, `SALON_INDEX_DISK_BUDGET_MB` and `SALON_INDEX_HMAC_KEY_FILE` are on the server since `INF-7`. They become required. A folder or a key that can't be read, or a key shorter than 32 bytes (`createHmac` takes an empty one without a word, and the IDs could be guessed), stops the start, and `salon-activate` puts the last release back. `companion:dev` makes both in a temporary folder.
+- **30 days without use** (US-37 AC4): a file's modification time is its last use, written when a build is asked for and when it is searched (`CMP-03b`), once an hour at most. `builtAt` is in the header, so nothing else needs it.
+- **The clean-up** runs at the start, once a day (not during a build), and after a build: other formats, parts left behind, 30 days; then, over `SALON_INDEX_DISK_BUDGET_MB`, the longest unused first, never the file just built. At 4 MB each the budget is far away; it is there for the day it isn't.
+- **Settings:** `SALON_INDEX_DIR`, `SALON_INDEX_DISK_BUDGET_MB` and `SALON_INDEX_HMAC_KEY_FILE` are on the server since `INF-7`. They are required now: without them the companion does not start. The folder's own parent is the unit's `StateDirectory`; the companion makes the folder in it at the first start, 0700. A folder it can't write in, a key that can't be read, or a key shorter than 32 bytes (`createHmac` takes an empty one without a word, and the IDs could be guessed), stops the start, and `salon-activate` puts the last release back. `companion:dev` makes both in a temporary folder, and removes them when it stops.
 
 ## 11. What is logged
 
@@ -180,20 +190,20 @@ index build ended     index=3f2a9c01 ok=true ms=48213 live=6000 movie=71234 seri
 index build ended     index=3f2a9c01 ok=false ms=90112 step=movie code=PROVIDER_UNREACHABLE status=504
 ```
 
-A failure's `details`, a word of ours, is on the line too: `code=PROVIDER_UNREACHABLE details=not-allowed` is a refused address, `timeout` the 5 minutes, `out-of-memory`, `heap-limit` and `no-title` tell the `UNKNOWN`s apart.
+A stopped build has `stopped=true` and no code, at `info`. A failure's `details`, a word of ours, is on the line too: `code=PROVIDER_UNREACHABLE details=not-allowed` is a refused address, `timeout` the 5 minutes, `out-of-memory`, `heap-limit`, `no-title` and `not-kept` tell the `UNKNOWN`s apart. `index clean-up failed` is a folder that can't be read; the next clean-up tries again.
 
 Eight characters of the ID, enough to follow one index and not enough to ask for it. Never the server's address, the user name, a URL or a title. `/health` counts `indexes` and `indexBuilds`.
 
 ## 12. The implementation
 
-About 3.5 agent-days, each pull request at most 400 lines of code. The specifications are in `search-index.spec.test.ts`; each PR turns its own into tests, next to the code.
+About 3.5 agent-days, each pull request at most 400 lines of code. The specifications began as `it.todo` in `search-index.spec.test.ts`; all of them are tests now, next to the code.
 
 | PR | In this order | Specifications | Size |
 |---|---|---|---|
 | **1. The file** | `core/search`: `packRows` and the engine over packed rows (`searchEngineOf`) as two exports, `createSearchEngine(rows)` unchanged. Then `index-file.ts` | F1–F7: tests now | S–M |
 | **2. The guard** (beside 1) | `outbound.ts`, on loopback servers and the mock; the mock learns a redirect of the API | G1–G12: tests now | S–M |
 | **3. The build** | `holdsSecret` exported by `core/sources/xtream`; `build.ts` on the mock; `index-worker.ts`, `run-build.ts`; the second bundle, `build.ts` of the companion, `check-companion-build` (a third file) | B1–B16: tests now | M |
-| **4. The module** | `IndexBuildRequestSchema` in `core/schemas`; the settings, `companion:dev` and the smoke test's; `index-files.ts`, `builds.ts`, `module.ts`; health; README; the benchmark over the API, with `bench/stub/` deleted | M1–M20 | M |
+| **4. The module** | `IndexBuildRequestSchema` in `core/schemas`; the settings, `companion:dev` and the smoke test's; `index-files.ts`, `builds.ts`, `module.ts`; health; README; the benchmark over the API, with `bench/stub/` deleted | M1–M20: tests now | M |
 
 **What the next items find ready**
 - **`CMP-03b`:** `index-file.ts` opens a file in under 0.1 s; one resident index, dropped before a build on staging (ADR-0011 §6); the search's answer from the blocks; `searchIndex: true`; a hundred searches in the benchmark.

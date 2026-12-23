@@ -1,4 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ConfigError, inNetworks, loadConfig, normaliseHost } from './config.ts';
 import { STAGING_ENV, TAILNET_CLIENT } from './test-support.ts';
 
@@ -83,6 +95,66 @@ describe('loadConfig', () => {
     expect(message.split('; ')).toHaveLength(1);
     // Up to four letters ("http", "::/0") may be in the message itself.
     expect(value.length > 4 && message.includes(value)).toBe(false);
+  });
+});
+
+describe('the settings of the search indexes (CMP-03a, M16)', () => {
+  let folder: string;
+  beforeEach(() => {
+    folder = mkdtempSync(join(tmpdir(), 'salon-config-'));
+  });
+  afterEach(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+  const withIndex = (name: string, value: string) =>
+    refusal({ ...STAGING_ENV, [`SALON_INDEX_${name}`]: value });
+  const NO_FOLDER = 'SALON_INDEX_DIR is not a folder this user can write in';
+  const NO_KEY =
+    'SALON_INDEX_HMAC_KEY_FILE is not a file this user can read, with a key of 32 bytes or more';
+
+  it('gives the folder, which it makes, the budget in bytes and the key', () => {
+    const dir = join(folder, 'index');
+    const { index } = loadConfig({ ...STAGING_ENV, SALON_INDEX_DIR: dir });
+    const hmacKey = readFileSync(STAGING_ENV.SALON_INDEX_HMAC_KEY_FILE);
+    expect(index).toEqual({ dir, budgetBytes: 200 * 1024 * 1024, hmacKey });
+    expect(statSync(dir).mode & 0o777).toBe(0o700);
+    // One that is there stays as it is.
+    writeFileSync(join(dir, 'a file'), '');
+    loadConfig({ ...STAGING_ENV, SALON_INDEX_DIR: dir });
+    expect(readdirSync(dir)).toEqual(['a file']);
+  });
+
+  it('refuses a folder with none around it, and one that is a file', () => {
+    expect(withIndex('DIR', join(folder, 'none', 'index'))).toBe(NO_FOLDER);
+    writeFileSync(join(folder, 'file'), '');
+    expect(withIndex('DIR', join(folder, 'file'))).toBe(NO_FOLDER);
+  });
+
+  // A process that may write everywhere has no such folder.
+  it.skipIf(process.getuid?.() === 0)('refuses a folder it cannot write in', () => {
+    const dir = join(folder, 'index');
+    mkdirSync(dir);
+    chmodSync(dir, 0o500);
+    expect(withIndex('DIR', dir)).toBe(NO_FOLDER);
+  });
+
+  it.each(['0', '-1', '1.5', '200 MB', '1e3', '0200'])('refuses a budget of %s', (budget) => {
+    expect(withIndex('DISK_BUDGET_MB', budget)).toMatch(
+      /^SALON_INDEX_DISK_BUDGET_MB is not a number of MB, from 1$/,
+    );
+  });
+
+  it('refuses no key, an empty one and a short one, and takes one of 32 bytes', () => {
+    const file = join(folder, 'index-hmac.key');
+    expect(withIndex('HMAC_KEY_FILE', file)).toBe(NO_KEY);
+    expect(withIndex('HMAC_KEY_FILE', folder)).toBe(NO_KEY);
+    for (const length of [0, 1, 31]) {
+      writeFileSync(file, Buffer.alloc(length, 1));
+      expect(withIndex('HMAC_KEY_FILE', file), String(length)).toBe(NO_KEY);
+    }
+    writeFileSync(file, Buffer.alloc(32, 1));
+    const { index } = loadConfig({ ...STAGING_ENV, SALON_INDEX_HMAC_KEY_FILE: file });
+    expect(index.hmacKey).toHaveLength(32);
   });
 });
 

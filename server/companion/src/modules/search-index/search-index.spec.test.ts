@@ -1,8 +1,7 @@
-// Specifications of the index builds (CMP-03a's DESIGN PR; ADR-0011 §1, §6; ADR-0010 §3; US-37 AC3,
-// AC4). What the types promise is checked now; each `it.todo` becomes a test of the same name in the
-// pull request its section names (DESIGN.md §12), on the mock provider and invented names. The
-// identity, the states, the addresses, the rows, the file (F1 to F7), the guard (G1 to G12) and the
-// build (B1 to B16) have theirs already, beside their files.
+// What the types of the index builds promise (CMP-03a; ADR-0011 §1, §6; ADR-0010 §3; US-37 AC3, AC4).
+// The specifications of DESIGN.md §12 are tests beside their files: F1 to F7 (index-file, format), G1
+// to G12 (outbound), B1 to B16 (build, run-build), M1 to M20 (module, builds, index-files, and the
+// companion's config).
 import type { AppError, CatalogueKind, IndexId } from '@salon/core/domain';
 import type { CompanionClient, IndexStatus } from '@salon/core/ports';
 import { describe, expect, expectTypeOf, it } from 'vitest';
@@ -24,7 +23,7 @@ import {
 describe('the types (DESIGN.md §2, §5, §6)', () => {
   it('answer what the contract says, and take the account it sends', () => {
     expectTypeOf<IndexAnswer>().toExtend<IndexStatus>();
-    expectTypeOf<ReturnType<IndexBuilds['ask']>>().toEqualTypeOf<IndexAnswer>();
+    expectTypeOf<ReturnType<IndexBuilds['ask']>>().toEqualTypeOf<IndexAnswer | undefined>();
     expectTypeOf<BuildRequest>().toExtend<Parameters<CompanionClient['index']['ensure']>[0]>();
     expectTypeOf<TitleCounts>().toEqualTypeOf<Readonly<Record<CatalogueKind, number>>>();
   });
@@ -41,7 +40,7 @@ describe('the types (DESIGN.md §2, §5, §6)', () => {
     expectTypeOf<keyof FileHeader>().toEqualTypeOf<
       'format' | 'builtAt' | 'counts' | 'categories' | 'matcher' | 'items'
     >();
-    expectTypeOf<Parameters<IndexFiles['partFileOf']>>().toEqualTypeOf<[IndexId]>();
+    expectTypeOf<Parameters<IndexFiles['begin']>>().toEqualTypeOf<[IndexId]>();
   });
 
   it('begin with format 1, and a block that is a page of CMP-05 (ADR-0011 §7)', () => {
@@ -52,31 +51,4 @@ describe('the types (DESIGN.md §2, §5, §6)', () => {
   it('has the steps in the order a build takes them', () => {
     expect(BUILD_STEPS).toEqual(['categories', 'live', 'movie', 'series', 'saving']);
   });
-});
-
-describe('PR 4, the module: builds.ts, index-files.ts, module.ts (DESIGN.md §2, §3, §10, §11)', () => {
-  it.todo('M1 202 with the index ID at once, each step while it runs, then ready with its counts');
-  it.todo('M2 a second device that asks for the same account joins: the provider is asked once');
-  it.todo('M3 another account gets 503 build-running with Retry-After, and nothing of it is kept');
-  it.todo('M4 an index of less than 6 h is ready, and the provider is not asked');
-  it.todo('M5 a failure is answered for 5 minutes with its code, then the next request builds');
-  it.todo('M6 cancel: 204, the state is failed with no error, and the older index is still there');
-  it.todo(
-    'M7 cancel for an unknown index, a finished one or one being saved: 204, nothing changes',
-  );
-  it.todo('M8 400 for another source type, a bad address or no login, naming the fields only');
-  it.todo('M9 10 requests for a build a minute from one device, the next one is refused');
-  it.todo('M10 404 for an index nobody built, and for what is no index ID');
-  it.todo('M11 the login and the host are in no file, name, log line, answer or health report');
-  it.todo('M12 at the start: finished files are known, parts and other formats are removed');
-  it.todo('M13 a file unused for 30 days goes; a build asked for or a search starts them again');
-  it.todo('M14 over the disk budget the longest unused goes first, never the one just built');
-  it.todo('M15 the companion stops at once during a build, and leaves no part');
-  it.todo(
-    'M16 a missing folder, budget or key, or a short key, stops the start, naming the variable only',
-  );
-  it.todo('M17 health counts the finished indexes and the running build');
-  it.todo('M18 the capabilities say searchIndex false until there is a search (CMP-03b)');
-  it.todo('M19 a build is given the counts of the last file, unless that is 7 days old or more');
-  it.todo('M20 after AUTH_REFUSED the same login rests, and another one builds at once');
 });

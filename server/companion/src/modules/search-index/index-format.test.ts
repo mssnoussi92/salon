@@ -17,7 +17,7 @@ import {
 import { searchRowOf } from '@salon/core/search';
 import { expect, it } from 'vitest';
 import { createIndexFileMaker } from './index-file.ts';
-import { FILE_FORMAT } from './rows.ts';
+import { FILE_FORMAT, ITEMS_PER_BLOCK } from './rows.ts';
 
 const WHAT_TO_DO = `
 What an index file holds of the same names is no longer what FORMAT in this test says.
@@ -58,6 +58,8 @@ const FORMAT = {
     'English Sub': 'sub',
     Türkçe: 'other',
   },
+  /** These few names fill no block, so the layout below doesn't show it. */
+  titlesToABlock: 500,
   /** The SHA-256 of all that follows the header, unzipped, in a file of these names. */
   layout: 'c1c5cf24cd044859a2eabdf3addc61fe6b9605eb75cec55c6a729e22c16d56c4',
 };
@@ -118,8 +120,9 @@ it('F7 so does another layout of the same titles', async () => {
     const file = readFileSync(path);
     const content = gunzipSync(file.subarray(file.indexOf('\n') + 1));
     const layout = createHash('sha256').update(content).digest('hex');
-    expect({ number: FILE_FORMAT, layout }, WHAT_TO_DO).toEqual({
+    expect({ number: FILE_FORMAT, titlesToABlock: ITEMS_PER_BLOCK, layout }, WHAT_TO_DO).toEqual({
       number: FORMAT.number,
+      titlesToABlock: FORMAT.titlesToABlock,
       layout: FORMAT.layout,
     });
   } finally {

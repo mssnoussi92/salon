@@ -4,6 +4,7 @@
 export {
   HANDOFF_MAX_ACCOUNTS,
   HandoffEnvelopeSchema,
+  IndexBuildRequestSchema,
   IndexStatusSchema,
   ServerCapabilitiesSchema,
   SourceSecretsSchema,

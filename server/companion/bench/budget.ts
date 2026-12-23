@@ -14,7 +14,7 @@ const LINES: Readonly<Record<keyof Measures, readonly [name: string, unit: strin
   idleMb: ['idle, no index', 'MB'],
   buildPeakMb: ['build peak, whole process', 'MB'],
   residentIndexMb: ['resident index', 'MB'],
-  reloadMs: ['reload from the rows file', 'ms'],
+  reloadMs: ['reload from its file', 'ms'],
 };
 
 /** One line per limit, and whether every measure is within its own. One that is NaN is not. */

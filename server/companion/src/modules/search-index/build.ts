@@ -100,6 +100,11 @@ export async function buildIndex(
     say({ type: 'step', step: name });
   };
 
+  /** An empty answer is one a panel in trouble gives too: it must not replace a good list. */
+  const checkIsThere = (kind: CatalogueKind, found: number): void => {
+    if (found === 0 && (last?.[kind] ?? 0) > 0) throw fail('UNKNOWN', op, { details: 'no-title' });
+  };
+
   try {
     const http = createRequestScheduler({ transport, clock, log });
     const source = createXtreamProvider({ config, secrets }, { http, clock, log, role: 'server' });
@@ -113,6 +118,7 @@ export async function buildIndex(
     const categories: Category[] = [];
     for (const kind of CATALOGUE_KINDS) {
       const listed = await source.listCategories(kind);
+      checkIsThere(kind, listed.length);
       if (listed.length > 0) kinds.push(kind);
       for (const category of listed) {
         if (textsOf(category).some(holdsLogin)) {
@@ -149,9 +155,7 @@ export async function buildIndex(
           found += 1;
         }
       }
-      // An empty answer is one a panel in trouble gives too: it must not replace a good list.
-      if (found === 0 && (last?.[kind] ?? 0) > 0)
-        throw fail('UNKNOWN', op, { details: 'no-title' });
+      checkIsThere(kind, found);
       titles += found;
     }
     if (titles === 0) throw fail('UNKNOWN', op, { details: 'no-title' });

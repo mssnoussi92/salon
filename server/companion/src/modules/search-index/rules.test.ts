@@ -2,7 +2,7 @@
 // US-37 AC3, AC4).
 import { parseIndexId, type IndexId } from '@salon/core/domain';
 import { describe, expect, it } from 'vitest';
-import { answerOf, onAsked, REST_MS, REUSE_MS, type IndexFacts } from './rules.ts';
+import { answerOf, lastCountsOf, onAsked, REST_MS, REUSE_MS, type IndexFacts } from './rules.ts';
 
 const idOf = (digit: string) => parseIndexId(digit.repeat(32)) as IndexId;
 const ID = idOf('a');
@@ -83,5 +83,14 @@ describe('onAsked', () => {
       expect(onAsked(ID, facts, NOW)).toBe('answer');
       expect(answerOf(ID, facts, NOW)).toBeDefined();
     }
+  });
+});
+
+describe('lastCountsOf', () => {
+  it('M19 gives the counts of a file younger than 7 days, and of no other', () => {
+    const week = 7 * 24 * 60 * 60_000;
+    expect(lastCountsOf(fileOf(week - 1), NOW)).toEqual({ last: COUNTS });
+    expect(lastCountsOf(fileOf(week), NOW)).toEqual({});
+    expect(lastCountsOf(undefined, NOW)).toEqual({});
   });
 });

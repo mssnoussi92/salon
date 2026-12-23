@@ -763,6 +763,7 @@ SALON_INDEX_HMAC_KEY_FILE=/etc/salon/secrets/prod/index-hmac.key   # …/secrets
 #                                                              staging.env only: SALON_QA_SINK=1
 ```
 - **Each instance allowlists only its own channel's two origins.** A staging page can't call the production API, and the other way round.
+- **The companion refuses to start** when one that it reads is missing or wrong, and names it. Since `CMP-03a` these are also `SALON_INDEX_DIR`, `SALON_INDEX_DISK_BUDGET_MB` and `SALON_INDEX_HMAC_KEY_FILE`. It makes the index folder itself, inside the unit's `StateDirectory`; the key must have 32 bytes or more, as step E2 makes it. It doesn't read `SALON_STATE_DIR` and `SALON_QA_SINK`.
 - The variable names are proposals. The tech lead finalises them (ADR-0016). **No secret is ever passed as an environment variable:** only the *path* to a key file.
 
 **Node runtime** (CTO C-6, step E1): from the **NodeSource apt repository**, pinned to the major named in the tech-stack document (`NODE_MAJOR` in `infra/local.env`, 26 today), with an apt pin at priority 600 so Debian's own `nodejs` never wins. Debian 13's `nodejs` is the 20.x line, which upstream stopped supporting in April 2026. Within one major, the native-addon ABI is stable, so unattended patch updates are safe. A major upgrade is a planned change. Node is **not** installed before v0.2; E1 installed 26.15.1 on 2026-12-21.

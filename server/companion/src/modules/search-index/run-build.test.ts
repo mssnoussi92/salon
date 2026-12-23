@@ -313,6 +313,7 @@ describe('what the worker has, and what it leaves', () => {
 
   it.each([
     ['throws', 'throw new Error(workerData.secrets.password);'],
+    ['throws nothing at all', 'throw null;'],
     ['ends without a word', 'process.exit(0);'],
     ['is not there', undefined],
   ])(
