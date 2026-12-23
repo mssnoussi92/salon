@@ -132,7 +132,7 @@ export async function checkWorker(dir: string): Promise<string[]> {
   worker.on('message', (message) => (said += JSON.stringify(message)));
   worker.on('error', ({ name }) => (said += name));
   const timer = setTimeout(() => void worker.terminate(), START_WITHIN_MS);
-  await once(worker, 'exit');
+  await new Promise((resolve) => worker.once('exit', resolve));
   clearTimeout(timer);
   return said.includes('"heap-limit"')
     ? []

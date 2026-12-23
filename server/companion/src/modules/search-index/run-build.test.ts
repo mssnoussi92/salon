@@ -139,19 +139,18 @@ describe('a build in its worker', () => {
 
 describe('its memory', () => {
   it('B10 a catalogue too large for the worker fails that build, and the companion answers on', async () => {
-    // Small as text, and large once each is a title: it is while it makes them that it runs out.
-    const count = 900_000;
+    // Each film is in 30 categories: small as numbers in a text, large as the IDs of a title. So it
+    // is while it makes the titles that the worker runs out, and soon.
+    const filmsFrom = (first: number): string =>
+      Array.from({ length: 1_000 }, (_, at) => {
+        const ids = Array.from({ length: 30 }, (_one, more) => (first + at) * 7 + more);
+        return `,{"stream_id":${first + at},"name":"N","category_ids":[${ids.join()}]}`;
+      }).join('');
     const panel = await panelOf({
       ...FILMS,
       get_vod_streams(res) {
-        res.write('[{}');
-        for (let from = 0; from < count; from += 10_000) {
-          const some = Array.from(
-            { length: 10_000 },
-            (_, at) => `,{"stream_id":${from + at},"name":"N"}`,
-          );
-          res.write(some.join(''));
-        }
+        res.write('[null');
+        for (let at = 0; at < 130; at += 1) res.write(filmsFrom(100_000 + at * 1_000));
         res.end(']');
       },
     });
@@ -164,7 +163,8 @@ describe('its memory', () => {
     expect(inFolder()).toEqual([]);
     // This process is the companion here: the next build is as good as any.
     expect(await start(await panelOf(FILMS)).ended).toMatchObject({ ok: true });
-  });
+    // 3 s alone, most of it V8's last tries to find room.
+  }, 120_000);
 
   it('B11 refuses to start when its heap could grow past its limit', async () => {
     const panel = await panelOf(FILMS);

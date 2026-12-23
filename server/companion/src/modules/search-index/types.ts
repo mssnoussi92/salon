@@ -91,7 +91,7 @@ export interface RunningBuild {
    * it ended well, the part file is gone by then.
    */
   readonly ended: Promise<BuildEnd | 'stopped'>;
-  stop(): void;
+  readonly stop: () => void;
 }
 
 /** run-build.ts in the companion; a fake in the tests of the builds. */
