@@ -8,6 +8,7 @@ import {
   clampOffset,
   EMPTY_RANGE,
   keepInPlace,
+  linesAround,
   maxOffset,
   poolCapacity,
   settleOffset,
@@ -127,6 +128,14 @@ describe('visibleLines', () => {
     expect(visibleLines(0, 10, grid)).toEqual({ start: 0, end: 2 });
     expect(visibleLines(0, 0, grid)).toBe(EMPTY_RANGE);
     expect(visibleLines(0, 10, { ...grid, pitch: 0 })).toBe(EMPTY_RANGE);
+  });
+});
+
+describe('linesAround', () => {
+  it('the visible lines and as many more either side, within the list', () => {
+    expect(linesAround(645, 2000, grid, 0)).toEqual(visibleLines(645, 2000, grid));
+    expect(linesAround(645, 2000, grid, 2)).toEqual({ start: 0, end: 7 });
+    expect(linesAround(0, 20, grid, 9)).toEqual({ start: 0, end: 4 });
   });
 });
 

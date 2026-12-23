@@ -3,12 +3,13 @@
 // the focus (`transform`) or follows the browser's scroller (`native`), and renders a window of a
 // fixed tile pool. A focus move inside the window renders nothing (04 §2.1) and no key press reads
 // layout (04 §7.3).
-import { writable, type InputEvent } from '@salon/core/ports';
+import { writable, type Clock, type InputEvent, type Unsubscribe } from '@salon/core/ports';
 import {
   FOCUS_ID_ATTRIBUTE,
   FOCUS_INDEX_ATTRIBUTE,
-  isArrow,
+  KEY_REPEAT_ATTRIBUTE,
   type ActionResult,
+  type ArrowAction,
   type FocusEngine,
   type FocusId,
   type FocusSource,
@@ -19,6 +20,8 @@ import {
 } from '@salon/focus';
 import { Component, type ComponentType, type VNode } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import type { ImagePipeline } from '../components/image-pipeline.ts';
+import { useApp, useImagePipeline } from '../shell/context.ts';
 import {
   useFocusEngine,
   useFocusIndexed,
@@ -27,6 +30,7 @@ import {
 } from '../shell/focus/index.ts';
 import {
   contentSize,
+  lineCount,
   lineOf,
   resolveGeometry,
   tilePosition,
@@ -35,9 +39,10 @@ import {
   type VirtualLayout,
 } from './geometry.ts';
 import { listKeys } from './keys.ts';
-import { nextPill, PILL_HIDDEN, type PillEvent, type PillState } from './pill.ts';
-import { assignSlots } from './pool.ts';
+import { nextPill, PILL_HIDDEN, PILL_MIN_COUNT, type PillEvent, type PillState } from './pill.ts';
+import { assignSlots, keepPool } from './pool.ts';
 import { PositionPill } from './position-pill.tsx';
+import { Race, RACE, raceLines, type Remote } from './race.ts';
 import type {
   SecondTarget,
   SecondTileControl,
@@ -53,6 +58,9 @@ import {
   holds,
   keepInPlace,
   lineOn,
+  linesAround,
+  OVERSCAN_SCREENS,
+  screenLines,
   settleOffset,
   visibleLines,
   wheelLines,
@@ -94,6 +102,15 @@ function visibleIndexes(offset: number, count: number, g: Geometry): IndexRange 
     : { start: lines.start * g.columns, end: Math.min(count, lines.end * g.columns) };
 }
 
+/** What each app's remote has shown, whichever list saw it (§17). */
+const remotes = new WeakMap<FocusEngine, Remote>();
+
+function remoteOf(engine: FocusEngine): Remote {
+  const known = remotes.get(engine) ?? { repeats: false, ups: false };
+  remotes.set(engine, known);
+  return known;
+}
+
 /** The core's state: one per mount, mutated by reveal, scroll, measure and render, never rendered from a store. */
 class Core<T> {
   props!: ViewProps<T>;
@@ -125,8 +142,21 @@ class Core<T> {
   waiting: number | undefined;
   /** The node (list or second) that held the focus last, for the second target's entry. */
   last: FocusId | undefined;
-  /** An arrow is held (its `repeat` phase): the pill shows. */
-  held = false;
+  /** A held key's race through a long list (§17). */
+  readonly race: Race;
+  /**
+   * The lines rendered beyond the visible ones: none while a key races, one more at a time after it.
+   * Undefined: the window of §6.
+   */
+  room: number | undefined;
+  images: ImagePipeline | undefined;
+  /** From the race's first step until the focus rests. */
+  racing = false;
+  /** The items first shown while a key raced: their tiles draw their words only. */
+  readonly passing = new Set<number>();
+  /** While a key races: the pictures wait. */
+  private unhold: Unsubscribe | undefined;
+  private resting: Unsubscribe | undefined;
   carry = 0;
   /** The frame asked for: native, to read the scroller; transform, to shift the window (§6). */
   frame = 0;
@@ -143,9 +173,19 @@ class Core<T> {
   private readonly engine: FocusEngine;
   private readonly render: () => void;
 
-  constructor(engine: FocusEngine, render: () => void) {
+  constructor(engine: FocusEngine, clock: Pick<Clock, 'monotonic' | 'after'>, render: () => void) {
     this.engine = engine;
     this.render = render;
+    this.race = new Race(
+      {
+        clock,
+        step: (action, heldMs) => this.step(action, heldMs),
+        rest: () => {
+          this.resting = clock.after(RACE.restMs, () => this.rested());
+        },
+      },
+      remoteOf(engine),
+    );
   }
 
   native(): boolean {
@@ -247,7 +287,7 @@ class Core<T> {
     const g = this.geometry;
     if (g === null) return;
     const count = this.items.length;
-    const lines = windowLines(this.lines, this.offset, count, g);
+    const lines = this.window(count, g);
     const old = this.lines;
     if (old === null || old.start !== lines.start || old.end !== lines.end) {
       if (moved && old !== null && holds(old, visibleLines(this.offset, count, g))) {
@@ -260,6 +300,14 @@ class Core<T> {
     this.checkVisible();
   }
 
+  /** The lines to render now. While a key races, the ones on screen, and none if they are there. */
+  window(count: number, g: Geometry): IndexRange {
+    const { lines, offset, room } = this;
+    if (room === undefined) return windowLines(lines, offset, count, g);
+    const around = linesAround(offset, count, g, room);
+    return room === 0 && lines !== null && holds(lines, around) ? lines : around;
+  }
+
   /** In the frame after the next, which shows the move: the window one line on. */
   private shiftLater(): void {
     if (this.frame !== 0) return;
@@ -269,7 +317,7 @@ class Core<T> {
         const { geometry: g, lines } = this;
         if (g === null || lines === null) return;
         const count = this.items.length;
-        const target = windowLines(lines, this.offset, count, g);
+        const target = this.window(count, g);
         if (target === lines) return;
         // One line, or the whole shift where one isn't enough: keys faster than these frames.
         this.lines = windowLines(lineOn(lines, target), this.offset, count, g);
@@ -299,6 +347,8 @@ class Core<T> {
   }
 
   checkVisible(): void {
+    // Nobody reads the rows that race past, and what the screen asks for them can wait too (§17).
+    if (this.racing) return;
     const g = this.geometry;
     const range = g === null ? EMPTY_RANGE : visibleIndexes(this.offset, this.items.length, g);
     if (range.start === this.visible.start && range.end === this.visible.end) return;
@@ -434,7 +484,9 @@ class Core<T> {
       this.waiting = index;
       return;
     }
-    if (source === 'keys') this.pillEvent({ type: 'move', index, held: this.held });
+    if (source === 'keys') this.pillEvent({ type: 'move', index, held: this.racing });
+    // The focus went elsewhere by itself: only a refreshed list lets the race go on, on its item.
+    else if (this.swap === null) this.race.stop();
     if (source === 'pointer') return;
     this.wheeled = false;
     const swap = this.swap;
@@ -451,11 +503,105 @@ class Core<T> {
     this.refresh(source === 'keys' && !this.native());
   };
 
-  /** Sees an arrow's phases first (the pill), then the feature's handler. */
+  /** A list a held key races through: long, on the TV, and able to say where it is. */
+  private long(): boolean {
+    const { pillText, type } = this.props;
+    return (
+      pillText !== undefined &&
+      type !== 'row' &&
+      !this.native() &&
+      this.items.length > PILL_MIN_COUNT
+    );
+  }
+
+  /** The race first (§17), then the feature's handler. */
   readonly action = (event: InputEvent, at: FocusTarget): ActionResult => {
-    if (isArrow(event.action)) this.held = event.phase === 'repeat';
+    const along = event.action === 'up' || event.action === 'down';
+    if (this.race.see(event, along && this.long())) return true;
     return this.props.onAction?.(event, at);
   };
+
+  /** One step of the race: a line, a screen or more, in the same column; never out of the list. */
+  private step(action: ArrowAction, heldMs: number): boolean {
+    const { geometry: g, engine } = this;
+    const at = engine.focused.get();
+    const index = this.focusedIndex();
+    if (at === null || index === undefined || g === null || !this.long()) return false;
+    const count = this.items.length;
+    const lines = lineCount(count, g);
+    const by = raceLines(heldMs, lines, Math.floor(g.viewport / g.pitch));
+    const line = lineOf(index, g);
+    const to = Math.min(lines - 1, Math.max(0, action === 'up' ? line - by : line + by));
+    if (to === line) return false;
+    this.resting?.();
+    if (!this.racing) {
+      this.racing = true;
+      this.room = 0;
+      cancelAnimationFrame(this.frame);
+      this.frame = 0;
+      this.unhold ??= this.images?.hold();
+      // The input source sets it on a repeat, and takes it off after the key-up, ours too (05 §2.9).
+      document.documentElement.setAttribute(KEY_REPEAT_ATTRIBUTE, '');
+    }
+    const next = Math.min(count - 1, index + (to - line) * g.columns);
+    engine.focus(at.id, { index: next, source: 'keys' });
+    return true;
+  }
+
+  /**
+   * The focus rests: the pictures may come, and the tiles that raced past are drawn whole, the focused
+   * line's first, then the rest of the screen's, then one line more either side a time (§6).
+   */
+  private rested(): void {
+    this.unhold?.();
+    this.unhold = undefined;
+    this.racing = false;
+    this.fill();
+    this.grow();
+  }
+
+  /** The next tiles to draw whole; false when none is left. */
+  private fill(): boolean {
+    const { geometry: g, passing } = this;
+    if (g === null || passing.size === 0) return false;
+    const index = this.focusedIndex();
+    const line = index === undefined ? -1 : lineOf(index, g);
+    const own = [...passing].filter((at) => lineOf(at, g) === line);
+    if (own.length > 0) own.forEach((at) => passing.delete(at));
+    else passing.clear();
+    this.render();
+    return true;
+  }
+
+  private grow(): void {
+    const g = this.geometry;
+    if (this.room === undefined || g === null) return;
+    this.frame = requestAnimationFrame(() => {
+      this.frame = requestAnimationFrame(() => {
+        this.frame = 0;
+        if (this.room === undefined) return;
+        if (!this.fill()) {
+          this.room += 1;
+          this.refresh();
+          if (this.room >= screenLines(OVERSCAN_SCREENS, g)) this.room = undefined;
+        }
+        this.grow();
+      });
+    });
+  }
+
+  /** The list goes, or changes its scroll model: nothing of it is left to run. */
+  leave(): void {
+    this.race.stop();
+    this.resting?.();
+    this.unhold?.();
+    this.unhold = undefined;
+    this.room = undefined;
+    this.racing = false;
+    this.passing.clear();
+    cancelAnimationFrame(this.frame);
+    this.frame = 0;
+  }
 
   /** The feature's Back first, then Back to the start (US-12 AC5). */
   readonly back = (at: FocusTarget): boolean => {
@@ -557,6 +703,7 @@ interface SlotProps<T> {
   readonly y: number;
   readonly count: number;
   readonly secondId: FocusId | undefined;
+  readonly passing: boolean;
 }
 
 /** One pooled tile: patched in place when it is recycled, untouched when nothing it shows changed. */
@@ -583,12 +730,13 @@ class Slot<T> extends Component<SlotProps<T>> {
       next.x !== now.x ||
       next.y !== now.y ||
       next.count !== now.count ||
-      next.secondId !== now.secondId
+      next.secondId !== now.secondId ||
+      next.passing !== now.passing
     );
   }
 
   override render(): VNode {
-    const { index, item, Tile, x, y, count, secondId } = this.props;
+    const { index, item, Tile, x, y, count, secondId, passing } = this.props;
     const control: TileControl = { ref: this.own, tabIndex: -1, 'data-focus-index': index };
     const second: SecondTileControl | undefined =
       secondId === undefined
@@ -603,9 +751,9 @@ class Slot<T> extends Component<SlotProps<T>> {
         style={{ transform: `translate(${x}px, ${y}px)` }}
       >
         {second === undefined ? (
-          <Tile item={item} index={index} control={control} />
+          <Tile item={item} index={index} control={control} passing={passing} />
         ) : (
-          <Tile item={item} index={index} control={control} second={second} />
+          <Tile item={item} index={index} control={control} second={second} passing={passing} />
         )}
       </li>
     );
@@ -677,8 +825,12 @@ export function VirtualView<T>(props: ViewProps<T>): VNode {
   const { engine, scoped } = useFocusEngine();
   const [, setVersion] = useState(0);
   const ref = useRef<Core<T> | null>(null);
-  if (ref.current === null) ref.current = new Core<T>(engine, () => setVersion((n) => n + 1));
+  const { clock } = useApp();
+  if (ref.current === null) {
+    ref.current = new Core<T>(engine, clock, () => setVersion((n) => n + 1));
+  }
   const core = ref.current;
+  core.images = useImagePipeline();
   core.props = props;
   core.list = scoped(props.id);
   const second = props.type === 'column' ? props.second : undefined;
@@ -736,13 +888,7 @@ export function VirtualView<T>(props: ViewProps<T>): VNode {
     return () => viewport.removeEventListener('wheel', core.wheel);
   }, [core, native, blockAxis]);
 
-  useLayoutEffect(
-    () => () => {
-      cancelAnimationFrame(core.frame);
-      core.frame = 0;
-    },
-    [core, native],
-  );
+  useLayoutEffect(() => () => core.leave(), [core, native]);
 
   const { items, Tile, label } = props;
   const count = items.length;
@@ -753,9 +899,11 @@ export function VirtualView<T>(props: ViewProps<T>): VNode {
     const block = blockAxis ? g.tileSize : g.tileCross;
     sizes = { '--tile-inline': `${inline}px`, '--tile-block': `${block}px` };
     if (count > 0) {
-      const lines = windowLines(core.lines, core.offset, count, g);
+      const lines = core.window(count, g);
       core.lines = lines;
-      const indexes = windowIndexes(lines, count, g, core.focusedIndex());
+      const shown = windowIndexes(lines, count, g, core.focusedIndex());
+      const indexes = core.room === undefined ? shown : keepPool(core.slots, shown, count);
+      if (core.racing) shown.forEach((index) => core.slots.has(index) || core.passing.add(index));
       core.slots = native
         ? new Map(indexes.map((index) => [index, index]))
         : assignSlots(core.slots, indexes);
@@ -778,6 +926,7 @@ export function VirtualView<T>(props: ViewProps<T>): VNode {
             y={y}
             count={count}
             secondId={core.secondId}
+            passing={core.passing.has(index)}
           />,
         );
       });

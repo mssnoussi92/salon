@@ -1,7 +1,7 @@
 // The recycled tile pool's slots (UI-04 design; DESIGN.md §7): an index keeps its slot while it
 // stays rendered, so its element and the DOM focus survive a window shift.
 import { describe, expect, it } from 'vitest';
-import { assignSlots, type SlotMap } from './pool.ts';
+import { assignSlots, keepPool, type SlotMap } from './pool.ts';
 
 const range = (start: number, end: number): number[] =>
   Array.from({ length: end - start }, (_, i) => start + i);
@@ -55,5 +55,29 @@ describe('assignSlots', () => {
 
   it('returns an empty map for an empty window', () => {
     expect(assignSlots(assignSlots(new Map(), range(0, 6)), []).size).toBe(0);
+  });
+});
+
+describe('keepPool: a step of a held key (DESIGN.md §17)', () => {
+  const before = assignSlots(new Map(), range(0, 54));
+
+  it('the tiles on screen first, then the nearest of the others, as many as there were', () => {
+    const next = keepPool(before, range(12, 30), 2_000);
+    expect(next.slice(0, 18)).toEqual(range(12, 30));
+    expect(new Set(next)).toEqual(new Set(range(0, 54)));
+    const further = keepPool(before, range(48, 66), 2_000);
+    expect(new Set(further)).toEqual(new Set(range(12, 66)));
+  });
+
+  it('a jump changes the tiles it shows and no other, and no slot comes or goes', () => {
+    const slots = assignSlots(before, keepPool(before, range(600, 618), 2_000));
+    expect(slots.size).toBe(54);
+    expect(distinct(slots)).toBe(true);
+    expect(range(0, 54).filter((index) => slots.get(index) === before.get(index))).toHaveLength(36);
+  });
+
+  it('a list that got shorter: only what it still has', () => {
+    const next = keepPool(before, range(0, 10), 10);
+    expect(next).toEqual(range(0, 10));
   });
 });

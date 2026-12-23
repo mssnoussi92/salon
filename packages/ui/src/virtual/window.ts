@@ -95,7 +95,7 @@ export interface WindowOptions {
 }
 
 /** Whole lines covering `screens` viewports, at least one. */
-function screenLines(screens: number, g: Geometry): number {
+export function screenLines(screens: number, g: Geometry): number {
   return Math.max(1, Math.ceil((screens * g.viewport) / g.pitch));
 }
 
@@ -127,6 +127,12 @@ export function windowLines(
   }
   const over = screenLines(options.overscan ?? OVERSCAN_SCREENS, g);
   return { start: Math.max(0, visible.start - over), end: Math.min(lines, visible.end + over) };
+}
+
+/** The visible lines and `room` more either side. */
+export function linesAround(offset: number, count: number, g: Geometry, room: number): IndexRange {
+  const { start, end } = visibleLines(offset, count, g);
+  return { start: Math.max(0, start - room), end: Math.min(lineCount(count, g), end + room) };
 }
 
 /** Whether a window has all of these lines. */

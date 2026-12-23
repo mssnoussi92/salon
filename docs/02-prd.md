@@ -761,7 +761,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 #### US-14 · Media keys and fast scrolling — `NAV-05` (S, v0.1), `NAV-06` (S, v0.2)
 *As P1, I want the remote's media keys and long lists to behave the way a TV does.*
 - **AC1** (v0.1) Given the browser or the launcher delivers Play, Pause, Stop, Fast-forward or Rewind, then they control the player as labelled. The G0a probe's key log records which keys each device delivers; from v0.2 the device report (`DIAG-05`) lists them too.
-- **AC2** (v0.2) Given a grid of more than 100 items, when I hold Down, then the focus speeds up: one row per repeat at first, then one screen per repeat after 2 s. When I let go, the focus stops within 100 ms and doesn't overshoot.
+- **AC2** (v0.2) Given a grid of more than 100 items, when I hold Down, then the focus speeds up: one row per repeat at first, then one screen per repeat after 2 s. When I let go, the focus stops within 100 ms and doesn't overshoot. (amended 2026-12-23, `US-14b`: on the TV; Up as well as Down; lists as well as grids; "a repeat" is Salon's own step, 8 a second whatever the remote sends; from 4 s a step grows so that any list is crossed in under 12 s: UX §5.3 rule 5)
 - **AC3** Moved to US-12 AC5 (C-15), so "Back jumps to the top" doesn't depend on this Should story.
 
 #### US-15 · UI mode — `NAV-13`, `PERF-11` (M / S)

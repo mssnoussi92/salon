@@ -7,7 +7,7 @@ import type { Category, ItemSummary } from '@salon/core/domain';
 import { appError, AppFailure, itemKeyOf } from '@salon/core/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { en } from '../../i18n/en.ts';
-import { installDom, pageElements, type Dom } from '../../virtual/test-support.tsx';
+import { installDom, pageElements, pass, type Dom } from '../../virtual/test-support.tsx';
 import { labelFor, wordsFor } from '../errors/test-support.ts';
 import { browseEn } from './messages.en.ts';
 import { browseFr } from './messages.fr.ts';
@@ -271,9 +271,10 @@ describe('the rail and the grid', () => {
     b.press('ok');
     await settle();
     b.press('down');
-    b.press('down', 'repeat');
-    expect(b.index()).toBe(12);
-    expect(b.text()).toContain('13 of 5,000');
+    pass(b, dom, 3_000, 'down');
+    const at = b.index() ?? 0;
+    expect(at).toBeGreaterThan(100);
+    expect(b.text()).toContain(`${String(at + 1)} of 5,000`);
     expect(pageElements()).toBeLessThanOrEqual(1500);
     // Back from deep in the grid: to its first row (US-12 AC5), the screen stays.
     b.press('back');
