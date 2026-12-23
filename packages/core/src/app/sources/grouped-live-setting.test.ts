@@ -121,6 +121,18 @@ describe('its setting on the device (US-66 AC2, US-67 AC7)', () => {
     expect(seeded.live.setting.get()).toBe(false);
   });
 
+  it('load reads the record again after an import, also once a choice was made (US-41)', async () => {
+    const { library, live } = await setup();
+    await live.setSetting(false);
+    await library.db.put(LIBRARY_STORES.settings, {
+      key: GROUPED_LIVE_SETTING,
+      value: true,
+      updatedAt: NOW,
+    });
+    await live.load();
+    expect(live.setting.get()).toBe(true);
+  });
+
   it('G13: a failed write puts the stored value back and rejects; a newer choice stays', async () => {
     const refused: (() => void)[] = [];
     const { live, log, session } = await setup({

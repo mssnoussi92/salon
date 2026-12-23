@@ -16,10 +16,12 @@ import {
   type SourcePrefs,
 } from '../../domain/index.ts';
 import { writable, type WritableStore } from '../../ports/index.ts';
+import { LIBRARY_STORES } from '../library/library-db.ts';
 import {
   LIBRARY,
   OTHER_LIBRARY,
   openTestLibrary,
+  snapshotOf,
   type TestLibrary,
 } from '../library/library.test-support.ts';
 import { createContentLanguageService } from './content-language-service.ts';
@@ -229,6 +231,60 @@ describe('following the active host (US-63 AC9, AC13)', () => {
     service.dispose();
     active.set({ libraryKey: OTHER_LIBRARY });
     expect(service.state.get().libraryKey).toBe(LIBRARY);
+  });
+});
+
+describe('after an import (US-41, US-63 AC13)', () => {
+  /** Choices written by another hand, in one transaction, as an import does. */
+  const importInto = (lib: TestLibrary, libraryKey: LibraryKey): Promise<void> =>
+    lib.repo.runImport(async (t) => {
+      const languages = { ...NONE_ON, fr: true };
+      await t.put(
+        LIBRARY_STORES.sourcePrefs,
+        sourcePrefs({ libraryKey, contentLanguages: languages, updatedAt: NOW }),
+      );
+      await t.put(
+        LIBRARY_STORES.categoryPrefs,
+        override('2', 'Example Kids', 'show', 'live', libraryKey),
+      );
+      return { result: undefined, stored: [{ libraryKey, favourites: [], progress: [] }] };
+    });
+
+  it('the lists follow the imported choices without a reload', async () => {
+    const all = await setup();
+    expect(ids(all.service.visibleCategories('live', LIVE))).toEqual(['1', '2', '4', '6']);
+    await importInto(all, LIBRARY);
+    await all.service.ready();
+    expect(all.service.selection.get()).toEqual({ ...NONE_ON, fr: true });
+    expect(ids(all.service.visibleCategories('live', LIVE))).toEqual(['1', '2']);
+  });
+
+  it('a choice made just before is written first; one made just after is kept', async () => {
+    const all = await setup();
+    const before = all.service.setShowAdult(true);
+    const importing = importInto(all, LIBRARY);
+    await Promise.all([before, importing]);
+    await all.service.setSelection(NONE_ON);
+    await all.service.ready();
+    expect(all.service.selection.get()).toEqual(NONE_ON);
+    expect((await all.repo.sourcePrefs(LIBRARY))?.contentLanguages).toEqual(NONE_ON);
+  });
+
+  it('another server’s choices, or a star, ask for no read; nothing after dispose', async () => {
+    const all = await setup();
+    await importInto(all, OTHER_LIBRARY);
+    await all.repo.setFavourite(
+      { ...snapshotOf('live', '1'), snapshot: { title: 'Example 1' } },
+      true,
+    );
+    const reads = all.storage.calls.transactions;
+    await flush();
+    expect(all.storage.calls.transactions).toBe(reads);
+    expect(all.service.selection.get()).toBeNull();
+    all.service.dispose();
+    await importInto(all, LIBRARY);
+    await flush();
+    expect(all.service.selection.get()).toBeNull();
   });
 });
 
