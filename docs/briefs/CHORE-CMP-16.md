@@ -22,6 +22,7 @@ A provider can end the whole companion, a phone's transfer to a TV included: `JS
 6. "Say what remains possible after this", and propose the wording for ADR-0011 §1: a worker or a child process.
 
 7. Found while measuring, and the same defect: the step after the parsing ended the process too, for 12 MB of films with 30 new words or 30 categories each. The file's maker gets limits, and the matcher's rows are weighed before they are packed.
+8. Found by the review of #108, and the same defect again: 100 MB of category names in three lists, when the file's header is written, and one key of 60 MB with an escape in it. The categories are counted while they are read, by what they take of the header, and a key has the limit of a string.
 
 ## 3. Contracts and types
 None changed. `CATEGORY_TOO_LARGE` is a frozen code; the log line's `details` says `too-heavy`, a fixed word.
