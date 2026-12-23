@@ -21,6 +21,8 @@ Control API, on the mock's own port, open to any origin:
 | `POST /__mock/use` | adds a scenario: `{"scenario": "expired", "options": {"times": 1}}` |
 | `POST /__mock/reset` | back to the start settings; no streams, counters or log |
 
+A panel whose API redirects (`CMP-03a`): `{"redirectApi": "http://localhost:8899"}` sends every `player_api.php` call that comes to `127.0.0.1` to the same call at `localhost`, where the same mock answers it.
+
 ## Several accounts (QA-02b)
 
 For the several-accounts work (ADR-0020, OD-14 item 4, OD-15) the mock runs **one instance per account, each on its own loopback port**, with its own catalogue and its own placeholder account. That is the simpler set-up for browser checks: each account is another provider address, as with two real providers, so the app gives it its own library and its own connections, and each mock's own control API sets that account's state. Nothing on one port changes another.

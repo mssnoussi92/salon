@@ -6,6 +6,7 @@
 // IPv4 only. At home every device may have a public IPv6 address, so "public" would not mean "not
 // ours"; every provider measured answers on IPv4.
 import { BlockList, isIPv4 } from 'node:net';
+import type { CompanionConfig } from '../../config.ts';
 
 /** IANA's special-purpose networks that aren't on the internet, multicast and the reserved rest. */
 export const NOT_PUBLIC = [
@@ -37,6 +38,11 @@ export interface AddressRule {
   readonly ownNetworks: readonly BlockList[];
   /** The `dev` instance only. */
   readonly allowLoopback: boolean;
+}
+
+/** An instance's rule: the mock provider, on this laptop, is reached by `dev` alone. */
+export function addressRuleOf({ instance, lan, tailnet }: CompanionConfig): AddressRule {
+  return { ownNetworks: [lan, tailnet], allowLoopback: instance === 'dev' };
 }
 
 export function mayConnect(address: string, { ownNetworks, allowLoopback }: AddressRule): boolean {
