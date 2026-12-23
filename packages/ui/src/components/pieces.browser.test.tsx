@@ -432,11 +432,12 @@ describe.each(['tv', 'touch'] as const)('the pieces, %s (05 §2.16, §7.6)', (mo
 describe('the words under a phone’s poster (05 §4.7)', () => {
   const PICTURE = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
-  it('the year is whole or goes with the title’s last word: never without its last figure', async () => {
+  it('the year is whole or goes with the title’s last word, and starts a line without an indent', async () => {
     await page.viewport(344, 882);
     document.documentElement.setAttribute('data-ui', 'touch');
-    let whole = 0;
-    for (const title of ['Voyage', 'Les Lanternes', 'Une nuit d’exemple', 'Un film', FRENCH]) {
+    /** For each title: what a line shows of its year, how far in it starts, and if it stands alone. */
+    const years: { title: string; cut: number; indent: number; alone: boolean }[] = [];
+    for (const title of ['Voyage', 'Les Lanternes', 'Une nuit d’exemple', 'Example Film', FRENCH]) {
       const k = kit('fr');
       k.show(
         <div data-piece="" style={{ inlineSize: '99px' }}>
@@ -445,15 +446,28 @@ describe('the words under a phone’s poster (05 §4.7)', () => {
       );
       await frames();
       const root = k.host.querySelector('[data-piece]') ?? k.host;
-      const year = Array.from(root.querySelectorAll('span')).find((e) => e.textContent === '2021');
-      if (year === undefined) throw new Error('no year');
-      const seen = shown(box(year), year.parentElement, root);
-      expect(seen.width === 0 || seen.height === 0 || seen.width >= box(year).width, title).toBe(
-        true,
-      );
-      if (seen.width * seen.height > 0) whole += 1;
+      const seen = lines(root);
+      for (const [words, rect, node] of seen) {
+        if (words !== '2021') continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        years.push({
+          title,
+          cut: range.getBoundingClientRect().width - rect.width,
+          indent: rect.left - box(root).left,
+          alone: seen.filter(([, other]) => Math.abs(other.top - rect.top) < 2).length === 1,
+        });
+      }
       unmountKits();
     }
-    expect(whole).toBeGreaterThan(1);
+    for (const { title, cut, indent, alone } of years) {
+      expect(cut, title).toBeCloseTo(0, 1);
+      expect(indent < 1, title).toBe(alone);
+    }
+    expect(years.map(({ title, alone }) => [title, alone])).toEqual([
+      ['Voyage', false],
+      ['Les Lanternes', true],
+      ['Example Film', true],
+    ]);
   });
 });
