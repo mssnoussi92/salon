@@ -125,7 +125,7 @@ The same screens, components and words serve the remote, the finger and the mous
 ## 2. Design system tokens
 Rewritten on 2026-12-22 for the look the owner chose ([OD-22](decisions-log.md)). The section numbers are those of v2; §2.12 to §2.17 are new.
 
-> The colouring is **Velours** and the font **Rubik** (OD-22). Every rule is written with token names. Until `UI-13a` is merged, the running app has the values of v2 (the git history of this file has them).
+> The colouring is **Velours** and the font **Rubik** (OD-22). Every rule is written with token names. The running app has these values since `UI-13a`; those of v2 are in the git history of this file.
 
 ### 2.1 How tokens work
 - Tokens are CSS custom properties with semantic names, for example `--color-bg-canvas`, `--space-4`, `--type-body-size`. They live in one file, `packages/ui/src/styles/tokens.css`. No component writes a colour, a size of type or a duration of its own.

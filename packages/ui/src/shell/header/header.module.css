@@ -124,7 +124,7 @@
 /* The phone: the icon alone, a round target. */
 .chipIcon {
   justify-content: center;
-  min-inline-size: var(--target-min-size);
+  min-inline-size: var(--control-height);
   padding-inline-start: 0;
   padding-inline-end: 0;
 }
@@ -217,10 +217,6 @@
    their width and the wordmark takes what's left from a zero basis. In the narrowest window with
    Staging and the expiry chip in a wide font, the Staging badge gives way first: it wraps onto a
    second line of the brand, out of sight, rather than show cut in half. */
-.twoLines .chipIcon {
-  min-inline-size: var(--control-height);
-}
-
 .small .brand {
   flex: 1 1 0;
   flex-wrap: wrap;

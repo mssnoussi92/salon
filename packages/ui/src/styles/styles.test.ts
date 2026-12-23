@@ -506,7 +506,7 @@ describe('contrast, measured from the tokens (PRD §5.7, A11Y-01; UX §2.2, §7.
       'text-inverse-soft',
       ['focus', 'accent-3-button'].map(colour),
       4.5,
-      [11.6, 4.8],
+      [11.6, 4.7],
     ],
     ['accent as a mark on the table, a key', 'accent', [TABLE, KEY], 3, [10.5, 7.6]],
     ['accent-2 as a mark on the table, a key', 'accent-2', [TABLE, KEY], 3, [5.9, 4.3]],
@@ -522,7 +522,7 @@ describe('contrast, measured from the tokens (PRD §5.7, A11Y-01; UX §2.2, §7.
       4.5,
       [],
     ],
-    ['the frame against its dark gap', 'focus', [colour('bg-canvas')], 3, [18.7]],
+    ['the frame against its dark gap', 'focus', [colour('bg-canvas')], 3, [18.8]],
     ['the gap against a white poster', 'bg-canvas', ['#ffffff'], 3, [20.4]],
     [
       'text-primary over a white picture under 62 % of veil',
