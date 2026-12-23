@@ -5,9 +5,17 @@
 //    fails half-way, after which every store is as it was, the new account's secrets included.
 // 2. The whole app: a file with an account on a new device opens that account, the open screen shows
 //    its library without a reload, a second file joins it, and a reload has it all.
+// 3. Its screen (US-41b): a real file through Settings' own file input while the film just left has
+//    a position waiting to be written and another comes during the import; and the download's Blob,
+//    read back from its address, with the login only when the box is ticked.
 // Placeholders only. No provider: the account's address is one Chromium refuses to ask.
 import '@salon/ui/styles.css';
-import { LIBRARY_STORES, SALON_LIBRARY_VERSION, upgradeSalonLibrary } from '@salon/core/app';
+import {
+  LIBRARY_STORES,
+  SALON_LIBRARY_VERSION,
+  upgradeSalonLibrary,
+  type LibraryService,
+} from '@salon/core/app';
 import {
   CATALOGUE_KINDS,
   itemKeyOf,
@@ -385,5 +393,108 @@ describe('the whole app', () => {
     const made = await app?.backup?.exportFile();
     expect(made).toMatchObject({ favourites: 2, progress: 1, accounts: 0 });
     expect(made?.text).not.toMatch(/USER|PASS|Trial Monday/);
+  }, 30_000);
+
+  const button = (text: string): HTMLButtonElement => {
+    const found = [...document.querySelectorAll<HTMLButtonElement>('#app main button')].find(
+      (b) => b.textContent?.startsWith(text) === true,
+    );
+    if (found === undefined) throw new Error(`no "${text}" button`);
+    return found;
+  };
+
+  /** Settings on Data and privacy, whatever the window's width. */
+  async function openSettings({ shell }: App): Promise<void> {
+    shell.context.navigation.navigate('/settings');
+    await vi.waitFor(() => button('About'), WAIT);
+    const section = [...document.querySelectorAll('#app main button')].find(
+      (b) => b.textContent === 'Data and privacy',
+    );
+    if (section instanceof HTMLButtonElement) section.click();
+    await vi.waitFor(() => button('Export library'), WAIT);
+  }
+
+  /** The system's window closed with `file`: the input gets it as the browser gives it. */
+  function choose(file: Blob, name = 'salon-backup.json'): void {
+    const input = document.querySelector<HTMLInputElement>('#app input[type="file"]');
+    if (input === null) throw new Error('no file input');
+    const given = new DataTransfer();
+    given.items.add(new File([file], name, { type: file.type }));
+    input.files = given.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  it('Settings: a file comes in while a film’s position is being written: the newest stays, after a reload too', async () => {
+    const first = await launch();
+    await first.backup?.importFile(fileOf({ accounts: [ACCOUNT] }));
+    // The app's own service, which the controller records positions with; the screens' type is less.
+    const library = first.shell.context.services.library as LibraryService | undefined;
+    if (library === undefined) throw new Error('no library');
+    await library.ready();
+    const film = position(1);
+    const { itemKey } = film;
+    const watch = (positionSec: number): void =>
+      library.recordProgress({ ...film, positionSec, durationSec: 6_000 });
+    // The film just left: its first position is written at once, the next waits for its turn (5 s).
+    watch(60);
+    watch(4_200);
+    await openSettings(first);
+
+    choose(fileOf({ favourites: [favourite('movie', 1)], progress: [film, position(2)] }));
+    // And one more while the file is read, checked and written.
+    watch(4_260);
+    await vi.waitFor(() => expect(page()).toContain('Added 1 favourite and 1 resume point.'), WAIT);
+    expect(library.progressOf(itemKey)?.positionSec).toBe(4_260);
+    // The file's own position, a minute old, took nobody's place; what waited was stored first.
+    const rows = (await rowsOf(storageNamed(STORAGE_NAME)))[LIBRARY_STORES.progress];
+    const stored = (rows as Progress[]).find((row) => row.itemKey === itemKey);
+    expect(stored?.positionSec).toBeGreaterThanOrEqual(4_200);
+
+    // A picture, then the same file again: nothing changes, and each is said.
+    choose(new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], { type: 'image/jpeg' }), 'a.jpg');
+    await vi.waitFor(() => expect(page()).toContain('This file isn’t a Salon backup.'), WAIT);
+    choose(fileOf({ favourites: [favourite('movie', 1)], progress: [film, position(2)] }));
+    await vi.waitFor(() => expect(page()).toContain('Nothing new in this file.'), WAIT);
+
+    await library.flush();
+    await unload();
+    const next = await launch();
+    const kept = next.shell.context.services.library;
+    await kept?.ready();
+    expect(kept?.progressOf(itemKey)?.positionSec).toBe(4_260);
+    expect(kept?.favourites.movie.get()).toHaveLength(1);
+  }, 30_000);
+
+  it('Settings: the download holds the library, and the login only when the box is ticked', async () => {
+    const files: { readonly name: string; readonly text: Promise<string> }[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      // The Blob, through the address the link was given: what the browser would save.
+      files.push({ name: this.download, text: fetch(this.href).then((r) => r.text()) });
+    });
+    try {
+      const started = await launch();
+      await started.backup?.importFile(
+        fileOf({ accounts: [ACCOUNT], favourites: [favourite('movie', 1)] }),
+      );
+      await openSettings(started);
+      button('Export library').click();
+      await vi.waitFor(() => expect(page()).toContain('is ready, with 1 favourite.'), WAIT);
+      button('Include accounts').click();
+      await vi.waitFor(() => expect(page()).toContain('can read your passwords'), WAIT);
+      button('Export library').click();
+      await vi.waitFor(() => expect(page()).toContain('with 1 favourite and 1 account.'), WAIT);
+      const [without, along] = await Promise.all(files.map((file) => file.text));
+      expect(files.map((file) => file.name.replace(/\d/g, '0'))).toEqual([
+        'salon-backup-0000-00-00.json',
+        'salon-backup-0000-00-00.json',
+      ]);
+      expect(without).toContain('Example Film 1');
+      expect(without).not.toMatch(/USER|PASS|Trial Monday/);
+      expect(along).toContain('"password":"PASS"');
+    } finally {
+      vi.restoreAllMocks();
+    }
   }, 30_000);
 });

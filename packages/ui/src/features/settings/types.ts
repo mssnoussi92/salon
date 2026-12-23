@@ -1,8 +1,13 @@
 // What the Settings feature takes and shares (UI-08; 05 §4.12). In their own file so the feature's
 // entry (index.ts, in the first download) and its lazy screens share them without an import cycle.
-import type { AccountsView, GroupedLiveSetting, OtherSources } from '@salon/core/app';
+import type {
+  AccountsView,
+  BackupService,
+  GroupedLiveSetting,
+  OtherSources,
+} from '@salon/core/app';
 import type { AppError } from '@salon/core/domain';
-import type { ReadableStore } from '@salon/core/ports';
+import type { ReadableStore, WritableStore } from '@salon/core/ports';
 import type { ScreenModule } from '../../shell/types.ts';
 import type { SavedAccounts } from '../accounts/types.ts';
 
@@ -109,6 +114,11 @@ export interface SettingsData {
    */
   reset(): Promise<AppError | null>;
   reload(): void;
+  /**
+   * Export and Import library (US-41): the library in a file, and back. Absent, both rows are
+   * hidden: the browser keeps nothing, or the device has no file picker worth offering (a TV).
+   */
+  readonly backup?: BackupService;
 }
 
 /** What `settingsFeature` takes from the composition root. */
@@ -157,12 +167,19 @@ export type RowId =
   | 'adult'
   | 'interface-language'
   | 'interface-mode'
+  | BackupRowId
   | DataRowId
   | 'diagnostics'
   | 'about';
 
+/** Data and privacy's first rows (US-41 AC1; 05 §4.12): not in the TV's layout, nor on a TV. */
+export type BackupRowId = 'export' | 'import';
+
 /** Data and privacy's rows (US-53; 05 §4.12), in its order. */
 export type DataRowId = 'clear-cache' | 'clear-progress' | 'remove-accounts' | 'reset-app';
+
+/** Which of Data and privacy's actions runs: one at a time, whichever row it is. */
+export type Working = WritableStore<BackupRowId | DataRowId | null>;
 
 export interface Section {
   readonly id: SectionId;
@@ -213,4 +230,6 @@ export interface SettingsShared extends SettingsDeps {
   known: VersionInfo | null;
   /** The licence list once read: the build's, so it never changes while the page lives. */
   knownLicences: readonly LicenceEntry[] | null;
+  /** Kept between two openings of Settings: a long import left behind still runs (US-41). */
+  working?: Working;
 }
