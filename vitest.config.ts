@@ -91,8 +91,12 @@ export default defineConfig({
       },
       {
         // The companion (CMP-01): its routes and guards through Fastify's `inject()`, the start and
-        // the laptop's dev server on loopback sockets.
-        test: { name: 'server', environment: 'node', include: ['server/*/{src,dev}/**/*.test.ts'] },
+        // the laptop's dev server on loopback sockets; the memory benchmark's own rules (QA-15).
+        test: {
+          name: 'server',
+          environment: 'node',
+          include: ['server/*/{src,dev,bench}/**/*.test.ts'],
+        },
       },
     ],
     coverage: {

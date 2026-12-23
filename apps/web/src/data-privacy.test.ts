@@ -9,7 +9,14 @@ import {
   createContentLanguageService,
   createLibraryService,
 } from '@salon/core/app';
-import { fail, itemKeyOf, libraryKeyOf, parseSourceKey, type LibraryKey } from '@salon/core/domain';
+import {
+  fail,
+  itemKeyOf,
+  libraryKeyOf,
+  parseSourceKey,
+  type LastChannel,
+  type LibraryKey,
+} from '@salon/core/domain';
 import type { DbName } from '@salon/core/ports';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -24,6 +31,7 @@ import {
 } from './accounts.test-support.ts';
 import { createDataPrivacy, type DataPrivacyDeps } from './data-privacy.ts';
 import { createPageSession, createRedactor, type WebSession } from './session.ts';
+import { createLastChannelSetting } from './stored-setting.ts';
 
 /** A second provider account (OD-11: several saved accounts). */
 const SECOND = { ...FIELDS, server: 'http://second.example:8080' } as const;
@@ -105,6 +113,7 @@ function dataPrivacyOf(
     session,
     data: started.data,
     library: { clearProgress: vi.fn(() => Promise.resolve()) },
+    lastChannel: { set: () => Promise.resolve() },
     libraryOpened: stored !== undefined,
     deleteDatabase: (name) => {
       deleted.push(name);
@@ -179,6 +188,44 @@ describe('Clear watch progress', () => {
     expect(await stored.library.favourites(FIRST_LIBRARY)).toHaveLength(1);
     expect(session.saved.list.get()).toHaveLength(2);
     library.dispose();
+  });
+
+  it('the channel watched last goes with it, whichever server it is of; a restart has none (CORE-11e)', async () => {
+    const { on, started, stored, session } = await twoAccounts();
+    const kept = { db: stored.db, clock: on.clock, log: started.log };
+    const lastChannel = createLastChannelSetting(kept);
+    const channel: LastChannel = {
+      itemKey: itemKeyOf(FIRST_LIBRARY, 'live', '5'),
+      libraryKey: FIRST_LIBRARY,
+      kind: 'live',
+      snapshot: { title: 'Example TV' },
+      watchedAt: 1,
+    };
+    await lastChannel.set(channel);
+    // The records first: when they can't be cleared, nothing is.
+    const refused = dataPrivacyOf(on, started, session, {
+      library: { clearProgress: () => Promise.reject(fail('STORAGE_FULL', 'save-library')) },
+      lastChannel,
+    });
+    expect(await refused.privacy.clearProgress()).toMatchObject({ code: 'STORAGE_FULL' });
+    expect(lastChannel.value.get()).toEqual(channel);
+
+    const { privacy } = dataPrivacyOf(on, started, session, { lastChannel });
+    expect(await privacy.clearProgress()).toBeNull();
+    const next = createLastChannelSetting(kept);
+    await next.load();
+    expect(next.value.get()).toBeNull();
+  });
+
+  it('the channel watched last can’t be cleared: says why, op clear-progress (CORE-11e)', async () => {
+    const { on, started, session } = await twoAccounts();
+    const { privacy } = dataPrivacyOf(on, started, session, {
+      lastChannel: { set: () => Promise.reject(fail('STORAGE_FULL', 'save-settings')) },
+    });
+    expect(await privacy.clearProgress()).toMatchObject({
+      code: 'STORAGE_FULL',
+      op: 'clear-progress',
+    });
   });
 
   it('says why when it couldn’t, op clear-progress', async () => {

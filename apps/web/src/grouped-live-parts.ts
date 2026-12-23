@@ -30,7 +30,8 @@ import {
 export interface GroupedPartsDeps
   extends
     Omit<GroupedLiveDeps, 'languages' | 'library' | 'records' | 'rules' | 'turns' | 'view'>,
-    Pick<LibraryLanguagesDeps, 'languages'> {
+    Pick<LibraryLanguagesDeps, 'languages'>,
+    Pick<AccountsLibraryDeps, 'lastChannel'> {
   /** The app's LibraryService (CORE-11b): the library of the account in use, and the one writer. */
   readonly library: GroupedLiveDeps['library'] & AccountsLibraryDeps['library'];
   /** salon-library's repository (CORE-08): the other hosts' choices and libraries. */

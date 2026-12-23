@@ -37,6 +37,8 @@ export interface SnapshotExtras {
   readonly categoryIds?: readonly string[];
   /** A better picture than the summary's (an episode's still, a detail page's poster). */
   readonly image?: string;
+  /** The detail's wide picture, for the wall's window (CORE-11e). A summary has none. */
+  readonly backdrop?: string;
 }
 
 /**
@@ -51,6 +53,7 @@ export function itemSnapshotOf(item: ItemSummary, extras: SnapshotExtras = {}): 
   }
   const image = extras.image ?? item.image;
   if (image !== undefined) out.image = image;
+  if (extras.backdrop !== undefined) out.backdrop = extras.backdrop;
   if (item.year !== undefined) out.year = item.year;
   if (item.num !== undefined) out.num = item.num;
   if (extras.seriesId !== undefined) out.seriesId = extras.seriesId;

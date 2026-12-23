@@ -4,7 +4,8 @@
 // - Clear catalogue cache: every saved account's lists on this device (salon-cache), through
 //   CORE-11a's AccountService (the active session, else a short one); the page session's through
 //   its own data session (03 §6.4). Accounts, library and settings stay.
-// - Clear watch progress: the LibraryService's, for the account in use's server (LIB-05).
+// - Clear watch progress: the LibraryService's, for the account in use's server (LIB-05), then the
+//   channel watched last (CORE-11e), the device's one record, whatever its server.
 // - Reset app (US-53 AC2: the first-launch state): salon-library goes first (the accounts and
 //   their secrets, the library, the settings records), then `salon.boot` (CORE-08's canary
 //   forgets the install, so the next start is a new one, not "data lost"), then salon-cache and
@@ -23,10 +24,11 @@ import {
   type LibraryService,
 } from '@salon/core/app';
 import type { DataClient } from '@salon/core/data';
-import { toAppError, type AppError, type OperationId } from '@salon/core/domain';
+import { toAppError, type AppError, type LastChannel, type OperationId } from '@salon/core/domain';
 import type { Clock, DbName, Logger, PlaybackController } from '@salon/core/ports';
 import type { SettingsData } from '@salon/ui';
 import type { WebSession } from './session.ts';
+import type { StoredSetting } from './stored-setting.ts';
 
 export interface DataPrivacyDeps {
   readonly playback: Pick<PlaybackController, 'stop'>;
@@ -36,6 +38,7 @@ export interface DataPrivacyDeps {
   /** The page session's cache clears through its open data session. */
   readonly data: Pick<DataClient, 'catalogue'>;
   readonly library: Pick<LibraryService, 'clearProgress'>;
+  readonly lastChannel: Pick<StoredSetting<LastChannel | null>, 'set'>;
   /**
    * Deletes one database (IdbStorage's `deleteDatabase`: it closes this page's connections first;
    * another thread's or tab's close on `versionchange`). Absent: nothing to delete.
@@ -110,6 +113,7 @@ export function createDataPrivacy(deps: DataPrivacyDeps): SettingsData {
         // The position this stop saves goes with the rest.
         await playback.stop('back');
         await deps.library.clearProgress();
+        await deps.lastChannel.set(null);
         return null;
       } catch (caught) {
         const error = failed(caught, 'clear-progress');
