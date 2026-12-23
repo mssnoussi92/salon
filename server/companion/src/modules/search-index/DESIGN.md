@@ -64,7 +64,7 @@ The folder is `search-index` because `modules/index.ts` is the list of modules; 
 - **What it costs:** a trial account that replaces another on the same panel gets a build of its own, under two minutes, and the old file goes after 30 days.
 - **What changes if G0-9 passes:** a second rule signs `['catalogue', source key, fingerprint]`. The first word keeps the two rules' IDs apart, so old files stay valid until they age out. The first answer then takes as long as the category lists, a second or two. Devices change nothing: the ID is opaque to them, and they keep the one the last answer gave.
 
-**Several accounts (OD-14, OD-15).** The search covers every account from its first day (OD-23 item 1). Each account has its own index and its own file, and no file says that another exists. The device sends a request for each, and the indexes of a household stay in memory together (§12; ADR-0011 §6 as AM-34 has it).
+**Several accounts (OD-14, OD-15).** The search covers every account from its first day (OD-23 item 1). Each account has its own index and its own file, and no file says that another exists. The device sends a request for each, and the indexes of a household stay in memory together (§12; ADR-0011 §6 as AM-36 has it).
 
 The grouping of the same film across accounts (ADR-0020 §2) is the device's: the server never learns that two accounts belong to one household.
 
@@ -74,7 +74,7 @@ The grouping of the same film across accounts (ADR-0020 §2) is the device's: th
 
 1. **a line of JSON:** the format, `builtAt`, the counts, the categories with their language tags and number of titles, and the sizes of what follows;
 2. **the matcher's prepared rows,** seven gzip members: `packRows` makes them once, at the build, and `searchEngineOf` searches them as they are read back. The words, the places and the ranges are JSON; the lists of numbers are four bytes a number, the smallest first, and are copied when read: a buffer may start where a typed array can't;
-3. **the items,** 500 to a gzip block. A search answers with positions; `position / 500` is the block. A resident index keeps the blocks compressed.
+3. **the items,** 500 to a gzip block. The matcher gives each title's place in the file (`at`) with its rank; `at / 500` is the block. A resident index keeps the blocks compressed.
 
 - **Why not one JSON row per title,** as `QA-15`'s stub had: it does not fit (§7).
 - **The format's number** covers the words too. `core/search` and `core/domain/text` decide them, the query is cut by the same code *today*, and a file made by last month's would quietly miss titles. So does the layout, and so do the language tags of the categories. Test F7 (`index-format.test.ts`) fails when one of them changes for its fixed names, and says what to do. A file of another format is removed at the start; the device finds a 404 and asks for a build.
@@ -194,7 +194,7 @@ Eight characters of the ID, enough to follow one index and not enough to ask for
 
 ## 12. The search, and the indexes in memory (`CMP-03b`)
 
-**One search** (`search.ts`): the matcher gives at most `limitPerKind` positions for each kind, their blocks are unzipped (90 at most for 150 titles), and each title goes out as the contract has it, with its language tags: those of its categories, and those that `cleanTitle` took off its name (ADR-0019 §5), as on the cards of a list. A title in two categories is one result, there while one of them is shown.
+**One search** (`search.ts`): the matcher gives at most `limitPerKind` matches for each kind, the blocks they are in are unzipped (90 at most for 150 titles), and each title goes out as the contract has it, with its language tags: those of its categories, and those that `cleanTitle` took off its name (ADR-0019 §5), as on the cards of a list. A title in two categories is one result, there while one of them is shown.
 
 | Limit | Value | Why |
 |---|---|---|
@@ -206,7 +206,7 @@ Eight characters of the ID, enough to follow one index and not enough to ask for
 
 **One request searches one index.** A device with five accounts sends five requests at once. A search holds the event loop while it matches, 7 to 11 ms at the median; between two of them the handoff and the states get their turn. All five answers were there within 44 to 76 ms (P95). One request for five indexes would save nothing but HTTP, and would keep the first account's results until the last one's are there.
 
-**The indexes stay in memory, within one budget** (`residents.ts`; ADR-0011 §6, AM-34). The one unused for longest goes first; an index that is over the budget alone is searched, and stays alone.
+**The indexes stay in memory, within one budget** (`residents.ts`; ADR-0011 §6, AM-36). The one unused for longest goes first; an index that is over the budget alone is searched, and stays alone.
 
 - **48 MB, as we count it:** the lists of numbers and the compressed blocks as they are, the words three times their text. That is 5 indexes of the largest account's size (9 MB each) or 9 of `QA-04`'s (5 MB). The household's five accounts have about 168,000 titles together, which is two large ones.
 - **The process grows by more than that,** and ADR-0011's 100 MB are for all of it. *Measured* with as many indexes as it keeps, after 300 searches in all of them: 67 to 80 MB above idle.

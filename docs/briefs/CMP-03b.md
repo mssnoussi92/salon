@@ -5,7 +5,7 @@
 | Release / milestone | v0.2 V2.2 (07 §5 row 11) |
 | Priority, size | M; M |
 | Lane, author | L4 Companion; BE-1, with listed edits in L3 (`core/schemas`) and L1 (one step's name in `companion-memory.yml`) |
-| Reviewer | The TL (07 DL-5; the amendment AM-34); BE-2 for `core/schemas` |
+| Reviewer | The TL (07 DL-5; the amendment AM-36); BE-2 for `core/schemas` |
 | Design PR first? | no: the design is `CMP-03a`'s [`DESIGN.md`](../../server/companion/src/modules/search-index/DESIGN.md), which gains §12 |
 | Brief written by, date | BE-1 for the orchestrator, 2026-12-23, from 07 §5 row 11, ADR-0011, 03 §4.4 and US-37; review: TL |
 | Status | In review (PR #104) |
@@ -40,7 +40,7 @@ ADR-0011 §2, §4, §6; ADR-0019 §2, §5; OD-23 item 1; 03 §4.4, §6.7, §7.5;
 
 ## 5. Files and lane
 - **Writes:** `server/companion/src/modules/search-index/**` (new: `residents.ts`, `search.ts`), `src/main.ts` (one flag of V8), `bench/**` (`resident.ts` goes), `README.md`.
-- **Listed edits:** `core/schemas` (L3); a comment in `core/app/companion/index-calls.ts` (L3); a step's name in `.github/workflows/companion-memory.yml` (L1); ADR-0011 with its row AM-34, 03 §2.4, §4.4, §5.5, §6.7, 04 §6.8, PRD §5.1 (Memory).
+- **Listed edits:** `core/schemas` (L3); a comment in `core/app/companion/index-calls.ts` (L3); a step's name in `.github/workflows/companion-memory.yml` (L1); ADR-0011 with its row AM-36, 03 §2.4, §4.4, §5.5, §6.7, 04 §6.8, PRD §5.1 (Memory).
 
 ## 6. Dependencies
 `CMP-03a` (merged: #91, #92, #93, #98, #100) and `US-38` (the matcher). Gate 0: none.
@@ -60,7 +60,7 @@ Rules 1, 2, 12, 13. The query is personal: it is in no log line, no file and no 
 What a device does with it (`CORE-16`: when it asks, `createIndexCalls.search`, the host put back, the fallback); the Search screen (US-37); pages of a category (`CMP-05`); one card per title across accounts; the child process of AM-33.
 
 ## 11. Open points
-1. **TL:** AM-34, the budget of the resident indexes. It is counted (48 MB) and measured (100 MB for the process); `DESIGN.md` §12 says why the two differ.
+1. **TL:** AM-36, the budget of the resident indexes. It is counted (48 MB) and measured (100 MB for the process); `DESIGN.md` §12 says why the two differ.
 2. **BE-2, with `CORE-16`:** a search field needs `maxLength` 100 (`SEARCH_LIMITS.letters`), or a longer query gets 400.
 3. **BE-2, with `CORE-16`:** ADR-0020 §5 still says "one resident index per companion"; that ADR is amended in `CORE-16`'s design (OD-23).
 4. **UNVERIFIED:** all figures on CT 110 and with a real catalogue (`CMP-04`). A panel that repeats a title once per category, instead of listing its categories: the reader keeps the first one only, so the title would be found under that category alone.
