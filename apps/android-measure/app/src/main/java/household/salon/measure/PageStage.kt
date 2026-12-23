@@ -139,15 +139,20 @@ class PageStage(
             "name" to large.name,
         ) as String
         web.requestFocus()
-        // The rail keeps the focus: an arrow to the list, back from the star when it went too far.
-        // One at a time, each one waited for: a slow TV would add them up.
+        // The header or the rail has the focus: arrows to the list, and back from the star when it
+        // went too far. One at a time, each one waited for: a slow TV would add them up.
         var (id, tile) = where()
-        repeat(6) {
+        var path = id
+        repeat(8) {
             if (id.contains(list) && !id.endsWith("-star")) {
                 index = tile
                 return
             }
-            val code = if (id.endsWith("-star")) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+            val code = when {
+                id.endsWith("-star") -> KeyEvent.KEYCODE_DPAD_LEFT
+                id.isEmpty() || id.startsWith("header/") -> KeyEvent.KEYCODE_DPAD_DOWN
+                else -> KeyEvent.KEYCODE_DPAD_RIGHT
+            }
             val now = android.os.SystemClock.uptimeMillis()
             press(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0))
             press(KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0))
@@ -161,8 +166,9 @@ class PageStage(
                     tile = nowTile
                 }
             }
+            path += " $id"
         }
-        error("the focus didn't reach the $screen, it is at '$id'")
+        error("the focus didn't reach the $screen: $path")
     }
 
     private suspend fun where(): Pair<String, Int> {

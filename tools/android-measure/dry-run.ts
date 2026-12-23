@@ -85,11 +85,15 @@ async function person(
   over: () => boolean,
   turn?: (list: number) => Promise<boolean>,
 ): Promise<void> {
-  let seen = 0;
+  const last = (): ReturnType<typeof parseReport>[number] | undefined =>
+    parseReport(adb.shell(`tail -n 400 ${TV_DIR}/report.jsonl 2>/dev/null`))
+      .filter((line) => line.what === 'prompt')
+      .at(-1);
+  // A former session's last question isn't for this one.
+  let seen = last()?.t ?? 0;
   let lists = 0;
   while (!over()) {
-    const report = parseReport(adb.shell(`tail -n 400 ${TV_DIR}/report.jsonl 2>/dev/null`));
-    const prompt = report.filter((line) => line.what === 'prompt').at(-1);
+    const prompt = last();
     if (prompt !== undefined && prompt.t !== seen) {
       seen = prompt.t;
       if (prompt.wants === 'arrows') {
