@@ -268,14 +268,24 @@ describe('opened by its path alone (Home’s favourites, a reload)', () => {
     expect(d.playback.play).toHaveBeenCalledWith(expect.objectContaining({ item: summary }));
   });
 
-  it('the list’s fields win; the detail fills what the list lacked', async () => {
+  it('the list’s fields win; the detail fills what the list lacked, its title with its year', async () => {
     const catalogue = detailCatalogue();
-    const summary = chosenFilm('5', { title: 'Detail title', year: 1999, rating: 6 });
+    // No year field in the list: its title still ends in it. The details know it: once is enough.
+    const listed = 'Umbrella Court 2021';
+    const summary = chosenFilm('5', { name: listed, title: 'Umbrella Court', rating: 6 });
     catalogue.movieDetail.mockResolvedValue(cached(detail('5', { summary })));
     const d = await startDetail({ catalogue });
-    await d.choose(chosenFilm('5', { year: undefined as never }));
-    expect(title(d)).toBe('Film 5');
-    expect(d.text()).toContain('1999');
+    await d.choose(
+      chosenFilm('5', {
+        name: listed,
+        title: listed,
+        year: undefined as never,
+      }),
+    );
+    expect(title(d)).toBe('Umbrella Court');
+    // Once in the facts, once in the provider's own name at the end.
+    expect(d.text().split('2021')).toHaveLength(3);
+    expect(d.text()).toContain(`${movieEn['movie.raw.name']}${listed}`);
     expect(d.text()).toContain('★ 7.2');
   });
 

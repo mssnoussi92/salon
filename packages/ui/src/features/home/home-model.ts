@@ -29,10 +29,10 @@ import {
 import { accountPath } from '../../shell/account-routes.ts';
 import { sectionDef } from '../../shell/header/sections.ts';
 import type { AppContext, ScreenModel, TopSection } from '../../shell/types.ts';
-import { FAVOURITES_ID, FAVOURITES_LIST } from '../live/lists.ts';
+import { FAVOURITES_ID, FAVOURITES_LIST, zapEntriesOf } from '../live/lists.ts';
 import { groupListIdOf, zapEntriesWith } from '../live/zap-rows.ts';
 import { removeFromContinue } from '../movie-detail/resume.ts';
-import { isGrouped, sameRows, summaryOf, zapEntriesOf } from './rows.ts';
+import { isGrouped, sameRows, summaryOf } from './rows.ts';
 import { listsShown, sourceFor, type HomeSource } from './sources.ts';
 import type {
   HomeChannel,

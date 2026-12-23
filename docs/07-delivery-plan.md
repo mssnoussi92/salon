@@ -58,7 +58,7 @@ Up to five AI agents work in parallel lanes after a contracts-first step, each i
 >
 > **Every remaining feature has a place since [OD-20](decisions-log.md) (2026-12-22):** the new look right after round 15, then the Ramadan evenings of [OD-21](decisions-log.md) (the orchestrator's order), then the rest of the plan in OD-14's order, then films and series, then five more phases. The whole order is in **§6**.
 >
-> **The device order changed again with [OD-22](decisions-log.md) (2026-12-22).** The TV is the target: the Fold 4 stays the first test device, **the CHiQ comes next, as the Android app** (ADR-0021, which replaces §4.4's launcher), before the companion's next items and the iPhone; the LG stays last.
+> **The device order changed again with [OD-22](decisions-log.md) (2026-12-22).** The TV is the target: the Fold 4 stays the first test device, **the CHiQ comes next, as the Android app** ([ADR-0021](adr/0021-android-app.md), which replaces §4.4's launcher), before the companion's next items and the iPhone; the LG stays last.
 
 ```mermaid
 flowchart LR
@@ -437,7 +437,7 @@ stateDiagram-v2
 **Demo (≈ 20 min, laptop in TV mode, arrow keys only, French menus).** The language step; Home → Live, five quick zaps (only the last channel tunes); the channel list; a film to 40 %, reload, **Resume**; a subtitled series episode with subtitles on by themselves; **Play S01E02**, then the next-episode card.
 
 ### 4.4 M3: the CHiQ launcher
-**(OD-22, 2026-12-22)** The launcher below is replaced by the one Android app of ADR-0021 and its `AND-xx` items (§6, step 3). What the rows ask for (media keys, the L1 screen, the banner, other apps) stays asked of that app; the rows aren't built as they stand.
+**(OD-22, 2026-12-22)** The launcher below is replaced by the one Android app of [ADR-0021](adr/0021-android-app.md) and its `AND-xx` items (§6, step 3; listed in the ADR's "Delivery"). What the rows ask for (media keys, the L1 screen, the banner, other apps) stays asked of that app; the rows aren't built as they stand.
 
 **Goal.** v0.1 on the real CHiQ, through the complete launcher.
 
@@ -693,7 +693,7 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 |---|---|---|
 | 1 | Round 15: every account on Home, Movies and Series; clean titles; the player on the phone | §4.9 |
 | 2 | **The new look** (the TV first), then **Ramadan evenings**, ready before 8 February 2027 (OD-21) | §6.1, §6.1.1 |
-| 3 | The rest of the existing plan, in OD-22's order (item 8): **the CHiQ,** as the Android app of ADR-0021, whose items (`AND-01` and on) replace §4.4's launcher; the companion's search and the rest of v0.2 (§5); the iPhone (§4.7); the LG (§4.5). `AND-00`, the measure on the TV, goes ahead of all this, beside step 2. Production (§4.6): decided at the end of each device's phase (OD-14 item 1) | §4, §5 |
+| 3 | The rest of the existing plan, in OD-22's order (item 8): **the CHiQ,** as the Android app of [ADR-0021](adr/0021-android-app.md), whose items (`AND-01` and on, in its "Delivery") replace §4.4's launcher; the companion's search and the rest of v0.2 (§5); the iPhone (§4.7); the LG (§4.5). [`AND-00`](briefs/AND-00.md), the measure on the TV, goes ahead of all this, beside step 2. Production (§4.6): decided at the end of each device's phase (OD-14 item 1) | §4, §5 |
 | 4 | **Films and series** | §6.2 |
 | 5 | Everyday comfort | §6.3 |
 | 6 | Live TV and sport | §6.4 |
@@ -715,11 +715,11 @@ Starts right after round 15. The owner chose the direction on 2026-12-22 ([OD-22
 | 2 | UI-13a | **The paint:** the tokens under their old names, the font (files, tool, licence, budget lines), the icons, the shared pieces' shapes, the TV's four signs of focus. Every screen changes colour on the same day. **Can start as soon as 1 is merged;** its brief says what it must leave open for `AND-00` | M | L5 FE-1; `ui/{styles,components,icons,virtual}`, `index.html`; the budget and licence tools with L1 | 1 |
 | 2a | CORE-11e (proposed ID) | Two small data pieces for the look: the picture's address in a library record (`ItemSnapshot.backdrop`), and the channel watched last, kept on the device with its time. Contract PR, then the code | S | TL; L3 BE-2 | — ; beside 2 |
 | 3 | UI-13b | **The TV's stage,** in two pull requests. *First:* one top line, the wall, the table, side sheets, the stage's API frozen, Back in a section, the plain stage for the screens not redrawn yet; the laptop with it. *Second:* the accounts' side sheet with its second group (From, Sort, Hide), and the expiry line in the banner's place | L (two PRs) | L5 FE-1; `ui/shell`, `ui/components`, and **by name, lent by L6:** `features/accounts/{switcher.tsx,chooser.ts,switcher-model.ts,expiry-banner.tsx,expiry-banner-model.ts}` with their tests and styles | 2; **the result of `AND-00`** (ADR-0021) before the stage's API is frozen: its design pull request can be written and reviewed meanwhile, not merged |
-| 4 | UI-13c | **The touch stage:** the table at the foot of the phone and the Fold, with its slot and tabs; the title's line with the round accounts button (J16); bottom sheets | S | L5 FE-1; `ui/shell`, `ui/components` | 3; may run beside 5 to 7. If `AND-00` is late, its touch parts go first: they share only the API's names with the TV |
+| 4 | UI-13c | **The touch stage:** the table at the foot of the phone and the Fold, with its slot and tabs; the title's line with the round accounts button (J16); bottom sheets; the window, and the lamp's light, which shows only under a screen already redrawn | M | L5 FE-1; `ui/shell`, `ui/components` | 3; may run beside 5 to 7. If `AND-00` is late, its touch parts go first: they share only the API's names with the TV |
 | 5 | UI-14 | **Home,** with the evening grid | M | L6 FE-2; `features/home` | 3, 2a (else the poster and no last channel), US-69b (merged) |
 | 6 | UI-17 | **Live TV** and the channel's side sheet | M | L6 FE-3; `features/live` | 3 (its second pull request for Hide) |
 | 7 | UI-18 | **The player:** the live table, the film's keys, sheets, failure, end cards | L (two PRs: live; films and ends) | L6, a third agent, with L7 as reviewer; `features/{player,tracks,errors}` | 3 |
-| 7a | CHORE-PLAYER-16 | "When a stream fails" is on **Switch automatically** by default, for films, episodes and channels (J9). One constant, its tests, and ADR-0020's open question 2 closed; a device that has a choice keeps it | XS | L7 PLT; `core/app/playback/other-sources-setting.ts` | 7's first pull request, whose failure screen says what happens |
+| 7a | CHORE-PLAYER-16 | "When a stream fails" is on **Switch automatically** by default, for films, episodes and channels (J9). One constant, its tests, and ADR-0020's open question 2 closed; a device that has a choice keeps it | XS | L7 PLT; `core/app/playback/other-sources-setting.ts` | 7's second pull request, whose failure screen says what happens |
 | 8 | UI-15 | Movies and Series: categories, grid | M | L6; `features/browse` | 3 (both), US-69c |
 | 9 | UI-16 | The film and series pages, with their sheet "About this film" or "About this series" | M | L6; `features/{movie-detail,series-detail}` | 3, US-29b part 3 |
 | 10 | UI-19 | Accounts, Settings, sign-in, the phone-to-TV screens, languages, Diagnostics, empty and error states | L (two PRs: accounts and handoff; the rest) | L6; `features/{accounts,onboarding,handoff,languages,settings,diagnostics,stream-link}` | 3 |
@@ -734,7 +734,7 @@ Starts right after round 15. The owner chose the direction on 2026-12-22 ([OD-22
 **How the app stays whole**
 - **After 2:** old layouts, new colours, font, icons and focus, on every screen at once. It works because the tokens keep their names as roles (05 §2.1).
 - **After 3:** the TV has its new frame. A screen not redrawn yet stands on **the plain stage** (05 §3.2): the table from y 134, which leaves 892 TV px where today's screens need 828. It looks like a page of the new app with fewer pieces, not like the old one.
-- **After 4:** the same on touch. Between 3 and 4 the phone has the new paint with its old tab bar: that is the only time two frames exist, and never on one device.
+- **After 4:** the same on touch. Between 3 and 4 the phone has the new paint with its old tab bar: that is the only time two frames exist, and never on one device. The lamp's light comes screen by screen: each of 5 to 10, the player excepted, turns it on under its own, on touch (`touchLight`, `UI-13c`).
 - Each screen of 5 to 10 is then replaced whole, in one PR (two for 7 and 10), for the TV, the Fold, the phone and the laptop together.
 
 **Where the old styles go.** The limit for all styles is 45 KB and today's are 38.2; the prototype of the frame, the pieces and the evening grid adds 2.7 KB with nothing removed. **So an item deletes what it replaces, in the same PR,** and its PR gives the three figures of `pnpm build:check` before and after.
@@ -903,7 +903,7 @@ One lane = one agent at a time, writing only inside its folders. Others contribu
 | L4 Companion | BE-1, BE-2 | `server/companion`, one sub-folder per module | `core/schemas` (BE-2) | v0.2 |
 | L5 Shell, focus, design system | FE-1 | `packages/focus`, `ui/shell`, `ui/components`, `ui/virtual`, `ui/styles`, `ui/icons`, the `ui/i18n` aggregator, `apps/web/src/main.ts`, `apps/web/index.html`; since OD-08 also the `e2e/` harness and helpers (`QA-03`) | — | M1 → M6 |
 | L6 Features | FE-2, FE-3 | `ui/features/<id>/**` with `messages.en.ts` and `messages.fr.ts`; `e2e/<area>/*.spec.ts` for their own stories | the registration line in `main.ts` (FE-1) | M1 → v0.2 |
-| L7 Playback and platform | PLT | `core/app/playback`, `core/capabilities` (data), `platform-web` except `db/`, the fetch transport and the web `Clock` (L2, `CORE-04d`), `apps/android-launcher` | key-map data shared with WOS | Step A (probe) → v0.2 |
+| L7 Playback and platform | PLT | `core/app/playback`, `core/capabilities` (data), `platform-web` except `db/`, the fetch transport and the web `Clock` (L2, `CORE-04d`), `apps/android` and `packages/platform-android` (ADR-0021) | key-map data shared with WOS | Step A (probe) → v0.2 |
 | L8 LG | WOS | Nothing alone: LG rows of `core/capabilities` and the key maps through PLT; pointer mode in `packages/focus` through FE-1; `apps/webos` only under D-9 | L5, L7 | Step A, M4 |
 | L9 QA | **No agent** (OD-08) | Nothing. Its paths moved: `packages/test-fixtures/**` and `tools/make-test-media` to L2, the `e2e/` harness to L5, `tools/smoke-*` to L1, `docs/qa/` and `docs/09-gate0-results.md` to the orchestrator. `tools/{record-fixtures,anonymise-fixtures,gate0-probe,provider-probe}` are not run or built | — | — |
 | Contract owner | TL | `core/ports`, `core/domain/ids`, the Data API types, the error-code list, the `SalonHost` bridge. Changed only through a contract PR. | — | Always |

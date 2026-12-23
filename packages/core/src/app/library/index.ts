@@ -56,6 +56,7 @@ export {
 } from './accounts-library.ts';
 export {
   adultCategoryRule,
+  itemOfRecord,
   itemSnapshotOf,
   librarySnapshotOf,
   savedNameOf,

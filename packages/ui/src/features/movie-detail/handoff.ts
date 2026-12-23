@@ -1,6 +1,6 @@
-// The item a list handed to its detail page (US-27 AC1; US-33), taken once by the page it was for:
-// the film page and the series page share it. A later visit by path (a link, another account's
-// same ID, US-69) starts from the page's own details.
+// The item a list handed to its detail page (US-27 AC1; US-33), taken once by the page it was for,
+// then completed by the page's own details: the film page and the series page share both. A later
+// visit by path (a link, another account's same ID, US-69) starts from the page's own details.
 import type { ItemSummary } from '@salon/core/domain';
 import type { DetailAccount, Handoff } from './types.ts';
 
@@ -16,4 +16,31 @@ export function takeHandoff(
   handoff.account = undefined;
   if (item === null || item.kind !== kind || item.id !== id) return null;
   return from === undefined || from === account?.id ? item : null;
+}
+
+/**
+ * The item a page shows: what the list gave, completed by the details' own summary; either alone
+ * while the other isn't known. The list's fields win, so nothing on screen changes as the details
+ * come (its poster is in the browser's cache). The name and the title go together, and are the
+ * details': when the list has no year and the details do, the list's title still ends in it
+ * (`Example Film 2021`), and the details' has given it to the year (OD-19). Only when the two give
+ * different years, or the details none, does the list keep its own title, name and year: each title
+ * was cleaned with the year beside it, so another's would show a year twice.
+ */
+export function completed(
+  given: ItemSummary | null,
+  details: ItemSummary | undefined,
+): ItemSummary | null {
+  if (given === null) return details ?? null;
+  if (details === undefined) return given;
+  const merged: Record<string, unknown> = { ...details };
+  for (const [key, value] of Object.entries(given)) {
+    if (value !== undefined) merged[key] = value;
+  }
+  if (details.name !== '' && (given.year === undefined || given.year === details.year)) {
+    merged['name'] = details.name;
+    merged['title'] = details.title;
+  }
+  // Every field of ItemSummary comes from one of the two, each a whole ItemSummary.
+  return merged as unknown as ItemSummary;
 }

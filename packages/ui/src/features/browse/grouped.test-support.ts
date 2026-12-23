@@ -87,13 +87,13 @@ export function group(
   return { key: `movie ${name.toLowerCase()}`, name, members };
 }
 
-/** Film `n` as `account` lists it: "Action 1 (Backup)". */
+/** Film `n` as `account` lists it: "Film 1 of Backup". */
 export function filmOf(
   account: SavedAccount,
   n: number,
   extra: Partial<ItemSummary> = {},
 ): ItemSummary {
-  const title = `Film ${String(n)} (${account.nickname})`;
+  const title = `Film ${String(n)} of ${account.nickname}`;
   return {
     kind: 'movie',
     id: String(account.from + n),
