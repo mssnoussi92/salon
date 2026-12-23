@@ -43,13 +43,13 @@ A step every 125 ms: a row from 0.4 s, a screen from 2 s, then from 4 s the shar
 - **Not there:** Left and Right (a row is six posters, and Home's rails are short); the laptop, whose keyboard repeats 30 times a second and which has a scrollbar; touch.
 
 ## 7. Files and lane
-`packages/ui/src/virtual/`, `components/{cards,artwork,image-pipeline}`, `features/browse/browse-screen.tsx` (the poster's `passing`), `features/series-detail` (the pill). Outside the lane: `apps/web/src/diagnostics.ts` wraps the pipeline, so it passes `hold` on. **Not touched:** `ui/shell` (UI-13b), `packages/focus` (a comment and its design).
+`packages/ui/src/virtual/`, `components/{cards,artwork,image-pipeline}`, `features/browse/browse-screen.tsx` (the poster's `passing`), `features/series-detail` (the pill). Outside the lane: `apps/web/src/diagnostics.ts` wraps the pipeline, so it passes `hold` on. The race is a lazy chunk of its own (`race-list.ts`), or the player's screen goes over its 60 KB. **Not touched:** `ui/shell` (UI-13b), but for one browser test, whose grid of 120 films is now 100 to keep one row a repeat; `packages/focus` (a comment and its design).
 
 ## 8. Dependencies
 `US-11b`, `UI-04`, `CHORE-GRID-16` (#94), merged. Two leftovers of #94 are in a commit of their own.
 
 ## 9. Test plan
-- **Unit (`race.test.ts`):** the rhythm with repeats every 33, 50, 110 and 200 ms and with none; crossing times; late frames and a heap of repeats; unflagged repeats, only `down`s, a lost key-up.
+- **Unit (`race.test.ts`):** the rhythm with repeats every 33, 50, 110 and 200 ms and with none; crossing times; late frames and a heap of repeats; unflagged repeats, only `down`s, a lost key-up. `race-chunk.test.tsx`: one row a repeat until the race's code is here.
 - **Component (`virtual-race.test.tsx`):** the place, the column, the pill; the short last row, the first row, the stars; another key, Back, a dialog, a refresh, a list that gets short; what is rendered, held and drawn again; where nothing changes. Movies, Live TV and a season of 250 in their own tests.
 - **Chromium (`grid-race.browser.test.tsx`):** 5 s of Down in 2,000 films with the real stylesheets: whole rows of titles at every step, no more tiles changed than a step shows, no poster asked for before the rest.
 - **Owner (staging, the TV when chosen):** Movies and Live TV, Down held for 3 s and to the end, then Up; does it stop where the thumb says? Is the third pace too fast?

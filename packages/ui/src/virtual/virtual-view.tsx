@@ -3,13 +3,12 @@
 // the focus (`transform`) or follows the browser's scroller (`native`), and renders a window of a
 // fixed tile pool. A focus move inside the window renders nothing (04 §2.1) and no key press reads
 // layout (04 §7.3).
-import { writable, type Clock, type InputEvent, type Unsubscribe } from '@salon/core/ports';
+import { writable, type Clock, type InputEvent } from '@salon/core/ports';
 import {
   FOCUS_ID_ATTRIBUTE,
   FOCUS_INDEX_ATTRIBUTE,
   KEY_REPEAT_ATTRIBUTE,
   type ActionResult,
-  type ArrowAction,
   type FocusEngine,
   type FocusId,
   type FocusSource,
@@ -39,10 +38,10 @@ import {
   type VirtualLayout,
 } from './geometry.ts';
 import { listKeys } from './keys.ts';
-import { nextPill, PILL_HIDDEN, PILL_MIN_COUNT, type PillEvent, type PillState } from './pill.ts';
-import { assignSlots, keepPool } from './pool.ts';
+import { nextPill, PILL_HIDDEN, type PillEvent, type PillState } from './pill.ts';
+import { assignSlots } from './pool.ts';
 import { PositionPill } from './position-pill.tsx';
-import { Race, RACE, raceLines, type Remote } from './race.ts';
+import type { LineTools, ListRace } from './race-list.ts';
 import type {
   SecondTarget,
   SecondTileControl,
@@ -58,7 +57,6 @@ import {
   holds,
   keepInPlace,
   lineOn,
-  linesAround,
   OVERSCAN_SCREENS,
   screenLines,
   settleOffset,
@@ -102,13 +100,27 @@ function visibleIndexes(offset: number, count: number, g: Geometry): IndexRange 
     : { start: lines.start * g.columns, end: Math.min(count, lines.end * g.columns) };
 }
 
-/** What each app's remote has shown, whichever list saw it (§17). */
-const remotes = new WeakMap<FocusEngine, Remote>();
+/** Handed to the race, whose chunk imports nothing of this one (race-list.ts says why). */
+const LINE_TOOLS: LineTools = {
+  lineCount,
+  lineOf,
+  visibleLines,
+  holds,
+  overscan: (g) => screenLines(OVERSCAN_SCREENS, g),
+  repeating: KEY_REPEAT_ATTRIBUTE,
+};
 
-function remoteOf(engine: FocusEngine): Remote {
-  const known = remotes.get(engine) ?? { repeats: false, ups: false };
-  remotes.set(engine, known);
-  return known;
+type RaceCode = typeof import('./race-list.ts');
+
+let raceCode: RaceCode | undefined;
+
+/**
+ * A held key's race (§17), in a chunk of its own: the first list on a TV asks for it, the later ones
+ * have it at once. Without it, or until it is here, a held key moves one item a repeat.
+ */
+export async function loadRace(): Promise<RaceCode> {
+  raceCode ??= await import('./race-list.ts');
+  return raceCode;
 }
 
 /** The core's state: one per mount, mutated by reveal, scroll, measure and render, never rendered from a store. */
@@ -142,21 +154,9 @@ class Core<T> {
   waiting: number | undefined;
   /** The node (list or second) that held the focus last, for the second target's entry. */
   last: FocusId | undefined;
-  /** A held key's race through a long list (§17). */
-  readonly race: Race;
-  /**
-   * The lines rendered beyond the visible ones: none while a key races, one more at a time after it.
-   * Undefined: the window of §6.
-   */
-  room: number | undefined;
+  /** A held key's race through a long list, on the TV once its code is here (§17). */
+  race: ListRace | undefined;
   images: ImagePipeline | undefined;
-  /** From the race's first step until the focus rests. */
-  racing = false;
-  /** The items first shown while a key raced: their tiles draw their words only. */
-  readonly passing = new Set<number>();
-  /** While a key races: the pictures wait. */
-  private unhold: Unsubscribe | undefined;
-  private resting: Unsubscribe | undefined;
   carry = 0;
   /** The frame asked for: native, to read the scroller; transform, to shift the window (§6). */
   frame = 0;
@@ -170,22 +170,14 @@ class Core<T> {
   readonly pill = writable<PillState>(PILL_HIDDEN);
   primary: FocusIndexedHandle | null = null;
   second: FocusIndexedHandle | null = null;
-  private readonly engine: FocusEngine;
-  private readonly render: () => void;
+  readonly engine: FocusEngine;
+  readonly clock: Pick<Clock, 'monotonic' | 'after'>;
+  readonly render: () => void;
 
   constructor(engine: FocusEngine, clock: Pick<Clock, 'monotonic' | 'after'>, render: () => void) {
     this.engine = engine;
+    this.clock = clock;
     this.render = render;
-    this.race = new Race(
-      {
-        clock,
-        step: (action, heldMs) => this.step(action, heldMs),
-        rest: () => {
-          this.resting = clock.after(RACE.restMs, () => this.rested());
-        },
-      },
-      remoteOf(engine),
-    );
   }
 
   native(): boolean {
@@ -300,12 +292,9 @@ class Core<T> {
     this.checkVisible();
   }
 
-  /** The lines to render now. While a key races, the ones on screen, and none if they are there. */
+  /** The lines to render now. */
   window(count: number, g: Geometry): IndexRange {
-    const { lines, offset, room } = this;
-    if (room === undefined) return windowLines(lines, offset, count, g);
-    const around = linesAround(offset, count, g, room);
-    return room === 0 && lines !== null && holds(lines, around) ? lines : around;
+    return this.race?.window(count, g) ?? windowLines(this.lines, this.offset, count, g);
   }
 
   /** In the frame after the next, which shows the move: the window one line on. */
@@ -348,7 +337,7 @@ class Core<T> {
 
   checkVisible(): void {
     // Nobody reads the rows that race past, and what the screen asks for them can wait too (§17).
-    if (this.racing) return;
+    if (this.race?.racing === true) return;
     const g = this.geometry;
     const range = g === null ? EMPTY_RANGE : visibleIndexes(this.offset, this.items.length, g);
     if (range.start === this.visible.start && range.end === this.visible.end) return;
@@ -484,9 +473,10 @@ class Core<T> {
       this.waiting = index;
       return;
     }
-    if (source === 'keys') this.pillEvent({ type: 'move', index, held: this.racing });
+    if (source === 'keys')
+      this.pillEvent({ type: 'move', index, held: this.race?.racing === true });
     // The focus went elsewhere by itself: only a refreshed list lets the race go on, on its item.
-    else if (this.swap === null) this.race.stop();
+    else if (this.swap === null) this.race?.stop();
     if (source === 'pointer') return;
     this.wheeled = false;
     const swap = this.swap;
@@ -503,102 +493,24 @@ class Core<T> {
     this.refresh(source === 'keys' && !this.native());
   };
 
-  /** A list a held key races through: long, on the TV, and able to say where it is. */
-  private long(): boolean {
-    const { pillText, type } = this.props;
-    return (
-      pillText !== undefined &&
-      type !== 'row' &&
-      !this.native() &&
-      this.items.length > PILL_MIN_COUNT
-    );
-  }
-
   /** The race first (§17), then the feature's handler. */
-  readonly action = (event: InputEvent, at: FocusTarget): ActionResult => {
-    const along = event.action === 'up' || event.action === 'down';
-    if (this.race.see(event, along && this.long())) return true;
-    return this.props.onAction?.(event, at);
-  };
+  readonly action = (event: InputEvent, at: FocusTarget): ActionResult =>
+    this.race?.see(event) === true ? true : this.props.onAction?.(event, at);
 
-  /** One step of the race: a line, a screen or more, in the same column; never out of the list. */
-  private step(action: ArrowAction, heldMs: number): boolean {
-    const { geometry: g, engine } = this;
-    const at = engine.focused.get();
-    const index = this.focusedIndex();
-    if (at === null || index === undefined || g === null || !this.long()) return false;
-    const count = this.items.length;
-    const lines = lineCount(count, g);
-    const by = raceLines(heldMs, lines, Math.floor(g.viewport / g.pitch));
-    const line = lineOf(index, g);
-    const to = Math.min(lines - 1, Math.max(0, action === 'up' ? line - by : line + by));
-    if (to === line) return false;
-    this.resting?.();
-    if (!this.racing) {
-      this.racing = true;
-      this.room = 0;
-      cancelAnimationFrame(this.frame);
-      this.frame = 0;
-      this.unhold ??= this.images?.hold();
-      // The input source sets it on a repeat, and takes it off after the key-up, ours too (05 §2.9).
-      document.documentElement.setAttribute(KEY_REPEAT_ATTRIBUTE, '');
-    }
-    const next = Math.min(count - 1, index + (to - line) * g.columns);
-    engine.focus(at.id, { index: next, source: 'keys' });
-    return true;
-  }
-
-  /**
-   * The focus rests: the pictures may come, and the tiles that raced past are drawn whole, the focused
-   * line's first, then the rest of the screen's, then one line more either side a time (§6).
-   */
-  private rested(): void {
-    this.unhold?.();
-    this.unhold = undefined;
-    this.racing = false;
-    this.fill();
-    this.grow();
-  }
-
-  /** The next tiles to draw whole; false when none is left. */
-  private fill(): boolean {
-    const { geometry: g, passing } = this;
-    if (g === null || passing.size === 0) return false;
-    const index = this.focusedIndex();
-    const line = index === undefined ? -1 : lineOf(index, g);
-    const own = [...passing].filter((at) => lineOf(at, g) === line);
-    if (own.length > 0) own.forEach((at) => passing.delete(at));
-    else passing.clear();
-    this.render();
-    return true;
-  }
-
-  private grow(): void {
-    const g = this.geometry;
-    if (this.room === undefined || g === null) return;
-    this.frame = requestAnimationFrame(() => {
-      this.frame = requestAnimationFrame(() => {
-        this.frame = 0;
-        if (this.room === undefined) return;
-        if (!this.fill()) {
-          this.room += 1;
-          this.refresh();
-          if (this.room >= screenLines(OVERSCAN_SCREENS, g)) this.room = undefined;
-        }
-        this.grow();
-      });
-    });
+  /** The list is there, on the TV: a held key may race through it. */
+  enter(): void {
+    const here = (code: RaceCode): void => {
+      if (this.viewport !== null && !this.native())
+        this.race ??= new code.ListRace(this, LINE_TOOLS);
+    };
+    if (raceCode === undefined) loadRace().then(here, () => undefined);
+    else here(raceCode);
   }
 
   /** The list goes, or changes its scroll model: nothing of it is left to run. */
   leave(): void {
-    this.race.stop();
-    this.resting?.();
-    this.unhold?.();
-    this.unhold = undefined;
-    this.room = undefined;
-    this.racing = false;
-    this.passing.clear();
+    this.race?.leave();
+    this.race = undefined;
     cancelAnimationFrame(this.frame);
     this.frame = 0;
   }
@@ -888,7 +800,10 @@ export function VirtualView<T>(props: ViewProps<T>): VNode {
     return () => viewport.removeEventListener('wheel', core.wheel);
   }, [core, native, blockAxis]);
 
-  useLayoutEffect(() => () => core.leave(), [core, native]);
+  useLayoutEffect(() => {
+    if (!native) core.enter();
+    return () => core.leave();
+  }, [core, native]);
 
   const { items, Tile, label } = props;
   const count = items.length;
@@ -902,8 +817,7 @@ export function VirtualView<T>(props: ViewProps<T>): VNode {
       const lines = core.window(count, g);
       core.lines = lines;
       const shown = windowIndexes(lines, count, g, core.focusedIndex());
-      const indexes = core.room === undefined ? shown : keepPool(core.slots, shown, count);
-      if (core.racing) shown.forEach((index) => core.slots.has(index) || core.passing.add(index));
+      const indexes = core.race?.pool(core.slots, shown, count) ?? shown;
       core.slots = native
         ? new Map(indexes.map((index) => [index, index]))
         : assignSlots(core.slots, indexes);
@@ -926,7 +840,7 @@ export function VirtualView<T>(props: ViewProps<T>): VNode {
             y={y}
             count={count}
             secondId={core.secondId}
-            passing={core.passing.has(index)}
+            passing={core.race?.passes(index) === true}
           />,
         );
       });

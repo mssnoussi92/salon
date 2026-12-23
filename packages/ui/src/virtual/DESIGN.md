@@ -20,8 +20,10 @@ packages/ui/src/virtual/
   geometry.ts         layouts (design px) → Geometry (CSS px); tile and track positions, RTL
   window.ts           anchoredOffset, settleOffset, keepInPlace, visibleLines, windowLines,
                       windowIndexes, poolCapacity, wheelLines; linesAround (§17)
-  pool.ts             assignSlots: an index keeps its slot while it stays rendered; keepPool (§17)
+  pool.ts             assignSlots: an index keeps its slot while it stays rendered
   race.ts             a held key's rhythm (`RACE`, all its numbers) and its clock (§17)
+  race-list.ts        what a race does to the core (`ListRace`); the lazy chunk, with race.ts and
+  race-window.ts      the lines and the tiles it renders: linesAround, keepPool (§17)
   pill.ts             the position pill's rules
   keys.ts             listKeys: the engine's IndexKeys from items and itemKey
   layouts.ts          POSTER_GRID, CHANNEL_LIST, CATEGORY_LIST per UI mode
@@ -164,6 +166,8 @@ Styles through the CSSOM only (Preact's `style` objects and direct `element.styl
 ## 17. A held key races through a long list (US-14b; US-14 AC2; 05 §5.3 rule 5)
 **Where.** The transform model (TV), Up and Down, in a grid or a list of more than `PILL_MIN_COUNT` (100) items that has a `pillText`: nobody races blind. So: channels and their stars, Movies, Series, a season of more than 100 episodes, the player's channel list. Everywhere else a repeat moves one item, as before: 100 items or fewer, a rail or Left and Right along a row (a row is six posters), the native model. On the laptop the keyboard's own repeat (about 30 a second) crosses as fast, and there is a scrollbar.
 
+**Its code is a chunk of its own** (`race-list.ts`, 1.8 KB gzip), because the player's screen, which has a list too, is at 59 of its 60 KB. The first list on a TV asks for it (`loadRace`), the later ones have it at once. Until it is here, or if it never comes, a held key moves one item a repeat. It imports no code of the core's chunk, which hands it `LineTools`: otherwise Vite's list of what to preload with it, 30 names, goes into every screen that has a list (0.45 KB).
+
 **The rhythm** (`RACE` in `race.ts`, every number of it, to be tuned on the real TV). Time decides it, not the remote: remotes repeat 5 to 30 times a second or never, and a slow TV gets their repeats late, in a heap.
 
 | Since the press | A step, one every 125 ms | Why |
@@ -182,7 +186,7 @@ From end to end: about 10 s for 2,000 films or 2,000 channels, and under 12 for 
 **What ends it.** The key-up. Another key, which then acts as usual. Back (to the first item). The first or the last line: the rest of the hold moves nothing and never leaves the list, a new press does. The focus going elsewhere (a dialog takes it, and the keys with it). What is left of an ended hold does nothing until the key is let go. A refresh doesn't end it: the race goes on from its item's new place (§5), unless the list is 100 items or fewer now.
 
 **What it draws.** A step has 125 ms for itself on a slow TV, so:
-- the window is the lines on screen (`room` = 0), and the pool stays as it was (`keepPool`): nothing is created or removed, and a step patches the tiles it shows and no other;
+- the window is the lines on screen (`ListRace.room` = 0), and the pool stays as it was (`keepPool`): nothing is created or removed, and a step patches the tiles it shows and no other;
 - a tile first shown during the race has `passing`: it draws its words and leaves the rest (a poster card: the flat slot and the title's line; no `<img>`, no chips, no ornament). A row of words ignores it;
 - the image pipeline starts no load (`ImagePipeline.hold`), `onVisible` waits for the rest (now/next isn't asked for either), and motion is off (`data-key-repeat`, which the race sets itself for a remote that repeats nothing).
 

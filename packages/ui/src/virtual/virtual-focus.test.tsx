@@ -4,7 +4,7 @@
 import type { InputEvent } from '@salon/core/ports';
 import type { FocusEngine, FocusNodeSpec, FocusTarget, IndexKeys } from '@salon/focus';
 import type { VNode } from 'preact';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   resolveGeometry,
   tilePosition,
@@ -43,6 +43,7 @@ import {
 import type { TileProps, VirtualGridProps, VirtualListProps } from './types.ts';
 import { VirtualGrid } from './virtual-grid.tsx';
 import { VirtualList } from './virtual-list.tsx';
+import { loadRace } from './virtual-view.tsx';
 import css from './virtual.module.css?raw';
 import styles from './virtual.module.css';
 import { anchoredOffset, poolCapacity, visibleLines } from './window.ts';
@@ -184,6 +185,7 @@ function ClickTile(props: TileProps<Film>): VNode {
 }
 
 let dom: Dom;
+beforeAll(async () => void (await loadRace()));
 beforeEach(() => {
   dom = installDom();
   clicks.length = 0;

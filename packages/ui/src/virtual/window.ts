@@ -129,12 +129,6 @@ export function windowLines(
   return { start: Math.max(0, visible.start - over), end: Math.min(lines, visible.end + over) };
 }
 
-/** The visible lines and `room` more either side. */
-export function linesAround(offset: number, count: number, g: Geometry, room: number): IndexRange {
-  const { start, end } = visibleLines(offset, count, g);
-  return { start: Math.max(0, start - room), end: Math.min(lineCount(count, g), end + room) };
-}
-
 /** Whether a window has all of these lines. */
 export function holds(window: IndexRange, lines: IndexRange): boolean {
   return window.start <= lines.start && window.end >= lines.end;

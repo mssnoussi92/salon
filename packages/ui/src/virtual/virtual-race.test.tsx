@@ -3,7 +3,7 @@
 import type { Unsubscribe } from '@salon/core/ports';
 import { KEY_REPEAT_ATTRIBUTE, type FocusTarget } from '@salon/focus';
 import type { VNode } from 'preact';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ImagePipeline } from '../components/image-pipeline.ts';
 import { lineCount, lineOf, RAIL_ANCHOR, resolveGeometry, type ListLayout } from './geometry.ts';
 import { CHANNEL_LIST, POSTER_GRID } from './layouts.ts';
@@ -32,6 +32,7 @@ import {
 import type { TileProps, VirtualGridProps, VirtualListProps } from './types.ts';
 import { VirtualGrid } from './virtual-grid.tsx';
 import { VirtualList } from './virtual-list.tsx';
+import { loadRace } from './virtual-view.tsx';
 import styles from './virtual.module.css';
 import { visibleLines } from './window.ts';
 
@@ -128,6 +129,7 @@ function onScreen(host: HTMLElement, count: number): number[] {
 }
 
 let dom: Dom;
+beforeAll(async () => void (await loadRace()));
 beforeEach(() => {
   dom = installDom();
   holds = 0;

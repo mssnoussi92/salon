@@ -36,6 +36,7 @@ import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
 import { warmUp } from '../../shell/test-support.tsx';
 import type { AccountPages, AcrossAccounts } from '../../shell/types.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
+import { loadRace } from '../../virtual/virtual-view.tsx';
 import { seriesFeature } from '../browse/index.ts';
 import {
   ACCOUNT,
@@ -59,7 +60,7 @@ export { settle, sync };
 
 // The series page's chunk, with the grid's and the player's (registered by their supports), before
 // the tests (CHORE-FLAKE-9).
-warmUp(() => import('./series-detail-screen.tsx'));
+warmUp(() => import('./series-detail-screen.tsx'), loadRace);
 
 export interface ShowCatalogue extends FakeCatalogue {
   readonly seriesDetail: Mock<CatalogueService['seriesDetail']>;
