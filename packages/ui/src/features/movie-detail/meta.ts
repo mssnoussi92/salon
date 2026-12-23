@@ -71,11 +71,17 @@ export function rawNameOf(item: ItemSummary | null): string | undefined {
   return raw !== undefined && raw !== item.title.trim() ? raw : undefined;
 }
 
-/** The tags the clean title removed (`MULTI`, `4K`; US-29 AC3), the shown ones only. */
-export function tagsOf(detail: MovieDetail | null): readonly string[] {
-  if (detail === null) return [];
-  return detail.tags.flatMap((tag) => {
+/**
+ * The tags the clean title removed (`MULTI`, `4K`; US-29 AC3), the shown ones only: `own`, those of
+ * the name the page shows, then what the details' name adds, each once whatever its case. The two
+ * differ when the page keeps the list's name (`completed`, handoff.ts).
+ */
+export function tagsOf(own: readonly string[], detail: MovieDetail | null): readonly string[] {
+  const shown = new Map<string, string>();
+  for (const tag of [...own, ...(detail?.tags ?? [])]) {
     const text = shownText(tag);
-    return text === undefined ? [] : [text];
-  });
+    if (text === undefined || shown.has(text.toLowerCase())) continue;
+    shown.set(text.toLowerCase(), text);
+  }
+  return [...shown.values()];
 }

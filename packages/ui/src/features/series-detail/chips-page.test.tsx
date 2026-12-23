@@ -127,6 +127,19 @@ describe('what the clean title took off the name (US-29b; PRD US-29 AC3)', () =>
     expect(d.text()).toContain(`${movieFr['movie.raw.name']}${RAW}`);
   });
 
+  it('stays when the details’ name says less than the list’s', async () => {
+    const catalogue = catalogueWith('mp4');
+    const summary = chosenShow('42'); // "Series 42", nothing more
+    catalogue.seriesDetail.mockResolvedValue(
+      cached(showDetail('42', [episode(1, 1)], { summary })),
+    );
+    const d = await marked({ catalogue });
+    expect(d.text()).toContain('A made-up plot'); // the details are in
+    expect(chipsOf(meta(d.host))).toEqual(['Sub', 'Dub AR']);
+    expect(meta(d.host)?.textContent).toMatch(/MULTI4K$/);
+    expect(d.text()).toContain(`${movieEn['movie.raw.name']}${RAW}`);
+  });
+
   it('a series named as its title says neither', async () => {
     const d = await page(['100'], {});
     expect(d.text()).not.toContain(movieEn['movie.raw.name']);
