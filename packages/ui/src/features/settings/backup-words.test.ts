@@ -95,6 +95,23 @@ describe('an import', () => {
     ]);
   });
 
+  it('French agrees with what came in: Watched marks alone, or resume points among them', () => {
+    expect(imported(fr, { favourites: 1, progress: progress(3, 2, 5) })).toEqual([
+      'Salon a ajouté 1 favori et 5 marques « Vu ».',
+      '2 d’entre elles sont plus récentes que celles de cet appareil.',
+    ]);
+    expect(imported(fr, { progress: progress(1, 1, 2) })[1]).toBe(
+      '1 d’entre elles est plus récente que celle de cet appareil.',
+    );
+    expect(imported(fr, { progress: progress(3, 2, 4) })).toEqual([
+      'Salon a ajouté 1 point de reprise et 4 marques « Vu ».',
+      '2 d’entre eux sont plus récents que ceux de cet appareil.',
+    ]);
+    expect(imported(en, { progress: progress(3, 2, 5) })[1]).toBe(
+      '2 of them are more recent than the ones this device had.',
+    );
+  });
+
   it('says nothing is new when nothing changed (AC2: the same file twice)', () => {
     expect(imported(en, {})).toEqual(['Nothing new in this file.']);
     expect(imported(fr, {})).toEqual(['Rien de nouveau dans ce fichier.']);
@@ -166,7 +183,9 @@ describe('an export', () => {
       'The file stops at 5 MB. Left out: 1 title started or watched and 40 pictures.',
     );
     expect(exported(fr, over)[1]).toBe(
-      'Le fichier s’arrête à 5 Mo. Laissés de côté : 1 titre commencé ou vu et 40 images.',
+      'Le fichier s’arrête à 5 Mo. Il y manque 1 titre commencé ou vu et 40 images.',
     );
+    const pictures = { leftOut: { favourites: 0, progress: 0, pictures: 40 } };
+    expect(exported(fr, pictures)[1]).toBe('Le fichier s’arrête à 5 Mo. Il y manque 40 images.');
   });
 });
