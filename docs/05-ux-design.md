@@ -751,7 +751,7 @@ Words are enough for: Welcome, the login form, the check card, the accounts choo
 
 **The look** (OD-22)
 - **TV:** the wall says *Good evening* (the hour's greeting, §2.12) in `type-wall-1`, then two lines: "Salon has no account yet. Your phone can send it yours." and, smaller, "Salon is a player: it comes with no channels and no films." The window holds the mark. The table (768) holds **Receive from my phone** (focused; only with the companion), **Type it here**, and **About** as a third key. Back leaves as it does from Home (§5.2 row 10). **Without the companion** the lamp of the mark is out, the line is "Your home server doesn't answer. You can type an account here." where a companion is expected, else "Add your provider account to start."; the keys are **Add an account**, **Try again** where one is expected, and **About** last.
-- **Fold and phone:** the window with the mark, the greeting under it, the same lines, the keys in the slot.
+- **Fold and phone:** the window with the mark, the greeting under it, the same lines, the first two keys in the slot, and **About** as a line of text under them.
 
 | English | Français |
 |---|---|
