@@ -58,6 +58,7 @@ export {
 export { LAST_CHANNEL_SETTING, followLastChannel, isLastChannel } from './last-channel.ts';
 export {
   adultCategoryRule,
+  itemOfRecord,
   itemSnapshotOf,
   librarySnapshotOf,
   savedNameOf,

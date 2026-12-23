@@ -151,6 +151,30 @@ describe('Favourites first in the rail (05 §4.7)', () => {
     );
   });
 
+  it('one saved before clean titles is drawn and opened with a clean one (US-29b)', async () => {
+    const open = vi.fn<ItemOpener['open']>(() => true);
+    const raw = 'FR - Film 5 (2021) [مترجم] 4K';
+    const library = testLibrary({
+      favourites: [favouriteOf(film('5', { name: raw, title: raw }), 10)],
+    });
+    const b = await startBrowse({
+      uiMode: 'desktop',
+      catalogue: lists(),
+      library: library.service,
+      details: { open },
+    });
+    expect(titles(b)).toEqual(['Film 5']);
+    expect(b.posters()[0]?.textContent).toContain('2021');
+    // Its name's marks are its chips.
+    expect(b.posters()[0]?.textContent).toContain('French, Subtitled');
+    sync(() => b.posters()[0]?.click());
+    await settle();
+    // Its page gets both, so ☆ saves both: the title clean, the raw name beside it.
+    expect(open.mock.calls[0]?.[1]).toMatchObject({ name: raw, title: 'Film 5', year: 2021 });
+    // Nothing was written for it.
+    expect(library.stored.size).toBe(0);
+  });
+
   it('follows the library: the last one removed shows "No favourite films yet", then leaves with the selection', async () => {
     const library = testLibrary({ favourites: [TWO[0]!] });
     const b = await startBrowse({ catalogue: lists(), library: library.service });

@@ -1460,7 +1460,7 @@ sequenceDiagram
 - **Cancellation:** leaving a screen aborts its `user` and `visible` requests. Background revalidation finishes, so the cache stays useful.
 - **Partial failure:** if the refresh fails, the stale list stays and the screen shows "Showing the list saved ‹time›". A list with skipped items still renders.
 - **Language tags** are computed when the category lists load (about 350 names, a few milliseconds; UNVERIFIED on the TV) and cached with them. When the rules' `dataVersion` changes, the next load re-classifies.
-- **Clean titles** (`US-29b`) are made in the adapter and cached with the lists and the details of films and series, with the title rules' `dataVersion`. What was cached before, or by other rules, is cleaned again from the raw names when it is read: no request, and no new download.
+- **Clean titles** (`US-29b`) are made in the adapter and cached with the lists and the details of films and series, with the title rules' `dataVersion`. What was cached before, or by other rules, is cleaned again from the raw names when it is read: no request, and no new download. **A library record saved before** holds the raw title and no `name`: Home and Favourites clean it as they draw it (`ui/features/browse/raw-name.ts`), never in the library, and it gets both when the item is saved again.
 
 ### 4.4 Search: server index and on-device fallback (v0.2: SRCH-01, SRCH-02, SRCH-03 lite, SRCH-10, SRV-07 lite)
 

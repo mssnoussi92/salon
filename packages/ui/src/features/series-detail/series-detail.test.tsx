@@ -142,6 +142,24 @@ describe('what the list knew, then the details (AC1, AC2)', () => {
     expect(s.button('Play S01E01').hasAttribute('aria-busy')).toBe(false);
   });
 
+  it('a year only the details know: once, in the facts, not in the title too (OD-19)', async () => {
+    const catalogue = showCatalogue();
+    const s = await startShow({ catalogue });
+    const listed = 'Umbrella Court 2021';
+    catalogue.seriesDetail.mockResolvedValue(
+      cached(
+        showDetail('42', season(1, 1), {
+          summary: chosenShow('42', { name: listed, title: 'Umbrella Court', year: 2021 }),
+        }),
+      ),
+    );
+    await s.choose(chosenShow('42', { name: listed, title: listed, year: undefined as never }));
+    expect(title(s)).toBe('Umbrella Court');
+    // Once in the facts, once in the provider's own name under the plot.
+    expect(s.text().split('2021')).toHaveLength(3);
+    expect(s.text()).toContain(listed);
+  });
+
   it('never shows "undefined" or "null"; an episode without a title is "Episode 3"', async () => {
     const odd = [
       episode(1, 1),

@@ -2,8 +2,8 @@
 // tested without a view.
 // - The film: what the list knew, handed over in memory, shown at once (AC1); a page opened by its
 //   path alone (Home's favourites, a reload) shows the detail's own summary when it arrives. When
-//   both are there, the list's fields win (its poster is already in the browser's cache) and the
-//   detail fills what the list lacked.
+//   both are there, the list's fields win (its poster is already in the browser's cache), the detail
+//   fills what the list lacked, and the title goes with the year (`completed`, handoff.ts).
 // - The details: one `movieDetail` call through the CatalogueService (cached 24 h by the
 //   repository, AC1), aborted when the page closes (03 §4.3); a failure is a panel in place of the
 //   plot (05 §4.14.1), with Try again. A revalidation that changed the detail swaps it in quietly.
@@ -22,9 +22,10 @@
 //   each press through `openExternally`, which lets any stream go first (PLY-13); the dialog holds
 //   it while it is open (../stream-link). "Open in another app" the same way where the device
 //   offers it (US-45d, an Android phone or tablet).
-// - Its language chips (US-29a; 05 §4.18), all of them, from the section's categories read once in
-//   the background (categories.ts); with a Sub chip and a container whose subtitles this device
-//   can't show, "Subtitles may not show on this device" (US-44 AC9, TrackService's rule).
+// - Its language chips (US-29a, US-29b; 05 §4.18), all of them, from its own name and from the
+//   section's categories, read once in the background (categories.ts); with a Sub chip and a
+//   container whose subtitles this device can't show, "Subtitles may not show on this device" (US-44
+//   AC9, TrackService's rule).
 import type { CatalogueService } from '@salon/core/app';
 import {
   itemKeyOf,
@@ -50,7 +51,7 @@ import type { FilmList } from '../browse/types.ts';
 import { createLinkWarning, type LinkWarning } from '../stream-link/link-warning.ts';
 import { itemLanguages, readCategories } from './categories.ts';
 import { createFavourite, type FavouriteToggle } from './favourite.ts';
-import { takeHandoff } from './handoff.ts';
+import { completed, takeHandoff } from './handoff.ts';
 import { moviePath } from './path.ts';
 import { playabilityReader, type Playable } from './playability.ts';
 import { removeFromContinue, resumePoint, type ResumePoint } from './resume.ts';
@@ -79,7 +80,7 @@ export interface MovieDetailModel extends ScreenModel {
    * Play; null until the film is known, or when the app has no answer.
    */
   readonly playable: ReadableStore<Playable | null>;
-  /** Every language chip of the film (US-29a; 05 §4.18); none until its categories are known. */
+  /** Every language chip of the film (US-29a, US-29b; 05 §4.18): its name's, then its categories'. */
   readonly chips: ReadableStore<readonly LanguageChip[]>;
   /**
    * "Subtitles may not show on this device" (US-44 AC9; 05 §4.18): a Sub chip, and a container whose
@@ -130,23 +131,6 @@ function catalogueOf(ctx: AppContext): CatalogueService {
   return catalogue;
 }
 
-/**
- * The list's item over the detail's summary: the list's fields win, the detail fills the gaps. The
- * raw name is the detail's when it has one: both are the provider's, and a film handed over from
- * the library's Favourites (US-39) knows only its clean title (its saved details, 03 §5.2).
- */
-function merge(given: ItemSummary | null, state: DetailState): ItemSummary | null {
-  const summary = state.s === 'ready' ? state.detail.summary : undefined;
-  if (given === null) return summary ?? null;
-  if (summary === undefined) return given;
-  const merged: Record<string, unknown> = { ...summary };
-  for (const [key, value] of Object.entries(given)) {
-    if (value !== undefined && !(key === 'name' && summary.name !== '')) merged[key] = value;
-  }
-  // Every field of ItemSummary comes from one of the two, each a whole ItemSummary.
-  return merged as unknown as ItemSummary;
-}
-
 export function createMovieDetailModel(
   ctx: AppContext,
   deps: MovieDetailDeps,
@@ -166,7 +150,9 @@ export function createMovieDetailModel(
   /** The grid the film was chosen in; null from anywhere else. */
   let list: FilmList | null = here?.zapList ?? (chosen === null ? null : chosenIn);
   const detail = writable<DetailState>({ s: 'loading' });
-  const item = derived([given, detail], ([list, state]) => merge(list, state));
+  const item = derived([given, detail], ([list, state]) =>
+    completed(list, state.s === 'ready' ? state.detail.summary : undefined),
+  );
   let running: AbortController | undefined;
   let disposed = false;
   const stops: Unsubscribe[] = [];
