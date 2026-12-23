@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Release / milestone | v0.2 V2.2 (07 §5 row 13); search in every account ships with `US-37` (07 §6.2 row 4, orchestrator, 2026-12-23) |
+| Release / milestone | v0.2 V2.2 (07 §5 row 13); search in every account from its first day (OD-23) |
 | Priority, size | M; L with its implementation (five pull requests, DESIGN.md §12) |
 | Lane, author | L3 core/app; TL with BE-2. The worker's part is L2's (BE-1), the port the TL's |
 | Reviewer | BE-1, for the companion and the worker; FE-3, for what `US-37`'s screen gets |
@@ -25,7 +25,8 @@ Someone types a few letters and finds a channel, a film or a series in every acc
 - **US-38 AC9**: "The same normalisation (ADR-0019 §7) runs in the server index and in the device's fallback search (US-37 AC5), so results don't change when the companion is down, only their coverage. …"
 - **US-29 AC5** (search part): a result shows its language chips.
 - **US-69 AC5**: "Under All accounts, an account that is expired, disabled or past its countdown is left out of the screens and marked "Left out of All accounts" in the chooser; it can still be chosen."
-- **Orchestrator, 2026-12-23**: search in every account from its first day, grouped by default, one account when it is chosen. A build starts at first only when a person opens Search, never by itself, never while something plays on that device, until the owner has tried it.
+- **OD-23 item 1**: "The search of v0.2 looks in one account or in every account together, from its first day."
+- **OD-23 item 2**: "A build starts only when a person opens Search, never by itself, never while something plays on that device; it stops when a film or a channel starts there."
 
 ## 3. Contracts and types
 **Changed in this PR (contract):** one member of `SearchHit`, in `core/ports/companion.ts`.
@@ -48,7 +49,7 @@ Two answers can't be put in US-38 AC4's order without it, and only the matcher k
 - `server/companion/src/modules/search-index/DESIGN.md` §2, §3: what the companion answers.
 
 ## 5. Files and lane
-- **This PR:** `core/app/search/**` (new), one line of `core/app/index.ts`, `core/ports/companion.ts` with its type test. Docs: this brief, 03, 05 §4.10, ADR-0011, ADR-0020, `docs/adr/README.md`.
+- **This PR:** `core/app/search/**` (new), one line of `core/app/index.ts`, `core/ports/companion.ts` with its type test. Docs: this brief, 02 (`ACC-14`, US-69 AC7), 03, 05 §4.10, ADR-0011, ADR-0020, `docs/adr/README.md`.
 - **Must not touch:** `packages/ui`, `apps/web`, `core/data`, `core/rpc`, `server/companion`.
 
 ## 6. Dependencies
@@ -58,7 +59,7 @@ Two answers can't be put in US-38 AC4's order without it, and only the matcher k
 - **Unit, in this PR:** the pure rules: the line for every mix of accounts, whose build is asked for and when, the merge, the order that keeps still, the exclusions, the host.
 - **Unit, as `it.todo`:** `search.spec.test.ts`, by implementation pull request.
 - **Measured for the design:** Chromium 79 slowed 6 times, synthetic catalogue (DESIGN.md §9, §10).
-- **Owner, on staging, with `US-37`:** open Search while a film plays on another screen (07 §14 item 14), search in two accounts, stop the companion, search again.
+- **Owner, on staging, with `US-37`:** open Search while a film plays on another screen (OD-23 item 2), search in two accounts, stop the companion, search again.
 
 ## 8. Budgets
 Results ≤ 1 s after typing stops, 300 ms of them the pause. Nothing in the first download (147.5 of 150 KB used). A lazy chunk ≤ 60 KB gzip. No task over 200 ms on the TV's main thread. At most 1,500 elements (`US-37`).
@@ -73,6 +74,6 @@ Results ≤ 1 s after typing stops, 300 ms of them the pause. Nothing in the fir
 The screen, the keyboard and the words' files (`US-37`); speech and typing with the phone (05 §4.10, the look); builds in quiet moments (after the owner's try); huge categories (`CMP-05`); recent searches; a search in the guide.
 
 ## 11. Open points
-- **TL, before the first build on a real account:** a worker or a child process for the build (AM-33).
-- **PO:** US-37 AC3 says "the active account" and US-69 AC7 "the v0.2 search says which account it searches": both are older than the decision above. Words proposed in the PR.
+- **`CHORE-CMP-16`, before the first build on a real account:** no answer of a provider may end the companion (AM-33).
+- **PO:** US-37 AC3 says "the active account", which is older than OD-23. Words proposed in the PR.
 - **UNVERIFIED:** the owner's TV (every figure is from a laptop slowed down); a build while a film plays (G0-14).

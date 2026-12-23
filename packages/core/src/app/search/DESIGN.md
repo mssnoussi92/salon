@@ -54,7 +54,7 @@ The line takes them together (`scopeLineOf`); the words, English and French, are
 
 ## 4. When a build is asked for
 
-**Only while Search is open** (orchestrator, 2026-12-23), never by a timer or at start, until the owner has tried a build beside a film. ADR-0011 §5's other occasion, a quiet moment, comes later and changes one caller.
+**Only while Search is open** (OD-23 item 2), never by a timer or at start, until the owner has tried a build beside a film. ADR-0011 §5's other occasion, a quiet moment, comes later and changes one caller.
 
 - **Who needs one:** an account without an index, or with one of more than 24 h (US-37 AC3), that takes part and whose source the companion can index. The companion answers `ready` at once within 6 h of the last build, whichever device asked for it, so a second TV costs the provider nothing.
 - **In which order:** the account in use, then the saved order, **one at a time**. The companion refuses a second one anyway (503 `build-running`). `ensure` is asked for the next one only when the one before has ended.
@@ -152,7 +152,7 @@ The visibility rule stays where it is (`LibraryChoices.isVisible`: adult, the pe
 
 **`IndexStatusSchema`:** an `error` that a newer server added is dropped, and `failed` without an error means "stopped". It should be read as `UNKNOWN`. One line of `core/schemas/companion.ts`, in PR 3.
 
-**The TL, before a first build on a real account:** a worker or a child process for the build (AM-33).
+**`CHORE-CMP-16`, before a first build on a real account:** no answer of a provider may end the companion (AM-33).
 
 ## 12. The implementation
 
