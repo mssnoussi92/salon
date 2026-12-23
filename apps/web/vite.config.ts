@@ -9,6 +9,7 @@
 import { preact } from '@preact/preset-vite';
 import { gitShortSha } from '@salon/tools/build-id';
 import { licences } from '@salon/tools/licences';
+import { shortClassNames } from '@salon/tools/short-class-names';
 import { strictBuild } from '@salon/tools/strict-build';
 import { toLightningCssTargets, viteTargets } from '@salon/tools/targets';
 import { buildStamp, versionJson } from '@salon/tools/version-json';
@@ -37,6 +38,8 @@ export default defineConfig(({ command }) => {
   const strict = strictBuild();
   // US-54: the npm packages the app's and the data worker's bundles hold, with their licences.
   const listed = licences();
+  // B11: class names of two characters; dist/class-names.json says where each one comes from.
+  const classNames = shortClassNames(repoRoot, `${repoRoot}dist/class-names.json`);
   // B1: from .browserslistrc, for the JS, the CSS minifier and the CSS Modules step alike.
   const targets = viteTargets();
 
@@ -47,6 +50,7 @@ export default defineConfig(({ command }) => {
     // No react → preact/compat aliases: the app uses Preact itself (04 §2.1).
     plugins: [
       preact({ reactAliasesEnabled: false }),
+      ...classNames,
       ...(stamp === undefined ? [] : [versionJson(stamp), listed.plugin, strict.plugin]),
     ],
     // Vite gives Lightning CSS `build.cssTarget` only when it minifies; the CSS Modules step reads
