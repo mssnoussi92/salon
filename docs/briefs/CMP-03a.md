@@ -73,6 +73,6 @@ The search route, the resident index and `features.searchIndex` (`CMP-03b`); pag
 
 ## 11. Open points
 1. **PO (07 §14 item 14, before `CORE-16` is Ready):** settled by OD-23 item 2: only when a person opens Search, until the owner has tried it once (`DESIGN.md` §8).
-2. **TL, before `CORE-16`:** a worker or a child process for the build (`DESIGN.md` §6; `CHORE-CMP-16`). AM-33 is accepted. Settled: the contract change in §3 (`CORE-01e`) and AM-31.
+2. **TL, before `CORE-16`:** a worker or a child process for the build: `CHORE-CMP-16` proposes the worker, with each list weighed before it is parsed (`DESIGN.md` §6, AM-35). AM-33 is accepted. Settled: the contract change in §3 (`CORE-01e`) and AM-31.
 3. **`CMP-03b` replaces `bench/resident.ts`** by its own first search: until then the benchmark opens the file itself.
 4. **UNVERIFIED:** everything on CT 110 (`CMP-04`); how a real panel takes a build while a film plays; that the 90 s for one list are enough for the household's provider.
