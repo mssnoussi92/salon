@@ -32,6 +32,7 @@ import {
   type LiveOptions,
 } from '../live/test-support.tsx';
 import rowsCss from '../../components/rows.module.css?raw';
+import focusRingCss from '../../styles/focus-ring.css?raw';
 import { EPG_DELAY_MS } from '../live/now-next.ts';
 import { GUIDE_IDLE_MS } from './guide-model.ts';
 import styles from './player.module.css';
@@ -380,15 +381,17 @@ describe('now and next on the rows (US-23b; 05 §4.11.3)', () => {
     expect(l.catalogue.nowNext.mock.calls.length).toBe(asked);
   });
 
-  it('TV: the focused row’s number and programme read on the white fill (05 §2.8)', () => {
+  it('TV: the focused row’s number and programme read on the linen fill (05 §2.8)', () => {
     // The focus opens on the playing row, so its programme is the first one seen. happy-dom
-    // computes no colour: the kit's sheet gives them the inverse colour, as the name.
-    const inverse = (part: string): RegExp =>
-      new RegExp(
-        `:root\\[data-ui='tv'\\] \\.channel:global\\(\\.is-focused\\) \\.${part}[,\\s][^{]*\\{\\s*color: inherit;`,
-      );
-    expect(rowsCss).toMatch(inverse('number'));
-    expect(rowsCss).toMatch(inverse('secondary'));
+    // computes no colour: both take the soft colour, which the focus turns to ink on its control
+    // (components/focus-fill.browser.test.tsx measures it).
+    const soft = (part: string): RegExp =>
+      new RegExp(`\\n\\.${part} \\{[^}]*\\scolor: var\\(--color-text-secondary\\);`);
+    expect(rowsCss).toMatch(soft('number'));
+    expect(rowsCss).toMatch(soft('secondary'));
+    expect(focusRingCss).toMatch(
+      /\.focusFill\.is-focused \{[^}]*--color-text-secondary: var\(--color-text-inverse-soft\);/,
+    );
   });
 });
 

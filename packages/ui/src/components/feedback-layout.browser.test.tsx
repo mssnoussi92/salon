@@ -100,7 +100,7 @@ describe('Banner on the phone: the words beside the icon, the actions under them
       expect(box(b.replace).left).toBeCloseTo(icon.left, 0);
       // ✕ at the end of the banner's row.
       const end = box(b.banner).right - parseFloat(getComputedStyle(b.banner).paddingInlineEnd);
-      expect(box(b.close).right).toBeCloseTo(end - 1, 0);
+      expect(box(b.close).right).toBeCloseTo(end, 0);
     });
   }
 

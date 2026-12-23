@@ -267,18 +267,18 @@ describe('the season shown on arrival (AC3) and the main button (US-34 AC1)', ()
     const [watched, started, untimed, barely, fresh] = rows(s, 'episodes-2');
     // "✓ Watched" at the end of the title line: the tick a shape, the word said once.
     expect(mark(watched)).toBe('Watched');
-    expect(watched?.querySelector('[style*="scaleX"]')).toBeNull();
+    expect(watched?.querySelector('[style*="--at"]')).toBeNull();
     // 750 s of 2,400: the bar under the words and "12:30 of 40:00" at the title line's end.
     expect(mark(started)).toBe('12:30 of 40:00');
-    expect(started?.querySelector('[style*="scaleX(0.31"]')).not.toBeNull();
+    expect(started?.querySelector('[style*="--at: 0.31"]')).not.toBeNull();
     expect(started?.textContent).not.toContain('Watched');
     // No duration known: the words without a bar.
     expect(mark(untimed)).toBe('In progress');
-    expect(untimed?.querySelector('[style*="scaleX"]')).toBeNull();
+    expect(untimed?.querySelector('[style*="--at"]')).toBeNull();
     // 60 s, and never played: nothing.
     for (const row of [barely, fresh]) {
       expect(mark(row)).toBeUndefined();
-      expect(row?.querySelector('[style*="scaleX"]')).toBeNull();
+      expect(row?.querySelector('[style*="--at"]')).toBeNull();
     }
   });
 
@@ -296,7 +296,7 @@ describe('the season shown on arrival (AC3) and the main button (US-34 AC1)', ()
     sync(() => library.records.set(updated));
     const started = rows(s, 'episodes-2')[1];
     expect(mark(started)).toBe('30:00 of 40:00');
-    expect(started?.querySelector('[style*="scaleX(0.75"]')).not.toBeNull();
+    expect(started?.querySelector('[style*="--at: 0.75"]')).not.toBeNull();
   });
 
   it('in French: « Vu », « 12:30 sur 40:00 »', async () => {

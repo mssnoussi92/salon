@@ -275,9 +275,13 @@
   margin-block-start: var(--space-2);
 }
 
+/* The line's own height only: its dot, taller, reaches into the space above and under it, so two lines
+   of plot and the thread keep to the list's slot. */
 .barLine > .thread {
   inline-size: 33%;
   max-inline-size: 20rem;
+  margin-block-start: calc((var(--thread-line) - var(--thread-dot)) / 2);
+  margin-block-end: calc((var(--thread-line) - var(--thread-dot)) / 2);
 }
 
 .barText,
