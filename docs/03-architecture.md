@@ -1140,8 +1140,11 @@ interface HandoffSession { code: string; pollToken: string; expiresAt: number } 
 /** ADR-0012 §3 (amended, OD-16): 1 to 20 accounts, in the phone's order; server memory only, read once, never logged. */
 interface HandoffAccount { sourceType: SourceType; nickname?: string; config: unknown; secrets: SourceSecrets }
 interface HandoffEnvelope { v: 2; enc: 'none'; accounts: HandoffAccount[] }
-interface IndexStatus { indexId: IndexId; state: 'building' | 'ready' | 'failed'; builtAt?: number;
-  counts?: Record<CatalogueKind, number> }
+interface IndexStatus { indexId: IndexId; state: 'building' | 'ready' | 'failed';
+  builtAt?: number;                                  // present: the index can be searched, whatever the state
+  counts?: Record<CatalogueKind, number>;
+  step?: 'categories' | 'live' | 'movie' | 'series' | 'saving';   // only while building
+  error?: ErrorCode }                                // why it failed; failed without it: a device stopped the build
 interface CompanionClient {
   readonly capabilities: ReadableStore<ServerCapabilities | null>;   // null = no companion (404) or unreachable
   handoff: {
@@ -1153,6 +1156,8 @@ interface CompanionClient {
   index: {
     ensure(src: { type: SourceType; config: unknown; secrets: SourceSecrets }): Promise<IndexStatus>;
     status(indexId: IndexId): Promise<IndexStatus>;
+    /** Stops the build, for a film that starts; resolves when nothing runs too (CORE-01e). */
+    cancel(indexId: IndexId): Promise<void>;
     search(indexId: IndexId, req: SearchRequest, signal?: AbortSignal): Promise<SearchResults>;
     /** Huge categories, ≤ 500 items per page (ADR-0011 §7). */
     items(indexId: IndexId, kind: CatalogueKind, categoryId: string, page: { offset: number; limit: number },
@@ -1168,11 +1173,11 @@ interface CategoryItemsPage { items: ItemSummary[]; total: number }
 ```
 > **The contract is made** (`CORE-01c`, 2026-12-22): `core/ports/companion.ts` and `core/schemas/companion.ts` hold the block above, version 2 only, and the phone, the TV and the companion use that one schema ([ADR-0012](adr/0012-phone-to-tv-account-handoff.md) §3).
 
-**The web makes the client in parts.** `createCompanionClient` (`CORE-12`) asks for the capabilities at start and is in the first download. `handoff` is `createHandoffCalls` (`core/app/handoff`, `CORE-17`), in the lazy chunk of S04 and S05, because it brings Valibot. `index` comes with `CORE-16`.
+**The web makes the client in parts.** `createCompanionClient` (`CORE-12`) asks for the capabilities at start and is in the first download. `handoff` is `createHandoffCalls` (`core/app/handoff`, `CORE-17`), in the lazy chunk of S04 and S05, because it brings Valibot. `index` is `createIndexCalls` (`core/app/companion`, `CORE-01e`), for the lazy chunk of what searches (`CORE-16`): `ensure`, `status` and `cancel` so far, `search` and `items` with the routes that answer them. While another account's build runs, `ensure` rejects with `COMPANION_UNAVAILABLE`, `httpStatus: 503` and `retryAfterMs`: not "no companion", but "ask again then".
 
 **`features.handoff` is the one flag for the whole feature.** The companion sets it to `true` once its handoff module runs (`CMP-02`); `CMP-01`'s skeleton answers `false`. The client shows an entry point, a button or a menu row of the handoff only while it's `true` (05 §4.3); `null` capabilities (a 404, no answer) count as `false`. `appOrigins.tailnet` gives the QR code's address; without it the TV shows the code alone.
 
-The bodies that cross a trust boundary also have Valibot schemas in `core/schemas`, shared by the client and the server and tested against these types: `ServerCapabilitiesSchema` (read by `CORE-12` in v0.1), `HandoffEnvelopeSchema` and `SourceSecretsSchema` (v0.2) so far. `parseWith(schema, input)` returns a `Result` whose error lists only the failing paths, never the input, which may hold credentials.
+The bodies that cross a trust boundary also have Valibot schemas in `core/schemas`, shared by the client and the server and tested against these types: `ServerCapabilitiesSchema` (read by `CORE-12` in v0.1), `HandoffEnvelopeSchema`, `SourceSecretsSchema` and `IndexStatusSchema` (v0.2) so far. The last one drops a `step` or an `error` that a newer server added, and reads the rest. `parseWith(schema, input)` returns a `Result` whose error lists only the failing paths, never the input, which may hold credentials.
 
 #### 3.4.9 Feature modules (`packages/ui/features/*`)
 ```ts
@@ -1929,6 +1934,7 @@ The UI maps `code + op` to a translated message and actions in **one** table (`u
 | Stream start | 15 s to first frame | LIVE-08 / PLY-14 | — |
 | Companion `/capabilities` (v0.2) | 2 s | Re-probe at 30 s, 60 s, …, then every 5 min at most. A 404 (v0.1) stops re-probing until the next start or return to Home. | background |
 | Companion search (v0.2) | 3 s | 0, then the local fallback | user |
+| Index build: ask, status, cancel (v0.2) | 10 s | **Never** by the call. A 503 with `Retry-After` on asking: another account's build runs, ask again then (`CORE-16`) | user |
 | Handoff poll (round 14) | 5 s | Every 2 s until it arrives or the code expires; a poll that fails is asked again at the next one, and after 3 in a row the screen says the helper isn't responding | user |
 | Handoff open and send (round 14) | 10 s | **Never** (a second `PUT` would find the code used). A `PUT` that the companion refuses (503, in `httpStatus`) stored nothing. One with no answer (timeout, lost connection, or Caddy's own 502 or 504) may have arrived, so the phone says to look at the TV first (05 §4.3.2) | user |
 

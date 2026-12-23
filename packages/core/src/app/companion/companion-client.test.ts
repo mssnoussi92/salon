@@ -4,14 +4,13 @@
 // A fake transport (the HttpTransport port's contract: any status resolves, failures reject with
 // an AppFailure, the timeout is the transport's) and a fake clock. Build IDs are made up.
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { AppFailure, fail, parseIndexId, type IndexId } from '../../domain/index.ts';
+import { fail, type AppFailure } from '../../domain/index.ts';
 import type {
   CompanionClient,
   HttpRequest,
   HttpResponse,
   HttpTransport,
   LogEntry,
-  SearchRequest,
   ServerCapabilities,
 } from '../../ports/index.ts';
 import { createLogger } from '../diagnostics/logger.ts';
@@ -24,6 +23,7 @@ import {
   type CompanionClientDeps,
   type CompanionClientLite,
 } from './companion-client.ts';
+import type { IndexCalls } from './index-calls.ts';
 
 const BASE = '/api/v1';
 const MINUTE = 60_000;
@@ -384,40 +384,22 @@ describe('once, and never in the way', () => {
   });
 });
 
-const INDEX = parseIndexId('0123456789abcdef0123456789abcdef') as IndexId;
-const SEARCH: SearchRequest = {
-  q: 'example',
-  kinds: ['movie'],
-  excludeCategoryIds: {},
-  includeAdultItems: false,
-  limitPerKind: 50,
-};
-
 describe('the port’s other parts', () => {
-  it('has no handoff calls of its own: with createHandoffCalls they make the whole port', () => {
+  it('has no calls of its own: the handoff’s and the index’s are made beside it', () => {
     expectTypeOf<CompanionClientLite>().not.toHaveProperty('handoff');
-    expectTypeOf<
-      CompanionClientLite & { readonly handoff: HandoffCalls }
-    >().toExtend<CompanionClient>();
-    expect(setup(reply(404)).client).not.toHaveProperty('handoff');
+    expectTypeOf<CompanionClientLite>().not.toHaveProperty('index');
+    const { client } = setup(reply(404));
+    expect(Object.keys(client).sort()).toEqual(['capabilities', 'dispose', 'start']);
   });
 
-  it.each<[string, (client: CompanionClientLite) => Promise<unknown>]>([
-    ['index.ensure', (c) => c.index.ensure({ type: 'xtream', config: {}, secrets: {} })],
-    ['index.status', (c) => c.index.status(INDEX)],
-    ['index.search', (c) => c.index.search(INDEX, SEARCH)],
-    ['index.items', (c) => c.index.items(INDEX, 'movie', '1', { offset: 0, limit: 500 })],
-  ])('%s rejects until CORE-16, and sends nothing', async (_, call) => {
-    const { client, requests } = setup(reply(200));
-    const failure = await call(client).then(
-      () => undefined,
-      (caught: unknown) => caught,
-    );
-    expect(failure).toBeInstanceOf(AppFailure);
-    expect((failure as AppFailure).error).toStrictEqual({
-      code: 'COMPANION_UNAVAILABLE',
-      op: 'search',
-    });
-    expect(requests).toEqual([]);
+  it('makes the port with them, but for the two index calls that no route answers yet', () => {
+    type Index = CompanionClient['index'];
+    expectTypeOf<
+      CompanionClientLite & {
+        readonly handoff: HandoffCalls;
+        readonly index: IndexCalls & Pick<Index, 'search' | 'items'>;
+      }
+    >().toExtend<CompanionClient>();
+    expectTypeOf<Exclude<keyof Index, keyof IndexCalls>>().toEqualTypeOf<'search' | 'items'>();
   });
 });

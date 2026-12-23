@@ -1,13 +1,7 @@
 // The index builds' types (CMP-03a; ADR-0011 §1; DESIGN.md beside this file): what the API says,
 // what the main thread and the build's worker say to each other, and the parts the module is made of.
 import type { BlockList } from 'node:net';
-import type {
-  AppError,
-  CatalogueKind,
-  ErrorCode,
-  IndexId,
-  SourceSecrets,
-} from '@salon/core/domain';
+import type { AppError, CatalogueKind, IndexId, SourceSecrets } from '@salon/core/domain';
 import type { IndexStatus, LogFields } from '@salon/core/ports';
 import type { XtreamConfig } from '@salon/core/sources/xtream';
 
@@ -26,16 +20,10 @@ export const BUILD_STEPS = ['categories', 'live', 'movie', 'series', 'saving'] a
 export type BuildStep = (typeof BUILD_STEPS)[number];
 
 /**
- * What the API answers: the contract's status and two fields it doesn't have yet (docs/briefs/
- * CMP-03a.md §3). `builtAt` and `counts` are the last good file's: with them the index can be
- * searched, whatever the state.
+ * What the API answers: the contract's status (CORE-01e). `builtAt` and `counts` are the last good
+ * file's: with them the index can be searched, whatever the state.
  */
-export interface IndexAnswer extends IndexStatus {
-  /** While `building`. */
-  readonly step?: BuildStep;
-  /** When `failed`; absent when a device stopped the build. */
-  readonly error?: ErrorCode;
-}
+export type IndexAnswer = IndexStatus;
 
 export type TitleCounts = Readonly<Record<CatalogueKind, number>>;
 
