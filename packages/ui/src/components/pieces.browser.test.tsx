@@ -8,9 +8,9 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import baseCss from '../styles/base.css?raw';
 import focusRingCss from '../styles/focus-ring.css?raw';
-import fontsCss from '../styles/fonts.css?raw';
 import { UTILITY_CLASSES } from '../styles/index.ts';
 import statesCss from '../styles/states.css?raw';
+import { appFontCss, appFontFace, latinFontLoaded } from '../styles/test-support.ts';
 import tokensCss from '../styles/tokens.css?raw';
 import { Button, ToggleButton } from './button.tsx';
 import { ChannelTile, PosterCard, SectionTile } from './cards.tsx';
@@ -29,28 +29,11 @@ import {
 import { kit, unmountKits } from './test-support.tsx';
 import { Thread } from './thread.tsx';
 
-/** The face a script's file gives; undefined before the stylesheet is there. */
-const face = (script: 'latin' | 'arabic'): FontFace | undefined =>
-  [...document.fonts].find(
-    (each) =>
-      each.family === 'Salon' && each.unicodeRange.includes('U+20-7E') === (script === 'latin'),
-  );
-
 beforeAll(async () => {
-  const latin = new URL('../styles/fonts/salon-latin.woff2', import.meta.url).href;
-  const arabic = new URL('../styles/fonts/salon-arabic.woff2', import.meta.url).href;
   const global = document.createElement('style');
-  global.textContent = [
-    tokensCss,
-    fontsCss
-      .replace('./fonts/salon-latin.woff2', latin)
-      .replace('./fonts/salon-arabic.woff2', arabic),
-    baseCss,
-    focusRingCss,
-    statesCss,
-  ].join('\n');
+  global.textContent = [tokensCss, appFontCss(), baseCss, focusRingCss, statesCss].join('\n');
   document.head.prepend(global);
-  await face('latin')?.load();
+  await latinFontLoaded();
 });
 afterEach(() => {
   unmountKits();
@@ -87,11 +70,11 @@ describe('the font (05 §2.4)', () => {
     const k = kit('fr');
     k.show(<p>Séries, films, « direct » : 21 h 30</p>);
     await frames();
-    expect(face('latin')?.status).toBe('loaded');
-    expect(face('arabic')?.status).toBe('unloaded');
+    expect(appFontFace('latin')?.status).toBe('loaded');
+    expect(appFontFace('arabic')?.status).toBe('unloaded');
     k.show(<p>أخبار مثال</p>);
     await frames();
-    expect(face('arabic')?.status).toBe('loaded');
+    expect(appFontFace('arabic')?.status).toBe('loaded');
   });
 
   it.each([400, 600])(

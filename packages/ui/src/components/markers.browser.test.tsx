@@ -12,6 +12,7 @@ import { useFocusItem } from '../shell/focus/index.ts';
 import baseCss from '../styles/base.css?raw';
 import focusRingCss from '../styles/focus-ring.css?raw';
 import statesCss from '../styles/states.css?raw';
+import { appFontCss, latinFontLoaded } from '../styles/test-support.ts';
 import tokensCss from '../styles/tokens.css?raw';
 import artworkStyles from './artwork.module.css';
 import badgeStyles from './badges.module.css';
@@ -27,11 +28,12 @@ const PLOT =
   'A plot long enough to need its two lines and an ellipsis: somebody arrives in a town, ' +
   'nobody talks, the sea brings back what should have stayed lost, and it keeps going on.';
 
-beforeAll(() => {
-  // The global stylesheet ahead of the CSS Modules, as the composition root has it.
+beforeAll(async () => {
+  // The global stylesheet ahead of the CSS Modules, as the composition root has it, with the app's font.
   const global = document.createElement('style');
-  global.textContent = [tokensCss, baseCss, focusRingCss, statesCss].join('\n');
+  global.textContent = [tokensCss, appFontCss(), baseCss, focusRingCss, statesCss].join('\n');
   document.head.prepend(global);
+  await latinFontLoaded();
 });
 afterEach(() => {
   unmountKits();
