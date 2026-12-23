@@ -28,7 +28,7 @@ import {
   type FileHeader,
   type ItemRow,
 } from './rows.ts';
-import type { IndexFile } from './types.ts';
+import type { FileProblem, IndexFile } from './types.ts';
 
 const MB = 1024 * 1024;
 /**
@@ -97,7 +97,7 @@ function membersOf(packed: PackedRows): Buffer[] {
 const MATCHER_MEMBERS = 7;
 
 const sum = (sizes: readonly number[]): number => sizes.reduce((all, size) => all + size, 0);
-const lengthOf = (bytes: Uint8Array): number => bytes.byteLength;
+const lengthOf = ({ byteLength }: ArrayBufferView): number => byteLength;
 
 /** Takes a build's titles one by one, and keeps no item: 500 of them become a compressed block. */
 export interface IndexFileMaker {
@@ -160,12 +160,6 @@ export function createIndexFileMaker(): IndexFileMaker {
     },
   };
 }
-
-/**
- * Why a file gives no index. `unreadable` is the disk's word, the file itself may be good; the other
- * two never get better, and the file can go.
- */
-export type FileProblem = 'unreadable' | 'other-format' | 'broken';
 
 class OtherFormat extends Error {}
 
@@ -251,6 +245,12 @@ async function headerIn(file: FileHandle): Promise<{ header: FileHeader; end: nu
   return { header, end };
 }
 
+/**
+ * What parsed JSON takes in memory, against its own size. Measured on the words of both catalogues of
+ * the benchmark: a word of 8 letters is 11 bytes in the file, and 32 as a string in a list.
+ */
+const PARSED_SIZE = 3;
+
 /** Reads what stands from `from` on: members of these sizes, still compressed. */
 async function membersAt(
   file: FileHandle,
@@ -266,34 +266,80 @@ async function membersAt(
 const BLOCKS_AT_ONCE = 4;
 const gunzipped = promisify(gunzip);
 
+/** Room for most blocks in one piece: from Node's pieces of 16 KB each would be copied together. */
+const CHUNK_BYTES = 256 * 1024;
+
 /** Unzips a member, and stops at `atMost` bytes, whatever it holds. */
-function unzipped(member: Buffer | undefined, atMost: number = MAX_BYTES.member): Promise<Buffer> {
+function unzipped(
+  member: Buffer | undefined,
+  atMost: number = MAX_BYTES.member,
+): Promise<Buffer<ArrayBuffer>> {
   check(member !== undefined, 'no such part');
   const maxOutputLength = Math.max(1, Math.min(atMost, MAX_BYTES.member));
-  return gunzipped(member, { maxOutputLength });
+  return gunzipped(member, { maxOutputLength, chunkSize: CHUNK_BYTES });
 }
 
-async function packedOf(members: readonly Buffer[], titles: number): Promise<PackedRows> {
-  const bytesIn = async (at: number, length: number): Promise<Buffer> => {
-    const bytes = await unzipped(members[at], length);
-    check(bytes.byteLength === length, 'a list has another length');
-    return bytes;
-  };
-  const listIn = async (at: number, length: number): Promise<Uint32Array> =>
-    numbersOf(await bytesIn(at, length * 4));
+/**
+ * Reads an unzipped member, then gives its memory back at once: a search opens up to 90 blocks of
+ * 200 KB, and Node would let 60 MB of them gather before it collects any. What `read` gives must not
+ * be a view of the bytes.
+ */
+async function readFrom<T>(
+  unzipping: Promise<Buffer<ArrayBuffer>>,
+  read: (bytes: Buffer) => T,
+): Promise<T> {
+  const bytes = await unzipping;
+  try {
+    return read(bytes);
+  } finally {
+    // At least a piece long: its own memory, never a part of what Node shares among small buffers.
+    if (bytes.buffer.byteLength >= CHUNK_BYTES) bytes.buffer.transfer(0);
+  }
+}
 
-  const text = (await unzipped(members[0])).toString('utf8');
-  const { words, places, ranges } = JSON.parse(text) as Pick<
-    PackedRows,
-    'words' | 'places' | 'ranges'
-  >;
-  const bareAt = new Uint8Array(await bytesIn(1, words.length));
+/** The matcher's rows, and what they take in memory. */
+async function packedOf(
+  members: readonly Buffer[],
+  titles: number,
+): Promise<{ readonly packed: PackedRows; readonly bytes: number }> {
+  const listOf = <T>(at: number, length: number, read: (bytes: Buffer) => T): Promise<T> =>
+    readFrom(unzipped(members[at], length), (bytes) => {
+      check(bytes.byteLength === length, 'a list has another length');
+      return read(bytes);
+    });
+  const listIn = (at: number, length: number): Promise<Uint32Array> =>
+    listOf(at, length * 4, numbersOf);
+
+  let jsonBytes = 0;
+  const { words, places, ranges } = await readFrom(unzipped(members[0]), (json) => {
+    jsonBytes = json.byteLength;
+    return JSON.parse(json.toString('utf8')) as Pick<PackedRows, 'words' | 'places' | 'ranges'>;
+  });
+  const bareAt = await listOf(1, words.length, (bytes) => new Uint8Array(bytes));
   const titleEnds = await listIn(2, titles);
   const rowEnds = await listIn(3, titles);
   const placeOf = await listIn(4, titles);
   const positions = await listIn(5, titles);
   const cells = await listIn(6, rowEnds[titles - 1] ?? 0);
-  return { words, places, ranges, bareAt, titleEnds, rowEnds, placeOf, positions, cells };
+  const lists = { bareAt, titleEnds, rowEnds, placeOf, positions, cells };
+  const bytes = jsonBytes * PARSED_SIZE + sum(Object.values(lists).map(lengthOf));
+  return { packed: { words, places, ranges, ...lists }, bytes };
+}
+
+/**
+ * Reads single lines of an unzipped block. Only the ones asked for become text: a search opens up to
+ * 90 blocks for its 150 titles, and all their lines as strings are 13 MB to clean up after it.
+ */
+function linesIn(bytes: Buffer): (line: number) => string {
+  const starts = [0];
+  return (line) => {
+    for (let last = starts.length - 1; last <= line; last += 1) {
+      const end = bytes.indexOf(NEWLINE, starts[last]);
+      check(end >= 0, 'no such line');
+      starts.push(end + 1);
+    }
+    return bytes.toString('utf8', starts[line], (starts[line + 1] as number) - 1);
+  };
 }
 
 /** The items at these positions, in this order. Opens each block they are in once, and no other. */
@@ -313,11 +359,13 @@ async function itemsIn(
   const left = askedOf.entries();
   const readBlocks = async (): Promise<void> => {
     for (const [block, asked] of left) {
-      const lines = (await unzipped(blocks[block])).toString('utf8').split('\n');
-      for (const at of asked) {
-        const line = lines[(positions[at] as number) % ITEMS_PER_BLOCK] as string;
-        items[at] = itemOf(JSON.parse(line) as ItemRow);
-      }
+      await readFrom(unzipped(blocks[block]), (bytes) => {
+        const lineOf = linesIn(bytes);
+        for (const at of asked) {
+          const line = lineOf((positions[at] as number) % ITEMS_PER_BLOCK);
+          items[at] = itemOf(JSON.parse(line) as ItemRow);
+        }
+      });
     }
   };
   await Promise.all(Array.from({ length: BLOCKS_AT_ONCE }, readBlocks));
@@ -332,6 +380,8 @@ export interface OpenIndex {
   readonly itemsAt: (
     positions: readonly number[],
   ) => Promise<Result<readonly ItemSummary[], FileProblem>>;
+  /** What it takes in memory, more or less: an account's 80,000 titles take 6 to 8 MB. */
+  readonly bytes: number;
 }
 
 /** Reads the first line alone, and compares it with the size of the file. */
@@ -344,8 +394,13 @@ export function openIndexFile(path: string): Promise<Result<OpenIndex, FileProbl
     const { header, end } = await headerIn(file);
     const { live, movie, series } = header.counts;
     const matcher = await membersAt(file, end, header.matcher);
-    const search = searchEngineOf(await packedOf(matcher, live + movie + series));
+    const { packed, bytes } = await packedOf(matcher, live + movie + series);
     const blocks = await membersAt(file, end + sum(header.matcher), header.items);
-    return { header, search, itemsAt: (positions) => tried(() => itemsIn(blocks, positions)) };
+    return {
+      header,
+      search: searchEngineOf(packed),
+      itemsAt: (positions) => tried(() => itemsIn(blocks, positions)),
+      bytes: end * PARSED_SIZE + bytes + sum(header.items),
+    };
   });
 }

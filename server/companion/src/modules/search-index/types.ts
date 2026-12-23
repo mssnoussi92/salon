@@ -88,6 +88,12 @@ export interface RunningBuild {
 /** run-build.ts in the companion; a fake in the tests of the builds. */
 export type StartBuild = (input: BuildInput, onStep: (step: BuildStep) => void) => RunningBuild;
 
+/**
+ * Why a file gives no index. `unreadable` is the disk's word, the file itself may be good; the other
+ * two never get better, and the file can go.
+ */
+export type FileProblem = 'unreadable' | 'other-format' | 'broken';
+
 /** What is known of a finished file without reading its titles: from its first line. */
 export interface IndexFile {
   readonly builtAt: number;
@@ -106,6 +112,11 @@ export interface IndexFiles {
   keep(indexId: IndexId, file: IndexFile): Promise<number>;
   /** A build asked for, a search or a page: the 30 days start again. */
   used(indexId: IndexId): void;
+  /**
+   * A search could not read it. A damaged file goes. What the disk refuses is only forgotten: the
+   * next clean-up finds it again, unless a build has put a new one in its place.
+   */
+  lost(indexId: IndexId, problem: FileProblem): Promise<void>;
   /**
    * Knows the files it finds, and removes what 30 days, the disk budget or another format rule out,
    * but never the one just built; and every part, so never call it while a build writes one. Gives

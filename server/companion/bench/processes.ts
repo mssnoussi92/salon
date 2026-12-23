@@ -56,8 +56,7 @@ async function startUntil(
 ): Promise<{ readonly child: ChildProcess; readonly match: RegExpExecArray }> {
   const child = spawn(process.execPath, args, {
     env,
-    // The channel is the way in for resident.ts; without a listener it costs nothing.
-    stdio: ['ignore', 'pipe', 'inherit', 'ipc'],
+    stdio: ['ignore', 'pipe', 'inherit'],
   });
   const stdout = child.stdout as Readable; // 'pipe'
   let output = '';
@@ -88,14 +87,11 @@ export async function startPanel(
  * With the production unit's Node flags, but as `dev`: the guard lets no other instance ask this
  * machine, where the panel is (03 §7.2). Its index files are in `state`.
  */
-export async function startCompanion(
-  state: string,
-  nodeArgs: readonly string[] = [],
-): Promise<Companion> {
+export async function startCompanion(state: string): Promise<Companion> {
   if (!existsSync(BUNDLE)) throw new Error('dist/companion is missing: run `pnpm build` first');
   const { child, match } = await startUntil(
     /listening at http:\/\/127\.0\.0\.1:(\d+)/,
-    [...nodeArgs, BUNDLE],
+    [BUNDLE],
     {
       ...stagingEnv(state),
       NODE_ENV: 'production',
