@@ -7,6 +7,7 @@ import { cleanTitle, type CleanTitle } from './clean-title.ts';
 import { NAME_CASES, NAME_GROUPS, type NameCase } from './clean-title.names.ts';
 import { foldWords } from './normalise.ts';
 import { TITLE_RULES, type TitleRules } from './title-rules.ts';
+import { areTags } from './title-tags.ts';
 
 /** What a reader wants, title and year (AC4): the measure of the test set. */
 const isClean = ({ raw, given, want, year }: NameCase): boolean => {
@@ -492,5 +493,29 @@ describe('speed (loose bounds: a shared laptop and CI)', () => {
       cleanTitle(piece.repeat(150).slice(0, 300), 2021);
     }
     expect(Date.now() - start).toBeLessThan(1000);
+  });
+});
+
+describe('the tags among the words of a search', () => {
+  const tagsIn = (typed: string): string[] => {
+    const words = foldWords(typed);
+    return words.filter((_, at) => areTags(words)[at]);
+  };
+
+  it('knows them in any case, wherever they stand', () => {
+    expect(tagsIn('fr larkhollow vf 4k')).toEqual(['fr', 'vf', '4k']);
+    expect(tagsIn('LARKHOLLOW Multi vostfr')).toEqual(['multi', 'vostfr']);
+    expect(tagsIn('بحيرة مترجم')).toEqual(['مترجم']);
+  });
+
+  it('knows a tag of several words by all of them', () => {
+    expect(tagsIn('larkhollow full hd')).toEqual(['full', 'hd']);
+    expect(tagsIn('larkhollow full moon')).toEqual([]);
+    expect(tagsIn('larkhollow h.264')).toEqual(['h', '264']);
+  });
+
+  it('leaves the words that are tags only in brackets, and the years', () => {
+    expect(tagsIn('the french teapot 2019')).toEqual([]);
+    expect(areTags([])).toEqual([]);
   });
 });

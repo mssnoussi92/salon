@@ -73,7 +73,7 @@
 - **Negative:**
   - The rules will never be perfect for every provider; "Not sure" categories are shown by default, so a few unwanted rows may appear until the owner hides them.
   - Track selection depends on what each engine exposes; on engines with no track API it does nothing.
-  - The `ال` extra token makes the index slightly larger (UNVERIFIED, measured by the ADR-0011 benchmark).
+  - The `ال` extra token would make the index slightly larger. `core/search` doesn't store it: it notes once, for each distinct word, where the word starts without its article (`US-38`, one byte a word).
 - **Follow-up:**
   - The OD-01 device test (G0a, GA-10) checks the `[مترجم]` film, the "English Sub" episode and the `.mkv` film on each device, and whether the TV browsers display Arabic text (`I18N-06`).
   - The PO turns the captured category list (anonymised, never committed) into rule fixtures that use placeholder names only.

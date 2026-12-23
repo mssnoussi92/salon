@@ -15,7 +15,8 @@
     "test": "vitest run",
     "catalogue": "node generate-catalogue/cli.ts",
     "catalogue:sample": "node generate-catalogue/cli.ts --write-sample",
-    "mock:provider": "node mock-provider/cli.ts"
+    "mock:provider": "node mock-provider/cli.ts",
+    "bench:search": "node --expose-gc bench/search.ts"
   },
   "dependencies": {
     "@salon/core": "workspace:*"
