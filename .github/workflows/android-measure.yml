@@ -43,7 +43,16 @@ jobs:
         run: |
           export JAVA_HOME="${JAVA_HOME_17_X64}"
           gradle --version | grep -E 'Gradle|Launcher'
-          gradle -p apps/android-measure --no-daemon --console=plain assembleRelease
+          # The Maven repositories refuse a request now and then: three tries.
+          for try in 1 2 3; do
+            if gradle -p apps/android-measure --no-daemon --console=plain assembleRelease; then break; fi
+            for from in https://repo.maven.apache.org/maven2 https://plugins.gradle.org/m2; do
+              curl -s -o /dev/null -w "${from}: %{http_code}\n" \
+                "${from}/org/jetbrains/kotlin/kotlin-gradle-plugin/2.5.0/kotlin-gradle-plugin-2.5.0.pom" || true
+            done
+            if [ "${try}" = 3 ]; then exit 1; fi
+            sleep 60
+          done
           mkdir -p out/apk
           cp apps/android-measure/app/build/outputs/apk/release/app-release.apk out/apk/salon-measure.apk
 
