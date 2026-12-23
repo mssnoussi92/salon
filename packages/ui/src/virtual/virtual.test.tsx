@@ -802,6 +802,54 @@ describe('§6 the render window', () => {
     expect(dom.queuedFrames()).toBe(0);
   });
 
+  it('a list or a size that changes while a shift waits: the shift is for what is there now, and the next key has its tiles (CHORE-GRID-16)', () => {
+    const h = harness();
+    const host = mount(gridView(h, films(2000)));
+    /** The window is whole around what shows, in a list of `count` films at the measured size. */
+    const whole = (count: number, viewportBlock: number): void => {
+      expect(dom.queuedFrames()).toBe(0);
+      const g = resolveGeometry(POSTER_GRID.tv, { inline: 1388, block: viewportBlock, rootPx: 16 });
+      const visible = visibleLines(-shift(track(host)).y, count, g);
+      const half = Math.ceil((0.5 * g.viewport) / g.pitch);
+      const rendered = new Set(indexes(host).map((index) => lineOf(index, g)));
+      const last = Math.min(lineCount(count, g), visible.end + half);
+      for (let line = Math.max(0, visible.start - half); line < last; line += 1) {
+        expect(rendered.has(line)).toBe(true);
+      }
+      expect(Math.max(...indexes(host))).toBeLessThan(count);
+      expect(focusedIndex()).toBe(h.engine.focused.get()?.index);
+    };
+    /** Down until a shift of the window waits. */
+    const wait = (): void => {
+      for (let step = 0; step < 20 && dom.queuedFrames() === 0; step += 1) h.press('down');
+      expect(dom.queuedFrames()).toBe(1);
+    };
+
+    focus(h, 's/grid', 600);
+    dom.afterMove();
+    // A refresh with new films before the focused one, then one that leaves few.
+    wait();
+    mount(gridView(h, [...films(60, 'new'), ...films(2000)]));
+    dom.afterMove();
+    whole(2060, 1004);
+    wait();
+    mount(gridView(h, films(45)));
+    dom.afterMove();
+    whole(45, 1004);
+
+    // The header slides away, or comes back: the list is measured again before the shift.
+    mount(gridView(h, films(2000, 'g')));
+    focus(h, 's/grid', 600);
+    dom.afterMove();
+    for (const block of [1180, 828]) {
+      wait();
+      dom.size.block = block;
+      dom.resize();
+      dom.afterMove();
+      whole(2000, block);
+    }
+  });
+
   it('a move one line past the visible edge finds its tile rendered already: element(index) is never null on a one-step move', () => {
     const h = harness();
     mount(gridView(h, films(2000)));

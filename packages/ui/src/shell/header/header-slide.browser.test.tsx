@@ -231,7 +231,8 @@ for (const [width, height] of [
       expect(await walk(two.at, [DOWN, UP, DOWN])).toEqual([true, false, true]);
       browse.stopBrowses();
 
-      const { b, at } = await posters('movie', 120, 'category');
+      // A row for each repeat: a longer grid has a rhythm of its own (US-14b).
+      const { b, at } = await posters('movie', 100, 'category');
       at.slides();
       await hold(at, DOWN, 15);
       expect([b.index(), at.slides(), at.away()]).toEqual([96, 1, true]);

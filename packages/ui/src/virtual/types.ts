@@ -46,6 +46,12 @@ export interface TileProps<T> {
    * `control` on the inline axis, and renders that control for every item (DESIGN.md §8).
    */
   readonly second?: SecondTileControl;
+  /**
+   * A held key races past (DESIGN.md §17): eight tiles a second in each place, so a tile with a
+   * picture, chips or badges draws its words and leaves the rest for when the focus rests. A row of
+   * words has nothing to leave out and ignores it.
+   */
+  readonly passing?: boolean;
 }
 
 /**
@@ -94,7 +100,7 @@ export interface VirtualProps<T> {
   /**
    * The position pill's text, from the feature's catalogue, its numbers grouped by UI-03's
    * `number` format: (1240, 5000) → "1,240 of 5,000", "1 240 sur 5 000" (05 §7.6). Omitted: no
-   * pill.
+   * pill, and a held key goes one item a repeat however long the list is (DESIGN.md §17).
    */
   readonly pillText?: (position: number, total: number) => string;
   /** Focus node fields, passed to `useFocusIndexed` and read live (focus DESIGN.md §9). */
@@ -103,7 +109,7 @@ export interface VirtualProps<T> {
   readonly entryIndex?: () => number;
   /** Runs before the built-in Back to the start (US-12 AC5); true consumes the press. */
   readonly onBack?: (at: FocusTarget) => boolean;
-  /** Runs after the virtualiser has looked at the event (an arrow's repeat and up phases: the pill). */
+  /** Runs after the virtualiser, which keeps the repeats of an arrow that races (DESIGN.md §17). */
   readonly onAction?: (event: InputEvent, at: FocusTarget) => ActionResult;
   /**
    * The view left its first line (true) or is back on it (false): the TV header slides (05 §3.2).

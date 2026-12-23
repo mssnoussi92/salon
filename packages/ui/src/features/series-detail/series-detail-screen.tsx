@@ -642,6 +642,9 @@ function EpisodeList(props: {
   const layout = useEpisodeLayout(mode);
   const brief = layout === PHONE_EPISODES;
   const Tile = useMemo(() => episodeTile(model, brief), [model, brief]);
+  const { t, format } = useTranslator();
+  const pillText = (position: number, total: number): string =>
+    t('show.position', format.number(position), format.number(total));
   const id = episodesIdOf(season);
   const rows = loading ? LOADING_ROWS : episodes.length;
   // TV: the box fills the column. Elsewhere: as tall as the rows, or a screen for a long season.
@@ -666,6 +669,7 @@ function EpisodeList(props: {
           label={{ labelledBy: titleId }}
           layout={layout}
           entryIndex={() => model.entryIndex()}
+          pillText={pillText}
         />
       </div>
     </div>

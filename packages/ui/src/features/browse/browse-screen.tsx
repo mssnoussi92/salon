@@ -182,17 +182,16 @@ function useBadge(model: BrowseModel, item: ItemSummary): LibraryBadge | undefin
  * (US-29a), and the library's watched tick or progress bar (US-31).
  */
 function posterTile(model: BrowseModel) {
-  return function PosterTile({ item, control }: TileProps<ItemSummary>) {
+  return function PosterTile({ item, control, passing = false }: TileProps<ItemSummary>) {
     const marker = markerOf(useBadge(model, item));
-    const chips = useStore(model.chips).card(item);
+    const chips = useStore(model.chips);
     return (
       <PosterCard
         control={control}
         title={item.title}
         {...(item.year === undefined ? {} : { year: String(item.year) })}
         {...(item.image === undefined ? {} : { art: item.image })}
-        chips={chips}
-        {...marker}
+        {...(passing ? { passing } : { chips: chips.card(item), ...marker })}
         onSelect={() => model.open(item)}
       />
     );

@@ -36,6 +36,7 @@ import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
 import { warmUp } from '../../shell/test-support.tsx';
 import type { AccountPages, AcrossAccounts } from '../../shell/types.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
+import { loadRace } from '../../virtual/virtual-view.tsx';
 import { seriesFeature } from '../browse/index.ts';
 import {
   ACCOUNT,
@@ -46,7 +47,12 @@ import {
 } from '../browse/test-support.tsx';
 import type { DetailAccount } from '../movie-detail/types.ts';
 import { playerFeature } from '../player/index.ts';
-import { fakePlayback, manualClock, type FakePlayback } from '../player/test-support.tsx';
+import {
+  fakePlayback,
+  manualClock,
+  type FakePlayback,
+  type ManualClock,
+} from '../player/test-support.tsx';
 import { seriesDetailFeature, type SeriesDetailFeature } from './index.ts';
 
 export { ACCOUNT, cached, categories, deferred, seriesList } from '../browse/test-support.tsx';
@@ -54,7 +60,7 @@ export { settle, sync };
 
 // The series page's chunk, with the grid's and the player's (registered by their supports), before
 // the tests (CHORE-FLAKE-9).
-warmUp(() => import('./series-detail-screen.tsx'));
+warmUp(() => import('./series-detail-screen.tsx'), loadRace);
 
 export interface ShowCatalogue extends FakeCatalogue {
   readonly seriesDetail: Mock<CatalogueService['seriesDetail']>;
@@ -178,6 +184,7 @@ export interface Show {
   readonly host: HTMLElement;
   readonly catalogue: ShowCatalogue;
   readonly playback: FakePlayback;
+  readonly clock: ManualClock;
   readonly feature: SeriesDetailFeature;
   readonly active: WritableStore<DetailAccount | null>;
   readonly writes: string[];
@@ -232,6 +239,7 @@ export async function startShow(options: ShowOptions = {}): Promise<Show> {
   const active = writable<DetailAccount | null>(ACCOUNT);
   const catalogue = options.catalogue ?? showCatalogue();
   const playback = fakePlayback();
+  const clock = manualClock();
   const writes: string[] = [];
   const host = document.createElement('div');
   document.body.append(host);
@@ -240,7 +248,7 @@ export async function startShow(options: ShowOptions = {}): Promise<Show> {
   const feature = seriesDetailFeature({ session: { active }, player });
   const shell = createShell({
     env: { staging: false },
-    clock: manualClock(),
+    clock,
     i18n,
     ui: createUiMode({ detected: uiMode }),
     features: [seriesFeature({ session: { active }, player, details: feature }), feature, player],
@@ -267,6 +275,7 @@ export async function startShow(options: ShowOptions = {}): Promise<Show> {
     host,
     catalogue,
     playback,
+    clock,
     feature,
     active,
     writes,
