@@ -63,7 +63,7 @@ ADR-0011 §1, §6, §7; ADR-0010 §3, §4; 03 §4.4, §6.7, §7.2, §7.5; 06 §3
 - **The benchmark** (`pnpm companion:memory`, and `--large-account`) builds over the API and judges the real build.
 
 ## 8. Budgets
-The ADR-0011 table, measured on the build container with the companion as it ships (`DESIGN.md` §7 has every figure): idle **66 MB** of 100, build peak **216–236 MB** of 300, resident **20–22 MB** of 100, reload **17–18 ms** of 1,000. With the sizes of the largest account measured (docs/09 §2.7, account-5): 66, **244–278**, 31–33 and 20–28. The web app's budgets: not affected.
+The ADR-0011 table, measured on the build container with the companion as it ships (`DESIGN.md` §7 has every figure): idle **66 MB** of 100, build peak **216–238 MB** of 300, resident **20–22 MB** of 100, reload **17–22 ms** of 1,000. With the sizes of the largest account measured (docs/09 §2.7, account-5): 66, **244–278**, 31–33 and 20–112. The web app's budgets: not affected.
 
 ## 9. Privacy and safety notes
 Rules 2, 4, 9, 12, 13. The login lives in the request and in the worker, never in a file, a log line, an answer or an error. The file's name is an HMAC, and the account's own host is taken out of every text in it (panels serve their logos themselves). The build asks for `/player_api.php` only, never a stream. A provider can still end the companion with a list of millions of tiny values (measured; `DESIGN.md` §6): a point for the TL. Staging: the QA account only.

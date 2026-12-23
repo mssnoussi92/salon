@@ -100,20 +100,20 @@ Its grouping of the same film across accounts (ADR-0020 §2) is the device's: th
 
 ## 7. Memory and time, measured
 
-The real build in the companion as it ships: `pnpm companion:memory`, on the build container, three runs of each catalogue. The second is `--large-account`: invented names with the lengths and the list sizes of account-5 (docs/09 §2.7).
+The real build in the companion as it ships: `pnpm companion:memory`, on the build container, four runs of each catalogue. The second is `--large-account`: invented names with the lengths and the list sizes of account-5 (docs/09 §2.7).
 
 | | Limit | `QA-04`, 85,807 titles | The sizes of account-5, 81,262 titles |
 |---|---|---|---|
 | Idle | 100 MB | 66 | 66 |
-| Build peak, whole process | 300 MB | 220, 236, 216 | **278**, 244, 253 |
-| Resident index, above idle, once searched | 100 MB | 20, 22, 21 | 31, 31, 33 |
-| Reload, the fastest of 3 | 1,000 ms | 17, 18, 18 | 20, 28, 23 |
+| Build peak, whole process | 300 MB | 220, 236, 216, 238 | **278**, 244, 253, 256 |
+| Resident index, above idle, once searched | 100 MB | 20, 22, 21, 20 | 31, 31, 33, 32 |
+| Reload, the fastest of 3 | 1,000 ms | 17, 18, 18, 22 | 20, 28, 23, 112 |
 | The file | | 3.8 MB | 4.4 MB |
-| The build, on the mock provider | | 3.2 s | 3.0 s |
+| The build, on the mock provider | | 3.2 to 3.8 s | 3.0 s; 12.7 s in the last run |
 
 - **The large account has 22 MB to spare,** not the 48 of the prototype, and its peak moves by 34 MB from one run to the next (*inferred:* with the moment the garbage collector runs). 300 MB is the budget; staging's `MemoryMax` is 384.
 - **A resident index is measured after a search.** One that was only opened took 8 to 14 MB, which says nothing about one in use.
-- **Replacing an index by another** leaves the process 16 to 43 MB above idle. The benchmark prints it and doesn't judge it.
+- **Replacing an index by another** leaves the process 16 to 48 MB above idle. The benchmark prints it and doesn't judge it.
 - **Until `CMP-03b` has a search route,** `bench/resident.ts` opens the file and searches it inside the companion, loaded with `--import`: nothing of it is in the bundle.
 
 The formats that were compared on the prototype of this design, with the same two catalogues and the same real matcher. This format took 234 to 252 MB at the peak, 20 to 35 resident and 36 to 51 ms there:
