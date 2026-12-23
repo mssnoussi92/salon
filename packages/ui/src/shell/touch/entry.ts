@@ -4,18 +4,11 @@
 // (navigation.ts `around`), so nothing moves when it comes: both are asked for at once.
 import { derived, writable, type ReadableStore } from '@salon/core/ports';
 import type { HeaderModel } from '../header/header-model.ts';
-import { TOP_SECTIONS } from '../header/sections.ts';
 import { PLAIN_STAGE } from '../stage/stage-store.ts';
 import type { StageControl, StageSpec } from '../stage/types.ts';
-import type { TopSection, TouchLight } from '../types.ts';
+import type { TouchLight } from '../types.ts';
 import { useStore } from '../use-store.ts';
-
-/** Settings has no tab: it is the last row of the accounts' sheet (05 §4.4). */
-export const TABS = TOP_SECTIONS.filter((def) => def.apart !== true);
-
-/** Whether the tabs stand under a screen of `section`: the four sections', and what is inside them. */
-export const tabsOf = (section: TopSection | null): section is TopSection =>
-  TABS.some((def) => def.id === section);
+import { tabsOf } from './tabs.ts';
 
 /** Whether the title's line stands over the top screen: a section's, or one that says its title. */
 export function useHasTitleLine(model: HeaderModel, stage: StageControl): boolean {

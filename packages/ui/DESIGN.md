@@ -202,10 +202,10 @@ shared with the TV's stage; on TV and on the desktop they do nothing yet.
   draws nothing on a phone held sideways, its words included: the screen says them another way there.
 - **Keys and the focus:** the order is the line, the banners, the screen, the table. Up from the line
   goes round to the tabs, which stand at the other end of a long page.
-- **Weight:** the first download has `entry.ts` alone. The views come in one chunk, which a screen's
-  loading waits for on touch (`navigation.ts`, `around`), so the first paint has them; `Window`'s
-  picture and the choices' sheet are chunks of their own. Import nothing else of `touch/` from a file
-  the first download holds.
+- **Weight:** the first download has `entry.ts` and `tabs.ts` alone. The views come in one chunk, which
+  a screen's loading waits for on touch (`navigation.ts`, `around`), so the first paint has them;
+  `Window`'s picture and the choices' sheet are chunks of their own. Import nothing else of `touch/`
+  from a file the first download holds, and nothing of `entry.ts` from the chunk it loads.
 
 ## 6. Open points
 - The TV account chip is 48 TV px tall (the strip's height, 05 §3.2), under the 64 TV px minimum

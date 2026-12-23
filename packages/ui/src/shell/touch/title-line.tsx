@@ -19,8 +19,8 @@ import { useSwitcher } from '../header/header.tsx';
 import { sectionDef } from '../header/sections.ts';
 import type { AppContext, HeaderAccountsView, HeaderAccountView } from '../types.ts';
 import { useStore } from '../use-store.ts';
-import { tabsOf } from './entry.ts';
 import { useLightPlace, type LightProps } from './light.tsx';
+import { tabsOf } from './tabs.ts';
 import styles from './touch.module.css';
 
 const CONTROL = [FOCUS_RING_CLASSES.ring, FOCUS_RING_CLASSES.fill, INTERACTION_CLASSES.control];

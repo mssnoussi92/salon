@@ -18,7 +18,7 @@ import type { SlotKey, StageControl, TableSlot } from '../stage/types.ts';
 import { useMediaQuery, useTouchLayout } from '../touch-layout.ts';
 import type { TopSection } from '../types.ts';
 import { useStore } from '../use-store.ts';
-import { TABS, tabsOf } from './entry.ts';
+import { TABS, tabsOf } from './tabs.ts';
 import styles from './touch.module.css';
 
 const CONTROL = [FOCUS_RING_CLASSES.ring, FOCUS_RING_CLASSES.fill, INTERACTION_CLASSES.control];
