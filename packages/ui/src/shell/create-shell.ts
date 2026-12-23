@@ -15,7 +15,7 @@ import { createNavigation } from './navigation.ts';
 import { createOverlays } from './overlays.ts';
 import { ShellView } from './shell-view.tsx';
 import { createStage } from './stage/stage-store.ts';
-import { stageOfTouch } from './touch/touch-light.ts';
+import { loadTouchStage, stageOfTouch } from './touch/entry.ts';
 import type {
   AccountPages,
   AccountSwitcher,
@@ -150,6 +150,7 @@ export function createShell(options: ShellOptions): Shell {
             ),
           ],
     root: options.root,
+    around: () => (context.ui.mode.get() === 'touch' ? loadTouchStage() : undefined),
     address: options.address,
     focus: options.focus,
     context: () => context,

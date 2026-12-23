@@ -10,25 +10,37 @@ import { lineDir } from '../../i18n/bidi.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { Icon } from '../../icons/index.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES } from '../../styles/index.ts';
-import { useApp } from '../context.ts';
+import { useApp, useUiMode } from '../context.ts';
 import { FocusScope, FocusZone } from '../focus/index.ts';
 import { TABLE_SCOPE, tabId, type HeaderModel } from '../header/header-model.ts';
 import { useTabKeys } from '../header/header.tsx';
-import { TOP_SECTIONS } from '../header/sections.ts';
 import type { SlotKey, StageControl, TableSlot } from '../stage/types.ts';
-import type { TableLayout } from '../touch-layout.ts';
+import { useMediaQuery, useTouchLayout } from '../touch-layout.ts';
 import type { TopSection } from '../types.ts';
 import { useStore } from '../use-store.ts';
+import { TABS, tabsOf } from './entry.ts';
 import styles from './touch.module.css';
 
 const CONTROL = [FOCUS_RING_CLASSES.ring, FOCUS_RING_CLASSES.fill, INTERACTION_CLASSES.control];
 
-/** Settings has no tab: it is the last row of the accounts' sheet (05 §4.4). */
-const TABS = TOP_SECTIONS.filter((def) => def.apart !== true);
+/**
+ * Two pages side by side, the Fold opened (05 §3.5): the tabs stand under the first, the slot under the
+ * second. A narrower tablet has one page and the phone's order.
+ */
+const PAGES_QUERY = '(min-width: 744px) and (min-height: 500px)';
 
-/** Whether the tabs stand under a screen of `section`: the four sections', and what is inside them. */
-export const tabsOf = (section: TopSection | null): section is TopSection =>
-  TABS.some((def) => def.id === section);
+/**
+ * How the table lies (05 §2.13, §3.1): the slot over the tabs (`stacked`, a phone held upright), the
+ * tabs at the start and the slot at the end (`beside`, the Fold opened), or on its side at the inline
+ * start (`side`, a phone held sideways).
+ */
+type TableLayout = 'stacked' | 'beside' | 'side';
+
+function useTableLayout(): TableLayout {
+  const pages = useMediaQuery(PAGES_QUERY, false);
+  if (useTouchLayout(useUiMode()) === 'landscape') return 'side';
+  return pages ? 'beside' : 'stacked';
+}
 
 /**
  * The slot's main key, painted with the lamp's three stops (05 §2.16): its icon and word, the hour it
@@ -119,30 +131,26 @@ function Tabs(props: {
   );
 }
 
-export interface TouchTableProps {
-  readonly model: HeaderModel;
-  readonly stage: StageControl;
-  readonly layout: TableLayout;
-}
-
 /** The table with what lies on it now; nothing when there is neither a tab nor a key. */
-export function TouchTable(props: TouchTableProps) {
-  const section = useStore(props.model.section);
-  const slot = useStore(props.stage.parts.slot);
-  const side = props.layout === 'side';
+export function TouchTable(props: { readonly model: HeaderModel; readonly stage: StageControl }) {
+  const { model, stage } = props;
+  const layout = useTableLayout();
+  const section = useStore(model.section);
+  const slot = useStore(stage.parts.slot);
+  const side = layout === 'side';
   const filled =
     slot !== null && (slot.main !== undefined || (!side && (slot.others ?? null) !== null));
   const tabs = tabsOf(section) ? section : null;
   if (tabs === null && !filled) return null;
-  return <Table {...props} section={tabs} slot={filled ? slot : null} />;
+  return <Table model={model} layout={layout} section={tabs} slot={filled ? slot : null} />;
 }
 
-function Table(
-  props: TouchTableProps & {
-    readonly section: TopSection | null;
-    readonly slot: TableSlot | null;
-  },
-) {
+function Table(props: {
+  readonly model: HeaderModel;
+  readonly layout: TableLayout;
+  readonly section: TopSection | null;
+  readonly slot: TableSlot | null;
+}) {
   const { model, layout, section, slot } = props;
   const covered = useStore(useApp().overlays.dialogOpen);
   const ref = useRef<HTMLDivElement>(null);

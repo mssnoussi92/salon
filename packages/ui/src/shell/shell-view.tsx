@@ -6,7 +6,7 @@
 import type { ReadableStore } from '@salon/core/ports';
 import type { FocusEngine } from '@salon/focus';
 import type { ComponentChildren } from 'preact';
-import { useLayoutEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { cx } from '../components/control.ts';
 import { ErrorPanel } from '../components/feedback.tsx';
 import { holdsSheet } from '../components/overlays.tsx';
@@ -20,17 +20,8 @@ import { screenScope, type NavigationController } from './navigation.ts';
 import type { DialogEntry, OverlayController } from './overlays.ts';
 import styles from './shell.module.css';
 import type { StageControl } from './stage/types.ts';
-import { TouchNotice } from './touch/notice.tsx';
-import { TouchTable } from './touch/table.tsx';
-import { TitleLine, useHasTitleLine } from './touch/title-line.tsx';
-import { useTouchLight } from './touch/touch-light.ts';
-import touchStyles from './touch/touch.module.css';
-import {
-  useHeaderLayout,
-  useTableLayout,
-  useTouchLayout,
-  type HeaderLayout,
-} from './touch-layout.ts';
+import { loadTouchStage, touchStage, useHasTitleLine } from './touch/entry.ts';
+import { useHeaderLayout, type HeaderLayout } from './touch-layout.ts';
 import type { AppContext, HomeBanner, ShellUpdates } from './types.ts';
 import { BannerHost, UpdateBanner } from './update-banner.tsx';
 import { useStore } from './use-store.ts';
@@ -121,6 +112,7 @@ function HeaderFrame(props: {
   readonly children: ComponentChildren;
 }) {
   const { header, stage } = props;
+  const word = props.navigation.touchLight;
   const section = useStore(header.section);
   const collapsed = useStore(header.collapsed);
   const offer = useStore(props.updates?.banner ?? NO_OFFER);
@@ -129,12 +121,15 @@ function HeaderFrame(props: {
   const frame = useRef<HTMLDivElement>(null);
   const mode = useUiMode();
   const layout = useHeaderLayout(mode, frame);
-  const touch = useTouchLayout(mode);
-  const table = useTableLayout(touch);
-  const light = useTouchLight(stage, props.navigation.touchLight, touch !== null);
-  const notice = useStore(touch === null ? NOWHERE : stage.parts.notice);
-  const hasLine = useHasTitleLine({ model: header, stage });
-  const shown = touch === null ? section !== null : hasLine;
+  const touch = mode === 'touch';
+  // A screen on touch waited for the stage's chunk; a device switched to touch asks for it now.
+  useEffect(() => {
+    if (touch) loadTouchStage().catch(() => undefined);
+  }, [touch]);
+  const around = useStore(touch ? touchStage : NOWHERE);
+  const notice = useStore(touch ? stage.parts.notice : NOWHERE);
+  const hasLine = useHasTitleLine(header, stage);
+  const shown = touch ? hasLine : section !== null;
   const accounts = shown && section === 'home' ? said : 0;
   const account = accounts > 0 ? props.banner : undefined;
   // At most two in all (05 §4.5): with two accounts' under All accounts, the update waits.
@@ -148,27 +143,26 @@ function HeaderFrame(props: {
         shown && styles.withHeader,
         shown && LAYOUT_CLASS[layout],
         shown && collapsed && styles.collapsed,
-        light,
         banners > 0 && styles.withBanner,
         banners > 1 && styles.twoBanners,
       )}
     >
-      {light !== undefined && <div class={touchStyles.light} aria-hidden="true" />}
-      {touch === null ? (
+      {around !== null && <around.LightLayer stage={stage} word={word} />}
+      {!touch ? (
         <Header model={header} layout={layout} />
       ) : (
-        shown && <TitleLine model={header} stage={stage} />
+        shown && around !== null && <around.TitleLine model={header} stage={stage} word={word} />
       )}
       {banners > 0 && (
         <BannerHost hidden={covered}>
-          {notice !== null && <TouchNotice line={notice} />}
+          {notice !== null && around !== null && <around.TouchNotice line={notice} />}
           {account !== undefined && <account.View />}
           {update !== undefined && <UpdateBanner updates={update} />}
         </BannerHost>
       )}
       {props.children}
-      {touch !== null && <TouchTable model={header} stage={stage} layout={table} />}
-      {props.staging && !(shown && touch === null) && <StagingBadge />}
+      {around !== null && <around.TouchTable model={header} stage={stage} />}
+      {props.staging && (touch || !shown) && <StagingBadge />}
     </div>
   );
 }

@@ -75,6 +75,11 @@ export interface NavigationOptions {
   readonly routes: readonly RouteDef[];
   /** The first bottom entry: `/home` (`/welcome` with no account, US-01). */
   readonly root: string;
+  /**
+   * What stands around a screen and comes in a chunk of its own (the touch stage, UI-13c): asked for
+   * with the screen's, which waits for it, so nothing moves when it comes.
+   */
+  readonly around?: () => Promise<unknown> | undefined;
   readonly address: AddressBar;
   readonly focus: FocusKeeper;
   /** The context models are created with (built after the navigation, so it's read lazily). */
@@ -140,8 +145,8 @@ export function createNavigation(options: NavigationOptions): NavigationControll
   function load(route: RouteDef): Promise<ScreenModule> {
     let pending = loading.get(route);
     if (pending === undefined) {
-      pending = route.load(options.context()).then(
-        (module) => {
+      pending = Promise.all([route.load(options.context()), options.around?.()]).then(
+        ([module]) => {
           loaded.set(route, module);
           loading.delete(route);
           return module;

@@ -17,10 +17,10 @@ import { accountExpiryChip, expiryChip, hasExpired } from '../header/expiry.ts';
 import { HEADER_SCOPE, TABLE_SCOPE, type HeaderModel } from '../header/header-model.ts';
 import { useSwitcher } from '../header/header.tsx';
 import { sectionDef } from '../header/sections.ts';
-import type { StageControl } from '../stage/types.ts';
 import type { AppContext, HeaderAccountsView, HeaderAccountView } from '../types.ts';
 import { useStore } from '../use-store.ts';
-import { tabsOf } from './table.tsx';
+import { tabsOf } from './entry.ts';
+import { useLightPlace, type LightProps } from './light.tsx';
 import styles from './touch.module.css';
 
 const CONTROL = [FOCUS_RING_CLASSES.ring, FOCUS_RING_CLASSES.fill, INTERACTION_CLASSES.control];
@@ -158,18 +158,13 @@ function openChoices(app: AppContext): void {
   void import('./choices-sheet.tsx').then((m) => m.openChoicesSheet(app));
 }
 
-export interface TitleLineProps {
+export function TitleLine({
+  model,
+  stage,
+  word,
+}: LightProps & {
   readonly model: HeaderModel;
-  readonly stage: StageControl;
-}
-
-/** Whether the line stands over the top screen: a section's, or one that says its title. */
-export function useHasTitleLine({ model, stage }: TitleLineProps): boolean {
-  const section = useStore(model.section);
-  return useStore(stage.parts.titleLine) !== null || tabsOf(section);
-}
-
-export function TitleLine({ model, stage }: TitleLineProps) {
+}) {
   const { t } = useTranslator();
   const app = useApp();
   const { engine } = useFocusEngine();
@@ -180,10 +175,11 @@ export function TitleLine({ model, stage }: TitleLineProps) {
   const several = useStore(model.several);
   const covered = useStore(app.overlays.dialogOpen);
   const top = tabsOf(section);
+  const light = useLightPlace({ stage, word });
   const more = said?.onMore ?? (choices === null ? undefined : () => openChoices(app));
   return (
     <FocusScope scope={HEADER_SCOPE} order={-1}>
-      <header class={styles.line} aria-hidden={covered ? true : undefined}>
+      <header class={cx(styles.line, light)} aria-hidden={covered ? true : undefined}>
         <FocusZone
           id="line"
           layout="row"

@@ -18,12 +18,6 @@ export type TouchLayout = 'phone' | 'landscape' | 'tablet';
 /** 600 wide and 500 high or more: a tablet, or the Fold opened (05 §3.1). */
 export const TABLET_QUERY = '(min-width: 600px) and (min-height: 500px)';
 
-/**
- * Two pages side by side, the Fold opened (05 §3.5): the tabs stand under the first, the slot under the
- * second. A narrower tablet has one page and the phone's order.
- */
-const PAGES_QUERY = '(min-width: 744px) and (min-height: 500px)';
-
 /** Under 500 high: a phone on its side (05 §3.1, §3.5). */
 const SHORT_QUERY = '(max-height: 499.98px)';
 
@@ -75,19 +69,6 @@ export function useTouchLayout(mode: UiMode): TouchLayout | null {
   const tablet = useMediaQuery(touch ? TABLET_QUERY : null, false);
   const short = useMediaQuery(touch ? SHORT_QUERY : null, false);
   return touch ? touchLayoutOf(tablet, short) : null;
-}
-
-/**
- * How the table lies on touch (05 §2.13, §3.1): the slot over the tabs (`stacked`, a phone held
- * upright), the tabs at the start and the slot at the end (`beside`, the Fold opened), or on its side
- * at the inline start (`side`, a phone held sideways).
- */
-export type TableLayout = 'stacked' | 'beside' | 'side';
-
-export function useTableLayout(layout: TouchLayout | null): TableLayout {
-  const pages = useMediaQuery(layout === null ? null : PAGES_QUERY, false);
-  if (layout === 'landscape') return 'side';
-  return pages ? 'beside' : 'stacked';
 }
 
 /**

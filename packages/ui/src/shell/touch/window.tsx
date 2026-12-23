@@ -8,7 +8,7 @@ import { cx } from '../../components/control.ts';
 import { useUiMode } from '../context.ts';
 import type { WindowPicture } from '../stage/types.ts';
 import { useTouchLayout } from '../touch-layout.ts';
-import styles from './touch.module.css';
+import styles from './window.module.css';
 
 /** @public UI-14, UI-16 and UI-18 are the first screens with a window. */
 export interface WindowProps {
