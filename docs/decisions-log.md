@@ -4,6 +4,22 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 
 ---
 
+## OD-25 · What the household sees of one card per film and per series: five choices (2026-12-23)
+Owner decision, given in chat on 2026-12-23. OD-24 promised that the choices of `CORE-20`'s design (#105) which change what the household sees are told to the owner before the screens are built. The orchestrator put the five of them in plain words, each with a recommendation, and the owner agreed to all five. Recorded by the orchestrator.
+
+**Decision:**
+1. **One card for all the languages of a title,** with its languages marked on the poster. The other versions are in **Sources**, on the title's page.
+2. **What a card opens:** the version that was begun, else the one in the household's first language, else the one of the account in use. A 4K version doesn't open by itself when that account also has the film in HD.
+3. **Favourites and "where I was" belong to the title, not to the account.** When an account ends, the film stays in the favourites and goes on at the same minute with another account that has it. What was watched before this arrives, on an account that has already ended, doesn't come back; the owner was told so.
+4. **The list completes itself while one looks at it.** The films of the account in use show at once; those of the other accounts join within a few seconds, and nothing moves under the finger or the remote.
+5. **The next episode on another account is offered, not started.** When the account in use has no next episode and another one has it, the end screen offers it, names the account and waits for OK, because two accounts may not number the episodes alike.
+
+**Nothing changes with one account alone** (US-69 AC8).
+
+**How** (the orchestrator's part): `CORE-20`'s design, once approved, says how each one is kept, and `US-71` draws them. **Item 4 in a sorted list:** a film that arrives late and belongs above what is on screen shows once the list is back at its top. The design's figures (how fast the other accounts join, how many films a device holds) come from a slowed laptop, and are UNVERIFIED on the owner's devices.
+
+---
+
 ## OD-24 · One card per film and per series, across the accounts, right after the search (2026-12-23)
 Owner decision, given in chat on 2026-12-23. The owner asked whether films and series are grouped on staging, was told what is there (one list of categories across the accounts, one account's films at a time with **From: …**) and what isn't, and said yes to the orchestrator's proposal to bring the rest forward. Recorded by the orchestrator.
 
