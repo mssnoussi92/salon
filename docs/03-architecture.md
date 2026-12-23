@@ -308,7 +308,8 @@ flowchart LR
 | ContentLanguageService | main | The language selection, per-category overrides, the first-run step and the review list; **one visibility function** used by every list, Home and the search exclusions | OD-01, PERS-01, MOV-05 |
 | PlaybackController | main | The playback state machine (PRD US-47), connection lease, zap coalescing, recovery, resume saving, idle timeouts, track preferences after load | PLY-*, LIVE-02/05/07/08 |
 | RouteSelector | main | Picks the ordered playback routes (engine, relay, external) from the capability table, runtime probes and learned failures | PLY-03, MOV-04 |
-| SearchService | main | Server index when available, local fallback otherwise; debounce; ensures the index exists (v0.2) | SRCH-01/02/03/10 |
+| SearchService | main | One search over one account or all of them: each account's index when it has one, its opened categories otherwise; the pause, one list in one order (v0.2) | SRCH-01/02/03/10 |
+| AccountIndexes | main | Which account has an index on the companion; asks for one, follows it, stops it when something plays (v0.2) | SRCH-03, US-37 AC3 |
 | HandoffService | main | Receive (TV) and send (phone) 1 to 20 accounts through the companion: the code and its polling, the received accounts with their checks, matches and ticks, and the one-go keep (`CORE-17`, round 14; §4.7) | ONB-05, SRV-19 |
 | UpdateService | main | Polls `/version.json` on returning to Home; shows "Update available"; recovers from a failed chunk load | SRV-20 |
 | DiagnosticsService | main | Logger, redactor, performance log, key log, capability report, data versions | DIAG-05/10 |
@@ -780,11 +781,17 @@ interface ContentLanguageService {
   review(kind: CatalogueKind): Promise<{ shown: Category[]; hidden: Category[]; notSure: Category[] }>;
   resetToAutomatic(): Promise<void>;                        // drops this host's overrides
 }
-interface SearchService {                                   // v0.2
-  readonly scope: ReadableStore<'full' | 'cached-only' | 'building'>;
-  query(q: string, signal: AbortSignal): Promise<SearchResults>;   // grouped, at most 50 per kind
-  ensureIndex(id: AccountId): Promise<void>;
+/** v0.2, core/app/search (L3's own, not a contract; DESIGN.md there). One account, or all of them. */
+interface SearchService { open(again?: SearchView): SearchVisit; dispose(): void }   // Search opens (or Back returns to it)
+interface SearchVisit {
+  readonly view: ReadableStore<SearchView>;                 // the cards, the text they answer, still busy or not
+  readonly line: ReadableStore<ScopeLine | null>;           // the status line, one for all the accounts (05 §4.10)
+  type(text: string): void;                                 // each change; asked 300 ms after the last one
+  submit(): void;                                           // the keyboard's Search key: asks now
+  hold(kind: CatalogueKind, count: number): void;           // the first cards keep their places from now on
+  close(): void;
 }
+interface SearchCard { key: string; sources: [AccountItem, ...AccountItem[]] }   // a row of grouped Live TV; ≤ 50 of a kind
 interface DomainEvents {   // typed emitter for cross-cutting listeners (diagnostics, Later sync)
   on<E extends keyof EventMap>(e: E, cb: (p: EventMap[E]) => void): Unsubscribe;
 }
@@ -1167,7 +1174,8 @@ interface CompanionClient {
 interface SearchRequest { q: string; kinds: CatalogueKind[];
   excludeCategoryIds: Partial<Record<CatalogueKind, string[]>>;   // per kind: category IDs are unique only within a kind
   includeAdultItems: boolean; limitPerKind: number }
-interface SearchHit extends ItemSummary { langTags: LangTag[] }   // ADR-0019 §5
+interface SearchHit extends ItemSummary { langTags: LangTag[];    // ADR-0019 §5
+  rank: number }                                     // the matcher's (US-38 AC4), the smaller the better: orders several accounts' answers
 interface SearchResults { scope: 'full' | 'cached-only'; groups: Partial<Record<CatalogueKind, SearchHit[]>> }
 interface CategoryItemsPage { items: ItemSummary[]; total: number }
 ```
@@ -1232,7 +1240,8 @@ The root also injects what isn't a `Platform` port: the `Clock`, and an `Account
 | `playback.state`, `.position`, `.banner` | PlaybackController | app | The state machine; position at most 4 times a second |
 | `ui.mode`, `ui.dir`, `ui.locale`, `input.mode` | Ui / Input | app | TV / touch / desktop; ltr / rtl; keys / pointer / touch |
 | `connectivity` | CompanionClient + online events | app | Online flag, `ServerCapabilities` or null (always null in v0.1) |
-| `search.scope` | SearchService | app | Full, cached-only or building (v0.2) |
+| `SearchVisit.view`, `.line` | SearchService | while Search is open | The cards with the text they answer; the status line for all the accounts searched (v0.2) |
+| `AccountIndexes.plan` | AccountIndexes | app; empty while Search is closed | Whose index is asked for, and how far its build is. The index itself: `Account.indexRef` (v0.2) |
 | `update.available` | UpdateService | app | Shown on Home only, never during playback |
 | Screen models | Each feature | one navigation entry | Ephemeral lists, sort order, loading and error. Snapshot kept on the navigation stack so Back restores the screen. |
 
@@ -1460,7 +1469,7 @@ sequenceDiagram
   end
 ```
 
-- **What gets refreshed, and when.** Live categories at start-up. The open screen's data when it opens (stale-while-revalidate). The account status every 30 min. Series details older than 6 h, right before the next episode (US-36 AC2). From v0.2, the search index when it's older than 24 h. There is **no** bulk background crawl on any device.
+- **What gets refreshed, and when.** Live categories at start-up. The open screen's data when it opens (stale-while-revalidate). The account status every 30 min. Series details older than 6 h, right before the next episode (US-36 AC2). From v0.2, the search index when it's older than 24 h, while Search is open. There is **no** bulk background crawl on any device.
 - **Deduplication:** two requests for the same key share one in-flight promise.
 - **Cancellation:** leaving a screen aborts its `user` and `visible` requests. Background revalidation finishes, so the cache stays useful.
 - **Partial failure:** if the refresh fails, the stale list stays and the screen shows "Showing the list saved ‹time›". A list with skipped items still renders.
@@ -1473,33 +1482,38 @@ sequenceDiagram
 sequenceDiagram
   autonumber
   participant V as Search screen
-  participant S as SearchService
+  participant S as SearchService and AccountIndexes
   participant C as Companion API
   participant W as Data worker
   participant P as Provider
   V->>S: open
-  S->>C: GET /api/v1/index/INDEX_ID (if the account has an indexId)
-  alt missing, failed or older than 24 h
+  S->>S: the accounts searched and their category lists (cached 6 h): what each one leaves out
+  loop one account at a time, the account in use first, never while something plays here
+    Note over S,C: only for an account with no index, or one older than 24 h
     S->>C: POST /api/v1/index/builds (type, config, secrets)
     C->>C: indexId = HMAC(server secret, sourceKey + username), until G0-9 is measured
     C-->>S: 202 indexId, state building (200 ready if built less than 6 h ago, 503 while another account's build runs)
     C->>P: the category lists, then get_live_streams, get_vod_streams, get_series, one after another
     C->>C: in a worker_threads worker: normalise with core/sources/xtream, clean titles, tag languages, build rows
     C->>C: write the index file (no credentials, no host), end the worker and the credentials with it
+    S->>C: GET /api/v1/index/INDEX_ID, every 3 s until it ends
   end
-  V->>S: query amel (300 ms after typing stops)
-  alt index ready and companion reachable
+  V->>S: type amel (asked 300 ms after typing stops, the search before it aborted)
+  par for each account that has an index
     S->>C: POST /api/v1/index/INDEX_ID/search (q, kinds, excluded categories, adult flag, 50 per kind)
     C->>C: linear scan of normalised rows with core/search, rank, slice
-    C-->>S: at most 50 per kind, under 50 KB, under 200 ms
-  else building or companion down
+    C-->>S: at most 50 per kind with their rank, under 50 KB, under 200 ms
+  and for each account that has none, or when the companion doesn't answer
     S->>W: searchCached(same request)
     W->>W: same core/search over the categories cached on this device
     W-->>S: results, scope cached-only
-    S-->>V: banner: full search ready in about a minute, or searching only opened categories
   end
+  S->>S: one list per kind: the same title in several accounts once, in the ranks' order, at most 50
+  S-->>V: the cards together, or after 400 ms those that are in, and one status line
 ```
 
+- **The device's side** (`CORE-16`): [`core/app/search/DESIGN.md`](../packages/core/src/app/search/DESIGN.md) has the states, the builds, the order that keeps still under the focus, and the reasons. The companion never learns that two accounts belong to one household: each request names one index.
+- **A build is asked for only while Search is open,** until the owner has tried one beside a film (07 §14 item 14). When something starts to play on the device, its build is cancelled.
 - **One matcher everywhere.** `core/search` holds the matching (each query word matches the start of a title word; one typo allowed in words of 5 letters or more) and the ranking tiers from US-38 AC4. It normalises with `normaliseText` from `core/domain/text` (case, accents, punctuation, and the Arabic rules of ADR-0019 §7: hamza and alef forms, ة/ه, ى/ي, diacritics, tatweel), the function the classifier uses too. An item is found by every word of its raw name (US-29 AC5), and a film or a series by its year too; the rank comes from the title, the name without the tags `cleanTitle` removes, so a tag alone reaches only the last rank. A tag typed with the title of a film or a series is not required and doesn't change the rank: inside a rank, the copies that have it come first. For a channel it is required. The server and the worker run **identical code**, so results agree.
 - **Right-sized algorithm.** A linear scan over rows prepared once (`US-38`): `searchRowOf` makes a row's words at build time, `createSearchEngine` packs the rows as numbers, newest first. On 85,807 synthetic rows, P95 is 11 to 14 ms, and 34 to 133 ms with two tags on every row and 95,000 distinct words, more than a real catalogue should have, on machines busy with other work; the packed rows take 3 to 7 MB. If P95 goes above 200 ms on the server, a prefix map of tokens takes its place behind the same `SearchEngine` type.
 - **Exclusions are computed on the device** by the visibility function (content languages, overrides, adult categories; ADR-0019 §2) and sent as `excludeCategoryIds`. The server never stores household preferences.
@@ -1933,7 +1947,7 @@ The UI maps `code + op` to a translated message and actions in **one** table (`u
 | `get_short_epg` | 5 s | 0. After 3 failures in a row, off for 1 hour per provider (US-23 AC3). | visible, at most 2 at a time |
 | Stream start | 15 s to first frame | LIVE-08 / PLY-14 | — |
 | Companion `/capabilities` (v0.2) | 2 s | Re-probe at 30 s, 60 s, …, then every 5 min at most. A 404 (v0.1) stops re-probing until the next start or return to Home. | background |
-| Companion search (v0.2) | 3 s | 0, then the local fallback | user |
+| Companion search (v0.2) | 3 s, one request per account | 0, then the local fallback; without an answer the companion isn't asked again for 30 s | user |
 | Index build: ask, status, cancel (v0.2) | 10 s | **Never** by the call. A 503 with `Retry-After` on asking: another account's build runs, ask again then (`CORE-16`) | user |
 | Handoff poll (round 14) | 5 s | Every 2 s until it arrives or the code expires; a poll that fails is asked again at the next one, and after 3 in a row the screen says the helper isn't responding | user |
 | Handoff open and send (round 14) | 10 s | **Never** (a second `PUT` would find the code used). A `PUT` that the companion refuses (503, in `httpStatus`) stored nothing. One with no answer (timeout, lost connection, or Caddy's own 502 or 504) may have arrived, so the phone says to look at the TV first (05 §4.3.2) | user |

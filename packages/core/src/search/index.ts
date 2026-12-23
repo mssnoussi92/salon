@@ -2,6 +2,7 @@
 // the device's fallback search in the data worker (CORE-16). `searchRowOf` once for each item, then
 // `createSearchEngine`, then a search. The companion does its two halves apart: `packRows` when it
 // builds an index, `searchEngineOf` when it opens one. Pure functions: no I/O, no clock, no DOM.
+// `SOURCE_HOST` is what the two sides write in place of a provider's address.
 export {
   createSearchEngine,
   packRows,
@@ -11,3 +12,4 @@ export {
   type SearchMatches,
 } from './engine.ts';
 export { searchRowOf, type SearchRow } from './words.ts';
+export { SOURCE_HOST } from './source-host.ts';
