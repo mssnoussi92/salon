@@ -1,14 +1,17 @@
 # The companion
 
-The small Node server behind Caddy that answers `/api/*` ([ADR-0010](../../docs/adr/0010-home-server-services.md), [ADR-0016](../../docs/adr/0016-companion-server-stack.md)). It says that it runs and what it can do, and carries accounts from a phone to a TV; the search index is a module to come (`CMP-03a`; [its design](src/modules/search-index/DESIGN.md)). The web app works without it: `/api/*` answering 404 means "no companion".
+The small Node server behind Caddy that answers `/api/*` ([ADR-0010](../../docs/adr/0010-home-server-services.md), [ADR-0016](../../docs/adr/0016-companion-server-stack.md)). It says that it runs and what it can do, carries accounts from a phone to a TV, and builds the search index of an account ([its design](src/modules/search-index/DESIGN.md)); the search itself comes with `CMP-03b`. The web app works without it: `/api/*` answering 404 means "no companion".
 
 | Route | Answer |
 |---|---|
-| `GET /api/v1/health` | `status`, `instance`, `version`, `buildId`, `uptimeSeconds`, `memory`, `counts` (`handoffCodes`: the open codes) |
+| `GET /api/v1/health` | `status`, `instance`, `version`, `buildId`, `uptimeSeconds`, `memory`, `counts` (`handoffCodes`: the open codes; `indexes`: the finished files; `indexBuilds`: 1 while one runs) |
 | `GET /api/v1/capabilities` | `ServerCapabilities` ([03 §3.4.8](../../docs/03-architecture.md)): a feature is `true` while its module runs; `appOrigins` from the settings |
 | `POST /api/v1/handoff/sessions` | The TV: `{ code, pollToken, expiresAt }`; 503 while 16 codes are open. The body is `{}` |
 | `PUT /api/v1/handoff/sessions/:code` | The phone, with the envelope: 204; 404 unknown, ended or read; 410 already sent to, not read yet; 429 after 5 wrong codes in a minute |
 | `GET /api/v1/handoff/sessions/:code` | The TV, with `X-Poll-Token`: 204 while nothing has come, then 200 with the envelope, once; 404 otherwise |
+| `POST /api/v1/index/builds` | An account's `{ type, config, secrets }`: 202 a build runs, 200 `ready` or `failed`; 503 while another account's build runs |
+| `GET /api/v1/index/:indexId` | How that index is: `state`, `step`, `builtAt`, `counts`, `error`; 404 when there is none |
+| `POST /api/v1/index/builds/:indexId/cancel` | 204, once no build of it runs. The body is `{}` |
 
 A refusal or an error is `{ "error": "<code>" }` (`src/errors.ts`), never a message.
 
@@ -31,7 +34,7 @@ It serves the test build as Caddy does (same CSP) and passes `/api/*` to the com
 pnpm build && pnpm companion:memory
 ```
 
-It starts the built companion with the production unit's Node flags, and compares its memory with the budget in [ADR-0011 §6](../../docs/adr/0011-whole-catalogue-search-index.md): idle, during an index build of a generated catalogue, with one index loaded, and the time to reload one. About half a minute, Linux only; it ends with 1 above any limit. The reload is a wall-clock time: on a busy laptop it can be ten times slower. Until `CMP-03a` the build is a stub (`bench/stub/`; [QA-15](../../docs/briefs/QA-15.md) says what replaces it). CI runs it on pull requests that touch the companion, the sources or the text rules, and every night. It isn't a required check.
+It starts the built companion with the production unit's Node flags, and compares its memory with the budget in [ADR-0011 §6](../../docs/adr/0011-whole-catalogue-search-index.md): idle, during an index build of a generated catalogue that it asks for over the API, with one index loaded and searched, and the time to reload one. About half a minute, Linux only; it ends with 1 above any limit. The reload is a wall-clock time: on a busy laptop it can be ten times slower. `pnpm companion:memory --large-account` takes invented names with the sizes of the largest account measured. No route opens an index before `CMP-03b`: `bench/resident.ts` does it inside the companion until then. CI runs it on pull requests that touch the companion, the sources or the text rules, and every night. It isn't a required check.
 
 ## The handoff
 
@@ -49,9 +52,25 @@ curl -i -H 'X-Poll-Token: TOKEN' $api/CODE                  # the TV: 204, or th
 
 On the laptop both sides have one address, so 5 wrong codes make both wait a minute.
 
+## The index builds
+
+[ADR-0011](../../docs/adr/0011-whole-catalogue-search-index.md) §1; `src/modules/search-index/`, whose [DESIGN.md](src/modules/search-index/DESIGN.md) has the states, the limits and the reasons. A worker reads the whole catalogue and writes `<indexId>.rows`; the login ends with it, and neither the file, the log nor an answer holds it. One build at a time. `features.searchIndex` stays `false` until `CMP-03b`, so no device asks.
+
+With `pnpm companion:dev` running, and `pnpm mock:provider` in another terminal for an address and a login:
+
+```sh
+api=http://127.0.0.1:4180/api/v1/index
+json='Content-Type: application/json'
+curl -X POST -H "$json" -d '{"type":"xtream","config":{"baseUrl":"http://127.0.0.1:PORT"},"secrets":{"username":"USER","password":"PASS"}}' $api/builds
+curl $api/INDEX_ID                                          # building, then ready
+curl -X POST -H "$json" -d '{}' $api/builds/INDEX_ID/cancel
+```
+
+Loopback is for `companion:dev` alone: on the server the build asks public addresses only.
+
 ## Settings
 
-Environment variables, from `/etc/salon/<instance>.env` on the server ([06 §3.5](../../docs/06-infrastructure.md); templates in `infra/ct/salon/etc/salon/`). None is a secret. The companion refuses to start on a missing or wrong one, and names the variable, not its value.
+Environment variables, from `/etc/salon/<instance>.env` on the server ([06 §3.5](../../docs/06-infrastructure.md); templates in `infra/ct/salon/etc/salon/`). None is a secret; one names the file that holds one. The companion refuses to start on a missing or wrong one, and names the variable, not its value.
 
 | Variable | Meaning |
 |---|---|
@@ -61,8 +80,11 @@ Environment variables, from `/etc/salon/<instance>.env` on the server ([06 §3.5
 | `SALON_LAN_CIDRS`, `SALON_TAILNET_CIDRS` | The client networks it answers, separated by commas; no prefix shorter than 8 |
 | `SALON_ALLOWED_HOSTS` | The `Host` values of this channel, separated by commas |
 | `SALON_APP_ORIGINS` | This channel's origins, the LAN one first, then the tailnet ones |
+| `SALON_INDEX_DIR` | The folder of the search indexes. Made at the first start, 0700, when the folder around it is there |
+| `SALON_INDEX_DISK_BUDGET_MB` | The room they may take: above it the longest unused goes first |
+| `SALON_INDEX_HMAC_KEY_FILE` | The file with the key that signs their IDs, 32 bytes or more. With a new key every index is built again |
 
-Set on the server and not read here yet: `SALON_ENTRY` (read by the systemd unit), `SALON_STATE_DIR` and `SALON_INDEX_*` (`CMP-03a`), `SALON_QA_SINK` (`GZ-02`).
+Set on the server and not read here yet: `SALON_ENTRY` (read by the systemd unit), `SALON_STATE_DIR`, `SALON_QA_SINK` (`GZ-02`).
 
 ## What every request passes
 

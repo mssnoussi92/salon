@@ -44,7 +44,7 @@ export const index: CompanionModule = {
     counts.set('indexes', () => files.count());
     counts.set('indexBuilds', () => builds.count());
     app.addHook('onReady', () => builds.open());
-    // Before the open requests are waited for: one of them may be the build's own `cancel`.
+    // Not `onClose`: that one waits for the open requests first, and the build for nobody.
     app.addHook('preClose', () => builds.close());
 
     app.post<{ Body: BuildRequest }>(

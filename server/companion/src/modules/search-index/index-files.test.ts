@@ -128,6 +128,7 @@ describe('the clean-up', () => {
 
   it('M13 writes a use down once an hour at most', async () => {
     await put(A);
+    await put(B);
     const files = filesOf();
     await files.sweep();
     now += USE_EVERY_MS - 1;
@@ -135,6 +136,12 @@ describe('the clean-up', () => {
     now += 1;
     files.used(A);
     await expect.poll(() => usedAt(A)).toBe(NOW + USE_EVERY_MS);
+    // B is due a minute later, and A is not: B's use, asked last, is on the disk without A's.
+    now += 60_000;
+    files.used(A);
+    files.used(B);
+    await expect.poll(() => usedAt(B)).toBe(now);
+    expect(usedAt(A)).toBe(NOW + USE_EVERY_MS);
   });
 
   it('M14 over the disk budget the longest unused goes first, never the one just built', async () => {

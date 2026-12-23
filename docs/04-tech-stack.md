@@ -440,7 +440,7 @@ Any recent browser: `html5` for files, hls.js for live (if CORS allows), copy li
 | Runtime | **Node 26 LTS from NodeSource's apt repository**, one major (CTO C-6) | Same TypeScript and the same `@salon/core` as the client (ADR-0002); updates through apt with the rest of the CT |
 | HTTP framework | **Fastify 5** | Built-in body limits per route; built-in pino logging with **`redact`** paths; `trustProxy` limited to `127.0.0.1`, so Caddy's `X-Forwarded-For` feeds the address allowlist; encapsulated plugins that map one-to-one onto companion modules (`/api/v1/<module>`); official `@fastify/rate-limit`; `inject()` for tests without a socket |
 | Validation | **Valibot schemas from `@salon/core/schemas`** through a small `setValidatorCompiler` adapter | The same schema checks the handoff envelope on the phone and on the server |
-| Index builds | **`worker_threads`** worker with `resourceLimits` (ADR-0011 §1) | The API (handoff polls, search) stays responsive; an out-of-memory build fails alone |
+| Index builds | **`worker_threads`** worker with `resourceLimits` (ADR-0011 §1) | The API (handoff polls, search) stays responsive; an out-of-memory build fails alone, with one exception (ADR-0011, AM-33) |
 | Logging | pino → stdout → journald (7 days) | Route templates only, no bodies, no query strings (architecture §6.7) |
 | Outbound requests (index builds) | Node's built-in `node:http` and `node:https` behind the **outbound guard** (architecture §7.2), plus `core/sources/xtream` with `role: 'server'` | No extra HTTP client. The guard's own `lookup` makes the address it checked the one connected to, which the built-in `fetch` can't do without a dependency (amended 2026-12-23, `CMP-03a`; was `fetch`) |
 
@@ -605,7 +605,7 @@ Coverage is a floor, not a goal. Every bug fix comes with a test that reproduces
 
 ### 6.8 Companion memory benchmark (v0.2; ADR-0011 §6, CTO M-2)
 - `pnpm build && pnpm companion:memory` (`server/companion/bench/index-memory.ts`, `QA-15`) starts the real companion (bundled, with the production unit's Node flags) against the mock provider serving the **generated** `QA-04` catalogue (about 34 MB of JSON with the live channels).
-- It measures idle RSS, triggers one index build (in its `worker_threads` worker), samples RSS every 50 ms, then loads an index from its rows file into a fresh process and replaces it by a second one. Until `CMP-03a` the build and the index are a stub (`bench/stub/`). `CMP-03b` adds the 100 searches.
+- It measures idle RSS, triggers one index build (in its `worker_threads` worker), samples RSS every 50 ms, then loads an index from its rows file into a fresh process and replaces it by a second one. The build is asked for over the API. Until `CMP-03b` has a search route, `bench/resident.ts` opens the file and searches it inside the companion; `CMP-03b` adds the 100 searches. `--large-account` takes a catalogue with the sizes of the largest account measured instead.
 - **It fails** when any value goes above its limit in the ADR-0011 budget table (idle, build peak, resident index, reload time; the numbers live only there), or, from `CMP-03b`, when search P95 goes above the PRD's 200 ms.
 - It runs in `companion-memory.yml`: on pull requests by path, every night, and by hand. It is not a required check: a path filter would leave every other pull request waiting for it.
 - It exists **before** the search UI is built (start of v0.2). `CMP-04` on CT 110 later only confirms the numbers with the real catalogue.
