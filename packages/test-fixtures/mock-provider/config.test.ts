@@ -23,6 +23,9 @@ describe('parseConfigPatch', () => {
     expect(parseConfigPatch(strict)).toEqual(strict);
     // US-46's line that stalls.
     expect(parseConfigPatch({ stallStreams: true })).toEqual({ stallStreams: true });
+    // CMP-03a's panel that has moved.
+    const moved = { redirectApi: 'http://localhost:8899' };
+    expect(parseConfigPatch(moved)).toEqual(moved);
   });
 
   it('names the field it refuses', () => {
@@ -44,6 +47,9 @@ describe('parseConfigPatch', () => {
     );
     expect(() => parseConfigPatch({ longFilm: 'yes' })).toThrow('longFilm must be a boolean');
     expect(() => parseConfigPatch({ stallStreams: 1 })).toThrow('stallStreams must be a boolean');
+    for (const redirectApi of [8899, 'localhost:8899', 'http://localhost/player_api.php']) {
+      expect(() => parseConfigPatch({ redirectApi })).toThrow('redirectApi must be');
+    }
   });
 });
 

@@ -100,6 +100,13 @@ export interface MockConfig {
    * only byte guard (CORE-04d). Off by default: every answer carries `Content-Length`.
    */
   readonly chunkedApi: boolean;
+  /**
+   * An origin, `http://<host>[:<port>]`, that every `player_api.php` call asked of another host is
+   * sent to with a 302, same path and query, as a panel does that has moved or shares its load
+   * (CMP-03a; UNVERIFIED which do). The mock's own other loopback name works (`127.0.0.1` ↔
+   * `localhost`): there it answers. Empty (default): no redirect. A `use()` still answers first.
+   */
+  readonly redirectApi: string;
   /** See ACCOUNT_STATES. `active` by default; a scenario added with `use()` still answers first. */
   readonly accountState: MockAccountState;
   /**
@@ -138,6 +145,7 @@ export const DEFAULT_CONFIG: MockConfig = {
   redirectHost: 'same',
   liveWindow: 3,
   chunkedApi: false,
+  redirectApi: '',
   accountState: 'active',
   busy: false,
   failStreams: [],
@@ -211,6 +219,13 @@ export function parseConfigPatch(value: unknown): Partial<MockConfig> {
   }
   if (value['liveWindow'] !== undefined) {
     patch.liveWindow = count(value['liveWindow'], 'liveWindow', 1);
+  }
+  if (value['redirectApi'] !== undefined) {
+    const origin = text(value['redirectApi'], 'redirectApi');
+    if (origin !== '' && !(URL.canParse(origin) && new URL(origin).origin === origin)) {
+      throw new TypeError('redirectApi must be an origin (http://<host>[:<port>]) or empty');
+    }
+    patch.redirectApi = origin;
   }
   if (value['accountState'] !== undefined) {
     patch.accountState = oneOf(ACCOUNT_STATES, value['accountState'], 'accountState');
