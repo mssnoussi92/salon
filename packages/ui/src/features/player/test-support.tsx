@@ -48,7 +48,7 @@ import { engineFocusKeeper } from '../../shell/focus-keeper.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { settle, warmUp } from '../../shell/test-support.tsx';
-import type { AppServices, FeatureModule } from '../../shell/types.ts';
+import type { AccountPages, AppServices, FeatureModule, PageAccount } from '../../shell/types.ts';
 import { playerFeature, type PlayerFeature, type PlayerSources } from './index.ts';
 import styles from './player.module.css';
 
@@ -498,6 +498,8 @@ export interface PlayerOptions {
   readonly services?: Omit<AppServices, 'playback'>;
   /** More pages beside Home and the player: a film's (US-70 AC10). */
   readonly pages?: readonly FeatureModule[];
+  /** The saved accounts and the one in use (US-69): a play of another's names it in the route. */
+  readonly accounts?: { readonly pages: AccountPages; readonly inUse: PageAccount };
   /** Settings → Autoplay next episode (US-35 AC2: `PlayerDeps.autoplay`). Default: on. */
   readonly autoplay?: ReadableStore<boolean>;
   /** The device has a file picker (PLY-07a: `PlayerDeps.subtitleFiles`). Default: no. */
@@ -528,6 +530,9 @@ export async function startPlayer(options: PlayerOptions = {}): Promise<Player> 
     ...(options.busyRetry === undefined ? {} : { busyRetry: options.busyRetry }),
     ...(sources === null ? {} : { sources: () => Promise.resolve(sources) }),
     ...(options.autoplay === undefined ? {} : { autoplay: options.autoplay }),
+    ...(options.accounts === undefined
+      ? {}
+      : { session: { active: writable(options.accounts.inUse) } }),
   });
   const shell = createShell({
     env: { staging: options.staging === true },
@@ -540,6 +545,7 @@ export async function startPlayer(options: PlayerOptions = {}): Promise<Player> 
     focus: engineFocusKeeper(engine, document),
     services: { ...options.services, playback },
     video: { element: video },
+    ...(options.accounts === undefined ? {} : { accounts: options.accounts.pages }),
     // The shell's mode is the player's, as the root makes them: the kit and the panel read it.
     ui: createUiMode({ detected: options.uiMode ?? 'desktop' }),
   });

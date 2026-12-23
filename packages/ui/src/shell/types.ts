@@ -448,7 +448,7 @@ export interface HeaderOptions {
  * line, and in TV mode both header lines slide away. `useHeaderSlide()` in a view does it.
  */
 export interface HeaderControl {
-  /** `scope`: the reporting screen's (only the top screen counts); `scrolled`: its offset is above 0. */
+  /** `scope`: the reporting screen's (only the top screen counts); `scrolled`: it is past its first line. */
   scrolled(scope: string, scrolled: boolean): void;
 }
 
