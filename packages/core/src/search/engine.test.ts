@@ -5,7 +5,14 @@ import type { CatalogueKind, ItemSummary } from '../domain/index.ts';
 import { foldWords, itemTitleOf } from '../domain/index.ts';
 import { NAME_CASES } from '../domain/text/clean-title.names.ts';
 import type { SearchRequest } from '../ports/index.ts';
-import { createSearchEngine, searchRowOf, type SearchRow } from './index.ts';
+import {
+  createSearchEngine,
+  packRows,
+  searchEngineOf,
+  searchRowOf,
+  type PackedRows,
+  type SearchRow,
+} from './index.ts';
 import { SEARCH_CASES } from './search.names.ts';
 
 type Given = Partial<Omit<ItemSummary, 'kind'>> & { readonly name: string };
@@ -434,10 +441,31 @@ describe('a prepared row', () => {
     expect(otherWordsOf('Class of 2019')).toBe('');
   });
 
-  it('comes back from a rows file as it was', () => {
+  it('is plain data: JSON gives it back as it was', () => {
     const rows = SEARCH_CASES.map(({ raw }) => searchRowOf('movie', item('movie', raw)));
     const reloaded = JSON.parse(JSON.stringify(rows)) as SearchRow[];
     expect(reloaded).toEqual(rows);
+  });
+
+  it('packed, may be kept and searched by another run: the companion does (CMP-03a)', () => {
+    const rows = [...SEARCH_CASES, ...NAME_CASES].map(({ raw }, at) =>
+      searchRowOf('movie', item('movie', { name: raw, addedAt: at % 9, adult: at % 5 === 0 })),
+    );
+    const { words, places, ranges, ...numbers } = packRows(rows);
+    const kept = JSON.parse(JSON.stringify({ words, places, ranges })) as Pick<
+      PackedRows,
+      'words' | 'places' | 'ranges'
+    >;
+    const [fromRows, fromKept] = [
+      createSearchEngine(rows),
+      searchEngineOf({ ...kept, ...numbers }),
+    ];
+    // Nothing beside the text but typed arrays: bytes, for the one who writes them.
+    expect(Object.values(numbers).every((list) => ArrayBuffer.isView(list))).toBe(true);
+    for (const q of SEARCH_CASES.flatMap(({ found }) => found)) {
+      const request = { ...EVERYTHING, q, includeAdultItems: q.length % 2 === 0 };
+      expect(fromKept(request), q).toEqual(fromRows(request));
+    }
   });
 
   it('is not needed any more once the engine is made', () => {

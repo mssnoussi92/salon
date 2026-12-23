@@ -1,7 +1,8 @@
 // Specifications of the index builds (CMP-03a's DESIGN PR; ADR-0011 §1, §6; ADR-0010 §3; US-37 AC3,
 // AC4). What the types promise is checked now; each `it.todo` becomes a test of the same name in the
 // pull request its section names (DESIGN.md §12), on the mock provider and invented names. The
-// identity, the states, the addresses and the rows have theirs already, beside their files.
+// identity, the states, the addresses, the rows, the file (F1 to F7) and the guard (G1 to G12) have
+// theirs already, beside their files.
 import type { AppError, CatalogueKind, IndexId } from '@salon/core/domain';
 import type { CompanionClient, IndexStatus } from '@salon/core/ports';
 import { describe, expect, expectTypeOf, it } from 'vitest';
@@ -51,16 +52,6 @@ describe('the types (DESIGN.md §2, §5, §6)', () => {
   it('has the steps in the order a build takes them', () => {
     expect(BUILD_STEPS).toEqual(['categories', 'live', 'movie', 'series', 'saving']);
   });
-});
-
-describe('PR 1, the file: index-file.ts (DESIGN.md §5)', () => {
-  it.todo('F1 the first line alone says when it was built, how many titles, and each category');
-  it.todo('F2 an engine opened from a file finds what one made from the same rows finds');
-  it.todo('F3 a title is read from its own block, and no other block is opened');
-  it.todo('F4 is written beside, mode 0600, and never seen half written under its own name');
-  it.todo('F5 another format, a cut file or sizes that do not add up: no index, never a crash');
-  it.todo('F6 `tail -n +2 <file> | zcat` reads it to the end');
-  it.todo('F7 other words or tags from the same names fail this test until FILE_FORMAT is raised');
 });
 
 describe('PR 3, the build: build.ts, index-worker.ts, run-build.ts (DESIGN.md §6, §9)', () => {
