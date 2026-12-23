@@ -14,7 +14,7 @@ import type { IconName } from '../../icons/index.ts';
  * 744 the player's controls over live and film, 768 a film, Welcome and Receive. A closed list: the
  * stylesheet holds the window's place, the lamp's and the words' width for each.
  */
-export type TableTop = 134 | 270 | 376 | 658 | 660 | 678 | 716 | 744 | 768;
+type TableTop = 134 | 270 | 376 | 658 | 660 | 678 | 716 | 744 | 768;
 
 /** The lamp's colours, one set per section (05 §2.2 `data-light`); `off` on the player's screen. */
 export type StageLight = 'home' | 'live' | 'films' | 'series' | 'off';
@@ -97,7 +97,10 @@ export type WallSays = WallWords &
     | { readonly size: 'code'; readonly code: string }
   );
 
-/** One choice of the open category: a value with its options (From, Sort), or a plain act (Hide). */
+/**
+ * One choice of the open category: a value with its options (From, Sort), or a plain act (Hide).
+ * @public UI-15 and UI-17 build them in their models.
+ */
 export interface ChoiceRow {
   readonly id: string;
   readonly label: string;
@@ -109,7 +112,7 @@ export interface ChoiceRow {
   readonly onChoose: (id?: string) => void;
 }
 
-export interface ChoiceOption {
+interface ChoiceOption {
   readonly id: string;
   readonly label: string;
   readonly chosen: boolean;
@@ -138,7 +141,10 @@ export interface TitleLine {
   readonly onMore?: () => void;
 }
 
-/** Touch: the one main key of the slot (05 §2.13, §2.16). */
+/**
+ * Touch: the one main key of the slot (05 §2.13, §2.16).
+ * @public UI-14 to UI-18 build it in their models.
+ */
 export interface SlotKey {
   readonly id: string;
   readonly label: string;
@@ -158,7 +164,7 @@ export interface TableSlot {
 }
 
 /** One mounted `use…` call's place among the calls of its kind. */
-export interface Claim<T> {
+interface Claim<T> {
   /** What it says from now on; null: nothing, and the call around it is heard again. */
   say(value: T | null): void;
   /** Its component is gone. */

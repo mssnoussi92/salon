@@ -23,6 +23,7 @@ export const OK_HOLD_MS = 500;
 /**
  * A node's answer to a held OK (`NodeBase.onHold`): true when it took it. Nobody did: the release is
  * a press, so a held OK on a thing without a shortcut still does what OK does.
+ * @public `NodeBase` takes it in UI-13b's first pull request (types.ts).
  */
 export type OnHold = (at: FocusTarget) => boolean;
 

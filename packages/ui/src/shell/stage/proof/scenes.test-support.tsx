@@ -46,11 +46,7 @@ const LIGHTHOUSE: WindowPicture = {
 };
 
 /** A key of the kit's kind: an icon, a word. */
-export function Key(props: {
-  readonly id: string;
-  readonly label: string;
-  readonly icon?: IconName;
-}) {
+function Key(props: { readonly id: string; readonly label: string; readonly icon?: IconName }) {
   const ref = useControl(props.id, {});
   return (
     <button ref={ref} type="button" class={styles.key}>
@@ -87,7 +83,7 @@ function Cards() {
   );
 }
 
-export function Home() {
+function Home() {
   useNoticeLine({
     icon: 'clock',
     text: 'Essai lundi se termine dans 5 h',
@@ -102,7 +98,7 @@ export function Home() {
   return <Cards />;
 }
 
-export function LiveTv() {
+function LiveTv() {
   useWall({
     title: 'Le grand match du samedi soir',
     size: 2,
@@ -117,7 +113,7 @@ export function LiveTv() {
   return <Cards />;
 }
 
-export function Films() {
+function Films() {
   useWall({
     title: 'Le Phare de Brumeval',
     size: 2,
@@ -161,7 +157,7 @@ export function Film(props: { readonly picture?: WindowPicture }) {
   );
 }
 
-export function Series(props: { readonly title?: string }) {
+function Series(props: { readonly title?: string }) {
   useWall({
     title: props.title ?? 'Station Borealis',
     size: 1,
@@ -209,7 +205,7 @@ function FixedCode() {
   );
 }
 
-export function Receive() {
+function Receive() {
   useWall({
     title: 'Sur votre téléphone, ouvrez Salon et saisissez ce code',
     size: 'code',
@@ -228,7 +224,7 @@ export function Receive() {
   );
 }
 
-export function Welcome(props: { readonly lit?: boolean }) {
+function Welcome(props: { readonly lit?: boolean }) {
   useWall({
     title: 'Bonsoir',
     size: 1,
@@ -249,7 +245,7 @@ export function Welcome(props: { readonly lit?: boolean }) {
 export const THREE_ACCOUNTS =
   'Salon a essayé provider.example 2026-12-11, secours.provider.example 2026-12-12 et Essai lundi, le compte prêté par les voisins. Votre place est gardée, à 56 min.';
 
-export function Failure(props: { readonly lamp: StageLamp }) {
+function Failure(props: { readonly lamp: StageLamp }) {
   useStage({ tableTop: 658, light: 'films', lamp: props.lamp });
   useWall({
     title: 'Le Phare de Brumeval ne démarre pas',

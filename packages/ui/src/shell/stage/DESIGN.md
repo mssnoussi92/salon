@@ -16,7 +16,7 @@ A screen **says**, the shell **draws**. A screen calls hooks (`useWall`, `useSta
 | `back-climbs.ts` | Is Back the top line's, here (§5) | none |
 | `use-stage.ts` | The six hooks | Preact |
 | `packages/focus/src/ok-hold.ts` | The rule of a held OK (§8), beside the engine that will own it | none |
-| `proof/` | Test only, deleted by the first pull request (§9): the brief's seven walls (the failure at the lamp's three levels) and five more, drawn from the types alone and measured in Chromium | Preact |
+| `proof/` | Test only, deleted by the first pull request (§9): the brief's seven walls (the failure at the lamp's three levels) and six more, drawn from the types alone and measured in Chromium | Preact |
 
 **Why claims and not one value per store.** Two parts of one screen may speak: Home, and its evening inside it. "The last one wins" is wrong on the way back: when Back restores Home on its evening both mount in one commit, layout effects run **child first**, and Home would speak over its evening. So a call takes its place during the first render, where the parent comes first, and says its words in a layout effect, before the paint. A call that says null, or is gone, gives the word back to the one around it. No scope, no screen key: a covered screen is unmounted in this shell, so it has no words left.
 
@@ -113,4 +113,5 @@ Never in the first download: what a `SideSheet` holds (a chunk opened with it, a
 
 ## 12. Open
 - The widths of §6, the step of §7 and the notice on Home alone (§9) are proposals for the designer: 05 changes with the merge, not before.
+- On a series' page the chips, the year, the genre and the rating leave no room for the account's name before the lamp (696 TV px). The wall has about 100 TV px of height to spare, with its fullest words: the chips could have a line of their own there too.
 - UNVERIFIED on every TV: the lamp's repaint when the table goes from 678 to 376; the fade; `decode()`; a held OK.
