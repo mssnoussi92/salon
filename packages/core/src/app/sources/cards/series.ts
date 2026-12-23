@@ -31,8 +31,10 @@ export function sameEpisode(here: Episodes, there: Episodes, at: EpisodePlace): 
 }
 
 /**
- * What comes after `at` in another account when this one has nothing more: offered, never started by
- * itself. Null while this account has a next episode, or when the two don't count alike.
+ * What comes after `at` in another account (`there`) when the one that the series plays from (`here`,
+ * which may not be the account in use) has nothing more: offered, never started by itself (OD-25
+ * item 5). Null while the account that plays has a next episode, which Autoplay starts as before
+ * (US-35), or when the two don't count alike.
  */
 export function nextElsewhere(here: Episodes, there: Episodes, at: EpisodePlace): Episode | null {
   if (episodeAfter(here, at) !== undefined || sameEpisode(here, there, at) === null) return null;

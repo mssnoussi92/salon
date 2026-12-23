@@ -40,7 +40,7 @@ describe('the types', () => {
 
   it('let the copy begun last choose what a card opens, a series’ too', () => {
     type Begun = NonNullable<ReturnType<CardLibrary['begun']>>;
-    expectTypeOf<Begun['copy']>().toExtend<NonNullable<CopyChoice['begun']>>();
+    expectTypeOf<NonNullable<Begun['copy']>>().toExtend<NonNullable<CopyChoice['begun']>>();
   });
 
   it('say what is missing while the list can be used', () => {
@@ -60,6 +60,7 @@ describe('PR 0, what an episode’s record says: (DESIGN.md §8, §12)', () => {
   it.todo('R3 a position saved says the season and the number, those of the episode chosen');
   it.todo('R4 while the place isn’t read, or can’t be, the position is saved without it');
   it.todo('R5 an older record is whole once its episode plays again');
+  it.todo('R6 the older way of writing a place is read, and no other text is');
 });
 
 describe('PR 1, one rule: core/app/search/cards.ts (DESIGN.md §2)', () => {
@@ -118,6 +119,14 @@ describe('PR 3, the libraries by title: createCardLibrary (DESIGN.md §8)', () =
     'L18 a film ended since on another account isn’t in Continue watching: the newest decides',
   );
   it.todo('L19 a record’s names are read once, not at each change of the library');
+  it.todo('L20 an account added after another ended has its star and its minute, once opened');
+  it.todo(
+    'L21 so has one added while the first still plays: at each opening, only what is missing',
+  );
+  it.todo('L22 the ended account’s newest minute is offered, and no copy counts as begun');
+  it.todo('L23 a star taken off, a title removed: an ended account doesn’t bring them back');
+  it.todo('L24 what is lost: the ended account was removed before the title was opened again');
+  it.todo('L25 a title that only an ended account has is in no row, as today');
 });
 
 describe('PR 4, one list of copies: createCardCopies (DESIGN.md §7)', () => {
@@ -135,9 +144,13 @@ describe('PR 5, a series in two accounts: (DESIGN.md §9)', () => {
   it.todo('E1 an episode left has its minute in the other library, at the same season and number');
   it.todo('E2 the other account’s series is read once a day at most, in the background lane');
   it.todo('E3 lists that count differently write nothing');
-  it.todo('E4 after the last episode here, the one that only the other account has is offered');
-  it.todo('E5 it never starts by itself');
+  it.todo(
+    'E4 the account that plays has no next episode and another has it: offered, with its name',
+  );
+  it.todo('E5 it never starts by itself; the next one of the account that plays does, as in US-35');
   it.todo(
     'E6 the record written says its season, its number and its series’ year: no second entry',
   );
+  it.todo('E7 the account in use has the next episode, the one that plays hasn’t: offered too');
+  it.todo('E8 a series’ page opened after its account ended finds its last episode and its minute');
 });

@@ -1,6 +1,6 @@
 # One card per film and per series, across the accounts (CORE-20)
 
-Today, under All accounts, Movies and Series have one list of categories and show one account's films at a time (**From: ‹account›**). OD-24 asks for one card per film, whichever accounts have it, with its versions behind the card. This file says how, and why. The shapes are in `types.ts`; the rules that need no clock and no network are beside it, with their tests. The rest is specified in `cards.spec.test.ts` and built by §12's pull requests. The decision is ADR-0020 §13; what the household sees is PRD US-71.
+Today, under All accounts, Movies and Series have one list of categories and show one account's films at a time (**From: ‹account›**). OD-24 asks for one card per film, whichever accounts have it, with its versions behind the card. This file says how, and why. The shapes are in `types.ts`; the rules that need no clock and no network are beside it, with their tests. The rest is specified in `cards.spec.test.ts` and built by §12's pull requests. The decision is ADR-0020 §13; what the household sees is PRD US-71, and **the owner chose five points of it (OD-25)**: one card for all the languages (§2), what a card opens (§6), stars and minutes by title (§8), the list that completes itself (§3, §4), the next episode offered from another account (§9).
 
 ## 1. The parts
 
@@ -37,7 +37,7 @@ All of it runs on the main thread, in the chunk that already loads with two or m
 | One stream that two accounts of one server give, whatever its name | One |
 
 **Why these:**
-- **Languages don't separate.** OD-24 says "the title and the year agree". If French and English were two cards, the household would see the film twice, which is what it asked not to see, and "its versions" would be 4K and HD only.
+- **Languages don't separate** (OD-25 item 1). OD-24 says "the title and the year agree". If French and English were two cards, the household would see the film twice, which is what it asked not to see, and "its versions" would be 4K and HD only.
 - **The copies of one account join too.** Otherwise a film that one account has in HD and in 4K and another in HD would be one card or two depending on which copy met which. With the year known, "same key" is an equivalence: the result doesn't depend on the order of the accounts (tested in all six orders).
 - **Without a year, a title is not enough.** Two films can have it. So such copies join only across accounts, in the same language, and only from an account that has a single one: that is what `exact` means today (ADR-0020 §2.3), made independent of the order. The language is what the name says, in front, in brackets or at the end, else the category's (`copyLanguagesOf`).
 - **The stream comes before the title.** Two accounts on one server (ADR-0020 plans for them) give the same streams: the same `itemKey` is certainly the same film. So a stream is on one card, never on two, and a star, a noted card and a kept place have one answer. For copies without a year, the first account of a server speaks for the server: when a second one has other streams of that title, they are cards of their own, never joined by the title alone. There only, when the two lists differ, the order of the accounts counts: the other way would take away a card that is already shown.
@@ -104,7 +104,7 @@ At 10,000 no task of the joining passes the 200 ms of US-26 AC4; choosing A–Z 
 
 ## 4. The grid keeps still
 
-A card stands where its first copy does and keeps that copy's picture and title. A later copy only adds itself. So in **Provider order**, the default, joining only ever adds at the end: the account in use's films, then what the second account adds, and so on.
+OD-25 item 4. A card stands where its first copy does and keeps that copy's picture and title. A later copy only adds itself. So in **Provider order**, the default, joining only ever adds at the end: the account in use's films, then what the second account adds, and so on.
 
 **Sorted by title, date or rating,** a late film may belong above what one is looking at. `placeCards`:
 - nobody is in the grid (the remote is in the list of categories, no finger has touched it): everything takes its place;
@@ -121,18 +121,18 @@ The picture, the title and the year of its first copy: the account in use's when
 
 ## 6. What it opens
 
-`copiesInOrder`, the first that applies:
+`copiesInOrder`, the first that applies (OD-25 item 2):
 1. a copy that can be played now: its account isn't known to be busy or out, its container plays here. An expired account takes no part at all;
 2. the copy begun last (`CardLibrary.begun`: a film's newest record, a series' newest episode);
 3. a copy in the household's **first** language (the first of the audio order of Settings → Playback; French by default);
-4. the account in use, then the saved order;
-5. among one account's copies: the household's other languages in their order, then one that doesn't say, then a subtitled one, then another language;
+4. the account in use's, whatever its language;
+5. the household's other languages in their order, then a copy that doesn't say, then a subtitled one, then another language; then the accounts in their saved order. Among the account in use's own copies this order holds too;
 6. not 4K, 8K, HDR or HEVC when that account has another in that language: whether this device plays them isn't known from a list, and they ask more of the line;
 7. the provider's order.
 
 Said in one sentence: **"the one you had begun, else the one in your first language, else the one from the account in use".** The page then names the account it reads, as today, and makes one request.
 
-**Only the first language goes before the account.** With French, Arabic and English, a film that the account in use has without saying its language isn't left for another account's `EN: …`: the household gave its order for the sound of one film, not to change subscription. The price: when no copy is in the first language, the account in use's opens even in a language that isn't on the list, and the others are in Sources.
+**Only the first language goes before the account.** With French, Arabic and English, a film that the account in use has without saying its language isn't left for another account's `EN: …`: the household gave its order for the sound of one film, not to change subscription. The price: when no copy is in the first language, the account in use's opens even in a language that isn't on the list, and the others are in Sources. When it has none either, the next languages decide, not the order of the other accounts.
 
 ## 7. The other copies: one list, Sources
 
@@ -146,6 +146,8 @@ OK on a row plays that copy; from the player it goes on at the same minute, as n
 
 ## 8. Progress, seen, favourites
 
+**Stars and minutes belong to the title, not to the account** (OD-25 item 3).
+
 **Records stay where they are:** one per copy, in its own server's library. No new store, no migration, nothing deleted.
 
 **Read by title** (`joinRecords`, the rule of §2). Continue watching and Home's favourites show a title once; the newest record gives the minute, the first star its place in the row. A film ended on one account isn't brought back by an older minute on another: the newest record decides, a watched one included (PR 3 has the libraries' watched films for it). "Remove from Continue watching" removes every record of the title. A record's name is read once and kept with it, not at each change of the library.
@@ -154,7 +156,7 @@ OK on a row plays that copy; from the player it goes on at the same minute, as n
 - two series of one title and two years stay two entries, and "Remove" touches one;
 - one episode in French here and in English there is one entry, as its series is one card;
 - a record that says its place and no year is of a series without a year: joined across libraries, in one language, as §2 says;
-- **an older record,** without its place, stays an entry of its own. Nobody knows its series' year, and a wrong join would remove another series' record. It is whole again as soon as its episode plays, or when the other account's copy is left (E1 writes over it).
+- **an older record** has neither. Its place is read from its text, which every screen wrote in one way (`S02E04`); no other text is. Its series is the one that its library knows by the same ID (a star, a later episode), else **the only one known by that title**. When two are known, or none, it stays an entry of its own: "Remove" would take another series' record with it. It is whole again as soon as its episode plays, or when the other account's copy is left (E1 writes over it). The price: with only the 2021 series known, an older episode of the 1984 one joins it, until it is played again. It joins what is shown; nothing is written into a library on the strength of it.
 
 **Up next** is one entry for each series, not for each episode: one account may be at S02E04 and the other at S02E05 (`joinLastEpisodes`, `CardLibrary.lastEpisodes`). The newest record decides: the next episode is the one after it, in its account's list, and plays from there. A series whose newest episode Continue watching shows isn't in Up next, whichever account's record that card shows.
 
@@ -164,10 +166,21 @@ OK on a row plays that copy; from the player it goes on at the same minute, as n
 - the star: on, on the copy shown and on one copy of each other library; off, from every copy that has it;
 - the minute: while a film plays, only its own record is written, as today. When it is left, one copy of each other library gets the same minute, then its own is written again so that it stays the newest. An episode's record there says its place and its series' year too, so the two are one entry.
 
-So **when an account goes away** (a trial ends, an account is removed), the star and the minute are in the other account's library. What was watched before this feature on an account that is already gone isn't brought back.
+So **when an account goes away** (a trial ends, an account is removed), the star and the minute are in the other account's library.
+
+**An account added later finds them too,** also when it comes after the first one ended: the usual life of a trial. An ended account is still saved, and its library is on the device. So whenever a card is opened, starred or played, its title is looked for in the library of every saved account, an ended one's included (`recordsOfTitle`: the title and the year; an episode by its series'). What the card's own copies don't have is written to one of each library (`CardLibrary.opened`); the newest minute decides, and when it is the ended account's, the card opens by §6 as if none had been begun, at that minute. At each opening, not only the first: only what is missing is written. For a series, the last episode is written when the page has read the new account's episodes: at the same season and number, by `sameEpisode` while the ended account's list is still in the cache, else by the number alone, which nobody can check any more. The page then says "Resume S2 E4", with Start over beside it.
+
+Taking a star off, or "Remove", also reaches the ended accounts' records, or the next opening would bring them back.
+
+**What is still lost:**
+- the account that ended was **removed** before its title was opened again with another account (its library stays on the device, US-06 AC3, but no saved account leads to it);
+- a title without a year, and an episode saved before PR 0 whose account has ended: only a record that says its year is written elsewhere;
+- on Home, until the title is opened again: a row shows what the accounts that take part have, and nothing is looked for in their catalogues.
+
+What was watched before this feature on an ended account comes back in the same way, as long as that account is saved: more than what the owner was told (OD-25 item 3).
 
 - Only when the year is known (`copiesToWrite`). A title alone may be another film, and a wrong record would stay.
-- Only libraries of accounts whose copy is on the card then: nothing is looked for.
+- Only libraries of accounts whose copy is on the card then.
 - **Another copy goes on at the same minute** (`resumeAcross`): the same second when the lengths agree within 1 %, or when one isn't known; the same share when they differ by up to 5 % (a film at 25 images a second); else from the start: another cut. UNVERIFIED on real films.
 - Rejected: one shared record per title (a new store, a migration, and a wrong join would mix two films' records for good); reading joins only (the minute goes with the trial).
 
@@ -178,7 +191,7 @@ So **when an account goes away** (a trial ends, an account is removed), the star
 - **A page shows one account's seasons,** those of the copy it opened, and never mixes two lists. Sources offers the others.
 - **The same episode** in another account is the one at the same season and number, **when both lists have the same numbers in that season so far** (`sameEpisode`). Else nothing passes: one counts in another way. How often real lists differ is UNVERIFIED.
 - **The minute** goes to the other libraries as in §8. It needs the other series' episode list: read when an episode is left, in the background lane, at most once a day per series (the 24 h cache).
-- **An episode only the other account has:** after the last one here, the end screen offers "Next: S2 E5, on ‹account›" (`nextElsewhere`). It never starts by itself. The next episode of the same account does, as today.
+- **An episode only another account has** (OD-25 item 5): when **the account that the series plays from** has no next episode, the end screen offers "Next: S2 E5, on ‹account›" (`nextElsewhere`) and waits for OK. The account in use doesn't count here: a series often plays from another one (§6). So with A in use and the series playing from B, A's next episode is offered when B has none, and B's own starts by itself as in US-35, whether A has it or not.
 
 ## 10. What stays as it is
 
@@ -201,7 +214,7 @@ About 6.5 agent-days for the core. Each pull request turns its part of `cards.sp
 | **0. What an episode's record says** | As soon as this is merged: until then every episode played leaves an older record (§8). The series' year in the episode's item, so in its snapshot: `episodeItem` of the series page, the series that Up next and the player's next episode build for it (`features/series-detail/episodes.ts`, `home/up-next.ts`, `player/next-episode.ts`) and the finder's (`core/app/sources/finder.ts`). The season and the number in the position saved: `core/app/playback/resume.ts` asks for the place of the episode chosen once, when it starts, with the function that the other sources have (`episodePlace`, from the cached details), because `PlayContext` has no field for it | L3, L6, L7 | S |
 | **1. One rule** | `core/app/search/cards.ts` takes `createCardJoin`; `SearchCard` is `TitleCard`. As soon as #102 and this design are merged; `CORE-16`'s own service can start on it | L3 | S |
 | **2. The open entry** | `title-cards.ts`: `createTitleCards` on `GroupedLists`, the accounts' turns, the limits. On the mock provider's three catalogues. §3's table again, from the real code | L3 | M |
-| **3. The libraries by title** | `card-library.ts` (Continue watching, Up next, favourites, `begun`, the star, the minute), `card-memory.ts`; the call when a film is left, from the composition root (`apps/web`: 20 lines, L5) | L3 | M |
+| **3. The libraries by title** | `card-library.ts` (Continue watching, Up next, favourites, `begun`, the star, the minute, what an ended account knew), `card-memory.ts`; the call when a film is left, from the composition root (`apps/web`: 20 lines, L5) | L3 | M |
 | **4. One list of copies** | `card-copies.ts`; the finder leaves hidden categories out and reads the clean title. The player's sheet gets the same rows (`core/app/playback/other-sources.ts` is L7's) | L3, L7 | M |
 | **5. Series in two accounts** | `sameEpisode` and `nextElsewhere` in use: the minute, the end screen's offer | L3, L7 | M |
 | **`US-71` a. The grids** | After 2 and `UI-15`: `features/browse/grouped-model.ts` over `TitleCards`, From only for accounts apart | L6 | M |

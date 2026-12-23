@@ -136,10 +136,10 @@ export interface CopyChoice {
   readonly accounts: readonly AccountId[];
   /**
    * The household's languages, the first wanted first (`TrackPreferences.audio`). The first one goes
-   * before the account in use, the others only choose among one account's copies.
+   * before the account in use, the others after it.
    */
   readonly languages: readonly LangTag[];
-  /** The copy begun last, when one was (`CardLibrary.begun`). */
+  /** The copy begun last, when one of the card's was (`CardLibrary.begun`). */
   readonly begun?: AccountItem;
   /** Known to be busy or out just now (the other-sources policy); absent: nobody is. */
   readonly out?: (accountId: AccountId) => boolean;
@@ -183,8 +183,12 @@ export interface CardMemory {
 export type TitleRecords<T extends LibrarySnapshot> = readonly [OnAccount<T>, ...OnAccount<T>[]];
 
 /**
- * The household's libraries by title (DESIGN.md §8), over `AccountsLibrary`, whose records stay what
- * they are. With one account shown, each title has its one record, as today.
+ * The household's libraries by title (DESIGN.md §8; OD-25 item 3), over `AccountsLibrary`, whose
+ * records stay what they are. With one account shown, each title has its one record, as today.
+ *
+ * The rows are those of the accounts that take part. What is asked of one card (`begun`, `opened`,
+ * `star`, `remove`) also reads the libraries of the accounts that are saved and take no part any more
+ * (`recordsOfTitle`): a trial that ended.
  */
 export interface CardLibrary {
   /** Films and episodes in progress, newest first, at most 20 titles. */
@@ -199,15 +203,25 @@ export interface CardLibrary {
   /**
    * The copy of a card begun last, with its record: a film's own, or a series' newest episode; watched
    * ones count. Null when none was begun. What `CopyChoice.begun` takes, and the card's bar and tick.
+   * No copy when the newest record is an ended account's: the card opens as if none had been begun,
+   * at that record's minute.
    */
-  begun(card: TitleCard): { readonly copy: AccountItem; readonly record: Progress } | null;
+  begun(card: TitleCard): { readonly copy: AccountItem | null; readonly record: Progress } | null;
+  /**
+   * The card was opened, or one of its copies plays: what is known of its title and isn't in a library
+   * of its copies goes there (`copiesToWrite`): an ended account's star and minute, and the star that
+   * another copy has. So an account added later finds them, whenever it came. At each call, and only
+   * what is missing. Never rejects, never delays the page: a library that couldn't be written is logged.
+   */
+  opened(card: TitleCard): Promise<void>;
   /** Favourite films and series, in the order their first star was added. */
   readonly favourites: Readonly<
     Record<TitleKind, ReadableStore<readonly TitleRecords<Favourite>[]>>
   >;
   /**
    * The star of a card. On: `copy` gets it, and one copy in each other library (`copiesToWrite`).
-   * Off: every copy that has it loses it. Rejects when a write failed, and every copy is as before.
+   * Off: every copy that has it loses it, an ended account's too, or `opened` would bring it back.
+   * Rejects when a write failed, and every copy is as before.
    */
   star(card: TitleCard, copy: AccountItem, on: boolean): Promise<void>;
   /**
@@ -217,6 +231,6 @@ export interface CardLibrary {
    * rejects, never delays Back: a library that couldn't be written is logged.
    */
   left(itemKey: ItemKey): Promise<void>;
-  /** "Remove from Continue watching": every record of the title. */
+  /** "Remove from Continue watching": every record of the title, an ended account's too. */
   remove(records: TitleRecords<Progress>): Promise<void>;
 }

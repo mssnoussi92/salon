@@ -18,6 +18,7 @@ describe('cardMatchOf', () => {
     expect(cardMatchOf(film('FR: Larkhollow [4K] 2021'), [])).toEqual({
       key: 'movie|larkhollow|2021',
       dated: true,
+      title: 'larkhollow',
     });
     expect(cardMatchOf({ ...film('Larkhollow (2021) HDR10'), kind: 'series' }, [])?.key).toBe(
       'series|larkhollow|2021',
@@ -42,6 +43,7 @@ describe('cardMatchOf', () => {
     expect(cardMatchOf(film('Larkhollow 4K'), ['fr'])).toEqual({
       key: 'movie|larkhollow||fr',
       dated: false,
+      title: 'larkhollow',
     });
     expect(cardMatchOf(film('Larkhollow (English)'), ['fr'])?.key).toBe('movie|larkhollow||en');
   });

@@ -1,6 +1,6 @@
-// Which copy a card opens, and the order of the others (CORE-20; DESIGN.md §6), pure. A person must be
-// able to guess it: the one they had begun, else the one in their first language, else the one of the
-// account in use, and never a 4K one by itself when that account has another.
+// Which copy a card opens, and the order of the others (CORE-20; DESIGN.md §6; OD-25 item 2), pure. A
+// person must be able to guess it: the one they had begun, else the one in their first language, else
+// the one of the account in use, and never a 4K one by itself when that account has another.
 import { copyLanguagesOf, foldWords, type LangTag } from '../../../domain/index.ts';
 import type { AccountItem } from '../types.ts';
 import type { CopyChoice, TitleCard } from './types.ts';
@@ -56,8 +56,8 @@ function compareColumns(a: readonly number[], b: readonly number[]): number {
 
 /**
  * The card's copies, the one it opens first, the others in the order to offer them: can be played now;
- * the one begun last; the household's first language; the account; then among one account's: its other
- * languages, not 4K, the order the provider gives.
+ * the one begun last; the household's first language; the account in use; its other languages in their
+ * order; the accounts' order; then among one account's: not 4K, the order the provider gives.
  */
 export function copiesInOrder(
   { sources }: TitleCard,
@@ -70,8 +70,9 @@ export function copiesInOrder(
       out?.(copy.accountId) === true || cannotPlay?.(copy.item) === true ? 1 : 0,
       copy.itemKey === begun?.itemKey ? 0 : 1,
       speaks(tags, languages[0]) ? 0 : 1,
-      at === -1 ? accounts.length : at,
+      at === 0 ? 0 : 1,
       languageRank(tags, languages),
+      at === -1 ? accounts.length : at,
       isHeavy(copy) ? 1 : 0,
     ];
     return { copy, columns };

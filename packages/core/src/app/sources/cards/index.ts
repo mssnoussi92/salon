@@ -11,7 +11,9 @@ export {
   joinRecords,
   lastEpisodeOf,
   newestOf,
+  recordsOfTitle,
   resumeAcross,
+  type RecordsOptions,
 } from './records.ts';
 export { nextElsewhere, sameEpisode } from './series.ts';
 export type {

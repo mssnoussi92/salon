@@ -16,6 +16,7 @@ import {
   joinRecords,
   lastEpisodeOf,
   newestOf,
+  recordsOfTitle,
   resumeAcross,
 } from './records.ts';
 
@@ -35,8 +36,10 @@ interface EpisodeOptions {
   readonly langTags?: readonly LangTag[];
   readonly seriesId?: string;
   readonly updatedAt?: number;
-  /** Saved before a record said its place and its series' year (DESIGN.md §12, PR 0). */
+  /** Saved before a record had fields for its place and its series' year (DESIGN.md §12, PR 0). */
   readonly older?: true;
+  /** Its place couldn't be read when it was saved, and its text is a later one: `S2 E4`. */
+  readonly unplaced?: true;
 }
 
 /** The record of an episode of `series` on account `n`, titled as the player writes it. */
@@ -44,10 +47,21 @@ function episode(
   n: number,
   series: string,
   [season, number]: readonly [number, number],
-  { id = '5', year, langTags = [], seriesId = '60', updatedAt = 0, older }: EpisodeOptions = {},
+  options: EpisodeOptions = {},
 ): OnAccount<Progress> {
   const { accountId, libraryKey } = copy(n, series);
-  const title = `${series} · S0${String(season)}E0${String(number)}`;
+  const {
+    id = '5',
+    year,
+    langTags = [],
+    seriesId = '60',
+    updatedAt = 0,
+    older,
+    unplaced,
+  } = options;
+  const place = unplaced
+    ? `S${String(season)} E${String(number)}`
+    : `S0${String(season)}E0${String(number)}`;
   return {
     accountId,
     libraryKey,
@@ -57,9 +71,9 @@ function episode(
     positionSec: 60,
     watched: false,
     updatedAt,
-    ...(older ? {} : { season, episode: number }),
+    ...(older || unplaced ? {} : { season, episode: number }),
     snapshot: {
-      title,
+      title: `${series} · ${place}`,
       categoryIds: ['7'],
       langTags,
       ...(older || year === undefined ? {} : { year }),
@@ -129,14 +143,48 @@ describe('joinRecords', () => {
     expect(joinRecords([mine, theirs, english])).toEqual([[mine, theirs], [english]]);
   });
 
-  it('leaves an older record alone: it says neither its place nor its series’ year', () => {
+  it('joins an older episode, which doesn’t say its series’ year, to the one series of that title', () => {
     const records = [
       episode(1, 'Larkhollow', [1, 1], { older: true }),
-      episode(2, 'Larkhollow', [1, 1], { older: true }),
+      episode(2, 'Larkhollow', [1, 1], { year: 2021 }),
+      episode(3, 'Larkhollow', [1, 2], { older: true }),
+    ] as const;
+    expect(joinRecords(records)).toEqual([[records[0], records[1]], [records[2]]]);
+    expect(joinLastEpisodes(records)).toEqual([records]);
+  });
+
+  it('leaves an older one alone when two series of that title are known, or none', () => {
+    const older = episode(1, 'Larkhollow', [1, 1], { older: true });
+    const recent = episode(2, 'Larkhollow', [1, 1], { year: 2021 });
+    const remade = episode(3, 'Larkhollow', [1, 1], { year: 1984 });
+    // Another account's older one says no more than this one: they may be of two series.
+    for (const others of [[recent, remade], [episode(2, 'Larkhollow', [1, 1], { older: true })]]) {
+      const records = [older, ...others];
+      expect(joinRecords(records)).toEqual(records.map((record) => [record]));
+      expect(joinLastEpisodes(records)).toEqual(records.map((record) => [record]));
+    }
+  });
+
+  it('knows an older one’s series by its ID, whatever others have its title', () => {
+    const records = [
+      episode(1, 'Larkhollow', [1, 1], { older: true, seriesId: '60' }),
+      episode(2, 'Larkhollow', [1, 1], { year: 1984 }),
       episode(3, 'Larkhollow', [1, 1], { year: 2021 }),
-    ];
-    expect(joinRecords(records)).toEqual(records.map((record) => [record]));
-    expect(joinLastEpisodes(records)).toEqual(records.map((record) => [record]));
+    ] as const;
+    // Its own library has a star on series 60, of 1984.
+    const starred = recordOf(copy(1, 'Larkhollow (1984)', { kind: 'series', id: '60' }));
+    expect(joinRecords(records, { known: [...records, starred] })).toEqual([
+      [records[0], records[1]],
+      [records[2]],
+    ]);
+  });
+
+  it('never joins an episode whose place it can’t read, but knows its series', () => {
+    const records = [1, 2].map((n) =>
+      episode(n, 'Larkhollow', [2, 4], { year: 2021, unplaced: true }),
+    );
+    expect(joinRecords(records)).toHaveLength(2);
+    expect(joinLastEpisodes(records)).toHaveLength(1);
   });
 
   it('cleans the title of a film saved before titles were clean', () => {
@@ -224,6 +272,40 @@ describe('newestOf', () => {
     });
     expect(newestOf(card, () => undefined)).toBeNull();
   });
+
+  it('is an ended account’s when that one is the newest: its minute, and no copy begun', () => {
+    const card = cardOf(mine, theirs);
+    const progressOf = (): { updatedAt: number } => ({ updatedAt: 20 });
+    expect(newestOf(card, progressOf, [{ updatedAt: 30 }])).toEqual({
+      copy: null,
+      record: { updatedAt: 30 },
+    });
+    expect(newestOf(card, progressOf, [{ updatedAt: 10 }])?.copy).toBe(mine);
+  });
+});
+
+describe('recordsOfTitle', () => {
+  it('finds what an ended account says of a card, by the title and the year', () => {
+    const ended = [
+      'FR - LARKHOLLOW [4K] 2021',
+      'Larkhollow (1984)',
+      'Larkhollow',
+      'Harrowmere (2021)',
+    ].map((name) => recordOf(copy(3, name)));
+    const find = recordsOfTitle(ended);
+    expect(find(cardOf(mine, theirs))).toEqual([ended[0]]);
+    expect(find(cardOf(copy(1, 'Larkhollow')))).toEqual([]);
+    expect(find(cardOf(copy(1, 'Wendelgrove (2021)')))).toEqual([]);
+  });
+
+  it('finds a series’ star and its last episode, unless that one is older', () => {
+    const series = copy(3, 'Larkhollow (2021)', { kind: 'series', id: '60' });
+    const card = cardOf(copy(1, 'Larkhollow (2021)', { kind: 'series', id: '8' }));
+    const last = episode(3, 'Larkhollow', [2, 4], { year: 2021 });
+    expect(recordsOfTitle([recordOf(series)])(card)).toEqual([recordOf(series)]);
+    expect(recordsOfTitle([last])(card)).toEqual([last]);
+    expect(recordsOfTitle([episode(3, 'Larkhollow', [2, 4], { older: true })])(card)).toEqual([]);
+  });
 });
 
 describe('copiesToWrite', () => {
@@ -233,9 +315,15 @@ describe('copiesToWrite', () => {
     expect(copiesToWrite(cardOf(mine, theirs, theirOther), theirOther)).toEqual([mine]);
   });
 
+  it('is one copy of each library for what an ended account says', () => {
+    expect(copiesToWrite(cardOf(mine, theirs, theirOther), null)).toEqual([mine, theirs]);
+  });
+
   it('is none for a title without a year, nor for a film that one account has', () => {
     const undated = copy(1, 'Larkhollow');
-    expect(copiesToWrite(cardOf(undated, copy(2, 'Larkhollow')), undated)).toEqual([]);
+    const card = cardOf(undated, copy(2, 'Larkhollow'));
+    expect(copiesToWrite(card, undated)).toEqual([]);
+    expect(copiesToWrite(card, null)).toEqual([]);
     expect(copiesToWrite(cardOf(mine), mine)).toEqual([]);
   });
 });

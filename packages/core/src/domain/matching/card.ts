@@ -26,6 +26,8 @@ export interface CardMatch {
    * account that has just one (core/app/sources/cards/join.ts).
    */
   readonly dated: boolean;
+  /** The title alone, as `key` holds it: what a dated copy and an undated one may have in common. */
+  readonly title: string;
 }
 
 /** They join a category's tags, where a language in the name takes their place. */
@@ -91,15 +93,15 @@ export function cardMatchOf(
     rules,
   );
   if (facts?.year !== undefined) {
-    return { key: `${kind}|${facts.key}|${String(facts.year)}`, dated: true };
+    return { key: `${kind}|${facts.key}|${String(facts.year)}`, dated: true, title: facts.key };
   }
   if (facts !== null) {
     const languages = copyLanguagesOf(item, categoryTags, rules).join(',');
-    return { key: `${kind}|${facts.key}||${languages}`, dated: false };
+    return { key: `${kind}|${facts.key}||${languages}`, dated: false, title: facts.key };
   }
   // `Backup (2021)`: a title of quality words, and a year all the same.
   const words = foldWords(title).join(' ');
   return year === undefined || words === ''
     ? null
-    : { key: `${kind}|${words}|${String(year)}`, dated: true };
+    : { key: `${kind}|${words}|${String(year)}`, dated: true, title: words };
 }

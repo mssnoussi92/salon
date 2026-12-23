@@ -25,7 +25,7 @@ describe('copiesInOrder', () => {
     expect(names([english, french], { languages: ['en', 'fr'] })[0]).toBe('EN: Larkhollow 2021');
   });
 
-  it('goes by the account after the first language, whatever the others are', () => {
+  it('goes by the account in use after the first language, whatever the others are', () => {
     // French, Arabic, English: the English copy of another account doesn't go before the one here.
     const elsewhere = copy(2, 'EN: Larkhollow 2021');
     expect(names([elsewhere, plain])).toEqual(['Larkhollow 2021', 'EN: Larkhollow 2021']);
@@ -35,6 +35,14 @@ describe('copiesInOrder', () => {
     expect(names([plain, copy(2, 'AR: Larkhollow 2021')], { languages: ['ar', 'fr'] })[0]).toBe(
       'AR: Larkhollow 2021',
     );
+  });
+
+  it('goes by the next languages when the account in use has no copy, before the accounts’ order', () => {
+    const [second, third] = [copy(2, 'DE: Larkhollow 2021'), copy(3, 'EN: Larkhollow 2021')];
+    expect(names([second, third])).toEqual(['EN: Larkhollow 2021', 'DE: Larkhollow 2021']);
+    expect(names([second, third, copy(3, 'AR: Larkhollow 2021')])[0]).toBe('AR: Larkhollow 2021');
+    // Not known, it may be the right one; a language that is none of theirs isn't.
+    expect(names([second, copy(3, 'Larkhollow 2021')])[0]).toBe('Larkhollow 2021');
   });
 
   it('finds the language in brackets and at the end too', () => {
