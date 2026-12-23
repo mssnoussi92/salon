@@ -105,9 +105,10 @@ Every top-level screen shares one header (05 UX-5, §3.2, §4.4, §5.4; 03 §3.6
 3. **Lay out under the header.** Pad the top by `--page-margin-block` as on any screen: the
    shell already moves the screen below the header. A box that fills the viewport (a list's
    scroller) takes `block-size: var(--screen-block-size, 100vh)`, never `100vh`: that is the
-   viewport less the header, and in TV mode it grows when the header slides away.
+   viewport less the header, and in TV mode it grows when the header slides away. So a scroller of
+   your own must not say it is back on its first line because it grew (CHORE-SHELL-15).
 4. **Tell the header when the list leaves its first line** (TV only slides): pass
-   `useHeaderSlide()` to the list's `onScrolled` (UI-04 `src/virtual/DESIGN.md` §9). Only the
+   `useHeaderSlide()` to the list's `onScrolled` (UI-04 `src/virtual/DESIGN.md` §11). Only the
    top screen's report counts.
 5. **Don't take the focus from a tab.** A screen opened by a tab's focus shows with
    `navigate(path, { keepFocus: true })`: it gets only its focus memory, and the focus enters it

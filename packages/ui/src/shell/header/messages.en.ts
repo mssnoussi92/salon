@@ -12,6 +12,10 @@ export const headerEn = {
 
   /** Read before the expiry chip's countdown: "Expires in 23 h 41 min" (US-09 AC1). */
   'header.expiry.in': 'Expires in',
+  /** The countdown's last minute, in the chip and after "expires in" (US-09; 05 §7.6). */
+  'header.expiry.last': 'less than a minute',
+  /** The same on the phone's strip and a narrow window's, which have no room for the words. */
+  'header.expiry.last.short': '<\u00a01\u00a0min',
   'header.expired': 'Expired',
 
   /** The account chip's accessible name where it shows no words (the phone). */

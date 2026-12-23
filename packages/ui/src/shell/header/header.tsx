@@ -62,23 +62,24 @@ function Clock({ model }: { readonly model: HeaderModel }) {
  * more than 7 days, no expiry or an unknown one. Screen readers hear "Expires in 23 h 41 min".
  * The account in use's: a switch shows the new one's (OD-11). Under All accounts, the taking-part
  * account that expires soonest, which screen readers hear by its name: "“Backup” expires in
- * 23 h 41 min" (US-69 AC6).
+ * 23 h 41 min" (US-69 AC6). `short`: the strip of a phone or a narrow window (05 §4.4).
  */
 function ExpiryChip(props: {
   readonly account: HeaderAccountView;
   readonly several: HeaderAccountsView | null;
+  readonly short: boolean;
 }) {
   const translator = useTranslator();
   const { t } = translator;
-  const { account, several } = props;
+  const { account, several, short } = props;
   let chip: StatusBadgeProps | null;
   let before: string | null = null;
   if (several?.view === 'all') {
     const { expiry } = several;
-    chip = expiry === null ? null : expiryChip(expiry.countdown, translator);
+    chip = expiry === null ? null : expiryChip(expiry.countdown, translator, short);
     if (expiry !== null) before = t('header.expiry.of', isolate(expiry.nickname));
   } else {
-    chip = accountExpiryChip(account.status, account.countdown, translator);
+    chip = accountExpiryChip(account.status, account.countdown, translator, short);
     if (!hasExpired(account.status, account.countdown)) before = t('header.expiry.in');
   }
   if (chip === null) return null;
@@ -317,6 +318,7 @@ function HeaderBar({
   // only without the clock and with the chip as its icon, as on the phone (UI-06a). The shell
   // keeps the room of two lines, never three.
   const small = useMediaQuery(layout === 'narrow' ? PHONE_WIDTH_QUERY : null, false);
+  const short = small || layout === 'phone';
   // The account switcher (US-07; S06): a popover under the chip, a sheet on the phone.
   const openSwitcher = (): void => {
     const { switcher } = app;
@@ -326,7 +328,7 @@ function HeaderBar({
   };
   const chip = account !== null && (
     <AccountChip
-      words={chipWords(account, several, { touch, small: small || layout === 'phone' }, translator)}
+      words={chipWords(account, several, { touch, small: short }, translator)}
       order={oneLine ? 1 : 0}
       open={switcherOpen}
       onOpen={openSwitcher}
@@ -363,14 +365,14 @@ function HeaderBar({
           </p>
           {touch ? (
             <FocusZone id="actions" layout="row" order={0} class={styles.status}>
-              {account !== null && <ExpiryChip account={account} several={several} />}
+              {account !== null && <ExpiryChip account={account} several={several} short={short} />}
               {chip}
               <SettingsButton model={model} />
             </FocusZone>
           ) : (
             <div class={styles.status}>
               {!small && <Clock model={model} />}
-              {account !== null && <ExpiryChip account={account} several={several} />}
+              {account !== null && <ExpiryChip account={account} several={several} short={short} />}
               {chip}
             </div>
           )}

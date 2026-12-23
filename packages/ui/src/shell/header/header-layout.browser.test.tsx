@@ -31,6 +31,8 @@ const NOW = new Date(2026, 11, 11, 21, 40, 30).getTime();
 const WARNING: Countdown = { band: 'warning', minutesLeft: 312 };
 /** "23 h 41 min": the longest the expiry chip says. */
 const LONGEST: Countdown = { band: 'week', minutesLeft: 23 * 60 + 41 };
+/** An account's last minute: "less than a minute", and "< 1 min" where the strip is a phone's. */
+const LAST: Countdown = { band: 'danger', minutesLeft: 0 };
 
 const sync = (fn: () => void): void => void act(fn);
 
@@ -301,7 +303,7 @@ describe('the phone’s strip with several accounts (US-69; 05 §4.4, §4.5)', (
         // 344 px hold "Tous" beside "23 h 41 min" in a phone's.
         if (width < 360) inPhoneFont();
         await page.viewport(width, 800);
-        for (const countdown of [WARNING, LONGEST]) {
+        for (const countdown of [WARNING, LONGEST, LAST]) {
           for (const view of ['all', 'one'] as const) {
             const element = await start(true, countdown, 'touch', '/home', view, i18nOf());
             const box = (selector: string): DOMRect => {
@@ -340,7 +342,7 @@ describe('the phone’s strip with several accounts (US-69; 05 §4.4, §4.5)', (
       inPhoneFont();
       for (const width of [412, 375, 360]) {
         await page.viewport(width, 800);
-        for (const countdown of [WARNING, LONGEST]) {
+        for (const countdown of [WARNING, LONGEST, LAST]) {
           const element = await start(true, countdown, 'desktop', '/home', 'all', i18nOf());
           expect(element.querySelector('[aria-haspopup="dialog"]')?.textContent).toBe(all);
           expect(cut(element)).toBe(false);
