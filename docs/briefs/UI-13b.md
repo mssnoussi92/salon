@@ -8,7 +8,7 @@
 | Reviewer | FE-2 or FE-3, who builds on it next; the TL also reviews §3 |
 | Design PR first? | **yes:** §3's types with tests, no view |
 | Brief written by, date | `UI-12` for the orchestrator, 2026-12-22 |
-| Status | **Waits for `UI-13a`, then for `AND-00`'s result on the CHiQ** (ADR-0021). The design pull request is written (PR #PRNUM, a draft): it is reviewed now and merged after the result, so nothing is frozen before. The first pull request's steps, and which of them don't wait: [`shell/stage/DESIGN.md`](../../packages/ui/src/shell/stage/DESIGN.md) §9. If the TV's screens go to the system, this item keeps the laptop's half and the TV's half is written again |
+| Status | **Waits for `UI-13a`, then for `AND-00`'s result on the CHiQ** (ADR-0021). The design pull request is written (PR #84, a draft): it is reviewed now and merged after the result, so nothing is frozen before. The first pull request's steps, and which of them don't wait: [`shell/stage/DESIGN.md`](../../packages/ui/src/shell/stage/DESIGN.md) §9. If the TV's screens go to the system, this item keeps the laptop's half and the TV's half is written again |
 
 ## 1. Goal
 The TV and the laptop get the frame every screen of the new look stands in (OD-22): one line at the top, a wall that says what the remote is on, a table that holds what one chooses from, and one kind of sheet for the rest. `UI-14`, `UI-17` and `UI-18` start on the first pull request.
