@@ -168,29 +168,52 @@
 }
 
 /* The Fold and a phone held sideways: from the inline-end edge, as high as the screen, 480 px wide on
-   the Fold and a phone's width held sideways, its lit edge toward the page (UX §2.13, §2.16). */
+   the Fold and a phone's width held sideways, its lit edge toward the page (UX §2.13, §2.16). The box is
+   as high as what is in it, as at the foot, so that a list can still measure the room it is left; the
+   matter behind it is as high as the screen. */
 /* stylelint-disable plugin/no-unsupported-browser-features, media-feature-range-notation -- lowered at build time (04 §1.6); the older form on purpose, as in header.module.css */
 @media (min-width: 600px), (max-height: 499.98px) {
   :root[data-ui='touch'] .sheet {
     top: 0;
+    bottom: auto;
+    z-index: 0;
     inline-size: calc(30rem + var(--safe-area-end));
     max-inline-size: 100%;
-    max-block-size: none;
+    max-block-size: var(--viewport-block-size);
     margin-inline-end: 0;
     padding-block-start: var(--safe-area-top);
     padding-inline-start: 0;
-    border-radius: var(--radius-table) 0 0 var(--radius-table);
-    background-image: var(--table-edge-side), var(--matter-table);
-    background-size:
-      2px 100%,
-      100% 100%;
+    background: none;
+    box-shadow: none;
     animation-name: slide;
   }
 
+  :root[data-ui='touch'] .sheet::before {
+    position: absolute;
+    top: 0;
+    /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see above */
+    left: 0;
+    z-index: -1;
+    inline-size: 100%;
+    block-size: var(--viewport-block-size);
+    border-radius: var(--radius-table) 0 0 var(--radius-table);
+    background-color: var(--color-bg-surface-2);
+    background-image: var(--table-edge-side), var(--matter-table);
+    background-repeat: no-repeat;
+    background-size:
+      2px 100%,
+      100% 100%;
+    box-shadow: var(--shadow-table);
+    content: '';
+  }
+
   [dir='rtl'][data-ui='touch'] .sheet {
+    animation-name: slide-rtl;
+  }
+
+  [dir='rtl'][data-ui='touch'] .sheet::before {
     border-radius: 0 var(--radius-table) var(--radius-table) 0;
     background-position: 100% 0;
-    animation-name: slide-rtl;
   }
 }
 
