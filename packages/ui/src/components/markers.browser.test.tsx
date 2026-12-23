@@ -12,6 +12,7 @@ import { useFocusItem } from '../shell/focus/index.ts';
 import baseCss from '../styles/base.css?raw';
 import focusRingCss from '../styles/focus-ring.css?raw';
 import statesCss from '../styles/states.css?raw';
+import { appFontCss, latinFontLoaded } from '../styles/test-support.ts';
 import tokensCss from '../styles/tokens.css?raw';
 import artworkStyles from './artwork.module.css';
 import badgeStyles from './badges.module.css';
@@ -27,11 +28,12 @@ const PLOT =
   'A plot long enough to need its two lines and an ellipsis: somebody arrives in a town, ' +
   'nobody talks, the sea brings back what should have stayed lost, and it keeps going on.';
 
-beforeAll(() => {
-  // The global stylesheet ahead of the CSS Modules, as the composition root has it.
+beforeAll(async () => {
+  // The global stylesheet ahead of the CSS Modules, as the composition root has it, with the app's font.
   const global = document.createElement('style');
-  global.textContent = [tokensCss, baseCss, focusRingCss, statesCss].join('\n');
+  global.textContent = [tokensCss, appFontCss(), baseCss, focusRingCss, statesCss].join('\n');
   document.head.prepend(global);
+  await latinFontLoaded();
 });
 afterEach(() => {
   unmountKits();
@@ -115,6 +117,10 @@ describe('an episode row’s marker (05 §4.9)', () => {
       expect(bar.top).toBeGreaterThanOrEqual(plot.bottom);
       expect(bar.height).toBeGreaterThan(0);
       expect(bar.bottom).toBeLessThanOrEqual(edge.bottom + 0.5);
+      // Its dot is taller than the line: whole inside the row, clear of the plot.
+      const thread = box(part(element, styles, 'thread'));
+      expect(thread.top).toBeGreaterThanOrEqual(plot.bottom);
+      expect(thread.bottom).toBeLessThanOrEqual(box(element).bottom);
       // Its words once: the phone's copy after the bar is hidden here.
       expect(box(part(element, styles, 'barText')).width).toBe(0);
     });
@@ -147,7 +153,7 @@ describe('an episode row’s marker (05 §4.9)', () => {
     expect(line.top).toBeGreaterThanOrEqual(box(part(element, styles, 'beforePlot')).bottom - 0.5);
     expect(line.bottom).toBeLessThanOrEqual(edge.bottom + 0.5);
     // "▓▓▓▓▓░░░░░ 21:40 of 44:00": the words after the bar, whole; none at the title's end.
-    expect(words.left).toBeGreaterThanOrEqual(box(part(element, badgeStyles, 'progress')).right);
+    expect(words.left).toBeGreaterThanOrEqual(box(part(element, styles, 'thread')).right);
     expect(words.right).toBeLessThanOrEqual(edge.right + 0.5);
     const shown = part(element, styles, 'barText');
     expect(shown.scrollWidth).toBeLessThanOrEqual(shown.clientWidth);
@@ -198,7 +204,7 @@ describe('a poster’s tick (05 §4.7, §4.18: at the top end)', () => {
     { chips: true, name: 'after the chips' },
   ])('$name', async ({ chips }) => {
     const card = await poster(chips);
-    const art = box(part(card, artworkStyles, 'initials'));
+    const art = box(part(card, artworkStyles, 'art'));
     const tick = box(part(card, badgeStyles, 'watched'));
     expect(tick.left).toBeGreaterThan(art.left + art.width / 2);
     expect(art.right - tick.right).toBeLessThanOrEqual(12);

@@ -213,9 +213,12 @@ describe('failures (US-30 AC2: "tried once per session at most")', () => {
     images.load(first, url(0));
     fire(first, 'error');
     expect(images.failed(url(0))).toBe(true);
-    const cancel = images.load(again, url(0));
+    const failed = vi.fn();
+    const cancel = images.load(again, url(0), failed);
     expect(again.hasAttribute('src')).toBe(false);
     expect(again.hidden).toBe(true);
+    // Its slot draws what stands for the picture.
+    expect(failed).toHaveBeenCalledTimes(1);
     cancel();
     const more = imgs(6);
     more.forEach((img, i) => images.load(img, url(10 + i)));

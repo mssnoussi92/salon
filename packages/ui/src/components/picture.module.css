@@ -1,0 +1,27 @@
+/* The kit's `<img>` (UI-02b, US-30; UX §2.11): it fills its slot and shows once loaded (`data-loaded`,
+   set by the pipeline). Left and right are equal, so either direction works; inset-* needs
+   Chromium 87. */
+.image {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full box, see above */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full box, see above */
+  right: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease-out);
+}
+
+.image[data-loaded] {
+  opacity: 1;
+}
+
+/* No fade with low effects (PERF-11), on in TV mode: a fade costs a repaint per image (UX §2.11). The
+   image still shows only once loaded. */
+:root[data-effects='low'] .image {
+  transition: none;
+}

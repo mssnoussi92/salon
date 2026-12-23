@@ -236,6 +236,27 @@ describe('licences (the Vite plugin)', () => {
     expect(licenceListProblem(list)).toBeUndefined();
   });
 
+  it('lists the font when the build ships one, with its copyright line and no address (UI-13a)', () => {
+    const emitFile = vi.fn();
+    const { plugin } = licences(() => entry('lib-a'));
+    const files = bundle([`${STORE}/lib-a@1.0.0/node_modules/lib-a/a.js`]);
+    files['assets/salon-latin.woff2'] = { type: 'asset' } as Rolldown.OutputAsset;
+    (plugin.generateBundle as Generate).call({ emitFile }, {}, files, false);
+    const [file] = emitFile.mock.calls[0] as [{ source: string }];
+    expect(scanText(file.source, 'dist')).toEqual([]);
+    expect(JSON.parse(file.source)).toEqual({
+      packages: [
+        {
+          name: 'Rubik',
+          version: '2.300',
+          license: 'OFL-1.1',
+          copyright: ['Copyright 2015 The Rubik Project Authors'],
+        },
+        entry('lib-a'),
+      ],
+    });
+  });
+
   it('writes a list SEC-08 passes from licence files full of addresses', () => {
     // Hosts off SEC-08's allowlist, put together at run time so that the repository scan (OD-12)
     // never reads a planted address in this file.

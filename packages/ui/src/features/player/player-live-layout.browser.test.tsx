@@ -17,6 +17,7 @@ import { shellFr } from '../../shell/messages.fr.ts';
 import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
 import statesCss from '../../styles/states.css?raw';
+import { appFontCss, latinFontLoaded } from '../../styles/test-support.ts';
 import tokensCss from '../../styles/tokens.css?raw';
 import { fakeCatalogue } from '../live/test-support.tsx';
 import { playerEn } from './messages.en.ts';
@@ -35,11 +36,12 @@ import {
   type Player,
 } from './test-support.tsx';
 
-beforeAll(() => {
-  // The global stylesheet ahead of the CSS Modules, as the composition root has it.
+beforeAll(async () => {
+  // The global stylesheet ahead of the CSS Modules, as the composition root has it, with the app's font.
   const global = document.createElement('style');
-  global.textContent = [tokensCss, baseCss, focusRingCss, statesCss].join('\n');
+  global.textContent = [tokensCss, appFontCss(), baseCss, focusRingCss, statesCss].join('\n');
   document.head.prepend(global);
+  await latinFontLoaded();
 });
 afterEach(() => {
   stopPlayers();
@@ -255,7 +257,7 @@ describe('the account that plays, with two or more saved accounts', () => {
         expect(account.top >= box(name).bottom - 0.5).toBe(phone);
         expect(inBanner.top >= box(bannerName).bottom - 0.5).toBe(phone);
         // The name gives way (always on the phone), with enough of it left to know the channel by:
-        // five times the font's size, not pixels, as each machine has its own font.
+        // five times the font's size.
         expect(!phone || (cut(name) && cut(bannerName))).toBe(true);
         for (const shown of [name, bannerName]) {
           const em = Number.parseFloat(getComputedStyle(shown).fontSize);

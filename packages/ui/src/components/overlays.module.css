@@ -1,5 +1,18 @@
-/* Dialog and Sheet (UI-02b; UX §2.7 level 2, §4.16, §8.2). The shell draws the scrim and centres
-   the frame (shell.module.css); these are the panels inside it. */
+/* Dialog and Sheet (UI-02b; UI-13a; UX §2.7 level 2, §2.16, §4.16, §8.2). The shell draws the veil and
+   centres the frame (shell.module.css); these are the panels inside it, of the table's matter with
+   its lit top edge. On it the wall's soft words turn to the table's (UX §2.2 text-on-table). */
+.dialog,
+.sheet {
+  --color-text-secondary: var(--color-text-on-table);
+  --color-text-tertiary: var(--color-text-on-table);
+
+  background-color: var(--color-bg-surface-2);
+  background-image: var(--table-edge), var(--matter-table);
+  background-repeat: no-repeat;
+  background-size:
+    100% 2px,
+    100% 100%;
+}
 
 .dialog {
   display: flex;
@@ -12,9 +25,7 @@
   padding-block-end: var(--space-6);
   padding-inline-start: var(--space-6);
   padding-inline-end: var(--space-6);
-  border: var(--edge-width) solid var(--color-line-subtle);
   border-radius: var(--radius-lg);
-  background-color: var(--color-bg-surface-2);
   box-shadow: var(--shadow-raised);
   text-align: center;
 }
@@ -79,8 +90,7 @@
   padding-inline-start: var(--safe-area-start);
   padding-inline-end: var(--safe-area-end);
   border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
-  background-color: var(--color-bg-surface-2);
-  box-shadow: var(--shadow-raised);
+  box-shadow: var(--shadow-table);
   transition: transform var(--motion-base) var(--ease-out);
   animation: rise var(--motion-slow) var(--ease-out);
 }

@@ -1,5 +1,5 @@
 // Button and ToggleButton (UI-02b; 05 §2.8, §3.3, §7.3, §8.1, §8.2 "Button family"). The states:
-// - focused: the ring and the white fill (TV), from the engine's class (UI-02a);
+// - focused: the ring and the linen fill (TV), from the engine's class (UI-02a);
 // - pressed: `:active`, or `[data-pressed]` for OK on the keys (INTERACTION_CLASSES);
 // - disabled: `aria-disabled`, not `disabled`, so it stays focusable on TV; OK and taps do nothing,
 //   and the reason shows in a hint line under it (05 §2.8);
@@ -18,7 +18,7 @@ export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive';
 interface ButtonBase extends FocusableProps {
   /** The visible label, from the catalogue; an icon-only button's accessible name. */
   readonly label: string;
-  /** Default `secondary` (surface-2). `primary`: the accent fill; `destructive`: danger words. */
+  /** Default `secondary`, a plain key. `primary`: the lamp's colours, on touch and desktop; `destructive`: danger words. */
   readonly variant?: ButtonVariant;
   readonly icon?: IconName;
   /**

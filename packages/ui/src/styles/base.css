@@ -25,6 +25,24 @@ html {
   font-size: calc(100vw / 120 * var(--tv-text-scale));
 }
 
+/* The wall (UX §2.7 level 0): one gradient, still, behind every screen; html's flat colour is what the
+   browser paints before it, and past a phone's bouncing edges. A fixed box and not the page's own
+   background, so a long page scrolls over the wall instead of stretching it. The lamp's light is a
+   layer of its own over it (UI-13b). Left and right are equal, the same in both directions. */
+body::before {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full box, see above */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full box, see above */
+  right: 0;
+  z-index: -1;
+  background-image: var(--matter-wall);
+  content: '';
+  pointer-events: none;
+}
+
 body {
   min-block-size: 100vh;
   margin-block-start: 0;

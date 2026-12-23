@@ -103,7 +103,12 @@ export function TextField(props: TextFieldProps) {
       <div class={styles.line}>
         <div
           ref={setBox.current}
-          class={cx(styles.box, disabled && styles.disabled, FOCUS_RING_CLASSES.ring)}
+          class={cx(
+            styles.box,
+            disabled && styles.disabled,
+            FOCUS_RING_CLASSES.ring,
+            FOCUS_RING_CLASSES.fill,
+          )}
           tabIndex={-1}
           aria-disabled={disabled ? 'true' : undefined}
           onClick={(event) => {

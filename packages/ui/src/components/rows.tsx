@@ -1,7 +1,7 @@
 // List rows (UI-02b; 05 §3.3, §4.4, §4.6, §4.9, §4.12, §4.12.2, §4.17, §7.3, §8.1): ChannelRow
 // (+ star), EpisodeRow, CategoryRow, AccountRow, CheckRow (tiles of a VirtualList, which hands
 // them their `control`), SettingsRow and OrderRow (standalone), and RowSkeleton. Focused: the ring
-// and the white fill (TV); selected: the accent bar and semibold words; provider text in `<bdi>`
+// and the linen fill (TV); open: the lamp's dot and semibold words; provider text in `<bdi>`
 // inside a line that follows the interface direction, so the rows line up (05 §7.6).
 import type { LanguageChip as ChipCode } from '@salon/core/domain';
 import { ProviderText } from '../i18n/provider-text.tsx';
@@ -13,7 +13,6 @@ import { Artwork } from './artwork.tsx';
 import {
   LanguageChips,
   PlayabilityBadge,
-  ProgressBar,
   StatusBadge,
   WatchedBadge,
   type PlayabilityBadgeProps,
@@ -22,8 +21,10 @@ import {
 import { Button, useReason } from './button.tsx';
 import { Switch } from './choice.tsx';
 import { cx, useControl, type ControlBinding, type FocusableProps } from './control.ts';
+import { Plate } from './plate.tsx';
 import styles from './rows.module.css';
 import { Skeleton } from './spinner.tsx';
+import { Thread } from './thread.tsx';
 
 const CONTROL = [FOCUS_RING_CLASSES.ring, FOCUS_RING_CLASSES.fill, INTERACTION_CLASSES.control];
 const { truncate, visuallyHidden, tabularNums } = UTILITY_CLASSES;
@@ -68,7 +69,7 @@ export function ChannelRow(props: ChannelRowProps) {
       >
         <span class={cx(styles.number, tabularNums)}>{props.number}</span>
         <span class={styles.logo}>
-          <Artwork name={props.name} shape="logo" width={96} height={54} src={props.logo} />
+          <Plate name={props.name} logo={props.logo} />
         </span>
         <span class={styles.words}>
           <ProviderText text={props.name} as="span" class={cx(styles.line, truncate)} />
@@ -86,7 +87,7 @@ export function ChannelRow(props: ChannelRowProps) {
         </span>
         {props.playing === true && (
           <span class={styles.playing}>
-            <Icon name="play" />
+            <Icon name="play" lit />
             <span class={visuallyHidden}>{t('components.playing')}</span>
           </span>
         )}
@@ -115,13 +116,13 @@ export interface EpisodeRowProps {
   readonly duration?: string;
   /** Two lines, then an ellipsis (05 §3.3). */
   readonly plot?: string;
-  /** The still (16:9); omitted or failed: the initials tile. */
+  /** The still (16:9); omitted or failed: the ornament. */
   readonly still?: string;
-  /** Watch progress from 0 to 1: the bar under the words (05 §4.9). Ignored once watched. */
+  /** Watch progress from 0 to 1: the thread under the words (05 §4.9). Ignored once watched. */
   readonly progress?: number;
   /**
-   * What the bar says: "12:30 of 44:00", or "In progress" when the duration isn't known. At the end
-   * of the title line; on the phone, after the bar (05 §4.9 wireframes). Ignored once watched.
+   * What the thread says: "12:30 of 44:00", or "In progress" when the duration isn't known. At the end
+   * of the title line; on the phone, after it (05 §4.9 wireframes). Ignored once watched.
    */
   readonly progressText?: string;
   /** "✓ Watched" at the end of the title line; the tick alone on the phone (05 §4.9). */
@@ -136,9 +137,9 @@ export interface EpisodeRowProps {
 
 /**
  * An episode: still, title, duration, two lines of plot, and its marker (05 §3.3, §4.9): "✓ Watched"
- * at the end of the title line, or "12:30 of 44:00" there and the progress bar under the words.
+ * at the end of the title line, or "12:30 of 44:00" there and the thread under the words.
  * The phone keeps the title line for the title (one line while started) and the tick, and puts the
- * words after the bar: "▓▓▓▓▓░░░░░ 12:30 of 44:00". Each status is a shape and a word (05 §2.3).
+ * words after the thread: "▓▓▓▓▓░░░░░ 12:30 of 44:00". Each status is a shape and a word (05 §2.3).
  * The playability badge (US-28) follows the duration on its line.
  */
 export function EpisodeRow(props: EpisodeRowProps) {
@@ -186,7 +187,7 @@ export function EpisodeRow(props: EpisodeRowProps) {
         )}
         {started && (
           <span class={cx(styles.barLine, progress === undefined && styles.noBar)}>
-            {progress !== undefined && <ProgressBar value={progress} class={styles.progressBar} />}
+            {progress !== undefined && <Thread at={progress} size="small" class={styles.thread} />}
             {text !== undefined && <span class={cx(styles.barText, tabularNums)}>{text}</span>}
           </span>
         )}
@@ -204,7 +205,7 @@ export interface CategoryRowProps {
   readonly name: string;
   /** ★ for Favourites. */
   readonly icon?: IconName;
-  /** The selected category: the accent bar and `aria-current` (05 §2.8). */
+  /** The open category: the lamp's dot and `aria-current` (05 §2.8). */
   readonly selected?: boolean;
   /** Its list is refreshing: a dot, "Refreshing" for screen readers (05 §8.1). */
   readonly refreshing?: boolean;
@@ -223,8 +224,8 @@ export function CategoryRow(props: CategoryRowProps) {
       aria-current={selected ? 'true' : undefined}
       onClick={() => props.onSelect?.()}
     >
-      <span class={styles.bar} aria-hidden="true" />
-      {props.icon !== undefined && <Icon name={props.icon} />}
+      <span class={styles.lamp} aria-hidden="true" />
+      {props.icon !== undefined && <Icon name={props.icon} lit={selected} />}
       <span class={styles.words}>
         <ProviderText text={props.name} as="span" class={cx(styles.line, truncate)} />
       </span>
@@ -250,10 +251,10 @@ export interface AccountRowProps {
    * days the countdown's chip (05 §2.3: neutral, then warning under 6 h, danger under 1 h).
    */
   readonly expiry?: string | StatusBadgeProps;
-  /** The active account: the accent bar at its start and "✓ In use" (05 §4.4). */
+  /** The active account: the lamp's dot at its start and "✓ In use" (05 §4.4). */
   readonly inUse?: boolean;
   /**
-   * The account chooser's (US-69; 05 §4.4): the bar and the ✓ mark the view shown, `word` in the
+   * The account chooser's (US-69; 05 §4.4): the dot and the ✓ mark the view shown, `word` in the
    * accessible name, and "In use" stands without them when All accounts is shown. Omitted: both mark
    * the account in use.
    */
@@ -302,7 +303,7 @@ export function AccountRow(props: AccountRowProps) {
       aria-haspopup={menu === true ? 'menu' : undefined}
       onClick={() => props.onSelect?.()}
     >
-      <span class={styles.bar} aria-hidden="true" />
+      <span class={styles.lamp} aria-hidden="true" />
       <span class={styles.accountGrid}>
         <ProviderText text={props.nickname} as="span" class={cx(styles.nickname, truncate)} />
         <span class={styles.hostLine}>

@@ -197,7 +197,7 @@ describe('now and next (US-23b; 05 §4.11.3)', () => {
       // The bar is drawn at a third; it and the time left are for the eye.
       const bar = part(p, styles.programmeProgress);
       expect(bar?.getAttribute('aria-hidden')).toBe('true');
-      expect(bar?.querySelector('[style]')?.getAttribute('style')).toContain('scaleX(0.333');
+      expect(bar?.querySelector('[style]')?.getAttribute('style')).toContain('--at: 0.333');
       // The titles are provider text, each in its own direction (05 §7.6).
       expect(part(p, styles.programmeTitle)?.getAttribute('dir')).toBe('auto');
     },
