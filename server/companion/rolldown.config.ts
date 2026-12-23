@@ -25,6 +25,8 @@ const bundle = (input: string, file: string): BuildOptions => ({
     format: 'esm',
     // Readable stack frames in the journal; the size doesn't matter here.
     minify: false,
+    // SEC-08 reads the release: what a comment shows as an example, `http://host`, is no host of ours.
+    comments: { jsdoc: false },
   },
 });
 
