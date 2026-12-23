@@ -31,7 +31,7 @@ It serves the test build as Caddy does (same CSP) and passes `/api/*` to the com
 pnpm build && pnpm companion:memory
 ```
 
-It starts the built companion with the production unit's Node flags, and compares its memory with the budget in [ADR-0011 §6](../../docs/adr/0011-whole-catalogue-search-index.md): idle, during an index build of a generated catalogue, with one index loaded, and the time to reload one. About half a minute, Linux only; it ends with 1 above any limit. Until `CMP-03a` the build is a stub (`bench/stub/`; [QA-15](../../docs/briefs/QA-15.md) says what replaces it). CI runs it on pull requests that touch the companion, the sources or the text rules, and every night. It isn't a required check.
+It starts the built companion with the production unit's Node flags, and compares its memory with the budget in [ADR-0011 §6](../../docs/adr/0011-whole-catalogue-search-index.md): idle, during an index build of a generated catalogue, with one index loaded, and the time to reload one. About half a minute, Linux only; it ends with 1 above any limit. The reload is a wall-clock time: on a busy laptop it can be ten times slower. Until `CMP-03a` the build is a stub (`bench/stub/`; [QA-15](../../docs/briefs/QA-15.md) says what replaces it). CI runs it on pull requests that touch the companion, the sources or the text rules, and every night. It isn't a required check.
 
 ## The handoff
 
