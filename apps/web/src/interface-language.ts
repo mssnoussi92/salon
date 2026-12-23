@@ -13,9 +13,7 @@ import { toAppError } from '@salon/core/domain';
 import type { Clock, Db, Logger } from '@salon/core/ports';
 import { parseLanguageChoice, parseLocale, type I18nHandle, type LanguageChoice } from '@salon/ui';
 import { readBootCopy, writeBootCopy, type SettingRecord } from './device-settings.ts';
-
-/** The `Setting` record's key (03 §5.2 "UI language"; 05 §4.12.3). */
-export const LANGUAGE_SETTING = 'display.uiLanguage';
+import { LANGUAGE_SETTING } from './setting-keys.ts';
 
 /**
  * The copy of the Settings choice in `salon.boot`: a chosen language, or `auto` when it holds none.

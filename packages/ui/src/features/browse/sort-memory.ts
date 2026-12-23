@@ -5,7 +5,8 @@
 // one write at a time, each reading the stored record first and changing `sort` alone, so the
 // content languages and the adult switch (CORE-18b's fields) stay. Movies and Series (US-32) each
 // have their memory, over the same store and record: their writes share one queue per store, so
-// one section's write never reads the record before the other's has landed. Without a store (the
+// one section's write never reads the record before the other's has landed. An import (US-41) says
+// it stored something for the host: its record is then read again. Without a store (the
 // browser keeps nothing, 03 §6.4) the choice lasts for the page.
 import type { CatalogueKind, LibraryKey, SortOrder } from '@salon/core/domain';
 import { derived, writable, type Clock, type ReadableStore } from '@salon/core/ports';
@@ -52,11 +53,13 @@ export function createSortMemory(deps: SortMemoryDeps): SortMemory {
     if (key === followed) return;
     followed = key;
     generation += 1;
-    const mine = generation;
     chosen = {};
     orders.set({});
-    if (key === null || prefs === undefined) return;
-    prefs.sourcePrefs(key).then(
+    if (key !== null) read(key, generation);
+  }
+
+  function read(key: LibraryKey, mine: number): void {
+    prefs?.sourcePrefs(key).then(
       (stored) => {
         if (mine === generation) orders.set({ ...cleanOrders(stored?.sort), ...chosen });
       },
@@ -64,6 +67,15 @@ export function createSortMemory(deps: SortMemoryDeps): SortMemory {
       () => undefined,
     );
   }
+
+  // An import (US-41) changed the host's record: read it again, after the writes already asked for.
+  // The memory lives as long as the app, so nothing ends this.
+  prefs?.onStored?.(({ libraryKey, imported }) => {
+    if (imported !== true || libraryKey !== followed) return;
+    const mine = generation;
+    chosen = {};
+    void (queues.get(prefs) ?? Promise.resolve()).then(() => read(libraryKey, mine));
+  });
 
   async function store(
     into: SourcePrefsStore,
