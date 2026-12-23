@@ -10,11 +10,11 @@
 //   the row stays busy until then.
 // - Failed: the AppError, which the view shows; nothing is logged here (the root logs codes).
 import { toAppError, type AppError, type OperationId } from '@salon/core/domain';
-import { derived, writable, type ReadableStore } from '@salon/core/ports';
+import { derived, type ReadableStore } from '@salon/core/ports';
 import type { MessageKey } from '../../i18n/types.ts';
 import type { AppContext } from '../../shell/types.ts';
 import { removeAllAccounts } from '../accounts/accounts-model.ts';
-import type { DataRowId, SettingsData } from './types.ts';
+import type { BackupRowId, DataRowId, SettingsData, Working } from './types.ts';
 
 /** What the rows say an action applies to. */
 export interface DataScope {
@@ -25,8 +25,8 @@ export interface DataScope {
 }
 
 export interface DataModel {
-  /** The action running; null when none. */
-  readonly working: ReadableStore<DataRowId | null>;
+  /** The action running, an export or an import included (US-41); null when none. */
+  readonly working: ReadableStore<BackupRowId | DataRowId | null>;
   readonly scope: ReadableStore<DataScope>;
   /**
    * Runs the row's action, once the view has asked: null when done (or when there is nothing to
@@ -53,8 +53,7 @@ const DONE = {
 const sameScope = (a: DataScope, b: DataScope): boolean =>
   a.saved === b.saved && a.inUse === b.inUse;
 
-export function createDataModel(ctx: AppContext, data: SettingsData): DataModel {
-  const working = writable<DataRowId | null>(null);
+export function createDataModel(ctx: AppContext, data: SettingsData, working: Working): DataModel {
   const scope = derived(
     [data.accounts.list],
     ([list]): DataScope => ({

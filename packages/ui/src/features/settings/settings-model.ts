@@ -9,7 +9,8 @@
 // Content languages row carries its summary (US-63b; 05 §4.12), read while Settings shows. When a
 // stream fails (US-66) is the other-sources policy's device setting: the choice moves at once, and
 // the toast says so once it is stored (05 §4.12 "The new state is announced"). Data and privacy's
-// actions are their own model (US-53, data-model.ts).
+// actions are models of their own (US-53, data-model.ts; Export and Import library, US-41,
+// backup-model.ts).
 import {
   DEFAULT_OTHER_SOURCES_MODE,
   type AccountsViewMode,
@@ -20,10 +21,11 @@ import { writable, type ReadableStore, type UiMode } from '@salon/core/ports';
 import type { MessageKey } from '../../i18n/types.ts';
 import type { LanguageChoice, Locale } from '../../i18n/locale.ts';
 import type { AppContext, ScreenModel, UiModeChoice, UiModeState } from '../../shell/types.ts';
+import { createBackupModel, type BackupModel } from './backup-model.ts';
 import { createDataModel, type DataModel } from './data-model.ts';
 import { createLanguagesSummary, type LanguagesSummary } from './languages-summary.ts';
 import { ABOUT_PATH, LICENCES_PATH, PAGE_PATHS, visibleSections } from './sections.ts';
-import type { Section, SectionId, SettingsShared, VersionState } from './types.ts';
+import type { Section, SectionId, SettingsShared, VersionState, Working } from './types.ts';
 import { parseVersionInfo } from './version.ts';
 
 /** A language's own name (05 §7.6): the same words in both catalogues. */
@@ -115,6 +117,8 @@ export interface SettingsModel extends SettingsBaseModel {
   readonly languagesSummary: ReadableStore<LanguagesSummary | null>;
   /** Data and privacy (US-53): null when the root gives no actions (the section is hidden). */
   readonly data: DataModel | null;
+  /** Its Export and Import library (US-41): null when the root gives none (both rows are hidden). */
+  readonly backup: BackupModel | null;
 }
 
 function createBase(ctx: AppContext, shared: SettingsShared): SettingsBaseModel {
@@ -170,6 +174,10 @@ export function createSettingsModel(ctx: AppContext, shared: SettingsShared): Se
   const announce = (text: string): void => void ctx.overlays.showToast({ text });
   const { adult, autoplay, liveTogether } = shared;
   const sources = shared.otherSources?.setting;
+  const working: Working = (shared.working ??= writable(null));
+  const { data } = shared;
+  const backup =
+    data?.backup === undefined ? null : createBackupModel(ctx, data.backup, data.accounts, working);
   /**
    * The last toast of a switch or a group (the two switches, When a stream fails): a new one
    * replaces it, so quick presses leave one line.
@@ -277,7 +285,8 @@ export function createSettingsModel(ctx: AppContext, shared: SettingsShared): Se
       );
     },
     languagesSummary: summary?.summary ?? NO_SUMMARY,
-    data: shared.data === undefined ? null : createDataModel(ctx, shared.data),
+    data: data === undefined ? null : createDataModel(ctx, data, working),
+    backup,
     snapshot: () => selected.get(),
     restore(saved) {
       if (typeof saved === 'string' && ids.has(saved as SectionId)) {
@@ -286,6 +295,7 @@ export function createSettingsModel(ctx: AppContext, shared: SettingsShared): Se
     },
     dispose() {
       summary?.dispose();
+      backup?.dispose();
       base.dispose();
     },
   };
