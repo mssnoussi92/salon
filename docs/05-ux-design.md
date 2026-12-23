@@ -1872,9 +1872,21 @@ On the TV it is a side sheet; its text is one block that has the focus, Up and D
 
 **Rules**
 - **One field.** Results come 300 ms after typing stops, grouped as **Channels**, **Films**, **Series**, at most 50 each (US-37 AC1, AC2). Matching is forgiving (US-38): the design never asks for exact spelling.
-- **Status line** under the field, in `type-secondary` with the info icon, only when it applies:
-  - index building: "Full search will be ready in about a minute. For now, only categories you've opened are searched."
-  - companion API down: "Search is limited right now. Only categories you've opened are searched." (US-37 AC5)
+- **Every account at once** (OD-14, OD-15; `CORE-16`). Under **All accounts** a search covers each account that takes part; with one account chosen, that one. The same title in several accounts is **one card**: a channel as in grouped Live TV (§4.6), a film or a series when its title, year and language agree. The card opens the copy that fits best what was typed, then the account in use's; the other copies are in the page's and the player's **Sources**. Two cards that show the same title name their accounts on the line under it, as on Home (§4.5). With one saved account no account is named.
+- **Status line** under the field, in `type-secondary` with the info icon, only when it applies: **one line for all the accounts**, never a list of them. It says where the search is incomplete, and whether waiting helps; it doesn't say why (the accounts' page does). An account left out of All accounts isn't mentioned.
+
+  | The accounts searched | English | Français |
+  |---|---|---|
+  | None is indexed yet, one index is being built (US-37 AC3) | Full search will be ready in about a minute. For now, only categories you've opened are searched. | La recherche complète sera prête dans une minute environ. Pour l'instant, elle ne porte que sur les catégories déjà ouvertes. |
+  | The same, several indexes to build, or one that rests because a film stopped it | Full search will be ready in a few minutes. For now, only categories you've opened are searched. | La recherche complète sera prête dans quelques minutes. Pour l'instant, elle ne porte que sur les catégories déjà ouvertes. |
+  | The same, two minutes later | Full search is taking longer than usual (reading the films). For now, only categories you've opened are searched. | La recherche complète prend plus de temps que d'habitude (lecture des films). Pour l'instant, elle ne porte que sur les catégories déjà ouvertes. |
+  | … what the build is doing | reading the categories · reading the channels · reading the films · reading the series · almost ready | lecture des catégories · lecture des chaînes · lecture des films · lecture des séries · presque prête |
+  | None can be: no home server, or it doesn't answer for now, or the provider refused (US-37 AC5) | Search is limited right now. Only categories you've opened are searched. | La recherche est limitée en ce moment. Elle ne porte que sur les catégories déjà ouvertes. |
+  | One account isn't indexed yet, the others are | In “‹nickname›”, only categories you've opened are searched for now. | Dans « ‹nickname› », la recherche ne porte pour l'instant que sur les catégories déjà ouvertes. |
+  | Several aren't yet, the others are | In 2 of your accounts, only categories you've opened are searched for now. | Dans 2 de vos comptes, la recherche ne porte pour l'instant que sur les catégories déjà ouvertes. |
+  | One can't be, or several can't, the others are | In “‹nickname›”, only categories you've opened are searched. · In 2 of your accounts, only… | Dans « ‹nickname› », la recherche ne porte que sur les catégories déjà ouvertes. · Dans 2 de vos comptes, … |
+
+- **Results don't move under the person.** The accounts show together, or after 400 ms those that have answered; the others join. As long as the focus is in the field the best result comes first, however late. Once the focus, a finger or the pointer is among the results, every card up to the last one on screen keeps its place, and what comes later goes after them.
 - **TV (system keyboard):** the focus arrives on the field; OK opens the system keyboard. The field and the **first result row** sit in the top half of the screen, so results can be seen above the keyboard while typing. After the keyboard closes, Down moves into the result rows (horizontal rails: channel tiles, then posters).
 - **TV reach:** Search is the first tab: from Home's first row it's Up, Left (2 presses, US-37 AC1).
 - **Phone:** the field is sticky at the top with **Cancel**; filter chips **All · Channels · Films · Series** below it. "All" shows the first 6 of each group with **Show all 50**, which selects that chip. The native keyboard's Search key closes the keyboard.

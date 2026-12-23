@@ -1,0 +1,167 @@
+// Whose index is asked for, when, and what each answer changes (CORE-16; DESIGN.md §4; ADR-0011 §1,
+// §5; US-37 AC3), pure: the service (AccountIndexes) makes the calls, waits, and keeps what it learns.
+//
+// The companion runs one build at a time for the whole house, so a plan has one that runs at most.
+// The order is the search's own: the account in use, then the saved order.
+import type { AccountId, AppError, IndexId } from '../../domain/index.ts';
+import type { IndexStatus, PlaybackState } from '../../ports/index.ts';
+import type { BuildPhase, BuildPlan, IndexRef, PlannedBuild, SearchLimits } from './types.ts';
+
+/** What a plan is made from, for one account. */
+export interface IndexFacts {
+  readonly accountId: AccountId;
+  readonly ref: IndexRef | null;
+  /**
+   * It takes part (ADR-0020 §1.5), so its provider wouldn't refuse the build, and the companion can
+   * index a source like it (`SourceCapabilities.serverIndexable`).
+   */
+  readonly mayBuild: boolean;
+  /** When this device stopped its build; undefined: it didn't. */
+  readonly stoppedAt?: number;
+}
+
+/** Something plays or is about to: nothing is asked for, and what runs is stopped. */
+export const isPlaying = ({ s }: PlaybackState): boolean => s !== 'idle' && s !== 'failed';
+
+/**
+ * US-37 AC3: no index, or one of more than 24 h. A date in the future counts as old: the companion's
+ * clock or the device's is wrong, and asking costs nothing (`ready` within 6 h of the last build).
+ */
+const isOld = (ref: IndexRef | null, now: number, limits: SearchLimits): boolean =>
+  ref === null || Math.abs(now - ref.builtAt) > limits.indexMaxAgeMs;
+
+/** Search opens on these accounts, in the search's order. */
+export function planOf(
+  accounts: readonly IndexFacts[],
+  now: number,
+  limits: SearchLimits,
+): BuildPlan {
+  return accounts.map(({ accountId, ref, mayBuild, stoppedAt }): PlannedBuild => {
+    const rested = stoppedAt === undefined ? now : stoppedAt + limits.stoppedRestMs;
+    const phase: BuildPhase =
+      mayBuild && isOld(ref, now, limits)
+        ? { at: 'waiting', from: Math.max(now, rested) }
+        : { at: 'rest' };
+    return { accountId, phase, askedAgain: false };
+  });
+}
+
+/** The one call to make next, not before `at`; null: nothing is left to ask. */
+export type NextCall =
+  | { readonly call: 'ensure'; readonly accountId: AccountId; readonly at: number }
+  | {
+      readonly call: 'status';
+      readonly accountId: AccountId;
+      readonly indexId: IndexId;
+      readonly at: number;
+    };
+
+export function nextCall(plan: BuildPlan, now: number): NextCall | null {
+  let next: NextCall | null = null;
+  for (const { accountId, phase } of plan) {
+    if (phase.at === 'running') {
+      return { call: 'status', accountId, indexId: phase.indexId, at: phase.askAt };
+    }
+    if (phase.at !== 'waiting') continue;
+    // Whose time has come: the first in the order, not the one who has waited longest.
+    const at = Math.max(phase.from, now);
+    if (next === null || at < next.at) next = { call: 'ensure', accountId, at };
+  }
+  return next;
+}
+
+const withPhase = (
+  plan: BuildPlan,
+  accountId: AccountId,
+  change: (one: PlannedBuild) => PlannedBuild,
+): BuildPlan => plan.map((one) => (one.accountId === accountId ? change(one) : one));
+
+/** What to keep of an answer: an index that can be searched, whatever its state (CORE-01e). */
+export const refOfStatus = ({ indexId, builtAt }: IndexStatus): IndexRef | null =>
+  builtAt === undefined ? null : { indexId, builtAt };
+
+/** `ensure` or `status` answered. */
+export function afterAnswer(
+  plan: BuildPlan,
+  accountId: AccountId,
+  status: IndexStatus,
+  now: number,
+  limits: SearchLimits,
+): BuildPlan {
+  const phaseAfter = (before: BuildPhase): BuildPhase => {
+    const { state, indexId, step, error } = status;
+    if (state === 'ready') return { at: 'rest' };
+    // No second try: the provider would refuse again. Without an error another screen stopped it,
+    // for a film that is still playing there.
+    if (state === 'failed') return { at: 'gave-up', ...(error === undefined ? {} : { error }) };
+    const since = before.at === 'running' && before.indexId === indexId ? before.since : now;
+    return {
+      at: 'running',
+      indexId,
+      ...(step === undefined ? {} : { step }),
+      since,
+      askAt: now + limits.pollMs,
+    };
+  };
+  return withPhase(plan, accountId, (one) => ({ ...one, phase: phaseAfter(one.phase) }));
+}
+
+/** Nothing that searches is there: no answer, or the server's own 502 in its place (ADR-0012 §11). */
+const isAway = ({ code, httpStatus }: AppError): boolean =>
+  code === 'DEVICE_OFFLINE' ||
+  (code === 'COMPANION_UNAVAILABLE' && (httpStatus === undefined || httpStatus >= 500));
+
+/**
+ * `ensure` was refused, not answered, or not sent. With `retryAfterMs` it means "later" (CORE-01e):
+ * another account's build runs, or too many calls, which is as true for the rest of the plan. When
+ * the companion is away nobody else is asked either, until Search opens again. Anything else (this
+ * account's login is lost, its address refused) is this account's alone.
+ */
+export function afterEnsureFailed(
+  plan: BuildPlan,
+  accountId: AccountId,
+  error: AppError,
+  now: number,
+): BuildPlan {
+  const { code, retryAfterMs } = error;
+  return plan.map((one): PlannedBuild => {
+    if (one.phase.at !== 'waiting') return one;
+    if (retryAfterMs !== undefined) {
+      const from = Math.max(one.phase.from, now + retryAfterMs);
+      return { ...one, phase: { at: 'waiting', from } };
+    }
+    if (one.accountId !== accountId && !isAway(error)) return one;
+    return { ...one, phase: { at: 'gave-up', error: code } };
+  });
+}
+
+/**
+ * The index of this account is gone: the companion started again in the middle of the build, or
+ * nobody searched it for 30 days. It is asked for once more.
+ */
+export function afterGone(plan: BuildPlan, accountId: AccountId, now: number): BuildPlan {
+  return withPhase(plan, accountId, (one) => ({
+    ...one,
+    askedAgain: true,
+    phase: one.askedAgain ? { at: 'gave-up' } : { at: 'waiting', from: now },
+  }));
+}
+
+/** `status` was refused, or not answered. A build goes on without us, so it is asked again. */
+export function afterStatusFailed(
+  plan: BuildPlan,
+  accountId: AccountId,
+  { code, httpStatus, retryAfterMs }: AppError,
+  now: number,
+  limits: SearchLimits,
+): BuildPlan {
+  if (httpStatus === 404) return afterGone(plan, accountId, now);
+  return withPhase(plan, accountId, (one) => {
+    if (one.phase.at !== 'running') return one;
+    if (now - one.phase.since > limits.longestBuildMs) {
+      return { ...one, phase: { at: 'gave-up', error: code } };
+    }
+    const askAt = now + Math.max(retryAfterMs ?? 0, limits.pollMs);
+    return { ...one, phase: { ...one.phase, askAt } };
+  });
+}

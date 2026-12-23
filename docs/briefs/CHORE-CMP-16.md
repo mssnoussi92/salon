@@ -52,5 +52,5 @@ Rules 12 and 13. The weigher keeps numbers, never a text; a refusal is a code an
 A streaming parser (it needs another `HttpResponse`), a child process, the search route.
 
 ## 11. Open points
-- **TL, in the review:** the wording of ADR-0011 §1 and AM-35 (the worker stays), and the new limit: about 100,000 films in one list, where the build managed 115,000 before (`DESIGN.md` §7).
+- **TL, in the review:** the wording of ADR-0011 §1 and AM-37 (the worker stays), and the new limit: about 100,000 films in one list, where the build managed 115,000 before (`DESIGN.md` §7).
 - **UNVERIFIED:** CT 110's own times (`CMP-04`), and that the kernel's kill of a child process would stop the unit (`DESIGN.md` §6).
