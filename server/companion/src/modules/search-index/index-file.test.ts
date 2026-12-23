@@ -394,6 +394,17 @@ describe('F5 a file that is not a whole index of this format', () => {
     }
   });
 
+  it('gives no other title in place of one that a short block does not have', async () => {
+    const parts = partsOf(path);
+    const [good = Buffer.alloc(0), last = Buffer.alloc(0)] = parts.items;
+    const lines = gunzipSync(good).toString('utf8').split('\n');
+    const short = gzipSync(`${lines.slice(0, 3).join('\n')}\n`);
+    rewrite(path, { ...parts, items: [short, last] });
+    const { itemsAt } = await opened(path);
+    expect(await itemsAt([2])).toMatchObject({ ok: true });
+    for (const at of [3, 4, 5, 6, 7, 499]) expect(await itemsAt([at]), `${at}`).toEqual(BROKEN);
+  });
+
   it('gives no title for a position it does not have', async () => {
     const { itemsAt } = await opened(path);
     for (const at of [600, 1_000, -1, 0.5, Number.NaN]) {
