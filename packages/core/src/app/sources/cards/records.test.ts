@@ -9,7 +9,7 @@ import {
 import type { OnAccount } from '../../library/accounts-library.ts';
 import { itemSnapshotOf } from '../../library/snapshot.ts';
 import type { AccountItem } from '../types.ts';
-import { copiesInOrder } from './best.ts';
+import { copiesInOrder, nextCopies } from './best.ts';
 import { A, B, cardOf, cardsOf, copy } from './cards.test-support.ts';
 import {
   copiesToWrite,
@@ -337,6 +337,26 @@ describe('a copy chosen in Sources', () => {
     ).toBe(french);
     // Saved for the copy it took the place of, as today, the choice would be lost.
     expect(opensNext([[english, 20]])).toBe(english);
+  });
+});
+
+describe('a 4K copy that doesn’t start (OD-26)', () => {
+  it('leaves the card to the copy that followed it, as that one has its own record', () => {
+    const card = cardOf(theirs, theirOther);
+    const usual = { accounts: [B], languages: ['fr'] } as const;
+    expect(copiesInOrder(card, usual)[0]).toBe(theirOther);
+    expect(nextCopies(card, theirOther, usual)).toEqual([theirs]);
+
+    const opensNext = (recorded: AccountItem): AccountItem => {
+      const begun = newestOf(card, (key) =>
+        key === recorded.itemKey ? { updatedAt: 10 } : undefined,
+      )?.copy;
+      return copiesInOrder(card, begun ? { ...usual, begun } : usual)[0];
+    };
+    expect(opensNext(theirs)).toBe(theirs);
+    // Recorded for the one it followed, as a copy of another account is, the 4K one would be tried
+    // and fail every time.
+    expect(opensNext(theirOther)).toBe(theirOther);
   });
 });
 

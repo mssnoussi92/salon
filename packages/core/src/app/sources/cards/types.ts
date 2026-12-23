@@ -139,11 +139,19 @@ export interface CopyChoice {
    * before the account in use, the others after it.
    */
   readonly languages: readonly LangTag[];
-  /** The copy begun last, when one of the card's was, chosen in Sources too (`CardLibrary.begun`). */
+  /**
+   * The copy begun last, when one of the card's was (`CardLibrary.begun`): one chosen in Sources too,
+   * and one that followed a copy of its own account that didn't start.
+   */
   readonly begun?: AccountItem;
   /** Known to be busy or out just now (the other-sources policy); absent: nobody is. */
   readonly out?: (accountId: AccountId) => boolean;
-  /** This device can't play it, from what its list says: its container (`CapabilityProfile`). */
+  /**
+   * This device can't play it, by the rules of its profile (`CapabilityProfile`): from the container,
+   * which a list says, and from the codecs, once a page has read the item's details. Not from a
+   * learned failure: that one is about a whole container, so a 4K copy's would rule out the next
+   * copy too (DESIGN.md §7).
+   */
   readonly cannotPlay?: (item: ItemSummary) => boolean;
 }
 
@@ -167,9 +175,9 @@ export interface CardCopies {
 
 /**
  * The cards met in this session, by any of their copies: what the player and the library know of the
- * film that plays, the next one in the grid included. Memory only. Nothing is in it with one saved
- * account, or one chosen: a copy chosen in the player's Sources is then recorded for the first one,
- * as today (DESIGN.md §7).
+ * film that plays, the next one in the grid included, and which copy follows one that doesn't start
+ * (`nextCopies`). Memory only. Nothing is in it with one saved account, or one chosen: a copy chosen
+ * in the player's Sources is then recorded for the first one, as today (DESIGN.md §7).
  */
 export interface CardMemory {
   /**
@@ -214,8 +222,8 @@ export interface CardLibrary {
   readonly lastEpisodes: ReadableStore<readonly TitleRecords<Progress>[]>;
   /**
    * The copy of a card begun last, with its record: a film's own, or a series' newest episode; watched
-   * ones count, and so does one chosen in Sources, whose record is its own (DESIGN.md §7). Null when
-   * none was begun. What `CopyChoice.begun` takes, and the card's bar and tick.
+   * ones count, and so do one chosen in Sources and one that followed a copy of its own account that
+   * didn't start, whose records are their own (DESIGN.md §7). Null when none was begun. What `CopyChoice.begun` takes, and the card's bar and tick.
    * No copy when the newest record is an ended account's: the card opens as if none had been begun,
    * at that record's minute.
    */

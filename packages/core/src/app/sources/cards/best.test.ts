@@ -1,6 +1,6 @@
-// Which copy a card opens (CORE-20; DESIGN.md §6).
+// Which copy a card opens, and which one follows a copy that doesn't start (CORE-20; DESIGN.md §6, §7).
 import { describe, expect, it } from 'vitest';
-import { copiesInOrder } from './best.ts';
+import { copiesInOrder, nextCopies } from './best.ts';
 import { A, B, C, cardOf, copy } from './cards.test-support.ts';
 import type { AccountItem } from '../types.ts';
 import type { CopyChoice } from './types.ts';
@@ -76,14 +76,49 @@ describe('copiesInOrder', () => {
     expect(copiesInOrder(card, usual).map(({ accountId }) => accountId)).toEqual([A, B, C]);
   });
 
-  it('opens 4K by itself only when there is nothing else', () => {
-    const [heavy, usualOne] = [copy(1, 'Larkhollow 2021 4K HDR'), copy(1, 'Larkhollow 2021 HD')];
-    expect(names([heavy, usualOne])[0]).toBe('Larkhollow 2021 HD');
-    for (const name of ['Larkhollow Ultra HD (2021)', 'Larkhollow (2021) HDR10']) {
-      expect(names([copy(1, name), usualOne])[0]).toBe('Larkhollow 2021 HD');
+  it('tries the copy named 4K, UHD or 2160p first, then goes by the provider’s order (OD-26)', () => {
+    const [hd, fhd] = [copy(1, 'Larkhollow 2021 HD'), copy(1, 'Larkhollow 2021 FHD')];
+    for (const name of [
+      'Larkhollow 2021 4K',
+      'Larkhollow [4K] (2021)',
+      'Larkhollow UHD 2021',
+      'Larkhollow Ultra HD (2021)',
+      'Larkhollow 2021 2160p HEVC HDR',
+    ]) {
+      expect(names([hd, fhd, copy(1, name)])).toEqual([name, hd.item.name, fhd.item.name]);
     }
-    // The account comes first: the household pays for one line, and "from another account" is news.
-    expect(names([heavy, copy(2, 'Larkhollow 2021 HD')])[0]).toBe('Larkhollow 2021 4K HDR');
+    const two = [copy(1, 'Larkhollow 2021 UHD'), copy(1, 'Larkhollow 2021 4K')];
+    expect(names([hd, ...two])).toEqual([
+      'Larkhollow 2021 UHD',
+      'Larkhollow 2021 4K',
+      'Larkhollow 2021 HD',
+    ]);
+  });
+
+  it.each(['HEVC', 'H.265', 'H265', 'x265', 'HDR', 'HDR10', '8K'])(
+    'counts %s neither for a copy nor against it',
+    (word) => {
+      const [said, hd] = [`Larkhollow 2021 ${word}`, 'Larkhollow 2021 HD'];
+      expect(names([copy(1, said), copy(1, hd)])).toEqual([said, hd]);
+      expect(names([copy(1, hd), copy(1, said)])).toEqual([hd, said]);
+    },
+  );
+
+  it('looks at 4K last: after what plays, the copy begun, the first language and the account', () => {
+    const [four, hd] = [copy(1, 'Larkhollow 2021 4K'), copy(1, 'Larkhollow 2021 HD')];
+    const mkv = copy(1, 'Larkhollow 2021 4K', { container: 'mkv' });
+    const cannotPlay = ({ container }: { readonly container?: string }) => container === 'mkv';
+    expect(names([mkv, hd], { cannotPlay })[0]).toBe('Larkhollow 2021 HD');
+    expect(names([four, copy(2, 'Larkhollow 2021 HD')], { out: (id) => id === A })[0]).toBe(
+      'Larkhollow 2021 HD',
+    );
+    expect(names([four, hd], { begun: hd })[0]).toBe('Larkhollow 2021 HD');
+    expect(names([copy(1, 'EN: Larkhollow 2021 4K'), copy(1, 'FR: Larkhollow 2021')])[0]).toBe(
+      'FR: Larkhollow 2021',
+    );
+    expect(names([copy(2, 'Larkhollow 2021 4K'), hd])[0]).toBe('Larkhollow 2021 HD');
+    // The next languages too: German isn't one of theirs, whatever its quality.
+    expect(names([copy(1, 'DE: Larkhollow 2021 4K'), english])[0]).toBe('EN: Larkhollow 2021');
   });
 
   it('goes on with the copy that was begun, whatever its language', () => {
@@ -111,5 +146,51 @@ describe('copiesInOrder', () => {
       'Larkhollow 2021 HD',
       'Larkhollow 2021 FHD',
     ]);
+  });
+});
+
+describe('nextCopies', () => {
+  const four = copy(1, 'Larkhollow 2021 4K');
+  const hd = copy(1, 'Larkhollow 2021 HD');
+  const sd = copy(1, 'Larkhollow 2021 SD');
+  const after = (
+    failed: AccountItem,
+    others: readonly AccountItem[],
+    choice: Partial<CopyChoice> = {},
+  ): string[] =>
+    nextCopies(cardOf(failed, ...others), failed, { ...usual, ...choice }).map(
+      ({ item }) => item.name,
+    );
+
+  it('are the same account’s, in the order of §6, the one that failed left out', () => {
+    expect(after(four, [hd, copy(2, 'Larkhollow 2021 FHD'), sd])).toEqual([
+      'Larkhollow 2021 HD',
+      'Larkhollow 2021 SD',
+    ]);
+    expect(after(hd, [sd, four])).toEqual(['Larkhollow 2021 4K', 'Larkhollow 2021 SD']);
+    expect(after(four, [hd, sd], { begun: sd })[0]).toBe('Larkhollow 2021 SD');
+    expect(after(four, [copy(2, 'Larkhollow 2021 HD')])).toEqual([]);
+  });
+
+  it('are the account’s own, whichever account the copy that failed is from', () => {
+    const [theirs, theirHd] = [copy(2, 'Larkhollow 2021 4K'), copy(2, 'Larkhollow 2021 FHD')];
+    expect(after(theirs, [hd, theirHd])).toEqual(['Larkhollow 2021 FHD']);
+  });
+
+  it('never change the language, nor turn a dubbed film into a subtitled one', () => {
+    const failed = copy(1, 'FR: Larkhollow 2021 4K');
+    const others = [
+      copy(1, 'EN: Larkhollow 2021'),
+      copy(1, 'Larkhollow VOSTFR 2021', { tags: ['fr'] }),
+      copy(1, 'Larkhollow 2021'),
+      copy(1, 'Larkhollow [FR] (2021)'),
+    ];
+    expect(after(failed, others)).toEqual(['Larkhollow [FR] (2021)']);
+  });
+
+  it('leave out what this device is known not to play', () => {
+    const mkv = copy(1, 'Larkhollow 2021 FHD', { container: 'mkv' });
+    const cannotPlay = ({ container }: { readonly container?: string }) => container === 'mkv';
+    expect(after(four, [mkv, hd], { cannotPlay })).toEqual(['Larkhollow 2021 HD']);
   });
 });
