@@ -21,8 +21,9 @@
 //   review list's untick writes; the category leaves the rail at once, the next one is selected
 //   when it was the selected one, and a toast says where it comes back. Favourites has none. With
 //   every category hidden, the empty screen's one action is Content languages (05 §4.15.2).
-// - Language chips (US-29a; 05 §4.18): worked out once per list from the categories' tags
-//   (chips.ts); a category's grid leaves off what the category itself says, Favourites shows all.
+// - Language chips (US-29a, US-29b; 05 §4.18): worked out once per list from the categories' tags and
+//   each item's own name (chips.ts); a category's grid leaves off what the category itself says,
+//   Favourites shows all.
 import type { BadgeIndex, CatalogueService, ContentLanguageService } from '@salon/core/app';
 import {
   itemKeyOf,
@@ -58,7 +59,10 @@ const FAVOURITES: Readonly<Record<BrowseSection['kind'], Category>> = {
 
 const NO_FAVOURITES: readonly Favourite[] = [];
 
-/** The favourites' items from their saved details (a record whose key is damaged is left out). */
+/**
+ * The favourites' items from their saved details, those saved before clean titles cleaned here
+ * (US-29b); a record whose key is damaged is left out.
+ */
 function favouriteItems(records: readonly Favourite[]): readonly ItemSummary[] {
   const items: ItemSummary[] = [];
   for (const record of records) {
@@ -69,8 +73,9 @@ function favouriteItems(records: readonly Favourite[]): readonly ItemSummary[] {
 }
 
 /**
- * The language tags each favourite saved (CORE-11b: its categories' tags when it was added), by
- * provider ID: its chips, as on Home's rows. One saved without them is judged by its categories.
+ * The language tags each favourite saved (CORE-11b: its categories' tags when it was added, joined
+ * with its name's), by provider ID: its chips, as on Home's rows. One saved without them takes its
+ * categories'.
  */
 function favouriteTags(records: readonly Favourite[]): ReadonlyMap<string, readonly LangTag[]> {
   const tags = new Map<string, readonly LangTag[]>();
@@ -280,10 +285,12 @@ export function createBrowseModel(
 
   // A new one when the category, the categories' tags or the favourites change; the order and the
   // interface language don't change a chip.
-  const ownTags = derived([records], ([saved]) => favouriteTags(saved));
-  const chips = derived([tagIndex, selected, ownTags], ([index, category, own]) => {
+  const savedTags = derived([records], ([saved]) => favouriteTags(saved));
+  const chips = derived([tagIndex, selected, savedTags], ([index, category, saved]) => {
     if (category === null) return NO_CHIPS;
-    return isFavourites(category) ? listChips(index, [], own) : listChips(index, category.langTags);
+    return isFavourites(category)
+      ? listChips(index, [], saved)
+      : listChips(index, category.langTags);
   });
   const badgeKey = (item: ItemSummary): ItemKey | null => {
     const active = shared.session.active.get();

@@ -43,6 +43,7 @@ What nobody has drawn yet, and before which item it should be: docs/05 §4.0.
 | `tv-player-audio` | "pas lisible ici" beside a sound track | Later: nothing tells the app that yet (§4.11.1) |
 | `phone-player` | No name of the account that plays | It stands after the channel's name when there are two accounts or more (§4.11.4) |
 | `tv-failure-film` | "vos trois comptes" | The sentences of §4.11.7 |
+| `tv-welcome`, `tv-welcome-no-server` | Two keys | About comes after them (§4.1) |
 | `tv-settings` | Five sections, Playback first | The sections and rows of §4.12, in that order |
 
 ## `icons/`: the drawings to build from

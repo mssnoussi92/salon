@@ -137,6 +137,23 @@ describe('a category’s own grid (05 §4.18)', () => {
     expect(drawn(poster(b, 1))).toEqual([]);
   });
 
+  it('a film subtitled by its own name says so, on its card and in the info line (US-29b)', async () => {
+    const list = [
+      film('1', { name: 'FR - Film 1 [مترجم]', categoryIds: ['100'] }),
+      film('2', { name: 'Film 2 4K', categoryIds: ['100'] }),
+    ];
+    const b = await startBrowse({ uiMode: 'tv', catalogue: lists(tagged(), list) });
+    await settle();
+    expect(drawn(poster(b, 0))).toEqual(['Sub']);
+    expect(spokenText(poster(b, 0))).toBe('Film 1 Subtitled');
+    // A quality tag is no chip: it is on the film's page.
+    expect(drawn(poster(b, 1))).toEqual([]);
+    expect(poster(b, 1).textContent).not.toContain('4K');
+    b.press('ok');
+    await settle();
+    expect(drawn(infoLine(b))).toEqual(['FR', 'Sub']);
+  });
+
   it('a revalidation that re-tags the categories redraws the chips', async () => {
     const catalogue = lists(tagged(), FRENCH);
     const b = await startBrowse({ catalogue });

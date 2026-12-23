@@ -8,7 +8,7 @@
 | Reviewer | FE-2, who puts Home's slot in it next |
 | Design PR first? | no: the calls (`useTitleLine`, `useTableSlot`, `SlotKey`) are in `UI-13b`'s design pull request |
 | Brief written by, date | `UI-12` for the orchestrator, 2026-12-22 |
-| Status | Ready when `UI-13a` is merged and `UI-13b`'s design pull request is reviewed. **It doesn't wait for the TV's measure:** it draws nothing on a TV, and freezes the touch side of four calls only (§3) |
+| Status | Ready when `UI-13a` is merged and `UI-13b`'s design pull request is reviewed. **It doesn't wait for the TV's measure:** it draws nothing on a TV, and freezes the touch side of four calls and one flag only (§3) |
 
 ## 1. Goal
 The phone and the Fold get their half of the new look: a table fixed under the thumb with the tabs and what one does most, and one line at the top with the title and the accounts. The Fold is the first device the owner tests.
@@ -16,15 +16,26 @@ The phone and the Fold get their half of the new look: a table fixed under the t
 ## 2. Acceptance criteria
 - **c1** Phone and Fold: the table fixed at the foot, its slot and its four tabs; phone sideways: the table on its side (05 §2.13, §3.1, §3.5). An empty slot takes no height. The page's last item can always be scrolled clear of it.
 - **c2** The insets hold (status bar, camera hole, gesture bar), in both orientations and while folding; no raw `100vh` left in `shell` and `components`.
-- **c3 The title's line** (05 §4.4): on Home, Live TV, Movies and Series the round accounts button at its end, before ⋯ where the screen gives one; a pill with the name, 148 px at most, when one account is chosen, and the title gives way; its mark under 7 days, and its accessible name that says how long. Its sheet ends with **Settings**, and ⚙ is gone from the header (J16).
+- **c3 The title's line** (05 §4.4): on Home, Live TV, Movies and Series the round accounts button at its end, before ⋯ where the screen gives one; a pill with the name, 148 px at most, when one account is chosen, and the title gives way; its mark under 7 days, and its accessible name that says how long. Its sheet ends with **Settings**, and ⚙ is gone from the header (J16). Until a screen calls `useTitleLine`, the line shows the section's name, or the page's title where today's header has one.
 - **c4** `Sheet` has the table's matter; a drag down, ✕, Back and a tap outside still close it. All targets ≥ 44 px.
 - **c5** Every screen not redrawn yet works as before between the title's line and the table, in both languages: nothing cut, nothing under the table.
+- **c6 The light and the window on touch** (05 §2.12, §2.14). The shell paints the lamp's light on the phone and the Fold, one layer of its own at 05 §2.12's places, **only under a screen already redrawn:** its route says so with `touchLight`, off by default, which each of `UI-14` to `UI-19` turns on with its own screen (the player, `UI-18`, never has the light). While it is off the ground is the wall's gradient alone, because no table covers today's lists and their words would stand in the light. `<Window>` is built here, with every kind of picture of §3; no screen uses it yet.
 
 ## 3. Contracts and types
 From `UI-13b`'s design pull request, whose view this item writes: `useTitleLine({ title, onMore? })`, `useTableSlot({ main?, others? } | null)`, `SlotKey { id, label, note?, progress?, icon?, onPress }`, and on touch `useCategoryChoices` (the rows of ⋯, its `note` at the sheet's head) and `useNoticeLine` (under the title). On TV and desktop the first two do nothing. If that pull request isn't merged yet (it waits for `AND-00`), this item brings these four calls itself, as they were reviewed there.
 
+This item's own:
+```ts
+/** On RouteDef, beside `stage` and apart from it, so that it freezes nothing of the TV's. Default: false. */
+readonly touchLight?: boolean;
+/** The arch window on touch, in the screen's own page: the picture, the veil, the words at its foot.
+ *  `WindowPicture` is `UI-13b`'s; the sizes are 05 §2.14's ('home' or a page one level down). */
+export function Window(props: { readonly picture: WindowPicture; readonly size: 'home' | 'page';
+  readonly children?: ComponentChildren }): JSX.Element;
+```
+
 ## 4. Doc sections that apply
-05 §2.13, §2.16, §3.1, §3.3, §3.5, §3.6 (the touch columns), §3.7 rule 4, §4.4 "The look", §5.8. Pictures: [`phone-home`](../design/phone-home.webp), [`phone-films`](../design/phone-films.webp), [`phone-film`](../design/phone-film.webp), [`fold-home`](../design/fold-home.webp).
+05 §2.11 to §2.14, §2.16, §3.1, §3.3, §3.5, §3.6 (the touch columns), §3.7 rule 4, §4.4 "The look", §5.8. Pictures: [`phone-home`](../design/phone-home.webp), [`phone-films`](../design/phone-films.webp), [`phone-film`](../design/phone-film.webp), [`fold-home`](../design/fold-home.webp).
 
 ## 5. Files and lane
 - **May write:** `packages/ui/src/{styles,components,shell}/**`, `packages/ui/DESIGN.md`, `apps/web/index.html` (`viewport-fit`, if it lacks), the `e2e/` helpers.
@@ -37,6 +48,7 @@ From `UI-13b`'s design pull request, whose view this item writes: `useTitleLine(
 ## 7. Test plan
 - **Component:** the slot appears, changes and goes without the page jumping; the accounts' sheet and its Settings row; Back closes a sheet before it leaves the screen.
 - **Browser mode:** the title's line with a long title and a long nickname at 360; the table at 360, 412, 884 and 915 × 412; the last item of a long page clear of the table; a change of size while a sheet is open (folding).
+- **c6,** at 412 and 884: with every route as it is, no light layer; with a test's route that has `touchLight`, the light at its place, gone again on a route without it and on the player's. `<Window>` with each kind of picture and with two lines of title: the words keep 4.5:1 over a white picture.
 - **Device checks** (owner, staging): the Fold folded, open and turned; the phone's gesture bar; one-handed reach.
 
 ## 8. Budgets

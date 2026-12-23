@@ -1,6 +1,6 @@
 // Home's rows and card facts (US-16; 05 §4.5, §4.15.2, §4.18): the order, the empty rows left
-// out, the summary a PlayContext needs from a record's saved details, the "left" facts and the
-// favourite channels' zap list. Placeholders only.
+// out, the summary a PlayContext needs from a record's saved details (cleaned when it was saved
+// before clean titles, US-29b), the chips and the "left" facts. Placeholders only.
 import { librarySnapshotOf } from '@salon/core/app';
 import type { ItemSummary } from '@salon/core/domain';
 import { describe, expect, it } from 'vitest';
@@ -11,8 +11,8 @@ import {
   homeRows,
   sameRows,
   summaryOf,
+  titleOf,
   twinsOf,
-  zapEntriesOf,
 } from './rows.ts';
 import { favourite, inProgress, LIBRARY_KEY, untimed } from './test-support.tsx';
 import { BACKUP, MAIN, movedTo } from './household.test-support.ts';
@@ -108,8 +108,44 @@ describe('summaryOf', () => {
     expect(summaryOf(librarySnapshotOf(LIBRARY_KEY, item))).toEqual(item);
   });
 
-  it('a damaged key opens nothing', () => {
-    expect(summaryOf({ ...favourite('movie', '1'), itemKey: 'broken' as never })).toBeNull();
+  it('a film or a series saved before clean titles: cleaned here, the record as it was', () => {
+    const raw = 'FR - Example Film (2021) [MULTI]';
+    const record = inProgress('movie', '1', { snapshot: { title: raw } });
+    expect(summaryOf(record)).toEqual({
+      kind: 'movie',
+      id: '1',
+      name: raw,
+      title: 'Example Film',
+      year: 2021,
+      categoryIds: [],
+    });
+    expect(titleOf(record)).toBe('Example Film');
+    expect(record.snapshot).toEqual({ title: raw });
+    expect(titleOf(favourite('series', '2', { title: 'Example Show [مترجم]' }))).toBe(
+      'Example Show',
+    );
+    // Once per record: a card asks at each draw.
+    expect(summaryOf(record)).toBe(summaryOf(record));
+    // Saved again from here, it keeps both, so no later read cleans the title a second time.
+    const again = librarySnapshotOf(LIBRARY_KEY, summaryOf(record)!);
+    expect(again.snapshot).toMatchObject({ title: 'Example Film', name: raw });
+    expect(summaryOf(again)).toEqual(summaryOf(record));
+  });
+
+  it('a title saved with its raw name is clean already; channels and episodes keep theirs', () => {
+    const clean = favourite('movie', '1', { title: 'AR - Rahil', name: 'FR - AR - Rahil' });
+    expect(titleOf(clean)).toBe('AR - Rahil');
+    expect(titleOf(favourite('live', '7', { title: 'FR - One 4K' }))).toBe('FR - One 4K');
+    expect(titleOf(inProgress('episode', '5', { snapshot: { title: 'FR - Show · S02E04' } }))).toBe(
+      'FR - Show · S02E04',
+    );
+  });
+
+  it('a damaged key opens nothing; its card keeps the saved title', () => {
+    const broken = { ...favourite('movie', '1'), itemKey: 'broken' as never };
+    expect(summaryOf(broken)).toBeNull();
+    expect(titleOf(broken)).toBe('Film 1');
+    expect(chipsOf(broken)).toEqual([]);
   });
 });
 
@@ -120,6 +156,13 @@ describe('chipsOf', () => {
       'EN',
     ]);
     expect(chipsOf(favourite('movie', '1'))).toEqual([]);
+  });
+
+  it('joins the marks of the film’s own name, saved with it or left in an old title (US-29b)', () => {
+    const name = 'Film 1 [مترجم]';
+    expect(chipsOf(favourite('movie', '1', { name, langTags: ['fr'] }))).toEqual(['FR', 'SUB']);
+    expect(chipsOf(favourite('movie', '1', { name }))).toEqual(['SUB']);
+    expect(chipsOf(inProgress('movie', '1', { snapshot: { title: name } }))).toEqual(['SUB']);
   });
 });
 
@@ -162,19 +205,6 @@ describe('episodeCode', () => {
   });
 });
 
-describe('zapEntriesOf', () => {
-  it('each channel with its own hint; a damaged record is left out', () => {
-    const fr = favourite('live', '7', { langTags: ['fr'] });
-    const plain = favourite('live', '8');
-    const broken = { ...favourite('live', '9'), itemKey: `${LIBRARY_KEY}|live` as never };
-    const entries = zapEntriesOf([fr, broken, plain]);
-    expect(entries.map((entry) => entry.itemKey)).toEqual([fr.itemKey, plain.itemKey]);
-    expect(entries[0]?.langHint).toEqual(['fr']);
-    expect(entries[1]).not.toHaveProperty('langHint');
-    expect(entries[1]?.item.id).toBe('8');
-  });
-});
-
 describe('twinsOf (05 §4.5: a title two accounts have)', () => {
   const film = (id: string, title: string) => favourite('movie', id, { title });
   const mine = (id: string, title: string) => ({ ...film(id, title), accountId: MAIN.id });
@@ -189,6 +219,11 @@ describe('twinsOf (05 §4.5: a title two accounts have)', () => {
     expect([...twinsOf([...both, theirs('2', 'Other film')])]).toEqual(
       both.map(({ itemKey }) => itemKey),
     );
+  });
+
+  it('two records of a film, one saved before clean titles, are the same title (US-29b)', () => {
+    const both = [mine('1', 'FR - Example film [4K]'), theirs('1', 'Example film')];
+    expect(twinsOf(both).size).toBe(2);
   });
 
   it('none when one account has it twice, nor with one account’s Home', () => {

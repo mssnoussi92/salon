@@ -79,18 +79,48 @@ describe('categoryExtras', () => {
       tagged('101', { langTags: ['ar'] }),
       tagged('102', { langTags: ['sub', 'en'], adult: true }),
     ];
-    expect(categoryExtras(list, { categoryIds: ['100', '102'] })).toEqual({
+    expect(categoryExtras(list, chosenFilm('42', { categoryIds: ['100', '102'] }))).toEqual({
       langTags: ['fr', 'sub', 'en'],
       adult: true,
     });
-    expect(categoryExtras(list, { categoryIds: ['101'] })).toEqual({ langTags: ['ar'] });
+    expect(categoryExtras(list, chosenFilm('42', { categoryIds: ['101'] }))).toEqual({
+      langTags: ['ar'],
+    });
   });
 
   it('gives nothing while the categories aren’t known, or for a category not in the list', () => {
-    expect(categoryExtras(null, { categoryIds: ['100'] })).toEqual({});
-    expect(categoryExtras([tagged('100', { langTags: ['fr'] })], { categoryIds: ['9'] })).toEqual(
-      {},
-    );
+    expect(categoryExtras(null, chosenFilm('42'))).toEqual({});
+    expect(
+      categoryExtras(
+        [tagged('100', { langTags: ['fr'] })],
+        chosenFilm('42', { categoryIds: ['9'] }),
+      ),
+    ).toEqual({});
+  });
+});
+
+describe('the marks of the item’s own name (US-29b)', () => {
+  const subtitled = (name: string) => chosenFilm('42', { name, categoryIds: ['100'] });
+
+  it('join the tags of its categories', () => {
+    const list = [tagged('100', { langTags: ['fr'] })];
+    expect(categoryExtras(list, subtitled('Film 42 [مترجم] 4K'))).toEqual({
+      langTags: ['fr', 'sub'],
+    });
+    expect(categoryExtras(list, subtitled('FR - Film 42'))).toEqual({ langTags: ['fr'] });
+  });
+
+  it('aren’t saved alone: the visibility rule would read them as the category’s', async () => {
+    const list = [tagged('100')];
+    // "TR - ": another language, in a category the classifier isn't sure of, which is shown.
+    expect(categoryExtras(list, subtitled('TR - Film 42'))).toEqual({});
+    const { favourite, library } = setUp({ categories: list, item: subtitled('TR - Film 42') });
+    await settle();
+    favourite.toggle();
+    await settle();
+    const saved = library?.stored.get(KEY)?.snapshot;
+    expect(saved).toMatchObject({ title: 'Film 42', name: 'TR - Film 42' });
+    expect(saved).not.toHaveProperty('langTags');
   });
 });
 

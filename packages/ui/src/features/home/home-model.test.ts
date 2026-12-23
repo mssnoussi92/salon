@@ -160,6 +160,17 @@ describe('Continue watching', () => {
     });
   });
 
+  it('a film saved before clean titles plays with a clean one, its raw name beside it (US-29b)', () => {
+    const raw = 'FR - Film 1 [مترجم]';
+    const film = inProgress('movie', '1', { snapshot: { title: raw, langTags: ['fr'] } });
+    const { model, player } = setUp({ continueWatching: [film] });
+    model.resume(film);
+    // The player saves its item: from now on the record has both, and is never cleaned again.
+    expect(player.play.mock.calls[0]?.[1].item).toMatchObject({ name: raw, title: 'Film 1' });
+    // Its categories' tags alone: the marks are read from the name wherever it is drawn.
+    expect(player.play.mock.calls[0]?.[1].langHint).toEqual(['fr']);
+  });
+
   it('an episode carries its series', () => {
     const episode = inProgress('episode', '5', { seriesId: '40', season: 1, episode: 2 });
     const { model, player } = setUp({ continueWatching: [episode] });
