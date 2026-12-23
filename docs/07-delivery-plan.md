@@ -736,7 +736,7 @@ Starts right after round 15. The owner chose the direction on 2026-12-22 ([OD-22
 **How the app stays whole**
 - **After 2:** old layouts, new colours, font, icons and focus, on every screen at once. It works because the tokens keep their names as roles (05 §2.1).
 - **After 3:** the TV has its new frame. A screen not redrawn yet stands on **the plain stage** (05 §3.2): the table from y 134, which leaves 892 TV px where today's screens need 828. It looks like a page of the new app with fewer pieces, not like the old one.
-- **After 4:** the same on touch. Between 3 and 4 the phone has the new paint with its old tab bar: that is the only time two frames exist, and never on one device. The lamp's light comes screen by screen: each of 5 to 10, the player excepted, turns it on under its own, on touch (`touchLight`, `UI-13c`).
+- **After 4:** the same on touch. Between 3 and 4 the phone has the new paint with its old tab bar: that is the only time two frames exist, and never on one device. The lamp's light comes screen by screen: each of 5 to 10 turns it on under its own, on touch (`touchLight`, `UI-13c`). In the player there is no light while something plays; when nothing plays (a failure, the end of a film) the wall is back and so is the light, `low` or `faint`, which `UI-18` turns on.
 - Each screen of 5 to 10 is then replaced whole, in one PR (two for 7 and 10), for the TV, the Fold, the phone and the laptop together.
 
 **Where the old styles go.** The limit for all styles is 45 KB and today's are 38.2; the prototype of the frame, the pieces and the evening grid adds 2.7 KB with nothing removed. **So an item deletes what it replaces, in the same PR,** and its PR gives the three figures of `pnpm build:check` before and after.

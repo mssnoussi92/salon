@@ -2,7 +2,7 @@
 
 One picture per screen of the new look, in its colouring **Velours** ([OD-22](../decisions-log.md)). They were drawn for Salon in December 2026; the words are French, one of the app's two languages.
 
-- **Everything in them is invented:** the channels, their logos, the films, the series, the posters, the programmes and the accounts. Salon ships with no content ([ADR-0001](../adr/0001-content-free-household-only-player.md)), and nothing in this folder goes into a build.
+- **Everything in them is invented:** the channels, their logos, the films, the series, the posters, the programmes, the accounts, and the people in the credits (`phone-end-episode`, `phone-still-watching`). Salon ships with no content ([ADR-0001](../adr/0001-content-free-household-only-player.md)), and nothing in this folder goes into a build.
 - **[docs/05](../05-ux-design.md) wins.** Where a picture and that document differ, build what the document says. The differences we know are listed below.
 - The TV's pictures are 1920 × 1080 TV px shown at 1280 × 720, and the others are resized too, so measure in docs/05 and not here.
 
@@ -58,6 +58,7 @@ What isn't drawn, and why words are enough for it: docs/05 §4.0.
 | `tv-films`, `tv-film`, `tv-series`, the phone's | No language chips; the series has no plot and no line of facts | The chips (§4.18), the facts, the plot's line (§4.8, §4.9) |
 | `tv-accounts` | Accounts and choices only | Add account and Manage accounts come after the accounts (§4.4) |
 | `tv-player-audio` | "pas lisible ici" beside a sound track | Later: nothing tells the app that yet (§4.11.1) |
+| `laptop-films` | The light behind the clock, which is hard to read there | It hangs nearer the middle, at 1000, 40 (§2.12) |
 | `phone-player` | No name of the account that plays | It stands after the channel's name when there are two accounts or more (§4.11.4) |
 | `tv-failure-film` | "vos trois comptes" | The sentences of §4.11.7 |
 | `tv-welcome`, `tv-welcome-no-server` | Two keys | About comes after them (§4.1) |
