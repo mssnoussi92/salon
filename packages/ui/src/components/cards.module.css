@@ -42,6 +42,14 @@
   padding-block-start: calc(100% * var(--art-ratio) + 2 * var(--ring-gap));
 }
 
+/* On TV the frame is there at once, as the scale and the halo are (UX §2.8). A fade is two pictures of
+   their own for the browser, one per card, and splits the grid around them: Chromium 79 drew every
+   poster again when the fade began and again when it ended (CHORE-GRID-16). */
+:root[data-ui='tv'] .posterCard::after,
+:root[data-ui='tv'] .plateCard::after {
+  transition: none;
+}
+
 :root[data-ui='tv'] .posterCard::before,
 :root[data-ui='tv'] .plateCard::before {
   top: 0;
