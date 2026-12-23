@@ -3,5 +3,5 @@
 // series (US-29b; PRD US-29), with their rules as data.
 export { cleanTitle, type CleanTitle } from './clean-title.ts';
 export { itemTitleOf } from './item-title.ts';
-export { normaliseText } from './normalise.ts';
+export { foldWords, normaliseText, withoutArticle } from './normalise.ts';
 export { TITLE_RULES, type TitleRules } from './title-rules.ts';
