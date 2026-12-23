@@ -234,7 +234,7 @@ Eight characters of the ID, enough to follow one index and not enough to ask for
 - **A device that closes its request** has the search done for nothing. It costs some milliseconds, and the limit of 600 a minute bounds it.
 - UNVERIFIED: all of it on CT 110, and with a real catalogue (`CMP-04`).
 
-**A category, page by page** (`pages.ts`, `CMP-05`; ADR-0011 §7). A device whose byte guard refuses a category asks for its titles here, 500 at a time, all pages one after another ([the brief](../../../../../docs/briefs/CMP-05.md) §4 says why).
+**A category, page by page** (`pages.ts`, `CMP-05`; ADR-0011 §7). A device whose byte guard refuses a category asks for its titles here, 500 at a time, all pages at once: the first tells how many there are, then four at a time ([the brief](../../../../../docs/briefs/CMP-05.md) §4 says why).
 
 - **The order is the provider's,** as in the file. The matcher's rows have the newest first, so a page takes the rows of the category's places and puts their positions in order: under 10 ms for 71,234 films, each time. Nothing is kept from one page to the next.
 - **No second order in the file.** How many blocks a page opens depends on how the provider's list lies. *Measured* on `QA-04`'s titles (build container, 351 categories, 456 pages), with the list as it is and put in two other orders:
@@ -245,6 +245,7 @@ Eight characters of the ID, enough to follow one index and not enough to ask for
 | By date added | 11 / 105 / 139 | 2.9 / 42 / 82 ms |
 | In no order: the worst case | 12 / 106 / 140 | 6.1 / 47 / 87 ms |
 
+- **The first page of an index that isn't in memory opens it too,** as a search does: the reload measured above comes on top.
 - **A category the index doesn't have** gives 200 with `total` 0, not 404: a 404 says that there is no index.
 - **600 pages a minute from one device.** The longest list that a device takes is 189 pages.
 - **A page is a use,** as a search is: the file stays another 30 days.

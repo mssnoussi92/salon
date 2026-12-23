@@ -68,8 +68,8 @@ describe('createIndexPages', () => {
     expect(log.lines).toEqual([
       {
         level: 'info',
-        message: 'a category too large was read from the index',
-        fields: { kind: 'movie', id: '20', titles: 4_203 },
+        message: 'a category too large was asked of the index',
+        fields: { kind: 'movie', id: '20', total: 4_203, titles: 4_203 },
       },
     ]);
   });
@@ -156,7 +156,7 @@ describe('createIndexPages', () => {
         expect(log.lines).toEqual([
           {
             level: 'info',
-            message: 'a category too large was not read from the index',
+            message: 'a category too large was asked of the index',
             fields: { kind: 'movie', id: '20', code, httpStatus },
           },
         ]);

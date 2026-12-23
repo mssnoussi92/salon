@@ -28,6 +28,7 @@ import {
   type CategoryItemsPage,
   type CompanionClient,
   type HttpTransport,
+  type LogFields,
   type Logger,
   type SourceCallOpts,
 } from '../ports/index.ts';
@@ -112,12 +113,16 @@ export function createIndexPages(deps: IndexPagesDeps): ListRefused {
     const itemsOf = createIndexItems(http, place.baseUrl);
     const pageAt = (offset: number): Promise<CategoryItemsPage> =>
       itemsOf(place.indexId, kind, categoryId, { offset, limit: PAGE_ITEMS }, signal);
-    const line = { kind, id: categoryId };
+    /** `titles`: it was read. Only `total`: it isn't there, or is too long. `code`: no answer. */
+    const say = (fields: LogFields): void => {
+      const message = 'a category too large was asked of the index';
+      log.info(message, { kind, id: categoryId, ...fields });
+    };
     try {
       const first = await pageAt(0);
       const { total } = first;
       if (total === 0 || total > maxTitles) {
-        log.info('a category too large is not in the index, or too long', { ...line, total });
+        say({ total });
         return undefined;
       }
       const pages = [first];
@@ -130,12 +135,12 @@ export function createIndexPages(deps: IndexPagesDeps): ListRefused {
       for (const { items } of pages) {
         for (const item of items) titles.set(item.id, withOwnHost(item, host));
       }
-      log.info('a category too large was read from the index', { ...line, titles: titles.size });
+      say({ total, titles: titles.size });
       return [...titles.values()];
     } catch (caught) {
       if (signal?.aborted !== true) {
         const { code, httpStatus = null } = toAppError(caught, OP);
-        log.info('a category too large was not read from the index', { ...line, code, httpStatus });
+        say({ code, httpStatus });
       }
       return undefined;
     }

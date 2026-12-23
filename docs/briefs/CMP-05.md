@@ -52,10 +52,10 @@ CompanionClient['index']['items'](indexId, kind, categoryId, page: { offset; lim
 - **The route** (`module.test.ts`): real builds through `inject()`: 200, 400, 404, 429, the 30 days, the log, an index whose build runs.
 - **The device** (`index-pages.test.ts`, `catalogue-repository.test.ts`, `runtime.test.ts`, `worker.test.ts`): no index, no request; the bound; the host put back; a page that fails; leaving the screen; the marker neither renewed nor lost.
 - **Both together:** the list that the index gives of a category is the provider's own, title by title.
-- **By hand:** the app in Chromium with the mock's huge category, TV limits, with an index and without.
+- **By hand** (done, laptop, the test build with the companion and the mock, a TV's user agent): without an index, the message of today, and no second download on the next visit. With one, "34,661 films" from 70 pages, sorted A–Z, no list asked of the provider. A category of 37,551 films is above the bound: one page, then the message. No CSP violation.
 
 ## 8. Budgets
-A page: 100 ms on the server. First download: 150 KB, 2.5 KB free, and the data worker counts in it. No style.
+A page: 100 ms on the server. First download: 150 KB, and the data worker counts in it: 148.2 KB before, 149.3 KB after. No style.
 
 **Measured** on `QA-04`'s 85,807 titles (build container, 351 categories, every page of the first 3,000 titles):
 
