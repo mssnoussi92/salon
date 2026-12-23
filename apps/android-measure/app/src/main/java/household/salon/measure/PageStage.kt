@@ -245,8 +245,11 @@ class PageStage(
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-            // Row 8 needs the reason: a refusal by our own rule, not a name nobody resolved.
-            if (request.url.path == "/to-app") report.line("redirect", "error" to error.description.toString())
+            // Row 8 needs the reason: a refusal by our own rule, not a name nobody resolved. The page's
+            // own files come from the APK, so only the mock's redirect can fail at the page's host.
+            if (request.url.host == Uri.parse(PAGE_ORIGIN).host || request.url.path == "/to-app") {
+                report.line("redirect", "path" to request.url.path, "error" to error.description.toString())
+            }
         }
 
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true

@@ -2,7 +2,7 @@
 # Android TV 11 emulator. It lives on exp/and-00-measure-tv only and is never merged.
 # Everything here is synthetic: the app holds test patterns and a made-up catalogue, no provider,
 # no address and nothing about a household. No secret is used.
-# A commit message with [full] runs the real durations (about 3 hours) instead of the short ones.
+# A commit message with [full] adds a second run with the real durations (about 3 hours).
 name: Android measure (AND-00)
 
 on:
@@ -74,7 +74,11 @@ jobs:
 
   dry-run:
     # Beside the APK's job, not after it: the emulator starts while the app is built.
-    name: Dry run on an emulator (Android TV 11)
+    name: Dry run on an emulator (Android TV 11), ${{ matrix.length }}
+    strategy:
+      fail-fast: false
+      matrix:
+        length: ${{ fromJSON(contains(github.event.head_commit.message, '[full]') && '["short", "full"]' || '["short"]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     permissions:
@@ -82,7 +86,7 @@ jobs:
       actions: read
     env:
       IMAGE: system-images;android-30;android-tv;x86
-      FULL: ${{ contains(github.event.head_commit.message, '[full]') && '--full' || '' }}
+      FULL: ${{ matrix.length == 'full' && '--full' || '' }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -164,6 +168,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: dry-run
+          name: dry-run-${{ matrix.length }}
           path: ${{ runner.temp }}/dry-run/public
           retention-days: 7

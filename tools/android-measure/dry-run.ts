@@ -63,7 +63,8 @@ const key = (code: number): void => {
   adb.shell(`input keyevent ${String(code)}`);
 };
 const steps = (part = '1'): string => adb.shell(`cat ${TV_DIR}/part${part}.done 2>/dev/null`);
-const current = (): string => adb.shell(`tail -n 1 ${TV_DIR}/state.log 2>/dev/null`);
+const current = (): string =>
+  adb.shell(`tail -n 4 ${TV_DIR}/state.log 2>/dev/null | grep -v '^---' | tail -n 1`);
 const settings = (): string =>
   ['global', 'secure', 'system'].map((space) => adb.shell(`settings list ${space}`)).join('\n');
 
@@ -236,9 +237,12 @@ check((await measure('--collect')).code === 0, 'the table of part 1');
 if (!values.full) {
   log('== A day later: the TV was switched off, part 2, stopped with Home, then again');
   await restart();
-  adb.shell(
-    'su 0 settings put global auto_time 0; su 0 date $(date -d @$(($(date +%s) + 86400)) +%m%d%H%M%Y.%S)',
+  // A day more on the emulator's clock, where its image lets the shell do it.
+  const tomorrow = adb.shell('date -d @$(($(date +%s) + 86400)) +%m%d%H%M%Y.%S');
+  const moved = adb.shell(
+    `su 0 settings put global auto_time 0 && su 0 date ${tomorrow} > /dev/null && echo yes`,
   );
+  log(`one day more on the clock: ${moved}`);
   log(`the emulator's day: ${adb.shell('date +%F')}`);
   const kept = steps();
   await measure('--part', '2');

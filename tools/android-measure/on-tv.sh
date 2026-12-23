@@ -43,7 +43,12 @@ deaf() {
   kill "$L1" "$L2" 2>/dev/null
 }
 state() {
-  if [ -s "$D/state.log" ]; then tail -n 1 "$D/state.log"; else cat "$F/state" 2>/dev/null; fi
+  if [ -s "$D/state.log" ]; then
+    # Logcat adds lines of its own ("--------- beginning of crash") when any app crashes.
+    tail -n 4 "$D/state.log" | grep -v '^---' | tail -n 1
+  else
+    cat "$F/state" 2>/dev/null
+  fi
 }
 app() { pidof "$P"; }
 renderers() { ps -A -o PID,NAME 2>/dev/null | grep sandboxed_process | while read -r id _; do echo "$id"; done; }

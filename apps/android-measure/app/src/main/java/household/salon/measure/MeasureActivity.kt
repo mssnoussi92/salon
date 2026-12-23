@@ -132,7 +132,8 @@ class MeasureActivity : ComponentActivity() {
     }
 
     private fun back() {
-        val key = KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK)
+        val now = SystemClock.uptimeMillis()
+        val key = KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK, 0)
         if (byPerson) {
             if (personKey?.invoke(key) != true) (stage as? PageStage)?.back()
             return

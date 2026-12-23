@@ -134,7 +134,11 @@ function install(adb: Adb, apk: string): void {
 }
 
 /** Nothing is replaced or erased under a part that runs. */
-function free(adb: Adb): void {
+async function free(adb: Adb): Promise<void> {
+  const runs = (): boolean =>
+    ['setup', 'feel', '1', '2'].some((part) => adb.part(part) === 'running');
+  // A part that was just stopped needs a second or two to put its things away.
+  for (let tries = 0; tries < 15 && adb.busy() && !runs(); tries += 1) await sleep(1_000);
   if (adb.busy()) {
     stop('Une partie tourne déjà. Pour l’arrêter : Accueil ou Retour sur la télécommande.');
   }
@@ -144,7 +148,7 @@ function free(adb: Adb): void {
 
 /** The part goes on by itself on the TV: the network may drop, the laptop may be closed. */
 async function start(adb: Adb, part: string): Promise<void> {
-  free(adb);
+  await free(adb);
   if (!adb.shell('dumpsys power').includes('mWakefulness=Awake')) {
     stop(
       "L'écran de la télé est éteint ou en veille. Appuie sur une touche de la télécommande, puis relance la même commande.",
@@ -182,7 +186,7 @@ async function ending(adb: Adb, part: string): Promise<string> {
 
 async function session(adb: Adb, apk: string): Promise<void> {
   await allowed(adb);
-  free(adb);
+  await free(adb);
   webview(adb);
   sleepSettings(adb);
   adb.shell(`rm -rf ${TV_DIR}; mkdir -p ${TV_DIR}`);
