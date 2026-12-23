@@ -1,6 +1,6 @@
 // STUB of CMP-03a's index build (QA-15), in its own `worker_threads` worker as ADR-0011 §1 asks:
-// the three full lists one after another through the Xtream source with role `server` (the whole
-// answer as text, then `JSON.parse`), a compact row for each title, one gzip file. It leaves out
+// the three full lists one after another through the Xtream source with role `server` (one
+// `JSON.parse` of each whole answer), a compact row for each title, one gzip file. It leaves out
 // what costs little memory: the category lists and their language tags, the index's identity, the
 // outbound guard.
 import { parentPort, workerData } from 'node:worker_threads';
@@ -17,7 +17,20 @@ export interface BuildInput {
   readonly file: string;
 }
 
-/** The server's transport as a stub: the whole answer as one text. Every failure is retried. */
+/**
+ * The answer as one text, decoded while it is read, as the real transport must to stop at its size
+ * limit (03 §7.2). `response.text()` holds all the bytes beside the text (docs/briefs/QA-15.md §8).
+ */
+async function textOf(response: Response): Promise<string> {
+  const decoder = new TextDecoder();
+  let text = '';
+  const body: AsyncIterable<Uint8Array> | null = response.body;
+  if (body === null) return text;
+  for await (const chunk of body) text += decoder.decode(chunk, { stream: true });
+  return text + decoder.decode();
+}
+
+/** The server's transport as a stub. The scheduler retries every failure. */
 const transport: HttpTransport = {
   kind: 'fetch',
   canSetRestrictedHeaders: true,
@@ -31,7 +44,7 @@ const transport: HttpTransport = {
     return {
       status: response.status,
       finalUrl: response.url,
-      text: () => response.text().catch(unreachable),
+      text: () => textOf(response).catch(unreachable),
     };
   },
 };
