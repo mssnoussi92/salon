@@ -129,6 +129,8 @@ describe('a build', () => {
     });
     await expect.poll(async () => (await statusOf(test, indexId)).step, SOON).toBe('movie');
     expect(await healthOf(test)).toMatchObject({ indexes: 0, indexBuilds: 1 });
+    // The step is said before the list is asked for.
+    await expect.poll(() => send !== hang, SOON).toBe(true);
     send();
     await expect.poll(async () => (await statusOf(test, indexId)).state, SOON).toBe('ready');
 
