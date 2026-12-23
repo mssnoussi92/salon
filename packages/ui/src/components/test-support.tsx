@@ -98,7 +98,9 @@ function makeKit(locale: Locale): Kit {
   const clock = manualClock();
   const translator = writable(translatorFor(locale));
   const images = createImagePipeline({ clock });
-  const app = { clock, i18n: { translator }, images } as unknown as AppContext;
+  // The mode is the one whose layout doesn't follow the window's size.
+  const ui = { mode: writable('desktop') };
+  const app = { clock, i18n: { translator }, images, ui } as unknown as AppContext;
   const host = document.createElement('div');
   document.body.append(host);
   return {

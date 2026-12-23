@@ -6,7 +6,9 @@
 import type { ComponentChildren } from 'preact';
 import { useRef } from 'preact/hooks';
 import { useTranslator } from '../i18n/use-translator.ts';
+import { useUiMode } from '../shell/context.ts';
 import { FocusZone } from '../shell/focus/index.ts';
+import { useTouchLayout } from '../shell/touch-layout.ts';
 import { Button } from './button.tsx';
 import { cx } from './control.ts';
 import type { PanelAction } from './feedback.tsx';
@@ -20,7 +22,10 @@ export interface DialogProps {
   readonly title: string;
   /** The sentence, or a check box ("Don't show this again", 05 §4.16). */
   readonly children?: ComponentChildren;
-  /** In the order of 05 §4.16; they wrap, or stack on a narrow TV dialog, keeping the order. */
+  /**
+   * In the order of 05 §4.16; they wrap, or stack on a narrow TV dialog, keeping the order. On the
+   * phone they stack at the foot of the screen, the safe one drawn last, under the thumb.
+   */
   readonly actions: readonly PanelAction[];
   /** The safe default's ID, focused first; default the first action. */
   readonly safe?: string;
@@ -31,7 +36,10 @@ export interface DialogProps {
   readonly entry?: string;
 }
 
-/** A small dialog: title, words, actions; the safe default focused (05 §4.16). */
+/**
+ * A small dialog: title, words, actions; the safe default focused (05 §4.16). On the phone it stands at
+ * the foot like a sheet, without a ✕: its keys are its answers (05 §2.16).
+ */
 export function Dialog(props: DialogProps) {
   const { id, actions } = props;
   const safe = props.safe ?? actions[0]?.id;
@@ -62,7 +70,7 @@ export function Dialog(props: DialogProps) {
             variant={action.variant ?? 'secondary'}
             onPress={action.onPress}
             autofocus={action.id === safe}
-            class={styles.action}
+            class={cx(styles.action, action.id === safe && styles.safe)}
             {...(action.icon === undefined ? {} : { icon: action.icon })}
           />
         ))}
@@ -84,19 +92,20 @@ export interface SheetProps {
   readonly children?: ComponentChildren;
 }
 
-/** A drag down this far, or a quick flick, closes the sheet (05 §8.2 Sheet: "drag handle"). */
+/** A drag down this far, or a quick flick, closes the sheet (05 §2.16). */
 const CLOSE_SHARE = 0.25;
 const CLOSE_MAX_PX = 120;
 const FLICK_PX_PER_MS = 0.5;
 const FLICK_MIN_PX = 24;
 
 /**
- * Dragging a sheet down by its handle and title (UI-06a; 05 §8.2): the sheet follows the finger
+ * Dragging a bottom sheet down by its title (UI-06a; 05 §2.16): the sheet follows the finger
  * (one transform per move, written through the CSSOM, never a style attribute: CSP), and closes,
  * as ✕ and Back do, past a quarter of its height (at most 120 px) or on a quick flick; otherwise
- * it settles back. A press that starts on a button (✕) stays that button's.
+ * it settles back. A press that starts on a button (✕) stays that button's, and a sheet that came
+ * from the side (`still`) doesn't move.
  */
-function useSheetDrag(onClose: () => void) {
+function useSheetDrag(onClose: () => void, still: boolean) {
   const grab = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: number; from: number; dy: number; at: number; speed: number } | null>(
     null,
@@ -121,7 +130,7 @@ function useSheetDrag(onClose: () => void) {
   return {
     ref: grab,
     onPointerDown: (event: PointerEvent): void => {
-      if (!event.isPrimary || event.button !== 0) return;
+      if (still || !event.isPrimary || event.button !== 0) return;
       if (event.target instanceof Element && event.target.closest('button') !== null) return;
       drag.current = {
         id: event.pointerId,
@@ -158,14 +167,16 @@ export function holdsSheet(frame: Element): boolean {
 }
 
 /**
- * A bottom sheet on the phone: menus and pickers, a drag handle, a ✕ (05 §8.2 Sheet). Dragging it
- * down by its handle or title closes it, as ✕ and Back do; it keeps clear of the home indicator
- * (UI-06a). The focus starts on `defaultChild` (the chosen option, the selected row).
+ * A sheet of the table's matter, menus and pickers, with a ✕ at the end of its title (05 §2.13, §2.16).
+ * On the phone it rises from the foot: a drag down by its title closes it, as ✕, Back and a tap beside
+ * it do; on the Fold and on a phone held sideways it comes from the inline-end edge. It keeps clear of
+ * the insets. The focus starts on `defaultChild` (the chosen option, the selected row).
  */
 export function Sheet(props: SheetProps) {
   const { t } = useTranslator();
   const { id } = props;
-  const drag = useSheetDrag(props.onClose);
+  const layout = useTouchLayout(useUiMode());
+  const drag = useSheetDrag(props.onClose, layout === 'tablet' || layout === 'landscape');
   return (
     <FocusZone
       id={id}
@@ -182,20 +193,17 @@ export function Sheet(props: SheetProps) {
         onPointerUp={drag.onPointerUp}
         onPointerCancel={drag.onPointerCancel}
       >
-        <span class={styles.handle} aria-hidden="true" />
-        <div class={styles.sheetHeader}>
-          <h2 id={props.titleId} class={cx(styles.title, styles.sheetTitle)}>
-            {props.title}
-          </h2>
-          <Button
-            id={`${id}.close`}
-            label={t('components.close')}
-            icon="close"
-            iconOnly
-            variant="ghost"
-            onPress={props.onClose}
-          />
-        </div>
+        <h2 id={props.titleId} class={cx(styles.title, styles.sheetTitle)}>
+          {props.title}
+        </h2>
+        <Button
+          id={`${id}.close`}
+          label={t('components.close')}
+          icon="close"
+          iconOnly
+          variant="ghost"
+          onPress={props.onClose}
+        />
       </div>
       <div class={styles.sheetBody}>{props.children}</div>
     </FocusZone>

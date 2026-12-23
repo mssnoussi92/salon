@@ -8,15 +8,21 @@ import type { RefObject } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useState } from 'preact/hooks';
 
 /**
- * The touch family's three layouts (05 §3.1): `phone`, under 600 wide (a bottom tab bar);
- * `landscape`, under 500 high whatever the width (a 64 px side rail of icons); `tablet`, 600 wide
- * and 500 high or more (an 80 px side rail of icons and labels). The Fold 4 is a phone folded and a
- * tablet unfolded (UNVERIFIED: its widths).
+ * The touch family's three layouts (05 §3.1): `phone`, under 600 wide (the table at the foot);
+ * `landscape`, under 500 high whatever the width (the table on its side, icons alone); `tablet`, 600
+ * wide and 500 high or more (the table at the foot). The Fold 4 is a phone folded and a tablet
+ * unfolded (UNVERIFIED: its widths).
  */
 export type TouchLayout = 'phone' | 'landscape' | 'tablet';
 
 /** 600 wide and 500 high or more: a tablet, or the Fold opened (05 §3.1). */
 export const TABLET_QUERY = '(min-width: 600px) and (min-height: 500px)';
+
+/**
+ * Two pages side by side, the Fold opened (05 §3.5): the tabs stand under the first, the slot under the
+ * second. A narrower tablet has one page and the phone's order.
+ */
+const PAGES_QUERY = '(min-width: 744px) and (min-height: 500px)';
 
 /** Under 500 high: a phone on its side (05 §3.1, §3.5). */
 const SHORT_QUERY = '(max-height: 499.98px)';
@@ -72,23 +78,31 @@ export function useTouchLayout(mode: UiMode): TouchLayout | null {
 }
 
 /**
- * The header's layout (05 §3.1, §8.2): TV, two lines; desktop, one line (`desktop`), or two in a
- * window under 1,024 px (`narrow`); touch, a strip at the top and the tabs in a bottom bar or a
- * side rail (`phone`, `landscape`, `tablet`).
+ * How the table lies on touch (05 §2.13, §3.1): the slot over the tabs (`stacked`, a phone held
+ * upright), the tabs at the start and the slot at the end (`beside`, the Fold opened), or on its side
+ * at the inline start (`side`, a phone held sideways).
  */
-export type HeaderLayout = 'tv' | 'desktop' | 'narrow' | TouchLayout;
+export type TableLayout = 'stacked' | 'beside' | 'side';
+
+export function useTableLayout(layout: TouchLayout | null): TableLayout {
+  const pages = useMediaQuery(layout === null ? null : PAGES_QUERY, false);
+  if (layout === 'landscape') return 'side';
+  return pages ? 'beside' : 'stacked';
+}
+
+/**
+ * The header's layout (05 §3.1, §8.2): TV, two lines; desktop, one line (`desktop`), or two in a
+ * window under 1,024 px (`narrow`). On touch there is no header (shell/touch).
+ */
+export type HeaderLayout = 'tv' | 'desktop' | 'narrow';
 
 /**
  * The header's layout for the mode, following the window's size. `frame` holds the header: the
  * desktop's one line is measured there (`useOneLineFit`).
  */
 export function useHeaderLayout(mode: UiMode, frame: RefObject<HTMLElement>): HeaderLayout {
-  const touch = mode === 'touch';
   const wide = useMediaQuery(mode === 'desktop' ? WIDE_QUERY : null, true);
-  const tablet = useMediaQuery(touch ? TABLET_QUERY : null, false);
-  const short = useMediaQuery(touch ? SHORT_QUERY : null, false);
   const fits = useOneLineFit(mode === 'desktop' && wide, frame);
-  if (touch) return touchLayoutOf(tablet, short);
   if (mode === 'desktop') return wide && fits ? 'desktop' : 'narrow';
   return 'tv';
 }

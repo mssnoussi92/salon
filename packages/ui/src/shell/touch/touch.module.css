@@ -1,0 +1,650 @@
+/* What stands around a screen on the phone and the Fold (UI-13c; 05 §2.12 to §2.14, §3.1, §3.5, §3.6,
+   §4.4): the title's line, the table and its slot, the lamp's light, the arch window. Logical longhands
+   only, no flexbox gap, no inset-* (04 §1.6): what is fixed to the viewport uses left and right, the
+   same in both writing directions or with a [dir='rtl'] rule beside it. UX's px are rem here. */
+
+/* ---- The lamp's light (05 §2.12): one layer of its own over the wall, behind the page. The frame's
+   class gives its place and size: x is a share of the width; a narrower screen takes the width from the
+   radius, a wider one adds nothing. The colours and the strength are the root's (tokens.css). ---- */
+.atHome,
+.atPlayer {
+  --light-x: 84.95%;
+  --light-y: 11.875rem;
+  --light-size: min(20.625rem, 80.1vw) 24.375rem;
+}
+
+.atSection {
+  --light-x: 97.09%;
+  --light-y: 0rem;
+  --light-size: min(21.25rem, 82.52vw) 20.625rem;
+}
+
+/* Two pages: the Fold opened. One page, 600 to 743 px wide, keeps the phone's places. */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered at build time (04 §1.6) */
+@media (width >= 744px) and (height >= 500px) {
+  .atHome {
+    --light-x: 33.94%;
+    --light-y: 11rem;
+    --light-size: min(26.875rem, 48.64vw) 27.5rem;
+  }
+
+  .atSection {
+    --light-x: 98.42%;
+    --light-size: min(23.75rem, 42.99vw) 21.25rem;
+  }
+
+  .atPlayer {
+    --light-x: 47.96%;
+    --light-y: 9.375rem;
+    --light-size: min(32.5rem, 58.82vw) 28.125rem;
+  }
+}
+
+/* A phone held sideways: one place for all, because its words start at the top everywhere. */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features, media-feature-range-notation -- lowered at build time (04 §1.6); the older form on purpose, as in header.module.css */
+@media (max-height: 499.98px) {
+  .atHome,
+  .atSection,
+  .atPlayer {
+    --light-x: 97.05%;
+    --light-y: 0rem;
+    --light-size: min(21.25rem, 37.16vw) 10.3125rem;
+  }
+}
+
+/* From the inline start in both directions. */
+[dir='rtl'] .atHome,
+[dir='rtl'] .atSection,
+[dir='rtl'] .atPlayer {
+  --light-from: 100%;
+  --light-turn: -1;
+}
+
+.light,
+.line::after {
+  background-image: radial-gradient(
+    ellipse var(--light-size, 0 0) at
+      calc(var(--light-from, 0%) + var(--light-turn, 1) * var(--light-x, 0%))
+      calc(var(--light-y, 0rem) + var(--safe-area-top)),
+    var(--wall-light)
+  );
+  opacity: var(--wall-light-level);
+  pointer-events: none;
+}
+
+.light {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full box, see above */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full box, see above */
+  right: 0;
+  z-index: -1;
+}
+
+/* ---- The title's line (05 §3.6, §4.4): fixed at the top, 76 px with 14 above its keys, 88 on the Fold,
+   56 on a phone held sideways, plus the inset (`--header-block-size`, shell.module.css). Its ground is
+   the wall and the light themselves, at the same place of the viewport, so that what scrolls under it
+   disappears behind the wall and no box shows. ---- */
+.line {
+  position: fixed;
+  top: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see above */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see above */
+  right: 0;
+  z-index: var(--z-header);
+  block-size: var(--header-block-size);
+  padding-block-start: var(--safe-area-top);
+  padding-inline-start: calc(var(--nav-inline-start-size, 0rem) + var(--page-margin-inline));
+  padding-inline-end: calc(var(--safe-area-end) + var(--page-margin-inline));
+}
+
+.line::before,
+.line::after {
+  position: absolute;
+  top: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see above */
+  left: 0;
+  z-index: -1;
+  inline-size: 100%;
+  block-size: 100%;
+  background-repeat: no-repeat;
+  background-size: 100% var(--viewport-block-size);
+  content: '';
+}
+
+.line::before {
+  background-color: var(--color-wall-top);
+  background-image: var(--matter-wall);
+}
+
+.lineKeys {
+  display: flex;
+  align-items: center;
+  block-size: 100%;
+}
+
+.title {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  font-size: var(--type-wall-1-size);
+  font-weight: var(--type-wall-1-weight);
+  letter-spacing: var(--type-wall-tracking);
+  line-height: var(--type-wall-1-line);
+}
+
+.title[data-small] {
+  font-size: var(--type-display-size);
+  letter-spacing: 0;
+  line-height: var(--type-display-line);
+}
+
+/* A round key on its dark plate (05 §3.7 rule 3): its ring stands a little past the page's margin, so
+   that the icon, not the plate, seems to be on it. */
+.round {
+  --focus-ring-radius: var(--radius-pill);
+
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--round-size, 3rem);
+  block-size: var(--round-size, 3rem);
+  margin-inline-start: var(--space-2);
+  padding-inline-start: 0;
+  padding-inline-end: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-scrim);
+  box-shadow: inset 0 0 0 var(--edge-width) var(--color-line-subtle);
+  color: var(--color-text-primary);
+  font-size: var(--type-secondary-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--type-secondary-line);
+  cursor: pointer;
+}
+
+.round:last-child {
+  margin-inline-end: -0.375rem;
+}
+
+.back {
+  margin-inline-start: -0.375rem;
+  margin-inline-end: var(--space-3);
+}
+
+/* One account of several: its name beside the icon, 148 px in all, then an ellipsis. */
+.pill {
+  max-inline-size: 9.25rem;
+  padding-inline-start: var(--space-3);
+  padding-inline-end: var(--space-4);
+}
+
+.pillName {
+  min-inline-size: 0;
+  margin-inline-start: var(--space-2);
+}
+
+/* An account that ends within 7 days: the mark on the button's corner, a shape and a colour (05 §2.3). */
+.mark {
+  position: absolute;
+  top: -0.25rem;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the inline end, with the [dir='rtl'] rule below */
+  right: -0.1875rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-bg-canvas);
+  color: var(--color-warning);
+  font-size: 1rem;
+}
+
+[dir='rtl'] .mark {
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the rule above */
+  right: auto;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see the rule above */
+  left: -0.1875rem;
+}
+
+.danger {
+  color: var(--color-danger);
+}
+
+/* ---- The notice (05 §4.5 item 4): one line under the title, 48 high at least ---- */
+.notice {
+  --focus-ring-radius: 1.5rem;
+
+  display: flex;
+  align-items: center;
+  max-inline-size: 100%;
+  min-block-size: 3rem;
+  padding-block-start: var(--space-1);
+  padding-block-end: var(--space-1);
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-3);
+  border: 0;
+  border-radius: 1.5rem;
+  background-color: var(--color-bg-surface-1);
+  color: var(--color-text-primary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+  text-align: start;
+  cursor: pointer;
+}
+
+.noticeMark {
+  display: flex;
+  flex: none;
+  color: var(--color-warning);
+}
+
+.noticeMark.danger {
+  color: var(--color-danger);
+}
+
+.noticeText {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  margin-inline-start: var(--space-2);
+  margin-inline-end: var(--space-2);
+  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
+}
+
+/* ---- The table (05 §2.13): fixed at the foot, its two round corners and its lit edge over the page's
+   end. Tabs alone 72 px, with a slot 146 on the phone and 104 on the Fold, a slot alone 84, plus the
+   inset; the frame around it keeps the room it takes (table.tsx). On it the wall's soft words turn to
+   the table's. ---- */
+.table {
+  --color-text-secondary: var(--color-text-on-table);
+  --color-text-tertiary: var(--color-text-on-table);
+
+  position: fixed;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see above */
+  left: 0;
+  z-index: var(--z-header);
+  inline-size: 100%;
+  padding-block-start: var(--space-1);
+  padding-block-end: calc(var(--space-1) + var(--safe-area-bottom));
+  padding-inline-start: var(--safe-area-start);
+  padding-inline-end: var(--safe-area-end);
+  border-radius: var(--radius-table) var(--radius-table) 0 0;
+  background-color: var(--color-bg-surface-2);
+  background-image: var(--table-edge), var(--matter-table);
+  background-repeat: no-repeat;
+  background-size:
+    100% 2px,
+    100% 100%;
+  box-shadow: var(--shadow-table);
+}
+
+.slot {
+  display: flex;
+  align-items: center;
+  min-block-size: 3.75rem;
+  margin-block-start: var(--space-2);
+  margin-block-end: var(--space-2);
+  padding-inline-start: var(--page-margin-inline);
+  padding-inline-end: var(--page-margin-inline);
+}
+
+/* Over the tabs: 146 in all. */
+.withTabs .slot {
+  margin-block-start: 0.625rem;
+  margin-block-end: var(--space-1);
+}
+
+/* The main key: the lamp's three stops and ink words, one per screen (05 §2.16). */
+.key {
+  --focus-ring-radius: var(--radius-pill);
+
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 0;
+  min-block-size: 3.75rem;
+  padding-block-start: var(--space-1);
+  padding-block-end: var(--space-1);
+  padding-inline-start: var(--space-5);
+  padding-inline-end: var(--space-5);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-accent-2-button);
+  background-image: var(--matter-button);
+  color: var(--color-text-inverse);
+  font-size: var(--type-title-2-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--type-title-2-line);
+  text-align: start;
+  cursor: pointer;
+}
+
+/* Beside it, what else the screen puts there: 8 apart at least. */
+.key + * {
+  margin-inline-start: var(--space-2);
+}
+
+/* The word, and the hour it ends at the key's end, or under it where the key is short. */
+.keyWords {
+  min-inline-size: 0;
+}
+
+.key > svg + .keyWords {
+  margin-inline-start: var(--space-3);
+}
+
+.withNote {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.withNote > :first-child {
+  margin-inline-end: var(--space-3);
+}
+
+.keyNote {
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+/* The thread along its foot, in ink, cut by the pill's own shape. Time runs left to right in both
+   writing directions (05 §7.7). */
+.keyFoot {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full box, see above */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full box, see above */
+  right: 0;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+}
+
+.keyThread {
+  position: absolute;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- time runs left to right, see above */
+  left: 0;
+  inline-size: 100%;
+  block-size: 0.25rem;
+  background-color: var(--color-text-inverse);
+  transform-origin: 0 50%;
+}
+
+.tabRow {
+  display: flex;
+}
+
+/* A quarter of the phone's width each, 64 px high: the whole of it is the tab's target. */
+.tab {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  min-inline-size: 0;
+  min-block-size: 4rem;
+}
+
+.tab > * {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.tab svg {
+  margin-block-end: 0.125rem;
+}
+
+/* The open section: its icon is lit, its word semibold, and the lamp's halo lies on the table. */
+.open::before {
+  position: absolute;
+  top: -0.375rem;
+  bottom: 0.375rem;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see above */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see above */
+  right: 0;
+  background-image: var(--focus-halo);
+  content: '';
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* ---- The Fold opened: the tabs at the start, under the first page; the slot at the end, under the
+   second one, which starts at the gutter (05 §3.5) ---- */
+
+/* A page one level down has the slot alone: the main key keeps to the second page. */
+.beside {
+  --slot-block: 0.4375rem;
+  --slot-inline: calc(50% + var(--space-5));
+}
+
+.beside.withTabs {
+  --slot-block: 1.0625rem;
+  --slot-inline: var(--space-7);
+}
+
+.beside .lay {
+  display: flex;
+  align-items: center;
+}
+
+.beside .tabs {
+  flex: none;
+  order: 0;
+  inline-size: calc(50% - var(--space-5));
+  padding-inline-start: var(--space-2);
+}
+
+.beside .slot {
+  flex: 1 1 0;
+  order: 1;
+  min-inline-size: 0;
+  min-block-size: 3.875rem;
+  margin-block-start: var(--slot-block);
+  margin-block-end: var(--slot-block);
+  margin-inline-start: var(--slot-inline);
+  padding-inline-start: 0;
+}
+
+.beside .key {
+  min-block-size: 3.875rem;
+}
+
+/* ---- A phone held sideways: the table on its side, 72 px and the inset at the inline start, its lit
+   edge toward the page; the tabs' icons, then the slot's key at its foot ---- */
+.side {
+  top: 0;
+  overflow-y: auto;
+  inline-size: calc(4.5rem + var(--safe-area-start));
+  padding-block-start: calc(var(--safe-area-top) + var(--space-2));
+  padding-block-end: calc(var(--safe-area-bottom) + var(--space-2));
+  padding-inline-end: 0;
+  border-radius: 0 var(--radius-table) var(--radius-table) 0;
+  background-image: var(--table-edge-side), var(--matter-table);
+  background-position: 100% 0;
+  background-size:
+    2px 100%,
+    100% 100%;
+}
+
+[dir='rtl'] .side {
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the inline start, see the rule above */
+  right: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the inline start, see the rule above */
+  left: auto;
+  border-radius: var(--radius-table) 0 0 var(--radius-table);
+  background-position: 0 0;
+}
+
+.side .lay {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100%;
+}
+
+.side .tabs {
+  display: flex;
+  flex: 1 1 auto;
+  order: 0;
+}
+
+.side .tabRow {
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.side .tab {
+  flex: 0 1 4rem;
+  min-block-size: 3rem;
+  padding-block-start: var(--space-1);
+  padding-block-end: var(--space-1);
+  padding-inline-start: var(--space-2);
+  padding-inline-end: var(--space-2);
+}
+
+.side .tab svg {
+  margin-block-end: 0;
+}
+
+.side .slot {
+  flex: none;
+  order: 1;
+  justify-content: center;
+  min-block-size: 0;
+  margin-block-start: auto;
+  margin-block-end: 0;
+  padding-inline-start: 0;
+  padding-inline-end: 0;
+}
+
+.keyAlone {
+  flex: none;
+  inline-size: 3.5rem;
+  min-block-size: 3.5rem;
+  padding-inline-start: 0;
+  padding-inline-end: 0;
+}
+
+/* ---- The choices' sheet: the count at its head (05 §4.7) ---- */
+.choicesNote {
+  margin-block-end: var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--type-secondary-size);
+  line-height: var(--type-secondary-line);
+}
+
+.choices > * + * {
+  margin-block-start: var(--space-2);
+}
+
+/* ---- The arch window (05 §2.14): as wide as its page, its height from the table there. The rim is a
+   gradient ground of the lamp's colours behind the picture, 1.5 px larger; the arch's rise is half the
+   window's width. ---- */
+.window {
+  /* The phone: its height follows the width up to a screen of 480 px, in the proportion of 338, 450 and
+     300 to 372. */
+  --window-inline: calc(100vw - 2 * var(--page-margin-inline));
+  --window-upright: calc(min(100vw, 30rem) - 2 * var(--page-margin-inline));
+
+  position: relative;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: var(--window-block);
+  margin-inline-start: auto;
+  margin-inline-end: auto;
+  padding: 1.5px;
+  border-radius: 50% 50% var(--radius-window-foot) var(--radius-window-foot) /
+    calc(var(--window-inline) / 2) calc(var(--window-inline) / 2) var(--radius-window-foot)
+    var(--radius-window-foot);
+  background-image: var(--window-rim);
+}
+
+.homeWindow {
+  --window-block: calc(var(--window-upright) * 338 / 372);
+}
+
+.filmWindow {
+  --window-block: calc(var(--window-upright) * 450 / 372);
+}
+
+.seriesWindow {
+  --window-block: calc(var(--window-upright) * 300 / 372);
+}
+
+/* The tablet's sizes; two pages from 744 px, 40 px apart, and one below. */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered at build time (04 §1.6) */
+@media (width >= 600px) and (height >= 500px) {
+  .homeWindow {
+    --window-block: 26.5rem;
+  }
+
+  .filmWindow,
+  .seriesWindow {
+    --window-block: 37.5rem;
+  }
+
+  /* The room of a 16:9 picture as wide as the screen, less 40; 21 px in from each side of its page. */
+  .failureWindow {
+    --window-block: calc(100vw * 9 / 16 - 2.5rem);
+
+    inline-size: calc(100% - 2.625rem);
+  }
+}
+
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered at build time (04 §1.6) */
+@media (width >= 744px) and (height >= 500px) {
+  .window {
+    --window-inline: calc(50vw - var(--page-margin-inline) - var(--space-5));
+  }
+}
+
+.pane {
+  position: relative;
+  overflow: hidden;
+  block-size: 100%;
+  border-radius: inherit;
+  background-color: var(--color-bg-surface-1);
+}
+
+/* A failure's (05 §4.14): over whatever stands there, before the picture is. */
+.veil {
+  position: absolute;
+  top: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  background-color: var(--color-veil-sheet);
+}
+
+/* The words at its foot, on the veil, which grows with them: it is dark enough for them (72 % over a
+   white picture, 05 §2.2) where the first one stands. */
+.windowWords {
+  position: absolute;
+  bottom: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see above */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see above */
+  right: 0;
+  padding-block-start: 5rem;
+  padding-block-end: var(--space-5);
+  padding-inline-start: var(--space-6);
+  padding-inline-end: var(--space-6);
+  background-image: linear-gradient(
+    to bottom,
+    var(--color-scrim-clear),
+    var(--color-scrim) 4.5rem,
+    var(--color-scrim-strong)
+  );
+}

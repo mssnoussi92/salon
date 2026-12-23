@@ -20,6 +20,7 @@ import type { Clock, PlaybackController, Platform, ReadableStore, UiMode } from 
 import type { ComponentChildren, ComponentType } from 'preact';
 import type { ImagePipeline } from '../components/image-pipeline.ts';
 import type { I18n } from '../i18n/types.ts';
+import type { StageControl, StageLight } from './stage/types.ts';
 
 /** A route's path parameters and query, decoded. IDs only, never credentials (03 §3.6). */
 export type RouteParams = Readonly<Record<string, string>>;
@@ -80,7 +81,20 @@ export interface RouteDef {
    * sources, once a second account is saved in this page). Default: a loaded screen is kept.
    */
   readonly stale?: (ctx: AppContext) => boolean;
+  /**
+   * Touch: which line of 05 §2.12's table the screen stands on (UI-13c), apart from the TV's stage, so
+   * that it freezes nothing of it. Absent: not redrawn on touch yet, no light.
+   */
+  readonly touchLight?: TouchLight;
 }
+
+/**
+ * Where the lamp stands on the phone and the Fold (05 §2.12).
+ * - `home`, `section`: the place; the colours are the section's, Home's without one.
+ * - `films`, `series`: a page one level down, its place and its colours in one word, `StageLight`'s.
+ * - `player`: no light, until the screen says that nothing plays (`useStage`: its `light` and `lamp`).
+ */
+export type TouchLight = 'home' | 'section' | 'player' | Extract<StageLight, 'films' | 'series'>;
 
 /**
  * The top-level sections, in the order of the header's tabs (05 UX-5; v0.2 adds Search first).
@@ -461,6 +475,12 @@ export interface AppContext {
   readonly overlays: Overlays;
   /** Absent when the shell has no header (a test's shell). */
   readonly header?: HeaderControl;
+  /**
+   * The stage's stores (UI-13b): a screen writes them with `useTitleLine`, `useTableSlot` and the other
+   * hooks of shell/stage, never directly. Absent: the hooks do nothing (a test's shell). On touch the
+   * shell draws them (UI-13c); on TV and the desktop it doesn't yet (UI-13b).
+   */
+  readonly stage?: StageControl;
   /** The account switcher (US-07): the header's chip and an error's Switch account open it. */
   readonly switcher?: AccountSwitcher;
   /**

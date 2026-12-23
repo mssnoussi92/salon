@@ -161,7 +161,7 @@ describe('tokens.css holds UX §2 value for value', () => {
     ['page-margin-inline', 96, 16, 48],
     ['page-margin-block', 54, 0, 0],
     ['control-height', 64, 48, 40],
-    ['target-min-size', 64, 44, 32],
+    ['target-min-size', 64, 48, 32],
     ['chip-height', 34, 20, 20],
     ['thread-card', 6, 4, 4],
     ['thread-card-dot', 16, 12, 12],
@@ -275,9 +275,12 @@ describe('tokens.css holds UX §2 value for value', () => {
     const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(' ');
     for (const [selector, hexes] of Object.entries(LIGHTS)) {
       const [heart, hot, mid, far] = hexes.map(rgb);
-      expect(rule(TOKENS, selector).get('--wall-light'), selector).toBe(
+      const light = rule(TOKENS, selector);
+      expect(light.get('--wall-light-heart'), selector).toBe(`rgb(${heart} / 96%)`);
+      expect(light.get('--wall-light-hot'), selector).toBe(`rgb(${hot} / 96%)`);
+      expect(light.get('--wall-light'), selector).toBe(
         [
-          `rgb(${heart} / 96%) 0%`,
+          'var(--wall-light-heart) 0%',
           `rgb(${hot} / 95%) 15%`,
           `rgb(${hot} / 82%) 26%`,
           `rgb(${mid} / 76%) 41%`,
@@ -297,9 +300,15 @@ describe('tokens.css holds UX §2 value for value', () => {
       '0.6667',
       '0.3333',
     ]);
+    // Below `full` the heart takes the hot stop's colour: thin orange over violet is olive.
+    for (const lamp of ['low', 'faint']) {
+      expect(rule(TOKENS, `:root[data-lamp='${lamp}']`).get('--wall-light-heart')).toBe(
+        'var(--wall-light-hot)',
+      );
+    }
   });
 
-  it('nothing paints the lamp’s light yet: words would stand in it (UI-13b does)', () => {
+  it('only the shell paints the lamp’s light, in a layer of its own over the wall (UX §2.12)', () => {
     const painting = Object.entries(SHEETS).filter(([, css]) => css.includes('var(--wall-light'));
     expect(painting.map(([file]) => file).filter((file) => file !== 'tokensCss')).toEqual([]);
     expect(rule(BASE, 'body::before').get('background-image')).toBe('var(--matter-wall)');
@@ -405,10 +414,16 @@ describe('tokens.css holds UX §2 value for value', () => {
     }
   });
 
-  it('a tablet keeps 24 px margins; a phone in landscape keeps 16 (UX §3.1)', () => {
-    const tablet = TOKENS.find((r) => r.media === '(width >= 600px) and (height >= 500px)');
-    expect(tablet?.selectors).toEqual([":root[data-ui='touch']"]);
-    expect(tablet?.declarations.get('--page-margin-inline')).toBe(rem(24));
+  it('touch: 16 px margins under 400 px wide, 20 from there, on the Fold too (UX §2.5)', () => {
+    const margins = TOKENS.filter(
+      (r) =>
+        r.declarations.has('--page-margin-inline') &&
+        r.selectors.includes(":root[data-ui='touch']"),
+    );
+    expect(margins.map((r) => [r.media, r.declarations.get('--page-margin-inline')])).toEqual([
+      [undefined, rem(16)],
+      ['(width >= 400px)', rem(20)],
+    ]);
   });
 
   it('the TV block is all rem, so it scales with the root (UX-2)', () => {
@@ -462,6 +477,7 @@ describe('contrast, measured from the tokens (PRD §5.7, A11Y-01; UX §2.2, §7.
   const KEY = colour('bg-surface-3');
   /** A section's light at one of its stops, over the wall. */
   const LIGHTS = ['', "[data-light='live']", "[data-light='films']", "[data-light='series']"];
+  /** (Not its heart, stop 0, whose colour is a token of its own.) */
   const light = (stop: number) =>
     LIGHTS.map((variant) => {
       const stops = (rule(TOKENS, `:root${variant}`).get('--wall-light') ?? '').split(', ');

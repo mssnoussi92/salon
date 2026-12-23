@@ -14,6 +14,8 @@ import { openLeaveDialog } from './leave-dialog.tsx';
 import { createNavigation } from './navigation.ts';
 import { createOverlays } from './overlays.ts';
 import { ShellView } from './shell-view.tsx';
+import { createStage } from './stage/stage-store.ts';
+import { stageOfTouch } from './touch/touch-light.ts';
 import type {
   AccountPages,
   AccountSwitcher,
@@ -166,6 +168,10 @@ export function createShell(options: ShellOptions): Shell {
           engine: options.engine,
           navigation,
         });
+  const stage = createStage({
+    route: stageOfTouch(navigation.touchLight),
+    section: navigation.section,
+  });
   const context: AppContext = {
     env: options.env,
     clock: options.clock,
@@ -177,6 +183,7 @@ export function createShell(options: ShellOptions): Shell {
     navigation,
     overlays,
     ...(header === undefined ? {} : { header }),
+    stage,
     ...(options.switcher === undefined ? {} : { switcher: options.switcher }),
     ...(options.accounts === undefined ? {} : { accounts: options.accounts }),
     ...(options.replaceActive === undefined ? {} : { replaceActive: options.replaceActive }),
@@ -216,6 +223,7 @@ export function createShell(options: ShellOptions): Shell {
           engine: options.engine,
           navigation,
           overlays,
+          stage,
           ...(header === undefined ? {} : { header }),
           ...(updates === undefined ? {} : { updates }),
           ...(options.banner === undefined ? {} : { banner: options.banner }),

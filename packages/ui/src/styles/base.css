@@ -28,7 +28,8 @@ html {
 /* The wall (UX §2.7 level 0): one gradient, still, behind every screen; html's flat colour is what the
    browser paints before it, and past a phone's bouncing edges. A fixed box and not the page's own
    background, so a long page scrolls over the wall instead of stretching it. The lamp's light is a
-   layer of its own over it (UI-13b). Left and right are equal, the same in both directions. */
+   layer of its own over it (shell/touch, UI-13c; the TV's comes with UI-13b). Left and right are
+   equal, the same in both directions. */
 body::before {
   position: fixed;
   top: 0;
@@ -44,7 +45,7 @@ body::before {
 }
 
 body {
-  min-block-size: 100vh;
+  min-block-size: var(--viewport-block-size);
   margin-block-start: 0;
   margin-block-end: 0;
   margin-inline-start: 0;

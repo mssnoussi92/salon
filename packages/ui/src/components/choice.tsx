@@ -81,13 +81,13 @@ export interface TabProps extends FocusableProps {
    */
   readonly layout?: 'inline' | 'stacked';
   /**
-   * The icon alone on screen, the label for screen readers only: the phone's side rail on its side
-   * (05 §3.1 "icons only with accessible names"). Needs an `icon`.
+   * The icon alone on screen, the label for screen readers only: the phone's table on its side
+   * (05 §2.13, §3.1). Needs an `icon`.
    */
   readonly labelHidden?: boolean;
 }
 
-/** A tab of the header, the tab bar, the side rail or a segmented control (05 §8.1). */
+/** A tab of the header, the table or a segmented control (05 §8.1). */
 export function Tab(props: TabProps) {
   const { id, selected, icon, kind = 'page' } = props;
   const stacked = props.layout === 'stacked';
@@ -295,7 +295,7 @@ export interface OptionsMenuProps {
   readonly onChoose: (key: string) => void;
   /**
    * The phone's menu (05 §8.2 "Sheet on phone"; UI-06a): the same options in the kit's Sheet, with
-   * its handle and ✕, which call `onClose` as Back does. Without it, the panel a host places as a
+   * its title and ✕, which call `onClose` as Back does. Without it, the panel a host places as a
    * popover or in the middle of the screen (TV, desktop).
    */
   readonly sheet?: { readonly onClose: () => void };
