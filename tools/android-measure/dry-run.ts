@@ -142,7 +142,7 @@ async function restart(): Promise<void> {
 }
 
 // An emulator that kept something of a former dry run starts clean.
-adb.shell("pkill -f 'on-tv[.]sh'; pkill -9 -f 'logcat.*Salon[SM]'");
+adb.shell("pkill -9 -f 'on-tv[.]sh'; pkill -9 -f 'logcat.*Salon[SM]'");
 adb.run(['uninstall', PACKAGE]);
 adb.shell(`rm -rf ${TV_DIR}`);
 const before = settings();
