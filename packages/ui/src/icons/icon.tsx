@@ -47,10 +47,13 @@ export function Icon({ name, size = 'control', lit = false, label }: IconProps) 
   );
 }
 
-/** Salon's mark: an arch, the window, over its dot, the lamp in it (UX §2.10). As tall as its text. */
+/**
+ * Salon's mark: an arch, the window, over its dot, the lamp in it (UX §2.10). As tall as its text. The
+ * symbol's own viewBox, which doesn't start at 0, fits it to the box: a second one here would shift it.
+ */
 export function Mark() {
   return (
-    <svg class={[styles.icon, styles.mark].join(' ')} viewBox="27 27 54 54" aria-hidden="true">
+    <svg class={[styles.icon, styles.mark].join(' ')} aria-hidden="true">
       <use href={`${spriteUrl}#mark`} />
     </svg>
   );

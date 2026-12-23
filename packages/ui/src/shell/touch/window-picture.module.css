@@ -60,6 +60,11 @@
   font-size: 11rem;
 }
 
+/* The lamp in it is lit, and lights the window. */
+.lit {
+  background-image: radial-gradient(ellipse 60% 78% at 50% 68%, var(--wall-light));
+}
+
 /* The home server doesn't answer: the lamp is out. */
 .out > svg {
   --lit: var(--color-bg-surface-3);

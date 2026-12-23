@@ -299,7 +299,9 @@ describe('Icon', () => {
     render(<Mark />, host);
     const svg = host.querySelector('svg');
     expect(svg?.getAttribute('aria-hidden')).toBe('true');
-    expect(svg?.getAttribute('viewBox')).toBe(symbol('mark').attributes.get('viewBox'));
+    // The symbol's viewBox starts at 27, 27: the same one here would draw the mark outside its box.
+    expect(symbol('mark').attributes.get('viewBox')).toBe('27 27 54 54');
+    expect(svg?.hasAttribute('viewBox')).toBe(false);
     expect(svg?.querySelector('use')?.getAttribute('href')).toBe(`${spriteUrl}#mark`);
   });
 });

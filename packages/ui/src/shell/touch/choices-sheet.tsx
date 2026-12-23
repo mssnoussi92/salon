@@ -38,6 +38,7 @@ function Choices(props: {
             id={`${ID}.${row.id}`}
             label={row.label}
             {...(row.value === undefined ? {} : { value: row.value })}
+            acts={row.options === undefined}
             onSelect={() => props.pick(row)}
           />
         ))}

@@ -69,7 +69,7 @@ export function WindowPictureView({ picture }: { readonly picture: WindowPicture
       return <Drawing seed={picture.seed} />;
     case 'mark':
       return (
-        <Middle class={cx(styles.mark, !picture.lit && styles.out)}>
+        <Middle class={cx(styles.mark, picture.lit ? styles.lit : styles.out)}>
           <Mark />
         </Middle>
       );

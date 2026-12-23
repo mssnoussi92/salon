@@ -408,12 +408,22 @@
   --safe-area-bottom: env(safe-area-inset-bottom, 0px);
   --safe-area-start: env(safe-area-inset-left, 0px);
   --safe-area-end: env(safe-area-inset-right, 0px);
+
+  /* On touch the lamp stands behind the window's inline-end side: the rim is lit there and along the
+     top, and hardly shows at the foot. */
+  --window-rim-angle: 235deg;
+  --window-rim: linear-gradient(
+    var(--window-rim-angle),
+    rgb(255 143 166 / 64%) 36%,
+    rgb(200 150 190 / 22%) 62%
+  );
 }
 
 /* The insets are physical: in a right-to-left layout the start is the right edge (UX §7.7). */
 :root[data-ui='touch'][dir='rtl'] {
   --safe-area-start: env(safe-area-inset-right, 0px);
   --safe-area-end: env(safe-area-inset-left, 0px);
+  --window-rim-angle: 125deg;
 }
 
 /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- a feature query: the TVs keep 100vh */
