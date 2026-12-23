@@ -8,7 +8,7 @@
 | Reviewer | A different agent: FE-2 (US-69b part 2 uses the same lists); the TL for the open points |
 | Design PR first? | no: ADR-0020 §11, §12.2 and 05 §4.7 are the design |
 | Brief written by, date | FE-3 for the orchestrator, 2026-12-22, from ADR-0020 §11, PRD US-69 and 05 §4.7; review: PO, TL |
-| Status | In review (PR #75) |
+| Status | Merged (PR #75) |
 
 ## 1. Goal
 Under **All accounts**, Movies and Series show one rail with every account's categories, and the films of one account's category at a time. **From: ‹account› ▾** shows the same category from another account. Each card opens its own account's page. With one saved account, or one chosen, the screens are today's.

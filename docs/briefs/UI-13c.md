@@ -8,7 +8,7 @@
 | Reviewer | FE-2, who puts Home's slot in it next |
 | Design PR first? | no: the calls (`useTitleLine`, `useTableSlot`, `SlotKey`) are in `UI-13b`'s design pull request |
 | Brief written by, date | `UI-12` for the orchestrator, 2026-12-22 |
-| Status | Ready when `UI-13a` is merged and `UI-13b`'s design pull request is reviewed. **It doesn't wait for the TV's measure:** it draws nothing on a TV, and freezes the touch side of four calls and one flag only (§3) |
+| Status | Ready when `UI-13a` is merged and `UI-13b`'s design pull request is reviewed. **It doesn't wait for the TV's measure:** it draws nothing on a TV, and freezes only the touch side of four calls, one type and one flag (§3) |
 
 ## 1. Goal
 The phone and the Fold get their half of the new look: a table fixed under the thumb with the tabs and what one does most, and one line at the top with the title and the accounts. The Fold is the first device the owner tests.
@@ -19,10 +19,10 @@ The phone and the Fold get their half of the new look: a table fixed under the t
 - **c3 The title's line** (05 §4.4): on Home, Live TV, Movies and Series the round accounts button at its end, before ⋯ where the screen gives one; a pill with the name, 148 px at most, when one account is chosen, and the title gives way; its mark under 7 days, and its accessible name that says how long. Its sheet ends with **Settings**, and ⚙ is gone from the header (J16). Until a screen calls `useTitleLine`, the line shows the section's name, or the page's title where today's header has one.
 - **c4** `Sheet` has the table's matter; a drag down, ✕, Back and a tap outside still close it. All targets ≥ 44 px.
 - **c5** Every screen not redrawn yet works as before between the title's line and the table, in both languages: nothing cut, nothing under the table.
-- **c6 The light and the window on touch** (05 §2.12, §2.14). The shell paints the lamp's light on the phone and the Fold, one layer of its own at 05 §2.12's places, **only under a screen already redrawn:** its route says so with `touchLight`, off by default, which each of `UI-14` to `UI-19` turns on with its own screen (the player, `UI-18`, never has the light). While it is off the ground is the wall's gradient alone, because no table covers today's lists and their words would stand in the light. `<Window>` is built here, with every kind of picture of §3; no screen uses it yet.
+- **c6 The light and the window on touch** (05 §2.12, §2.14). The shell paints the lamp's light on the phone and the Fold, one layer of its own at 05 §2.12's places, **only under a screen already redrawn:** its route says so with `touchLight`, off by default, which each of `UI-14` to `UI-19` turns on with its own screen (the player, `UI-18`, never has the light). While it is off the ground is the wall's gradient alone, because no table covers today's lists and their words would stand in the light. `<Window>` is built here, with every kind of `WindowPicture` (`UI-13b` §3); no screen uses it yet.
 
 ## 3. Contracts and types
-From `UI-13b`'s design pull request, whose view this item writes: `useTitleLine({ title, onMore? })`, `useTableSlot({ main?, others? } | null)`, `SlotKey { id, label, note?, progress?, icon?, onPress }`, and on touch `useCategoryChoices` (the rows of ⋯, its `note` at the sheet's head) and `useNoticeLine` (under the title). On TV and desktop the first two do nothing. If that pull request isn't merged yet (it waits for `AND-00`), this item brings these four calls itself, as they were reviewed there.
+From `UI-13b`'s design pull request, whose view this item writes: `useTitleLine({ title, onMore? })`, `useTableSlot({ main?, others? } | null)`, `SlotKey { id, label, note?, progress?, icon?, onPress }`, and on touch `useCategoryChoices` (the rows of ⋯, its `note` at the sheet's head) and `useNoticeLine` (under the title). On TV and desktop the first two do nothing. If that pull request isn't merged yet (it waits for `AND-00`), this item brings these four calls and the type `WindowPicture` itself, as they were reviewed there.
 
 This item's own:
 ```ts
