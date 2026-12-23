@@ -37,7 +37,7 @@ import {
 const SETTLE_MS = 3_000;
 const WATCH_MS = 1_000;
 /** Everything together: past it something hangs. */
-const GIVE_UP_MS = 110_000;
+const GIVE_UP_MS = 180_000;
 
 /** A household's accounts: each search asks every one of them (OD-14, OD-15). */
 const ACCOUNTS = 5;

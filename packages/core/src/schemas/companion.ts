@@ -130,9 +130,7 @@ export const SEARCH_LIMITS = { letters: 100, words: 16, perKind: 50 } as const;
 /** The query, without the words past the limit, counted as the matcher does. */
 function firstWords(query: string): string {
   const words = foldWords(query);
-  return words.length > SEARCH_LIMITS.words
-    ? words.slice(0, SEARCH_LIMITS.words).join(' ')
-    : query;
+  return words.length > SEARCH_LIMITS.words ? words.slice(0, SEARCH_LIMITS.words).join(' ') : query;
 }
 
 /**
@@ -163,12 +161,7 @@ export const SearchRequestSchema = v.object({
     series: v.exactOptional(CategoryIdsSchema),
   }),
   includeAdultItems: v.boolean(),
-  limitPerKind: v.pipe(
-    v.number(),
-    v.integer(),
-    v.minValue(1),
-    v.maxValue(SEARCH_LIMITS.perKind),
-  ),
+  limitPerKind: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(SEARCH_LIMITS.perKind)),
 });
 
 const HitsSchema = v.array(

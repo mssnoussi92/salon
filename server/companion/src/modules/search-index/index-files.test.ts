@@ -1,4 +1,4 @@
-// The folder of the finished files (CMP-03a; DESIGN.md §10; US-37 AC4; M12 to M14), on the disk. The
+// The folder of the finished files (CMP-03a; CMP-03b; DESIGN.md §10; US-37 AC4; M12 to M14), on the disk. The
 // time is the test's own. Invented names only.
 import {
   chmodSync,
@@ -103,6 +103,20 @@ describe('a build', () => {
     const file = { builtAt: NOW, counts: { live: 1, movie: 0, series: 0 } };
     await expect(files.keep(A, file)).rejects.toThrow('ENOENT');
     expect(files.count()).toBe(0);
+  });
+});
+
+describe('a file that a search could not read', () => {
+  it('goes when it is damaged, and is only forgotten when the disk refused it', async () => {
+    for (const id of [A, B, C]) await put(id);
+    const files = filesOf();
+    await files.sweep();
+    await files.lost(A, 'broken');
+    await files.lost(B, 'unreadable');
+    expect([files.get(A), files.get(B), files.count()]).toEqual([undefined, undefined, 1]);
+    expect(names()).toEqual([`${B}.rows`, `${C}.rows`]);
+    await files.sweep();
+    expect(files.count()).toBe(2);
   });
 });
 

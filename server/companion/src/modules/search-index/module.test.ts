@@ -1,12 +1,14 @@
-// The index builds over HTTP, on the real worker, folder and guard (CMP-03a; DESIGN.md §2, §3, §10,
-// §11; M1 to M4, M6 to M12, M15, M17, M18). `dev`, whose guard lets it ask this machine: the panels
-// are here. The rules that need days or a refusal are in builds.test.ts. Invented names only.
+// The index over HTTP, on the real worker, folder and guard (CMP-03a: DESIGN.md §2, §3, §10, §11; M1
+// to M4, M6 to M12, M15, M17, M18; CMP-03b: §12, S8 to S16). `dev`, whose guard lets it ask this
+// machine: the panels are here. The rules that need days or a refusal are in builds.test.ts.
+// Invented names only.
 import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
@@ -14,7 +16,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createIndexCalls } from '@salon/core/app';
 import type { ErrorCode, IndexId } from '@salon/core/domain';
-import type { HttpTransport, IndexStatus } from '@salon/core/ports';
+import type { HttpTransport, IndexStatus, SearchRequest, SearchResults } from '@salon/core/ports';
+import { parseWith, SearchResultsSchema } from '@salon/core/schemas';
 import { startMockProvider } from '@salon/test-fixtures/mock-provider';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadConfig } from '../../config.ts';
@@ -28,8 +31,14 @@ import {
   textOfFile,
   type Lists,
 } from './build.test-support.ts';
+import { searchFor } from './index.test-support.ts';
 import { indexFileOf, openIndexFile, partFileOf } from './index-file.ts';
-import { BUILD_BODY_LIMIT, BUILDS_PER_MINUTE } from './module.ts';
+import {
+  BUILD_BODY_LIMIT,
+  BUILDS_PER_MINUTE,
+  SEARCH_BODY_LIMIT,
+  SEARCHES_PER_MINUTE,
+} from './module.ts';
 import type { Panel } from './outbound.test-support.ts';
 import { REST_MS, REUSE_MS } from './rules.ts';
 
@@ -88,6 +97,8 @@ const post = ({ app }: TestApp, path: string, payload: object, from?: string) =>
 const build = (test: TestApp, baseUrl: string, secrets?: object) =>
   post(test, 'builds', bodyFor(baseUrl, secrets));
 const cancel = (test: TestApp, indexId: string) => post(test, `builds/${indexId}/cancel`, {});
+const search = (test: TestApp, indexId: string, request: object = searchFor('phare')) =>
+  post(test, `${indexId}/search`, request);
 const get = ({ app }: TestApp, path: string) => ask(app, { url: `/api/v1/index/${path}` });
 const statusOf = async (test: TestApp, indexId: string): Promise<IndexStatus> =>
   (await get(test, indexId)).json<IndexStatus>();
@@ -101,7 +112,14 @@ async function built(test: TestApp, baseUrl: string, secrets?: object): Promise<
   return statusOf(test, indexId);
 }
 
-/** The companion's own lines about builds. */
+/** The names of the films found, or the refusal. */
+async function namesIn(test: TestApp, indexId: string, more?: Partial<SearchRequest>) {
+  const answer = await search(test, indexId, searchFor('phare', more));
+  if (answer.statusCode !== 200) return answer.statusCode;
+  return (answer.json<SearchResults>().groups.movie ?? []).map(({ name }) => name);
+}
+
+/** The companion's own lines about builds and searches. */
 const linesOf = ({ lines }: TestApp) =>
   lines
     .map((line) => JSON.parse(line) as Record<string, unknown>)
@@ -482,14 +500,193 @@ describe('from one start to the next', () => {
     });
   });
 
-  it('M18 the capabilities say searchIndex false until there is a search (CMP-03b)', async () => {
+  it('M18 the capabilities say searchIndex (CMP-03b), in a folder that nobody made for it', async () => {
     mkdirSync(join(folder, 'more'));
     const test = await companion({ SALON_INDEX_DIR: join(folder, 'more', 'index') });
     const { features } = (await ask(test.app, { url: '/api/v1/capabilities' })).json<{
       features: unknown;
     }>();
-    expect(features).toMatchObject({ handoff: true, searchIndex: false });
-    // The folder that nobody made for it is there now, and nobody else's to read.
+    expect(features).toMatchObject({ handoff: true, searchIndex: true });
+    // It is there now, and nobody else's to read.
     expect(readdirSync(join(folder, 'more'))).toEqual(['index']);
+  });
+});
+
+describe('POST /index/:indexId/search', () => {
+  it('S8 answers what the contract says, from the index a build made', async () => {
+    const { url } = await panelOf(FILMS);
+    const test = await companion();
+    const { indexId } = await built(test, url);
+    const answer = await search(test, indexId);
+    expect(answer.statusCode).toBe(200);
+    expect(answer.headers['cache-control']).toBe('no-store');
+    const results = parseWith(SearchResultsSchema, answer.json());
+    expect(results).toEqual({
+      ok: true,
+      value: {
+        scope: 'full',
+        groups: {
+          live: [],
+          movie: [
+            {
+              ...{ kind: 'movie', id: '1', name: 'Le Phare Gris', title: 'Le Phare Gris' },
+              ...{ categoryIds: ['1'], container: 'mkv', langTags: ['fr'] },
+            },
+          ],
+          series: [],
+        },
+      },
+    });
+    // Nothing is dropped on the way: the answer is the contract and no more.
+    expect(results.ok && results.value).toStrictEqual(answer.json());
+    expect(await namesIn(test, indexId, { excludeCategoryIds: { movie: ['1'] } })).toEqual([]);
+  });
+
+  it('S9 searches the last good index while a build runs, after it failed and once stopped', async () => {
+    let answer: Lists['get_vod_streams'];
+    const panel = await panelOf({
+      ...FILMS,
+      get_vod_streams: (res) =>
+        typeof answer === 'function' ? answer(res) : res.end(JSON.stringify(FILMS.get_vod_streams)),
+    });
+    const test = await companion();
+    const { indexId } = await built(test, panel.url);
+    const states: string[] = [];
+    const searched = async () => {
+      states.push((await statusOf(test, indexId)).state);
+      expect(await namesIn(test, indexId)).toEqual(['Le Phare Gris']);
+    };
+    answer = hang;
+    later = REUSE_MS;
+    await build(test, panel.url);
+    await expect.poll(async () => (await statusOf(test, indexId)).step, SOON).toBe('movie');
+    await searched();
+    await cancel(test, indexId);
+    await searched();
+    later += REST_MS;
+    answer = (res) => res.writeHead(401).end();
+    expect(await built(test, panel.url)).toMatchObject({ error: 'AUTH_REFUSED' });
+    await searched();
+    expect(states).toEqual(['building', 'failed', 'failed']);
+  });
+
+  it('S10 404 for an index nobody built, its first build included, and for what is no index ID', async () => {
+    const { url } = await panelOf({ ...FILMS, get_vod_streams: hang });
+    const test = await companion();
+    const { indexId } = (await build(test, url)).json<IndexStatus>();
+    for (const id of [indexId, 'a'.repeat(32), 'A'.repeat(32), 'builds', '..%2f..%2fpasswd']) {
+      const answer = await search(test, id);
+      expect([answer.statusCode, answer.json()]).toEqual([404, { error: 'not-found' }]);
+    }
+  });
+
+  it('S10 a damaged index is gone, and the next request for a build makes another', async () => {
+    const { url } = await panelOf(FILMS);
+    const test = await companion();
+    const { indexId } = await built(test, url);
+    const path = indexFileOf(folder, indexId);
+    writeFileSync(path, readFileSync(path).subarray(0, -1));
+    expect((await search(test, indexId)).statusCode).toBe(404);
+    expect((await get(test, indexId)).statusCode).toBe(404);
+    expect(readdirSync(folder)).toEqual([]);
+    expect((await build(test, url)).statusCode).toBe(202);
+    await expect.poll(() => namesIn(test, indexId), SOON).toEqual(['Le Phare Gris']);
+  });
+
+  it('S11 the next search after a new build finds what the new one holds', async () => {
+    let films = FILMS.get_vod_streams as readonly object[];
+    const { url } = await panelOf({
+      ...FILMS,
+      get_vod_streams: (res) => res.end(JSON.stringify(films)),
+    });
+    const test = await companion();
+    const { indexId } = await built(test, url);
+    expect(await namesIn(test, indexId)).toEqual(['Le Phare Gris']);
+    films = [film(9, 'Le Phare Bleu')];
+    later = REUSE_MS;
+    await built(test, url);
+    expect(await namesIn(test, indexId)).toEqual(['Le Phare Bleu']);
+    expect(await healthOf(test)).toMatchObject({ residentIndexes: 1 });
+  });
+
+  it('S12 400 names the fields only, 413 above 64 KB, and 6,000 hidden categories fit', async () => {
+    const test = await companion();
+    const refused = await search(test, 'a'.repeat(32), {
+      ...searchFor('x'.repeat(101)),
+      ...{ kinds: ['radio'], limitPerKind: 51 },
+    });
+    expect([refused.statusCode, refused.json()]).toEqual([
+      400,
+      { error: 'invalid-body', fields: ['q', 'kinds', 'limitPerKind'] },
+    ]);
+    const movie = Array.from({ length: 6_000 }, (_, at) => `${1_000_000 + at}`);
+    const hidden = searchFor('phare', { excludeCategoryIds: { movie } });
+    expect(JSON.stringify(hidden).length).toBeGreaterThan(59_000);
+    expect((await search(test, 'a'.repeat(32), hidden)).statusCode).toBe(404);
+    const large = { ...hidden, more: 'x'.repeat(SEARCH_BODY_LIMIT) };
+    const answer = await search(test, 'a'.repeat(32), large);
+    expect([answer.statusCode, answer.json()]).toEqual([413, { error: 'body-too-large' }]);
+  });
+
+  it('S13 600 searches a minute from one device, which its other requests do not count for', async () => {
+    const { url } = await panelOf(FILMS);
+    const test = await companion();
+    const { indexId } = await built(test, url);
+    for (let times = 0; times < SEARCHES_PER_MINUTE; times += 1) {
+      expect((await search(test, indexId)).statusCode).toBe(200);
+    }
+    const refused = await search(test, indexId);
+    expect([refused.statusCode, refused.json()]).toEqual([429, { error: 'rate-limited' }]);
+    expect((await get(test, indexId)).statusCode).toBe(200);
+    const other = await post(test, `${indexId}/search`, searchFor('phare'), TAILNET_CLIENT);
+    expect(other.statusCode).toBe(200);
+  });
+
+  it('S14 a search is a use: its file stays another 30 days', async () => {
+    const { url } = await panelOf(FILMS);
+    const first = await companion();
+    const { indexId } = await built(first, url);
+    await first.app.close();
+    const path = indexFileOf(folder, indexId);
+    const weeksAgo = Date.now() / 1000 - 29 * 24 * 60 * 60;
+    utimesSync(path, weeksAgo, weeksAgo);
+    const second = await companion();
+    await search(second, indexId);
+    await expect.poll(() => statSync(path).mtimeMs / 1000).toBeGreaterThan(weeksAgo + 1);
+  });
+
+  it('S15 the log holds the index and the time, never the query nor a title', async () => {
+    const { url } = await panelOf(FILMS);
+    const test = await companion();
+    const { indexId } = await built(test, url);
+    const before = test.lines.length;
+    await search(test, indexId, searchFor('phare gris'));
+    await search(test, indexId, { ...searchFor('phare gris'), kinds: 'phare gris' });
+    const lines = test.lines.slice(before);
+    expect(lines).toHaveLength(3);
+    expect(linesOf(test).at(-1)).toMatchObject({
+      ...{ level: 'info', msg: 'index opened', index: indexId.slice(0, 8) },
+      ...{ ms: expect.any(Number) as number, bytes: expect.any(Number) as number },
+    });
+    expect(foundIn(lines.join('\n'), ['phare', 'gris', 'bridge', indexId])).toEqual([]);
+  });
+
+  it('S16 what is in memory makes room for a build, but not on production', async () => {
+    const good = await panelOf(FILMS);
+    const slow = await panelOf({ get_live_categories: hang });
+    const test = await companion();
+    const { indexId } = await built(test, good.url);
+    await search(test, indexId);
+    expect(await healthOf(test)).toMatchObject({ residentIndexes: 1, residentIndexMb: 0 });
+    await build(test, slow.url);
+    expect(await healthOf(test)).toMatchObject({ indexBuilds: 1, residentIndexes: 0 });
+    await test.app.close();
+
+    // Its guard refuses this machine, so the build ends by itself.
+    const prod = await companion({ SALON_INSTANCE: 'prod' });
+    await search(prod, indexId);
+    await build(prod, slow.url);
+    expect(await healthOf(prod)).toMatchObject({ residentIndexes: 1 });
+    expect(await namesIn(prod, indexId)).toEqual(['Le Phare Gris']);
   });
 });

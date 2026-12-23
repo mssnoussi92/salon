@@ -4,7 +4,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, readFileSync } from 'node:fs';
-import type { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { stagingEnv } from '../src/env.test-support.ts';
 
@@ -58,7 +57,7 @@ async function startUntil(
     env,
     stdio: ['ignore', 'pipe', 'inherit'],
   });
-  const stdout = child.stdout as Readable; // 'pipe'
+  const { stdout } = child;
   let output = '';
   // The pipe stays open: a program whose stdout is closed fails at its next line.
   for await (const chunk of stdout.iterator({ destroyOnReturn: false })) {
@@ -89,17 +88,13 @@ export async function startPanel(
  */
 export async function startCompanion(state: string): Promise<Companion> {
   if (!existsSync(BUNDLE)) throw new Error('dist/companion is missing: run `pnpm build` first');
-  const { child, match } = await startUntil(
-    /listening at http:\/\/127\.0\.0\.1:(\d+)/,
-    [BUNDLE],
-    {
-      ...stagingEnv(state),
-      NODE_ENV: 'production',
-      NODE_OPTIONS: nodeOptionsOf(readFileSync(LIMITS, 'utf8')),
-      SALON_INSTANCE: 'dev',
-      SALON_LISTEN_PORT: '0',
-    },
-  );
+  const { child, match } = await startUntil(/listening at http:\/\/127\.0\.0\.1:(\d+)/, [BUNDLE], {
+    ...stagingEnv(state),
+    NODE_ENV: 'production',
+    NODE_OPTIONS: nodeOptionsOf(readFileSync(LIMITS, 'utf8')),
+    SALON_INSTANCE: 'dev',
+    SALON_LISTEN_PORT: '0',
+  });
   return { process: child, port: Number(match[1]) };
 }
 

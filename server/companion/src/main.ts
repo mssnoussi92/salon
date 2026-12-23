@@ -8,9 +8,9 @@ import { start } from './start.ts';
 /** Open requests are short; one that hangs must not hold up a restart. */
 const STOP_WITHIN_MS = 4_000;
 
-// V8's young generation stays as it starts, at 8 MB. Searches would let it grow to 50, half of what
-// ADR-0011 §6 leaves the indexes, and it shrinks for nothing less than a rest. *Measured:*
-// server/companion/src/modules/search-index/DESIGN.md §12.
+// V8's young generation stays as it starts, at 8 MB. Searches make it grow to 50, half of what
+// ADR-0011 §6 gives the indexes in memory, and it stays there while they come
+// (modules/search-index/DESIGN.md §12).
 setFlagsFromString('--semi-space-growth-factor=1');
 
 const starting = start({

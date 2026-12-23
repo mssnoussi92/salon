@@ -6,6 +6,9 @@ import type {
   HandoffAccount,
   HandoffEnvelope,
   IndexStatus,
+  SearchHit,
+  SearchRequest,
+  SearchResults,
   ServerCapabilities,
 } from '../ports/index.ts';
 import {
@@ -13,6 +16,9 @@ import {
   HandoffEnvelopeSchema,
   IndexBuildRequestSchema,
   IndexStatusSchema,
+  SEARCH_LIMITS,
+  SearchRequestSchema,
+  SearchResultsSchema,
   ServerCapabilitiesSchema,
   SourceSecretsSchema,
   parseWith,
@@ -60,6 +66,19 @@ describe('schemas match their port types', () => {
     expectTypeOf<IndexStatus>().toExtend<Out<typeof IndexStatusSchema>>();
     expectTypeOf<Out<typeof SourceSecretsSchema>>().toExtend<SourceSecrets>();
     expectTypeOf<SourceSecrets>().toExtend<Out<typeof SourceSecretsSchema>>();
+    expectTypeOf<Out<typeof SearchRequestSchema>>().toExtend<SearchRequest>();
+    expectTypeOf<Out<typeof SearchResultsSchema>>().toExtend<SearchResults>();
+    // Their lists are read-only in the port, like the envelope's: each field is compared.
+    type Request = Out<typeof SearchRequestSchema>;
+    expectTypeOf<keyof SearchRequest>().toEqualTypeOf<keyof Request>();
+    expectTypeOf<SearchRequest['kinds'][number]>().toEqualTypeOf<Request['kinds'][number]>();
+    type Results = Out<typeof SearchResultsSchema>;
+    expectTypeOf<keyof SearchResults['groups']>().toEqualTypeOf<keyof Results['groups']>();
+    type Hit = NonNullable<Results['groups']['movie']>[number];
+    expectTypeOf<keyof SearchHit>().toEqualTypeOf<keyof Hit>();
+    // An episode is an item too, and never in a catalogue: its kind is refused.
+    type Others = 'categoryIds' | 'langTags' | 'kind';
+    expectTypeOf<Omit<SearchHit, Others>>().toExtend<Omit<Hit, Others>>();
   });
 });
 
@@ -271,5 +290,139 @@ describe('IndexStatusSchema (ADR-0011 §1; CORE-01e)', () => {
     ['a count missing', { ...building, counts: { live: 1, movie: 2 } }, 'counts.series'],
   ])('refuses %s, naming the field', (_, body, field) => {
     expect(parseWith(IndexStatusSchema, body)).toEqual({ ok: false, error: [field] });
+  });
+});
+
+describe('SearchRequestSchema (CMP-03b; ADR-0011 §2)', () => {
+  const request = {
+    q: 'le phare',
+    kinds: ['live', 'movie', 'series'],
+    excludeCategoryIds: { live: ['1', '2'], movie: [] },
+    includeAdultItems: false,
+    limitPerKind: 50,
+  };
+  const queryOf = (q: string) => {
+    const result = parseWith(SearchRequestSchema, { ...request, q });
+    return result.ok ? result.value.q : result.error;
+  };
+
+  it('takes what search sends, as it is, and drops every other key', () => {
+    for (const given of [
+      request,
+      { ...request, q: '', kinds: [], excludeCategoryIds: {}, includeAdultItems: true },
+    ]) {
+      expect(parseWith(SearchRequestSchema, { ...given, nickname: 'Salon' })).toStrictEqual({
+        ok: true,
+        value: given,
+      });
+    }
+    const more = { ...request.excludeCategoryIds, radio: ['3'] };
+    expect(parseWith(SearchRequestSchema, { ...request, excludeCategoryIds: more })).toStrictEqual({
+      ok: true,
+      value: request,
+    });
+  });
+
+  it('refuses a query of more than 100 characters', () => {
+    expect(SEARCH_LIMITS).toEqual({ letters: 100, words: 16, perKind: 50 });
+    const longest = 'x'.repeat(100);
+    expect(queryOf(longest)).toBe(longest);
+    expect(queryOf(`${longest}x`)).toEqual(['q']);
+  });
+
+  it('leaves out what follows the 16th word, counted as the search does', () => {
+    const letters = 'abcdefghijklmnop'.split('');
+    const sixteen = letters.join('  ');
+    expect(queryOf(sixteen)).toBe(sixteen);
+    expect(queryOf(`${sixteen} q`)).toBe(letters.join(' '));
+    // Fifty words without a space.
+    expect(queryOf('a.'.repeat(50))).toBe('a '.repeat(16).trim());
+  });
+
+  it('has no limit of its own for the number of categories', () => {
+    const live = Array.from({ length: 6_000 }, (_, at) => `${1_000_000 + at}`);
+    const given = { ...request, excludeCategoryIds: { live } };
+    expect(parseWith(SearchRequestSchema, given)).toEqual({ ok: true, value: given });
+  });
+
+  it.each([
+    ['no query', { q: undefined }, 'q'],
+    ['a query that is no text', { q: ['phare'] }, 'q'],
+    ['another kind', { kinds: ['live', 'radio'] }, 'kinds'],
+    ['more kinds than there are', { kinds: ['live', 'live', 'live', 'live'] }, 'kinds'],
+    ['one kind outside a list', { kinds: 'live' }, 'kinds'],
+    ['no exclusions', { excludeCategoryIds: undefined }, 'excludeCategoryIds'],
+    ['a list that is none', { excludeCategoryIds: { movie: '1' } }, 'excludeCategoryIds.movie'],
+    [
+      'an ID that is longer than a source’s can be',
+      { excludeCategoryIds: { live: ['1'], series: ['x'.repeat(65)] } },
+      'excludeCategoryIds.series',
+    ],
+    ['no word on adult items', { includeAdultItems: undefined }, 'includeAdultItems'],
+    ['no limit', { limitPerKind: undefined }, 'limitPerKind'],
+    ['a limit of none', { limitPerKind: 0 }, 'limitPerKind'],
+    ['a limit above 50', { limitPerKind: 51 }, 'limitPerKind'],
+    ['half a title', { limitPerKind: 1.5 }, 'limitPerKind'],
+  ])('refuses %s, naming the field', (_, wrong, field) => {
+    const result = parseWith(SearchRequestSchema, { ...request, ...wrong });
+    expect(result).toEqual({ ok: false, error: [field] });
+  });
+
+  it('names a list once, however many of its entries are wrong', () => {
+    const movie = Array.from({ length: 30_000 }, () => 0);
+    const result = parseWith(SearchRequestSchema, { ...request, excludeCategoryIds: { movie } });
+    expect(result).toEqual({ ok: false, error: ['excludeCategoryIds.movie'] });
+  });
+});
+
+describe('SearchResultsSchema (CMP-03b; ADR-0019 §5)', () => {
+  const film = {
+    kind: 'movie',
+    id: '7',
+    name: 'FR - Le Phare Gris (2024)',
+    title: 'Le Phare Gris',
+    year: 2024,
+    image: 'http://images.example/7.png',
+    rating: 7.5,
+    addedAt: 1_798_000_000_000,
+    categoryIds: ['1', '12'],
+    container: 'mkv',
+    adult: true,
+    langTags: ['fr'],
+  };
+  const channel = {
+    kind: 'live',
+    id: '8',
+    name: 'Brivo Un',
+    title: 'Brivo Un',
+    categoryIds: [],
+    num: 3,
+    epgChannelId: 'brivo.example',
+    archiveDays: 7,
+    langTags: [],
+  };
+
+  it('reads a full answer and one of the cached categories', () => {
+    for (const results of [
+      { scope: 'full', groups: { live: [channel], movie: [film], series: [] } },
+      { scope: 'cached-only', groups: {} },
+    ]) {
+      expect(parseWith(SearchResultsSchema, results)).toStrictEqual({ ok: true, value: results });
+    }
+  });
+
+  it('drops unknown keys, and a language tag this build does not know', () => {
+    const later = { ...film, langTags: ['xx', 'fr'], score: 3 };
+    const results = { scope: 'full', groups: { movie: [later], radio: [film] }, tookMs: 5 };
+    expect(parseWith(SearchResultsSchema, results)).toStrictEqual({
+      ok: true,
+      value: { scope: 'full', groups: { movie: [film] } },
+    });
+  });
+
+  it('refuses a title without its ID, naming the field', () => {
+    const results = { scope: 'full', groups: { movie: [film, { ...film, id: 7 }] } };
+    const error = ['groups.movie.1.id'];
+    expect(parseWith(SearchResultsSchema, results)).toEqual({ ok: false, error });
   });
 });
