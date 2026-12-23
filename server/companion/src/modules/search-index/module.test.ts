@@ -1,0 +1,495 @@
+// The index builds over HTTP, on the real worker, folder and guard (CMP-03a; DESIGN.md §2, §3, §10,
+// §11; M1 to M4, M6 to M12, M15, M17, M18). `dev`, whose guard lets it ask this machine: the panels
+// are here. The rules that need days or a refusal are in builds.test.ts. Invented names only.
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createIndexCalls } from '@salon/core/app';
+import type { ErrorCode, IndexId } from '@salon/core/domain';
+import type { HttpTransport, IndexStatus } from '@salon/core/ports';
+import { startMockProvider } from '@salon/test-fixtures/mock-provider';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { loadConfig } from '../../config.ts';
+import { ask, STAGING_ENV, TAILNET_CLIENT, testApp, type TestApp } from '../../test-support.ts';
+import {
+  actionsOf,
+  film,
+  FILMS,
+  foundIn,
+  startLists,
+  textOfFile,
+  type Lists,
+} from './build.test-support.ts';
+import { indexFileOf, openIndexFile, partFileOf } from './index-file.ts';
+import { BUILD_BODY_LIMIT, BUILDS_PER_MINUTE } from './module.ts';
+import type { Panel } from './outbound.test-support.ts';
+import { REST_MS, REUSE_MS } from './rules.ts';
+
+const LOGIN = { username: 'USERNAME-ONE', password: 'PASS word/é&1' };
+const SOON = { timeout: 20_000 };
+const hang = (): void => undefined;
+
+vi.setConfig({ testTimeout: 60_000 });
+const undo: (() => unknown)[] = [];
+let folder: string;
+/** Added to the time of every companion started by the test. */
+let later: number;
+beforeEach(() => {
+  folder = mkdtempSync(join(tmpdir(), 'salon-index-'));
+  undo.push(() => {
+    rmSync(folder, { recursive: true, force: true });
+  });
+  later = 0;
+});
+afterEach(async () => {
+  for (const one of undo.splice(0).reverse()) await one();
+});
+
+async function companion(env: Partial<Record<keyof typeof STAGING_ENV, string>> = {}) {
+  const config = loadConfig({
+    ...STAGING_ENV,
+    SALON_INSTANCE: 'dev',
+    SALON_INDEX_DIR: folder,
+    ...env,
+  });
+  const test = await testApp({ config, now: () => Date.now() + later });
+  undo.push(() => test.app.close());
+  await test.app.ready();
+  return test;
+}
+
+async function panelOf(lists: Lists): Promise<Panel & { readonly url: string }> {
+  const panel = await startLists(lists);
+  undo.push(panel.close);
+  return { ...panel, url: `http://127.0.0.1:${panel.port}` };
+}
+
+const bodyFor = (baseUrl: string, secrets: object = LOGIN) => ({
+  type: 'xtream',
+  config: { baseUrl },
+  secrets,
+});
+const post = ({ app }: TestApp, path: string, payload: object, from?: string) =>
+  ask(app, {
+    method: 'POST',
+    url: `/api/v1/index/${path}`,
+    headers: { 'content-type': 'application/json' },
+    payload,
+    ...(from === undefined ? {} : { from }),
+  });
+const build = (test: TestApp, baseUrl: string, secrets?: object) =>
+  post(test, 'builds', bodyFor(baseUrl, secrets));
+const cancel = (test: TestApp, indexId: string) => post(test, `builds/${indexId}/cancel`, {});
+const get = ({ app }: TestApp, path: string) => ask(app, { url: `/api/v1/index/${path}` });
+const statusOf = async (test: TestApp, indexId: string): Promise<IndexStatus> =>
+  (await get(test, indexId)).json<IndexStatus>();
+const healthOf = async ({ app }: TestApp): Promise<unknown> =>
+  (await ask(app, { url: '/api/v1/health' })).json<{ counts: unknown }>().counts;
+
+/** Asks for a build and waits until it has ended. */
+async function built(test: TestApp, baseUrl: string, secrets?: object): Promise<IndexStatus> {
+  const { indexId } = (await build(test, baseUrl, secrets)).json<IndexStatus>();
+  await expect.poll(async () => (await statusOf(test, indexId)).state, SOON).not.toBe('building');
+  return statusOf(test, indexId);
+}
+
+/** The companion's own lines about builds. */
+const linesOf = ({ lines }: TestApp) =>
+  lines
+    .map((line) => JSON.parse(line) as Record<string, unknown>)
+    .filter(({ module, msg }) => module === 'index' && msg !== 'request');
+
+describe('a build', () => {
+  it('M1 202 with the index ID at once, each step while it runs, then ready with its counts', async () => {
+    let send = hang;
+    const { url } = await panelOf({
+      ...FILMS,
+      get_vod_streams: (res) => {
+        send = () => res.end(JSON.stringify(FILMS.get_vod_streams));
+      },
+    });
+    const test = await companion();
+    const before = Date.now();
+    const first = await build(test, url);
+    expect(first.statusCode).toBe(202);
+    expect(first.headers['cache-control']).toBe('no-store');
+    const { indexId } = first.json<IndexStatus>();
+    expect(first.json()).toEqual({
+      indexId: expect.stringMatching(/^[0-9a-f]{32}$/) as string,
+      state: 'building',
+      step: 'categories',
+    });
+    await expect.poll(async () => (await statusOf(test, indexId)).step, SOON).toBe('movie');
+    expect(await healthOf(test)).toMatchObject({ indexes: 0, indexBuilds: 1 });
+    send();
+    await expect.poll(async () => (await statusOf(test, indexId)).state, SOON).toBe('ready');
+
+    const status = await statusOf(test, indexId);
+    const counts = { live: 0, movie: 2, series: 0 };
+    expect(status).toEqual({ indexId, state: 'ready', builtAt: status.builtAt, counts });
+    expect(status.builtAt).toBeGreaterThanOrEqual(before);
+    expect(await healthOf(test)).toMatchObject({ indexes: 1, indexBuilds: 0 });
+    const file = await openIndexFile(indexFileOf(folder, indexId));
+    expect(file.ok && file.value.header.counts).toEqual(counts);
+    expect(readdirSync(folder)).toEqual([`${indexId}.rows`]);
+  });
+
+  it('is what the device calls (CORE-01e), on the mock provider', async () => {
+    const mock = await startMockProvider({ catalogue: 'a' });
+    undo.push(() => mock.close());
+    const { app } = await companion();
+    const http: Pick<HttpTransport, 'send'> = {
+      async send({ url, method, headers, body }) {
+        const answer = await ask(app, {
+          url,
+          ...(method === 'POST' ? { method, payload: body as string } : {}),
+          ...(headers === undefined ? {} : { headers: { ...headers } }),
+        });
+        return {
+          status: answer.statusCode,
+          finalUrl: url,
+          text: () => Promise.resolve(answer.body),
+        };
+      },
+    };
+    const calls = createIndexCalls({ http, baseUrl: '/api/v1' });
+    const account = { type: 'xtream', config: { baseUrl: mock.url }, secrets: mock.credentials };
+    const { indexId, state } = await calls.ensure({ ...account, type: 'xtream' });
+    expect(state).toBe('building');
+    await expect.poll(async () => (await calls.status(indexId)).state, SOON).toBe('ready');
+    await expect(calls.cancel(indexId)).resolves.toBeUndefined();
+    expect(mock.counters().streamRequests).toBe(0);
+  });
+
+  it('M2 a second device that asks for the same account joins: the provider is asked once', async () => {
+    const panel = await panelOf({ ...FILMS, get_vod_streams: hang });
+    const test = await companion();
+    const { indexId } = (await build(test, panel.url)).json<IndexStatus>();
+    await expect.poll(async () => (await statusOf(test, indexId)).step, SOON).toBe('movie');
+    // The same account, written as a person may type it.
+    const same = bodyFor(`HTTP://127.0.0.1:${panel.port}/`);
+    const second = await post(test, 'builds', same, TAILNET_CLIENT);
+    expect(second.statusCode).toBe(202);
+    expect(second.json()).toEqual({ indexId, state: 'building', step: 'movie' });
+    expect(actionsOf(panel).filter((action) => action === 'get_vod_categories')).toHaveLength(1);
+  });
+
+  it('M3 another account gets 503 build-running with Retry-After, and nothing of it is kept', async () => {
+    const test = await companion();
+    const first = await panelOf({ get_live_categories: hang });
+    await build(test, first.url);
+    const other = await panelOf(FILMS);
+    const answer = await build(test, other.url, { ...LOGIN, username: 'USERNAME-TWO' });
+    expect(answer.statusCode).toBe(503);
+    expect(answer.headers['retry-after']).toBe('15');
+    expect(answer.json()).toEqual({ error: 'build-running' });
+    expect(other.asked).toEqual([]);
+    expect(readdirSync(folder)).toHaveLength(1);
+  });
+
+  it('M4 an index of less than 6 h is ready, and the provider is not asked', async () => {
+    const panel = await panelOf(FILMS);
+    const test = await companion();
+    const ready = await built(test, panel.url);
+    const asked = panel.asked.length;
+    later = REUSE_MS - 60_000;
+    const again = await build(test, panel.url);
+    expect(again.statusCode).toBe(200);
+    expect(again.json()).toEqual(ready);
+    expect(panel.asked).toHaveLength(asked);
+    // Past it a build starts, and the index can be searched all the while.
+    later = REUSE_MS;
+    const { builtAt, counts, indexId } = ready;
+    const refresh = await build(test, panel.url);
+    expect(refresh.statusCode).toBe(202);
+    expect(refresh.json()).toMatchObject({ indexId, state: 'building', builtAt, counts });
+  });
+});
+
+describe('cancel', () => {
+  it('M6 204, the state is failed with no error, and the older index is still there', async () => {
+    let isSlow = false;
+    const films = FILMS.get_vod_streams;
+    const panel = await panelOf({
+      ...FILMS,
+      get_vod_streams: (res) => (isSlow ? undefined : res.end(JSON.stringify(films))),
+    });
+    const test = await companion();
+    const { indexId, builtAt, counts } = await built(test, panel.url);
+    later = REUSE_MS;
+    isSlow = true;
+    await build(test, panel.url);
+    await expect.poll(async () => (await statusOf(test, indexId)).step, SOON).toBe('movie');
+
+    const answer = await cancel(test, indexId);
+    expect([answer.statusCode, answer.body]).toEqual([204, '']);
+    // At once: the answer comes when the build is gone.
+    const failed = { indexId, state: 'failed', builtAt, counts };
+    expect(await statusOf(test, indexId)).toEqual(failed);
+    expect(readdirSync(folder)).toEqual([`${indexId}.rows`]);
+    await expect.poll(() => panel.connections().open, SOON).toBe(0);
+    // Nobody brings it back at once.
+    const again = await build(test, panel.url);
+    expect([again.statusCode, again.json()]).toEqual([200, failed]);
+    later += REST_MS;
+    expect(await statusOf(test, indexId)).toEqual({ ...failed, state: 'ready' });
+  });
+
+  it('M7 cancel for an unknown index, a finished one or no index ID: 204, nothing changes', async () => {
+    const { url } = await panelOf(FILMS);
+    const test = await companion();
+    const ready = await built(test, url);
+    for (const id of [ready.indexId, 'a'.repeat(32), 'no-index']) {
+      expect((await cancel(test, id)).statusCode).toBe(204);
+    }
+    expect(await statusOf(test, ready.indexId)).toEqual(ready);
+  });
+
+  it('M7 cancel for another index leaves the build alone', async () => {
+    const { url } = await panelOf({ get_live_categories: hang });
+    const test = await companion();
+    const { indexId } = (await build(test, url)).json<IndexStatus>();
+    expect((await cancel(test, 'a'.repeat(32))).statusCode).toBe(204);
+    expect((await statusOf(test, indexId)).state).toBe('building');
+  });
+});
+
+describe('what it refuses', () => {
+  const good = bodyFor('http://provider.example:8080');
+  const long = (length: number) => 'x'.repeat(length);
+  it.each<[string, object, readonly string[]]>([
+    ['another source type', { ...good, type: 'stalker' }, ['type']],
+    ['no address', { ...good, config: {} }, ['config.baseUrl']],
+    ['an address that is none', bodyFor('ftp://provider.example'), ['config.baseUrl']],
+    ['no login', { type: 'xtream', config: good.config }, ['secrets']],
+    ['no password', bodyFor(good.config.baseUrl, { username: 'USER' }), ['secrets.password']],
+    [
+      'an empty login',
+      bodyFor(good.config.baseUrl, { username: ' ', password: '' }),
+      ['secrets.username', 'secrets.password'],
+    ],
+    [
+      'a login that is no text',
+      bodyFor(good.config.baseUrl, { ...LOGIN, password: 42 }),
+      ['secrets.password'],
+    ],
+    ['an address that is too long', bodyFor(`http://${long(300)}`), ['config.baseUrl']],
+    [
+      'a user name that is too long',
+      bodyFor('', { ...LOGIN, username: long(257) }),
+      ['secrets.username'],
+    ],
+    [
+      'a password that is too long',
+      bodyFor('', { ...LOGIN, password: long(257) }),
+      ['secrets.password'],
+    ],
+  ])('M8 400 for %s, naming the fields only', async (_what, payload, fields) => {
+    const test = await companion();
+    const answer = await post(test, 'builds', payload);
+    expect(answer.statusCode).toBe(400);
+    expect(answer.json()).toEqual({ error: 'invalid-body', fields });
+    expect(await healthOf(test)).toMatchObject({ indexBuilds: 0 });
+    expect(readdirSync(folder)).toEqual([]);
+  });
+
+  it('takes the longest login a device can save, and no body above 2 KB', async () => {
+    const { url } = await panelOf({ get_live_categories: hang });
+    const test = await companion();
+    const longest = { username: 'é'.repeat(256), password: 'è'.repeat(256) };
+    expect((await build(test, url, longest)).statusCode).toBe(202);
+    const large = await post(test, 'builds', { ...good, more: long(BUILD_BODY_LIMIT) });
+    expect([large.statusCode, large.json()]).toEqual([413, { error: 'body-too-large' }]);
+  });
+
+  it('M9 10 requests for a build a minute from one device, the next one is refused', async () => {
+    const { url } = await panelOf({ get_live_categories: hang });
+    const test = await companion();
+    for (let times = 0; times < BUILDS_PER_MINUTE; times += 1) {
+      expect((await build(test, url)).statusCode).toBe(202);
+    }
+    const refused = await build(test, url);
+    expect([refused.statusCode, refused.json()]).toEqual([429, { error: 'rate-limited' }]);
+    expect((await post(test, 'builds', bodyFor(url), TAILNET_CLIENT)).statusCode).toBe(202);
+    // The state is asked far more often.
+    const { indexId } = (await post(test, 'builds', bodyFor(url), TAILNET_CLIENT)).json<{
+      indexId: string;
+    }>();
+    for (let times = 0; times < 30; times += 1) {
+      expect((await get(test, indexId)).statusCode).toBe(200);
+    }
+  });
+
+  it('M10 404 for an index nobody built, and for what is no index ID', async () => {
+    const test = await companion();
+    for (const id of ['a'.repeat(32), 'A'.repeat(32), 'builds', '..%2f..%2fpasswd', long(100)]) {
+      const answer = await get(test, id);
+      expect([answer.statusCode, answer.json()]).toEqual([404, { error: 'not-found' }]);
+    }
+  });
+});
+
+describe('what is left of the account', () => {
+  it('M11 the login and the host are in no file, name, log line, answer or health report', async () => {
+    const host = 'localhost';
+    const words = [host, '127.0.0.1', LOGIN.username, LOGIN.password];
+    const films = [
+      ...(FILMS.get_vod_streams as object[]),
+      film(3, `Renew ${LOGIN.username} at ${host}`),
+      film(4, 'Quill', { stream_icon: `http://${host}/${LOGIN.password}.png` }),
+      film(5, 'Moth', { stream_icon: `http://${host}/5.png` }),
+      null,
+    ];
+    let answer: Lists['get_vod_streams'] = films;
+    const panel = await panelOf({
+      ...FILMS,
+      get_vod_streams: (res) =>
+        typeof answer === 'function' ? answer(res) : res.end(JSON.stringify(answer)),
+    });
+    const test = await companion();
+    const answers: string[] = [];
+    const url = `http://${host}:${panel.port}`;
+    const { indexId } = await built(test, url);
+    answers.push(JSON.stringify(await statusOf(test, indexId)));
+    answers.push(JSON.stringify(linesOf(test).at(-1)));
+
+    // It fails, then refuses the login: the older file stays.
+    answer = (res) => res.writeHead(401).end(LOGIN.password);
+    later = REUSE_MS;
+    expect(await built(test, url)).toMatchObject({ state: 'failed', error: 'AUTH_REFUSED' });
+    answers.push((await build(test, url)).body, (await build(test, `${url}0000`)).body);
+    answers.push((await ask(test.app, { url: '/api/v1/health' })).body);
+
+    const names = readdirSync(folder);
+    expect(names).toEqual([`${indexId}.rows`]);
+    const text = textOfFile(indexFileOf(folder, indexId));
+    expect(text).toContain('http://source.invalid/5.png');
+    expect(foundIn([text, ...names, ...answers, ...test.lines].join('\n'), words)).toEqual([]);
+  });
+
+  it('logs one line when a build starts and one when it ends, with the source’s own between them', async () => {
+    const { url } = await panelOf({
+      ...FILMS,
+      get_vod_streams: [...(FILMS.get_vod_streams as object[]), null],
+    });
+    const test = await companion();
+    const { indexId } = await built(test, url);
+    const bytes = readFileSync(indexFileOf(folder, indexId)).length;
+    const index = indexId.slice(0, 8);
+    expect(linesOf(test)).toMatchObject([
+      { level: 'info', msg: 'index build started', index },
+      { level: 'warn', msg: 'skipped broken provider entries', skipped: 1 },
+      {
+        level: 'info',
+        msg: 'index build ended',
+        ...{ index, ok: true, live: 0, movie: 2, series: 0, skipped: 1, bytes },
+        ms: expect.any(Number) as number,
+      },
+    ]);
+    expect(test.lines.join('\n')).not.toContain(indexId);
+  });
+
+  it('never asks the household’s own networks, from the settings to the worker', async () => {
+    // The internet's own sink (AS112, RFC 7535): public, so only the settings rule it out. Nothing
+    // is sent to it, or this test fails.
+    const test = await companion({ SALON_LAN_CIDRS: '192.0.2.0/24,192.31.196.0/24' });
+    const status = await built(test, 'http://192.31.196.1:8080');
+    expect(status).toMatchObject({ state: 'failed', error: 'PROVIDER_UNREACHABLE' });
+    expect(linesOf(test).at(-1)).toMatchObject({
+      level: 'warn',
+      ...{ step: 'categories', code: 'PROVIDER_UNREACHABLE', details: 'not-allowed' },
+    });
+  });
+});
+
+describe('from one start to the next', () => {
+  it('M12 finished files are known, parts and other formats are removed', async () => {
+    const panel = await panelOf(FILMS);
+    const first = await companion();
+    const ready = await built(first, panel.url);
+    await first.app.close();
+    const old = 'b'.repeat(32) as IndexId;
+    writeFileSync(indexFileOf(folder, old), '{"format":0}\n');
+    writeFileSync(partFileOf(folder, 'c'.repeat(32) as IndexId), 'the start of one');
+    writeFileSync(join(folder, 'notes.txt'), 'not ours');
+
+    const second = await companion();
+    expect(await healthOf(second)).toMatchObject({ indexes: 1 });
+    expect(await statusOf(second, ready.indexId)).toEqual(ready);
+    expect((await get(second, old)).statusCode).toBe(404);
+    expect(readdirSync(folder).sort()).toEqual([`${ready.indexId}.rows`, 'notes.txt'].sort());
+  });
+
+  it('a build that ended the whole companion rests after the next start', async () => {
+    const panel = await panelOf({ ...FILMS, get_vod_streams: hang });
+    const first = await companion();
+    const { indexId } = (await build(first, panel.url)).json<IndexStatus>();
+    // As the kernel or V8 leaves it: nothing runs after it.
+    const [part = ''] = readdirSync(folder);
+    expect(part).toBe(`${indexId}.part`);
+    await first.app.close();
+    writeFileSync(join(folder, part), '');
+
+    const second = await companion();
+    const failed: { state: string; error: ErrorCode } = { state: 'failed', error: 'UNKNOWN' };
+    expect((await build(second, panel.url)).json()).toEqual({ indexId, ...failed });
+    expect(readdirSync(folder)).toEqual([]);
+    later = REST_MS;
+    expect((await build(second, panel.url)).statusCode).toBe(202);
+  });
+
+  it('M13 a build asked for is a use: its file stays another 30 days', async () => {
+    const { url } = await panelOf(FILMS);
+    const first = await companion();
+    const { indexId } = await built(first, url);
+    await first.app.close();
+    const path = indexFileOf(folder, indexId);
+    const day = 24 * 60 * 60_000;
+    const weeksAgo = (Date.now() - 29 * day) / 1000;
+    utimesSync(path, weeksAgo, weeksAgo);
+    const second = await companion();
+    await build(second, url);
+    await second.app.close();
+    later = 2 * day;
+    expect(await healthOf(await companion())).toMatchObject({ indexes: 1 });
+    utimesSync(path, weeksAgo, weeksAgo);
+    expect(await healthOf(await companion())).toMatchObject({ indexes: 0 });
+    expect(readdirSync(folder)).toEqual([]);
+  });
+
+  it('M15 the companion stops at once during a build, and leaves no part', async () => {
+    const panel = await panelOf({ ...FILMS, get_vod_streams: hang });
+    const test = await companion();
+    const { indexId } = (await build(test, panel.url)).json<IndexStatus>();
+    await expect.poll(async () => (await statusOf(test, indexId)).step, SOON).toBe('movie');
+    const from = performance.now();
+    await test.app.close();
+    expect(performance.now() - from).toBeLessThan(1_000);
+    expect(readdirSync(folder)).toEqual([]);
+    await expect.poll(() => panel.connections().open, SOON).toBe(0);
+    expect(linesOf(test).at(-1)).toMatchObject({
+      level: 'info',
+      msg: 'index build ended',
+      ...{ index: indexId.slice(0, 8), ok: false, step: 'movie', stopped: true },
+    });
+  });
+
+  it('M18 the capabilities say searchIndex false until there is a search (CMP-03b)', async () => {
+    mkdirSync(join(folder, 'more'));
+    const test = await companion({ SALON_INDEX_DIR: join(folder, 'more', 'index') });
+    const { features } = (await ask(test.app, { url: '/api/v1/capabilities' })).json<{
+      features: unknown;
+    }>();
+    expect(features).toMatchObject({ handoff: true, searchIndex: false });
+    // The folder that nobody made for it is there now, and nobody else's to read.
+    expect(readdirSync(join(folder, 'more'))).toEqual(['index']);
+  });
+});

@@ -7,11 +7,20 @@
 // second rule names it by the host and the fingerprint of the category lists. The first word keeps
 // the two rules' names apart, and a device keeps whatever ID the last answer gave.
 import { createHmac } from 'node:crypto';
-import { parseIndexId, type IndexId, type SourceKey } from '@salon/core/domain';
+import { parseIndexId, type IndexId, type SourceKey, type SourceSecrets } from '@salon/core/domain';
+
+const sign = (key: Buffer, words: readonly unknown[]): string =>
+  createHmac('sha256', key).update(JSON.stringify(words)).digest('hex');
 
 export function indexIdOf(key: Buffer, sourceKey: SourceKey, username: string): IndexId {
-  const named = JSON.stringify(['login', sourceKey, username]);
-  const id = parseIndexId(createHmac('sha256', key).update(named).digest('hex').slice(0, 32));
+  const id = parseIndexId(sign(key, ['login', sourceKey, username]).slice(0, 32));
   if (id === null) throw new RangeError('indexIdOf: not 32 hex characters');
   return id;
 }
+
+/**
+ * Tells one login from another without keeping either: the index ID holds no password. In memory
+ * only, while a build runs and for the rest after a refused one (builds.ts).
+ */
+export const loginMarkOf = (key: Buffer, { username, password }: SourceSecrets): string =>
+  sign(key, ['refused', username, password]);

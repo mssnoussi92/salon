@@ -17,6 +17,7 @@ export type ApiErrorCode =
   | 'unknown-code'
   | 'code-used'
   | 'too-many-codes'
+  | 'build-running'
   | 'internal';
 
 export interface ErrorBody {

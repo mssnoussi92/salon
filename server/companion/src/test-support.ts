@@ -1,5 +1,8 @@
 // Helpers of the companion's tests: a staging configuration with documentation addresses, the lines
 // it logs, and requests as Caddy passes them on (loopback, X-Forwarded-For set to the client).
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from 'fastify';
 import { createApp, type AppOptions } from './app.ts';
 import type { BuildInfo } from './build-info.ts';
@@ -11,6 +14,14 @@ export const TAILNET_CLIENT = '100.100.100.100';
 export const OUTSIDER = '203.0.113.9';
 export const LAN_HOST = '192.0.2.11:8080';
 
+/** Stands for /var/lib/salon/<instance> and its key, in every companion a process of tests starts. */
+const STATE = mkdtempSync(join(tmpdir(), 'salon-companion-state-'));
+const KEY = join(STATE, 'index-hmac.key');
+writeFileSync(KEY, Buffer.alloc(32, 7));
+process.once('exit', () => {
+  rmSync(STATE, { recursive: true, force: true });
+});
+
 /** What infra/render.sh writes to /etc/salon/staging.env, with RFC 5737 addresses. */
 export const STAGING_ENV = {
   SALON_INSTANCE: 'staging',
@@ -21,6 +32,9 @@ export const STAGING_ENV = {
   SALON_ALLOWED_HOSTS: `${LAN_HOST},salon:8080,salon.tailnet.example:8080`,
   SALON_APP_ORIGINS: `http://${LAN_HOST},http://salon:8080,http://salon.tailnet.example:8080`,
   SALON_TRUSTED_PROXY: '127.0.0.1',
+  SALON_INDEX_DIR: join(STATE, 'index'),
+  SALON_INDEX_DISK_BUDGET_MB: '200',
+  SALON_INDEX_HMAC_KEY_FILE: KEY,
 } as const;
 
 export const BUILD: BuildInfo = { version: '0.2.0', buildId: '20261221-1000-abcdef1' };

@@ -1,7 +1,8 @@
 // The companion's settings, from the environment (CMP-01; docs/06 §3.5, §4.2). systemd reads them
 // from /etc/salon/<instance>.env, which infra/render.sh writes; README.md lists the variables. None
-// is a secret. A wrong value stops the start: the error names the variable, never its value (it
-// holds the household's addresses and tailnet name).
+// is a secret: one names the file that holds one. A wrong value stops the start: the error names the
+// variable, never its value (it holds the household's addresses and tailnet name).
+import { accessSync, constants, existsSync, mkdirSync, opendirSync, readFileSync } from 'node:fs';
 import { BlockList, isIP } from 'node:net';
 
 /** `dev` is the laptop (`pnpm companion:dev`); the server has the other two (ADR-0010 §1). */
@@ -20,6 +21,12 @@ export interface CompanionConfig {
   readonly allowedHosts: ReadonlySet<string>;
   /** In the file's order: the LAN origin first, then the tailnet's short name and its aliases. */
   readonly appOrigins: readonly string[];
+  /** The search indexes (CMP-03a): their folder, the room they may take, the key of their IDs. */
+  readonly index: {
+    readonly dir: string;
+    readonly budgetBytes: number;
+    readonly hmacKey: Buffer;
+  };
 }
 
 export class ConfigError extends Error {
@@ -62,6 +69,30 @@ function parseNetworks(cidrs: readonly string[]): BlockList | undefined {
     list.addSubnet(address, prefix, family === 6 ? 'ipv6' : 'ipv4');
   }
   return list;
+}
+
+/** Made at the first start: on the server, systemd makes only the folder around it (docs/06 §3.5). */
+function openFolder(path: string): string | undefined {
+  try {
+    if (!existsSync(path)) mkdirSync(path, { mode: 0o700 });
+    opendirSync(path).closeSync();
+    accessSync(path, constants.W_OK);
+    return path;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Runbook E2 makes keys of 32 bytes. `createHmac` takes an empty one, and anyone could sign too. */
+const SHORTEST_KEY = 32;
+
+function readKey(path: string): Buffer | undefined {
+  try {
+    const key = readFileSync(path);
+    return key.length >= SHORTEST_KEY ? key : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Exactly an origin, `http://<host>[:<port>]`: what a browser sends in `Origin`. */
@@ -124,6 +155,18 @@ export function loadConfig(env: Readonly<Record<string, string | undefined>>): C
       'a list of origins (http://<host>[:<port>])',
       isOrigin,
     ),
+    index: {
+      dir: read('SALON_INDEX_DIR', '', 'a folder this user can write in', openFolder),
+      budgetBytes: read('SALON_INDEX_DISK_BUDGET_MB', 0, 'a number of MB, from 1', (text) =>
+        /^[1-9]\d{0,5}$/.test(text) ? Number(text) * 1024 * 1024 : undefined,
+      ),
+      hmacKey: read(
+        'SALON_INDEX_HMAC_KEY_FILE',
+        Buffer.alloc(0),
+        `a file this user can read, with a key of ${String(SHORTEST_KEY)} bytes or more`,
+        readKey,
+      ),
+    },
   };
   if (problems.length > 0) throw new ConfigError(problems);
   return config;

@@ -1,8 +1,8 @@
 // Valibot schemas for companion bodies (04 §3 "Schemas"; 03 §3.4.8, §7.5; ADR-0012 §3,
 // ADR-0016). Shared by the client and the server (`setValidatorCompiler`, v0.2).
 // Stubs from CORE-01 (07 §4.1 row 15): the two bodies the first consumers need. L3 (BE-2) owns
-// core/schemas after it and adds the rest with their items: the search bodies and a build's request
-// (v0.2, CMP-03a, CMP-03b), the import file (LIB-08, v0.2) and settings.
+// core/schemas after it and adds the rest with their items: the search bodies (CMP-03b), the import
+// file (LIB-08, v0.2) and settings.
 // Each schema's output is checked against its port type in companion.test.ts, so the two can't
 // drift: a change to either is a contract PR (07 §7.2 rule 1).
 import * as v from 'valibot';
@@ -63,6 +63,20 @@ export const HandoffEnvelopeSchema = v.object({
     v.minLength(1),
     v.maxLength(HANDOFF_MAX_ACCOUNTS),
   ),
+});
+
+const textOf = (longest: number) => v.pipe(v.string(), v.maxLength(longest));
+
+/**
+ * `POST /api/v1/index/builds` (CMP-03a; ADR-0011 §1): what `CompanionClient.index.ensure` is given,
+ * for the one source type whose whole lists the server can read. The limits are those of an account
+ * a device has saved: `scheme://host:port` (a name has 253 characters at most), and the longest
+ * login the Xtream form takes (`MAX_CREDENTIAL_LENGTH`). The source's own parser reads them after.
+ */
+export const IndexBuildRequestSchema = v.object({
+  type: v.literal('xtream'),
+  config: v.object({ baseUrl: textOf(300) }),
+  secrets: v.object({ username: textOf(256), password: textOf(256) }),
 });
 
 type IndexStep = NonNullable<IndexStatus['step']>;

@@ -60,8 +60,9 @@ export function createStartBuild({ clock, log }: RunBuildDeps): StartBuild {
       else if (message.type === 'log') log[message.level](message.message, message.fields);
       else end = message.end;
     });
-    worker.on('error', ({ code }: NodeJS.ErrnoException) => {
-      if (code === 'ERR_WORKER_OUT_OF_MEMORY') failed('UNKNOWN', 'out-of-memory');
+    // A worker can throw anything, `null` too.
+    worker.on('error', (error: NodeJS.ErrnoException | null) => {
+      if (error?.code === 'ERR_WORKER_OUT_OF_MEMORY') failed('UNKNOWN', 'out-of-memory');
     });
     const ended = new Promise<BuildEnd | 'stopped'>((resolve) => {
       worker.once('exit', () => {

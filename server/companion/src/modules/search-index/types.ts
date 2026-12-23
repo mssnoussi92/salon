@@ -94,25 +94,38 @@ export interface IndexFile {
   readonly counts: TitleCounts;
 }
 
-/** The folder of finished files (index-files.ts). Its first lines are read once, at the start. */
+/** The folder of finished files (index-files.ts). Each first line is read once. */
 export interface IndexFiles {
   get(indexId: IndexId): IndexFile | undefined;
-  partFileOf(indexId: IndexId): string;
-  /** The part becomes the index's file, in place of the one before. */
-  keep(indexId: IndexId, file: IndexFile): Promise<void>;
+  /**
+   * Where a build writes. An empty part is there from now on: one that is found at the start says
+   * that its build ended the whole process.
+   */
+  begin(indexId: IndexId): string;
+  /** The part becomes the index's file, in place of the one before. Gives its size in bytes. */
+  keep(indexId: IndexId, file: IndexFile): Promise<number>;
   /** A build asked for, a search or a page: the 30 days start again. */
   used(indexId: IndexId): void;
-  /** Removes what 30 days, the disk budget or another format rule out; says how many files. */
-  sweep(): Promise<number>;
+  /**
+   * Knows the files it finds, and removes what 30 days, the disk budget or another format rule out,
+   * but never the one just built; and every part, so never call it while a build writes one. Gives
+   * the indexes of those parts.
+   */
+  sweep(justBuilt?: IndexId): Promise<readonly IndexId[]>;
   count(): number;
 }
 
 /** The module's middle: one build at a time, and the answers (builds.ts, with rules.ts). */
 export interface IndexBuilds {
-  /** Throws ApiError 503 `build-running` while another account's build runs. */
-  ask(request: BuildRequest): IndexAnswer;
+  /** Reads the folder, and cleans it once a day from then on. Before any other call. */
+  open(): Promise<void>;
+  /** undefined: another account's build runs, and nothing of this request is kept. */
+  ask(request: BuildRequest): IndexAnswer | undefined;
   answerFor(indexId: IndexId): IndexAnswer | undefined;
-  stop(indexId: IndexId): void;
+  /** Resolves once the build is gone. One that is being saved, or isn't there, is left alone. */
+  stop(indexId: IndexId): Promise<void>;
+  /** How many run: 0 or 1. */
+  count(): number;
   /** The companion stops: so does the build, and its part is removed. */
   close(): Promise<void>;
 }

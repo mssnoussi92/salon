@@ -12,8 +12,9 @@
 //   node tools/check-companion-build.ts [dir] [web dir]    default dist/companion and dist/web
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
+import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Worker } from 'node:worker_threads';
@@ -79,6 +80,9 @@ async function healthBuildId(port: number): Promise<unknown> {
 
 /** Starts the bundle as salon-companion@staging does; the problems, empty when it works. */
 export async function checkStart(dir: string): Promise<string[]> {
+  const state = mkdtempSync(join(tmpdir(), 'salon-companion-check-'));
+  const key = join(state, 'index-hmac.key');
+  writeFileSync(key, Buffer.alloc(32, 1));
   const child = spawn(process.execPath, [join(dir, 'server.mjs')], {
     // Nothing of this shell's environment, NODE_OPTIONS and NODE_PATH above all.
     env: {
@@ -91,6 +95,9 @@ export async function checkStart(dir: string): Promise<string[]> {
       SALON_ALLOWED_HOSTS: HOST,
       SALON_APP_ORIGINS: `http://${HOST}`,
       SALON_TRUSTED_PROXY: '127.0.0.1',
+      SALON_INDEX_DIR: join(state, 'index'),
+      SALON_INDEX_DISK_BUDGET_MB: '200',
+      SALON_INDEX_HMAC_KEY_FILE: key,
     },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
@@ -119,6 +126,7 @@ export async function checkStart(dir: string): Promise<string[]> {
   } finally {
     clearTimeout(timer);
     child.kill('SIGKILL');
+    rmSync(state, { recursive: true, force: true });
   }
 }
 

@@ -10,11 +10,26 @@ import { STAGING_ENV } from '../src/test-support.ts';
 
 const repo = (path: string) => fileURLToPath(new URL(`../../../${path}`, import.meta.url));
 const BUNDLE = repo('dist/companion/server.mjs');
-const MOCK = repo('packages/test-fixtures/mock-provider/cli.ts');
+/** What the companion is asked to read, each from a program that says where it listens. */
+export const PANELS = {
+  /**
+   * The QA-04 catalogue: 71,234 films, 8,573 series, 6,000 channels. Without the mock's extra 40 MiB
+   * category, which is for the devices' byte guard and would double the film list.
+   */
+  'qa-04': {
+    titles: 85_807,
+    args: [repo('packages/test-fixtures/mock-provider/cli.ts'), '--port', '0', '--huge-mb', '0'],
+  },
+  /** 57,910 films, 9,421 series, 13,931 channels (large-account.ts). */
+  'large-account': {
+    titles: 81_262,
+    args: [repo('server/companion/bench/large-account.ts')],
+  },
+} as const;
 /** The production instance's memory settings, from the ADR-0011 table (docs/06 §3.5). */
 const LIMITS = repo('infra/ct/salon/etc/systemd/system/salon-companion@prod.service.d/limits.conf');
 
-/** The mock's placeholder account. */
+/** The panel's placeholder account. */
 export interface Account {
   readonly baseUrl: string;
   readonly username: string;
@@ -41,7 +56,7 @@ async function startUntil(
 ): Promise<{ readonly child: ChildProcess; readonly match: RegExpExecArray }> {
   const child = spawn(process.execPath, args, {
     env,
-    // The channel is the stub's way in (index-driver.ts); without a listener it costs nothing.
+    // The channel is the way in for resident.ts; without a listener it costs nothing.
     stdio: ['ignore', 'pipe', 'inherit', 'ipc'],
   });
   const stdout = child.stdout as Readable; // 'pipe'
@@ -57,21 +72,23 @@ async function startUntil(
   throw new Error(`${args.at(-1) ?? ''} did not start`);
 }
 
-/**
- * The QA-04 catalogue over HTTP: 71,234 films, 8,573 series, 6,000 channels. Without the mock's
- * extra 40 MiB category, which is for the devices' byte guard and would double the film list.
- */
-export async function startMock(): Promise<{ readonly child: ChildProcess; account: Account }> {
+export async function startPanel(
+  name: keyof typeof PANELS,
+): Promise<{ readonly child: ChildProcess; readonly account: Account }> {
   const { child, match } = await startUntil(
     /^mock provider: (http:\S+) .*account (\S+) \/ (\S+);/m,
-    [MOCK, '--port', '0', '--huge-mb', '0'],
+    PANELS[name].args,
     {},
   );
   const [, baseUrl = '', username = '', password = ''] = match;
   return { child, account: { baseUrl, username, password } };
 }
 
-export async function startCompanion(nodeArgs: readonly string[]): Promise<Companion> {
+/**
+ * With the production unit's Node flags, but as `dev`: the guard lets no other instance ask this
+ * machine, where the panel is (03 §7.2). Each one finds the files of those before it.
+ */
+export async function startCompanion(nodeArgs: readonly string[] = []): Promise<Companion> {
   if (!existsSync(BUNDLE)) throw new Error('dist/companion is missing: run `pnpm build` first');
   const { child, match } = await startUntil(
     /listening at http:\/\/127\.0\.0\.1:(\d+)/,
@@ -80,7 +97,7 @@ export async function startCompanion(nodeArgs: readonly string[]): Promise<Compa
       ...STAGING_ENV,
       NODE_ENV: 'production',
       NODE_OPTIONS: nodeOptionsOf(readFileSync(LIMITS, 'utf8')),
-      SALON_INSTANCE: 'prod',
+      SALON_INSTANCE: 'dev',
       SALON_LISTEN_PORT: '0',
     },
   );

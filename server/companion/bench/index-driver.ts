@@ -1,64 +1,95 @@
-// How the benchmark asks a companion for an index (QA-15): the small interface CMP-03a must fill.
-// Until then a STUB does the work (stub/). It runs inside the real companion process, so what is
-// measured holds the bundle, Fastify and the worker, and nothing of it is in the bundle: `--import`
-// loads it beside, and the benchmark talks to it over the process's own channel.
-//
-// CMP-03a replaces `stubDriver` by one that uses the API (`POST /api/v1/index/builds`, its state, a
-// first search) with no `nodeArgs`, and removes stub/.
+// How the benchmark has the companion build an index, over its API as a device does (QA-15; CMP-03a),
+// and has the finished file made resident (resident.ts).
 import { once } from 'node:events';
 import { mkdtempSync, rmSync } from 'node:fs';
+import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { json } from 'node:stream/consumers';
+import { setTimeout as pause } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import type { IndexStatus } from '@salon/core/ports';
 import { build } from 'rolldown';
 import config from '../rolldown.config.ts';
+import { LAN_CLIENT, LAN_HOST, STAGING_ENV } from '../src/test-support.ts';
 import type { Account, Companion } from './processes.ts';
-import type { StubReply, StubRequest } from './stub/hook.ts';
+import type { Opened } from './resident.ts';
 
-export interface IndexDriver {
-  /** Arguments for Node before the bundle. */
+const ASK_EVERY_MS = 200;
+
+/** Asks as Caddy passes a device's request on: a `GET`, or a `POST` with this body. */
+async function ask({ port }: Companion, path: string, body?: object): Promise<IndexStatus> {
+  const call = request({
+    host: '127.0.0.1',
+    port,
+    path: `/api/v1/index/${path}`,
+    method: body === undefined ? 'GET' : 'POST',
+    headers: {
+      host: LAN_HOST,
+      'x-forwarded-for': LAN_CLIENT,
+      'content-type': 'application/json',
+    },
+  });
+  call.end(body === undefined ? undefined : JSON.stringify(body));
+  const [answer] = (await once(call, 'response')) as [NodeJS.ReadableStream];
+  return (await json(answer)) as IndexStatus;
+}
+
+export interface BuiltIndex {
+  readonly titles: number;
+  readonly file: string;
+}
+
+/** Resolves once the file is there and the build's worker has ended. */
+export async function buildIndex(companion: Companion, account: Account): Promise<BuiltIndex> {
+  const { baseUrl, username, password } = account;
+  const secrets = { username, password };
+  let status = await ask(companion, 'builds', { type: 'xtream', config: { baseUrl }, secrets });
+  while (status.state === 'building') {
+    await pause(ASK_EVERY_MS);
+    status = await ask(companion, status.indexId);
+  }
+  const { indexId, state, error = 'no error', counts } = status;
+  if (state !== 'ready' || counts === undefined) throw new Error(`the build: ${state}, ${error}`);
+  return {
+    titles: counts.live + counts.movie + counts.series,
+    file: join(STAGING_ENV.SALON_INDEX_DIR, `${indexId}.rows`),
+  };
+}
+
+export interface Resident {
+  /** Arguments for Node before the companion's bundle. */
   readonly nodeArgs: readonly string[];
-  /** Builds the account's index; resolves when its rows file is written and the worker has ended. */
-  build(companion: Companion, account: Account): Promise<{ readonly rows: number }>;
-  /** Makes that index the resident one, read from its rows file, in place of any other. */
-  load(companion: Companion): Promise<{
-    readonly rows: number;
-    /** From the request to the index being usable, as the companion measures it. */
-    readonly ms: number;
-  }>;
-  /** Removes what it left on the disk. */
+  /** Opens this file in place of the one before; `ms` is what the companion measured. */
+  open(
+    companion: Companion,
+    file: string,
+  ): Promise<{ readonly titles: number; readonly ms: number }>;
   close(): void;
 }
 
-async function ask({ process }: Companion, request: StubRequest) {
-  const over = new AbortController();
-  try {
-    process.send(request);
-    const [reply] = (await Promise.race([
-      once(process, 'message', over),
-      once(process, 'exit', over).then(() => [{ error: 'the companion ended' }]),
-    ])) as [StubReply];
-    if ('error' in reply) throw new Error(`${request.op}: ${reply.error}`);
-    return reply;
-  } finally {
-    over.abort();
-  }
-}
-
-export async function stubDriver(): Promise<IndexDriver> {
+export async function residentIndex(): Promise<Resident> {
   const dir = mkdtempSync(join(tmpdir(), 'salon-companion-memory-'));
-  const source = (name: string) => fileURLToPath(new URL(`./stub/${name}.ts`, import.meta.url));
+  const file = join(dir, 'resident.mjs');
   // As the companion's own bundle: Node's type stripping would count in the measures.
-  await build({
-    ...config,
-    input: { hook: source('hook'), 'build-worker': source('build-worker') },
-    output: { dir, format: 'esm', entryFileNames: '[name].mjs' },
-  });
-  const file = join(dir, 'stub.rows.json.gz');
+  const input = fileURLToPath(new URL('./resident.ts', import.meta.url));
+  await build({ ...config, input, output: { file, format: 'esm' } });
   return {
-    nodeArgs: ['--import', join(dir, 'hook.mjs')],
-    build: (companion, account) => ask(companion, { op: 'build', input: { ...account, file } }),
-    load: (companion) => ask(companion, { op: 'load', file }),
+    nodeArgs: ['--import', file],
+    async open({ process }, path) {
+      const over = new AbortController();
+      try {
+        process.send(path);
+        const [reply] = (await Promise.race([
+          once(process, 'message', over),
+          once(process, 'exit', over).then(() => [{ error: 'the companion ended' }]),
+        ])) as [Opened];
+        if ('error' in reply) throw new Error(`the index file: ${reply.error}`);
+        return reply;
+      } finally {
+        over.abort();
+      }
+    },
     close() {
       rmSync(dir, { recursive: true, force: true });
     },
