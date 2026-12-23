@@ -55,7 +55,7 @@ function residentsOf({
 
 /** The names of the films that an index finds for `Phare`. */
 async function names({ search, itemsAt }: OpenIndex) {
-  const found = await itemsAt(search(searchFor('phare')).movie ?? []);
+  const found = await itemsAt((search(searchFor('phare')).movie ?? []).map(({ at }) => at));
   return found.ok ? { ok: true as const, value: found.value.map(({ name }) => name) } : found;
 }
 

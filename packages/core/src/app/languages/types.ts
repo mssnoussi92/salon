@@ -14,11 +14,19 @@ import type {
 } from '../../domain/index.ts';
 import type { Clock, Logger, ReadableStore } from '../../ports/index.ts';
 import type { CatalogueService } from '../catalogue.ts';
+import type { LibraryStore } from '../library/library-repository.ts';
 
 /** What the service reads of the active session (`ActiveSession` carries more; 03 §3.4.4). */
 export interface ActiveLibrary {
   readonly libraryKey: LibraryKey;
 }
+
+/** The library's records the service reads and writes. */
+export type LanguageRecords = Pick<
+  LibraryRepository,
+  'categoryPrefs' | 'setCategoryPref' | 'sourcePrefs' | 'setSourcePrefs'
+> &
+  Partial<Pick<LibraryStore, 'onStored'>>;
 
 export interface ContentLanguageServiceDeps {
   /**
@@ -28,12 +36,10 @@ export interface ContentLanguageServiceDeps {
   readonly active: ReadableStore<ActiveLibrary | null>;
   /**
    * `salon-library` (CORE-08). Absent when the browser keeps no data for Salon (the page session,
-   * 03 §6.4): the choices then last for the page.
+   * 03 §6.4): the choices then last for the page. With `onStored`, an import's choices are read as
+   * soon as they are stored (US-41).
    */
-  readonly library?: Pick<
-    LibraryRepository,
-    'categoryPrefs' | 'setCategoryPref' | 'sourcePrefs' | 'setSourcePrefs'
-  >;
+  readonly library?: LanguageRecords;
   /** For `review`: a section's categories with their tags (CORE-10). */
   readonly catalogue: Pick<CatalogueService, 'categories'>;
   /** Stamps the records kept in memory; the repository stamps what it stores. */

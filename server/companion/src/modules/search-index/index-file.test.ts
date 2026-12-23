@@ -166,7 +166,9 @@ describe('an index file', () => {
       ]) {
         const found = search(request);
         expect(found, q).toEqual(fromRows(request));
-        const positions = Object.values(found).flat();
+        const positions = Object.values(found)
+          .flat()
+          .map(({ at }) => at);
         expect(await itemsAt(positions), q).toEqual({
           ok: true,
           value: positions.map((at) => given[at]?.[1]),

@@ -5,7 +5,7 @@
 | **Stage** | Architecture (planning only, no code) |
 | **Role** | Software Architect |
 | **Date** | 2026-12-07 |
-| **Status** | v2, accepted 2026-12-07 (OD-02 D-11). Amended in place after the owner's decisions ([`decisions-log.md`](decisions-log.md) OD-01 to OD-05) and the CTO review ([`08-cto-review.md`](08-cto-review.md)). §3.4, §3.7 and §6.1 aligned with the `CORE-01` contracts on 2026-12-08 (see §3.4); §3.4.5 with `CORE-01b` (ADR-0020 §6: `PlayOrigin`, `PlayContext.origin`, `ZapEntry.accountId`) on 2026-12-20. §3.1, §3.2, §3.4.1 and §4.4 place the Arabic-aware normaliser in `core/domain/text` (ADR-0019, AM-21, 2026-12-08). §3.4.7 and §3.7 add the `android-browser` family and OD-13's category limits (PLT-03b, 2026-12-19). §2.3, §3.3, §3.4.4, §3.4.5, §3.5, §3.6, §4.5, §4.9, §4.11, §5.1, §5.2, §6.3, §6.4 and §7.2 add several accounts together: lookup sessions, other sources, grouped Live TV and the "All accounts" view ([ADR-0020](adr/0020-several-accounts-together.md), OD-14, OD-15; DOC-0020, 2026-12-20). §2.4, §3.4.8, §3.6, §4.5, §4.7, §6.1, §6.2, §6.4, §7.2 and §7.5 take in the handoff with several accounts (OD-16) and the previous and next film (OD-17; DOC-0012b, 2026-12-21). §2.3, §3.4.1, §3.4.4, §3.5, §3.6, §4.11 and §6.4 name what rounds 14 and 15 built: `AccountsLibrary`, `GroupedTitles`, `cleanTitle`'s language tags, `#/send` and `/api/*` without a companion (DOC-R15, 2026-12-22). §3.4.2 and §3.4.8 aligned with `CORE-01c` (ADR-0012 §3: `HandoffEnvelope` version 2, `HandoffAccount`; `PUT` in `HttpRequest.method`) on 2026-12-22. §3.4.1, §3.4.2, §4.3, §5.2, §5.3 and §5.7 say how films and series get their clean title (US-29b, OD-19, 2026-12-22). When documents disagree, the precedence rule in [`adr/README.md`](adr/README.md) applies. |
+| **Status** | v2, accepted 2026-12-07 (OD-02 D-11). Amended in place after the owner's decisions ([`decisions-log.md`](decisions-log.md) OD-01 to OD-05) and the CTO review ([`08-cto-review.md`](08-cto-review.md)). §3.4, §3.7 and §6.1 aligned with the `CORE-01` contracts on 2026-12-08 (see §3.4); §3.4.5 with `CORE-01b` (ADR-0020 §6: `PlayOrigin`, `PlayContext.origin`, `ZapEntry.accountId`) on 2026-12-20. §3.1, §3.2, §3.4.1 and §4.4 place the Arabic-aware normaliser in `core/domain/text` (ADR-0019, AM-21, 2026-12-08). §3.4.7 and §3.7 add the `android-browser` family and OD-13's category limits (PLT-03b, 2026-12-19). §2.3, §3.3, §3.4.4, §3.4.5, §3.5, §3.6, §4.5, §4.9, §4.11, §5.1, §5.2, §6.3, §6.4 and §7.2 add several accounts together: lookup sessions, other sources, grouped Live TV and the "All accounts" view ([ADR-0020](adr/0020-several-accounts-together.md), OD-14, OD-15; DOC-0020, 2026-12-20). §2.4, §3.4.8, §3.6, §4.5, §4.7, §6.1, §6.2, §6.4, §7.2 and §7.5 take in the handoff with several accounts (OD-16) and the previous and next film (OD-17; DOC-0012b, 2026-12-21). §2.3, §3.4.1, §3.4.4, §3.5, §3.6, §4.11 and §6.4 name what rounds 14 and 15 built: `AccountsLibrary`, `GroupedTitles`, `cleanTitle`'s language tags, `#/send` and `/api/*` without a companion (DOC-R15, 2026-12-22). §3.4.2 and §3.4.8 aligned with `CORE-01c` (ADR-0012 §3: `HandoffEnvelope` version 2, `HandoffAccount`; `PUT` in `HttpRequest.method`) on 2026-12-22. §3.4.1, §3.4.2, §4.3, §5.2, §5.3 and §5.7 say how films and series get their clean title (US-29b, OD-19, 2026-12-22). §2.3, §3.4.3 and §5.4 describe the export file and its import (US-41, 2026-12-23). When documents disagree, the precedence rule in [`adr/README.md`](adr/README.md) applies. |
 | **Inputs** | [`00-context.md`](00-context.md) and [`decisions-log.md`](decisions-log.md) (owner decisions), [`02-prd.md`](02-prd.md), [`01-discovery/feature-brainstorm.md`](01-discovery/feature-brainstorm.md), [`01-discovery/market-and-api-research.md`](01-discovery/market-and-api-research.md) |
 | **Decisions** | [`adr/`](adr/README.md): ADR-0001 to ADR-0020 |
 | **Feeds** | Tech lead ([`04-tech-stack.md`](04-tech-stack.md)), UX/UI designer, QA, infrastructure ([`06-infrastructure.md`](06-infrastructure.md)), implementation plan |
@@ -304,7 +304,8 @@ flowchart LR
 | Feature modules | main | One per area (onboarding, languages, accounts, home, live, movies, series, search, player, settings, diagnostics, handoff). Each registers routes, menu entries and Home rows. | All epics |
 | SessionService | main | Active account, status refresh (at most once per 30 s, at least every 30 min), clock offset, expiry countdown | ACC-02/04, NOTIF-01 |
 | AccountService | main | Validate, save, rename, delete, replace in place, smart paste (delegated to the source factory) | ONB-02/03/06, ACC-01/03 |
-| LibraryService | main | Favourites, progress, watched state, export/import (v0.2); an in-memory index for O(1) badges | LIB-*, PAR-02 |
+| LibraryService | main | Favourites, progress, watched state; an in-memory index for O(1) badges | LIB-*, PAR-02 |
+| BackupService | main, a lazy chunk | The export file and its import (US-41, §5.4) | LIB-08 |
 | ContentLanguageService | main | The language selection, per-category overrides, the first-run step and the review list; **one visibility function** used by every list, Home and the search exclusions | OD-01, PERS-01, MOV-05 |
 | PlaybackController | main | The playback state machine (PRD US-47), connection lease, zap coalescing, recovery, resume saving, idle timeouts, track preferences after load | PLY-*, LIVE-02/05/07/08 |
 | RouteSelector | main | Picks the ordered playback routes (engine, relay, external) from the capability table, runtime probes and learned failures | PLY-03, MOV-04 |
@@ -731,7 +732,8 @@ interface LibraryRepository {
   setCategoryPref(p: CategoryPref): Promise<void>;
   sourcePrefs(lk: LibraryKey): Promise<SourcePrefs | undefined>;   // undefined: a new libraryKey has none yet
   setSourcePrefs(p: SourcePrefs): Promise<void>;          // includes contentLanguages (ADR-0019 §3)
-  // Export and import (LIB-08, v0.2; §5.4) are added in their own contract PR with that item.
+  // Export and import (US-41, §5.4) needed no method here: they read and write through L3's own
+  // LibraryStore.runImport, one transaction over every store (core/app/library).
   // No sync methods (ADR-0007 §5): every record carries updatedAt and a deletedAt tombstone,
   // so Later sync needs no data migration. changesSince/applyRemote are written with sync itself.
 }
@@ -1814,17 +1816,39 @@ Rough size: a compact `ItemSummary` is about 150–250 bytes, so caching every f
 {
   "format": "salon-export",
   "schemaVersion": 1,
-  "exportedAt": "2026-12-07T20:00:00Z",
-  "app": { "version": "0.2.0", "buildId": "20261215-1930-3f2a9c1" },
+  "exportedAt": "2026-12-07T20:00:00.000Z",
+  "app": { "buildId": "20261215-1930-3f2a9c1" },
+  "settings": { "playback.autoplayNext": { "value": false, "updatedAt": 1765130000000 } },
+  "accounts": [{ "sourceType": "xtream", "nickname": "Trial Monday",
+                 "config": { "baseUrl": "http://provider.example:8080" },
+                 "secrets": { "username": "USER", "password": "PASS" },
+                 "libraryKey": "xtream:http://provider.example:8080" }],
+  "sourcePrefs": [{ "libraryKey": "xtream:http://provider.example:8080", "updatedAt": 1765130000000,
+                    "contentLanguages": { "fr": true, "ar": true, "en": false, "sub": true },
+                    "sort": { "movie": "a-z" } }],
+  "categoryPrefs": [{ "libraryKey": "xtream:http://provider.example:8080", "kind": "live",
+                      "categoryId": "10", "visibility": "hide", "nameSnapshot": "example",
+                      "updatedAt": 1765130000000 }],
+  "itemPrefs": [{ "itemKey": "xtream:http://provider.example:8080|movie|12345",
+                  "textTrack": null, "updatedAt": 1765130000000 }],
   "favourites": [{ "itemKey": "xtream:http://provider.example:8080|movie|12345", "kind": "movie",
                    "addedAt": 1765130000000, "updatedAt": 1765130000000,
                    "snapshot": { "title": "Example Title", "name": "EN - Example Title (2020) 4K",
                                  "year": 2020 } }],
-  "progress": [], "categoryPrefs": [], "sourcePrefs": [], "itemPrefs": [], "settings": {},
-  "accounts": []
+  "progress": [{ "itemKey": "xtream:http://provider.example:8080|movie|12345", "kind": "movie",
+                 "positionSec": 2530, "durationSec": 6000, "watched": false,
+                 "updatedAt": 1765130000000, "snapshot": { "title": "Example Title" } }]
 }
 ```
-`accounts` (with credentials) is filled **only** when "Include accounts (contains passwords)" is ticked. Import validates against the schema, rejects files over 5 MB, merges (favourites are combined; for progress the newest `updatedAt` wins) and runs in **one transaction**, so it either fully succeeds or changes nothing (US-41 AC2). Later sync uses the same record shapes. `sourcePrefs` carries the content-language selection and `categoryPrefs` the overrides, so a new origin (the launcher, a later APK) gets the household's language choices back.
+The records are §5.2's, which later sync uses too, with three differences: a favourite and a position leave out `libraryKey` (their key begins with it), a tick its `reason`, and `sourcePrefs` its `showAdult`. Dates are epoch milliseconds; `exportedAt` is ISO 8601. The schema is `core/schemas/backup.ts`, and `docs/briefs/US-41.md` §3 has the reasons.
+
+- **In the file:** what the household has, never what it removed (no tombstone), and five settings: `playback.trackPrefs`, `playback.autoplayNext`, `playback.otherSources`, `live.allAccounts`, `display.uiLanguage`. **Not in it,** because they belong to one device: the UI mode, "Show adult categories", the accounts' view, the channel watched last, learned format failures, the hints' counters, IDs, logs and the cache.
+- **`accounts`** (with credentials) is there **only** when "Include accounts (contains passwords)" is ticked. Without it nothing in the file names or opens an account; every key still names the provider's server, so the screen says to keep the file private. With or without it, a picture whose address holds a credential of a saved account is left out.
+- **Size:** 5 MB at most, both ways. An export that would pass it leaves out pictures first, then the oldest positions, and says how many.
+- **Import** checks the whole file before it writes: over 5 MB, not this format, a newer `schemaVersion`, or one record without what it needs, and it is refused with nothing changed. What an older version doesn't know (a field, a setting) is ignored; the number goes up only when an older reader would misread or lose something.
+- **Merge:** the file fills what is missing, the newest `updatedAt` wins, nothing is removed. A favourite or a position removed here comes back; four languages on, which is what the first step saves untouched, gives way to a narrower choice; an account already here is left as it is. A date after the file's `exportedAt`, or after now, only fills a gap, so a clock that is ahead never wins; the same file twice changes nothing.
+- **One transaction** over every store (`LibraryStore.runImport`): it fully succeeds or changes nothing (US-41 AC2). The new accounts' secrets are written before it, and taken out again if it fails (§4.2). Open screens follow through `LibraryStore.onStored`, without a reload.
+- Records of a server that no saved account is on are kept, and shown once such an account is added. So a new origin (the Android app, a browser that lost its data) gets the household's library and its language choices back.
 
 ### 5.5 Server-side data
 

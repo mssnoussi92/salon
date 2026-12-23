@@ -61,6 +61,10 @@ export interface ItemOpener {
 export interface SourcePrefsStore {
   sourcePrefs(libraryKey: LibraryKey): Promise<SourcePrefs | undefined>;
   setSourcePrefs(prefs: SourcePrefs): Promise<void>;
+  /** Called when an import (US-41) stored records of a library: its sorts are read again. */
+  onStored?(
+    listener: (stored: { readonly libraryKey: LibraryKey; readonly imported?: boolean }) => void,
+  ): unknown;
 }
 
 /**

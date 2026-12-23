@@ -76,8 +76,10 @@ export {
   type TrackPolicyDeps,
 } from './track-policy.ts';
 export {
+  TRACK_PREFS_SETTING,
   createTrackService,
   moveLanguage,
+  parseTrackPreferences,
   type TrackService,
   type TrackServiceDeps,
   type TrackServiceHandle,

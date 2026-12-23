@@ -1720,6 +1720,32 @@ describe('Diagnostics (CORE-14)', () => {
   });
 });
 
+describe('Export and import (US-41)', () => {
+  it('a file comes in once its lazy part is there; there is nothing to back up without IndexedDB', async () => {
+    const { backup } = await start(browser('80'));
+    const text = JSON.stringify({
+      format: 'salon-export',
+      schemaVersion: 1,
+      exportedAt: '2026-12-07T20:00:00.000Z',
+      settings: { 'display.uiLanguage': { value: 'fr', updatedAt: 1 } },
+    });
+    const outcome = await backup?.importFile({
+      size: text.length,
+      text: () => Promise.resolve(text),
+    });
+    expect(outcome).toMatchObject({
+      kind: 'imported',
+      report: { settings: ['display.uiLanguage'] },
+    });
+    // The interface follows at once (US-61).
+    expect(html.lang).toBe('fr');
+    await app?.stop();
+
+    const broken: StorageFactory = { open: () => Promise.reject(new Error('refused')) };
+    expect((await start(browser('80'), { storage: broken })).backup).toBeNull();
+  });
+});
+
 describe('the UpdateService (CORE-13)', () => {
   it('follows Home through the navigation, offers another deployed build there, and Reload now reloads the page', async () => {
     let made: UpdateService | undefined;

@@ -7,6 +7,7 @@ import { isLastChannel, LAST_CHANNEL_SETTING, LIBRARY_STORES } from '@salon/core
 import { AppFailure, toAppError, type LastChannel } from '@salon/core/domain';
 import { writable, type Clock, type Db, type Logger, type ReadableStore } from '@salon/core/ports';
 import type { SettingRecord } from './device-settings.ts';
+import { AUTOPLAY_SETTING } from './setting-keys.ts';
 
 export interface StoredSettingDeps {
   /** `salon-library`; absent when it didn't open (the page session): a choice lasts for the page. */
@@ -19,8 +20,8 @@ export interface StoredSettingDeps {
 export interface StoredSetting<T> {
   readonly value: ReadableStore<T>;
   /**
-   * Reads the stored value; never rejects. A choice made meanwhile wins over it, and a stored value
-   * that isn't one of the setting's is ignored.
+   * Reads the stored value: at start, and again after an import (US-41). Never rejects. A choice
+   * made meanwhile wins over it, and a stored value that isn't one of the setting's is ignored.
    */
   readonly load: () => Promise<void>;
   /**
@@ -42,15 +43,17 @@ export function createStoredSetting<T>(
 ): StoredSetting<T> {
   const { key, name } = spec;
   const value = writable<T>(spec.initial);
-  let chosen = false;
+  /** Counts the choices: a read that one of them overtook sets nothing. */
+  let choices = 0;
   return {
     value,
     async load() {
       if (db === undefined) return;
+      const before = choices;
       try {
         const record = await db.get<SettingRecord>(LIBRARY_STORES.settings, key);
         const stored = record?.value;
-        if (!chosen && spec.is(stored)) value.set(stored);
+        if (before === choices && spec.is(stored)) value.set(stored);
       } catch (caught) {
         log.warn(`${name}: the setting was not read`, {
           code: toAppError(caught, 'load-library').code,
@@ -59,7 +62,7 @@ export function createStoredSetting<T>(
     },
     set(next) {
       const before = value.get();
-      chosen = true;
+      choices += 1;
       value.set(next);
       if (db === undefined) return Promise.resolve();
       const record: SettingRecord = { key, value: next, updatedAt: clock.now() };
@@ -77,9 +80,6 @@ export function createStoredSetting<T>(
     },
   };
 }
-
-/** Autoplay next episode's key (US-35 AC2; 03 §5.2). */
-export const AUTOPLAY_SETTING = 'playback.autoplayNext';
 
 /** Settings → Playback → Autoplay next episode (US-35 AC2): on by default. */
 export const createAutoplaySetting = (deps: StoredSettingDeps): StoredSetting<boolean> =>

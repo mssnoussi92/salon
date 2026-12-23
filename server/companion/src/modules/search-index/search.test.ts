@@ -172,7 +172,9 @@ describe('S6 the size of an answer', () => {
       const hits = found[kind] ?? [];
       expect(hits.length).toBeGreaterThan(15);
       expect(hits.length).toBeLessThan(50);
-      const first = await index.itemsAt((all[kind] ?? []).slice(0, hits.length));
+      const first = await index.itemsAt(
+        (all[kind] ?? []).slice(0, hits.length).map(({ at }) => at),
+      );
       expect(first.ok && first.value.map(({ id }) => id)).toEqual(hits);
     }
   });
@@ -182,7 +184,7 @@ describe('S6 the size of an answer', () => {
     const others = [item('movie', '2', 'Phares'), item('live', '3', 'Phare')];
     const index = await indexOf([huge, ...others, item('series', '4', 'Phare')]);
     const { movie = [] } = index.search(searchFor('phare'));
-    const first = await index.itemsAt(movie.slice(0, 1));
+    const first = await index.itemsAt(movie.slice(0, 1).map(({ at }) => at));
     expect(first.ok && first.value[0]?.id).toBe('1');
     expect(await idsIn(index, 'phare')).toEqual({ live: ['3'], movie: ['2'], series: ['4'] });
   });

@@ -16,7 +16,8 @@
 // - Every rejection is an AppFailure with the method's op: `load-library` for reads,
 //   `save-library` for writes, `clear-progress` for removing progress (US-40 AC4, US-53).
 // - `onStored` says each favourite and position once it is stored, whoever wrote it: a service that
-//   keeps another host's library in memory follows it (CORE-11c, accounts-library.ts).
+//   keeps another host's library in memory follows it (CORE-11c, accounts-library.ts). After an
+//   import (US-41, `runImport`) it says so for each library, whatever changed in it.
 import type { LibraryRepository } from '../../data/index.ts';
 import {
   AppFailure,
@@ -81,7 +82,12 @@ export interface StoredRecords {
   readonly libraryKey: LibraryKey;
   readonly favourites: readonly Favourite[];
   readonly progress: readonly Progress[];
+  /** An import stored them (US-41), and maybe choices of this library with them: read those again. */
+  readonly imported?: boolean;
 }
+
+/** What one import changed in one library; no record when only its choices changed. */
+export type ImportedRecords = Omit<StoredRecords, 'imported'>;
 
 /**
  * The frozen LibraryRepository, what it stores as it stores it, and the tombstone clean-up the root
@@ -93,6 +99,14 @@ export interface LibraryStore extends LibraryRepository {
    * promise resolves, in the order they were stored. Never for the clean-up of old tombstones.
    */
   onStored(listener: (stored: StoredRecords) => void): Unsubscribe;
+  /**
+   * The one transaction of an import (US-41): any store, all or nothing, op `import`. `fn` awaits
+   * DbTx calls only, and starts from zero each time: past the quota it runs once more. What it
+   * says it stored is told to `onStored` as `imported`, then its result is given back.
+   */
+  runImport<R>(
+    fn: (t: DbTx) => Promise<{ readonly result: R; readonly stored: readonly ImportedRecords[] }>,
+  ): Promise<R>;
   /** Deletes the tombstones older than {@link TOMBSTONE_TTL_MS}; resolves with how many. */
   pruneTombstones(): Promise<number>;
 }
@@ -428,6 +442,14 @@ export function createLibraryRepository(deps: LibraryRepositoryDeps): LibrarySto
       return () => {
         listeners = listeners.filter((one) => one !== entry);
       };
+    },
+
+    async runImport(fn) {
+      const { result, stored } = await write('import', Object.values(S), fn);
+      for (const records of stored) {
+        for (const listener of listeners) listener({ ...records, imported: true });
+      }
+      return result;
     },
 
     pruneTombstones() {

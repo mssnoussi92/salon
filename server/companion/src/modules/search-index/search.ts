@@ -9,6 +9,7 @@ import {
   type Result,
 } from '@salon/core/domain';
 import type { SearchHit, SearchRequest, SearchResults } from '@salon/core/ports';
+import type { SearchMatch } from '@salon/core/search';
 import type { OpenIndex } from './index-file.ts';
 import type { FileHeader } from './rows.ts';
 import type { FileProblem } from './types.ts';
@@ -35,8 +36,8 @@ export async function searchIn(
   { header, search, itemsAt }: Pick<OpenIndex, 'header' | 'search' | 'itemsAt'>,
   request: SearchRequest,
 ): Promise<Result<SearchResults, FileProblem>> {
-  const matches = Object.entries(search(request)) as [CatalogueKind, readonly number[]][];
-  const found = await itemsAt(matches.flatMap(([, positions]) => positions));
+  const matches = Object.entries(search(request)) as [CatalogueKind, readonly SearchMatch[]][];
+  const found = await itemsAt(matches.flatMap(([, ofKind]) => ofKind.map(({ at }) => at)));
   if (!found.ok) return found;
 
   const tagsIn = tagsByCategory(header.categories);
