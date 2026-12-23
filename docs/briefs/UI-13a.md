@@ -8,7 +8,7 @@
 | Reviewer | FE-2 or FE-3, who builds on it next; the TL also reviews the font's files and its tool |
 | Design PR first? | no |
 | Brief written by, date | `UI-12` for the orchestrator, 2026-12-22 |
-| Status | In review (PR #90) |
+| Status | Merged (PR #90) |
 
 ## 1. Goal
 Every screen of the app takes the new look's colours, font, icons and focus (OD-22) on its present layout. Nothing changes place. The TV's stage (`UI-13b`), the touch table (`UI-13c`) and then the screens (`UI-14` to `UI-19`) build on it.
