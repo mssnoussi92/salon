@@ -161,9 +161,9 @@ export function Film(props: { readonly picture?: WindowPicture }) {
   );
 }
 
-export function Series() {
+export function Series(props: { readonly title?: string }) {
   useWall({
-    title: 'Station Borealis',
+    title: props.title ?? 'Station Borealis',
     size: 1,
     facts: [
       '2021, science-fiction, noté 8,1, Maison',
@@ -190,6 +190,9 @@ export function Series() {
   });
   return <Cards />;
 }
+
+/** Two lines at `type-display`, the smallest a series' title gets (05 §4.9). */
+const LONG_SERIES = 'La Grande Traversée des îles du Nord et du Sud';
 
 /** A square with the look of a code: fixed, it opens nothing. */
 function FixedCode() {
@@ -292,6 +295,10 @@ export const SCENES = {
   live: scene('live', { tableTop: 376 }, 'live', 'live', () => <LiveTv />),
   film: scene('film', { tableTop: 768 }, 'movies', null, () => <Film />),
   series: scene('series', { tableTop: 660 }, 'series', null, () => <Series />),
+  // Everything a wall can hold at once, its title on two lines.
+  seriesFull: scene('series-full', { tableTop: 660 }, 'series', null, () => (
+    <Series title={LONG_SERIES} />
+  )),
   receive: scene('receive', { tableTop: 768 }, null, null, () => <Receive />),
   welcome: scene('welcome', { tableTop: 768 }, null, null, () => <Welcome />),
   // The player's route: the picture fills the screen, `off`, until the failure asks for its stage.
