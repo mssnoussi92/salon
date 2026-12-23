@@ -176,6 +176,7 @@ describe('the TV and the computer', () => {
   test('a TV that is waking up is waited for; one that sleeps is said to', () => {
     const waking = run({ asleep: 2, files: FINISHED }, '', '--collect');
     expect(waking.code).toBe(0);
+    expect(waking.text).toContain('La télé ne répond pas encore. Je réessaie.');
     const asleep = run({ asleep: 1_000 }, '', '--collect');
     expect(asleep.code).toBe(1);
     expect(asleep.text).toContain('Allume-la avec la télécommande');

@@ -133,10 +133,11 @@ const share = (line: ReportLine | undefined, least = 0.9): string => {
 /** The 2 hours: 2.4 minutes may be missing, no more. */
 const LONG_SHARE = 0.98;
 /**
- * Seconds of a run without a reading of its frames, that the table forgives. On a 60 Hz screen two
- * readings that don't overlap hide about half of the lost frames that stand alone.
+ * The share of a run that may go without a reading of its frames: 15 s of 5 minutes. On a 60 Hz
+ * screen, if every reading is apart from the next, about half of the lost frames that stand alone are
+ * missed; a few gaps change little (simulated: within about 12 % of the truth).
  */
-const UNREAD = 3;
+const UNREAD = 0.05;
 
 /** KB of one `dumpsys meminfo`: TOTAL counts the swapped pages already when they are PSS. */
 export function memoryOf(lines: readonly string[]): number | null {
@@ -378,7 +379,7 @@ export class Results {
         whole(this.of('1-steady-none', 'frames').at(-1)) && under !== undefined && !whole(under);
       // What wasn't read can't be called good; what was read and is bad stays bad.
       const blind = Math.max(unread[kind] ?? 0, unread.none ?? 0);
-      const unsure = more !== null && more <= 1 && blind > UNREAD;
+      const unsure = more !== null && more <= 1 && blind > UNREAD * (number(under?.seconds) ?? 0);
       const note = unsure
         ? ` (NOT SURE: ${blind.toFixed(0)} s weren't read)`
         : more !== null && more > 0.5 && more < 2

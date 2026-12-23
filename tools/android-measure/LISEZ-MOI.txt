@@ -5,7 +5,7 @@ Ce qui est fini est gardé, et tu continues plus tard.
 
 Pas de compte, pas de chaîne, pas de son : seulement des images de test.
 Il faut 25 minutes avec toi, puis la télé travaille seule environ 40 minutes.
-Une deuxième partie dure 2 heures : tu la lances quand tu veux, la nuit par exemple.
+Une deuxième partie dure 2 heures : tu la lances quand tu veux, le soir par exemple.
 
 Les noms des menus sont écrits de mémoire : sur ta télé, ils peuvent changer un peu.
 
@@ -16,10 +16,12 @@ Les noms des menus sont écrits de mémoire : sur ta télé, ils peuvent changer
      appuie 7 fois sur la ligne « Build ». La télé dit que tu es développeur.
    - Reviens en arrière, ouvre « Options pour les développeurs »
      et active « Débogage USB ».
-     S'il y a aussi « Débogage réseau » ou « Débogage sans fil », active-le.
+     S'il y a aussi « Débogage réseau » ou « Débogage sans fil », active-le et
+     retiens-le : il faudra le couper à la fin.
    - Dans « Économiseur d'énergie » : note le réglage, puis choisis « Jamais ».
    - L'adresse de la télé est dans Paramètres > Réseau et Internet, sur ton réseau.
-     C'est une suite de quatre nombres séparés par des points.
+     C'est une suite de quatre nombres séparés par des points. Note-la sur un papier :
+     chaque commande te la redemande.
 
 
 2. LANCE LA MESURE SUR L'ORDINATEUR (3 minutes)
@@ -66,18 +68,25 @@ Les noms des menus sont écrits de mémoire : sur ta télé, ils peuvent changer
 6. LAISSE LA TÉLÉ TRAVAILLER (environ 40 minutes, 50 si elle est lente)
 
    Ça commence tout seul après l'étape 5. Tu peux fermer l'ordinateur.
-   Tu as repris la télé avant la fin ? La même ligne avec --part 1 refait seulement ce
-   qui manque.
+   Quand la télé reste plus d'une minute à son accueil, c'est fini, ou arrêté.
+   Pour le savoir :
+
+       node ~/salon-mesure/outil/measure.ts --collect
+
+   Vers la fin, elle écrit « Partie 1 : complète ». Si elle écrit « à relancer », la
+   même ligne avec --part 1 refait seulement ce qui manque.
 
 
 7. LA DEUXIÈME PARTIE (2 heures, quand tu veux)
 
        node ~/salon-mesure/outil/measure.ts --part 2
 
-   Si tu l'arrêtes, elle recommence du début la fois suivante.
+   Ne touche pas à la télé pendant ces 2 heures : si tu l'arrêtes, elle recommence du
+   début la fois suivante. Après, la télé ne s'éteint pas toute seule, puisque
+   l'économiseur d'énergie est sur « Jamais » : éteins-la avec la télécommande.
 
 
-8. QUAND TOUT EST FINI (2 minutes)
+8. QUAND LES DEUX PARTIES SONT FINIES (2 minutes)
 
        node ~/salon-mesure/outil/measure.ts --remove
 

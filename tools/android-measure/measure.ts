@@ -127,6 +127,7 @@ async function allowed(adb: Adb): Promise<void> {
       asks = true;
     } else if (tries % 5 === 4) {
       // Asleep or just switched on: a new connection. Never while it asks, it would ask twice.
+      say('La télé ne répond pas encore. Je réessaie.');
       adb.there();
     }
     await sleep(2_000);

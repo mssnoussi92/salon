@@ -223,6 +223,7 @@ describe('the table', () => {
 
   test('lost frames: seconds that were not read are not called good', () => {
     // 60 seconds of film, a reading every 2 s; `holes` readings are missing, `skip` frames lost.
+    // Each reading reaches 2.5 s back: one missing leaves 1.5 s unread, two 3.5 s (over 5 %).
     const steady = (
       kind: string,
       holes: number,
@@ -250,6 +251,7 @@ describe('the table', () => {
     };
     expect(lost(0)?.ok).toBe(true);
     expect(lost(1)?.ok).toBe(true);
+    expect(lost(2)?.ok).toBeNull();
     expect(lost(4)?.ok).toBeNull();
     expect(lost(4)?.value).toContain("NOT SURE: 7 s weren't read");
     // Too many were lost in what was read: a no stays a no.
