@@ -8,7 +8,7 @@
 | Reviewer | The TL (07 DL-5); BE-2 for `core/search`, as the author of `US-38` |
 | Design PR first? | **yes:** this brief, [`DESIGN.md`](../../server/companion/src/modules/search-index/DESIGN.md), the types, the rules that are pure functions, and the tests as `it.todo` |
 | Brief written by, date | BE-1 for the orchestrator, 2026-12-23, from 07 §5 row 10, ADR-0011, ADR-0010 and US-37; review: TL |
-| Status | In review (PR #91, the design) |
+| Status | In progress: the design is on `main` (PR #91); §6 has the state of each implementation PR |
 
 ## 1. Goal
 A device gives the companion an account's login once; the companion reads the whole catalogue, keeps a file to search in, and forgets the login. `CMP-03b` then searches that file, `CMP-05` pages from it, and `CORE-16` asks for the builds. Nothing shows on a screen: `features.searchIndex` stays `false` until `CMP-03b`.
@@ -51,7 +51,7 @@ ADR-0011 §1, §6, §7; ADR-0010 §3, §4; 03 §4.4, §6.7, §7.2, §7.5; 06 §3
 ## 6. The implementation, one PR each (about 3.5 agent-days)
 | # | What | Size | After |
 |---|---|---|---|
-| 1 | **The file:** `core/search` gives its packed rows and opens them again; `index-file.ts` writes and reads format 1 | S–M | this PR |
+| 1 | **The file** (PR #93, in review): `core/search` gives its packed rows and opens them again; `index-file.ts` writes and reads format 1 | S–M | this PR |
 | 2 | **The guard:** `outbound.ts`, a `HttpTransport` on `node:http(s)`, tested on loopback servers and the mock | S–M | this PR; beside 1 |
 | 3 | **The build:** `build.ts`, `index-worker.ts`, `run-build.ts` (limits, stop, time limit), the second bundle, `check-companion-build` | M | 1, 2 |
 | 4 | **The module:** `builds.ts`, `index-files.ts` (clean-up), `module.ts`, settings, `companion:dev`, health counts, README; the benchmark over the API, `bench/stub/` deleted | M | 3 |
@@ -59,7 +59,7 @@ ADR-0011 §1, §6, §7; ADR-0010 §3, §4; 03 §4.4, §6.7, §7.2, §7.5; 06 §3
 `DESIGN.md` §12 has the order of the files and which specification each PR turns into a test.
 
 ## 7. Test plan
-- **Now:** the identity, the state rules, the address rule, the rows and the host taken out of them are real tests. The other 53 are `it.todo` in `search-index.spec.test.ts`, by the PR that writes them.
+- **Now:** the identity, the state rules, the address rule, the rows, the host taken out of them and the file (F1 to F7) are real tests. The others are `it.todo` in `search-index.spec.test.ts`, by the PR that writes them.
 - **Then:** unit with fakes (the state rules, the clean-up); the guard on sockets; the worker against `startMockProvider` (every failure of §9 of the design); `inject()` for the routes; one search of the file, the log and the answers for the login and the host.
 - **The benchmark** (`pnpm companion:memory`) judges the real build from PR 4 on.
 

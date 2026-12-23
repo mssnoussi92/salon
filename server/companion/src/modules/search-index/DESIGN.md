@@ -11,7 +11,7 @@ What the companion does between "a device sends an account's login" and "a file 
 | `identity.ts` | main | The index ID | here, tested |
 | `address.ts` | worker | Which addresses may be connected to: pure | here, tested |
 | `rows.ts` | both | Format 1: the header, an item's row, the host taken out | here, tested |
-| `index-file.ts` | both | Writes a file; opens one: header, matcher, a block of items | PR 1 |
+| `index-file.ts` | both | Writes a file; opens one: header, matcher, a block of items | here, tested |
 | `outbound.ts` | worker | The guard: a `HttpTransport` on `node:http` and `node:https` | PR 2 |
 | `build.ts` | worker | Provider in, part file out: a function of its dependencies | PR 3 |
 | `index-worker.ts` | worker | The worker's entry: checks its heap, runs `build.ts`, speaks to the main thread | PR 3 |
@@ -73,12 +73,14 @@ Its grouping of the same film across accounts (ADR-0020 §2) is the device's: th
 `<indexId>.rows` in `SALON_INDEX_DIR` (the folder 0700, the file 0600), described at the top of `rows.ts`:
 
 1. **a line of JSON:** the format, `builtAt`, the counts, the categories with their language tags and number of titles, and the sizes of what follows;
-2. **the matcher's prepared rows,** gzip: the arrays that `createSearchEngine` makes today at every start. Made once at the build, they are read back as they are;
+2. **the matcher's prepared rows,** seven gzip members: `packRows` makes them once, at the build, and `searchEngineOf` searches them as they are read back. The words, the places and the ranges are JSON; the lists of numbers are four bytes a number, the smallest first, and are copied when read: a buffer may start where a typed array can't;
 3. **the items,** 500 to a gzip block. A search answers with positions; `position / 500` is the block. A resident index keeps the blocks compressed.
 
 - **Why not one JSON row per title,** as `QA-15`'s stub had: it does not fit (§7).
-- **The format's number** covers the words too. `core/search` and `core/domain/text` decide them, the query is cut by the same code *today*, and a file made by last month's would quietly miss titles. Test F7 fails when the words of its fixed names change and the number doesn't. A file of another format is removed at the start; the device finds a 404 and asks for a build.
+- **The format's number** covers the words too. `core/search` and `core/domain/text` decide them, the query is cut by the same code *today*, and a file made by last month's would quietly miss titles. So does the layout, and so do the language tags of the categories. Test F7 (`index-format.test.ts`) fails when one of them changes for its fixed names, and says what to do. A file of another format is removed at the start; the device finds a 404 and asks for a build.
 - **Written beside, then renamed:** `<indexId>.part`. A file that has its name is whole.
+- **Opening one never throws, and says why there is no index.** `other-format` and `broken` (cut, damaged, sizes that don't add up): the file can go. `unreadable`: the disk refused, and the file may be good. A block is unzipped when a title of it is asked for, so a damaged one is found then: that search fails as `broken`, too.
+- **Its sizes are bounded before anything is read:** a header of 4 MB, a file of 64 MB that is exactly as long as its header says, 32 MB for one member unzipped, and for the lists no more than the counts need. The writer keeps to the same limits, so a catalogue that passes one fails its build. 85,807 titles with 95,000 different words take 44 KB, 5 MB and 2 MB.
 
 **What is not in it (US-37 AC4).** The login: the source already drops an image address that holds it; a title or category whose text holds the user name or the password, where that is 8 characters or longer, is left out and counted (a shorter one can be an ordinary word). The host: panels serve their own logos, so a list is full of it. `hostHider` puts `source.invalid` in its place, also where it is percent-encoded inside another address (a picture resizer's), before the matcher's words are made, and the device puts its own host back (`CORE-16`, `CMP-05`). Nothing else says whose it is: no nickname, no expiry date, no source key, and the ID is an HMAC.
 
@@ -174,7 +176,7 @@ About 3.5 agent-days, each pull request at most 400 lines of code. The specifica
 
 | PR | In this order | Specifications | Size |
 |---|---|---|---|
-| **1. The file** | `core/search`: `packRows` and the engine over packed rows as two exports, `createSearchEngine(rows)` unchanged. Then `index-file.ts` | F1–F7 | S–M |
+| **1. The file** | `core/search`: `packRows` and the engine over packed rows (`searchEngineOf`) as two exports, `createSearchEngine(rows)` unchanged. Then `index-file.ts` | F1–F7: tests now | S–M |
 | **2. The guard** (beside 1) | `outbound.ts`, on loopback servers and the mock; the mock learns a redirect of the API | G1–G12 | S–M |
 | **3. The build** | `holdsSecret` exported by `core/sources/xtream`; `build.ts` on the mock; `index-worker.ts`, `run-build.ts`; the second bundle, `build.ts` of the companion, `check-companion-build` (a third file) | B1–B16 | M |
 | **4. The module** | `IndexBuildRequestSchema` in `core/schemas`; the settings, `companion:dev` and the smoke test's; `index-files.ts`, `builds.ts`, `module.ts`; health; README; the benchmark over the API, with `bench/stub/` deleted | M1–M18 | M |

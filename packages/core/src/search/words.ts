@@ -14,8 +14,8 @@ import type { CatalogueKind, ItemSummary } from '../domain/index.ts';
 import { areTags, cleanTitle, foldWords } from '../domain/index.ts';
 
 /**
- * What the matcher needs of an item, made once: at build time in the companion, which keeps it in
- * its rows file (plain JSON), or when a device reads a cached category.
+ * What the matcher needs of an item, made once: when the companion builds an index, whose file keeps
+ * the rows packed (`packRows`), or when a device reads a cached category.
  */
 export interface SearchRow extends Pick<ItemSummary, 'addedAt' | 'adult' | 'categoryIds'> {
   readonly kind: CatalogueKind;
