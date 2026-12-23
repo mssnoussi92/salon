@@ -8,7 +8,7 @@
 | Reviewer | The TL (ADR-0011 §1: a worker or a child process) |
 | Design PR first? | no |
 | Brief written by, date | BE-1 for the orchestrator, 2026-12-23, from the review of #98 (remark 5) and AM-33 |
-| Status | In progress |
+| Status | In review (PR #108) |
 
 ## 1. Goal
 A provider can end the whole companion, a phone's transfer to a TV included: `JSON.parse` of 15 MB of `[[],[],…` takes far more memory than the text, outside the reach of the worker's heap limit. So each answer is weighed while it arrives, and one that would need too much is refused before it is parsed. That build fails, and nothing else.
