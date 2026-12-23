@@ -50,7 +50,7 @@ import {
   openCatalogueCache,
   type SessionCatalogue,
 } from '../data/index.ts';
-import { xtreamFactory } from '../sources/xtream/index.ts';
+import { xtreamDataFactory } from '../sources/xtream/index.ts';
 
 export interface DataRuntimeDeps {
   /** The raw transport (platform-web's fetch, CORE-04d); the runtime wraps it in its scheduler. */
@@ -103,7 +103,7 @@ function createProvider<Config>(
 
 export function createDataRuntime(deps: DataRuntimeDeps): DataClient {
   const { clock, log, limits, storage, deleteDatabase } = deps;
-  const sources = deps.sources ?? [xtreamFactory];
+  const sources = deps.sources ?? [xtreamDataFactory];
   const http = createRequestScheduler({
     transport: deps.transport,
     clock,

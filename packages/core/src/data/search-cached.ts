@@ -56,7 +56,7 @@ export interface SearchableCache {
   categories(kind: CatalogueKind): Promise<readonly Category[]>;
 }
 
-export interface SearchedAccount {
+interface SearchedAccount {
   readonly accountId: AccountId;
   readonly cache: SearchableCache;
 }

@@ -8,7 +8,7 @@
 | Reviewer | BE-1, for the companion and the worker; FE-3, for what `US-37`'s screen gets |
 | Design PR first? | Yes: this one. Interfaces, the pure rules with their tests, the rest as `it.todo` |
 | Brief written by, date | TL for the orchestrator, 2026-12-23 |
-| Status | In review (PR #102) |
+| Status | Design merged (#102). Implementation: PR 1 merged (#106), PR 2 in review (#PRNUM), 3 to 5 to do (§6) |
 
 ## 1. Goal
 Someone types a few letters and finds a channel, a film or a series in every account the household has, without knowing which account has it. The companion can build and hold an index per account (`CMP-03a`, `CMP-03b`). This item is the device's side: when to ask for an index, whom to ask for results, how to make one list of several answers, and what to do for an account that has no index yet.
@@ -41,7 +41,7 @@ Two answers can't be put in US-38 AC4's order without it, and only the matcher k
 
 **Consumed as they are:** `CompanionClient.index`, `IndexStatus`, `SearchRequest`, `Account.indexRef`, `CatalogueRepository.searchCached`. "Later" on `ensure` needs nothing: `CORE-01e` settled it.
 
-**Accepted, and made in PR 2:** a signal for `searchCached` (`core/data/api.ts`; orchestrator, 2026-12-23), with "Contract change" in that pull request's description. Nobody calls it yet (DESIGN.md §9).
+**Accepted, and made in PR 2 (#PRNUM):** a signal for `searchCached` (`core/data/api.ts`; orchestrator, 2026-12-23), with "Contract change" in that pull request's description. PR 4 is the first to call it (DESIGN.md §9).
 
 ## 4. Doc sections that apply
 - `packages/core/src/app/search/DESIGN.md`: the design. Read it before any of the implementation's pull requests.
@@ -60,7 +60,7 @@ The implementation's pull requests (DESIGN.md §12):
 | PR | Who | When |
 |---|---|---|
 | 1. The matcher says the rank | An agent of its own, because `CMP-03b` needs it | **Done** (#106) |
-| 2. The fallback, with the signal's contract change | BE-1's lane (L2), an agent of its own | Starts when this is merged |
+| 2. The fallback, with the signal's contract change | BE-1's lane (L2), an agent of its own | In review (#PRNUM) |
 | 3. The indexes, and `/capabilities` asked again | L3, an agent of its own | Starts when this is merged, beside 2 |
 | 4. The service | **What the item `CORE-16` builds** (L3) | After 2, 3 and `CMP-03b` |
 | 5. The root | With `US-37` (L5) | With the screen, which can start on a fake once this is merged |
@@ -72,7 +72,7 @@ The implementation's pull requests (DESIGN.md §12):
 - **Owner, on staging, with `US-37`:** open Search while a film plays on another screen (OD-23 item 2), search in two accounts, stop the companion, search again: the line says that the search is limited, and goes when it is back.
 
 ## 8. Budgets
-Results ≤ 1 s after typing stops, 300 ms of them the pause. Nothing in the first download (147.5 of 150 KB used). A lazy chunk ≤ 60 KB gzip. No task over 200 ms on the TV's main thread. At most 1,500 elements (`US-37`).
+Results ≤ 1 s after typing stops, 300 ms of them the pause. Nothing in the first download but the fallback, in the worker's file (DESIGN.md §10; 148.3 of 150 KB used). A lazy chunk ≤ 60 KB gzip. No task over 200 ms on the TV's main thread. At most 1,500 elements (`US-37`).
 
 ## 9. Privacy and safety notes
 - A build sends the account's login to the companion, on the private network, once per build (OD-02 D-10). Nothing else of the search does.

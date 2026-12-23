@@ -699,7 +699,7 @@ interface CatalogueRepository {
   nowNext(channels: ItemSummary[], o?: { signal?: AbortSignal }): Promise<ReadonlyMap<string, Programme[]>>;
                                                       // by ItemSummary.id; 5 min, max 2 at a time, visible lane;
                                                       // a row that scrolled away aborts its request
-  searchCached?(q: SearchRequest): Promise<SearchResults>;                           // fallback, v0.2 (US-37 AC5)
+  searchCached?(q: SearchRequest, o?: { signal?: AbortSignal }): Promise<SearchResults>; // fallback, v0.2 (US-37 AC5)
   onRevalidated(cb: (e: Revalidated) => void): Unsubscribe;
   clear(scope: 'account' | 'all'): Promise<void>;
 }
