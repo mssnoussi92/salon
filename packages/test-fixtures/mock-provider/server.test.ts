@@ -124,6 +124,23 @@ describe('player_api.php', () => {
     ).rejects.toThrow();
   });
 
+  it('sends its API to another host with redirectApi, and answers there (CMP-03a)', async () => {
+    const other = `http://localhost:${mock.port}`;
+    mock.configure({ redirectApi: other });
+    const moved = await api({ action: 'get_vod_categories' });
+    expect(moved.status).toBe(302);
+    const location = moved.headers.location ?? '';
+    expect(location).toBe(mock.apiUrl({ action: 'get_vod_categories' }).replace(mock.url, other));
+    expect(json((await send(location)).text)).toEqual(
+      json(readXtreamFixture('categories/vod.json')),
+    );
+    // Streams stay where they are, and a scenario still answers first.
+    expect((await send(mock.streamUrl('movie', '1', 'mp4'))).headers.location).toContain(mock.url);
+    mock.use('expired', { times: 1 });
+    expect((await api()).status).toBe(200);
+    expect((await api()).status).toBe(302);
+  });
+
   it('takes the parameters as a form too', async () => {
     const reply = await send(`${mock.url}/player_api.php`, {
       method: 'POST',
