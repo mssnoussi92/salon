@@ -186,17 +186,17 @@ describe('an index file', () => {
   });
 
   it('F3 a title is read from its own block, and no other block is opened', async () => {
-    const given = titles(1_201);
+    const given = titles(3_001);
     const path = await write(given);
     const { itemsAt } = await opened(path);
-    // In the order asked for, whatever their blocks, and one asked for twice.
-    const positions = [1_200, 0, 499, 500, 0, 1_000];
+    // In the order asked for, from more blocks than are read at once, and one asked for twice.
+    const positions = [3_000, 0, 499, 500, 0, 2_999, 1_000, 2_000, 1_500];
     expect(await itemsAt(positions)).toEqual({
       ok: true,
       value: positions.map((at) => given[at]?.[1]),
     });
 
-    // The first and the last of the three blocks no longer unzip.
+    // The first and the third of the seven blocks no longer unzip.
     const parts = partsOf(path);
     for (const block of [parts.items[0], parts.items[2]]) block?.fill(0);
     const damaged = await opened(rewrite(path, parts));

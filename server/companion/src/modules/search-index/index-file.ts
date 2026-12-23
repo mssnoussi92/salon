@@ -32,8 +32,9 @@ import type { IndexFile } from './types.ts';
 
 const MB = 1024 * 1024;
 /**
- * Far above what an index needs: the largest measured has a file of 4 MB, a header of 0.1 MB and
- * members of 2 MB at most, unzipped. The writer keeps to them too, so what it writes can be read.
+ * Far above what an index needs: 85,807 titles with 95,000 different words make a file of 5 MB, a
+ * header of 44 KB and members of 2 MB at most, unzipped. The writer keeps to them too, so what it
+ * writes can be read.
  */
 export const MAX_BYTES = { header: 4 * MB, file: 64 * MB, member: 32 * MB } as const;
 
@@ -261,6 +262,8 @@ async function membersAt(
   return sizes.map((size) => bytes.subarray(end, (end += size)));
 }
 
+/** Node unzips four things at a time: more would only take memory. */
+const BLOCKS_AT_ONCE = 4;
 const gunzipped = promisify(gunzip);
 
 /** Unzips a member, and stops at `atMost` bytes, whatever it holds. */
@@ -306,14 +309,18 @@ async function itemsIn(
     else asked.push(at);
   });
   const items: ItemSummary[] = [];
-  // One after another, so that a search holds the text of one block at a time.
-  for (const [block, asked] of askedOf) {
-    const lines = (await unzipped(blocks[block])).toString('utf8').split('\n');
-    for (const at of asked) {
-      const line = lines[(positions[at] as number) % ITEMS_PER_BLOCK] as string;
-      items[at] = itemOf(JSON.parse(line) as ItemRow);
+  // Each of the readers takes the next block that none has taken.
+  const left = askedOf.entries();
+  const readBlocks = async (): Promise<void> => {
+    for (const [block, asked] of left) {
+      const lines = (await unzipped(blocks[block])).toString('utf8').split('\n');
+      for (const at of asked) {
+        const line = lines[(positions[at] as number) % ITEMS_PER_BLOCK] as string;
+        items[at] = itemOf(JSON.parse(line) as ItemRow);
+      }
     }
-  }
+  };
+  await Promise.all(Array.from({ length: BLOCKS_AT_ONCE }, readBlocks));
   return items;
 }
 

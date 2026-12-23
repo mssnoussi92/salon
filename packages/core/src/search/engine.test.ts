@@ -441,7 +441,7 @@ describe('a prepared row', () => {
     expect(otherWordsOf('Class of 2019')).toBe('');
   });
 
-  it('comes back from a rows file as it was', () => {
+  it('is plain data: JSON gives it back as it was', () => {
     const rows = SEARCH_CASES.map(({ raw }) => searchRowOf('movie', item('movie', raw)));
     const reloaded = JSON.parse(JSON.stringify(rows)) as SearchRow[];
     expect(reloaded).toEqual(rows);
