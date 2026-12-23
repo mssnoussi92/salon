@@ -103,7 +103,7 @@ function expiryFact(
         id: 'expires',
         label,
         value,
-        more: t('accounts.status.expires.in', timeLeft(countdown, format)),
+        more: t('accounts.status.expires.in', timeLeft(countdown, translator)),
       };
     default:
       // Expired: the status chip says so.

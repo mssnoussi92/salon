@@ -1,6 +1,7 @@
 // What the browse feature takes and keeps (US-26; 05 §4.7: "Movies and Series share one
 // template"). In their own file so the feature's entry (index.ts, in the first download) and its
 // lazy screen share them without an import cycle. FE-3's own, not CORE-01 contracts.
+import type { AccountsView } from '@salon/core/app';
 import type {
   AccountId,
   ItemSummary,
@@ -83,6 +84,11 @@ export interface BrowseDeps {
    * `AppServices.across`. Absent: one account at most (the page session, a test's shell).
    */
   readonly takingPart?: ReadableStore<readonly AccountId[]>;
+  /**
+   * The account chooser's view: with All accounts and one account alone taking part, the screen
+   * says whose films these are (05 §4.7), as Live TV does. Absent: no such line.
+   */
+  readonly view?: AccountsView['view'];
 }
 
 /**
