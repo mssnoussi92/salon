@@ -110,5 +110,5 @@ Any screen's content or order; what the screens put in b7's group (`UI-15`, `UI-
 
 ## Found since this brief was written (2026-12-23)
 - The accounts' sheet on a phone held sideways has two scrolling areas, one inside the other: make it one (seen on staging, 882 x 344).
-- `UI-13c` was merged first (#96): this item adds the `touchLight` step to the stage's default light (`UI-13c` §3), and `--screen-block-size: initial` in `browse.module.css` can go with the header's slide (#94).
+- `UI-13c` was merged first (#96): this item adds the `touchLight` step to the stage's default light (`UI-13c` §3).
 - Today's figures: first download 147.2 KB, all styles 41.3 (#99).
