@@ -8,7 +8,7 @@
 | Reviewer | A different agent; the tech lead accepts row B11 |
 | Design PR first? | no |
 | Brief written by, date | OPS for the orchestrator, 2026-12-23 |
-| Status | In progress |
+| Status | In progress (PR #99) |
 
 ## 1. Goal
 All the CSS stands at 44,956 of 45,000 bytes on `main` (#96), and the new look's screens still have to arrive before the old styles leave. The long class names (`R3_igG_noticeText`) are part of what a device downloads. Make them as short as possible in the build, without raising any limit and without a visible change.
