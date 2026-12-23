@@ -1,4 +1,4 @@
-// The numbers of the device's search (CORE-16; DESIGN.md §3, §4, §9), as data.
+// The numbers of the device's search (CORE-16; DESIGN.md §2 to §5), as data.
 import type { SearchLimits } from './types.ts';
 
 const SECOND = 1_000;
