@@ -148,7 +148,7 @@ stateDiagram-v2
 | **M6** iPhone and desktop | v0.1 complete | M5 (touch work starts in M2) | 9 (+4) | ≈ 65 min, then 2 weeks of use |
 | **The new look** | §6.1 | Round 15 | — | — |
 | **Ramadan evenings** (an option) | §6.1.1 | The new look; the companion | — | — |
-| **v0.2** | Companion: search, then export/import (its skeleton and the handoff come forward to round 14, OD-16, §4.9) | The Fold 4 phase (OD-14); the new look (§6.1); the CHiQ (OD-22 item 8); an owner window for the server extension | 25 (+6), +1.5 conditional | ≈ 2 h |
+| **v0.2** | Companion: search, one card per film (OD-24; its two items, L and M, aren't in the size yet), then export/import (its skeleton and the handoff come forward to round 14, OD-16, §4.9) | The Fold 4 phase (OD-14); the new look (§6.1); the CHiQ (OD-22 item 8); an owner window for the server extension | 25 (+6), +1.5 conditional | ≈ 2 h |
 | **Later: six phases** | §6.2 to §6.7, then §6.8 | v0.2 and v0.1 complete | — | — |
 
 ---
@@ -626,7 +626,7 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 ---
 
 ## 5. v0.2: the companion
-**Goal.** The companion service arrives on CT 110 as two instances, production and staging (ADR-0010, 06 §3.9, §8.5). **Logging in on the TV from the phone comes first**, because daily trial replacement on a TV is the biggest remaining pain (OD-03). Then whole-catalogue search with Arabic-aware matching, then export/import, fast scrolling and the device report. **Since OD-16, rows 1, 2 and 5 to 8 are built in round 14** (§4.9), before v0.1 is complete; rows 3 and 4 stay with search.
+**Goal.** The companion service arrives on CT 110 as two instances, production and staging (ADR-0010, 06 §3.9, §8.5). **Logging in on the TV from the phone comes first**, because daily trial replacement on a TV is the biggest remaining pain (OD-03). Then whole-catalogue search with Arabic-aware matching, then one card per film across the accounts (OD-24), then export/import, fast scrolling and the device report. **Since OD-16, rows 1, 2 and 5 to 8 are built in round 14** (§4.9), before v0.1 is complete; rows 3 and 4 stay with search.
 
 **V2.0 Companion platform**
 
@@ -658,7 +658,7 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 | 12 | CMP-05 | **Paged category endpoint** `GET /api/v1/index/<id>/categories/<kind>/<cat>/items` and the client decorator used on `CATEGORY_TOO_LARGE` | m-11, ADR-0011 §7, US-26 AC5 | M | M | CMP-03a, CORE-04d | BE-1 |
 | 13 | CORE-16 | `SearchService`, **design PR first: one account or every account together, from its first day** (OD-23 item 1; it was §6.2 row 4). The design amends what still says otherwise: PRD `ACC-14` and US-69 AC7, ADR-0020 (four places), ADR-0011 decision 5. Then: the server first, the worker fallback over cached categories, a 300-ms debounce, builds only when a person opens Search (OD-23 item 2), `search.scope`. **Design in progress** | SRCH-01, SRCH-03, US-37 AC3, AC5 | M | L | US-38, CORE-12, CMP-03b, CORE-01e, CHORE-CMP-16 | TL + BE-2 |
 | 14 | US-37 | Search screen (S14) and the Search tab: grouped results with language chips (US-29 AC5), scope notices; in the new look, on the stage of `UI-13b` | SRCH-01, UX §4.10 | M | M | CORE-16, US-11b, UI-13b | FE-3 |
-| 14a | CORE-20 | **One card per film and per series across the accounts, design PR first** (OD-24): where one category's lists are joined, within the byte guard; what a version is; what the card opens; progress and favourites of a title that two accounts have; what shows without the companion; the PRD's story `US-71` and ADR-0020 §5 and §11 with it. **The design comes before `UI-15` and `UI-16`;** then the code | MOV-08, ACC-14, OD-24 | M | L | CORE-16's design; the code: CMP-05, CORE-16 | TL + BE-2, FE-2 |
+| 14a | CORE-20 | **One card per film and per series across the accounts, design PR first** (OD-24): where one category's lists are joined, within the byte guard; what a version is, two copies of one account and films without a year included; what the card opens; progress and favourites of a title that two accounts have; what shows without the companion; the PRD's story `US-71` with it, and what says otherwise today: PRD US-69 AC3 and AC7, `ACC-14`, `MOV-08`; ADR-0020 §5, §10.2, §11 and its consequences; 05 §4.7. **The design comes before `UI-15` and `UI-16`;** then the code | MOV-08, ACC-14, OD-24 | M | L | CORE-16's design; the code: CMP-05, CORE-16 | TL + BE-2, FE-2 |
 | 14b | US-71 | The same on the screens: Movies and Series without **From: …** where the lists are joined, the versions on the film's and the series' page, Home's favourites | MOV-08, ACC-14 | M | M | CORE-20, US-37, UI-15, UI-16 | FE-2 |
 | 15 | CMP-04 | Measure a real index build on the **staging** instance (GI-7): time and peak memory against the ADR-0011 table | US-37 AC3, ADR-0011 §6 | E | S | CMP-03b | BE-1 + OPS |
 | 16 | UI-10 | **Only if UV-4 failed:** the on-screen keyboard for search (≈ 2 days, UX) | UV-4 | C | M | US-37 | FE-1 |
@@ -728,15 +728,15 @@ Starts right after round 15. The owner chose the direction on 2026-12-22 ([OD-22
 | 6 | UI-17 | **Live TV** and the channel's side sheet | M | L6 FE-3; `features/live` | 3 (its second pull request for Hide) |
 | 7 | UI-18 | **The player:** the live table, the film's keys, sheets, failure, end cards | L (two PRs: live; films and ends) | L6, a third agent, with L7 as reviewer; `features/{player,tracks,errors}` | 3 |
 | 7a | CHORE-PLAYER-16 | "When a stream fails" is on **Switch automatically** by default, for films, episodes and channels (J9). One constant, its tests, and ADR-0020's open question 2 closed; a device that has a choice keeps it | XS | L7 PLT; `core/app/playback/other-sources-setting.ts` | 7's second pull request, whose failure screen says what happens |
-| 8 | UI-15 | Movies and Series: categories, grid. It reads `CORE-20`'s design first (§5 row 14a) | M | L6; `features/browse` | 3 (both), US-69c |
-| 9 | UI-16 | The film and series pages, with their sheet "About this film" or "About this series". It reads `CORE-20`'s design first | M | L6; `features/{movie-detail,series-detail}` | 3, US-29b part 3 |
+| 8 | UI-15 | Movies and Series: categories, grid | M | L6; `features/browse` | 3 (both), US-69c, `CORE-20`'s design |
+| 9 | UI-16 | The film and series pages, with their sheet "About this film" or "About this series" | M | L6; `features/{movie-detail,series-detail}` | 3, US-29b part 3, `CORE-20`'s design |
 | 10 | UI-19 | Accounts, Settings, sign-in, the phone-to-TV screens, languages, Diagnostics, empty and error states | L (two PRs: accounts and handoff; the rest) | L6; `features/{accounts,onboarding,handoff,languages,settings,diagnostics,stream-link}` | 3 |
 | 11 | UI-20 | **The look measured on a TV** and the clean-up: Chromium 79 with a slowed processor on every screen, what is left of the old styles and names deleted; the owner checks it on the CHiQ and the LG at their turn | M | L5 FE-1 | 5 to 10 |
 
 **What runs in parallel**
 - **First wave, one after the other:** 2, 4, then 3 (4 went first, because 3 waits for `AND-00`). 2a, 2b and 2c went beside them, and so does `AND-00` (lane L7, the owner's TV): its result must be known when 3 freezes the stage. 5, 6 and 7 can start on 3's first pull request.
 - **Second wave, together:** 5, 6 and 7 (three folders that share no file). After it, everything a household does every day is in the new look on the TV, the Fold and the phone.
-- **Third wave, together:** 8, 9 and 10. They can start as soon as an agent is free and round 15's part is merged.
+- **Third wave, together:** 8, 9 and 10. They can start as soon as an agent is free and round 15's part is merged; 8 and 9 once `CORE-20`'s design is merged too (§5 row 14a).
 - **Shared files are written by L5 only** (`ui/components`, `ui/shell`, `ui/styles`). The accounts' sheet and the expiry line are drawn over every section by the shell, so their five files go to 3 too; `UI-14`, `UI-15`, `UI-17` and `UI-19` use them and write none of them. A screen that needs a change there asks for it in a small PR of its own, before or after, never inside its own.
 
 **How the app stays whole**
@@ -887,7 +887,7 @@ Every feature that PRD §3 marks **Later**, wholly or in part. The ones named in
 | Phase | PRD features |
 |---|---|
 | §6.1 New look | A11Y-04, HOME-06, PERS-05 (with `UI-19`), PERS-06 (W), PERS-07 |
-| §6.2 Films and series | HOME-01 (rest), HOME-03, HOME-07, HOME-10, HOME-11, HOME-12, LIB-04, LIB-07, MOV-07, MOV-08, MOV-09, MOV-11, MOV-12, MOV-13, NOTIF-03, PERF-07, PERF-08, PERS-11, SEC-07 (with `PLY-07b`, V2.4), SER-06, SER-07, SER-08 (W), SER-09, SER-11, SRCH-07, SRCH-08, SRCH-09, SRCH-11 (W) |
+| §6.2 Films and series | HOME-01 (rest), HOME-03, HOME-07, HOME-10, HOME-11, HOME-12, LIB-04, LIB-07, MOV-07, MOV-08 (rest), MOV-09, MOV-11, MOV-12, MOV-13, NOTIF-03, PERF-07, PERF-08, PERS-11, SEC-07 (with `PLY-07b`, V2.4), SER-06, SER-07, SER-08 (W), SER-09, SER-11, SRCH-07, SRCH-08, SRCH-09, SRCH-11 (W) |
 | §6.3 Everyday comfort | A11Y-02, A11Y-03 (rest), A11Y-06, A11Y-07, DIAG-02, DIAG-04, DIAG-06, HOME-09, NAV-04, NAV-06 (rest), NAV-07, NAV-08 (rest), NAV-09, NAV-12 (W), ONB-04, ONB-07, ONB-08, PERF-10, PERF-13, PERS-02, PERS-03, PERS-04, PERS-08 (W), PERS-09, PERS-10 (the idle screensaver), PLY-08, PLY-09, PLY-10 (W), PLY-11, PLY-12, PLY-15, PLY-20, PLY-21, PLY-23, PLY-24 (W), SET-01, SET-02, SET-07, SET-08, SRCH-05 |
 | §6.4 Live TV and sport | ACC-06, CU-01 to CU-04, DIAG-08, EPG-02 to EPG-07, HOME-08, LIB-06, LIVE-03, LIVE-09 (rest), LIVE-10 to LIVE-12, LIVE-14 to LIVE-21, LIVE-23, LIVE-24, NOTIF-04, SRV-08 |
 | §6.5 The home's screens together | DIAG-07, NAV-11, NOTIF-02, PLY-16, SET-03, SRV-09, SRV-15, SRV-18 (W), SYNC-01 to SYNC-10 |
