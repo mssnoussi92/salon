@@ -63,6 +63,8 @@ class PageStage(
     init {
         web.setBackgroundColor(Color.TRANSPARENT)
         web.isFocusableInTouchMode = true
+        // Android lays a veil of 30 % white over a focused view after a key: over the whole page, here.
+        web.defaultFocusHighlightEnabled = false
         web.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
