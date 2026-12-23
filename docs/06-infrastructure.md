@@ -426,7 +426,7 @@ One user per companion instance means the staging process can't read production'
     └── staging/index-hmac.key         dir root:salon-staging 0750; key 0640, its own key
 
 /var/lib/salon/                        (v0.2) StateDirectory parent
-├── prod/                              salon-prod 0700: index/<indexId>.json.gz, later sync/ and catalogue/
+├── prod/                              salon-prod 0700: index/<indexId>.rows, later sync/ and catalogue/
 └── staging/                           salon-staging 0700: index/ (QA account only)
 
 /usr/local/bin/salon-activate          root:root 0755 (deploy, promote, roll back, list; §5.2)

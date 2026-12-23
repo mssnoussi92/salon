@@ -36,8 +36,12 @@ const RANK = {
 /** What rows have in common as far as `isItemVisible` (core/app/languages) goes. */
 type Place = Pick<SearchRow, 'kind' | 'adult' | 'categoryIds'>;
 
-/** The rows by kind, newest first. A row's cells run from the end of the row before it. */
-interface PackedRows {
+/**
+ * The rows by kind, newest first. A row's cells run from the end of the row before it. Strings,
+ * numbers and typed arrays only: the companion keeps them in a file (CMP-03a) and searches them again
+ * without the rows.
+ */
+export interface PackedRows {
   /** Each distinct word once. */
   readonly words: readonly string[];
   /** Where each word starts without its article ال; 0 when it has none. */
@@ -73,7 +77,8 @@ function numbered<T>(keyOf: (value: T) => string) {
   };
 }
 
-function packRows(rows: readonly SearchRow[]): PackedRows {
+/** The slow half of {@link createSearchEngine}, done once. The rows may be let go afterwards. */
+export function packRows(rows: readonly SearchRow[]): PackedRows {
   // A row with no date goes last; two of one date stay in the order given, the provider's.
   const addedAt = rows.map((row) => row.addedAt ?? 0);
   const newestFirst = (a: number, b: number): number =>
@@ -261,15 +266,8 @@ function bestRows(
   return lists.flat().slice(0, limit);
 }
 
-/**
- * Prepares rows for searching. The rows may be let go afterwards: the answers are positions among
- * them, for the caller to turn into the items it keeps, in memory or on disk.
- *
- *   const search = createSearchEngine(items.map((item) => searchRowOf('movie', item)));
- *   search({ q: 'harr pot', kinds: ['movie'], … }).movie?.map((at) => items[at]);
- */
-export function createSearchEngine(rows: readonly SearchRow[]): SearchEngine {
-  const packed = packRows(rows);
+/** The quick half: searches rows packed now, or by an earlier run with the same word rules. */
+export function searchEngineOf(packed: PackedRows): SearchEngine {
   const { words, bareAt } = packed;
 
   const closenessTo = (text: string): Uint8Array => {
@@ -297,4 +295,15 @@ export function createSearchEngine(rows: readonly SearchRow[]): SearchEngine {
     }
     return matches;
   };
+}
+
+/**
+ * Prepares rows for searching. The rows may be let go afterwards: the answers are positions among
+ * them, for the caller to turn into the items it keeps, in memory or on disk.
+ *
+ *   const search = createSearchEngine(items.map((item) => searchRowOf('movie', item)));
+ *   search({ q: 'harr pot', kinds: ['movie'], … }).movie?.map((at) => items[at]);
+ */
+export function createSearchEngine(rows: readonly SearchRow[]): SearchEngine {
+  return searchEngineOf(packRows(rows));
 }
