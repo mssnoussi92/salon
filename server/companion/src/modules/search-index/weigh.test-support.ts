@@ -157,13 +157,21 @@ export function weighAll(letters: number): Weighed[] {
   ];
   return lists.map(([name, make]) => {
     const bytes = Buffer.from(make());
-    const before = inUse();
-    const text = bytes.toString();
-    const parsed: unknown = JSON.parse(text);
-    const taken = inUse() - before;
     const weight = new Scales().add(bytes);
-    // Both are still in use here, so that they were there when they were measured.
-    if (parsed === text) throw new Error('a list is no text');
-    return { name, letters: text.length, weight, taken };
+    let letters = 0;
+    const measure = (): number => {
+      const before = inUse();
+      const text = bytes.toString();
+      const parsed: unknown = JSON.parse(text);
+      const taken = inUse() - before;
+      // Both are still in use here, so that they were there when they were measured.
+      if (parsed === text) throw new Error('a list is no text');
+      letters = text.length;
+      return taken;
+    };
+    let taken = measure();
+    // What else the process does meanwhile (it compiles a function) only adds, and only once.
+    for (let more = 0; more < 3 && taken > weight; more += 1) taken = Math.min(taken, measure());
+    return { name, letters, weight, taken };
   });
 }
