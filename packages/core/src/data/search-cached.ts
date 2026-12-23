@@ -32,7 +32,10 @@ export const CACHED_SEARCH = {
   itemsPerPart: 500,
   maxItems: 20_000,
   keepMs: 60_000,
-  /** The words of a query after these are left out, as the companion leaves them out (CMP-03b). */
+  /**
+   * The words of a query after these are left out, as the companion's route leaves them out
+   * (`SEARCH_LIMITS.words` of core/schemas, which would bring Valibot into the worker).
+   */
   maxWords: 16,
   /** A search over many parts lets the worker do something else after this long. */
   sliceMs: 100,

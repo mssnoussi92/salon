@@ -53,7 +53,7 @@ Two answers can't be put in US-38 AC4's order without it, and only the matcher k
 - **Must not touch:** `packages/ui`, `apps/web`, `core/data`, `core/rpc`, `server/companion`.
 
 ## 6. Dependencies, and who builds what
-`US-38`, `CORE-12`, `CORE-01e`, `CORE-19a` to `CORE-19f`, `CMP-03a`: merged. `CMP-03b` (#104) is merged after this one: it puts `rank` on its hits (DESIGN.md §11).
+`US-38`, `CORE-12`, `CORE-01e`, `CORE-19a` to `CORE-19f`, `CMP-03a`, `CMP-03b`: merged.
 
 The implementation's pull requests (DESIGN.md §12):
 

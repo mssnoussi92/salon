@@ -168,7 +168,7 @@ The visibility rule stays where it is (`LibraryChoices.isVisible`: adult, the pe
 ## 11. What the others provide
 
 **`CMP-03b` (the search's route):**
-1. `rank` and `langTags` on each hit. The matcher says the rank since #106; #104 puts it on the hits once this is merged.
+1. `rank` and `langTags` on each hit: done (#104).
 2. **Room for several indexes.** Five accounts search at once, and ADR-0011 §6 kept one index in memory: each search would load the others again, 17 to 112 ms each. #104 has 100 MB **for all of them**, the least recently searched out first (AM-36).
 3. A body with room for §7's lists, and a rate limit of its own: five accounts and a text every 300 ms is more than the 300 requests a minute a device has in all. #104 has 64 KB and 600 searches a minute.
 

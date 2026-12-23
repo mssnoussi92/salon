@@ -2,6 +2,7 @@
 // the real repository and matcher, a source the test drives and the in-memory storage. F12, through
 // the RPC, is in worker/worker.test.ts. Each turn of the search waits for a timer of 0 ms, so here
 // it takes one when the test moves the clock. Every title is invented.
+import * as v from 'valibot';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   fail,
@@ -11,6 +12,7 @@ import {
   type ItemSummary,
 } from '../domain/index.ts';
 import { MB, type Clock, type SearchRequest, type SearchResults } from '../ports/index.ts';
+import { SEARCH_LIMITS, SearchRequestSchema } from '../schemas/index.ts';
 import * as matcher from '../search/index.ts';
 import { SEARCH_CASES } from '../search/search.names.ts';
 import { CACHE_STORES, openCatalogueCache, type PayloadRecord } from './catalogue-cache.ts';
@@ -223,14 +225,19 @@ describe('what it finds', () => {
 
   it('F13 leaves out the words after the 16th, as the companion does: the ranks compare', async () => {
     const { load, find } = await setup();
-    const words = Array.from({ length: CACHED_SEARCH.maxWords }, (_, i) => `w${String(i)}`);
+    expect(CACHED_SEARCH.maxWords).toBe(SEARCH_LIMITS.words);
+    const words = Array.from({ length: SEARCH_LIMITS.words }, (_, i) => `w${String(i)}`);
     const title = words.join(' ');
     await load('1', [film('10', title), film('11', `${title} more`), film('12', `De ${title}`)]);
     const sixteen = moviesOf(await find(title));
     expect(sixteen.map(({ id }) => id)).toEqual(['10', '11', '12']);
     expect(sixteen[0]?.rank).toBe(0);
     for (const rest of ['more', 'nothing like it', '4K FR']) {
-      expect(moviesOf(await find(`${title} ${rest}`)), rest).toEqual(sixteen);
+      const q = `${title} ${rest}`;
+      expect(moviesOf(await find(q)), rest).toEqual(sixteen);
+      // The words the companion's route searches.
+      const { q: searched } = v.parse(SearchRequestSchema, { ...FILMS, q });
+      expect(moviesOf(await find(searched)), rest).toEqual(sixteen);
     }
   });
 
