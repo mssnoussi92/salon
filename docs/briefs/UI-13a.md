@@ -8,7 +8,7 @@
 | Reviewer | FE-2 or FE-3, who builds on it next; the TL also reviews the font's files and its tool |
 | Design PR first? | no |
 | Brief written by, date | `UI-12` for the orchestrator, 2026-12-22 |
-| Status | **Ready.** The owner chose the colouring (Velours) and has the font (Rubik): [OD-22](../decisions-log.md). It waits for nothing, the measure on the TV included (§10) |
+| Status | In review (PR #90) |
 
 ## 1. Goal
 Every screen of the app takes the new look's colours, font, icons and focus (OD-22) on its present layout. Nothing changes place. The TV's stage (`UI-13b`), the touch table (`UI-13c`) and then the screens (`UI-14` to `UI-19`) build on it.
@@ -65,5 +65,8 @@ The font is a file of the build, same origin: `font-src 'self'` is already in th
 
 Also out: any screen's content or order; J1 to J18; the naskh typeface (07 §6.1.1); the Android project; a light theme.
 
-## 11. Open points
-- UNVERIFIED: that the server's Caddy sends `woff2` with its type (check on staging at the deploy); that the Rubik subset behaves in Chromium 79 as the prototype's fonts did; whether the Arabic file is better 6 % larger (look at both); whether the kerning's 8 KB are worth it (look at both).
+## 11. As built, and open points
+- The first download's scripts are 147.8 KB. That is over this item's limit (§8), which was set at 147.0: `main` had grown to 147.7 meanwhile, so the item adds 0.1.
+- On touch the round icon keys are 48 × 48 (they were 44 wide, an oval once a key is a pill).
+- What stands on a page that scrolls under it (the header, the languages' tabs and bars) has the wall behind it, at its own place of the window: `color-bg-canvas` is no longer a page's ground, and shows as a box on it.
+- UNVERIFIED: that the server's Caddy sends `woff2` with its type (check on staging at the deploy); whether the Arabic file is better 6 % larger (look at both); whether the kerning's 8 KB are worth it (look at both).

@@ -260,8 +260,8 @@ describe('the rail and the grid', () => {
     const watched = `[aria-label="${en['components.watched']}"]`;
     expect(first?.querySelector(watched)).not.toBeNull();
     expect(second?.querySelector(watched)).toBeNull();
-    expect(second?.querySelector('[style*="scaleX(0.4)"]')).not.toBeNull();
-    expect(third?.querySelector('[style*="scaleX"]')).toBeNull();
+    expect(second?.querySelector('[style*="--at: 0.4;"]')).not.toBeNull();
+    expect(third?.querySelector('[style*="--at"]')).toBeNull();
   });
 
   it('5,000 films in TV mode: at most 1,500 elements, and the position pill (AC4)', async () => {

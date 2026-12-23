@@ -102,7 +102,7 @@ describe('a film with a resume point (AC2, AC3)', () => {
     expect(has(d, movieEn['movie.play'])).toBe(false);
     expect(progressLine(d)).toBe(LINE);
     // The bar draws 41 % (2,530 of 6,120 s).
-    expect(d.host.querySelector('[style*="scaleX(0.41"]')).not.toBeNull();
+    expect(d.host.querySelector('[style*="--at: 0.41"]')).not.toBeNull();
     // 05 §5.9: Favourite stays Right · OK from the first action; Start over and ⋯ follow.
     d.press('right');
     expect(d.focused()).toBe('favourite');

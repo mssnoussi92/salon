@@ -11,8 +11,29 @@
   /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
   right: 0;
   z-index: var(--z-header);
-  background-color: var(--color-bg-canvas);
+
+  /* The wall itself (base.css), so that what scrolls under the header disappears behind the wall and no
+     box shows: the same gradient over the same viewport. */
+  background-color: var(--color-wall-top);
+  background-image: var(--matter-wall);
+  background-repeat: no-repeat;
+  background-size: 100vw var(--viewport-block-size);
   transition: transform var(--motion-base) var(--ease-out);
+}
+
+/* TV: the light under a focused picture on the first line fades before it reaches the header, which would
+   cut it. */
+:root[data-ui='tv'] .header::after {
+  position: absolute;
+  top: 100%;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
+  right: 0;
+  block-size: 2rem;
+  background-image: linear-gradient(var(--color-wall-header), transparent);
+  content: '';
+  pointer-events: none;
 }
 
 /* TV: both lines slide up out of view while the screen's list is past its first line (05 §3.2:
@@ -39,7 +60,7 @@
 
 .wordmark {
   font-size: var(--type-title-2-size);
-  font-weight: var(--font-weight-bold);
+  font-weight: var(--font-weight-semibold);
   line-height: var(--type-title-2-line);
 }
 
@@ -83,9 +104,11 @@
   min-block-size: var(--control-height);
   padding-inline-start: var(--space-3);
   padding-inline-end: var(--space-3);
-  border: var(--edge-width) solid var(--color-line-subtle);
+  border: 0;
   border-radius: var(--radius-pill);
-  background-color: var(--color-bg-surface-2);
+  background-color: var(--color-key-low);
+  background-image: var(--matter-key);
+  box-shadow: var(--key-edge);
   color: var(--color-text-primary);
   font: inherit;
   cursor: pointer;
@@ -101,7 +124,7 @@
 /* The phone: the icon alone, a round target. */
 .chipIcon {
   justify-content: center;
-  min-inline-size: var(--target-min-size);
+  min-inline-size: var(--control-height);
   padding-inline-start: 0;
   padding-inline-end: 0;
 }
@@ -131,7 +154,6 @@
 .oneLine .bar {
   flex-wrap: nowrap;
   block-size: 4rem;
-  border-block-end: var(--edge-width) solid var(--color-line-subtle);
 }
 
 .oneLine .brand {
@@ -159,10 +181,6 @@
 /* ---- A narrower desktop window (UI-06a: one line overlapped itself in a window under about
    1,024 px, or with long words in it): the strip, then the five tabs as a row of equal stacked
    tabs. The shell keeps 7.5 rem for both lines, so the strip must never wrap onto a third. ---- */
-.twoLines .bar {
-  border-block-end: var(--edge-width) solid var(--color-line-subtle);
-}
-
 .twoLines .brand,
 .twoLines .status {
   block-size: 3.5rem;
@@ -199,10 +217,6 @@
    their width and the wordmark takes what's left from a zero basis. In the narrowest window with
    Staging and the expiry chip in a wide font, the Staging badge gives way first: it wraps onto a
    second line of the brand, out of sight, rather than show cut in half. */
-.twoLines .chipIcon {
-  min-inline-size: var(--control-height);
-}
-
 .small .brand {
   flex: 1 1 0;
   flex-wrap: wrap;
@@ -283,7 +297,7 @@
 /* The section's name (05 §4.6 "Live TV (TM) ⚙"), cut to one line before the chips. */
 .place {
   font-size: var(--type-title-2-size);
-  font-weight: var(--font-weight-bold);
+  font-weight: var(--font-weight-semibold);
   line-height: var(--type-title-2-line);
 }
 
@@ -292,11 +306,14 @@
   margin-inline-start: var(--space-2);
 }
 
-/* The tabs' bar or rail: fixed on the viewport's edge, over the screen, on surface 1 with an
-   edge towards the content (05 §2.7). */
+/* The tabs' bar or rail: fixed on the viewport's edge, over the screen, of the table's matter
+   (05 §2.7). On it the wall's soft words turn to the table's. */
 .touch .nav {
+  --color-text-secondary: var(--color-text-on-table);
+
   position: fixed;
-  background-color: var(--color-bg-surface-1);
+  background-color: var(--color-bg-surface-2);
+  background-image: var(--matter-table);
 }
 
 /* A phone held upright: the bottom tab bar, 56 px plus the home indicator's inset (05 §3.1). */
@@ -310,7 +327,13 @@
   padding-block-end: var(--safe-area-bottom);
   padding-inline-start: var(--safe-area-start);
   padding-inline-end: var(--safe-area-end);
-  border-block-start: var(--edge-width) solid var(--color-line-subtle);
+  border-radius: var(--radius-table) var(--radius-table) 0 0;
+  background-image: var(--table-edge), var(--matter-table);
+  background-repeat: no-repeat;
+  background-size:
+    100% 2px,
+    100% 100%;
+  box-shadow: var(--shadow-table);
 }
 
 .bottomBar .tabs {

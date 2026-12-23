@@ -211,19 +211,50 @@ describe('§3 layouts, measured once', () => {
   });
 });
 
+describe('§3 room for the focus on TV (05 §2.8, UI-13a a5)', () => {
+  it('the viewport clips further out than its parent’s box, and measures the parent’s', () => {
+    const h = harness();
+    const items = films(200);
+    const host = mount(gridView(h, items));
+    const before = track(host).getAttribute('style');
+    dom.size.inline = 1388 + 160;
+    dom.size.block = 1004 + 256;
+    const box = viewport(host).style;
+    box.paddingTop = '192px';
+    box.paddingBottom = '64px';
+    box.paddingLeft = '80px';
+    box.paddingRight = '80px';
+    dom.resize();
+    dom.frames();
+    expect(track(host).getAttribute('style')).toBe(before);
+  });
+
+  it('marks a grid that has moved: at its start only, the light may reach above it', () => {
+    const h = harness();
+    const host = mount(gridView(h, films(200)));
+    focus(h, 's/grid', 0);
+    expect(viewport(host).hasAttribute('data-scrolled')).toBe(false);
+    for (let line = 0; line < 4; line += 1) h.press('down');
+    expect(viewport(host).hasAttribute('data-scrolled')).toBe(true);
+    focus(h, 's/grid', 0);
+    expect(viewport(host).hasAttribute('data-scrolled')).toBe(false);
+  });
+});
+
 describe('§4 scroll models', () => {
   it('transform: the viewport clips (overflow hidden) and the track moves by one translate written by the core, never by a render', () => {
     const h = harness();
     const items = films(2000);
     const host = mount(gridView(h, items));
-    expect(viewport(host).className).toBe(styles.viewport);
+    const own = `${styles.viewport} ${styles.transform} ${styles.grid}`;
+    expect(viewport(host).className).toBe(own);
     expect(rule('.viewport')).toContain('overflow: hidden');
     focus(h, 's/grid', 600);
     const moved = track(host).style.transform;
     expect(moved).toBe(`translate(0px, -${anchoredOffset(600, 2000, G)}px)`);
     mount(gridView(h, items, { onAction: () => undefined, class: 'extra' }));
     expect(track(host).style.transform).toBe(moved);
-    expect(viewport(host).className).toBe(`${styles.viewport} extra`);
+    expect(viewport(host).className).toBe(`${own} extra`);
   });
 
   it('native: the viewport scrolls itself; the track’s size is contentSize(count) and tiles sit at their positions in it', () => {

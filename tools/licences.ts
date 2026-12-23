@@ -4,12 +4,15 @@
 // packages its chunks hold, and the app's bundle writes them to assets/licences.json, which About →
 // Open-source licences loads only when it opens. Nothing is fetched and no dependency is added: the
 // facts come from each package's own package.json and licence files in node_modules.
+// The font isn't an npm package: its entry is FONT below, with the copyright line of the OFL.txt that
+// lies beside the font files (UI-13a; the licence's own text stays in the repository, for its links).
 // SEC-08 scans the file like the rest of dist/web (US-59 AC1), so it holds the package's name,
 // version, SPDX licence id and the copyright lines of its licence files with every e-mail address
 // and URL taken out; never whole licence texts (they carry contact addresses) or repository links
 // (github.com is not on SEC-08's allowlist).
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Plugin, Rolldown } from 'vite';
 
 /** Where the list lands in dist/web: an asset of the build, under /r/<buildId>/ (06 §3.4). */
@@ -127,12 +130,13 @@ export function readEntry(root: string): LicenceEntry | undefined {
   return { name, version, license, copyright: [...copyright] };
 }
 
-/** The list for these package folders: each package once per version, by name then version. */
+/** The list for these package folders and `others`: each once per version, by name then version. */
 export function licenceList(
   roots: Iterable<string>,
   read: (root: string) => LicenceEntry | undefined = readEntry,
+  others: readonly LicenceEntry[] = [],
 ): LicenceList {
-  const byKey = new Map<string, LicenceEntry>();
+  const byKey = new Map(others.map((entry) => [`${entry.name}@${entry.version}`, entry]));
   for (const root of new Set(roots)) {
     const entry = read(root);
     if (entry !== undefined) byKey.set(`${entry.name}@${entry.version}`, entry);
@@ -141,6 +145,19 @@ export function licenceList(
     (a, b) => compare(a.name, b.name) || compare(a.version, b.version),
   );
   return { packages };
+}
+
+/** Rubik, the app's face, cut by tools/fonts/build-font.py: listed when a build ships a font file. */
+export const FONT = {
+  name: 'Rubik',
+  version: '2.300',
+  license: 'OFL-1.1',
+  licenceFile: fileURLToPath(new URL('../packages/ui/src/styles/fonts/OFL.txt', import.meta.url)),
+} as const;
+
+export function fontEntry(): LicenceEntry {
+  const { licenceFile, ...facts } = FONT;
+  return { ...facts, copyright: copyrightLines(readFileSync(licenceFile, 'utf8')) };
 }
 
 const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -174,10 +191,13 @@ export function licences(read: (root: string) => LicenceEntry | undefined = read
       apply: 'build',
       generateBundle(_options, bundle) {
         for (const root of bundledRoots(bundle)) roots.add(root);
+        const fonts = Object.keys(bundle).some((file) => file.endsWith('.woff2'))
+          ? [fontEntry()]
+          : [];
         this.emitFile({
           type: 'asset',
           fileName: LICENCES_FILE,
-          source: `${JSON.stringify(licenceList(roots, read))}\n`,
+          source: `${JSON.stringify(licenceList(roots, read, fonts))}\n`,
         });
       },
     },

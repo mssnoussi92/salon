@@ -6,7 +6,10 @@
 //   - entry CSS: the stylesheets index.html links (the first download's CSS)           ≤ 15 KB
 //   - CSS, all files: the entry's and every lazy chunk's                               ≤ 45 KB
 //   - the app's own images, all files                                                  ≤ 50 KB
-//   - first load: index.html, the first-download JS, the entry CSS and the images      ≤ 400 KB
+//   - the Latin font, preloaded (UI-13a)                                               ≤ 28 KB
+//   - the Arabic font, loaded with the first Arabic letter (UI-13a)                    ≤ 20 KB
+//   - first load: index.html, the first-download JS, the entry CSS, the images and
+//     the Latin font                                                                   ≤ 400 KB
 //   - About's licence list (tools/licences.ts, US-54), loaded when it opens            ≤ 5 KB
 // KB = 1,000 bytes, the stricter reading. Playback engines (hls.js) are only kept out of the first
 // download (PRD §5.1, US-43 AC2); their lazy chunks have no size limit.
@@ -27,12 +30,17 @@ export const BUDGETS = {
   entryCss: 15 * KB,
   css: 45 * KB,
   images: 50 * KB,
+  latinFont: 28 * KB,
+  arabicFont: 20 * KB,
   firstLoad: 400 * KB,
   licences: 5 * KB,
 } as const;
 
 /** Playback engine sources: never in the first download, no limit when lazy. */
 const ENGINE_SOURCES: readonly RegExp[] = [/(^|\/)hls\.js\//];
+const FONT = /\.(woff2?|ttf|otf)$/i;
+const LATIN_FONT = /(^|\/)salon-latin[-.][^/]*$/;
+const ARABIC_FONT = /(^|\/)salon-arabic[-.][^/]*$/;
 const IMAGE = /\.(png|jpe?g|gif|webp|avif|bmp|ico|svg)$/i;
 
 export interface ManifestChunk {
@@ -101,6 +109,16 @@ export function measureBudgets(dir: string, manifest: Manifest): BudgetReport {
   const all = readdirSync(dir, { recursive: true, encoding: 'utf8' });
   const css = all.filter((file) => file.endsWith('.css'));
   const images = all.filter((file) => IMAGE.test(file));
+  const fonts = all.filter((file) => FONT.test(file));
+  const latin = fonts.filter((file) => LATIN_FONT.test(file));
+  const arabic = fonts.filter((file) => ARABIC_FONT.test(file));
+  for (const file of fonts) {
+    if (![...latin, ...arabic].includes(file)) {
+      problems.push(
+        `${file}: a font without a budget (docs/05 §2.4: the Latin and the Arabic file)`,
+      );
+    }
+  }
   const indexHtml = existsSync(join(dir, 'index.html')) ? ['index.html'] : [];
 
   const measures: Measure[] = [
@@ -108,9 +126,15 @@ export function measureBudgets(dir: string, manifest: Manifest): BudgetReport {
     { label: 'entry CSS', bytes: sum(firstCss), budget: BUDGETS.entryCss },
     { label: 'CSS, all files', bytes: sum(css), budget: BUDGETS.css },
     { label: 'images', bytes: sum(images), budget: BUDGETS.images },
+    ...(latin.length > 0
+      ? [{ label: 'Latin font', bytes: sum(latin), budget: BUDGETS.latinFont }]
+      : []),
+    ...(arabic.length > 0
+      ? [{ label: 'Arabic font, on demand', bytes: sum(arabic), budget: BUDGETS.arabicFont }]
+      : []),
     {
       label: 'first load',
-      bytes: sum([...indexHtml, ...firstJs, ...firstCss, ...images]),
+      bytes: sum([...indexHtml, ...firstJs, ...firstCss, ...images, ...latin]),
       budget: BUDGETS.firstLoad,
     },
     // Its presence is tools/check-web-build.ts's to check; this is its size.

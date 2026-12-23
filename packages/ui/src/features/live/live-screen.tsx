@@ -34,7 +34,6 @@ import {
 import type { ActionResult, FocusTarget } from '@salon/focus';
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { Artwork } from '../../components/artwork.tsx';
-import { ProgressBar } from '../../components/badges.tsx';
 import { Button } from '../../components/button.tsx';
 import { Select } from '../../components/choice.tsx';
 import { cx, useControl } from '../../components/control.ts';
@@ -43,6 +42,7 @@ import { TextField } from '../../components/field.tsx';
 import { Sheet } from '../../components/overlays.tsx';
 import { CategoryRow, ChannelRow, RowSkeleton } from '../../components/rows.tsx';
 import { LoadingLine } from '../../components/spinner.tsx';
+import { Thread } from '../../components/thread.tsx';
 import { ProviderText } from '../../i18n/provider-text.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { Icon, type IconName } from '../../icons/index.ts';
@@ -776,7 +776,7 @@ function InfoColumn<E extends LiveEntry, R>({ model }: ModelProps<E, R>) {
           </p>
           <ProviderText text={on.title} as="p" class={styles.infoProgramme} />
           <div class={styles.infoProgress}>
-            <ProgressBar value={progressAt(on, now)} class={styles.infoBar} />
+            <Thread at={progressAt(on, now)} size="small" class={styles.infoBar} />
             <span class={cx(styles.infoLeft, tabularNums)}>
               {t('live.left', format.duration(leftAt(on, now)))}
             </span>

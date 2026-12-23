@@ -1,6 +1,6 @@
-/* SeekBar (UI-02b; UX §4.11.1, §7.7, §8.1). The track is dir="ltr": time runs left to right in
-   both writing directions, so `left` here is the start of time, not of the line. The thumb moves
-   with a transform; nothing animates its position. */
+/* SeekBar (UI-02b; UI-13a; UX §2.15, §4.11.1, §7.7, §8.1): the thread, with a thumb where its dot is.
+   The track is dir="ltr": time runs left to right in both writing directions, so `left` here is the
+   start of time, not of the line. The thumb moves with a transform; nothing animates its position. */
 
 .seek {
   display: flex;
@@ -9,17 +9,21 @@
   min-block-size: var(--target-min-size);
   padding-inline-start: var(--space-2);
   padding-inline-end: var(--space-2);
-  border-radius: var(--radius-md);
   outline: none;
+}
+
+/* The focus is the thumb's: it grows and takes the frame (UX §4.11.1). */
+.seek::after {
+  content: none;
 }
 
 .track {
   position: relative;
   display: block;
   flex: 1 1 auto;
-  block-size: var(--progress-height);
-  border-radius: var(--radius-sm);
-  background-color: var(--color-bg-surface-3);
+  block-size: var(--thread-player);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-thread-track);
 }
 
 /* Positioned, so it draws above the buffered range (US-42). */
@@ -28,12 +32,14 @@
   display: block;
   inline-size: 100%;
   block-size: 100%;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   background-color: var(--color-accent);
+  background-image: linear-gradient(to right, var(--color-accent-2), var(--color-accent));
   transform-origin: 0 50%;
 }
 
-/* How far the player has buffered (US-42): under the played part, the same transform-only scale. */
+/* How far the player has buffered (US-42): under the played part, the same transform-only scale, a
+   step lighter than the track. */
 .buffered {
   position: absolute;
   top: 0;
@@ -42,7 +48,7 @@
   display: block;
   inline-size: 100%;
   block-size: 100%;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-pill);
   background-color: var(--color-line-strong);
   transform-origin: 0 50%;
 }
@@ -59,29 +65,34 @@
 
 .thumb {
   position: absolute;
-  top: calc(var(--icon-size-control) / -4);
+  top: calc(var(--thread-player-dot) / -2);
   /* stylelint-disable-next-line logical-css/require-logical-properties -- the track is always left to right, see above */
-  left: calc(var(--icon-size-control) / -4);
+  left: calc(var(--thread-player-dot) / -2);
   display: block;
-  inline-size: calc(var(--icon-size-control) / 2);
-  block-size: calc(var(--icon-size-control) / 2);
+  inline-size: var(--thread-player-dot);
+  block-size: var(--thread-player-dot);
   border-radius: var(--radius-pill);
-  background-color: var(--color-text-primary);
+  background-color: var(--color-accent);
   transition: transform var(--motion-fast) var(--ease-out);
 }
 
-/* The time label above the thumb, shown while the bar is focused (UX §8.1). */
+/* The time label above the thumb, on a plate of the table's matter, shown while the bar is focused
+   (UX §4.11.1, §8.1). */
 .time {
   position: absolute;
-  bottom: var(--space-4);
+  bottom: calc(var(--thread-player-dot) + var(--space-2));
   /* stylelint-disable-next-line logical-css/require-logical-properties -- the track is always left to right, see above */
   left: 0;
-  padding-inline-start: var(--space-2);
-  padding-inline-end: var(--space-2);
-  border-radius: var(--radius-sm);
-  background-color: var(--color-bg-canvas);
+  padding-block-start: var(--space-1);
+  padding-block-end: var(--space-1);
+  padding-inline-start: var(--space-3);
+  padding-inline-end: var(--space-3);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-bg-surface-2);
+  background-image: var(--matter-table);
   color: var(--color-text-primary);
   font-size: var(--type-secondary-size);
+  font-weight: var(--font-weight-semibold);
   font-variant-numeric: tabular-nums;
   line-height: var(--type-secondary-line);
   white-space: nowrap;
@@ -90,12 +101,24 @@
   transition: opacity var(--motion-fade) var(--ease-out);
 }
 
+/* The frame of light around the grown thumb, a gap away from it: static, unblurred shadows, drawn at
+   the thumb's own size and scaled with it (UX §2.7, §2.8). */
 .seek:focus .thumb {
+  box-shadow:
+    0 0 0 calc(var(--focus-frame-gap) / 2) var(--focus-gap-color),
+    0 0 0 calc(var(--focus-frame-gap) / 2 + var(--focus-frame-width) / 1.5) var(--color-focus);
   transform: scale(1.5);
 }
 
 .seek:focus .time {
   opacity: 1;
+}
+
+/* No frame after a finger or under the mouse (focus-ring.css). */
+:root[data-ui='touch'] .seek:focus .thumb,
+:root[data-input='touch'] .seek:focus .thumb,
+:root[data-ui='desktop'][data-input='pointer'] .seek:focus .thumb {
+  box-shadow: none;
 }
 
 /* The pointer seeks (US-42 AC3): the page doesn't pan or zoom under a dragging finger. */
