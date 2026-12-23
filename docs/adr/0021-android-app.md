@@ -42,7 +42,7 @@ Nobody has published a fair WebView and Compose comparison on a cheap TV: `AND-0
 | Frames lost in 5 min of video with the overlay moving, against the same run with the WebView hidden | At most 1 in 1,000 more (proposed) | The player becomes its own full-screen activity on that device (`native-fullscreen`, already in the port) |
 | The video's layer in `dumpsys SurfaceFlinger` | `DEVICE` | As above |
 | Memory on a 1 GB TV over the video, **the page's and the Compose screens'** | ≤ 280 MB, Google's limit [11] | Smaller buffers and lists; then Compose, if it passes |
-| 2 hours, 20 zaps, 3 trips Home | No kill while the app is in front; over the 2 hours, 98 % of the film played and no player error | As above |
+| 2 hours, 20 zaps, 3 trips Home | No kill while the app is in front; over the 2 hours, 98 % of the film played (proposed) and no player error | As above |
 | WebView version | ≥ 83 | Update it; if the TV can't, the TV goes to Compose |
 | The worker runs from the APK and reads 12 MB with its headers from `/native/` (§3) | Yes | No worker: the data runtime runs in the page (03, GA-1). No `/native/`: the page makes the calls, by the bridge, in pieces |
 | A redirect to the app's own host is refused, its files still load (§2) | Yes | The page lives at `https` from the first version (§2, way out) |
