@@ -38,7 +38,7 @@ WEIGHTS = (400, 700)
 NARROW_NO_BREAK_SPACE = 0x202F
 
 # The unicode-range of each @font-face in styles/fonts.css is this list, letter for letter:
-# styles.test.ts compares the two.
+# tools/build-font.test.ts compares the two.
 FILES = {
     "salon-latin.woff2": {
         "unicodes": "0020-007E,00A0,00A1,00A3,00A9,00AB,00AE,00B0,00B7,00BB,00BF-00FF,0152-0153,"

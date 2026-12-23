@@ -117,6 +117,13 @@
   white-space: normal;
 }
 
+/* A channel's name: one line on every device, the one its rail keeps (Home's layouts.ts), cut at its
+   end. */
+:root[data-ui] .plateCard .title {
+  display: block;
+  white-space: nowrap;
+}
+
 /* The account's name under a title another account's card has too (UX §4.5): one line, cut at its
    end. The rail keeps the line for the whole row (Home's layouts.ts). */
 .account {
