@@ -63,25 +63,6 @@ describe('PR 1, the file: index-file.ts (DESIGN.md §5)', () => {
   it.todo('F7 other words or tags from the same names fail this test until FILE_FORMAT is raised');
 });
 
-describe('PR 2, the guard: outbound.ts (DESIGN.md §8)', () => {
-  it.todo('G1 connects to the address it checked, though the name gives another one next time');
-  it.todo('G2 refuses a name when one of its IPv4 addresses may not be connected to');
-  it.todo('G3 refuses an address in the URL, however it is written: decimal, octal, hex, IPv6');
-  it.todo('G4 asks for /player_api.php with GET over http or https, and nothing else, ever');
-  it.todo('G5 follows 3 redirects at most, each checked like the first URL, its path too');
-  it.todo('G6 gives up at 100 MB of text, however small it was on the wire');
-  it.todo(
-    'G7 gives up after 90 s for a whole list and 10 s for a small answer, trickling or silent',
-  );
-  it.todo('G8 reads gzip and plain answers, and characters cut between two chunks');
-  it.todo('G9 has one connection open at a time, and none once an answer is read');
-  it.todo('G10 a refused address looks like an unreachable provider, and no error names it');
-  it.todo('G11 reaches the mock provider as `dev`, and never as `prod` or `staging`');
-  it.todo(
-    'G12 reaches a name with a public IPv4 and any IPv6 address over IPv4; one with only IPv6 is unreachable',
-  );
-});
-
 describe('PR 3, the build: build.ts, index-worker.ts, run-build.ts (DESIGN.md §6, §9)', () => {
   it.todo('B1 asks for the categories, then one whole list after another, and opens no stream');
   it.todo('B2 does not ask for the list of a kind that has no category, and counts 0');

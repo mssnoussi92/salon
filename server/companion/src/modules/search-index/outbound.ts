@@ -35,7 +35,7 @@ import { mayConnect, type AddressRule } from './address.ts';
 
 const API_PATH = '/player_api.php';
 const MAX_REDIRECTS = 3;
-const REDIRECTS: readonly (number | undefined)[] = [301, 302, 303, 307, 308];
+const REDIRECTS: readonly number[] = [301, 302, 303, 307, 308];
 
 /** 03 §7.2. Of text, once unzipped; the largest list measured is 24 MB (docs/09 §2.7). */
 export const MAX_TEXT_BYTES = 100 * MB;
@@ -109,7 +109,7 @@ function guardedLookup(
   };
 }
 
-/** `Retry-After`: seconds, or a date. What is neither gives 0 at most, which the scheduler ignores. */
+/** `Retry-After` is seconds or a date; undefined for one that is over, or neither. */
 function retryAfterMs(value: string | undefined, now: number): number | undefined {
   if (value === undefined) return undefined;
   const ms = /^\d+$/.test(value) ? Number(value) * 1_000 : Date.parse(value) - now;
@@ -141,7 +141,7 @@ async function ask(
 ): Promise<HttpResponse | URL> {
   const { op } = request;
   const sent = (url.protocol === 'https:' ? httpsRequest : httpRequest)(url, {
-    agent: false, // no pool, so `Connection: close`
+    agent: false, // no pool, so `Connection: close`; nor a proxy from the environment
     family: 4,
     lookup: guardedLookup(op, deps),
     headers: { Accept: '*/*', 'Accept-Encoding': 'gzip', 'User-Agent': 'Salon' },

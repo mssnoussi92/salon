@@ -77,7 +77,7 @@ export function namesOf(
     asked.push(name);
     const record = records[name] ?? [];
     const answers = record.every((one) => typeof one === 'string') ? [record] : record;
-    const found = ((answers[Math.min(before, answers.length - 1)] ?? []) as readonly string[])
+    const found = (answers[Math.min(before, answers.length - 1)] ?? [])
       .map((address) => ({ address, family: isIPv6(address) ? 6 : 4 }))
       .filter(({ family }) => (options.family ?? 0) === 0 || family === options.family);
     // Node's own words, with the name in them.

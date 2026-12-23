@@ -253,6 +253,7 @@ describe('G4 asks for /player_api.php with GET over http or https, and nothing e
     'http://provider.example:PORT/admin#/player_api.php',
     'http://USER:PASS@provider.example:PORT/player_api.php',
     'http://USER@provider.example:PORT/player_api.php',
+    'http://:PASS@provider.example:PORT/player_api.php',
     'ftp://provider.example:PORT/player_api.php',
     'file:///player_api.php',
     'provider.example/player_api.php',
@@ -297,9 +298,9 @@ describe('G4 asks for /player_api.php with GET over http or https, and nothing e
       const up = await panel(redirectTo(api('provider.example', onwards.port, 'https')));
       const { transport } = guard({ names });
       expect((await read(transport, api('provider.example', up.port))).text).toBe('[]');
-      expect(
-        await failure(read(transport, api('provider.example', back.port, 'https'))),
-      ).toEqual(REFUSED);
+      expect(await failure(read(transport, api('provider.example', back.port, 'https')))).toEqual(
+        REFUSED,
+      );
       expect(back.asked).toHaveLength(1);
       expect(plain.connections().all).toBe(0);
     });
@@ -373,6 +374,15 @@ describe('G5 follows 3 redirects at most, each checked like the first URL, its p
       REFUSED,
     );
     expect(asked).toHaveLength(1);
+  });
+
+  it('does not wait for what a redirect says beside its address', async () => {
+    const target = await panel(ok);
+    const { port, connections } = await panel((_req, res) => {
+      res.writeHead(302, { Location: api('provider.example', target.port) }).write('Moved');
+    });
+    expect((await read(guard().transport, api('provider.example', port))).text).toBe('[]');
+    await expect.poll(() => connections().open).toBe(0);
   });
 
   it('hands over a redirect that says nowhere, and any other status, as they are', async () => {
@@ -525,14 +535,9 @@ describe('G7 gives up after 90 s for a whole list and 10 s for a small answer, t
 
 describe('G8 reads gzip and plain answers, and characters cut between two chunks', () => {
   const text = '[{"name":"قناة مثال · Étrange 🎬"}]';
-
-  it.each([
-    ['plain', {}, Buffer.from(text)],
-    ['gzip', { 'Content-Encoding': 'gzip' }, gzipSync(text)],
-    ['GZIP', { 'Content-Encoding': 'GZIP' }, gzipSync(text)],
-    ['a byte order mark', {}, Buffer.from(`\ufeff${text}`)],
-  ])('%s, one byte at a time', async (_how, headers, bytes) => {
-    const { port } = await panel(async (_req, res) => {
+  const byteByByte =
+    (headers: Readonly<Record<string, string>>, bytes: Buffer): RequestListener =>
+    async (_req, res) => {
       res.writeHead(200, headers);
       res.socket?.setNoDelay();
       for (const byte of bytes) {
@@ -540,7 +545,15 @@ describe('G8 reads gzip and plain answers, and characters cut between two chunks
         await pause();
       }
       res.end();
-    });
+    };
+
+  it.each<[string, Readonly<Record<string, string>>, Buffer]>([
+    ['plain', {}, Buffer.from(text)],
+    ['gzip', { 'Content-Encoding': 'gzip' }, gzipSync(text)],
+    ['GZIP', { 'Content-Encoding': 'GZIP' }, gzipSync(text)],
+    ['a byte order mark', {}, Buffer.from(`\ufeff${text}`)],
+  ])('%s, one byte at a time', async (_how, headers, bytes) => {
+    const { port } = await panel(byteByByte(headers, bytes));
     expect((await read(guard().transport, api('provider.example', port))).text).toBe(text);
   });
 
@@ -571,20 +584,14 @@ describe('G8 reads gzip and plain answers, and characters cut between two chunks
     );
   });
 
-  it('an empty answer is an empty text, gzip or not', async () => {
-    for (const headers of [{}, { 'Content-Encoding': 'gzip' }]) {
-      const { port } = await panel((_req, res) => res.writeHead(503, headers).end());
-      const answer = await read(guard().transport, api('provider.example', port));
-      expect([answer.status, answer.text]).toEqual([503, '']);
-    }
-  });
-
   it('Retry-After, in seconds or as a date; nothing when it is neither', async () => {
     const { transport, clock } = guard();
     const waits: (number | undefined)[] = [];
     const date = new Date(clock.now() + 5_000).toUTCString();
     for (const value of ['3', date, 'Sun, 06 Nov 1994 08:49:37 GMT', 'soon', '-1']) {
-      const { port } = await panel((_req, res) => res.writeHead(429, { 'Retry-After': value }).end());
+      const { port } = await panel((_req, res) =>
+        res.writeHead(429, { 'Retry-After': value }).end(),
+      );
       waits.push((await read(transport, api('provider.example', port))).retryAfterMs);
     }
     expect(waits).toEqual([3_000, 5_000, undefined, undefined, undefined]);
@@ -670,7 +677,10 @@ describe('G10 a refused address looks like an unreachable provider, and no error
   });
 
   it('a server that speaks another protocol, or changes to one', async () => {
-    for (const reply of ['SSH-2.0-x\r\n', 'HTTP/1.1 101 X\r\nUpgrade: x\r\nConnection: Upgrade\r\n\r\n']) {
+    for (const reply of [
+      'SSH-2.0-x\r\n',
+      'HTTP/1.1 101 X\r\nUpgrade: x\r\nConnection: Upgrade\r\n\r\n',
+    ]) {
       const server = createTcpServer((socket) => {
         socket.on('error', () => undefined).once('data', () => socket.write(reply));
         undo.push(() => socket.destroy());

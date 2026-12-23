@@ -12,7 +12,7 @@ What the companion does between "a device sends an account's login" and "a file 
 | `address.ts` | worker | Which addresses may be connected to: pure | here, tested |
 | `rows.ts` | both | Format 1: the header, an item's row, the host taken out | here, tested |
 | `index-file.ts` | both | Writes a file; opens one: header, matcher, a block of items | PR 1 |
-| `outbound.ts` | worker | The guard: a `HttpTransport` on `node:http` and `node:https` | PR 2 |
+| `outbound.ts` | worker | The guard: a `HttpTransport` on `node:http` and `node:https` | here, tested |
 | `build.ts` | worker | Provider in, part file out: a function of its dependencies | PR 3 |
 | `index-worker.ts` | worker | The worker's entry: checks its heap, runs `build.ts`, speaks to the main thread | PR 3 |
 | `run-build.ts` | main | Starts the worker with its limits, stops it, says how it ended | PR 3 |
@@ -123,10 +123,14 @@ The same two catalogues, with the same real matcher, in the other formats:
 - **The address that is checked is the one connected to.** `node:http` with our own `lookup`: a name that answers with a public address when asked and a private one a moment later (DNS rebinding) gets nothing. `fetch` can't do it without a new dependency. *Checked:* `lookup` isn't called when the URL holds an address, so that one is checked before.
 - **Public IPv4 only** (`address.ts`), and never the LAN and tailnet of the settings. At home, devices have public IPv6 addresses, so for IPv6 "public" would not mean "not ours".
 - **A name is asked for its IPv4 addresses only** (`family: 4`), for all of them, and one that may not be connected to refuses the name. So a provider that has an IPv6 address too is reached over IPv4, whatever that other address is, and one that has only IPv6 is unreachable. *Checked:* without `family: 4` in the request's options, `node:http` asks `lookup` for both families; with it, it asks for one address, so our `lookup` asks for `all` itself.
-- **Only `GET /player_api.php`,** over `http:` or `https:`, without user info; redirects (3 at most) by the same rules. So a mistake can't open a stream, and what an address gets from a build is a request it doesn't know.
-- **A refusal reads as an unreachable provider:** the API is no way to look around the network. The log line says `not-allowed`, without the address.
-- **Limits:** 100 MB of text, 90 s for a whole list, 10 s for a category list, 5 minutes in all. The app's 30 s are for one category; the largest list is 24 MB.
-- **Loopback for `dev` alone:** the tests, the benchmark and `pnpm companion:dev` reach the mock provider; staging and production can't.
+- **Only `GET /player_api.php`,** over `http:` or `https:`, without user info, a body or a header of the caller's. So a mistake can't open a stream, and what an address gets from a build is a request it doesn't know. It says `User-Agent: Salon`: Node sends none, and some front ends refuse that (*inferred*).
+- **A redirect** (3 at most) is checked like the first URL, and its name is looked up again, also when it is the same one. Another host or port is followed: panels share their load that way. One from `https:` to `http:` isn't: the login would go in clear after all.
+- **An address in a URL is the one it means.** The URL parser turns decimal, octal and hexadecimal into the plain form, and that is checked; IPv6 is refused.
+- **A refusal reads as an unreachable provider:** the API is no way to look around the network. The log line says `not-allowed` (the failure's `details`; the API gives the code alone), without the address.
+- **Limits:** 100 MB of text, counted once it is unzipped; 90 s for a whole list and 10 s for a category list, their redirects included; 5 minutes in all. The app's 30 s are for one category and the scheduler sends them for any list, so the guard has its own times. The largest list is 24 MB.
+- **One connection at a time, for one request each,** whoever asks: it is closed before the next one opens. No pool, and so no proxy of the environment either, whose connections nobody would check (*checked*).
+- **Loopback for `dev` alone** (`addressRuleOf`)**:** the tests, the benchmark and `pnpm companion:dev` reach the mock provider; staging and production can't.
+- **What it can't know** is the household's own public address, which changes: to the guard it is one like any other. No port is forwarded there (06), so what could answer is the router itself.
 
 **The household's one connection (AGENTS.md rule 4, OD-10 item 3).** A build opens no stream, makes one request at a time, and closes each connection. An Xtream panel counts streams, not `player_api.php` calls, and the app makes such calls itself while it plays (the now and next titles, the account check), from the same home address. *Inferred:* a build costs nobody their film. **UNVERIFIED:** G0-14 (a build during playback) was never run, and no tool may run it (OD-08).
 
