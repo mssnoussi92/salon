@@ -12,7 +12,7 @@
 //   (Home, a reload, the grid all open it by ID), so the language tags and the adult flag that
 //   Home's rows and the visibility rule read (US-16 AC5, PAR-02 lite) come from the section's
 //   category list, which the page reads once in the background (categories.ts) for its language
-//   chips too (US-29a).
+//   chips too (US-29a). The marks of the item's own name join the tags (US-29b, ADR-0019 §5).
 import {
   adultCategoryRule,
   librarySnapshotOf,
@@ -23,6 +23,7 @@ import { itemKeyOf, type Category, type ItemSummary, type LangTag } from '@salon
 import { derived, writable, type ReadableStore } from '@salon/core/ports';
 import type { MessageKey } from '../../i18n/types.ts';
 import type { AppContext } from '../../shell/types.ts';
+import { takenOff } from '../browse/raw-name.ts';
 import type { DetailAccount } from './types.ts';
 
 /** The default adult rule (CORE-18b, US-49 AC1), the root's too until the household's list exists. */
@@ -55,23 +56,28 @@ export interface FavouriteDeps {
 }
 
 /**
- * The language tags of the item's categories and their adult flag (ADR-0019 §5, PAR-02 lite), as
- * a list would give them; nothing while the categories aren't known.
+ * What a record keeps of the item's languages, and its categories' adult flag (ADR-0019 §5, PAR-02
+ * lite); nothing while the categories aren't known. The languages are its categories' tags joined
+ * with the marks its clean title took off its name. Without a tag from the categories, the marks stay
+ * out: the visibility rule reads a record's tags as its categories' (US-16 AC5), so the `TR - ` of a
+ * film would take it off Home though its category, which the classifier isn't sure of, is shown. The
+ * cards read them from the saved name either way.
  */
 export function categoryExtras(
   categories: readonly Category[] | null,
-  item: Pick<ItemSummary, 'categoryIds'>,
+  item: ItemSummary,
 ): SnapshotExtras {
   if (categories === null) return {};
   const ids = new Set(item.categoryIds);
-  const tags: LangTag[] = [];
+  const tags = new Set<LangTag>();
   let adult = false;
   for (const category of categories) {
     if (!ids.has(category.id)) continue;
-    for (const tag of category.langTags) if (!tags.includes(tag)) tags.push(tag);
+    for (const tag of category.langTags) tags.add(tag);
     if (isAdult(category)) adult = true;
   }
-  return { ...(tags.length === 0 ? {} : { langTags: tags }), ...(adult ? { adult: true } : {}) };
+  if (tags.size > 0) for (const mark of takenOff(item).langTags) tags.add(mark);
+  return { ...(tags.size === 0 ? {} : { langTags: [...tags] }), ...(adult ? { adult: true } : {}) };
 }
 
 /** Whether the item is a favourite, from the badge index (false with no account). */

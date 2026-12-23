@@ -24,7 +24,7 @@ Planned paths (04 §7.1) are listed with the item that creates them.
 |---|---|---|---|
 | `package.json`, `pnpm-workspace.yaml` (catalog), `pnpm-lock.yaml` | L1 OPS | TL (dependencies) | One dependency PR at a time, 14-day rule ([`toolchain-lock.md`](toolchain-lock.md)) |
 | `tsconfig*.json`, `eslint.config.js`, `prettier.config.js`, `stylelint.config.js`, `vitest.config.ts`, `knip.json`, `.dependency-cruiser.cjs`, `.browserslistrc`, `.escheckrc`, `.gitignore`, `.prettierignore` | L1 OPS | TL | Root configuration |
-| `.github/workflows/`, `.github/actions/` | L1 OPS | | CI (`FND-09`); `launcher.yml` arrives with `US-18d` |
+| `.github/workflows/`, `.github/actions/` | L1 OPS | | CI (`FND-09`); `android.yml` arrives with `AND-02` (ADR-0021) |
 | `.github/pull_request_template.md`, `.github/ISSUE_TEMPLATE/` | L1 OPS | DL (`FND-10b`; QA's part since OD-08) | The working agreement |
 | `infra/`, `scripts/` | L1 OPS | | Runbook scripts run only through `infra-push.sh`, by the orchestrator, in an approved window |
 | `AGENTS.md`, `docs/lanes.md`, `docs/briefs/README.md` | DL | | `FND-10a`, `FND-10b` |
@@ -64,7 +64,7 @@ Planned paths (04 §7.1) are listed with the item that creates them.
 | `apps/web/src/data-worker*` (the worker entry `data-worker.ts` and its tests, such as `data-worker.browser.test.ts`) | L2 BE-1 | | `CORE-07c` (#48). `main.ts`, which starts the worker, stays L5 |
 | `apps/web/vite.config.ts`, `apps/web/package.json` | L1 OPS (proposed) | | The build (`FND-07`). Not named in 07 §7.1; DL to confirm |
 | `apps/web/src/` (anything else) | L5 FE-1 (proposed) | | The composition root. Not named in 07 §7.1; today the OPS placeholder app (`FND-07`) |
-| `apps/android-launcher/` (`US-18d`) | L7 PLT | | Unsigned in CI, signed on the laptop |
+| `apps/android/`, `packages/platform-android/` (`AND-02`, `AND-03`; ADR-0021) | L7 PLT | | Unsigned in CI, signed on the laptop |
 | `apps/webos/` (only under D-9) | L8 WOS | | |
 | `server/companion/` (v0.2) | L4 BE-1, BE-2 | | One sub-folder per module |
 | `e2e/` harness, `e2e/helpers/`, `playwright.config.ts` (`QA-03`) | L5 FE-1 | | Moved from L9 by OD-08 |

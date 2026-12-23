@@ -1,11 +1,12 @@
 // Home's rows and cards from the library's records (US-16; 05 §4.5, §4.18). Pure: the model builds
 // the rows with them, the tiles word them. Everything comes from the saved details (name, poster,
-// duration), so Home loads no category to draw its rows (US-16 AC4).
-import { savedNameOf, type GroupedChannel } from '@salon/core/app';
+// duration), so Home loads no category to draw its rows (US-16 AC4). What a card says of a record goes
+// through `summaryOf`: a film or a series saved before clean titles is cleaned there (US-29b). Its
+// rules weigh 5.5 KB, so the player and Live TV take nothing from this file.
+import { itemOfRecord, type GroupedChannel } from '@salon/core/app';
 import {
   languageChips,
   progressShare,
-  splitItemKey,
   type AccountId,
   type Favourite,
   type ItemKey,
@@ -14,7 +15,7 @@ import {
   type LibrarySnapshot,
   type Progress,
 } from '@salon/core/domain';
-import type { ZapEntry } from '@salon/core/ports';
+import { cleanSaved, takenOff } from '../browse/raw-name.ts';
 import { codeOf } from '../series-detail/episodes.ts';
 import type { HomeChannel, HomeRecord, HomeRow, UpNextCard } from './types.ts';
 
@@ -52,33 +53,37 @@ export function sameRows(a: readonly HomeRow[], b: readonly HomeRow[]): boolean 
   );
 }
 
+/** Each record's item, read once: a record is never changed, a new one takes its place. */
+const items = new WeakMap<LibrarySnapshot, ItemSummary | null>();
+
 /**
- * The ItemSummary a PlayContext (or a detail page) needs, from a record's saved details: the
- * provider ID is the last part of the ItemKey. Null for a key that isn't one (a damaged record),
- * which Home then can't open.
+ * The ItemSummary a card, a PlayContext or a detail page needs, from a record's saved details: the
+ * provider ID is the last part of the ItemKey. A film or a series saved before clean titles has its
+ * title cleaned here, not in the library ({@link cleanSaved}). Null for a key that isn't one (a
+ * damaged record), which Home then can't open.
  */
 export function summaryOf(record: LibrarySnapshot): ItemSummary | null {
-  const parts = splitItemKey(record.itemKey);
-  if (parts === null) return null;
-  const { snapshot } = record;
-  const item: Mutable<ItemSummary> = {
-    kind: record.kind,
-    id: parts.providerId,
-    name: savedNameOf(snapshot),
-    title: snapshot.title,
-    categoryIds: snapshot.categoryIds ?? [],
-  };
-  if (snapshot.year !== undefined) item.year = snapshot.year;
-  if (snapshot.image !== undefined) item.image = snapshot.image;
-  if (snapshot.container !== undefined) item.container = snapshot.container;
-  if (snapshot.num !== undefined) item.num = snapshot.num;
-  if (snapshot.adult === true) item.adult = true;
+  let item = items.get(record);
+  if (item === undefined) {
+    const saved = itemOfRecord(record);
+    item = saved === null ? null : cleanSaved(saved);
+    items.set(record, item);
+  }
   return item;
 }
 
-/** The chips at a card's top-start corner: all of a record's, since Home mixes categories (05 §4.18). */
+/** The title a record's card shows; a damaged record's as it was saved. */
+export const titleOf = (record: LibrarySnapshot): string =>
+  summaryOf(record)?.title ?? record.snapshot.title;
+
+/**
+ * The chips at a card's top-start corner: all of a record's, since Home mixes categories (05 §4.18),
+ * with the marks of its own name, which a record saved before them doesn't have among its tags.
+ */
 export function chipsOf(record: LibrarySnapshot): readonly LanguageChip[] {
-  return languageChips(record.snapshot.langTags ?? []);
+  const item = summaryOf(record);
+  const marks = item === null ? [] : takenOff(item).langTags;
+  return languageChips([...(record.snapshot.langTags ?? []), ...marks]);
 }
 
 /** What a Continue watching card shows besides its poster and title (05 §4.5): facts, worded by the tile. */
@@ -110,26 +115,6 @@ export function episodeCode(place: { readonly season: number; readonly episode: 
   return codeOf({ season: place.season, number: place.episode });
 }
 
-/**
- * The favourite channels as a zap list (ports `ZapEntry`): what Up and Down walk through once
- * zapping exists (US-20), each with its own category hint, since favourites mix categories
- * (ADR-0019 §6). A record whose key isn't one is left out.
- */
-export function zapEntriesOf(channels: readonly Favourite[]): readonly ZapEntry[] {
-  const entries: ZapEntry[] = [];
-  for (const record of channels) {
-    const item = summaryOf(record);
-    if (item === null) continue;
-    const tags = record.snapshot.langTags;
-    entries.push(
-      tags === undefined
-        ? { itemKey: record.itemKey, item }
-        : { itemKey: record.itemKey, item, langHint: tags },
-    );
-  }
-  return entries;
-}
-
 /** A favourite channel of several accounts, from its sources (All accounts), not a record. */
 export const isGrouped = (channel: HomeChannel): channel is GroupedChannel => 'sources' in channel;
 
@@ -148,10 +133,10 @@ export function accountOf(item: HomeItem): AccountId | undefined {
   return 'last' in item ? item.last.accountId : item.accountId;
 }
 
-/** The title a card shows. */
-function titleOf(item: HomeItem): string {
+/** The title any card shows. */
+function cardTitle(item: HomeItem): string {
   if ('sources' in item) return item.sources[0].item.title;
-  return 'last' in item ? item.title : item.snapshot.title;
+  return 'last' in item ? item.title : titleOf(item);
 }
 
 const NO_CARDS: ReadonlySet<ItemKey> = new Set();
@@ -165,7 +150,7 @@ export function twinsOf(items: readonly HomeItem[]): ReadonlySet<ItemKey> {
   /** Each title's first account, null once a second one has it. */
   const accounts = new Map<string, AccountId | null>();
   let twins = false;
-  const wordsOf = (item: HomeItem): string => titleOf(item).trim().toLocaleLowerCase();
+  const wordsOf = (item: HomeItem): string => cardTitle(item).trim().toLocaleLowerCase();
   for (const item of items) {
     const account = accountOf(item);
     if (account === undefined) return NO_CARDS;

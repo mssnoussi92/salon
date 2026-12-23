@@ -642,13 +642,22 @@ function StoryFailed(props: {
   );
 }
 
-/** US-27 AC4: the provider's raw name in tertiary text, when it differs from the clean title. */
-function RawName({ item }: { readonly item: ItemSummary | null }) {
+/**
+ * US-27 AC4: the provider's raw name in tertiary text, when it differs from the clean title. On the
+ * series page too (US-29b).
+ */
+export function RawName({
+  item,
+  class: className,
+}: {
+  readonly item: ItemSummary | null;
+  readonly class?: string | undefined;
+}) {
   const { t } = useTranslator();
   const raw = rawNameOf(item);
   if (raw === undefined) return null;
   return (
-    <p class={styles.raw}>
+    <p class={cx(styles.raw, className)}>
       <span class={styles.rawLabel}>{t('movie.raw.name')}</span>
       <bdi dir="auto">{raw}</bdi>
     </p>
