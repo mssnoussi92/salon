@@ -245,34 +245,41 @@ const SOFT_INK: Rgb = [0x5c, 0x18, 0x40];
 const MARKS = ['svg', ...['thread', 'lamp'].map((name) => `.${rowStyles[name] ?? 'none'}`)].join();
 
 it('every mark on the fill is ink, 3:1 at the least; nothing in the control is pale', async () => {
-  await page.viewport(1920, 1080);
+  // Every control in one picture: a picture of each takes seconds on a busy machine.
+  await page.viewport(1920, 3000);
   document.documentElement.setAttribute('data-ui', 'tv');
   const { host } = everyControl();
   // A layer of its own: its letters are smoothed in greys, not in the colours of a screen's pixels.
   host.style.willChange = 'transform';
-  let marks = 0;
-  for (const each of host.querySelectorAll(`.${FOCUS_RING_CLASSES.fill}`)) {
-    if (each.getAttribute('aria-disabled') === 'true') continue;
-    each.classList.add('is-focused');
-    const name = each.getAttribute('aria-label') ?? each.textContent;
-    const box = each.getBoundingClientRect();
-    const picture = await pictureOf(each);
-    const inside = (part: Element) => {
-      const { left, top, right, bottom } = part.getBoundingClientRect();
-      return {
-        left: left - box.left,
-        top: top - box.top,
-        right: right - box.left,
-        bottom: bottom - box.top,
-      };
+  const fill = [...host.querySelectorAll(`.${FOCUS_RING_CLASSES.fill}`)].filter(
+    (each) => each.getAttribute('aria-disabled') !== 'true',
+  );
+  for (const each of fill) each.classList.add('is-focused');
+  const picture = await pictureOf(host);
+  const origin = host.getBoundingClientRect();
+  expect(picture.height).toBe(Math.ceil(origin.height));
+  const inside = (part: Element) => {
+    const { left, top, right, bottom } = part.getBoundingClientRect();
+    return {
+      left: left - origin.left,
+      top: top - origin.top,
+      right: right - origin.left,
+      bottom: bottom - origin.top,
     };
-    // Nothing but linen and ink, a picture (a plate, a still) aside. Inside the round ends only.
+  };
+  let marks = 0;
+  for (const each of fill) {
+    const name = each.getAttribute('aria-label') ?? each.textContent;
+    const box = inside(each);
+    // Nothing but linen and ink, a picture (a plate, a still) aside. Inside the round ends, and clear
+    // of the 11 px that a neighbour's ring takes, only.
     const pictures = [
       ...each.querySelectorAll(`.${rowStyles.logo ?? ''}, .${rowStyles.still ?? ''}`),
     ].map(inside);
     const foreign = new Set<string>();
-    for (let y = picture.height * 0.2; y < picture.height * 0.8; y += 1) {
-      for (let x = 16; x < picture.width - 16; x += 1) {
+    const edge = Math.max(12, (box.bottom - box.top) * 0.2);
+    for (let y = box.top + edge; y < box.bottom - edge; y += 1) {
+      for (let x = box.left + 16; x < box.right - 16; x += 1) {
         if (
           pictures.some(
             (p) => x >= p.left - 1 && x <= p.right + 1 && y >= p.top - 1 && y <= p.bottom + 1,
@@ -304,7 +311,6 @@ it('every mark on the fill is ink, 3:1 at the least; nothing in the control is p
       expect(best, `${name}: ${mark.outerHTML.slice(0, 80)}`).toBeGreaterThanOrEqual(3);
       marks += 1;
     }
-    each.classList.remove('is-focused');
   }
   expect(marks).toBeGreaterThanOrEqual(16);
 });
