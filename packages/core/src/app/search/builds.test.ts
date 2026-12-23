@@ -1,13 +1,15 @@
 // Whose index is asked for, and when (CORE-16; DESIGN.md §4; US-37 AC3, ADR-0011 §1).
 import { describe, expect, it } from 'vitest';
-import { appError, parseIndexId, type IndexId } from '../../domain/index.ts';
+import { appError, parseIndexId, type ErrorCode, type IndexId } from '../../domain/index.ts';
 import type { IndexStatus, PlaybackState } from '../../ports/index.ts';
 import {
   afterAnswer,
   afterEnsureFailed,
   afterGone,
   afterStatusFailed,
+  afterStopped,
   isPlaying,
+  mayHaveStarted,
   nextCall,
   planOf,
   refOfStatus,
@@ -22,6 +24,7 @@ const INDEX = parseIndexId('0123456789abcdef0123456789abcdef') as IndexId;
 const ref = (hoursAgo: number) => ({ indexId: INDEX, builtAt: NOW - hoursAgo * HOUR });
 const building: IndexStatus = { indexId: INDEX, state: 'building', step: 'movie' };
 const ready: IndexStatus = { indexId: INDEX, state: 'ready', builtAt: NOW };
+const failedWith = (error: ErrorCode): IndexStatus => ({ indexId: INDEX, state: 'failed', error });
 
 const fresh = (accountId = A) => ({ accountId, ref: ref(23), mayBuild: true });
 const missing = (accountId = A) => ({ accountId, ref: null, mayBuild: true });
@@ -39,9 +42,23 @@ describe('who needs a build (US-37 AC3)', () => {
     expect(phases(plan(facts))).toEqual([at]);
   });
 
-  it('not before 5 minutes after this device stopped it: the companion would refuse', () => {
+  it('not before 5 minutes and some seconds after this device stopped it', () => {
     const [one] = plan({ ...missing(), stoppedAt: NOW - 60_000 });
-    expect(one?.phase).toEqual({ at: 'waiting', from: NOW + 4 * 60_000 });
+    expect(one?.phase).toEqual({ at: 'waiting', from: NOW + LIMITS.stoppedRestMs - 60_000 });
+  });
+
+  it('its accounts change while Search is open: what is known of those that stay is kept', () => {
+    let current = plan(missing(A), missing(B), fresh(C));
+    current = afterAnswer(current, A, failedWith('AUTH_REFUSED'), NOW, LIMITS);
+    current = afterAnswer(current, B, building, NOW, LIMITS);
+    const next = planOf(
+      [{ ...missing(C), ref: ref(25) }, missing(A), missing(B)],
+      NOW,
+      LIMITS,
+      current,
+    );
+    expect(phases(next)).toEqual(['waiting', 'gave-up', 'running']);
+    expect(next.slice(1)).toEqual(current.slice(0, 2));
   });
 });
 
@@ -87,13 +104,7 @@ describe('what an answer changes', () => {
 
   it('a build that failed, or that another screen stopped, is not asked for again', () => {
     const failed = { indexId: INDEX, state: 'failed' } as const;
-    const [refused] = afterAnswer(
-      plan(missing()),
-      A,
-      { ...failed, error: 'AUTH_REFUSED' },
-      NOW,
-      LIMITS,
-    );
+    const [refused] = afterAnswer(plan(missing()), A, failedWith('AUTH_REFUSED'), NOW, LIMITS);
     expect(refused?.phase).toEqual({ at: 'gave-up', error: 'AUTH_REFUSED' });
     const [stopped] = afterAnswer(plan(missing()), A, failed, NOW, LIMITS);
     expect(stopped?.phase).toEqual({ at: 'gave-up' });
@@ -143,6 +154,44 @@ describe('what an answer changes', () => {
     expect(phases(twice)).toEqual(['gave-up']);
     // The same when a search finds out (AccountIndexes.gone).
     expect(phases(afterGone(plan(fresh()), A, NOW))).toEqual(['waiting']);
+  });
+
+  it('an index that is gone is not asked for before its rest, nor when it was given up', () => {
+    const stopped = plan({ ...missing(), stoppedAt: NOW });
+    expect(afterGone(stopped, A, NOW + 1_000)[0]?.phase).toEqual(stopped[0]?.phase);
+    const refused = afterAnswer(plan(missing()), A, failedWith('AUTH_REFUSED'), NOW, LIMITS);
+    expect(afterGone(refused, A, NOW)).toEqual(refused);
+  });
+
+  it('a build stopped here rests; one that isn’t asked for any more is left as it is', () => {
+    const rests = { at: 'waiting', from: NOW + LIMITS.stoppedRestMs };
+    const running = afterAnswer(plan(missing(A), missing(B)), A, building, NOW, LIMITS);
+    const stopped = afterStopped(running, A, NOW, LIMITS);
+    expect(stopped.map(({ phase }) => phase)).toEqual([rests, { at: 'waiting', from: NOW }]);
+    const over = afterAnswer(running, A, failedWith('AUTH_REFUSED'), NOW, LIMITS);
+    expect(afterStopped(over, A, NOW, LIMITS)).toEqual(over);
+  });
+
+  it.each([
+    ['no answer', undefined, true],
+    ['a page in place of the answer', 200, true],
+    ['the server’s own 502', 502, true],
+    ['a 504', 504, true],
+    ['an error of the companion', 500, true],
+    ['another account’s build runs', 503, false],
+    ['too many calls', 429, false],
+    ['a body it refuses', 400, false],
+  ])('%s: the build may run all the same, %s: %s', (_, httpStatus, may) => {
+    const extra = httpStatus === undefined ? {} : { httpStatus };
+    expect(mayHaveStarted(appError('COMPANION_UNAVAILABLE', 'search', extra))).toBe(may);
+  });
+
+  it('a build that is said to run after its longest time is not followed for ever', () => {
+    const running = afterAnswer(plan(missing()), A, building, NOW, LIMITS);
+    const last = NOW + LIMITS.longestBuildMs;
+    expect(phases(afterAnswer(running, A, building, last, LIMITS))).toEqual(['running']);
+    const [over] = afterAnswer(running, A, building, last + 1, LIMITS);
+    expect(over?.phase).toEqual({ at: 'gave-up', error: 'UNKNOWN' });
   });
 
   it('one question without an answer is asked again, until no build could still run', () => {

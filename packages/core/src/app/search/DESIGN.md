@@ -8,7 +8,7 @@
 |---|---|---|
 | `SearchService` | main, Search's lazy chunk | One visit while the screen is open: the pause, one request per account, one list |
 | `AccountIndexes` | main, the same chunk | Which account has an index; asks for one, follows it, stops it. Made at the first Search and kept for the app's life: it must still stop a build after Search has closed (§4) |
-| `coverage.ts`, `builds.ts`, `exclusions.ts`, `found.ts`, `cards.ts` | main | The pure rules (this pull request) |
+| `coverage.ts`, `builds.ts`, `exclusions.ts`, `found.ts`, `cards.ts` | main | The pure rules |
 | `CatalogueRepository.searchCached` | data worker | The fallback: the same matcher over the categories cached on the device (§9) |
 | The companion | server | An index per account and its search (`CMP-03a`, `CMP-03b`) |
 
@@ -58,24 +58,25 @@ The line takes them together (`scopeLineOf`); the words, English and French, are
 
 **Only while Search is open** (OD-23 item 2), never by a timer or at start, until the owner has tried a build beside a film. ADR-0011 §5's other occasion, a quiet moment, comes later and changes one caller.
 
-- **Is there a companion?** The app asks `/capabilities` once, after its first screen. If the companion was starting again just then, the answer stays null, and a TV can stay on for days. So **`AccountIndexes` asks again when Search opens, if the last answer was a failure (a 404 too) or is missing, then 30 s after each answer, until one says yes or Search closes.** Never while Search is closed. A yes makes `available` true: the builds below are asked for, and a text on screen is asked again. The handoff's screens read the same answer, so they come back with it. PR 3 builds it (§12).
+- **Is there a companion?** The app asks `/capabilities` once, after its first screen. If the companion was starting again just then, the answer stays null, and a TV can stay on for days. So **`AccountIndexes` asks again when Search opens, if the last answer was a failure (a 404 too) or is missing, then 30 s after each answer, until one says yes or Search closes.** Never while Search is closed. A yes makes `available` true: the builds below are asked for, and a text on screen is asked again. The handoff's screens read the same answer, so they come back with it. The log says the same outcome once, not every 30 s.
 - **Who needs one:** an account without an index, or with one of more than 24 h (US-37 AC3), that takes part and whose source the companion can index. The companion answers `ready` at once within 6 h of the last build, whichever device asked for it, so a second TV costs the provider nothing.
 - **In which order:** the account in use, then the saved order, **one at a time**. The companion refuses a second one anyway (503 `build-running`). `ensure` is asked for the next one only when the one before has ended.
 - **"Later":** 503 and 429 come with `Retry-After`; every account of the plan waits that long, since the reason is the house's one build and not the account.
 - **While it runs:** `status` every 3 s. A build of a minute costs 20 answers of 200 bytes. A question without an answer is asked again; after 5 minutes, the companion's own limit, the device stops asking.
-- **Refused or failed:** not again while Search is open. The provider has just said no.
+- **A 404 of `status`:** the companion has started again in the middle, or the build failed more than 5 minutes ago while this device slept (`CORE-01e`). `ensure` is asked once more in the same visit, and no third time.
+- **Refused or failed:** not again while Search is open, also when the accounts searched change meanwhile. The provider has just said no.
 
-**A film or a channel starts here** (AGENTS.md rule 4). Whatever the state of Search, `AccountIndexes` sees the playback leave `idle`, sends `cancel` for the build it had asked for, and doesn't wait for the answer: the film is never delayed. Nothing is asked for until the playback is `idle` or `failed` again. The companion won't start a stopped build for 5 minutes, and the device doesn't ask before; the line says "in a few minutes" then.
+**A film or a channel starts here** (AGENTS.md rule 4). Whatever the state of Search, `AccountIndexes` sees the playback leave `idle`, sends `cancel` for the build it had asked for, and doesn't wait for the answer: the film is never delayed. Nothing is asked for until the playback is `idle` or `failed` again. A `cancel` that got no answer goes again with the next start. The companion won't start a stopped build for 5 minutes, counted from the end of its worker, which `cancel` waits for. The device counts from its own `cancel`, so it waits 10 s more: asked before, the companion would answer as if another screen had stopped the build, and the account would be left out until Search opens again. The line says "in a few minutes" then.
 
 **The film starts while `ensure` is in the air.** A build is this device's from the moment `ensure` is sent, not from its answer. Until then there is no index ID to cancel, and the plan still says `waiting`. The login is read first and the playback looked at once more before sending, so this lasts one trip to the companion, or 10 s at most.
 - **The answer comes and something plays:** if it says `building`, `cancel` goes at once with its ID, and nothing is followed. The account rests like after any build stopped here. If the film has already stopped, the build is followed as usual.
-- **The answer is lost** (10 s, or the link was cut): the companion may have started the build, or not. If the account had an index before, its ID is known (`indexRef`; the same login gives the same ID): when something plays, or starts within 5 minutes, `cancel` goes with it. **Without one this device can't stop the build,** which ends by itself: after a minute as a rule, after 5 at most. `ensure` isn't sent again to learn the ID: where no build runs, it would start one beside the film. As after any `ensure` without an answer, nobody else is asked until Search opens again; `ensure` then joins the build or gets `ready`.
+- **The answer is lost** (10 s, or the link was cut): the companion may have started the build, or not. If the account had an index before, its ID is known (`indexRef`; the same login gives the same ID): when something plays, or starts within 5 minutes, `cancel` goes with it. Not after a 4xx or a 503: those are the companion's own refusals, and it started nothing. **Without one this device can't stop the build,** which ends by itself: after a minute as a rule, after 5 at most. `ensure` isn't sent again to learn the ID: where no build runs, it would start one beside the film. As after any `ensure` without an answer, nobody else is asked until Search opens again; `ensure` then joins the build or gets `ready`.
 
 **Another screen stopped it:** `failed` without an `error`. It isn't asked for again until Search opens the next time: a film has just started over there.
 
 **Search closes in the middle.** The build that runs goes on: it is the companion's, it takes a minute, and stopping it would throw away what the provider has already sent. The accounts whose turn hadn't come aren't asked for. If a film starts within 5 minutes, `cancel` still goes. Opened again, Search asks `ensure` again: it joins the build, or gets `ready`.
 
-**What is kept:** `Account.indexRef`, the index ID and when it was built, in the account's own record (`salon-library`, ADR-0007), written when an answer has `builtAt`. It goes with the account, by itself. It is an HMAC, no secret, and is useless without the companion. When an account's login is replaced it is dropped if the host **or the user name** changed; today's code looks at the host only, and a new trial on the same server would search the old one's list. A build in progress isn't kept.
+**What is kept:** `Account.indexRef`, the index ID and when it was built, in the account's own record (`salon-library`, ADR-0007), written when an answer has `builtAt`. It goes with the account, by itself. It is an HMAC, no secret, and is useless without the companion. When an account's login is replaced it is dropped if the host **or the user name** changed; today's code looks at the host only, and a new trial on the same server would search the old one's list. An answer to an `ensure` that left before the replace isn't written either. A build in progress isn't kept.
 
 ## 5. Several answers, one list
 
@@ -158,7 +159,7 @@ The visibility rule stays where it is (`LibraryChoices.isVisible`: adult, the pe
 2. **Room for several indexes.** Five accounts search at once, and ADR-0011 §6 kept one index in memory: each search would load the others again, 17 to 112 ms each. #104 has 100 MB **for all of them**, the least recently searched out first (AM-36).
 3. A body with room for §7's lists, and a rate limit of its own: five accounts and a text every 300 ms is more than the 300 requests a minute a device has in all. #104 has 64 KB and 600 searches a minute.
 
-**`IndexStatusSchema`:** an `error` that a newer server added is dropped, and `failed` without an error means "stopped". It should be read as `UNKNOWN`. One line of `core/schemas/companion.ts`, in PR 3.
+**`IndexStatusSchema`:** `failed` without an error means "stopped by a device", so an `error` that a newer server added is read as `UNKNOWN`, not dropped (PR 3).
 
 **`CHORE-CMP-16`, before a first build on a real account:** no answer of a provider may end the companion (AM-33).
 
@@ -170,7 +171,7 @@ About 5 agent-days. Each pull request turns its part of `search.spec.test.ts` in
 |---|---|---|
 | **1. The matcher says the rank** (L3). **Done** (#106) | `core/search/engine.ts`: `SearchMatches` gives `{ at, rank }` in place of positions, and its callers with it. What was left of it goes with `CMP-03b` (#104): `rows.ts` takes `SOURCE_HOST` from `core/search`, where the device has it now | S |
 | **2. The fallback** (L2, BE-1) | `core/data/search-cached.ts`; `catalogue-repository.ts`; the row of `core/rpc/data-client.ts`; its cache read by last use. **Contract change:** `searchCached`'s signal in `core/data/api.ts` (§9). On the synthetic catalogue; the figures of §10 again, from the real code in a worker | M |
-| **3. The indexes** (L3) | `AccountServices.keepIndexRef` in the accounts' own queue; `replace` drops the reference when the user name changes; the schema's `UNKNOWN`; **`/capabilities` asked again** (§4): `CompanionClientLite` of `core/app/companion` can be asked more than once, never two at a time; `createAccountIndexes` on `builds.ts`. Beside 2. Against `companion:dev`, whose index module is there | M |
+| **3. The indexes** (L3). **Done** (#PRNUM) | `AccountServices.keepIndexRef` in the accounts' own queue; `replace` drops the reference when the user name changes; the schema's `UNKNOWN`; **`/capabilities` asked again** (§4): `CompanionClientLite` of `core/app/companion` can be asked more than once, never two at a time; `createAccountIndexes` on `builds.ts`. Proved on the real companion with the mock provider's accounts: `server/companion/dev/account-indexes.test.ts`. Nothing makes it yet: that is PR 5 | M |
 | **4. The service** (L3) | `index.search` in `core/app/companion/index-calls.ts`; `createSearchService`. After 2, 3 and `CMP-03b`, against the real route | M |
 | **5. The root** (L5, with `US-37`) | `apps/web/src/search.ts`, a lazy chunk like `handoff.ts`: makes both, gives them the playback's state, keeps `AccountIndexes` for the app's life. No screen: that is `US-37` | S |
 

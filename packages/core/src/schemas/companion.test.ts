@@ -241,18 +241,24 @@ describe('IndexStatusSchema (ADR-0011 §1; CORE-01e)', () => {
     }
   });
 
-  it.each(['sorting', 'toString', '', 3, null, {}])(
-    'drops a step or an error it does not know (%j), and keeps the rest',
+  const unknown = ['sorting', 'toString', '', 3, null, {}];
+  it.each(unknown)('drops a step it does not know (%j), and keeps the rest', (value) => {
+    expect(parseWith(IndexStatusSchema, { ...refreshing, step: value })).toStrictEqual({
+      ok: true,
+      value: refreshing,
+    });
+  });
+
+  it.each(unknown)(
+    'I15 a status whose `error` this app doesn’t know reads as UNKNOWN, not as stopped (%j)',
     (value) => {
-      expect(parseWith(IndexStatusSchema, { ...refreshing, step: value })).toStrictEqual({
-        ok: true,
-        value: refreshing,
-      });
       const failed = { indexId, state: 'failed', builtAt: 1_798_000_000_000, counts };
       expect(parseWith(IndexStatusSchema, { ...failed, error: value })).toStrictEqual({
         ok: true,
-        value: failed,
+        value: { ...failed, error: 'UNKNOWN' },
       });
+      // Without one, a device stopped the build (CORE-01e).
+      expect(parseWith(IndexStatusSchema, failed)).toStrictEqual({ ok: true, value: failed });
     },
   );
 

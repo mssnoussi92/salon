@@ -1137,7 +1137,7 @@ interface Redactor { setSecrets(values: string[]): void; redact(text: string): s
 **Web globals in the core.** The core has no DOM lib (04 §1.3), so `packages/core/src/env.d.ts` declares the Chromium 79 subset of the few web globals core code uses. All of them exist on the main thread, in the worker, on iOS 16 and in Node: `AbortSignal` (`aborted` and the `abort` event), `AbortController` (`signal`, `abort()`), `URL`, `URLSearchParams` and `TextDecoder`. Timers go through `Clock`. Newer members are left out so core code can't use them: `AbortSignal.timeout()` and `any()`, `reason`, `throwIfAborted()`, `URL.canParse()`, `URLSearchParams.size`. Adding a global is a contract PR.
 
 #### 3.4.8 Companion client (`core/app/companion`): ADR-0010, v0.2
-In v0.1 `GET /api/v1/capabilities` answers 404, so `capabilities` stays `null` and every feature that `requires` the server is hidden. The app asks once per start. While the answer is null, `AccountIndexes` asks again when Search opens, and every 30 s until it closes (`CORE-16`, its third pull request); nothing asks in the background.
+In v0.1 `GET /api/v1/capabilities` answers 404, so `capabilities` stays `null` and every feature that `requires` the server is hidden. The app asks once per start. While the answer is null, `AccountIndexes` asks again when Search opens, and every 30 s until it closes (`CORE-16`); nothing asks in the background.
 ```ts
 interface ServerCapabilities {
   apiVersion: 1; buildId: string; serverTime: number;
