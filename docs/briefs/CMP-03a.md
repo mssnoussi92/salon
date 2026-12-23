@@ -8,7 +8,7 @@
 | Reviewer | The TL (07 DL-5); BE-2 for `core/search`, as the author of `US-38` |
 | Design PR first? | **yes:** this brief, [`DESIGN.md`](../../server/companion/src/modules/search-index/DESIGN.md), the types, the rules that are pure functions, and the tests as `it.todo` |
 | Brief written by, date | BE-1 for the orchestrator, 2026-12-23, from 07 §5 row 10, ADR-0011, ADR-0010 and US-37; review: TL |
-| Status | In review (design) |
+| Status | In review (PR #91, the design) |
 
 ## 1. Goal
 A device gives the companion an account's login once; the companion reads the whole catalogue, keeps a file to search in, and forgets the login. `CMP-03b` then searches that file, `CMP-05` pages from it, and `CORE-16` asks for the builds. Nothing shows on a screen: `features.searchIndex` stays `false` until `CMP-03b`.
@@ -44,7 +44,7 @@ interface CompanionClient { readonly index: { /* … */ cancel(indexId: IndexId)
 ADR-0011 §1, §6, §7; ADR-0010 §3, §4; 03 §4.4, §6.7, §7.2, §7.5; 06 §3.5 (settings); [QA-15](QA-15.md) §3, §8; [US-38](US-38.md) §3, §10.
 
 ## 5. Files and lane
-- **This PR writes:** `server/companion/src/modules/search-index/**`. Edits that keep documents true: ADR-0011 with its row in `docs/adr/README.md`; one place each in 03 §4.4, §5.7, §7.2, in 04 §5.1, §7.1 and in 06 §3.
+- **This PR writes:** `server/companion/src/modules/search-index/**`. Edits that keep documents true: ADR-0011 with its row in `docs/adr/README.md`; one place each in 03 §4.4, §5.5, §7.2, in 04 §5.1, §5.2, §7.1 and in 06 §3.
 - **The implementation also writes:** `src/{config,errors,limits,main,start}.ts`, `src/modules/index.ts`, `rolldown.config.ts`, `build.ts`, `dev/dev.ts`, `bench/**` (the stub goes), `README.md`.
 - **Listed edits then:** `core/search` (opens the engine in two halves, L3), `core/schemas` (the body, L3), `core/sources/xtream` (exports `holdsSecret`, L2), `tools/check-companion-build.ts` (the worker's file, the new settings, L1).
 
