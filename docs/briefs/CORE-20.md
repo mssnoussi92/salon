@@ -61,7 +61,7 @@ The shape of `GroupedChannel` and of #102's `SearchCard`, which becomes this typ
 - **Owner, on staging, with `US-71`:** open Action with two accounts, scroll while the second joins, open a film both have, choose the other copy, leave in the middle, look at Home; the same with one account chosen.
 
 ## 8. Budgets
-First films about 100 ms later at most than one account's grid today, on the slowed browser. No task over 200 ms while accounts join. At most 10,000 copies held on a TV and an iPhone, 20,000 elsewhere, Movies and Series together. Nothing in the first download; the rules weigh 2.1 KB gzip in the chunk of several accounts.
+First films about 100 ms later at most than one account's grid today, on the slowed browser. No task over 200 ms while accounts join. At most 10,000 copies held on a TV and an iPhone, 20,000 elsewhere, Movies and Series together. Nothing in the first download; the rules weigh 3 KB gzip in the chunk of several accounts.
 
 ## 9. Privacy and safety notes
 - The companion never learns which accounts belong together: nothing of this is sent to it.
