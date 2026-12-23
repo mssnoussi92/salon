@@ -7,7 +7,7 @@
 | Lane, author | L4 Companion; BE-1 or BE-2, with one listed edit in L1 |
 | Reviewer | A different agent; the TL also reviews (a route that writes, the first files the companion stores) |
 | Design PR first? | no: ADR-0022 fixes the design. A contract PR comes first (§3) |
-| Brief written by, date | TL, 2026-12-23, from ADR-0022, OD-21, OD-22 and the review of #88; review: PO |
+| Brief written by, date | TL, 2026-12-23, from ADR-0022, OD-21, OD-22 and the reviews of #88; review: PO |
 | Status | Draft: Ready once ADR-0022 is accepted and the contract PR is merged |
 
 ## 1. Goal
@@ -19,7 +19,7 @@ The companion takes a yearly calendar as text, refuses what it doesn't understan
 - **A1** No calendar: `GET` answers 204, and `features.prayerTimes` is `true`.
 - **A2** A refused file changes nothing: the calendar in use is served as before, and each problem has its code and, when it has one, its line.
 - **A3** Nothing is on disk before `confirm`. After it, the hours are served, also after a restart.
-- **A4** In the calendar's year, every hour served is the file's own (but for a clock change the file has a day off). In the four years after it, hours that follow the sun are within 3 minutes, around the clock changes too.
+- **A4** In the calendar's year, every hour served is the file's own (but for a clock change the file has a day off). In the four years after it, shuruq, dhuhr, asr and maghrib are within 3 minutes up to 61° of latitude, and fajr and isha up to 48°, around the clock changes too.
 - **A5** No log line and no refusal holds an hour, the place, the time zone or a piece of the file.
 
 ## 3. Contracts and types
@@ -34,12 +34,15 @@ interface PrayerTimes {
   readonly v: 1; readonly source: 'calendar';   // any other value is refused by the schema
   readonly year: number;              // the calendar's
   readonly importedAt: number;        // epoch ms
-  readonly hasPrevious: boolean;
   readonly days: readonly PrayerDay[];   // 35, from yesterday in the calendar's time zone
 }
 interface PrayerImport {              // every field is required
   readonly v: 1; readonly text: string; readonly year: number; readonly timeZone: string;   // IANA name
   readonly place: { readonly lat: number; readonly lon: number };   // rounded to 0.1 on arrival
+}
+interface PrayerPrevious {            // the one calendar that can be put back
+  readonly v: 1; readonly year: number; readonly importedAt: number;
+  readonly until?: number;            // a removed one: when it is deleted
 }
 interface PrayerImportReview {
   readonly draftId: string; readonly expiresAt: number; readonly year: number;
@@ -55,8 +58,9 @@ interface PrayerImportReview {
 | `GET` (the module's root) | 200 `PrayerTimes`; 204 when off. The app's `no-store` stays |
 | `POST /import` (64 KB; 30 an hour per address) | 200 `PrayerImportReview`; 422 `{ error: 'calendar-refused', problems }`, at most 20 `{ code, line?, day?, column? }`; 400, 413, 429 as elsewhere |
 | `POST /confirm` `{ draftId }` | 204; 404 `unknown-draft` (ended, replaced, or a restart) |
-| `POST /previous` `{}` | 204: the two calendars change places, or the removed one comes back; 404 `no-previous` |
-| `POST /remove` `{}` | 204: the option is off, the draft is gone, and the calendar becomes the previous one for 30 days, then is deleted |
+| `GET /previous` | 200 `PrayerPrevious`, also while the option is off; 404 `no-previous` |
+| `POST /previous` `{}` | 204: the two calendars change places, or the removed one comes back (its `removedAt` is cleared); 404 `no-previous` |
+| `POST /remove` `{}` | 204: the option is off, the draft is gone, and the calendar becomes the previous one for 30 days. **When the option is already off: the previous one is deleted for good.** So a client never repeats it by itself (`retry: 'never'`) |
 
 `POST` only: `HttpRequest` has no `DELETE`. One draft per instance, in memory, 30 minutes; a new import replaces it. `draftId` is 128 random bits.
 
@@ -67,7 +71,7 @@ interface PrayerImportReview {
 4. **Order.** fajr < shuruq < dhuhr < asr < maghrib < isha; an isha before 03:00 counts as after midnight: `order`.
 5. **Clock changes.** In the file, a change is a day whose dhuhr moves by 57 to 63 minutes and whose other hours move the same way: `clock-change-missing`, `clock-change-unexpected`, `clock-change-far` (over a day from the zone's date that year). Then each row becomes **minutes from 00:00 UTC of its date** (negative, or over 1,440, in far zones), with the offset in force by the file's own change dates. A common year's file without a 29 February gets one here: the 28th's row, with the earlier fajr and the later maghrib of 28 February and 1 March.
 6. **Jumps,** 31 December to 1 January included. Over 10 minutes for dhuhr, shuruq, asr or maghrib: `jump`. Over 5 for these, or over 30 for fajr or isha: the sample `jump`; over 20 such days: `too-many-jumps`.
-7. **The sun,** each day, against the calculated sunset and sunrise. Maghrib over 3 minutes before: `maghrib-early`; over 30 after: `maghrib-late`. Fajr under 40 minutes before sunrise: `fajr-late`. Maghrib before by less, or over 10 minutes after: the samples `before-sunset`, `late-maghrib`.
+7. **The sun,** each day, against the calculated sunset and sunrise. Maghrib over 3 minutes before: `maghrib-early`; over 25 after: `maghrib-late`. Fajr under 40 minutes before sunrise: `fajr-late`. Maghrib before by less, or over 10 minutes after: the samples `before-sunset`, `late-maghrib`.
 
 **The formula** (`sun.ts`, about 15 lines, its source cited in the file): the equations of NOAA's solar calculator, after Meeus, *Astronomical Algorithms* ([calculation details](https://gml.noaa.gov/grad/solcalc/calcdetails.html), read on 2026-12-23: within a minute up to 72° of latitude; 0.833° at sunrise and sunset), taken at the hour of the event, not at noon. **Not** NOAA's shorter "General Solar Position Calculations": it ignores the leap-year cycle, and in a model it was up to 5 minutes off at 61°, more than the limit it would check.
 
@@ -89,10 +93,10 @@ ADR-0022 accepted; the contract PR; `CMP-01` (Done). No new package.
 ## 7. Test plan
 - **Invented data only,** made by a function in the tests: hours calculated for a point in the open ocean, moved by a few minutes; the zones `EST5EDT` and `Etc/GMT+3`, which name no town. No file that anybody publishes, whole or in part.
 - **The formula:** against sunrises and sunsets of the source's own calculator, to the minute, at the equator, 45° and 61°, in all four seasons, three years apart.
-- **Unit:** each adapter error; each check at its limit and one minute past; a zone an hour off, both ways; a fajr column that holds the sunrise; two months swapped; both hemispheres' order of changes; isha after midnight; A4 on every day of five years; a zone that stops changing its clocks (with `offsetAt` replaced); 29 February; the expected days of 2027 (8 February, 9 March).
+- **Unit:** each adapter error; each check at its limit and one minute past; a zone an hour off, both ways, and half an hour west; a fajr column that holds the sunrise; two months swapped; both hemispheres' order of changes; isha after midnight; A4 on every day of five years, at 48° and 61°, and at 52° with fajr and isha at 18°, where these two may be up to 15 minutes off and the others may not; a zone that stops changing its clocks (with `offsetAt` replaced); 29 February; the expected days of 2027 (8 February, 9 March).
 - **`inject()`:** every row of the table; the 31st import; 64 KB and one byte more; a draft that ends, is replaced, or is confirmed twice; an unknown zone answers 422, never 500; the guards still first.
-- **Disk:** modes; a write cut between its two renames; a damaged file; a restart; a removed calendar put back on day 29, gone on day 31. **Log (A5):** an accepted and a refused import, then none of it in any line.
-- **On staging:** first `GET` must answer 204 and `health` count no kept calendar (`counts.prayerCalendars`, new); **else stop, and touch nothing.** Then an invented calendar, imported with `curl`, confirmed, removed. An agent never puts a real calendar there.
+- **Disk:** modes; a write cut between its two renames; a damaged file; a restart; a removed calendar put back on day 29 and still there on day 31; one left alone, gone on day 31; one removed twice, gone at once. **Log (A5):** an accepted and a refused import, then none of it in any line.
+- **On staging:** first `GET` must answer 204 and `health` count no kept calendar (`counts.prayerCalendars`, new); **else stop, and touch nothing.** Then an invented calendar, imported with `curl`, confirmed, removed **twice**, and the same two answers again: nothing is left. An agent never puts a real calendar there.
 
 ## 8. Budgets
 The answer under 8 KB; an import checked in under 200 ms on the laptop; under 1 MB of memory (ADR-0011 §6's idle limit holds). Web budgets: not affected.
@@ -104,5 +108,5 @@ Rules 1, 2, 12 and 14. The hours alone tell the place, so they are treated like 
 The Settings screen and the device's client (`PRAY-01b`; the rules for every device are in ADR-0022); a calculation that stands in for a calendar; confirming Ramadan or Eid; Home's line, the notice, the adhkar; the app's own format; a name for the calendar; an iqama or Friday column.
 
 ## 11. Open points
-- **UNVERIFIED:** the app's file format and its terms (the owner, ADR-0022 questions 2 and 3); the limits of steps 6 and 7 on a real calendar. Calculated for 2027 up to 61° (2026-12-23): from one day to the next at most 0.5 minutes for noon, 3.2 for sunrise and sunset, 2.3 for asr; fajr at least 40 minutes before sunrise, also where it is set at a seventh of the night. Two swapped months can pass step 6 within 5° of the equator only; what then passes step 7 has a maghrib at most 3 minutes early, and shows as `before-sunset`.
+- **UNVERIFIED:** the app's file format and its terms (the owner, ADR-0022 questions 2 and 3); the limits of steps 6 and 7 on a real calendar. Calculated for 2027 up to 61° (2026-12-23): from one day to the next at most 0.5 minutes for noon, 3.2 for sunrise and sunset, 2.3 for asr; fajr at least 40 minutes before sunrise, also where it is set at a seventh of the night. Over the four years after, at 52° with an 18° angle, fajr up to 12.3 minutes late (a calendar of 2027 in 2028). Two swapped months can pass step 6 within 5° of the equator only; what then passes step 7 has a maghrib at most 3 minutes early, and shows as `before-sunset`.
 - **UNVERIFIED:** the companion writing in its state folder under the unit's sandboxing; nothing has written there yet.
