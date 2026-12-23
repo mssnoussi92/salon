@@ -327,7 +327,7 @@ async function itemsIn(
 /** An index in memory: what a search reads, and the items still compressed. */
 export interface OpenIndex {
   readonly header: FileHeader;
-  /** Its matches are positions for `itemsAt`. */
+  /** The `at` of its matches are positions for `itemsAt`. */
   readonly search: SearchEngine;
   readonly itemsAt: (
     positions: readonly number[],
