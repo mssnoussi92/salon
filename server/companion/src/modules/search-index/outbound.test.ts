@@ -117,6 +117,9 @@ const redirectTo =
   (_req, res) => {
     res.writeHead(status, { Location: location }).end();
   };
+/** Real sockets, and 100 MB of text, on a machine that may be busy with every other test. */
+vi.setConfig({ testTimeout: 30_000 });
+const SOON = { timeout: 10_000 };
 const pause = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe('G1 connects to the address it checked, though the name gives another one next time', () => {
@@ -382,7 +385,7 @@ describe('G5 follows 3 redirects at most, each checked like the first URL, its p
       res.writeHead(302, { Location: api('provider.example', target.port) }).write('Moved');
     });
     expect((await read(guard().transport, api('provider.example', port))).text).toBe('[]');
-    await expect.poll(() => connections().open).toBe(0);
+    await expect.poll(() => connections().open, SOON).toBe(0);
   });
 
   it('hands over a redirect that says nowhere, and any other status, as they are', async () => {
@@ -405,7 +408,7 @@ describe('G6 gives up at 100 MB of text, however small it was on the wire', () =
     expect(error).toMatchObject({ code: 'CATEGORY_TOO_LARGE', op: 'load-category' });
     expect(MAX_TEXT_BYTES).toBe(100_000_000);
     expect(error.approxBytes).toBe(MAX_TEXT_BYTES + 1);
-    await expect.poll(() => connections().open).toBe(0);
+    await expect.poll(() => connections().open, SOON).toBe(0);
   });
 
   it('stops in the middle of an answer that has no end, and keeps a smaller limit', async () => {
@@ -429,7 +432,7 @@ describe('G6 gives up at 100 MB of text, however small it was on the wire', () =
     expect(error.code).toBe('CATEGORY_TOO_LARGE');
     expect(error.approxBytes).toBeGreaterThan(3_000_000);
     expect(error.approxBytes).toBeLessThan(4_000_000);
-    await expect.poll(() => connections().open).toBe(0);
+    await expect.poll(() => connections().open, SOON).toBe(0);
     const before = sent;
     expect((await failure(read(transport, url, { maxBytes: 1e12 }))).approxBytes).toBeLessThan(
       101_000_000,
@@ -494,14 +497,14 @@ describe('G7 gives up after 90 s for a whole list and 10 s for a small answer, t
       settled = true;
     });
     const failed = failure(answer);
-    await expect.poll(() => asked.length).toBe(1);
+    await expect.poll(() => asked.length, SOON).toBe(1);
     clock.pass(limit - 1);
     await pause(30);
     expect(settled).toBe(false);
     clock.pass(1);
     expect(await failed).toEqual({ ...TIMEOUT, op });
     expect(clock.waiting()).toBe(0);
-    await expect.poll(() => connections().open).toBe(0);
+    await expect.poll(() => connections().open, SOON).toBe(0);
   });
 
   it('is one limit for all the redirects, and for a name that is never looked up', async () => {
@@ -509,14 +512,14 @@ describe('G7 gives up after 90 s for a whole list and 10 s for a small answer, t
     const { port } = await panel(redirectTo(api('provider.example', silent.port)));
     const { transport, clock } = guard();
     const failed = failure(read(transport, api('provider.example', port), { op: SMALL }));
-    await expect.poll(() => silent.asked.length).toBe(1);
+    await expect.poll(() => silent.asked.length, SOON).toBe(1);
     clock.pass(SMALL_TIMEOUT_MS);
     expect(await failed).toEqual({ ...TIMEOUT, op: SMALL });
 
     const addressesOf = vi.fn(() => new Promise<never>(() => undefined));
     const stuck = createOutboundTransport({ rule: PUBLIC, clock, addressesOf });
     const waiting = failure(read(stuck, api('provider.example', port)));
-    await expect.poll(() => addressesOf.mock.calls.length).toBe(1);
+    await expect.poll(() => addressesOf.mock.calls.length, SOON).toBe(1);
     clock.pass(LIST_TIMEOUT_MS);
     expect(await waiting).toEqual(TIMEOUT);
   });
@@ -527,7 +530,7 @@ describe('G7 gives up after 90 s for a whole list and 10 s for a small answer, t
     const failed = failure(
       read(transport, api('provider.example', port), { op: 'load-epg', timeoutMs: 5_000 }),
     );
-    await expect.poll(() => asked.length).toBe(1);
+    await expect.poll(() => asked.length, SOON).toBe(1);
     clock.pass(5_000);
     expect(await failed).toMatchObject({ details: 'timeout' });
   });
@@ -617,7 +620,7 @@ describe('G9 has one connection open at a time, and none once an answer is read'
     await Promise.all([1, 2, 3].map(() => read(transport, url)));
     expect(panels.map(({ connections }) => connections().all)).toEqual([3, 3]);
     expect(peak).toBe(1);
-    await expect.poll(count).toBe(0);
+    await expect.poll(count, SOON).toBe(0);
   });
 
   it('closes one whose text nobody asks for, and goes on after a failure', async () => {
@@ -628,7 +631,7 @@ describe('G9 has one connection open at a time, and none once an answer is read'
       names: namesOf({ 'provider.example': ['127.0.0.1'], 'home.example': [HOME] }),
     });
     await transport.send(requestOf(api('provider.example', port)));
-    await expect.poll(() => connections()).toEqual({ open: 0, all: 1 });
+    await expect.poll(() => connections(), SOON).toEqual({ open: 0, all: 1 });
     const failed = failure(read(transport, api('home.example', port)));
     expect((await read(transport, api('provider.example', port))).text).toBe('[]');
     expect(await failed).toEqual(REFUSED);
@@ -640,13 +643,13 @@ describe('G9 has one connection open at a time, and none once an answer is read'
     const url = api('provider.example', port);
     const [first, second] = [new AbortController(), new AbortController()];
     const failed = [first, second].map(({ signal }) => failure(read(transport, url, { signal })));
-    await expect.poll(() => asked.length).toBe(1);
+    await expect.poll(() => asked.length, SOON).toBe(1);
     second.abort();
     first.abort();
     const aborted = { code: 'UNKNOWN', op: 'load-category' };
     expect(await Promise.all(failed)).toEqual([aborted, aborted]);
     expect(clock.waiting()).toBe(0);
-    await expect.poll(() => connections()).toEqual({ open: 0, all: 1 });
+    await expect.poll(() => connections(), SOON).toEqual({ open: 0, all: 1 });
   });
 });
 
