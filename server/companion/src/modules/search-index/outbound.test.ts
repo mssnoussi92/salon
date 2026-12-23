@@ -560,7 +560,25 @@ describe('G8 reads gzip and plain answers, and characters cut between two chunks
     expect((await read(guard().transport, api('provider.example', port))).text).toBe(text);
   });
 
+  it.each([200, 503])(
+    'nothing at all, though it says gzip: a bare %s is an answer',
+    async (status) => {
+      const { port } = await panel((_req, res) =>
+        res.writeHead(status, { 'Content-Encoding': 'gzip', 'Retry-After': '3' }).end(),
+      );
+      const answer = await read(guard().transport, api('provider.example', port));
+      expect(answer).toMatchObject({ status, text: '', retryAfterMs: 3_000 });
+    },
+  );
+
   it.each<[string, RequestListener]>([
+    [
+      'cut before its first byte',
+      (_req, res) => {
+        res.writeHead(200, { 'Content-Length': '100' }).flushHeaders();
+        setTimeout(() => res.destroy(), 20);
+      },
+    ],
     [
       'cut in the middle',
       (_req, res) => {

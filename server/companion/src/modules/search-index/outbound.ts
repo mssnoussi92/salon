@@ -18,6 +18,7 @@
 // the API is no way to look around the network; only the log says `not-allowed`.
 import type { LookupAddress } from 'node:dns';
 import { lookup as addressesOfName } from 'node:dns/promises';
+import { once } from 'node:events';
 import { request as httpRequest, type IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { isIPv4, type LookupFunction } from 'node:net';
@@ -120,7 +121,11 @@ function retryAfterMs(value: string | undefined, now: number): number | undefine
 async function textOf(response: IncomingMessage, request: HttpRequest): Promise<string> {
   const limit = Math.min(request.maxBytes ?? MAX_TEXT_BYTES, MAX_TEXT_BYTES);
   const zipped = response.headers['content-encoding']?.toLowerCase() === 'gzip';
-  const body: Readable = zipped ? pipeline(response, createGunzip(), nothing) : response;
+  await once(response, 'readable');
+  // Nothing at all is no gzip, whatever the headers say: a bare 503 keeps its status.
+  const isEmpty = response.readableLength === 0;
+  const body: Readable =
+    zipped && !isEmpty ? pipeline(response, createGunzip(), nothing) : response;
   const decoder = new TextDecoder();
   let bytes = 0;
   let text = '';
