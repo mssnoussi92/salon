@@ -370,7 +370,7 @@ There are three depths, and the eye reads them from their colour and one lit edg
 | Token | TV | Touch / desktop | Used for |
 |---|---|---|---|
 | `motion-instant` | 0 ms | 0 ms | Focus and scrolling **while a key is held** (repeat), page swaps on TV |
-| `motion-fast` | 100 ms | 120 ms | The focus frame's opacity, the pressed state, chip changes. The focused picture's scale has no transition on TV |
+| `motion-fast` | 100 ms | 120 ms | The focus frame's opacity, the pressed state, chip changes. On TV a focused picture (poster, plate) has its frame, scale and halo at once, with no fade: a fade made a slow processor draw the whole grid again, twice per key (CHORE-GRID-16) |
 | `motion-base` | 150 ms | 200 ms | Rows, grids and lists scrolling; the table rising; a sheet sliding in; the window's picture changing |
 | `motion-slow` | not used (TV cap is 150 ms) | 300 ms | Bottom sheets and drill-in transitions |
 | `ease-out` | `cubic-bezier(0.2, 0, 0, 1)` | same | Things entering or moving |

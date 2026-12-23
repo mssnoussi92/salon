@@ -5,6 +5,7 @@
 // core/schemas (L3), shared by the client and the server.
 import type {
   CatalogueKind,
+  ErrorCode,
   IndexId,
   ItemSummary,
   LangTag,
@@ -59,12 +60,23 @@ export interface HandoffEnvelope {
   readonly accounts: readonly HandoffAccount[];
 }
 
+/** An index and its last build: the answer to `ensure` and to `status` (ADR-0011 §1). */
 export interface IndexStatus {
   readonly indexId: IndexId;
   readonly state: 'building' | 'ready' | 'failed';
-  /** Epoch ms of the last finished build. */
+  /**
+   * Epoch ms of the last finished build. Present: the index can be searched, whatever the `state`,
+   * because a refresh, a failure and a stop all keep the last good one.
+   */
   readonly builtAt?: number;
   readonly counts?: Readonly<Record<CatalogueKind, number>>;
+  /**
+   * Only while `building`: the list being read, in this order, then the file being written. There
+   * is no percentage: a list's size is known only once it is there.
+   */
+  readonly step?: 'categories' | 'live' | 'movie' | 'series' | 'saving';
+  /** Why the build failed. `failed` without it: a device stopped the build (`cancel`). */
+  readonly error?: ErrorCode;
 }
 
 /** `POST /api/v1/index/<indexId>/search`, and the device's fallback search (ADR-0011 §2). */
@@ -117,6 +129,11 @@ export interface CompanionClient {
       readonly secrets: SourceSecrets;
     }): Promise<IndexStatus>;
     status(indexId: IndexId): Promise<IndexStatus>;
+    /**
+     * Stops this index's build, whichever device asked for it: a film starts (AGENTS.md rule 4).
+     * It resolves when nothing runs too, and a build that is `saving` finishes.
+     */
+    cancel(indexId: IndexId): Promise<void>;
     search(indexId: IndexId, request: SearchRequest, signal?: AbortSignal): Promise<SearchResults>;
     /** Huge categories (ADR-0011 §7): offset and limit ≤ 500. */
     items(

@@ -3,6 +3,9 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type {
   AccountId,
+  CatalogueKind,
+  ErrorCode,
+  IndexId,
   ItemKey,
   ItemSummary,
   LangTag,
@@ -36,6 +39,7 @@ import {
   type HttpRequest,
   type HttpResponse,
   type HttpTransport,
+  type IndexStatus,
   type KeyMapProfile,
   type LogFields,
   type Logger,
@@ -349,6 +353,33 @@ describe('the phone-to-TV handoff (ADR-0012 §3; CORE-01c)', () => {
     type Calls = CompanionClient['handoff'];
     expectTypeOf<Parameters<Calls['send']>>().toEqualTypeOf<[string, HandoffEnvelope]>();
     expectTypeOf<ReturnType<Calls['poll']>>().toEqualTypeOf<Promise<HandoffEnvelope | null>>();
+  });
+});
+
+describe('an index build: its step, its error and a stop (ADR-0011 §1; CORE-01e)', () => {
+  /** IndexStatus as CORE-01 froze it, before CORE-01e. */
+  interface IndexStatusBefore {
+    readonly indexId: IndexId;
+    readonly state: 'building' | 'ready' | 'failed';
+    readonly builtAt?: number;
+    readonly counts?: Readonly<Record<CatalogueKind, number>>;
+  }
+
+  it('adds two optional fields to the status, and changes no other', () => {
+    expectTypeOf<IndexStatus['step']>().toEqualTypeOf<
+      'categories' | 'live' | 'movie' | 'series' | 'saving' | undefined
+    >();
+    expectTypeOf<IndexStatus['error']>().toEqualTypeOf<ErrorCode | undefined>();
+    expectTypeOf<Omit<IndexStatus, 'step' | 'error'>>().toEqualTypeOf<IndexStatusBefore>();
+    expectTypeOf<IndexStatusBefore>().toExtend<IndexStatus>();
+  });
+
+  it('adds `cancel` to the calls: an index ID, and nothing to read', () => {
+    type Calls = CompanionClient['index'];
+    expectTypeOf<keyof Calls>().toEqualTypeOf<
+      'ensure' | 'status' | 'cancel' | 'search' | 'items'
+    >();
+    expectTypeOf<Calls['cancel']>().toEqualTypeOf<(indexId: IndexId) => Promise<void>>();
   });
 });
 

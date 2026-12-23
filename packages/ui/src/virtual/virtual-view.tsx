@@ -50,7 +50,9 @@ import {
   anchoredOffset,
   clampOffset,
   EMPTY_RANGE,
+  holds,
   keepInPlace,
+  lineOn,
   settleOffset,
   visibleLines,
   wheelLines,
@@ -126,6 +128,7 @@ class Core<T> {
   /** An arrow is held (its `repeat` phase): the pill shows. */
   held = false;
   carry = 0;
+  /** The frame asked for: native, to read the scroller; transform, to shift the window (§6). */
   frame = 0;
   /** What `onScrolled` said last: the view is past its first line. */
   scrolled = false;
@@ -223,26 +226,56 @@ class Core<T> {
     this.checkScrolled(index, resized);
   }
 
-  /** Native: the track is as long as the content, so the browser's scroller has its range. */
+  /**
+   * The track is as long as the content. Native: the browser's scroller has its range. Transform, on
+   * the block axis: the layer it is drawn on keeps its place when the window shifts, and with it the
+   * tiles drawn already (DESIGN.md §4).
+   */
   sizeTrack(): void {
     const { geometry: g, track } = this;
-    if (g === null || track === null || !this.native()) return;
+    if (g === null || track === null || (!this.native() && g.axis === 'inline')) return;
     const size = `${contentSize(this.items.length, g)}px`;
     if (g.axis === 'block') track.style.blockSize = size;
     else track.style.inlineSize = size;
   }
 
-  /** The window for the offset now; a render only if it changed (DESIGN.md §6). */
-  refresh(): void {
+  /**
+   * The window for the offset now; a render only if it changed (DESIGN.md §6). `moved`: a key moved
+   * the focus, and what it shows is rendered already: the new line waits until that is on screen.
+   */
+  refresh(moved = false): void {
     const g = this.geometry;
     if (g === null) return;
-    const lines = windowLines(this.lines, this.offset, this.items.length, g);
+    const count = this.items.length;
+    const lines = windowLines(this.lines, this.offset, count, g);
     const old = this.lines;
     if (old === null || old.start !== lines.start || old.end !== lines.end) {
-      this.lines = lines;
-      this.render();
+      if (moved && old !== null && holds(old, visibleLines(this.offset, count, g))) {
+        this.shiftLater();
+      } else {
+        this.lines = lines;
+        this.render();
+      }
     }
     this.checkVisible();
+  }
+
+  /** In the frame after the next, which shows the move: the window one line on. */
+  private shiftLater(): void {
+    if (this.frame !== 0) return;
+    this.frame = requestAnimationFrame(() => {
+      this.frame = requestAnimationFrame(() => {
+        this.frame = 0;
+        const { geometry: g, lines } = this;
+        if (g === null || lines === null) return;
+        const count = this.items.length;
+        const target = windowLines(lines, this.offset, count, g);
+        if (target === lines) return;
+        // One line, or the whole shift where one isn't enough: keys faster than these frames.
+        this.lines = windowLines(lineOn(lines, target), this.offset, count, g);
+        this.render();
+      });
+    });
   }
 
   /**
@@ -415,7 +448,7 @@ class Core<T> {
     } else {
       this.write(anchoredOffset(index, count, g), false, index);
     }
-    this.refresh();
+    this.refresh(source === 'keys' && !this.native());
   };
 
   /** Sees an arrow's phases first (the pill), then the feature's handler. */
@@ -696,14 +729,20 @@ export function VirtualView<T>(props: ViewProps<T>): VNode {
       viewport.addEventListener('scroll', core.scroll, { passive: true });
       return () => {
         viewport.removeEventListener('scroll', core.scroll);
-        if (core.frame !== 0) cancelAnimationFrame(core.frame);
-        core.frame = 0;
       };
     }
     if (!blockAxis) return undefined;
     viewport.addEventListener('wheel', core.wheel, { passive: true });
     return () => viewport.removeEventListener('wheel', core.wheel);
   }, [core, native, blockAxis]);
+
+  useLayoutEffect(
+    () => () => {
+      cancelAnimationFrame(core.frame);
+      core.frame = 0;
+    },
+    [core, native],
+  );
 
   const { items, Tile, label } = props;
   const count = items.length;

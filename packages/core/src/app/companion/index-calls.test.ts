@@ -1,0 +1,167 @@
+// The index's calls (CORE-01e; ADR-0011 §1; 03 §6.2): what goes to the companion, and what each
+// answer means. A transport the test answers: the routes are CMP-03a's. Placeholders only (rule 2).
+import { describe, expect, expectTypeOf, it } from 'vitest';
+import { fail, parseIndexId, type IndexId } from '../../domain/index.ts';
+import type { CompanionClient, HttpRequest, HttpResponse } from '../../ports/index.ts';
+import { createIndexCalls, type IndexCalls, type IndexCallsDeps } from './index-calls.ts';
+
+const INDEX = parseIndexId('0123456789abcdef0123456789abcdef') as IndexId;
+const SOURCE = {
+  type: 'xtream',
+  config: { baseUrl: 'http://provider.example:8080' },
+  secrets: { username: 'USER', password: 'PASS' },
+} as const;
+const BUILDING = { indexId: INDEX, state: 'building', step: 'categories' } as const;
+
+function answer(
+  status: number,
+  body: unknown = '',
+  extra: Partial<HttpResponse> = {},
+): HttpResponse {
+  const text = typeof body === 'string' ? body : JSON.stringify(body);
+  return { status, finalUrl: 'http://192.0.2.10', text: () => Promise.resolve(text), ...extra };
+}
+
+function setup(given: HttpResponse | Error) {
+  const requests: HttpRequest[] = [];
+  const http: IndexCallsDeps['http'] = {
+    send(request) {
+      requests.push(request);
+      return given instanceof Error ? Promise.reject(given) : Promise.resolve(given);
+    },
+  };
+  return { calls: createIndexCalls({ http, baseUrl: '/api/v1/' }), requests };
+}
+
+const CALLS: readonly [string, (calls: IndexCalls) => Promise<unknown>][] = [
+  ['ensure', (calls) => calls.ensure(SOURCE)],
+  ['status', (calls) => calls.status(INDEX)],
+  ['cancel', (calls) => calls.cancel(INDEX)],
+];
+const guards = {
+  timeoutMs: 10_000,
+  maxBytes: 16_000,
+  priority: 'user',
+  retry: 'never',
+  op: 'search',
+};
+const json = { 'Content-Type': 'application/json' };
+
+it('are the port’s', () => {
+  expectTypeOf<IndexCalls>().toEqualTypeOf<
+    Pick<CompanionClient['index'], 'ensure' | 'status' | 'cancel'>
+  >();
+});
+
+describe('what is sent, once', () => {
+  it('ensure posts the source and its login, and nothing else it was given', async () => {
+    const { calls, requests } = setup(answer(202, BUILDING));
+    const account = { ...SOURCE, nickname: 'Living room' };
+    await expect(calls.ensure(account)).resolves.toEqual(BUILDING);
+    expect(requests).toEqual([
+      {
+        url: '/api/v1/index/builds',
+        method: 'POST',
+        headers: json,
+        body: JSON.stringify(SOURCE),
+        endpoint: 'index-ensure',
+        ...guards,
+      },
+    ]);
+  });
+
+  it('status is a bare GET of the index', async () => {
+    const { calls, requests } = setup(answer(200, BUILDING));
+    await expect(calls.status(INDEX)).resolves.toEqual(BUILDING);
+    expect(requests).toEqual([
+      {
+        url: `/api/v1/index/${INDEX}`,
+        method: 'GET',
+        endpoint: 'index-status',
+        ...guards,
+      },
+    ]);
+  });
+
+  it('cancel posts an empty JSON object to the build, and 204 is the end of it', async () => {
+    const { calls, requests } = setup(answer(204));
+    await expect(calls.cancel(INDEX)).resolves.toBeUndefined();
+    expect(requests).toEqual([
+      {
+        url: `/api/v1/index/builds/${INDEX}/cancel`,
+        method: 'POST',
+        headers: json,
+        body: '{}',
+        endpoint: 'index-cancel',
+        ...guards,
+      },
+    ]);
+  });
+});
+
+describe('what an answer means', () => {
+  it('a failed build is an answer, not a refusal: its error is in the status', async () => {
+    const failed = { indexId: INDEX, state: 'failed', error: 'PROVIDER_DOWN', builtAt: 1 };
+    await expect(setup(answer(200, failed)).calls.ensure(SOURCE)).resolves.toEqual(failed);
+  });
+
+  it('"later": another account’s build runs, and Retry-After says when to ask again', async () => {
+    const busy = answer(503, { error: 'build-running' }, { retryAfterMs: 15_000 });
+    await expect(setup(busy).calls.ensure(SOURCE)).rejects.toMatchObject({
+      error: {
+        code: 'COMPANION_UNAVAILABLE',
+        op: 'search',
+        httpStatus: 503,
+        retryAfterMs: 15_000,
+      },
+    });
+  });
+
+  describe.each(CALLS)('%s', (_, call) => {
+    it.each([404, 429, 502])('rejects on %i with the status, and no "later"', async (status) => {
+      const failure: unknown = await call(setup(answer(status, 'x')).calls).catch(
+        (caught: unknown) => caught,
+      );
+      expect(failure).toHaveProperty('error', {
+        code: 'COMPANION_UNAVAILABLE',
+        op: 'search',
+        httpStatus: status,
+      });
+    });
+
+    it('says the companion isn’t there without an answer, never the provider', async () => {
+      const silent = fail('PROVIDER_UNREACHABLE', 'search', { details: 'timeout' });
+      await expect(call(setup(silent).calls)).rejects.toHaveProperty('error', {
+        code: 'COMPANION_UNAVAILABLE',
+        op: 'search',
+        details: 'timeout',
+      });
+    });
+
+    it('says the device is offline when it is', async () => {
+      const { calls } = setup(fail('DEVICE_OFFLINE', 'search'));
+      await expect(call(calls)).rejects.toMatchObject({ error: { code: 'DEVICE_OFFLINE' } });
+    });
+  });
+
+  it.each([
+    ['a page', '<html>', ''],
+    ['another index’s shape', { ...BUILDING, indexId: 'USER', state: 'queued' }, 'indexId state'],
+  ])('refuses %s, naming the fields and never a value', async (_, body, details) => {
+    await expect(setup(answer(200, body)).calls.status(INDEX)).rejects.toHaveProperty('error', {
+      code: 'COMPANION_UNAVAILABLE',
+      op: 'search',
+      httpStatus: 200,
+      details,
+    });
+  });
+
+  it('refuses an answer that is cut', async () => {
+    const cut = answer(200, '', {
+      text: () => Promise.reject(fail('PROVIDER_UNREACHABLE', 'search')),
+    });
+    await expect(setup(cut).calls.status(INDEX)).rejects.toMatchObject({
+      error: { code: 'COMPANION_UNAVAILABLE' },
+    });
+  });
+});

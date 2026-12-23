@@ -16,11 +16,10 @@
 // failing schema paths, never the body.
 // The schema check (Valibot) is imported only when a body arrives: on the web a lazy chunk, which
 // v0.1's 404 never downloads.
-// The port's other two parts aren't made here. `handoff` is `createHandoffCalls` (../handoff,
-// CORE-17), in the lazy chunk of the screens that send and receive, because it brings Valibot: this
-// client has no `handoff`, and its type says so (CORE-01c). The search index is CORE-16's: until
-// then its calls reject with COMPANION_UNAVAILABLE.
-import { fail, toAppError } from '../../domain/index.ts';
+// The port's other two parts aren't made here, and this client's type says so (CORE-01c, CORE-01e):
+// both bring Valibot, so each is in the lazy chunk of what uses it. `handoff` is
+// `createHandoffCalls` (../handoff, CORE-17); `index` is `createIndexCalls` (./index-calls.ts).
+import { toAppError } from '../../domain/index.ts';
 import { writable } from '../../ports/store.ts';
 import type {
   CompanionClient,
@@ -44,8 +43,8 @@ export interface CompanionClientDeps {
   readonly log: Logger;
 }
 
-/** The port without its handoff calls (../handoff), plus what the composition root drives. */
-export interface CompanionClientLite extends Omit<CompanionClient, 'handoff'> {
+/** The port's capabilities, without its calls, plus what the composition root drives. */
+export interface CompanionClientLite extends Pick<CompanionClient, 'capabilities'> {
   /**
    * Asks `/capabilities`, once: later calls return the same promise. It resolves once the answer
    * is in `capabilities` (null for "no companion") and never rejects. The root doesn't await it.
@@ -54,9 +53,6 @@ export interface CompanionClientLite extends Omit<CompanionClient, 'handoff'> {
   /** Aborts an ask still running; its answer is dropped. */
   dispose(): void;
 }
-
-/** A search call: no companion has an index yet (CORE-16). */
-const unavailable = (): Promise<never> => Promise.reject(fail('COMPANION_UNAVAILABLE', 'search'));
 
 /** The features a companion turned on, for the log: `handoff searchIndex`. */
 function featuresOn(capabilities: ServerCapabilities): string {
@@ -158,12 +154,6 @@ export function createCompanionClient(deps: CompanionClientDeps): CompanionClien
     },
     dispose() {
       controller.abort();
-    },
-    index: {
-      ensure: unavailable,
-      status: unavailable,
-      search: unavailable,
-      items: unavailable,
     },
   };
 }

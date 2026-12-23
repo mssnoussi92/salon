@@ -5,3 +5,5 @@ export {
   type CompanionClientDeps,
   type CompanionClientLite,
 } from './companion-client.ts';
+// The search index's builds: ask for one, ask how it goes, stop it (CORE-01e). For CORE-16.
+export { createIndexCalls, type IndexCalls, type IndexCallsDeps } from './index-calls.ts';
