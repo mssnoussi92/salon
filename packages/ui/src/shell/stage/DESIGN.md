@@ -32,7 +32,7 @@ A screen **says**, the shell **draws**. A screen calls hooks (`useWall`, `useSta
 3. After 1 s the last picture leaves for the ornament (a plate: the initials), so that the window never shows what the words don't name. The picture may still come and takes its place.
 4. The focus moves on: the coming `<img>` leaves the page, which cancels its request. An error, or a URL that failed earlier in the session: the stand-in, no request.
 
-**Why not `new Image()` first, then a CSS or `src` swap:** the second use is a second request where the provider sends no cache header (many do), and a second decode on a TV in any case.
+**Why not `new Image()` first, then a CSS or `src` swap:** the second use is a second request where the provider's answer may not be cached, and a second decode on a TV in any case.
 **The shape follows the picture that stands, not the one the words name.** A poster's window is two thirds as wide; it narrows when the poster arrives. The words keep their width whatever the window's shape, so they don't wrap again when a picture comes. The lamp is painted once per table top and **moved** (a transform) behind a narrower window.
 UNVERIFIED: `decode()` on the LG's and the CHiQ's Chromium for a `w780` picture under 100 ms.
 
@@ -58,7 +58,7 @@ The plot keeps 05 §4.8's 720: it stands lower than the lamp's heart. The small 
 **For the designer:** 05 §2.12's sentence ("never brighter than its third stop") is stricter than the table of §2.2 it refers to: it would leave Home's title 561 px, one short word per line at 112. These widths follow the table's 4.5.
 
 ## 7. A title that doesn't fit
-05 §2.4 goes from `type-wall-1` straight to `type-display`, half its size. "Le Phare de Brumeval ne démarre pas" needs a third line at 112 on the failure's wall, and at 56 it whispers. Proposed: **wall-1 → wall-2 → display**, the first that holds, then the ellipsis. In a section and on a series' page the title is one line (display: two on a series, 05 §4.9). The shell measures it once, after the words change, by **whole lines**: a glyph's box in Rubik is 1.185 em, taller than these line heights, so `scrollHeight > clientHeight` is true for every title.
+05 §2.4 goes from `type-wall-1` straight to `type-display`, half its size. "Le Phare de Brumeval ne démarre pas" needs a third line at 112 on the failure's wall, and 56 is half of it, the size of the player's title. Proposed: **wall-1 → wall-2 → display**, the first that holds, then the ellipsis. In a section and on a series' page the title is one line (display: two on a series, 05 §4.9). The shell measures it once, after the words change, by **whole lines**: a glyph's box in Rubik is 1.185 em, taller than these line heights, so `scrollHeight > clientHeight` is true for every title.
 
 ## 8. A held OK (J13)
 **500 ms, in `packages/focus`.**
@@ -113,5 +113,6 @@ Never in the first download: what a `SideSheet` holds (a chunk opened with it, a
 
 ## 12. Open
 - The widths of §6, the step of §7 and the notice on Home alone (§9) are proposals for the designer: 05 changes with the merge, not before.
+- **A page that can't show** (05 §4.14, "Login refused") has no row in 05 §3.2's table. Proposed: 658 with `lamp: 'low'`, as the player's failure; on a full lamp its words would have to stop at 904 TV px.
 - On a series' page the chips, the year, the genre and the rating leave no room for the account's name before the lamp (696 TV px). The wall has about 100 TV px of height to spare, with its fullest words: the chips could have a line of their own there too.
 - UNVERIFIED on every TV: the lamp's repaint when the table goes from 678 to 376; the fade; `decode()`; a held OK.
