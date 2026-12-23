@@ -223,7 +223,8 @@ export interface CardLibrary {
   /**
    * The copy of a card begun last, with its record: a film's own, or a series' newest episode; watched
    * ones count, and so do one chosen in Sources and one that followed a copy of its own account that
-   * didn't start, whose records are their own (DESIGN.md §7). Null when none was begun. What `CopyChoice.begun` takes, and the card's bar and tick.
+   * didn't start, whose records are their own (DESIGN.md §7). Null when none was begun. What
+   * `CopyChoice.begun` takes, and the card's bar and tick.
    * No copy when the newest record is an ended account's: the card opens as if none had been begun,
    * at that record's minute.
    */
