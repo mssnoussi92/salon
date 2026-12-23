@@ -163,7 +163,7 @@ The visibility rule stays where it is (`LibraryChoices.isVisible`: adult, the pe
 - **In one task,** the largest category measured (6,676 films) would take over a second to prepare: hence the parts of 500.
 - **UNVERIFIED on the owner's TV.** The factor 6 is an assumption, and a slowed laptop doesn't have the TV's memory.
 
-**Weight** (minified, gzip): these rules 2.3 KB beside what the app already has. The service and the calls bring Search's chunk to an estimated 7 KB before the screen, of the 60 KB a lazy chunk may have. **The first download:** the worker's file is a part of it, and the fallback weighs 3.5 KB there, of which 1.7 is the matcher. The same pull request takes 3.1 KB out of that file, the reading of a pasted login, which only the form on the main thread does: 148.3 KB in all of the 150, from 147.9. The root loads the rest the first time Search opens.
+**Weight** (minified, gzip): these rules 2.3 KB beside what the app already has. The service and the calls bring Search's chunk to an estimated 7 KB before the screen, of the 60 KB a lazy chunk may have. **The first download:** the worker's file is a part of it, and the fallback weighs 3.5 KB there, of which 1.7 is the matcher. The same pull request takes 3.1 KB out of that file, the reading of a pasted login, which only the form on the main thread does: 0.4 KB more in all, 148.6 of the 150 with #111. The root loads the rest the first time Search opens.
 
 ## 11. What the others provide
 

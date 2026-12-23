@@ -72,7 +72,7 @@ The implementation's pull requests (DESIGN.md §12):
 - **Owner, on staging, with `US-37`:** open Search while a film plays on another screen (OD-23 item 2), search in two accounts, stop the companion, search again: the line says that the search is limited, and goes when it is back.
 
 ## 8. Budgets
-Results ≤ 1 s after typing stops, 300 ms of them the pause. Nothing in the first download but the fallback, in the worker's file (DESIGN.md §10; 148.3 of 150 KB used). A lazy chunk ≤ 60 KB gzip. No task over 200 ms on the TV's main thread. At most 1,500 elements (`US-37`).
+Results ≤ 1 s after typing stops, 300 ms of them the pause. Nothing in the first download but the fallback, in the worker's file (DESIGN.md §10; 148.6 of 150 KB used). A lazy chunk ≤ 60 KB gzip. No task over 200 ms on the TV's main thread. At most 1,500 elements (`US-37`).
 
 ## 9. Privacy and safety notes
 - A build sends the account's login to the companion, on the private network, once per build (OD-02 D-10). Nothing else of the search does.
