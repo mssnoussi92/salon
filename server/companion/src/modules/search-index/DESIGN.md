@@ -1,6 +1,6 @@
-# The index builds (`CMP-03a`): design
+# The search index (`CMP-03a`, `CMP-03b`): design
 
-What the companion does between "a device sends an account's login" and "a file can be searched". The item is [docs/briefs/CMP-03a.md](../../../../../docs/briefs/CMP-03a.md); the decision it rests on is [ADR-0011](../../../../../docs/adr/0011-whole-catalogue-search-index.md) §1, §6 and §7, inside the guards of [ADR-0010](../../../../../docs/adr/0010-home-server-services.md) §3. *Measured* means on a prototype of this design in the real companion (the build container, Node 26.13.1); from §6 on, *the real build* is the code of this folder.
+What the companion does between "a device sends an account's login" and "a file can be searched" (§1 to §11), then how it is searched (§12). The items are [docs/briefs/CMP-03a.md](../../../../../docs/briefs/CMP-03a.md) and [docs/briefs/CMP-03b.md](../../../../../docs/briefs/CMP-03b.md); the decision they rest on is [ADR-0011](../../../../../docs/adr/0011-whole-catalogue-search-index.md) §1, §6 and §7, inside the guards of [ADR-0010](../../../../../docs/adr/0010-home-server-services.md) §3. *Measured* means on a prototype of this design in the real companion (the build container, Node 26.13.1); from §6 on, *the real build* is the code of this folder.
 
 ## 1. The files
 
@@ -19,9 +19,11 @@ What the companion does between "a device sends an account's login" and "a file 
 | `clock.ts` | both | Core's `Clock` on Node's own time | here |
 | `builds.ts` | main | The one build, and the ones that ended badly a moment ago | here, tested |
 | `index-files.ts` | main | The folder: the finished files, and the clean-up | here, tested |
+| `residents.ts` | main | The indexes in memory: which stay, one request at a time (§12) | here, tested |
+| `search.ts` | main | One search in one index: the contract's request in, its results out (§12) | here, tested |
 | `module.ts` | main | The routes, their limits, the health counts | here, tested |
 
-The folder is `search-index` because `modules/index.ts` is the list of modules; the module's name, and so its path, is `index`. The module sets no feature: `searchIndex` is `false` until `CMP-03b` adds the search, so no device calls anything here before.
+The folder is `search-index` because `modules/index.ts` is the list of modules; the module's name, and so its path, is `index`. The module turns `features.searchIndex` on. No device calls anything here before `CORE-16`.
 
 ## 2. The API
 
@@ -30,11 +32,12 @@ The folder is `search-index` because `modules/index.ts` is the list of modules; 
 | `POST /api/v1/index/builds` with what `CompanionClient.index.ensure` is given, `{ type, config, secrets }` | **202** `building`: started or joined. **200** `ready` or `failed` (§3). **503** `build-running`, `Retry-After: 15`. **400** `invalid-body` with the names of the fields |
 | `GET /api/v1/index/:indexId` | **200** the state; **404** `not-found` |
 | `POST /api/v1/index/builds/:indexId/cancel` with `{}` | **204**, always |
+| `POST /api/v1/index/:indexId/search` with a `SearchRequest` | **200** `SearchResults`; **404** `not-found`: there is no index, so ask for a build. **400** `invalid-body` (§12) |
 
 - **The ID is in the first answer.** It needs no request to the provider (§4), so the device can store it, close its screen and ask again tomorrow.
 - **Progress is a step, not a percentage:** `categories`, `live`, `movie`, `series`, `saving`. Panels rarely send a list's size, and the films take most of the time: a bar would stand still, then jump. "Reading the films" is true at any moment.
 - **`cancel` is a `POST`** because `HttpRequest.method` has no `DELETE` (a contract), and answers 204 for anything: the device wants the build gone, and it is. The answer waits for that, so a film may start when it comes; only a build that is `saving` goes on, because it has nothing left to ask the provider.
-- **Limits:** a body of 2 KB, and in it 300 characters for the address and 256 each for the user name and the password, as the login screen has them; 10 `POST /builds` a minute from one device. The state has the companion's own 300 a minute.
+- **Limits:** a body of 2 KB, and in it 300 characters for the address and 256 each for the user name and the password, as the login screen has them; 10 `POST /builds` a minute from one device. The state has the companion's own 300 a minute. The search's are in §12.
 - **A fresh index is not an access check.** Whoever knows the server address and user name gets `ready` with any password. It gives them the same as the household's network already does (ADR-0010: no login), and the search's answers hold no login.
 
 ## 3. The states, and one build at a time
@@ -61,14 +64,9 @@ The folder is `search-index` because `modules/index.ts` is the list of modules; 
 - **What it costs:** a trial account that replaces another on the same panel gets a build of its own, under two minutes, and the old file goes after 30 days.
 - **What changes if G0-9 passes:** a second rule signs `['catalogue', source key, fingerprint]`. The first word keeps the two rules' IDs apart, so old files stay valid until they age out. The first answer then takes as long as the category lists, a second or two. Devices change nothing: the ID is opaque to them, and they keep the one the last answer gave.
 
-**Several accounts (OD-14, OD-15).** 07 §6.2 row 4 wants one search in every account, while ADR-0011 §6 allows one resident index. This item builds files and keeps none in memory, so **no ADR amendment is needed now, and one is needed before that search is built** (ADR-0020 §9 says so too). What this design leaves open for it:
+**Several accounts (OD-14, OD-15).** The search covers every account from its first day (OD-23 item 1). Each account has its own index and its own file, and no file says that another exists. The device sends a request for each, and the indexes of a household stay in memory together (§12; ADR-0011 §6 as AM-36 has it).
 
-- one index and one file per account; no file says that another exists;
-- a resident index of 20 to 35 MB (§7): five accounts at 100 to 175 MB, where one JSON row per title, the format ADR-0011 had in mind, took 109 to 140 MB *each*. The amendment can weigh "a few residents, so many MB together" instead of one;
-- a file opens in under 0.1 s, so even with one resident, five accounts one after another are half a second and not two;
-- the matcher answers with positions, an index at a time: a route that takes several IDs is an addition.
-
-Its grouping of the same film across accounts (ADR-0020 §2) is the device's: the server never learns that two accounts belong to one household.
+The grouping of the same film across accounts (ADR-0020 §2) is the device's: the server never learns that two accounts belong to one household.
 
 ## 5. The file, format 1
 
@@ -76,7 +74,7 @@ Its grouping of the same film across accounts (ADR-0020 §2) is the device's: th
 
 1. **a line of JSON:** the format, `builtAt`, the counts, the categories with their language tags and number of titles, and the sizes of what follows;
 2. **the matcher's prepared rows,** seven gzip members: `packRows` makes them once, at the build, and `searchEngineOf` searches them as they are read back. The words, the places and the ranges are JSON; the lists of numbers are four bytes a number, the smallest first, and are copied when read: a buffer may start where a typed array can't;
-3. **the items,** 500 to a gzip block. A search answers with positions; `position / 500` is the block. A resident index keeps the blocks compressed.
+3. **the items,** 500 to a gzip block. The matcher gives each title's place in the file (`at`) with its rank; `at / 500` is the block. A resident index keeps the blocks compressed.
 
 - **Why not one JSON row per title,** as `QA-15`'s stub had: it does not fit (§7).
 - **The format's number** covers the words too. `core/search` and `core/domain/text` decide them, the query is cut by the same code *today*, and a file made by last month's would quietly miss titles. So does the layout, and so do the language tags of the categories. Test F7 (`index-format.test.ts`) fails when one of them changes for its fixed names, and says what to do. A file of another format is removed at the start; the device finds a 404 and asks for a build.
@@ -100,7 +98,7 @@ Its grouping of the same film across accounts (ADR-0020 §2) is the device's: th
 
 ## 7. Memory and time, measured
 
-The real build in the companion as it ships: `pnpm companion:memory`, on the build container, four runs of each catalogue. The second is `--large-account`: invented names with the lengths and the list sizes of account-5 (docs/09 §2.7).
+The real build in the companion as it ships: `pnpm companion:memory`, on the build container, four runs of each catalogue, with `CMP-03a`. §12 has the figures of today. The second is `--large-account`: invented names with the lengths and the list sizes of account-5 (docs/09 §2.7).
 
 | | Limit | `QA-04`, 85,807 titles | The sizes of account-5, 81,262 titles |
 |---|---|---|---|
@@ -113,8 +111,6 @@ The real build in the companion as it ships: `pnpm companion:memory`, on the bui
 
 - **The large account has 22 MB to spare,** not the 48 of the prototype, and its peak moves by 34 MB from one run to the next (*inferred:* with the moment the garbage collector runs). 300 MB is the budget; staging's `MemoryMax` is 384.
 - **A resident index is measured after a search.** One that was only opened took 8 to 14 MB, which says nothing about one in use.
-- **Replacing an index by another** leaves the process 16 to 48 MB above idle. The benchmark prints it and doesn't judge it.
-- **Until `CMP-03b` has a search route,** `bench/resident.ts` opens the file and searches it inside the companion, loaded with `--import`: nothing of it is in the bundle.
 
 The formats that were compared on the prototype of this design, with the same two catalogues and the same real matcher. This format took 234 to 252 MB at the peak, 20 to 35 resident and 36 to 51 ms there:
 
@@ -176,7 +172,7 @@ Any list that fails, fails the build: half a catalogue would say "nothing found"
 
 ## 10. The folder, and the settings
 
-- **30 days without use** (US-37 AC4): a file's modification time is its last use, written when a build is asked for and when it is searched (`CMP-03b`), once an hour at most. `builtAt` is in the header, so nothing else needs it.
+- **30 days without use** (US-37 AC4): a file's modification time is its last use, written when a build is asked for and when it is searched, once an hour at most. `builtAt` is in the header, so nothing else needs it.
 - **The clean-up** runs at the start, once a day (not during a build), and after a build: other formats, parts left behind, 30 days; then, over `SALON_INDEX_DISK_BUDGET_MB`, the longest unused first, never the file just built. At 4 MB each the budget is far away; it is there for the day it isn't.
 - **Settings:** `SALON_INDEX_DIR`, `SALON_INDEX_DISK_BUDGET_MB` and `SALON_INDEX_HMAC_KEY_FILE` are on the server since `INF-7`. They are required now: without them the companion does not start. The folder's own parent is the unit's `StateDirectory`; the companion makes the folder in it at the first start, 0700. A folder it can't write in, a key that can't be read, or a key shorter than 32 bytes (`createHmac` takes an empty one without a word, and the IDs could be guessed), stops the start, and `salon-activate` puts the last release back. `companion:dev` makes both in a temporary folder, and removes them when it stops.
 
@@ -188,13 +184,55 @@ One line when a build starts and one when it ends, with the source's own between
 index build started   index=3f2a9c01
 index build ended     index=3f2a9c01 ok=true ms=48213 live=6000 movie=71234 series=8573 skipped=12 bytes=3984211
 index build ended     index=3f2a9c01 ok=false ms=90112 step=movie code=PROVIDER_UNREACHABLE status=504
+index opened          index=3f2a9c01 ms=41 bytes=9355264
+index file lost       index=3f2a9c01 problem=broken
 ```
 
 A stopped build has `stopped=true` and no code, at `info`. A failure's `details`, a word of ours, is on the line too: `code=PROVIDER_UNREACHABLE details=not-allowed` is a refused address, `timeout` the 5 minutes, `out-of-memory`, `heap-limit`, `no-title` and `not-kept` tell the `UNKNOWN`s apart. `index clean-up failed` is a folder that can't be read; the next clean-up tries again.
 
-Eight characters of the ID, enough to follow one index and not enough to ask for it. Never the server's address, the user name, a URL or a title. `/health` counts `indexes` and `indexBuilds`.
+Eight characters of the ID, enough to follow one index and not enough to ask for it. Never the server's address, the user name, a URL or a title. **Nor the query,** which is personal: a search that finds its index in memory writes no line but the request's own, and that one has the route's template. `bytes` of an opened index is what it takes in memory. `/health` counts `indexes`, `indexBuilds`, `residentIndexes` and `residentIndexMb`.
 
-## 12. The implementation
+## 12. The search, and the indexes in memory (`CMP-03b`)
+
+**One search** (`search.ts`): the matcher gives at most `limitPerKind` matches for each kind, the blocks they are in are unzipped (90 at most for 150 titles), and each title goes out as the contract has it, with its language tags: those of its categories, and those that `cleanTitle` took off its name (ADR-0019 §5), as on the cards of a list. It also has the matcher's `rank`, which a device needs to put the answers of several accounts in one order (`CORE-16`; ADR-0011 §2, AM-34). A title in two categories is one result, there while one of them is shown.
+
+| Limit | Value | Why |
+|---|---|---|
+| The query | 100 characters, or 400 | No title needs more. The search field is to stop there too (`SEARCH_LIMITS` in `core/schemas`) |
+| Its words | 16; the others are left out | Each costs a pass over the catalogue's distinct words. On the laptop, in the large catalogue: 16 words 0.16 to 0.18 s, 34 words 0.3 s, 5,000 words 2 s. A pasted sentence finds what its first words find |
+| The body | 64 KB, or 413 | Hidden categories: the largest account measured has 458, 5 KB with IDs of 7 digits. There is room for 6,500 |
+| Results | 50 of each kind, and 50 KB | The largest answer of the benchmark has 42 KB. Past 50, each kind loses its last titles, and a title that has no room alone is left out |
+| Requests | 600 a minute from one device | Two searches a second in 5 accounts |
+
+**One request searches one index.** A device with five accounts sends five requests at once. A search holds the event loop while it matches, 7 to 11 ms at the median; between two of them the handoff and the states get their turn. All five answers were there within 44 to 76 ms (P95). One request for five indexes would save nothing but HTTP, and would keep the first account's results until the last one's are there.
+
+**The indexes stay in memory, within one budget** (`residents.ts`; ADR-0011 §6, AM-36). The one unused for longest goes first; an index that is over the budget alone is searched, and stays alone.
+
+- **48 MB, as we count it:** the lists of numbers and the compressed blocks as they are, the words three times their text. That is 5 indexes of the largest account's size (9 MB each) or 9 of `QA-04`'s (5 MB). The household's five accounts have about 168,000 titles together, which is two large ones.
+- **The process grows by more than that,** and ADR-0011's 100 MB are for all of it. *Measured* with as many indexes as it keeps, after 300 searches in all of them: 67 to 80 MB above idle.
+- **Three things keep it there.** *Unzipped blocks* are given back at once (`ArrayBuffer.transfer`): Node would let 60 MB of them gather first. *A collection after each opening:* without it, five openings and their searches took the process 50 MB higher on the laptop. *V8's young generation stays at 8 MB* (`main.ts`): a search makes much that lives for a moment, and V8 lets that space grow to 50 MB and keeps it while searches come. Without the last one the same benchmark stood at 118 to 133 MB. All three are Node's own ways, but the last two are flags of V8 (`--expose-gc`, `--semi-space-growth-factor`): a Node update that changes them shows in the benchmark.
+- **One request at a time.** Five files opened together would need their room at the same moment.
+- **On staging, a build needs that room** (`MemoryMax` 384 MB): the indexes go before it starts, and while it runs one stays at most, so a search in another account opens its file again. Production keeps them all.
+- **A new build takes over at the next search:** an index is used while its `builtAt` is the file's. A file that is damaged, or gone after 30 days, gives 404, and the device asks for a build.
+
+**Measured,** `pnpm companion:memory`, six runs of each catalogue on the build container, the last one with the rank on each title: the largest answer is its. In two or three runs of each the machine was busy with other builds: those times are apart.
+
+| | Limit | `QA-04` | The sizes of account-5 |
+|---|---|---|---|
+| Idle | 100 MB | 66 | 66, 67 |
+| Build peak, alone | 300 MB | 215 to 232 | 230 to 256 |
+| Build peak, five accounts searched without a pause | 300 MB | 241 to 262 | 269 to **296** |
+| Resident indexes, all in use, above idle | 100 MB | 67 to 76 (9 indexes) | 77 to 80 (5) |
+| Reload and first search, the fastest of 5 | 1,000 ms | 29 to 39; busy 160, 168 | 56 to 84; busy 270 |
+| Search, P95 of 100 in French, English and Arabic | 200 ms | 10 to 22; busy 70 to 76 | 14 to 60; busy 80, 119 |
+| Five accounts at once, P95 of all five answers | not judged | 44 to 54; busy 310, 347 | 61 to 76; busy 357 |
+| The largest answer | 50 KB | 38 | 42 |
+
+- **The 296 MB are the worst case we could make,** and no household does it: searches in five accounts without a pause, for as long as a build takes, on staging. On CI's machine the same runs with `QA-04` gave 250 and 274 MB.
+- **A device that closes its request** has the search done for nothing. It costs some milliseconds, and the limit of 600 a minute bounds it.
+- UNVERIFIED: all of it on CT 110, and with a real catalogue (`CMP-04`).
+
+## 13. The implementation of the builds
 
 About 3.5 agent-days, each pull request at most 400 lines of code. The specifications began as `it.todo` in `search-index.spec.test.ts`; all of them are tests now, next to the code.
 
@@ -206,6 +244,5 @@ About 3.5 agent-days, each pull request at most 400 lines of code. The specifica
 | **4. The module** | `IndexBuildRequestSchema` in `core/schemas`; the settings, `companion:dev` and the smoke test's; `index-files.ts`, `builds.ts`, `module.ts`; health; README; the benchmark over the API, with `bench/stub/` deleted | M1–M20: tests now | M |
 
 **What the next items find ready**
-- **`CMP-03b`:** `index-file.ts` opens a file in under 0.1 s; one resident index, dropped before a build on staging (ADR-0011 §6); the search's answer from the blocks; `searchIndex: true`; a hundred searches in the benchmark.
-- **`CMP-05`:** the categories and their numbers in the header, each title's categories in the matcher, 500 titles to a block.
-- **`CORE-16`:** the answers of §2 and §3; the account in use first, one build at a time, 503 means later; the device's own host in place of `source.invalid`.
+- **`CMP-05`:** `residents.use(indexId, …)` for the index in memory; the categories and their numbers in the header, each title's categories in the matcher, 500 titles to a block.
+- **`CORE-16`:** the answers of §2 and §3; the account in use first, one build at a time, 503 means later; the device's own host in place of `source.invalid`. For the search: `SearchRequestSchema`, `SearchResultsSchema` and `SEARCH_LIMITS` in `core/schemas`; `createIndexCalls` has no `search` yet; 404 means ask for a build.

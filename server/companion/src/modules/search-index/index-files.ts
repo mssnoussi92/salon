@@ -72,6 +72,11 @@ export function createIndexFiles({ dir, budgetBytes, now }: IndexFilesDeps): Ind
       utimes(indexFileOf(dir, indexId), at / 1000, at / 1000).catch(() => undefined);
     },
 
+    async lost(indexId, problem) {
+      if (problem === 'unreadable') known.delete(indexId);
+      else await remove(indexId);
+    },
+
     async sweep(justBuilt) {
       const parts: IndexId[] = [];
       for (const name of await readdir(dir)) {
