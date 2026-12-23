@@ -8,10 +8,10 @@ import type { RefObject } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useState } from 'preact/hooks';
 
 /**
- * The touch family's three layouts (05 §3.1): `phone`, under 600 wide (a bottom tab bar);
- * `landscape`, under 500 high whatever the width (a 64 px side rail of icons); `tablet`, 600 wide
- * and 500 high or more (an 80 px side rail of icons and labels). The Fold 4 is a phone folded and a
- * tablet unfolded (UNVERIFIED: its widths).
+ * The touch family's three layouts (05 §3.1): `phone`, under 600 wide (the table at the foot);
+ * `landscape`, under 500 high whatever the width (the table on its side, icons alone); `tablet`, 600
+ * wide and 500 high or more (the table at the foot). The Fold 4 is a phone folded and a tablet
+ * unfolded (UNVERIFIED: its widths).
  */
 export type TouchLayout = 'phone' | 'landscape' | 'tablet';
 
@@ -73,22 +73,17 @@ export function useTouchLayout(mode: UiMode): TouchLayout | null {
 
 /**
  * The header's layout (05 §3.1, §8.2): TV, two lines; desktop, one line (`desktop`), or two in a
- * window under 1,024 px (`narrow`); touch, a strip at the top and the tabs in a bottom bar or a
- * side rail (`phone`, `landscape`, `tablet`).
+ * window under 1,024 px (`narrow`). On touch there is no header (shell/touch).
  */
-export type HeaderLayout = 'tv' | 'desktop' | 'narrow' | TouchLayout;
+export type HeaderLayout = 'tv' | 'desktop' | 'narrow';
 
 /**
  * The header's layout for the mode, following the window's size. `frame` holds the header: the
  * desktop's one line is measured there (`useOneLineFit`).
  */
 export function useHeaderLayout(mode: UiMode, frame: RefObject<HTMLElement>): HeaderLayout {
-  const touch = mode === 'touch';
   const wide = useMediaQuery(mode === 'desktop' ? WIDE_QUERY : null, true);
-  const tablet = useMediaQuery(touch ? TABLET_QUERY : null, false);
-  const short = useMediaQuery(touch ? SHORT_QUERY : null, false);
   const fits = useOneLineFit(mode === 'desktop' && wide, frame);
-  if (touch) return touchLayoutOf(tablet, short);
   if (mode === 'desktop') return wide && fits ? 'desktop' : 'narrow';
   return 'tv';
 }

@@ -18,6 +18,7 @@ import type {
   ScreenModule,
   ScreenProps,
   TopSection,
+  TouchLight,
 } from './types.ts';
 
 /** Focus memory keeps the 30 most recent screens (05 §5.5); a deeper stack drops the oldest above the bottom. */
@@ -54,6 +55,8 @@ export interface NavigationController extends Navigation {
   readonly screen: ReadableStore<ScreenState>;
   /** The top entry's header section (UI-07); null when its route has none (Welcome, a detail page, the player). */
   readonly section: ReadableStore<TopSection | null>;
+  /** The top entry's place of the lamp on touch (UI-13c); null when its route names none. */
+  readonly touchLight: ReadableStore<TouchLight | null>;
   /** Opens the first screen: the address bar's route over the bottom entry, else the bottom entry. */
   start(): void;
   /** The view calls it once the screen's container is in the document: the screen gets the focus. */
@@ -72,6 +75,11 @@ export interface NavigationOptions {
   readonly routes: readonly RouteDef[];
   /** The first bottom entry: `/home` (`/welcome` with no account, US-01). */
   readonly root: string;
+  /**
+   * What stands around a screen and comes in a chunk of its own (the touch stage, UI-13c): asked for
+   * with the screen's, which waits for it, so nothing moves when it comes.
+   */
+  readonly around?: () => Promise<unknown> | undefined;
   readonly address: AddressBar;
   readonly focus: FocusKeeper;
   /** The context models are created with (built after the navigation, so it's read lazily). */
@@ -131,13 +139,14 @@ export function createNavigation(options: NavigationOptions): NavigationControll
   const depth = writable(0);
   const path = writable('');
   const section = writable<TopSection | null>(null);
+  const touchLight = writable<TouchLight | null>(null);
   const top = (): Entry | undefined => stack[stack.length - 1];
 
   function load(route: RouteDef): Promise<ScreenModule> {
     let pending = loading.get(route);
     if (pending === undefined) {
-      pending = route.load(options.context()).then(
-        (module) => {
+      pending = Promise.all([route.load(options.context()), options.around?.()]).then(
+        ([module]) => {
           loaded.set(route, module);
           loading.delete(route);
           return module;
@@ -242,6 +251,7 @@ export function createNavigation(options: NavigationOptions): NavigationControll
     }
     depth.set(stack.length);
     section.set(target.match.route.section ?? null);
+    touchLight.set(target.match.route.touchLight ?? null);
     mirror();
     enter(target);
   }
@@ -257,6 +267,7 @@ export function createNavigation(options: NavigationOptions): NavigationControll
     depth,
     path,
     section,
+    touchLight,
 
     start() {
       let first = table.match(options.address.read());

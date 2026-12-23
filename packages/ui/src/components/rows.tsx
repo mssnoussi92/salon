@@ -400,6 +400,8 @@ export interface SettingsRowProps extends FocusableProps {
   readonly detail?: string;
   /** A switch row: on or off (then `onSelect` toggles it). Omitted: a row that opens a screen. */
   readonly on?: boolean;
+  /** A row that does something at once ("Hide this category"): no chevron, which says "more behind". */
+  readonly acts?: boolean;
   readonly onSelect: () => void;
   readonly disabled?: boolean;
   readonly reason?: string;
@@ -450,7 +452,7 @@ function ValueRow(props: SettingsRowProps) {
         </span>
         <span class={styles.end}>
           {props.value !== undefined && <bdi class={styles.secondary}>{props.value}</bdi>}
-          <Icon name="chevron-end" />
+          {props.acts !== true && <Icon name="chevron-end" />}
         </span>
       </button>
       {hint}

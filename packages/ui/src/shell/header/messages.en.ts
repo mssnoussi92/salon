@@ -29,6 +29,17 @@ export const headerEn = {
   'header.view.showing': (view: string) => `Showing: ${view}`,
   /** Read before the countdown under All accounts: "“Backup” expires in 3 d 4 h" (US-69 AC6). */
   'header.expiry.of': (name: string) => `“${name}” expires in`,
+  /**
+   * On touch, after the view in the accounts button's name (05 §4.4), what its mark can't say: "All
+   * accounts, “Backup” ends in 3 d 4 h"; the account's name only under All accounts.
+   */
+  'header.ends': (whose: string | null, left: string) =>
+    `${whose === null ? '' : `“${whose}” `}ends in ${left}`,
+  'header.ended': (whose: string | null) =>
+    whose === null ? 'has expired' : `“${whose}” has expired`,
+  /** The keys of the title's line on touch (05 §3.6). */
+  'header.back': 'Back',
+  'header.more': 'More options',
   /** The status chip (05 §2.3), in the account switcher's rows (US-07) and the Accounts manager's. */
   'header.status.active': 'Active',
   'header.status.expired': 'Expired',

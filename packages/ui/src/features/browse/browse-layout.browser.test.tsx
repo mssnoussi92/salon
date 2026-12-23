@@ -268,9 +268,9 @@ describe('the touch poster grid: 3 columns upright on a phone, more on its side 
     [360, 640, 3],
     // On its side: at least 112 each.
     [882, 344, 6],
-    // Opened: at least 140 each.
+    // Opened: at least 140 each, over the whole width since the rail went (UI-13c).
     [884, 1104, 5],
-    [1104, 884, 6],
+    [1104, 884, 7],
   ] as const) {
     it(`${String(width)} × ${String(height)}: ${String(columns)} across, none under a target wide`, async () => {
       await header('movie', width, height, 'fr-FR');
@@ -415,11 +415,13 @@ describe('under All accounts: whose films these are (US-69c)', () => {
       sync(() => from.click());
       await settle();
       await frames();
+      const sheet = document.querySelector('[role="dialog"]');
+      // On the Fold and on a phone held sideways it slides in from the side (UI-13c): in its place.
+      for (const each of sheet?.getAnimations({ subtree: true }) ?? []) each.finish();
       const rows = [...document.querySelectorAll('[role="menuitemradio"]')];
       expect(rows).toHaveLength(4);
       for (const row of rows) inside(row, width);
       expect(rows[3]?.textContent).toContain('FR: EXAMPLE FILMS');
-      const sheet = document.querySelector('[role="dialog"]');
       expect(sheet === null ? 1 : sheet.scrollWidth - sheet.clientWidth).toBeLessThanOrEqual(0);
     });
   }

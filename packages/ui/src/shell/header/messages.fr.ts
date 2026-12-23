@@ -21,6 +21,11 @@ export const headerFr = {
   'header.view.all.short': 'Tous',
   'header.view.showing': (view: string) => `Affichage : ${view}`,
   'header.expiry.of': (name: string) => `« ${name} » expire dans`,
+  'header.ends': (whose: string | null, left: string) =>
+    `${whose === null ? '' : `« ${whose} » `}se termine dans ${left}`,
+  'header.ended': (whose: string | null) => (whose === null ? 'a expiré' : `« ${whose} » a expiré`),
+  'header.back': 'Retour',
+  'header.more': 'Plus d’options',
   'header.status.active': 'Actif',
   'header.status.expired': 'Expiré',
   'header.status.banned': 'Banni',
