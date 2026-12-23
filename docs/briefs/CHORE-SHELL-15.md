@@ -8,7 +8,7 @@
 | Reviewer | A different agent; the TL for §5's Back rule |
 | Design PR first? | no |
 | Brief written by, date | FE-1 for the orchestrator, 2026-12-22 |
-| Status | In review (PR #77) |
+| Status | Merged (PR #77) |
 
 ## 1. Goal
 On TV the header left and came back in every frame while the focus stood on the second row of a poster grid. It must move once per change of place, never by itself. With it, three small points: the last minute of an account said "0 s", the player's films of another account had no tests, and Movies and Series didn't say whose they are when one account is left under All accounts.

@@ -8,7 +8,7 @@
 | Reviewer | A different agent, for L3 and L6 (`ui/features/home` reads it) |
 | Design PR first? | No: one optional field |
 | Brief written by, date | TL for the orchestrator, 2026-12-22 |
-| Status | In review (PR #73) |
+| Status | Merged (PR #73) |
 
 ## 1. Goal
 A saved film or series keeps the provider's raw name beside its clean title, because matching across the accounts reads the raw name. #70 could not change a contract, so it stored the name under a type of its own. The contract gets the field and that type goes. Nothing changes in what is stored, read or shown.
