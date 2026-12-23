@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
+  type Row,
   Results,
   layerKinds,
   memoryOf,
@@ -77,6 +78,11 @@ describe('dumpsys', () => {
     expect(sample === undefined ? null : memorySample(sample)).toBe(150);
   });
 
+  test('a renderer that gives no answer makes the memory unknown, never small', () => {
+    const [sample] = parseSamples('@ 1-steady-page-1 memory 5\npid 10\n  TOTAL: 100\npid 11\n');
+    expect(sample === undefined ? 0 : memorySample(sample)).toBeNull();
+  });
+
   test("the video's layer, not its background", () => {
     const [sample] = parseSamples(
       [
@@ -125,7 +131,8 @@ describe('the table', () => {
   test('without --latency the frames are not judged', () => {
     const token = '1-steady-page-1';
     const report =
-      line({ token, step: 'steady', what: 'frames', dropped: 2, shown: 98 }) + done(token);
+      line({ token, step: 'steady', what: 'frames', seconds: 2, dropped: 2, shown: 98 }) +
+      done(token);
     const rows = new Results(report, '').rows(true).filter((entry) => entry.row === '2');
     expect(rows.map((row) => row.ok)).toEqual([null, null, null, null, null]);
     expect(rows[1]?.value).toContain("doesn't give --latency");
@@ -157,8 +164,22 @@ describe('the table', () => {
   test('the hot TV: the last five minutes of part 2 against the first', () => {
     const token = '2-long-1';
     const report =
-      line({ token, step: 'steady', what: 'frames-first', dropped: 3, shown: 14_997 }) +
-      line({ token, step: 'steady', what: 'frames-last', dropped: 60, shown: 14_940 }) +
+      line({
+        token,
+        step: 'steady',
+        what: 'frames-first',
+        seconds: 300,
+        dropped: 3,
+        shown: 14_997,
+      }) +
+      line({
+        token,
+        step: 'steady',
+        what: 'frames-last',
+        seconds: 300,
+        dropped: 60,
+        shown: 14_940,
+      }) +
       done(token);
     const row = new Results(report, `@ ${token} heat 5\nThermal Status: 2\n`)
       .rows(false)
@@ -166,5 +187,24 @@ describe('the table', () => {
     expect(row[0]?.value).toBe('0.2 then 4.0 per 1,000 (3 and 60 frames)');
     expect(row[0]?.ok).toBe(false);
     expect(row[1]?.value).toBe('2 at most');
+  });
+
+  test('a picture that stopped drops nothing, and is not a good result', () => {
+    const token = '2-long-1';
+    const long = (shown: number, error: string): Row | undefined =>
+      new Results(
+        line({ token, step: 'steady', what: 'frames', seconds: 7_200, dropped: 4, shown }) +
+          error +
+          done(token),
+        '',
+      )
+        .rows(false)
+        .find((entry) => entry.what === 'The long run');
+    expect(long(359_996, '')?.ok).toBe(true);
+    expect(long(180_000, '')?.ok).toBe(false);
+    expect(long(180_000, '')?.value).toContain('THE PICTURE STOPPED');
+    const error = line({ token, step: 'steady', what: 'player-error', code: 'ERROR_CODE_X' });
+    expect(long(359_900, error)?.ok).toBe(false);
+    expect(long(359_900, error)?.value).toContain('failed 1 times');
   });
 });

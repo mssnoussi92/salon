@@ -109,6 +109,20 @@ export function presentedFrames(readings: readonly (readonly string[])[], fps: n
   return { shown, expected, notRead, readings: used };
 }
 
+/** The film's own rhythm (media.sh). */
+const FPS = 50;
+
+/**
+ * Did the picture play all the time? The decoder has seen all the film's frames, dropped or shown.
+ * A picture that stopped drops nothing: without this it would look perfect.
+ */
+export function played(line: ReportLine | undefined): boolean {
+  const seconds = number(line?.seconds);
+  const seen = (number(line?.dropped) ?? 0) + (number(line?.shown) ?? 0);
+  return seconds !== null && seen >= 0.9 * FPS * seconds;
+}
+const STOPPED = '; THE PICTURE STOPPED part of the time';
+
 /** KB of one `dumpsys meminfo`: TOTAL counts the swapped pages already when they are PSS. */
 export function memoryOf(lines: readonly string[]): number | null {
   let total: number | null = null;
@@ -122,15 +136,23 @@ export function memoryOf(lines: readonly string[]): number | null {
   return total === null ? null : total + swap;
 }
 
-/** A memory sample: the app, plus the page's renderer when it is a process of its own. */
+/**
+ * A memory sample: the app, plus the page's renderer when it is a process of its own. One of them
+ * without an answer makes the whole sample worthless: half a sum would look like good news.
+ */
 export function memorySample(sample: Sample): number | null {
   const processes: string[][] = [];
   for (const line of sample.lines) {
     if (line.startsWith('pid ')) processes.push([]);
     else processes.at(-1)?.push(line);
   }
-  const totals = processes.map(memoryOf).filter((kb) => kb !== null);
-  return totals.length === 0 ? null : totals.reduce((sum, kb) => sum + kb, 0);
+  const totals = processes.map(memoryOf);
+  let sum = 0;
+  for (const kb of totals) {
+    if (kb === null) return null;
+    sum += kb;
+  }
+  return totals.length === 0 ? null : sum;
 }
 
 /** How the video's layer was shown: DEVICE (its own plane) or CLIENT (redrawn by the GPU). */
@@ -301,18 +323,22 @@ export class Results {
       const name = `1-steady-${kind}`;
       const read = presentedFrames(
         this.taken(name, 'latency').map((sample) => sample.lines),
-        50,
+        FPS,
       );
       const counted = this.of(name, 'frames').at(-1);
       lost[kind] =
-        read.expected < 1_000 ? null : (1000 * (read.expected - read.shown)) / read.expected;
+        read.expected < 1_000 || !played(counted)
+          ? null
+          : (1000 * (read.expected - read.shown)) / read.expected;
       const decoder =
         counted === undefined
           ? 'not measured'
-          : `decoder: ${String(counted.dropped)} dropped of ${String((number(counted.dropped) ?? 0) + (number(counted.shown) ?? 0))}`;
+          : `decoder: ${String(counted.dropped)} dropped of ${String((number(counted.dropped) ?? 0) + (number(counted.shown) ?? 0))}${played(counted) ? '' : STOPPED}`;
       const screen =
         lost[kind] === null
-          ? "the TV doesn't give --latency"
+          ? read.expected < 1_000
+            ? "the TV doesn't give --latency"
+            : 'screen: not judged'
           : `screen: ${lost[kind].toFixed(1)} per 1,000 of ${String(read.expected)}, not read ${read.notRead.toFixed(0)} s`;
       rows.push({
         row: '2',
@@ -381,6 +407,7 @@ export class Results {
     const trips = this.of('1-trips', 'trip').filter((line) => line.way === 'back');
     const same = trips.filter((line) => line.sameProcess === true).length;
     const long = this.of('2-long', 'frames').at(-1);
+    const errors = this.of('2-long', 'player-error').length;
     const killed = this.samples.filter((sample) => sample.kind === 'killed').length;
     const gone = this.lines.filter((line) => line.what === 'renderer-gone').length;
     return [
@@ -413,9 +440,12 @@ export class Results {
         value:
           long === undefined
             ? 'not measured'
-            : `${String(Math.round((number(long.seconds) ?? 0) / 60))} min, ${String(long.dropped)} frames dropped by the decoder`,
-        limit: '2 hours',
-        ok: long === undefined ? null : (number(long.seconds) ?? 0) >= 7_190,
+            : `${String(Math.round((number(long.seconds) ?? 0) / 60))} min, ${String(long.dropped)} frames dropped by the decoder; the player failed ${String(errors)} times${played(long) ? '' : STOPPED}`,
+        limit: '2 hours, the picture always there',
+        ok:
+          long === undefined
+            ? null
+            : (number(long.seconds) ?? 0) >= 7_190 && errors === 0 && played(long),
       },
       {
         row: '5',
@@ -451,9 +481,9 @@ export class Results {
         value:
           cold === null || hot === null
             ? 'not measured'
-            : `${cold.toFixed(1)} then ${hot.toFixed(1)} per 1,000 (${String(first?.dropped)} and ${String(last?.dropped)} frames)`,
+            : `${cold.toFixed(1)} then ${hot.toFixed(1)} per 1,000 (${String(first?.dropped)} and ${String(last?.dropped)} frames)${played(first) && played(last) ? '' : STOPPED}`,
         limit: '≤ 1 per 1,000 more at the end (proposed)',
-        ok: cold === null || hot === null ? null : hot - cold <= 1,
+        ok: cold === null || hot === null ? null : hot - cold <= 1 && played(first) && played(last),
       },
       {
         row: '5',

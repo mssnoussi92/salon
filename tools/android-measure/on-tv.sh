@@ -91,11 +91,13 @@ ours() {
   done
 }
 
+# `--local`: read from outside. Without it Android asks the process itself, and that alone makes a
+# recent WebView's renderer crash (seen with WebView 109, every time).
 memory() {
   note memory
   for id in $(app) $(ours); do
     echo "pid $id" >> "$S"
-    dumpsys meminfo "$id" 2>/dev/null | grep -E 'TOTAL|Graphics:|Native Heap:|Java Heap:' >> "$S"
+    dumpsys meminfo --local "$id" 2>/dev/null | grep -E 'TOTAL|Graphics:|Native Heap:|Java Heap:' >> "$S"
   done
 }
 
@@ -139,6 +141,7 @@ watch_end() {
   watch="$2"
   name=""
   tick=0
+  shown=""
   while :; do
     tick_start="$(now)"
     case "$(state)" in
@@ -146,6 +149,8 @@ watch_end() {
       "$token stopped") stopped ;;
       "$token failed") echo "@ $token failed $(now)" >> "$S"; return 1 ;;
       "$token running")
+        # The readings are counted from the moment the screen is ready, however long it took.
+        [ -z "$shown" ] && shown=yes && tick=0
         case "$watch" in
           frames)
             [ -z "$name" ] && name="$(layer)" && echo "@ $token layer ${name:-none}" >> "$S"
