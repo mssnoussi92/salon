@@ -9,6 +9,7 @@ export {
   searchEngineOf,
   type PackedRows,
   type SearchEngine,
+  type SearchMatch,
   type SearchMatches,
 } from './engine.ts';
 export { searchRowOf, type SearchRow } from './words.ts';

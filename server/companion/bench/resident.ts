@@ -29,7 +29,8 @@ async function open(path: string): Promise<Opened> {
     includeAdultItems: true,
     limitPerKind: 50,
   });
-  const items = await resident.itemsAt(Object.values(matches).flat());
+  const found = Object.values(matches).flat();
+  const items = await resident.itemsAt(found.map(({ at }) => at));
   if (!items.ok) return { error: items.error };
   return { titles: live + movie + series, ms, found: items.value.length };
 }
