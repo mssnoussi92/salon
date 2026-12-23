@@ -203,9 +203,11 @@ private fun Screen(
         LazyColumn(Modifier.width(320.tv()).fillMaxHeight().padding(top = 16.tv()), userScrollEnabled = false) {
             items(categories.size) { row ->
                 val chosen = categories[row] == title
-                Box(Modifier.fillMaxWidth().height(64.tv()).clip(RoundedCornerShape(24.tv())).background(Surface1)) {
-                    if (chosen) Box(Modifier.align(Alignment.CenterEnd).padding(end = 16.tv()).size(12.tv()).background(Lamp, CircleShape))
-                    Words(categories[row], 24, Primary, Modifier.align(Alignment.CenterStart).padding(horizontal = 24.tv()), bold = chosen)
+                Box(Modifier.fillMaxWidth().height(64.tv())) {
+                    val start = Modifier.align(Alignment.CenterStart)
+                    if (chosen) Box(start.padding(start = 16.tv()).size(12.tv()).background(Lamp, CircleShape))
+                    val words = start.padding(start = 40.tv(), end = 16.tv())
+                    Words(categories[row], 24, if (chosen) Primary else Secondary, words, bold = chosen)
                 }
             }
         }
