@@ -94,12 +94,22 @@ export interface SearchRequest {
   readonly limitPerKind: number;
 }
 
-/** A search result carries its language tags (ADR-0019 §5). */
+/**
+ * A title found. In an answer of the companion, `source.invalid` stands for the account's own host
+ * in its name, title, image and `epgChannelId`: the device puts the host back.
+ */
 export interface SearchHit extends ItemSummary {
+  /** The tags of its categories (ADR-0019 §5). */
   readonly langTags: readonly LangTag[];
+  /**
+   * Where the matcher puts it for this query, the smaller the better (PRD US-38 AC4). Ties go to
+   * the most recently added. It puts the answers of several accounts in one order, so it compares
+   * only hits of one kind, for the same query. Not a score: 0, 5 and 6 mean nothing by themselves.
+   */
+  readonly rank: number;
 }
 
-/** Grouped by kind, at most `limitPerKind` each, under 50 KB (ADR-0011 §2). */
+/** Grouped by kind, best first, at most `limitPerKind` each, under 50 KB (ADR-0011 §2). */
 export interface SearchResults {
   /** `cached-only`: the device searched the categories it has cached (03 §4.4). */
   readonly scope: 'full' | 'cached-only';
