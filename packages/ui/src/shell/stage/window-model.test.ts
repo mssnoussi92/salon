@@ -78,6 +78,19 @@ describe('a screen opens', () => {
     expect(now()).toEqual({ under: null, on: A, coming: B });
   });
 
+  it('while a key repeats it waits like the others, also after a wall without a window', () => {
+    const { say, now, clock, hold } = standing();
+    hold(true);
+    say();
+    say(B);
+    expect(now().coming).toBeNull();
+    clock.advance(WINDOW_REST_MS * 5);
+    expect(now()).toEqual({ under: null, on: A, coming: null });
+    hold(false);
+    clock.advance(WINDOW_REST_MS);
+    expect(now().coming).toEqual(B);
+  });
+
   it('the next screen without a window empties it after a rest', () => {
     const { wall, say, now, clock } = standing();
     wall.set(null);
@@ -188,6 +201,17 @@ describe("a picture that doesn't come", () => {
     expect(now()).toEqual({ under: null, on: { kind: 'ornament', seed: 'b' }, coming: null });
   });
 
+  it('an empty URL is no picture: its stand-in at once, and once', () => {
+    const { wall, say, now, clock } = setup({ kind: 'backdrop', url: '', seed: 'a' });
+    const ornament: WindowPicture = { kind: 'ornament', seed: 'a' };
+    expect(now()).toEqual({ under: null, on: ornament, coming: null });
+    wall.set(null);
+    say({ kind: 'poster', url: '', seed: 'a' });
+    expect(now()).toEqual({ under: null, on: ornament, coming: null });
+    clock.advance(10_000);
+    expect(now().on).toEqual(ornament);
+  });
+
   it("a channel's logo: its initials, on the same plate", () => {
     const plate: WindowPicture = {
       kind: 'plate',
@@ -210,6 +234,21 @@ describe('never more than two pictures', () => {
     wall.set(null);
     say(C);
     expect(now()).toEqual({ under: null, on: B, coming: C });
+  });
+
+  it('a new screen during a fade, with the picture that leaves: it stands again, not asked for', () => {
+    const { say, wall, now, clock, model } = standing();
+    say(B);
+    clock.advance(WINDOW_REST_MS);
+    model.arrived(pictureKey(B));
+    clock.advance(WINDOW_FADE_MS - 50);
+    wall.set(null);
+    say(film('a'));
+    expect(now()).toEqual({ under: B, on: A, coming: null });
+    clock.advance(WINDOW_FADE_MS);
+    expect(now()).toEqual({ under: null, on: A, coming: null });
+    // Nothing waits for a word that would never come, so no ornament takes its place.
+    expect(clock.pending()).toBe(0);
   });
 
   it('what is around a picture changes in place: the mark goes out', () => {

@@ -6,7 +6,8 @@
 // No second request: the `<img>` that loads is the one that is shown. The view draws `under`, `on`
 // and `coming` keyed by `pictureKey`, so a picture keeps its element from `coming` to `on`; it hands
 // a coming picture's `<img>` to the image queue (`ImagePipeline.load`), waits for that element's own
-// `load`, then for its `decode()`, which reads what the element already holds, and says `arrived`. A
+// `load`, then for its `decode()`, which reads what the element already holds, and says `arrived`. An
+// element loads once: a picture that is still in the page is never asked for again, it stands. A
 // picture that leaves the store unmounts, which cancels its request or frees its memory. Framework-free.
 import { writable, type Clock, type ReadableStore, type Unsubscribe } from '@salon/core/ports';
 import type { WallSays, WindowPicture } from './types.ts';
@@ -61,7 +62,7 @@ export function pictureKey(picture: WindowPicture): string {
 
 /** The URL to load, for a picture that has one. */
 export function pictureUrl(picture: WindowPicture): string | undefined {
-  return 'url' in picture && picture.url !== '' ? picture.url : undefined;
+  return 'url' in picture ? picture.url : undefined;
 }
 
 /** What stands there when it doesn't come (05 §2.11): the initials on the plate, or the ornament. */
@@ -69,6 +70,12 @@ function standIn(picture: WindowPicture): WindowPicture {
   if (picture.kind === 'plate') return { kind: 'plate', name: picture.name };
   return { kind: 'ornament', seed: 'seed' in picture ? picture.seed : '' };
 }
+
+/** A provider's empty URL is no picture, as for `Artwork`: its stand-in, from the start. */
+const saidBy = (picture: WindowPicture | undefined): WindowPicture | null => {
+  if (picture === undefined) return null;
+  return 'url' in picture && picture.url === '' ? standIn(picture) : picture;
+};
 
 const EMPTY: WindowPictures = { under: null, on: null, coming: null };
 
@@ -151,18 +158,23 @@ export function createWindowModel(options: WindowModelOptions): WindowModel {
     } else if (isKey(now.coming, key)) {
       rest?.();
       pictures.set({ ...now, coming: picture });
+    } else if (isKey(now.under, key)) {
+      // Wanted again while it leaves (Back within the fade): it is decoded, and its element, kept,
+      // would never say `load` a second time.
+      rest?.();
+      stand(picture);
     } else if (!known) {
       // The focus moved on: the request under way isn't wanted any more (one at a time).
       patience?.();
       if (now.coming !== null) pictures.set({ ...now, coming: null });
-      if (fresh) {
+      if (fresh && options.repeating?.() !== true) {
         rest?.();
         ask(picture);
       } else askRested();
     }
   };
 
-  const listen = (): void => hear(wall.get()?.window ?? null);
+  const listen = (): void => hear(saidBy(wall.get()?.window));
   listen();
   const stop = wall.subscribe(listen);
 

@@ -29,8 +29,9 @@ export type OnHold = (at: FocusTarget) => boolean;
 
 /**
  * What the engine does with one phase of OK. `through`: gives it to the nodes as today. `keep`:
- * consumes it and waits. `hold`: calls `onHold` along the path. `press`: gives the kept `down`, then
- * this `up`, to the nodes. `drop`: consumes it, nothing happens.
+ * consumes it and waits. `hold`: calls `onHold` along the path; when nobody takes it, does what
+ * `untaken()` answers instead. `press`: gives the kept `down`, then this `up`, to the nodes. `drop`:
+ * consumes it, nothing happens.
  */
 export type OkStep = 'through' | 'keep' | 'hold' | 'press' | 'drop';
 
@@ -44,8 +45,12 @@ export interface OkHold {
     at: FocusTarget | null,
     listens: boolean,
   ): OkStep;
-  /** Nobody took the hold: the release is a press again. */
-  untaken(): void;
+  /**
+   * Nobody took the `hold` that `next` has just answered: what the engine does with that same phase.
+   * `keep` on a repeat, the release will be a press; `press` at the release, which is the last word of
+   * a remote that never repeats.
+   */
+  untaken(): Extract<OkStep, 'keep' | 'press'>;
 }
 
 const samePlace = (a: FocusTarget | null, b: FocusTarget | null): boolean =>
@@ -55,8 +60,11 @@ export function createOkHold(): OkHold {
   /** `kept`: a `down` waits. `over`: this press has done its work until its `up`. */
   let state: 'none' | 'kept' | 'untaken' | 'over' = 'none';
   let where: FocusTarget | null = null;
+  /** The last step was a hold, and it came with the release. */
+  let heldToTheEnd = false;
   return {
     next({ phase, heldMs }, at, listens) {
+      heldToTheEnd = false;
       if (phase === 'down') {
         // A `down` without the `up` before it (a lost key-up) starts afresh.
         state = listens ? 'kept' : 'none';
@@ -71,12 +79,18 @@ export function createOkHold(): OkHold {
       if (was === 'over') return 'drop';
       if (was === 'kept' && heldMs >= OK_HOLD_MS) {
         if (phase === 'repeat') state = 'over';
+        else heldToTheEnd = true;
         return 'hold';
       }
       return phase === 'up' ? 'press' : 'keep';
     },
     untaken() {
+      if (heldToTheEnd) {
+        heldToTheEnd = false;
+        return 'press';
+      }
       if (state === 'over') state = 'untaken';
+      return 'keep';
     },
   };
 }

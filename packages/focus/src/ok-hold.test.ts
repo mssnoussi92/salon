@@ -65,9 +65,20 @@ describe('OK on a node that listens', () => {
     const hold = createOkHold();
     hold.next({ phase: 'down', heldMs: 0 }, CARD, true);
     expect(hold.next({ phase: 'repeat', heldMs: 500 }, CARD, true)).toBe('hold');
-    hold.untaken();
+    expect(hold.untaken()).toBe('keep');
     expect(hold.next({ phase: 'repeat', heldMs: 550 }, CARD, true)).toBe('keep');
     expect(hold.next({ phase: 'up', heldMs: 600 }, CARD, true)).toBe('press');
+  });
+
+  it('nobody took the hold of a remote that never repeats: that same release is the press', () => {
+    const hold = createOkHold();
+    hold.next({ phase: 'down', heldMs: 0 }, CARD, true);
+    expect(hold.next({ phase: 'up', heldMs: 900 }, CARD, true)).toBe('hold');
+    expect(hold.untaken()).toBe('press');
+    // Once only, and the next press starts afresh.
+    expect(hold.untaken()).toBe('keep');
+    expect(hold.next({ phase: 'down', heldMs: 0 }, CARD, true)).toBe('keep');
+    expect(hold.next({ phase: 'up', heldMs: 90 }, CARD, true)).toBe('press');
   });
 
   it('a lost key-up: the next down starts afresh', () => {
