@@ -77,6 +77,7 @@ async function main(args: string[]): Promise<number> {
     const load = async (into: Companion) => {
       const opened = await openIndex(into, file);
       complete('the file', opened.titles);
+      if (opened.found === 0) throw new Error('the file: a search finds nothing in it');
       loads.push(opened.ms);
       return (await settled(into)) - before;
     };
