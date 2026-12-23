@@ -5,9 +5,9 @@
 | **Stage** | Delivery planning (no application code yet) |
 | **Role** | Delivery Lead (the orchestrator) with the QA Lead |
 | **Date** | 2026-12-07 |
-| **Status** | **v2**, rewritten 2026-12-07 for the lean release plan ([`decisions-log.md`](decisions-log.md) OD-03) and the CTO review (B-1, B-2, M-1, M-3, M-4, M-9). It replaces v1 completely; Appendix B says what happened to every v1 item. **Amended 2026-12-08** for [OD-08](decisions-log.md) (no G0a device sessions, no go/no-go, no QA agent) and for the plan changes of the `CORE-01` freeze (PR #13). **Amended 2026-12-21** (`DOC-0012b`) for OD-14 to OD-17: the Fold 4 phase, rounds 12 to 14, has its own table (§4.9), and the phone-to-TV handoff (V2.0 rows 1–2, V2.1) comes forward into round 14. **Amended 2026-12-22** (`DOC-R15`, `DOC-R14`): round 14 as merged and round 15's technical part; then for OD-19: round 15's screens; then for OD-20 and OD-21: §6; then for OD-22: §6.1 (`UI-12`). **Amended 2026-12-23** (`DOC-R15b`): round 15 complete (§4.9). |
+| **Status** | **v2**, rewritten 2026-12-07 for the lean release plan ([`decisions-log.md`](decisions-log.md) OD-03) and the CTO review (B-1, B-2, M-1, M-3, M-4, M-9). It replaces v1 completely; Appendix B says what happened to every v1 item. **Amended 2026-12-08** for [OD-08](decisions-log.md) (no G0a device sessions, no go/no-go, no QA agent) and for the plan changes of the `CORE-01` freeze (PR #13). **Amended 2026-12-21** (`DOC-0012b`) for OD-14 to OD-17: the Fold 4 phase, rounds 12 to 14, has its own table (§4.9), and the phone-to-TV handoff (V2.0 rows 1–2, V2.1) comes forward into round 14. **Amended 2026-12-22** (`DOC-R15`, `DOC-R14`): round 14 as merged and round 15's technical part; then for OD-19: round 15's screens; then for OD-20 and OD-21: §6; then for OD-22: §6.1 (`UI-12`). **Amended 2026-12-23** (`DOC-R15b`): round 15 complete (§4.9); then (`DOC-LOOK-1`): the look's first items and the index builds as merged, the search in every account (§5, V2.2); then for OD-24: one card per film right after the search (§5 rows 14a and 14b). |
 | **Precedence** | This document **only orders work**. It never overrides 02–06 or an ADR (precedence rule in [`adr/README.md`](adr/README.md)). If it seems to, the other document wins and this one gets fixed. |
-| **Inputs** | [`decisions-log.md`](decisions-log.md) OD-01 to OD-22, [`02-prd.md`](02-prd.md) v2, [`03-architecture.md`](03-architecture.md) v2, [`04-tech-stack.md`](04-tech-stack.md) v2 with [`toolchain-lock.md`](toolchain-lock.md), [`05-ux-design.md`](05-ux-design.md) v2, [`06-infrastructure.md`](06-infrastructure.md) v2, [`adr/`](adr/README.md) 0001–0020, [`08-cto-review.md`](08-cto-review.md) |
+| **Inputs** | [`decisions-log.md`](decisions-log.md) OD-01 to OD-24, [`02-prd.md`](02-prd.md) v2, [`03-architecture.md`](03-architecture.md) v2, [`04-tech-stack.md`](04-tech-stack.md) v2 with [`toolchain-lock.md`](toolchain-lock.md), [`05-ux-design.md`](05-ux-design.md) v2, [`06-infrastructure.md`](06-infrastructure.md) v2, [`adr/`](adr/README.md) 0001–0020, [`08-cto-review.md`](08-cto-review.md) |
 | **Feeds** | The orchestrator; every implementation agent, through [`AGENTS.md`](../AGENTS.md) and the briefs in [`briefs/`](briefs/README.md); QA; the owner |
 
 **How to read this document**
@@ -148,7 +148,7 @@ stateDiagram-v2
 | **M6** iPhone and desktop | v0.1 complete | M5 (touch work starts in M2) | 9 (+4) | ≈ 65 min, then 2 weeks of use |
 | **The new look** | §6.1 | Round 15 | — | — |
 | **Ramadan evenings** (an option) | §6.1.1 | The new look; the companion | — | — |
-| **v0.2** | Companion: search, then export/import (its skeleton and the handoff come forward to round 14, OD-16, §4.9) | The Fold 4 phase (OD-14); the new look (§6.1); the CHiQ (OD-22 item 8); an owner window for the server extension | 25 (+6), +1.5 conditional | ≈ 2 h |
+| **v0.2** | Companion: search, one card per film (OD-24; its two items, L and M, aren't in the size yet), then export/import (its skeleton and the handoff come forward to round 14, OD-16, §4.9) | The Fold 4 phase (OD-14); the new look (§6.1); the CHiQ (OD-22 item 8); an owner window for the server extension | 25 (+6), +1.5 conditional | ≈ 2 h |
 | **Later: six phases** | §6.2 to §6.7, then §6.8 | v0.2 and v0.1 complete | — | — |
 
 ---
@@ -626,7 +626,7 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 ---
 
 ## 5. v0.2: the companion
-**Goal.** The companion service arrives on CT 110 as two instances, production and staging (ADR-0010, 06 §3.9, §8.5). **Logging in on the TV from the phone comes first**, because daily trial replacement on a TV is the biggest remaining pain (OD-03). Then whole-catalogue search with Arabic-aware matching, then export/import, fast scrolling and the device report. **Since OD-16, rows 1, 2 and 5 to 8 are built in round 14** (§4.9), before v0.1 is complete; rows 3 and 4 stay with search.
+**Goal.** The companion service arrives on CT 110 as two instances, production and staging (ADR-0010, 06 §3.9, §8.5). **Logging in on the TV from the phone comes first**, because daily trial replacement on a TV is the biggest remaining pain (OD-03). Then whole-catalogue search with Arabic-aware matching, then one card per film across the accounts (OD-24), then export/import, fast scrolling and the device report. **Since OD-16, rows 1, 2 and 5 to 8 are built in round 14** (§4.9), before v0.1 is complete; rows 3 and 4 stay with search.
 
 **V2.0 Companion platform**
 
@@ -634,7 +634,7 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 |---|---|---|---|---|---|---|---|
 | 1 | INF-7 | Server extension after a **new owner approval** (root in the CT): NodeSource Node (step E1), the two `salon-companion@` instances, users, env files, HMAC keys and the one sudo rule (step E2), step 7 re-run with `SALON_COMPANION=1`, `systemd-analyze security` recorded (GI-3). **Done 2026-12-21** (#45) | 06 §8.5, ADR-0016, OD-16 item 4 | E | S | CMP-01 merged, O-31 (was: v0.1 complete) | OPS (orchestrator) |
 | 2 | CMP-01 | Companion skeleton: Fastify 5; guards (address allowlist, a `Host` allowlist of the instance's own two origins, `Origin` + JSON, body and rate limits); redacting logger; `health` (reports the running `buildId`) and `capabilities`; Rolldown bundle; `inject()` tests; `deploy.sh` uploads the companion part. **Done** (#43) | SRV-01, SEC-03, US-62 AC5, ADR-0010, ADR-0016 | M | M | CORE-01 (no longer `INF-7`: it is built and tested without the server) | BE-1 + BE-2 |
-| 3 | QA-15 | **Companion memory benchmark** (04 §6.8, gate G20): the real companion against the mock provider serving the `QA-04` catalogue; fails above any limit in the **ADR-0011 budget table**. Written now with a stub build, so it gates `CMP-03a` from its design PR on. | ADR-0011 §6, CTO M-2 | E | M | CMP-01, QA-04 | QA + BE-1 |
+| 3 | QA-15 | **Companion memory benchmark** (04 §6.8, gate G20): the real companion against the mock provider serving the `QA-04` catalogue; fails above any limit in the **ADR-0011 budget table**. Written now with a stub build, so it gates `CMP-03a` from its design PR on. **Done** (#83); the real build replaced the stub in #100 | ADR-0011 §6, CTO M-2 | E | M | CMP-01, QA-04 | QA + BE-1 |
 | 4 | GZ-02 | QA sink module, **staging instance only** (`SALON_QA_SINK=1` only in `staging.env`); test-mode builds switch from `/qa/r` to it; then `/qa/r` is removed. SEC-08 and a config check prove production has neither. | CTO C-12, ADR-0010 §2 | E | S | CMP-01, QA-09 | BE-2 + QA |
 
 **V2.1 Phone-to-TV login (first user-facing item; round 14, one or several accounts per code)**
@@ -650,12 +650,16 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 
 | # | ID | Item | Links | Pri | Size | Depends on | Role |
 |---|---|---|---|---|---|---|---|
-| 9 | US-38 | `core/search` matching on the `CORE-18a` normaliser: word prefixes, one typo in words of 5+ letters, ranking, Arabic and Latin parts of a name both match; benchmark on 80k rows | SRCH-02, SRCH-10, ADR-0011, ADR-0019 §7 | M | M | CORE-18a, QA-04 | BE-2 |
-| 10 | CMP-03a | **Index builds, design PR first:** in a `worker_threads` worker; `indexId` = HMAC of the host plus a catalogue fingerprint if G0-9 passed, otherwise host plus user name; reuse for 6 h; lists fetched one after another with the Xtream adapter (`role: 'server'`); outbound guard; a compact rows file with no credentials in `/var/lib/salon/<instance>/index/`; one build at a time; classifier tags at build time; clean-up after 30 days | SRV-07 lite, SRCH-03 lite, US-37 AC3–AC4, ADR-0011 | M | L | CMP-01, CORE-04c, US-38, QA-15 | BE-1 |
-| 11 | CMP-03b | Search endpoint: exclusions from the visibility function, the adult flag, 50 results per kind, ≤ 200 ms P95, ≤ 50 KB; **at most one resident index** and memory per the ADR-0011 table | SRCH-01, SRV-07 lite | M | M | CMP-03a | BE-1 |
+| 9 | US-38 | `core/search` matching on the `CORE-18a` normaliser: word prefixes, one typo in words of 5+ letters, ranking, Arabic and Latin parts of a name both match; benchmark on 80k rows. **Done** (#82) | SRCH-02, SRCH-10, ADR-0011, ADR-0019 §7 | M | M | CORE-18a, QA-04 | BE-2 |
+| 10 | CMP-03a | **Index builds, design PR first:** in a `worker_threads` worker; `indexId` = HMAC of the host plus a catalogue fingerprint if G0-9 passed, otherwise host plus user name; reuse for 6 h; lists fetched one after another with the Xtream adapter (`role: 'server'`); outbound guard; one file per account with no credentials and no host in `/var/lib/salon/<instance>/index/`, the matcher's prepared rows and the items in compressed blocks (format 1: `server/companion/src/modules/search-index/DESIGN.md` §5); one build at a time; classifier tags at build time; clean-up after 30 days. **Done** (design #91; #93, #92, #98, #100). Nothing asks for a build before `CORE-16` | SRV-07 lite, SRCH-03 lite, US-37 AC3–AC4, ADR-0011 | M | L | CMP-01, CORE-04c, US-38, QA-15 | BE-1 |
+| 11 | CMP-03b | Search endpoint: exclusions from the visibility function, the adult flag, 50 results per kind, ≤ 200 ms P95, ≤ 50 KB. **Several accounts' indexes stay in memory together, within one budget in MB** (an amendment of ADR-0011 §6 in this item, which said one index at most, of 100 MB; one takes 20 to 35 MB). "One resident index" also stands in the PRD (§5.1, Memory) and in 03 (§2.4's diagram and §5.5): this item corrects them. **In progress** | SRCH-01, SRV-07 lite | M | M | CMP-03a | BE-1 |
+| 11a | CHORE-CMP-16 | A list is weighed before it is parsed. Goal: no answer of a provider can end the companion's process during a build (ADR-0011 §1, AM-33); and the worker or child process question is settled. **In progress** | ADR-0011 §1 | E | S | CMP-03a | BE-1 |
+| 11b | CORE-01e | The index contract: what a build is doing, why it failed, and a way to stop it. **Done** (#97) | US-37 AC3, ADR-0011 §1 | M | XS | CMP-03a's design | TL |
 | 12 | CMP-05 | **Paged category endpoint** `GET /api/v1/index/<id>/categories/<kind>/<cat>/items` and the client decorator used on `CATEGORY_TOO_LARGE` | m-11, ADR-0011 §7, US-26 AC5 | M | M | CMP-03a, CORE-04d | BE-1 |
-| 13 | CORE-16 | `SearchService`: the server first, the worker fallback over cached categories, a 300-ms debounce, build triggers (on request only, with a warning, if G0-14 failed), `search.scope` | SRCH-01, SRCH-03, US-37 AC3, AC5 | M | M | US-38, CORE-12, CMP-03b | BE-2 |
-| 14 | US-37 | Search screen (S14) and the Search tab: grouped results with language chips (US-29 AC5), scope notices | SRCH-01, UX §4.10 | M | M | CORE-16, US-11b | FE-3 |
+| 13 | CORE-16 | `SearchService`, **design PR first: one account or every account together, from its first day** (OD-23 item 1; it was §6.2 row 4). The design amends what still says otherwise: PRD `ACC-14` and US-69 AC7, ADR-0020 (four places), ADR-0011 decision 5. Then: the server first, the worker fallback over cached categories, a 300-ms debounce, builds only when a person opens Search (OD-23 item 2), `search.scope`. **Design in progress** | SRCH-01, SRCH-03, US-37 AC3, AC5 | M | L | US-38, CORE-12, CMP-03b, CORE-01e, CHORE-CMP-16 | TL + BE-2 |
+| 14 | US-37 | Search screen (S14) and the Search tab: grouped results with language chips (US-29 AC5), scope notices; in the new look, on the stage of `UI-13b` | SRCH-01, UX §4.10 | M | M | CORE-16, US-11b, UI-13b | FE-3 |
+| 14a | CORE-20 | **One card per film and per series across the accounts, design PR first** (OD-24): where one category's lists are joined, within the byte guard; what a version is, two copies of one account and films without a year included; what the card opens; progress and favourites of a title that two accounts have; what shows without the companion; the PRD's story `US-71` with it, and what says otherwise today: PRD US-69 AC3 and AC7, `ACC-14`, `MOV-08`; ADR-0020 §5, §10.2, §11 and its consequences; 05 §4.7. **The design comes before `UI-15` and `UI-16`;** then the code | MOV-08, ACC-14, OD-24 | M | L | CORE-16's design; the code: CMP-05, CORE-16 | TL + BE-2, FE-2 |
+| 14b | US-71 | The same on the screens: Movies and Series without **From: …** where the lists are joined, the versions on the film's and the series' page, Home's favourites | MOV-08, ACC-14 | M | M | CORE-20, US-37, UI-15, UI-16 | FE-2 |
 | 15 | CMP-04 | Measure a real index build on the **staging** instance (GI-7): time and peak memory against the ADR-0011 table | US-37 AC3, ADR-0011 §6 | E | S | CMP-03b | BE-1 + OPS |
 | 16 | UI-10 | **Only if UV-4 failed:** the on-screen keyboard for search (≈ 2 days, UX) | UV-4 | C | M | US-37 | FE-1 |
 
@@ -663,8 +667,8 @@ Since OD-14 the work finishes one device at a time, the Fold 4 first, in **round
 
 | # | ID | Item | Links | Pri | Size | Depends on | Role |
 |---|---|---|---|---|---|---|---|
-| 17 | US-41 | Export and import: versioned JSON (`salon-export`), the "include accounts" warning, merge rules, an all-or-nothing import; carries language choices and track settings | LIB-08, US-63 AC13 | S | M | CORE-08, UI-08 | BE-2 + FE-3 |
-| 18 | US-14b | Holding a key speeds up long grids | NAV-06, US-14 AC2 | S | S | US-11b, UI-04 | FE-1 |
+| 17 | US-41 | Export and import: versioned JSON (`salon-export`), the "include accounts" warning, merge rules, an all-or-nothing import; carries language choices and track settings. Two pull requests: `US-41a` the service, `US-41b` its part of Settings. **In progress** | LIB-08, US-63 AC13 | S | M | CORE-08, UI-08 | BE-2 + FE-3 |
+| 18 | US-14b | Holding a key speeds up long grids. **In progress** | NAV-06, US-14 AC2 | S | S | US-11b, UI-04 | FE-1 |
 | 19 | US-52b | Device capability report: formats and keys received | DIAG-05, US-52 AC5 | S | S | US-52a | PLT |
 | 20 | QA-16 | v0.2 device runs on all four device types (staging, QA account): handoff to both TVs, search on both TVs, export on the iPhone and import on the laptop | PRD §9.3 | E | M | rows 1–19 | QA |
 | 21 | REL-09 | v0.2 release: `0.2.0-rc.N` on staging, server-side credential inspection after handoffs and index builds (US-05 AC6, US-37 AC4), tag, promote, rollback rehearsal | US-62, PRD §9.3 | M | S | QA-16 | OPS + QA |
@@ -714,32 +718,34 @@ Starts right after round 15. The owner chose the direction on 2026-12-22 ([OD-22
 | # | ID | Item | Size | Lane; files | Depends on |
 |---|---|---|---|---|---|
 | 1 | UI-12 | The directions as pictures; the owner's choice; docs/05 rewritten, the cost measured; then the owner's answers (Velours, Rubik, J1 to J18) and one picture per screen in `docs/design/`, in two series: nothing is left to draw before an item starts. **Done** (#79, #81; the second pictures 2026-12-23) | M | Docs | — |
-| 2 | UI-13a | **The paint:** the tokens under their old names, the font (files, tool, licence, budget lines), the icons, the shared pieces' shapes, the TV's four signs of focus. Every screen changes colour on the same day. **Can start as soon as 1 is merged;** its brief says what it must leave open for `AND-00`. **In progress** | M | L5 FE-1; `ui/{styles,components,icons,virtual}`, `index.html`; the budget and licence tools with L1 | 1 |
+| 2 | UI-13a | **The paint:** the tokens under their old names, the font (files, tool, licence, budget lines), the icons, the shared pieces' shapes, the TV's four signs of focus. Every screen changes colour on the same day. **Can start as soon as 1 is merged;** its brief says what it must leave open for `AND-00`. **Done** (#90) | M | L5 FE-1; `ui/{styles,components,icons,virtual}`, `index.html`; the budget and licence tools with L1 | 1 |
 | 2a | CORE-11e | Two small data pieces for the look: the picture's address in a library record (`ItemSnapshot.backdrop`), and the channel watched last, kept on the device with its time. **Done** (#85) | S | TL; L3 BE-2 | — ; beside 2 |
+| 2b | CHORE-GRID-16 | A move in the TV's poster grid draws only what changed. It is faster on a slowed Chromium 79 (figures in #94); whether a move stays under 100 ms is judged on the real TV. **Done** (#94) | S | L5 FE-1; `ui/virtual`, with `features/browse` | 2 |
+| 2c | CHORE-CSS-16 | Short class names in the build: all styles from 45.0 to 41.3 KB, so that the next screens have room. **Done** (#99) | S | L1 OPS | 4 |
 | 3 | UI-13b | **The TV's stage,** in two pull requests. *First:* one top line, the wall, the table, side sheets, the stage's API frozen, Back in a section, the plain stage for the screens not redrawn yet; the laptop with it. *Second:* the accounts' side sheet with its second group (From, Sort, Hide), and the expiry line in the banner's place. **Design approved** (#84); it stays a draft until `AND-00`'s result | L (two PRs) | L5 FE-1; `ui/shell`, `ui/components`, and **by name, lent by L6:** `features/accounts/{switcher.tsx,chooser.ts,switcher-model.ts,expiry-banner.tsx,expiry-banner-model.ts}` with their tests and styles | 2; **the result of `AND-00`** (ADR-0021) before the stage's API is frozen: its design pull request can be written and reviewed meanwhile, not merged |
-| 4 | UI-13c | **The touch stage:** the table at the foot of the phone and the Fold, with its slot and tabs; the title's line with the round accounts button (J16); bottom sheets; the window, and the lamp's light, which shows only under a screen already redrawn | M | L5 FE-1; `ui/shell`, `ui/components` | 3; may run beside 5 to 7. If `AND-00` is late, its touch parts go first: they share only the API's names with the TV |
+| 4 | UI-13c | **The touch stage:** the table at the foot of the phone and the Fold, with its slot and tabs; the title's line with the round accounts button (J16); bottom sheets; the window, and the lamp's light, which shows only under a screen already redrawn. **Done** (#96), ahead of 3, which waits for `AND-00` | M | L5 FE-1; `ui/shell`, `ui/components` | 2 (it shares only the API's names with 3) |
 | 5 | UI-14 | **Home,** with the evening grid | M | L6 FE-2; `features/home` | 3, 2a (else the poster and no last channel), US-69b (merged) |
 | 6 | UI-17 | **Live TV** and the channel's side sheet | M | L6 FE-3; `features/live` | 3 (its second pull request for Hide) |
 | 7 | UI-18 | **The player:** the live table, the film's keys, sheets, failure, end cards | L (two PRs: live; films and ends) | L6, a third agent, with L7 as reviewer; `features/{player,tracks,errors}` | 3 |
 | 7a | CHORE-PLAYER-16 | "When a stream fails" is on **Switch automatically** by default, for films, episodes and channels (J9). One constant, its tests, and ADR-0020's open question 2 closed; a device that has a choice keeps it | XS | L7 PLT; `core/app/playback/other-sources-setting.ts` | 7's second pull request, whose failure screen says what happens |
-| 8 | UI-15 | Movies and Series: categories, grid | M | L6; `features/browse` | 3 (both), US-69c |
-| 9 | UI-16 | The film and series pages, with their sheet "About this film" or "About this series" | M | L6; `features/{movie-detail,series-detail}` | 3, US-29b part 3 |
+| 8 | UI-15 | Movies and Series: categories, grid | M | L6; `features/browse` | 3 (both), US-69c, `CORE-20`'s design |
+| 9 | UI-16 | The film and series pages, with their sheet "About this film" or "About this series" | M | L6; `features/{movie-detail,series-detail}` | 3, US-29b part 3, `CORE-20`'s design |
 | 10 | UI-19 | Accounts, Settings, sign-in, the phone-to-TV screens, languages, Diagnostics, empty and error states | L (two PRs: accounts and handoff; the rest) | L6; `features/{accounts,onboarding,handoff,languages,settings,diagnostics,stream-link}` | 3 |
 | 11 | UI-20 | **The look measured on a TV** and the clean-up: Chromium 79 with a slowed processor on every screen, what is left of the old styles and names deleted; the owner checks it on the CHiQ and the LG at their turn | M | L5 FE-1 | 5 to 10 |
 
 **What runs in parallel**
-- **First wave, one after the other:** 2, then 3. Three merges, one agent, about the most the shell's files allow. 2a goes beside them, and so does `AND-00` (lane L7, the owner's TV): its result must be known when 3 freezes the stage. 5, 6 and 7 can start on 3's first pull request.
-- **Second wave, together:** 5, 6 and 7 (three folders that share no file), with 4 beside them. After it, everything a household does every day is in the new look on the TV, the Fold and the phone.
-- **Third wave, together:** 8, 9 and 10. They can start as soon as an agent is free and round 15's part is merged.
+- **First wave, one after the other:** 2, 4, then 3 (4 went first, because 3 waits for `AND-00`). 2a, 2b and 2c went beside them, and so does `AND-00` (lane L7, the owner's TV): its result must be known when 3 freezes the stage. 5, 6 and 7 can start on 3's first pull request.
+- **Second wave, together:** 5, 6 and 7 (three folders that share no file). After it, everything a household does every day is in the new look on the TV, the Fold and the phone.
+- **Third wave, together:** 8, 9 and 10. They can start as soon as an agent is free and round 15's part is merged; 8 and 9 once `CORE-20`'s design is merged too (§5 row 14a).
 - **Shared files are written by L5 only** (`ui/components`, `ui/shell`, `ui/styles`). The accounts' sheet and the expiry line are drawn over every section by the shell, so their five files go to 3 too; `UI-14`, `UI-15`, `UI-17` and `UI-19` use them and write none of them. A screen that needs a change there asks for it in a small PR of its own, before or after, never inside its own.
 
 **How the app stays whole**
 - **After 2:** old layouts, new colours, font, icons and focus, on every screen at once. It works because the tokens keep their names as roles (05 §2.1).
 - **After 3:** the TV has its new frame. A screen not redrawn yet stands on **the plain stage** (05 §3.2): the table from y 134, which leaves 892 TV px where today's screens need 828. It looks like a page of the new app with fewer pieces, not like the old one.
-- **After 4:** the same on touch. Between 3 and 4 the phone has the new paint with its old tab bar: that is the only time two frames exist, and never on one device. The lamp's light comes screen by screen: each of 5 to 10 turns it on under its own, on touch (`touchLight`, `UI-13c`). In the player there is no light while something plays; when nothing plays (a failure, the end of a film) the wall is back and so is the light, `low` or `faint`, which `UI-18` turns on.
+- **After 4** (merged before 3): the same on touch. Between 4 and 3 the TV and the laptop have the new paint with their old header: that is the only time two frames exist, and never on one device. The lamp's light comes screen by screen: each of 5 to 10 turns it on under its own, on touch (`touchLight`, `UI-13c`). In the player there is no light while something plays; when nothing plays (a failure, the end of a film) the wall is back and so is the light, `low` or `faint`, which `UI-18` turns on.
 - Each screen of 5 to 10 is then replaced whole, in one PR (two for 7 and 10), for the TV, the Fold, the phone and the laptop together.
 
-**Where the old styles go.** The limit for all styles is 45 KB and today's are 38.2; the prototype of the frame, the pieces and the evening grid adds 2.7 KB with nothing removed. **So an item deletes what it replaces, in the same PR,** and its PR gives the three figures of `pnpm build:check` before and after.
+**Where the old styles go.** The limit for all styles is 45 KB and they stood at 38.9 before the look (45.0 with `UI-13a` and `UI-13c`, 41.3 since `CHORE-CSS-16`); the prototype of the frame, the pieces and the evening grid adds 2.7 KB with nothing removed. **So an item deletes what it replaces, in the same PR,** and its PR gives the three figures of `pnpm build:check` before and after.
 
 | Item | Deletes (gzip, today) |
 |---|---|
@@ -757,7 +763,7 @@ Starts right after round 15. The owner chose the direction on 2026-12-22 ([OD-22
 - **On the TV first:** every path of 05 §5.9 that crosses the screen, by keys alone, in a test; the focus never lost, never under anything.
 - **On Chromium 79,** headless with the processor slowed 6 times: the focus moves within 100 ms while the wall changes (`UI-20` repeats it on all screens together). Not at the end only: a slow idea must be found while it is cheap to drop.
 - Pictures of the four devices, with mock data, in both languages, one with a long Arabic title and one without any image.
-- The budgets: first download ≤ 150 KB. **It is 147.7 today** (since #85), and the stage's stores alone add 1.4 (#84): 149.1 before any view is drawn, over UI-13b's own target of 148.5. So what the old header gives back comes out first, and the window is a chunk of its own from the start. The limit doesn't move. The others: entry styles ≤ 15 KB, all styles ≤ 45 KB, a lazy chunk ≤ 60 KB (the player's is at 57.7).
+- The budgets: first download ≤ 150 KB. **It is 147.2 today** (since #99), and the stage's stores alone add up to 1.4 (#84; part of them came with #96): about 149 before any view is drawn, over UI-13b's own target of 148.5. So what the old header gives back comes out first, and the window is a chunk of its own from the start. The limit doesn't move. The others: entry styles ≤ 15 KB, all styles ≤ 45 KB, a lazy chunk ≤ 60 KB (the player's is at 59.2: `UI-18` starts by taking out what it replaces). All styles are at 41.3; the estimate for the way (#99) is a peak of 43.5 after 5 and 6, then 39 after `UI-20`, when the limit goes down to 41.
 
 **Two known defects are solved here**
 - **Pale marks on the TV's white focus** (`CHORE-PLAYER-15`: the greys were fixed, not the coloured marks): **UI-13a** turns every mark token to ink inside a focused control (05 §2.3), in one stylesheet, with a test per mark. UI-20 looks at every screen for one that escaped.
@@ -784,7 +790,7 @@ Salon can't alert anyone while it is closed (a web notification needs HTTPS), an
 | 1 | **To watch** list, season tracking ("7 of 10"), **Mark season watched**, watch history | MOV-09, SER-06, LIB-04 | The device; the lists follow the household once the screens sync (§6.5) | M |
 | 2 | New arrivals: "New films this week", "New episodes", a New badge | HOME-03, SER-09 | The index (`CMP-03a`) and a record of what each build added | M |
 | 3 | The title link map: which film or series this is, for certain; **Not this film?** corrects it. Then outside ratings, French titles and plots, better pictures | `CMP-06` grows into it | The index, O-34 | L |
-| 4 | One card per film with all its versions, across accounts. **Search in every account at once.** In the player, **Audio** also offers the other copies ("العربية, another copy") and goes on at the same minute | MOV-08, ACC-05, ACC-14 | 3; the source finder (`CORE-19c`) for a first version; **an ADR first** for the search: ADR-0011 keeps one index in memory | L |
+| 4 | What is left of one card per film: **it comes earlier, right after the search** (`CORE-20`, `US-71`, §5; OD-24), and so does search in every account (`CORE-16`, `US-37`; OD-23 item 1). Here: the copies that names alone can't join, with 3. In the player, **Audio** also offers the other copies ("العربية, another copy") and goes on at the same minute | MOV-08, ACC-05, ACC-14 | 3; the source finder (`CORE-19c`) for a first version | L |
 | 5 | Actor and director pages, similar titles, collections in order, awards | MOV-11, MOV-12, HOME-12, SRCH-09 | 3 | L |
 | 6 | Trailers | MOV-07 | The provider's field, else 3 | S |
 | 7 | **Skip intro** and recap; the next-episode card at the credits | SER-07 | 3 for community timings, or marked once by the household | M |
@@ -881,7 +887,7 @@ Every feature that PRD §3 marks **Later**, wholly or in part. The ones named in
 | Phase | PRD features |
 |---|---|
 | §6.1 New look | A11Y-04, HOME-06, PERS-05 (with `UI-19`), PERS-06 (W), PERS-07 |
-| §6.2 Films and series | HOME-01 (rest), HOME-03, HOME-07, HOME-10, HOME-11, HOME-12, LIB-04, LIB-07, MOV-07, MOV-08, MOV-09, MOV-11, MOV-12, MOV-13, NOTIF-03, PERF-07, PERF-08, PERS-11, SEC-07 (with `PLY-07b`, V2.4), SER-06, SER-07, SER-08 (W), SER-09, SER-11, SRCH-07, SRCH-08, SRCH-09, SRCH-11 (W) |
+| §6.2 Films and series | HOME-01 (rest), HOME-03, HOME-07, HOME-10, HOME-11, HOME-12, LIB-04, LIB-07, MOV-07, MOV-08 (rest), MOV-09, MOV-11, MOV-12, MOV-13, NOTIF-03, PERF-07, PERF-08, PERS-11, SEC-07 (with `PLY-07b`, V2.4), SER-06, SER-07, SER-08 (W), SER-09, SER-11, SRCH-07, SRCH-08, SRCH-09, SRCH-11 (W) |
 | §6.3 Everyday comfort | A11Y-02, A11Y-03 (rest), A11Y-06, A11Y-07, DIAG-02, DIAG-04, DIAG-06, HOME-09, NAV-04, NAV-06 (rest), NAV-07, NAV-08 (rest), NAV-09, NAV-12 (W), ONB-04, ONB-07, ONB-08, PERF-10, PERF-13, PERS-02, PERS-03, PERS-04, PERS-08 (W), PERS-09, PERS-10 (the idle screensaver), PLY-08, PLY-09, PLY-10 (W), PLY-11, PLY-12, PLY-15, PLY-20, PLY-21, PLY-23, PLY-24 (W), SET-01, SET-02, SET-07, SET-08, SRCH-05 |
 | §6.4 Live TV and sport | ACC-06, CU-01 to CU-04, DIAG-08, EPG-02 to EPG-07, HOME-08, LIB-06, LIVE-03, LIVE-09 (rest), LIVE-10 to LIVE-12, LIVE-14 to LIVE-21, LIVE-23, LIVE-24, NOTIF-04, SRV-08 |
 | §6.5 The home's screens together | DIAG-07, NAV-11, NOTIF-02, PLY-16, SET-03, SRV-09, SRV-15, SRV-18 (W), SYNC-01 to SYNC-10 |
@@ -1359,7 +1365,7 @@ Right behind them: `CORE-04a` (after `QA-01b`), `QA-02`, `CORE-08`, `CORE-09a`, 
 11. **Closed (2026-12-07, tech-lead review); changed by OD-08 (2026-12-08).** 06 §3.4, §3.9, §6.4, the §7 checklist, §8.2 step 7, `infra/local.env.example` and the probe README remove the probe on `GZ-09`'s condition: before the first production deploy. It no longer waits for the go/no-go or the 8-day iPhone storage check (G0-3).
 12. **Closed (2026-12-07, tech-lead review).** 06 §3.9 and §10.2 no longer ask QA to confirm `/qa/r` (confirmed in §9.3, OD-06).
 13. **Roles after OD-08 (orchestrator).** `QA-06`, `QA-07`, `QA-09`, `QA-12` to `QA-16` and several `REL-*` rows still name QA as their role. The orchestrator reassigns each one when it becomes Ready; the owner's device runs (`QA-12`, `QA-13`, `QA-14`, `QA-16`) become the owner's own tests.
-14. **v0.2 search builds and G0-14 (PO).** `CORE-16` builds the index "on request only, with a warning, if G0-14 failed". G0-14 did not run, and OD-08 only settled the playing device's own checks. The PO decides before `CORE-16` is Ready.
+14. **v0.2 search builds and G0-14 (PO).** `CORE-16` builds the index "on request only, with a warning, if G0-14 failed". G0-14 did not run, and OD-08 only settled the playing device's own checks. **Settled by OD-23 item 2:** at first a build starts only when a person opens Search. The warning isn't needed then; if the owner's try shows that a build disturbs a film, it comes back.
 
 **For the owner, from M1's pull requests (2026-12-08).** Each is open unless it says closed; the default is what was built, and it stays unless the owner says otherwise.
 
@@ -1447,6 +1453,7 @@ Right behind them: `CORE-04a` (after `QA-01b`), `QA-02`, `CORE-08`, `CORE-09a`, 
 | US-68 | CORE-19d, US-68 | v0.1, round 14 |
 | US-69 | CORE-19e, US-69a; CORE-11c, CORE-19f, US-69b, US-69c for AC3's Home, Movies and Series | v0.1, round 14, then as scheduled |
 | US-70 | US-70 | v0.1 (Should), round 14 |
+| US-71 (written by `CORE-20`'s design) | CORE-20, US-71 | v0.2 V2.2 (OD-24) |
 | §9.1 LG fallback (`DIST-02`, `SRV-14`) | WOS-04 (conditional) | v0.1 M4, only under D-9 |
 
 Every v0.1 and v0.2 story in PRD Appendix A is covered, so every committed feature ID is covered through it.
@@ -1466,7 +1473,7 @@ Every v0.1 and v0.2 story in PRD Appendix A is covered, so every committed featu
 | CORE-16, CORE-17 | v0.2 |
 | CMP-01 | Moved from M0 to v0.2 V2.0 |
 | CMP-02 | v0.2 V2.1, with 2-second polling instead of a long-poll |
-| CMP-03a, CMP-03b | v0.2 V2.2; CMP-03b follows the ADR-0011 table (one resident index), not "3 indexes" |
+| CMP-03a, CMP-03b | v0.2 V2.2; CMP-03b follows the ADR-0011 table and its amendment (several residents within one budget in MB) |
 | CMP-04 | v0.2, on the staging instance |
 | GZ-01 | Done: hand-written, not built with Vite; deployment is `GZ-07` |
 | GZ-02 | v0.2, staging instance only; v0.1 uses the `/qa/r` beacon (`QA-09`) |

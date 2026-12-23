@@ -4,6 +4,28 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 
 ---
 
+## OD-24 · One card per film and per series, across the accounts, right after the search (2026-12-23)
+Owner decision, given in chat on 2026-12-23. The owner asked whether films and series are grouped on staging, was told what is there (one list of categories across the accounts, one account's films at a time with **From: …**) and what isn't, and said yes to the orchestrator's proposal to bring the rest forward. Recorded by the orchestrator.
+
+**Decision:**
+1. **Under All accounts, a film is one card in Movies, and a series one card in Series,** whichever accounts have it, with its versions behind the card. It is built **right after the search** (`US-37`), not in the films and series phase. This changes OD-20 item 4 for this item only; the rest of that phase stays where it is.
+2. **The first version joins the copies whose title and year agree.** The owner was told that films which the providers name very differently stay apart. The link map with outside identifiers, and **Not this film?**, stay in the films and series phase (07 §6.2 row 3).
+
+**How** (the orchestrator's part): a design first (`CORE-20`), then the screens (`US-71`). The design comes before `UI-15` and `UI-16` redraw Movies, Series and their pages, so that nothing is drawn twice. It settles where the lists are joined (on the device or by the companion, within the byte guard, never a full list on a device), what a version is, what a card opens, and what happens to progress and favourites of a film that two accounts have. Its choices that change what the household sees are told to the owner before the screens are built. **The screens wait for the search and for these two items,** which wait for the new frame of the TV (`UI-13b`).
+
+---
+
+## OD-23 · The search covers every account from its first day; the catalogue is prepared only when a person opens Search (2026-12-23)
+**The orchestrator's decisions,** under the owner's general go-ahead of the night before ("do what is necessary and go with your recommendation", in French, in chat). Both were told to the owner in chat the same day, with the words that they can be changed; no answer yet.
+
+1. **The search of v0.2 looks in one account or in every account together, from its first day** (`CORE-16`, `US-37`). This changes OD-20 item 4 for the search only: it had moved the search across accounts to the films and series phase. One card per film with all its versions stays there. *(OD-24, the same day, brings it forward too.)*
+   - **Why now:** the household's own wish is every account together by default, with the choice of one (OD-14, OD-15). The reason to wait was memory, and the file built in `CMP-03a` takes 20 to 35 MB per account once in memory, not 109 to 140 (ADR-0011, AM-31).
+   - **What changes with it,** each in the pull request of its item: ADR-0011 §6, 03 and the PRD's memory lines in `CMP-03b`; PRD `ACC-14` and US-69 AC7, and ADR-0020, in `CORE-16`'s design.
+2. **A build starts only when a person opens Search,** never by itself, never while something plays on that device; it stops when a film or a channel starts there. This narrows ADR-0011 decision 5 for the first version (its text changes in `CORE-16`'s design), and settles 07 §14 item 14.
+   - **Why:** whether preparing a catalogue disturbs a film that plays elsewhere on the same account was never measured (G0-14), and no tool may measure it (OD-08). The owner tries it once; then builds in quiet moments are decided again.
+
+---
+
 ## OD-22 · The new look: "Le salon", drawn for the TV first, simple, and ready to be an Android app (2026-12-22)
 Owner decision, given in chat on 2026-12-22, after seeing three directions drawn as pictures of the main screens (OD-20 item 2), and completed the same evening. Recorded by the orchestrator.
 - **Decided by the owner:** items 1 to 5 and the principle of a bundled font (item 6); then, in the evening, the colouring (item 2), the Android app (item 4) and the changes to today's app (item 7).
@@ -82,7 +104,7 @@ Owner decision, given in chat on 2026-12-22, while testing round 14 on the Fold 
    - It comes right after round 15 and before the search screens, so that the screens built after it aren't drawn twice. This is the orchestrator's order. It goes ahead of the rest of OD-14 item 1 unless the owner says otherwise.
    - It may replace the tokens, type, shapes and layouts of docs/05. A bigger size budget (PRD §5.1, checked by 04 B6), a bundled font included, needs the owner's written exception, with the figures (US-57 AC1). It doesn't change the non-negotiables (AGENTS.md), nor the readable text and clear focus a TV needs (PRD §5.7).
 3. **Then the existing plan is finished** in OD-14's order: the companion's search and the rest of v0.2, the iPhone, the CHiQ, the LG. When each device goes to production is still decided at the end of its phase (OD-14 item 1).
-4. **Films and series come right after it,** as one phase: one card per film with all its versions, **To watch**, new arrivals, IMDb and TMDB ratings, actor pages, trailers, similar titles, collections, skip intro, season tracking, history and "You may like". This brings "You may like" forward from the last version (OD-09 item 4), and moves one card per title and search across the accounts from the companion's step (OD-14 item 4, OD-15 item 1) to this phase.
+4. **Films and series come right after it,** as one phase: one card per film with all its versions, **To watch**, new arrivals, IMDb and TMDB ratings, actor pages, trailers, similar titles, collections, skip intro, season tracking, history and "You may like". This brings "You may like" forward from the last version (OD-09 item 4), and moves one card per title and search across the accounts from the companion's step (OD-14 item 4, OD-15 item 1) to this phase. *(For the search, OD-23 brings it back to the companion's step; for one card per title, OD-24 brings it right after the search.)*
 5. **The rest follows in the order of docs/07 §6,** set by the orchestrator: everyday comfort, live TV, the home's screens together, the people at home, then the relay. The owner can change it at any time.
 
 ---
