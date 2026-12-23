@@ -9,7 +9,8 @@ import { createI18n } from '@salon/ui';
 import { describe, expect, it } from 'vitest';
 import { device, NOW, type Device } from './accounts.test-support.ts';
 import { openAccountStorage } from './accounts.ts';
-import { bootLanguage, connectLanguageSetting, LANGUAGE_SETTING } from './interface-language.ts';
+import { bootLanguage, connectLanguageSetting } from './interface-language.ts';
+import { LANGUAGE_SETTING } from './setting-keys.ts';
 import { connectUiModeSetting, startUiMode } from './ui-mode.ts';
 
 /**
