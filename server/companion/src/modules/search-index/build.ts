@@ -34,6 +34,8 @@ export interface BuildDeps {
   readonly transport: HttpTransport;
   readonly clock: Clock;
   readonly say: (news: BuildNews) => void;
+  /** How much memory is left, in bytes: before the matcher's rows are made (weigh.ts). */
+  readonly room: () => number;
 }
 
 /** A shorter user name or password can be an ordinary word, and is no reason to hide a title. */
@@ -78,7 +80,7 @@ function errorOf(caught: unknown, op: OperationId): AppError {
 /** Never rejects. On a failure the part file may be there: run-build.ts removes it. */
 export async function buildIndex(
   { config, secrets, partFile, last }: BuildOrder,
-  { transport, clock, say }: BuildDeps,
+  { transport, clock, say, room }: BuildDeps,
 ): Promise<BuildEnd> {
   let op: OperationId = 'load-categories';
   let skipped = 0;
@@ -139,7 +141,7 @@ export async function buildIndex(
     };
 
     op = 'load-category';
-    const maker = createIndexFileMaker();
+    const maker = createIndexFileMaker(room);
     let titles = 0;
     for (const kind of kinds) {
       step(kind);

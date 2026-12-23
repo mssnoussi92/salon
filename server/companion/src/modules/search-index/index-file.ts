@@ -29,6 +29,7 @@ import {
   type ItemRow,
 } from './rows.ts';
 import type { IndexFile } from './types.ts';
+import { bytesToPack, tooHeavy } from './weigh.ts';
 
 const MB = 1024 * 1024;
 /**
@@ -37,6 +38,9 @@ const MB = 1024 * 1024;
  * writes can be read.
  */
 export const MAX_BYTES = { header: 4 * MB, file: 64 * MB, member: 32 * MB } as const;
+
+/** Far above any account too: what the build's memory has to hold in one piece, and could not. */
+const MOST = { categories: 50_000, blockLetters: 8 * MB } as const;
 
 /** What a first read takes: the whole header, for most accounts. */
 const FIRST_READ_BYTES = 64 * 1024;
@@ -101,26 +105,33 @@ const lengthOf = (bytes: Uint8Array): number => bytes.byteLength;
 
 /** Takes a build's titles one by one, and keeps no item: 500 of them become a compressed block. */
 export interface IndexFileMaker {
-  /** The login and the account's host are taken out before (build.ts; `withoutHost`). */
+  /**
+   * The login and the account's host are taken out before (build.ts; `withoutHost`). Throws when the
+   * titles are too much for the memory.
+   */
   add(kind: CatalogueKind, item: ItemSummary): void;
   /**
    * Writes the whole file, new, readable by the companion's user alone, and on the disk when this
    * resolves. Rejects when the disk refuses, and when a limit is passed: a file that could not be
-   * opened again is no index. The part it leaves is the caller's to remove.
+   * opened again is no index, nor is one that there is no memory to make. The part it leaves is the
+   * caller's to remove.
    */
   write(partFile: string, builtAt: number, categories: readonly Category[]): Promise<IndexFile>;
 }
 
-export function createIndexFileMaker(): IndexFileMaker {
+/** `room`: how much memory there is, in bytes, when it is asked. */
+export function createIndexFileMaker(room: () => number = () => Infinity): IndexFileMaker {
   const counts: Record<CatalogueKind, number> = { live: 0, movie: 0, series: 0 };
   const titlesIn = new Map<string, number>();
   const categoryKey = (kind: CatalogueKind, id: string): string => `${kind}:${id}`;
   const rows: SearchRow[] = [];
   const blocks: Buffer[] = [];
   let lines: string[] = [];
+  let letters = 0;
   const closeBlock = (): void => {
     blocks.push(zipped(Buffer.from(lines.join(''))));
     lines = [];
+    letters = 0;
   };
 
   return {
@@ -131,12 +142,18 @@ export function createIndexFileMaker(): IndexFileMaker {
         titlesIn.set(key, (titlesIn.get(key) ?? 0) + 1);
       }
       rows.push(searchRowOf(kind, item));
-      lines.push(`${JSON.stringify(rowOf(kind, item))}\n`);
+      const line = `${JSON.stringify(rowOf(kind, item))}\n`;
+      lines.push(line);
+      letters += line.length;
+      if (titlesIn.size > MOST.categories || letters > MOST.blockLetters) {
+        throw tooHeavy('load-category');
+      }
       if (lines.length === ITEMS_PER_BLOCK) closeBlock();
     },
 
     async write(partFile, builtAt, categories) {
       if (lines.length > 0) closeBlock();
+      if (bytesToPack(rows) > room()) throw tooHeavy('load-category');
       const matcher = membersOf(packRows(rows));
       const header: FileHeader = {
         format: FILE_FORMAT,

@@ -16,6 +16,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import {
   itemTitleOf,
   parseIndexId,
+  type AppFailure,
   type CatalogueKind,
   type Category,
   type IndexId,
@@ -441,13 +442,38 @@ describe('F5 a file that is not a whole index of this format', () => {
     const part = partFileOf(folder, INDEX_ID);
     const long = category('movie', '1', 'x'.repeat(MAX_BYTES.header));
     await expect(createIndexFileMaker().write(part, 1, [long])).rejects.toThrow('too large');
-    const [, item] = titles(1)[0] as Title;
-    const maker = createIndexFileMaker();
-    maker.add('movie', { ...item, image: 'x'.repeat(MAX_BYTES.member) });
-    await expect(maker.write(part, 1, [])).rejects.toThrow('too large');
     // And a disk that refuses is no result either: the build says which failure it was.
     const nowhere = join(folder, 'no-folder', 'x.part');
     await expect(createIndexFileMaker().write(nowhere, 1, [])).rejects.toThrow('ENOENT');
+    expect(readdirSync(folder)).toEqual([`${INDEX_ID}.rows`]);
+  });
+
+  it('is not made of titles that the memory could not hold', async () => {
+    const [, item] = titles(1)[0] as Title;
+    const tooHeavy = { code: 'CATEGORY_TOO_LARGE', op: 'load-category', details: 'too-heavy' };
+    const errorOf = (caught: unknown) => (caught as AppFailure).error;
+    /** Where one of these titles is refused, and with what. */
+    const refused = (given: (at: number) => ItemSummary): [number, unknown] => {
+      const maker = createIndexFileMaker();
+      let at = 0;
+      try {
+        for (; at < 2_000; at += 1) maker.add('movie', given(at));
+      } catch (caught) {
+        return [at, errorOf(caught)];
+      }
+      return [at, undefined];
+    };
+    // 50,000 categories, 8 MB of titles in one block: neither has an account to it.
+    const ids = (at: number) => Array.from({ length: 100 }, (_, more) => `${at * 100 + more}`);
+    expect(refused((at) => ({ ...item, categoryIds: ids(at) }))).toEqual([500, tooHeavy]);
+    expect(refused((at) => ({ ...item, categoryIds: ids(at % 500) }))).toEqual([2_000, undefined]);
+    const image = 'x'.repeat(100_000);
+    expect(refused(() => ({ ...item, image }))).toEqual([83, tooHeavy]);
+
+    const maker = createIndexFileMaker(() => 1_000);
+    for (const [kind, one] of titles(1_000)) maker.add(kind, one);
+    const written = maker.write(partFileOf(folder, INDEX_ID), 1, CATEGORIES);
+    expect(await written.catch(errorOf)).toEqual(tooHeavy);
     expect(readdirSync(folder)).toEqual([`${INDEX_ID}.rows`]);
   });
 });

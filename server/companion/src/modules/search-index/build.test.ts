@@ -26,14 +26,14 @@ import { openIndexFile, type OpenIndex } from './index-file.ts';
 import { namesOf, type Panel } from './outbound.test-support.ts';
 import { createOutboundTransport, LIST_TIMEOUT_MS, SMALL_TIMEOUT_MS } from './outbound.ts';
 import type * as IndexFileModule from './index-file.ts';
-import { BUILD_STEPS, type BuildNews } from './types.ts';
+import { BUILD_STEPS, type BuildNews, type BuildStep } from './types.ts';
 
 /** What the disk says instead of writing the file. */
 const disk = vi.hoisted((): { error: NodeJS.ErrnoException | undefined } => ({ error: undefined }));
 vi.mock(import('./index-file.ts'), async (original) => {
   const real: typeof IndexFileModule = await original();
-  const createIndexFileMaker = () => {
-    const maker = real.createIndexFileMaker();
+  const createIndexFileMaker: typeof real.createIndexFileMaker = (room) => {
+    const maker = real.createIndexFileMaker(room);
     const write: typeof maker.write = (...given) =>
       disk.error === undefined ? maker.write(...given) : Promise.reject(disk.error);
     return { ...maker, write };
@@ -74,19 +74,24 @@ interface Given extends Partial<BuildOrder> {
   readonly allowLoopback?: boolean;
   /** The guard's limit for an answer, where 100 MB would only take time. */
   readonly maxBytes?: number;
+  /** How much memory there is at each step. */
+  readonly roomAt?: (step: BuildStep | undefined) => number;
 }
 
 async function build(
   baseUrl: string,
-  { allowLoopback = true, maxBytes, ...order }: Given = {},
+  { allowLoopback = true, maxBytes, roomAt = () => Infinity, ...order }: Given = {},
   onNews: (news: BuildNews) => void = () => undefined,
 ) {
+  const news: BuildNews[] = [];
+  const steps = () => news.flatMap((one) => (one.type === 'step' ? [one.step] : []));
+  const room = (): number => roomAt(steps().at(-1));
   const guard = createOutboundTransport({
     rule: { ownNetworks: [new BlockList()], allowLoopback },
     clock: hurried,
     addressesOf: namesOf({ [HOST]: ['127.0.0.1'], [LOGGED_HOST]: ['127.0.0.1'] }).addressesOf,
+    room,
   });
-  const news: BuildNews[] = [];
   const end = await buildIndex(
     { type: 'xtream', config: { baseUrl }, secrets: LOGIN, partFile, ...order },
     {
@@ -95,6 +100,7 @@ async function build(
           ? guard
           : { ...guard, send: (request) => guard.send({ ...request, maxBytes }) },
       clock: hurried,
+      room,
       say(one) {
         news.push(one);
         onNews(one);
@@ -104,7 +110,7 @@ async function build(
   return {
     end,
     news,
-    steps: news.flatMap((one) => (one.type === 'step' ? [one.step] : [])),
+    steps: steps(),
     lines: news.flatMap((one) => (one.type === 'log' ? [one] : [])),
   };
 }
@@ -362,6 +368,18 @@ describe('B7, B8 when a list fails, the build fails with it', () => {
     const films = Array.from({ length: 100 }, (_, at) => film(at, 'Le Phare Gris'));
     const { url } = await panelOf(instead('get_vod_streams', films));
     expect(await failed(url, { maxBytes: 2_000 })).toMatchObject({ code: 'CATEGORY_TOO_LARGE' });
+  });
+
+  it('B8 more than the memory holds, a list or the matcher at the end: CATEGORY_TOO_LARGE', async () => {
+    const tooHeavy = { code: 'CATEGORY_TOO_LARGE', op: 'load-category', details: 'too-heavy' };
+    const { url } = await panelOf(FILMS);
+    const inList = (step?: BuildStep): number => (step === 'movie' ? 100 : 10_000);
+    expect(await failed(url, { roomAt: inList })).toMatchObject(tooHeavy);
+    const atEnd = (step?: BuildStep): number => (step === 'saving' ? 100 : 10_000);
+    const { end } = await build(url, { roomAt: atEnd });
+    expect(end).toEqual({ ok: false, error: tooHeavy });
+    expect(existsSync(partFile)).toBe(false);
+    expect((await build(url, { roomAt: () => 10_000 })).end).toMatchObject({ ok: true });
   });
 
   it.each(['ENOSPC', 'EDQUOT', 'EACCES'])('B8 the disk refuses the file: %s', async (code) => {

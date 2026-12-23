@@ -1,4 +1,4 @@
-// The guard on real sockets (CMP-03a; DESIGN.md §8, G1 to G12): loopback servers stand for the
+// The guard on real sockets (CMP-03a; DESIGN.md §8, G1 to G13): loopback servers stand for the
 // public addresses (`allowLoopback`) and 192.0.2.7 for one at home; nothing leaves this machine. The
 // time is the test's own clock, so a limit is reached by saying so.
 import type { RequestListener, ServerResponse } from 'node:http';
@@ -35,6 +35,9 @@ const HOME = '192.0.2.7';
 const PUBLIC: AddressRule = { ownNetworks: [new BlockList()], allowLoopback: true };
 const SERVER: AddressRule = { ...PUBLIC, allowLoopback: false };
 
+/** Memory enough for any answer; G13 has less. */
+const roomy = (): number => Infinity;
+
 const undo: (() => unknown)[] = [];
 afterEach(async () => {
   for (const one of undo.splice(0).reverse()) await one();
@@ -70,8 +73,15 @@ function guard({
   rule = PUBLIC,
   names = namesOf({ 'provider.example': ['127.0.0.1'] }),
   clock = testClock(),
-}: { rule?: AddressRule; names?: Names; clock?: ReturnType<typeof testClock> } = {}) {
-  const transport = createOutboundTransport({ rule, clock, addressesOf: names.addressesOf });
+  room = roomy,
+}: {
+  rule?: AddressRule;
+  names?: Names;
+  clock?: ReturnType<typeof testClock>;
+  room?: () => number;
+} = {}) {
+  const { addressesOf } = names;
+  const transport = createOutboundTransport({ rule, clock, addressesOf, room });
   return { transport, names, clock };
 }
 
@@ -517,7 +527,7 @@ describe('G7 gives up after 90 s for a whole list and 10 s for a small answer, t
     expect(await failed).toEqual({ ...TIMEOUT, op: SMALL });
 
     const addressesOf = vi.fn(() => new Promise<never>(() => undefined));
-    const stuck = createOutboundTransport({ rule: PUBLIC, clock, addressesOf });
+    const stuck = createOutboundTransport({ rule: PUBLIC, clock, addressesOf, room: roomy });
     const waiting = failure(read(stuck, api('provider.example', port)));
     await expect.poll(() => addressesOf.mock.calls.length, SOON).toBe(1);
     clock.pass(LIST_TIMEOUT_MS);
@@ -732,7 +742,7 @@ const realClock: Clock = {
 async function titlesOf(mock: MockProvider, rule: AddressRule): Promise<number[]> {
   const nobody = () => undefined;
   const log: Logger = { debug: nobody, info: nobody, warn: nobody, error: nobody };
-  const transport = createOutboundTransport({ rule, clock: realClock });
+  const transport = createOutboundTransport({ rule, clock: realClock, room: roomy });
   const http = createRequestScheduler({ transport, clock: realClock, log });
   const source = createXtreamProvider(
     { config: { baseUrl: mock.url }, secrets: mock.credentials },
@@ -792,5 +802,42 @@ describe('G12 a name with a public IPv4 and any IPv6 address is reached over IPv
     const { transport } = guard({ names });
     expect(await failure(read(transport, api('provider.example', 80)))).toEqual(UNREACHABLE);
     expect(await failure(read(transport, api('home.example', 80)))).toEqual(REFUSED);
+  });
+});
+
+describe('G13 refuses an answer that needs more memory than there is, before all of it has come', () => {
+  const ROOM = 1_000_000;
+  const TOO_HEAVY = { code: 'CATEGORY_TOO_LARGE', op: 'load-category', details: 'too-heavy' };
+
+  it.each([
+    ['plain', {}, (bytes: Buffer) => bytes],
+    ['gzip', { 'Content-Encoding': 'gzip' }, (bytes: Buffer) => gzipSync(bytes)],
+  ])('%s: a small text with a million empty lists in it', async (_how, headers, sent) => {
+    // It never ends: what is refused is what has come.
+    const { port, connections } = await panel((_req, res) => {
+      res.writeHead(200, headers).write(sent(Buffer.from(`[${'[],'.repeat(1_000_000)}`)));
+    });
+    const { transport, clock } = guard({ room: () => ROOM });
+    const error = await failure(read(transport, api('provider.example', port)));
+    expect(error).toMatchObject(TOO_HEAVY);
+    expect(error.approxBytes).toBeLessThan(200_000);
+    expect(clock.waiting()).toBe(0);
+    await expect.poll(() => connections().open, SOON).toBe(0);
+  });
+
+  it('asks how much there is for each answer, when it begins to come', async () => {
+    const { port, asked } = await panel(ok);
+    const rooms = [100, 1];
+    const askedAt: number[] = [];
+    const { transport } = guard({
+      room() {
+        askedAt.push(asked.length);
+        return rooms.shift() ?? 0;
+      },
+    });
+    const url = api('provider.example', port);
+    expect((await read(transport, url)).text).toBe('[]');
+    expect(await failure(read(transport, url))).toEqual({ ...TOO_HEAVY, approxBytes: 2 });
+    expect(askedAt).toEqual([1, 2]);
   });
 });
