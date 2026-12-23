@@ -214,6 +214,7 @@ export function createImagePipeline(options: ImagePipelineOptions = {}): ImagePi
       if (failures.has(url)) {
         job.state = 'done';
         img.hidden = true;
+        failed?.();
         return () => undefined;
       }
       waiting.push(job);

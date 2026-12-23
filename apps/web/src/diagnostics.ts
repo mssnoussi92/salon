@@ -14,13 +14,13 @@ export function watchImages(pipeline: ImagePipeline, shown: () => void): ImagePi
   return {
     urlFor: (src, use) => pipeline.urlFor(src, use),
     failed: (url) => pipeline.failed(url),
-    load(img, url) {
+    load(img, url, failed) {
       const loaded = (): void => {
         img.removeEventListener('load', loaded);
         shown();
       };
       img.addEventListener('load', loaded);
-      const cancel = pipeline.load(img, url);
+      const cancel = pipeline.load(img, url, failed);
       return () => {
         img.removeEventListener('load', loaded);
         cancel();

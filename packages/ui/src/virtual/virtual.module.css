@@ -57,6 +57,7 @@
 }
 
 .transform.grid {
+  --clip-first: 12rem;
   --clip-end: 4rem;
   --clip-inline: 5rem;
 }
@@ -70,11 +71,6 @@
 .transform.grid,
 .transform.rail:focus-within {
   z-index: auto;
-}
-
-/* At its start only: once it has moved, the lines before this one would stand over what is above. */
-.transform.grid:not([data-scrolled]) {
-  --clip-start: 12rem;
 }
 
 /* Native model (touch, desktop): the browser's scroller. A smooth scroll animates the scrollTop a
@@ -183,4 +179,21 @@
   right: auto;
   /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
   left: calc(var(--clip-inline, 0px) + var(--space-3));
+}
+
+/* A grid at its start has more room above; once it has moved, the lines before this one would stand
+   over what is above. Plain properties, on the box and its two children: another value of
+   --clip-start would restyle every tile in the frame in which the focus moves. */
+.transform.grid:not([data-scrolled]) {
+  top: calc(-1 * var(--clip-first));
+  block-size: calc(100% + var(--clip-first) + var(--clip-end));
+  padding-block-start: var(--clip-first);
+}
+
+.transform.grid:not([data-scrolled])::before {
+  top: var(--clip-first);
+}
+
+.transform.grid:not([data-scrolled]) > .pill {
+  top: calc(var(--clip-first) + var(--space-3));
 }
