@@ -70,6 +70,8 @@ export interface Dom {
   readonly resize: () => void;
   /** Runs the queued animation frames. */
   readonly frames: () => void;
+  /** The frame that shows a key's move, and the next one, where the window shifts (DESIGN.md §6). */
+  readonly afterMove: () => void;
   readonly queuedFrames: () => number;
   readonly restore: () => void;
 }
@@ -99,6 +101,10 @@ export function installDom(inline = 1388, block = 1004): Dom {
         frames = [];
         due.forEach((fn) => fn?.(0));
       }),
+    afterMove: () => {
+      dom.frames();
+      dom.frames();
+    },
     queuedFrames: () => frames.filter((fn) => fn !== undefined).length,
     restore: () => {
       undo.forEach((fn) => fn());
