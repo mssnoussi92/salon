@@ -21,6 +21,7 @@
 //   ranges included; `tokenLifeMs` ends a token's life after its 302; `mediaBytesPerSec` paces the
 //   media and `longFilm` serves a 60-s film, so a far seek needs a range of its own (BUG-SEEK-1);
 //   `stallStreams` stalls the streams given out so far, mid-body, while a fresh 302 plays (US-46).
+// - `redirectApi` answers `player_api.php` itself with a 302 to another origin (CMP-03a).
 // - `streamRequests` counts every request on a stream's path, whatever the answer, with the time of
 //   the last one and of the last `/play/` answer that closed (US-47: released, nothing after).
 // - The control API (`/__mock/state`, `/__mock/use`, `/__mock/config`, `/__mock/reset`) lets a
@@ -525,7 +526,12 @@ export class MockProvider {
       await this.send(exchange, reply.status, headers, this.rules.pieces(reply.source), body);
       return;
     }
-    const { accountState } = this.settings;
+    const { accountState, redirectApi } = this.settings;
+    if (target.api && redirectApi !== '' && new URL(redirectApi).host !== url.host) {
+      const headers = { Location: `${redirectApi}${req.url ?? ''}`, 'Content-Type': HTML_TYPE };
+      await this.send(exchange, 302, headers, [''], body);
+      return;
+    }
     if (target.api && target.credentialsOk && accountState !== 'active') {
       // The account block answers every call of an account the panel no longer serves (QA-02b).
       const pieces = this.rules.pieces({ from: 'file', path: `account/${accountState}.json` });
