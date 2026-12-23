@@ -85,14 +85,14 @@ export class Adb {
   }
 
   /**
-   * The state of a part: running, stopped, done, or nothing. `cut`: it said "running", but nothing
+   * The state of a part: running, stopped, done, partial (a step failed twice), or nothing. `cut`: it said "running", but nothing
    * runs any more, the TV was switched off at the plug or it started again by itself.
    */
   part(name: string): string {
     const read = (): string => {
       // Anything else is adb's own complaint: the network dropped, nothing is known.
       const text = this.shell(`cat ${TV_DIR}/part${name}.state 2>/dev/null`);
-      return ['running', 'stopped', 'done'].includes(text) ? text : '';
+      return ['running', 'stopped', 'done', 'partial'].includes(text) ? text : '';
     };
     if (read() === 'running' && !this.busy() && read() === 'running') return 'cut';
     return read();

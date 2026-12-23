@@ -125,8 +125,16 @@ composer() {
   dumpsys SurfaceFlinger 2>/dev/null | grep -A 4 "$P" | grep -E "SurfaceView|DEVICE|CLIENT|$A" | head -n 30 >> "$S"
 }
 
+# A step that failed, was killed or never ended: it is tried once more after the others.
+miss() { MISSED=$((MISSED + 1)); }
+
 # Waits for the end of the step. $1: the longest wait in seconds; $2: what to read meanwhile.
 finish() {
+  watch_end "$@" && return 0
+  miss
+  return 1
+}
+watch_end() {
   until_="$(($(now) / 1000 + $1))"
   watch="$2"
   name=""
@@ -191,15 +199,30 @@ cold() {
   done
 }
 
+# Waits until the step is on the screen.
+ready() {
+  until_ready="$(($(now) / 1000 + 120))"
+  while :; do
+    case "$(state)" in
+      "$token running") return 0 ;;
+      "$token stopped") stopped ;;
+      "$token failed") miss; return 1 ;;
+    esac
+    if [ "$(($(now) / 1000))" -gt "$until_ready" ]; then
+      note late
+      miss
+      return 1
+    fi
+    sleep 1
+  done
+}
+
 # `adb shell input` against the app's own keys.
 agree() {
   grep -q -x "agree-$1" "$D/part1.done" 2>/dev/null && return 0
   kind_step=agree
   begin "agree-$1" --es kind "$1"
-  while [ "$(state)" != "$token running" ]; do
-    [ "$(state)" = "$token failed" ] && return 1
-    sleep 1
-  done
+  ready || return 1
   n=0
   while [ "$n" -lt "$((MOVES / 5))" ]; do
     input keyevent 20
@@ -215,10 +238,7 @@ trips() {
   grep -q -x trips "$D/part1.done" 2>/dev/null && return 0
   kind_step=trips
   begin trips
-  while [ "$(state)" != "$token running" ]; do
-    [ "$(state)" = "$token failed" ] && return 1
-    sleep 1
-  done
+  ready || return 1
   n=0
   while [ "$n" -lt 3 ]; do
     [ "$(state)" = "$token stopped" ] && finish 5 ""
@@ -247,37 +267,43 @@ HOME_APP="${HOME_APP%%/*}"
 am force-stop "$P"
 sleep 2
 UNDER="$(front)"
-case "$PART" in
-  setup)
-    rm -f "$D/partsetup.done"
-    do_step facts 60 "" facts
-    do_step signin 180 "" signin && do_step checks 120 "" checks
-    ;;
-  feel)
-    rm -f "$D/partfeel.done"
-    do_step feel 1800 "" feel
-    ;;
-  1)
-    cold
-    for kind in page native; do
-      for screen in list wall; do
-        for video in false true; do
-          do_step "focus-$kind-$screen-$video" 400 "" focus --es kind "$kind" --es screen "$screen" \
-            --ez video "$video" --ei moves "$MOVES" --ei holds "$HOLDS"
+steps() {
+  case "$PART" in
+    setup)
+      do_step facts 60 "" facts
+      do_step signin 180 "" signin && do_step checks 120 "" checks
+      ;;
+    feel) do_step feel 1800 "" feel ;;
+    1)
+      cold
+      for kind in page native; do
+        for screen in list wall; do
+          for video in false true; do
+            do_step "focus-$kind-$screen-$video" 400 "" focus --es kind "$kind" --es screen "$screen" \
+              --ez video "$video" --ei moves "$MOVES" --ei holds "$HOLDS"
+          done
         done
+        agree "$kind"
       done
-      agree "$kind"
-    done
-    for kind in page none native; do
-      do_step "steady-$kind" "$((RUN + 200))" frames steady --es kind "$kind" --ei seconds "$RUN"
-    done
-    do_step zaps 400 "" zaps --ei zaps "$ZAPS"
-    trips
-    ;;
-  2) do_step long "$((LONG + 300))" long steady --es kind page --ei seconds "$LONG" --ei window "$WINDOW" ;;
-esac
+      for kind in page none native; do
+        do_step "steady-$kind" "$((RUN + 200))" frames steady --es kind "$kind" --ei seconds "$RUN"
+      done
+      do_step zaps 400 "" zaps --ei zaps "$ZAPS"
+      trips
+      ;;
+    2) do_step long "$((LONG + 300))" long steady --es kind page --ei seconds "$LONG" --ei window "$WINDOW" ;;
+  esac
+}
+
+case "$PART" in setup | feel) rm -f "$D/part$PART.done" ;; esac
+MISSED=0
+steps
+if [ "$MISSED" -gt 0 ] && [ "$PART" != 2 ] && [ "$PART" != feel ]; then
+  MISSED=0
+  steps
+fi
 am force-stop "$P"
-echo "done" > "$D/part$PART.state"
+if [ "$MISSED" -eq 0 ]; then echo "done" > "$D/part$PART.state"; else echo partial > "$D/part$PART.state"; fi
 # The laptop may be gone: the person has pressed OK, part 1 follows.
 if [ "$PART" = feel ] && grep -q -x feel "$D/partfeel.done" 2>/dev/null; then
   deaf

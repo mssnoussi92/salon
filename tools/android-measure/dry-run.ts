@@ -141,6 +141,10 @@ async function restart(): Promise<void> {
   await sleep(15_000);
 }
 
+// An emulator that kept something of a former dry run starts clean.
+adb.shell("pkill -f 'on-tv[.]sh'; pkill -f 'logcat.*Salon[SM]'");
+adb.run(['uninstall', PACKAGE]);
+adb.shell(`rm -rf ${TV_DIR}`);
 const before = settings();
 
 if (!values.full) {
@@ -228,7 +232,7 @@ await until('part 1 ends', values.full ? 7_200 : 2_400, () => {
     screen(step);
     log(step);
   }
-  return ['done', 'stopped', 'cut'].includes(adb.part('1'));
+  return ['done', 'partial', 'stopped', 'cut'].includes(adb.part('1'));
 });
 check(adb.part('1') === 'done', 'part 1 is complete');
 log(`part 1 took ${String(Math.round((Date.now() - partOne) / 60_000))} min`);
@@ -261,7 +265,7 @@ if (!values.full) {
 await measure('--part', '2');
 const partTwo = Date.now();
 await until('part 2 ends', values.full ? 9_000 : 600, () =>
-  ['done', 'stopped', 'cut'].includes(adb.part('2')),
+  ['done', 'partial', 'stopped', 'cut'].includes(adb.part('2')),
 );
 check(adb.part('2') === 'done', 'part 2 is complete');
 log(`part 2 took ${String(Math.round((Date.now() - partTwo) / 60_000))} min`);

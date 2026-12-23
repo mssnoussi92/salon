@@ -275,6 +275,7 @@ async function collect(adb: Adb): Promise<boolean> {
     done: 'complète',
     running: 'en cours',
     stopped: 'arrêtée, à relancer',
+    partial: 'finie, mais il manque une étape (à relancer une fois)',
     cut: 'coupée (la télé a redémarré ?), à relancer',
     '': 'pas encore lancée',
   };
