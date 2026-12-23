@@ -533,7 +533,7 @@ describe('POST /index/:indexId/search', () => {
           movie: [
             {
               ...{ kind: 'movie', id: '1', name: 'Le Phare Gris', title: 'Le Phare Gris' },
-              ...{ categoryIds: ['1'], container: 'mkv', langTags: ['fr'] },
+              ...{ categoryIds: ['1'], container: 'mkv', langTags: ['fr'], rank: 2 },
             },
           ],
           series: [],

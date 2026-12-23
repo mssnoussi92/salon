@@ -1,6 +1,6 @@
-// One search in one index (CMP-03b, S1 to S7; DESIGN.md §12; US-37 AC1, AC2, AC6; US-38; US-29 AC5;
-// ADR-0019 §5). What is found and in which order is core/search's, and tested there. Invented names
-// only.
+// One search in one index (CMP-03b, S1 to S7 and S17; DESIGN.md §12; US-37 AC1, AC2, AC6; US-38;
+// US-29 AC5; ADR-0019 §5). What is found and in which order is core/search's, and tested there.
+// Invented names only.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -58,8 +58,8 @@ describe('a search', () => {
     expect(await resultsOf(index, searchFor('phare'))).toStrictEqual({
       scope: 'full',
       groups: {
-        live: [{ ...channel, langTags: [] }],
-        movie: [{ ...film, title: 'Le Phare Gris', year: 2024, langTags: [] }],
+        live: [{ ...channel, langTags: [], rank: 1 }],
+        movie: [{ ...film, title: 'Le Phare Gris', year: 2024, langTags: [], rank: 2 }],
         series: [],
       },
     });
@@ -142,6 +142,37 @@ describe('a search', () => {
     // The one that was opened before has its own copy.
     expect((await searchIn(index, searchFor('phare'))).ok).toBe(true);
   });
+});
+
+it('S17 each title has the rank the matcher gave it, also after one that has no room', async () => {
+  const items = [
+    item('live', '0', 'Phare Un'),
+    item('movie', '1', 'Le Vieux Phare'),
+    item('movie', '2', 'Phare', { image: 'x'.repeat(ANSWER_BYTES) }),
+    item('movie', '3', 'Phares du Nord'),
+    item('series', '4', 'Phrae'),
+    item('series', '5', 'Phare'),
+  ];
+  const index = await indexOf(items);
+  const { groups } = await resultsOf(index, searchFor('phare'));
+  const ranksOf = (hits: readonly SearchHit[] = []) => hits.map(({ id, rank }) => [id, rank]);
+  const { live, movie, series } = groups;
+  expect({ live: ranksOf(live), movie: ranksOf(movie), series: ranksOf(series) }).toEqual({
+    live: [['0', 1]],
+    movie: [
+      ['3', 1],
+      ['1', 2],
+    ],
+    series: [
+      ['5', 0],
+      ['4', 3],
+    ],
+  });
+  // The matcher's own, for each title by its place in the file.
+  const own = Object.values(index.search(searchFor('phare'))).flat();
+  const ownRank = new Map(own.map(({ at, rank }) => [items[at]?.id, rank]));
+  expect(ownRank.size).toBe(items.length);
+  for (const { id, rank } of Object.values(groups).flat()) expect(rank, id).toBe(ownRank.get(id));
 });
 
 describe('S6 the size of an answer', () => {

@@ -14,7 +14,7 @@ import type { OpenIndex } from './index-file.ts';
 import type { FileHeader } from './rows.ts';
 import type { FileProblem } from './types.ts';
 
-/** ADR-0011 §2: "under 50 KB". 150 titles take 38 to 41 KB with names and pictures of usual length. */
+/** ADR-0011 §2: "under 50 KB". 150 titles take 38 to 42 KB with names and pictures of usual length. */
 export const ANSWER_BYTES = 50_000;
 
 const keyOf = (kind: CatalogueKind, categoryId: string): string => `${kind}:${categoryId}`;
@@ -41,29 +41,29 @@ export async function searchIn(
   if (!found.ok) return found;
 
   const tagsIn = tagsByCategory(header.categories);
-  const hitOf = (kind: CatalogueKind, item: ItemSummary): SearchHit => {
+  const hitOf = (kind: CatalogueKind, item: ItemSummary, rank: number): SearchHit => {
     const tags = new Set(ownTagsOf(item));
     for (const id of item.categoryIds) {
       for (const tag of tagsIn.get(keyOf(kind, id)) ?? []) tags.add(tag);
     }
-    return { ...item, langTags: LANG_TAGS.filter((tag) => tags.has(tag)) };
+    return { ...item, langTags: LANG_TAGS.filter((tag) => tags.has(tag)), rank };
   };
 
   let from = 0;
   const groups: Partial<Record<CatalogueKind, SearchHit[]>> = {};
-  const lists = matches.map(([kind, { length }]) => {
+  const lists = matches.map(([kind, ofKind]) => {
     const hits: SearchHit[] = [];
     groups[kind] = hits;
-    return { kind, hits, items: found.value.slice(from, (from += length)) };
+    return { kind, hits, ofKind, items: found.value.slice(from, (from += ofKind.length)) };
   });
   const results: SearchResults = { scope: 'full', groups };
   let room = ANSWER_BYTES - Buffer.byteLength(JSON.stringify(results));
   // The first of each kind, then the second: when the room ends, each kind has lost its last ones.
-  for (let rank = 0; rank < request.limitPerKind; rank += 1) {
-    for (const { kind, hits, items } of lists) {
-      const item = items[rank];
+  for (let place = 0; place < request.limitPerKind; place += 1) {
+    for (const { kind, hits, ofKind, items } of lists) {
+      const item = items[place];
       if (item === undefined) continue;
-      const hit = hitOf(kind, item);
+      const hit = hitOf(kind, item, (ofKind[place] as SearchMatch).rank);
       const bytes = Buffer.byteLength(JSON.stringify(hit)) + 1; // and its comma
       if (bytes > room) continue;
       room -= bytes;

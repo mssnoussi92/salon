@@ -17,7 +17,7 @@ describe('the budget', () => {
       residentIndexesMb: limitOf(/^ *\| Resident indexes \| \*\*≤ (\d+) MB together/m),
       reloadMs: limitOf(/^ *\| Resident indexes .*\(target < (\d+) s\)/m) * 1_000,
       searchP95Ms: limitOf(/^ *It returns grouped results in under (\d+) ms on the server/m),
-      answerKb: limitOf(/^ *It returns grouped results .* and under (\d+) KB\.$/m),
+      answerKb: limitOf(/^ *It returns grouped results .* and under (\d+) KB\./m),
     });
   });
 

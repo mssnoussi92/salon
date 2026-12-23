@@ -185,6 +185,7 @@ const HitsSchema = v.array(
       v.array(v.string()),
       v.transform((tags) => LANG_TAGS.filter((tag) => tags.includes(tag))),
     ),
+    rank: v.number(),
   }),
 );
 

@@ -194,14 +194,14 @@ Eight characters of the ID, enough to follow one index and not enough to ask for
 
 ## 12. The search, and the indexes in memory (`CMP-03b`)
 
-**One search** (`search.ts`): the matcher gives at most `limitPerKind` matches for each kind, the blocks they are in are unzipped (90 at most for 150 titles), and each title goes out as the contract has it, with its language tags: those of its categories, and those that `cleanTitle` took off its name (ADR-0019 §5), as on the cards of a list. A title in two categories is one result, there while one of them is shown.
+**One search** (`search.ts`): the matcher gives at most `limitPerKind` matches for each kind, the blocks they are in are unzipped (90 at most for 150 titles), and each title goes out as the contract has it, with its language tags: those of its categories, and those that `cleanTitle` took off its name (ADR-0019 §5), as on the cards of a list. It also has the matcher's `rank`, which a device needs to put the answers of several accounts in one order (`CORE-16`; ADR-0011 §2, AM-34). A title in two categories is one result, there while one of them is shown.
 
 | Limit | Value | Why |
 |---|---|---|
 | The query | 100 characters, or 400 | No title needs more. The search field is to stop there too (`SEARCH_LIMITS` in `core/schemas`) |
 | Its words | 16; the others are left out | Each costs a pass over the catalogue's distinct words. On the laptop, in the large catalogue: 16 words 0.16 to 0.18 s, 34 words 0.3 s, 5,000 words 2 s. A pasted sentence finds what its first words find |
 | The body | 64 KB, or 413 | Hidden categories: the largest account measured has 458, 5 KB with IDs of 7 digits. There is room for 6,500 |
-| Results | 50 of each kind, and 50 KB | The largest answer of the benchmark has 41 KB. Past 50, each kind loses its last titles, and a title that has no room alone is left out |
+| Results | 50 of each kind, and 50 KB | The largest answer of the benchmark has 42 KB. Past 50, each kind loses its last titles, and a title that has no room alone is left out |
 | Requests | 600 a minute from one device | Two searches a second in 5 accounts |
 
 **One request searches one index.** A device with five accounts sends five requests at once. A search holds the event loop while it matches, 7 to 11 ms at the median; between two of them the handoff and the states get their turn. All five answers were there within 44 to 76 ms (P95). One request for five indexes would save nothing but HTTP, and would keep the first account's results until the last one's are there.
@@ -215,18 +215,18 @@ Eight characters of the ID, enough to follow one index and not enough to ask for
 - **On staging, a build needs that room** (`MemoryMax` 384 MB): the indexes go before it starts, and while it runs one stays at most, so a search in another account opens its file again. Production keeps them all.
 - **A new build takes over at the next search:** an index is used while its `builtAt` is the file's. A file that is damaged, or gone after 30 days, gives 404, and the device asks for a build.
 
-**Measured,** `pnpm companion:memory`, five runs of each catalogue on the build container. In two or three runs of each the machine was busy with other builds: those times are apart.
+**Measured,** `pnpm companion:memory`, six runs of each catalogue on the build container, the last one with the rank on each title: the largest answer is its. In two or three runs of each the machine was busy with other builds: those times are apart.
 
 | | Limit | `QA-04` | The sizes of account-5 |
 |---|---|---|---|
 | Idle | 100 MB | 66 | 66, 67 |
 | Build peak, alone | 300 MB | 215 to 232 | 230 to 256 |
 | Build peak, five accounts searched without a pause | 300 MB | 241 to 262 | 269 to **296** |
-| Resident indexes, all in use, above idle | 100 MB | 67 to 72 (9 indexes) | 77 to 80 (5) |
-| Reload and first search, the fastest of 5 | 1,000 ms | 29 to 39; busy 168 | 61 to 84; busy 270 |
-| Search, P95 of 100 in French, English and Arabic | 200 ms | 10 to 22; busy 70, 76 | 21 to 60; busy 80, 119 |
-| Five accounts at once, P95 of all five answers | not judged | 44 to 54; busy 347 | 64 to 76; busy 357 |
-| The largest answer | 50 KB | 37 | 41 |
+| Resident indexes, all in use, above idle | 100 MB | 67 to 76 (9 indexes) | 77 to 80 (5) |
+| Reload and first search, the fastest of 5 | 1,000 ms | 29 to 39; busy 160, 168 | 56 to 84; busy 270 |
+| Search, P95 of 100 in French, English and Arabic | 200 ms | 10 to 22; busy 70 to 76 | 14 to 60; busy 80, 119 |
+| Five accounts at once, P95 of all five answers | not judged | 44 to 54; busy 310, 347 | 61 to 76; busy 357 |
+| The largest answer | 50 KB | 38 | 42 |
 
 - **The 296 MB are the worst case we could make,** and no household does it: searches in five accounts without a pause, for as long as a build takes, on staging. On CI's machine the same runs with `QA-04` gave 250 and 274 MB.
 - **A device that closes its request** has the search done for nothing. It costs some milliseconds, and the limit of 600 a minute bounds it.

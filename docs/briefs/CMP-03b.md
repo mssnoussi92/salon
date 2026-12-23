@@ -28,12 +28,12 @@ A device asks the companion for the titles that a few letters find in an account
 ```
 | Answer | When |
 |---|---|
-| 200 `{ "scope": "full", "groups": { "live": [], "movie": [{ …ItemSummary, "langTags": ["fr"] }], "series": [] } }` | The index has a finished file, whatever its state. Each kind asked for has its list |
+| 200 `{ "scope": "full", "groups": { "live": [], "movie": [{ …ItemSummary, "langTags": ["fr"], "rank": 2 }], "series": [] } }` | The index has a finished file, whatever its state. Each kind asked for has its list |
 | 404 `not-found` | No file, or none that can be read: ask for a build |
 | 400 `invalid-body` with the fields' names | `q` above 100 characters, `limitPerKind` outside 1 to 50, a wrong kind or category ID |
 | 413, 429 | A body above 64 KB; more than 600 a minute |
 
-Words after the 16th are left out, not refused. No contract change needed.
+Words after the 16th are left out, not refused. `rank` is the matcher's (`SearchHit.rank`, #102). No contract change needed.
 
 ## 4. Doc sections that apply
 ADR-0011 §2, §4, §6; ADR-0019 §2, §5; OD-23 item 1; 03 §4.4, §6.7, §7.5; `DESIGN.md` §2, §5, §10, §12.
@@ -43,15 +43,15 @@ ADR-0011 §2, §4, §6; ADR-0019 §2, §5; OD-23 item 1; 03 §4.4, §6.7, §7.5;
 - **Listed edits:** `core/schemas` (L3); a comment in `core/app/companion/index-calls.ts` (L3); a step's name in `.github/workflows/companion-memory.yml` (L1); ADR-0011 with its row AM-36, 03 §2.4, §4.4, §5.5, §6.7, 04 §6.8, PRD §5.1 (Memory).
 
 ## 6. Dependencies
-`CMP-03a` (merged: #91, #92, #93, #98, #100) and `US-38` (the matcher). Gate 0: none.
+`CMP-03a` (merged: #91, #92, #93, #98, #100), `US-38` (the matcher) and `CORE-16`'s first two pull requests (#106, the matcher's rank; #102, the contract). Gate 0: none.
 
 ## 7. Test plan
-- **Unit:** the two schemas; `residents.test.ts` (R1 to R10: which indexes stay, one request at a time, a new build, a damaged file); `search.test.ts` (S1 to S7: tags, two categories, exclusions, the size of an answer), on real files.
+- **Unit:** the two schemas; `residents.test.ts` (R1 to R10: which indexes stay, one request at a time, a new build, a damaged file); `search.test.ts` (S1 to S7 and S17: tags, two categories, exclusions, the size of an answer, the rank), on real files.
 - **The route** (`module.test.ts`, S8 to S16): `inject()` on real builds: each state, 400, 404, 413, 429, the 30 days, the log, the health counts, staging and production.
 - **The benchmark** (`pnpm companion:memory`, and `--large-account`), over the API alone.
 
 ## 8. Budgets
-ADR-0011 §2 and §6, measured on the build container, five runs of each catalogue (`DESIGN.md` §12): search P95 **10 to 119 ms** of 200, the largest answer **41 KB** of 50, the resident indexes **67 to 80 MB** of 100 together, reload **29 to 270 ms** of 1,000, idle **66 to 67 MB** of 100, build peak **215 to 256 MB** of 300 alone and **241 to 296** with five accounts searched without a pause. The web app imports `core/schemas`: `pnpm build:check` has its sizes.
+ADR-0011 §2 and §6, measured on the build container, six runs of each catalogue (`DESIGN.md` §12): search P95 **10 to 119 ms** of 200, the largest answer **42 KB** of 50, the resident indexes **67 to 80 MB** of 100 together, reload **29 to 270 ms** of 1,000, idle **66 to 67 MB** of 100, build peak **215 to 256 MB** of 300 alone and **241 to 296** with five accounts searched without a pause. The web app imports `core/schemas`: `pnpm build:check` has its sizes.
 
 ## 9. Privacy and safety notes
 Rules 1, 2, 12, 13. The query is personal: it is in no log line, no file and no error, and neither is a title. The hidden categories travel with each request and are not kept. An answer holds no login and `source.invalid` in place of the provider's host.
@@ -62,5 +62,4 @@ What a device does with it (`CORE-16`: when it asks, `createIndexCalls.search`, 
 ## 11. Open points
 1. **TL:** AM-36, the budget of the resident indexes. It is counted (48 MB) and measured (100 MB for the process); `DESIGN.md` §12 says why the two differ.
 2. **BE-2, with `CORE-16`:** a search field needs `maxLength` 100 (`SEARCH_LIMITS.letters`), or a longer query gets 400.
-3. **BE-2, with `CORE-16`:** ADR-0020 §5 still says "one resident index per companion"; that ADR is amended in `CORE-16`'s design (OD-23).
-4. **UNVERIFIED:** all figures on CT 110 and with a real catalogue (`CMP-04`). A panel that repeats a title once per category, instead of listing its categories: the reader keeps the first one only, so the title would be found under that category alone.
+3. **UNVERIFIED:** all figures on CT 110 and with a real catalogue (`CMP-04`). A panel that repeats a title once per category, instead of listing its categories: the reader keeps the first one only, so the title would be found under that category alone.

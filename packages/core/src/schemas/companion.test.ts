@@ -389,6 +389,7 @@ describe('SearchResultsSchema (CMP-03b; ADR-0019 §5)', () => {
     container: 'mkv',
     adult: true,
     langTags: ['fr'],
+    rank: 0,
   };
   const channel = {
     kind: 'live',
@@ -400,6 +401,7 @@ describe('SearchResultsSchema (CMP-03b; ADR-0019 §5)', () => {
     epgChannelId: 'brivo.example',
     archiveDays: 7,
     langTags: [],
+    rank: 3,
   };
 
   it('reads a full answer and one of the cached categories', () => {
@@ -420,9 +422,13 @@ describe('SearchResultsSchema (CMP-03b; ADR-0019 §5)', () => {
     });
   });
 
-  it('refuses a title without its ID, naming the field', () => {
-    const results = { scope: 'full', groups: { movie: [film, { ...film, id: 7 }] } };
-    const error = ['groups.movie.1.id'];
+  it('refuses a title without its ID or its rank, naming the field', () => {
+    const broken = [
+      { ...film, id: 7 },
+      { ...film, rank: undefined },
+    ];
+    const results = { scope: 'full', groups: { movie: [film, ...broken] } };
+    const error = ['groups.movie.1.id', 'groups.movie.2.rank'];
     expect(parseWith(SearchResultsSchema, results)).toEqual({ ok: false, error });
   });
 });
