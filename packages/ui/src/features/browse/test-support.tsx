@@ -386,6 +386,7 @@ export interface BrowseOptions {
     readonly pages: AccountPages;
     readonly across: AcrossAccounts;
     readonly takingPart: ReadableStore<readonly AccountId[]>;
+    readonly view: ReadableStore<'all' | 'one'>;
   };
   /** The first screen: the first section's by default; `/home` (its "coming soon") to come back to. */
   readonly root?: string;
@@ -438,7 +439,9 @@ export async function startBrowse(options: BrowseOptions = {}): Promise<Browse> 
     player,
     ...(options.prefs === undefined ? {} : { prefs: options.prefs }),
     ...(options.details === undefined ? {} : { details: options.details }),
-    ...(options.accounts === undefined ? {} : { takingPart: options.accounts.takingPart }),
+    ...(options.accounts === undefined
+      ? {}
+      : { takingPart: options.accounts.takingPart, view: options.accounts.view }),
   };
   const browsed = sections.map((section) => browseFeature(section, deps));
   const shell = createShell({

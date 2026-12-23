@@ -690,6 +690,8 @@ interface LayoutProps {
   readonly model: BrowseModel;
   readonly mode: UiMode;
   readonly restore: Restore;
+  /** All accounts with one alone taking part: whose films these are (05 §4.7); null: no line. */
+  readonly from: string | null;
 }
 
 /** The accounts still being read and the ones left out, under the grid (US-69; 05 §4.6, §4.7). */
@@ -768,7 +770,7 @@ function TwoLineToolbar({ model, titleId }: ToolbarProps) {
 }
 
 /** TV and desktop: the rail beside the toolbar, the info line (TV) and the grid. */
-function PanedBrowse({ model, mode, restore }: LayoutProps) {
+function PanedBrowse({ model, mode, restore, from }: LayoutProps) {
   const { engine, scoped } = useFocusEngine();
   const titleId = scoped('title');
   const oneLine = useMediaQuery(mode === 'desktop' ? ONE_LINE_QUERY : null, true);
@@ -779,6 +781,7 @@ function PanedBrowse({ model, mode, restore }: LayoutProps) {
   if (gone) {
     return (
       <div class={styles.page}>
+        <FromLine name={from} />
         <RailPanel model={model} />
       </div>
     );
@@ -801,6 +804,7 @@ function PanedBrowse({ model, mode, restore }: LayoutProps) {
             {...(entry === undefined ? {} : { defaultChild: entry })}
             class={styles.mainZone}
           >
+            <FromLine name={from} />
             <Bar model={model} titleId={titleId} />
             <StatusLine model={model} mode={mode} />
             <GridArea
@@ -876,7 +880,7 @@ function CategorySheet(props: {
 }
 
 /** Touch, and narrow desktop windows: Category ▾ and Sort ▾ over the grid (05 §4.7 phone). */
-function CompactBrowse({ model, mode, restore }: LayoutProps) {
+function CompactBrowse({ model, mode, restore, from }: LayoutProps) {
   const { t } = useTranslator();
   const { overlays } = useApp();
   const { scoped } = useFocusEngine();
@@ -894,6 +898,7 @@ function CompactBrowse({ model, mode, restore }: LayoutProps) {
   if (gone) {
     return (
       <div class={styles.page}>
+        <FromLine name={from} />
         <RailPanel model={model} />
       </div>
     );
@@ -919,6 +924,7 @@ function CompactBrowse({ model, mode, restore }: LayoutProps) {
           {category === null ? t(WORDS[model.section.kind].tab) : nameOf(category)}
           {count !== null && ` · ${count}`}
         </h1>
+        <FromLine name={from} />
         {category !== null && (
           <FocusZone id="toolbar" layout="column" order={0} class={styles.compactBar}>
             {/* ⋯ ends the Category ▾ line (05 §4.6, §4.7 phone frames), so the count and Sort ▾
@@ -968,7 +974,7 @@ function CompactBrowse({ model, mode, restore }: LayoutProps) {
 }
 
 /** One model's screen. */
-function BrowseBody({ model }: { readonly model: BrowseModel }): VNode {
+function BrowseBody({ model, from }: Pick<LayoutProps, 'model' | 'from'>): VNode {
   // A switch (US-15) or a resize renders the other layout on the same model: the category, the
   // order and the list stay.
   const mode = useUiMode();
@@ -977,16 +983,18 @@ function BrowseBody({ model }: { readonly model: BrowseModel }): VNode {
   const restore = useRef(model.start === 'grid');
   const compact = mode === 'touch' || (mode === 'desktop' && !railFits);
   return compact ? (
-    <CompactBrowse model={model} mode={mode} restore={restore} />
+    <CompactBrowse model={model} mode={mode} restore={restore} from={from} />
   ) : (
-    <PanedBrowse model={model} mode={mode} restore={restore} />
+    <PanedBrowse model={model} mode={mode} restore={restore} from={from} />
   );
 }
 
 /** The accounts together, or the account in use's: another model is another screen (US-69). */
 function BrowseView({ model }: ScreenProps<BrowseHost>): VNode {
   const browse = useStore(model.browse);
-  return <BrowseBody key={browse.across === undefined ? 'one' : 'together'} model={browse} />;
+  const from = useStore(model.from);
+  const key = browse.across === undefined ? 'one' : 'together';
+  return <BrowseBody key={key} model={browse} from={from} />;
 }
 
 /** S11 for one section of one feature instance. */
