@@ -25,7 +25,7 @@ export interface FileHeader extends IndexFile {
   readonly format: typeof FILE_FORMAT;
   /** In the provider's order, kind by kind, with their language tags (ADR-0019 §1). */
   readonly categories: readonly (Category & { readonly items: number })[];
-  /** The sizes in bytes of what follows, in its order. */
+  /** The sizes in bytes of what follows, in its order (index-file.ts). */
   readonly matcher: readonly number[];
   readonly items: readonly number[];
 }
