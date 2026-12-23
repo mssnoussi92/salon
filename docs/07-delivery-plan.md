@@ -1453,7 +1453,7 @@ Right behind them: `CORE-04a` (after `QA-01b`), `QA-02`, `CORE-08`, `CORE-09a`, 
 | US-68 | CORE-19d, US-68 | v0.1, round 14 |
 | US-69 | CORE-19e, US-69a; CORE-11c, CORE-19f, US-69b, US-69c for AC3's Home, Movies and Series | v0.1, round 14, then as scheduled |
 | US-70 | US-70 | v0.1 (Should), round 14 |
-| US-71 (written by `CORE-20`'s design) | CORE-20, US-71 | v0.2 V2.2 (OD-24) |
+| US-71 (written by `CORE-20`'s design) | CORE-20, US-71 | v0.2 V2.2 (OD-24, OD-25) |
 | §9.1 LG fallback (`DIST-02`, `SRV-14`) | WOS-04 (conditional) | v0.1 M4, only under D-9 |
 
 Every v0.1 and v0.2 story in PRD Appendix A is covered, so every committed feature ID is covered through it.
