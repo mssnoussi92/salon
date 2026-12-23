@@ -53,7 +53,7 @@ ADR-0011 §1, §6, §7; ADR-0010 §3, §4; 03 §4.4, §6.7, §7.2, §7.5; 06 §3
 |---|---|---|---|
 | 1 | **The file** (PR #93, merged): `core/search` gives its packed rows and opens them again; `index-file.ts` writes and reads format 1 | S–M | this PR |
 | 2 | **The guard** (PR #92, merged): `outbound.ts`, a `HttpTransport` on `node:http(s)`, tested on loopback servers and the mock | S–M | the design; beside 1 |
-| 3 | **The build:** `build.ts`, `index-worker.ts`, `run-build.ts` (limits, stop, time limit), the second bundle, `check-companion-build` | M | 1, 2 |
+| 3 | **The build** (PR #98, in review): `build.ts`, `index-worker.ts`, `run-build.ts` (limits, stop, time limit), the second bundle, `check-companion-build` | M | 1, 2 |
 | 4 | **The module:** `builds.ts`, `index-files.ts` (clean-up), `module.ts`, settings, `companion:dev`, health counts, README; the benchmark over the API, `bench/stub/` deleted | M | 3 |
 
 `DESIGN.md` §12 has the order of the files and which specification each PR turns into a test.
