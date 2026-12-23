@@ -66,7 +66,7 @@ The font is a file of the build, same origin: `font-src 'self'` is already in th
 Also out: any screen's content or order; J1 to J18; the naskh typeface (07 §6.1.1); the Android project; a light theme.
 
 ## 11. As built, and open points
-- The first download's scripts are 147.8 KB, 0.3 over this item's own limit (§8) and under the app's 150.
+- The first download's scripts are 147.8 KB. That is over this item's limit (§8), which was set at 147.0: `main` had grown to 147.7 meanwhile, so the item adds 0.1.
 - On touch the round icon keys are 48 × 48 (they were 44 wide, an oval once a key is a pill).
 - What stands on a page that scrolls under it (the header, the languages' tabs and bars) has the wall behind it, at its own place of the window: `color-bg-canvas` is no longer a page's ground, and shows as a box on it.
 - UNVERIFIED: that the server's Caddy sends `woff2` with its type (check on staging at the deploy); whether the Arabic file is better 6 % larger (look at both); whether the kerning's 8 KB are worth it (look at both).
