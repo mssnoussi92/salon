@@ -8,7 +8,7 @@
 | Reviewer | FE-2, who builds the screens (`US-71`); BE-1, for what is read and held |
 | Design PR first? | Yes: this one. Interfaces, the pure rules with their tests, the rest as `it.todo` |
 | Brief written by, date | TL for the orchestrator, 2026-12-23 |
-| Status | In review (PR #n) |
+| Status | In review (PR #105) |
 
 ## 1. Goal
 Under All accounts, Movies and Series show one account's films at a time. The household asked to see a film once, whichever accounts have it, with its versions behind the card (OD-24). This item decides how: what one card is, where the lists are joined and how much a device may hold, how the grid keeps still, what a card opens, and what becomes of stars and minutes of a film that two accounts have. `UI-15` and `UI-16` read it before they redraw these screens.
@@ -47,7 +47,7 @@ The shape of `GroupedChannel` and of #102's `SearchCard`, which becomes this typ
 - 05 §4.7, §4.8, §4.11.7: the grid, the page, Sources.
 
 ## 5. Files and lane
-- **This PR:** `core/app/sources/cards/**` and `core/domain/matching/card.ts` (new), one line each of `core/app/sources/index.ts` and `core/domain/matching/index.ts`. Docs: this brief, 02 (US-71, US-69 AC3 and AC7, US-70 AC2, the `MOV-08` and `ACC-14` rows), 03 §3.2 and §4.11, 05 §4.5, §4.7 to §4.9, ADR-0020, `docs/adr/README.md`.
+- **This PR:** `core/app/sources/cards/**` and `core/domain/matching/card.ts` (new), one line each of `core/app/sources/index.ts` and `core/domain/matching/index.ts`. Docs: this brief, 02 (US-71, US-69 AC3 and AC7, US-70 AC2, the `MOV-08` and `ACC-14` rows), 03 §2.3, §3.4.4 and §4.11, 05 §4.5, §4.7 to §4.9, §4.11.7, §4.11.8 and §5.5, ADR-0020, `docs/adr/README.md`.
 - **Must not touch:** `core/app/search` (#102), `server/companion` (`CMP-03b`, `CHORE-CMP-16`), `packages/ui`, `apps/web`, 07 and the decisions log.
 
 ## 6. Dependencies
