@@ -492,7 +492,7 @@ The sizes are in §3.3. All of them come from `packages/ui/src/components`; a sc
 - **Chip:** a pill 44 px high on touch, on a target of 48: a category, a season, a filter. They scroll sideways in one line; the chosen one is a key and semibold, the others are words. On TV they are words in a column or a line, and the open one has the dot.
 - **Field:** a piece of `surface-1` with a 1 px `line-strong` border, `radius-md`, 72 TV px / 52 px high. The label stands above it. On TV it fills with linen when focused, and the border turns to the lamp's colour while editing.
 - **Sheet:** §2.13. TV: 760 TV px wide, options 92 high (112 with a second line), group headings in `text-on-table`; the option in use has a tick. Phone: a bottom sheet, full width, at most 85 % of the height; **every one has a close key** (✕, 48 px) at the end of its title. A drag down, Back and a tap outside close it too; no handle is drawn. Fold and tablet: 480 px wide, from the inline-end edge; a phone held sideways: the same, 360 px. Desktop: 420 px, from the inline-end edge, or a popover beside its key when it has six lines or fewer.
-- **Dialog:** a sheet's matter in the middle of the screen, `radius-lg`, 880 TV px / 420 px wide at most, on the veil: one title, one sentence, two keys at most. On the phone it stands at the foot like a bottom sheet, **without a close key:** its two keys are the answers ("Still watching?": Continue, Stop), Back gives the safe one, and a tap outside does nothing. Held sideways it stands at the foot too, 420 px wide.
+- **Dialog:** a sheet's matter in the middle of the screen, `radius-lg`, 880 TV px / 420 px wide at most, on the veil: one title, one sentence, two keys at most. On the phone it stands at the foot like a bottom sheet, **without a close key:** its two keys are the answers ("Still watching?": Continue, Stop), Back gives the safe one, and a tap outside does nothing. The keys stand one under the other, the safe one last, under the thumb. Held sideways it stands at the foot too, 420 px wide, **its keys side by side,** the safe one at the end. **Its keys never leave the screen:** words too long for it scroll above them, the title with them.
 - **Toast:** a pill of the table's matter, 24 TV px under the top line (12 px under the status bar on touch), one line; never over the table.
 
 ### 2.17 The evening grid (new)
@@ -3008,7 +3008,7 @@ Empty rows on Home are hidden, never shown empty. Elsewhere, an empty area says 
 | Diagnostics, no performance events | Timings appear here after you play something. | — |
 
 ### 4.16 Small dialogs
-**The look** (OD-22): §2.16's dialog. On TV it stands in the middle on a veil of 62 %, the safe key focused first; on the phone it stands at the foot, without a close key, its keys one under the other, the safe one last, under the thumb. Rows of options (category options, the list of sources) are sheets: at the side on TV and desktop, at the foot on the phone, with its close key.
+**The look** (OD-22): §2.16's dialog. On TV it stands in the middle on a veil of 62 %, the safe key focused first; on the phone it stands at the foot, without a close key: upright its keys stand one under the other, the safe one last, under the thumb; held sideways side by side, the safe one at the end. Both are always in sight, whatever the length of the words, which scroll above them. Rows of options (category options, the list of sources) are sheets: at the side on TV and desktop, at the foot on the phone, with its close key.
 
 | Dialog | Words | Actions (first is focused) | Rules |
 |---|---|---|---|

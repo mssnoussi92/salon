@@ -24,7 +24,8 @@ export interface DialogProps {
   readonly children?: ComponentChildren;
   /**
    * In the order of 05 §4.16; they wrap, or stack on a narrow TV dialog, keeping the order. On the
-   * phone they stack at the foot of the screen, the safe one drawn last, under the thumb.
+   * phone they stand at the foot of the screen, one above the other, side by side when it is held
+   * sideways, the safe one drawn last, under the thumb.
    */
   readonly actions: readonly PanelAction[];
   /** The safe default's ID, focused first; default the first action. */
@@ -38,7 +39,8 @@ export interface DialogProps {
 
 /**
  * A small dialog: title, words, actions; the safe default focused (05 §4.16). On the phone it stands at
- * the foot like a sheet, without a ✕: its keys are its answers (05 §2.16).
+ * the foot like a sheet, without a ✕: its keys are its answers (05 §2.16), so they never leave the
+ * screen: what is too long for it scrolls above them.
  */
 export function Dialog(props: DialogProps) {
   const { id, actions } = props;
@@ -52,10 +54,12 @@ export function Dialog(props: DialogProps) {
       defaultChild={props.entry ?? actionsId}
       class={styles.dialog}
     >
-      <h2 id={props.titleId} class={styles.title}>
-        {props.title}
-      </h2>
-      {props.children !== undefined && <div class={styles.body}>{props.children}</div>}
+      <div class={styles.words}>
+        <h2 id={props.titleId} class={styles.title}>
+          {props.title}
+        </h2>
+        {props.children !== undefined && <div class={styles.body}>{props.children}</div>}
+      </div>
       <FocusZone
         id={actionsId}
         layout="row"
