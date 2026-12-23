@@ -1,6 +1,7 @@
 // The language chips of a list and of one item (US-29a; PRD US-29 AC2; 05 §4.18): the union of the
 // item's categories' tags in CORE-18a's order, Dub AR over AR, `other` none; a category's own grid
-// leaves off what the category says; Favourites' saved tags; one entry per set of categories.
+// leaves off what the category says; Favourites' saved tags; one entry per set of categories; the
+// marks a clean title took off its name, with either (US-29b).
 // Under All accounts, Favourites goes by the item and its own account. Placeholder categories only.
 import type { AccountItem } from '@salon/core/app';
 import type { Category, LangTag } from '@salon/core/domain';
@@ -25,7 +26,18 @@ const INDEX = tagIndexOf([
   category('6', ['en', 'sub']),
 ]);
 
-const film = (id: string, ...categoryIds: string[]) => ({ id, categoryIds });
+const film = (id: string, ...categoryIds: string[]) => ({
+  id,
+  categoryIds,
+  name: `Film ${id}`,
+  title: `Film ${id}`,
+});
+
+/** The same film under a raw name, its marks taken off its title. */
+const marked = (name: string, id: string, ...categoryIds: string[]) => ({
+  ...film(id, ...categoryIds),
+  name,
+});
 
 describe('the index and an item’s tags', () => {
   it('keeps the tagged categories only, and nothing before the categories are known', () => {
@@ -71,8 +83,8 @@ describe('a list’s chips (05 §4.18)', () => {
   });
 
   it('Favourites: every chip, from the tags the record saved, else from its categories', () => {
-    const own = new Map<string, readonly LangTag[]>([['a', ['ar', 'sub']]]);
-    const chips = listChips(INDEX, [], own);
+    const saved = new Map<string, readonly LangTag[]>([['a', ['ar', 'sub']]]);
+    const chips = listChips(INDEX, [], saved);
     expect(chips.card(film('a', '1'))).toEqual(['AR', 'SUB']);
     expect(chips.all(film('a', '1'))).toEqual(['AR', 'SUB']);
     expect(chips.card(film('b', '1', '6'))).toEqual(['FR', 'EN', 'SUB']);
@@ -88,6 +100,32 @@ describe('a list’s chips (05 §4.18)', () => {
     expect(mixed.card(film('a', '6'))).toBe(mixed.all(film('a', '6')));
   });
 
+  it('joins the marks of the item’s own name to its categories’ tags (US-29b)', () => {
+    const chips = listChips(INDEX, ['fr']);
+    // "Film a [مترجم]", "[subtitled]" in Arabic, in "FR | Action": Sub on its card, FR left off.
+    expect(chips.card(marked('Film a [مترجم]', 'a', '1'))).toEqual(['SUB']);
+    expect(chips.all(marked('Film a [مترجم]', 'a', '1'))).toEqual(['FR', 'SUB']);
+    // The name says what the category says: nothing more on the card.
+    expect(chips.card(marked('FR - Film b', 'b', '1'))).toEqual([]);
+    // The next film of the category has no mark of its own.
+    expect(chips.all(film('c', '1'))).toEqual(['FR']);
+    // A category the classifier isn't sure of: the name alone.
+    expect(chips.card(marked('Film d [مترجم]', 'd', '4'))).toEqual(['SUB']);
+    // MULTI and 4K are tags, not chips.
+    expect(chips.card(marked('Film e MULTI 4K', 'e', '4'))).toEqual([]);
+  });
+
+  it('and to the tags a favourite saved, which don’t take their place', () => {
+    const chips = listChips(INDEX, [], new Map([['a', ['fr']]]));
+    expect(chips.card(marked('Film a [مترجم]', 'a', '3'))).toEqual(['FR', 'SUB']);
+  });
+
+  it('works out each set of categories and marks once', () => {
+    const chips = listChips(INDEX, ['fr']);
+    const first = chips.all(marked('Film a [مترجم]', 'a', '1'));
+    expect(chips.all(marked('Film b [مترجم]', 'b', '1'))).toBe(first);
+  });
+
   it('no chips before a category is chosen', () => {
     expect(NO_CHIPS.card(film('a', '1'))).toEqual([]);
     expect(NO_CHIPS.all(film('a', '1'))).toEqual([]);
@@ -96,11 +134,12 @@ describe('a list’s chips (05 §4.18)', () => {
 
 describe('Favourites’ chips across the accounts (US-69; ADR-0020 §11.1)', () => {
   it('two films with one ID: each its record’s tags, else its categories’ in its own account', () => {
-    const [mine, theirs, tagged, stranger] = [
+    const [mine, theirs, tagged, named, stranger] = [
       film('7', '1'),
       film('7', '1'),
       film('8', '1'),
-      film('9', '1'),
+      marked('Film 9 [مترجم]', '9', '1'),
+      film('10', '1'),
     ];
     const at = (accountId: string, langHint: readonly LangTag[] = []) =>
       ({ accountId, langHint }) as unknown as AccountItem;
@@ -112,12 +151,15 @@ describe('Favourites’ chips across the accounts (US-69; ADR-0020 §11.1)', () 
         [mine, at('a')],
         [theirs, at('b')],
         [tagged, at('b', ['en', 'sub'])],
+        [named, at('a')],
       ]),
       tagsOf,
     );
     expect(chips.card(mine)).toEqual(['FR']);
     expect(chips.card(theirs)).toEqual(['AR']);
     expect(chips.all(tagged)).toEqual(['EN', 'SUB']);
+    // The marks of its own name join them (US-29b).
+    expect(chips.card(named)).toEqual(['FR', 'SUB']);
     // One no longer a favourite: none, for the moment it is still on screen.
     expect(chips.card(stranger)).toEqual([]);
     expect(chips.all(theirs)).toBe(chips.card(theirs));

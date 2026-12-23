@@ -33,6 +33,7 @@
 //   when it was the selected one, and a toast says where it comes back. Favourites has none.
 import {
   adultCategoryRule,
+  itemOfRecord,
   librarySnapshotOf,
   type BadgeIndex,
   type CatalogueService,
@@ -59,13 +60,13 @@ import type { AppContext, RouteParams } from '../../shell/types.ts';
 import type { IndexRange } from '../../virtual/window.ts';
 import { visibleItemsOf } from '../browse/visible-items.ts';
 import { hideCategory, neighbourOf } from '../languages/hide-category.ts';
-import { summaryOf, zapEntriesOf } from '../home/rows.ts';
 import {
   categoryEntriesOf,
   categoryOfList,
   FAVOURITES,
   FAVOURITES_LIST,
   isFavourites,
+  zapEntriesOf,
   zapListIdOf,
 } from './lists.ts';
 import {
@@ -224,7 +225,7 @@ export function createLiveModel(
   function summary(record: Favourite): ItemSummary | null {
     let item = summaries.get(record);
     if (item === undefined) {
-      item = summaryOf(record);
+      item = itemOfRecord(record);
       summaries.set(record, item);
     }
     return item;

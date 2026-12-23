@@ -187,6 +187,20 @@ describe('the rows', () => {
     expect(s.card('Film 1').querySelector('[style*="scaleX"]')).not.toBeNull();
   });
 
+  it('a film saved before clean titles shows a clean one, its year and its chips (US-29b)', async () => {
+    const raw = 'FR - Film 1 (2021) [مترجم] 4K';
+    const s = await startHome({
+      continueWatching: [inProgress('movie', '1', { snapshot: { title: raw } })],
+      movie: [favourite('movie', '1', { title: raw })],
+    });
+    expect(s.cards('continue')).toEqual(['Film 1']);
+    expect(s.cards('movies')).toEqual(['Film 1']);
+    const cards = [...s.host.querySelectorAll('main [aria-label^="Film 1"], main button')];
+    expect(cards.some((card) => card.textContent?.includes('French, Subtitled'))).toBe(true);
+    expect(cards.some((card) => words(card as HTMLElement).includes('2021'))).toBe(true);
+    expect(s.host.textContent).not.toContain('4K');
+  });
+
   it('in French', async () => {
     const s = await startHome({ ...ALL, locale: 'fr-FR' });
     expect(s.titles()).toEqual([

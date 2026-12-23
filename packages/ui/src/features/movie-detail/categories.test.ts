@@ -1,5 +1,6 @@
 // A detail page's categories (US-29a, US-39): read once in the background and stopped when the page
-// closes; the item's tags and every chip from them, once both are known. Placeholders only.
+// closes; the item's tags and every chip from them, once both are known, and from its own name at
+// once (US-29b). Placeholders only.
 import type { Cached } from '@salon/core/app';
 import type { Category, ItemSummary } from '@salon/core/domain';
 import { writable } from '@salon/core/ports';
@@ -70,5 +71,17 @@ describe('itemLanguages', () => {
     expect(languages.tags.get()).toEqual(['sub', 'fr', 'ar', 'dub-ar']);
     // Every chip on the page (05 §4.18), Dub AR over AR.
     expect(languages.chips.get()).toEqual(['FR', 'SUB', 'DUB_AR']);
+  });
+
+  it('with the marks of its own name, which don’t wait for the categories (US-29b)', () => {
+    const list = writable<readonly Category[] | null>(null);
+    const item = writable<ItemSummary | null>(
+      chosenFilm('42', { name: 'Film 42 [مترجم] 4K', categoryIds: ['100'] }),
+    );
+    const languages = itemLanguages(list, item);
+    expect(languages.chips.get()).toEqual(['SUB']);
+    list.set([tagged('100', ['fr', 'sub'])]);
+    expect(languages.tags.get()).toEqual(['fr', 'sub']);
+    expect(languages.chips.get()).toEqual(['FR', 'SUB']);
   });
 });

@@ -67,13 +67,13 @@ import type { MessageKey } from '../../i18n/types.ts';
 import type { AccountPages, AppContext } from '../../shell/types.ts';
 import type { IndexRange } from '../../virtual/window.ts';
 import { visibleItemsOf } from '../browse/visible-items.ts';
-import { zapEntriesOf } from '../home/rows.ts';
 import {
   categoryEntriesOf,
   categoryOfList,
   FAVOURITES,
   FAVOURITES_ID,
   FAVOURITES_LIST,
+  zapEntriesOf,
   zapListIdOf,
 } from '../live/lists.ts';
 import type { AcrossAccounts } from '../live/live-view.ts';

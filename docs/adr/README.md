@@ -41,8 +41,9 @@ Release names follow the lean plan (OD-03): **Step A** (server setup + G0a devic
 | [0018](0018-https-mode-deferred.md) | HTTPS mode (deferred) | Accepted as deferred (2026-12-07) |
 | [0019](0019-content-languages.md) | Content languages: category classifier, track preferences, Arabic-aware search | Accepted (2026-12-07) |
 | [0020](0020-several-accounts-together.md) | Several accounts together: other sources, grouped Live TV and "All accounts" (OD-14 item 4, OD-15) | Accepted (2026-12-20); proposed 2026-12-19, amended for OD-15 (AM-23) and with round 15's findings (AM-26) |
+| [0021](0021-android-app.md) | Salon as an Android app, for the TV and for the phone: web screens in the APK, Android's player under them | Accepted (2026-12-22) by the owner; the TV is measured first (`AND-00`) (AM-30) |
 
-**Numbering:** the next free number is **0021**.
+**Numbering:** the next free number is **0022**.
 
 ## How ADRs change
 - **Small amendments are made in place:** the decision text is replaced (never left in two versions), the ADR gets a row in its own "Amendments" section, and the change is listed in the table below. The decisions log keeps the owner's decisions only.
@@ -83,6 +84,7 @@ AM-01 to AM-20 are dated 2026-12-07, after the owner's answers (OD-01 to OD-05) 
 | AM-27 | 0012 | 2026-12-22. §11: a 502 counts as no companion too, and the page behind the address `#/send` says that sending needs the home server | #51, #61 |
 | AM-28 | 0012 | 2026-12-22. The contract that AM-24 asked for is made: `HandoffEnvelope` and `HandoffEnvelopeSchema` in core are version 2 with a list of 1 to 20 `HandoffAccount`, and `HttpRequest.method` takes `PUT`. The temporary copies of `CMP-02` and `CORE-17` are gone, and nothing changes on the wire. No decision is reversed. `CORE-01c` | #46 and #49, "Contract change needed" |
 | AM-29 | 0001 | 2026-12-22. Item 7: films and episodes may be kept on the phone, on the phone only, once an ADR has chosen the way; recording stays parked | OD-21 |
+| AM-30 | 0021 (new) | 2026-12-22. Accepted by the owner. What it changes in ADR-0001, 0002, 0005, 0006, 0009, 0013 and 0018 is listed in its Consequences; those texts change with `AND-01`, once `AND-00` has measured the TV. |
 
 ## Template
 ```markdown
