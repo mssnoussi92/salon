@@ -1330,7 +1330,7 @@ flowchart TB
   - **An account that ends within 7 days puts a mark on the icon's corner,** with the shapes of §2.3: the clock; the warning sign under 6 h; the alert sign under 1 h and once it has ended. The mark doesn't say how long. The button's accessible name does ("All accounts, “Trial Monday” ends in 23 h 41 min"), the sheet has the time on the account's row, and under 6 h Home has its line (§4.5).
   - **The sheet** (§2.16): the accounts with a tick on the view shown, Add account, Manage accounts, then **Settings** as its last row, since the phone's tabs are four. That is 2 taps from any section; ⚙ in today's header is 1 (J16). v2's chip and its strip are gone.
 
-**What the accounts control says, on every device.** It names the **view**: All accounts (the default with two or more saved accounts) or the account chosen (OD-15, [ADR-0020](adr/0020-several-accounts-together.md) §9). Its mark is about the account shown; under All accounts, about the **taking-part account that ends soonest** within 7 days, which the accessible name names. No expiry: no mark (US-09 AC2). It carries no status dot: each account's status is in the sheet. The time left corrects for a wrong device clock (US-09 AC3).
+**What the accounts control says, on every device.** It names the **view**: All accounts (the default with two or more saved accounts) or the account chosen (OD-15, [ADR-0020](adr/0020-several-accounts-together.md) §9). Its mark is about the account shown; under All accounts, about the **taking-part account that ends soonest** within 7 days, which the accessible name names. No expiry: no mark (US-09 AC2). It carries no status dot: each account's status is in the sheet. The time left corrects for a wrong device clock (US-09 AC3). In its **last minute** it says "less than a minute", here and in Home's line (§4.5), never "0 s".
 
 **Switcher rules** (one saved account; with two or more, the same list becomes the chooser below)
 - TV: Up from the tabs reaches the accounts control; OK opens its side sheet. **The focus starts on the most recently used other account**, the likely target, so the switch is Up, Up, OK, OK from the first row of any top-level screen. The active account carries a check mark and "In use".
@@ -1357,6 +1357,7 @@ flowchart TB
 | An account that is out (under All accounts) | Left out of All accounts | Exclu de Tous les comptes |
 | Toasts | Showing all accounts. · Now using “‹nickname›”. | Affichage de tous les comptes. · Compte utilisé : « ‹nickname› ». |
 | The mark, at the end of that name | …, “‹nickname›” ends in ‹3 d 4 h› | …, « ‹nickname› » se termine dans ‹3 j 4 h› |
+| The time left, in its last minute | less than a minute | moins d’une minute |
 
 **Manager rules**
 - One row per account, in the user's order: nickname, partly hidden host, status chip, countdown or "No expiry", and "In use" on the active one (US-06 AC1).
@@ -1713,7 +1714,8 @@ flowchart TB
 - **A source that fails:** the panel's title names it ("Couldn't load Action from “Backup”"), except where the error has a title of its own (§4.14.2: "Login refused"); the line above names it too, the panel's **Replace details** and **Check account** are that account's, and the switch stays usable. When no account's categories came, the panel is about the first one, with "From “‹nickname›”" above it (§4.6).
 - **Cards open their account:** the detail page, the series page and the player read the account of the category shown; ticks and bars come from that account's library.
 - **Remembered:** the source chosen, per entry, for the session (§5.5), until the view leaves All accounts. It stays chosen when the account in use changes meanwhile (**Use this account**, §4.4). The route names the one shown (`?acc=`, 03 §3.6), so Back comes back to it, and a reload does once a page load reads these routes (today every load opens Home, 03 §3.6).
-- **One account chosen:** Movies and Series exactly as above, with no source switch.
+- **Only one account taking part under All accounts** (the others have expired, or are out): Movies and Series as the account in use's, with **From “‹nickname›”** as Live TV has it (§4.6), and no source switch.
+- **One account chosen:** Movies and Series exactly as above, with no source switch and no such line.
 
 | Where | English | Français |
 |---|---|---|
@@ -3730,7 +3732,7 @@ The target is WCAG 2.2 AA where it applies (PRD §5.7). What must be measured, a
   | Expiry line | Expires Tue 8 Dec, 21:40 | Expire le mar. 8 déc. à 21:40 |
   | Number | 1,240 | 1 240 (narrow no-break space) |
   | Duration | 1 h 52 min | 1 h 52 min |
-  | Countdown | 3 d 4 h · 23 h 41 min | 3 j 4 h · 23 h 41 min |
+  | Countdown | 3 d 4 h · 23 h 41 min · less than a minute | 3 j 4 h · 23 h 41 min · moins d’une minute |
   | Relative time | 2 min ago | il y a 2 min |
   | Position pill (v0.1, TV) | 1,240 of 5,000 | 1 240 sur 5 000 |
 
