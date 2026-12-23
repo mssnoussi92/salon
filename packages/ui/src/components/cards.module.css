@@ -117,6 +117,11 @@
   white-space: normal;
 }
 
+/* A line may break before it: beside a long last word it ran past the poster and lost its last figure. */
+:root[data-ui='touch'] .year {
+  display: inline-block;
+}
+
 /* A channel's name: one line on every device, the one its rail keeps (Home's layouts.ts), cut at its
    end. */
 :root[data-ui] .plateCard .title {

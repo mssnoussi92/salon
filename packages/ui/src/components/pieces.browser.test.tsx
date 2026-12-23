@@ -428,3 +428,32 @@ describe.each(['tv', 'touch'] as const)('the pieces, %s (05 §2.16, §7.6)', (mo
     }
   });
 });
+
+describe('the words under a phone’s poster (05 §4.7)', () => {
+  const PICTURE = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+  it('the year is whole or goes with the title’s last word: never without its last figure', async () => {
+    await page.viewport(344, 882);
+    document.documentElement.setAttribute('data-ui', 'touch');
+    let whole = 0;
+    for (const title of ['Voyage', 'Les Lanternes', 'Une nuit d’exemple', 'Un film', FRENCH]) {
+      const k = kit('fr');
+      k.show(
+        <div data-piece="" style={{ inlineSize: '99px' }}>
+          <PosterCard control={control} title={title} year="2021" art={PICTURE} />
+        </div>,
+      );
+      await frames();
+      const root = k.host.querySelector('[data-piece]') ?? k.host;
+      const year = Array.from(root.querySelectorAll('span')).find((e) => e.textContent === '2021');
+      if (year === undefined) throw new Error('no year');
+      const seen = shown(box(year), year.parentElement, root);
+      expect(seen.width === 0 || seen.height === 0 || seen.width >= box(year).width, title).toBe(
+        true,
+      );
+      if (seen.width * seen.height > 0) whole += 1;
+      unmountKits();
+    }
+    expect(whole).toBeGreaterThan(1);
+  });
+});
