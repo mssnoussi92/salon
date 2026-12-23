@@ -66,6 +66,15 @@ export class Adb {
     return this.run(['get-state'], 10_000).text === 'device';
   }
 
+  /** Waits for a TV that doesn't answer: true when it does, false after two minutes. */
+  async back(): Promise<boolean> {
+    for (let tries = 0; tries < 40; tries += 1) {
+      if (this.there()) return true;
+      await sleep(3_000);
+    }
+    return false;
+  }
+
   leave(): void {
     this.host('disconnect', this.serial);
   }
@@ -80,7 +89,11 @@ export class Adb {
    * runs any more, the TV was switched off at the plug or it started again by itself.
    */
   part(name: string): string {
-    const read = (): string => this.shell(`cat ${TV_DIR}/part${name}.state 2>/dev/null`);
+    const read = (): string => {
+      // Anything else is adb's own complaint: the network dropped, nothing is known.
+      const text = this.shell(`cat ${TV_DIR}/part${name}.state 2>/dev/null`);
+      return ['running', 'stopped', 'done'].includes(text) ? text : '';
+    };
     if (read() === 'running' && !this.busy() && read() === 'running') return 'cut';
     return read();
   }

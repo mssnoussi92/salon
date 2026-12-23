@@ -133,8 +133,16 @@ function install(adb: Adb, apk: string): void {
   if (!compiled.includes('Success')) say(`(profil non compilé : ${compiled})`);
 }
 
+/** Before each thing that must be read right: a cut network is waited for, never misread. */
+async function found(adb: Adb): Promise<void> {
+  if (!(await adb.back())) {
+    stop('La télé ne répond plus. Ce qui est fini est gardé : relance la même commande plus tard.');
+  }
+}
+
 /** Nothing is replaced or erased under a part that runs. */
 async function free(adb: Adb): Promise<void> {
+  await found(adb);
   const runs = (): boolean =>
     ['setup', 'feel', '1', '2'].some((part) => adb.part(part) === 'running');
   // A part that was just stopped needs a second or two to put its things away.
@@ -233,6 +241,7 @@ async function session(adb: Adb, apk: string): Promise<void> {
 // ---- The results
 
 async function fetch_(adb: Adb): Promise<Results> {
+  await found(adb);
   const raw = join(out, 'raw');
   mkdirSync(raw, { recursive: true });
   const pull = (from: string, to: string): string => {
@@ -242,7 +251,7 @@ async function fetch_(adb: Adb): Promise<Results> {
   let report = pull(`${TV_DIR}/report.jsonl`, 'report.jsonl');
   // A TV that keeps no log: the app's own folder, if this Android lets the shell read it.
   if (report === '') report = pull(`${APP_FILES}/report.jsonl`, 'report.jsonl');
-  return Promise.resolve(new Results(report, pull(`${TV_DIR}/samples.txt`, 'samples.txt')));
+  return new Results(report, pull(`${TV_DIR}/samples.txt`, 'samples.txt'));
 }
 
 async function collect(adb: Adb): Promise<boolean> {

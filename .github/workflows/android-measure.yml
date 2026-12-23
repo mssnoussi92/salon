@@ -13,7 +13,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-measure
+  # One per commit: a new push doesn't stop a full-length run of the one before.
+  group: android-measure-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
