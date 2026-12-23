@@ -8,7 +8,7 @@
 | Reviewer | The TL (07 DL-5); BE-2 for `core/search`, as the author of `US-38` |
 | Design PR first? | **yes:** this brief, [`DESIGN.md`](../../server/companion/src/modules/search-index/DESIGN.md), the types, the rules that are pure functions, and the tests as `it.todo` |
 | Brief written by, date | BE-1 for the orchestrator, 2026-12-23, from 07 §5 row 10, ADR-0011, ADR-0010 and US-37; review: TL |
-| Status | In review: the design (PR #91), the file (#93), the guard (#92) and the build (#98) are on `main`; the module, the last one, is PR #100 |
+| Status | Done: the design (#91), the file (#93), the guard (#92), the build (#98) and the module (#100) are merged and on staging |
 
 ## 1. Goal
 A device gives the companion an account's login once; the companion reads the whole catalogue, keeps a file to search in, and forgets the login. `CMP-03b` then searches that file, `CMP-05` pages from it, and `CORE-16` asks for the builds. Nothing shows on a screen: `features.searchIndex` stays `false` until `CMP-03b`.
