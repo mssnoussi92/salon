@@ -402,7 +402,7 @@ One user per companion instance means the staging process can't read production'
 │   ├── current -> releases/<buildId>  PRODUCTION: chooses index.html and version.json on :80
 │   └── staging -> releases/<buildId>  STAGING: the same on :8080
 ├── companion/                         deploy:deploy 0755 (empty until v0.2)
-│   ├── releases/<buildId>/            server.mjs (one bundled file) + any native add-ons
+│   ├── releases/<buildId>/            server.mjs, index-worker.mjs (two bundled files) + any native add-ons
 │   ├── current -> releases/<buildId>  read by salon-companion@prod
 │   └── staging -> releases/<buildId>  read by salon-companion@staging
 ├── probe/                             deploy:deploy 0755. Step A: the G0a probe page, served at /probe/ on :80
@@ -1210,7 +1210,7 @@ sequenceDiagram
   participant S as CT 110 (deploy user, salon-activate)
   participant C as salon-companion@staging (v0.2)
   participant K as Caddy staging site (:8080)
-  L->>L: build → dist/web (index.html, version.json, r/… assets + .gz) [+ dist/companion/server.mjs from v0.2]
+  L->>L: build → dist/web (index.html, version.json, r/… assets + .gz) [+ dist/companion with server.mjs and index-worker.mjs from v0.2]
   L->>L: checks: size budgets, SEC-08 content-free scan, version.json.buildId == BUILD_ID, mode production|test
   L->>S: rsync -a dist/web/ → .incoming/BUILD_ID/web/ [and dist/companion/ → .incoming/BUILD_ID/companion/]
   L->>S: ssh salon salon-activate --channel staging BUILD_ID

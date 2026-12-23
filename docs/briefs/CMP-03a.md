@@ -8,7 +8,7 @@
 | Reviewer | The TL (07 DL-5); BE-2 for `core/search`, as the author of `US-38` |
 | Design PR first? | **yes:** this brief, [`DESIGN.md`](../../server/companion/src/modules/search-index/DESIGN.md), the types, the rules that are pure functions, and the tests as `it.todo` |
 | Brief written by, date | BE-1 for the orchestrator, 2026-12-23, from 07 §5 row 10, ADR-0011, ADR-0010 and US-37; review: TL |
-| Status | In progress: the design (PR #91) and the file (PR #93) are on `main`; §6 has the state of each implementation PR |
+| Status | In progress: the design (PR #91), the file (PR #93) and the guard (PR #92) are on `main`; §6 has the state of each implementation PR |
 
 ## 1. Goal
 A device gives the companion an account's login once; the companion reads the whole catalogue, keeps a file to search in, and forgets the login. `CMP-03b` then searches that file, `CMP-05` pages from it, and `CORE-16` asks for the builds. Nothing shows on a screen: `features.searchIndex` stays `false` until `CMP-03b`.
@@ -52,27 +52,27 @@ ADR-0011 §1, §6, §7; ADR-0010 §3, §4; 03 §4.4, §6.7, §7.2, §7.5; 06 §3
 | # | What | Size | After |
 |---|---|---|---|
 | 1 | **The file** (PR #93, merged): `core/search` gives its packed rows and opens them again; `index-file.ts` writes and reads format 1 | S–M | this PR |
-| 2 | **The guard** (PR #92, in review): `outbound.ts`, a `HttpTransport` on `node:http(s)`, tested on loopback servers and the mock | S–M | the design; beside 1 |
-| 3 | **The build:** `build.ts`, `index-worker.ts`, `run-build.ts` (limits, stop, time limit), the second bundle, `check-companion-build` | M | 1, 2 |
+| 2 | **The guard** (PR #92, merged): `outbound.ts`, a `HttpTransport` on `node:http(s)`, tested on loopback servers and the mock | S–M | the design; beside 1 |
+| 3 | **The build** (PR #98, in review): `build.ts`, `index-worker.ts`, `run-build.ts` (limits, stop, time limit), the second bundle, `check-companion-build` | M | 1, 2 |
 | 4 | **The module:** `builds.ts`, `index-files.ts` (clean-up), `module.ts`, settings, `companion:dev`, health counts, README; the benchmark over the API, `bench/stub/` deleted | M | 3 |
 
 `DESIGN.md` §12 has the order of the files and which specification each PR turns into a test.
 
 ## 7. Test plan
-- **Now:** the identity, the state rules, the address rule, the rows, the host taken out of them, the file (F1 to F7) and the guard (G1 to G12) are real tests. The others are `it.todo` in `search-index.spec.test.ts`, by the PR that writes them.
-- **Then:** unit with fakes (the state rules, the clean-up); the guard on sockets; the worker against `startMockProvider` (every failure of §9 of the design); `inject()` for the routes; one search of the file, the log and the answers for the login and the host.
+- **Now:** the identity, the state rules, the address rule, the rows, the host taken out of them, the file (F1 to F7), the guard (G1 to G12) and the build (B1 to B16) are real tests. The others are `it.todo` in `search-index.spec.test.ts`, by the PR that writes them.
+- **Then:** unit with fakes (the clean-up, the one build at a time); `inject()` for the routes; one search of the file, the log and the answers for the login and the host.
 - **The benchmark** (`pnpm companion:memory`) judges the real build from PR 4 on.
 
 ## 8. Budgets
 The ADR-0011 table. Prototype of this design in the real companion, on the build container (not committed; `DESIGN.md` §7 has every figure): build peak **234–243 MB** of 300, resident **20–21 MB** of 100, reload **36–38 ms** of 1,000. With the sizes of the largest account measured (docs/09 §2.7, account-5): 241–252, 35 and 42–51. The web app's budgets: not affected.
 
 ## 9. Privacy and safety notes
-Rules 2, 4, 9, 12, 13. The login lives in the request and in the worker, never in a file, a log line, an answer or an error. The file's name is an HMAC, and the account's own host is taken out of every text in it (panels serve their logos themselves). The build asks for `/player_api.php` only, never a stream. Staging: the QA account only.
+Rules 2, 4, 9, 12, 13. The login lives in the request and in the worker, never in a file, a log line, an answer or an error. The file's name is an HMAC, and the account's own host is taken out of every text in it (panels serve their logos themselves). The build asks for `/player_api.php` only, never a stream. A provider can still end the companion with a list of millions of tiny values (measured; `DESIGN.md` §6): a point for the TL. Staging: the QA account only.
 
 ## 10. Out of scope
 The search route, the resident index and `features.searchIndex` (`CMP-03b`); paging (`CMP-05`); when a device asks (`CORE-16`); a build at night (needs the vault, Q5); search in every account at once (07 §6.2 row 4, an ADR amendment first: `DESIGN.md` §4 says what this design leaves open for it).
 
 ## 11. Open points
 1. **PO (07 §14 item 14, before `CORE-16` is Ready):** may a build start by itself while the household may be watching? G0-14 was never run. *Built so that either answer fits;* the proposal: only when a person opens Search, until the owner has tried it once (`DESIGN.md` §8).
-2. **TL:** the contract change in §3, and the ADR-0011 amendment.
+2. **TL, before `CORE-16`:** a worker or a child process for the build (`DESIGN.md` §6, an amendment of ADR-0011 §1). Settled: the contract change in §3 (`CORE-01e`) and AM-31.
 3. **UNVERIFIED:** everything on CT 110 (`CMP-04`); how a real panel takes a build while a film plays; that the 90 s for one list are enough for the household's provider.

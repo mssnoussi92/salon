@@ -1,8 +1,8 @@
 // Specifications of the index builds (CMP-03a's DESIGN PR; ADR-0011 §1, §6; ADR-0010 §3; US-37 AC3,
 // AC4). What the types promise is checked now; each `it.todo` becomes a test of the same name in the
 // pull request its section names (DESIGN.md §12), on the mock provider and invented names. The
-// identity, the states, the addresses, the rows, the file (F1 to F7) and the guard (G1 to G12) have
-// theirs already, beside their files.
+// identity, the states, the addresses, the rows, the file (F1 to F7), the guard (G1 to G12) and the
+// build (B1 to B16) have theirs already, beside their files.
 import type { AppError, CatalogueKind, IndexId } from '@salon/core/domain';
 import type { CompanionClient, IndexStatus } from '@salon/core/ports';
 import { describe, expect, expectTypeOf, it } from 'vitest';
@@ -54,29 +54,6 @@ describe('the types (DESIGN.md §2, §5, §6)', () => {
   });
 });
 
-describe('PR 3, the build: build.ts, index-worker.ts, run-build.ts (DESIGN.md §6, §9)', () => {
-  it.todo('B1 asks for the categories, then one whole list after another, and opens no stream');
-  it.todo('B2 does not ask for the list of a kind that has no category, and counts 0');
-  it.todo('B3 tells its steps in order, the last one before the file is written');
-  it.todo(
-    'B4 leaves no host and no login of 8 characters or more in the unzipped file, whatever the panel put in its texts',
-  );
-  it.todo('B5 leaves out a title that holds the login, and counts it');
-  it.todo('B6 gives each category its language tags and the number of its titles');
-  it.todo('B7 fails as a whole when one list fails, with that failure, and leaves no part');
-  it.todo('B8 answers each failure of the table with its code');
-  it.todo('B9 fails when the provider has no title at all: an empty answer replaces no good index');
-  it.todo(
-    'B10 a catalogue too large for the worker fails that build, and the companion answers on',
-  );
-  it.todo('B11 refuses to start when its heap could grow past its limit');
-  it.todo('B12 stops within a second, in the middle of a list too, and closes its connection');
-  it.todo('B13 stops by itself after 5 minutes');
-  it.todo('B14 has no environment variable, and what it prints goes nowhere');
-  it.todo('B15 masks the login in the lines it sends to the log');
-  it.todo('B16 runs from the built bundle, where it is one file of its own');
-});
-
 describe('PR 4, the module: builds.ts, index-files.ts, module.ts (DESIGN.md §2, §3, §10, §11)', () => {
   it.todo('M1 202 with the index ID at once, each step while it runs, then ready with its counts');
   it.todo('M2 a second device that asks for the same account joins: the provider is asked once');
@@ -95,7 +72,11 @@ describe('PR 4, the module: builds.ts, index-files.ts, module.ts (DESIGN.md §2,
   it.todo('M13 a file unused for 30 days goes; a build asked for or a search starts them again');
   it.todo('M14 over the disk budget the longest unused goes first, never the one just built');
   it.todo('M15 the companion stops at once during a build, and leaves no part');
-  it.todo('M16 a missing folder, budget or key stops the start, naming the variable only');
+  it.todo(
+    'M16 a missing folder, budget or key, or a short key, stops the start, naming the variable only',
+  );
   it.todo('M17 health counts the finished indexes and the running build');
   it.todo('M18 the capabilities say searchIndex false until there is a search (CMP-03b)');
+  it.todo('M19 a build is given the counts of the last file, unless that is 7 days old or more');
+  it.todo('M20 after AUTH_REFUSED the same login rests, and another one builds at once');
 });
