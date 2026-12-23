@@ -18,3 +18,13 @@ const ISOLATE_CONTROLS = /[\u2066-\u2069]/g;
 export function isolate(text: string): string {
   return FSI + text.replace(ISOLATE_CONTROLS, '') + PDI;
 }
+
+/**
+ * The `dir` of a line whose provider parts went through {@link isolate}. A line of ours keeps the
+ * interface's direction (undefined), whatever name it begins with: `dir="auto"` looks inside an
+ * isolate, and an Arabic name would turn the whole sentence. A line that is one name and nothing else
+ * takes the name's own (`auto`), so it wraps, and is cut, at its own end (05 §7.8).
+ */
+export function lineDir(line: string): 'auto' | undefined {
+  return line.startsWith(FSI) && line.indexOf(PDI) === line.length - 1 ? 'auto' : undefined;
+}

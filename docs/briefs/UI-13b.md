@@ -24,7 +24,7 @@ The TV and the laptop get the frame every screen of the new look stands in (OD-2
 - **b8 The expiry line** (05 §4.5 item 4): the banner's words, conditions and actions (US-09 AC4 with its 1 h mark, US-07 AC3) as one line at y 128 on Home, the most urgent only; OK or a tap opens its sheet. "Update available" takes the same place after it. It moves nothing under it.
 
 ## 3. Contracts and types
-Consumed as is: `RouteDef.section`, `HeaderModel`, `FocusScope`, `VirtualList`/`VirtualGrid`, `ImagePipeline`, `I18n`. **Proposed in the design pull request,** frozen at its merge, because three agents build on it. The types with their comments are [`shell/stage/types.ts`](../../packages/ui/src/shell/stage/types.ts); why each is so, `DESIGN.md` beside it. In short (every hook takes `null` for "nothing now"):
+Consumed as is: `RouteDef.section`, `HeaderModel`, `FocusScope`, `VirtualList`/`VirtualGrid`, `ImagePipeline`, `I18n`. **Proposed in the design pull request,** frozen at its merge, because three agents build on it. The types with their comments are [`shell/stage/types.ts`](../../packages/ui/src/shell/stage/types.ts); why each is so, `DESIGN.md` beside it. **A page one level down (a film, a series, the player) names its `light` on its route:** it has no section. In short (every hook takes `null` for "nothing now"):
 
 ```ts
 /** On RouteDef, so the stage stands before the chunk is there. Absent: the plain stage. */
@@ -44,7 +44,8 @@ export type WindowPicture = { readonly veiled?: boolean } & ( // veiled: a failu
   | { readonly kind: 'mark'; readonly lit: boolean }
   | { readonly kind: 'icon'; readonly icon: IconName }                                      // no network
   | { readonly kind: 'qr'; readonly code: ComponentChildren; readonly label: string });     // S04
-/** What the wall says now, on TV and desktop. The shell draws it and keeps the last picture until the
+/** What the wall says now, on TV and desktop. Every part of a line that comes from the provider or the user
+ *  goes through isolate(); the plot comes as it is (US-61 AC4). The shell draws it and keeps the last picture until the
  *  next is decoded. On touch it does nothing: a screen puts `<Window>` (UI-13c) and its words in its own page. */
 export function useWall(says: {
   readonly title: string;

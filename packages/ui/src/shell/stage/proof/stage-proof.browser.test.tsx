@@ -2,7 +2,8 @@
 // Home, Live TV, a film, a series with its plot, Receive, Welcome and a failure whose sentence names
 // three accounts in French, at each level of the lamp. The scenes speak through the hooks, the drawing
 // reads the stores, and this file measures both in a real Chromium at the TV's 1920 × 1080: every box
-// where 05 §3.2 puts it, nothing cut, nothing over anything else, every word readable on the light.
+// where 05 §3.2 puts it, no title or sentence cut, nothing over anything else, every word readable on
+// the light, and an Arabic name that turns nothing but itself.
 //
 // Pictures for the eye, never committed (OD-12): `VITE_STAGE_SHOTS=1 pnpm exec vitest run --project
 // ui-layout stage-proof` writes one PNG per scene into the git-ignored out/ui-13b/. The Rubik of
@@ -12,7 +13,7 @@ import { writable, type Clock, type InputEvent } from '@salon/core/ports';
 import { createFocusEngine, type FocusEngine } from '@salon/focus';
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import { createImagePipeline } from '../../../components/image-pipeline.ts';
 import spriteUrl from '../../../icons/sprite.svg';
@@ -21,9 +22,10 @@ import globalTokensCss from '../../../styles/tokens.css?raw';
 import { screenScope } from '../../navigation.ts';
 import type { AppContext, TopSection } from '../../types.ts';
 import { createStage } from '../stage-store.ts';
-import type { StageControl, StageSpec } from '../types.ts';
+import type { StageControl, StageLight, StageSpec } from '../types.ts';
+import { WINDOW_FADE_MS, WINDOW_PATIENCE_MS } from '../window-model.ts';
 import { Drawing } from './drawing.test-support.tsx';
-import { Film, SCENES, THREE_ACCOUNTS, type Scene } from './scenes.test-support.tsx';
+import { ARABIC, Film, Home, SCENES, THREE_ACCOUNTS, type Scene } from './scenes.test-support.tsx';
 import tokensCss from './tokens.css?raw';
 
 /** The TV's page: 1920 × 1080, so 16 px to the rem, the TV px of docs/05. */
@@ -153,6 +155,7 @@ const PLACES: Readonly<
   home: [678, [960, 48, 864, 632]],
   live: [376, [1404, 48, 420, 330]],
   film: [768, [960, 48, 864, 722]],
+  filmArabic: [768, [960, 48, 864, 722]],
   series: [660, [1012, 48, 812, 614]],
   seriesFull: [660, [1012, 48, 812, 614]],
   receive: [768, [1164, 48, 660, 722]],
@@ -161,6 +164,7 @@ const PLACES: Readonly<
   failureFull: [658, [1206, 48, 618, 612]],
   failureLow: [658, [1206, 48, 618, 612]],
   failureFaint: [658, [1206, 48, 618, 612]],
+  failureArabic: [658, [1206, 48, 618, 612]],
   films: [270, null],
   // §2.14: an arch of the same height, two thirds as wide.
   filmPoster: [768, [1824 - (722 * 2) / 3, 48, (722 * 2) / 3, 722]],
@@ -226,6 +230,71 @@ describe('every wall, from the types alone', () => {
     await pause(100);
     const file = `out/ui-13b/${SCENES[name].name}.png`;
     expect(await page.screenshot({ path: `../../../../../../${file}` })).toContain(file);
+  });
+});
+
+describe('the light a page stands in (DESIGN.md §3)', () => {
+  const LIGHTS: readonly (readonly [keyof typeof SCENES, StageLight])[] = [
+    ['home', 'home'],
+    ['live', 'live'],
+    ['films', 'films'],
+    // One level down the shell has no section: the route names its light.
+    ['film', 'films'],
+    ['series', 'series'],
+    // The player's route is `off`: its failure names it.
+    ['failureLow', 'films'],
+    ['receive', 'home'],
+  ];
+  it.each(LIGHTS)('%s: %s', (name, light) => {
+    open(SCENES[name]);
+    expect(document.querySelector<HTMLElement>('[data-proof]')?.dataset.light).toBe(light);
+  });
+});
+
+describe('Arabic names on a French wall (US-61 AC4; 05 §7.6, §7.8)', () => {
+  const direction = (el: Element): string => getComputedStyle(el).direction;
+  /** Where a name stands inside its line. */
+  const nameIn = (el: Element, name: string): DOMRect => {
+    const text = el.firstChild;
+    const at = (text?.textContent ?? '').indexOf(name);
+    if (text === null || at < 0) throw new Error(`no ${name} in the line`);
+    const range = document.createRange();
+    range.setStart(text, at);
+    range.setEnd(text, at + name.length);
+    return range.getBoundingClientRect();
+  };
+
+  it('a failure: our sentences run from the left, the name they begin with first', async () => {
+    open(SCENES.failureArabic);
+    await settled();
+    for (const [el, name] of [
+      [part('title'), ARABIC.title],
+      [part('sentence'), ARABIC.account],
+    ] as const) {
+      expect(direction(el), name).toBe('ltr');
+      expect(nameIn(el, name).left, name).toBeCloseTo(96, -1);
+    }
+  });
+
+  it('a film: its name and its plot run from the right, at their row’s start; its facts don’t', async () => {
+    open(SCENES.filmArabic);
+    await settled();
+    for (const name of ['title', 'plot']) {
+      expect(direction(part(name)), name).toBe('rtl');
+      expect(box(part(name)).x, name).toBeCloseTo(96, 0);
+    }
+    const facts = part('facts');
+    expect(direction(facts)).toBe('ltr');
+    // The year, the genre, the account, in the order they were said.
+    const [genre, account] = [nameIn(facts, ARABIC.genre), nameIn(facts, ARABIC.account)];
+    expect(genre.left).toBeGreaterThan(box(facts).x);
+    expect(account.left).toBeGreaterThan(genre.right);
+  });
+
+  it('the notice: an account’s name doesn’t turn its line either', () => {
+    open({ ...SCENES.home, view: () => <Home account={ARABIC.account} /> });
+    const line = part('notice').querySelector('span');
+    expect(line === null ? null : direction(line)).toBe('ltr');
   });
 });
 
@@ -355,6 +424,36 @@ describe('the window’s picture', () => {
     await pause(250);
     expect(document.querySelectorAll('[data-picture]')).toHaveLength(1);
     expect([requests(before), requests(after)]).toEqual([1, 1]);
+  });
+
+  it('wanted again while it leaves, it stands again: Back within the fade', async () => {
+    // The fade lasts until the test is over, so that a slow machine is still inside it.
+    const after = clock.after.bind(clock);
+    const timers = vi
+      .spyOn(clock, 'after')
+      .mockImplementation((ms, fn) => after(ms === WINDOW_FADE_MS ? 60_000 : ms, fn));
+    try {
+      open(withPicture('stage-four'));
+      await settled();
+      const first = document.querySelector('[data-picture="on"] img');
+      expect(first).not.toBeNull();
+      open(withPicture('stage-five'));
+      await expect.poll(shownNow).toBe(served('stage-five'));
+      expect(document.querySelector('[data-picture="under"] img')).toBe(first);
+
+      open(withPicture('stage-four'), SCREEN + 1);
+      const stands = (): void => {
+        expect(document.querySelector('[data-picture="on"] img')).toBe(first);
+        expect(document.querySelector('[data-picture="coming"]')).toBeNull();
+      };
+      stands();
+      // Nor does the ornament take its place once a request's second is over.
+      await pause(WINDOW_PATIENCE_MS + 200);
+      stands();
+      expect(requests(served('stage-four'))).toBe(1);
+    } finally {
+      timers.mockRestore();
+    }
   });
 });
 

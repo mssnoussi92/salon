@@ -4,6 +4,16 @@
 // own, not a CORE-01 contract. PROPOSED: nothing is frozen before AND-00's measure (07 §6.1). This
 // file imports no shell type, so RouteDef can name StageSpec without a cycle.
 // Why each type is as it is, and what differs from the brief's first text: DESIGN.md beside this file.
+//
+// WHOSE DIRECTION A LINE HAS (US-61 AC4; 05 §7.6, §7.8; DESIGN.md §7). Every string here is a line of
+// the interface and is drawn in the interface's direction, the plot excepted. So a screen passes each
+// part that comes from the provider or the user (a title, a genre, a category, a nickname) through
+// `isolate()` (i18n/bidi.ts), also when that part is the whole string. The shell never puts
+// `dir="auto"` on such a line: it looks inside an isolate, and "‹an Arabic name› ne répond pas" would
+// run from the right. A line that is one isolated name and nothing else is that name: the shell gives
+// it the name's own direction (`lineDir`), so that it wraps, and is cut, at its own end. The plot is
+// the provider's text from end to end: it comes as it is, and has `dir="auto"`. What isn't drawn as a
+// line comes as it is too: a picture's `url`, `seed` and `name`.
 import type { ReadableStore } from '@salon/core/ports';
 import type { ComponentChildren } from 'preact';
 import type { IconName } from '../../icons/index.ts';
@@ -25,7 +35,10 @@ export type StageLamp = 'full' | 'low' | 'faint';
 /** What a route, or a screen while it is open, asks of the stage. */
 export interface StageSpec {
   readonly tableTop: TableTop;
-  /** Default: the route's own, else its section's; without a section, Home's (05 §2.12). */
+  /**
+   * Default: the route's own, else its section's; without a section, Home's (05 §2.12). A page one
+   * level down (a film, a series, the player) has no section in the shell, so its route names it.
+   */
   readonly light?: StageLight;
   /** Default: `full`. Never inherited: a screen that lowers it says so each time (05 §4.14). */
   readonly lamp?: StageLamp;
@@ -41,12 +54,15 @@ export type Stage = Required<StageSpec>;
 export type WindowPicture = { readonly veiled?: boolean } & (
   | {
       readonly kind: 'backdrop' | 'poster';
-      /** The provider's URL as it is: the image queue asks for the window's size (05 §3.4). */
+      /**
+       * The provider's URL as it is: the image queue asks for the window's size (05 §3.4). An empty
+       * one is no picture: the ornament.
+       */
       readonly url: string;
       /** The clean title: the ornament that stands in when the picture doesn't come (05 §2.11). */
       readonly seed: string;
     }
-  /** A channel: its logo on its plate; no `url`, or one that fails: its initials. */
+  /** A channel: its logo on its plate; no `url`, an empty one, or one that fails: its initials. */
   | { readonly kind: 'plate'; readonly name: string; readonly url?: string }
   | { readonly kind: 'ornament'; readonly seed: string }
   /** The mark, on Welcome; `lit: false` when the home server doesn't answer (05 §4.1). */
@@ -57,7 +73,7 @@ export type WindowPicture = { readonly veiled?: boolean } & (
 );
 
 interface WallWords {
-  /** The one title of the screen, provider text or ours (`dir="auto"`). */
+  /** The one title of the screen: `isolate(name)`, or a sentence of ours with the name isolated in it. */
   readonly title: string;
   /**
    * What happened, or what to do: a sentence, which wraps, three lines at most, and is never cut. A
@@ -74,7 +90,7 @@ interface WallWords {
    * poster grid (270), before the first of two lines of facts (a series), else on a line of their own.
    */
   readonly chips?: ComponentChildren;
-  /** The plot's line: one stop for the remote, which opens About (05 §4.8). */
+  /** The plot: one stop for the remote, which opens About (05 §4.8). Not isolated: `dir="auto"`. */
   readonly plot?: { readonly text: string; readonly lines: 2 | 3; readonly onOpen: () => void };
   /**
    * The wall's own keys, kit controls with a local `id`: a series' Favourite and More; on the laptop

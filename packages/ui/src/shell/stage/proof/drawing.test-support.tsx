@@ -9,6 +9,7 @@ import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { cx, useControl } from '../../../components/control.ts';
 import { initialsOf } from '../../../components/artwork.tsx';
+import { lineDir } from '../../../i18n/bidi.ts';
 import { Icon } from '../../../icons/index.ts';
 import { AppContextProvider, useImagePipeline } from '../../context.ts';
 import { FocusProvider, FocusScope, FocusZone } from '../../focus/index.ts';
@@ -182,7 +183,7 @@ function Title(props: { readonly says: WallSays; readonly top: Stage['tableTop']
   return (
     <h1
       ref={ref}
-      dir="auto"
+      dir={lineDir(title)}
       class={cx(styles.title, size === 'code' && styles.isSmall)}
       data-part="title"
     >
@@ -200,9 +201,11 @@ function Plot({ plot }: { readonly plot: NonNullable<WallSays['plot']> }) {
       class={styles.plot}
       data-lines={plot.lines}
       data-part="plot"
+      // On the box that cuts it, not on a part inside: its ellipsis falls at the text's own end.
+      dir="auto"
       onClick={plot.onOpen}
     >
-      <span dir="auto">{plot.text}</span>
+      {plot.text}
     </button>
   );
 }
@@ -242,7 +245,7 @@ function Words(props: {
           </p>
         )}
         {says.sentence !== undefined && (
-          <p class={styles.sentence} dir="auto" data-part="sentence">
+          <p class={styles.sentence} dir={lineDir(says.sentence)} data-part="sentence">
             {says.sentence}
           </p>
         )}
@@ -252,7 +255,7 @@ function Words(props: {
             class={cx(styles.factsLine, says.sentence !== undefined && styles.isSmallPrint)}
           >
             {i === 0 && leading && !inline && chips}
-            <p class={styles.facts} dir="auto" data-part="facts">
+            <p class={styles.facts} dir={lineDir(line)} data-part="facts">
               {line}
             </p>
           </div>
@@ -331,7 +334,7 @@ function Frame(props: {
       {notice !== null && now.tableTop === 678 && (
         <button type="button" class={styles.notice} data-part="notice" onClick={notice.onOpen}>
           <Icon name={notice.icon} />
-          <span dir="auto">{notice.text}</span>
+          <span dir={lineDir(notice.text)}>{notice.text}</span>
         </button>
       )}
       {says !== null && <Words says={says} top={now.tableTop} scope={props.scope} />}

@@ -75,6 +75,7 @@ export interface RouteDef {
    * The stage this screen stands on (UI-13b; 05 §3.2, §3.6), here so that the table's edge and the
    * lamp are right from the navigation on, before the chunk is there. Absent: the plain stage
    * (134), for a screen nobody has redrawn. A screen changes it while it is open with `useStage`.
+   * Without a `section` it names its `light`, or it is lit as Home: a film `films`, the player `off`.
    * PROPOSED: the shell reads it with UI-13b's first pull request (shell/stage/DESIGN.md §3).
    */
   readonly stage?: StageSpec;
