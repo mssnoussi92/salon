@@ -14,10 +14,9 @@ import {
   type BackupServiceDeps,
   type PortableSetting,
 } from '@salon/core/app';
-import { parseLanguageChoice } from '@salon/ui';
+import type { parseLanguageChoice } from '@salon/ui';
 import type { AccountStorage } from './accounts.ts';
-import { LANGUAGE_SETTING } from './interface-language.ts';
-import { AUTOPLAY_SETTING } from './stored-setting.ts';
+import { AUTOPLAY_SETTING, LANGUAGE_SETTING } from './setting-keys.ts';
 
 /** Reads the stored record again; never rejects. */
 type Reload = () => Promise<void>;
@@ -35,12 +34,17 @@ export interface WebBackupDeps extends Pick<
     readonly groupedLive: Reload;
     readonly language: Reload;
   };
+  /** `parseLanguageChoice`, given and not imported: see setting-keys.ts. */
+  readonly parseLanguage: typeof parseLanguageChoice;
 }
 
 const isSwitch = (value: unknown): boolean | undefined =>
   typeof value === 'boolean' ? value : undefined;
 
-const portableSettings = (reload: WebBackupDeps['reload']): readonly PortableSetting[] => [
+const portableSettings = ({
+  reload,
+  parseLanguage,
+}: Pick<WebBackupDeps, 'reload' | 'parseLanguage'>): readonly PortableSetting[] => [
   { key: TRACK_PREFS_SETTING, read: parseTrackPreferences, changed: reload.tracks },
   { key: AUTOPLAY_SETTING, read: isSwitch, changed: reload.autoplay },
   {
@@ -49,11 +53,11 @@ const portableSettings = (reload: WebBackupDeps['reload']): readonly PortableSet
     changed: reload.otherSources,
   },
   { key: GROUPED_LIVE_SETTING, read: isSwitch, changed: reload.groupedLive },
-  { key: LANGUAGE_SETTING, read: parseLanguageChoice, changed: reload.language },
+  { key: LANGUAGE_SETTING, read: parseLanguage, changed: reload.language },
 ];
 
 export function webBackupService(deps: WebBackupDeps): BackupService {
-  const { stored, services, reload, ...rest } = deps;
+  const { stored, services, reload, parseLanguage, ...rest } = deps;
   return createBackupService({
     ...rest,
     db: stored.db,
@@ -62,6 +66,6 @@ export function webBackupService(deps: WebBackupDeps): BackupService {
     accounts: services.accounts,
     session: services.session,
     account: services.account,
-    settings: portableSettings(reload),
+    settings: portableSettings({ reload, parseLanguage }),
   });
 }

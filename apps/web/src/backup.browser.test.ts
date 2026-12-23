@@ -186,6 +186,7 @@ async function device(
       groupedLive: nothing,
       language: nothing,
     },
+    parseLanguage: () => undefined,
     buildId: null,
     randomBytes,
     clock,

@@ -15,11 +15,8 @@ import {
 } from '@salon/core/domain';
 import type { Db, Logger } from '@salon/core/ports';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  AUTOPLAY_SETTING,
-  createAutoplaySetting,
-  createLastChannelSetting,
-} from './stored-setting.ts';
+import { AUTOPLAY_SETTING } from './setting-keys.ts';
+import { createAutoplaySetting, createLastChannelSetting } from './stored-setting.ts';
 
 const NOW = 1_766_000_000_000;
 const clock = { now: () => NOW };

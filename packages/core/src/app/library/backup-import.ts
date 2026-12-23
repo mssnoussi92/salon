@@ -12,6 +12,7 @@
 import type * as v from 'valibot';
 import {
   accountIdFromBytes,
+  libraryKeyOf,
   type Account,
   type AccountId,
   type CategoryPref,
@@ -20,6 +21,7 @@ import {
   type ItemSnapshot,
   type LibraryKey,
   type Progress,
+  type SourceKey,
   type SourcePrefs,
 } from '../../domain/index.ts';
 import type { DbTx } from '../../ports/index.ts';
@@ -34,9 +36,7 @@ import {
   type BackupAccount,
   type BackupFile,
 } from '../../schemas/index.ts';
-import { UNCHECKED, cleanAccount } from '../accounts/records.ts';
 import { cleanNickname, failAs } from '../accounts/rules.ts';
-import { ACCOUNT_SOURCES } from '../accounts/sources.ts';
 import type { AccountDraft, JoinedAccount } from '../accounts/types.ts';
 import { draftFrom, identityOf, serverOf } from '../handoff/same-account.ts';
 import {
@@ -70,8 +70,10 @@ const noop = (): void => undefined;
 interface FileAccount {
   readonly draft: AccountDraft;
   readonly nickname: string;
+  readonly server: SourceKey;
   readonly identity: string;
-  readonly libraryKey: LibraryKey | undefined;
+  /** The file's: another server's after a replacement that kept its library (US-08 AC3). */
+  readonly libraryKey: LibraryKey;
 }
 
 /** A setting of the file this build knows, its value one its owner takes. */
@@ -144,10 +146,16 @@ function readAccount(account: BackupAccount, deps: BackupServiceDeps): FileAccou
   const nickname = cleanNickname(account.nickname);
   const server = draft === null ? null : serverOf(draft);
   const identity = server === null ? null : identityOf(server, draft?.secrets.username);
-  if (draft === null || nickname === null || identity === null) {
+  if (draft === null || nickname === null || server === null || identity === null) {
     throw new Refused('damaged', ['accounts']);
   }
-  return { draft, nickname, identity, libraryKey: account.libraryKey };
+  return {
+    draft,
+    nickname,
+    server,
+    identity,
+    libraryKey: account.libraryKey ?? libraryKeyOf(server),
+  };
 }
 
 /** The file's settings, looked up by the names this build knows, never by the file's. */
@@ -188,7 +196,7 @@ async function planAccounts(
   let same = 0;
   let order = Math.max(-1, ...views.map((view) => view.order));
   const now = deps.clock.now();
-  for (const { draft, nickname, identity, libraryKey } of wanted) {
+  for (const { draft, nickname, server, identity, libraryKey } of wanted) {
     const known = here.get(identity);
     if (known !== undefined) {
       if (known.password === draft.secrets.password) same += 1;
@@ -197,24 +205,20 @@ async function planAccounts(
     }
     order += 1;
     const id = accountIdFromBytes(deps.randomBytes());
-    const account = cleanAccount(
-      {
-        id,
-        sourceType: draft.sourceType,
-        nickname,
-        config: draft.config,
-        libraryKey,
-        order,
-        isActive: false,
-        // Nobody has asked the provider yet: checked at its first use, as after "Save anyway".
-        status: UNCHECKED,
-        createdAt: now,
-        updatedAt: now,
-      },
-      ACCOUNT_SOURCES,
-    );
-    // The draft passed the same parser: a record that doesn't read back is a bug.
-    if (account === null) throw new TypeError('not an account record');
+    const account: Account = {
+      id,
+      sourceType: draft.sourceType,
+      nickname,
+      config: draft.config,
+      sourceKey: server,
+      libraryKey,
+      order,
+      isActive: false,
+      // Nobody has asked the provider yet (`UNCHECKED`): checked at its first use.
+      status: { state: 'unknown', checkedAt: 0 },
+      createdAt: now,
+      updatedAt: now,
+    };
     added.push({ account, secrets: draft.secrets });
     here.set(identity, { id, password: draft.secrets.password ?? '' });
   }

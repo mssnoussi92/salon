@@ -34,7 +34,6 @@ import {
   type SourcePrefs,
   type TrackChoice,
 } from '../domain/index.ts';
-import { readContainer } from '../sources/xtream/lists.ts';
 import { isProviderId } from '../sources/xtream/values.ts';
 import { SourceSecretsSchema } from './companion.ts';
 
@@ -92,6 +91,8 @@ const itemKey = v.custom<ItemKey>(
     isProviderId(splitItemKey(raw)?.providerId ?? ''),
 );
 
+/** A file extension, as the sources give it: it ends a stream's address. */
+const CONTAINER = /^[a-z0-9]{1,10}$/;
 /** An http(s) address with no user name in front of its host. */
 const ADDRESS = /^https?:\/\/[^/?#@\\\s]+(?:[/?#]|$)/i;
 
@@ -111,8 +112,7 @@ function snapshotOf(raw: Fields): ItemSnapshot | null {
   if (isNumber(num)) out.num = num;
   if (typeof seriesId === 'string' && isProviderId(seriesId)) out.seriesId = seriesId;
   if (isNumber(durationSec) && durationSec > 0) out.durationSec = durationSec;
-  const extension = readContainer(container);
-  if (extension !== undefined) out.container = extension;
+  if (typeof container === 'string' && CONTAINER.test(container)) out.container = container;
   if (Array.isArray(categoryIds)) out.categoryIds = categoryIds.filter(isId).slice(0, MAX_IDS);
   if (Array.isArray(langTags)) {
     out.langTags = langTags

@@ -10,11 +10,11 @@ import {
   type BackupService,
 } from '@salon/core/app';
 import type { Db } from '@salon/core/ports';
+import { parseLanguageChoice } from '@salon/ui';
 import { describe, expect, it, vi } from 'vitest';
 import type { WebBackupDeps } from './backup-service.ts';
 import { createBackupSlot } from './backup.ts';
-import { LANGUAGE_SETTING } from './interface-language.ts';
-import { AUTOPLAY_SETTING } from './stored-setting.ts';
+import { AUTOPLAY_SETTING, LANGUAGE_SETTING } from './setting-keys.ts';
 
 const NOW = 1_766_000_000_000;
 
@@ -58,6 +58,7 @@ function device() {
     },
     flush: () => Promise.resolve(),
     reload,
+    parseLanguage: parseLanguageChoice,
     buildId: null,
     randomBytes: () => new Uint8Array(16),
     clock: { now: () => NOW, monotonic: () => 0, after: () => () => undefined },

@@ -7,6 +7,7 @@ import { isLastChannel, LAST_CHANNEL_SETTING, LIBRARY_STORES } from '@salon/core
 import { AppFailure, toAppError, type LastChannel } from '@salon/core/domain';
 import { writable, type Clock, type Db, type Logger, type ReadableStore } from '@salon/core/ports';
 import type { SettingRecord } from './device-settings.ts';
+import { AUTOPLAY_SETTING } from './setting-keys.ts';
 
 export interface StoredSettingDeps {
   /** `salon-library`; absent when it didn't open (the page session): a choice lasts for the page. */
@@ -79,9 +80,6 @@ export function createStoredSetting<T>(
     },
   };
 }
-
-/** Autoplay next episode's key (US-35 AC2; 03 §5.2). */
-export const AUTOPLAY_SETTING = 'playback.autoplayNext';
 
 /** Settings → Playback → Autoplay next episode (US-35 AC2): on by default. */
 export const createAutoplaySetting = (deps: StoredSettingDeps): StoredSetting<boolean> =>
