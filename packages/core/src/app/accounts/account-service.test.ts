@@ -4,11 +4,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { flush } from '../../data/catalogue.test-support.ts';
 import {
+  accountIdFromBytes,
   fail,
   itemKeyOf,
   libraryKeyOf,
   parseIndexId,
   sourceKeyOf,
+  type Account,
   type AccountId,
   type AccountStatus,
   type LibraryKey,
@@ -35,6 +37,7 @@ import {
   UNCHECKED,
   createAccountServices,
   type AccountDraft,
+  type JoinedAccount,
 } from './index.ts';
 
 const keyOf = (host: string): LibraryKey =>
@@ -406,6 +409,106 @@ describe('AccountService.replace (ACC-03, US-08; 03 §4.2)', () => {
       ),
     ).rejects.toMatchObject({ error: { code: 'UNKNOWN', op: 'replace-account' } });
     expect(t.events).toEqual([]);
+  });
+});
+
+describe('AccountService.join (US-41: an import writes its accounts itself)', () => {
+  /** What an import hands over once `n`'s secrets and record are stored. */
+  async function written(t: TestAccounts, n: number): Promise<JoinedAccount> {
+    const id = accountIdFromBytes(new Uint8Array(16).fill(0xa0 + n));
+    const secrets = { username: `USER${String(n)}`, password: 'PASS' };
+    const account: Account = {
+      id,
+      sourceType: 'xtream',
+      nickname: `Trial ${String(n)}`,
+      config: { baseUrl: OTHER_SERVER },
+      sourceKey: sourceKeyOf('xtream', {
+        scheme: 'http',
+        host: 'other.provider.example',
+        port: 8080,
+      }),
+      libraryKey: OTHER_LIBRARY,
+      order: 10 + n,
+      isActive: false,
+      status: UNCHECKED,
+      createdAt: NOW,
+      updatedAt: NOW,
+    };
+    await t.secretStore.set(id, secrets);
+    await t.db.put(LIBRARY_STORES.accounts, account);
+    return { account, secrets };
+  }
+
+  it('lists them after the others and leaves the one in use alone', async () => {
+    const t = await setupAccounts();
+    const { a, b } = await savedAndBack(t);
+    const done = await t.accounts.join(async () => {
+      const added = [await written(t, 1), await written(t, 2)];
+      // The list moves once the write is done, not before.
+      expect(t.session.accounts.get()).toHaveLength(2);
+      return { added, result: 'the counts' };
+    });
+    await flush();
+    expect(done).toEqual({ result: 'the counts', opened: null, openError: null });
+    expect(
+      t.session.accounts
+        .get()
+        .map(({ nickname }) => nickname)
+        .slice(2),
+    ).toEqual(['Trial 1', 'Trial 2']);
+    expect(
+      t.session.accounts
+        .get()
+        .slice(0, 2)
+        .map(({ id }) => id),
+    ).toEqual([a, b]);
+    expect(t.session.active.get()?.id).toBe(a);
+    expect(t.events).toEqual([]);
+    // US-10: the logger masks them from now on.
+    expect(lastOf(t.redacted)).toContain('USER2');
+  });
+
+  it('with none in use, the first is opened and its account checked', async () => {
+    const t = await setupAccounts();
+    const done = await t.accounts.join(async () => ({
+      added: [await written(t, 1), await written(t, 2)],
+      result: null,
+    }));
+    await flush();
+    const [first] = t.session.accounts.get();
+    expect(done).toEqual({ result: null, opened: first?.id, openError: null });
+    expect(t.session.active.get()).toMatchObject({
+      nickname: 'Trial 1',
+      libraryKey: OTHER_LIBRARY,
+    });
+    expect(t.events).toContain(`check:${String(first?.id)}`);
+    expect(lastOf(t.noted)).toBe(true);
+  });
+
+  it('one that doesn’t open is kept, and says why', async () => {
+    const t = await setupAccounts();
+    t.data.openFailure = fail('STORAGE_LOST', 'switch-account');
+    const done = await t.accounts.join(async () => ({
+      added: [await written(t, 1)],
+      result: null,
+    }));
+    expect(done).toMatchObject({ opened: null, openError: { code: 'STORAGE_LOST' } });
+    expect(t.session.accounts.get()).toHaveLength(1);
+  });
+
+  it('nothing added publishes nothing; a write that fails rejects, the list as it was', async () => {
+    const t = await setupAccounts();
+    await savedAndBack(t);
+    const seen = vi.fn();
+    t.session.accounts.subscribe(seen);
+    const nothing = await t.accounts.join(() => Promise.resolve({ added: [], result: 1 }));
+    expect(nothing).toEqual({ result: 1, opened: null, openError: null });
+    const full = fail('STORAGE_FULL', 'import');
+    await expect(t.accounts.join(() => Promise.reject(full))).rejects.toBe(full);
+    expect(seen).not.toHaveBeenCalled();
+    // The queue goes on.
+    await t.accounts.rename(t.session.accounts.get()[1]?.id as AccountId, 'Sister');
+    expect(t.session.accounts.get()[1]?.nickname).toBe('Sister');
   });
 });
 

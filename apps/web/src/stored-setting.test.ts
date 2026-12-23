@@ -15,11 +15,8 @@ import {
 } from '@salon/core/domain';
 import type { Db, Logger } from '@salon/core/ports';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  AUTOPLAY_SETTING,
-  createAutoplaySetting,
-  createLastChannelSetting,
-} from './stored-setting.ts';
+import { AUTOPLAY_SETTING } from './setting-keys.ts';
+import { createAutoplaySetting, createLastChannelSetting } from './stored-setting.ts';
 
 const NOW = 1_766_000_000_000;
 const clock = { now: () => NOW };
@@ -63,6 +60,20 @@ describe('createAutoplaySetting', () => {
       value: false,
       updatedAt: NOW,
     });
+  });
+
+  it('reads the record again after an import, also once a choice was made (US-41)', async () => {
+    const { db, rows } = memoryDb();
+    const setting = createAutoplaySetting({ db, clock, log: logger() });
+    await setting.set(true);
+    rows.set(AUTOPLAY_SETTING, { key: AUTOPLAY_SETTING, value: false, updatedAt: NOW + 1 });
+    await setting.load();
+    expect(setting.value.get()).toBe(false);
+    // A choice made while it is read wins, as at start.
+    const loading = setting.load();
+    void setting.set(true);
+    await loading;
+    expect(setting.value.get()).toBe(true);
   });
 
   it('ignores a stored value that isn’t on or off', async () => {
