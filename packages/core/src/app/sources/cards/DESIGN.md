@@ -49,7 +49,7 @@ All of it runs on the main thread, in the chunk that already loads with two or m
 
 **The finder reads raw names** and misses the same marks: `Larkhollow [FR] (2021)` isn't found for `Larkhollow (2021)`. PR 4 gives it the clean title too, so that Sources finds what a card would join.
 
-**One rule for all.** The search (#102, `core/app/search/cards.ts`) groups films across accounts only, and by language. It takes this rule: `createCardJoin` in place of `mergeSources` and `oneOfEachAccount` for films and series; channels stay as they are. "4k" still opens the 4K copy, because the search puts the copy that matches best first in its card. Two of its tests change their answer ("are two cards when the languages differ", "keeps two copies of a film in one account apart"). PR 1.
+**One rule for all.** The search (`CORE-16`, `core/app/search/cards.ts`) groups films across accounts only, and by language. It takes this rule: `createCardJoin` in place of `mergeSources` and `oneOfEachAccount` for films and series; channels stay as they are. "4k" still opens the 4K copy, because the search puts the copy that matches best first in its card. With a year, a film in French and in English becomes one card there too, and so do one account's HD and 4K. Without one, one of its tests changes its answer: "keeps two copies of a film in one account apart, and pairs them with the other's" gives three cards, because nobody can say which of the two the other account has. Its `DESIGN.md` §6 follows. PR 1.
 
 **Counts are cards.** "Action, 1,240 films" and the position pill count what one can walk through. The number grows while accounts join.
 
@@ -212,7 +212,7 @@ About 6.5 agent-days for the core. Each pull request turns its part of `cards.sp
 | PR | In this order | Lane | Size |
 |---|---|---|---|
 | **0. What an episode's record says** | As soon as this is merged: until then every episode played leaves an older record (§8). The series' year in the episode's item, so in its snapshot: `episodeItem` of the series page, the series that Up next and the player's next episode build for it (`features/series-detail/episodes.ts`, `home/up-next.ts`, `player/next-episode.ts`) and the finder's (`core/app/sources/finder.ts`). The season and the number in the position saved: `core/app/playback/resume.ts` asks for the place of the episode chosen once, when it starts, with the function that the other sources have (`episodePlace`, from the cached details), because `PlayContext` has no field for it | L3, L6, L7 | S |
-| **1. One rule** | `core/app/search/cards.ts` takes `createCardJoin`; `SearchCard` is `TitleCard`. As soon as #102 and this design are merged; `CORE-16`'s own service can start on it | L3 | S |
+| **1. One rule** | `core/app/search/cards.ts` takes `createCardJoin`; `SearchCard` is `TitleCard`. As soon as this design is merged (#102 is); `CORE-16`'s own service can start on it | L3 | S |
 | **2. The open entry** | `title-cards.ts`: `createTitleCards` on `GroupedLists`, the accounts' turns, the limits. On the mock provider's three catalogues. §3's table again, from the real code | L3 | M |
 | **3. The libraries by title** | `card-library.ts` (Continue watching, Up next, favourites, `begun`, the star, the minute, what an ended account knew), `card-memory.ts`; the call when a film is left, from the composition root (`apps/web`: 20 lines, L5) | L3 | M |
 | **4. One list of copies** | `card-copies.ts`; the finder leaves hidden categories out and reads the clean title. The player's sheet gets the same rows (`core/app/playback/other-sources.ts` is L7's) | L3, L7 | M |
@@ -221,7 +221,7 @@ About 6.5 agent-days for the core. Each pull request turns its part of `cards.sp
 | **`US-71` b. The pages and Home** | After 3, 4 and `UI-16`: Sources, the shared star, Continue watching, Up next and favourites once | L6 | M |
 | **`US-71` c. The next episode elsewhere** | After 5 | L6 | S |
 
-0, 1, 2 and 3 can run side by side after this is merged (1 after #102). None needs `CMP-05` or `CMP-03b`.
+0, 1, 2 and 3 can run side by side after this is merged. None needs `CMP-05` or `CMP-03b`.
 
 **Weight:** the rules are 3 KB (minified, gzip), in the chunk of several accounts, beside `cleanTitle` (6.2 KB with its words), which the grids, the pages and Home load already and share, and which PR 4 brings to the chunk of the other sources. The first download gets nothing. The player's screen has 0.8 KB left of its 60 (59.2 KB today): PR 4's rows go in the chunk of the other sources (11.5 KB), and PR 5's offer has to find its room or bring its own chunk.
 

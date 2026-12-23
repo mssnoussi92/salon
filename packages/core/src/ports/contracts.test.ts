@@ -55,6 +55,8 @@ import {
   type RequestPriority,
   type RequestScheduler,
   type SalonHost,
+  type SearchHit,
+  type SearchResults,
   type SecretStore,
   type SourceCallOpts,
   type SourceProvider,
@@ -380,6 +382,20 @@ describe('an index build: its step, its error and a stop (ADR-0011 §1; CORE-01e
       'ensure' | 'status' | 'cancel' | 'search' | 'items'
     >();
     expectTypeOf<Calls['cancel']>().toEqualTypeOf<(indexId: IndexId) => Promise<void>>();
+  });
+});
+
+describe('a title found (ADR-0011 §2; CORE-16)', () => {
+  it('is the item, its tags and its rank: what puts several accounts in one order', () => {
+    expectTypeOf<SearchHit>().toExtend<ItemSummary>();
+    expectTypeOf<Omit<SearchHit, keyof ItemSummary>>().toEqualTypeOf<{
+      readonly langTags: readonly LangTag[];
+      readonly rank: number;
+    }>();
+    expectTypeOf<SearchResults>().toEqualTypeOf<{
+      readonly scope: 'full' | 'cached-only';
+      readonly groups: Readonly<Partial<Record<CatalogueKind, readonly SearchHit[]>>>;
+    }>();
   });
 });
 

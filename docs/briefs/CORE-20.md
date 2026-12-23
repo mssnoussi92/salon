@@ -25,7 +25,7 @@ Under All accounts, Movies and Series show one account's films at a time. The ho
 
 For the design itself:
 - Each choice has its reason, and a measure where it is about time or memory (Chromium 79 slowed 6 times, the synthetic catalogue).
-- One rule for the grids, the search (#102) and Home.
+- One rule for the grids, the search (`CORE-16`) and Home.
 - It works without the companion.
 - No migration, and nothing in a library can be lost.
 
@@ -39,20 +39,20 @@ interface TitleCard {
   readonly sources: readonly [AccountItem, ...AccountItem[]]; // the first one is shown
 }
 ```
-The shape of `GroupedChannel` and of #102's `SearchCard`, which becomes this type.
+The shape of `GroupedChannel` and of `CORE-16`'s `SearchCard`, which becomes this type.
 
 ## 4. Doc sections that apply
 - `packages/core/src/app/sources/cards/DESIGN.md`: the design. Read it before any pull request of the implementation, `UI-15`, `UI-16` and `US-71`.
 - ADR-0020 §2 (matching), §10, §11 (what it changes), §12 (routes), §13 (the decision).
-- `packages/core/src/app/search/DESIGN.md` §6 (#102): the search's grouping, which takes this rule.
+- `packages/core/src/app/search/DESIGN.md` §6 (`CORE-16`): the search's grouping, which takes this rule.
 - 05 §4.7, §4.8, §4.11.7: the grid, the page, Sources.
 
 ## 5. Files and lane
 - **This PR:** `core/app/sources/cards/**` and `core/domain/matching/card.ts` (new, with its test), an export each of `core/app/sources/index.ts` and `core/domain/matching/index.ts`. Docs: this brief, 02 (US-71, US-69 AC3 and AC7, US-70 AC2, the `MOV-08` and `ACC-14` rows), 03 §2.3, §3.4.4 and §4.11, 05 §4.5, §4.7 to §4.9, §4.11.7, §4.11.8 and §5.5, ADR-0020, `docs/adr/README.md`.
-- **Must not touch:** `core/app/search` (#102), `server/companion` (`CMP-03b`, `CHORE-CMP-16`), `packages/ui`, `apps/web`, 07 and the decisions log.
+- **Must not touch:** `core/app/search` (`CORE-16`; PR 1 changes it), `server/companion` (`CMP-03b`, `CHORE-CMP-16`), `packages/ui`, `apps/web`, 07 and the decisions log.
 
 ## 6. Dependencies
-`CORE-19a` to `CORE-19f`, `CORE-11c`, `US-29b`: merged. #102 for PR 1 only. `CMP-05` isn't needed: DESIGN.md §3. PR 0 (what an episode's record says) needs nothing and comes first: a record written before it joins only when one series of its title is known.
+`CORE-19a` to `CORE-19f`, `CORE-11c`, `US-29b`, and `CORE-16`'s design (#102) for PR 1: merged. `CMP-05` isn't needed: DESIGN.md §3. PR 0 (what an episode's record says) needs nothing and comes first: a record written before it joins only when one series of its title is known.
 
 ## 7. Test plan
 - **Unit, in this PR:** the rule for every pair of the table of DESIGN.md §2, in every order of three accounts, and on `QA-02b`'s catalogues, whose true answers are known: no card ever holds two works; `US-29b`'s names, where two that are shown alike with a year have one key; two accounts on one server; the grid that keeps still; the copy that opens; the records by title, episodes and series included; the place in another copy; the episodes of two accounts.
