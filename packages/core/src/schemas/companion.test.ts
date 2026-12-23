@@ -1,10 +1,16 @@
 import type * as v from 'valibot';
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import type { SourceSecrets } from '../domain/index.ts';
-import type { HandoffAccount, HandoffEnvelope, ServerCapabilities } from '../ports/index.ts';
+import { ERROR_CODES, type SourceSecrets } from '../domain/index.ts';
+import type {
+  HandoffAccount,
+  HandoffEnvelope,
+  IndexStatus,
+  ServerCapabilities,
+} from '../ports/index.ts';
 import {
   HANDOFF_MAX_ACCOUNTS,
   HandoffEnvelopeSchema,
+  IndexStatusSchema,
   ServerCapabilitiesSchema,
   SourceSecretsSchema,
   parseWith,
@@ -45,6 +51,8 @@ describe('schemas match their port types', () => {
     type Envelope = Out<typeof HandoffEnvelopeSchema>;
     expectTypeOf<Omit<HandoffEnvelope, 'accounts'>>().toExtend<Omit<Envelope, 'accounts'>>();
     expectTypeOf<HandoffAccount>().toExtend<Envelope['accounts'][number]>();
+    expectTypeOf<Out<typeof IndexStatusSchema>>().toExtend<IndexStatus>();
+    expectTypeOf<IndexStatus>().toExtend<Out<typeof IndexStatusSchema>>();
     expectTypeOf<Out<typeof SourceSecretsSchema>>().toExtend<SourceSecrets>();
     expectTypeOf<SourceSecrets>().toExtend<Out<typeof SourceSecretsSchema>>();
   });
@@ -146,5 +154,67 @@ describe('HandoffEnvelopeSchema (ADR-0012 §3)', () => {
     expect(parseWith(HandoffEnvelopeSchema, envelopeOf({ ...account, config: null })).ok).toBe(
       true,
     );
+  });
+});
+
+describe('IndexStatusSchema (ADR-0011 §1; CORE-01e)', () => {
+  const indexId = '0123456789abcdef0123456789abcdef';
+  const counts = { live: 6_000, movie: 71_234, series: 8_573 };
+  const refreshing = { indexId, state: 'building', builtAt: 1_798_000_000_000, counts };
+  const building = { ...refreshing, step: 'movie' };
+
+  it('reads each state, with the last good build beside it or without', () => {
+    for (const status of [
+      building,
+      { indexId, state: 'building', step: 'categories' },
+      { indexId, state: 'ready', builtAt: 1_798_000_000_000, counts },
+      { indexId, state: 'failed', error: 'AUTH_REFUSED', builtAt: 1_798_000_000_000, counts },
+      { indexId, state: 'failed' },
+    ]) {
+      expect(parseWith(IndexStatusSchema, status)).toStrictEqual({ ok: true, value: status });
+    }
+  });
+
+  it('knows every step and every error code', () => {
+    for (const step of ['categories', 'live', 'movie', 'series', 'saving']) {
+      const status = { indexId, state: 'building', step };
+      expect(parseWith(IndexStatusSchema, status)).toStrictEqual({ ok: true, value: status });
+    }
+    for (const error of ERROR_CODES) {
+      const status = { indexId, state: 'failed', error };
+      expect(parseWith(IndexStatusSchema, status)).toStrictEqual({ ok: true, value: status });
+    }
+  });
+
+  it.each(['sorting', 'toString', '', 3, null, {}])(
+    'drops a step or an error it does not know (%j), and keeps the rest',
+    (value) => {
+      expect(parseWith(IndexStatusSchema, { ...refreshing, step: value })).toStrictEqual({
+        ok: true,
+        value: refreshing,
+      });
+      const failed = { indexId, state: 'failed', builtAt: 1_798_000_000_000, counts };
+      expect(parseWith(IndexStatusSchema, { ...failed, error: value })).toStrictEqual({
+        ok: true,
+        value: failed,
+      });
+    },
+  );
+
+  it('drops unknown keys', () => {
+    expect(parseWith(IndexStatusSchema, { ...building, etaMs: 9_000 })).toStrictEqual({
+      ok: true,
+      value: building,
+    });
+  });
+
+  it.each([
+    ['an ID that is not one', { ...building, indexId: '../builds' }, 'indexId'],
+    ['no ID', { state: 'ready' }, 'indexId'],
+    ['another state', { ...building, state: 'queued' }, 'state'],
+    ['a date that is no number', { ...building, builtAt: '2026-12-23' }, 'builtAt'],
+    ['a count missing', { ...building, counts: { live: 1, movie: 2 } }, 'counts.series'],
+  ])('refuses %s, naming the field', (_, body, field) => {
+    expect(parseWith(IndexStatusSchema, body)).toEqual({ ok: false, error: [field] });
   });
 });
