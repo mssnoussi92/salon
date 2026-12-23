@@ -27,6 +27,7 @@ import {
 } from '../shell/focus/index.ts';
 import {
   contentSize,
+  lineOf,
   resolveGeometry,
   tilePosition,
   trackShift,
@@ -126,7 +127,10 @@ class Core<T> {
   held = false;
   carry = 0;
   frame = 0;
+  /** What `onScrolled` said last: the view is past its first line. */
   scrolled = false;
+  /** Transform: the wheel moved the view last, so it follows no item until the next key (§11). */
+  wheeled = false;
   visible: IndexRange = EMPTY_RANGE;
   /** The instant write's style read lands here, so no minifier drops it (DESIGN.md §5). */
   flushed = '';
@@ -149,6 +153,11 @@ class Core<T> {
   focusedIndex(): number | undefined {
     const at = this.engine.focused.get();
     return at !== null && (at.id === this.list || at.id === this.secondId) ? at.index : undefined;
+  }
+
+  /** Transform: the index the view follows, the focused one unless the wheel moved the view since. */
+  followed(): number | undefined {
+    return this.native() || this.wheeled ? undefined : this.focusedIndex();
   }
 
   /** In render: a new items array is a new list; a swap of two non-empty ones records `swap`. */
@@ -181,9 +190,10 @@ class Core<T> {
   /**
    * The one offset writer (DESIGN.md §5). A move animates through the track's transition or the
    * viewport's smooth scroll; a write that keeps the place (`instant`, or the first placement of
-   * the items) switches them off around itself.
+   * the items) switches them off around itself. `index`: the item the offset follows, if one;
+   * `resized`: only the viewport changed.
    */
-  write(offset: number, instant: boolean): void {
+  write(offset: number, instant: boolean, index = this.followed(), resized = false): void {
     const g = this.geometry;
     if (g === null) return;
     const count = this.items.length;
@@ -210,7 +220,7 @@ class Core<T> {
         track.style.transition = '';
       }
     }
-    this.checkScrolled();
+    this.checkScrolled(index, resized);
   }
 
   /** Native: the track is as long as the content, so the browser's scroller has its range. */
@@ -235,8 +245,20 @@ class Core<T> {
     this.checkVisible();
   }
 
-  checkScrolled(): void {
-    const scrolled = this.offset > 0;
+  /**
+   * Tells the screen when the view leaves its first line and when it is back on it (DESIGN.md §11).
+   * The TV header slides away then, so this viewport grows, and the offset may be 0 again only
+   * because the header left. That must not bring it back, or it comes and goes without end: in the
+   * transform model the focus on the first line does (05 §3.2), or a move to the top that follows
+   * no item (the wheel), never a new size.
+   */
+  checkScrolled(index?: number, resized = false): void {
+    const g = this.geometry;
+    let scrolled = this.offset > 0;
+    if (g !== null && !this.native()) {
+      if (index !== undefined && lineOf(index, g) === 0) scrolled = false;
+      else if (index !== undefined || resized) scrolled = scrolled || this.scrolled;
+    }
     if (scrolled === this.scrolled) return;
     this.scrolled = scrolled;
     this.props.onScrolled?.(scrolled);
@@ -265,7 +287,8 @@ class Core<T> {
     if (g === null || count === 0) return;
     const index = this.waiting ?? this.remembered(this.last ?? this.list) ?? 0;
     this.waiting = undefined;
-    this.write(anchoredOffset(Math.min(index, count - 1), count, g), true);
+    this.wheeled = false;
+    this.write(anchoredOffset(Math.min(index, count - 1), count, g), true, index);
   }
 
   /** In a layout effect on mount, after a resize and on a new layout (DESIGN.md §3). */
@@ -298,13 +321,16 @@ class Core<T> {
     if (before === null || !this.placed) {
       this.placeFirst();
     } else if (count > 0) {
-      // Keep the focused (transform) or first visible (native) item where it was, instantly.
-      const native = this.native();
-      const shown = visibleIndexes(this.offset, count, before).start;
-      const index = (native ? undefined : this.focusedIndex()) ?? shown;
+      // Keep the followed item, or else the first visible one, where it was, instantly.
+      const followed = this.followed();
+      const index = followed ?? visibleIndexes(this.offset, count, before).start;
       const target = keepInPlace({ index, offset: this.offset, geometry: before }, index, g);
       this.write(
-        native ? clampOffset(target, count, g) : settleOffset(target, index, count, g),
+        followed === undefined
+          ? clampOffset(target, count, g)
+          : settleOffset(target, index, count, g),
+        true,
+        followed,
         true,
       );
     }
@@ -324,7 +350,7 @@ class Core<T> {
     const count = this.items.length;
     if (g !== null) {
       if (count === 0) {
-        if (this.offset !== 0) this.write(0, true);
+        if (this.offset !== 0 || this.scrolled) this.write(0, true, 0);
       } else if (swap === null) {
         if (!this.placed) this.placeFirst();
       } else if (this.native()) {
@@ -372,6 +398,7 @@ class Core<T> {
     }
     if (source === 'keys') this.pillEvent({ type: 'move', index, held: this.held });
     if (source === 'pointer') return;
+    this.wheeled = false;
     const swap = this.swap;
     if (swap !== null && source === 'restore') {
       // A revalidation, not a restore: keep the item where it was (step 3).
@@ -379,9 +406,9 @@ class Core<T> {
       if (this.native()) return;
       const target =
         swap.placed === null ? anchoredOffset(index, count, g) : keepInPlace(swap.placed, index, g);
-      this.write(settleOffset(target, index, count, g), true);
+      this.write(settleOffset(target, index, count, g), true, index);
     } else {
-      this.write(anchoredOffset(index, count, g), false);
+      this.write(anchoredOffset(index, count, g), false, index);
     }
     this.refresh();
   };
@@ -395,8 +422,11 @@ class Core<T> {
   /** The feature's Back first, then Back to the start (US-12 AC5). */
   readonly back = (at: FocusTarget): boolean => {
     if (this.props.onBack?.(at) === true) return true;
-    if (this.offset <= 0) return false;
+    if (!this.scrolled) return false;
+    const now = this.engine.focused.get();
     this.engine.focus(this.list, { index: 0 });
+    // Already there, and the wheel or a finger took the view away: the engine reveals nothing then.
+    if (now?.id === this.list && now.index === 0) this.reveal(now, 'program');
     return true;
   };
 
@@ -459,8 +489,14 @@ class Core<T> {
     if (g === null || count === 0) return;
     const step = wheelLines(event.deltaY, event.deltaMode, this.carry);
     this.carry = step.carry;
+    if (step.lines === 0) return;
+    this.wheeled = true;
     const offset = clampOffset(this.offset + step.lines * g.pitch, count, g);
-    if (offset === this.offset) return;
+    if (offset === this.offset) {
+      // Up, at the top already: with everything in the taller viewport, this brings the header back.
+      if (step.lines < 0) this.checkScrolled();
+      return;
+    }
     this.write(offset, false);
     this.refresh();
     this.pillEvent({ type: 'wheel', firstVisible: visibleIndexes(offset, count, g).start });

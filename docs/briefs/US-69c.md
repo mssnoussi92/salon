@@ -65,5 +65,5 @@ One card per title and search across accounts (the companion); Home (US-69b part
 1. **PO: the order of Favourites.** The item asked for "newest first"; ADR-0020 §10.2 and §11.1, US-39 AC2 and today's screen have them in the order they were added. Built as the documents say.
 2. **TL: a reload.** The address names the category and the account, but every page load still opens Home (`apps/web/src/app.ts`, `writeOnly`): reading these routes at start is a change for every section.
 3. **L5: the TV header.** At 1920 × 1080 with one account too, the grid's second row makes the header slide out and in without end: the viewport grows as it leaves, and the grid no longer needs to scroll. In `ui/virtual` and the header; on `main` before this item.
-4. The next film's own category, read without a list, uses the account in use's language choices (US-69b open point 1).
+4. Closed: the next film's own category, read without a list, uses its own server's language choices since US-69b part 2 (#76); tests in CHORE-SHELL-15.
 5. UNVERIFIED on the devices: the owner's test.

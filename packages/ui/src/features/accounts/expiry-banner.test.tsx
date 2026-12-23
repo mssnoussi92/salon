@@ -304,6 +304,23 @@ describe('the phone and French (05 §4.5 phone wireframe, §5.8, §7.6)', () => 
     expect(s.path()).toBe(`/replace/${idOf(1)}`);
   });
 
+  it('the last minute in words, never "0 s": the banner and the chip agree; the phone’s chip is short', async () => {
+    const last = [
+      account(1, { nickname: 'Trial', isActive: true, status: status(NOW + MINUTE - 1) }),
+    ];
+    const tv = await start(last);
+    expect(tv.banner()?.textContent).toContain('This account expires in less than a minute.');
+    expect(tv.strip()).toContain('Expires in less than a minute');
+    stopAccounts();
+    const desktop = await start(last, { uiMode: 'desktop', locale: 'fr-FR' });
+    expect(desktop.banner()?.textContent).toContain('Ce compte expire dans moins d’une minute.');
+    expect(desktop.strip()).toContain('Expire dans moins d’une minute');
+    stopAccounts();
+    const phone = await start(last, { uiMode: 'touch', width: 412, locale: 'fr-FR' });
+    expect(phone.banner()?.textContent).toContain('Expire dans moins d’une minute.');
+    expect(phone.strip()).toContain('Expire dans < 1 min');
+  });
+
   it('in French, the expired words with the date', async () => {
     const s = await start([account(1, { isActive: true, status: status(NOW - HOUR, 'expired') })], {
       uiMode: 'desktop',

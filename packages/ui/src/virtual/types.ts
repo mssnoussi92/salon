@@ -105,7 +105,10 @@ export interface VirtualProps<T> {
   readonly onBack?: (at: FocusTarget) => boolean;
   /** Runs after the virtualiser has looked at the event (an arrow's repeat and up phases: the pill). */
   readonly onAction?: (event: InputEvent, at: FocusTarget) => ActionResult;
-  /** The view left its first line (true) or came back to it (false): the TV header slides (05 §3.2). */
+  /**
+   * The view left its first line (true) or is back on it (false): the TV header slides (05 §3.2).
+   * The height the header gives back never says false by itself (DESIGN.md §11).
+   */
   readonly onScrolled?: (scrolled: boolean) => void;
   /** The visible indexes changed, after the render: now/next for the rows on screen (US-19). */
   readonly onVisible?: (range: IndexRange) => void;
