@@ -322,7 +322,9 @@ export interface OpenIndex {
   readonly header: FileHeader;
   /** Its matches are positions for `itemsAt`. */
   readonly search: SearchEngine;
-  itemsAt(positions: readonly number[]): Promise<Result<readonly ItemSummary[], FileProblem>>;
+  readonly itemsAt: (
+    positions: readonly number[],
+  ) => Promise<Result<readonly ItemSummary[], FileProblem>>;
 }
 
 /** Reads the first line alone, and compares it with the size of the file. */

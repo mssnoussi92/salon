@@ -1,0 +1,475 @@
+// The index file (CMP-03a, F1 to F6; DESIGN.md §5): what is written is found again, and nothing a
+// disk can hold makes the companion crash. F7 is in index-format.test.ts. Invented names only.
+import { execFileSync } from 'node:child_process';
+import {
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  truncateSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import {
+  itemTitleOf,
+  parseIndexId,
+  type CatalogueKind,
+  type Category,
+  type IndexId,
+  type ItemSummary,
+} from '@salon/core/domain';
+import type { SearchRequest } from '@salon/core/ports';
+import { createSearchEngine, searchRowOf } from '@salon/core/search';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  bytesOf,
+  createIndexFileMaker,
+  indexFileOf,
+  keepPart,
+  MAX_BYTES,
+  numbersOf,
+  openIndexFile,
+  partFileOf,
+  readIndexHeader,
+  type OpenIndex,
+} from './index-file.ts';
+import { itemOf, type FileHeader, type ItemRow } from './rows.ts';
+
+const INDEX_ID = parseIndexId('0123456789abcdef0123456789abcdef') as IndexId;
+const BUILT_AT = 1_798_000_000_000;
+
+let folder: string;
+beforeEach(() => {
+  folder = mkdtempSync(join(tmpdir(), 'salon-index-file-'));
+});
+afterEach(() => {
+  rmSync(folder, { recursive: true, force: true });
+});
+
+const category = (kind: CatalogueKind, id: string, name: string): Category => ({
+  kind,
+  id,
+  name,
+  order: Number(id),
+  adult: false,
+  langTags: name.startsWith('FR') ? ['fr'] : [],
+});
+const CATEGORIES: readonly Category[] = [
+  category('live', '1', 'FR | Brivo'),
+  category('movie', '1', 'Lanterns'),
+  category('movie', '2', 'FR - Phares'),
+  category('movie', '9', 'Empty'),
+  category('series', '3', 'Moths'),
+];
+
+type Title = readonly [kind: CatalogueKind, item: ItemSummary];
+
+const FIRST = ['Lantern', 'Moth', 'Phare', 'Larkhollow', 'Été', 'منارة', 'Frostgate', 'It'];
+const SECOND = ['Bay', 'Season', 'de Brume', 'الضباب', 'of Wick', 'Two', '', 'Bridge', 'Quill'];
+const TAGS = ['', 'FR - ', '|AR| ', 'EN: '];
+
+/** `count` titles, two in three of them films, of every kind and shape. */
+function titles(count: number): Title[] {
+  return Array.from({ length: count }, (_, at): Title => {
+    const kind = at % 6 === 0 ? 'live' : at % 6 === 5 ? 'series' : 'movie';
+    const words = `${FIRST[at % FIRST.length] ?? ''} ${SECOND[at % SECOND.length] ?? ''}`.trim();
+    const name = `${TAGS[at % TAGS.length] ?? ''}${words}${at % 5 === 0 ? ' 4K' : ''}`;
+    const categoryIds = kind === 'live' ? ['1'] : kind === 'series' ? ['3'] : ['1', '2'];
+    return [
+      kind,
+      {
+        kind,
+        id: String(10_000 + at),
+        name,
+        ...(kind === 'live' ? { title: name } : itemTitleOf(name)),
+        categoryIds: at % 7 === 0 ? categoryIds.slice(0, 1) : categoryIds,
+        // Many share a date, and some have none.
+        ...(at % 11 === 0 ? {} : { addedAt: BUILT_AT - (at % 97) * 86_400_000 }),
+        ...(at % 13 === 0 ? { adult: true } : {}),
+        ...(at % 3 === 0 ? { image: `http://images.example/${at}.png` } : {}),
+      },
+    ];
+  });
+}
+
+async function write(given: readonly Title[], builtAt = BUILT_AT): Promise<string> {
+  const maker = createIndexFileMaker();
+  for (const [kind, item] of given) maker.add(kind, item);
+  await maker.write(partFileOf(folder, INDEX_ID), builtAt, CATEGORIES);
+  await keepPart(folder, INDEX_ID);
+  return indexFileOf(folder, INDEX_ID);
+}
+
+async function opened(path: string): Promise<OpenIndex> {
+  const index = await openIndexFile(path);
+  if (!index.ok) throw new Error(index.error);
+  return index.value;
+}
+
+const isFilmInOneCategory = ([kind, item]: Title): boolean =>
+  kind === 'movie' && item.categoryIds.length === 1;
+
+describe('an index file', () => {
+  it('F1 the first line alone says when it was built, how many titles, and each category', async () => {
+    const path = await write(titles(1_201));
+    const [line = ''] = readFileSync(path, 'latin1').split('\n', 1);
+    const header = JSON.parse(Buffer.from(line, 'latin1').toString('utf8')) as FileHeader;
+    expect(header).toMatchObject({
+      format: 1,
+      builtAt: BUILT_AT,
+      counts: { live: 201, movie: 800, series: 200 },
+    });
+    expect(header.categories).toEqual([
+      { ...CATEGORIES[0], items: 201 },
+      { ...CATEGORIES[1], items: 800 },
+      { ...CATEGORIES[2], items: 800 - titles(1_201).filter(isFilmInOneCategory).length },
+      { ...CATEGORIES[3], items: 0 },
+      { ...CATEGORIES[4], items: 200 },
+    ]);
+    expect(await readIndexHeader(path)).toEqual({ ok: true, value: header });
+    expect((await opened(path)).header).toEqual(header);
+  });
+
+  it('F1 a header longer than the first read is read whole', async () => {
+    const many = Array.from({ length: 3_000 }, (_, at) =>
+      category('movie', `${at}`, `Phare ${at}`),
+    );
+    const maker = createIndexFileMaker();
+    maker.add('live', titles(1)[0]?.[1] as ItemSummary);
+    const path = join(folder, 'long.rows');
+    expect(await maker.write(path, BUILT_AT, many)).toEqual({
+      builtAt: BUILT_AT,
+      counts: { live: 1, movie: 0, series: 0 },
+    });
+    expect((await opened(path)).header.categories).toHaveLength(3_000);
+  });
+
+  it('F2 an engine opened from a file finds what one made from the same rows finds', async () => {
+    const given = titles(1_201);
+    const fromRows = createSearchEngine(given.map(([kind, item]) => searchRowOf(kind, item)));
+    const { search, itemsAt } = await opened(await write(given));
+    const asked: Omit<SearchRequest, 'q'> = {
+      kinds: ['live', 'movie', 'series'],
+      excludeCategoryIds: {},
+      includeAdultItems: true,
+      limitPerKind: 50,
+    };
+    const exclusions = { live: [], movie: ['1'], series: ['3'] };
+    for (const q of ['lantern', 'l', 'moth two', 'larkhollwo', 'منار', 'مناره ضباب', 'ete fr 4k']) {
+      for (const request of [
+        { ...asked, q },
+        { ...asked, q, excludeCategoryIds: exclusions, includeAdultItems: false },
+        { ...asked, q, kinds: ['series'] as const, limitPerKind: 2_000 },
+      ]) {
+        const found = search(request);
+        expect(found, q).toEqual(fromRows(request));
+        const positions = Object.values(found).flat();
+        expect(await itemsAt(positions), q).toEqual({
+          ok: true,
+          value: positions.map((at) => given[at]?.[1]),
+        });
+      }
+    }
+    expect(search({ ...asked, q: 'lantern' }).movie).toHaveLength(50);
+  });
+
+  it('F2 an index without a title opens, and finds nothing', async () => {
+    const { header, search, itemsAt } = await opened(await write([]));
+    expect(header).toMatchObject({ counts: { live: 0, movie: 0, series: 0 }, items: [] });
+    const request = { q: 'moth', kinds: ['live'], excludeCategoryIds: {} } as const;
+    expect(search({ ...request, includeAdultItems: true, limitPerKind: 9 })).toEqual({ live: [] });
+    expect(await itemsAt([])).toEqual({ ok: true, value: [] });
+    expect(await itemsAt([0])).toEqual({ ok: false, error: 'broken' });
+  });
+
+  it('F3 a title is read from its own block, and no other block is opened', async () => {
+    const given = titles(1_201);
+    const path = await write(given);
+    const { itemsAt } = await opened(path);
+    // In the order asked for, whatever their blocks, and one asked for twice.
+    const positions = [1_200, 0, 499, 500, 0, 1_000];
+    expect(await itemsAt(positions)).toEqual({
+      ok: true,
+      value: positions.map((at) => given[at]?.[1]),
+    });
+
+    // The first and the last of the three blocks no longer unzip.
+    const parts = partsOf(path);
+    for (const block of [parts.items[0], parts.items[2]]) block?.fill(0);
+    const damaged = await opened(rewrite(path, parts));
+    expect(await damaged.itemsAt([500, 999])).toEqual({
+      ok: true,
+      value: [given[500]?.[1], given[999]?.[1]],
+    });
+    for (const at of [0, 499, 1_000]) {
+      expect(await damaged.itemsAt([500, at]), `${at}`).toEqual({ ok: false, error: 'broken' });
+    }
+  });
+
+  it('F4 is written beside, mode 0600, and never seen half written under its own name', async () => {
+    const [part, file] = [partFileOf(folder, INDEX_ID), indexFileOf(folder, INDEX_ID)];
+    await write(titles(3), 1);
+    const before = await opened(file);
+
+    // A part left behind, longer than the new one and open to everybody.
+    writeFileSync(part, 'x'.repeat(100_000), { mode: 0o666 });
+    const maker = createIndexFileMaker();
+    for (const [kind, item] of titles(700)) maker.add(kind, item);
+    await maker.write(part, 2, CATEGORIES);
+    expect(statSync(part).mode & 0o777).toBe(0o600);
+    expect(readdirSync(folder).sort()).toEqual([`${INDEX_ID}.part`, `${INDEX_ID}.rows`]);
+    expect((await opened(file)).header.builtAt).toBe(1);
+
+    await keepPart(folder, INDEX_ID);
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+    expect(readdirSync(folder)).toEqual([`${INDEX_ID}.rows`]);
+    expect((await opened(file)).header.builtAt).toBe(2);
+    // The one a search still holds.
+    expect(await before.itemsAt([2])).toEqual({ ok: true, value: [titles(3)[2]?.[1]] });
+  });
+
+  it('F6 `tail -n +2 <file> | zcat` reads it to the end', async () => {
+    const given = titles(1_201);
+    const path = await write(given);
+    const text = execFileSync('sh', ['-c', 'tail -n +2 "$0" | zcat', path], {
+      maxBuffer: 64 * 1024 * 1024,
+    }).toString('utf8');
+    const lines = text.trimEnd().split('\n').slice(-1_200);
+    expect(lines.map((line) => itemOf(JSON.parse(line) as ItemRow))).toEqual(
+      given.slice(-1_200).map(([, item]) => item),
+    );
+    expect(text).toContain('"words":[');
+  });
+});
+
+/** A file taken apart, to be put together wrong. */
+interface Parts {
+  readonly header: FileHeader;
+  readonly matcher: Buffer[];
+  readonly items: Buffer[];
+}
+
+function partsOf(path: string): Parts {
+  const bytes = readFileSync(path);
+  let end = bytes.indexOf(0x0a) + 1;
+  const header = JSON.parse(bytes.subarray(0, end).toString('utf8')) as FileHeader;
+  const take = (size: number): Buffer => bytes.subarray(end, (end += size));
+  return { header, matcher: header.matcher.map(take), items: header.items.map(take) };
+}
+
+/** Puts the parts in the file, with their right sizes but for what `fields` says. */
+function rewrite(path: string, { header, matcher, items }: Parts, fields: object = {}): string {
+  const sizes = { matcher: matcher.map((b) => b.length), items: items.map((b) => b.length) };
+  const line = `${JSON.stringify({ ...header, ...sizes, ...fields })}\n`;
+  writeFileSync(path, Buffer.concat([Buffer.from(line), ...matcher, ...items]));
+  return path;
+}
+
+describe('F5 a file that is not a whole index of this format', () => {
+  let path: string;
+  beforeEach(async () => {
+    path = await write(titles(600));
+  });
+  const BROKEN = { ok: false, error: 'broken' };
+
+  /** Neither way to read it gives an index. */
+  async function expectNone(problem: string, why?: string): Promise<void> {
+    expect(await openIndexFile(path), why).toEqual({ ok: false, error: problem });
+    expect(await readIndexHeader(path), why).toEqual({ ok: false, error: problem });
+  }
+
+  it('is refused when it is of another format, whatever else it holds', async () => {
+    for (const format of [0, 2, '1', null]) {
+      rewrite(path, partsOf(path), { format });
+      await expectNone('other-format', String(format));
+    }
+    writeFileSync(path, '{"format":2}\nanything');
+    await expectNone('other-format');
+  });
+
+  it('is refused when it is cut, wherever', async () => {
+    const whole = readFileSync(path);
+    const inHeader = whole.indexOf(0x0a);
+    for (const length of [0, 1, inHeader, inHeader + 1, inHeader + 9, whole.length - 1]) {
+      writeFileSync(path, whole.subarray(0, length));
+      await expectNone('broken', `${length} bytes`);
+    }
+  });
+
+  it('is refused when it goes on after its end', async () => {
+    writeFileSync(path, Buffer.concat([readFileSync(path), Buffer.from([0])]));
+    await expectNone('broken');
+  });
+
+  it('is refused when its first line is no header', async () => {
+    const lines = ['', 'null', '1', '[]', '{}', '{"format":1}', 'not JSON', '\u001f\u008b'];
+    for (const line of lines) {
+      writeFileSync(path, `${line}\n`);
+      const result = await openIndexFile(path);
+      expect(result.ok, line).toBe(false);
+    }
+  });
+
+  it('is refused when a size, a count or a list of its header is wrong', async () => {
+    const parts = partsOf(path);
+    const { matcher, items, counts } = parts.header;
+    const [first = 0, second = 0, ...others] = matcher;
+    for (const fields of [
+      // The same sum: only the file's length could not tell.
+      { items: [(items[0] ?? 0) + (items[1] ?? 0)] },
+      { items: [...items, 0] },
+      { matcher: [...matcher, 0] },
+      { matcher: [first + second, ...others] },
+      { matcher: [-1, first + second + 1, ...others] },
+      { matcher: [first + 0.5, second - 0.5, ...others] },
+      { matcher: [first + 1, second, ...others] },
+      { matcher: [2 ** 40, second, ...others] },
+      { matcher: matcher.map(String) },
+      { matcher: undefined },
+      { items: 5 },
+      { counts: undefined },
+      { counts: { ...counts, live: counts.live + 1_000 } },
+      { counts: { ...counts, live: undefined } },
+      { builtAt: 'today' },
+      { categories: undefined },
+    ]) {
+      rewrite(path, parts, fields);
+      await expectNone('broken', JSON.stringify(fields));
+    }
+  });
+
+  it('is refused when the sizes add up and the parts do not', async () => {
+    const parts = partsOf(path);
+    const { matcher, counts } = parts.header;
+    const [first = 0, second = 0, ...others] = matcher;
+    for (const fields of [
+      { matcher: [first + 1, second - 1, ...others] },
+      { matcher: [first - 1, second + 1, ...others] },
+      // As many blocks, and one title more than the lists have.
+      { counts: { ...counts, live: counts.live + 1 } },
+    ]) {
+      rewrite(path, parts, fields);
+      expect(await openIndexFile(path), JSON.stringify(fields)).toEqual(BROKEN);
+    }
+  });
+
+  it('is refused when a list of the matcher is missing, short, long or damaged', async () => {
+    const { header, matcher, items } = partsOf(path);
+    for (let at = 0; at < matcher.length; at += 1) {
+      const good = matcher[at] as Buffer;
+      const content = gunzipSync(good);
+      const damaged = Buffer.from(good);
+      damaged.writeUInt8(damaged.readUInt8(good.length - 6) ^ 1, good.length - 6);
+      for (const bad of [
+        Buffer.alloc(0),
+        Buffer.alloc(good.length),
+        damaged,
+        good.subarray(0, -1),
+        gzipSync(content.subarray(0, -4)),
+        gzipSync(Buffer.concat([content, Buffer.alloc(4, 1)])),
+      ]) {
+        rewrite(path, { header, matcher: matcher.with(at, bad), items });
+        expect(await openIndexFile(path), `list ${at}, ${bad.length} bytes`).toEqual(BROKEN);
+      }
+    }
+  });
+
+  it('gives no title from a block that is damaged, short or no JSON', async () => {
+    const parts = partsOf(path);
+    const [good = Buffer.alloc(0), last = Buffer.alloc(0)] = parts.items;
+    for (const bad of [
+      Buffer.alloc(0),
+      good.subarray(0, -1),
+      gzipSync('["movie"]\n'),
+      gzipSync('null\n'.repeat(500)),
+      gzipSync('Lantern\n'.repeat(500)),
+    ]) {
+      rewrite(path, { ...parts, items: [bad, last] });
+      expect(await (await opened(path)).itemsAt([499]), `${bad.length} bytes`).toEqual(BROKEN);
+    }
+  });
+
+  it('gives no title for a position it does not have', async () => {
+    const { itemsAt } = await opened(path);
+    for (const at of [600, 1_000, -1, 0.5, Number.NaN]) {
+      expect(await itemsAt([0, at]), `${at}`).toEqual(BROKEN);
+    }
+  });
+
+  // Each of these files is good but for its size: without the limit it would open.
+  it('is refused when its header or the whole of it is too large, before it is read', async () => {
+    const parts = partsOf(path);
+    const whole = readFileSync(path);
+    const end = whole.indexOf(0x0a);
+    const spaces = Buffer.alloc(MAX_BYTES.header, ' ');
+    writeFileSync(path, Buffer.concat([whole.subarray(0, end), spaces, whole.subarray(end)]));
+    await expectNone('broken', 'the header');
+
+    // The second block is a hole in the file, which takes no room on the disk.
+    const [first = 0] = parts.header.items;
+    rewrite(path, { ...parts, items: parts.items.slice(0, 1) }, { items: [first, MAX_BYTES.file] });
+    truncateSync(path, statSync(path).size + MAX_BYTES.file);
+    await expectNone('broken', 'the file');
+  });
+
+  it('is refused when a part unzips to more than the limit', async () => {
+    const parts = partsOf(path);
+    // Spaces after what is asked for, as a second member.
+    const spaces = gzipSync(Buffer.alloc(MAX_BYTES.member, ' '), { level: 1 });
+    const padded = (list: Buffer[]): Buffer[] =>
+      list.with(0, Buffer.concat([list[0] as Buffer, spaces]));
+    rewrite(path, { ...parts, matcher: padded(parts.matcher) });
+    expect(await openIndexFile(path)).toEqual(BROKEN);
+    rewrite(path, { ...parts, items: padded(parts.items) });
+    expect(await (await opened(path)).itemsAt([0])).toEqual(BROKEN);
+  });
+
+  it('is told from a file that the disk does not give', async () => {
+    expect(await openIndexFile(join(folder, 'none.rows'))).toEqual({
+      ok: false,
+      error: 'unreadable',
+    });
+    expect(await readIndexHeader(folder)).toEqual({ ok: false, error: 'unreadable' });
+  });
+
+  it('is not written: what passes a limit could not be read again', async () => {
+    const part = partFileOf(folder, INDEX_ID);
+    const long = category('movie', '1', 'x'.repeat(MAX_BYTES.header));
+    await expect(createIndexFileMaker().write(part, 1, [long])).rejects.toThrow('too large');
+    const [, item] = titles(1)[0] as Title;
+    const maker = createIndexFileMaker();
+    maker.add('movie', { ...item, image: 'x'.repeat(MAX_BYTES.member) });
+    await expect(maker.write(part, 1, [])).rejects.toThrow('too large');
+    // And a disk that refuses is no result either: the build says which failure it was.
+    const nowhere = join(folder, 'no-folder', 'x.part');
+    await expect(createIndexFileMaker().write(nowhere, 1, [])).rejects.toThrow('ENOENT');
+    expect(readdirSync(folder)).toEqual([`${INDEX_ID}.rows`]);
+  });
+});
+
+describe('the numbers of a file', () => {
+  const NUMBERS = Uint32Array.of(1, 0x01020304, 0xffffffff, 0);
+  const BYTES = [1, 0, 0, 0, 4, 3, 2, 1, 255, 255, 255, 255, 0, 0, 0, 0];
+
+  it('are written the smallest byte first, on any machine', () => {
+    expect([...bytesOf(NUMBERS)]).toEqual(BYTES);
+    // A part of a longer list: only its own numbers.
+    expect([...bytesOf(NUMBERS.subarray(1, 2))]).toEqual([4, 3, 2, 1]);
+    expect([...bytesOf(new Uint32Array(0))]).toEqual([]);
+  });
+
+  it('are read from wherever a buffer starts, and keep none of its memory', () => {
+    for (const offset of [0, 1, 2, 3, 4, 7]) {
+      const memory = Buffer.alloc(offset + BYTES.length + 5, 0xaa);
+      memory.set(BYTES, offset);
+      const bytes = memory.subarray(offset, offset + BYTES.length);
+      const numbers = numbersOf(bytes);
+      expect(numbers, `from byte ${offset}`).toEqual(NUMBERS);
+      expect(numbers.buffer.byteLength).toBe(BYTES.length);
+    }
+    expect(numbersOf(Buffer.alloc(0))).toHaveLength(0);
+  });
+});
