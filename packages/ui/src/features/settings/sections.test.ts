@@ -3,8 +3,8 @@ import { writable } from '@salon/core/ports';
 import { describe, expect, it } from 'vitest';
 import { defineScreen } from '../../shell/screen.ts';
 import { account, fakeAccounts } from '../accounts/test-support.tsx';
-import { visibleSections } from './sections.ts';
-import { fakeData, fakeOtherSources } from './test-support.tsx';
+import { rowsIn, visibleSections } from './sections.ts';
+import { fakeBackup, fakeData, fakeOtherSources } from './test-support.tsx';
 import type { SettingsDeps } from './types.ts';
 
 const page = () =>
@@ -61,6 +61,16 @@ describe('visibleSections', () => {
       'data',
       'about',
     ]);
+  });
+
+  it('puts Export and Import library first in Data and privacy, off the TV’s layout (US-41 AC1)', () => {
+    const [, data] = visibleSections({ data: { ...fakeData(), backup: fakeBackup() } });
+    const others = ['clear-cache', 'clear-progress', 'remove-accounts', 'reset-app'];
+    if (data === undefined) throw new Error('no Data and privacy');
+    expect(data).toEqual({ id: 'data', rows: ['export', 'import', ...others] });
+    expect(rowsIn(data, 'touch')).toEqual(data.rows);
+    expect(rowsIn(data, 'desktop')).toEqual(data.rows);
+    expect(rowsIn(data, 'tv')).toEqual(others);
   });
 
   describe('Playback → When a stream fails (US-66 AC1, AC3; ADR-0020 §3.1)', () => {
