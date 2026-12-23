@@ -107,3 +107,8 @@ Any screen's content or order; what the screens put in b7's group (`UI-15`, `UI-
 
 ## 11. Open points
 `AND-00`'s result: the orchestrator. UNVERIFIED: that the light and the picture's fade hold 100 ms on the CHiQ and the LG.
+
+## Found since this brief was written (2026-12-23)
+- The accounts' sheet on a phone held sideways has two scrolling areas, one inside the other: make it one (seen on staging, 882 x 344).
+- `UI-13c` was merged first (#96): this item adds the `touchLight` step to the stage's default light (`UI-13c` §3).
+- Today's figures: first download 147.2 KB, all styles 41.3 (#99).

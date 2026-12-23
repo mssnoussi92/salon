@@ -8,7 +8,7 @@
 | Reviewer | A different agent; the TL for the virtualiser's window (its `DESIGN.md` §4 to §6) |
 | Design PR first? | no |
 | Brief written by, date | FE-1 for the orchestrator, 2026-12-23 |
-| Status | In progress (PR #94) |
+| Status | Merged (PR #94) |
 
 ## 1. Goal
 On Chromium 79 with the processor slowed six times, moving the focus in the Movies grid in TV mode took far more than the 100 ms promised: 137 ms along a row, 203 from row to row (`UI-13a`'s measure). Home and Live TV were fine. The TV with its remote is the look's first target, so the grid must answer as they do, without looking different.
