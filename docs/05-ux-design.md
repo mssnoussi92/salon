@@ -1726,7 +1726,7 @@ flowchart TB
 - **The wall is the focus info line (TV):** the focused poster's full clean title, year, rating, **all its language chips** and badge, so long and right-to-left titles are always readable in full somewhere (US-26 AC2). On the TV there is no title and no year under the posters; everywhere else both are (§2.16).
 - Card overlays: **language chips at the top-start corner** (at most two; chips the whole category shares are left off, §4.18), watched tick or thread at the bottom, playability badge at the top end ("MKV" with "Plays in VLC" on the iPhone, US-28). Nothing else on the art.
 - **Back from deep in the grid** jumps to the first row; a second Back leaves (US-12 AC5, v0.1).
-- **Fast scrolling** (`NAV-06` lite, **v0.2**): while Down is held, the focus speeds up. The **position pill** at the grid's top end ("1,240 of 5,000") comes earlier, in v0.1 on TV (§5.3 rule 5).
+- **Fast scrolling** (`NAV-06` lite, **v0.2**): while Up or Down is held on the TV, the focus speeds up, and the **position pill** at the grid's top end says where it is ("1,240 of 5,000", §5.3 rule 5).
 - Category loading: cached → instant; not cached → skeleton grid at once, "Loading Action…" after 500 ms, and an error panel inside the grid area if it fails (§4.14). The rail stays usable the whole time.
 - Phone: a 3-column grid with two lines for the title and its year; categories in the slot, Sort and the rest in ⋯.
 
@@ -3428,7 +3428,19 @@ Dashed arrows and screens marked v0.2 aren't part of v0.1. S04 and S05 come in r
    | Vertical lists (channels, episodes, categories, settings) | The focused row stays in the **third slot**, so two rows of context show above | The first rows don't scroll |
    | Header | Stays (v2 slid it away, OD-22) | — |
 
-5. **Key repeat:** holding an arrow moves one item (or row) per repeat, and scrolling is instant while the key is held (§2.9). On release the focus stops within 100 ms and doesn't overshoot. **The position pill ships in v0.1** (`UI-04`, 07 row 19; an owner question, 07 §14), in TV mode only: long grids and lists show it during key repeat and Magic Remote wheel scrolling, and it hides 800 ms after the last repeat or wheel notch. **v0.2** (`NAV-06` lite, US-14 AC2): after 2 s a held key moves one screen per repeat. The TV's paths propose a finer rhythm for 2,000 films: 8 rows a second, one screen a step after 1.5 s, five rows a step after 4 s, about 10 s from end to end; to be tuned on the set. While it lasts no picture is asked for, and the pill says "412 of 2,000", or the letter when the order is A–Z.
+5. **Key repeat:** holding an arrow moves one item (or row) per repeat, and scrolling is instant while the key is held (§2.9). **On the TV, Up or Down held in a grid or a list of more than 100 items speeds up** (`US-14b`, `NAV-06` lite, US-14 AC2). The rhythm is Salon's, not the remote's, because remotes repeat 5 to 30 times a second or not at all:
+
+   | Since the press | A step, 8 a second |
+   |---|---|
+   | 0.4 s | one row |
+   | 2 s | one screen |
+   | 4 s | the share of the list that crosses it in 7 s, one screen at least: 6 rows of 2,000 films, 36 of 2,000 channels |
+
+   About 10 s from end to end for 2,000 films or 2,000 channels, under 12 for any list. (The TV's paths proposed one screen after 1.5 s, against the PRD's 2, and five rows after 4 s, which is less than a screen of channels.) To be tuned on the set, in one place: `RACE` in `packages/ui/src/virtual/race.ts`.
+   - **On release** the focus stops within 100 ms and doesn't overshoot, late frames or not. The first and the last row end the hold there; another key ends it too.
+   - **While it lasts** no picture is asked for: a poster is its flat slot and its title, without chips or ornament. Everything comes 100 ms after the focus has come to rest.
+   - **The position pill** (`UI-04`, 07 row 19), in TV mode only, says "412 of 2,000" during the race and Magic Remote wheel scrolling, and hides 800 ms after the last step or notch. "Or the letter when the order is A–Z" is not built.
+   - Rails, rows, shorter lists, touch and the laptop keep one item per repeat.
 6. **Disabled controls stay focusable on TV** and show their reason (§2.8). Hidden controls are never focusable.
 7. **The focused element is always fully on screen** before the frame is drawn, never under the header, an overlay or the keyboard (US-11 AC6).
 8. **Background updates never move the focus** (one exception, written at its place: a failure with no source left, §4.14). If the focused item disappears from a refreshed list, the focus goes to the item now at the same position, else the last item.

@@ -383,6 +383,26 @@ export function harness(): Harness {
   };
 }
 
+/**
+ * Time goes by, frames included; the remote repeats `held` every 50 ms, if one is held. `h`: a
+ * harness, or a whole screen's (features/).
+ */
+export function pass(
+  h: {
+    press(action: InputAction, phase?: InputEvent['phase']): unknown;
+    readonly clock: { advance(ms: number): void };
+  },
+  dom: Dom,
+  ms: number,
+  held?: InputAction,
+): void {
+  for (let gone = 0; gone < ms; gone += 25) {
+    h.clock.advance(25);
+    if (held !== undefined && gone % 50 === 25) h.press(held, 'repeat');
+    dom.frames();
+  }
+}
+
 function Button(props: { readonly id: string }): VNode {
   const ref = useFocusItem(props.id);
   return <button type="button" ref={ref} data-name={props.id} />;
