@@ -8,7 +8,7 @@
 | Reviewer | FE-2, who puts Home's slot in it next |
 | Design PR first? | no: the calls (`useTitleLine`, `useTableSlot`, `SlotKey`) are in `UI-13b`'s design pull request |
 | Brief written by, date | `UI-12` for the orchestrator, 2026-12-22 |
-| Status | Ready when `UI-13a` is merged and `UI-13b`'s design pull request is reviewed. **It doesn't wait for the TV's measure:** it draws nothing on a TV, and freezes only the touch side of four calls, `WindowPicture` and `touchLight` (§3) |
+| Status | In review (PR #96). It draws nothing on a TV, so it didn't wait for the TV's measure; it freezes only the touch side of four calls, `WindowPicture` and `touchLight` (§3) |
 
 ## 1. Goal
 The phone and the Fold get their half of the new look: a table fixed under the thumb with the tabs and what one does most, and one line at the top with the title and the accounts. The Fold is the first device the owner tests.
