@@ -142,7 +142,7 @@ async function restart(): Promise<void> {
 }
 
 // An emulator that kept something of a former dry run starts clean.
-adb.shell("pkill -f 'on-tv[.]sh'; pkill -f 'logcat.*Salon[SM]'");
+adb.shell("pkill -f 'on-tv[.]sh'; pkill -9 -f 'logcat.*Salon[SM]'");
 adb.run(['uninstall', PACKAGE]);
 adb.shell(`rm -rf ${TV_DIR}`);
 const before = settings();
@@ -192,7 +192,7 @@ if (!values.full) {
   await sleep(25_000);
   await until('part 1 went on without adb', 60, () => steps().includes('cold-2'));
   // Android ends a log reader that is too slow: both of ours, here.
-  adb.shell("pkill -f 'logcat.*Salon[SM]'");
+  adb.shell("pkill -9 -f 'logcat.*Salon[SM]'");
 
   log('== Back in the middle of a step');
   await until('the page is measured', 180, () =>
@@ -227,6 +227,8 @@ if (!values.full) {
   await measure('--part', '1');
   const twice = await measure('--part', '1');
   check(twice.code === 1 && twice.text.includes('déjà'), 'a part is never started twice');
+  // A reader that is there and hears nothing: the rest of part 1 does without them.
+  adb.shell("pkill -STOP -f 'logcat.*Salon[SM]'");
 }
 
 const shots = new Set<string>();

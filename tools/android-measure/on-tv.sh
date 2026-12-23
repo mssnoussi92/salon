@@ -38,6 +38,7 @@ listen() {
   touch "$D/hear-$PART"
   hear SalonState "$D/state.log" &
   hear SalonMeasure "$D/report.jsonl" &
+  look &
   trap 'deaf' EXIT
 }
 # `-T 1`: the last line, then what comes. With a time in its place a silenced log gives nothing.
@@ -52,11 +53,20 @@ hear() {
     sleep 1
   done
 }
-# Never `kill` these two loops: Android's shell passes the signal on to this whole script.
+# A reader may also stay there and hear nothing more (seen on Android 11): the state is looked up at
+# the end of the log as well, and so are a step's own lines when it ends.
+look() {
+  while [ -e "$D/hear-$PART" ]; do
+    logcat -d -t 2000 -v raw -s SalonState:I 2>/dev/null | grep -v '^---' >> "$D/state.log"
+    sleep 10
+  done
+}
+lines() { logcat -d -v raw -s SalonMeasure:I 2>/dev/null | grep "\"$token\"" >> "$D/report.jsonl"; }
+# Never `kill` these loops: Android's shell passes the signal on to this whole script.
 deaf() {
   sleep 1
   rm -f "$D/hear-$PART"
-  pkill -f 'logcat.*Salon[SM]'
+  pkill -9 -f 'logcat.*Salon[SM]'
 }
 state() {
   if [ -s "$D/state.log" ]; then
@@ -148,7 +158,10 @@ miss() { MISSED=$((MISSED + 1)); }
 
 # Waits for the end of the step. $1: the longest wait in seconds; $2: what to read meanwhile.
 finish() {
-  watch_end "$@" && return 0
+  watch_end "$@"
+  ended=$?
+  lines
+  [ "$ended" -eq 0 ] && return 0
   miss
   return 1
 }

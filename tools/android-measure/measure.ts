@@ -152,7 +152,7 @@ async function free(adb: Adb): Promise<void> {
     stop('Une partie tourne déjà. Pour l’arrêter : Accueil ou Retour sur la télécommande.');
   }
   // A script that was killed leaves its two readers of the app's log behind.
-  adb.shell("pkill -f 'on-tv[.]sh'; pkill -f 'logcat.*Salon[SM]'");
+  adb.shell("pkill -f 'on-tv[.]sh'; pkill -9 -f 'logcat.*Salon[SM]'");
 }
 
 /** The part goes on by itself on the TV: the network may drop, the laptop may be closed. */
@@ -286,7 +286,7 @@ async function collect(adb: Adb): Promise<boolean> {
 }
 
 function remove(adb: Adb): void {
-  adb.shell("pkill -f 'on-tv[.]sh'; pkill -f 'logcat.*Salon[SM]'");
+  adb.shell("pkill -f 'on-tv[.]sh'; pkill -9 -f 'logcat.*Salon[SM]'");
   adb.shell(`am force-stop ${PACKAGE}`);
   adb.run(['uninstall', PACKAGE]);
   adb.shell(`rm -rf ${TV_DIR}`);
