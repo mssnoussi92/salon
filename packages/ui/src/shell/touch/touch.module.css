@@ -422,7 +422,8 @@
 }
 
 .tab svg {
-  margin-block-end: 0.125rem;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
 }
 
 /* The open section: its icon is lit, its word semibold, and the lamp's halo lies on the table. */
@@ -530,10 +531,6 @@
   padding-block-end: var(--space-1);
   padding-inline-start: var(--space-2);
   padding-inline-end: var(--space-2);
-}
-
-.side .tab svg {
-  margin-block-end: 0;
 }
 
 .side .slot {

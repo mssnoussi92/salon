@@ -214,6 +214,7 @@ describe('the table (05 §2.13, §3.1)', () => {
         expect(at.height).toBeGreaterThanOrEqual(48);
         expect(at.left).toBeGreaterThanOrEqual(0);
         expect(at.right).toBeLessThanOrEqual(width);
+        expect(box(tab.querySelector('svg')).width).toBe(28);
         const before = i === 0 ? null : box(tabs[i - 1]);
         const gap = before === null ? 8 : side ? at.top - before.bottom : at.left - before.right;
         expect(gap).toBeGreaterThanOrEqual(side ? 8 : 0);
