@@ -79,9 +79,9 @@ export class Adb {
     this.host('disconnect', this.serial);
   }
 
-  /** Is on-tv.sh at work? (The brackets: this command must not find itself.) */
+  /** Is on-tv.sh at work? Its log readers have the same name and don't count. */
   busy(): boolean {
-    return this.shell("ps -A -o ARGS | grep -c 'on-tv[.]sh'") !== '0';
+    return this.shell(`ps -o ARGS -p "$(cat ${TV_DIR}/pid)" 2>/dev/null`).includes('on-tv.sh');
   }
 
   /**

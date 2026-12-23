@@ -153,7 +153,7 @@ if (!values.full) {
   log(`the TV's log is silenced: ${adb.shell('getprop log.tag') === 'S' ? 'yes' : 'refused'}`);
   log('== Part 2 before anything else');
   const early = await measure('--part', '2');
-  check(early.code === 1 && early.text.includes('--apk'), 'it says to start with --apk');
+  check(early.code === 1 && early.text.includes('commence par'), 'it says where to start');
 
   log('== The session, left with Home at the first list');
   let asked = false;
@@ -191,6 +191,8 @@ if (!values.full) {
   log('adb is cut for 25 s');
   await sleep(25_000);
   await until('part 1 went on without adb', 60, () => steps().includes('cold-2'));
+  // Android ends a log reader that is too slow: both of ours, here.
+  adb.shell("pkill -f 'logcat.*Salon[SM]'");
 
   log('== Back in the middle of a step');
   await until('the page is measured', 180, () =>
@@ -283,7 +285,8 @@ check(!/\d+\.\d+\.\d+\.\d+/.test(table), 'the public one has not');
 check(!adb.shell('pm list packages').includes(PACKAGE), 'no app is left');
 check(adb.shell(`ls -d ${TV_DIR} ${APP_FILES} 2>/dev/null`) === '', 'no file is left');
 check(adb.shell('getprop log.tag.SalonState') === '', 'the log level is as before');
-check(!adb.busy() && adb.shell("pgrep -f 'logcat.*Salon[SM]'") === '', 'nothing runs any more');
+const readers = adb.shell("pgrep -f 'on-tv[.]sh|logcat.*Salon[SM]'");
+check(!adb.busy() && readers === '', 'nothing runs any more');
 const now = new Set(settings().split('\n'));
 const changed = before
   .split('\n')

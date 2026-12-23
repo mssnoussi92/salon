@@ -11,7 +11,8 @@ import {
   print,
 } from './table.ts';
 
-const line = (fields: object): string => `${JSON.stringify({ t: 1, ...fields })}\n`;
+let clock = 0;
+const line = (fields: object): string => `${JSON.stringify({ t: (clock += 1), ...fields })}\n`;
 /** `count` frames shown every 20 ms from `from`, as --latency prints them. */
 const reading = (from: number, count: number, skip: readonly number[] = []): string[] => [
   '16666667',
@@ -122,6 +123,16 @@ describe('the table', () => {
     const report = line({ token, step: 'focus', what: 'hold', ms: 10, rows: 12 }) + done(token);
     const row = new Results(report, '').rows(true).find((entry) => entry.row === '1b');
     expect(row?.ok).toBe(false);
+  });
+
+  test('a line that was read twice counts once', () => {
+    const token = '1-zaps-1';
+    const zap = line({ token, step: 'zaps', what: 'zap', ms: 300 });
+    const other = line({ token, step: 'zaps', what: 'zap', ms: 300 });
+    const row = new Results(zap + other + zap + other + done(token), '')
+      .rows(true)
+      .find((entry) => entry.what === 'Zaps to the first picture');
+    expect(row?.value).toContain('2 of 2');
   });
 
   test('a report cut in the middle of a line is read up to there', () => {

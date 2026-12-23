@@ -35,16 +35,27 @@ note() { echo "@ $token $1 $(now)" >> "$S"; }
 listen() {
   setprop log.tag.SalonState V
   setprop log.tag.SalonMeasure V
-  since="$(date +'%m-%d %H:%M:%S.000')"
-  logcat -T "$since" -v raw -s SalonState:I >> "$D/state.log" 2>/dev/null &
+  hear SalonState "$D/state.log" &
   L1=$!
-  logcat -T "$since" -v raw -s SalonMeasure:I >> "$D/report.jsonl" 2>/dev/null &
+  hear SalonMeasure "$D/report.jsonl" &
   L2=$!
   trap 'deaf' EXIT
+}
+# `-T 1`: the last line, then what comes. With a time in its place a silenced log gives nothing.
+# Android ends a reader that is too slow: the next one starts further back (the table drops the
+# lines that came twice).
+hear() {
+  back=1
+  while :; do
+    logcat -T "$back" -v raw -s "$1:I" >> "$2" 2>/dev/null
+    back=2000
+    sleep 1
+  done
 }
 deaf() {
   sleep 1
   kill "$L1" "$L2" 2>/dev/null
+  pkill -f 'logcat.*Salon[SM]'
 }
 state() {
   if [ -s "$D/state.log" ]; then
@@ -267,6 +278,7 @@ trips() {
   finish 60 ""
 }
 
+echo $$ > "$D/pid"
 echo running > "$D/part$PART.state"
 listen
 token="$PART-start"

@@ -26,9 +26,10 @@ export interface Row {
   readonly ok: boolean | null;
 }
 
+/** The same line twice is one line: a log reader that was started again reads a little back. */
 export function parseReport(text: string): ReportLine[] {
   const lines: ReportLine[] = [];
-  for (const line of text.split('\n')) {
+  for (const line of new Set(text.split('\n'))) {
     // The last line may be cut: the TV was switched off while it was written.
     try {
       if (line !== '') lines.push(JSON.parse(line) as ReportLine);

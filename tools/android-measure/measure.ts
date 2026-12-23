@@ -1,5 +1,5 @@
 // AND-00 (docs/briefs/AND-00.md; branch exp/and-00-measure-tv, never merged): the one command.
-//   node tools/android-measure/measure.ts --apk <file>
+//   node tools/android-measure/measure.ts [--apk <file>, or salon-measure.apk beside this script]
 //        asks for the TV's address, installs, prepares, waits for the person, starts part 1
 //   … --part 1            starts part 1 again (the missing steps only)
 //   … --part 1 --again    the three videos only: the lost frames were near the limit
@@ -152,7 +152,7 @@ async function free(adb: Adb): Promise<void> {
     stop('Une partie tourne déjà. Pour l’arrêter : Accueil ou Retour sur la télécommande.');
   }
   // A script that was killed leaves its two readers of the app's log behind.
-  adb.shell("pkill -f 'logcat.*Salon[SM]'");
+  adb.shell("pkill -f 'on-tv[.]sh'; pkill -f 'logcat.*Salon[SM]'");
 }
 
 /** The part goes on by itself on the TV: the network may drop, the laptop may be closed. */
@@ -233,7 +233,7 @@ async function session(adb: Adb, apk: string): Promise<void> {
       '',
       'La partie 1 tourne sur la télé : environ 40 minutes (50 si la télé est lente), sans le son.',
       "- Tu peux fermer l'ordinateur. Tu peux aussi reprendre la télé quand tu veux : Accueil ou Retour arrête la mesure.",
-      '- Arrêtée ? La même commande avec --part 1 (sans --apk) refait seulement ce qui manque.',
+      '- Arrêtée ? La même commande avec --part 1 refait seulement ce qui manque.',
       '- Finie ? Avec --collect, tu vois les résultats.',
     ].join('\n'),
   );
@@ -297,6 +297,11 @@ function remove(adb: Adb): void {
   );
 }
 
+// Before any question: this folder and these four files are all that the command needs.
+const apk = resolve(values.apk ?? join(HERE, 'salon-measure.apk'));
+const first = values.part === undefined && !values.collect && !values.remove;
+if (first && !existsSync(apk)) stop('Il manque le fichier de l’application : --apk <fichier>.');
+
 const adb = await connect();
 if (values.collect || values.remove) {
   const read = await collect(adb);
@@ -310,7 +315,7 @@ if (values.collect || values.remove) {
   if (values.part !== '1' && values.part !== '2') stop('--part 1 ou --part 2.');
   await allowed(adb);
   if (!adb.shell(`cat ${TV_DIR}/partsetup.done`).includes('checks')) {
-    stop("L'application n'est pas prête sur cette télé : commence par la commande avec --apk.");
+    stop("L'application n'est pas prête sur cette télé : commence par la commande sans option.");
   }
   await start(adb, values.part);
   say(
@@ -319,7 +324,6 @@ if (values.collect || values.remove) {
       : 'La partie 2 tourne : 2 heures, sans le son. Accueil ou Retour l’arrête ; il faudra alors la refaire en entier.',
   );
 } else {
-  if (values.apk === undefined) stop('Il manque --apk <fichier>.');
-  await session(adb, resolve(values.apk));
+  await session(adb, apk);
 }
 process.exit(0);
