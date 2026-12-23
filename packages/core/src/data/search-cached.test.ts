@@ -223,6 +223,15 @@ describe('what it finds', () => {
     expect(idsOf(await find('bridge', { limitPerKind: 2 }))).toEqual(['10', '21']);
   });
 
+  it('puts the category opened last first, between hits of one rank and one date', async () => {
+    const { load, find } = await setup();
+    await load('1', [film('10', 'Bridge')]);
+    expect(idsOf(await find('bridge'))).toEqual(['10']);
+    // Prepared after the other one, and opened after it.
+    await load('2', [film('20', 'Bridge', { categoryIds: ['2'] })]);
+    expect(idsOf(await find('bridge'))).toEqual(['20', '10']);
+  });
+
   it('F13 leaves out the words after the 16th, as the companion does: the ranks compare', async () => {
     const { load, find } = await setup();
     expect(CACHED_SEARCH.maxWords).toBe(SEARCH_LIMITS.words);
@@ -260,12 +269,21 @@ describe('what it finds', () => {
 
   it('searches also what the storage refused and the session keeps in memory', async () => {
     const { storage, load, find } = await setup();
+    await load('0', [film('1', 'Moth')]);
     await load('1', [film('10', 'Bridge')]);
     storage.quotaBytes = 1;
-    await load('2', [film('20', 'Bridge End', { categoryIds: ['2'] })]);
-    // Loaded again, and refused: the newer list is the one in memory.
+    // Loaded again, and refused: the newer list is the one in memory. To make room the storage let
+    // go of the category opened longest ago, so the older list is still there.
     await load('1', [film('11', 'Bridge')]);
+    expect(storage.rows('salon-cache', CACHE_STORES.items)).toMatchObject([
+      { id: '1', data: [{ id: '10' }] },
+    ]);
+    // It isn't searched, nor are the newer one's rows made again because of it.
+    for (let i = 0; i < 2; i += 1) expect(idsOf(await find('bridge'))).toEqual(['11']);
+    expect(parts()).toEqual([1]);
+    await load('2', [film('20', 'Bridge End', { categoryIds: ['2'] })]);
     expect(idsOf(await find('bridge'))).toEqual(['11', '20']);
+    expect(parts()).toEqual([1, 1]);
   });
 });
 
@@ -409,6 +427,15 @@ describe('how it prepares them', () => {
     const long = ask({ q: 'bridge' });
     clock.advance(2 * CACHED_SEARCH.keepMs);
     expect(idsOf(await settled(long))).toEqual(['10']);
+    expect(parts()).toEqual([1, 1]);
+    // Nor when another call ended before it.
+    const aborted = new AbortController();
+    aborted.abort();
+    const ended = failureOf(ask({ q: 'moth' }, aborted.signal));
+    const longer = ask({ q: 'bridge' });
+    expect(await ended).toMatchObject({ op: 'search' });
+    clock.advance(2 * CACHED_SEARCH.keepMs);
+    expect(idsOf(await settled(longer))).toEqual(['10']);
     expect(parts()).toEqual([1, 1]);
   });
 

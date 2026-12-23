@@ -12,6 +12,7 @@ import {
   testClock,
   type TestClock,
 } from '../data/catalogue.test-support.ts';
+import { CACHED_SEARCH } from '../data/search-cached.ts';
 import { fail, type AccountId, type ItemSummary } from '../domain/index.ts';
 import {
   MB,
@@ -49,6 +50,14 @@ interface Setup {
 }
 
 const TV_LIMITS: CapabilityLimits = { maxCategoryBytes: 4 * MB };
+
+const FILM_SEARCH: SearchRequest = {
+  q: 'film',
+  kinds: ['movie'],
+  excludeCategoryIds: {},
+  includeAdultItems: true,
+  limitPerKind: 50,
+};
 
 interface ComposeOptions {
   readonly limits?: CapabilityLimits;
@@ -200,7 +209,7 @@ describe('the data runtime', () => {
   });
 
   it('keeps what a search prepared until its account closes or a cache is cleared (CORE-16)', async () => {
-    const { runtime, clock, log } = compose();
+    const { runtime, clock, log, transport } = compose();
     const open = async (accountId: AccountId): Promise<void> => {
       await runtime.openSession(sessionRequest(accountId));
       await runtime.catalogue(accountId).items('movie', '1');
@@ -210,18 +219,11 @@ describe('the data runtime', () => {
     const search = async (accountId: AccountId): Promise<readonly [number, number]> => {
       const lines = log.find('search: cached').length;
       let films: number | undefined;
-      const request: SearchRequest = {
-        q: 'film',
-        kinds: ['movie'],
-        excludeCategoryIds: {},
-        includeAdultItems: true,
-        limitPerKind: 50,
-      };
       void runtime
         .catalogue(accountId)
-        .searchCached?.(request)
+        .searchCached?.(FILM_SEARCH)
         .then(({ groups }) => (films = groups.movie?.length));
-      for (let turns = 0; turns < 10 && films === undefined; turns += 1) {
+      for (let turns = 0; turns < 200 && films === undefined; turns += 1) {
         await flush();
         clock.advance(0);
       }
@@ -245,13 +247,63 @@ describe('the data runtime', () => {
       [1, 1],
       [1, 0],
     ]);
-    await runtime.catalogue(A).clear('account');
+    // A list as long as the limit, opened last: no room is left for the other account's.
+    const long = Array.from({ length: CACHED_SEARCH.maxItems }, (_, i) => ({
+      stream_id: 1_000 + i,
+      name: 'Example Film',
+      container_extension: 'mp4',
+      category_id: '1',
+    }));
+    transport.answers.set('get_vod_streams:1', long);
+    clock.advance(1_000);
+    await runtime.catalogue(A).items('movie', '1', { forceRefresh: true });
+    await flush();
     expect([await search(A), await search(B)]).toEqual([
+      [50, CACHED_SEARCH.maxItems],
       [0, 0],
-      [1, 0],
+    ]);
+    // Cleared: its rows leave their room at once, before anyone searches that account again.
+    await runtime.catalogue(A).clear('account');
+    expect([await search(B), await search(A)]).toEqual([
+      [1, 1],
+      [0, 0],
     ]);
     await runtime.catalogue(A).clear('all');
     expect(await search(B)).toEqual([0, 0]);
+  }, 60_000);
+
+  it('searches only when a list being read from the cache is there (CORE-16)', async () => {
+    const storage = gatedStorage();
+    let release = (): void => undefined;
+    let held = Promise.resolve();
+    const open = storage.open.bind(storage);
+    // The lists are read in a transaction, which the test holds; the search reads without one.
+    storage.open = async (...args) => {
+      const db = await open(...args);
+      return { ...db, tx: (...tx) => held.then(() => db.tx(...tx)) };
+    };
+    const { runtime, clock, log } = compose({ storage });
+    await runtime.openSession(sessionRequest(A));
+    await runtime.catalogue(A).items('movie', '1');
+    await flush();
+
+    held = new Promise((resolve) => (release = resolve));
+    const list = runtime.catalogue(A).items('movie', '1');
+    const search = runtime.catalogue(A).searchCached?.(FILM_SEARCH);
+    const turns = async (): Promise<void> => {
+      for (let i = 0; i < 5; i += 1) {
+        await flush();
+        clock.advance(0);
+      }
+      await flush();
+    };
+    await turns();
+    expect(log.find('search: cached')).toEqual([]);
+    release();
+    await expect(list).resolves.toMatchObject({ origin: 'cache' });
+    await turns();
+    expect(log.find('search: cached')).toHaveLength(1);
+    expect((await search)?.groups.movie).toHaveLength(1);
   });
 
   it('builds a stream URL without any request', async () => {
