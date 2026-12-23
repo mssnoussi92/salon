@@ -25,6 +25,7 @@ export type {
   Countdown,
   ExpiryBand,
   HostChange,
+  JoinedAccount,
   KeptAccounts,
   OutReason,
   SessionService,

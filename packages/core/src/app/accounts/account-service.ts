@@ -24,7 +24,8 @@
 // - "Clear catalogue cache" (US-53) clears every account's cache the same way, and nothing else.
 // - Several accounts kept in one go (CORE-17, ADR-0012 §8): each is written like a save or a
 //   replace, none is made active on the way, then at most one is. An account that couldn't be
-//   written stops none of the others.
+//   written stops none of the others. An import (US-41) writes its accounts itself, in its own
+//   transaction with the library: `join` only lists them and opens one when none is in use.
 // - Every change runs in the session's queue, one at a time. Logs carry codes and ops only.
 import { accountIdFromBytes, fail, libraryKeyOf } from '../../domain/index.ts';
 import type {
@@ -248,19 +249,37 @@ export function createAccountService(deps: AccountServicesDeps, core: SessionCor
         kept.push({ ok: false, error });
       }
     }
+    return { kept, ...(await openOneOf(written)) };
+  }
+
+  /** Opens the account `toOpen` chooses, if any. */
+  async function openOneOf(written: readonly AccountId[]): Promise<Omit<KeptAccounts, 'kept'>> {
     const before = state.activeId();
     const next = toOpen(written);
-    if (next === undefined) return { kept, opened: null, openError: null };
+    if (next === undefined) return { opened: null, openError: null };
     try {
       await core.activateNow(next, 'switch-account');
-      return { kept, opened: next, openError: null };
+      return { opened: next, openError: null };
     } catch (caught) {
       const { error } = failAs(caught, 'switch-account');
       // A switch that fails leaves none in use: the one before comes back.
       if (before !== null) await core.activateNow(before, 'switch-account').catch(noop);
-      return { kept, opened: null, openError: error };
+      return { opened: null, openError: error };
     }
   }
+
+  const join: AccountService['join'] = (write) =>
+    state.serial(async () => {
+      const { added, result } = await write();
+      if (added.length === 0) return { result, opened: null, openError: null };
+      for (const { account, secrets } of added) {
+        state.keep(account);
+        state.noteSaved(account.id, secrets);
+      }
+      state.publish();
+      deps.canary?.noteAccounts(true);
+      return { result, ...(await openOneOf(added.map(({ account }) => account.id))) };
+    });
 
   async function rename(id: AccountId, nickname: string): Promise<void> {
     const op: OperationId = 'rename-account';
@@ -389,6 +408,7 @@ export function createAccountService(deps: AccountServicesDeps, core: SessionCor
     },
     replace: (id, draft, o) => state.serial(() => replace(id, draft, o.keepLibrary)),
     keepAll: (items) => state.serial(() => keepAll(items)),
+    join,
     rename: (id, nickname) => state.serial(() => rename(id, nickname)),
     remove: (id) => state.serial(() => remove(id)),
     removeAll: () => state.serial(removeAll),

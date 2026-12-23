@@ -152,4 +152,34 @@ describe('createSortMemory', () => {
     await flush();
     expect(movies.get()).toBe('provider');
   });
+
+  it('an import into the host reads its sorts again, after the writes asked for (US-41)', async () => {
+    const records = new Map<LibraryKey, SourcePrefs>();
+    const base = store(records);
+    let tell!: Parameters<NonNullable<SourcePrefsStore['onStored']>>[0];
+    const prefs: SourcePrefsStore = { ...base, onStored: (listener) => (tell = listener) };
+    const memory = createSortMemory({ active: writable({ libraryKey: ONE }), prefs, clock });
+    const movies = memory.order('movie');
+    const choosing = memory.choose('movie', 'a-z');
+    // The write lands first; the file's newer sort then replaces it.
+    base.setSourcePrefs.mockImplementationOnce(() => {
+      records.set(ONE, {
+        libraryKey: ONE,
+        sort: { movie: 'rating' },
+        showAdult: false,
+        updatedAt: 50,
+      });
+      return Promise.resolve();
+    });
+    tell({ libraryKey: ONE, imported: true });
+    await choosing;
+    await flush();
+    expect(movies.get()).toBe('rating');
+
+    const reads = base.sourcePrefs.mock.calls.length;
+    tell({ libraryKey: TWO, imported: true });
+    tell({ libraryKey: ONE });
+    await flush();
+    expect(base.sourcePrefs).toHaveBeenCalledTimes(reads);
+  });
 });

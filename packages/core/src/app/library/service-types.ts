@@ -43,7 +43,8 @@ export interface LibraryServiceDeps {
   /**
    * What is stored in the library this service holds, its own writes included (CORE-11c): its memory
    * follows it. For a service that records no position itself: an older one of its own would come
-   * back over a newer one. Absent for the app's own service, whose memory is ahead of the library.
+   * back over a newer one. The app's own service, whose memory is ahead of the library, is told of
+   * imports only (US-41).
    */
   readonly onStored?: LibraryStore['onStored'];
   /** The channel watched last on the device, whatever its server (last-channel.ts). Absent: none. */
