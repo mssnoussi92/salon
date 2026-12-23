@@ -39,6 +39,7 @@
     "smoke:old-chromium": "node tools/smoke-old-chromium/gt1.ts",
     "smoke:key-461": "node tools/smoke-key-461/gt4.ts",
     "companion:dev": "node server/companion/dev/dev.ts",
+    "companion:memory": "node server/companion/bench/index-memory.ts",
     "mock:provider": "node packages/test-fixtures/mock-provider/cli.ts",
     "e2e": "echo 'e2e: not set up yet (QA-03)' >&2 && exit 1"
   },

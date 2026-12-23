@@ -25,6 +25,14 @@ It serves the test build as Caddy does (same CSP) and passes `/api/*` to the com
 - **Without a companion:** `pnpm companion:dev --no-companion` answers 404 to `/api/*`, as staging did before `INF-7`.
 - `--port <n>` takes another port, `--dir <folder>` another web build. Stop it with Ctrl+C, or `kill` the PID it prints.
 
+## Its memory
+
+```sh
+pnpm build && pnpm companion:memory
+```
+
+It starts the built companion with the production unit's Node flags, and compares its memory with the budget in [ADR-0011 §6](../../docs/adr/0011-whole-catalogue-search-index.md): idle, during an index build of a generated catalogue, with one index loaded, and the time to reload one. About half a minute, Linux only; it ends with 1 above any limit. Until `CMP-03a` the build is a stub (`bench/stub/`; [QA-15](../../docs/briefs/QA-15.md) says what replaces it). CI runs it on pull requests that touch the companion, the sources or the text rules, and every night. It isn't a required check.
+
 ## The handoff
 
 [ADR-0012](../../docs/adr/0012-phone-to-tv-account-handoff.md); `src/modules/handoff.ts`. The envelope is `{ v: 2, enc: 'none', accounts: [{ sourceType, nickname?, config, secrets }] }`, 1 to 20 accounts, 32 KB at most. It stays in memory until the TV reads it, 10 minutes after the code was given at most, and a restart loses it. It is never logged and never on disk.

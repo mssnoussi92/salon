@@ -604,9 +604,10 @@ A small Node HTTP app on a loopback address only (`pnpm mock:provider` starts it
 Coverage is a floor, not a goal. Every bug fix comes with a test that reproduces it.
 
 ### 6.8 Companion memory benchmark (v0.2; ADR-0011 §6, CTO M-2)
-- `server/companion/bench/index-memory.ts` starts the real companion (bundled) against the mock provider serving the **generated** `QA-04` catalogue (about 31 MB of JSON).
-- It measures idle RSS, triggers one index build (in its `worker_threads` worker), samples RSS every 50 ms, then runs 100 searches and one reload of a second index from its rows file.
-- **It fails** when any value goes above its limit in the ADR-0011 budget table (idle, build peak, resident index, reload time; the numbers live only there), or when search P95 goes above the PRD's 200 ms.
+- `pnpm build && pnpm companion:memory` (`server/companion/bench/index-memory.ts`, `QA-15`) starts the real companion (bundled, with the production unit's Node flags) against the mock provider serving the **generated** `QA-04` catalogue (about 34 MB of JSON with the live channels).
+- It measures idle RSS, triggers one index build (in its `worker_threads` worker), samples RSS every 50 ms, then loads an index from its rows file into a fresh process and replaces it by a second one. Until `CMP-03a` the build and the index are a stub (`bench/stub/`). `CMP-03b` adds the 100 searches.
+- **It fails** when any value goes above its limit in the ADR-0011 budget table (idle, build peak, resident index, reload time; the numbers live only there), or, from `CMP-03b`, when search P95 goes above the PRD's 200 ms.
+- It runs in `companion-memory.yml`: on pull requests by path, every night, and by hand. It is not a required check: a path filter would leave every other pull request waiting for it.
 - It exists **before** the search UI is built (start of v0.2). `CMP-04` on CT 110 later only confirms the numbers with the real catalogue.
 
 ---

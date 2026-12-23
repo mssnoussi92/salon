@@ -1,6 +1,7 @@
 # Nightly gates on main (FND-09; docs/04 §7.6, docs/07 §9.2). Every per-PR gate again, plus the
 # nightly-only ones that exist so far: G7 knip and G13 pnpm audit. Each step after the setup runs
-# even when an earlier one failed, so one morning shows every red gate.
+# even when an earlier one failed, so one morning shows every red gate. G20, the companion's
+# memory, is a workflow of its own that this one calls.
 # Jobs whose items don't exist yet are PLACEHOLDERS below (`if: false`, shown as skipped).
 # CI holds no secret and never uses the real provider (docs/07 §9.8).
 name: Nightly
@@ -55,6 +56,11 @@ jobs:
       - name: pnpm build:check (layout, G10 es-check, G11 SEC-08, G9 budgets, .gz)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: pnpm build:check
+
+  companion-memory:
+    # Also on pull requests that touch what it measures (QA-15).
+    name: Companion memory
+    uses: ./.github/workflows/companion-memory.yml
 
   # ---------------------------------------------------------------------------------------------
   # PLACEHOLDERS: the owning item replaces `if: false` with the real job.
