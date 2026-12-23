@@ -4,8 +4,8 @@
 //
 // A film or a series is searched by its clean title and its year. Its raw name is not searched:
 // `FR`, `4K` or `MULTI` stand in tens of thousands of names, and typing "fr" would bring them all
-// before "Un frère". AC1 says matching ignores those tags, so they leave the query too: "avatar 4k"
-// finds every copy of Avatar.
+// before "Un frère". AC1 says matching ignores those tags, so they leave the query too:
+// "larkhollow 4k" finds every copy of Larkhollow.
 //
 // A channel is searched by all of its raw name, which is what the screens show: `HD` and `FR` tell
 // two copies of one channel apart. Its rank is by the name without them, so `FR: Brivo HD` starts
