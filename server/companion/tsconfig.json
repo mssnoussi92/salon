@@ -5,5 +5,5 @@
     "lib": ["ES2024"],
     "types": ["node"]
   },
-  "include": ["src", "dev", "build.ts", "rolldown.config.ts"]
+  "include": ["src", "dev", "bench", "build.ts", "rolldown.config.ts"]
 }
