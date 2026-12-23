@@ -120,6 +120,7 @@ function sleepSettings(adb: Adb): void {
 
 function install(adb: Adb, apk: string): void {
   adb.run(['uninstall', PACKAGE]);
+  say("J'installe l'application. Si la télé pose une question à son sujet, accepte.");
   const since = Date.now();
   const answer = adb.run(['install', '--no-streaming', apk], 600_000);
   if (!answer.ok || !answer.text.includes('Success')) stop(`Installation refusée : ${answer.text}`);
@@ -289,6 +290,7 @@ function remove(adb: Adb): void {
   adb.shell(`am force-stop ${PACKAGE}`);
   adb.run(['uninstall', PACKAGE]);
   adb.shell(`rm -rf ${TV_DIR}`);
+  adb.shell("setprop log.tag.SalonState ''; setprop log.tag.SalonMeasure ''");
   adb.leave();
   say(
     "L'application est effacée. Sur la télé, remets « Économiseur d'énergie » comme avant et, si tu veux, coupe « Débogage USB ».",

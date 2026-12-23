@@ -1,7 +1,8 @@
 #!/system/bin/sh
 # AND-00 (never merged): runs on the TV, as adb's shell user, so that a part goes on when the laptop
 # is gone. It starts the app once per step, waits for the app's `state`, and takes what only the
-# shell may read (SurfaceFlinger, memory). It touches this app only, and changes no setting.
+# shell may read (SurfaceFlinger, memory). It touches this app only, and changes no setting: only
+# the log level of this app's two tags, which --remove or the next start of the TV clears.
 #   sh on-tv.sh setup|feel|1|2 [short]        (feel goes on with part 1 by itself)
 # Using the TV (Home, Back, another app, the power key) stops the part: the app says `stopped`, or
 # this script sees it between two steps, and ends. A later run of the same part does the steps that
@@ -30,7 +31,10 @@ now() {
 note() { echo "@ $token $1 $(now)" >> "$S"; }
 
 # What the app says, read as it comes: the state's last line, and the report for the laptop.
+# Some makers silence Android's log (log.tag); a tag with a level of its own is still written.
 listen() {
+  setprop log.tag.SalonState V
+  setprop log.tag.SalonMeasure V
   since="$(date +'%m-%d %H:%M:%S.000')"
   logcat -T "$since" -v raw -s SalonState:I >> "$D/state.log" 2>/dev/null &
   L1=$!

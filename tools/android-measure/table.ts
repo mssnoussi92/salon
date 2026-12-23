@@ -116,7 +116,7 @@ const FPS = 50;
  * Did the picture play all the time? The decoder has seen all the film's frames, dropped or shown.
  * A picture that stopped drops nothing: without this it would look perfect.
  */
-export function played(line: ReportLine | undefined): boolean {
+function played(line: ReportLine | undefined): boolean {
   const seconds = number(line?.seconds);
   const seen = (number(line?.dropped) ?? 0) + (number(line?.shown) ?? 0);
   return seconds !== null && seen >= 0.9 * FPS * seconds;

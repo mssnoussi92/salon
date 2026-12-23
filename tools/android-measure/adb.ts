@@ -85,8 +85,9 @@ export class Adb {
   }
 
   /**
-   * The state of a part: running, stopped, done, partial (a step failed twice), or nothing. `cut`: it said "running", but nothing
-   * runs any more, the TV was switched off at the plug or it started again by itself.
+   * The state of a part: running, stopped, done, partial (a step failed twice), or nothing. `cut`:
+   * it said "running", but nothing runs any more, the TV was switched off at the plug or it started
+   * again by itself.
    */
   part(name: string): string {
     const read = (): string => {

@@ -148,6 +148,9 @@ adb.shell(`rm -rf ${TV_DIR}`);
 const before = settings();
 
 if (!values.full) {
+  // As some makers do. The level is lost when the TV starts again, so part 2 runs without it.
+  adb.shell('setprop log.tag S');
+  log(`the TV's log is silenced: ${adb.shell('getprop log.tag') === 'S' ? 'yes' : 'refused'}`);
   log('== Part 2 before anything else');
   const early = await measure('--part', '2');
   check(early.code === 1 && early.text.includes('--apk'), 'it says to start with --apk');
@@ -279,6 +282,7 @@ check(/\d+\.\d+\.\d+\.\d+/.test(full), 'the full table has the exact WebView ver
 check(!/\d+\.\d+\.\d+\.\d+/.test(table), 'the public one has not');
 check(!adb.shell('pm list packages').includes(PACKAGE), 'no app is left');
 check(adb.shell(`ls -d ${TV_DIR} ${APP_FILES} 2>/dev/null`) === '', 'no file is left');
+check(adb.shell('getprop log.tag.SalonState') === '', 'the log level is as before');
 check(!adb.busy() && adb.shell("pgrep -f 'logcat.*Salon[SM]'") === '', 'nothing runs any more');
 const now = new Set(settings().split('\n'));
 const changed = before
