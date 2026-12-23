@@ -59,7 +59,7 @@ ADR-0011 §1, §6, §7; ADR-0010 §3, §4; 03 §4.4, §6.7, §7.2, §7.5; 06 §3
 `DESIGN.md` §12 has the order of the files and which specification each PR turns into a test.
 
 ## 7. Test plan
-- **Now:** the identity, the state rules, the address rule, the rows and the host taken out of them are real tests. The other 52 are `it.todo` in `search-index.spec.test.ts`, by the PR that writes them.
+- **Now:** the identity, the state rules, the address rule, the rows and the host taken out of them are real tests. The other 53 are `it.todo` in `search-index.spec.test.ts`, by the PR that writes them.
 - **Then:** unit with fakes (the state rules, the clean-up); the guard on sockets; the worker against `startMockProvider` (every failure of §9 of the design); `inject()` for the routes; one search of the file, the log and the answers for the login and the host.
 - **The benchmark** (`pnpm companion:memory`) judges the real build from PR 4 on.
 

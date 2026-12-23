@@ -80,9 +80,9 @@ Its grouping of the same film across accounts (ADR-0020 §2) is the device's: th
 - **The format's number** covers the words too. `core/search` and `core/domain/text` decide them, the query is cut by the same code *today*, and a file made by last month's would quietly miss titles. Test F7 fails when the words of its fixed names change and the number doesn't. A file of another format is removed at the start; the device finds a 404 and asks for a build.
 - **Written beside, then renamed:** `<indexId>.part`. A file that has its name is whole.
 
-**What is not in it (US-37 AC4).** The login: the source already drops an image address that holds it; a title or category whose text holds the user name or the password, where that is 8 characters or longer, is left out and counted (a shorter one can be an ordinary word). The host: panels serve their own logos, so a list is full of it. `hostHider` puts `source.invalid` in its place, before the matcher's words are made, and the device puts its own host back (`CORE-16`, `CMP-05`). Nothing else says whose it is: no nickname, no expiry date, no source key, and the ID is an HMAC.
+**What is not in it (US-37 AC4).** The login: the source already drops an image address that holds it; a title or category whose text holds the user name or the password, where that is 8 characters or longer, is left out and counted (a shorter one can be an ordinary word). The host: panels serve their own logos, so a list is full of it. `hostHider` puts `source.invalid` in its place, also where it is percent-encoded inside another address (a picture resizer's), before the matcher's words are made, and the device puts its own host back (`CORE-16`, `CMP-05`). Nothing else says whose it is: no nickname, no expiry date, no source key, and the ID is an HMAC.
 
-**What stays:** the hosts of other picture servers. A result without its poster would not be worth showing, and a public picture host names no account.
+**What stays:** the hosts of other picture servers. A result without its poster would not be worth showing, and a public picture host names no account. So do a sibling or the parent of the account's own host (an account on `line.provider.example`, logos on `provider.example`), and the host where it isn't readable as one: in base64, or as the name of a file (`provider.example.png`).
 
 ## 6. The worker
 
@@ -122,6 +122,7 @@ The same two catalogues, with the same real matcher, in the other formats:
 
 - **The address that is checked is the one connected to.** `node:http` with our own `lookup`: a name that answers with a public address when asked and a private one a moment later (DNS rebinding) gets nothing. `fetch` can't do it without a new dependency. *Checked:* `lookup` isn't called when the URL holds an address, so that one is checked before.
 - **Public IPv4 only** (`address.ts`), and never the LAN and tailnet of the settings. At home, devices have public IPv6 addresses, so for IPv6 "public" would not mean "not ours".
+- **A name is asked for its IPv4 addresses only** (`family: 4`), for all of them, and one that may not be connected to refuses the name. So a provider that has an IPv6 address too is reached over IPv4, whatever that other address is, and one that has only IPv6 is unreachable. *Checked:* without `family: 4` in the request's options, `node:http` asks `lookup` for both families; with it, it asks for one address, so our `lookup` asks for `all` itself.
 - **Only `GET /player_api.php`,** over `http:` or `https:`, without user info; redirects (3 at most) by the same rules. So a mistake can't open a stream, and what an address gets from a build is a request it doesn't know.
 - **A refusal reads as an unreachable provider:** the API is no way to look around the network. The log line says `not-allowed`, without the address.
 - **Limits:** 100 MB of text, 90 s for a whole list, 10 s for a category list, 5 minutes in all. The app's 30 s are for one category; the largest list is 24 MB.
@@ -137,7 +138,7 @@ Any list that fails, fails the build: half a catalogue would say "nothing found"
 
 | What happens | The state's `error` |
 |---|---|
-| No answer, a name that doesn't exist, a time limit, a refused address | `PROVIDER_UNREACHABLE` |
+| No answer, a name that doesn't exist or has no IPv4 address, a time limit, a refused address | `PROVIDER_UNREACHABLE` |
 | 5xx, 429, after the scheduler's retries | `PROVIDER_DOWN` |
 | The login refused; the account expired or disabled | `AUTH_REFUSED`; `ACCOUNT_EXPIRED`, `ACCOUNT_DISABLED` |
 | A page, or what is no JSON | `NOT_XTREAM` |
@@ -174,7 +175,7 @@ About 3.5 agent-days, each pull request at most 400 lines of code. The specifica
 | PR | In this order | Specifications | Size |
 |---|---|---|---|
 | **1. The file** | `core/search`: `packRows` and the engine over packed rows as two exports, `createSearchEngine(rows)` unchanged. Then `index-file.ts` | F1–F7 | S–M |
-| **2. The guard** (beside 1) | `outbound.ts`, on loopback servers and the mock; the mock learns a redirect of the API | G1–G11 | S–M |
+| **2. The guard** (beside 1) | `outbound.ts`, on loopback servers and the mock; the mock learns a redirect of the API | G1–G12 | S–M |
 | **3. The build** | `holdsSecret` exported by `core/sources/xtream`; `build.ts` on the mock; `index-worker.ts`, `run-build.ts`; the second bundle, `build.ts` of the companion, `check-companion-build` (a third file) | B1–B16 | M |
 | **4. The module** | `IndexBuildRequestSchema` in `core/schemas`; the settings, `companion:dev` and the smoke test's; `index-files.ts`, `builds.ts`, `module.ts`; health; README; the benchmark over the API, with `bench/stub/` deleted | M1–M18 | M |
 

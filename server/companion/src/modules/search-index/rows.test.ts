@@ -67,16 +67,38 @@ describe('hostHider', () => {
     'http://images.example/a.png',
     'http://myprovider.example/a.png',
     'http://provider.example.org/a.png',
+    'http://img.example/r?url=http%3A%2F%2Fmyprovider.example%2Fa.png',
+    'http://img.example/r?url=http%3A%2F%2Fdeprovider.example%2Fa.png',
+    'http://img.example/r?url=http%3A%2F%2Fprovider.example.org%2Fa.png',
     'provider example',
     'providerxexample',
   ])('leaves another host, and what only looks like it: %s', (text) => {
     expect(hide(text)).toBe(text);
   });
 
+  it('takes it out of an address inside another one, encoded once or more', () => {
+    let inner = 'http://provider.example:8080/a.png';
+    let hidden = 'http://source.invalid:8080/a.png';
+    for (let times = 1; times <= 3; times += 1) {
+      inner = encodeURIComponent(inner);
+      hidden = encodeURIComponent(hidden);
+      expect(hide(`http://img.example/r?url=${inner}`)).toBe(`http://img.example/r?url=${hidden}`);
+    }
+    expect(hide('r?url=http%3a%2f%2fprovider.example%2fa')).toBe(
+      'r?url=http%3a%2f%2fsource.invalid%2fa',
+    );
+    expect(hide('r?url=http%3A%2F%2Fimg.provider.example%2Fa')).toBe(
+      'r?url=http%3A%2F%2Fimg.source.invalid%2Fa',
+    );
+  });
+
   it('takes an address out as a whole', () => {
     const four = hostHiderOf('192.0.2.1');
     expect(four('http://192.0.2.1:8080/a.png')).toBe('http://source.invalid:8080/a.png');
     expect(four('http://192.0.2.10/a.png')).toBe('http://192.0.2.10/a.png');
+    expect(four('r?url=http%3A%2F%2F192.0.2.1%3A8080')).toBe(
+      'r?url=http%3A%2F%2Fsource.invalid%3A8080',
+    );
   });
 
   it('leaves a name that never resolves, and that no text already hidden loses', () => {

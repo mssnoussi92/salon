@@ -1822,15 +1822,9 @@ Rough size: a compact `ItemSummary` is about 150–250 bytes, so caching every f
 
 ### 5.5 Server-side data
 
-**v0.2 index rows file:** `/var/lib/salon/<instance>/index/<indexId>.rows`, where `<instance>` is `prod` or `staging`. It contains no credentials, and `source.invalid` stands in place of the provider's host: a device puts its account's own host back. Format 1 is described in `server/companion/src/modules/search-index/DESIGN.md` §5.
-```json
-{ "v": 1, "indexId": "a41b…", "sourceKey": "xtream:http://provider.example:8080", "fingerprint": "9c0e…",
-  "builtAt": 1765130000000, "rulesVersion": 1,
-  "counts": { "live": 0, "movie": 0, "series": 0 },
-  "categories": [["movie", "123", "EN | Example Category", false, ["en"], 1840]],
-  "rows": [["movie", "12345", "example title", "Example Title", 2020, ["123"], "https://image.tmdb.org/t/p/w185/x.jpg", "mkv", 1765000000000, false]] }
-```
-A category tuple holds the kind, ID, name, adult flag, language tags and item count. Files are deleted after 30 days without use. **Memory follows the ADR-0011 budget table:** at most one resident index per instance; any other index is reloaded from its rows file, within the table's reload limit, when it's used. An index is rebuilt at most once every 6 h per account. The same rows serve search and the paged category endpoint.
+**v0.2 index rows file:** `/var/lib/salon/<instance>/index/<indexId>.rows`, where `<instance>` is `prod` or `staging`. It contains no credentials, and `source.invalid` stands in place of the provider's host: a device puts its account's own host back. The file is format 1: a header line of JSON (`builtAt`, the counts, the categories with their language tags and number of titles), then the matcher's prepared rows, then the items in compressed blocks of 500. `server/companion/src/modules/search-index/DESIGN.md` §5 describes it, and `rows.ts` beside it has its types.
+
+Files are deleted after 30 days without use. **Memory follows the ADR-0011 budget table:** at most one resident index per instance; any other index is reloaded from its rows file, within the table's reload limit, when it's used. An index is rebuilt at most once every 6 h per account. The same file serves search and the paged category endpoint.
 
 **Later: sync database (SQLite, sketch):**
 ```sql
@@ -2059,7 +2053,7 @@ flowchart LR
 | Companion API | **DNS rebinding** from a malicious site in a LAN browser | Requests whose `Host` isn't one of the **four origins** (production and staging, LAN and tailnet; `SALON_ALLOWED_HOSTS`) are refused. Caddy's site addresses enforce the same list at the edge, and each companion instance accepts only its own channel's two hosts. |
 | Companion API | CSRF from another origin | No cookies and no ambient authentication. State changes require `Content-Type: application/json` (so a preflight happens, and the server sends no CORS headers) and an `Origin` that is either absent or on the allowlist. |
 | Companion API | Use from outside the household | Source address must be in the LAN range (from config) or `100.64.0.0/10` / `fd7a:115c:a1e0::/48` (tailnet). Checked in Caddy **and** in the app (US-58 AC3). |
-| Companion index build | **SSRF**: a LAN user makes the server fetch internal URLs, such as the Proxmox UI | Outbound guard: `http`/`https` only; the host is resolved once, the address checked is the one connected to, and **public IPv4 addresses only** are allowed (no RFC 1918, loopback, link-local, CGNAT or tailnet); `GET /player_api.php` only; redirects are checked the same way; response size limit (100 MB) and time limit |
+| Companion index build | **SSRF**: a LAN user makes the server fetch internal URLs, such as the Proxmox UI | Outbound guard: `http`/`https` only; the host is resolved once and for IPv4 only, the address checked is the one connected to, and **public addresses only** are allowed (no RFC 1918, loopback, link-local, CGNAT or tailnet); `GET /player_api.php` only; redirects are checked the same way; response size limit (100 MB) and time limit |
 | Handoff | Guessing codes; accounts slipped onto a TV; more credentials in one message (up to 20 accounts, OD-16) | 6 digits, 10 min, 5 tries per minute per address, read once. **Reading needs the poll token,** so a guessed code can only send. The TV checks every account, shows each one with its server (partly hidden) and saves nothing before **Keep**; an update whose check fails changes nothing, and nothing is replaced without a tick. The body and the slots are bounded (32 KB, 16 codes), in memory only, never logged. Comparing user names happens on the device and is never shown or logged. |
 | UI | **XSS** through provider text (names, plots, EPG) | Text-only rendering; a lint rule bans `innerHTML` and its equivalents; CSP `script-src 'self'` |
 | UI | Hostile image or link URLs (`javascript:`) | Only the `http:` and `https:` schemes are accepted from provider data |

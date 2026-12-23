@@ -99,13 +99,16 @@ export const SOURCE_HOST = 'source.invalid';
 
 /**
  * Many panels serve their logos and posters themselves, so their items hold the account's host. The
- * function given takes it out of a text, wherever it stands, alone or after a name (`img.`).
+ * function given takes it out of a text, wherever it stands: alone, after a name (`img.`), or inside
+ * another address, where it is percent-encoded, once or more (`r?url=http%3A%2F%2F…`).
  */
 export function hostHider(sourceKey: SourceKey): (text: string) => string {
   const host = splitSourceKey(sourceKey)?.host;
   if (host === undefined) throw new RangeError('hostHider: not a source key');
   const literal = host.replace(/[.[\]]/g, '\\$&');
-  const whole = new RegExp(`(?<![a-z0-9-])${literal}(?![a-z0-9-]|\\.[a-z0-9])`, 'gi');
+  // Not the end of a longer name. The `F` of `%2F` and of `%252F` is a separator's, not a name's.
+  const before = '(?<=^|[^a-z0-9-]|%(?:25)*[0-9a-f]{2})';
+  const whole = new RegExp(`${before}${literal}(?![a-z0-9-]|\\.[a-z0-9])`, 'gi');
   return (text) => text.replace(whole, SOURCE_HOST);
 }
 
