@@ -33,11 +33,11 @@ interface CompanionClient { readonly index: { /* …as now… */ cancel(indexId:
 **Not contracts, L3's own:** `IndexStatusSchema` (`core/schemas`) and `createIndexCalls` (`core/app/companion`): `ensure`, `status` and `cancel`. The client of `CORE-12` had four `index` methods that only refused. They are gone, as its handoff methods went in [CORE-01c](CORE-01c.md): a fifth would have been paid for in the first download, and the real calls need Valibot, so they belong in a lazy chunk. `search` and `items` come with the routes that answer them (`CMP-03b`, `CMP-05`).
 
 ## 4. Files
-`core/ports/companion.ts`, `core/schemas/{companion,index}.ts`, `core/app/companion/**`, their tests; `core/app/handoff/calls.ts` (two helpers move to `core/app/companion/answers.ts`, unchanged); `server/companion/src/modules/search-index/types.ts` (`IndexAnswer` is the contract's type now). Docs: 03 §3.4.8 and §6.2, ADR-0011 and `docs/adr/README.md` (AM-32).
+`core/ports/companion.ts`, `core/schemas/{companion,index}.ts`, `core/app/companion/**`, their tests; `core/app/handoff/calls.ts` (two helpers move to `core/app/companion/answers.ts`, unchanged); `server/companion/src/modules/search-index/types.ts` (`IndexAnswer` is the contract's type now). Docs: 03 §3.4.8 and §6.2, ADR-0011 and `docs/adr/README.md` (AM-32), one line of `CMP-03a.md` §3.
 
 ## 5. Tests, budgets, privacy
 - **Tests:** the exact types and that nothing else changed (`contracts.test.ts`); the schema against the port, unknown values, wrong ones; each call's request and what each answer means. No device checks.
-- **Budgets:** first-download JS at most what it is on `main`; the numbers are in the PR.
+- **Budgets:** first-download JS 147,828 → 147,780 B gzip; the lazy `capabilities-body` and `handoff-service` +37 and +40 B.
 - **Privacy** (rules 2, 12): `ensure` sends the account's login. Nothing here logs, and a refusal names fields, never values.
 
 ## 6. Out of scope, open points

@@ -34,7 +34,7 @@ A device gives the companion an account's login once; the companion reads the wh
 ```
 **An index can be searched whenever `builtAt` is there,** whatever the state: a refresh or a failure keeps the last good file.
 
-**Contract change needed** (its own small PR by the TL; the server works without it, because the devices' schemas drop unknown keys):
+**Contract change,** made by [`CORE-01e`](CORE-01e.md):
 ```ts
 interface IndexStatus { /* … */ readonly step?: 'categories' | 'live' | 'movie' | 'series' | 'saving'; readonly error?: ErrorCode }
 interface CompanionClient { readonly index: { /* … */ cancel(indexId: IndexId): Promise<void> } }
