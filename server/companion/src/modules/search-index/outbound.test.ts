@@ -1,5 +1,5 @@
 // The guard on real sockets (CMP-03a; DESIGN.md §8, G1 to G12): loopback servers stand for the
-// public addresses (`allowLoopback`) and 10.0.0.7 for one at home; nothing leaves this machine. The
+// public addresses (`allowLoopback`) and 192.0.2.7 for one at home; nothing leaves this machine. The
 // time is the test's own clock, so a limit is reached by saying so.
 import type { RequestListener, ServerResponse } from 'node:http';
 import { createServer as createTcpServer, BlockList, type AddressInfo } from 'node:net';
@@ -31,7 +31,7 @@ import {
 } from './outbound.ts';
 
 const LOGIN = 'username=USER&password=PASS';
-const HOME = '10.0.0.7';
+const HOME = '192.0.2.7';
 const PUBLIC: AddressRule = { ownNetworks: [new BlockList()], allowLoopback: true };
 const SERVER: AddressRule = { ...PUBLIC, allowLoopback: false };
 
@@ -344,10 +344,10 @@ describe('G5 follows 3 redirects at most, each checked like the first URL, its p
     ['a name at home', 'http://home.example:PORT/player_api.php'],
     ['a name with one address at home', 'http://both.example:PORT/player_api.php'],
     ['an address at home', `http://${HOME}:PORT/player_api.php`],
-    ['one in decimal', 'http://167772167:PORT/player_api.php'],
-    ['one in octal', 'http://012.0.0.07:PORT/player_api.php'],
-    ['one in hexadecimal', 'http://0xa000007:PORT/player_api.php'],
-    ['one in IPv6', 'http://[::ffff:a00:7]:PORT/player_api.php'],
+    ['one in decimal', 'http://3221225991:PORT/player_api.php'],
+    ['one in octal', 'http://0300.0.02.07:PORT/player_api.php'],
+    ['one in hexadecimal', 'http://0xc0000207:PORT/player_api.php'],
+    ['one in IPv6', 'http://[::ffff:c000:207]:PORT/player_api.php'],
     ['user info', 'http://USER:PASS@provider.example:PORT/player_api.php'],
     ['another path', '/api2/json/nodes'],
     ['a stream', 'http://provider.example:PORT/live/USER/PASS/1.ts'],
