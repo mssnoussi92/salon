@@ -11,6 +11,8 @@ export const APP_FILES = `/sdcard/Android/data/${PACKAGE}/files`;
 /** Where `adb install` puts the file first; it stays there when the network drops in the middle. */
 export const PUSHED = '/data/local/tmp/salon-measure.apk';
 
+export const READERS = 'logcat.*Salon[SM]';
+
 /** The tests' fake TV answers at once: they don't wait. */
 const PACE = Number(process.env.SALON_MEASURE_PACE ?? 1);
 export const sleep = (ms: number): Promise<void> =>
@@ -82,6 +84,20 @@ export class Adb {
 
   leave(): void {
     this.host('disconnect', this.serial);
+  }
+
+  /**
+   * A signal to processes, found by their command line. Not `pkill`: started by `adb shell`,
+   * Android 13's also ends its own shell, and what comes after it is never done.
+   */
+  signal(name: 'KILL' | 'STOP', ...patterns: readonly string[]): void {
+    const found = patterns.map((pattern) => `$(pgrep -f '${pattern}')`).join(' ');
+    this.shell(`for p in ${found}; do [ "$p" = $$ ] || kill -${name} "$p"; done`);
+  }
+
+  /** Ends on-tv.sh and its log readers, whatever they do. The brackets: never this command itself. */
+  end(): void {
+    this.signal('KILL', 'on-tv[.]sh', READERS);
   }
 
   /** Is on-tv.sh at work? Its log readers have the same name and don't count. */

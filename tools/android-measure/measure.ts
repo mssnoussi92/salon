@@ -197,7 +197,7 @@ async function free(adb: Adb): Promise<void> {
     stop('Une partie tourne déjà. Pour l’arrêter : Accueil ou Retour sur la télécommande.');
   }
   // A script that was killed leaves its two readers of the app's log behind.
-  adb.shell("pkill -9 -f 'on-tv[.]sh'; pkill -9 -f 'logcat.*Salon[SM]'");
+  adb.end();
 }
 
 const NAMES: Readonly<Record<string, string>> = {
@@ -384,11 +384,13 @@ async function collect(adb: Adb): Promise<boolean> {
 
 /** Takes everything of ours away, then looks: it never says "erased" of something that is there. */
 async function remove(adb: Adb): Promise<void> {
-  adb.shell("pkill -9 -f 'on-tv[.]sh'; pkill -9 -f 'logcat.*Salon[SM]'");
+  adb.end();
   adb.shell(`am force-stop ${PACKAGE}`);
   adb.run(['uninstall', PACKAGE]);
   adb.shell(`rm -rf ${TV_DIR} ${PUSHED}`);
   adb.shell("setprop log.tag.SalonState ''; setprop log.tag.SalonMeasure ''");
+  // One of the helpers may have been born while the others were ended.
+  adb.end();
   await found(adb);
   const app = adb.shell(`pm path ${PACKAGE}; echo looked`);
   if (!app.includes('looked') || app.includes('package:')) {

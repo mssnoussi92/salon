@@ -9,7 +9,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { APP_FILES, Adb, PACKAGE, PUSHED, TV_DIR, sleep } from './adb.ts';
+import { APP_FILES, Adb, PACKAGE, PUSHED, READERS, TV_DIR, sleep } from './adb.ts';
 import { parseReport } from './table.ts';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
@@ -142,7 +142,7 @@ async function restart(): Promise<void> {
 }
 
 // An emulator that kept something of a former dry run starts clean.
-adb.shell("pkill -9 -f 'on-tv[.]sh'; pkill -9 -f 'logcat.*Salon[SM]'");
+adb.end();
 adb.run(['uninstall', PACKAGE]);
 adb.shell(`rm -rf ${TV_DIR}`);
 const before = settings();
@@ -192,7 +192,7 @@ if (!values.full) {
   await sleep(25_000);
   await until('part 1 went on without adb', 60, () => steps().includes('cold-2'));
   // Android ends a log reader that is too slow: both of ours, here.
-  adb.shell("pkill -9 -f 'logcat.*Salon[SM]'");
+  adb.signal('KILL', READERS);
 
   log('== Back in the middle of a step');
   await until('the page is measured', 180, () =>
@@ -228,7 +228,7 @@ if (!values.full) {
   const twice = await measure('--part', '1');
   check(twice.code === 1 && twice.text.includes('déjà'), 'a part is never started twice');
   // A reader that is there and hears nothing: the rest of part 1 does without them.
-  adb.shell("pkill -STOP -f 'logcat.*Salon[SM]'");
+  adb.signal('STOP', READERS);
 }
 
 const shots = new Set<string>();
@@ -308,8 +308,9 @@ check(!/\d+\.\d+\.\d+\.\d+/.test(table), 'the public one has not');
 check(!adb.shell('pm list packages').includes(PACKAGE), 'no app is left');
 check(adb.shell(`ls -d ${TV_DIR} ${PUSHED} ${APP_FILES} 2>/dev/null`) === '', 'no file is left');
 check(adb.shell('getprop log.tag.SalonState') === '', 'the log level is as before');
-const readers = adb.shell("pgrep -f 'on-tv[.]sh|logcat.*Salon[SM]'");
-check(!adb.busy() && readers === '', 'nothing runs any more');
+// A helper that was just born when the others were ended may live for a last look at the log.
+const left = (): string => adb.shell(`ps -A -o ARGS | grep -E 'on-tv[.]sh|${READERS}'`);
+if (!(await until('nothing runs any more', 15, () => !adb.busy() && left() === ''))) log(left());
 const now = new Set(settings().split('\n'));
 const changed = before
   .split('\n')
