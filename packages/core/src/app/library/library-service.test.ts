@@ -845,7 +845,12 @@ describe('the channel watched last (CORE-11e; 05 §4.5)', () => {
     expect(service.lastChannel.get()).toEqual(channel());
     expect(seen).toHaveBeenCalledTimes(1);
     active.set({ libraryKey: OTHER_LIBRARY });
+    watched.set(channel({}, OTHER_LIBRARY));
+    // Like the rows: nothing before the host's library is read.
+    expect(service.lastChannel.get()).toBeNull();
     await service.ready();
+    expect(service.lastChannel.get()).toEqual(channel({}, OTHER_LIBRARY));
+    watched.set(channel());
     expect(service.lastChannel.get()).toBeNull();
     watched.set(channel({}, OTHER_LIBRARY));
     expect(service.lastChannel.get()).toEqual(channel({}, OTHER_LIBRARY));

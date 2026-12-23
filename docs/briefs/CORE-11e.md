@@ -8,7 +8,7 @@
 | Reviewer | A different agent, for L3 and L6 (`UI-14`, `UI-16` and `UI-19` read it) |
 | Design PR first? | No: one optional field and one small record |
 | Brief written by, date | TL for the orchestrator, 2026-12-23 |
-| Status | In review (PR #n) |
+| Status | In review (PR #85) |
 
 ## 1. Goal
 Two pieces of data the new Home needs: the address of a film's or a series' wide picture beside its poster, and the channel watched last, with its date, so that it has its place in the row "Continue" after a restart. Nothing on screen changes here: `UI-14` shows both.

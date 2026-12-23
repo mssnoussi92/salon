@@ -500,10 +500,9 @@ export function createLibraryService(deps: LibraryServiceDeps): LibraryService {
 
   const lastChannel = derived(
     [deps.lastChannel ?? writable<LastChannel | null>(null), state, languages.state],
-    ([record, { libraryKey }]) =>
-      record !== null && record.libraryKey === libraryKey && visible('live', record)
-        ? record
-        : null,
+    // Like the rows, nothing before the host's library is read.
+    ([record, { libraryKey, loaded }]) =>
+      loaded && record?.libraryKey === libraryKey && visible('live', record) ? record : null,
   );
 
   const badges = derived([badgeChanges], (): BadgeIndex => {
