@@ -3,6 +3,7 @@
 // machine: the panels are here. The rules that need days or a refusal are in builds.test.ts.
 // Invented names only.
 import {
+  copyFileSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -678,15 +679,30 @@ describe('POST /index/:indexId/search', () => {
     const { indexId } = await built(test, good.url);
     await search(test, indexId);
     expect(await healthOf(test)).toMatchObject({ residentIndexes: 1, residentIndexMb: 0 });
-    await build(test, slow.url);
-    expect(await healthOf(test)).toMatchObject({ indexBuilds: 1, residentIndexes: 0 });
     await test.app.close();
+    // The same titles as another account's.
+    const other = 'b'.repeat(32) as IndexId;
+    copyFileSync(indexFileOf(folder, indexId), indexFileOf(folder, other));
 
-    // Its guard refuses this machine, so the build ends by itself.
+    const next = await companion();
+    const searchBoth = async (from: TestApp) => {
+      for (const id of [indexId, other]) {
+        expect(await namesIn(from, id)).toEqual(['Le Phare Gris']);
+      }
+    };
+    await searchBoth(next);
+    expect(await healthOf(next)).toMatchObject({ indexBuilds: 0, residentIndexes: 2 });
+    await build(next, slow.url);
+    expect(await healthOf(next)).toMatchObject({ indexBuilds: 1, residentIndexes: 0 });
+    await searchBoth(next);
+    expect(await healthOf(next)).toMatchObject({ indexBuilds: 1, residentIndexes: 1 });
+    await next.app.close();
+
+    // Its guard refuses this machine, so that build ends by itself.
     const prod = await companion({ SALON_INSTANCE: 'prod' });
     await search(prod, indexId);
     await build(prod, slow.url);
-    expect(await healthOf(prod)).toMatchObject({ residentIndexes: 1 });
-    expect(await namesIn(prod, indexId)).toEqual(['Le Phare Gris']);
+    await searchBoth(prod);
+    expect(await healthOf(prod)).toMatchObject({ residentIndexes: 2 });
   });
 });

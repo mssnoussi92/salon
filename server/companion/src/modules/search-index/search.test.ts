@@ -179,10 +179,11 @@ describe('S6 the size of an answer', () => {
 
   it('leaves out the one title that has no room, and not those after it', async () => {
     const huge = item('movie', '1', 'Phare', { image: 'x'.repeat(ANSWER_BYTES) });
-    const index = await indexOf([huge, item('movie', '2', 'Phares'), item('live', '3', 'Phare')]);
+    const others = [item('movie', '2', 'Phares'), item('live', '3', 'Phare')];
+    const index = await indexOf([huge, ...others, item('series', '4', 'Phare')]);
     const { movie = [] } = index.search(searchFor('phare'));
     const first = await index.itemsAt(movie.slice(0, 1));
     expect(first.ok && first.value[0]?.id).toBe('1');
-    expect(await idsIn(index, 'phare')).toEqual({ live: ['3'], movie: ['2'], series: [] });
+    expect(await idsIn(index, 'phare')).toEqual({ live: ['3'], movie: ['2'], series: ['4'] });
   });
 });
