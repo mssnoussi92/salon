@@ -135,6 +135,11 @@ describe('the table', () => {
     expect(row?.value).toContain('2 of 2');
   });
 
+  test('what the log still held of a former session is left out', () => {
+    const report = done('1-zaps-20') + done('1-zaps-7');
+    expect(new Results(report, '@ 1-zaps-20 begin 5\n').token('1-zaps')).toBe('1-zaps-20');
+  });
+
   test('a report cut in the middle of a line is read up to there', () => {
     expect(new Results(`${done('1-zaps-1')}{"t":2,"tok`, '').token('1-zaps')).toBe('1-zaps-1');
   });

@@ -35,10 +35,9 @@ note() { echo "@ $token $1 $(now)" >> "$S"; }
 listen() {
   setprop log.tag.SalonState V
   setprop log.tag.SalonMeasure V
+  touch "$D/hear-$PART"
   hear SalonState "$D/state.log" &
-  L1=$!
   hear SalonMeasure "$D/report.jsonl" &
-  L2=$!
   trap 'deaf' EXIT
 }
 # `-T 1`: the last line, then what comes. With a time in its place a silenced log gives nothing.
@@ -48,13 +47,15 @@ hear() {
   back=1
   while :; do
     logcat -T "$back" -v raw -s "$1:I" >> "$2" 2>/dev/null
+    [ -e "$D/hear-$PART" ] || return
     back=2000
     sleep 1
   done
 }
+# Never `kill` these two loops: Android's shell passes the signal on to this whole script.
 deaf() {
   sleep 1
-  kill "$L1" "$L2" 2>/dev/null
+  rm -f "$D/hear-$PART"
   pkill -f 'logcat.*Salon[SM]'
 }
 state() {
@@ -212,6 +213,7 @@ cold() {
       sleep 4
       ours_still
       before=""
+      note begin
       am start -n "$A" --es step cold --es token "$token" --es from "$(now)" > /dev/null 2>&1
       finish 90 ""
     fi

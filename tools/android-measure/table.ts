@@ -183,8 +183,12 @@ export class Results {
   private readonly samples: readonly Sample[];
 
   constructor(report: string, samples: string) {
-    this.lines = parseReport(report);
     this.samples = parseSamples(samples);
+    // The TV's log may still hold a former session: only the steps that this one began count.
+    const begun = new Set(
+      this.samples.filter((one) => one.kind === 'begin').map((one) => one.token),
+    );
+    this.lines = parseReport(report).filter((line) => begun.size === 0 || begun.has(line.token));
   }
 
   /** The last complete run of a step (its token without the time): a stopped one doesn't count. */
