@@ -2,6 +2,7 @@ import type * as v from 'valibot';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { ERROR_CODES, type SourceSecrets } from '../domain/index.ts';
 import type {
+  CompanionClient,
   HandoffAccount,
   HandoffEnvelope,
   IndexStatus,
@@ -10,6 +11,7 @@ import type {
 import {
   HANDOFF_MAX_ACCOUNTS,
   HandoffEnvelopeSchema,
+  IndexBuildRequestSchema,
   IndexStatusSchema,
   ServerCapabilitiesSchema,
   SourceSecretsSchema,
@@ -51,6 +53,9 @@ describe('schemas match their port types', () => {
     type Envelope = Out<typeof HandoffEnvelopeSchema>;
     expectTypeOf<Omit<HandoffEnvelope, 'accounts'>>().toExtend<Omit<Envelope, 'accounts'>>();
     expectTypeOf<HandoffAccount>().toExtend<Envelope['accounts'][number]>();
+    // Stricter than what `ensure` takes: an Xtream account has both halves of its login.
+    type Ensured = Parameters<CompanionClient['index']['ensure']>[0];
+    expectTypeOf<Out<typeof IndexBuildRequestSchema>>().toExtend<Ensured>();
     expectTypeOf<Out<typeof IndexStatusSchema>>().toExtend<IndexStatus>();
     expectTypeOf<IndexStatus>().toExtend<Out<typeof IndexStatusSchema>>();
     expectTypeOf<Out<typeof SourceSecretsSchema>>().toExtend<SourceSecrets>();
@@ -154,6 +159,56 @@ describe('HandoffEnvelopeSchema (ADR-0012 §3)', () => {
     expect(parseWith(HandoffEnvelopeSchema, envelopeOf({ ...account, config: null })).ok).toBe(
       true,
     );
+  });
+});
+
+describe('IndexBuildRequestSchema (CMP-03a)', () => {
+  const body = {
+    type: 'xtream',
+    config: { baseUrl: 'http://provider.example:8080' },
+    secrets: { username: 'USER', password: 'PASS' },
+  };
+  const text = (length: number) => 'x'.repeat(length);
+
+  it('takes what ensure sends, and drops every other key, inside too', () => {
+    const result = parseWith(IndexBuildRequestSchema, {
+      ...body,
+      nickname: text(5_000),
+      config: { ...body.config, extra: text(5_000) },
+      secrets: { ...body.secrets, token: text(5_000) },
+    });
+    expect(result).toEqual({ ok: true, value: body });
+  });
+
+  it('bounds the length of each string', () => {
+    const longest = {
+      type: 'xtream',
+      config: { baseUrl: text(300) },
+      secrets: { username: text(256), password: text(256) },
+    };
+    expect(parseWith(IndexBuildRequestSchema, longest).ok).toBe(true);
+    const longer = {
+      type: text(5_000),
+      config: { baseUrl: text(301) },
+      secrets: { username: text(257), password: text(257) },
+    };
+    expect(parseWith(IndexBuildRequestSchema, longer)).toEqual({
+      ok: false,
+      error: ['type', 'config.baseUrl', 'secrets.username', 'secrets.password'],
+    });
+  });
+
+  it.each([
+    ['another source type', { ...body, type: 'stalker' }, ['type']],
+    ['no config', { ...body, config: null }, ['config']],
+    ['half a login', { ...body, secrets: { username: 'USER' } }, ['secrets.password']],
+    [
+      'a login that is no text',
+      { ...body, secrets: { ...body.secrets, username: 1 } },
+      ['secrets.username'],
+    ],
+  ])('refuses %s, naming the field', (_what, given, error) => {
+    expect(parseWith(IndexBuildRequestSchema, given)).toEqual({ ok: false, error });
   });
 });
 

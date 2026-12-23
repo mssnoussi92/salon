@@ -282,6 +282,16 @@ describe('what the file holds of the account', () => {
     const { end } = await build(url, { secrets: { username: 'Longue', password: 'Phares' } });
     expect(end).toMatchObject({ counts: { movie: 2 }, skipped: 0 });
   });
+
+  it('B5 a login of 7 characters hides nothing, one of 8 does', async () => {
+    const { url } = await panelOf({
+      get_vod_categories: [{ category_id: '1', category_name: 'Phares' }],
+      get_vod_streams: [film(1, 'Le Lantern Noir'), film(2, 'Le Corridor Noir')],
+    });
+    const { end } = await build(url, { secrets: { username: 'Lantern', password: 'Corridor' } });
+    expect(end).toMatchObject({ counts: { movie: 1 }, skipped: 1 });
+    expect(await namesIn(await opened())).toEqual(['Le Lantern Noir']);
+  });
 });
 
 describe('B7, B8 when a list fails, the build fails with it', () => {
@@ -404,9 +414,17 @@ describe('B9 an empty answer replaces no good index', () => {
     expect(existsSync(partFile)).toBe(false);
   });
 
+  it('fails when a kind that had titles in the last file has no category any more', async () => {
+    const panel = await panelOf(FILMS);
+    const { end, steps } = await build(panel.url, { last: { live: 0, movie: 2, series: 3 } });
+    expect(end).toMatchObject({ ok: false, error: { code: 'UNKNOWN', details: 'no-title' } });
+    expect(steps).toEqual(['categories']);
+    expect(actionsOf(panel)).toEqual(ACTIONS.slice(0, 3));
+  });
+
   it.each([
     ['there is no last file', undefined],
-    ['the last one had none either', { live: 1, movie: 0, series: 3 }],
+    ['the last one had none either', { live: 1, movie: 0, series: 0 }],
   ])('takes the empty kind as it is when %s', async (_when, last) => {
     const { url } = await panelOf(EMPTY_FILMS);
     const { end } = await build(url, last === undefined ? {} : { last });

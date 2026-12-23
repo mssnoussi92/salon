@@ -6,7 +6,7 @@ import { once } from 'node:events';
 import { existsSync, readFileSync } from 'node:fs';
 import type { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-import { STAGING_ENV } from '../src/test-support.ts';
+import { stagingEnv } from '../src/env.test-support.ts';
 
 const repo = (path: string) => fileURLToPath(new URL(`../../../${path}`, import.meta.url));
 const BUNDLE = repo('dist/companion/server.mjs');
@@ -86,15 +86,18 @@ export async function startPanel(
 
 /**
  * With the production unit's Node flags, but as `dev`: the guard lets no other instance ask this
- * machine, where the panel is (03 §7.2). Each one finds the files of those before it.
+ * machine, where the panel is (03 §7.2). Its index files are in `state`.
  */
-export async function startCompanion(nodeArgs: readonly string[] = []): Promise<Companion> {
+export async function startCompanion(
+  state: string,
+  nodeArgs: readonly string[] = [],
+): Promise<Companion> {
   if (!existsSync(BUNDLE)) throw new Error('dist/companion is missing: run `pnpm build` first');
   const { child, match } = await startUntil(
     /listening at http:\/\/127\.0\.0\.1:(\d+)/,
     [...nodeArgs, BUNDLE],
     {
-      ...STAGING_ENV,
+      ...stagingEnv(state),
       NODE_ENV: 'production',
       NODE_OPTIONS: nodeOptionsOf(readFileSync(LIMITS, 'utf8')),
       SALON_INSTANCE: 'dev',

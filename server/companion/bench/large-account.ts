@@ -37,7 +37,7 @@ const endedIn = (text: string, at: number): string =>
 const sizeOf = (list: readonly object[]): number => Buffer.byteLength(JSON.stringify(list));
 
 function answerTo(action: string): string {
-  const list = catalogue.respond(action as 'get_series', {}) as { name: string; title?: string }[];
+  const list = catalogue.respond(action, {}) as { name: string; title?: string }[];
   const size = SIZES[action];
   if (size === undefined) return JSON.stringify(list);
   const named = list.map((entry, at) => ({

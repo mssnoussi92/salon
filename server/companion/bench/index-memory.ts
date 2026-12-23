@@ -6,11 +6,13 @@
 //   pnpm build && pnpm companion:memory --large-account     lists as large as the largest measured
 //
 // Linux only (/proc). It takes no address: nothing but the panel it starts can be asked.
-import { statSync } from 'node:fs';
+import { mkdtempSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { judge } from './budget.ts';
-import { buildIndex, residentIndex } from './index-driver.ts';
+import { buildIndex, bundleResident, openIndex } from './index-driver.ts';
 import {
   PANELS,
   peakDuring,
@@ -42,13 +44,14 @@ async function main(args: string[]): Promise<number> {
   };
 
   const started = performance.now();
-  const resident = await residentIndex();
+  const state = mkdtempSync(join(tmpdir(), 'salon-companion-memory-'));
+  const nodeArgs = await bundleResident(state);
   const panel = await startPanel(name);
   let companion: Companion | undefined;
   const cleanUp = async () => {
     if (companion !== undefined) await stop(companion.process);
     await stop(panel.child);
-    resident.close();
+    rmSync(state, { recursive: true, force: true });
   };
   const giveUp = setTimeout(() => {
     process.stderr.write(`companion memory: not done after ${String(GIVE_UP_MS / 1000)} s\n`);
@@ -56,22 +59,23 @@ async function main(args: string[]): Promise<number> {
   }, GIVE_UP_MS);
 
   try {
-    companion = await startCompanion();
+    companion = await startCompanion(state);
     const idleMb = await settled(companion);
     const from = performance.now();
     const building = buildIndex(companion, panel.account);
     const buildPeakMb = await peakDuring(companion, building);
     const buildMs = performance.now() - from;
-    const { titles, file } = await building;
+    const { titles, indexId } = await building;
+    const file = join(state, 'index', `${indexId}.rows`);
     complete('the build', titles);
     await stop(companion.process);
 
     // A new process, so that what the build left behind doesn't count as the index.
-    companion = await startCompanion(resident.nodeArgs);
+    companion = await startCompanion(state, nodeArgs);
     const before = await settled(companion);
     const loads: number[] = [];
     const load = async (into: Companion) => {
-      const opened = await resident.open(into, file);
+      const opened = await openIndex(into, file);
       complete('the file', opened.titles);
       loads.push(opened.ms);
       return (await settled(into)) - before;
