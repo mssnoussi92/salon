@@ -1,0 +1,586 @@
+/* PROOF ONLY (UI-13b design): the wall, the window and the lamp drawn from the stage's types alone, at
+   the TV's sizes (16 TV px = 1rem). Never imported by the app. What it shows that works, UI-13b's
+   first pull request takes over into the shell's stylesheet: one block per table top holds the
+   window's size, the words' width and the lamp's place, so no script writes a size. */
+
+.stage {
+  position: relative;
+  overflow: hidden;
+  block-size: 100vh;
+  background: linear-gradient(var(--wall-top), var(--wall-mid) 55%, var(--wall-low));
+  color: var(--text);
+  font-family: var(--proof-font);
+
+  /* The window's height: it stands on the table, 48 from the top (05 §3.2), 2 behind the edge. */
+  --window-h: calc(var(--table-top) - 2.875rem);
+
+  /* The window of a backdrop, a plate, an ornament; and the one that stands now. */
+  --window-wide: 0rem;
+  --window-w: var(--window-wide);
+
+  /* How far a word goes: words in the first colour, words in the second (DESIGN.md §6). */
+  --title-w: 72rem;
+  --line-w: 72rem;
+}
+
+/* ---- One block per table top (05 §3.2) ---- */
+
+.stage[data-top='134'] {
+  --table-top: 8.375rem;
+}
+
+.stage[data-top='270'] {
+  --table-top: 16.875rem;
+  --title-w: 67.375rem;
+  --line-w: 67.375rem;
+  --lamp-at: 85.625rem 1.25rem;
+  --lamp-size: 56.25rem 18.75rem;
+}
+
+.stage[data-top='376'] {
+  --table-top: 23.5rem;
+  --window-wide: 26.25rem;
+  --title-w: 64rem;
+  --line-w: 59.5rem;
+  --lamp-at: 86.875rem 13.125rem;
+  --lamp-size: 56.25rem 28.75rem;
+}
+
+/* A failure's lamp is low or faint: its words may go further than on a full one. */
+.stage[data-top='658'] {
+  --table-top: 41.125rem;
+  --window-wide: 38.625rem;
+  --title-w: 64rem;
+  --line-w: 58rem;
+  --lamp-at: 78.5rem 18.75rem;
+  --lamp-size: 53.75rem 43.75rem;
+}
+
+.stage[data-top='660'] {
+  --table-top: 41.25rem;
+  --window-wide: 50.75rem;
+  --title-w: 52.125rem;
+  --line-w: 43.5rem;
+  --lamp-at: 66.375rem 18.75rem;
+  --lamp-size: 53.75rem 43.75rem;
+}
+
+.stage[data-top='678'] {
+  --table-top: 42.375rem;
+  --window-wide: 54rem;
+  --title-w: 41.5rem;
+  --line-w: 37rem;
+  --lamp-at: 63.125rem 18.75rem;
+  --lamp-size: 53.75rem 43.75rem;
+}
+
+.stage[data-top='768'] {
+  --table-top: 48rem;
+  --window-wide: 54rem;
+  --title-w: 41.5rem;
+  --line-w: 37rem;
+  --lamp-at: 63.125rem 18.75rem;
+  --lamp-size: 53.75rem 43.75rem;
+}
+
+/* ---- What hangs behind the words: the lamp and the window ---- */
+
+.back {
+  position: absolute;
+  top: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+/* A code's window is narrower, a poster's two thirds of its height (05 §3.2, §2.14). */
+.back[data-window='qr'] {
+  --window-w: 41.25rem;
+}
+
+.back[data-window='poster'] {
+  --window-w: calc(var(--window-h) * 2 / 3);
+}
+
+/* ---- The lamp: one layer of its own, removable (05 §2.2, §3.7) ---- */
+
+/* It stands behind the window's inner edge (05 §2.12): with a narrower window it moves, painted once. */
+.lamp {
+  position: absolute;
+  top: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  transform: translateX(calc(var(--window-wide) - var(--window-w)));
+}
+
+.stage[data-light='home'] .lamp {
+  background: radial-gradient(ellipse var(--lamp-size) at var(--lamp-at), var(--light-home));
+}
+
+.stage[data-light='live'] .lamp {
+  background: radial-gradient(ellipse var(--lamp-size) at var(--lamp-at), var(--light-live));
+}
+
+.stage[data-light='films'] .lamp {
+  background: radial-gradient(ellipse var(--lamp-size) at var(--lamp-at), var(--light-films));
+}
+
+.stage[data-light='series'] .lamp {
+  background: radial-gradient(ellipse var(--lamp-size) at var(--lamp-at), var(--light-series));
+}
+
+.stage[data-lamp='low'] .lamp {
+  opacity: 0.667;
+}
+
+.stage[data-lamp='faint'] .lamp {
+  opacity: 0.333;
+}
+
+/* ---- The top line and the notice ---- */
+
+.top {
+  position: absolute;
+  top: 3rem;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 4rem;
+  padding-inline-start: 6rem;
+  padding-inline-end: 6rem;
+  font-size: 1.75rem;
+  color: var(--text-2);
+}
+
+.tab {
+  margin-inline-end: 1.5rem;
+  padding-inline-start: 1.5rem;
+  padding-inline-end: 1.5rem;
+  border-radius: 2rem;
+  background: none;
+  border-width: 0;
+  color: inherit;
+  font: inherit;
+}
+
+.tab[aria-current] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.clock {
+  margin-inline-start: auto;
+  color: var(--text);
+}
+
+.notice {
+  position: absolute;
+  top: 8rem;
+  display: flex;
+  align-items: center;
+  block-size: 4rem;
+  margin-inline-start: 6rem;
+  padding-inline-start: 1.5rem;
+  padding-inline-end: 1.5rem;
+  border-radius: 2rem;
+  border-width: 0;
+  background: var(--surface-1);
+  color: var(--text);
+  font-size: 1.5rem;
+}
+
+.notice svg,
+.key svg {
+  margin-inline-end: 0.625rem;
+}
+
+/* ---- The window: a rim of light, the pictures, the veil (05 §2.14) ---- */
+
+.windowPlace {
+  position: absolute;
+  top: 3rem;
+  display: flex;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding-inline-end: 6rem;
+}
+
+.window {
+  position: relative;
+  overflow: hidden;
+  box-sizing: border-box;
+  inline-size: var(--window-w);
+  block-size: var(--window-h);
+  padding-block-start: 0.1875rem;
+  padding-inline-start: 0.1875rem;
+  padding-inline-end: 0.1875rem;
+  border-radius: calc(var(--window-w) / 2) calc(var(--window-w) / 2) 0 0;
+  background: linear-gradient(100deg, var(--lamp-colour-2), var(--table-edge) 40%, var(--rim-end));
+}
+
+.pane {
+  position: relative;
+  overflow: hidden;
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: calc(var(--window-w) / 2) calc(var(--window-w) / 2) 0 0;
+  background: var(--surface-1);
+}
+
+.picture {
+  position: absolute;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.picture.isComing {
+  opacity: 0;
+}
+
+.picture.isOn {
+  opacity: 1;
+  transition: opacity 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.image {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  object-position: 50% 35%;
+}
+
+.plate {
+  background: var(--plate);
+  color: var(--ink);
+  font-size: 7rem;
+  font-weight: 700;
+}
+
+.logo {
+  inline-size: 62%;
+  block-size: 40%;
+  object-fit: contain;
+}
+
+.ornament {
+  background:
+    radial-gradient(circle at 50% 100%, var(--ornament-arch) 33%, transparent 33.5%),
+    var(--ornament);
+}
+
+.code {
+  background: var(--text);
+  color: var(--ink);
+}
+
+.codeBox {
+  inline-size: 26.25rem;
+  block-size: 26.25rem;
+}
+
+.mark {
+  position: relative;
+  inline-size: 26.25rem;
+  block-size: 26.875rem;
+}
+
+.markArch {
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 100%;
+  border: 5.625rem solid var(--text);
+  border-block-end-width: 0;
+  border-radius: 13.125rem 13.125rem 2.8125rem 2.8125rem;
+}
+
+.markDot {
+  position: absolute;
+  top: 15.625rem;
+  inline-size: 11rem;
+  block-size: 11rem;
+  margin-inline-start: 7.625rem;
+  border-radius: 50%;
+  background: var(--key);
+}
+
+.markDot.isLit {
+  background: var(--lamp-colour);
+}
+
+.veil {
+  position: absolute;
+  top: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  background: var(--veil);
+}
+
+.windowIcon svg {
+  inline-size: 16rem;
+  block-size: 16rem;
+}
+
+/* ---- The words, from x 96, between the top line and the table (05 §3.2) ---- */
+
+.words {
+  position: absolute;
+  top: 7rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: calc(var(--table-top) - 7rem);
+  padding-inline-start: 6rem;
+  padding-inline-end: 6rem;
+}
+
+/* With a plot the wall is full: it starts at its top. */
+.words.isFull {
+  justify-content: flex-start;
+}
+
+/* Over a poster grid everything is on the title's line. */
+.words.isInline {
+  flex-direction: row;
+  align-items: baseline;
+  justify-content: flex-start;
+  inline-size: calc(var(--title-w) + 12rem);
+  block-size: auto;
+}
+
+.title {
+  overflow: hidden;
+  display: -webkit-box;
+  max-inline-size: var(--title-w);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+
+.title.isWall1 {
+  font-size: 7rem;
+  line-height: 7.75rem;
+}
+
+.title.isWall2 {
+  font-size: 5.25rem;
+  line-height: 6rem;
+}
+
+.title.isDisplay {
+  font-size: 3.5rem;
+  line-height: 4rem;
+}
+
+.words.isInline .title {
+  flex: none;
+}
+
+.title.isOneLine {
+  -webkit-line-clamp: 1;
+}
+
+.title.isSmall {
+  max-inline-size: 36rem;
+  color: var(--text-2);
+  font-size: 2.5rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 3.5rem;
+}
+
+.code6 {
+  margin-block-start: 2.5rem;
+  font-size: 11rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 12.25rem;
+  white-space: nowrap;
+}
+
+.sentence {
+  max-inline-size: var(--title-w);
+  margin-block-start: 0.75rem;
+  font-size: 2rem;
+  line-height: 2.75rem;
+}
+
+.factsLine {
+  display: flex;
+  align-items: center;
+  max-inline-size: var(--line-w);
+  margin-block-start: 0.5rem;
+}
+
+/* The facts give way, never the title. */
+.words.isInline .factsLine {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  margin-block-start: 0;
+  margin-inline-start: 2.25rem;
+}
+
+.facts {
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 2rem;
+  line-height: 2.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Under a sentence, lower than the lamp's heart: it goes as far as the sentence. */
+.factsLine.isSmallPrint {
+  max-inline-size: var(--title-w);
+  margin-block-start: 1.5rem;
+}
+
+.isSmallPrint .facts {
+  font-size: 1.75rem;
+  line-height: 2.375rem;
+}
+
+.chips {
+  display: flex;
+  flex: none;
+  margin-inline-end: 0.75rem;
+}
+
+.chips.isOwnLine {
+  margin-block-start: 0.75rem;
+}
+
+.words.isInline .chips {
+  margin-block-start: 0;
+  margin-inline-start: 1rem;
+}
+
+.chip {
+  margin-inline-end: 0.5rem;
+  padding-inline-start: 0.75rem;
+  padding-inline-end: 0.75rem;
+  border-radius: 1.0625rem;
+  background: var(--key);
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 2.125rem;
+}
+
+.plot {
+  overflow: hidden;
+  display: -webkit-box;
+  max-inline-size: 45rem;
+  margin-block-start: 1.25rem;
+  padding: 0;
+  border-width: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 1.75rem;
+  line-height: 2.375rem;
+  text-align: start;
+  -webkit-box-orient: vertical;
+}
+
+.plot[data-lines='2'] {
+  -webkit-line-clamp: 2;
+}
+
+.plot[data-lines='3'] {
+  -webkit-line-clamp: 3;
+}
+
+.keys {
+  display: flex;
+  margin-block-start: 1.25rem;
+}
+
+/* The laptop's From, Sort and ⋯, at the end of the line: keys, so they may lie on the light. */
+.words.isInline .keys {
+  position: absolute;
+  top: 0;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  inline-size: 100vw;
+  margin-block-start: 0;
+  margin-inline-start: -6rem;
+  padding-inline-end: 4.5rem;
+}
+
+/* ---- The table: only what makes the pictures comparable, no screen's content ---- */
+
+.table {
+  position: absolute;
+  top: var(--table-top);
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: calc(100% - var(--table-top));
+  padding-block-start: 2.25rem;
+  padding-inline-start: 6rem;
+  padding-inline-end: 6rem;
+  border-radius: 3.5rem 3.5rem 0 0;
+  background: linear-gradient(var(--table), var(--table-low));
+}
+
+.table::before {
+  position: absolute;
+  top: 0;
+  inline-size: calc(100% - 12rem);
+  block-size: 0.125rem;
+  background: linear-gradient(90deg, transparent, var(--table-edge), transparent);
+  content: '';
+}
+
+.row {
+  display: flex;
+  margin-block-start: 1rem;
+}
+
+.card {
+  flex: none;
+  inline-size: 25rem;
+  block-size: 14.0625rem;
+  margin-inline-end: 2.75rem;
+  border-width: 0;
+  border-radius: 1.5rem;
+  background: var(--key);
+}
+
+.key {
+  flex: none;
+  block-size: 5.5rem;
+  margin-inline-end: 1.5rem;
+  padding-inline-start: 2.25rem;
+  padding-inline-end: 2.25rem;
+  border-width: 0;
+  border-radius: 2.75rem;
+  background: linear-gradient(var(--key), var(--key-low));
+  box-shadow: inset 0 0.0625rem 0 var(--key-edge);
+  color: var(--text);
+  font: inherit;
+  font-size: 1.75rem;
+  font-weight: 600;
+}
+
+.stage [class~='is-focused'] {
+  background: var(--text);
+  box-shadow:
+    0 0 0 0.4375rem var(--canvas),
+    0 0 0 0.6875rem var(--lamp-colour);
+  color: var(--ink);
+}
+
+.stage .card[class~='is-focused'] {
+  background: var(--key);
+  box-shadow:
+    0 0 0 0.4375rem var(--canvas),
+    0 0 0 0.875rem var(--text);
+}
