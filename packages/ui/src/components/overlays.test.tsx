@@ -98,7 +98,7 @@ describe('Dialog', () => {
 });
 
 describe('Sheet', () => {
-  it('a handle, a title and ✕ (entered first); ✕ closes', () => {
+  it('a title with ✕ at its end (entered first), no handle; ✕ closes', () => {
     k = kit();
     const onClose = vi.fn();
     k.show(
@@ -107,8 +107,10 @@ describe('Sheet', () => {
       </Sheet>,
     );
     const sheet = k.item('sort');
-    expect(byClass(sheet, styles, 'handle')?.getAttribute('aria-hidden')).toBe('true');
     expect(sheet.querySelector('h2')?.id).toBe('sort-title');
+    // Nothing else in the sheet's head (05 §2.16: "no handle is drawn").
+    const head = byClass(sheet, styles, 'grab');
+    expect([...(head?.children ?? [])].map((el) => el.localName)).toEqual(['h2', 'button']);
     expect(k.focused()).toBe('sort.close');
     expect(k.item('sort.close').getAttribute('aria-label')).toBe('Close');
     k.press('ok');
@@ -126,7 +128,7 @@ describe('Sheet', () => {
     expect(k.item('sort.close').getAttribute('aria-label')).toBe('Fermer');
   });
 
-  describe('dragged down by its handle (UI-06a; 05 §8.2)', () => {
+  describe('dragged down by its title (UI-06a; 05 §2.16)', () => {
     /** A 400 px sheet: a quarter is 100 px, under the 120 px cap. */
     const open = () => {
       k = kit();
@@ -138,8 +140,8 @@ describe('Sheet', () => {
       );
       const sheet = k.item('sort');
       Object.defineProperty(sheet, 'offsetHeight', { value: 400 });
-      const handle = byClass(sheet, styles, 'handle') as HTMLElement;
-      return { sheet, handle, onClose };
+      const title = byClass(sheet, styles, 'grab') as HTMLElement;
+      return { sheet, title, onClose };
     };
     const pointer = (target: Element, type: string, y: number, at: number) => {
       const event = new PointerEvent(type, {
@@ -155,39 +157,39 @@ describe('Sheet', () => {
     };
 
     it('follows the finger; past a quarter of its height it closes', () => {
-      const { sheet, handle, onClose } = open();
-      pointer(handle, 'pointerdown', 500, 0);
-      pointer(handle, 'pointermove', 560, 200);
+      const { sheet, title, onClose } = open();
+      pointer(title, 'pointerdown', 500, 0);
+      pointer(title, 'pointermove', 560, 200);
       expect(sheet.style.transform).toBe('translateY(60px)');
-      pointer(handle, 'pointermove', 620, 400);
-      pointer(handle, 'pointerup', 620, 600);
+      pointer(title, 'pointermove', 620, 400);
+      pointer(title, 'pointerup', 620, 600);
       expect(onClose).toHaveBeenCalledTimes(1);
     });
 
     it('a short, slow drag settles back; a quick flick closes', () => {
-      const { sheet, handle, onClose } = open();
-      pointer(handle, 'pointerdown', 500, 0);
-      pointer(handle, 'pointermove', 540, 400);
-      pointer(handle, 'pointerup', 540, 800);
+      const { sheet, title, onClose } = open();
+      pointer(title, 'pointerdown', 500, 0);
+      pointer(title, 'pointermove', 540, 400);
+      pointer(title, 'pointerup', 540, 800);
       expect(onClose).not.toHaveBeenCalled();
       expect(sheet.style.transform).toBe('');
-      pointer(handle, 'pointerdown', 500, 1000);
-      pointer(handle, 'pointermove', 540, 1040);
-      pointer(handle, 'pointerup', 540, 1050);
+      pointer(title, 'pointerdown', 500, 1000);
+      pointer(title, 'pointermove', 540, 1040);
+      pointer(title, 'pointerup', 540, 1050);
       expect(onClose).toHaveBeenCalledTimes(1);
     });
 
     it('a press on ✕ stays the ✕’s, and a cancelled drag never closes', () => {
-      const { sheet, handle, onClose } = open();
+      const { sheet, title, onClose } = open();
       const close = k.item('sort.close');
       pointer(close, 'pointerdown', 500, 0);
       pointer(close, 'pointermove', 700, 100);
       expect(sheet.style.transform).toBe('');
       pointer(close, 'pointerup', 700, 200);
       expect(onClose).not.toHaveBeenCalled();
-      pointer(handle, 'pointerdown', 500, 1000);
-      pointer(handle, 'pointermove', 700, 1100);
-      pointer(handle, 'pointercancel', 700, 1200);
+      pointer(title, 'pointerdown', 500, 1000);
+      pointer(title, 'pointermove', 700, 1100);
+      pointer(title, 'pointercancel', 700, 1200);
       expect(onClose).not.toHaveBeenCalled();
       expect(sheet.style.transform).toBe('');
     });

@@ -1,0 +1,214 @@
+// The stage's public types (UI-13b's design pull request; docs/briefs/UI-13b.md §3; 05 §2.12 to
+// §2.16, §3.2, §3.6): what a screen says to the frame around it. A screen fills the wall, the table's
+// edge, the accounts' sheet and, on touch, the title's line and the slot; the shell draws them. FE-1's
+// own, not a CORE-01 contract. PROPOSED: nothing is frozen before AND-00's measure (07 §6.1). This
+// file imports no shell type, so RouteDef can name StageSpec without a cycle.
+// Why each type is as it is, and what differs from the brief's first text: DESIGN.md beside this file.
+//
+// WHOSE DIRECTION A LINE HAS (US-61 AC4; 05 §7.6, §7.8; DESIGN.md §7). Every string here is a line of
+// the interface and is drawn in the interface's direction, the plot excepted. So a screen passes each
+// part that comes from the provider or the user (a title, a genre, a category, a nickname) through
+// `isolate()` (i18n/bidi.ts), also when that part is the whole string. The shell never puts
+// `dir="auto"` on such a line: it looks inside an isolate, and "‹an Arabic name› ne répond pas" would
+// run from the right. A line that is one isolated name and nothing else is that name: the shell gives
+// it the name's own direction (`lineDir`), so that it wraps, and is cut, at its own end. The plot is
+// the provider's text from end to end: it comes as it is, and has `dir="auto"`. What isn't drawn as a
+// line comes as it is too: a picture's `url`, `seed` and `name`.
+import type { ReadableStore } from '@salon/core/ports';
+import type { ComponentChildren } from 'preact';
+import type { IconName } from '../../icons/index.ts';
+
+/**
+ * Where the table's top edge stands, in TV px (05 §3.2): 134 the plain stage, 270 a poster grid, 376
+ * lists, the evening grid and Settings, 658 a failure, 660 a series, 678 Home's first row, 716 and
+ * 744 the player's controls over live and film, 768 a film, Welcome and Receive. A closed list: the
+ * stylesheet holds the window's place, the lamp's and the words' width for each.
+ */
+type TableTop = 134 | 270 | 376 | 658 | 660 | 678 | 716 | 744 | 768;
+
+/** The lamp's colours, one set per section (05 §2.2 `data-light`); `off` on the player's screen. */
+export type StageLight = 'home' | 'live' | 'films' | 'series' | 'off';
+
+/** How strongly the lamp burns (05 §2.2 `data-lamp`): 1, two thirds, a third. */
+export type StageLamp = 'full' | 'low' | 'faint';
+
+/** What a route, or a screen while it is open, asks of the stage. */
+export interface StageSpec {
+  readonly tableTop: TableTop;
+  /**
+   * Default: the route's own, else its section's; without a section, Home's (05 §2.12). A page one
+   * level down (a film, a series, the player) has no section in the shell, so its route names it.
+   */
+  readonly light?: StageLight;
+  /** Default: `full`. Never inherited: a screen that lowers it says so each time (05 §4.14). */
+  readonly lamp?: StageLamp;
+}
+
+/** What stands now, every default filled in. */
+export type Stage = Required<StageSpec>;
+
+/**
+ * What the arch window shows (05 §2.14). `veiled`: a failure's (05 §4.14); the veil lies over whatever
+ * stands there now, so it is there at once, before the picture is.
+ */
+export type WindowPicture = { readonly veiled?: boolean } & (
+  | {
+      readonly kind: 'backdrop' | 'poster';
+      /**
+       * The provider's URL as it is: the image queue asks for the window's size (05 §3.4). An empty
+       * one is no picture: the ornament.
+       */
+      readonly url: string;
+      /** The clean title: the ornament that stands in when the picture doesn't come (05 §2.11). */
+      readonly seed: string;
+    }
+  /** A channel: its logo on its plate; no `url`, an empty one, or one that fails: its initials. */
+  | { readonly kind: 'plate'; readonly name: string; readonly url?: string }
+  | { readonly kind: 'ornament'; readonly seed: string }
+  /** The mark, on Welcome; `lit: false` when the home server doesn't answer (05 §4.1). */
+  | { readonly kind: 'mark'; readonly lit: boolean }
+  | { readonly kind: 'icon'; readonly icon: IconName }
+  /** S04: the screen draws the code, the shell its frame; `label` is its accessible name. */
+  | { readonly kind: 'qr'; readonly code: ComponentChildren; readonly label: string }
+);
+
+interface WallWords {
+  /** The one title of the screen: `isolate(name)`, or a sentence of ours with the name isolated in it. */
+  readonly title: string;
+  /**
+   * What happened, or what to do: a sentence, which wraps, three lines at most, and is never cut. A
+   * failure's words (05 §4.14) and Welcome's first line (05 §4.1). It stands right under the title.
+   */
+  readonly sentence?: string;
+  /**
+   * Single lines, each cut at the window with an ellipsis: one everywhere, two on a series' page
+   * (its line, then the episode's). Under a `sentence` they are its small print (Welcome).
+   */
+  readonly facts?: string | readonly string[];
+  /**
+   * The language chips, then the badge (05 §4.18). The shell places them: on the title's line over a
+   * poster grid (270), before the first of two lines of facts (a series), else on a line of their own.
+   */
+  readonly chips?: ComponentChildren;
+  /** The plot: one stop for the remote, which opens About (05 §4.8). Not isolated: `dir="auto"`. */
+  readonly plot?: { readonly text: string; readonly lines: 2 | 3; readonly onOpen: () => void };
+  /**
+   * The wall's own keys, kit controls with a local `id`: a series' Favourite and More; on the laptop
+   * From, Sort and ⋯, at the end of the title's line over a poster grid (05 §4.7). On TV a poster
+   * grid has none (J3).
+   */
+  readonly keys?: ComponentChildren;
+  readonly window?: WindowPicture;
+}
+
+/** What the wall says now (05 §3.6). */
+export type WallSays = WallWords &
+  (
+    | {
+        /** `type-wall-1` (two lines at most) or `type-wall-2` (one line), 05 §2.4. The shell makes a title that doesn't fit smaller. */
+        readonly size: 1 | 2;
+        readonly code?: never;
+      }
+    /** S04: the title small, wrapping on two lines, over the code, large, in two groups of three. */
+    | { readonly size: 'code'; readonly code: string }
+  );
+
+/**
+ * One choice of the open category: a value with its options (From, Sort), or a plain act (Hide).
+ * @public UI-15 and UI-17 build them in their models.
+ */
+export interface ChoiceRow {
+  readonly id: string;
+  readonly label: string;
+  /** The value in use, at the row's end. */
+  readonly value?: string;
+  /** Given: OK opens them, `chosen` has the tick. Absent: OK does the row. */
+  readonly options?: readonly ChoiceOption[];
+  /** With the option's `id` when the row has options. */
+  readonly onChoose: (id?: string) => void;
+}
+
+interface ChoiceOption {
+  readonly id: string;
+  readonly label: string;
+  readonly chosen: boolean;
+}
+
+/** The accounts' sheet, second group (J3); on touch, the rows of the title line's ⋯. */
+export interface CategoryChoices {
+  /** The open category's name. */
+  readonly heading: string;
+  /** "1,240 films", at the head of the ⋯ sheet on touch; the TV's sheet doesn't draw it (05 §4.7). */
+  readonly note?: string;
+  readonly rows: readonly ChoiceRow[];
+}
+
+/** One line under the top line (y 128; on touch, under the title): an account that ends (05 §4.5 item 4). */
+export interface NoticeLine {
+  readonly icon: IconName;
+  readonly text: string;
+  readonly onOpen: () => void;
+}
+
+/** Touch: the line at the top (05 §3.6). The shell adds ‹ Back one level down, else the accounts button. */
+export interface TitleLine {
+  readonly title: string;
+  /** The page's own ⋯. Without it, ⋯ opens the category's choices when the screen gives some. */
+  readonly onMore?: () => void;
+}
+
+/**
+ * Touch: the one main key of the slot (05 §2.13, §2.16).
+ * @public UI-14 to UI-18 build it in their models.
+ */
+export interface SlotKey {
+  readonly id: string;
+  readonly label: string;
+  /** At the key's end: "ends at 22:06". */
+  readonly note?: string;
+  /** 0 to 1: the thread along the key's foot. */
+  readonly progress?: number;
+  readonly icon?: IconName;
+  readonly onPress: () => void;
+}
+
+/** Touch: what lies on the table beside the tabs. */
+export interface TableSlot {
+  readonly main?: SlotKey;
+  /** The rest: chips, the last channel's plate, icons over their words. */
+  readonly others?: ComponentChildren;
+}
+
+/** One mounted `use…` call's place among the calls of its kind. */
+interface Claim<T> {
+  /** What it says from now on; null: nothing, and the call around it is heard again. */
+  say(value: T | null): void;
+  /** Its component is gone. */
+  leave(): void;
+}
+
+/**
+ * What is said now for one part of the stage: the innermost call that says something is heard, the
+ * one around it again when it stops (claims.ts).
+ */
+export interface Claims<T> extends ReadableStore<T | null> {
+  /** Takes the next place, saying nothing yet: during the first render, so a parent's comes first. */
+  claim(): Claim<T>;
+}
+
+/** The parts a screen fills, by the name of their `use…` hook's store. */
+export interface StageParts {
+  readonly stage: StageSpec;
+  readonly wall: WallSays;
+  readonly choices: CategoryChoices;
+  readonly notice: NoticeLine;
+  readonly titleLine: TitleLine;
+  readonly slot: TableSlot;
+}
+
+/** The stage's stores (`AppContext.stage`): the hooks write them, the shell's view draws them. */
+export interface StageControl {
+  /** What stands now: the screen's `useStage`, else the route's, else the plain stage. */
+  readonly now: ReadableStore<Stage>;
+  readonly parts: { readonly [K in keyof StageParts]: Claims<StageParts[K]> };
+}

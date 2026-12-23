@@ -1,0 +1,85 @@
+/* What the arch window shows (UI-13c; 05 §2.14), each inside the window's own clip. Left and right are
+   equal, so either writing direction works. */
+.backdrop {
+  object-position: 50% 35%;
+}
+
+/* Never the words printed at a poster's foot: half of them would show. */
+.poster {
+  object-position: 50% 25%;
+}
+
+.ornament,
+.plate,
+.middle {
+  position: absolute;
+  top: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+/* The drawing is as wide as its box and 2:3 at most: in a taller window its box is wider than it. */
+.ornament {
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- centred: the same in both directions */
+  left: 50%;
+  inline-size: max(100%, var(--window-block) * 2 / 3);
+  transform: translateX(-50%);
+}
+
+.plate {
+  background-color: var(--color-plate-2);
+  background-image: var(--matter-plate);
+}
+
+.plate > :first-child {
+  font-size: 4.5rem;
+  line-height: 1;
+}
+
+/* The arch leaves the logo less room than the plate has: whole, in the middle. */
+.logoBox {
+  position: absolute;
+  top: 30%;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- centred, see above */
+  left: 19%;
+  inline-size: 62%;
+  block-size: 40%;
+}
+
+.logo {
+  object-fit: contain;
+}
+
+.middle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.mark {
+  font-size: 11rem;
+}
+
+/* The lamp in it is lit, and lights the window. */
+.lit {
+  background-image: radial-gradient(ellipse 60% 78% at 50% 68%, var(--wall-light));
+}
+
+/* The home server doesn't answer: the lamp is out. */
+.out > svg {
+  --lit: var(--color-bg-surface-3);
+}
+
+.icon {
+  color: var(--color-text-secondary);
+  font-size: 9rem;
+}
+
+.code {
+  background-color: var(--color-focus);
+  color: var(--color-text-inverse);
+}
+
+.codeBox {
+  inline-size: 60%;
+}

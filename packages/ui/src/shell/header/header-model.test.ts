@@ -178,8 +178,8 @@ describe('OK and Down', () => {
 
   it('Down on a tab not selected yet selects it now; on the selected tab it is the engine’s', () => {
     const { model, navigation } = setup();
-    expect(model.down('home')).toBe(false);
-    expect(model.down('movies')).toBe(true);
+    expect(model.enter('home')).toBe(false);
+    expect(model.enter('movies')).toBe(true);
     expect(navigation.navigate).toHaveBeenCalledWith('/movies');
   });
 });

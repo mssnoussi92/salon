@@ -1,17 +1,19 @@
 // Controls that choose (UI-02b; 05 §2.8, §7.3, §8.1): Switch, Tab, SegmentedTabs, Select (the
-// trigger) and OptionsMenu (the list it opens). Open is one dot of the lamp's colour and semibold
-// words (on touch a lit icon, or a key); chosen, in option lists, is a tick; never colour alone
-// (05 §2.3, §2.8, §7.5).
-import type { ComponentChildren } from 'preact';
+// trigger) and OptionsMenu (the list it opens; options-menu.tsx). Open is one dot of the lamp's colour
+// and semibold words (on touch a lit icon, or a key); chosen, in option lists, is a tick; never colour
+// alone (05 §2.3, §2.8, §7.5).
 import { useTranslator } from '../i18n/use-translator.ts';
 import { Icon, type IconName } from '../icons/index.ts';
-import { FocusZone, useFocusEngine } from '../shell/focus/index.ts';
+import { FocusZone } from '../shell/focus/index.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../styles/index.ts';
 import buttonStyles from './button.module.css';
 import { useReason } from './button.tsx';
 import styles from './choice.module.css';
 import { cx, useControl, type FocusableProps } from './control.ts';
-import { Sheet } from './overlays.tsx';
+
+// Of its own, with the sheet it can stand in: the header needs the tabs, and no menu, in the first
+// download (UI-13c).
+export { OptionsMenu, type MenuOption, type OptionsMenuProps } from './options-menu.tsx';
 
 const CONTROL = [FOCUS_RING_CLASSES.ring, FOCUS_RING_CLASSES.fill, INTERACTION_CLASSES.control];
 
@@ -81,13 +83,13 @@ export interface TabProps extends FocusableProps {
    */
   readonly layout?: 'inline' | 'stacked';
   /**
-   * The icon alone on screen, the label for screen readers only: the phone's side rail on its side
-   * (05 §3.1 "icons only with accessible names"). Needs an `icon`.
+   * The icon alone on screen, the label for screen readers only: the phone's table on its side
+   * (05 §2.13, §3.1). Needs an `icon`.
    */
   readonly labelHidden?: boolean;
 }
 
-/** A tab of the header, the tab bar, the side rail or a segmented control (05 §8.1). */
+/** A tab of the header, the table or a segmented control (05 §8.1). */
 export function Tab(props: TabProps) {
   const { id, selected, icon, kind = 'page' } = props;
   const stacked = props.layout === 'stacked';
@@ -271,112 +273,5 @@ export function Select(props: SelectProps) {
       </button>
       {hint}
     </>
-  );
-}
-
-export interface MenuOption {
-  /** Unique in the menu; what `onChoose` gets. The option's focus ID is `<menu id>.<key>`. */
-  readonly key: string;
-  readonly label: string;
-  /** The label's language when it is a language's own name (05 §4.18 track menus). */
-  readonly lang?: string;
-  /** After the label, in secondary text: "(automatic)" (05 §4.18). */
-  readonly note?: string;
-  readonly disabled?: boolean;
-}
-
-export interface OptionsMenuProps {
-  /** The menu's trap: the focus stays inside until it closes (US-11 AC3); Back closes it. */
-  readonly id: string;
-  readonly title: string;
-  readonly options: readonly MenuOption[];
-  /** The option with the check; the focus starts on it. */
-  readonly chosen?: string;
-  readonly onChoose: (key: string) => void;
-  /**
-   * The phone's menu (05 §8.2 "Sheet on phone"; UI-06a): the same options in the kit's Sheet, with
-   * its handle and ✕, which call `onClose` as Back does. Without it, the panel a host places as a
-   * popover or in the middle of the screen (TV, desktop).
-   */
-  readonly sheet?: { readonly onClose: () => void };
-  /**
-   * Rows after the options, inside the menu's trap: the player's "Load a subtitle file…" and its
-   * timing (PLY-07a). Their focus IDs are the host's own; Down from the last option reaches them.
-   */
-  readonly children?: ComponentChildren;
-}
-
-/**
- * The list a Select or a ⋯ button opens (05 §8.1 Select / OptionsMenu, §8.2): a check on the
- * chosen option, where the focus starts. A panel the host places as a popover on TV and desktop,
- * or a Sheet on the phone (`sheet`).
- */
-export function OptionsMenu(props: OptionsMenuProps) {
-  const { id, options, chosen, sheet } = props;
-  const titleId = `${useFocusEngine().scoped(id)}-title`;
-  const start = options.find((o) => o.key === chosen) ?? options[0];
-  const entry = start === undefined ? {} : { defaultChild: `${id}.${start.key}` };
-  const list = (
-    <div role="menu" aria-labelledby={titleId} class={styles.menuList}>
-      {options.map((option) => (
-        <MenuItem
-          key={option.key}
-          id={`${id}.${option.key}`}
-          option={option}
-          chosen={option.key === chosen}
-          onChoose={props.onChoose}
-        />
-      ))}
-    </div>
-  );
-  if (sheet !== undefined) {
-    return (
-      <Sheet id={id} titleId={titleId} title={props.title} onClose={sheet.onClose} {...entry}>
-        {list}
-        {props.children}
-      </Sheet>
-    );
-  }
-  return (
-    <FocusZone id={id} type="trap" layout="column" class={styles.menu} {...entry}>
-      <h2 id={titleId} class={styles.menuTitle}>
-        {props.title}
-      </h2>
-      {list}
-      {props.children}
-    </FocusZone>
-  );
-}
-
-function MenuItem(props: {
-  id: string;
-  option: MenuOption;
-  chosen: boolean;
-  onChoose: (key: string) => void;
-}) {
-  const { option, chosen } = props;
-  const disabled = option.disabled === true;
-  const ref = useControl(props.id, undefined);
-  return (
-    <button
-      ref={ref}
-      type="button"
-      role="menuitemradio"
-      class={cx(styles.option, chosen && styles.chosen, ...CONTROL)}
-      aria-checked={chosen ? 'true' : 'false'}
-      aria-disabled={disabled ? 'true' : undefined}
-      data-autofocus={chosen ? '' : undefined}
-      onClick={() => {
-        if (!disabled) props.onChoose(option.key);
-      }}
-    >
-      <span class={styles.check} aria-hidden="true">
-        {chosen && <Icon name="check" />}
-      </span>
-      <span lang={option.lang} dir="auto" class={styles.optionLabel}>
-        {option.label}
-      </span>
-      {option.note !== undefined && <span class={styles.note}>{option.note}</span>}
-    </button>
   );
 }
