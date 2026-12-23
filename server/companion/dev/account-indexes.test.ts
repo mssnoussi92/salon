@@ -137,18 +137,10 @@ async function device(limits: Partial<SearchLimits> = {}) {
     log,
   });
   await client.start();
-  const { capabilities } = client;
   const playback = writable<PlaybackState>({ s: 'idle' });
   const indexes: AccountIndexes = createAccountIndexes({
     index: createIndexCalls({ http, baseUrl }),
-    // The companion of today says that it has no search (CMP-03b turns it on).
-    capabilities: {
-      get: () => {
-        const now = capabilities.get();
-        return now === null ? null : { ...now, features: { ...now.features, searchIndex: true } };
-      },
-      subscribe: (listener) => capabilities.subscribe(listener),
-    },
+    capabilities: client.capabilities,
     askCapabilities: () => client.start(),
     accounts: writable([...records.values()].map(viewOf)),
     account: (id) => records.get(id),

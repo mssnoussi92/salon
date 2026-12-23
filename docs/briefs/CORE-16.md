@@ -8,7 +8,7 @@
 | Reviewer | BE-1, for the companion and the worker; FE-3, for what `US-37`'s screen gets |
 | Design PR first? | Yes: this one. Interfaces, the pure rules with their tests, the rest as `it.todo` |
 | Brief written by, date | TL for the orchestrator, 2026-12-23 |
-| Status | Design merged (#102); the matcher's rank merged (#106); the indexes in review (PR #PRNUM) |
+| Status | Design merged (#102); the matcher's rank merged (#106); the indexes in review (PR #113) |
 
 ## 1. Goal
 Someone types a few letters and finds a channel, a film or a series in every account the household has, without knowing which account has it. The companion can build and hold an index per account (`CMP-03a`, `CMP-03b`). This item is the device's side: when to ask for an index, whom to ask for results, how to make one list of several answers, and what to do for an account that has no index yet.
@@ -53,7 +53,7 @@ Two answers can't be put in US-38 AC4's order without it, and only the matcher k
 - **Must not touch:** `packages/ui`, `apps/web`, `core/data`, `core/rpc`, `server/companion`.
 
 ## 6. Dependencies, and who builds what
-`US-38`, `CORE-12`, `CORE-01e`, `CORE-19a` to `CORE-19f`, `CMP-03a`: merged. `CMP-03b` (#104) is merged after this one: it puts `rank` on its hits (DESIGN.md §11).
+`US-38`, `CORE-12`, `CORE-01e`, `CORE-19a` to `CORE-19f`, `CMP-03a`, `CMP-03b` (#104, with `rank` on its hits: DESIGN.md §11): merged.
 
 The implementation's pull requests (DESIGN.md §12):
 
@@ -61,7 +61,7 @@ The implementation's pull requests (DESIGN.md §12):
 |---|---|---|
 | 1. The matcher says the rank | An agent of its own, because `CMP-03b` needs it | **Done** (#106) |
 | 2. The fallback, with the signal's contract change | BE-1's lane (L2), an agent of its own | Starts when this is merged |
-| 3. The indexes, and `/capabilities` asked again | L3, an agent of its own | In review (#PRNUM) |
+| 3. The indexes, and `/capabilities` asked again | L3, an agent of its own | In review (#113) |
 | 4. The service | **What the item `CORE-16` builds** (L3) | After 2, 3 and `CMP-03b` |
 | 5. The root | With `US-37` (L5) | With the screen, which can start on a fake once this is merged |
 
