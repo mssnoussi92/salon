@@ -8,7 +8,8 @@
 //   of the account in use, and nothing more is read.
 // - Merged by §10.2: what was watched, newest first, Continue watching at most 20 in all; the
 //   favourites by the date they were added. Two libraries' records of one film stay two. Favourite
-//   channels are rows with several sources: GroupedLive.favourites (CORE-19d2).
+//   channels are rows with several sources: GroupedLive.favourites (CORE-19d2). The channel watched
+//   last (CORE-11e) is the device's one record, when its server is one of those shown.
 // - One LibraryService per library, so the order, the limits, the visibility rule (each library
 //   under its own choices, §10.3), the badges and the undo of a failed write are CORE-11b's for
 //   every host. The app's serves the library of the account in use; another library's is made here
@@ -28,7 +29,9 @@ import {
   type CatalogueKind,
   type Favourite,
   type ItemKey,
+  type LastChannel,
   type LibraryKey,
+  type LibrarySnapshot,
   type Progress,
 } from '../../domain/index.ts';
 import {
@@ -52,7 +55,7 @@ import {
 import type { BadgeIndex, LibraryService, LibraryServiceDeps } from './service-types.ts';
 
 /** A library record and the account its card opens or plays from (ADR-0020 §10.4). */
-export type OnAccount<T extends Favourite | Progress> = T & { readonly accountId: AccountId };
+export type OnAccount<T extends LibrarySnapshot> = T & { readonly accountId: AccountId };
 
 /**
  * One library, whole: its rows, badges, favourites and resume points, and the writes to it. Not the
@@ -83,6 +86,11 @@ export interface AccountsLibrary {
   readonly favourites: Readonly<
     Record<Exclude<CatalogueKind, 'live'>, ReadableStore<readonly OnAccount<Favourite>[]>>
   >;
+  /**
+   * The channel watched last (CORE-11e), when its server is shown and that server's own choices show
+   * it; null otherwise.
+   */
+  readonly lastChannel: ReadableStore<OnAccount<LastChannel> | null>;
   /** The badges of the items shown, each from its own library's index; new only when one changed. */
   readonly badges: ReadableStore<BadgeIndex>;
   /** The item's record in its own library, one of those read. */
@@ -102,6 +110,8 @@ export interface AccountsLibraryDeps {
   readonly library: OneLibrary;
   /** salon-library's records (CORE-08): the reads of the others, and what is stored in them. */
   readonly records: Pick<LibraryStore, 'favourites' | 'progress' | 'onStored'>;
+  /** The channel watched last on the device, whatever its server (last-channel.ts). */
+  readonly lastChannel: ReadableStore<LastChannel | null>;
   /** Each library's choices (CORE-19d). */
   readonly languages: Pick<LibraryLanguages, 'of' | 'onChanged'>;
   /** Who takes part, whether they show together, and the account a record plays from (CORE-19e). */
@@ -169,18 +179,20 @@ export function createAccountsLibrary(deps: AccountsLibraryDeps): AccountsLibrar
       active: writable({ libraryKey }),
       library: store,
       onStored: (listener) => records.onStored(listener),
+      lastChannel: deps.lastChannel,
       languages: choicesOf(languages, libraryKey),
       clock,
       log,
     });
     own.set(libraryKey, service);
-    const { state, continueWatching, lastEpisodes, favourites } = service;
+    const { state, continueWatching, lastEpisodes, favourites, lastChannel } = service;
     const rows: readonly ReadableStore<unknown>[] = [
       state,
       continueWatching,
       lastEpisodes,
       favourites.movie,
       favourites.series,
+      lastChannel,
     ];
     stops.push(
       ...rows.map((store) => store.subscribe(moved)),
@@ -268,6 +280,20 @@ export function createAccountsLibrary(deps: AccountsLibraryDeps): AccountsLibrar
     return asking(row);
   }
 
+  const lastChannel = derived(
+    [shown, library.state, library.lastChannel, rowMoves],
+    ([libraries]): OnAccount<LastChannel> | null => {
+      for (const { libraryKey, accountId } of libraries) {
+        const record = isRead(libraryKey) ? heldOf(libraryKey)?.lastChannel.get() : undefined;
+        if (record != null) return { ...record, accountId };
+      }
+      return null;
+    },
+    // One record on the device: its date and its channel say whether it is the same card.
+    (a, b) =>
+      a?.watchedAt === b?.watchedAt && a?.itemKey === b?.itemKey && a?.accountId === b?.accountId,
+  );
+
   const badges = derived(
     [shown, library.state, library.badges, badgeMoves],
     ([libraries]): BadgeIndex => {
@@ -321,6 +347,7 @@ export function createAccountsLibrary(deps: AccountsLibraryDeps): AccountsLibrar
       movie: rowOf((one) => one.favourites.movie, byAdded),
       series: rowOf((one) => one.favourites.series, byAdded),
     },
+    lastChannel: asking(lastChannel),
     badges: asking(badges),
 
     progressOf(itemKey) {

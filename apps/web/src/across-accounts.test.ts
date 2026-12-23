@@ -12,8 +12,13 @@ import {
   createResumeSaver,
   type OneLibrary,
 } from '@salon/core/app';
-import { itemKeyOf, type ItemSummary, type LibrarySnapshot } from '@salon/core/domain';
-import type { PlayContext } from '@salon/core/ports';
+import {
+  itemKeyOf,
+  type ItemSummary,
+  type LastChannel,
+  type LibrarySnapshot,
+} from '@salon/core/domain';
+import { writable, type PlayContext } from '@salon/core/ports';
 import { afterEach, describe, expect, it } from 'vitest';
 import { device, savedSession, SERVER, signIn, startOn } from './accounts.test-support.ts';
 import { createGroupedLiveSlot } from './grouped-live.ts';
@@ -76,7 +81,9 @@ async function setup(...servers: readonly string[]) {
     catalogue,
     isAdult: adultCategoryRule(),
   });
-  const app = createLibraryService({ ...own, languages });
+  /** The channel watched last on the device (CORE-11e), as the root holds it. */
+  const lastChannel = writable<LastChannel | null>(null);
+  const app = createLibraryService({ ...own, languages, lastChannel });
   const slot = createGroupedLiveSlot({
     zap: { keep: () => undefined },
     setting: several.groupedLive,
@@ -89,6 +96,7 @@ async function setup(...servers: readonly string[]) {
     languages,
     library: app,
     records,
+    lastChannel,
     clock: on.clock,
     log,
   });
@@ -104,6 +112,7 @@ async function setup(...servers: readonly string[]) {
   return {
     across: slot.across,
     app,
+    lastChannel,
     add,
     saved,
     reads,
@@ -163,6 +172,33 @@ describe('two servers (ADR-0020 §10)', () => {
     expect(going()).toContainEqual([first.accountId, itemKeyOf(first.libraryKey, 'movie', '11')]);
     expect(going()).toContainEqual([second.accountId, itemKeyOf(second.libraryKey, 'movie', '22')]);
     expect(t.reads).toHaveLength(4);
+  });
+
+  it('the channel watched last has the account it opens, whichever server it is of (CORE-11e)', async () => {
+    const t = await setup(SERVER, SECOND);
+    const [first, second] = two(t.saved);
+    const lists = await t.across.load();
+    if (lists === null) throw new Error('not loaded');
+    await lists.library.ready();
+    const watched = ({ libraryKey }: Saved): void =>
+      t.lastChannel.set({
+        itemKey: itemKeyOf(libraryKey, 'live', '5'),
+        libraryKey,
+        kind: 'live',
+        snapshot: { title: 'Example TV' },
+        watchedAt: 1,
+      });
+    for (const one of [first, second]) {
+      watched(one);
+      expect(lists.library.lastChannel.get()).toMatchObject({
+        accountId: one.accountId,
+        watchedAt: 1,
+      });
+    }
+    // One server alone (the one in use): the app's own.
+    expect(t.app.lastChannel.get()).toMatchObject({ libraryKey: second.libraryKey });
+    watched(first);
+    expect(t.app.lastChannel.get()).toBeNull();
   });
 
   it('what the app’s service stores for the other account (the player’s position, a star) reaches the rows, the page’s library and the film rail', async () => {

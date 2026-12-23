@@ -33,10 +33,10 @@
 //      that follows `session.active`; the view of the saved accounts, every account's catalogue
 //      and the `?acc=` pages (US-69a: several-accounts.ts); then the active host's content
 //      languages (CORE-18b, with the adult keywords) and library (CORE-11b: favourites, progress,
-//      badges, Home's rows); Live TV across the accounts over them all (US-67: grouped-live.ts, its
-//      lists a lazy chunk; its zap lists' rows kept for other sources and the player, US-67b), with
-//      the household's library and the film and series rails across them (US-69b);
-//      Data and privacy's actions over them (US-53: data-privacy.ts);
+//      badges, Home's rows), with the channel watched last (CORE-11e); Live TV across the accounts
+//      over them all (US-67: grouped-live.ts, its lists a lazy chunk; its zap lists' rows kept for
+//      other sources and the player, US-67b), with the household's library and the film and series
+//      rails across them (US-69b); Data and privacy's actions over them (US-53: data-privacy.ts);
 //   8. the focus engine (US-11a), whose free zones are measured again after a UI-mode switch;
 //   9. the shell with the UI mode, the image pipeline (US-30: sizes for this screen, 6 at a time;
 //      CORE-14 times a category's list and its first images, and the cold start to Home),
@@ -73,6 +73,7 @@ import {
   createTrackPolicy,
   createTrackService,
   createUpdateService,
+  followLastChannel,
   joinObservers,
   openDiagDb,
   watchBusyRetry,
@@ -174,7 +175,7 @@ import { afterFirstPaint, WEB_COMPANION_BASE_URL } from './companion.ts';
 import { createDataPrivacy } from './data-privacy.ts';
 import { homeReadyKeeper, watchImages } from './diagnostics.ts';
 import { handoffParts, opensSend } from './handoff.ts';
-import { createAutoplaySetting } from './stored-setting.ts';
+import { createAutoplaySetting, createLastChannelSetting } from './stored-setting.ts';
 import { webDevice } from './platform/device.ts';
 import {
   createPageSession,
@@ -388,6 +389,9 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   // Settings → Playback → Autoplay next episode (US-35), which the player follows.
   const autoplay = createAutoplaySetting(kept);
   void autoplay.load();
+  // The channel watched last (CORE-11e), for Home's row "Continue"; step 7 follows the player.
+  const lastChannel = createLastChannelSetting(kept);
+  void lastChannel.load();
 
   // 5. Input, lifecycle, and the one `<video>` (AGENTS.md rule 4): `playsinline` for the iPhone.
   // The key map is PLT-03's data for this device; focus imports ports only, so the lookup is
@@ -567,6 +571,12 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       log,
     });
   }
+  const stopLastChannel = followLastChannel({
+    kept: lastChannel,
+    playback: playback.state,
+    clock,
+    ...(accounts === undefined ? {} : { services: accounts.services }),
+  });
   // The active host's choices and library: for the page only when salon-library didn't open.
   const keep = stored === undefined ? {} : { library: stored.library };
   const languages = createContentLanguageService({
@@ -583,6 +593,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     clock,
     log,
     lifecycle,
+    lastChannel: lastChannel.value,
     ...keep,
   });
   late.library = library;
@@ -602,6 +613,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       languages,
       library,
       records: stored.library,
+      lastChannel: lastChannel.value,
       clock,
       log,
     });
@@ -612,6 +624,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     session,
     data,
     library,
+    lastChannel,
     libraryOpened: stored !== undefined,
     deleteDatabase: (name) => storage.deleteDatabase?.(name) ?? Promise.resolve(),
     boot,
@@ -918,6 +931,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       await playback.stop('back');
       sources.dispose();
       playback.dispose();
+      stopLastChannel();
       groupedLive?.dispose();
       several?.catalogues.dispose();
       // The positions still paced are stored before the library closes.

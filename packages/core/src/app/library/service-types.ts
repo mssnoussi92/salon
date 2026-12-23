@@ -5,6 +5,7 @@ import type {
   CatalogueKind,
   Favourite,
   ItemKey,
+  LastChannel,
   LibraryKey,
   LibrarySnapshot,
   Progress,
@@ -45,6 +46,8 @@ export interface LibraryServiceDeps {
    * back over a newer one. Absent for the app's own service, whose memory is ahead of the library.
    */
   readonly onStored?: LibraryStore['onStored'];
+  /** The channel watched last on the device, whatever its server (last-channel.ts). Absent: none. */
+  readonly lastChannel?: ReadableStore<LastChannel | null>;
 }
 
 /** The active host and whether its library has been read (Home waits for it before "empty"). */
@@ -106,6 +109,11 @@ export interface LibraryService {
    * without those the visibility rule hides: Home's rows and each section's Favourites category.
    */
   readonly favourites: Readonly<Record<CatalogueKind, ReadableStore<readonly Favourite[]>>>;
+  /**
+   * The channel watched last (CORE-11e; 05 §4.5, J1), when it is the active host's and the
+   * visibility rule shows it; null otherwise. The device keeps one, whatever the host.
+   */
+  readonly lastChannel: ReadableStore<LastChannel | null>;
   isFavourite(itemKey: ItemKey): boolean;
   /** The item's progress record on the active host, if any (US-34's `nextEpisode` reads it). */
   progressOf(itemKey: ItemKey): Progress | undefined;

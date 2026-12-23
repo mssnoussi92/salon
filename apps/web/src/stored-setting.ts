@@ -2,9 +2,9 @@
 // `salon-library` once and written at each choice. When a stream fails (US-66,
 // ./other-sources-setting.ts) and Autoplay next episode (US-35) are such settings; the UI mode and
 // the interface language keep a copy for the first paint too (./device-settings.ts). A value only,
-// never an account; logs carry codes.
-import { LIBRARY_STORES } from '@salon/core/app';
-import { AppFailure, toAppError } from '@salon/core/domain';
+// never an account; logs carry codes. The channel watched last (CORE-11e) is kept the same way.
+import { isLastChannel, LAST_CHANNEL_SETTING, LIBRARY_STORES } from '@salon/core/app';
+import { AppFailure, toAppError, type LastChannel } from '@salon/core/domain';
 import { writable, type Clock, type Db, type Logger, type ReadableStore } from '@salon/core/ports';
 import type { SettingRecord } from './device-settings.ts';
 
@@ -88,4 +88,15 @@ export const createAutoplaySetting = (deps: StoredSettingDeps): StoredSetting<bo
     name: 'autoplay',
     initial: true,
     is: (value): value is boolean => typeof value === 'boolean',
+  });
+
+/** The channel watched last on this device (CORE-11e): null for none, and once it is cleared. */
+export const createLastChannelSetting = (
+  deps: StoredSettingDeps,
+): StoredSetting<LastChannel | null> =>
+  createStoredSetting<LastChannel | null>(deps, {
+    key: LAST_CHANNEL_SETTING,
+    name: 'last channel',
+    initial: null,
+    is: isLastChannel,
   });

@@ -10,6 +10,7 @@ import {
   type Category,
   type ItemKey,
   type ItemSnapshot,
+  type LastChannel,
   type LibraryKey,
   type LibrarySnapshot,
   type ProgressInput,
@@ -99,6 +100,8 @@ interface Setup extends TestLibrary {
   readonly active: WritableStore<ActiveLibrary | null>;
   readonly languages: ContentLanguageService;
   readonly service: LibraryService;
+  /** The channel watched last on the device. */
+  readonly watched: WritableStore<LastChannel | null>;
   readonly lifecycle: FakeLifecycle;
   readonly saved: () => Promise<ProgressInput[]>;
 }
@@ -127,8 +130,10 @@ async function setup(o: SetupOptions = {}): Promise<Setup> {
   });
   await languages.ready();
   const lifecycle = fakeLifecycle();
+  const watched = writable<LastChannel | null>(null);
   const service = createLibraryService({
     active,
+    lastChannel: watched,
     ...(o.noLibrary === true ? {} : { library: { ...lib.repo, ...o.library?.(lib) } }),
     languages,
     clock: lib.clock,
@@ -137,7 +142,7 @@ async function setup(o: SetupOptions = {}): Promise<Setup> {
   });
   if (o.ready !== false) await service.ready();
   const saved = (): Promise<ProgressInput[]> => lib.repo.progress(LIBRARY);
-  return { ...lib, active, languages, service, lifecycle, saved };
+  return { ...lib, active, languages, service, watched, lifecycle, saved };
 }
 
 const titles = (rows: readonly { readonly snapshot: ItemSnapshot }[]): string[] =>
@@ -288,6 +293,16 @@ describe('favourites (LIB-01; US-25 AC2, AC3; US-39 AC2)', () => {
         snapshot: { title: 'Example 1', image: 'http://img.example/1.jpg' },
       }),
     ]);
+  });
+
+  it('starred again without its backdrop, it keeps the one a page wrote (CORE-11e)', async () => {
+    const { service, repo } = await setup();
+    const backdrop = 'http://img.example/wide/1.jpg';
+    await service.setFavourite(favourite('movie', '1', { backdrop }), true);
+    await service.setFavourite(favourite('movie', '1', { year: 2020 }), true);
+    const snapshot = { title: 'Example 1', year: 2020, backdrop };
+    expect(service.favourites.movie.get()[0]?.snapshot).toEqual(snapshot);
+    expect((await repo.favourites(LIBRARY))[0]?.snapshot).toEqual(snapshot);
   });
 
   it('the star toggles, and resolves with the new state', async () => {
@@ -563,6 +578,37 @@ describe('progress (LIB-02; US-40 AC1, AC5; 03 §4.6)', () => {
     expect(service.resumeAt(filmKey('2'))).toBe(500);
   });
 
+  it('a position saved without a backdrop keeps the record’s, at every one the player saves (CORE-11e)', async () => {
+    const backdrop = 'http://img.example/wide/1.jpg';
+    const { service, clock, saved } = await setup({
+      ready: false,
+      seed: async ({ repo }) => {
+        await repo.saveProgress(filmAt('1', 100, 1000, LIBRARY, { backdrop }));
+      },
+    });
+    const shown = (): (string | undefined)[] =>
+      service.continueWatching.get().map(({ snapshot }) => snapshot.backdrop);
+    clock.advance(1);
+    // While the library is still being read, then after.
+    service.recordProgress(filmAt('1', 200));
+    await service.ready();
+    expect(shown()).toEqual([backdrop]);
+    clock.advance(PROGRESS_WRITE_GAP_MS);
+    service.recordProgress(filmAt('1', 300));
+    expect(shown()).toEqual([backdrop]);
+    await service.flush();
+    expect(await saved()).toMatchObject([
+      { positionSec: 300, snapshot: { title: 'Example 1', backdrop } },
+    ]);
+    // Taken off the row and watched again: a new record, with what is known then.
+    await service.removeProgress(filmKey('1'));
+    clock.advance(PROGRESS_WRITE_GAP_MS);
+    service.recordProgress(filmAt('1', 400));
+    await service.flush();
+    expect(shown()).toEqual([undefined]);
+    expect((await saved())[0]?.snapshot).toEqual({ title: 'Example 1' });
+  });
+
   it('dispose drops the paced writes', async () => {
     const saveProgress = vi.fn(() => Promise.resolve());
     const { service, clock } = await setup({ library: () => ({ saveProgress }) });
@@ -769,6 +815,74 @@ describe('the rows follow the one visibility rule (US-16 AC5; US-49; CORE-18b)',
     expect(titles(service.favourites.live.get())).toEqual(['Example 1', 'Example 2']);
     // The badge doesn't depend on visibility.
     expect(service.badges.get().get(itemKeyOf(LIBRARY, 'live', '1')).fav).toBe(true);
+  });
+});
+
+describe('the channel watched last (CORE-11e; 05 §4.5)', () => {
+  const NEWS: Category = {
+    kind: 'live',
+    id: '10',
+    name: 'Example News',
+    order: 1,
+    adult: false,
+    langTags: ['fr'],
+  };
+  const channel = (
+    snapshot: Partial<ItemSnapshot> = {},
+    libraryKey: LibraryKey = LIBRARY,
+  ): LastChannel => ({
+    ...favourite('live', '5', snapshot, libraryKey),
+    kind: 'live',
+    watchedAt: 1_000,
+  });
+
+  it('is the device’s record when it is the active host’s, and none otherwise', async () => {
+    const { service, watched, active } = await setup();
+    expect(service.lastChannel.get()).toBeNull();
+    const seen = vi.fn();
+    service.lastChannel.subscribe(seen);
+    watched.set(channel());
+    expect(service.lastChannel.get()).toEqual(channel());
+    expect(seen).toHaveBeenCalledTimes(1);
+    active.set({ libraryKey: OTHER_LIBRARY });
+    watched.set(channel({}, OTHER_LIBRARY));
+    // Like the rows: nothing before the host's library is read.
+    expect(service.lastChannel.get()).toBeNull();
+    await service.ready();
+    expect(service.lastChannel.get()).toEqual(channel({}, OTHER_LIBRARY));
+    watched.set(channel());
+    expect(service.lastChannel.get()).toBeNull();
+    watched.set(channel({}, OTHER_LIBRARY));
+    expect(service.lastChannel.get()).toEqual(channel({}, OTHER_LIBRARY));
+    active.set(null);
+    expect(service.lastChannel.get()).toBeNull();
+  });
+
+  it('is hidden with its category, and with its language, and comes back with them', async () => {
+    const { service, watched, languages } = await setup();
+    watched.set(channel({ categoryIds: ['10'], langTags: ['fr'] }));
+    await languages.setOverride('live', NEWS, 'hide');
+    expect(service.lastChannel.get()).toBeNull();
+    await languages.setOverride('live', NEWS, null);
+    expect(service.lastChannel.get()).not.toBeNull();
+    await languages.setSelection({ fr: false, ar: true, en: true, sub: false });
+    expect(service.lastChannel.get()).toBeNull();
+  });
+
+  it('an adult channel is hidden until "Show adult categories" is on', async () => {
+    const { service, watched } = await setup();
+    watched.set(channel({ adult: true }));
+    expect(service.lastChannel.get()).toBeNull();
+    await service.setShowAdult(true);
+    expect(service.lastChannel.get()).not.toBeNull();
+  });
+
+  it('is no progress record: no bar, no place to resume from (US-40 AC5)', async () => {
+    const { service, watched } = await setup();
+    watched.set(channel());
+    expect(service.continueWatching.get()).toEqual([]);
+    expect(service.progressOf(channel().itemKey)).toBeUndefined();
+    expect(service.badges.get().size).toBe(0);
   });
 });
 
