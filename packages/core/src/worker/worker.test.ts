@@ -8,15 +8,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createLogger, type AppLogger } from '../app/index.ts';
 import { testClock } from '../data/catalogue.test-support.ts';
-import { AppFailure } from '../domain/index.ts';
-import type { AppError } from '../domain/index.ts';
-import { MB, type LogEntry } from '../ports/index.ts';
+import type { IndexPlace } from '../data/index.ts';
+import { films } from '../data/catalogue.test-support.ts';
+import { AppFailure, fail } from '../domain/index.ts';
+import type { AccountId, AppError, IndexId } from '../domain/index.ts';
+import { MB, type HttpRequest, type HttpResponse, type LogEntry } from '../ports/index.ts';
 import type { RemoteDataClient, RpcMessageEvent, RpcPort } from '../rpc/index.ts';
 import { bootMessage, FALLBACK_LIMITS, readBoot } from './boot.ts';
 import { connectDataWorker } from './connect.ts';
 import { serveDataWorker } from './serve.ts';
 import {
   A,
+  B,
   gatedStorage,
   PanelTransport,
   PASS,
@@ -198,6 +201,77 @@ describe('the data worker', () => {
     expect(mainLog.entries().filter((entry) => entry.level === 'error')).toEqual([
       { at: 7, level: 'error', thread: 'main', message: 'the data worker failed' },
     ]);
+  });
+});
+
+describe('a category too large for the device (CMP-05)', () => {
+  /** The panel's films are past the byte guard; the companion has 700 of them in one index. */
+  class HouseTransport extends PanelTransport {
+    readonly pages: string[] = [];
+
+    override send(request: HttpRequest): Promise<HttpResponse> {
+      const { url, op } = request;
+      if (!url.startsWith('/api/v1/')) {
+        this.requests.push(request);
+        return Promise.reject(fail('CATEGORY_TOO_LARGE', op, { approxBytes: 5 * MB }));
+      }
+      this.pages.push(url);
+      const { pathname, searchParams } = new URL(url, 'http://salon');
+      const offset = Number(searchParams.get('offset'));
+      const items = films(700).slice(offset, offset + 500);
+      const isThere = pathname === `/api/v1/index/${INDEX_ID}/categories/movie/20/items`;
+      return Promise.resolve({
+        status: isThere ? 200 : 404,
+        finalUrl: url,
+        text: () => Promise.resolve(JSON.stringify({ items, total: 700 })),
+      });
+    }
+  }
+  const INDEX_ID = '0123456789abcdef0123456789abcdef' as IndexId;
+
+  function startHouse(indexOf: (accountId: AccountId) => IndexPlace | undefined) {
+    const pair = channel();
+    opened.push(pair);
+    const transport = new HouseTransport();
+    const scope = withErrors(pair.port2);
+    serveDataWorker(scope, { transport, clock: testClock(), storage: gatedStorage() });
+    const limits = { maxCategoryBytes: 4 * MB };
+    return { transport, client: connectDataWorker(withErrors(pair.port1), { limits, indexOf }) };
+  }
+
+  it('opens from the index of that account, as its record has it at that moment', async () => {
+    const places = new Map<AccountId, IndexPlace>();
+    const { client, transport } = startHouse((accountId) => places.get(accountId));
+    await client.openSession(sessionRequest(A));
+    await client.openSession(sessionRequest(B));
+    // Refused before the account had an index: no request to the companion.
+    const refusal = { code: 'CATEGORY_TOO_LARGE', op: 'load-category', approxBytes: 5 * MB };
+    expect(await failureOf(client.catalogue(A).items('movie', '20'))).toEqual(refusal);
+    expect(transport.pages).toEqual([]);
+
+    // A build's answer came: the next visit opens it, and the provider isn't asked again.
+    places.set(A, { baseUrl: '/api/v1', indexId: INDEX_ID });
+    const { data } = await client.catalogue(A).items('movie', '20');
+    expect(data).toEqual(films(700));
+    expect(transport.pages).toHaveLength(2);
+    expect(transport.requests).toHaveLength(1);
+
+    // The other account has none, and an index that is gone is none.
+    expect(await failureOf(client.catalogue(B).items('movie', '20'))).toEqual(refusal);
+    expect(transport.pages).toHaveLength(2);
+    places.set(B, { baseUrl: '/api/v1', indexId: 'f'.repeat(32) as IndexId });
+    expect(await failureOf(client.catalogue(B).items('movie', '20'))).toEqual(refusal);
+    expect(transport.pages).toHaveLength(3);
+  });
+
+  it('forgets an index that the account’s record no longer has', async () => {
+    let place: IndexPlace | undefined = { baseUrl: '/api/v1', indexId: INDEX_ID };
+    const { client, transport } = startHouse(() => place);
+    await client.openSession(sessionRequest(A));
+    await client.catalogue(A).items('movie', '20');
+    place = undefined;
+    await failureOf(client.catalogue(A).items('movie', '21'));
+    expect(transport.pages.every((url) => url.includes('/movie/20/'))).toBe(true);
   });
 });
 

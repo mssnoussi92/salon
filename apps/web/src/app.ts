@@ -174,7 +174,7 @@ import {
   type StartedAccounts,
 } from './accounts.ts';
 import { createBackupSlot } from './backup.ts';
-import { afterFirstPaint, WEB_COMPANION_BASE_URL } from './companion.ts';
+import { afterFirstPaint, indexPlaceOf, WEB_COMPANION_BASE_URL } from './companion.ts';
 import { createDataPrivacy } from './data-privacy.ts';
 import { homeReadyKeeper, watchImages } from './diagnostics.ts';
 import { handoffParts, opensSend } from './handoff.ts';
@@ -349,7 +349,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   bindDocumentLanguage(i18n, doc.documentElement);
 
   // 3. The data worker. Its failure can come before the shell exists: shown once it does.
-  const mounted: { shell?: Shell } = {};
+  const mounted: { shell?: Shell; accounts?: StartedAccounts } = {};
   let workerFailed = false;
   const reportFailure = (): void => {
     workerFailed = true;
@@ -360,6 +360,8 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   const data = connectDataWorker(parts.worker(), {
     limits: profile.limits,
     log,
+    // The saved accounts come with step 7, before any category is opened.
+    indexOf: (id) => indexPlaceOf(mounted.accounts?.services.account(id)),
     onFailed: reportFailure,
   });
 
@@ -527,6 +529,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
             : { createAccountServices: parts.createAccountServices }),
         });
   if (accounts !== undefined) {
+    mounted.accounts = accounts;
     const saved = accounts.services.session;
     late.check = (id) => saved.refreshStatus(id, 'play-refused');
   }

@@ -25,6 +25,7 @@ import {
   libraryKeyOf,
   sourceKeyOf,
   type AccountId,
+  type IndexId,
   type ItemSummary,
   type LibraryKey,
 } from '@salon/core/domain';
@@ -562,6 +563,38 @@ describe('the saved account (WSK-02)', () => {
     const next = browser('');
     await start(next, parts);
     expect(next.writes).toEqual(['#/welcome']);
+  });
+
+  it('tells the worker where the account’s index is when a category opens (CMP-05)', async () => {
+    const memory = createMemoryStorage();
+    const cached = (data: unknown) => ({ data, fetchedAt: 0, stale: false, origin: 'cache' });
+    const film = { kind: 'movie', id: '9', name: 'Example Films', order: 0, adult: false };
+    const worker = fakeWorker({
+      ...SESSION_ANSWERS,
+      'catalogue.categories': cached([{ ...film, langTags: [] }]),
+      'catalogue.items': cached([{ ...FILM_ITEM, categoryIds: ['9'] }]),
+    });
+    const parts = { worker: () => worker, storage: memory };
+    const { log } = await start(browser(''), parts);
+    await logIn();
+    await app?.stop();
+    document.body.replaceChildren();
+
+    // As a build's answer leaves it in the account's record (CORE-16).
+    const indexId = '0123456789abcdef0123456789abcdef' as IndexId;
+    const stored = await openLibraryDb({ storage: memory, clock: createWebClock(), log });
+    const [account] = await stored.query<{ readonly id: string }>('accounts');
+    await stored.put('accounts', { ...account, indexRef: { indexId, builtAt: 1 } });
+    stored.close();
+    const started = await start(browser(''), parts);
+    started.shell.context.navigation.navigate('/movies');
+    await vi.waitFor(() => expect(heading()).toBe('Example Films · 1 film'), FIRST_CHUNK);
+    const methods = worker.posted.map((sent) => (sent as { readonly method?: string }).method);
+    expect(worker.posted[methods.lastIndexOf('catalogue.items') - 1]).toEqual({
+      salonIndexPlace: 1,
+      accountId: account?.id,
+      place: { baseUrl: '/api/v1', indexId },
+    });
   });
 
   it('says so in plain words when the browser deleted the saved data (the eviction canary)', async () => {

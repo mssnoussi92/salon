@@ -82,7 +82,7 @@ The lean plan (OD-03) builds less at once; it doesn't change the architecture. E
 
 | Seam | Why it stays in v0.1 |
 |---|---|
-| `SourceProvider` + `HttpTransport` (§3.4.2) | Xtream is the only source, but its quirks stay inside one adapter, and the byte guard and the v0.2 paged-index decorator plug in here |
+| `SourceProvider` + `HttpTransport` (§3.4.2) | Xtream is the only source, but its quirks stay inside one adapter, and the byte guard plugs in here |
 | `PlaybackController` with its connection lease (§3.4.5) | The single-connection rule is a v0.1 requirement |
 | Capability table and key maps as data (§3.7, §3.4.6) | G0a results change data, not code |
 | The data worker (§3.3) | 1–2 MB categories on a Chromium 79 TV |
@@ -671,7 +671,7 @@ interface RequestScheduler extends HttpTransport {
 - `direct_source` and any field outside the domain model are **dropped**. An image URL that contains the account's username or password is dropped too.
 - Image URLs are accepted only with the `http:` or `https:` scheme.
 - `ItemSummary.name` is the provider's raw name, always. For films and series, `title` is `cleanTitle` of the provider's own `title` field, else of the name, and `year` is the provider's, else the one the cleaning took off (on the film page, after `info`'s release date); `MovieDetail.tags` come from the raw name (`US-29b`). A channel's `title` is its name: `HD` and `FHD` tell two copies apart.
-- **Huge categories** (ADR-0004 §7): on a device, `listItems` sends its request with `maxBytes = deps.maxCategoryBytes`. When the transport aborts past the limit, it rejects with `CATEGORY_TOO_LARGE` and the approximate size (`approxBytes`), `listItems` passes it on, and the repository stores an oversize marker, so the next visit shows the message without downloading again. From v0.2, a `SourceProvider` decorator reads such a category from the companion's paged index endpoint instead (ADR-0011 §7), so no screen changes.
+- **Huge categories** (ADR-0004 §7): on a device, `listItems` sends its request with `maxBytes = deps.maxCategoryBytes`. When the transport aborts past the limit, it rejects with `CATEGORY_TOO_LARGE` and the approximate size (`approxBytes`), `listItems` passes it on, and the repository stores an oversize marker, so the next visit shows the message without downloading again. From v0.2 (`CMP-05`) the repository then reads the category from the account's index on the companion (`listRefused`, `core/data/index-pages.ts`; ADR-0011 §7): right after the refusal, and on each visit while the marker lasts, without asking the provider. It asks for all pages at once, up to `maxCategoryBytes` / 340 titles, so sorting, the language filter and the focus work as in any category and no screen changes. Without an index, or above that bound, the message stays. The main thread tells the worker where the index is (`Account.indexRef`) with a message of its own before each `items` call.
 
 #### 3.4.3 Data layer (`core/data`): ADR-0007
 The Data API types (`core/data/api.ts`) are a TL contract inside L2's folder. Every rejection across it is an `AppFailure`, serialised by `core/rpc` (`CORE-02`). An aborted call rejects at once on the calling side with `AppFailure(UNKNOWN, op)` and tells the worker to abort; there is no `ABORTED` code. Callers check `signal.aborted` before treating a rejection as an error, and CORE-02 never logs or counts it. The worker forwards its log entries on CORE-02's own event channel, redacted with the secrets it holds; the main thread redacts again. **`ui` and features never import `core/data`** (rule 3; depcruise `ui-uses-services-only`): screen models use `CatalogueService` (§3.4.4), and `@salon/core/app` re-exports the view types `Cached`, `LoadOpts`, `CacheRef` and `Revalidated`.
@@ -1183,7 +1183,7 @@ interface CategoryItemsPage { items: ItemSummary[]; total: number }
 ```
 > **The contract is made** (`CORE-01c`, 2026-12-22): `core/ports/companion.ts` and `core/schemas/companion.ts` hold the block above, version 2 only, and the phone, the TV and the companion use that one schema ([ADR-0012](adr/0012-phone-to-tv-account-handoff.md) §3).
 
-**The web makes the client in parts.** `createCompanionClient` (`CORE-12`) asks for the capabilities at start and is in the first download. `handoff` is `createHandoffCalls` (`core/app/handoff`, `CORE-17`), in the lazy chunk of S04 and S05, because it brings Valibot. `index` is `createIndexCalls` (`core/app/companion`, `CORE-01e`), for the lazy chunk of what searches (`CORE-16`): `ensure`, `status` and `cancel` so far, `search` and `items` with the routes that answer them. While another account's build runs, `ensure` rejects with `COMPANION_UNAVAILABLE`, `httpStatus: 503` and `retryAfterMs`: not "no companion", but "ask again then".
+**The web makes the client in parts.** `createCompanionClient` (`CORE-12`) asks for the capabilities at start and is in the first download. `handoff` is `createHandoffCalls` (`core/app/handoff`, `CORE-17`), in the lazy chunk of S04 and S05, because it brings Valibot. `index` is `createIndexCalls` (`core/app/companion`, `CORE-01e`), for the lazy chunk of what searches (`CORE-16`): `ensure`, `status` and `cancel` so far, `search` with the route that answers it. `items` is the data worker's (`core/data/index-pages.ts`, `CMP-05`; §3.4.2), without Valibot because the worker counts in the first download. While another account's build runs, `ensure` rejects with `COMPANION_UNAVAILABLE`, `httpStatus: 503` and `retryAfterMs`: not "no companion", but "ask again then".
 
 **`features.handoff` is the one flag for the whole feature.** The companion sets it to `true` once its handoff module runs (`CMP-02`); `CMP-01`'s skeleton answers `false`. The client shows an entry point, a button or a menu row of the handoff only while it's `true` (05 §4.3); `null` capabilities (a 404, no answer) count as `false`. `appOrigins.tailnet` gives the QR code's address; without it the TV shows the code alone.
 
@@ -1454,7 +1454,7 @@ sequenceDiagram
     alt more than limits.maxCategoryBytes
       Q-->>W: aborted before parsing
       W->>DB: put oversize marker
-      W-->>V: CATEGORY_TOO_LARGE (v0.2: read through the paged companion endpoint instead)
+      W-->>V: CATEGORY_TOO_LARGE, unless the account has an index with it: its pages are the list (v0.2)
     else within the limit
       Q-->>W: body
       W->>W: parse + normalise + clean titles (off the main thread)
@@ -1522,7 +1522,7 @@ sequenceDiagram
 - **Exclusions are computed on the device** by the visibility function (content languages, overrides, adult categories; ADR-0019 §2) and sent as `excludeCategoryIds`. The server never stores household preferences.
 - **One request searches one index** (`CMP-03b`): with several accounts the device sends a request for each, all at once. A query is 100 characters at most, and its words after the 16th are left out. An index is searched whenever its `builtAt` is there, whatever its state; 404 means there is none, and the device asks for a build. An answer that would pass 50 KB loses the last titles of each kind.
 - **Memory:** one build at a time, in a `worker_threads` worker, within the ADR-0011 budget table.
-- **Huge categories:** a category that a device's byte guard refused is read from `GET /api/v1/index/<indexId>/categories/<kind>/<categoryId>/items?offset=&limit=` (at most 500 items per page; ADR-0011 §7). The index records each category's item count, so the client can show the size before opening.
+- **Huge categories:** a category that a device's byte guard refused is read from `GET /api/v1/index/<indexId>/categories/<kind>/<categoryId>/items?offset=&limit=` (at most 500 items per page, in the provider's order; ADR-0011 §7; the device's side is in §3.4.2). The index records each category's item count, so the client can show the size before opening.
 - **v0.1 has no Search screen** (OD-03). The fallback search over cached categories arrives with search in v0.2.
 
 ### 4.5 Playback: URL resolution, recovery and zapping (PLY-03, PLY-14, PLY-27, LIVE-07, LIVE-08)
@@ -1955,7 +1955,7 @@ function toAppError(caught: unknown, op: OperationId): AppError;
 | `HANDOFF_CODE_EXPIRED`, `HANDOFF_RATE_LIMITED` | 404/410 (unknown, expired or used code), 429 (5 wrong codes in a minute) | No | TV: New code. Phone: the code field, cleared (05 §4.3.2) |
 | `STORAGE_FULL` | `QuotaExceededError` | Evict the cache and retry once | Clear cache |
 | `STORAGE_LOST` | Install marker mismatch at start-up | — | First-launch screen + Import |
-| `CATEGORY_TOO_LARGE` | The byte guard aborted a category above the profile's `limits.maxCategoryBytes` (ADR-0004 §7) | No (an oversize marker prevents a new download on the next visit) | v0.1: Back, with a hint to use a smaller category. v0.2: the category opens through the paged companion endpoint, so this shows only when the companion is down, with "Try Search". |
+| `CATEGORY_TOO_LARGE` | The byte guard aborted a category above the profile's `limits.maxCategoryBytes` (ADR-0004 §7) | No (an oversize marker prevents a new download on the next visit) | v0.1: Back, with a hint to use a smaller category. v0.2: the category opens through the paged companion endpoint, so this shows only when the account has no index, the companion is down, or the category is longer than the device takes. `US-37` adds "Try Search", with the screen. |
 | `DATA_PARTIAL` | The adapter skipped items | — | None (logged) |
 | `UNKNOWN` | Anything else | No | Message names the operation ("Couldn't open this category"), plus Retry and Back. Never a bare "Error" (M9). |
 
@@ -2024,7 +2024,7 @@ The thresholds and the order of the last two branches are **data** (one profile 
 | hls.js blocked (no CORS on the stream chain) | Native engines, external player | Live in desktop browsers | Format/route message with "Copy link" |
 | Image host down | Placeholders with initials | Posters | Nothing (no error) |
 | EPG endpoint failing | Everything | Now/next | The programme part is simply left out (US-23 AC3) |
-| Category too large for the device | Every other category | That category, in v0.1 | `CATEGORY_TOO_LARGE`; from v0.2 it opens through the companion |
+| Category too large for the device | Every other category | That category, in v0.1 | `CATEGORY_TOO_LARGE`; from v0.2 it opens through the companion when the account has an index |
 | Classifier unsure about a category | Everything | — | The category stays visible and is listed under "Not sure" in the review list |
 | Another saved account doesn't answer (ADR-0020) | The other accounts, grouped or not | That account's channels in grouped entries, its copies | A foot line in grouped Live TV ("“‹nickname›” didn't answer."); "Didn't answer" in the Other sources sheet |
 | Another account expired or disabled (ADR-0020 §1.5) | Every taking-part account | That account under All accounts | The chooser marks it "Left out of All accounts"; Home's banner when it is the account in use |

@@ -91,6 +91,7 @@ AM-01 to AM-20 are dated 2026-12-07, after the owner's answers (OD-01 to OD-05) 
 | AM-34 | 0011 | 2026-12-23. One search over several accounts: a result carries its `rank` (`SearchHit.rank`, contract); one request per account; a build is asked for only while Search is open, until the owner has tried one beside a film (OD-23 item 2). Decision 6's one resident index changes with `CMP-03b`. Drafted by the TL with BE-2; accepted when the design PR of `CORE-16` is approved | `CORE-16`, `packages/core/src/app/search/DESIGN.md` |
 | AM-35 | 0020 | 2026-12-23. Search covers every taking-part account from its first day (§5, §9.4, §9.6), where the ADR kept it to the account in use until the companion's step 3 | `CORE-16`; OD-23 item 1 |
 | AM-36 | 0011 | 2026-12-23. Decision 6 allowed one resident index per instance; the resident indexes now share one budget of 100 MB, the longest unused dropped first, so that a search in every account opens no file again. Staging keeps none when a build starts. Decision 2 says that one request searches one index. ADR-0020 §5 waited for it. Drafted by BE-1; accepted when the TL approves #104 | `server/companion/src/modules/search-index/DESIGN.md` §12; OD-23 item 1 |
+| AM-39 | 0004, 0011 | 2026-12-23. A category past the byte guard is read from the companion's pages by the `CatalogueRepository`, not by a decorator around the provider, which the oversize marker would keep from being called. All pages at once, up to the number of titles that the guard lets through | `CMP-05`; `docs/briefs/CMP-05.md` §4 |
 
 ## Template
 ```markdown
