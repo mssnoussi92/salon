@@ -28,7 +28,7 @@ const RANK = {
   starts: 1,
   /** Each word typed starts a word of the title. */
   words: 2,
-  /** A typing mistake, a tag typed that the row doesn't have, or nothing of the title typed. */
+  /** A typing mistake, or nothing of the title typed. Never a tag typed that the row lacks. */
   near: 3,
   none: 4,
 } as const;
@@ -163,15 +163,26 @@ interface AskedWord extends Pick<QueryWord, 'isOptional'> {
 }
 
 /**
- * The rank of a row. A typed word that only the row's other words answer is set aside: "larkhollow
- * 2019" is the exact title of a Larkhollow of 2019. With `besideFirst`, so is one that is exactly one
- * of them, even when a title word answers too.
+ * Where a row stands, the smaller the better: by its rank, then by how many of the tags typed it
+ * lacks. A lacking tag never changes the rank (AC1). Fewer tags than words can be lacking, so the
+ * places of two ranks don't meet.
  */
-function rankAs(
+function standing(rank: number, lacking: number, query: readonly AskedWord[]): number {
+  return rank * query.length + lacking;
+}
+
+/**
+ * Where a row stands. A typed word that only the row's other words answer is set aside: "larkhollow
+ * 2019" is the exact title of a Larkhollow of 2019. So is a tag typed that the row doesn't have.
+ *
+ * With `tagsAside`, a word that starts a title word is set aside too when it isn't the title's next
+ * word, if it is a tag typed or is exactly one of the other words.
+ */
+function standingAs(
   packed: PackedRows,
   row: number,
   query: readonly AskedWord[],
-  besideFirst: boolean,
+  tagsAside: boolean,
 ): number {
   const { cells } = packed;
   const start = row === 0 ? 0 : (packed.rowEnds[row - 1] as number);
@@ -182,44 +193,53 @@ function rankAs(
   let inOrder = true;
   let isWhole = true;
   let isNear = false;
-  let lacksOne = false;
+  let lacking = 0;
   for (const { closeness, isOptional } of query) {
     const inTitle = closest(closeness, cells, start, titleEnd);
-    const beside =
-      besideFirst || inTitle === CLOSENESS.none
-        ? closest(closeness, cells, titleEnd, rowEnd)
-        : CLOSENESS.none;
+    const here = next < titleEnd ? (closeness[cells[next] as number] as number) : CLOSENESS.none;
+    const mayGoAside = inTitle === CLOSENESS.none || (tagsAside && here !== CLOSENESS.same);
+    const beside = mayGoAside ? closest(closeness, cells, titleEnd, rowEnd) : CLOSENESS.none;
+    if (mayGoAside && isOptional) {
+      // 1080p is no typing mistake for 1080i.
+      if (beside < CLOSENESS.starts) lacking += 1;
+      continue;
+    }
+    if (inTitle === CLOSENESS.none && beside === CLOSENESS.none) {
+      return standing(RANK.none, 0, query);
+    }
     if (inTitle === CLOSENESS.none || beside === CLOSENESS.same) {
-      if (beside === CLOSENESS.none) {
-        if (!isOptional) return RANK.none;
-        lacksOne = true;
-      }
       isNear = isNear || beside === CLOSENESS.near;
       continue;
     }
     isNear = isNear || inTitle === CLOSENESS.near;
-    const here = next < titleEnd ? (closeness[cells[next] as number] as number) : CLOSENESS.none;
     // Only the last word typed may be the start of a word.
     inOrder = inOrder && isWhole && here >= CLOSENESS.starts;
     isWhole = here === CLOSENESS.same;
     next += 1;
   }
-  // "2019 4k" asks for the films of 2019 in 4K, not for all those of 2019.
-  if (next === start) return lacksOne ? RANK.none : RANK.near;
-  if (isNear || lacksOne) return RANK.near;
-  if (!inOrder) return RANK.words;
-  return isWhole && next === titleEnd ? RANK.exact : RANK.starts;
+  let rank: number = RANK.words;
+  if (next === start) {
+    // "2019 4k" asks for the films of 2019 in 4K, not for all those of 2019.
+    rank = lacking > 0 ? RANK.none : RANK.near;
+  } else if (isNear) {
+    rank = RANK.near;
+  } else if (inOrder) {
+    rank = isWhole && next === titleEnd ? RANK.exact : RANK.starts;
+  }
+  return standing(rank, rank === RANK.none ? 0 : lacking, query);
 }
 
 /**
- * The better rank of the two ways to read a query: in "fr frostgate", "fr" starts a word of the title
- * of `FR - Frostgate`, and is its tag.
+ * The better of the two ways to read a query. In "frostgate fr", "fr" starts a word of the title
+ * `Frostgate`, and is a tag: the title is exact, whether the copy is tagged FR or EN.
  */
-function rankOf(packed: PackedRows, row: number, query: readonly AskedWord[]): number {
-  const rank = rankAs(packed, row, query, false);
+function standingOf(packed: PackedRows, row: number, query: readonly AskedWord[]): number {
+  const first = standingAs(packed, row, query, false);
   // The second way never finds a row the first doesn't, and only makes up for a word out of place.
-  if (rank < RANK.words || rank === RANK.none) return rank;
-  return Math.min(rank, rankAs(packed, row, query, true));
+  if (first < standing(RANK.words, 0, query) || first === standing(RANK.none, 0, query)) {
+    return first;
+  }
+  return Math.min(first, standingAs(packed, row, query, true));
 }
 
 /** The best rows of a kind, at most `limit`. */
@@ -230,14 +250,15 @@ function bestRows(
   shown: Uint8Array,
   limit: number,
 ): number[] {
-  const ranks: number[][] = [[], [], [], []];
+  // One list for each place a row found can stand at, the best first.
+  const lists = Array.from({ length: standing(RANK.none, 0, query) }, (): number[] => []);
   const [from, to] = packed.ranges[kind];
   for (let row = from; row < to; row += 1) {
     if (shown[packed.placeOf[row] as number] === 0) continue;
-    const found = ranks[rankOf(packed, row, query)];
+    const found = lists[standingOf(packed, row, query)];
     if (found !== undefined && found.length < limit) found.push(packed.positions[row] as number);
   }
-  return ranks.flat().slice(0, limit);
+  return lists.flat().slice(0, limit);
 }
 
 /**

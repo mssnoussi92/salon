@@ -253,7 +253,70 @@ describe('the ranking (AC4)', () => {
     expect(find('المدينة')).toEqual(['المدينة', 'المدينة القديمة', 'سكان مدينة']);
   });
 
-  it('ranks as the words of the criterion say, on 2,000 made-up titles', () => {
+  /** Films as given, and more newer ones than the limit that have the word in their titles. */
+  const amongMany = (word: string, given: readonly string[]) =>
+    among('movie', [
+      ...given.map((name, at) => ({ name, addedAt: given.length - at })),
+      ...Array.from({ length: 60 }, (_, n) => ({ name: `Lamp ${n} of ${word}`, addedAt: 100 + n })),
+    ]);
+
+  it('AC1: a tag typed keeps the title in its rank, the copies that have the tag first', () => {
+    const find = amongMany('Mothers', ['FR - Moth', 'Moth VF', 'Moth Season']);
+    const inOrder = ['FR - Moth', 'Moth VF', 'Moth Season'];
+    const vfFirst = ['Moth VF', 'FR - Moth', 'Moth Season'];
+    for (const [q, first] of [
+      ['moth', inOrder],
+      // One copy has the tag.
+      ['moth vf', vfFirst],
+      ['vf moth', vfFirst],
+      ['MOTH VF', vfFirst],
+      ['moth fr', inOrder],
+      // None has it.
+      ['moth 4k', inOrder],
+      ['Moth VOSTFR', inOrder],
+      ['moth full hd', inOrder],
+    ] as const) {
+      const found = find(q);
+      expect(found.slice(0, 3), q).toEqual(first);
+      // The newest of the others fill the rest.
+      expect(found, q).toHaveLength(50);
+      expect(found[3], q).toBe('Lamp 59 of Mothers');
+    }
+  });
+
+  it('AC1: of several tags typed, the copies that lack the fewest come first', () => {
+    const find = amongMany('Mothers', ['EN - Moth', 'Moth 4K', 'FR - Moth 4K VF', 'FR - Moth 4K']);
+    expect(find('fr moth 4k').slice(0, 4)).toEqual([
+      'FR - Moth 4K VF',
+      'FR - Moth 4K',
+      'Moth 4K',
+      'EN - Moth',
+    ]);
+  });
+
+  it('AC1: a tag typed that is close to a word of the title or to another tag is only a tag', () => {
+    // "fr" starts "frostgate", and is not the title's next word.
+    const frostgate = amongMany('Frostgate', ['EN - Frostgate', 'FR - Frostgate']);
+    expect(frostgate('frostgate fr').slice(0, 2)).toEqual(['FR - Frostgate', 'EN - Frostgate']);
+    expect(frostgate('fr - frostgate').slice(0, 2)).toEqual(['FR - Frostgate', 'EN - Frostgate']);
+    // So does "frets"; "it" is a tag as well, but here it is the title's next word.
+    expect(amongMany('It Frets', ['EN - It Frets'])('it frets fr')[0]).toBe('EN - It Frets');
+    // One letter apart.
+    expect(amongMany('Mufti', ['EN - Mufti'])('mufti multi')[0]).toBe('EN - Mufti');
+    expect(amongMany('Mothers', ['Moth 1080i'])('moth 1080p')[0]).toBe('Moth 1080i');
+  });
+
+  it('AC1: a word typed that is a tag too is looked for in the title, and not required', () => {
+    const find = among('movie', [
+      { name: 'Moves Like Fog', addedAt: 9 },
+      { name: 'It Moves On', addedAt: 8 },
+      { name: 'Moves', addedAt: 7 },
+      { name: 'It Moves', addedAt: 1 },
+    ]);
+    expect(find('it moves')).toEqual(['It Moves', 'Moves', 'It Moves On', 'Moves Like Fog']);
+  });
+
+  it('ranks as the words of the criterion say, on 2,000 made-up titles, with a tag or without', () => {
     const LETTERS = ['ba', 'be', 'bi', 'ra', 're'];
     let seed = 38;
     const pick = (size: number): number => {
@@ -263,23 +326,35 @@ describe('the ranking (AC4)', () => {
     const word = (): string =>
       Array.from({ length: 1 + pick(2) }, () => LETTERS[pick(LETTERS.length)]).join('');
     const title = (): string => Array.from({ length: 1 + pick(3) }, word).join(' ');
-    const names = Array.from({ length: 2_000 }, title);
+    const titles = Array.from({ length: 2_000 }, title);
     const rankOf = (name: string, q: string): number => {
       if (name === q) return 0;
       if (name.startsWith(q)) return 1;
       const starts = (typed: string): boolean => name.split(' ').some((w) => w.startsWith(typed));
       return q.split(' ').every(starts) ? 2 : 3;
     };
-    const rows = names.map((name) => searchRowOf('movie', item('movie', { name })));
+    // One in three has a tag.
+    const isTagged = (at: number): boolean => at % 3 === 0;
+    const rows = titles.map((name, at) =>
+      searchRowOf('movie', item('movie', isTagged(at) ? `${name} VF` : name)),
+    );
     const search = createSearchEngine(rows);
     for (const q of Array.from({ length: 40 }, title)) {
-      const found = search({ ...EVERYTHING, q, limitPerKind: 2_000 }).movie ?? [];
+      const find = (asked: string) =>
+        search({ ...EVERYTHING, q: asked, limitPerKind: 2_000 }).movie ?? [];
       // No typed word has five letters: a title is found when every word starts one of its words.
-      const expected = names
+      const expected = titles
         .map((name, at) => ({ at, rank: rankOf(name, q) }))
         .filter(({ rank }) => rank < 3)
         .sort((a, b) => a.rank - b.rank || a.at - b.at);
-      expect(found, q).toEqual(expected.map(({ at }) => at));
+      const inOrder = expected.map(({ at }) => at);
+      expect(find(q), q).toEqual(inOrder);
+      expect(find(`${q} 4k`), q).toEqual(inOrder);
+      const taggedFirst = expected
+        .slice()
+        .sort((a, b) => a.rank - b.rank || Number(isTagged(b.at)) - Number(isTagged(a.at)));
+      expect(find(`${q} vf`), q).toEqual(taggedFirst.map(({ at }) => at));
+      expect(find(`vf ${q}`), q).toEqual(taggedFirst.map(({ at }) => at));
     }
   });
 });

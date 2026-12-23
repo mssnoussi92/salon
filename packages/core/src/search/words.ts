@@ -7,9 +7,9 @@
 // title they complete a match, alone they reach only the last rank. So "fr" gives "Frostgate", then
 // "Un frère", and only then the tens of thousands of films tagged FR.
 //
-// A tag typed with the title of a film or a series is not required (AC1): "larkhollow 4k" finds every
-// copy of Larkhollow, the ones in 4K first. For a channel it is: `HD` and `FR` tell two copies of one
-// channel apart, and the screens show them.
+// A tag typed with the title of a film or a series is not required (AC1), and changes no rank:
+// "larkhollow 4k" finds every copy of Larkhollow, the ones in 4K first, then the longer titles. For a
+// channel it is required: `HD` and `FR` tell two copies of one channel apart, and the screens show them.
 import type { CatalogueKind, ItemSummary } from '../domain/index.ts';
 import { areTags, cleanTitle, foldWords } from '../domain/index.ts';
 
