@@ -20,7 +20,7 @@ import { createContentLanguageService } from '../languages/content-language-serv
 import type { ContentLanguageService } from '../languages/types.ts';
 import { createLibraryService } from '../library/library-service.ts';
 import { openTestLibrary, type TestLibrary } from '../library/library.test-support.ts';
-import type { LibraryService } from '../library/service-types.ts';
+import type { LibraryService, LibraryServiceDeps } from '../library/service-types.ts';
 import { adultCategoryRule, librarySnapshotOf, type SnapshotExtras } from '../library/snapshot.ts';
 import { createAccountCatalogues } from './account-catalogues.ts';
 import { createAccountsView } from './accounts-view.ts';
@@ -50,6 +50,8 @@ export interface GroupedSetup extends FinderSetup {
   readonly seed?: (t: { library: TestLibrary; key: (n: number) => LibraryKey }) => Promise<void>;
   /** The database the setting is kept in, made from the test's. */
   readonly db?: (db: Db) => Db;
+  /** The channel watched last on the device, as the app's own service is given it (CORE-11e). */
+  readonly lastChannel?: NonNullable<LibraryServiceDeps['lastChannel']>;
 }
 
 /** `log` and `holds` are those of the grouped lists and the setting, `clear` forgets the holds too. */
@@ -111,6 +113,7 @@ export async function setupGrouped(setup: GroupedSetup): Promise<TestGrouped> {
     languages,
     clock: t.clock,
     log: library.log,
+    ...(setup.lastChannel === undefined ? {} : { lastChannel: setup.lastChannel }),
   });
   await app.ready();
   const view = createAccountsView({

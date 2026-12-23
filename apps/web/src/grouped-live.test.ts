@@ -68,9 +68,11 @@ function deps(count: number) {
       continueWatching: writable([]),
       lastEpisodes: writable([]),
       favourites: { live: writable([]), movie: writable([]), series: writable([]) },
+      lastChannel: writable(null),
       isFavourite: () => false,
     },
     records: {},
+    lastChannel: writable(null),
     clock,
     log,
   } as unknown as GroupedLiveDeps;

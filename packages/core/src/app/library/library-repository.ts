@@ -7,7 +7,8 @@
 //   tombstone kept {@link TOMBSTONE_TTL_MS} for Later sync (ADR-0007 §5). Reads skip tombstones;
 //   writing a record again brings it back. No sync methods (`changesSince`, `applyRemote`).
 // - A record is stored as a fresh copy of its known fields (records.ts): no credential, user name
-//   or stream URL can ride along (US-08 AC5).
+//   or stream URL can ride along (US-08 AC5). Its backdrop stays when the new copy brings none
+//   (CORE-11e): only a page knows it, and the player saves positions without it.
 // - Keys are checked: an ItemKey must name the record's libraryKey and kind; progress is for films
 //   and episodes only (US-40 AC5).
 // - A write past the quota frees the catalogue cache once (`evictCache`) and is tried again: the
@@ -48,6 +49,7 @@ import {
   isFiniteNumber,
   isOneOf,
   isText,
+  keepBackdrop,
 } from './records.ts';
 
 /** How long a tombstone is kept (ADR-0007 §5, 03 §4.6): 90 days. */
@@ -198,7 +200,9 @@ export function createLibraryRepository(deps: LibraryRepositoryDeps): LibrarySto
       checkItemKey(op, item.itemKey, item.libraryKey, item.kind);
       const snapshot = cleanSnapshot(item.snapshot);
       if (snapshot === null) throw invalid(op);
-      if (snapshot.image === undefined && isText(item.snapshot.image)) {
+      const dropped = (picture: 'image' | 'backdrop'): boolean =>
+        snapshot[picture] === undefined && isText(item.snapshot[picture]);
+      if (dropped('image') || dropped('backdrop')) {
         log.warn('salon-library: an image URL that looked like it held credentials was dropped', {
           kind: item.kind,
         });
@@ -213,13 +217,13 @@ export function createLibraryRepository(deps: LibraryRepositoryDeps): LibrarySto
           return [removed];
         }
         // Added again after a removal: it goes to the end (US-25 AC2).
-        const addedAt = existing !== undefined && isLive(existing) ? existing.addedAt : now;
+        const before = existing !== undefined && isLive(existing) ? existing : undefined;
         const record: Stamped<Favourite> = {
           itemKey: item.itemKey,
           libraryKey: item.libraryKey,
           kind: item.kind,
-          snapshot,
-          addedAt,
+          snapshot: keepBackdrop(snapshot, before?.snapshot),
+          addedAt: before?.addedAt ?? now,
         };
         const added = stamp<Favourite>(record, now, false);
         await t.put(S.favourites, added);
@@ -277,7 +281,10 @@ export function createLibraryRepository(deps: LibraryRepositoryDeps): LibrarySto
       if (season !== undefined) record.season = season;
       if (episode !== undefined) record.episode = episode;
       const progress = await write(op, [S.progress], async (t) => {
-        const saved = stamp<Progress>(record, clock.now(), false);
+        const existing = await t.get<Progress>(S.progress, itemKey);
+        const before = existing !== undefined && isLive(existing) ? existing.snapshot : undefined;
+        const kept = { ...record, snapshot: keepBackdrop(snapshot, before) };
+        const saved = stamp<Progress>(kept, clock.now(), false);
         await t.put(S.progress, saved);
         return [saved];
       });

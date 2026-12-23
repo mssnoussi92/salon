@@ -12,6 +12,7 @@ import {
   createPlaybackController,
   createUpdateService,
   GROUPED_LIVE_SETTING,
+  LAST_CHANNEL_SETTING,
   openLibraryDb,
   type CreatePlaybackController,
   type TrackPolicy,
@@ -25,20 +26,23 @@ import {
   sourceKeyOf,
   type AccountId,
   type ItemSummary,
+  type LibraryKey,
 } from '@salon/core/domain';
-import type {
-  HttpRequest,
-  HttpResponse,
-  HttpTransport,
-  InputEvent,
-  PlayContext,
-  StorageFactory,
+import {
+  writable,
+  type HttpRequest,
+  type HttpResponse,
+  type HttpTransport,
+  type InputEvent,
+  type PlaybackState,
+  type PlayContext,
+  type StorageFactory,
 } from '@salon/core/ports';
 import type { DataWorkerPort } from '@salon/core/worker';
 import { createWebClock } from '@salon/platform-web';
 import { createFocusEngine, type CreateFocusEngine } from '@salon/ui';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
-import { ACTIVE, createMemoryStorage } from './accounts.test-support.ts';
+import { ACTIVE, createMemoryStorage, type MemoryStorage } from './accounts.test-support.ts';
 import type { CreateAccountServices } from './accounts.ts';
 import { startApp, type App, type AppParts, type Browser } from './app.ts';
 import { warmUpScreens } from './screens.test-support.ts';
@@ -622,6 +626,115 @@ describe('the library and the content languages (CORE-11b, CORE-18b)', () => {
     expect(again?.favourites.live.get().map((f) => f.snapshot.title)).toEqual(['Example TV']);
     expect(again?.resumeAt(film)).toBe(300);
     expect(again?.badges.get().get(film)).toEqual({ fav: false, progress: 'inProgress', pct: 0.3 });
+  });
+});
+
+describe('the channel watched last (CORE-11e)', () => {
+  /** The real controller, whose state the test sets: no stream is ever played here. */
+  function stagedController() {
+    const state = writable<PlaybackState>({ s: 'idle' });
+    const create: CreatePlaybackController = (deps) => ({
+      ...createPlaybackController(deps),
+      state,
+    });
+    return {
+      create,
+      /** The channel `id` of `account` plays for `ms`, then the person goes Back. */
+      watch(
+        account: { readonly id: AccountId; readonly libraryKey: LibraryKey },
+        id: string,
+        ms: number,
+      ): void {
+        const item: ItemSummary = { ...FILM_ITEM, kind: 'live', id, title: `Channel ${id}` };
+        const itemKey = itemKeyOf(account.libraryKey, 'live', id);
+        const ctx: PlayContext = { accountId: account.id, item, itemKey };
+        const route = { via: 'direct', engine: 'hlsjs', confidence: 'expected' } as const;
+        vi.useFakeTimers();
+        try {
+          state.set({ s: 'playing', ctx, route, paused: false, muted: false });
+          vi.advanceTimersByTime(ms);
+          state.set({ s: 'idle' });
+        } finally {
+          vi.useRealTimers();
+        }
+      },
+    };
+  }
+  const stored = (memory: MemoryStorage): unknown =>
+    memory
+      .rows('salon-library', 'settings')
+      .find((row) => (row as { readonly key?: unknown }).key === LAST_CHANNEL_SETTING);
+
+  it('one that played a minute is there after a restart, with its date; Clear watch progress takes it away for good', async () => {
+    const memory = createMemoryStorage();
+    const player = stagedController();
+    const parts = {
+      worker: () => fakeWorker(SESSION_ANSWERS),
+      storage: memory,
+      createPlaybackController: player.create,
+    };
+    const started = await start(browser(''), parts);
+    await logIn();
+    const account = started.session.active.get();
+    const { library } = started.shell.context.services;
+    if (account === null || library === undefined) throw new Error('not wired');
+    await library.ready();
+    const before = Date.now();
+    player.watch(account, '5', 60_000);
+    // A zap past another channel leaves the first one.
+    player.watch(account, '6', 30_000);
+    const last = library.lastChannel.get();
+    expect(last).toMatchObject({
+      itemKey: itemKeyOf(account.libraryKey, 'live', '5'),
+      snapshot: { title: 'Channel 5' },
+    });
+    expect(last?.watchedAt).toBeGreaterThanOrEqual(before + 60_000);
+    // Nothing on screen for it yet (UI-14), and no progress record (US-40 AC5).
+    expect(homeRows()).toEqual(['Start here']);
+    expect(library.continueWatching.get()).toEqual([]);
+    await app?.stop();
+    document.body.replaceChildren();
+
+    const next = await start(browser(''), parts);
+    await next.shell.context.services.library?.ready();
+    expect(next.shell.context.services.library?.lastChannel.get()).toEqual(last);
+    next.shell.context.navigation.navigate('/settings');
+    await vi.waitFor(() => expect(heading()).toBe('Settings'), FIRST_CHUNK);
+    button('Data and privacy').click();
+    const row = (): HTMLButtonElement | undefined =>
+      [...document.querySelectorAll<HTMLButtonElement>('#app main button')].find(
+        (each) => each.textContent?.startsWith('Clear watch progress') === true,
+      );
+    await vi.waitFor(() => expect(row()).toBeDefined());
+    row()?.click();
+    await vi.waitFor(() => button('Clear progress').click());
+    await vi.waitFor(() => expect(stored(memory)).toMatchObject({ value: null }));
+    expect(next.shell.context.services.library?.lastChannel.get()).toBeNull();
+    await app?.stop();
+    document.body.replaceChildren();
+
+    const cleared = await start(browser(''), parts);
+    await cleared.shell.context.services.library?.ready();
+    expect(cleared.shell.context.services.library?.lastChannel.get()).toBeNull();
+  });
+
+  it('goes with its account, deleted on this device', async () => {
+    const memory = createMemoryStorage();
+    const player = stagedController();
+    const started = await start(browser(''), {
+      worker: () => fakeWorker(SESSION_ANSWERS),
+      storage: memory,
+      createPlaybackController: player.create,
+    });
+    await logIn();
+    const account = started.session.active.get();
+    if (account === null) throw new Error('not wired');
+    player.watch(account, '5', 60_000);
+    await vi.waitFor(() =>
+      expect(stored(memory)).toMatchObject({ value: { libraryKey: account.libraryKey } }),
+    );
+    await (started.session as WebSession).saved.remove(account.id);
+    await vi.waitFor(() => expect(stored(memory)).toMatchObject({ value: null }));
   });
 });
 
