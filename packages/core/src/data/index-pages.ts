@@ -79,7 +79,7 @@ function isPage(body: unknown): body is CategoryItemsPage {
 }
 
 /** `CompanionClient.index.items`. COMPANION_UNAVAILABLE for an answer that is no page. */
-export function createIndexItems(
+function createIndexItems(
   http: Pick<HttpTransport, 'send'>,
   baseUrl: string,
 ): CompanionClient['index']['items'] {
