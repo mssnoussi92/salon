@@ -1,0 +1,195 @@
+// One card per film and per series across the accounts (CORE-20; DESIGN.md; ADR-0020 §13; OD-24):
+// the shapes. L3's own (core/app, not contracts). DESIGN PR: the pure rules are beside this file with
+// their tests; `createTitleCards` and what the library adds are DESIGN.md §12's pull requests, and
+// cards.spec.test.ts says what they must do.
+//
+// Privacy: nothing here holds a host, a nickname, a login or a stream URL. Logs carry counts, codes
+// and times only.
+import type {
+  AccountId,
+  AppError,
+  Favourite,
+  ItemKey,
+  ItemSummary,
+  LangTag,
+  LibrarySnapshot,
+  Progress,
+} from '../../../domain/index.ts';
+import type { ReadableStore } from '../../../ports/index.ts';
+import type { OnAccount } from '../../library/accounts-library.ts';
+import type {
+  AccountItem,
+  AccountSearch,
+  CategoryGroup,
+  CategoryGroupMember,
+  TitleKind,
+} from '../types.ts';
+
+/**
+ * One film or one series, whichever accounts have it, in whichever languages and qualities. The shape
+ * of a row of Live TV and of a card of the search, so the player's previous and next film walk cards
+ * as CH+ and CH− walk rows (`zapEntriesOfRows`).
+ */
+export interface TitleCard {
+  /** Unique in its list, and the same from one visit to the next for a film whose year is known. */
+  readonly key: string;
+  /**
+   * The copies, in the order they came. The first one gives the picture, the title, the year and the
+   * place in the order chosen: it never changes while the list is open. Which one opens is another
+   * question (`copiesInOrder`).
+   */
+  readonly sources: readonly [AccountItem, ...AccountItem[]];
+}
+
+/** The order chosen for a grid (US-26 AC3), over the copy a card shows; null: Provider order. */
+export type ItemOrder = ((a: ItemSummary, b: ItemSummary) => number) | null;
+
+/** An account whose part of the entry isn't among the cards: its own grid is one press away. */
+export interface MemberApart {
+  readonly member: CategoryGroupMember;
+  /**
+   * - `too-many`: with it the entry would pass the device's `maxCopies`;
+   * - `too-large`: its list alone passes the byte guard (CATEGORY_TOO_LARGE);
+   * - `failed`: it didn't answer (`error`), and a Try again asks it again.
+   */
+  readonly why: 'too-many' | 'too-large' | 'failed';
+  readonly error?: AppError;
+}
+
+/** What the grid draws of the entry that is open. */
+export type EntryCards =
+  | { readonly s: 'loading' }
+  /** No account gave anything: the first account's failure. */
+  | { readonly s: 'failed'; readonly error: AppError; readonly accountId: AccountId }
+  | {
+      readonly s: 'ready';
+      /** In the order chosen. A card that didn't change is the same object. */
+      readonly cards: readonly TitleCard[];
+      /** Found, and to be placed above what the person looks at: `TitleCardsVisit.settle`. */
+      readonly waiting: number;
+      /** Accounts still to come, "Loading the other accounts…": empty when the list is whole. */
+      readonly coming: readonly AccountId[];
+      readonly apart: readonly MemberApart[];
+    };
+
+/** The entry that is open. */
+export interface TitleCardsVisit {
+  readonly state: ReadableStore<EntryCards>;
+  /**
+   * The person is among the cards (the remote's focus, a finger, the pointer, a scroll): the first
+   * `count` keep their place, up to the last one on screen. 0 when nobody is among them.
+   */
+  hold(count: number): void;
+  /** Another order: every card takes its place in it, and nothing is held any more. */
+  sort(order: ItemOrder): void;
+  /**
+   * What waits takes its place: the grid is about to show its first row (Back in the grid, an empty
+   * scroll at the top), or the focus has left it.
+   */
+  settle(): void;
+  /** Asks the accounts that failed again. */
+  retry(): void;
+  /** Nothing is asked for any more. The cards stay for a Back, until another entry is opened. */
+  close(): void;
+}
+
+/**
+ * The entries of Movies' or Series' rail as cards, one entry at a time. Beside `GroupedTitles`, which
+ * keeps the rail, "Hide this category" and one account's list (an account apart, one account chosen).
+ */
+export interface TitleCards {
+  readonly kind: TitleKind;
+  /**
+   * Opens an entry: the first visible account's films as fast as its own grid, the others' as they
+   * come. The entry that was open last, asked again, is there at once as it was left: Back from a
+   * film finds its card, whichever account's.
+   */
+  open(group: CategoryGroup, order: ItemOrder): TitleCardsVisit;
+  /** Lets the cards kept for a Back go: the view left "All accounts", memory is short, the app stops. */
+  forget(): void;
+}
+
+/** The numbers of a join (./limits.ts). */
+export interface CardLimits {
+  /** Names read in one go: a task under 100 ms on the TV. */
+  readonly sliceItems: number;
+  /** The cards of a list being read are published at most this often, after its first slice. */
+  readonly publishEveryMs: number;
+  /**
+   * The accounts are read one after another, in their order. One that hasn't answered after this
+   * lets the next one start: it joins when it comes.
+   */
+  readonly overtakeAfterMs: number;
+  /** Copies of one entry, all accounts together. */
+  readonly maxCopies: number;
+}
+
+/** What decides which copy a card opens (./best.ts). */
+export interface CopyChoice {
+  /** The accounts that take part, the one in use first (`AccountsView.takingPart`). */
+  readonly accounts: readonly AccountId[];
+  /** The household's languages, the first wanted first (`TrackPreferences.audio`). */
+  readonly languages: readonly LangTag[];
+  /** The copy begun last, when one was: its library record is the newest of the card's. */
+  readonly begun?: AccountItem;
+  /** Known to be busy or out just now (the other-sources policy); absent: nobody is. */
+  readonly out?: (accountId: AccountId) => boolean;
+  /** This device can't play it, from what its list says: its container (`CapabilityProfile`). */
+  readonly cannotPlay?: (item: ItemSummary) => boolean;
+}
+
+/**
+ * A card's copies as the page's Sources lists them (DESIGN.md §7): one list, the one the player shows.
+ */
+export interface CardCopies {
+  /**
+   * The copies known, there as soon as the page is: the one it opened, then account by account in the
+   * accounts' order, the best of each first (`copiesInOrder`).
+   */
+  readonly copies: readonly [AccountItem, ...AccountItem[]];
+  /**
+   * The accounts whose copies the card doesn't hold, as the finder answers (ADR-0020 §2.4, §3.7):
+   * asked only when the list is opened, and never for an account that joined the entry.
+   */
+  readonly others: ReadableStore<readonly AccountSearch[]>;
+}
+
+/**
+ * The cards met in this session, by any of their copies: what the player and the library know of the
+ * film that plays, the next one in the grid included. Memory only.
+ */
+export interface CardMemory {
+  /** A card was opened, from a grid, the search or Home. The last 100 are kept. */
+  note(card: TitleCard): void;
+  /** The card of a copy: one noted, else one of the entry that is open or was last. */
+  of(itemKey: ItemKey): TitleCard | undefined;
+}
+
+/** The records of one title, the one its card shows first: never empty. */
+export type TitleRecords<T extends LibrarySnapshot> = readonly [OnAccount<T>, ...OnAccount<T>[]];
+
+/**
+ * The household's libraries by title (DESIGN.md §8), over `AccountsLibrary`, whose records stay what
+ * they are. With one account shown, each title has its one record, as today.
+ */
+export interface CardLibrary {
+  /** Films and episodes in progress, newest first, at most 20 titles. */
+  readonly continueWatching: ReadableStore<readonly TitleRecords<Progress>[]>;
+  /** Favourite films and series, in the order their first star was added. */
+  readonly favourites: Readonly<
+    Record<TitleKind, ReadableStore<readonly TitleRecords<Favourite>[]>>
+  >;
+  /**
+   * The star of a card. On: `copy` gets it, and one copy in each other library (`copiesToWrite`).
+   * Off: every copy that has it loses it. Rejects when a write failed, and every copy is as before.
+   */
+  star(card: TitleCard, copy: AccountItem, on: boolean): Promise<void>;
+  /**
+   * The person left the film or the episode `itemKey`: its record as it stands goes to the other
+   * libraries that have the title, then again to its own, so that its own stays the newest. Never
+   * rejects, never delays Back: a library that couldn't be written is logged.
+   */
+  left(itemKey: ItemKey): Promise<void>;
+  /** "Remove from Continue watching": every record of the title. */
+  remove(records: TitleRecords<Progress>): Promise<void>;
+}

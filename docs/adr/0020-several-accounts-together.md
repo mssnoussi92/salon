@@ -151,10 +151,10 @@ Pure functions in `core/domain/matching/` (L3), built on CORE-18a: `foldWords` (
 10. **Focus memory** (05 §5.5) is kept by entry key. Phone and TV layouts are docs/05's (below). Nothing here adds a stream or a full list.
 
 ### 5. What waits for the companion (OD-14 step 3)
-- **One dashboard:** Movies, Series and Home with **one card per title** across the accounts. Merging film and series categories on a device means N large downloads per screen held in the main thread; the companion's per-account indexes serve pages instead. Before it, "All accounts" shows one rail across the accounts and one account's grid at a time (§11).
+- ~~**One dashboard:** Movies, Series and Home with **one card per title** across the accounts~~: brought forward by OD-24, and done on the device: §13. Measured, the downloads and the memory that this ADR feared stay within a bound for ordinary categories. A category over the byte guard still waits for the companion's pages.
 - **Search across accounts:** ADR-0011 keeps one resident index per companion; several indexes are that step's ADR change. Until then the v0.2 search covers the account in use and says so (§9.6).
 - ~~Favourites, Continue watching and Up next from every account on Home~~: brought forward by OD-15 item 1 (open question 3). They are library data and need no companion: §10, round 14.
-- **The link map** with TMDB ids and "Not this film?" (ideas list), which lifts film matches above names.
+- **The link map** with TMDB ids and "Not this film?" (ideas list), which lifts film matches above names. Until then a card joins only what names and years say (§13).
 - **Heartbeats:** which screen plays on which account, so automatic switching skips an account in use and its default can become `auto`.
 - **Paged categories** (OD-13 item 4) for a member too big for the device.
 
@@ -308,7 +308,7 @@ About 15.5 agent-days; both rounds about 29. Grouped Live TV (`CORE-19d`, `US-67
 2. **Merging:**
    - Continue watching: every library's records in progress, newest first, at most 20 in all (US-40 AC4).
    - Up next: by today's rule (US-34), newest first: for each series of each library, the episode record updated last, **watched or not**. So a series whose last episode is watched offers its next one (US-34 AC2). A series whose last episode is already a Continue watching card isn't repeated.
-   - Favourite films and series: every library's, by `addedAt` (US-25 AC2), not merged across libraries: two hosts' records of one film are two cards (one card per title is the companion's step, §5). The card's accessible name and its detail page name the account.
+   - Favourite films and series: every library's, by `addedAt` (US-25 AC2), not merged across libraries: two hosts' records of one film are two cards, until `US-71`: then one, by §13's rule, as in Continue watching. The card's accessible name and its detail page name the account.
    - Favourite channels: merged into rows as grouped Live TV's Favourites entry (§4.7), one tile per row, the row's first source playing.
 3. **Visibility:** each record under its own library's rules (ADR-0019 §2: that host's adult switch, overrides and selection), as US-63 AC8 says for one library.
 4. **The account a card opens or plays from.** A library record names a library, not an account: the account in use when its `libraryKey` is the record's; else the first taking-part account in saved order with that `libraryKey`. A library with no taking-part account (each of its accounts out) gives no card under "All accounts"; its records stay saved and come back with the account, as a favourite that left the catalogue does (US-39 AC3).
@@ -318,7 +318,7 @@ About 15.5 agent-days; both rounds about 29. Grouped Live TV (`CORE-19d`, `US-67
 8. **Cost:** each taking-part library is read **whole** (its favourites, its positions and its content-language choices), not 20 records per row: the badges (§10.5) and Up next need every record. The app already reads the account in use's library this way; each other one is read once per page load. Then N background category lists, and the up-next details already read today. UNVERIFIED with several large libraries, and on the TVs, which come last (OD-14).
 
 ### 11. Movies and Series under "All accounts", before the companion
-**Decision: one rail across the accounts, one account's grid at a time.**
+**Decision: one rail across the accounts, one account's grid at a time.** The rail stays. Since OD-24 the grid of items 2 to 6 is what shows for an account whose films can't be joined; the joined grid is §13 (`CORE-20`, `US-71`).
 1. **The rail:** one entry per category key (§2.1) over each taking-part account's film (or series) category list, by grouped Live TV's rules (§4.2–§4.4):
    - Favourites first: every library's favourite films (or series), by `addedAt`, not merged; each card opens its own account (§10.4);
    - then the entries with a member in the account in use, in its order; then the others, account by account in saved order;
@@ -337,7 +337,7 @@ About 15.5 agent-days; both rounds about 29. Grouped Live TV (`CORE-19d`, `US-67
 6. **Alternatives rejected:**
    - **The account in use only, labelled:** the cheapest, but a category only another account has disappears under "All accounts", and a film there takes two switches. It would contradict OD-15's grouped default on two of the four sections.
    - **One section per account inside an entry** (grids stacked): N categories at once per entry, each up to the device's limit (12 MB on a TV, 32 MB on a phone), and a new sectioned virtual grid; the second account's section sits after thousands of cards of the first.
-   - **One card per title:** needs every account's whole film list matched on the device (non-negotiable 5): the companion's step (§5).
+   - **One card per title:** needs every account's whole film list matched on the device (non-negotiable 5): the companion's step (§5). *(Reversed by OD-24: §13 joins the lists of one entry, never whole catalogues.)*
 7. **One account chosen:** Movies and Series as today.
 
 ### 12. Another account's catalogue on a screen
@@ -353,6 +353,18 @@ About 15.5 agent-days; both rounds about 29. Grouped Live TV (`CORE-19d`, `US-67
 3. **Playing and the library:** an item of another account plays with `PlayContext.accountId` set to that account and no `origin` (the person chose it; §3 sets `origin` only for a copy). `PlayHolds` holds the session (§1.1). Its library records go under its own `ItemKey`, whose `libraryKey` is that account's library, as today.
 4. **The next episode** of an episode from another account's series page reads `origin.seriesId` (or `seriesId`) through `AccountCatalogues.of(…)` of that account (§3.9).
 
+### 13. One card per film and per series (OD-24)
+**Decision: under "All accounts", an entry of Movies or Series shows every account's films, each once, joined on the device.** The design, the measures and the rejected ways: `packages/core/src/app/sources/cards/DESIGN.md` (`CORE-20`).
+1. **What is one card:** copies of the same kind, the same title key (§2.2) and the same known year, whatever the account, the language, the version or the quality; the copies of one account too. Without a year on either side, copies join only across accounts, in the same language, and only from an account that has a single one by that title. A year on one side only, another year, a film and a series: two cards. The same rule for the grids, the search and Home.
+2. **It is wider than `exact`** (§2.3), because a person chooses. Automatic switching (§3.3) still takes `exact` copies only, so never another language.
+3. **Where:** each account's one category through the byte guard, one list after another, the account in use's first; its films show without waiting for the others. No Data API change, and nothing for the companion, which doesn't learn which accounts belong together.
+4. **The bound** that replaces "one category of one account" (US-69 AC7): one entry at a time, at most 10,000 copies on a TV and an iPhone and 20,000 elsewhere, all accounts together. An account that doesn't fit, whose list is over the byte guard, or that fails, isn't joined: §11.2's switch then shows, and leads to its own grid.
+5. **Nothing moves** under the focus or a finger: a card keeps its place and its picture; what comes later is added after it, and in a sorted grid what belongs above waits until the grid is left or back at its top.
+6. **What a card opens:** among the copies that can be played now, the one begun last; else the one in the household's first language; else the account in use's; of that account's, 4K only when it has nothing else. The others are in **Sources** (05 §4.11.7), the one list of the page and of the player, which has them at once.
+7. **The library keeps one record per copy** (§10.5). Records are read by title. A star, and the minute a film is left at, are also written to one copy in each other library that has the title when its year is known, so an account that goes away takes nothing with it. No new store, no migration.
+8. **A series' page shows one account's seasons.** A place passes to another account by season and number, only while both lists number that season alike; an episode that only another account has is offered, never started.
+9. **One saved account, or one chosen:** nothing of this.
+
 ## Consequences
 - **Positive:**
   - When one account fails, the household gets the same channel or film from another with one tap, or none, and always sees which account plays.
@@ -366,7 +378,8 @@ About 15.5 agent-days; both rounds about 29. Grouped Live TV (`CORE-19d`, `US-67
   - More credentials in the worker's memory at once (up to 5 accounts), and more calls to other providers when Live TV is grouped.
   - Grouped Live TV merges lists on the main thread; UNVERIFIED on the TVs, which come last (OD-14).
   - A category hidden on two hosts is shown again in each host's review list.
-  - Under "All accounts", Movies and Series still show one account's grid at a time, and Home may show one film twice when two hosts have it (§10.2, §11): one card per title waits for the companion.
+  - Under "All accounts", Movies and Series still show one account's grid at a time, and Home may show one film twice when two hosts have it (§10.2, §11), until `US-71` (§13). After it, films that two providers name or date differently still show twice; a wrong join is possible when two films have the same title and the same year.
+  - A joined entry costs one list per account instead of one, and up to about 10 MB on a TV (§13.4, measured on a slowed laptop, UNVERIFIED on the TVs).
   - The account in use matters less to the household under "All accounts" but still decides orders and the v0.2 search; changing it without leaving "All accounts" is the Accounts manager's Use this account (§9.3).
   - Home reads every taking-part library and warms every account's live categories: more IndexedDB reads and provider calls at start-up. UNVERIFIED on the TVs.
 - **Follow-up:** the owner's device test on the Fold 4 with two accounts (what was found, what wasn't); the default of `playback.otherSources` once heartbeats exist; a worker-side lookup if a TV is slow.
@@ -385,7 +398,8 @@ About 15.5 agent-days; both rounds about 29. Grouped Live TV (`CORE-19d`, `US-67
 - **The view apart from the account in use** (a "Show" control beside the account chip, or the view in Settings): rejected (§9.2). Two controls for one question; choosing one account is already "use this account" in US-07.
 - **"All accounts" as a separate Home only** (the other sections per account): rejected. OD-15 makes "All accounts" the default view of Live TV, Home, Movies and Series.
 - **A per-account "take part" switch:** not offered (OD-15 item 3); choosing one account is how to see one alone.
-- **Movies and Series under "All accounts":** the account in use only, stacked sections per account, and one card per title were weighed and rejected (§11.6).
+- **Movies and Series under "All accounts":** the account in use only, stacked sections per account, and one card per title were weighed and rejected (§11.6); the last came back with OD-24 (§13).
+- **One card per title, by the companion or in the data worker; one shared library record per title; French and English as two cards:** rejected (§13; the design's §2, §3 and §8).
 
 ## Open questions for the owner
 Asked in the design PR (#16); the owner answered on 2026-12-20 in OD-15.
@@ -403,3 +417,4 @@ Asked in the design PR (#16); the owner answered on 2026-12-20 in OD-15.
 | 2026-12-20 | **Accepted**, and amended for OD-15 by `DOC-0020` (PR #24): §9 the account chooser and the "All accounts" view (the header's chip, the account in use, kept per device, each screen, one account as today); §10 Home across accounts; §11 Movies and Series before the companion (one rail across the accounts, one account's grid at a time); §12 another account's catalogue on a screen (`AccountCatalogues`, routes with `acc`). §1.2, §1.5, §3.1, §3.7, §3.9–§3.11, §4.1, §4.4, §5, §7, the consequences, the alternatives and the open questions follow; open question 5 asks the owner how to read OD-15 item 2's "one tap". §8 splits round 13 (other sources) from round 14 (grouped Live TV, the chooser, Home and Movies across accounts) and adds round 14's items with sizes. | OD-15, OD-14 item 4 |
 | 2026-12-22 | Amended by `DOC-R15` with what `CORE-11c` (#58) and `CORE-19f` (#56) built and their reviews found. §10.2: Up next takes every series with a record, one whose last episode is watched included; the text named only the series with an episode in progress. §10.8: each library is read whole, not 20 records per row. §11.2: the source switch shows from two **sources** on, not two accounts; a chosen source stays chosen when the account in use changes under "All accounts". No decision is reversed. | US-34 AC2, US-69 AC3; #56, #58 |
 | 2026-12-22 | Completed by `US-69b` part 2 with what Home does. §10.6: the other accounts' live categories are read once the rows are drawn, three accounts at a time at most. §12.1: a page of another account's server shows that server's content-language choices too (the player's next film comes from its category list). No decision is reversed. | US-69 AC3, AC8; US-63 AC8 |
+| 2026-12-23 | **One card per film and per series across the accounts** (new §13), joined on the device within a bound, where the ADR kept it for the companion's step 3 and one account's grid at a time (§5, §10.2, §11, §11.6, the consequences and the alternatives follow). Drafted by the TL with BE-2; accepted when the design PR of `CORE-20` is approved. | OD-24; `CORE-20`; AM-38 |
