@@ -58,7 +58,10 @@ class MeasureActivity : ComponentActivity() {
     private val mock = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) = Unit
 
-        override fun onServiceDisconnected(name: ComponentName?) = report.line("mock-gone")
+        override fun onServiceDisconnected(name: ComponentName?) {
+            // After the last word, the script stops everything: the mock may go first.
+            if (!over) report.line("mock-gone")
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

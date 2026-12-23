@@ -28,7 +28,23 @@ now() {
 }
 
 note() { echo "@ $token $1 $(now)" >> "$S"; }
-state() { cat "$F/state" 2>/dev/null; }
+
+# What the app says, read as it comes: the state's last line, and the report for the laptop.
+listen() {
+  since="$(date +'%m-%d %H:%M:%S.000')"
+  logcat -T "$since" -v raw -s SalonState:I >> "$D/state.log" 2>/dev/null &
+  L1=$!
+  logcat -T "$since" -v raw -s SalonMeasure:I >> "$D/report.jsonl" 2>/dev/null &
+  L2=$!
+  trap 'deaf' EXIT
+}
+deaf() {
+  sleep 1
+  kill "$L1" "$L2" 2>/dev/null
+}
+state() {
+  if [ -s "$D/state.log" ]; then tail -n 1 "$D/state.log"; else cat "$F/state" 2>/dev/null; fi
+}
 app() { pidof "$P"; }
 renderers() { ps -A -o PID,NAME 2>/dev/null | grep sandboxed_process | while read -r id _; do echo "$id"; done; }
 front() { dumpsys activity activities 2>/dev/null | grep -m 1 -E 'mResumedActivity|topResumedActivity' | sed -e 's/.* u[0-9]* //' -e 's/[ }].*//'; }
@@ -218,6 +234,7 @@ trips() {
 }
 
 echo running > "$D/part$PART.state"
+listen
 token="$PART-start"
 # What is behind the app: the TV's home screen, or what was open when the part was started.
 HOME_APP="$(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | tail -n 1)"
@@ -258,5 +275,6 @@ am force-stop "$P"
 echo "done" > "$D/part$PART.state"
 # The laptop may be gone: the person has pressed OK, part 1 follows.
 if [ "$PART" = feel ] && grep -q -x feel "$D/partfeel.done" 2>/dev/null; then
+  deaf
   exec sh "$D/on-tv.sh" 1 $SHORT
 fi

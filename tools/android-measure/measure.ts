@@ -138,6 +138,8 @@ function free(adb: Adb): void {
   if (adb.busy()) {
     stop('Une partie tourne déjà. Pour l’arrêter : Accueil ou Retour sur la télécommande.');
   }
+  // A script that was killed leaves its two readers of the app's log behind.
+  adb.shell("pkill -f 'logcat.*Salon[SM]'");
 }
 
 /** The part goes on by itself on the TV: the network may drop, the laptop may be closed. */
@@ -228,13 +230,9 @@ async function fetch_(adb: Adb): Promise<Results> {
     const answer = adb.run(['pull', from, join(raw, to)], 120_000);
     return answer.ok ? readFileSync(join(raw, to), 'utf8') : '';
   };
-  let report = pull(`${APP_FILES}/report.jsonl`, 'report.jsonl');
-  if (report === '') {
-    // The TV refuses the app's folder: Logcat holds the same lines, as far back as it goes.
-    report = adb.shell('logcat -d -v raw -s SalonMeasure:I');
-    writeFileSync(join(raw, 'report.jsonl'), report);
-    say("(Le dossier de l'application est fermé sur cette télé : résultats lus dans Logcat.)");
-  }
+  let report = pull(`${TV_DIR}/report.jsonl`, 'report.jsonl');
+  // A TV that keeps no log: the app's own folder, if this Android lets the shell read it.
+  if (report === '') report = pull(`${APP_FILES}/report.jsonl`, 'report.jsonl');
   return Promise.resolve(new Results(report, pull(`${TV_DIR}/samples.txt`, 'samples.txt')));
 }
 
@@ -268,7 +266,7 @@ async function collect(adb: Adb): Promise<boolean> {
 }
 
 function remove(adb: Adb): void {
-  adb.shell("pkill -f 'on-tv[.]sh'");
+  adb.shell("pkill -f 'on-tv[.]sh'; pkill -f 'logcat.*Salon[SM]'");
   adb.shell(`am force-stop ${PACKAGE}`);
   adb.run(['uninstall', PACKAGE]);
   adb.shell(`rm -rf ${TV_DIR}`);

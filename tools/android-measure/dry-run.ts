@@ -63,7 +63,7 @@ const key = (code: number): void => {
   adb.shell(`input keyevent ${String(code)}`);
 };
 const steps = (part = '1'): string => adb.shell(`cat ${TV_DIR}/part${part}.done 2>/dev/null`);
-const current = (): string => adb.shell(`cat ${APP_FILES}/state 2>/dev/null`);
+const current = (): string => adb.shell(`tail -n 1 ${TV_DIR}/state.log 2>/dev/null`);
 const settings = (): string =>
   ['global', 'secure', 'system'].map((space) => adb.shell(`settings list ${space}`)).join('\n');
 
@@ -76,7 +76,7 @@ async function until(what: string, seconds: number, look: () => boolean): Promis
     }
     await sleep(1_000);
   }
-  check(false, `${what} (waited ${String(seconds)} s)`);
+  check(false, `${what} (waited ${String(seconds)} s; the app's last word: ${current()})`);
   return false;
 }
 
@@ -88,7 +88,7 @@ async function person(
   let seen = 0;
   let lists = 0;
   while (!over()) {
-    const report = parseReport(adb.shell(`tail -n 400 ${APP_FILES}/report.jsonl 2>/dev/null`));
+    const report = parseReport(adb.shell(`tail -n 400 ${TV_DIR}/report.jsonl 2>/dev/null`));
     const prompt = report.filter((line) => line.what === 'prompt').at(-1);
     if (prompt !== undefined && prompt.t !== seen) {
       seen = prompt.t;
@@ -164,6 +164,8 @@ const whole = await session(async (list) => {
   return false;
 });
 check(whole.code === 0, 'the session ends with part 1 started');
+// Without a session nothing else can be tried.
+if (whole.code !== 0) process.exit(1);
 check(!whole.text.includes(address), 'the address is never printed');
 const partOne = Date.now();
 
@@ -261,7 +263,7 @@ check(/\d+\.\d+\.\d+\.\d+/.test(full), 'the full table has the exact WebView ver
 check(!/\d+\.\d+\.\d+\.\d+/.test(table), 'the public one has not');
 check(!adb.shell('pm list packages').includes(PACKAGE), 'no app is left');
 check(adb.shell(`ls -d ${TV_DIR} ${APP_FILES} 2>/dev/null`) === '', 'no file is left');
-check(!adb.busy(), 'nothing runs any more');
+check(!adb.busy() && adb.shell("pgrep -f 'logcat.*Salon[SM]'") === '', 'nothing runs any more');
 const now = new Set(settings().split('\n'));
 const changed = before
   .split('\n')

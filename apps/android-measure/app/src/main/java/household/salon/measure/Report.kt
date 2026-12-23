@@ -7,10 +7,10 @@ import java.io.File
 import org.json.JSONObject
 
 /**
- * What the app saw: one JSON object a line, in the folder that `adb pull` reads without a debug
- * build, and in Logcat (tag SalonMeasure) in case the TV refuses that folder. Beside it, `state`
- * tells the script on the TV where the step is. Placeholders and figures only: nothing here can
- * name a person, a device or a network.
+ * What the app saw: one JSON object a line in Logcat (tag SalonMeasure), and the step's state there
+ * too (tag SalonState), where the script on the TV reads both as they come. The same goes to the
+ * app's external folder, for a TV that keeps no log; Android 11 closes that folder to the shell.
+ * Placeholders and figures only: nothing here can name a person, a device or a network.
  */
 class Report(context: Context, private val token: String, private val step: String) {
     private val folder: File = requireNotNull(context.getExternalFilesDir(null))
@@ -36,5 +36,6 @@ class Report(context: Context, private val token: String, private val step: Stri
         next.writeText("$token $value\n")
         next.renameTo(stateFile)
         line("state", "value" to value)
+        Log.i("SalonState", "$token $value")
     }
 }
