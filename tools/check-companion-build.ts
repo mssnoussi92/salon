@@ -6,6 +6,8 @@
 //     workspace or of this laptop (pnpm's notes hold its paths).
 //   - it starts with the packages beside it and settings like the server's, answers
 //     /api/v1/health with that buildId, and stops on SIGTERM.
+//   - index-worker.mjs, which it starts by that name for an index build (CMP-03a), runs alone, and
+//     refuses to build with a heap that nobody bounded.
 //
 //   node tools/check-companion-build.ts [dir] [web dir]    default dist/companion and dist/web
 import { spawn } from 'node:child_process';
@@ -14,11 +16,12 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Worker } from 'node:worker_threads';
 import { DEFAULT_DIR as WEB_DIR } from './precompress.ts';
 
 export const COMPANION_DIR = fileURLToPath(new URL('../dist/companion', import.meta.url));
 
-const PARTS = ['node_modules', 'server.mjs', 'version.json'];
+const PARTS = ['index-worker.mjs', 'node_modules', 'server.mjs', 'version.json'];
 const START_WITHIN_MS = 15_000;
 const HOST = '192.0.2.11:8080';
 
@@ -119,6 +122,23 @@ export async function checkStart(dir: string): Promise<string[]> {
   }
 }
 
+/**
+ * Runs the worker without the limits that the companion gives it, so that it must end at once, and
+ * say so. It is given no account: there is nothing it could ask.
+ */
+export async function checkWorker(dir: string): Promise<string[]> {
+  const worker = new Worker(join(dir, 'index-worker.mjs'), { env: {}, stdout: true, stderr: true });
+  let said = '';
+  worker.on('message', (message) => (said += JSON.stringify(message)));
+  worker.on('error', ({ name }) => (said += name));
+  const timer = setTimeout(() => void worker.terminate(), START_WITHIN_MS);
+  await once(worker, 'exit');
+  clearTimeout(timer);
+  return said.includes('"heap-limit"')
+    ? []
+    : [`index-worker.mjs does not refuse a heap without a limit: ${said || 'it says nothing'}`];
+}
+
 export async function main(args: readonly string[]): Promise<number> {
   const [dir = COMPANION_DIR, webDir = WEB_DIR, ...rest] = args;
   if (rest.length > 0) {
@@ -126,7 +146,8 @@ export async function main(args: readonly string[]): Promise<number> {
     return 2;
   }
   const files = checkFiles(dir, webDir);
-  const problems = files.length > 0 ? files : await checkStart(dir);
+  const problems =
+    files.length > 0 ? files : [...(await checkWorker(dir)), ...(await checkStart(dir))];
   if (problems.length === 0) {
     const buildId = buildIdOf(join(dir, 'version.json')) ?? '';
     process.stdout.write(`companion build: ${buildId} starts and reports its buildId\n`);
