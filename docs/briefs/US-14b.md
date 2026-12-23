@@ -8,7 +8,7 @@
 | Reviewer | A different agent; the TL for the virtualiser (its `DESIGN.md` §17) |
 | Design PR first? | no |
 | Brief written by, date | FE-1 for the orchestrator, 2026-12-23 |
-| Status | In review (PR #110) |
+| Status | Done (PR #110) |
 
 ## 1. Goal
 2,000 films or 2,000 channels must be crossed with the remote without tiring the thumb, and without ever losing one's place. Until now a held key moved one row for each repeat the remote sent: too slow with one remote, too fast with another, and on a slow TV the repeats queued up, so the focus went on long after the key was let go.

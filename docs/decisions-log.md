@@ -4,15 +4,16 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 
 ---
 
-## OD-26 · A version named 4K is opened like the others: it is tried first (2026-12-23)
+## OD-26 · A version named 4K is no longer kept back: Salon tries to open it (2026-12-23)
 Owner decision, given in chat on 2026-12-23, the evening of OD-25: what the household's providers name 4K isn't really 4K, "so we try to open it" (in French). Recorded by the orchestrator.
 
 **Decision:** a card no longer keeps a 4K version back. This replaces the last sentence of OD-25 item 2.
 
-**How** (the orchestrator's reading, told to the owner the same evening, who can change it):
+**How** (the orchestrator's reading, told to the owner the same evening, who can change it; no answer yet):
 - Between versions of one account in the same language, the one named 4K is **tried first**. The rest of OD-25 item 2 comes before it: the version begun, the household's first language, the account in use.
-- **If it doesn't start, the next version follows,** by the same setting as for any stream that fails, and the title then keeps to the one that played.
-- The other quality words of a name (HEVC, HDR) no longer change the order.
+- **If it doesn't start, the next version follows,** by itself or by asking, as the setting **When a stream fails** says, and the title then keeps to the one that played.
+
+**Not told to the owner** (a detail of `CORE-20`'s design): the other quality words of a name, HEVC and HDR for example, don't count in this order.
 
 ---
 
