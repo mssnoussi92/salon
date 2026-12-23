@@ -206,9 +206,14 @@ async function session(adb: Adb, apk: string): Promise<void> {
   }
   say(`Prête (${seconds(since)}). Regarde la télé et prends ta télécommande : elle te guide.`);
   await start(adb, 'feel');
-  await ending(adb, 'feel');
-  if ((await fetch_(adb)).token('feel-feel') === null) {
-    stop('Interrompu. Relance la même commande quand tu veux.');
+  const felt = await ending(adb, 'feel');
+  const after = await fetch_(adb);
+  if (after.token('feel-feel') === null) {
+    stop(
+      felt === 'stopped'
+        ? 'Interrompu. Relance la même commande quand tu veux.'
+        : `Cette partie a échoué. Dis-le-nous : ${after.events().join(', ') || felt}`,
+    );
   }
   say(
     [

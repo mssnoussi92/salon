@@ -139,20 +139,35 @@ class PageStage(
             "name" to large.name,
         ) as String
         web.requestFocus()
-        // The rail keeps the focus: one or two arrows to the list.
-        repeat(5) {
-            val where = ask("where") as? JSONObject
-            val id = where?.optString("id").orEmpty()
+        // The rail keeps the focus: an arrow to the list, back from the star when it went too far.
+        // One at a time, each one waited for: a slow TV would add them up.
+        var (id, tile) = where()
+        repeat(6) {
             if (id.contains(list) && !id.endsWith("-star")) {
-                index = where?.optInt("index") ?: 0
+                index = tile
                 return
             }
+            val code = if (id.endsWith("-star")) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
             val now = android.os.SystemClock.uptimeMillis()
-            press(KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT, 0))
-            press(KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_RIGHT, 0))
-            delay(600)
+            press(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0))
+            press(KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0))
+            val before = id
+            var tries = 0
+            while (id == before && tries < 50) {
+                delay(100)
+                tries += 1
+                where().let { (nowId, nowTile) ->
+                    id = nowId
+                    tile = nowTile
+                }
+            }
         }
-        error("the focus didn't reach the $screen")
+        error("the focus didn't reach the $screen, it is at '$id'")
+    }
+
+    private suspend fun where(): Pair<String, Int> {
+        val at = ask("where") as? JSONObject
+        return at?.optString("id").orEmpty() to (at?.optInt("index") ?: -1)
     }
 
     override fun press(event: KeyEvent) {

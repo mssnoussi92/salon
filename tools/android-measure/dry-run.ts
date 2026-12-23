@@ -144,15 +144,19 @@ if (!values.full) {
   check(early.code === 1 && early.text.includes('--apk'), 'it says to start with --apk');
 
   log('== The session, left with Home at the first list');
+  let asked = false;
   const left = await session(() => {
+    asked = true;
     key(KEYS.home);
     return Promise.resolve(true);
   });
+  check(asked, 'the first list was shown');
   check(
     left.code === 1 && left.text.includes('Interrompu'),
     'the command says that it was stopped',
   );
   check(adb.part('1') === '', 'part 1 did not start');
+  if (!asked) process.exit(1);
 }
 
 log('== The session, the app already there or not; the network drops at the first list');
