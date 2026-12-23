@@ -906,7 +906,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 - **AC3** **The swipe.** On a film, a sideways swipe on the picture opens the next film (to the left) or the previous one (to the right), as it changes the channel on live TV (US-42c).
 - **AC4** **Where a film starts.** The film left behind keeps its position (US-40), and each film opens where I left it, as from its page. So swiping back resumes the first film where it was.
 - **AC5** **One stream.** The change goes through the player's one-stream lease: the current stream is released before the next one is asked for. The new title shows within **100 ms** of the press; after several quick presses only the last film is opened, **400 ms** after the last one. Nothing is asked for in advance: no stream URL, no second category.
-- **AC6** **At the end of a film,** a card names the next film, with **Play next film** (focused), **Play again** and **Back**. **It never starts by itself**; autoplay is for episodes (US-35). The stream is already released.
+- **AC6** **At the end of a film,** a card names the next film, with **Play next film** (focused), **Play again** and **Back**. **It never starts by itself**; autoplay is for episodes (US-35). The stream is already released. (amended 2026-12-23, UX §4.11.2: on TV the wall and the table say it, instead of a card)
 - **AC7** **At the ends of the list** there's no Next film on the last one and no Previous film on the first one; the keys and the swipe say so and nothing stops. A list doesn't start over.
 - **AC8** **With no list** (a category too big for this device, `CATEGORY_TOO_LARGE`, or one that didn't load), the player is as without this story: no buttons, no card. The device never loads more than the film's own category for this.
 - **AC9** Given the film fails to play, then **Previous film** and **Next film** stay in the bottom row (US-51c), so a film this device can't play can be passed. (amended 2026-12-22, OD-22, J7 in UX §5.4: on TV **Next film** stays a key of the failure screen and **Previous film** is in **More**, as while a film plays)
@@ -928,17 +928,19 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
 
   | Situation | Button |
   |---|---|
-  | The last episode played is in progress | **Resume S02E04 at 12:30** |
-  | Otherwise, a next episode exists | **Play S02E05** |
-  | Every episode is watched | **Watch again from S01E01** |
-  | Nothing has been watched | **Play S01E01** |
+  | The last episode played is in progress | **Resume S2 E4 at 12:30** |
+  | Otherwise, a next episode exists | **Play S2 E5** |
+  | Every episode is watched | **Watch again from S1 E1** |
+  | Nothing has been watched | **Play S1 E1** |
+
+  (amended 2026-12-23, UX §7.6: the short name of an episode is written "S2 E5" everywhere, "S2 É5" in French, instead of "S02E05")
 
   (amended 2026-12-22, OD-22, J8 in UX §5.4: on TV there is no main button: the series' page opens with the focus on that same episode, in the row of episodes, and OK plays it)
 - **AC2** The same item appears in Home's **Up next** row and plays with one OK. (amended 2026-12-22, OD-22, J1 in UX §5.4: in Home's row "Continue", at the date the series was last watched, so an episode finished last night has its next one at the head of the row)
 - **AC3** "Next" means the next episode number, then the next season. It crosses season boundaries.
 
 #### US-35 · Autoplay next and "Still watching?" — `SER-04`, `SER-05` (S)
-- **AC1** In the last 15 s of an episode (when the duration is known), or when it ends, a card shows "Next: S02E05 in 10 s" with **Play now** (focused) and **Cancel**. At zero it plays the next episode. **Cancel** or Back stays on the episode that ended.
+- **AC1** In the last 15 s of an episode (when the duration is known), or when it ends, a card shows "Next: S2 E5 in 10 s" with **Play now** (focused) and **Cancel**. At zero it plays the next episode. **Cancel** or Back stays on the episode that ended.
 - **AC2** A Settings switch, **Autoplay next episode** (on by default), turns this off. This story is for episodes only: a film never starts by itself (US-70 AC6).
 - **AC3** After **3 episodes autoplayed in a row with no input**, the next autoplay is replaced by "Still watching?" with **Continue** and **Stop**. If nobody answers within **60 s**, playback stops and the connection is released.
 - **AC4** The next episode's details are already loaded (`SER-10`). Its stream URL is requested only when it starts.
