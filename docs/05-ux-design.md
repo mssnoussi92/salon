@@ -143,7 +143,7 @@ Rewritten on 2026-12-22 for the look the owner chose ([OD-22](decisions-log.md))
 | Token | What it paints | Its relation to the others | Value |
 |---|---|---|---|
 | `color-bg-canvas` | The wall where a flat colour is needed: behind the first paint, the gap of the focus, the launch screen, `theme-color` | The darkest value of the wall | `#07030D` |
-| `color-wall-top` · `-mid` · `-low` (new) | The wall, from its top to its foot | Darker toward the foot, so the table stands out | `#230A30` `#140720` `#090411` |
+| `color-wall-top` · `-mid` · `-low` (new) | The wall, from its top to its foot. A piece that covers what scrolls under it takes the wall's colour at its own height: `color-wall-header` (`#1F092B`) under the TV's sliding header, until `UI-13b` | Darker toward the foot, so the table stands out | `#230A30` `#140720` `#090411` |
 | `wall-light` (new; four variants, plus the player's) | The lamp's light on the wall (§2.12): one ready-made list of gradients | Starts at the lamp's warm heart, ends in the wall's own colour | below |
 | `color-bg-surface-1` | A piece hanging on the wall: a row, a field, a card without its picture | One step lighter than the wall | `#2A0F3A` |
 | `color-bg-surface-2` · `color-table-low` (new) | The table, the sheets, the menus and the dialogs: top and foot of their gradient | A hue the wall doesn't have, so the eye reads a second object | `#21164F` `#0E0928` |
@@ -204,12 +204,12 @@ Rewritten on 2026-12-22 for the look the owner chose ([OD-22](decisions-log.md))
 | `text-on-table` on the table · under the focus' halo · on a key | 4.5 | 9.3 · 7.1 · 6.7 |
 | Words on a programme piece tinted up to the hour (semibold, 28 TV px: 3 is enough) | 3 | 5.5 |
 | Ink on linen · on the lamp · on the button's three stops | 4.5 | 16.8 · 11.8 · 13.8, 9.2, 6.9 |
-| Soft ink on linen · on the button's last stop | 4.5 | 11.6 · 4.8 |
+| Soft ink on linen · on the button's last stop | 4.5 | 11.6 · 4.7 |
 | `accent` as a mark, on the table · on a key | 3 | 10.5 · 7.6 |
 | `accent-2` as a mark, on the table · on a key | 3 | 5.9 · 4.3 |
 | The thread's start against its track, on the table | 3 | 3.3 |
 | `danger` as words, on the table · on a key | 4.5 | 7.3 · 5.3 |
-| Linen frame against the dark gap · the gap against a white poster | 3 | 18.7 · 20.4 |
+| Linen frame against the dark gap · the gap against a white poster | 3 | 18.8 · 20.4 |
 | A white · a black logo on the plate's middle | 2.5 | 3.7 · 5.7 |
 | `text-primary` over a **white** picture under 62 % of veil | 4.5 | 5.2 |
 | `line-strong` on the wall · a piece · the table. **Never on a key** (2.8) | 3 | 4.3 · 4.1 · 3.9 |
@@ -395,7 +395,7 @@ Rules:
   |---|---|---|---|
   | `currentColor` | Edges, and the body at 30 % opacity: the colour of the words beside it | The same | Ink |
   | `--lit`, `--lit2` | The colour of the words | `accent`, `accent-2` | Ink, soft ink |
-  | `--glow` (opacity of the lit part) | 0.3 | 1 | 0.3; 1 when it is lit |
+  | `--glow` (opacity of the lit part) | Not set: each drawing keeps its own, 0 to 0.5 | 1 | As at rest; 1 when it is lit |
 
 - **At rest or lit.** An icon is lit when it says **on**: the open section in a tab bar, a favourite (`star-filled`), the playing channel, a kept download, a ticked box. It is never lit to decorate, and never the only sign: the word is semibold too, or the dot is there, or the accessible name says it. On the brightest part of the wall lit and unlit are hard to tell apart, so the sections' icons stand on the table only.
 - **Sizes:** phone's tab bar 28 px, rows and keys 24 to 28 px, desktop 24 px; TV 34 to 52 TV px. Never under 16.
@@ -410,7 +410,7 @@ Rules:
 - **A channel's logo lies on its plate** (`color-plate-*`, a middle tone), `object-fit: contain`, with a margin of a seventh of the plate's height, never cropped and never recoloured.
 - **Every image slot has its placeholder underneath**, so a failed or missing image changes nothing around it: no layout shift and no broken-image icon (US-19 AC3, US-30 AC2).
   - **No logo:** the plate with the channel's initials (two letters, from the clean name) in ink.
-  - **No poster, no still, no backdrop: the ornament**, the only place where the app decorates. It is made of three shapes, a standing arch, a lying bowl and a dot, in one of four colour ways (§2.2) × 16 arrangements ([all 64](design/ornament.webp)). Both come from a hash of the clean title (`tileColourOf`, FNV-1a, already in `artwork.tsx`; two bits for the way, four for the arrangement), so a title keeps its ornament everywhere; when a neighbour in the same row has the same one, the second takes the next arrangement, in the same colours. It is CSS only (one element with gradients, plus `::before` and `::after`), so it costs no request and at most one element more than an image.
+  - **No poster, no still, no backdrop: the ornament**, the only place where the app decorates. It is made of three shapes, a standing arch, a lying bowl and a dot, in one of four colour ways (§2.2) × 16 arrangements ([all 64](design/ornament.webp)). Both come from a hash of the clean title (`ornamentOf` in `ornament.tsx`, FNV-1a; two bits for the way, four for the arrangement), so a title keeps its ornament everywhere; when a neighbour in the same row has the same one, the second takes the next arrangement, in the same colours. It is CSS only (one element with gradients, plus `::before` and `::after`), so it costs no request and at most one element more than an image.
   - **How it is drawn:** on a field of 120 × 180, three rows of 120 × 60 on the ground colour; the field covers its box and is centred in it, whatever the box. A half circle has three rings, of its radius, two thirds and one third. A row is one of four: **u** one arch, 120 wide, in the arch's colours; **d** one bowl, 120 wide, in the bowl's; **U** two arches side by side, 60 wide (arch's, bowl's colours), over a bowl (bowl's) and an arch (arch's), with the dot, radius 5, at 90, 20; **D** its mirror: two bowls (arch's, bowl's colours) over an arch (bowl's) and a bowl (arch's), the dot at 30, 8. The first and the third row are the same, the second is any of the four: 4 × 4 arrangements. **Their order,** which "next" follows: the outer rows in the order u, D, d, U, and for each of them the second row in the same order (uuu, uDu, udu, uUu, DuD, DDD, …, UUU, then uuu again).
   - **On a poster or a card the ornament carries the title** on a light plate at its foot (linen, opaque, the full width): ink, semibold, three lines at most, `dir="auto"`; on touch and desktop the year after it in soft ink. A card's thread stands just above the plate. In the arch window the ornament carries nothing: the wall already has the title.
   - While an image loads, the slot shows the flat `surface-1` colour, not the ornament: a wall of ornaments that turn into posters one by one flickers. The ornament comes when there is no URL, or when the request has failed.
