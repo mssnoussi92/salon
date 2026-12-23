@@ -6,6 +6,7 @@ import {
   itemKeyOf,
   type CategoryPref,
   type ItemKey,
+  type ItemSnapshot,
   type LibraryKey,
   type SourcePrefs,
 } from '../../domain/index.ts';
@@ -118,7 +119,7 @@ describe('favourites', () => {
     expect(favourites).toHaveLength(2);
   });
 
-  it('stores only the known snapshot fields, and drops an image that holds credentials', async () => {
+  it('stores only the known snapshot fields, and drops a picture that holds credentials', async () => {
     const { repo, log } = await openTestLibrary();
     const item = snapshotOf('movie', '1');
     await repo.setFavourite(
@@ -127,6 +128,7 @@ describe('favourites', () => {
         snapshot: {
           title: 'Example 1',
           image: 'http://provider.example:8080/movie/USER/PASS/1.jpg',
+          backdrop: 'http://provider.example:8080/wide/1.jpg?username=USER&password=PASS',
           year: 2020,
           num: Number.NaN,
           durationSec: 0,
@@ -157,11 +159,50 @@ describe('favourites', () => {
     ]);
   });
 
+  it('a backdrop is checked by itself: the image stays, the log says so without the address (CORE-11e)', async () => {
+    const { repo, log } = await openTestLibrary();
+    const image = 'http://img.example/1.jpg';
+    const save = (backdrop: unknown) =>
+      repo.setFavourite(
+        { ...snapshotOf('movie', '1'), snapshot: { title: 'Example 1', image, backdrop } as never },
+        true,
+      );
+    await save('http://provider.example:8080/movie/USER/PASS/1.jpg');
+    await save(7);
+    expect((await repo.favourites(LIBRARY))[0]?.snapshot).toEqual({ title: 'Example 1', image });
+    expect(log.lines).toHaveLength(1);
+    expect(JSON.stringify(log.lines)).not.toMatch(/USER|PASS|provider/);
+  });
+
+  it('a later copy without a backdrop keeps the one a page wrote; another one replaces it (CORE-11e)', async () => {
+    const { repo } = await openTestLibrary();
+    const save = (snapshot: Partial<ItemSnapshot>, on = true) =>
+      repo.setFavourite(
+        { ...snapshotOf('movie', '1'), snapshot: { title: 'Example 1', ...snapshot } },
+        on,
+      );
+    const stored = async () => (await repo.favourites(LIBRARY))[0]?.snapshot;
+    await save({ backdrop: 'http://img.example/wide/1.jpg' });
+    await save({ year: 2020 });
+    expect(await stored()).toEqual({
+      title: 'Example 1',
+      year: 2020,
+      backdrop: 'http://img.example/wide/1.jpg',
+    });
+    await save({ backdrop: 'http://img.example/wide/2.jpg' });
+    expect(await stored()).toMatchObject({ backdrop: 'http://img.example/wide/2.jpg' });
+    // Removed and added again: a new record, with what is known then.
+    await save({}, false);
+    await save({});
+    expect(await stored()).toEqual({ title: 'Example 1' });
+  });
+
   it('keeps an image without credentials and every optional field', async () => {
     const { repo } = await openTestLibrary();
     const snapshot = {
       title: 'Example 1',
       image: 'http://provider.example:8080/images/1.jpg',
+      backdrop: 'http://provider.example:8080/images/1-wide.jpg',
       num: 4,
       seriesId: '7',
       durationSec: 3600,
@@ -205,6 +246,26 @@ describe('progress', () => {
     // Saving again moves it to the front.
     await repo.saveProgress(episodeAt('1', 130));
     expect(titles(await repo.progress(LIBRARY, { limit: 1 }))).toEqual(['Example 1']);
+  });
+
+  it('a position without a backdrop keeps the record’s; not one removed since (CORE-11e)', async () => {
+    const { repo } = await openTestLibrary();
+    const backdrop = 'http://img.example/wide/1.jpg';
+    const at = (positionSec: number, snapshot: Partial<ItemSnapshot> = {}) =>
+      repo.saveProgress({
+        ...episodeAt('1', positionSec),
+        snapshot: { title: 'Example 1', ...snapshot },
+      });
+    const stored = async () => (await repo.progress(LIBRARY))[0];
+    await at(120, { backdrop });
+    await at(240);
+    expect(await stored()).toMatchObject({
+      positionSec: 240,
+      snapshot: { title: 'Example 1', backdrop },
+    });
+    await repo.removeProgress(episodeAt('1', 0).itemKey);
+    await at(300);
+    expect((await stored())?.snapshot).toEqual({ title: 'Example 1' });
   });
 
   it('marks watched at 95 % (LIB-02) and lists in progress only after 60 s (US-40 AC2)', async () => {

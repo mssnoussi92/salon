@@ -21,6 +21,7 @@ import styles from './movie-detail.module.css';
 import {
   ACCOUNT,
   cached,
+  categories,
   chosenFilm,
   deferred,
   detail,
@@ -170,6 +171,29 @@ describe('on the film page (05 §4.8)', () => {
     await d.choose(chosenFilm('42', { name: 'Film 42', rating: undefined as never }));
     expect(d.text()).toContain(`${movieEn['movie.raw.name']}FR - Film 42 (2021) [MULTI]`);
     expect(d.host.querySelector('h1')?.textContent).toBe('Film 42');
+  });
+
+  it('saves the list’s name when the details’ says less, so Favourites shows its chips (US-29b)', async () => {
+    const raw = 'Film 42 [مترجم] MULTI';
+    const library = testLibrary();
+    const catalogue = detailCatalogue();
+    catalogue.movieDetail.mockResolvedValue(cached(detail('42', { summary: chosenFilm('42') })));
+    const [category] = categories(1);
+    catalogue.categories.mockResolvedValue(cached([{ ...category!, langTags: ['fr'] }]));
+    const d = await startDetail({ catalogue, library: library.service });
+    await d.choose(chosenFilm('42', { name: raw }));
+    sync(() => favourite().button.click());
+    await settle();
+    expect(library.stored.get(FILM)?.snapshot).toMatchObject({
+      title: 'Film 42',
+      name: raw,
+      langTags: ['fr', 'sub'],
+    });
+    d.press('back');
+    await settle();
+    sync(() => d.button('Favourites').click());
+    await settle();
+    expect(d.text()).toContain('French, Subtitled');
   });
 
   it('a save that fails puts the star back and says so', async () => {

@@ -87,13 +87,13 @@ export function group(
   return { key: `movie ${name.toLowerCase()}`, name, members };
 }
 
-/** Film `n` as `account` lists it: "Action 1 (Backup)". */
+/** Film `n` as `account` lists it: "Film 1 of Backup". */
 export function filmOf(
   account: SavedAccount,
   n: number,
   extra: Partial<ItemSummary> = {},
 ): ItemSummary {
-  const title = `Film ${String(n)} (${account.nickname})`;
+  const title = `Film ${String(n)} of ${account.nickname}`;
   return {
     kind: 'movie',
     id: String(account.from + n),
@@ -206,6 +206,8 @@ export interface Together {
   readonly pages: AccountPages;
   /** `AccountPages.together`. */
   readonly grouped: WritableStore<boolean>;
+  /** `BrowseDeps.view`: the chooser's; it leaves `grouped` to the test. */
+  readonly view: WritableStore<'all' | 'one'>;
   /** `AppServices.across`, loaded at once. */
   readonly across: AcrossAccounts;
   readonly badges: WritableStore<BadgeIndex>;
@@ -247,6 +249,7 @@ export function together(
     titles,
     takingPart: writable(accounts.map(({ id }) => id)),
     grouped,
+    view: writable('all'),
     badges,
     pages: {
       list,

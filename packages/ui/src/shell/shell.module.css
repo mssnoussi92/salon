@@ -164,7 +164,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: var(--color-scrim);
+  background-color: var(--color-veil-sheet);
 }
 
 /* A popover under the header's account chip (05 §4.4): at the top end, below the strip. */
@@ -219,6 +219,8 @@
   padding-inline-end: var(--space-4);
   border-radius: var(--radius-pill);
   background-color: var(--color-bg-surface-2);
+  background-image: var(--matter-table);
+  box-shadow: var(--key-edge);
   color: var(--color-text-primary);
 }
 

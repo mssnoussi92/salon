@@ -5,6 +5,11 @@
   background-color: transparent;
 }
 
+/* The wall is a layer of its own (base.css). */
+:root[data-measure='video'] body::before {
+  content: none;
+}
+
 :root[data-measure='video'] #app {
   background-color: rgb(8 8 16 / 55%);
 }

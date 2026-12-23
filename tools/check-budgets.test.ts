@@ -121,6 +121,33 @@ describe('measureBudgets', () => {
     ]);
   });
 
+  it('holds the two font files to their own budgets, the Latin one in the first load (UI-13a)', () => {
+    writeBuild();
+    const before = measureBudgets(dir, MANIFEST).measures.find((m) => m.label === 'first load');
+    write({
+      'assets/salon-latin-AbC1.woff2': bytes(27_000),
+      'assets/salon-arabic-x_-9.woff2': bytes(20_001),
+    });
+    const { measures, problems } = measureBudgets(dir, MANIFEST);
+    expect(measures).toContainEqual({ label: 'Latin font', bytes: 27_000, budget: 28_000 });
+    expect(measures).toContainEqual({
+      label: 'Arabic font, on demand',
+      bytes: 20_001,
+      budget: 20_000,
+    });
+    const load = measures.find((m) => m.label === 'first load');
+    expect(load?.bytes).toBe((before?.bytes ?? 0) + 27_000);
+    expect(problems).toEqual([expect.stringMatching(/^Arabic font, on demand: 20\.0 KB is over/)]);
+  });
+
+  it('refuses a font it has no budget for', () => {
+    writeBuild();
+    write({ 'assets/other.woff2': bytes(10) });
+    expect(measureBudgets(dir, MANIFEST).problems).toEqual([
+      expect.stringMatching(/^assets\/other\.woff2: a font without a budget/),
+    ]);
+  });
+
   it('counts a stylesheet two first-download chunks list once', () => {
     writeBuild();
     const shared: Manifest = {

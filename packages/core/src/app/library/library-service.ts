@@ -12,6 +12,7 @@
 // - The rows (Continue watching, the favourites per section) leave out what the one visibility
 //   rule hides (CORE-18b `isItemVisible`, US-16 AC5): they change when a record or the household's
 //   choices do. "Show adult categories" is the ContentLanguageService's switch (its one writer).
+//   The channel watched last (CORE-11e) follows the same two rules: the active host's, and visible.
 // - Favourites and removals apply at once in memory, then are written, one write at a time. A write
 //   that fails puts the old value back, unless a newer change replaced it, and rejects with an
 //   AppFailure (`save-library`, `clear-progress`).
@@ -40,6 +41,7 @@ import {
   type Favourite,
   type ItemKey,
   type ItemKind,
+  type LastChannel,
   type LibraryKey,
   type LibrarySnapshot,
   type OperationId,
@@ -48,7 +50,14 @@ import {
   type ProgressState,
 } from '../../domain/index.ts';
 import { derived, writable, type ReadableStore, type Unsubscribe } from '../../ports/index.ts';
-import { cleanSnapshot, isFiniteNumber, isOneOf, isRecord, isText } from './records.ts';
+import {
+  cleanSnapshot,
+  isFiniteNumber,
+  isOneOf,
+  isRecord,
+  isText,
+  keepBackdrop,
+} from './records.ts';
 import type {
   BadgeIndex,
   LibraryBadge,
@@ -251,10 +260,17 @@ export function createLibraryService(deps: LibraryServiceDeps): LibraryService {
     records.update((n) => n + 1);
   }
 
+  /** The record in memory in place of the item's earlier one, whose backdrop it keeps. */
+  function remember(record: Progress): void {
+    const { itemKey } = record;
+    const snapshot = keepBackdrop(record.snapshot, memory.progress.get(itemKey)?.snapshot);
+    memory.progress.set(itemKey, { ...record, snapshot });
+  }
+
   /** The record in memory, when it belongs to the active host. */
   function putProgress(record: Progress): void {
     if (record.libraryKey !== state.get().libraryKey) return;
-    memory.progress.set(record.itemKey, record);
+    remember(record);
     changed([record.itemKey]);
   }
 
@@ -280,9 +296,7 @@ export function createLibraryService(deps: LibraryServiceDeps): LibraryService {
     // What was recorded meanwhile is newer than what the read found, unless the read found later.
     for (const record of early.values()) {
       const stored = memory.progress.get(record.itemKey);
-      if (stored === undefined || stored.updatedAt <= record.updatedAt) {
-        memory.progress.set(record.itemKey, record);
-      }
+      if (stored === undefined || stored.updatedAt <= record.updatedAt) remember(record);
     }
     early = new Map();
     // The stores first, so a listener of `state` reads the host's rows.
@@ -441,7 +455,7 @@ export function createLibraryService(deps: LibraryServiceDeps): LibraryService {
 
   // The stores the screens read.
 
-  const visible = (kind: ItemKind, record: Favourite | Progress): boolean =>
+  const visible = (kind: ItemKind, record: LibrarySnapshot): boolean =>
     languages.isItemVisible(kind, record.snapshot);
 
   const continueWatching = derived(
@@ -484,6 +498,13 @@ export function createLibraryService(deps: LibraryServiceDeps): LibraryService {
   const favourites = {} as Record<CatalogueKind, ReadableStore<readonly Favourite[]>>;
   for (const kind of CATALOGUE_KINDS) favourites[kind] = favouritesOf(kind);
 
+  const lastChannel = derived(
+    [deps.lastChannel ?? writable<LastChannel | null>(null), state, languages.state],
+    // Like the rows, nothing before the host's library is read.
+    ([record, { libraryKey, loaded }]) =>
+      loaded && record?.libraryKey === libraryKey && visible('live', record) ? record : null,
+  );
+
   const badges = derived([badgeChanges], (): BadgeIndex => {
     const index = memory.badges;
     return { get: (itemKey) => index.get(itemKey) ?? NO_BADGE, size: index.size };
@@ -508,6 +529,7 @@ export function createLibraryService(deps: LibraryServiceDeps): LibraryService {
     continueWatching,
     lastEpisodes,
     favourites,
+    lastChannel,
 
     isFavourite(itemKey) {
       follow();
@@ -551,7 +573,7 @@ export function createLibraryService(deps: LibraryServiceDeps): LibraryService {
             itemKey,
             libraryKey: item.libraryKey,
             kind: item.kind,
-            snapshot,
+            snapshot: keepBackdrop(snapshot, before?.snapshot),
             addedAt: before?.addedAt ?? now,
             updatedAt: now,
           };

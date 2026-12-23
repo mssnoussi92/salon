@@ -14,7 +14,8 @@
     "./rpc": "./src/rpc/index.ts",
     "./worker": "./src/worker/index.ts",
     "./app": "./src/app/index.ts",
-    "./schemas": "./src/schemas/index.ts"
+    "./schemas": "./src/schemas/index.ts",
+    "./search": "./src/search/index.ts"
   },
   "dependencies": {
     "valibot": "catalog:"

@@ -1,7 +1,7 @@
 // @salon/focus: the focus engine (US-11a) and the input source that feeds it (US-11b). Framework-
 // free; the Preact hooks live in packages/ui/src/shell/focus. Design: packages/focus/DESIGN.md.
 export { isArrow, toLogicalDir } from './direction.ts';
-export { FOCUS_ID_ATTRIBUTE, FOCUS_INDEX_ATTRIBUTE } from './dom.ts';
+export { FOCUS_ID_ATTRIBUTE, FOCUS_INDEX_ATTRIBUTE, FOCUS_NUDGE_ATTRIBUTE } from './dom.ts';
 export { createFocusEngine } from './engine.ts';
 export { lineLength, stepIndex, type IndexShape } from './index-nav.ts';
 export * from './input/index.ts';

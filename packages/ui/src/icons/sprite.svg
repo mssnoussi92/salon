@@ -1,194 +1,245 @@
 <svg xmlns="http://www.w3.org/2000/svg">
-  <!-- Salon's icon sprite (UI-02a; UX §2.10). Self-drawn: a 24 × 24 grid, 2 px stroke, round caps
-       and joins, currentColor only, so an icon takes the text colour and inverts with the focused
-       fill. Each symbol's id is an IconName (names.ts); Icon renders <use href="sprite.svg#id">.
-       No style attribute, script or external reference (CSP, docs/03 §7.3). -->
-  <symbol id="home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M3 10.5 12 3l9 7.5"/>
-    <path d="M5 9v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/>
-    <path d="M10 21v-6h4v6"/>
+  <!-- Salon's icon sprite (UI-02a, redrawn in UI-12; UX §2.10). Self-drawn: an object in a dark room, lit
+       by one lamp at its top end corner. The symbols are those of docs/design/icons/sprite.svg that the
+       app uses, on a 24 × 24 grid; each id is an IconName (names.ts) and Icon renders
+       <use href="sprite.svg#id">. What the shapes inherit from the <svg> that uses them (icon.module.css):
+       the fill (currentColor), the lines' width and ends, and the part that holds the light: its two
+       colours lit and lit2, its opacity glow. No gradient: Chromium 79 paints none from another file.
+       The mark is docs/design/icons/ic_launcher_monochrome.svg, its dot in the lamp's colour. No style
+       attribute, script or external reference (CSP, docs/03 §7.3). -->
+  <symbol id="home" viewBox="0 0 24 24">
+    <path fill="var(--lit2)" fill-opacity="var(--glow,.32)" d="m5.7 8.7a6.3 6.3 0 0112.6 0 3.05 3.05 0 00-1.25 3.1v2.1H6.95v-2.1A3.05 3.05 0 005.7 8.7z"/>
+    <path fill="var(--lit)" fill-opacity="var(--glow,.5)" d="m9 3.2a6.3 6.3 0 019.3 5.5 3.05 3.05 0 00-1.25 3.1v2.1h-.3C16.6 9.3 13.8 5.2 9 3.2z"/>
+    <path fill-opacity=".3" d="m1.8 11.9a2.1 2.1 0 014.2 0v2.9h12v-2.9a2.1 2.1 0 014.2 0V17A3.2 3.2 0 0119 20.2H5A3.2 3.2 0 011.8 17z"/>
+    <path d="m7.95 3.85A6.3 6.3 0 0118.3 8.7 9.38 9.38 0 007.95 3.85zM18 11.7a2.1 2.1 0 012.1-1.9 2.1 2.1 0 012.1 2.1V17a3.2 3.2 0 01-.95 2.25q-.75-1.1-.75-3.65v-3.7a.4.4 0 00-.4-.4H20q-1 0-2 .2z"/>
+    <path fill="none" stroke="currentColor" d="m5.8 20.7v.6m12.4-.6v.6"/>
   </symbol>
-  <symbol id="live-tv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="2" y="7" width="20" height="14" rx="2"/>
-    <path d="m8 3 4 4 4-4"/>
+  <symbol id="live-tv" viewBox="0 0 24 24">
+    <path fill-opacity=".3" d="m6 3h12a4 4 0 014 4v7a4 4 0 01-4 4H6a4 4 0 01-4-4V7a4 4 0 014-4zm.5 2.8h10.3a1.9 1.9 0 011.9 1.9v5.8a1.9 1.9 0 01-1.9 1.9H6.5a1.9 1.9 0 01-1.9-1.9V7.7a1.9 1.9 0 011.9-1.9z"/>
+    <path fill="var(--lit2)" fill-opacity="var(--glow,0)" d="m6.5 5.8h10.3a1.9 1.9 0 011.9 1.9v5.8a1.9 1.9 0 01-1.9 1.9H6.5a1.9 1.9 0 01-1.9-1.9V7.7a1.9 1.9 0 011.9-1.9z"/>
+    <path fill="var(--lit)" fill-opacity="var(--glow,.13)" d="m9 5.8h7.8a1.9 1.9 0 011.9 1.9v5.8a1.9 1.9 0 01-1.9 1.9h-.2c0-4.8-3-8.6-7.6-9.6z"/>
+    <path d="m3.15 4.15A4 4 0 016 3h12a4 4 0 014 4v7a4 4 0 01-1.15 2.85q-.65-2.25-.65-6.45V7A2.2 2.2 0 0018 4.8H9.6q-3.8 0-6.45-.65z"/>
+    <path fill="none" stroke="currentColor" d="m7 19-.9 2M17 19l.9 2"/>
   </symbol>
-  <symbol id="film" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="3" y="3" width="18" height="18" rx="2"/>
-    <path d="M7 3v18M17 3v18M3 12h18M3 7.5h4M3 16.5h4M17 7.5h4M17 16.5h4"/>
+  <symbol id="film" viewBox="0 0 24 24">
+    <path fill-opacity=".3" d="m2 12a10 10 0 1020 0A10 10 0 102 12zm7.15-4.7a2.25 2.25 0 104.5 0 2.25 2.25 0 10-4.5 0zm5.05 3.65a2.25 2.25 0 104.5 0 2.25 2.25 0 10-4.5 0zm-1.95 5.95a2.25 2.25 0 104.5 0 2.25 2.25 0 10-4.5 0zm-6.2 0a2.25 2.25 0 104.5 0 2.25 2.25 0 10-4.5 0zM4.1 10.95a2.25 2.25 0 104.5 0 2.25 2.25 0 10-4.5 0z"/>
+    <path fill="var(--lit)" fill-opacity="var(--glow,.13)" d="m9.15 7.3a2.25 2.25 0 104.5 0 2.25 2.25 0 10-4.5 0zm5.05 3.65a2.25 2.25 0 104.5 0 2.25 2.25 0 10-4.5 0zm-1.95 5.95a2.25 2.25 0 104.5 0 2.25 2.25 0 10-4.5 0z"/>
+    <path fill="var(--lit2)" fill-opacity="var(--glow,0)" d="m6.05 16.9a2.25 2.25 0 104.5 0 2.25 2.25 0 10-4.5 0zM4.1 10.95a2.25 2.25 0 104.5 0 2.25 2.25 0 10-4.5 0z"/>
+    <path d="m2.05 11.15a10 10 0 1110.8 10.8 9.28 9.28 0 10-10.8-10.8z"/>
+    <path fill="none" stroke="currentColor" d="m13 21h8"/>
   </symbol>
-  <symbol id="series" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="3" y="9" width="18" height="12" rx="2"/>
-    <path d="M6 5.5h12M9 2h6"/>
+  <symbol id="series" viewBox="0 0 24 24">
+    <path fill="var(--lit2)" fill-opacity="var(--glow,.32)" d="m5.5 8h8a3.5 3.5 0 013.5 3.5V18a3.5 3.5 0 01-3.5 3.5h-8A3.5 3.5 0 012 18v-6.5A3.5 3.5 0 015.5 8zm.9 4.8q0-1 .85-.5l3.9 2.2q.85.5 0 1l-3.9 2.2q-.85.5-.85-.5z"/>
+    <path fill="var(--lit)" fill-opacity="var(--glow,.5)" d="m9.5 8h4a3.5 3.5 0 013.5 3.5V18a3.5 3.5 0 01-1.2 2.6C15.9 14.5 14 10 9.5 8z"/>
+    <path fill-opacity=".3" d="m7.15 7a3.5 3.5 0 013.35-4.5h8A3.5 3.5 0 0122 6v6.5a3.5 3.5 0 01-4 3.45V11.5A4.5 4.5 0 0013.5 7z"/>
+    <path d="m3.05 9.05A3.5 3.5 0 015.5 8h8a3.5 3.5 0 013.5 3.5V18a3.5 3.5 0 01-1.05 2.45q-.45-1.95-.45-5.6V11.5a2 2 0 00-2-2H8.65q-3.35 0-5.6-.45zm5-5.5A3.5 3.5 0 0110.5 2.5h8A3.5 3.5 0 0122 6v6.5a3.5 3.5 0 01-1.05 2.45q-.55-1.95-.55-5.6V6a1.9 1.9 0 00-1.9-1.9h-4.85q-3.3 0-5.6-.55z"/>
   </symbol>
-  <symbol id="settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M10.28 5.11 10.51 2.62A9.5 9.5 0 0 1 13.49 2.62L13.72 5.11A7.1 7.1 0 0 1 15.66 5.91L17.58 4.31A9.5 9.5 0 0 1 19.69 6.42L18.09 8.34A7.1 7.1 0 0 1 18.89 10.28L21.38 10.51A9.5 9.5 0 0 1 21.38 13.49L18.89 13.72A7.1 7.1 0 0 1 18.09 15.66L19.69 17.58A9.5 9.5 0 0 1 17.58 19.69L15.66 18.09A7.1 7.1 0 0 1 13.72 18.89L13.49 21.38A9.5 9.5 0 0 1 10.51 21.38L10.28 18.89A7.1 7.1 0 0 1 8.34 18.09L6.42 19.69A9.5 9.5 0 0 1 4.31 17.58L5.91 15.66A7.1 7.1 0 0 1 5.11 13.72L2.62 13.49A9.5 9.5 0 0 1 2.62 10.51L5.11 10.28A7.1 7.1 0 0 1 5.91 8.34L4.31 6.42A9.5 9.5 0 0 1 6.42 4.31L8.34 5.91A7.1 7.1 0 0 1 10.28 5.11z"/>
-    <circle cx="12" cy="12" r="3"/>
+  <symbol id="settings" viewBox="0 0 24 24">
+    <path fill="var(--lit2)" fill-opacity="var(--glow,.32)" d="m5.9 12.8h12.2a3.9 3.9 0 013.9 3.9 3.9 3.9 0 01-3.9 3.9H5.9A3.9 3.9 0 012 16.7a3.9 3.9 0 013.9-3.9zm-3.3 3.9a3.3 3.3 0 106.6 0 3.3 3.3 0 10-6.6 0z"/>
+    <path fill="var(--lit)" fill-opacity="var(--glow,.5)" d="m5.9 3.4h12.2A3.9 3.9 0 0122 7.3a3.9 3.9 0 01-3.9 3.9H5.9A3.9 3.9 0 012 7.3a3.9 3.9 0 013.9-3.9zm8.9 3.9a3.3 3.3 0 106.6 0 3.3 3.3 0 10-6.6 0z"/>
+    <path d="m15.6 7.3a2.5 2.5 0 105 0 2.5 2.5 0 10-5 0zM3.4 16.7a2.5 2.5 0 105 0 2.5 2.5 0 10-5 0z"/>
   </symbol>
-  <symbol id="account" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="12" cy="8" r="4"/>
-    <path d="M5 21a7 7 0 0 1 14 0"/>
+  <symbol id="account" viewBox="0 0 24 24">
+    <path fill-opacity=".3" d="m4 10a8 8 0 0116 0v8.5A3.5 3.5 0 0116.5 22h-9A3.5 3.5 0 014 18.5z"/>
+    <path d="m4.75 6.6A8 8 0 0112 2a8 8 0 018 8v8.5a3.5 3.5 0 01-1.05 2.45q-.75-1.95-.75-5.6V10A6.2 6.2 0 0012 3.8q-4 0-7.25 2.8z"/>
+    <path fill="var(--lit)" d="m8.6 9.6a2.9 2.9 0 105.8 0 2.9 2.9 0 10-5.8 0z"/>
+    <path fill="var(--lit2)" d="m6.8 18.9a4.7 4.7 0 019.4 0z"/>
   </symbol>
-  <symbol id="all-accounts" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="3" y="4" width="18" height="16" rx="2"/>
-    <path d="M12 4v16"/>
+  <symbol id="all-accounts" viewBox="0 0 24 24">
+    <path fill-opacity=".3" d="m14 8.2a3.4 3.4 0 106.8 0 3.4 3.4 0 10-6.8 0zm.95 7.4a5.4 5.4 0 017.65 4.9 1 1 0 01-1 1h-5.05a8 8 0 00-1.6-5.9z"/>
+    <path fill="var(--lit)" d="m4.4 7.6a4.2 4.2 0 108.4 0 4.2 4.2 0 10-8.4 0z"/>
+    <path fill="var(--lit2)" d="m1.6 20.5a7 7 0 0114 0 1 1 0 01-1 1h-12a1 1 0 01-1-1z"/>
   </symbol>
-  <symbol id="clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="12" cy="12" r="9"/>
-    <path d="M12 7v5l3 2"/>
+  <symbol id="clock" viewBox="0 0 24 24">
+    <path fill-opacity=".3" d="m2 12a10 10 0 1020 0A10 10 0 102 12zm10.6-.6V4.9a6.6 6.6 0 016.5 6.5z"/>
+    <path fill="var(--lit)" fill-opacity="var(--glow,.13)" d="m12.6 11.4V4.9a6.6 6.6 0 016.5 6.5z"/>
+    <path d="m2.05 11.15a10 10 0 1110.8 10.8 9.28 9.28 0 10-10.8-10.8z"/>
+    <path fill="none" stroke="currentColor" d="m11.8 6v6.2h4.7"/>
   </symbol>
-  <symbol id="warning" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M12 3 2 20h20z"/>
-    <path d="M12 9.5v4M12 17h.01"/>
+  <symbol id="warning" viewBox="0 0 24 24">
+    <path fill-opacity=".3" d="m10.35 4.35q1.65-2.95 3.3 0l7.7 13.7Q23 21 19.6 21H4.4Q1 21 2.65 18.05z"/>
+    <path d="m10.35 4.35q1.65-2.95 3.3 0l7.7 13.7Q23 21 19.6 21H4.4Q1 21 2.65 18.05zm.15 3q1-1.75 2 0l5.7 10.2q1 1.75-1 1.75H5.6q-2 0-1-1.75z"/>
+    <path fill="none" stroke="var(--lit,currentColor)" d="m11.5 10.5v3.7"/>
+    <path fill="var(--lit)" d="m10.3 17a1.2 1.2 0 102.4 0 1.2 1.2 0 10-2.4 0z"/>
   </symbol>
-  <symbol id="alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="12" cy="12" r="9"/>
-    <path d="m15 9-6 6M9 9l6 6"/>
+  <symbol id="alert" viewBox="0 0 24 24">
+    <path fill-opacity=".3" d="m2 12a10 10 0 1020 0A10 10 0 102 12z"/>
+    <path d="m2.05 11.15a10 10 0 1110.8 10.8 9.28 9.28 0 10-10.8-10.8z"/>
+    <path fill="none" stroke="var(--lit,currentColor)" d="m8.5 9.5 6 6m0-6-6 6"/>
   </symbol>
-  <symbol id="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M20 6 9 17l-5-5"/>
+  <symbol id="check" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+    <path stroke-width="2.3" d="m4.5 12.8 5 5L19.7 6.7"/>
   </symbol>
-  <symbol id="tick-box-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="3" y="3" width="18" height="18" rx="2"/>
-    <path d="m7.5 12 3 3 6-6.5"/>
+  <symbol id="tick-box-on" viewBox="0 0 24 24">
+    <path fill="var(--lit)" d="m8 2.5h8A5.5 5.5 0 0121.5 8v8A5.5 5.5 0 0116 21.5H8A5.5 5.5 0 012.5 16V8A5.5 5.5 0 018 2.5zm-.8 9.9q.9-.9 1.75 0l1.55 1.55q.15.15.3 0L15.15 9q.8-.95 1.75-.1 .95.85.1 1.75l-5.9 6.7q-.35.35-.7 0l-3.2-3.2q-.9-.85 0-1.75z"/>
   </symbol>
-  <symbol id="tick-box-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="3" y="3" width="18" height="18" rx="2"/>
+  <symbol id="tick-box-off" viewBox="0 0 24 24">
+    <path fill-opacity=".3" d="m8 2.5h8A5.5 5.5 0 0121.5 8v8A5.5 5.5 0 0116 21.5H8A5.5 5.5 0 012.5 16V8A5.5 5.5 0 018 2.5z"/>
+    <path d="m8 2.5h8A5.5 5.5 0 0121.5 8v8A5.5 5.5 0 0116 21.5H8A5.5 5.5 0 012.5 16V8A5.5 5.5 0 018 2.5zm-.1 2h7.6a4 4 0 014 4v7.6a4 4 0 01-4 4H7.9a4 4 0 01-4-4V8.5a4 4 0 014-4z"/>
   </symbol>
-  <symbol id="close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M18 6 6 18M6 6l12 12"/>
+  <symbol id="close" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+    <path stroke-width="2.3" d="m6 6 12 12m0-12L6 18"/>
   </symbol>
-  <symbol id="question" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="12" cy="12" r="9"/>
-    <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/>
+  <symbol id="question" viewBox="0 0 24 24">
+    <path fill-opacity=".3" d="m2 12a10 10 0 1020 0A10 10 0 102 12z"/>
+    <path d="m2.05 11.15a10 10 0 1110.8 10.8 9.28 9.28 0 10-10.8-10.8z"/>
+    <path fill="none" stroke="var(--lit,currentColor)" d="m9 9.8a2.7 2.7 0 114 2.4c-.8.4-1.3 1-1.3 1.8"/>
+    <path fill="var(--lit)" d="m10.5 17.1a1.2 1.2 0 102.4 0 1.2 1.2 0 10-2.4 0z"/>
   </symbol>
-  <symbol id="star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M12 2.9 14.53 9.42 21.51 9.81 16.09 14.23 17.88 20.99 12 17.2 6.12 20.99 7.91 14.23 2.49 9.81 9.47 9.42z"/>
+  <symbol id="star" viewBox="0 0 24 24">
+    <path fill-opacity=".3" d="m11.3 3.55q.7-1.45 1.4 0l2.05 4.3q.25.5.8.6l4.75.65q1.6.2.45 1.3l-3.5 3.3q-.4.4-.3.95l.85 4.7q.3 1.55-1.1.8l-4.2-2.3q-.5-.25-1 0l-4.2 2.3q-1.4.75-1.1-.8l.85-4.7q.1-.55-.3-.95l-3.5-3.3Q2.1 9.3 3.7 9.1l4.75-.65q.55-.1.8-.6z"/>
+    <path d="m11.3 3.55q.7-1.45 1.4 0l2.05 4.3q.25.5.8.6l4.75.65q1.6.2.45 1.3l-3.5 3.3q-.4.4-.3.95l.85 4.7q.3 1.55-1.1.8l-4.2-2.3q-.5-.25-1 0l-4.2 2.3q-1.4.75-1.1-.8l.85-4.7q.1-.55-.3-.95l-3.5-3.3Q2.1 9.3 3.7 9.1l4.75-.65q.55-.1.8-.6zM11.2 6q.4-.8.8 0l1.65 3.6q.1.3.45.35l3.95.45q.85.1.2.75l-2.9 2.7q-.25.2-.15.5l.75 3.9q.2.9-.6.45l-3.5-1.95q-.25-.15-.5 0l-3.5 1.95q-.8.45-.6-.45l.75-3.9q.1-.3-.15-.5l-2.9-2.7q-.65-.65.2-.75l3.95-.45q.35-.05.45-.35z"/>
   </symbol>
-  <symbol id="star-filled" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M12 2.9 14.53 9.42 21.51 9.81 16.09 14.23 17.88 20.99 12 17.2 6.12 20.99 7.91 14.23 2.49 9.81 9.47 9.42z" fill="currentColor"/>
+  <symbol id="star-filled" viewBox="0 0 24 24">
+    <path fill="var(--lit2)" d="m11.3 3.55q.7-1.45 1.4 0l2.05 4.3q.25.5.8.6l4.75.65q1.6.2.45 1.3l-3.5 3.3q-.4.4-.3.95l.85 4.7q.3 1.55-1.1.8l-4.2-2.3q-.5-.25-1 0l-4.2 2.3q-1.4.75-1.1-.8l.85-4.7q.1-.55-.3-.95l-3.5-3.3Q2.1 9.3 3.7 9.1l4.75-.65q.55-.1.8-.6z"/>
+    <path fill="var(--lit)" d="m8.9 8.3q.2-.15.35-.45l2.05-4.3q.7-1.45 1.4 0l2.05 4.3q.25.5.8.6l4.75.65q1.6.2.45 1.3l-3.5 3.3q-.4.4-.3.95l.25 1.45A18.5 18.5 0 008.9 8.3z"/>
   </symbol>
-  <symbol id="play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M7 4.5v15L19.5 12z" fill="currentColor"/>
+  <symbol id="play" viewBox="0 0 24 24">
+    <path fill="var(--lit2)" d="m5.5 4.6q0-3 2.55-1.45l12 7.3q2.55 1.55 0 3.1l-12 7.3Q5.5 22.4 5.5 19.4z"/>
+    <path fill="var(--lit)" d="m5.5 6.4V4.6q0-3 2.55-1.45l12 7.3q2.55 1.55 0 3.1l-3.95 2.4A15 15 0 005.5 6.4z"/>
   </symbol>
-  <symbol id="pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="6" y="4.5" width="4" height="15" rx="1" fill="currentColor"/>
-    <rect x="14" y="4.5" width="4" height="15" rx="1" fill="currentColor"/>
+  <symbol id="pause" viewBox="0 0 24 24">
+    <path fill="var(--lit2)" d="m6.7 3h1.2a2.2 2.2 0 012.2 2.2v13.6A2.2 2.2 0 017.9 21H6.7a2.2 2.2 0 01-2.2-2.2V5.2A2.2 2.2 0 016.7 3z"/>
+    <path fill="var(--lit)" d="m16.1 3h1.2a2.2 2.2 0 012.2 2.2v13.6A2.2 2.2 0 0117.3 21h-1.2a2.2 2.2 0 01-2.2-2.2V5.2A2.2 2.2 0 0116.1 3z"/>
   </symbol>
-  <symbol id="skip-back-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M5.64 6.14A9 9 0 1 0 13.56 3.64M16.16 2.14 13.56 3.64 15.49 5.93"/>
-    <path d="m8 10.25 1.25-1.25v7"/>
-    <rect x="12.25" y="9" width="3.75" height="7" rx="1.875"/>
+  <symbol id="skip-back-10" viewBox="0 0 24 24">
+    <path fill-opacity=".3" d="m3.3 12.8a8.7 8.7 0 1017.4 0 8.7 8.7 0 10-17.4 0z"/>
+    <path fill="none" stroke="currentColor" d="m12.5 4.1a8.7 8.7 0 11-8.4 6.3"/>
+    <path d="m8 4.5q-.6-.4 0-.8L12.4.9q.6-.4.6.3V7q0 .7-.6.3z"/>
+    <path fill="none" stroke="var(--lit,currentColor)" d="m8.4 11.3 1.7-1.2v5.8m3.1-3.9v1.9a1.5 1.5 0 003 0V12a1.5 1.5 0 00-3 0z"/>
   </symbol>
-  <symbol id="skip-forward-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M18.36 6.14A9 9 0 1 1 10.44 3.64M8.51 5.93 10.44 3.64 7.84 2.14"/>
-    <path d="m8 10.25 1.25-1.25v7"/>
-    <rect x="12.25" y="9" width="3.75" height="7" rx="1.875"/>
+  <symbol id="skip-forward-10" viewBox="0 0 24 24">
+    <path fill-opacity=".3" d="m3.3 12.8a8.7 8.7 0 1017.4 0 8.7 8.7 0 10-17.4 0z"/>
+    <path fill="none" stroke="currentColor" d="m11.5 4.1a8.7 8.7 0 108.4 6.3"/>
+    <path d="m16 3.7q.6.4 0 .8l-4.4 2.8q-.6.4-.6-.3V1.2q0-.7.6-.3z"/>
+    <path fill="none" stroke="var(--lit,currentColor)" d="m8.4 11.3 1.7-1.2v5.8m3.1-3.9v1.9a1.5 1.5 0 003 0V12a1.5 1.5 0 00-3 0z"/>
   </symbol>
-  <symbol id="next-episode" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M5 4.5v15L16 12z" fill="currentColor"/>
-    <path d="M19.5 5v14"/>
+  <symbol id="next-episode" viewBox="0 0 24 24">
+    <path fill="var(--lit2)" d="m2.5 5.2q0-2.6 2.2-1.2l10.6 6.6q2.2 1.4 0 2.8L4.7 20q-2.2 1.4-2.2-1.2z"/>
+    <path fill="var(--lit)" d="m19.6 3.6a1.9 1.9 0 011.9 1.9v13a1.9 1.9 0 01-1.9 1.9 1.9 1.9 0 01-1.9-1.9v-13a1.9 1.9 0 011.9-1.9z"/>
   </symbol>
-  <symbol id="previous-film" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M19 4.5v15L8 12z" fill="currentColor"/>
-    <path d="M4.5 5v14"/>
+  <symbol id="previous-film" viewBox="0 0 24 24">
+    <path fill="var(--lit2)" d="m19.3 4q2.2-1.4 2.2 1.2v13.6q0 2.6-2.2 1.2L8.7 13.4q-2.2-1.4 0-2.8z"/>
+    <path fill="var(--lit)" d="m4.4 3.6a1.9 1.9 0 011.9 1.9v13a1.9 1.9 0 01-1.9 1.9 1.9 1.9 0 01-1.9-1.9v-13a1.9 1.9 0 011.9-1.9z"/>
   </symbol>
-  <symbol id="last-channel" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M4 7.5h15.5M16 4l3.5 3.5L16 11"/>
-    <path d="M20 16.5H4.5M8 13l-3.5 3.5L8 20"/>
+  <symbol id="last-channel" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+    <path stroke-width="2.3" d="m4 7.5h15.5M16 3.8l3.7 3.7-3.7 3.7m4 5.3H4.5M8 12.8l-3.7 3.7L8 20.2"/>
   </symbol>
-  <symbol id="audio" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M11 5 6 9H3v6h3l5 4z"/>
-    <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9.5 9.5 0 0 1 0 13"/>
+  <symbol id="audio" viewBox="0 0 24 24">
+    <path fill="var(--lit2)" fill-opacity="var(--glow,.32)" d="m2 10.5a2 2 0 012-2h2.5L11 4.6c1.1-1 2.8-.2 2.8 1.3v12.2c0 1.5-1.7 2.3-2.8 1.3l-4.5-3.9H4a2 2 0 01-2-2z"/>
+    <path fill="var(--lit)" fill-opacity="var(--glow,.5)" d="m8.5 6.8L11 4.6c1.1-1 2.8-.2 2.8 1.3v12.2c0 .8-.5 1.4-1.1 1.6 .1-5.5-1.1-9.8-4.2-12.9z"/>
+    <path fill="none" stroke="currentColor" d="m17.3 9a4.5 4.5 0 010 6M20 5.8a9 9 0 010 12.4"/>
   </symbol>
-  <symbol id="subtitles" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="2" y="5" width="20" height="14" rx="2"/>
-    <path d="M6 11h5M14 11h4M6 15h3M12 15h6"/>
+  <symbol id="subtitles" viewBox="0 0 24 24">
+    <path fill="var(--lit2)" fill-opacity="var(--glow,.32)" d="m6 4h12a4 4 0 014 4v8a4 4 0 01-4 4H6a4 4 0 01-4-4V8a4 4 0 014-4zm.95 9.2h4.7A1.35 1.35 0 0113 14.55a1.35 1.35 0 01-1.35 1.35h-4.7A1.35 1.35 0 015.6 14.55a1.35 1.35 0 011.35-1.35zm9 0h.7A1.35 1.35 0 0118 14.55a1.35 1.35 0 01-1.35 1.35h-.7a1.35 1.35 0 01-1.35-1.35 1.35 1.35 0 011.35-1.35z"/>
+    <path d="m3.15 5.15A4 4 0 016 4h12a4 4 0 014 4v8a4 4 0 01-1.15 2.85q-.65-2.25-.65-6.45V8A2.2 2.2 0 0018 5.8H9.6q-3.8 0-6.45-.65z"/>
   </symbol>
-  <symbol id="language" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="12" cy="12" r="9"/>
-    <path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z"/>
+  <symbol id="language" viewBox="0 0 24 24">
+    <path fill-opacity=".3" d="m6 3h12a4 4 0 014 4v8a4 4 0 01-4 4h-7l-4 3.3c-.7.5-1.5.1-1.5-.7V19A4 4 0 012 15V7a4 4 0 014-4z"/>
+    <path d="m3.15 4.15A4 4 0 016 3h12a4 4 0 014 4v8a4 4 0 01-1.15 2.85q-.65-2.25-.65-6.45V7A2.2 2.2 0 0018 4.8H9.6q-3.8 0-6.45-.65z"/>
+    <path fill="none" stroke="currentColor" d="m4.9 15 3-8 3 8m-4.7-2.7h3.4"/>
+    <path fill="none" stroke="var(--lit,currentColor)" d="m13 9.3c-.3 1.8.4 2.4 2.7 2.4s3-.6 2.7-2.4"/>
+    <path fill="var(--lit)" d="m14.45 14.7a1.25 1.25 0 102.5 0 1.25 1.25 0 10-2.5 0z"/>
   </symbol>
-  <symbol id="move-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M12 19V5M5 12l7-7 7 7"/>
+  <symbol id="move-up" viewBox="0 0 24 24">
+    <path fill-opacity=".3" d="m5.7 16.6h12.6a2.7 2.7 0 012.7 2.7A2.7 2.7 0 0118.3 22H5.7A2.7 2.7 0 013 19.3a2.7 2.7 0 012.7-2.7z"/>
+    <path fill="none" stroke="currentColor" stroke-width="2.3" d="m12 13V3.5M7 8l5-5 5 5"/>
   </symbol>
-  <symbol id="move-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M12 5v14M19 12l-7 7-7-7"/>
+  <symbol id="move-down" viewBox="0 0 24 24">
+    <path fill-opacity=".3" d="m5.7 2h12.6A2.7 2.7 0 0121 4.7a2.7 2.7 0 01-2.7 2.7H5.7A2.7 2.7 0 013 4.7 2.7 2.7 0 015.7 2z"/>
+    <path fill="none" stroke="currentColor" stroke-width="2.3" d="m12 11v9.5M7 16l5 5 5-5"/>
   </symbol>
-  <symbol id="list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>
+  <symbol id="list" viewBox="0 0 24 24">
+    <path fill="none" stroke="currentColor" stroke-width="2.3" d="m9.5 5.5h11M9.5 12h11m-11 6.5h11"/>
+    <path fill="var(--lit)" d="m2 5.5a2 2 0 104 0 2 2 0 10-4 0z"/>
+    <path fill-opacity=".3" d="m2 12a2 2 0 104 0 2 2 0 10-4 0zm0 6.5a2 2 0 104 0 2 2 0 10-4 0z"/>
   </symbol>
-  <symbol id="chevron-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="m6 15 6-6 6 6"/>
+  <symbol id="chevron-up" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+    <path stroke-width="2.3" d="m5.5 15.2L12 8.7l6.5 6.5"/>
   </symbol>
-  <symbol id="chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="m6 9 6 6 6-6"/>
+  <symbol id="chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+    <path stroke-width="2.3" d="m5.5 8.8 6.5 6.5 6.5-6.5"/>
   </symbol>
-  <symbol id="chevron-start" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="m15 18-6-6 6-6"/>
+  <symbol id="chevron-start" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+    <path stroke-width="2.3" d="m15.2 5.5L8.7 12l6.5 6.5"/>
   </symbol>
-  <symbol id="chevron-end" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="m9 18 6-6-6-6"/>
+  <symbol id="chevron-end" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+    <path stroke-width="2.3" d="m8.8 5.5 6.5 6.5-6.5 6.5"/>
   </symbol>
-  <symbol id="back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M19 12H5M12 19l-7-7 7-7"/>
+  <symbol id="back" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+    <path stroke-width="2.3" d="m20 12H5m6.2-6.7L4.5 12l6.7 6.7"/>
   </symbol>
-  <symbol id="more" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="5" cy="12" r="1"/>
-    <circle cx="12" cy="12" r="1"/>
-    <circle cx="19" cy="12" r="1"/>
+  <symbol id="more" viewBox="0 0 24 24">
+    <path d="m2.4 12a2.1 2.1 0 104.2 0 2.1 2.1 0 10-4.2 0zm7.5 0a2.1 2.1 0 104.2 0 2.1 2.1 0 10-4.2 0zm7.5 0a2.1 2.1 0 104.2 0 2.1 2.1 0 10-4.2 0z"/>
   </symbol>
-  <symbol id="external-app" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M14 3h7v7M21 3l-9 9"/>
-    <path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>
+  <symbol id="external-app" viewBox="0 0 24 24">
+    <path fill-opacity=".3" d="m6 6.5h7.5a4 4 0 014 4V18a4 4 0 01-4 4H6a4 4 0 01-4-4v-7.5a4 4 0 014-4z"/>
+    <path fill="none" stroke="currentColor" stroke-width="2.3" d="m10.5 13.5 10-10m-7-.3h7.3v7.3"/>
   </symbol>
-  <symbol id="copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="8" y="8" width="13" height="13" rx="2"/>
-    <path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>
+  <symbol id="copy" viewBox="0 0 24 24">
+    <path fill-opacity=".3" d="m5.6 7.5h7.3a3.6 3.6 0 013.6 3.6v7.3A3.6 3.6 0 0112.9 22H5.6A3.6 3.6 0 012 18.4v-7.3a3.6 3.6 0 013.6-3.6zm2-1A3.6 3.6 0 0111.1 2h7.3A3.6 3.6 0 0122 5.6v7.3a3.6 3.6 0 01-4.5 3.5v-5.3a4.6 4.6 0 00-4.6-4.6z"/>
+    <path d="m3.05 8.55A3.6 3.6 0 015.6 7.5h7.3a3.6 3.6 0 013.6 3.6v7.3a3.6 3.6 0 01-1.05 2.55q-.55-2.05-.55-5.8V11.1a2 2 0 00-2-2H8.85q-3.45 0-5.8-.55zm5.5-5.5A3.6 3.6 0 0111.1 2h7.3A3.6 3.6 0 0122 5.6v7.3a3.6 3.6 0 01-1.05 2.55q-.55-2.05-.55-5.8V5.6a2 2 0 00-2-2h-4.05q-3.45 0-5.8-.55z"/>
   </symbol>
-  <symbol id="eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M2 12C4.5 7.5 8 5 12 5s7.5 2.5 10 7c-2.5 4.5-6 7-10 7S4.5 16.5 2 12z"/>
-    <circle cx="12" cy="12" r="3"/>
+  <symbol id="eye" viewBox="0 0 24 24">
+    <path fill-opacity=".3" d="m1.5 12C4.2 7 7.8 4.8 12 4.8S19.8 7 22.5 12c-2.7 5-6.3 7.2-10.5 7.2S4.2 17 1.5 12z"/>
+    <path d="m1.5 12C4.2 7 7.8 4.8 12 4.8S19.8 7 22.5 12c-3-3.5-6.3-5-10-5s-7.7 1.3-11 5z"/>
+    <path fill="var(--lit)" d="m8.3 12.6a3.7 3.7 0 107.4 0 3.7 3.7 0 10-7.4 0z"/>
   </symbol>
-  <symbol id="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M2 12C4.5 7.5 8 5 12 5s7.5 2.5 10 7c-2.5 4.5-6 7-10 7S4.5 16.5 2 12z"/>
-    <circle cx="12" cy="12" r="3"/>
-    <path d="m3 3 18 18"/>
+  <symbol id="eye-off" viewBox="0 0 24 24">
+    <path fill-opacity=".3" d="m1.5 12C4.2 7 7.8 4.8 12 4.8S19.8 7 22.5 12c-2.7 5-6.3 7.2-10.5 7.2S4.2 17 1.5 12z"/>
+    <path d="m1.5 12C4.2 7 7.8 4.8 12 4.8S19.8 7 22.5 12c-3-3.5-6.3-5-10-5s-7.7 1.3-11 5z"/>
+    <path fill="none" stroke="currentColor" stroke-width="2.3" d="m4.5 20 15-16"/>
   </symbol>
-  <symbol id="lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="4" y="11" width="16" height="10" rx="2"/>
-    <path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+  <symbol id="lock" viewBox="0 0 24 24">
+    <path fill-opacity=".3" d="m7.5 10h9a4 4 0 014 4v4a4 4 0 01-4 4h-9a4 4 0 01-4-4v-4a4 4 0 014-4z"/>
+    <path d="m4.65 11.15A4 4 0 017.5 10h9a4 4 0 014 4v4a4 4 0 01-1.15 2.85q-.65-2.25-.65-6.45V14a2.2 2.2 0 00-2.2-2.2h-5.4q-3.8 0-6.45-.65z"/>
+    <path fill="none" stroke="currentColor" d="m7.8 9.2v-2a4.2 4.2 0 018.4 0v2"/>
+    <path fill="var(--lit)" d="m9.4 16.3a2.2 2.2 0 104.4 0 2.2 2.2 0 10-4.4 0z"/>
   </symbol>
-  <symbol id="wifi-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M4.58 11.08a10.5 10.5 0 0 1 14.84 0M7.05 13.55a7 7 0 0 1 9.9 0M9.53 16.03a3.5 3.5 0 0 1 4.94 0M12 19.5h.01"/>
-    <path d="m3 3 18 18"/>
+  <symbol id="wifi-off" viewBox="0 0 24 24">
+    <path fill="none" stroke="currentColor" stroke-opacity=".3" d="m2.5 9.5a13.8 13.8 0 0119 0M6.5 14a8 8 0 0111 0"/>
+    <path d="m9.9 18.8a2.1 2.1 0 104.2 0 2.1 2.1 0 10-4.2 0z"/>
+    <path fill="none" stroke="currentColor" stroke-width="2.3" d="m4.5 20.5L19.5 4"/>
   </symbol>
-  <symbol id="server" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="3" y="3" width="18" height="8" rx="2"/>
-    <rect x="3" y="13" width="18" height="8" rx="2"/>
-    <path d="M7 7h.01M7 17h.01"/>
+  <symbol id="server" viewBox="0 0 24 24">
+    <path fill-opacity=".3" d="m5.4 2.5h13.2A3.4 3.4 0 0122 5.9v2.2a3.4 3.4 0 01-3.4 3.4H5.4A3.4 3.4 0 012 8.1V5.9a3.4 3.4 0 013.4-3.4zm0 10.4h13.2a3.4 3.4 0 013.4 3.4v2.2a3.4 3.4 0 01-3.4 3.4H5.4A3.4 3.4 0 012 18.5v-2.2a3.4 3.4 0 013.4-3.4z"/>
+    <path d="m3 3.5a3.4 3.4 0 012.4-1h13.2A3.4 3.4 0 0122 5.9v2.2a3.4 3.4 0 01-1 2.4q-.6-1.5-.6-4.6a1.8 1.8 0 00-1.8-1.8H8.45q-3.2 0-5.45-.6zm0 10.4a3.4 3.4 0 012.4-1h13.2a3.4 3.4 0 013.4 3.4v2.2a3.4 3.4 0 01-1 2.4q-.6-1.5-.6-4.6a1.8 1.8 0 00-1.8-1.8H8.45q-3.2 0-5.45-.6z"/>
+    <path fill="var(--lit)" d="m5.1 7.4a1.7 1.7 0 103.4 0 1.7 1.7 0 10-3.4 0z"/>
+    <path fill="var(--lit2)" d="m5.1 17.8a1.7 1.7 0 103.4 0 1.7 1.7 0 10-3.4 0z"/>
   </symbol>
-  <symbol id="refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M4.01 14.91A8.5 8.5 0 0 1 18.51 6.54M15.36 5.98 18.51 6.54 18.51 3.34"/>
-    <path d="M19.99 9.09A8.5 8.5 0 0 1 5.49 17.46M8.64 18.02 5.49 17.46 5.49 20.66"/>
+  <symbol id="refresh" viewBox="0 0 24 24">
+    <path fill="none" stroke="currentColor" d="m11.5 4.1a8.7 8.7 0 108.4 6.3"/>
+    <path d="m16 3.7q.6.4 0 .8l-4.4 2.8q-.6.4-.6-.3V1.2q0-.7.6-.3z"/>
   </symbol>
-  <symbol id="trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6M10 11v6M14 11v6"/>
+  <symbol id="trash" viewBox="0 0 24 24">
+    <path fill-opacity=".3" d="m4.5 8.5h15l-1 10.3A3.4 3.4 0 0115.1 22H8.9a3.4 3.4 0 01-3.4-3.2z"/>
+    <path d="m19.5 8.5-1 10.3c-.1 1.2-.7 2.1-1.6 2.7 .3-4 .6-8.3.7-13z"/>
+    <path fill="none" stroke="currentColor" stroke-width="2.3" d="m3.5 5.5h17M10 2.5h4"/>
   </symbol>
-  <symbol id="edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M17 3 21 7 8 20 3 21 4 16z"/>
-    <path d="m14 6 4 4"/>
+  <symbol id="edit" viewBox="0 0 24 24">
+    <path fill-opacity=".3" d="m6.9 13.5q-.3-.3 0-.6l8.4-8.4q.3-.3.6 0l3.6 3.6q.3.3 0 .6l-8.4 8.4q-.3.3-.6 0z"/>
+    <path d="m16.8 3.6q-.3-.3 0-.6l.15-.15q1.15-1.15 2.3 0l1.9 1.9q1.15 1.15 0 2.3L21 7.2q-.3.3-.6 0z"/>
+    <path fill="var(--lit)" d="m5.5 14.55q.2-.45.55-.1l3.5 3.5q.35.35-.1.55L3.3 21.3q-1.1.5-.6-.6z"/>
   </symbol>
-  <symbol id="info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <circle cx="12" cy="12" r="9"/>
-    <path d="M12 16v-5M12 8h.01"/>
+  <symbol id="info" viewBox="0 0 24 24">
+    <path fill-opacity=".3" d="m2 12a10 10 0 1020 0A10 10 0 102 12z"/>
+    <path d="m2.05 11.15a10 10 0 1110.8 10.8 9.28 9.28 0 10-10.8-10.8z"/>
+    <path fill="none" stroke="var(--lit,currentColor)" d="m11.7 11.5V17"/>
+    <path fill="var(--lit)" d="m10.35 7.6a1.35 1.35 0 102.7 0 1.35 1.35 0 10-2.7 0z"/>
   </symbol>
-  <symbol id="diagnostics" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M3 12h4l3-8 4 16 3-8h4"/>
+  <symbol id="diagnostics" viewBox="0 0 24 24">
+    <path fill-opacity=".3" d="m6 4h12a4 4 0 014 4v8a4 4 0 01-4 4H6a4 4 0 01-4-4V8a4 4 0 014-4z"/>
+    <path d="m3.15 5.15A4 4 0 016 4h12a4 4 0 014 4v8a4 4 0 01-1.15 2.85q-.65-2.25-.65-6.45V8A2.2 2.2 0 0018 5.8H9.6q-3.8 0-6.45-.65z"/>
+    <path fill="none" stroke="var(--lit,currentColor)" d="m5.5 13h2.7l2.3-4.7 3 8 2-3.3h2"/>
   </symbol>
-  <symbol id="fullscreen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>
+  <symbol id="fullscreen" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+    <path stroke-width="2.3" d="m3.5 8.5V7A3.5 3.5 0 017 3.5h1.5m7 0H17A3.5 3.5 0 0120.5 7v1.5m0 7V17A3.5 3.5 0 0117 20.5h-1.5m-7 0H7A3.5 3.5 0 013.5 17v-1.5"/>
   </symbol>
-  <symbol id="fullscreen-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M9 4v5H4M15 4v5h5M20 15h-5v5M4 15h5v5"/>
+  <symbol id="fullscreen-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+    <path stroke-width="2.3" d="m8.5 3.5V5A3.5 3.5 0 015 8.5H3.5m12-5V5A3.5 3.5 0 0019 8.5h1.5m0 7H19A3.5 3.5 0 0015.5 19v1.5m-7 0V19A3.5 3.5 0 005 15.5H3.5"/>
+  </symbol>
+  <symbol id="mark" viewBox="27 27 54 54">
+    <path d="M30.5 73V53.5a23.5 23.5 0 0 1 47 0V73a5 5 0 0 1 -10 0V53.5a13.5 13.5 0 0 0 -27 0V73a5 5 0 0 1 -10 0z"/>
+    <path fill="var(--lit)" d="M44.2 67.8a9.8 9.8 0 1 0 19.6 0a9.8 9.8 0 1 0 -19.6 0z"/>
   </symbol>
 </svg>

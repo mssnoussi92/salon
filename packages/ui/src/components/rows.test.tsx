@@ -4,10 +4,10 @@ import type { VNode } from 'preact';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useFocusItem } from '../shell/focus/index.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES } from '../styles/index.ts';
-import artworkStyles from './artwork.module.css';
 import badgeStyles from './badges.module.css';
 import choiceStyles from './choice.module.css';
 import type { ControlBinding } from './control.ts';
+import plateStyles from './plate.module.css';
 import styles from './rows.module.css';
 import {
   AccountRow,
@@ -21,6 +21,7 @@ import {
   SettingsRow,
 } from './rows.tsx';
 import { byClass, cls, kit, spokenText, sync, type Kit, unmountKits } from './test-support.tsx';
+import threadStyles from './thread.module.css';
 
 let k: Kit;
 afterEach(unmountKits);
@@ -69,7 +70,7 @@ describe('ChannelRow', () => {
       expect(row.classList.contains(name)).toBe(true);
     }
     expect(spokenText(row)).toBe('101 Kelvo Le journal');
-    expect(byClass(row, artworkStyles, 'logo')).not.toBeNull();
+    expect(byClass(row, plateStyles, 'plate')).not.toBeNull();
     const star = k.item('ch.star');
     expect(star.getAttribute('aria-label')).toBe('Favourite');
     expect(star.getAttribute('aria-pressed')).toBe('false');
@@ -131,7 +132,7 @@ describe('ChannelRow', () => {
         tile={(control) => <ChannelRow control={control} name="Kelvo" favourite={false} />}
       />,
     );
-    expect(byClass(k.item('ch'), artworkStyles, 'initials')?.textContent).toBe('KE');
+    expect(byClass(k.item('ch'), plateStyles, 'initials')?.textContent).toBe('KE');
     expect(k.item('ch').querySelector('img')).toBeNull();
   });
 });
@@ -183,7 +184,7 @@ describe('EpisodeRow', () => {
     expect(spokenText(row)).toBe('4. Pilot Watched 48 min Somebody arrives.');
   });
 
-  it('started (US-31 AC2): "12:30 of 44:00" at the title line\'s end, the bar under the words', () => {
+  it('started (US-31 AC2): "12:30 of 44:00" at the title line\'s end, the thread under the words', () => {
     k = kit();
     k.show(view({ progress: 0.28, progressText: '12:30 of 44:00' }));
     const row = k.item('ep');
@@ -193,10 +194,11 @@ describe('EpisodeRow', () => {
     const line = byClass(row, styles, 'barLine');
     expect(line?.parentElement).toBe(byClass(row, styles, 'words'));
     expect(line?.classList.contains(cls(styles, 'noBar'))).toBe(false);
-    expect(byClass(line ?? row, badgeStyles, 'progressFill')?.style.transform).toBe('scaleX(0.28)');
-    // The phone's copy after the bar; the stylesheet shows one of the two (rows.module.css).
+    const thread = byClass(line ?? row, threadStyles, 'thread');
+    expect(thread?.style.getPropertyValue('--at')).toBe('0.28');
+    // The phone's copy after the thread; the stylesheet shows one of the two (rows.module.css).
     expect(byClass(line ?? row, styles, 'barText')?.textContent).toBe('12:30 of 44:00');
-    expect(byClass(row, styles, 'still')?.querySelector(`.${cls(badgeStyles, 'progress')}`)).toBe(
+    expect(byClass(row, styles, 'still')?.querySelector(`.${cls(threadStyles, 'thread')}`)).toBe(
       null,
     );
   });
@@ -266,7 +268,7 @@ describe('EpisodeRow', () => {
 });
 
 describe('CategoryRow', () => {
-  it('selected: the accent bar and aria-current; refreshing: the dot with its word', () => {
+  it('selected: the lamp’s dot and aria-current; refreshing: the dot with its word', () => {
     k = kit();
     k.show(
       <>
@@ -286,7 +288,7 @@ describe('CategoryRow', () => {
     const news = k.item('news');
     expect(news.getAttribute('aria-current')).toBe('true');
     expect(news.className).toBe(k.item('fav').className);
-    expect(byClass(news, styles, 'bar')?.getAttribute('aria-hidden')).toBe('true');
+    expect(byClass(news, styles, 'lamp')?.getAttribute('aria-hidden')).toBe('true');
     expect(spokenText(news)).toBe('FR | News Refreshing');
     expect(news.querySelector('bdi, [dir="auto"]')?.textContent).toBe('FR | News');
   });
@@ -318,7 +320,7 @@ describe('AccountRow', () => {
       'Salon http://pro•••:8080 Checking… Active Expires 8 Jan, 21:40 In use',
     );
     expect(byClass(row, badgeStyles, 'success')).not.toBeNull();
-    expect(byClass(row, styles, 'bar')?.getAttribute('aria-hidden')).toBe('true');
+    expect(byClass(row, styles, 'lamp')?.getAttribute('aria-hidden')).toBe('true');
     expect(Array.from(row.querySelectorAll('[dir="ltr"]')).map((e) => e.textContent)).toContain(
       'http://pro•••:8080',
     );

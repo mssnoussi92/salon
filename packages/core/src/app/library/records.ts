@@ -43,10 +43,11 @@ function isCredentialFree(text: string): boolean {
 export function cleanSnapshot(value: unknown): ItemSnapshot | null {
   if (!isRecord(value) || !isText(value.title)) return null;
   const out: Mutable<ItemSnapshot> = { title: value.title };
-  const { name, image, year, num, seriesId, durationSec, container, categoryIds, langTags, adult } =
-    value;
+  const { name, image, backdrop, year, num, seriesId, durationSec, container } = value;
+  const { categoryIds, langTags, adult } = value;
   if (isText(name)) out.name = name;
   if (isText(image) && isCredentialFree(image)) out.image = image;
+  if (isText(backdrop) && isCredentialFree(backdrop)) out.backdrop = backdrop;
   if (isFiniteNumber(year)) out.year = year;
   if (isFiniteNumber(num)) out.num = num;
   if (isText(seriesId)) out.seriesId = seriesId;
@@ -57,6 +58,15 @@ export function cleanSnapshot(value: unknown): ItemSnapshot | null {
   if (typeof adult === 'boolean') out.adult = adult;
   return out;
 }
+
+/**
+ * `next` with the backdrop of the record it replaces, when it brings none: only a page knows it
+ * (CORE-11e), and the player saves a position every few seconds from an item that has none.
+ */
+export const keepBackdrop = (next: ItemSnapshot, before: ItemSnapshot | undefined): ItemSnapshot =>
+  next.backdrop !== undefined || before?.backdrop === undefined
+    ? next
+    : { ...next, backdrop: before.backdrop };
 
 /** A track choice (ADR-0019 §6); null when it isn't one. */
 export function cleanTrack(value: unknown): TrackChoice | null {

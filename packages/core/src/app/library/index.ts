@@ -54,8 +54,11 @@ export {
   type OnAccount,
   type OneLibrary,
 } from './accounts-library.ts';
+// The channel watched last on this device (CORE-11e): when it counts, when it is forgotten.
+export { LAST_CHANNEL_SETTING, followLastChannel, isLastChannel } from './last-channel.ts';
 export {
   adultCategoryRule,
+  itemOfRecord,
   itemSnapshotOf,
   librarySnapshotOf,
   savedNameOf,

@@ -14,10 +14,12 @@ import {
   type ItemKey,
   type ItemKind,
   type ItemSnapshot,
+  type LastChannel,
   type LibrarySnapshot,
   type Progress,
   type ProgressInput,
 } from '../../domain/index.ts';
+import { writable, type WritableStore } from '../../ports/index.ts';
 import { EXPIRED } from '../sources/finder.test-support.ts';
 import {
   channel,
@@ -38,6 +40,8 @@ type Seeded =
 
 interface Test extends TestGrouped {
   readonly all: AccountsLibrary;
+  /** The channel watched last on the device. */
+  readonly watched: WritableStore<LastChannel | null>;
   /** How often each account's library was read since the start, the app's own reads included. */
   readonly reads: () => Readonly<Record<string, number>>;
   /** Gives account `n` a status. */
@@ -112,7 +116,9 @@ const seeded =
 async function setup(o: Partial<GroupedSetup> = {}): Promise<Test> {
   const counts: Record<string, number> = {};
   const { seed, ...more } = o;
+  const watched = writable<LastChannel | null>(null);
   const t = await setupGrouped({
+    lastChannel: watched,
     // Account 1's session opens before the test starts; after that nobody asks (afterEach).
     answer: () => [],
     ...more,
@@ -141,6 +147,7 @@ async function setup(o: Partial<GroupedSetup> = {}): Promise<Test> {
   const all = createAccountsLibrary({
     library: t.app,
     records: t.library.repo,
+    lastChannel: watched,
     languages: t.choices,
     view: t.view,
     accounts: t.views,
@@ -151,6 +158,7 @@ async function setup(o: Partial<GroupedSetup> = {}): Promise<Test> {
   current = {
     ...t,
     all,
+    watched,
     reads: () =>
       Object.fromEntries(
         t.views.get().map(({ id }) => {
@@ -169,7 +177,7 @@ async function setup(o: Partial<GroupedSetup> = {}): Promise<Test> {
 }
 
 /** Cards as `<account it plays from>:<item ID>`. */
-const cards = (t: Test, list: readonly OnAccount<Favourite | Progress>[]): string[] =>
+const cards = (t: Test, list: readonly OnAccount<LibrarySnapshot>[]): string[] =>
   list.map(
     ({ accountId, itemKey }) =>
       `${String(t.number(accountId))}:${splitItemKey(itemKey)?.providerId ?? ''}`,
@@ -440,6 +448,108 @@ describe('each library under its own choices (ADR-0020 §10.3)', () => {
     choices.resolve();
     await t.all.ready();
     expect(drawn.slice(1)).toEqual([['3:31', '2:21', '1:11']]);
+  });
+});
+
+describe('the channel watched last (CORE-11e; 05 §4.5)', () => {
+  const watchedOn = (t: Test, n: number, snapshot: Partial<ItemSnapshot> = {}): void => {
+    const record = star(t.key(n), 'live', '5', snapshot);
+    t.watched.set({ ...record, kind: 'live', watchedAt: NOW });
+  };
+  /** Its card, as a row's. */
+  const last = (t: Test): string[] => {
+    const record = t.all.lastChannel.get();
+    return record === null ? [] : cards(t, [record]);
+  };
+
+  it('has the account it plays from, whichever library it is of', async () => {
+    const t = await setup({ sharing: { 3: 2 }, seed: EACH });
+    await t.all.ready();
+    expect(last(t)).toEqual([]);
+    const drawn = vi.fn();
+    t.all.lastChannel.subscribe(drawn);
+    watchedOn(t, 2);
+    expect(last(t)).toEqual(['2:5']);
+    expect(t.all.lastChannel.get()).toMatchObject({
+      watchedAt: NOW,
+      snapshot: { title: 'Example 5' },
+    });
+    expect(drawn).toHaveBeenCalledTimes(1);
+    // Account 3 is on the same server: the one in use there plays it, or the one that still can.
+    t.use(3);
+    await t.all.ready();
+    expect(last(t)).toEqual(['3:5']);
+    t.use(1);
+    t.mark(2, EXPIRED);
+    await t.all.ready();
+    expect(last(t)).toEqual(['3:5']);
+    t.mark(3, EXPIRED);
+    expect(last(t)).toEqual([]);
+    // Another one replaces it, and none (Clear watch progress).
+    watchedOn(t, 1);
+    expect(last(t)).toEqual(['1:5']);
+    t.watched.set(null);
+    expect(last(t)).toEqual([]);
+  });
+
+  it('follows its own server’s choices, not those of the account in use', async () => {
+    const t = await setup({ seed: EACH });
+    await t.all.ready();
+    watchedOn(t, 2, { adult: true });
+    expect(last(t)).toEqual([]);
+    await t.languages.setShowAdult(true);
+    expect(last(t)).toEqual([]);
+    await t.choices.of(t.key(2)).setShowAdult(true);
+    expect(last(t)).toEqual(['2:5']);
+  });
+
+  it('not before its server’s choices are read: one in a category it hides never shows for a moment', async () => {
+    const t = await setup({
+      seed: async (s) => {
+        await EACH(s);
+        await s.library.repo.setCategoryPref({
+          libraryKey: s.key(2),
+          kind: 'live',
+          categoryId: '7',
+          visibility: 'hide',
+          nameSnapshot: 'example category',
+          reason: 'user',
+          updatedAt: NOW,
+        });
+      },
+    });
+    const choices = deferred<void>();
+    const read = t.library.repo.sourcePrefs.bind(t.library.repo);
+    vi.spyOn(t.library.repo, 'sourcePrefs').mockImplementation(async (key) => {
+      if (key === t.key(2)) await choices.promise;
+      return read(key);
+    });
+    watchedOn(t, 2, { categoryIds: ['7'] });
+    const drawn = [last(t)];
+    t.all.lastChannel.subscribe(() => drawn.push(last(t)));
+    await flush();
+    // Its records are read, its choices not yet.
+    expect(t.all.of(t.key(2)).state.get()).toMatchObject({ loaded: true });
+    expect(t.all.state.get()).toEqual({ loaded: false });
+    expect(last(t)).toEqual([]);
+    choices.resolve();
+    await t.all.ready();
+    expect(drawn.flat()).toEqual([]);
+    // Read, and the category is what hides it.
+    watchedOn(t, 2, { categoryIds: ['8'] });
+    expect(last(t)).toEqual(['2:5']);
+  });
+
+  it('one account alone: a channel of another server isn’t shown, and is back with it', async () => {
+    const t = await setup({ seed: EACH });
+    await t.view.setView('one');
+    await t.all.ready();
+    watchedOn(t, 2);
+    expect(last(t)).toEqual([]);
+    expect(t.reads()).toMatchObject({ 2: 0 });
+    await t.view.setView('all');
+    await t.all.ready();
+    expect(last(t)).toEqual(['2:5']);
   });
 });
 

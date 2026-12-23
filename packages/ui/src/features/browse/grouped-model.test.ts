@@ -176,7 +176,7 @@ describe('one rail, one account’s grid', () => {
     const s = await setup();
     expect(railNames(s)).toEqual(['Action', 'Drama', 'Westerns']);
     expect(s.model.selected.get()?.name).toBe('Action');
-    expect(shownFilms(s)).toEqual(['Film 1 (Trial Monday)', 'Film 2 (Trial Monday)']);
+    expect(shownFilms(s)).toEqual(['Film 1 of Trial Monday', 'Film 2 of Trial Monday']);
     expect(read(s)).toEqual(['Trial Monday 1001']);
     expect(s.titles.items.mock.lastCall?.[1]).toMatchObject({ priority: 'user' });
     // Nothing is asked of the account in use by itself.
@@ -230,7 +230,7 @@ describe('one rail, one account’s grid', () => {
     expect(signal?.aborted).toBe(true);
     answer.resolve(filmsOf(SPARE, 4));
     await flush();
-    expect(shownFilms(s)[0]).toBe('Film 1 (Spare)');
+    expect(shownFilms(s)[0]).toBe('Film 1 of Spare');
     // The one shown again: nothing to do.
     chooseSource(s, SPARE);
     expect(read(s)).toHaveLength(3);
@@ -515,7 +515,7 @@ describe('a source that fails', () => {
     expect(s.model.list.get()).toEqual({ s: 'cancelled' });
     s.model.retry();
     await flush();
-    expect(shownFilms(s)[0]).toBe('Film 1 (Backup)');
+    expect(shownFilms(s)[0]).toBe('Film 1 of Backup');
   });
 });
 
@@ -602,7 +602,7 @@ describe('Favourites across the accounts (§11.1)', () => {
   it('head the rail and open first, as the libraries order them, with no request and no source', async () => {
     const s = await setup({ titles: starred() });
     expect(railNames(s)).toEqual([FAVOURITES_ID, 'Action', 'Drama', 'Westerns']);
-    expect(shownFilms(s)).toEqual(['Film 1 (Backup)', 'Film 1 (Trial Monday)']);
+    expect(shownFilms(s)).toEqual(['Film 1 of Backup', 'Film 1 of Trial Monday']);
     expect(s.titles.items).not.toHaveBeenCalled();
     expect(s.across.source.get()).toBeNull();
     expect(s.model.canHide(s.model.selected.get())).toBe(false);
@@ -621,6 +621,24 @@ describe('Favourites across the accounts (§11.1)', () => {
     expect(s.model.chips.get().card(THEIRS.item)).toEqual(['AR']);
     s.model.remember(MINE.item);
     expect(s.model.entryIndex()).toBe(1);
+  });
+
+  it('one saved before clean titles: clean on its card and for its page, with its chips (US-29b)', async () => {
+    const raw = 'FR - Film 9 (2021) [مترجم] 4K';
+    const old = favourite(BACKUP, filmOf(BACKUP, 9, { name: raw, title: raw }));
+    const titles = starred();
+    titles.favourites.mockResolvedValue([old, MINE]);
+    const s = await setup({ titles });
+    const state = s.model.list.get();
+    const [first, second] = state.s === 'ready' ? state.items : [];
+    expect(first).toEqual({ ...old.item, title: 'Film 9', year: 2021 });
+    expect(second).toBe(MINE.item);
+    // Its own name's marks, and the tags of its category in its own account.
+    expect(s.model.chips.get().card(first!)).toEqual(['FR', 'AR', 'SUB']);
+    // Still its own account's.
+    s.model.open(first!);
+    expect(s.details.mock.lastCall?.slice(1)).toEqual([first, BACKUP.id, undefined]);
+    expect(s.model.badgeKey(first!)).toBe(old.itemKey);
   });
 
   it('an account’s categories that come later give its favourites their chips', async () => {
@@ -643,7 +661,7 @@ describe('Favourites across the accounts (§11.1)', () => {
     s.titles.favourites.mockResolvedValue([THEIRS]);
     s.titles.change({ what: 'favourites' });
     await flush();
-    expect(shownFilms(s)).toEqual(['Film 1 (Backup)']);
+    expect(shownFilms(s)).toEqual(['Film 1 of Backup']);
     s.titles.favourites.mockResolvedValue([]);
     s.titles.change({ what: 'favourites' });
     await flush();

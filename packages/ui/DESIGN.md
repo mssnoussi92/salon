@@ -105,9 +105,10 @@ Every top-level screen shares one header (05 UX-5, §3.2, §4.4, §5.4; 03 §3.6
 3. **Lay out under the header.** Pad the top by `--page-margin-block` as on any screen: the
    shell already moves the screen below the header. A box that fills the viewport (a list's
    scroller) takes `block-size: var(--screen-block-size, 100vh)`, never `100vh`: that is the
-   viewport less the header, and in TV mode it grows when the header slides away.
+   viewport less the header, and in TV mode it grows when the header slides away. So a scroller of
+   your own must not say it is back on its first line because it grew (CHORE-SHELL-15).
 4. **Tell the header when the list leaves its first line** (TV only slides): pass
-   `useHeaderSlide()` to the list's `onScrolled` (UI-04 `src/virtual/DESIGN.md` §9). Only the
+   `useHeaderSlide()` to the list's `onScrolled` (UI-04 `src/virtual/DESIGN.md` §11). Only the
    top screen's report counts.
 5. **Don't take the focus from a tab.** A screen opened by a tab's focus shows with
    `navigate(path, { keepFocus: true })`: it gets only its focus memory, and the focus enters it
@@ -156,7 +157,37 @@ The composition root still adds a feature in one line (`apps/web/src/app.ts`, 03
   Back too, and opens Home. A category of another account opens its section while one account is
   shown alone.
 
-## 4. Open points
+## 4. The look (UI-13a; 05 §2)
+What a screen gets without asking, and the few rules that keep it so:
+
+- **Colours are roles.** A screen names a token by what it paints (`--color-text-secondary`,
+  `--color-bg-surface-1`, `--matter-table`), never a value. All values are plain literals in one
+  file, `src/styles/tokens.css`; the wall's gradient is on `body`. `--wall-light` and `data-lamp`
+  hold the lamp's light, which nothing paints yet (`UI-13b`, `UI-13c`).
+- **The focus** is two classes from `FOCUS_RING_CLASSES`: `ring` + `scale` for a picture, `ring` +
+  `fill` for a control of words. On TV the fill redefines every mark token to ink on the control, so
+  a dot, a thread, a star or a chip inside needs no rule of its own, and one with a colour of its
+  own is a bug (`focus-fill.browser.test.tsx` measures it). A container that clips keeps 24 TV px
+  around its items; the virtual lists already do (`virtual/DESIGN.md` §3).
+- **Each costly effect on TV is behind one token:** the halo `--focus-halo`, the scale
+  `--focus-scale`, the matters `--matter-*`. A lighter look (05 §3.7) sets them to `none` or `1` in
+  one place.
+- **Icons:** `<Icon lit>` for what is on, never to decorate; the sprite holds the icons the app uses
+  and no gradient (Chromium 79 paints none from an external file). A new one follows 05 §2.10's
+  rules, which `icons.test.tsx` checks; the drawings not used yet are in
+  `docs/design/icons/sprite.svg`.
+- **The font:** two files in `src/styles/fonts/`, made by `tools/fonts/build-font.py` (its version,
+  hash and characters are written in it); nothing else makes or edits them. `apps/web/index.html`
+  preloads the Latin one; the browser asks for the Arabic one with the first Arabic letter. A new
+  character in a message must be in the script's list (`tools/build-font.test.ts` compares it with
+  `fonts.css`), or the system's font draws it.
+- **New pieces**, each independent of the wall and the shell: `Thread` (what is begun; it replaced
+  `ProgressBar`), `EndsAt` (the hour something ends, new each minute, nothing for an unknown
+  length), `Plate` (a channel's logo or initials), `Ornament` (a film or a series without a picture:
+  two neighbours that draw the same are told apart by `next`, which their row or grid sets after
+  comparing `ornamentOf`; no screen sets it yet). `EndsAt` and `Mark` wait for their screens.
+
+## 5. Open points
 - The TV account chip is 48 TV px tall (the strip's height, 05 §3.2), under the 64 TV px minimum
   for a focusable control (05 §7.6). UNVERIFIED on the TVs; 05 may need to say which wins.
 - The selected tab's bold label widens it by a few pixels, so its neighbours move slightly.

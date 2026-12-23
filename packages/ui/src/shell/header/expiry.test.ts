@@ -52,6 +52,20 @@ describe('the expiry chip (US-09 AC1, AC2)', () => {
     expect(expiryChip(cd('expired', 0), french)?.text).toBe('Expiré');
   });
 
+  it('the last minute: "less than a minute", never "0 s"; "< 1 min" on a phone’s strip', () => {
+    const last = cd('danger', 0);
+    expect(expiryChip(last, english)).toEqual({
+      kind: 'danger',
+      icon: 'alert',
+      text: 'less than a minute',
+    });
+    expect(timeLeft(last, french)).toBe('moins d’une minute');
+    expect(plain(accountExpiryChip(status(), last, english, true)?.text)).toBe('< 1 min');
+    expect(plain(accountExpiryChip(status(), last, french, true)?.text)).toBe('< 1 min');
+    expect(plain(timeLeft(cd('danger', 1), english))).toBe('1 min');
+    expect(plain(timeLeft(cd('danger', 1), french, true))).toBe('1 min');
+  });
+
   it('no chip with more than 7 days left, no expiry, or an unknown one', () => {
     expect(expiryChip(cd('later', 20_000), english)).toBeNull();
     expect(expiryChip(cd('never'), english)).toBeNull();
@@ -80,9 +94,9 @@ describe('the header’s chip for the account in use (US-09 AC1; 05 §2.3, §4.4
   });
 
   it('the time left in the countdown’s two largest units, in both languages (05 §7.6)', () => {
-    expect(plain(timeLeft(cd('week', 3 * 1440 + 4 * 60), english.format))).toBe('3 d 4 h');
-    expect(plain(timeLeft(cd('week', 3 * 1440 + 4 * 60), french.format))).toBe('3 j 4 h');
-    expect(plain(timeLeft(cd('danger', 41), english.format))).toBe('41 min');
+    expect(plain(timeLeft(cd('week', 3 * 1440 + 4 * 60), english))).toBe('3 d 4 h');
+    expect(plain(timeLeft(cd('week', 3 * 1440 + 4 * 60), french))).toBe('3 j 4 h');
+    expect(plain(timeLeft(cd('danger', 41), english))).toBe('41 min');
     expect(hasExpired(status(), cd('expired', 0))).toBe(true);
     expect(hasExpired(status({ state: 'expired' }), cd('week', 100))).toBe(true);
     expect(hasExpired(status(), cd('danger', 1))).toBe(false);

@@ -1,7 +1,8 @@
 /* ChannelRow, EpisodeRow, CategoryRow, AccountRow, CheckRow, SettingsRow, OrderRow, RowSkeleton
-   (UI-02b; UX §2.8, §3.3, §4.4, §4.6, §4.12.2, §4.17). In a VirtualList a row fills its slot (the
-   list sets the slot's height per UI mode, UI-04); standalone it is at least a control tall.
-   Spacing is margins: no flexbox gap. */
+   (UI-02b; UI-13a; UX §2.8, §2.16 "Row", §3.3, §4.4, §4.6, §4.12.2, §4.17). In a VirtualList a row
+   fills its slot (the list sets the slot's height per UI mode, UI-04); standalone it is at least a
+   control tall. Spacing is margins: no flexbox gap. In a focused row on TV every colour turns to ink by
+   the tokens alone (focus-ring.css). */
 
 .row {
   display: flex;
@@ -85,11 +86,21 @@
 }
 
 /* ---- ChannelRow: number 64, logo 96 × 54, words, ▶; the star beside it (TV px, UX §3.3) ---- */
+
+/* The slot of the list holds the row and the air under it and over it: 8 between two rows (UX §2.16),
+   4 on desktop, where a row is 56 with it. */
 .pair {
   display: flex;
   align-items: center;
   inline-size: 100%;
   block-size: 100%;
+  padding-block-start: var(--space-1);
+  padding-block-end: var(--space-1);
+}
+
+:root[data-ui='desktop'] .pair {
+  padding-block-start: 0.125rem;
+  padding-block-end: 0.125rem;
 }
 
 .channel {
@@ -104,7 +115,10 @@
   text-align: end;
 }
 
+/* A plate takes 60 % of its row's radius (UX §2.6). */
 .logo {
+  --plate-radius: calc(var(--radius-md) * 0.6);
+
   flex-shrink: 0;
   inline-size: calc(var(--control-height) * 1.5);
   margin-inline-start: var(--space-4);
@@ -143,6 +157,8 @@
 }
 
 .star {
+  --focus-ring-radius: var(--radius-pill);
+
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
@@ -151,14 +167,10 @@
   block-size: var(--target-min-size);
   margin-inline-start: var(--space-3);
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-pill);
   background-color: transparent;
-  color: var(--color-text-primary);
+  color: var(--color-text-secondary);
   cursor: pointer;
-}
-
-.star[aria-pressed='true'] {
-  color: var(--color-warning);
 }
 
 /* The phone (05 §3.3: a 64-tall channel row): the star keeps its 44 touch target at the end
@@ -196,6 +208,8 @@
 }
 
 .still {
+  --radius-picture: calc(var(--radius-md) * 0.6);
+
   position: relative;
   flex-shrink: 0;
   order: -1;
@@ -253,37 +267,26 @@
   margin-inline-start: var(--space-3);
 }
 
-/* The progress bar under the words, a third of their room (UX §4.9 wireframes). Its words are at
-   the title line's end here; the phone moves them after the bar. */
+/* The thread under the words, a third of their room (UX §4.9 wireframes). Its words are at the title
+   line's end here; the phone moves them after it. */
 .barLine {
   display: flex;
   align-items: center;
   margin-block-start: var(--space-2);
 }
 
-.barLine > .progressBar {
+/* The line's own height only: its dot, taller, reaches into the space above and under it, so two lines
+   of plot and the thread keep to the list's slot. */
+.barLine > .thread {
   inline-size: 33%;
   max-inline-size: 20rem;
+  margin-block-start: calc((var(--thread-small) - var(--thread-small-dot)) / 2);
+  margin-block-end: calc((var(--thread-small) - var(--thread-small-dot)) / 2);
 }
 
 .barText,
 .noBar {
   display: none;
-}
-
-/* On the TV's white focus fill the duration, the plot and the progress words take the inverse
-   colour, like the title (05 §2.8: white fill + inverse text); the secondary grey is unreadable on
-   white. So do a channel row's programme on now (US-23b; its number below, after the order rows'
-   number) and its "2 sources" (US-67). */
-/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern -- `is-focused` is the focus engine's global class (FOCUS_CLASS in packages/focus), not a CSS Module class */
-:root[data-ui='tv'] .episode:global(.is-focused) .secondary,
-/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern -- see above */
-:root[data-ui='tv'] .channel:global(.is-focused) .secondary,
-/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern -- see above */
-:root[data-ui='tv'] .channel:global(.is-focused) .sources,
-/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern -- see above */
-:root[data-ui='tv'] .episode:global(.is-focused) .markText {
-  color: inherit;
 }
 
 /* The phone (touch and not the tablet of tokens.css, 05 §3.1): rows 96 tall with the still
@@ -399,7 +402,7 @@
     display: flex;
   }
 
-  :root[data-ui='touch'] .barLine > .progressBar {
+  :root[data-ui='touch'] .barLine > .thread {
     flex: 0 1 5rem;
     inline-size: auto;
     min-inline-size: 2rem;
@@ -413,17 +416,19 @@
   }
 }
 
-/* ---- CategoryRow: the accent bar of the selected one, always there so nothing moves ---- */
-.bar {
+/* ---- CategoryRow: words on the wall; the open one has the lamp's dot before it, always there so
+   nothing moves (UX §2.3, §2.16 "Chip") ---- */
+.lamp {
   flex-shrink: 0;
-  align-self: stretch;
-  inline-size: var(--focus-ring-width);
+  inline-size: var(--lamp-dot-size);
+  block-size: var(--lamp-dot-size);
   margin-inline-end: var(--space-3);
   border-radius: var(--radius-pill);
 }
 
 .category {
-  padding-inline-start: var(--space-2);
+  background-color: transparent;
+  color: var(--color-text-secondary);
 }
 
 .category > svg {
@@ -437,10 +442,11 @@
 /* The selected one is drawn from aria-current, not a class: a row that re-renders on its own (a
    rail whose selection follows the focus) keeps the focus engine's class (US-19). */
 .category[aria-current='true'] {
+  color: var(--color-text-primary);
   font-weight: var(--font-weight-semibold);
 }
 
-.category[aria-current='true'] .bar {
+.category[aria-current='true'] .lamp {
   background-color: var(--color-accent);
 }
 
@@ -454,7 +460,7 @@
   background-color: var(--color-info);
 }
 
-/* ---- AccountRow (05 §4.4): the in-use bar, always there so nothing moves, then one grid. TV and
+/* ---- AccountRow (05 §4.4): the dot of the one in use, always there so nothing moves, then one grid. TV and
    desktop: the nickname over the host, then three columns of a set width (the status, the expiry,
    "In use"), so every row's chips line up as in the TV wireframe; ⋯ last where there's a pointer.
    The phone (.stacked): the nickname with "In use" and ⋯, the host, then the status and the
@@ -464,8 +470,6 @@
   --account-status-col: 7.5rem;
   --account-expiry-col: 12rem;
   --account-in-use-col: 5.5rem;
-
-  padding-inline-start: var(--space-2);
 }
 
 :root[data-ui='tv'] .account {
@@ -474,7 +478,7 @@
   --account-in-use-col: 9rem;
 }
 
-.account[aria-current='true'] .bar {
+.account[aria-current='true'] .lamp {
   background-color: var(--color-accent);
 }
 
@@ -552,7 +556,7 @@
 
 .inUse > svg {
   margin-inline-end: var(--space-1);
-  color: var(--color-success);
+  color: var(--color-accent);
 }
 
 .more {
@@ -589,15 +593,6 @@
 
 .stacked .expiryCol {
   margin-inline-start: var(--space-2);
-}
-
-/* On the TV's white focus fill the host, the note and "In use" take the inverse colour, like the
-   other rows' second lines (05 §2.8); the chips keep their own fill. */
-/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern -- `is-focused` is the focus engine's global class (FOCUS_CLASS in packages/focus), not a CSS Module class */
-:root[data-ui='tv'] .account:global(.is-focused) .secondary,
-/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern -- see above */
-:root[data-ui='tv'] .account:global(.is-focused) .tertiary {
-  color: inherit;
 }
 
 /* ---- CheckRow: the tick box, the name on up to two lines, then the chips and "Changed by you"
@@ -640,13 +635,6 @@
   flex-shrink: 0;
 }
 
-/* The second line (US-63b: the Content languages summary) takes the inverse colour on the TV's
-   white focus fill, like the episode and channel rows' (05 §2.8). */
-/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern -- `is-focused` is the focus engine's global class (FOCUS_CLASS in packages/focus), not a CSS Module class */
-:root[data-ui='tv'] .settings:global(.is-focused) .secondary {
-  color: inherit;
-}
-
 .settings[aria-disabled='true'],
 :root[data-ui] .settings[aria-disabled='true'] {
   color: var(--color-text-disabled);
@@ -667,15 +655,6 @@
 .orderLine .number {
   inline-size: auto;
   text-align: start;
-}
-
-/* On the TV's white focus fill the place number takes the inverse colour, like the name; so does a
-   channel row's number (US-23b). */
-/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern -- `is-focused` is the focus engine's global class (FOCUS_CLASS in packages/focus), not a CSS Module class */
-:root[data-ui='tv'] .orderLine:global(.is-focused) .number,
-/* stylelint-disable-next-line selector-pseudo-class-no-unknown, selector-class-pattern -- see above */
-:root[data-ui='tv'] .channel:global(.is-focused) .number {
-  color: inherit;
 }
 
 /* The name keeps `dir="auto"` but only its own width, so العربية sits at the row's start like
@@ -716,6 +695,7 @@
 
 .logoSkeleton {
   flex-shrink: 0;
+  border-radius: calc(var(--radius-md) * 0.6);
   inline-size: calc(var(--control-height) * 1.5);
   block-size: calc(var(--control-height) * 0.84);
   margin-inline-start: var(--target-min-size);
@@ -723,6 +703,7 @@
 
 .stillSkeleton {
   flex-shrink: 0;
+  border-radius: calc(var(--radius-md) * 0.6);
   inline-size: calc(var(--control-height) * 3.5);
   block-size: calc(var(--control-height) * 1.97);
 }

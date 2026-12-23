@@ -819,11 +819,12 @@ interface GroupedTitles {                    // §11 (CORE-19f): one for 'movie'
   favourites(): Promise<readonly AccountItem[]>;          // every library's, by date added, not merged
 }                                            // and hide, onChanged, dispose, as GroupedLive has them
 /** A library record and the account its card opens or plays from (§10.4). */
-type OnAccount<T extends Favourite | Progress> = T & { accountId: AccountId };
+type OnAccount<T extends LibrarySnapshot> = T & { accountId: AccountId };
 interface AccountsLibrary {                  // §10 (CORE-11c): LibraryService's names and shapes, across libraries
   readonly continueWatching: ReadableStore<readonly OnAccount<Progress>[]>;  // newest first, 20 in all
   readonly lastEpisodes: ReadableStore<readonly OnAccount<Progress>[]>;      // Up next's: per series, watched or not
   readonly favourites: Record<'movie' | 'series', ReadableStore<readonly OnAccount<Favourite>[]>>;
+  readonly lastChannel: ReadableStore<OnAccount<LastChannel> | null>;        // CORE-11e: null when not shown here
   readonly badges: ReadableStore<BadgeIndex>;             // each item's from its own library
   of(libraryKey: LibraryKey): OneLibrary;    // one library whole, whatever the view
 }                                            // and state, ready, progressOf, dispose
@@ -1459,7 +1460,7 @@ sequenceDiagram
 - **Cancellation:** leaving a screen aborts its `user` and `visible` requests. Background revalidation finishes, so the cache stays useful.
 - **Partial failure:** if the refresh fails, the stale list stays and the screen shows "Showing the list saved ‹time›". A list with skipped items still renders.
 - **Language tags** are computed when the category lists load (about 350 names, a few milliseconds; UNVERIFIED on the TV) and cached with them. When the rules' `dataVersion` changes, the next load re-classifies.
-- **Clean titles** (`US-29b`) are made in the adapter and cached with the lists and the details of films and series, with the title rules' `dataVersion`. What was cached before, or by other rules, is cleaned again from the raw names when it is read: no request, and no new download.
+- **Clean titles** (`US-29b`) are made in the adapter and cached with the lists and the details of films and series, with the title rules' `dataVersion`. What was cached before, or by other rules, is cleaned again from the raw names when it is read: no request, and no new download. **A library record saved before** holds the raw title and no `name`: Home and Favourites clean it as they draw it (`ui/features/browse/raw-name.ts`), never in the library, and it gets both when the item is saved again.
 
 ### 4.4 Search: server index and on-device fallback (v0.2: SRCH-01, SRCH-02, SRCH-03 lite, SRCH-10, SRV-07 lite)
 
@@ -1474,13 +1475,12 @@ sequenceDiagram
   V->>S: open
   S->>C: GET /api/v1/index/INDEX_ID (if the account has an indexId)
   alt missing, failed or older than 24 h
-    S->>C: POST /api/v1/index/builds (sourceType, baseUrl, username, password)
-    C->>P: the three category lists (small)
-    C->>C: indexId = HMAC(server secret, sourceKey + catalogue fingerprint) if G0-9 passed, else sourceKey + username
-    C-->>S: 202 indexId, state building (or ready if built less than 6 h ago)
-    C->>P: get_live_streams, get_vod_streams, get_series, one after another
+    S->>C: POST /api/v1/index/builds (type, config, secrets)
+    C->>C: indexId = HMAC(server secret, sourceKey + username), until G0-9 is measured
+    C-->>S: 202 indexId, state building (200 ready if built less than 6 h ago, 503 while another account's build runs)
+    C->>P: the category lists, then get_live_streams, get_vod_streams, get_series, one after another
     C->>C: in a worker_threads worker: normalise with core/sources/xtream, clean titles, tag languages, build rows
-    C->>C: write the rows file (no credentials), drop the credentials from memory
+    C->>C: write the index file (no credentials, no host), end the worker and the credentials with it
   end
   V->>S: query amel (300 ms after typing stops)
   alt index ready and companion reachable
@@ -1495,8 +1495,8 @@ sequenceDiagram
   end
 ```
 
-- **One matcher everywhere.** `core/search` holds the matching (each query word matches the start of a title word; one typo allowed in words of 5 letters or more) and the ranking tiers from US-38 AC4. Before matching it drops the tags `cleanTitle` removes and normalises with `normaliseText` from `core/domain/text` (case, accents, punctuation, and the Arabic rules of ADR-0019 §7: hamza and alef forms, ة/ه, ى/ي, diacritics, tatweel), the function the classifier uses too. The server and the worker run **identical code**, so results agree.
-- **Right-sized algorithm.** A linear scan over about 80,000 pre-normalised rows takes tens of milliseconds in V8 and needs no index structure (estimate, UNVERIFIED until measured). If P95 goes above 200 ms, upgrade to a prefix map of tokens. The interface doesn't change.
+- **One matcher everywhere.** `core/search` holds the matching (each query word matches the start of a title word; one typo allowed in words of 5 letters or more) and the ranking tiers from US-38 AC4. It normalises with `normaliseText` from `core/domain/text` (case, accents, punctuation, and the Arabic rules of ADR-0019 §7: hamza and alef forms, ة/ه, ى/ي, diacritics, tatweel), the function the classifier uses too. An item is found by every word of its raw name (US-29 AC5), and a film or a series by its year too; the rank comes from the title, the name without the tags `cleanTitle` removes, so a tag alone reaches only the last rank. A tag typed with the title of a film or a series is not required and doesn't change the rank: inside a rank, the copies that have it come first. For a channel it is required. The server and the worker run **identical code**, so results agree.
+- **Right-sized algorithm.** A linear scan over rows prepared once (`US-38`): `searchRowOf` makes a row's words at build time, `createSearchEngine` packs the rows as numbers, newest first. On 85,807 synthetic rows, P95 is 11 to 14 ms, and 34 to 133 ms with two tags on every row and 95,000 distinct words, more than a real catalogue should have, on machines busy with other work; the packed rows take 3 to 7 MB. If P95 goes above 200 ms on the server, a prefix map of tokens takes its place behind the same `SearchEngine` type.
 - **Exclusions are computed on the device** by the visibility function (content languages, overrides, adult categories; ADR-0019 §2) and sent as `excludeCategoryIds`. The server never stores household preferences.
 - **Memory:** one build at a time, in a `worker_threads` worker, within the ADR-0011 budget table.
 - **Huge categories:** a category that a device's byte guard refused is read from `GET /api/v1/index/<indexId>/categories/<kind>/<categoryId>/items?offset=&limit=` (at most 500 items per page; ADR-0011 §7). The index records each category's item count, so the client can show the size before opening.
@@ -1739,7 +1739,7 @@ UNVERIFIED: the TVs' cost of grouping a few hundred names and folding a 5,000-it
 |---|---|---|
 | **Account** | `AccountId` | Secrets, account status, catalogue cache, `indexId` |
 | **Library** (≈ the provider host) | `LibraryKey` | Favourites, progress and watched state, the content-language selection and category overrides, sort choices, per-item track choices. **Never a username or password** (US-08 AC5). |
-| **Device** | — | Settings (including track preferences and the UI language), UI mode, learned format failures, logs, perf log, `deviceId` |
+| **Device** | — | Settings (including track preferences and the UI language), the channel watched last (one, with its `LibraryKey`; `CORE-11e`), UI mode, learned format failures, logs, perf log, `deviceId` |
 
 **Several accounts together** ([ADR-0020](adr/0020-several-accounts-together.md) §10): under All accounts a screen reads several libraries at once, each by its own `LibraryKey`; nothing is merged in storage. A record's card opens from the account in use when its `libraryKey` matches, else from the first taking-part account with that key. Two subscriptions on one host share one library, so their `ItemKey`s can be equal: comparisons across accounts use `(accountId, itemKey)`.
 
@@ -1751,12 +1751,13 @@ The catalogue cache is keyed by **account**, not by host. Two accounts on the sa
 |---|---|---|
 | `Account` | `id`, `sourceType`, `nickname`, `config` (`{ baseUrl }`), `sourceKey`, `libraryKey`, `order`, `isActive`, `status: AccountStatus`, `indexRef?: { indexId, builtAt }`, `createdAt`, `updatedAt` | No secrets in the record. On the web, the secrets live in a separate store; in a later APK, in the Keystore. |
 | `SourceSecrets` | `username`, `password` (Xtream) | Only in the `SecretStore` and in the worker's session memory |
-| `Favourite` | `itemKey`, `libraryKey`, `kind`, `addedAt`, `updatedAt`, `deletedAt?`, `snapshot { title, name?, image?, year?, num?, seriesId? }` | Order = `addedAt` (US-25 AC2). `name`: a film's or a series' raw name, when its clean title is another text; matching across accounts reads it (`US-29b`) |
+| `Favourite` | `itemKey`, `libraryKey`, `kind`, `addedAt`, `updatedAt`, `deletedAt?`, `snapshot { title, name?, image?, backdrop?, year?, num?, seriesId?, durationSec?, container?, categoryIds?, langTags?, adult? }` | Order = `addedAt` (US-25 AC2). `name`: a film's or a series' raw name, when its clean title is another text; matching across accounts reads it (`US-29b`). `backdrop`: the address of its wide picture, which only a page knows (`CORE-11e`, `UI-16`); a later write without one keeps it |
 | `Progress` | `itemKey`, `libraryKey`, `kind` (movie, episode), `positionSec`, `durationSec?`, `watched`, `updatedAt`, `deletedAt?`, `seriesId?`, `season?`, `episode?`, `snapshot` | Live never creates progress (US-40 AC5) |
 | `CategoryPref` | `libraryKey`, `kind`, `categoryId`, `visibility` (`show` or `hide`), `nameSnapshot` (normalised name, to re-match after renumbering), `reason: 'user'`, `updatedAt`, `deletedAt?` | PERS-01, ADR-0019 §3. Only user overrides are stored; automatic visibility is computed from the tags and the selection. |
 | `SourcePrefs` | `libraryKey`, `contentLanguages?: { fr, ar, en, sub }` (absent = first-run step not done on this host), `sort` per kind, `showAdult`, `updatedAt` | OD-01, US-26 AC3. `contentLanguages` replaces the prefix filter (`allowedPrefixes`, US-48 AC2). |
 | `ItemPrefs` | `itemKey`, `audioTrack?`, `textTrack?`, `updatedAt` | US-44 AC1 |
-| `Setting` | `key`, `value`, `updatedAt` | Device settings: autoplay next, UI mode override, UI language, track preferences (`playback.trackPrefs`, ADR-0019 §6), adult keyword list, warning dismissals; with ADR-0020: `playback.otherSources` (`'auto' \| 'ask' \| 'off'`, default `'ask'`), `live.allAccounts` (boolean, default `true`), `accounts.view` (`'all' \| 'one'`, default `'all'`) |
+| `Setting` | `key`, `value`, `updatedAt` | Device settings: autoplay next, UI mode override, UI language, track preferences (`playback.trackPrefs`, ADR-0019 §6), adult keyword list, warning dismissals; with ADR-0020: `playback.otherSources` (`'auto' \| 'ask' \| 'off'`, default `'ask'`), `live.allAccounts` (boolean, default `true`), `accounts.view` (`'all' \| 'one'`, default `'all'`); with `CORE-11e`: `live.lastChannel` (a `LastChannel` or null) |
+| `LastChannel` | `itemKey`, `libraryKey`, `kind: 'live'`, `snapshot`, `watchedAt` | The value of `live.lastChannel`: the channel watched last on this device (OD-22, J1), one record, never a history and never a `Progress`. Written once a channel has played 60 s without a pause; gone with the last account of its server, with Clear watch progress and with Reset app; read through `LibraryService.lastChannel` and `AccountsLibrary.lastChannel`, which hide it as the rows hide theirs |
 | `CapabilityMemo` | `profileId`, `container`, `video`, `audio`, `engine`, `failedAt` | Learned failures (US-28 AC3). Missing codecs are stored as `''`, because IndexedDB keys can't contain `undefined`. |
 | Catalogue cache entries | §5.3 | Disposable; categories carry their language tags |
 | `LogEntry`, `PerfEvent`, `KeyEvent` | §5.3 | Diagnostics, redacted |
@@ -1821,15 +1822,9 @@ Rough size: a compact `ItemSummary` is about 150–250 bytes, so caching every f
 
 ### 5.5 Server-side data
 
-**v0.2 index rows file:** `/var/lib/salon/<instance>/index/<indexId>.rows.json.gz`, where `<instance>` is `prod` or `staging`. It contains no credentials.
-```json
-{ "v": 1, "indexId": "a41b…", "sourceKey": "xtream:http://provider.example:8080", "fingerprint": "9c0e…",
-  "builtAt": 1765130000000, "rulesVersion": 1,
-  "counts": { "live": 0, "movie": 0, "series": 0 },
-  "categories": [["movie", "123", "EN | Example Category", false, ["en"], 1840]],
-  "rows": [["movie", "12345", "example title", "Example Title", 2020, ["123"], "https://image.tmdb.org/t/p/w185/x.jpg", "mkv", 1765000000000, false]] }
-```
-A category tuple holds the kind, ID, name, adult flag, language tags and item count. Files are deleted after 30 days without use. **Memory follows the ADR-0011 budget table:** at most one resident index per instance; any other index is reloaded from its rows file, within the table's reload limit, when it's used. An index is rebuilt at most once every 6 h per account. The same rows serve search and the paged category endpoint.
+**v0.2 index rows file:** `/var/lib/salon/<instance>/index/<indexId>.rows`, where `<instance>` is `prod` or `staging`. It contains no credentials, and `source.invalid` stands in place of the provider's host: a device puts its account's own host back. The file is format 1: a header line of JSON (`builtAt`, the counts, the categories with their language tags and number of titles), then the matcher's prepared rows, then the items in compressed blocks of 500. `server/companion/src/modules/search-index/DESIGN.md` §5 describes it, and `rows.ts` beside it has its types.
+
+Files are deleted after 30 days without use. **Memory follows the ADR-0011 budget table:** at most one resident index per instance; any other index is reloaded from its rows file, within the table's reload limit, when it's used. An index is rebuilt at most once every 6 h per account. The same file serves search and the paged category endpoint.
 
 **Later: sync database (SQLite, sketch):**
 ```sql
@@ -2058,7 +2053,7 @@ flowchart LR
 | Companion API | **DNS rebinding** from a malicious site in a LAN browser | Requests whose `Host` isn't one of the **four origins** (production and staging, LAN and tailnet; `SALON_ALLOWED_HOSTS`) are refused. Caddy's site addresses enforce the same list at the edge, and each companion instance accepts only its own channel's two hosts. |
 | Companion API | CSRF from another origin | No cookies and no ambient authentication. State changes require `Content-Type: application/json` (so a preflight happens, and the server sends no CORS headers) and an `Origin` that is either absent or on the allowlist. |
 | Companion API | Use from outside the household | Source address must be in the LAN range (from config) or `100.64.0.0/10` / `fd7a:115c:a1e0::/48` (tailnet). Checked in Caddy **and** in the app (US-58 AC3). |
-| Companion index build | **SSRF**: a LAN user makes the server fetch internal URLs, such as the Proxmox UI | Outbound guard: `http`/`https` only; the host is resolved once and **public addresses only** are allowed (no RFC 1918, loopback, link-local, CGNAT or tailnet); redirects are checked the same way; response size limit (100 MB) and time limit |
+| Companion index build | **SSRF**: a LAN user makes the server fetch internal URLs, such as the Proxmox UI | Outbound guard: `http`/`https` only; the host is resolved once and for IPv4 only, the address checked is the one connected to, and **public addresses only** are allowed (no RFC 1918, loopback, link-local, CGNAT or tailnet); `GET /player_api.php` only; redirects are checked the same way; response size limit (100 MB) and time limit |
 | Handoff | Guessing codes; accounts slipped onto a TV; more credentials in one message (up to 20 accounts, OD-16) | 6 digits, 10 min, 5 tries per minute per address, read once. **Reading needs the poll token,** so a guessed code can only send. The TV checks every account, shows each one with its server (partly hidden) and saves nothing before **Keep**; an update whose check fails changes nothing, and nothing is replaced without a tick. The body and the slots are bounded (32 KB, 16 codes), in memory only, never logged. Comparing user names happens on the device and is never shown or logged. |
 | UI | **XSS** through provider text (names, plots, EPG) | Text-only rendering; a lint rule bans `innerHTML` and its equivalents; CSP `script-src 'self'` |
 | UI | Hostile image or link URLs (`javascript:`) | Only the `http:` and `https:` schemes are accepted from provider data |
@@ -2176,7 +2171,7 @@ Each recipe lists the files touched and the tests that must pass. If a recipe ne
 | AR3 | Back is delivered differently, or the history trap is ignored (GA-3) | Medium | High | `backDelivery` in the key-map data; the trap is pushed after user input; the `DIST-07` launcher bridges Back on the CHiQ; the packaged app on the LG (D-9) | Architect |
 | AR4 | No CORS on the stream chain, so hls.js is unusable on desktop and in the CHiQ launcher (G0-4) | Medium | Medium | Native HLS where possible; copy link; a relay pass-through Later. A data-only change. | Architect |
 | AR5 | The provider's slot is freed slowly; zaps hit "busy" (U5) | Medium | Medium | Await `release()`; the settle delay; one retry after 3 s; tunable per provider | Architect / QA |
-| AR6 | Building the server index exceeds memory (24 MB JSON parse) | Medium | Medium | One budget table (ADR-0011); builds in a `worker_threads` worker with `resourceLimits`, so an out-of-memory build fails alone; lists fetched one after another and released in between; a CI benchmark on the generated 71k + 8.5k catalogue fails above budget, and it exists before the search UI is built; a streaming JSON parser if the measurement says so (UNVERIFIED) | Tech lead |
+| AR6 | Building the server index exceeds memory (24 MB JSON parse) | Medium | Medium | One budget table (ADR-0011); builds in a `worker_threads` worker with `resourceLimits`, so an out-of-memory build fails alone; lists fetched one after another and released in between; a CI benchmark on the generated 71k + 8.5k catalogue fails above budget, and it exists before the search UI is built; a streaming JSON parser if the measurement says so (`QA-15`: the generated catalogue fits without one, if the worker's heap limits are set) | Tech lead |
 | AR7 | The provider reacts badly to bulk list fetches from the server IP, or to API calls during playback (GA-11) | Low | Medium | At most one build per 6 h; one index shared by replacement accounts through the catalogue fingerprint (if G0-9 passes); an honest fallback to cached search; no other server-to-provider traffic in v0.2 | Architect |
 | AR8 | iOS evicts the Home Screen app's storage (G0-3) | Low–Medium | Medium | The eviction canary; export/import (v0.2); sync Later | PO |
 | AR9 | The UI runtime plus libraries break the 150 KB first-download budget | Medium | Medium | A size check on every PR; Preact 10 (about 6 KB); every screen and engine lazy; estimated at about 82 KB (tech stack §2.2) | Tech lead |

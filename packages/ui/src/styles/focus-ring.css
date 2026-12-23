@@ -1,78 +1,165 @@
-/* Focus-ring classes (UI-02a; UX §2.8, §8.2 FocusRing, UX-3; PRD §5.7, A11Y-01). Their names are
-   FOCUS_RING_CLASSES in classes.ts. The focus engine puts `is-focused` (FOCUS_CLASS, packages/focus)
-   on the one focused element; these classes draw the look from it:
-   - focusRing: every focusable element. A 4 TV px white ring with a 2 TV px canvas gap, 6 TV px
-     outside the element, so it shows on a white poster and on the dark page alike.
-   - focusFill: text controls (buttons, rows, tabs): white fill and inverse text, on TV. The greys of
-     secondary and tertiary words inside turn inverse too, whatever component drew them: on white they
-     had 1.9:1 and 2.9:1 (CHORE-PLAYER-15: a switch's "On", "Changed by you"). A chip keeps its own
-     fill and its primary words.
-   - focusScale: posters and tiles: scale 1.08 above their neighbours, on TV. Use with focusRing.
-   The ring is a pseudo-element, not an outline: Chromium before 94 (the TVs) draws outlines as
-   square boxes around rounded corners, and `:focus-visible` needs Chromium 86. A component whose
-   radius isn't --radius-md sets --focus-ring-radius to it. The ring sits outside the element, so a
-   row or rail that clips its overflow keeps 16 TV px of padding around its items (UX §2.8).
+/* The focus (UI-02a; the new look: UI-13a; UX §2.8, §8.2 FocusRing, UX-3; PRD §5.7, A11Y-01). The
+   names of the classes are FOCUS_RING_CLASSES in classes.ts. The focus engine puts `is-focused`
+   (FOCUS_CLASS, packages/focus) on the one focused element; these classes draw the look from it:
+   - focusRing: every focusable element. A frame of light, linen, with a dark gap between it and the
+     element: 7 and 7 TV px on TV, 3 and 3 px for the desktop's keyboard. It shows on a white poster
+     and on the dark page alike.
+   - focusFill: controls of words (buttons, rows, tabs). On TV they fill with linen, their words turn
+     to ink and a ring in the lamp's colour stands around them. EVERY MARK INSIDE TURNS TO INK too: the
+     lamp's two colours, the status colours, the thread's track, the edges, and a key's or a chip's
+     matter becomes a shade of the linen. The tokens are redefined on the control, so no component
+     handles this itself: one that takes its colours from the tokens is right (CHORE-PLAYER-15).
+   - focusScale: pictures (posters, tiles): scale 1.08 at once and the lamp's halo behind, on TV. Use
+     with focusRing.
+   Frame, ring and halo are one ::after and one ::before, not an outline: Chromium before 94 (the TVs)
+   draws outlines as square boxes around rounded corners, and `:focus-visible` needs Chromium 86. A
+   component whose radius isn't --radius-md sets --focus-ring-radius to it. The frame sits outside the
+   element, so what clips a row or a rail keeps 24 TV px around its items (UX §2.8; virtual/).
    Global stylesheets load before every CSS Module (main.ts imports them first), so a component's
    own class wins over these at equal specificity, for example a tile that is position: absolute. */
 
 .focusRing {
+  --ring-width: var(--focus-frame-width);
+  --ring-gap: var(--focus-frame-gap);
+  --ring-color: var(--color-focus);
+
   position: relative;
 }
 
-/* The ring replaces the browser's outline. */
+:root[data-ui='tv'] .focusFill {
+  --ring-width: var(--focus-ring-width);
+  --ring-gap: var(--focus-ring-gap);
+  --ring-color: var(--focus-ring-color);
+}
+
+/* The frame replaces the browser's outline. */
 .focusRing:focus {
   outline: none;
 }
 
 .focusRing::after {
   position: absolute;
-  top: calc(-1 * var(--focus-ring-offset));
-  bottom: calc(-1 * var(--focus-ring-offset));
+  top: calc(-1 * (var(--ring-width) + var(--ring-gap)));
+  bottom: calc(-1 * (var(--ring-width) + var(--ring-gap)));
 
   /* Equal on both sides, so the same in both writing directions; inset-inline-* needs Chromium 87. */
   /* stylelint-disable-next-line logical-css/require-logical-properties -- see above */
-  left: calc(-1 * var(--focus-ring-offset));
+  left: calc(-1 * (var(--ring-width) + var(--ring-gap)));
 
   /* stylelint-disable-next-line logical-css/require-logical-properties -- see above */
-  right: calc(-1 * var(--focus-ring-offset));
-  border: var(--focus-ring-width) solid var(--color-focus);
-  border-radius: calc(var(--focus-ring-radius, var(--radius-md)) + var(--focus-ring-offset));
+  right: calc(-1 * (var(--ring-width) + var(--ring-gap)));
+  border: var(--ring-width) solid var(--ring-color);
+  border-radius: calc(
+    var(--focus-ring-radius, var(--radius-md)) + var(--ring-width) + var(--ring-gap)
+  );
 
-  /* The gap: a static, unblurred inset shadow inside the ring's border (no animated shadow, UX §2.7). */
-  box-shadow: inset 0 0 0 var(--focus-ring-gap) var(--color-bg-canvas);
+  /* The gap: a static, unblurred inset shadow inside the frame's border (no animated shadow, UX §2.7). */
+  box-shadow: inset 0 0 0 var(--ring-gap) var(--focus-gap-color);
   content: '';
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--motion-fade) var(--ease-out);
 }
 
-.focusScale {
-  transition: transform var(--motion-fast) var(--ease-out);
+/* The halo: 1.7 × the picture's width, 2.2 × its height (UX §2.8 sign 3). On TV only, and behind the
+   element's own content: the scale makes it a stacking context. */
+:root[data-ui='tv'] .focusScale::before {
+  position: absolute;
+  top: -60%;
+  bottom: -60%;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- equal on both sides, see above */
+  left: -35%;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- equal on both sides, see above */
+  right: -35%;
+  z-index: -1;
+  background-image: var(--focus-halo);
+  content: '';
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* stylelint-disable selector-class-pattern -- `is-focused` is the focus engine's class (FOCUS_CLASS in packages/focus, US-11a), not a CSS Module class */
-.focusRing.is-focused::after {
+.focusRing.is-focused::after,
+:root[data-ui='tv'] .focusScale.is-focused::before {
   opacity: 1;
 }
 
+/* Linen and ink. `background-image: none`: a key's matter is a gradient over its background colour. The
+   shades of linen are ink at 12 %, the thread's track at 25 %. */
 :root[data-ui='tv'] .focusFill.is-focused {
-  --color-text-secondary: var(--color-text-inverse);
-  --color-text-tertiary: var(--color-text-inverse);
+  --color-text-primary: var(--color-text-inverse);
+  --color-text-secondary: var(--color-text-inverse-soft);
+  --color-text-tertiary: var(--color-text-inverse-soft);
+  --color-text-on-table: var(--color-text-inverse-soft);
+  --color-text-on-mark: var(--color-focus);
+  --color-accent: var(--color-text-inverse);
+  --color-accent-2: var(--color-text-inverse-soft);
+  --color-success: var(--color-text-inverse);
+  --color-warning: var(--color-text-inverse);
+  --color-danger: var(--color-text-inverse);
+  --color-info: var(--color-text-inverse);
+  --color-line-strong: var(--color-text-inverse-soft);
+  --color-line-subtle: var(--color-focus-shade);
+  --color-thread-track: var(--color-focus-track);
+  --color-bg-surface-1: var(--color-focus-shade);
+  --color-bg-surface-2: var(--color-focus-shade);
+  --color-bg-surface-3: var(--color-focus-shade);
+  --matter-key: none;
+  --matter-table: none;
+  --key-edge: none;
 
+  /* Its ring lies over the row that comes after it. */
+  z-index: 1;
   background-color: var(--color-focus);
+  background-image: none;
+  box-shadow: none;
   color: var(--color-text-inverse);
 }
 
+/* At once: the picture doesn't grow (UX §2.8 sign 2). */
+:root[data-ui='tv'] .focusScale {
+  transition: none;
+}
+
 :root[data-ui='tv'] .focusScale.is-focused {
-  z-index: var(--z-raised);
   transform: scale(var(--focus-scale));
 }
 /* stylelint-enable selector-class-pattern */
 
-/* Touch shows no ring; the desktop shows it for the keyboard only (UX §2.8). The input source sets
+/* An edge answers (UX §2.9): when a key can't move the focus any further, the engine marks the focused
+   element for a moment (FOCUS_NUDGE_ATTRIBUTE, packages/focus) and its frame goes 6 TV px that way and
+   comes back, inside the dark gap: the element itself doesn't move. Physical directions: an arrow
+   points the same way in both writing directions. */
+.focusRing[data-focus-nudge]::after {
+  animation: focus-nudge var(--motion-nudge) var(--ease-out);
+}
+
+.focusRing[data-focus-nudge='left'] {
+  --nudge-x: calc(-1 * var(--focus-nudge));
+}
+
+.focusRing[data-focus-nudge='right'] {
+  --nudge-x: var(--focus-nudge);
+}
+
+.focusRing[data-focus-nudge='up'] {
+  --nudge-y: calc(-1 * var(--focus-nudge));
+}
+
+.focusRing[data-focus-nudge='down'] {
+  --nudge-y: var(--focus-nudge);
+}
+
+@keyframes focus-nudge {
+  50% {
+    transform: translate(var(--nudge-x, 0), var(--nudge-y, 0));
+  }
+}
+
+/* Touch shows no frame; the desktop shows it for the keyboard only (UX §2.8). The input source sets
    data-input on the root (US-11b): "touch" after a finger, in any UI mode (a TV layout opened on a
    phone with ?ui=tv), and "pointer" while the mouse is in use. On TV the LG pointer keeps the
-   ring: hover is focus there (UX §5.6). */
+   frame: hover is focus there (UX §5.6). */
 :root[data-ui='touch'] .focusRing::after,
 :root[data-input='touch'] .focusRing::after,
 :root[data-ui='desktop'][data-input='pointer'] .focusRing::after {

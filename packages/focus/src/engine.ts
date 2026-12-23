@@ -279,7 +279,8 @@ export const createFocusEngine: CreateFocusEngine = (options) => {
     return chain(from.node).some((node) => node.spec.onBack?.(at) === true);
   }
 
-  function arrow(action: ArrowAction): void {
+  /** One step. At an edge the focus stays and its frame says so, once: not while the key is held. */
+  function arrow(action: ArrowAction, held: boolean): void {
     const from = inTop();
     if (from === null) {
       enterTop();
@@ -287,6 +288,7 @@ export const createFocusEngine: CreateFocusEngine = (options) => {
     }
     const next = move(ctx(), from, action);
     if (next !== null && !samePosition(next, from)) land(next, 'keys');
+    else if (!held) ring.nudge(action);
   }
 
   const engine: FocusEngine = {
@@ -341,7 +343,7 @@ export const createFocusEngine: CreateFocusEngine = (options) => {
       if (isArrow(action)) {
         if (phase === 'up') return false;
         pending = null;
-        arrow(action);
+        arrow(action, phase === 'repeat');
         return true;
       }
       if (action !== 'ok') return false;

@@ -17,10 +17,12 @@
 // ☆ Favourite (US-39) follows the main button: Right · OK from it (05 §5.9). When the main button
 // resumes an episode, ↺ Start over follows (US-40 AC2), and ⋯ More's "Remove from Continue
 // watching" shows while an episode is started (US-40 AC4); US-45 adds ⋯ More's other entries. The
-// meta line ends with every language chip (US-29a, 05 §4.9 frame: "4 seasons   [ Sub ]"), and a
-// subtitled series whose next episode's container this device can't show subtitles for says so
-// under the actions (US-44 AC9). Each episode row carries its playability badge (US-28: "MKV · May not play on this device"; on
-// the phone the icon and "MKV"), and OK still plays it (AC4).
+// meta line ends with every language chip (US-29a, 05 §4.9 frame: "4 seasons   [ Sub ]") and the
+// other tags the clean title took off (US-29 AC3: `MULTI`, `4K`), and the provider's raw name is under
+// the plot (US-29b), as on the film page. A subtitled series whose next episode's container this
+// device can't show subtitles for says so under the actions (US-44 AC9). Each episode row carries
+// its playability badge (US-28: "MKV · May not play on this device"; on the phone the icon and
+// "MKV"), and OK still plays it (AC4).
 // Focus (05 §5.4): header actions · seasons · episodes; the main button first; Down → the next
 // episode; Left from the episodes → the seasons on the selected one; Up from the first → header.
 import type { Episode, ItemSummary, LanguageChip } from '@salon/core/domain';
@@ -28,7 +30,7 @@ import type { InputEvent, UiMode } from '@salon/core/ports';
 import type { ActionResult, FocusSource, FocusTarget } from '@salon/focus';
 import type { VNode } from 'preact';
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { LanguageChips } from '../../components/badges.tsx';
+import { LanguageChips, TagChip } from '../../components/badges.tsx';
 import { Button } from '../../components/button.tsx';
 import { Select } from '../../components/choice.tsx';
 import { cx } from '../../components/control.ts';
@@ -49,11 +51,18 @@ import { CATEGORY_LIST } from '../../virtual/layouts.ts';
 import type { TileProps } from '../../virtual/types.ts';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
 import { markerOf, progressFacts } from '../browse/markers.ts';
+import { takenOff } from '../browse/raw-name.ts';
 import { AppErrorPanel } from '../errors/index.ts';
 import { shownRating, shownText } from '../movie-detail/meta.ts';
 import { FavouriteButton } from '../movie-detail/favourite-button.tsx';
 import { MoreButton } from '../movie-detail/more-menu.tsx';
-import { Backdrop, Hero, Poster, useWideFits } from '../movie-detail/movie-detail-screen.tsx';
+import {
+  Backdrop,
+  Hero,
+  Poster,
+  RawName,
+  useWideFits,
+} from '../movie-detail/movie-detail-screen.tsx';
 import { badgeProps } from '../movie-detail/playability.ts';
 import { clockOf } from '../player/time.ts';
 import { SubtitleNotice } from '../tracks/notice.tsx';
@@ -390,9 +399,10 @@ function Title({ item }: { readonly item: ItemSummary | null }) {
 }
 
 /**
- * "2016 · ★ 8.1 · 4 seasons   [ Sub ]" (05 §4.9): only the parts that are known, then every
- * language chip after a wider gap (US-29a, 05 §4.18). On the meta line, as 05 §4.9's frame draws
- * it, so the TV header keeps the poster's height and the lists their room.
+ * "2016 · ★ 8.1 · 4 seasons   [ Sub ]   4K" (05 §4.9): only the parts that are known, then after a
+ * wider gap every language chip (US-29a, 05 §4.18), and after another the tags the clean title took
+ * off, in tertiary words (US-29 AC3). On the meta line, as 05 §4.9's frame draws it, so the TV header
+ * keeps the poster's height and the lists their room.
  */
 function MetaLine({
   item,
@@ -424,16 +434,15 @@ function MetaLine({
   // 05 §4.9 (US-69): with two or more saved accounts, the account the page reads.
   const account = useAccountName();
   if (account !== null) parts.push(['account', <bdi dir="auto">{account}</bdi>]);
-  if (parts.length === 0 && chips.length === 0) return null;
+  const tags = item === null ? [] : takenOff(item).tags;
+  const marked = chips.length > 0 || tags.length > 0;
+  if (parts.length === 0 && !marked) return null;
   return (
     <p class={styles.meta}>
       {parts.map(([key, part], i) => (
         <span
           key={key}
-          class={cx(
-            styles.metaPart,
-            chips.length > 0 && i === parts.length - 1 && styles.metaBeforeChips,
-          )}
+          class={cx(styles.metaPart, marked && i === parts.length - 1 && styles.metaBeforeChips)}
         >
           {i > 0 && (
             <span class={styles.separator} aria-hidden="true">
@@ -444,10 +453,15 @@ function MetaLine({
         </span>
       ))}
       {chips.length > 0 && (
-        <span class={styles.metaChips}>
+        <span class={cx(styles.metaChips, tags.length > 0 && styles.metaBeforeChips)}>
           <LanguageChips chips={chips} />
         </span>
       )}
+      {tags.map((tag) => (
+        <span key={`tag ${tag}`} class={styles.metaTag}>
+          <TagChip text={tag} />
+        </span>
+      ))}
     </p>
   );
 }
@@ -536,8 +550,8 @@ function Plot({ state }: { readonly state: DetailState }) {
 }
 
 /**
- * The title, the meta line with the language chips, the actions, "Subtitles may not show on this
- * device" when it applies (US-44 AC9), and the plot, in both layouts.
+ * The title, the meta line with the language chips and the tags, the actions, "Subtitles may not
+ * show on this device" when it applies (US-44 AC9), the plot and the raw name, in both layouts.
  */
 function Info(props: {
   readonly model: SeriesDetailModel;
@@ -560,6 +574,7 @@ function Info(props: {
         </div>
       )}
       <Plot state={state} />
+      <RawName item={item} class={styles.rawName} />
     </div>
   );
 }

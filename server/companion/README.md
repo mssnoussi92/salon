@@ -1,6 +1,6 @@
 # The companion
 
-The small Node server behind Caddy that answers `/api/*` ([ADR-0010](../../docs/adr/0010-home-server-services.md), [ADR-0016](../../docs/adr/0016-companion-server-stack.md)). It says that it runs and what it can do, and carries accounts from a phone to a TV; the search index (`CMP-03a`) is a module to come. The web app works without it: `/api/*` answering 404 means "no companion".
+The small Node server behind Caddy that answers `/api/*` ([ADR-0010](../../docs/adr/0010-home-server-services.md), [ADR-0016](../../docs/adr/0016-companion-server-stack.md)). It says that it runs and what it can do, and carries accounts from a phone to a TV; the search index is a module to come (`CMP-03a`; [its design](src/modules/search-index/DESIGN.md)). The web app works without it: `/api/*` answering 404 means "no companion".
 
 | Route | Answer |
 |---|---|
@@ -24,6 +24,14 @@ It serves the test build as Caddy does (same CSP) and passes `/api/*` to the com
 - **An account:** `pnpm mock:provider --accounts a,b,c` in another terminal prints addresses and logins to type in. Never a real account.
 - **Without a companion:** `pnpm companion:dev --no-companion` answers 404 to `/api/*`, as staging did before `INF-7`.
 - `--port <n>` takes another port, `--dir <folder>` another web build. Stop it with Ctrl+C, or `kill` the PID it prints.
+
+## Its memory
+
+```sh
+pnpm build && pnpm companion:memory
+```
+
+It starts the built companion with the production unit's Node flags, and compares its memory with the budget in [ADR-0011 §6](../../docs/adr/0011-whole-catalogue-search-index.md): idle, during an index build of a generated catalogue, with one index loaded, and the time to reload one. About half a minute, Linux only; it ends with 1 above any limit. The reload is a wall-clock time: on a busy laptop it can be ten times slower. Until `CMP-03a` the build is a stub (`bench/stub/`; [QA-15](../../docs/briefs/QA-15.md) says what replaces it). CI runs it on pull requests that touch the companion, the sources or the text rules, and every night. It isn't a required check.
 
 ## The handoff
 

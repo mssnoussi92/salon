@@ -26,7 +26,7 @@ import {
   type FakeTitles,
   type Together,
 } from './grouped.test-support.ts';
-import { SERIES } from './index.ts';
+import { MOVIES, SERIES } from './index.ts';
 import { browseEn } from './messages.en.ts';
 import { browseFr } from './messages.fr.ts';
 import {
@@ -131,7 +131,7 @@ describe('TV and desktop', () => {
     const b = await start(answering(), { uiMode: 'tv' });
     expect(railNames(b)).toEqual(['Action', 'Drama', 'Westerns']);
     expect(heading(b)).toBe('Action · 2 films');
-    expect(posters(b)).toEqual(['Film 1 (Trial Monday)', 'Film 2 (Trial Monday)']);
+    expect(posters(b)).toEqual(['Film 1 of Trial Monday', 'Film 2 of Trial Monday']);
     const from = sourceSwitch(b);
     expect(shownIn(b)).toBe('From: Trial Monday');
     expect(plain(from.getAttribute('aria-label'))).toBe(
@@ -177,7 +177,7 @@ describe('TV and desktop', () => {
     expect(main(b)).toContain('Loading Action from “Backup”…');
     answer.resolve(filmsOf(BACKUP, 3));
     await settle();
-    expect(posters(b)[0]).toBe('Film 1 (Backup)');
+    expect(posters(b)[0]).toBe('Film 1 of Backup');
     expect(b.focused()).toBe('source');
     expect(shownIn(b)).toBe('From: Backup');
     expect(lastRoute(b)).toBe(`#/movies/c/2001?acc=${BACKUP.id}`);
@@ -258,7 +258,7 @@ describe('TV and desktop', () => {
     expect(lastRoute(b)).toBe('#/settings/languages');
     b.press('back');
     await settle();
-    expect(posters(b)[0]).toBe('Film 1 (Spare)');
+    expect(posters(b)[0]).toBe('Film 1 of Spare');
     expect(b.index()).toBe(3);
     expect(lastRoute(b)).toBe(`#/movies/c/3001?acc=${SPARE.id}`);
   });
@@ -279,7 +279,7 @@ describe('TV and desktop', () => {
     ]);
     const b = await start(all);
     expect(railNames(b)[0]).toContain(browseEn['browse.favourites']);
-    expect(posters(b)).toEqual(['Film 1 (Backup)', 'Film 1 (Trial Monday)']);
+    expect(posters(b)).toEqual(['Film 1 of Backup', 'Film 1 of Trial Monday']);
     expect(findSwitch(b)).toBeUndefined();
     expect(main(b)).not.toContain('From:');
     expect(all.titles.items).not.toHaveBeenCalled();
@@ -393,7 +393,7 @@ describe('accounts that are slow, or down (AC10)', () => {
     railSoFar(all.titles, { groups: [group('Action', { n: 1, in: [BACKUP] })], notes: [] });
     sync(() => b.clock.advance(PARTIAL_WAIT_MS));
     await settle();
-    expect(posters(b)[0]).toBe('Film 1 (Backup)');
+    expect(posters(b)[0]).toBe('Film 1 of Backup');
     whole.resolve(RAIL);
     await settle();
     expect(shownIn(b)).toBe('From: Backup');
@@ -418,7 +418,7 @@ describe('accounts that are slow, or down (AC10)', () => {
     await settle();
     expect(dialog()).toBeNull();
     expect(shownIn(b)).toBe('From: Backup');
-    expect(posters(b)[0]).toBe('Film 1 (Backup)');
+    expect(posters(b)[0]).toBe('Film 1 of Backup');
     expect(all.titles.items).toHaveBeenCalledOnce();
   });
 
@@ -430,7 +430,7 @@ describe('accounts that are slow, or down (AC10)', () => {
     expect(shownIn(b)).toBe('From: Backup');
     expect(main(b)).toContain('Couldn’t load Action from “Backup”');
     await choose(b, 2);
-    expect(posters(b)[0]).toBe('Film 1 (Spare)');
+    expect(posters(b)[0]).toBe('Film 1 of Spare');
     all.titles.items.mockRejectedValueOnce(fail('AUTH_REFUSED', 'load-category'));
     await choose(b, 1);
     // The condition's own title: the toolbar names the account, and the panel's actions are its own.
@@ -447,7 +447,7 @@ describe('accounts that are slow, or down (AC10)', () => {
     await choose(b, 1);
     sync(() => b.button(labelFor('retry')).click());
     await settle();
-    expect(posters(b)[0]).toBe('Film 1 (Backup)');
+    expect(posters(b)[0]).toBe('Film 1 of Backup');
   });
 
   it('no category list came: the panel in place of the screen, about the first account', async () => {
@@ -477,7 +477,7 @@ describe('touch', () => {
     sync(() => choices()[1]?.click());
     await settle();
     expect(dialog()).toBeNull();
-    expect(posters(b)[0]).toBe('Film 1 (Backup)');
+    expect(posters(b)[0]).toBe('Film 1 of Backup');
   });
 
   it('while others are read, one source already has its line, and keeps it until another entry opens', async () => {
@@ -517,6 +517,7 @@ describe('one account’s screen (AC8)', () => {
 
   it('one chosen in the view: today’s screen and requests, no source, the section’s address', async () => {
     const all = answering();
+    all.view.set('one');
     all.grouped.set(false);
     const b = await start(all, { catalogue: own() });
     expect(railNames(b)).toEqual(['Category 1', 'Category 2']);
@@ -525,6 +526,38 @@ describe('one account’s screen (AC8)', () => {
     expect(all.titles.rail).not.toHaveBeenCalled();
     expect(all.titles.items).not.toHaveBeenCalled();
     expect(b.writes).toEqual(['#/movies']);
+  });
+
+  // The others expired, or are out: Live TV names the account left, so do Movies and Series.
+  for (const [name, section] of [
+    ['Movies', MOVIES],
+    ['Series', SERIES],
+  ] as const) {
+    it(`one alone taking part under All accounts: ${name} says whose it is, in place, in every layout`, async () => {
+      for (const uiMode of ['tv', 'desktop', 'touch'] as const) {
+        if (uiMode === 'touch') phone();
+        const all = answering();
+        const b = await start(all, { uiMode, sections: [section], catalogue: own() });
+        expect(main(b)).not.toContain('From “');
+        sync(() => all.grouped.set(false));
+        await settle();
+        expect(main(b)).toContain('From “Trial Monday”');
+        // The account chosen in the view: the chooser says which, no line here.
+        sync(() => all.view.set('one'));
+        expect(main(b)).not.toContain('From “');
+        stopBrowses();
+      }
+    });
+  }
+
+  it('one alone taking part, none of its categories shown: named above the panel too', async () => {
+    const all = answering();
+    all.grouped.set(false);
+    const catalogue = own();
+    catalogue.categories.mockResolvedValue(cached([]));
+    const b = await start(all, { locale: 'fr-FR', catalogue });
+    expect(main(b)).toContain('Depuis «\u00a0Trial Monday\u00a0»');
+    expect(main(b)).toContain(browseFr['browse.movie.none']);
   });
 
   it('chosen while the screen is open: in place, and back', async () => {

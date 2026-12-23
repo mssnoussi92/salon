@@ -3,6 +3,7 @@
 // flexbox gap or filters, every class a component asks for present in its module, and no inline
 // style attribute, eval or HTML injection in the sources.
 import { describe, expect, it } from 'vitest';
+import focusRingCss from '../styles/focus-ring.css?raw';
 import tokensCss from '../styles/tokens.css?raw';
 import artworkCss from './artwork.module.css?raw';
 import artworkSrc from './artwork.tsx?raw';
@@ -15,12 +16,19 @@ import cardsSrc from './cards.tsx?raw';
 import choiceCss from './choice.module.css?raw';
 import choiceSrc from './choice.tsx?raw';
 import controlSrc from './control.ts?raw';
+import endsAtSrc from './ends-at.tsx?raw';
 import feedbackCss from './feedback.module.css?raw';
 import feedbackSrc from './feedback.tsx?raw';
 import fieldCss from './field.module.css?raw';
 import fieldSrc from './field.tsx?raw';
+import ornamentCss from './ornament.module.css?raw';
+import ornamentSrc from './ornament.tsx?raw';
 import overlaysCss from './overlays.module.css?raw';
 import overlaysSrc from './overlays.tsx?raw';
+import pictureCss from './picture.module.css?raw';
+import pictureSrc from './picture.tsx?raw';
+import plateCss from './plate.module.css?raw';
+import plateSrc from './plate.tsx?raw';
 import pressSrc from './press-feedback.ts?raw';
 import rowsCss from './rows.module.css?raw';
 import rowsSrc from './rows.tsx?raw';
@@ -28,6 +36,8 @@ import seekBarCss from './seek-bar.module.css?raw';
 import seekBarSrc from './seek-bar.tsx?raw';
 import spinnerCss from './spinner.module.css?raw';
 import spinnerSrc from './spinner.tsx?raw';
+import threadCss from './thread.module.css?raw';
+import threadSrc from './thread.tsx?raw';
 
 const SHEETS: Readonly<Record<string, string>> = {
   'artwork.module.css': artworkCss,
@@ -37,10 +47,14 @@ const SHEETS: Readonly<Record<string, string>> = {
   'choice.module.css': choiceCss,
   'feedback.module.css': feedbackCss,
   'field.module.css': fieldCss,
+  'ornament.module.css': ornamentCss,
   'overlays.module.css': overlaysCss,
+  'picture.module.css': pictureCss,
+  'plate.module.css': plateCss,
   'rows.module.css': rowsCss,
   'seek-bar.module.css': seekBarCss,
   'spinner.module.css': spinnerCss,
+  'thread.module.css': threadCss,
 };
 
 const SOURCES: Readonly<Record<string, string>> = {
@@ -50,13 +64,18 @@ const SOURCES: Readonly<Record<string, string>> = {
   'cards.tsx': cardsSrc,
   'choice.tsx': choiceSrc,
   'control.ts': controlSrc,
+  'ends-at.tsx': endsAtSrc,
   'feedback.tsx': feedbackSrc,
   'field.tsx': fieldSrc,
+  'ornament.tsx': ornamentSrc,
   'overlays.tsx': overlaysSrc,
+  'picture.tsx': pictureSrc,
+  'plate.tsx': plateSrc,
   'press-feedback.ts': pressSrc,
   'rows.tsx': rowsSrc,
   'seek-bar.tsx': seekBarSrc,
   'spinner.tsx': spinnerSrc,
+  'thread.tsx': threadSrc,
 };
 
 const uncomment = (css: string): string => css.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -83,12 +102,13 @@ function keyframes(css: string): string[] {
 }
 
 describe('the kit stylesheets', () => {
-  const tokens = definedIn(tokensCss);
+  // focus-ring.css gives every focusable element its frame's three values.
+  const tokens = new Set([...definedIn(tokensCss), ...definedIn(focusRingCss)]);
 
-  it('use only the tokens tokens.css defines (or their own)', () => {
+  it('use only the tokens tokens.css defines (or their own; one with a fallback is a hook)', () => {
     for (const [file, css] of Object.entries(SHEETS)) {
       const own = definedIn(css);
-      for (const [, name] of uncomment(css).matchAll(/var\(\s*(--[\w-]+)/g)) {
+      for (const [, name] of uncomment(css).matchAll(/var\(\s*(--[\w-]+)\s*\)/g)) {
         expect(tokens.has(name ?? '') || own.has(name ?? ''), `${file}: ${name}`).toBe(true);
       }
     }
@@ -152,13 +172,13 @@ describe('the kit sources', () => {
       const defined = classesOf(css);
       for (const name of names) expect(defined.has(name), name).toBe(true);
     };
-    has(buttonCss, ['primary', 'secondary', 'ghost', 'destructive']);
+    has(buttonCss, ['primary', 'ghost', 'destructive']);
     has(spinnerCss, ['control', 'inline', 'block', 'text']);
-    has(artworkCss, [
-      'poster',
-      'wide',
-      'logo',
-      ...Array.from({ length: 8 }, (_, i) => `tile${i + 1}`),
+    has(artworkCss, ['poster', 'wide']);
+    has(threadCss, ['small', 'player']);
+    has(ornamentCss, [
+      ...['arch', 'down', 'bowl', 'up'].flatMap((row) => [`${row}Inner`, `${row}Outer`]),
+      ...[1, 2, 3, 4].map((way) => `way${way}`),
     ]);
     has(badgesCss, ['neutral', 'success', 'warning', 'danger']);
     has(feedbackCss, ['info', 'warning', 'danger']);

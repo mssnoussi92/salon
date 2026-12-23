@@ -73,7 +73,7 @@ const EDGES: readonly Progress[] = [
 ];
 
 const WATCHED = '[aria-label="Watched"]';
-const BAR = '[style*="scaleX"]';
+const BAR = '[style*="--at"]';
 
 function poster(b: Browse, index: number): HTMLElement {
   const found = b.posters()[index];
@@ -105,11 +105,11 @@ describe('CORE-09a’s rule on the posters (US-31 AC1)', () => {
     expect(poster(b, 0).querySelector(`${WATCHED}, ${BAR}`)).toBeNull();
     expect(poster(b, 0).textContent).not.toContain('In progress');
     // 61 s of 6,000: a bar to scale (1 %), "In progress" for screen readers.
-    expect(poster(b, 1).querySelector('[style*="scaleX(0.01)"]')).not.toBeNull();
+    expect(poster(b, 1).querySelector('[style*="--at: 0.01;"]')).not.toBeNull();
     expect(poster(b, 1).textContent).toContain('In progress');
     expect(poster(b, 1).querySelector(WATCHED)).toBeNull();
     // 94 %: still in progress.
-    expect(poster(b, 2).querySelector('[style*="scaleX(0.94)"]')).not.toBeNull();
+    expect(poster(b, 2).querySelector('[style*="--at: 0.94;"]')).not.toBeNull();
     // 95 %, and an item played to its end: the Watched tick, with no bar.
     for (const index of [3, 4]) {
       expect(poster(b, index).querySelector(WATCHED)).not.toBeNull();
@@ -132,7 +132,7 @@ describe('CORE-09a’s rule on the posters (US-31 AC1)', () => {
       snapshot: { title: 'Film 8' },
     };
     sync(() => library.service.recordProgress(input));
-    expect(poster(b, 7).querySelector('[style*="scaleX(0.2)"]')).not.toBeNull();
+    expect(poster(b, 7).querySelector('[style*="--at: 0.2;"]')).not.toBeNull();
     sync(() => library.service.recordProgress({ ...input, positionSec: 2400 }, { ended: true }));
     expect(poster(b, 7).querySelector(WATCHED)).not.toBeNull();
     expect(poster(b, 7).querySelector(BAR)).toBeNull();

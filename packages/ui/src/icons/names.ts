@@ -1,5 +1,6 @@
-// The icons of the sprite (UI-02a; UX §2.10, the v0.1 required set). Each name is a <symbol id> in
-// sprite.svg; icons.test.tsx checks the two lists match. v0.2 adds search, phone, QR, export, import.
+// The icons of the sprite (UI-02a, redrawn in UI-12; UX §2.10). Each name is a <symbol id> in
+// sprite.svg; icons.test.tsx checks the two lists match. The redrawn set has 24 more
+// (docs/design/icons/sprite.svg): one of them comes in with the first screen that uses it.
 export const ICON_NAMES = [
   'home',
   'live-tv',
@@ -68,4 +69,10 @@ export const MIRRORED_ICONS: ReadonlySet<IconName> = new Set<IconName>([
   'back',
   'chevron-start',
   'chevron-end',
+]);
+
+/** On by what they say: a favourite, a ticked box (UX §2.10). */
+export const ALWAYS_LIT_ICONS: ReadonlySet<IconName> = new Set<IconName>([
+  'star-filled',
+  'tick-box-on',
 ]);

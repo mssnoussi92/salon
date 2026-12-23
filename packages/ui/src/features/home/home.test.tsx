@@ -144,11 +144,11 @@ describe('the rows', () => {
     });
     const watched = s.card('Film 2');
     expect(watched.querySelector('[aria-label="Watched"]')).not.toBeNull();
-    expect(watched.querySelector('[style*="scaleX"]')).toBeNull();
+    expect(watched.querySelector('[style*="--at"]')).toBeNull();
     const started = s.card('Film 4');
-    expect(started.querySelector('[style*="scaleX(0.3)"]')).not.toBeNull();
+    expect(started.querySelector('[style*="--at: 0.3;"]')).not.toBeNull();
     expect(started.textContent).toContain('In progress');
-    expect(s.card('Film 6').querySelector('[aria-label="Watched"], [style*="scaleX"]')).toBeNull();
+    expect(s.card('Film 6').querySelector('[aria-label="Watched"], [style*="--at"]')).toBeNull();
     // A film watched to its end while Home is open: its tick at once.
     sync(() =>
       s.library.badges.set(
@@ -183,8 +183,22 @@ describe('the rows', () => {
     sync(() => s.library.continueWatching.set([FILM, untimed(EPISODE)]));
     expect(words(s.card('Episode 5'))).toContain('S02E04');
     expect(words(s.card('Episode 5'))).not.toContain('left');
-    expect(s.card('Episode 5').querySelector('[style*="scaleX"]')).toBeNull();
-    expect(s.card('Film 1').querySelector('[style*="scaleX"]')).not.toBeNull();
+    expect(s.card('Episode 5').querySelector('[style*="--at"]')).toBeNull();
+    expect(s.card('Film 1').querySelector('[style*="--at"]')).not.toBeNull();
+  });
+
+  it('a film saved before clean titles shows a clean one, its year and its chips (US-29b)', async () => {
+    const raw = 'FR - Film 1 (2021) [مترجم] 4K';
+    const s = await startHome({
+      continueWatching: [inProgress('movie', '1', { snapshot: { title: raw } })],
+      movie: [favourite('movie', '1', { title: raw })],
+    });
+    expect(s.cards('continue')).toEqual(['Film 1']);
+    expect(s.cards('movies')).toEqual(['Film 1']);
+    const cards = [...s.host.querySelectorAll('main [aria-label^="Film 1"], main button')];
+    expect(cards.some((card) => card.textContent?.includes('French, Subtitled'))).toBe(true);
+    expect(cards.some((card) => words(card as HTMLElement).includes('2021'))).toBe(true);
+    expect(s.host.textContent).not.toContain('4K');
   });
 
   it('in French', async () => {

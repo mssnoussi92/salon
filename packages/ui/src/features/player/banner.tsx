@@ -23,9 +23,9 @@
 // the clock at its end (BUG-PLY-14, CHORE-PLAYER-15; player.module.css).
 import type { Programme } from '@salon/core/domain';
 import { Artwork } from '../../components/artwork.tsx';
-import { ProgressBar } from '../../components/badges.tsx';
 import { cx } from '../../components/control.ts';
 import { Spinner } from '../../components/spinner.tsx';
+import { Thread } from '../../components/thread.tsx';
 import { ProviderText } from '../../i18n/provider-text.tsx';
 import { useTranslator } from '../../i18n/use-translator.ts';
 import { useStore } from '../../shell/use-store.ts';
@@ -79,7 +79,7 @@ function BannerProgrammes(props: {
           </span>
           <ProviderText text={on.title} as="span" class={cx(styles.programmeTitle, truncate)} />
           <span class={styles.programmeProgress} aria-hidden="true">
-            <ProgressBar value={progressAt(on, at)} class={styles.programmeBar} />
+            <Thread at={progressAt(on, at)} size="small" class={styles.programmeBar} />
             <span class={cx(styles.programmeLeft, tabularNums)}>
               {t('live.left', format.duration(leftAt(on, at)))}
             </span>
