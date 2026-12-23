@@ -192,9 +192,14 @@ export class Results {
     const events = this.samples
       .filter((sample) => ['killed', 'failed', 'stopped', 'late'].includes(sample.kind))
       .map((sample) => `${sample.token.replace(/-\d+$/, '')}: ${sample.kind}`);
-    const count = (what: string): number => this.lines.filter((line) => line.what === what).length;
     for (const what of ['error', 'renderer-gone', 'mock-gone', 'player-error', 'stray-key']) {
-      if (count(what) > 0) events.push(`${what}: ${String(count(what))}`);
+      const lines = this.lines.filter((line) => line.what === what);
+      const last = lines.at(-1);
+      if (last === undefined) continue;
+      const why = last.value ?? last.code;
+      events.push(
+        `${what}: ${String(lines.length)}${why === undefined ? '' : `, the last one in ${last.token.replace(/-\d+$/, '')}: ${words(why)}`}`,
+      );
     }
     return events;
   }
