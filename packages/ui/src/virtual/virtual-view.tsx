@@ -239,6 +239,7 @@ class Core<T> {
     const scrolled = this.offset > 0;
     if (scrolled === this.scrolled) return;
     this.scrolled = scrolled;
+    this.viewport?.toggleAttribute('data-scrolled', scrolled);
     this.props.onScrolled?.(scrolled);
   }
 
@@ -273,12 +274,16 @@ class Core<T> {
     const viewport = this.viewport;
     if (viewport === null) return;
     const root = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    // The content box: the TV's viewport has padding, room for the focus (virtual.module.css).
+    const css = getComputedStyle(viewport);
+    const room = (...sides: readonly string[]): number =>
+      sides.reduce((sum, side) => sum + (parseFloat(side) || 0), 0);
     const g = resolveGeometry(this.props.layout, {
-      inline: viewport.clientWidth,
-      block: viewport.clientHeight,
+      inline: viewport.clientWidth - room(css.paddingLeft, css.paddingRight),
+      block: viewport.clientHeight - room(css.paddingTop, css.paddingBottom),
       rootPx: root > 0 ? root : 16,
     });
-    const dir = getComputedStyle(viewport).direction === 'rtl' ? 'rtl' : 'ltr';
+    const dir = css.direction === 'rtl' ? 'rtl' : 'ltr';
     const before = this.geometry;
     const model = this.props.layout.scroll;
     if (before !== null && dir === this.dir && model === this.model && sameGeometry(before, g)) {
@@ -730,8 +735,9 @@ export function VirtualView<T>(props: ViewProps<T>): VNode {
       ref={core.setViewport}
       class={className(
         styles.viewport,
-        native && styles.native,
+        native ? styles.native : styles.transform,
         !blockAxis && styles.rail,
+        props.type === 'grid' && styles.grid,
         props.class,
       )}
       onClickCapture={core.click}

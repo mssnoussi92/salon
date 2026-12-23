@@ -240,7 +240,6 @@ export function Select(props: SelectProps) {
         type="button"
         class={cx(
           buttonStyles.button,
-          buttonStyles.secondary,
           styles.select,
           props.truncate === true && styles.cut,
           props.labelHidden === true && styles.labelHidden,

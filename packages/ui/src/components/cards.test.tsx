@@ -1,4 +1,4 @@
-// Artwork, chips and badges, cards and tiles (UI-02b; 05 §2.3, §2.11, §4.18, §7.3, §8.1 rows
+// Artwork, chips and badges, cards and tiles (UI-02b, UI-13a; 05 §2.3, §2.11, §4.18, §7.3, §8.1 rows
 // PosterCard, ContinueCard, ChannelTile, SectionTile).
 import type { LanguageChip } from '@salon/core/domain';
 import type { VNode } from 'preact';
@@ -6,12 +6,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useFocusItem } from '../shell/focus/index.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../styles/index.ts';
 import artworkStyles from './artwork.module.css';
-import { Artwork, InitialsTile, initialsOf, TILE_COLOURS, tileColourOf } from './artwork.tsx';
+import { Artwork } from './artwork.tsx';
 import badgeStyles from './badges.module.css';
 import {
   LanguageChips,
   PlayabilityBadge,
-  ProgressBar,
   shownChips,
   StatusBadge,
   TagChip,
@@ -27,7 +26,11 @@ import {
   SectionTile,
 } from './cards.tsx';
 import type { ControlBinding } from './control.ts';
+import ornamentStyles from './ornament.module.css';
+import pictureStyles from './picture.module.css';
+import plateStyles from './plate.module.css';
 import { byClass, cls, kit, spokenText, sync, type Kit, unmountKits } from './test-support.tsx';
+import threadStyles from './thread.module.css';
 
 let k: Kit;
 afterEach(unmountKits);
@@ -37,53 +40,24 @@ function Bound(props: { id: string; tile: (control: ControlBinding) => VNode }) 
   return props.tile({ ref: useFocusItem(props.id) });
 }
 
-describe('initialsOf and tileColourOf (05 §2.11)', () => {
-  it.each([
-    ['Example Series', 'ES'],
-    ['Zorvane', 'ZO'],
-    ['été exemple', 'ÉE'],
-    ['24 Example', '2E'],
-    ['  -- Kelvo --  ', 'KE'],
-    ['قناة مثال', 'قم'],
-    ['', ''],
-    ['!!!', ''],
-  ])('%j gives %j', (name, initials) => {
-    expect(initialsOf(name)).toBe(initials);
-  });
+/** Where a thread says it is, from 0 to 1. */
+const threadAt = (root: ParentNode): string | undefined =>
+  root
+    .querySelector<HTMLElement>(`.${cls(threadStyles, 'thread')}`)
+    ?.style.getPropertyValue('--at');
 
-  it('gives a colour from 1 to 8, the same every time, spread over the names', () => {
-    const names = Array.from({ length: 64 }, (_, i) => `Channel ${i}`);
-    const colours = names.map(tileColourOf);
-    for (const colour of colours) {
-      expect(colour).toBeGreaterThanOrEqual(1);
-      expect(colour).toBeLessThanOrEqual(TILE_COLOURS);
-    }
-    expect(names.map(tileColourOf)).toEqual(colours);
-    expect(new Set(colours).size).toBe(TILE_COLOURS);
-  });
-});
+describe('Artwork (05 §2.11)', () => {
+  const ornament = (root: ParentNode) => root.querySelector(`.${cls(ornamentStyles, 'ornament')}`);
 
-describe('Artwork and InitialsTile', () => {
-  it('the initials tile: two letters on the name’s hue, hidden from screen readers', () => {
-    k = kit();
-    k.show(<InitialsTile name="Example Series" />);
-    const tile = byClass(k.host, artworkStyles, 'initials');
-    expect(tile?.getAttribute('aria-hidden')).toBe('true');
-    expect(
-      tile?.classList.contains(cls(artworkStyles, `tile${tileColourOf('Example Series')}`)),
-    ).toBe(true);
-    expect(tile?.querySelector('bdi')?.getAttribute('dir')).toBe('auto');
-    expect(tile?.textContent).toBe('ES');
-  });
-
-  it('without an image: the initials only', () => {
+  it('without an image: the ornament alone, without words', () => {
     k = kit();
     k.show(<Artwork name="Zorvane" shape="poster" width={185} height={278} />);
     expect(k.host.querySelector('img')).toBeNull();
-    expect(byClass(k.host, artworkStyles, 'initials')?.textContent).toBe('ZO');
+    expect(ornament(k.host)).not.toBeNull();
+    expect(k.host.textContent).toBe('');
   });
 
-  it('with an image: decorative, sized, over the initials; loaded, it fades in', () => {
+  it('with an image: decorative, sized, on the flat slot, no ornament; loaded, it fades in', () => {
     k = kit();
     k.show(<Artwork name="Zorvane" src="/art/1.jpg" shape="poster" width={185} height={278} />);
     const img = k.host.querySelector('img') as HTMLImageElement;
@@ -91,12 +65,13 @@ describe('Artwork and InitialsTile', () => {
     expect(img.getAttribute('width')).toBe('185');
     expect(img.getAttribute('height')).toBe('278');
     expect(img.getAttribute('decoding')).toBe('async');
-    expect(byClass(k.host, artworkStyles, 'initials')).not.toBeNull();
+    expect(img.classList.contains(cls(pictureStyles, 'image'))).toBe(true);
+    expect(ornament(k.host)).toBeNull();
     sync(() => img.dispatchEvent(new Event('load')));
     expect(img.hasAttribute('data-loaded')).toBe(true);
   });
 
-  it('error: a failed image hides itself and leaves the initials; a new image starts afresh', () => {
+  it('error: a failed image gives its place to the ornament; a new image starts afresh', () => {
     k = kit();
     const view = (src: string) => (
       <Artwork name="Zorvane" src={src} shape="wide" width={300} height={169} />
@@ -104,20 +79,21 @@ describe('Artwork and InitialsTile', () => {
     k.show(view('/art/broken.jpg'));
     const failed = k.host.querySelector('img') as HTMLImageElement;
     sync(() => failed.dispatchEvent(new Event('error')));
-    expect(failed.hidden).toBe(true);
-    expect(byClass(k.host, artworkStyles, 'initials')?.textContent).toBe('ZO');
+    expect(k.host.querySelector('img')).toBeNull();
+    expect(ornament(k.host)).not.toBeNull();
     k.show(view('/art/2.jpg'));
     const next = k.host.querySelector('img') as HTMLImageElement;
     expect(next).not.toBe(failed);
     expect(next.hidden).toBe(false);
+    expect(ornament(k.host)).toBeNull();
   });
 
-  it('a logo in a channel tile sits in a smaller box', () => {
+  it('a logo lies on its plate', () => {
     k = kit();
-    k.show(<Artwork name="Kelvo" src="/logo.png" shape="logo" inset width={120} height={86} />);
-    const art = byClass(k.host, artworkStyles, 'art');
-    expect(art?.classList.contains(cls(artworkStyles, 'logo'))).toBe(true);
-    expect(art?.classList.contains(cls(artworkStyles, 'inset'))).toBe(true);
+    k.show(<Artwork name="Kelvo" src="/logo.png" shape="logo" width={120} height={86} class="x" />);
+    const plate = byClass(k.host, plateStyles, 'plate');
+    expect(plate?.classList.contains('x')).toBe(true);
+    expect(plate?.querySelector('img')?.classList.contains(cls(plateStyles, 'logo'))).toBe(true);
   });
 });
 
@@ -246,20 +222,6 @@ describe('chips and badges (05 §2.3, §4.18)', () => {
     expect(byClass(mark ?? k.host, badgeStyles, 'watchedWord')?.textContent).toBe('Vu');
     expect(spokenText(k.host)).toBe('Vu');
   });
-
-  it.each([
-    [0.25, 'scaleX(0.25)'],
-    [1.5, 'scaleX(1)'],
-    [-1, 'scaleX(0)'],
-    [Number.NaN, 'scaleX(0)'],
-  ])('progress %s draws %s, left to right in both directions', (value, transform) => {
-    k = kit();
-    k.show(<ProgressBar value={value} />);
-    const bar = byClass(k.host, badgeStyles, 'progress');
-    expect(bar?.getAttribute('dir')).toBe('ltr');
-    expect(bar?.getAttribute('aria-hidden')).toBe('true');
-    expect(byClass(k.host, badgeStyles, 'progressFill')?.style.transform).toBe(transform);
-  });
 });
 
 describe('PosterCard and ContinueCard', () => {
@@ -311,13 +273,50 @@ describe('PosterCard and ContinueCard', () => {
     expect(onSelect).toHaveBeenCalledTimes(1);
   });
 
-  it('error: no poster or a failed one shows the initials tile in its place', () => {
+  it('error: no poster or a failed one: the ornament, with the title and the year on its plate', () => {
     k = kit();
-    k.show(
-      <Bound id="card" tile={(control) => <PosterCard control={control} title="Zorvane" />} />,
+    const view = (art?: string) => (
+      <Bound
+        id="card"
+        tile={(control) => (
+          <PosterCard
+            control={control}
+            title="Zorvane"
+            year="2019"
+            {...(art === undefined ? {} : { art })}
+          />
+        )}
+      />
     );
-    expect(byClass(k.item('card'), artworkStyles, 'initials')?.textContent).toBe('ZO');
+    k.show(view());
+    const plate = () => byClass(k.item('card'), ornamentStyles, 'plate');
+    expect(plate()?.textContent).toBe('Zorvane 2019');
+    expect(plate()?.querySelector('bdi')?.getAttribute('dir')).toBe('auto');
     expect(k.item('card').querySelector('img')).toBeNull();
+    // The words under the picture are the card's name still, and are not drawn twice.
+    const words = byClass(k.item('card'), styles, 'words');
+    expect(words?.firstElementChild?.classList.contains(UTILITY_CLASSES.visuallyHidden)).toBe(true);
+    expect(spokenText(k.item('card'))).toBe('Zorvane 2019');
+    k.show(view('/art/broken.jpg'));
+    expect(plate()).toBeNull();
+    const failed = k.item('card').querySelector('img') as HTMLImageElement;
+    sync(() => failed.dispatchEvent(new Event('error')));
+    expect(plate()?.textContent).toBe('Zorvane 2019');
+    expect(words?.firstElementChild?.classList.contains(UTILITY_CLASSES.visuallyHidden)).toBe(true);
+  });
+
+  it('a neighbour draws the same: `next` takes the arrangement after its own', () => {
+    k = kit();
+    const way = (next: boolean) => {
+      k.show(
+        <Bound
+          id="card"
+          tile={(control) => <PosterCard control={control} title="Zorvane" next={next} />}
+        />,
+      );
+      return byClass(k.item('card'), ornamentStyles, 'ornament')?.className;
+    };
+    expect(way(true)).not.toBe(way(false));
   });
 
   it('continue watching: the progress and the sub-label', () => {
@@ -331,9 +330,7 @@ describe('PosterCard and ContinueCard', () => {
       />,
     );
     expect(byClass(k.item('card'), styles, 'subLabel')?.textContent).toBe('32 min left');
-    expect(byClass(k.item('card'), badgeStyles, 'progressFill')?.style.transform).toBe(
-      'scaleX(0.4)',
-    );
+    expect(threadAt(k.item('card'))).toBe('0.4');
     // The sub-label says it: no second word for screen readers.
     expect(spokenText(k.item('card'))).toBe('Zorvane 32 min left');
   });
@@ -369,7 +366,7 @@ describe('PosterCard and ContinueCard', () => {
     expect(row?.classList.contains(cls(badgeStyles, 'chipRowWrap'))).toBe(false);
   });
 
-  it('in progress in a grid (US-31): the bar at the bottom, "In progress" for screen readers', () => {
+  it('in progress in a grid (US-31): the thread at the picture’s foot, "In progress" for screen readers', () => {
     k = kit();
     k.show(
       <Bound
@@ -381,10 +378,9 @@ describe('PosterCard and ContinueCard', () => {
     );
     const card = k.item('card');
     expect(spokenText(card)).toBe('Zorvane 2021 In progress');
-    expect(byClass(card, badgeStyles, 'progressFill')?.style.transform).toBe('scaleX(0.31)');
-    expect(byClass(card, styles, 'overlay')?.lastElementChild?.classList).toContain(
-      cls(badgeStyles, 'progress'),
-    );
+    expect(threadAt(card)).toBe('0.31');
+    // On the ornament, just above the title's plate; on a poster, on the veil at its foot.
+    expect(threadAt(byClass(card, ornamentStyles, 'foot') ?? k.host)).toBe('0.31');
     expect(byClass(card, badgeStyles, 'watched')).toBeNull();
   });
 
@@ -420,7 +416,7 @@ describe('PosterCard and ContinueCard', () => {
 });
 
 describe('ChannelTile and SectionTile', () => {
-  it('a channel tile: its name and the logo in an inset box, no chips', () => {
+  it('a channel tile: its name and the logo on its plate, no chips', () => {
     k = kit();
     const onSelect = vi.fn();
     k.show(
@@ -433,14 +429,14 @@ describe('ChannelTile and SectionTile', () => {
     );
     const tile = k.item('tile');
     expect(spokenText(tile)).toBe('Kelvo');
-    expect(byClass(tile, artworkStyles, 'inset')).not.toBeNull();
+    expect(byClass(tile, plateStyles, 'plate')?.querySelector('img')).not.toBeNull();
     expect(byClass(tile, badgeStyles, 'chips')).toBeNull();
     k.focus('tile');
     k.press('ok');
     expect(onSelect).toHaveBeenCalledTimes(1);
   });
 
-  it('a section tile: the feature icon and its label, the white fill when focused', () => {
+  it('a section tile: the feature icon and its label, the linen fill when focused', () => {
     k = kit();
     const onSelect = vi.fn();
     k.show(<SectionTile id="movies" icon="film" label="Movies" onSelect={onSelect} />);

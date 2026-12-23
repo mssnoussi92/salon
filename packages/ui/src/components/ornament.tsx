@@ -6,7 +6,7 @@
 import type { ComponentChildren } from 'preact';
 import styles from './ornament.module.css';
 
-/** The rows a drawing is made of: one arch, one bowl, or four small shapes with a dot, both ways up. */
+/** The rows a drawing is made of, u, D, d and U of UX §2.11, in the order "next" follows. */
 const ROWS = ['arch', 'down', 'bowl', 'up'] as const;
 
 export interface OrnamentDrawing {
@@ -18,21 +18,15 @@ export interface OrnamentDrawing {
 
 /**
  * The drawing of a title: FNV-1a over its UTF-16 code units, two bits for the way and four for the
- * arrangement. `before` is the title beside it in the same row: when both have the same drawing, this
- * one takes the next arrangement.
+ * arrangement. `next`: the arrangement after it, in the same colours.
  */
-export function ornamentOf(title: string, before?: string): OrnamentDrawing {
+export function ornamentOf(title: string, next = false): OrnamentDrawing {
   let hash = 0x811c9dc5;
   for (let i = 0; i < title.length; i += 1) {
     hash ^= title.charCodeAt(i);
     hash = Math.imul(hash, 0x01000193) >>> 0;
   }
-  const drawing = { way: (hash & 3) + 1, arrangement: (hash >>> 2) & 15 };
-  if (before === undefined) return drawing;
-  const beside = ornamentOf(before);
-  return beside.way === drawing.way && beside.arrangement === drawing.arrangement
-    ? { way: drawing.way, arrangement: (drawing.arrangement + 1) & 15 }
-    : drawing;
+  return { way: (hash & 3) + 1, arrangement: ((hash >>> 2) + (next ? 1 : 0)) & 15 };
 }
 
 export interface OrnamentProps {
@@ -40,17 +34,20 @@ export interface OrnamentProps {
   readonly title: string;
   /** `plate` (default): the title on a linen plate at the foot. `none` where it stands beside it. */
   readonly label?: 'plate' | 'none';
-  /** After the title on the plate, in soft ink. */
+  /** After the title on the plate, in soft ink, on touch and desktop. */
   readonly year?: string | undefined;
-  /** The title beside it in the same row, so that two neighbours never have the same drawing. */
-  readonly before?: string;
+  /**
+   * The arrangement after its own: a row or a grid sets it when the neighbour before draws the same
+   * (compare their `ornamentOf`), so that two neighbours never have the same drawing.
+   */
+  readonly next?: boolean | undefined;
   /** Just above the plate: a card's thread. */
   readonly children?: ComponentChildren;
 }
 
 /** It fills its box, which is `position: relative`, clips it, and is no taller than 2:3. */
-export function Ornament({ title, label = 'plate', year, before, children }: OrnamentProps) {
-  const { way, arrangement } = ornamentOf(title, before);
+export function Ornament({ title, label = 'plate', year, next, children }: OrnamentProps) {
+  const { way, arrangement } = ornamentOf(title, next);
   const outer = ROWS[arrangement >> 2] ?? 'arch';
   const inner = ROWS[arrangement & 3] ?? 'arch';
   return (

@@ -47,7 +47,7 @@
 }
 
 .done {
-  inline-size: calc(var(--thread-dot) / 2 + (100% - var(--thread-dot)) * var(--at));
+  inline-size: calc(var(--thread-dot) / 2 + (100% - var(--thread-dot)) * var(--at, 0));
   background-image: linear-gradient(to right, var(--thread-start), var(--thread-end));
 }
 
@@ -55,7 +55,7 @@
   position: absolute;
   top: calc(50% - var(--thread-dot) / 2);
   /* stylelint-disable-next-line logical-css/require-logical-properties -- time runs left to right, see above */
-  left: calc((100% - var(--thread-dot)) * var(--at));
+  left: calc((100% - var(--thread-dot)) * var(--at, 0));
   inline-size: var(--thread-dot);
   block-size: var(--thread-dot);
   border-radius: var(--radius-pill);

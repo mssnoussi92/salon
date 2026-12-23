@@ -11,7 +11,10 @@ import {
   type Padding,
 } from './geometry.ts';
 
-/** Ring and scale room in TV mode (05 §2.8). */
+/**
+ * Room for the frame in TV mode; the viewport keeps 12 TV px more around it, so nothing within 28 of a
+ * tile is cut (05 §2.8, at least 24).
+ */
 const TV_PADDING: Padding = { start: 16, end: 16, cross: 16 };
 /** The keyboard ring on desktop. */
 const DESKTOP_PADDING: Padding = { start: 8, end: 8, cross: 8 };
@@ -20,7 +23,8 @@ const TOUCH_PADDING: Padding = { start: 0, end: 0, cross: 0 };
 
 /** Poster grids, Movies and Series (S11): 2:3 posters with their title lines under them. */
 export const POSTER_GRID: Readonly<Record<UiMode, GridLayout>> = {
-  // 6 columns × 206, 24 gaps; poster 309 + 8 + a 28 title line = 345 (05 §3.2).
+  // 6 columns × 206, 24 gaps; poster 309 + 8 + a 28 title line = 345 (05 §3.2); the new look's line
+  // of 30 takes 2 of the gap under it.
   tv: {
     kind: 'grid',
     scroll: 'transform',
@@ -55,17 +59,19 @@ export const POSTER_GRID: Readonly<Record<UiMode, GridLayout>> = {
   },
 };
 
+/** Rows from one start to the next, per mode; `tvGap` of it is air on TV. */
 const rows = (
   tv: number,
   touch: number,
   desktop: number,
+  tvGap = 0,
 ): Readonly<Record<UiMode, ListLayout>> => ({
   tv: {
     kind: 'list',
     scroll: 'transform',
     axis: 'block',
-    tileSize: tv,
-    gap: 0,
+    tileSize: tv - tvGap,
+    gap: tvGap,
     padding: TV_PADDING,
     anchor: LIST_ANCHOR,
   },
@@ -89,8 +95,8 @@ const rows = (
   },
 });
 
-/** Live channel rows (S10): 88 tall on TV, 64 touch, 56 desktop (05 §3.3). */
-export const CHANNEL_LIST = rows(88, 64, 56);
+/** Live channel rows (S10): 80 tall and 8 apart on TV, 64 touch, 56 desktop (05 §2.16, §3.3). */
+export const CHANNEL_LIST = rows(88, 64, 56, 8);
 
 /** Category rows, the rail of Live, Movies and Series: 64 on TV, 48 touch, 40 desktop (05 §3.3). */
 export const CATEGORY_LIST = rows(64, 48, 40);

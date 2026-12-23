@@ -21,6 +21,21 @@
   transition: transform var(--motion-base) var(--ease-out);
 }
 
+/* TV: the light under a focused picture on the first line fades before it reaches the header, which would
+   cut it. */
+:root[data-ui='tv'] .header::after {
+  position: absolute;
+  top: 100%;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
+  left: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see the header */
+  right: 0;
+  block-size: 2rem;
+  background-image: linear-gradient(var(--color-wall-header), transparent);
+  content: '';
+  pointer-events: none;
+}
+
 /* TV: both lines slide up out of view while the screen's list is past its first line (05 §3.2:
    a 150 ms translate; the content gains 176 TV px). */
 :root[data-ui='tv'] .collapsed {

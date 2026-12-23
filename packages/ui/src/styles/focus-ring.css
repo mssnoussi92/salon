@@ -108,6 +108,8 @@
   --matter-table: none;
   --key-edge: none;
 
+  /* Its ring lies over the row that comes after it. */
+  z-index: 1;
   background-color: var(--color-focus);
   background-image: none;
   box-shadow: none;

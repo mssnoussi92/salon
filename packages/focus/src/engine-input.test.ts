@@ -2,6 +2,7 @@
 // zones. References: DESIGN.md §5–§7, ADR-0006 §2, 05 §5.3, PRD US-11 AC1, AC6, US-13.
 import { writable, type InputAction } from '@salon/core/ports';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FOCUS_NUDGE_ATTRIBUTE } from './dom.ts';
 import { createFocusEngine } from './engine.ts';
 import { button, harness, place, pool, ringed } from './test-harness.ts';
 import { FREE_ZONE_MAX, type FocusSource, type FocusTarget } from './types.ts';
@@ -218,6 +219,58 @@ describe('handle(event) (DESIGN.md §6)', () => {
     press('up');
     engine.register({ id: 's/g', type: 'grid', count: 9, columns: 3 });
     expect(at()).toEqual({ id: 'a' });
+  });
+});
+
+describe('an edge answers (DESIGN.md §6; 05 §2.9)', () => {
+  const nudges = (): (string | null)[] =>
+    Array.from(document.querySelectorAll(`[${FOCUS_NUDGE_ATTRIBUTE}]`)).map((element) =>
+      element.getAttribute(FOCUS_NUDGE_ATTRIBUTE),
+    );
+  const row = () => {
+    const h = harness();
+    h.engine.register({ id: 'row', type: 'zone', layout: 'row' });
+    const a = button('a');
+    const b = button('b');
+    h.engine.register({ id: 'a', type: 'item', parent: 'row' }, () => a);
+    h.engine.register({ id: 'b', type: 'item', parent: 'row' }, () => b);
+    h.engine.focus('a');
+    return { ...h, a, b };
+  };
+
+  afterEach(() => vi.useRealTimers());
+
+  it('an arrow that cannot move the focus names itself on the focused element for 150 ms', () => {
+    vi.useFakeTimers();
+    const { press, a, at } = row();
+    for (const arrow of ['left', 'up', 'down'] as const) {
+      expect(press(arrow)).toBe(true);
+      expect(at()).toEqual({ id: 'a' });
+      expect(a.getAttribute(FOCUS_NUDGE_ATTRIBUTE)).toBe(arrow);
+      vi.advanceTimersByTime(150);
+      expect(nudges()).toEqual([]);
+    }
+  });
+
+  it('a move, and a key held at the edge, say nothing', () => {
+    vi.useFakeTimers();
+    const { press } = row();
+    press('right');
+    expect(nudges()).toEqual([]);
+    press('right', 'repeat');
+    press('right', 'repeat');
+    expect(nudges()).toEqual([]);
+  });
+
+  it('it goes with the focus: the next element never keeps it', () => {
+    vi.useFakeTimers();
+    const { press, a, b } = row();
+    press('left');
+    expect(a.hasAttribute(FOCUS_NUDGE_ATTRIBUTE)).toBe(true);
+    press('right');
+    expect(nudges()).toEqual([]);
+    press('right');
+    expect(b.getAttribute(FOCUS_NUDGE_ATTRIBUTE)).toBe('right');
   });
 });
 

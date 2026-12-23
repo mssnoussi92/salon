@@ -26,8 +26,9 @@ describe('layouts per UI mode', () => {
     }
   });
 
-  it('keep the 05 §3.3 row heights: channels 88/64/56, categories 64/48/40', () => {
-    expect(MODES.map((mode) => CHANNEL_LIST[mode].tileSize)).toEqual([88, 64, 56]);
+  it('keep the row heights: channels 80 and 8 apart on TV, 64, 56; categories 64/48/40 (05 §3.3)', () => {
+    expect(MODES.map((mode) => CHANNEL_LIST[mode].tileSize)).toEqual([80, 64, 56]);
+    expect(MODES.map((mode) => CHANNEL_LIST[mode].gap)).toEqual([8, 0, 0]);
     expect(MODES.map((mode) => CATEGORY_LIST[mode].tileSize)).toEqual([64, 48, 40]);
   });
 

@@ -62,6 +62,8 @@ export interface PosterCardProps extends CardAccountProps {
    * ("32 min left") says it, or, without one, "In progress" for screen readers (05 §2.3, §7.2).
    */
   readonly progress?: number;
+  /** The ornament's arrangement after its own (`Ornament`): the card before it draws the same. */
+  readonly next?: boolean;
   /** The screen puts a menu button over the art's top end (05 §4.5): the chips keep clear of it. */
   readonly menuRoom?: boolean;
   readonly onSelect?: () => void;
@@ -106,7 +108,15 @@ export function PosterCard(props: PosterCardProps) {
         )}
       </span>
       <span class={styles.artBox}>
-        <Slot name={title} shape="poster" {...POSTER} picture={picture} titled year={props.year}>
+        <Slot
+          name={title}
+          shape="poster"
+          {...POSTER}
+          picture={picture}
+          titled
+          year={props.year}
+          next={props.next}
+        >
           {progress !== undefined && (
             <span class={styles.thread}>
               <Thread at={progress} size="card" />

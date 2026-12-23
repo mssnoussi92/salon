@@ -201,6 +201,11 @@
   overflow-wrap: anywhere;
 }
 
+/* The TV says the year of the film the remote is on elsewhere (UX §2.11). */
+:root[data-ui='tv'] .year {
+  display: none;
+}
+
 .year {
   color: var(--color-text-inverse-soft);
   font-weight: var(--font-weight-regular);

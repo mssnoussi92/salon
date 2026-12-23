@@ -11,6 +11,72 @@
   block-size: 100%;
 }
 
+/* Transform model (TV): the box that clips is larger than the one the parent gives, by the room the
+   focus needs beyond the layout's padding (05 §2.8, 24 TV px at least): 14 for the frame and the gap, 4 %
+   of the picture for the scale. A picture's halo stands further out still, so a grid and a rail clip
+   further from it. No tile moves for that, and the core measures the content box, which stays the
+   parent's (DESIGN.md §3); the room itself lets the pointer through to what is under it. */
+.transform {
+  --clip-start: 0.75rem;
+  --clip-end: 0.75rem;
+  --clip-inline: 0.75rem;
+
+  top: calc(-1 * var(--clip-start));
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the same room on both sides */
+  left: calc(-1 * var(--clip-inline));
+
+  /* A list and a rail without the focus stay clear of the light under the picture that has it. */
+  z-index: 1;
+  inline-size: calc(100% + 2 * var(--clip-inline));
+  block-size: calc(100% + var(--clip-start) + var(--clip-end));
+  padding-block-start: var(--clip-start);
+  padding-block-end: var(--clip-end);
+  padding-inline-start: var(--clip-inline);
+  padding-inline-end: var(--clip-inline);
+  pointer-events: none;
+}
+
+[dir='rtl'] .transform {
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see above */
+  left: auto;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see above */
+  right: calc(-1 * var(--clip-inline));
+}
+
+/* The parent's box itself takes the pointer: the wheel turns the list between two tiles too. */
+.transform::before {
+  position: absolute;
+  top: var(--clip-start);
+  bottom: var(--clip-end);
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the same room on both sides */
+  left: var(--clip-inline);
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- the same room on both sides */
+  right: var(--clip-inline);
+  content: '';
+  pointer-events: auto;
+}
+
+.transform.grid {
+  --clip-end: 4rem;
+  --clip-inline: 5rem;
+}
+
+/* At its start only: once it has moved, the lines before this one would stand over what is above. */
+.transform.grid:not([data-scrolled]) {
+  --clip-start: 12rem;
+}
+
+.transform.rail {
+  --clip-start: 10rem;
+  --clip-end: 10rem;
+  --clip-inline: 6rem;
+}
+
+.transform.grid,
+.transform.rail:focus-within {
+  z-index: auto;
+}
+
 /* Native model (touch, desktop): the browser's scroller. A smooth scroll animates the scrollTop a
    key move writes; writes that keep the place switch it off for themselves (DESIGN.md §5). */
 .native {
@@ -62,6 +128,20 @@
   block-size: var(--tile-block);
 }
 
+.transform .tile {
+  pointer-events: auto;
+}
+
+/* A focused row's frame lies over the rows beside it; a focused picture's light, under the pictures. */
+.transform .tile:focus-within {
+  z-index: 1;
+}
+
+.transform.grid .tile:focus-within,
+.transform.rail .tile:focus-within {
+  z-index: -1;
+}
+
 [dir='rtl'] .tile {
   /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
   left: auto;
@@ -76,9 +156,9 @@
 /* The position pill at the viewport's top end (05 §4.7), above the tiles. */
 .pill {
   position: absolute;
-  top: var(--space-3);
+  top: calc(var(--clip-start, 0px) + var(--space-3));
   /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
-  right: var(--space-3);
+  right: calc(var(--clip-inline, 0px) + var(--space-3));
   z-index: 1;
   padding-block-start: var(--space-1);
   padding-block-end: var(--space-1);
@@ -97,5 +177,5 @@
   /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
   right: auto;
   /* stylelint-disable-next-line logical-css/require-logical-properties -- see the header */
-  left: var(--space-3);
+  left: calc(var(--clip-inline, 0px) + var(--space-3));
 }

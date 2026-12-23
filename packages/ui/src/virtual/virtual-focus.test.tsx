@@ -551,9 +551,11 @@ describe('§10 the position pill', () => {
     expect(pill(host)?.textContent).toBe('25 of 500');
     expect(pill(host)?.parentElement).toBe(viewport(host));
     expect(rule('.pill')).toContain('position: absolute;');
-    expect(rule('.pill')).toContain('top: var(--space-3);');
-    expect(rule('.pill')).toContain('right: var(--space-3);');
-    expect(rule("[dir='rtl'] .pill")).toContain('left: var(--space-3);');
+    expect(rule('.pill')).toContain('top: calc(var(--clip-start, 0px) + var(--space-3));');
+    expect(rule('.pill')).toContain('right: calc(var(--clip-inline, 0px) + var(--space-3));');
+    expect(rule("[dir='rtl'] .pill")).toContain(
+      'left: calc(var(--clip-inline, 0px) + var(--space-3));',
+    );
   });
 
   it('hides PILL_IDLE_MS after the last move (Clock), and on a list of 100 items or fewer never shows', () => {

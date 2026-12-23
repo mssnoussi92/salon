@@ -83,6 +83,7 @@ export interface SlotProps extends Pick<ArtworkProps, 'name' | 'width' | 'height
   /** A card's: the ornament carries the title, with its year, on a plate at its foot. */
   readonly titled?: boolean;
   readonly year?: string | undefined;
+  readonly next?: boolean | undefined;
   /** At the picture's foot, over a veil; just above the plate of an ornament. */
   readonly children?: ComponentChildren;
 }
@@ -93,7 +94,12 @@ export function Slot(props: SlotProps) {
   return (
     <span class={cx(styles.art, styles[shape], props.class)} aria-hidden="true">
       {picture.missing ? (
-        <Ornament title={name} label={titled ? 'plate' : 'none'} year={props.year}>
+        <Ornament
+          title={name}
+          label={titled ? 'plate' : 'none'}
+          year={props.year}
+          next={props.next}
+        >
           {children}
         </Ornament>
       ) : (

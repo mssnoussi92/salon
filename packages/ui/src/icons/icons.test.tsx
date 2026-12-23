@@ -1,9 +1,10 @@
-// The icon sprite and the Icon component (UI-02a; UX §2.10, §7.3, §7.7).
+// The icon sprite, the Icon component and the mark (UI-02a, redrawn in UI-12; UX §2.10, §7.3, §7.7).
 import { render } from 'preact';
 import { afterEach, describe, expect, it } from 'vitest';
-import { Icon, type IconProps } from './icon.tsx';
+import iconCss from './icon.module.css?raw';
+import { Icon, Mark, type IconProps } from './icon.tsx';
 import styles from './icon.module.css';
-import { ICON_NAMES, MIRRORED_ICONS } from './names.ts';
+import { ALWAYS_LIT_ICONS, ICON_NAMES, MIRRORED_ICONS, type IconName } from './names.ts';
 import sprite from './sprite.svg?raw';
 import spriteUrl from './sprite.svg';
 
@@ -47,9 +48,31 @@ const ARITY: Readonly<Record<string, number>> = {
   a: 7,
 };
 
+/** An arc's fourth and fifth numbers are flags of one figure: "0 0112.6 0" is 0, 0, 1, 12.6, 0. */
+const isFlag = (command: string, at: number): boolean =>
+  /a/i.test(command) && (at === 3 || at === 4);
+
+/** The commands and the numbers of a path, compact arc flags included. */
+function pathTokens(d: string): string[] {
+  const out: string[] = [];
+  let [command, count] = ['', 0];
+  for (let rest = d.trim(); rest !== '';) {
+    const next =
+      (isFlag(command, count % 7) ? /^[01]/ : /^(?:[a-zA-Z]|-?(?:\d+\.?\d*|\.\d+))/).exec(
+        rest,
+      )?.[0] ?? /^[a-zA-Z]/.exec(rest)?.[0];
+    if (next === undefined) throw new Error(`unreadable path at "${rest.slice(0, 12)}" in ${d}`);
+    if (/[a-zA-Z]/.test(next)) [command, count] = [next, 0];
+    else count += 1;
+    out.push(next);
+    rest = rest.slice(next.length).replace(/^[\s,]+/, '');
+  }
+  return out;
+}
+
 /** The absolute end point of every segment of a path. */
 function endPoints(d: string): (readonly [number, number])[] {
-  const tokens = d.match(/[a-zA-Z]|-?(?:\d+\.?\d*|\.\d+)/g) ?? [];
+  const tokens = pathTokens(d);
   const points: (readonly [number, number])[] = [];
   let [x, y, startX, startY] = [0, 0, 0, 0];
   let command = '';
@@ -82,45 +105,67 @@ function endPoints(d: string): (readonly [number, number])[] {
 }
 
 describe('the sprite', () => {
-  it('is a plain SVG document with one symbol per IconName, in the same order', () => {
+  it('is a plain SVG document with one symbol per IconName, in the same order, then the mark', () => {
     expect(sprite.startsWith('<svg xmlns="http://www.w3.org/2000/svg">')).toBe(true);
-    expect(SYMBOLS.map((s) => s.attributes.get('id'))).toEqual([...ICON_NAMES]);
+    expect(SYMBOLS.map((s) => s.attributes.get('id'))).toEqual([...ICON_NAMES, 'mark']);
+    // v2's 50: a new drawing comes in with the first screen that uses it (UI-13a a3).
+    expect(ICON_NAMES).toHaveLength(50);
   });
 
-  it('draws every symbol on a 24 × 24 grid with a 2 px round stroke in currentColor (UX §2.10)', () => {
+  it('draws each on a 24 × 24 grid, as fills or as lines; what an icon wears comes from its <svg>', () => {
     for (const s of SYMBOLS) {
-      expect(Object.fromEntries(s.attributes)).toEqual({
-        id: s.attributes.get('id'),
-        viewBox: '0 0 24 24',
-        fill: 'none',
-        stroke: 'currentColor',
-        'stroke-width': '2',
-        'stroke-linecap': 'round',
-        'stroke-linejoin': 'round',
-      });
+      const { id, viewBox, ...paint } = Object.fromEntries(s.attributes);
+      expect(viewBox, id).toBe(id === 'mark' ? '27 27 54 54' : '0 0 24 24');
+      if (Object.keys(paint).length > 0) {
+        expect(paint, id).toEqual({ fill: 'none', stroke: 'currentColor' });
+      }
     }
   });
 
-  it('draws with paths, circles and rects only, and fills only with currentColor', () => {
-    const allowed: Readonly<Record<string, readonly string[]>> = {
-      path: ['d', 'fill'],
-      circle: ['cx', 'cy', 'r', 'fill'],
-      rect: ['x', 'y', 'width', 'height', 'rx', 'fill'],
+  it('draws with paths only, in the text’s colour or the lamp’s two, never with a colour of its own', () => {
+    const values: Readonly<Record<string, RegExp>> = {
+      d: /^[Mm]/,
+      fill: /^(none|var\(--lit2?\))$/,
+      stroke: /^(currentColor|var\(--lit,currentColor\))$/,
+      'fill-opacity': /^(\.3|var\(--glow,(0|\.\d+)\))$/,
+      'stroke-opacity': /^\.3$/,
+      'stroke-width': /^2\.3$/,
     };
     for (const s of SYMBOLS) {
       const id = s.attributes.get('id');
+      // Two or three shapes, a body in two parts and a line for the feet at most.
       expect(s.shapes.length, id).toBeGreaterThan(0);
-      // Nothing but the self-closing shapes inside a symbol.
+      expect(s.shapes.length, id).toBeLessThanOrEqual(5);
       expect(s.body.replace(/<\w+[^>]*?\/>/g, '').trim(), id).toBe('');
       for (const shape of s.shapes) {
-        expect(Object.keys(allowed), id).toContain(shape.tag);
-        for (const name of shape.attributes.keys()) {
-          expect(allowed[shape.tag], `${id} ${shape.tag}`).toContain(name);
+        expect(shape.tag, id).toBe('path');
+        for (const [name, value] of shape.attributes) {
+          expect(value, `${id} ${name}`).toMatch(values[name] ?? /^no such attribute$/);
         }
       }
     }
-    const fills = SYMBOLS.flatMap((s) => s.shapes.map((shape) => shape.attributes.get('fill')));
-    expect(new Set(fills.filter((fill) => fill !== undefined))).toEqual(new Set(['currentColor']));
+  });
+
+  it('has no gradient: Chromium 79 paints none from another file (UX §2.10)', () => {
+    expect(sprite).not.toMatch(/<(linear|radial)Gradient|<defs|<filter|<mask/);
+  });
+
+  it('leaves the working signs without a light: chevrons, back, close, check, more', () => {
+    for (const id of [
+      'chevron-up',
+      'chevron-down',
+      'chevron-start',
+      'chevron-end',
+      'back',
+      'close',
+      'check',
+      'more',
+    ]) {
+      expect(symbol(id).body, id).not.toContain('--lit');
+    }
+    for (const id of ['home', 'live-tv', 'film', 'series', 'star-filled', 'tick-box-on', 'mark']) {
+      expect(symbol(id).body, id).toContain('--lit');
+    }
   });
 
   it('holds no style, script, link or event handler: the CSP allows none (docs/03 §7.3)', () => {
@@ -132,27 +177,27 @@ describe('the sprite', () => {
     ]);
   });
 
-  it('stays inside the grid, so the 2 px stroke is never cut at the edge', () => {
-    const inside = (v: number) => v >= 1 && v <= 23;
+  it('stays inside the grid, so no line is cut at the edge', () => {
+    // A line needs 1 px for its half width; a filled tip needs none.
+    const inside = (v: number, room: number) => v >= room && v <= 24 - room;
     for (const s of SYMBOLS) {
       const id = s.attributes.get('id');
-      for (const { tag, attributes: a } of s.shapes) {
-        const n = (name: string) => Number(a.get(name));
-        const points: (readonly [number, number])[] =
-          tag === 'circle'
-            ? [
-                [n('cx') - n('r'), n('cy') - n('r')],
-                [n('cx') + n('r'), n('cy') + n('r')],
-              ]
-            : tag === 'rect'
-              ? [
-                  [n('x'), n('y')],
-                  [n('x') + n('width'), n('y') + n('height')],
-                ]
-              : endPoints(a.get('d') ?? '');
-        for (const [x, y] of points) expect(inside(x) && inside(y), `${id}: ${x},${y}`).toBe(true);
+      if (id === 'mark') continue;
+      for (const { attributes: a } of s.shapes) {
+        const room = s.attributes.has('stroke') || a.has('stroke') ? 1 : 0.5;
+        for (const [x, y] of endPoints(a.get('d') ?? '')) {
+          expect(inside(x, room) && inside(y, room), `${id}: ${x},${y}`).toBe(true);
+        }
       }
     }
+  });
+
+  it('reads compact arc flags: "a6.3 6.3 0 0112.6 0" ends 12.6 to the right', () => {
+    expect(endPoints('m5.7 8.7a6.3 6.3 0 0112.6 0h-1z')).toEqual([
+      [5.7, 8.7],
+      [5.7 + 12.6, 8.7],
+      [5.7 + 12.6 - 1, 8.7],
+    ]);
   });
 
   it('gives each status its own shape, so none is told by colour alone (A11Y-05, US-60 AC3)', () => {
@@ -223,5 +268,39 @@ describe('Icon', () => {
     expect([...MIRRORED_ICONS]).toEqual(['back', 'chevron-start', 'chevron-end']);
     // Re-create a host for afterEach.
     draw({ name: 'home' });
+  });
+
+  it('is lit when it says "on"; a kept favourite and a ticked box always are (UX §2.10)', () => {
+    const lit = (props: { readonly name: IconName; readonly lit?: boolean }) => {
+      const found = classes(draw(props)).includes(styles.lit ?? '');
+      render(null, host);
+      host.remove();
+      return found;
+    };
+    for (const name of ICON_NAMES) {
+      expect(lit({ name }), name).toBe(ALWAYS_LIT_ICONS.has(name));
+      expect(lit({ name, lit: true }), name).toBe(true);
+    }
+    expect([...ALWAYS_LIT_ICONS]).toEqual(['star-filled', 'tick-box-on']);
+    draw({ name: 'home' });
+  });
+
+  it('takes the lamp’s two colours from the tokens, so that a focused control’s ink reaches them', () => {
+    const block = (selector: string) =>
+      new RegExp(`${selector.replace('.', '\\.')} \\{([^}]*)\\}`).exec(iconCss)?.[1] ?? '';
+    expect(block('.lit')).toContain('--lit: var(--color-accent);');
+    expect(block('.lit')).toContain('--lit2: var(--color-accent-2);');
+    expect(block('.lit')).toContain('--glow: 1;');
+    expect(block('.icon')).toContain('--lit: currentcolor;');
+    expect(block('.icon')).not.toContain('--glow');
+  });
+
+  it('the mark: its own symbol, hidden from screen readers, its dot always the lamp’s', () => {
+    draw({ name: 'home' });
+    render(<Mark />, host);
+    const svg = host.querySelector('svg');
+    expect(svg?.getAttribute('aria-hidden')).toBe('true');
+    expect(svg?.getAttribute('viewBox')).toBe(symbol('mark').attributes.get('viewBox'));
+    expect(svg?.querySelector('use')?.getAttribute('href')).toBe(`${spriteUrl}#mark`);
   });
 });
