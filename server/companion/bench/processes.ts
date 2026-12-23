@@ -23,7 +23,7 @@ export const PANELS = {
   /** 57,910 films, 9,421 series, 13,931 channels (large-account.ts). */
   'large-account': {
     titles: 81_262,
-    args: [repo('server/companion/bench/large-account.ts')],
+    args: [repo('packages/test-fixtures/bench/large-account.ts')],
   },
 } as const;
 /** The production instance's memory settings, from the ADR-0011 table (docs/06 §3.5). */

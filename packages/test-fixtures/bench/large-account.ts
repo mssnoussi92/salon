@@ -1,4 +1,5 @@
-// A second catalogue for the benchmark (CMP-03a): lists of the lengths and the sizes of the largest
+// A second panel for the companion's memory benchmark (CMP-03a; `pnpm companion:memory
+// --large-account` starts it): lists of the lengths and the sizes of the largest
 // account measured (docs/09 §2.7, account-5). It says where it listens as the mock provider does.
 //
 // Every name is invented (QA-04's generator). The generator knows about 1,000 words, where a real
@@ -6,11 +7,7 @@
 // title end in one of 100 ways, as in the search's own benchmark (US-38).
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import {
-  containsArabic,
-  createCatalogue,
-  FULL_SPEC,
-} from '@salon/test-fixtures/generate-catalogue';
+import { containsArabic, createCatalogue, FULL_SPEC } from '../generate-catalogue/index.ts';
 
 const { live, vod, series } = FULL_SPEC;
 const catalogue = createCatalogue({

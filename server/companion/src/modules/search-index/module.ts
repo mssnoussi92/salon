@@ -18,7 +18,7 @@ import type { BuildRequest } from './types.ts';
 export const BUILD_BODY_LIMIT = 2 * 1024;
 export const BUILDS_PER_MINUTE = 10;
 /** A build takes one to two minutes, most of it the provider's download. */
-export const RETRY_AFTER_S = 15;
+const RETRY_AFTER_S = 15;
 
 interface OfIndex {
   readonly Params: { readonly indexId: string };
