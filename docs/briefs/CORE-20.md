@@ -48,7 +48,7 @@ The shape of `GroupedChannel` and of `CORE-16`'s `SearchCard`, which becomes thi
 - 05 §4.7, §4.8, §4.11.7: the grid, the page, Sources.
 
 ## 5. Files and lane
-- **This PR:** `core/app/sources/cards/**` and `core/domain/matching/card.ts` (new, with its test), an export each of `core/app/sources/index.ts` and `core/domain/matching/index.ts`. Docs: this brief, 02 (US-71, US-69 AC3 and AC7, US-70 AC2, the `MOV-08` and `ACC-14` rows), 03 §2.3, §3.4.4 and §4.11, 05 §4.5, §4.7 to §4.10, §4.11.7, §4.11.8 and §5.5, ADR-0020, `docs/adr/README.md`.
+- **This PR:** `core/app/sources/cards/**` and `core/domain/matching/card.ts` (new, with its test), an export each of `core/app/sources/index.ts` and `core/domain/matching/index.ts`. Docs: this brief, 02 (US-71, US-65 AC6, US-69 AC3 and AC7, US-70 AC2, the `MOV-08` and `ACC-14` rows), 03 §2.3, §3.4.4, §4.5 and §4.11, 05 §4.5, §4.7 to §4.10, §4.11.7, §4.11.8 and §5.5, ADR-0020, `docs/adr/README.md`.
 - **Must not touch:** `core/app/search` (`CORE-16`; PR 1 changes it), `server/companion` (`CMP-03b`, `CHORE-CMP-16`), `packages/ui`, `apps/web`, 07 and the decisions log.
 
 ## 6. Dependencies
@@ -58,7 +58,7 @@ The shape of `GroupedChannel` and of `CORE-16`'s `SearchCard`, which becomes thi
 - **Unit, in this PR:** the rule for every pair of the table of DESIGN.md §2, in every order of three accounts, and on `QA-02b`'s catalogues, whose true answers are known: no card ever holds two works; `US-29b`'s names, where two that are shown alike with a year have one key; two accounts on one server; the grid that keeps still; the copy that opens; the records by title, episodes and series included; the place in another copy; the episodes of two accounts.
 - **Unit, as `it.todo`:** `cards.spec.test.ts`, by implementation pull request.
 - **Measured for the design:** DESIGN.md §3.
-- **Owner, on staging, with `US-71`:** open Action with two accounts, scroll while the second joins, open a film both have, choose the other copy, leave in the middle, look at Home; the same with one account chosen.
+- **Owner, on staging, with `US-71`:** open Action with two accounts, scroll while the second joins, open a film both have, choose the other copy, leave in the middle, look at Home; the same with one account chosen; then, under All accounts with one account left after a trial ended, open a film that the trial had begun.
 
 ## 8. Budgets
 First films about 100 ms later at most than one account's grid today, on the slowed browser. No task over 200 ms while accounts join. At most 10,000 copies held on a TV and an iPhone, 20,000 elsewhere, Movies and Series together. Nothing in the first download; the rules weigh 3 KB gzip in the chunk of several accounts.

@@ -109,7 +109,7 @@ describe('PR 3, the libraries by title: createCardLibrary (DESIGN.md §8)', () =
   it.todo('L9 nothing is written while a film plays but its own record');
   it.todo('L10 a library that can’t be written is logged by its code, and Back never waits');
   it.todo('L11 the account goes away: the star and the minute are in the other one’s library');
-  it.todo('L12 with one account shown, every row and every write are AccountsLibrary’s own');
+  it.todo('L12 with one saved account, or one chosen, all is AccountsLibrary’s own, as today');
   it.todo('L13 the cards met are found again by any of their copies, 100 at most');
   it.todo('L14 Up next shows a series once, from its newest episode, in that episode’s account');
   it.todo('L15 not a series whose newest episode Continue watching shows, from any account');
@@ -127,6 +127,14 @@ describe('PR 3, the libraries by title: createCardLibrary (DESIGN.md §8)', () =
   it.todo('L23 a star taken off, a title removed: an ended account doesn’t bring them back');
   it.todo('L24 what is lost: the ended account was removed before the title was opened again');
   it.todo('L25 a title that only an ended account has is in no row, as today');
+  it.todo(
+    'L26 All accounts, one takes part and another ended: its own rows, but a title opened there has the ended one’s star and minute',
+  );
+  it.todo('L27 there too, a star taken off and Remove reach the ended account’s library');
+  it.todo('L28 there, a film that is two posters has the ended one’s star on one, not on both');
+  it.todo(
+    'L29 a film left after a change of copy: the record of the one that played last is newest',
+  );
 });
 
 describe('PR 4, one list of copies: createCardCopies (DESIGN.md §7)', () => {
@@ -138,6 +146,18 @@ describe('PR 4, one list of copies: createCardCopies (DESIGN.md §7)', () => {
   it.todo('C6 the player’s list of a film opened from a card has the same rows, in the same order');
   it.todo('C7 one that joined the entry with another card is too: "Year unknown" is still listed');
   it.todo('C8 the finder reads a title as the cards do: `Larkhollow [FR] (2021)` is found');
+  it.todo(
+    'C9 a copy chosen in Sources and left is the one the card opens next, from the page and from the player',
+  );
+  it.todo(
+    'C10 the same for an episode: the series opens in that account next, and goes on with its next episode',
+  );
+  it.todo('C11 so is one chosen among the offers after a failure');
+  it.todo('C12 a copy that Switch automatically plays is recorded for the one that failed');
+  it.todo('C13 so is one that isn’t on the card, and any with one account chosen, as today');
+  it.todo('C14 a copy chosen that shows no picture writes nothing, and the other offers come back');
+  it.todo('C15 once it plays, Try again, Play again, the star and Back are the chosen copy’s');
+  it.todo('C16 Next film then goes on in the same list, each film from its own account');
 });
 
 describe('PR 5, a series in two accounts: (DESIGN.md §9)', () => {

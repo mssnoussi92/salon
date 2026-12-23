@@ -139,7 +139,7 @@ export interface CopyChoice {
    * before the account in use, the others after it.
    */
   readonly languages: readonly LangTag[];
-  /** The copy begun last, when one of the card's was (`CardLibrary.begun`). */
+  /** The copy begun last, when one of the card's was, chosen in Sources too (`CardLibrary.begun`). */
   readonly begun?: AccountItem;
   /** Known to be busy or out just now (the other-sources policy); absent: nobody is. */
   readonly out?: (accountId: AccountId) => boolean;
@@ -167,14 +167,20 @@ export interface CardCopies {
 
 /**
  * The cards met in this session, by any of their copies: what the player and the library know of the
- * film that plays, the next one in the grid included. Memory only.
+ * film that plays, the next one in the grid included. Memory only. Nothing is in it with one saved
+ * account, or one chosen: a copy chosen in the player's Sources is then recorded for the first one,
+ * as today (DESIGN.md §7).
  */
 export interface CardMemory {
-  /** A card was opened, from a grid, the search or Home. The last 100 are kept. */
+  /**
+   * A card was opened, from a grid, the search or Home, or made by the page, of the one copy it shows,
+   * when one account alone takes part (DESIGN.md §11). The last 100 are kept.
+   */
   note(card: TitleCard): void;
   /**
    * The card of a copy: one noted, else one of the entry that is open or was last. A copy is on one
-   * card of an entry, never on two, also when two accounts of one server give it.
+   * card of an entry, never on two, also when two accounts of one server give it. An episode is on
+   * none: ask by its series' key.
    */
   of(itemKey: ItemKey): TitleCard | undefined;
 }
@@ -184,11 +190,17 @@ export type TitleRecords<T extends LibrarySnapshot> = readonly [OnAccount<T>, ..
 
 /**
  * The household's libraries by title (DESIGN.md §8; OD-25 item 3), over `AccountsLibrary`, whose
- * records stay what they are. With one account shown, each title has its one record, as today.
+ * records stay what they are. The rows are those of the accounts that take part. What is asked of one
+ * card (`begun`, `opened`, `star`, `remove`) also reads the libraries of the accounts that are saved
+ * and take no part any more (`recordsOfTitle`): a trial that ended.
  *
- * The rows are those of the accounts that take part. What is asked of one card (`begun`, `opened`,
- * `star`, `remove`) also reads the libraries of the accounts that are saved and take no part any more
- * (`recordsOfTitle`): a trial that ended.
+ * Three cases (DESIGN.md §11). `AccountsView.together` is false in the first two, so it doesn't tell
+ * them apart; the view and the number of saved accounts do:
+ * - one saved account, or one chosen: every row, read and write is `AccountsLibrary`'s own, as today;
+ * - All accounts, but one alone takes part and the others have ended: the rows are its own, each title
+ *   with its one record. What is asked of one card still reads the ended ones' libraries, for the card
+ *   of one copy that the page makes;
+ * - All accounts, two or more take part: all of it.
  */
 export interface CardLibrary {
   /** Films and episodes in progress, newest first, at most 20 titles. */
@@ -202,7 +214,8 @@ export interface CardLibrary {
   readonly lastEpisodes: ReadableStore<readonly TitleRecords<Progress>[]>;
   /**
    * The copy of a card begun last, with its record: a film's own, or a series' newest episode; watched
-   * ones count. Null when none was begun. What `CopyChoice.begun` takes, and the card's bar and tick.
+   * ones count, and so does one chosen in Sources, whose record is its own (DESIGN.md §7). Null when
+   * none was begun. What `CopyChoice.begun` takes, and the card's bar and tick.
    * No copy when the newest record is an ended account's: the card opens as if none had been begun,
    * at that record's minute.
    */
@@ -211,7 +224,8 @@ export interface CardLibrary {
    * The card was opened, or one of its copies plays: what is known of its title and isn't in a library
    * of its copies goes there (`copiesToWrite`): an ended account's star and minute, and the star that
    * another copy has. So an account added later finds them, whenever it came. At each call, and only
-   * what is missing. Never rejects, never delays the page: a library that couldn't be written is logged.
+   * what is missing: nothing for a library that has it on another copy of the title. Never rejects,
+   * never delays the page: a library that couldn't be written is logged.
    */
   opened(card: TitleCard): Promise<void>;
   /** Favourite films and series, in the order their first star was added. */
@@ -225,8 +239,10 @@ export interface CardLibrary {
    */
   star(card: TitleCard, copy: AccountItem, on: boolean): Promise<void>;
   /**
-   * The person left the film or the episode `itemKey`: its record as it stands goes to the other
-   * libraries that have the title, then again to its own, so that its own stays the newest. An
+   * The person left the film or the episode `itemKey`, the one that the position was saved for: its
+   * record as it stands goes to the other libraries that have the title, then again to its own, so
+   * that its own stays the newest. Going to another copy of the card isn't leaving: only the one that
+   * played last is told here, or the copy it was left for would no longer be the one begun last. An
    * episode's says its season, its number and its series' year there too: the two are one entry. Never
    * rejects, never delays Back: a library that couldn't be written is logged.
    */

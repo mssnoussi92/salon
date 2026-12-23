@@ -79,12 +79,13 @@ const seriesMatchOf = (
     rules,
   );
 
-/** The series that the libraries know with their year, for the records that don't say it. */
+/** The series that the libraries know, for the records that don't say its year. */
 type KnownSeries = (record: Joinable, title: string) => CardMatch | null;
 
 /**
- * Which series an older episode is of: the one that its library knows by the same ID, else the only one
- * known by that title. Null when two are known (1984 and 2021), or none.
+ * Which series an older episode is of: the one that its library knows by the same ID, a series without
+ * a year too, else the only one known by that title with its year. Null when two are known (1984 and
+ * 2021), or none.
  */
 function knownSeriesOf(
   records: readonly Joinable[],
@@ -95,11 +96,14 @@ function knownSeriesOf(
   for (const record of records) {
     const { kind, itemKey, snapshot } = record;
     if (kind !== 'episode' && kind !== 'series') continue;
-    const title = kind === 'series' ? snapshot.title : episodeSaidBy(record)?.series;
+    const said = kind === 'series' ? null : episodeSaidBy(record);
+    const title = kind === 'series' ? snapshot.title : said?.series;
     const match = title === undefined ? null : seriesMatchOf(record, title, rules);
-    if (match?.dated !== true) continue;
+    // An older episode without a year says nothing of its series: not that it has none.
+    if (match === null || (!match.dated && said?.older === true)) continue;
     const key = kind === 'series' ? itemKey : seriesKeyOf(record);
-    if (key !== null) byKey.set(key, match);
+    if (key !== null && (match.dated || !byKey.has(key))) byKey.set(key, match);
+    if (!match.dated) continue;
     const other = byTitle.get(match.title);
     byTitle.set(match.title, other === undefined || other?.key === match.key ? match : null);
   }

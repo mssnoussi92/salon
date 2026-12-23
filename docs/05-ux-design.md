@@ -1759,7 +1759,7 @@ flowchart TB
 - **The poster** is the account in use's when it has the film, else the first account's that does, and it stays: another account's copy that joins later changes no picture and no title. The chips are the languages of all the copies, two at most on the poster, all of them on the wall. The tick, the thread and the star are the title's, from any copy. No account is named, on the wall either.
 - **The grid grows.** The account in use's films show first, the others join, and the count and the position pill follow; "Loading the other accounts…" stays at the grid's foot meanwhile. **Nothing on screen moves.** Provider order adds at the end. In another order, a film whose place is above what is on screen waits until the grid is back at its first row, or the focus has left it. Nothing says that films wait.
 - **From** goes, on every device. It comes back only when an account couldn't be joined (too many films to hold, or its list failed): its first row is the accounts that are together, then one row per account that isn't, whose own grid opens. The foot says why.
-- **OK** opens the copy last begun, else one in the household's first language, else the account in use's, whatever its language, else one in the household's next languages. Its page names the account, as today, and **Sources** has the others (§4.8).
+- **OK** opens the copy last begun, one chosen in Sources included, else one in the household's first language, else the account in use's, whatever its language, else one in the household's next languages. Its page names the account, as today, and **Sources** has the others (§4.8).
 - **Favourites** in the rail shows a title once.
 - **Hide this category** and what it hides don't change.
 
@@ -1826,7 +1826,7 @@ On the TV it is a side sheet; its text is one block that has the focus, Up and D
 | Resume point (60 s to 95 %) | **▶ Resume** (its place and end are on the thread beside it) · ☆ Favourite · ↺ From the start · ⋯ More |
 | Container won't play here (iPhone MKV/AVI) | **Open in VLC** · ☆ Favourite · Try here anyway · ⋯ More |
 
-**With `US-71`** (OD-24, §4.7): **Sources** has every copy of the card as soon as the page opens, the one that is open first, then account by account; an account with several copies has a row for each, with its quality and its language. It is there from two copies on, also when both are one account's. Only an account that isn't on the card is still looked in, when the list opens; what it has says "Year unknown" or "Other language version", as in §4.11.7. The star and the minute are the title's, whichever copy is open.
+**With `US-71`** (OD-24, §4.7): **Sources** has every copy of the card as soon as the page opens, the one that is open first, then account by account; an account with several copies has a row for each, with its quality and its language. It is there from two copies on, also when both are one account's. Only an account that isn't on the card is still looked in, when the list opens; what it has says "Year unknown" or "Other language version", as in §4.11.7. The star and the minute are the title's, whichever copy is open. A copy chosen there is the one the card opens the next time.
 
 **⋯ More** holds Sources, About this film and what's rare: Open in another app (CHiQ) or Copy stream link (desktop), Remove from Continue watching, Hide this category.
 
@@ -1878,7 +1878,7 @@ On the TV it is a side sheet; its text is one block that has the focus, Up and D
 - A season with more than 200 episodes is virtualised (US-33 AC4).
 - Phone: the seasons are chips above the episodes; past six seasons, one key "Season 2 ▾" opens a sheet with them.
 - **Until the look reaches this page** (as built, `US-29b`): the other tags removed from the raw name (`MULTI`, `4K`) end the meta line, after the chips, and the raw provider name is under the plot, as on the film page. Then both go into **About this series**.
-- **With `US-71`** (OD-24, §4.7): the page shows the seasons of the copy it opened, one account's, never two lists mixed; **Sources** in More has the other accounts'. When the account that the series plays from (not always the one in use) has no next episode, the end screen offers the next one from an account that has it, with its name: "Next: S2 E5, on “‹nickname›”", in French "Suivant : S2 É5, sur « ‹nickname› »". It waits for OK; autoplay stays for the episodes of the account that plays.
+- **With `US-71`** (OD-24, §4.7): the page shows the seasons of the copy it opened, one account's, never two lists mixed; **Sources** in More has the other accounts'; an episode played from one of them makes it the one the series goes on from. When the account that the series plays from (not always the one in use) has no next episode, the end screen offers the next one from an account that has it, with its name: "Next: S2 E5, on “‹nickname›”", in French "Suivant : S2 É5, sur « ‹nickname› »". It waits for OK; autoplay stays for the episodes of the account that plays.
 
 
 ### 4.10 Search (S14), v0.2
@@ -2276,7 +2276,7 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
 - **The other accounts are searched** when the remote reaches the list, or, with a finger or a mouse, when the sheet that shows it opens: Favourite, in the same sheet, asks nobody anything.
 - **Choosing a copy** plays it, as an offer does: the playing or failed stream stops first (one stream per screen), and the notice and the source line follow. Choosing the first source's row is Try again.
 - **On a grouped Live TV row** (§4.6), the list has the row's sources at once, with no search.
-- **Resume, Favourites and Continue watching** follow the title chosen first: a copy's position is saved for the first source, so Home resumes it as before. With `US-71` the other accounts' libraries that have the title get the same place when it is left (§4.7).
+- **Resume, Favourites and Continue watching** follow the title chosen first: a copy's position is saved for the first source, so Home resumes it as before. With `US-71` the other accounts' libraries that have the title get the same place when it is left (§4.7), and **a version of the same card that the person chooses is the title chosen from then on:** once it plays, its position is its own, the card opens it the next time, and Try again, Back and the next episode are its account's. A copy that Switch automatically plays, one that isn't on the card ("Year unknown") and, with one account chosen, any copy stay as before.
 
 **Focus (TV)**
 - The focus is given once, when the failure shows, and nothing that arrives later moves it (the one exception: no source left, §4.14). Left and Right walk the keys, Up and Down change channel.

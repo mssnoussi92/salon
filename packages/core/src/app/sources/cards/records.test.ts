@@ -9,7 +9,8 @@ import {
 import type { OnAccount } from '../../library/accounts-library.ts';
 import { itemSnapshotOf } from '../../library/snapshot.ts';
 import type { AccountItem } from '../types.ts';
-import { cardOf, copy } from './cards.test-support.ts';
+import { copiesInOrder } from './best.ts';
+import { A, B, cardOf, cardsOf, copy } from './cards.test-support.ts';
 import {
   copiesToWrite,
   joinLastEpisodes,
@@ -19,6 +20,7 @@ import {
   recordsOfTitle,
   resumeAcross,
 } from './records.ts';
+import type { TitleCard } from './types.ts';
 
 /** A record of `of` as the library keeps it, on its account. */
 const recordOf = (of: AccountItem): OnAccount<LibrarySnapshot> => ({
@@ -179,6 +181,35 @@ describe('joinRecords', () => {
     ]);
   });
 
+  it('knows by its ID that an older one’s series has no year: never that of 2021 then', () => {
+    const older = episode(1, 'Larkhollow', [1, 1], { older: true, seriesId: '60' });
+    const recent = episode(2, 'Larkhollow', [1, 1], { year: 2021 });
+    // The same series 60, by a star or by a later episode: neither says a year.
+    const starred = recordOf(copy(1, 'Larkhollow', { kind: 'series', id: '60' }));
+    const later = episode(1, 'Larkhollow', [1, 2], { seriesId: '60', id: '6' });
+    for (const known of [starred, later]) {
+      const joined = joinRecords([older, recent], { known: [older, recent, known] });
+      expect(joined).toEqual([[older], [recent]]);
+    }
+    // The year wins, whichever record comes first.
+    const dated = recordOf(copy(1, 'Larkhollow (2021)', { kind: 'series', id: '60' }));
+    for (const known of [
+      [later, dated],
+      [dated, later],
+    ]) {
+      expect(joinRecords([older, recent], { known })).toEqual([[older, recent]]);
+    }
+  });
+
+  it('knows a series by an older episode too, when its title kept the year', () => {
+    const records = [
+      episode(1, 'Larkhollow 2021', [1, 1], { older: true, seriesId: '60' }),
+      episode(1, 'Larkhollow', [1, 2], { older: true, seriesId: '60', id: '6' }),
+      episode(2, 'Larkhollow', [1, 2], { year: 2021 }),
+    ] as const;
+    expect(joinRecords(records)).toEqual([[records[0]], [records[1], records[2]]]);
+  });
+
   it('never joins an episode whose place it can’t read, but knows its series', () => {
     const records = [1, 2].map((n) =>
       episode(n, 'Larkhollow', [2, 4], { year: 2021, unplaced: true }),
@@ -281,6 +312,53 @@ describe('newestOf', () => {
       record: { updatedAt: 30 },
     });
     expect(newestOf(card, progressOf, [{ updatedAt: 10 }])?.copy).toBe(mine);
+  });
+});
+
+describe('a copy chosen in Sources', () => {
+  const english = copy(1, 'EN: Larkhollow 2021');
+  const french = copy(2, 'FR: Larkhollow 2021');
+  /** What the card opens next, once a record of `recorded` was saved at each of these times. */
+  function opensNext(recorded: readonly (readonly [AccountItem, number])[]): AccountItem {
+    const card = cardOf(english, french);
+    const records = new Map(recorded.map(([of, updatedAt]) => [of.itemKey, { updatedAt }]));
+    const begun = newestOf(card, (key) => records.get(key))?.copy ?? undefined;
+    const choice = { accounts: [A, B], languages: ['en'] } as const;
+    return copiesInOrder(card, begun === undefined ? choice : { ...choice, begun })[0];
+  }
+
+  it('is the one the card opens next, as its minute is saved in its own record', () => {
+    expect(opensNext([])).toBe(english);
+    expect(
+      opensNext([
+        [english, 10],
+        [french, 20],
+      ]),
+    ).toBe(french);
+    // Saved for the copy it took the place of, as today, the choice would be lost.
+    expect(opensNext([[english, 20]])).toBe(english);
+  });
+});
+
+describe('a title opened when one account is left, after a trial ended', () => {
+  // The card that the page makes, of the one copy it shows (DESIGN.md §11).
+  const [card] = cardsOf([copy(2, 'Larkhollow 2021 HD')]) as [TitleCard];
+  const trial = copy(1, 'Larkhollow (2021)');
+
+  it('has the trial’s star and minute, written to the one copy there is', () => {
+    const ended = [recordOf(trial), recordOf(copy(1, 'Harrowmere (2021)'))];
+    expect(recordsOfTitle(ended)(card)).toEqual([ended[0]]);
+    expect(copiesToWrite(card, null)).toEqual(card.sources);
+  });
+
+  it('goes on at the trial’s minute until it is played again', () => {
+    const theTrial = { updatedAt: 10 };
+    expect(newestOf(card, () => undefined, [theTrial])).toEqual({ copy: null, record: theTrial });
+    const played = { updatedAt: 20 };
+    expect(newestOf(card, () => played, [theTrial])).toEqual({
+      copy: card.sources[0],
+      record: played,
+    });
   });
 });
 
