@@ -221,6 +221,42 @@ describe('the table', () => {
     expect(lost(15_000, 15_000)?.ok).toBeNull();
   });
 
+  test('lost frames: seconds that were not read are not called good', () => {
+    // 60 seconds of film, a reading every 2 s; `holes` readings are missing, `skip` frames lost.
+    const steady = (
+      kind: string,
+      holes: number,
+      skip: readonly number[] = [],
+    ): [string, string] => {
+      const token = `1-steady-${kind}-1`;
+      const frames = {
+        token,
+        step: 'steady',
+        what: 'frames',
+        seconds: 60,
+        dropped: 0,
+        shown: 3_000,
+      };
+      const samples = Array.from({ length: 30 }, (_, at) => at)
+        .filter((at) => at < 5 || at >= 5 + holes)
+        .map((at) => [`@ ${token} latency 5`, ...reading(at * 100, 128, skip)].join('\n'));
+      return [line(frames) + done(token), `@ ${token} begin 1\n${samples.join('\n')}\n`];
+    };
+    const lost = (holes: number, skip: readonly number[] = []): Row | undefined => {
+      const [page, none] = [steady('page', holes, skip), steady('none', 0)];
+      return new Results(page[0] + none[0], page[1] + none[1])
+        .rows(false)
+        .find((entry) => entry.what === 'Lost because of the page');
+    };
+    expect(lost(0)?.ok).toBe(true);
+    expect(lost(1)?.ok).toBe(true);
+    expect(lost(4)?.ok).toBeNull();
+    expect(lost(4)?.value).toContain("NOT SURE: 7 s weren't read");
+    // Too many were lost in what was read: a no stays a no.
+    const many = Array.from({ length: 20 }, (_, at) => 1_500 + 3 * at);
+    expect(lost(4, many)?.ok).toBe(false);
+  });
+
   test('a picture that stopped drops nothing, and is not a good result', () => {
     const token = '2-long-1';
     const long = (shown: number, error: string): Row | undefined =>
@@ -233,10 +269,28 @@ describe('the table', () => {
         .rows(false)
         .find((entry) => entry.what === 'The long run');
     expect(long(359_996, '')?.ok).toBe(true);
+    expect(long(359_996, '')?.value).toContain('100 % of the film played');
+    expect(long(352_700, '')?.ok).toBe(false);
+    expect(long(352_700, '')?.value).toContain('ONLY 97.9 % OF THE FILM');
     expect(long(180_000, '')?.ok).toBe(false);
     expect(long(180_000, '')?.value).toContain('ONLY 50 % OF THE FILM');
     const error = line({ token, step: 'steady', what: 'player-error', code: 'ERROR_CODE_X' });
     expect(long(359_900, error)?.ok).toBe(false);
     expect(long(359_900, error)?.value).toContain('failed 1 times');
+  });
+
+  test("a key that stopped the try-out doesn't cost the person's answers", () => {
+    const token = 'feel-feel-5';
+    const report =
+      line({ token, step: 'feel', what: 'better', value: 'page' }) +
+      line({ token, step: 'feel', what: 'hole', value: 'no' }) +
+      line({ token, step: 'feel', what: 'state', value: 'stopped' });
+    const rows = new Results(report, '').rows(false).filter((entry) => entry.row === 'You');
+    expect(rows.map((row) => row.value)).toEqual(['the page', 'no']);
+  });
+
+  test('the table says what its figures leave out', () => {
+    const table = print([], []);
+    for (const word of ['H.264', "network's", 'AC-3', 'Video alone']) expect(table).toContain(word);
   });
 });

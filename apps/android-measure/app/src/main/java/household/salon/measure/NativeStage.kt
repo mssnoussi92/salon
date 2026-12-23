@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -46,11 +47,13 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalConfiguration
@@ -62,6 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -75,8 +79,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /**
- * The same two screens in Compose: the same rows, sizes, words and pictures as Salon's TV layout
- * (docs/05 §3.2, §3.3), without anything Salon does behind them. It shows native at its best.
+ * The same two screens in Compose: the same rows, sizes, words, pictures and paint as Salon's TV
+ * layout (docs/05 §2, §3.2, §3.3), without anything Salon does behind them, and in Android's own font.
+ * It shows native at its best.
  */
 class NativeStage(private val activity: Activity, private val overVideo: Boolean) : Stage {
     override val name = "native"
@@ -135,12 +140,23 @@ class NativeStage(private val activity: Activity, private val overVideo: Boolean
     }
 }
 
-private val Canvas0 = Color(0xFF0B0E14)
-private val Surface1 = Color(0xFF141923)
-private val Primary = Color(0xFFF3F5F9)
-private val Secondary = Color(0xFFB7BFCD)
-private val Accent = Color(0xFF5B9DFF)
-private val Tiles = listOf(Color(0xFF5B3A7A), Color(0xFF2E6B5E), Color(0xFF7A3344), Color(0xFF2F4A7A))
+// The look's colours (packages/ui/src/styles/tokens.css).
+private val Wall = Brush.verticalGradient(listOf(Color(0xFF230A30), Color(0xFF140720), Color(0xFF090411)))
+private val Canvas0 = Color(0xFF07030D)
+private val Surface1 = Color(0xFF2A0F3A)
+private val Primary = Color(0xFFFFF3EC)
+private val Secondary = Color(0xFFE9C3D6)
+private val Ink = Color(0xFF2B0522)
+private val InkSoft = Color(0xFF5C1840)
+private val Linen = Color(0xFFFFF3EC)
+private val Lamp = Color(0xFFFFC57D)
+private val Plate = listOf(Color(0xFFC3B2F2), Color(0xFF8D78CC), Color(0xFF6A54AE))
+private val Glow = arrayOf(
+    0f to Color(0xB3FF4F86),
+    0.5f to Color(0x6BFF4F86),
+    0.75f to Color(0x1FFF4F86),
+    1f to Color(0x00FF4F86),
+)
 
 /** TV pixels: Salon's TV layout is drawn on 1920 × 1080 and scaled to the screen's width. */
 @Composable
@@ -182,13 +198,13 @@ private fun Screen(
     focused: (Int) -> Unit,
 ) {
     var at by remember(kind) { mutableIntStateOf(0) }
-    val ground = if (overVideo) Color(0x8C080810) else Canvas0
-    Row(Modifier.fillMaxSize().background(ground).padding(start = 96.tv(), end = 96.tv(), top = 22.tv(), bottom = 54.tv())) {
+    val ground = if (overVideo) Modifier.background(Color(0x8C080810)) else Modifier.background(Wall)
+    Row(Modifier.fillMaxSize().then(ground).padding(start = 96.tv(), end = 96.tv(), top = 22.tv(), bottom = 54.tv())) {
         LazyColumn(Modifier.width(320.tv()).fillMaxHeight().padding(top = 16.tv()), userScrollEnabled = false) {
             items(categories.size) { row ->
                 val chosen = categories[row] == title
-                Box(Modifier.fillMaxWidth().height(64.tv()).clip(RoundedCornerShape(12.tv())).background(Surface1)) {
-                    if (chosen) Box(Modifier.align(Alignment.CenterStart).padding(start = 8.tv()).size(4.tv(), 48.tv()).background(Accent))
+                Box(Modifier.fillMaxWidth().height(64.tv()).clip(RoundedCornerShape(24.tv())).background(Surface1)) {
+                    if (chosen) Box(Modifier.align(Alignment.CenterEnd).padding(end = 16.tv()).size(12.tv()).background(Lamp, CircleShape))
                     Words(categories[row], 24, Primary, Modifier.align(Alignment.CenterStart).padding(horizontal = 24.tv()), bold = chosen)
                 }
             }
@@ -239,16 +255,15 @@ private fun Channels(items: List<Item>, focused: (Int) -> Unit) {
 @Composable
 private fun Channel(item: Item, start: Modifier, focused: () -> Unit) {
     var here by remember { mutableStateOf(false) }
-    val gap = 4.tv()
-    val radius = 12.tv()
-    Row(Modifier.fillMaxWidth().height(88.tv()), verticalAlignment = Alignment.CenterVertically) {
+    val radius = 24.tv()
+    Row(Modifier.fillMaxWidth().height(88.tv()).zIndex(if (here) 1f else 0f).padding(vertical = 4.tv()), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier
                 .width(724.tv())
                 .fillMaxHeight()
-                .ring(here, gap, radius)
+                .ring(here, Lamp, 4.tv(), 7.tv(), radius)
                 .clip(RoundedCornerShape(radius))
-                .background(if (here) Color.White else Surface1)
+                .background(if (here) Linen else Surface1)
                 .then(start)
                 .onFocusChanged {
                     here = it.isFocused
@@ -258,22 +273,35 @@ private fun Channel(item: Item, start: Modifier, focused: () -> Unit) {
                 .padding(horizontal = 16.tv()),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Words(item.number.toString(), 24, if (here) Canvas0 else Secondary, Modifier.width(64.tv()), align = TextAlign.End)
+            Words(item.number.toString(), 24, if (here) InkSoft else Secondary, Modifier.width(64.tv()), align = TextAlign.End)
             Spacer(Modifier.width(16.tv()))
-            Art(item, 96, 54, ContentScale.Fit, Modifier.size(96.tv(), 54.tv()))
+            Art(item, 96, 54, ContentScale.Fit, Modifier.size(96.tv(), 54.tv()), 14.tv())
             Spacer(Modifier.width(16.tv()))
-            Words(item.title, 24, if (here) Canvas0 else Primary)
+            Words(item.title, 24, if (here) Ink else Primary)
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Star() }
     }
 }
 
-/** White ring outside the element, a dark gap between them (docs/05 §2.8). */
-private fun Modifier.ring(shown: Boolean, gap: Dp, radius: Dp): Modifier = drawBehind {
+/** A frame of light outside the element, a dark gap between them (docs/05 §2.8). */
+private fun Modifier.ring(shown: Boolean, color: Color, width: Dp, gap: Dp, radius: Dp): Modifier = drawBehind {
     if (!shown) return@drawBehind
-    val out = gap.toPx()
-    val round = CornerRadius(radius.toPx() + out)
-    drawRoundRect(Color.White, Offset(-out, -out), Size(size.width + 2 * out, size.height + 2 * out), round, Stroke(out))
+    fun frame(paint: Color, from: Float, thick: Float) {
+        val out = from + thick / 2
+        val around = Size(size.width + 2 * out, size.height + 2 * out)
+        drawRoundRect(paint, Offset(-out, -out), around, CornerRadius(radius.toPx() + out), Stroke(thick))
+    }
+    frame(Canvas0, 0f, gap.toPx())
+    frame(color, gap.toPx(), width.toPx())
+}
+
+/** The lamp's halo behind a focused picture: 1.7 times its width, 2.2 times its height. */
+private fun Modifier.halo(shown: Boolean): Modifier = drawBehind {
+    if (!shown) return@drawBehind
+    val reach = size.width * 0.85f
+    scale(1f, size.height * 1.1f / reach) {
+        drawCircle(Brush.radialGradient(*Glow, center = center, radius = reach), reach)
+    }
 }
 
 @Composable
@@ -296,10 +324,10 @@ private fun Star() {
 @Composable
 private fun Information(item: Item) {
     Column(
-        Modifier.width(544.tv()).clip(RoundedCornerShape(16.tv())).background(Surface1).padding(32.tv()),
+        Modifier.width(544.tv()).clip(RoundedCornerShape(40.tv())).background(Surface1).padding(32.tv()),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Art(item, 320, 180, ContentScale.Fit, Modifier.size(320.tv(), 180.tv()))
+        Art(item, 320, 180, ContentScale.Fit, Modifier.size(320.tv(), 180.tv()), 24.tv())
         Spacer(Modifier.height(32.tv()))
         Row(Modifier.fillMaxWidth()) {
             Words(item.number.toString(), 32, Secondary, bold = true)
@@ -331,8 +359,8 @@ private fun Film(item: Item, start: Modifier, focused: () -> Unit) {
     var here by remember { mutableStateOf(false) }
     Column(
         Modifier
+            .zIndex(if (here) 1f else 0f)
             .scale(if (here) 1.08f else 1f)
-            .ring(here, 4.tv(), 12.tv())
             .then(start)
             .onFocusChanged {
                 here = it.isFocused
@@ -340,7 +368,9 @@ private fun Film(item: Item, start: Modifier, focused: () -> Unit) {
             }
             .focusable(),
     ) {
-        Art(item, 206, 310, ContentScale.Crop, Modifier.fillMaxWidth().aspectRatio(2f / 3f))
+        Box(Modifier.halo(here).ring(here, Linen, 7.tv(), 7.tv(), 20.tv())) {
+            Art(item, 206, 310, ContentScale.Crop, Modifier.fillMaxWidth().aspectRatio(2f / 3f), 20.tv())
+        }
         Row(Modifier.height(36.tv()), verticalAlignment = Alignment.CenterVertically) {
             Words(item.title, 20, Primary, Modifier.weight(1f, fill = false))
             Spacer(Modifier.width(8.tv()))
@@ -351,22 +381,35 @@ private fun Film(item: Item, start: Modifier, focused: () -> Unit) {
 
 /** A picture over its initials, as Salon's Artwork: the tile shows until the picture is decoded. */
 @Composable
-private fun Art(item: Item, width: Int, height: Int, scale: ContentScale, modifier: Modifier) {
+private fun Art(item: Item, width: Int, height: Int, scale: ContentScale, modifier: Modifier, radius: Dp) {
     val target = with(LocalDensity.current) { width.tv().roundToPx() to height.tv().roundToPx() }
     var picture by remember(item) { mutableStateOf(item.picture?.let { Pictures.ready(it, target.first) }) }
     if (picture == null && item.picture != null) {
         LaunchedEffect(item) { picture = Pictures.load(item.picture, target.first, target.second) }
     }
-    val round = RoundedCornerShape(12.tv())
-    Box(modifier.clip(round), contentAlignment = Alignment.Center) {
+    val plate = scale == ContentScale.Fit
+    Box(
+        modifier.clip(RoundedCornerShape(radius)).then(if (plate) Modifier.plate() else Modifier.background(Surface1)),
+        contentAlignment = Alignment.Center,
+    ) {
         val shown = picture
         if (shown == null) {
-            Box(Modifier.fillMaxSize().background(Tiles[item.number % Tiles.size]), contentAlignment = Alignment.Center) {
-                Words(item.title.split(' ').take(2).joinToString("") { it.take(1) }.uppercase(), 32, Primary, bold = true)
-            }
+            val initials = item.title.split(' ').take(2).joinToString("") { it.take(1) }.uppercase()
+            Words(initials, 32, if (plate) Ink else Primary, bold = true)
         } else {
-            Image(shown, contentDescription = null, contentScale = scale, modifier = Modifier.fillMaxSize())
+            val margin = if (plate) Modifier.padding((width * 8 / 100).tv()) else Modifier
+            Image(shown, contentDescription = null, contentScale = scale, modifier = Modifier.fillMaxSize().then(margin))
         }
+    }
+}
+
+/** The plate behind a channel's logo: a middle tone with a light along its top. */
+private fun Modifier.plate(): Modifier = drawBehind {
+    drawRect(Brush.linearGradient(Plate, Offset(size.width * 0.25f, 0f), Offset(size.width * 0.75f, size.height)))
+    val reach = size.width * 0.8f
+    scale(1f, size.height * 0.6f / reach, Offset(size.width * 0.22f, 0f)) {
+        val light = Brush.radialGradient(listOf(Color(0x52FFFFFF), Color(0x00FFFFFF)), Offset(size.width * 0.22f, 0f), reach)
+        drawCircle(light, reach, Offset(size.width * 0.22f, 0f))
     }
 }
 

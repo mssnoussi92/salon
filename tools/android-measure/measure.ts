@@ -16,11 +16,12 @@
 // for, never written: not in a file, not on the command line, and adb's texts say <tv>.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
+import { text } from 'node:stream/consumers';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { APP_FILES, Adb, PACKAGE, TV_DIR, sleep } from './adb.ts';
+import { APP_FILES, Adb, PACKAGE, PUSHED, TV_DIR, sleep } from './adb.ts';
 import { Results, major, print } from './table.ts';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
@@ -49,48 +50,92 @@ for (let folder = out; folder !== dirname(folder); folder = dirname(folder)) {
   if (existsSync(join(folder, '.git'))) stop('--out doit être un dossier hors de tout dépôt git.');
 }
 mkdirSync(join(out, 'public'), { recursive: true });
+/** A file of that folder as it is shown: from the person's own folder, whose name stays out. */
+const shown = (file: string): string => {
+  const path = relative(homedir(), join(out, file));
+  return path.startsWith('..') ? join(basename(out), file) : path;
+};
 
 // ---- Which device
 
+/** The answers of a robot, one a line; no answer is an empty one. */
+let given: string[] | undefined;
+
 async function ask(question: string): Promise<string> {
+  if (!process.stdin.isTTY) {
+    given ??= (await text(process.stdin)).split('\n');
+    say(question);
+    return given.shift()?.trim() ?? '';
+  }
   const terminal = createInterface({ input: process.stdin, output: process.stdout });
-  const answer = await terminal.question(question);
+  // Ctrl+C leaves, without a word about the program's inside; Ctrl+D is an empty answer.
+  terminal.on('SIGINT', () => process.exit(130));
+  const nothing = new Promise<string>((done) => terminal.on('close', () => done('')));
+  const answer = await Promise.race([terminal.question(question), nothing]);
   terminal.close();
   return answer.trim();
 }
+/** Anything else than a yes is a no. */
+const agreed = async (question: string): Promise<boolean> =>
+  /^o(ui)?$/i.test(await ask(`${question} (oui / non) `));
 
 async function connect(): Promise<Adb> {
   if (values.pair) {
-    const where = await ask("Adresse d'association affichée par la télé (avec son port) : ");
+    const where = await ask(
+      "Adresse d'association affichée par la télé, avec le code (entière) : ",
+    );
     const code = await ask('Code affiché par la télé : ');
     const paired = new Adb(where).host('pair', where, code);
     if (!/success/i.test(paired.text)) stop(`L'association a échoué : ${paired.text}`);
   }
-  const typed = await ask('Adresse de la télé (Paramètres → Réseau) : ');
+  const typed = (await ask('Adresse de la télé (entière, si elle finit par « : » et un nombre) : '))
+    // A space slips in easily when one copies from a screen.
+    .replaceAll(/\s/g, '');
   if (typed === '') stop('Aucune adresse.');
   const address = typed.includes(':') ? typed : `${typed}:5555`;
   const adb = new Adb(address);
+  // A TV that waited for its answer too long doesn't ask again on the same connection.
+  if (adb.run(['get-state'], 10_000).text !== 'device') adb.leave();
   const answer = adb.host('connect', address);
-  if (!/connected to/i.test(answer.text)) {
+  // "failed to authenticate": it is there, and its question is on the screen (see `allowed`).
+  if (!/connected to|failed to authenticate/i.test(answer.text)) {
     stop(
       [
-        `La télé ne répond pas (${answer.text}).`,
+        `La télé ne répond pas (${answer.text || 'aucune réponse'}).`,
+        "- L'adresse est-elle la bonne ? La télé est-elle allumée, sur le même réseau que l'ordinateur ?",
         '- « Débogage USB » est-il activé ? Certaines télés ont en plus « Débogage réseau » ou « Débogage sans fil ».',
-        "- Si la télé affiche une adresse d'association et un code, relance avec --pair.",
+        '- La télé affiche une adresse avec un nombre à la fin (« :37123 ») ? Tape-la entière.',
+        "- Elle affiche aussi un code d'association ? Relance avec --pair.",
       ].join('\n'),
     );
   }
   return adb;
 }
 
+/** Waits for the person's yes on the TV, or for a TV that is still waking up. */
 async function allowed(adb: Adb): Promise<void> {
+  let asks = false;
   for (let tries = 0; tries < 60; tries += 1) {
-    const state = adb.run(['get-state']).text;
+    const state = adb.run(['get-state'], 10_000).text;
     if (state === 'device') return;
-    if (tries === 0) say('Sur la télé : réponds « Toujours autoriser cet ordinateur ».');
+    if (/unauthorized|authorizing/i.test(state)) {
+      if (!asks) {
+        say(
+          'La télé pose une question : coche « Toujours autoriser sur cet ordinateur », puis OK. J’attends.',
+        );
+      }
+      asks = true;
+    } else if (tries % 5 === 4) {
+      // Asleep or just switched on: a new connection. Never while it asks, it would ask twice.
+      adb.there();
+    }
     await sleep(2_000);
   }
-  stop("La télé n'a pas autorisé l'ordinateur.");
+  stop(
+    asks
+      ? "La télé n'a pas autorisé l'ordinateur. Relance la même commande : la télé repose la question."
+      : 'La télé ne répond plus. Allume-la avec la télécommande, puis relance la même commande.',
+  );
 }
 
 // ---- The first session
@@ -155,6 +200,13 @@ async function free(adb: Adb): Promise<void> {
   adb.shell("pkill -9 -f 'on-tv[.]sh'; pkill -9 -f 'logcat.*Salon[SM]'");
 }
 
+const NAMES: Readonly<Record<string, string>> = {
+  setup: 'La préparation',
+  feel: "L'essai avec la télécommande",
+  1: 'La partie 1',
+  2: 'La partie 2',
+};
+
 /** The part goes on by itself on the TV: the network may drop, the laptop may be closed. */
 async function start(adb: Adb, part: string): Promise<void> {
   await free(adb);
@@ -173,7 +225,14 @@ async function start(adb: Adb, part: string): Promise<void> {
     await sleep(500);
     if (adb.part(part) !== '') return;
   }
-  stop(`La partie ${part} n'a pas démarré.`);
+  const why = adb.shell(`tail -n 3 ${TV_DIR}/part${part}.txt 2>/dev/null`);
+  stop(
+    [
+      `${NAMES[part] ?? 'La mesure'} n'a pas démarré. Relance la même commande.`,
+      'Si ça recommence : éteins la télé, rallume-la, puis relance. Sinon, envoie-nous ce message.',
+      ...(why === '' ? [] : [`(${why})`]),
+    ].join('\n'),
+  );
 }
 
 /** Waits for the end of a part, through any cut of the network: `done`, `stopped` or `cut`. */
@@ -193,15 +252,41 @@ async function ending(adb: Adb, part: string): Promise<string> {
   return 'cut';
 }
 
+/** The command was run again over finished results: they come to the laptop, then the person says. */
+async function keep(adb: Adb): Promise<void> {
+  const parts = ['part1', 'part2', 'partfeel'].map((part) => `${TV_DIR}/${part}.done`);
+  if (adb.shell(`cat ${parts.join(' ')} 2>/dev/null`) === '') return;
+  if (await tables(adb)) say(`Copiés sur l'ordinateur : ${shown('public/resultat.txt')}`);
+  if (await agreed('La télé garde déjà des résultats. Tout recommencer ?')) return;
+  say(
+    [
+      "Rien n'est effacé. La même commande avec :",
+      '  --part 1    refait seulement ce qui manque à la partie 1',
+      '  --part 2    lance les 2 heures',
+      '  --collect   montre les résultats',
+    ].join('\n'),
+  );
+  process.exit(0);
+}
+
 async function session(adb: Adb, apk: string): Promise<void> {
   await allowed(adb);
   await free(adb);
+  await keep(adb);
   webview(adb);
   sleepSettings(adb);
   adb.shell(`rm -rf ${TV_DIR}; mkdir -p ${TV_DIR}`);
-  // A former session's files are kept beside the new ones.
-  if (existsSync(join(out, 'raw')))
-    renameSync(join(out, 'raw'), join(out, `raw-${String(Date.now())}`));
+  // A former session's files, its tables too, are kept beside the new ones.
+  if (existsSync(join(out, 'raw'))) {
+    const former = join(out, `raw-${String(Date.now())}`);
+    renameSync(join(out, 'raw'), former);
+    for (const [name] of TABLES) {
+      for (const file of [`${name}.txt`, `${name}.json`]) {
+        if (existsSync(join(out, file)))
+          renameSync(join(out, file), join(former, file.replace('/', '-')));
+      }
+    }
+  }
   install(adb, apk);
   const since = Date.now();
   say("L'application se prépare toute seule sur la télé. Ne touche à rien.");
@@ -224,7 +309,7 @@ async function session(adb: Adb, apk: string): Promise<void> {
   if (after.token('feel-feel') === null) {
     stop(
       felt === 'stopped'
-        ? 'Interrompu. Relance la même commande quand tu veux.'
+        ? "Interrompu. Si une touche a ouvert autre chose, ce n'est pas grave : lance la même commande avec --part 1. Sinon, relance la même commande."
         : [
             `Cet essai a échoué. Dis-le-nous : ${after.events().join(', ') || felt}`,
             'Relance la même commande. Si ça échoue encore, la mesure marche sans cet essai : --part 1.',
@@ -258,23 +343,31 @@ async function fetch_(adb: Adb): Promise<Results> {
   return new Results(report, pull(`${TV_DIR}/samples.txt`, 'samples.txt'));
 }
 
-async function collect(adb: Adb): Promise<boolean> {
-  await allowed(adb);
+const TABLES = [
+  ['resultat-complet', true],
+  ['public/resultat', false],
+] as const;
+
+/** Reads the TV's results and writes the two tables: true when there was something to read. */
+async function tables(adb: Adb): Promise<boolean> {
   const results = await fetch_(adb);
   const events = results.events();
   if (results.token('setup-facts') === null) {
     say("Aucun résultat lu sur la télé. Les fichiers d'avant, s'il y en a, ne sont pas remplacés.");
     return false;
   }
-  for (const [name, exact] of [
-    ['resultat-complet', true],
-    ['public/resultat', false],
-  ] as const) {
+  for (const [name, exact] of TABLES) {
     const rows = results.rows(exact);
     writeFileSync(join(out, `${name}.txt`), `${print(rows, events)}\n`);
     writeFileSync(join(out, `${name}.json`), `${JSON.stringify({ rows, events }, null, 2)}\n`);
   }
-  say(print(results.rows(false), events));
+  return true;
+}
+
+async function collect(adb: Adb): Promise<boolean> {
+  await allowed(adb);
+  if (!(await tables(adb))) return false;
+  say(readFileSync(join(out, 'public/resultat.txt'), 'utf8'));
   const words: Record<string, string> = {
     done: 'complète',
     running: 'en cours',
@@ -283,20 +376,36 @@ async function collect(adb: Adb): Promise<boolean> {
     cut: 'coupée (la télé a redémarré ?), à relancer',
     '': 'pas encore lancée',
   };
-  say(`\nPartie 1 : ${words[adb.part('1')] ?? '?'}. Partie 2 : ${words[adb.part('2')] ?? '?'}.`);
-  say(`Tableau complet, à garder pour toi : ${join(out, 'resultat-complet.txt')}`);
+  say(`Partie 1 : ${words[adb.part('1')] ?? '?'}. Partie 2 : ${words[adb.part('2')] ?? '?'}.`);
+  say(`À nous envoyer : ${shown('public/resultat.txt')}`);
+  say(`À garder pour toi : ${shown('resultat-complet.txt')}`);
   return true;
 }
 
-function remove(adb: Adb): void {
+/** Takes everything of ours away, then looks: it never says "erased" of something that is there. */
+async function remove(adb: Adb): Promise<void> {
   adb.shell("pkill -9 -f 'on-tv[.]sh'; pkill -9 -f 'logcat.*Salon[SM]'");
   adb.shell(`am force-stop ${PACKAGE}`);
   adb.run(['uninstall', PACKAGE]);
-  adb.shell(`rm -rf ${TV_DIR}`);
+  adb.shell(`rm -rf ${TV_DIR} ${PUSHED}`);
   adb.shell("setprop log.tag.SalonState ''; setprop log.tag.SalonMeasure ''");
+  await found(adb);
+  const app = adb.shell(`pm path ${PACKAGE}; echo looked`);
+  if (!app.includes('looked') || app.includes('package:')) {
+    stop(
+      "L'application est encore sur la télé. Relance la même commande avec --remove, ou efface-la sur la télé : Paramètres → Applis → « Salon (mesure) » → Désinstaller.",
+    );
+  }
+  const files = adb.shell(`ls -d ${TV_DIR} ${PUSHED} 2>/dev/null`);
+  if (files !== '') say(`(Des fichiers sont restés sur la télé : ${files.replaceAll('\n', ', ')})`);
   adb.leave();
   say(
-    "L'application est effacée. Sur la télé, remets « Économiseur d'énergie » comme avant et, si tu veux, coupe « Débogage USB ».",
+    [
+      '',
+      "L'application est effacée. Sur la télé, il te reste deux choses à faire :",
+      '- Coupe « Débogage USB » et, si tu l’avais activé, « Débogage réseau » ou « sans fil » : sinon la télé reste ouverte au réseau.',
+      "- Remets « Économiseur d'énergie » comme avant.",
+    ].join('\n'),
   );
 }
 
@@ -310,9 +419,8 @@ if (values.collect || values.remove) {
   const read = await collect(adb);
   if (values.remove) {
     const there = adb.shell(`pm path ${PACKAGE}`).includes('package:');
-    if (!read && there && !/^o/i.test(await ask('Effacer quand même ? (oui / non) ')))
-      stop('Rien n’est effacé.');
-    remove(adb);
+    if (!read && there && !(await agreed('Effacer quand même ?'))) stop('Rien n’est effacé.');
+    await remove(adb);
   }
 } else if (values.part !== undefined) {
   if (values.part !== '1' && values.part !== '2') stop('--part 1 ou --part 2.');

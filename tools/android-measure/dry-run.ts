@@ -9,7 +9,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { APP_FILES, Adb, PACKAGE, TV_DIR, sleep } from './adb.ts';
+import { APP_FILES, Adb, PACKAGE, PUSHED, TV_DIR, sleep } from './adb.ts';
 import { parseReport } from './table.ts';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
@@ -38,7 +38,7 @@ const check = (ok: boolean, what: string): void => {
   if (!ok) failures.push(what);
 };
 
-/** The owner's command, with its answer to the only question; what it prints is shown and kept. */
+/** The owner's command, with the address and no other answer (an empty one is a no); what it prints is shown and kept. */
 function measure(...args: readonly string[]): Promise<{ code: number; text: string }> {
   const all = [join(HERE, 'measure.ts'), '--out', out, ...args];
   if (!values.full) all.push('--short');
@@ -255,6 +255,14 @@ if (!values.full) {
   );
 }
 check((await measure('--collect')).code === 0, 'the table of part 1');
+if (!values.full) {
+  const kept = steps();
+  const over = await measure('--apk', apk);
+  check(
+    over.code === 0 && over.text.includes('Tout recommencer') && steps() === kept,
+    'the first command run again asks before it erases, and no answer is a no',
+  );
+}
 
 if (!values.full) {
   log('== A day later: the TV was switched off, part 2, stopped with Home, then again');
@@ -289,6 +297,8 @@ check(adb.part('2') === 'done', 'part 2 is complete');
 log(`part 2 took ${String(Math.round((Date.now() - partTwo) / 60_000))} min`);
 
 log('== The end');
+// An installation that was cut leaves the app's file behind.
+adb.shell(`touch ${PUSHED}`);
 check((await measure('--remove')).code === 0, 'the table, then the app is removed');
 const table = readFileSync(join(out, 'public/resultat.txt'), 'utf8');
 const full = readFileSync(join(out, 'resultat-complet.txt'), 'utf8');
@@ -296,7 +306,7 @@ check(!full.includes(address) && !table.includes(address), 'no address in the ta
 check(/\d+\.\d+\.\d+\.\d+/.test(full), 'the full table has the exact WebView version');
 check(!/\d+\.\d+\.\d+\.\d+/.test(table), 'the public one has not');
 check(!adb.shell('pm list packages').includes(PACKAGE), 'no app is left');
-check(adb.shell(`ls -d ${TV_DIR} ${APP_FILES} 2>/dev/null`) === '', 'no file is left');
+check(adb.shell(`ls -d ${TV_DIR} ${PUSHED} ${APP_FILES} 2>/dev/null`) === '', 'no file is left');
 check(adb.shell('getprop log.tag.SalonState') === '', 'the log level is as before');
 const readers = adb.shell("pgrep -f 'on-tv[.]sh|logcat.*Salon[SM]'");
 check(!adb.busy() && readers === '', 'nothing runs any more');

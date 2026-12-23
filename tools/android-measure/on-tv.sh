@@ -293,6 +293,19 @@ trips() {
   finish 60 ""
 }
 
+# The arrow on both lists, without and over the video.
+looks() {
+  kind="$1"
+  for screen in list wall; do
+    for video in false true; do
+      do_step "focus-$kind-$screen-$video" 400 "" focus --es kind "$kind" --es screen "$screen" \
+        --ez video "$video" --ei moves "$MOVES" --ei holds "$HOLDS"
+    done
+  done
+  agree "$kind"
+}
+steady() { do_step "steady-$1" "$((RUN + 200))" frames steady --es kind "$1" --ei seconds "$RUN"; }
+
 echo $$ > "$D/pid"
 echo running > "$D/part$PART.state"
 listen
@@ -311,19 +324,13 @@ steps() {
       ;;
     feel) do_step feel 1800 "" feel ;;
     1)
+      # The question that decides comes first: what the page costs the video.
       cold
-      for kind in page native; do
-        for screen in list wall; do
-          for video in false true; do
-            do_step "focus-$kind-$screen-$video" 400 "" focus --es kind "$kind" --es screen "$screen" \
-              --ez video "$video" --ei moves "$MOVES" --ei holds "$HOLDS"
-          done
-        done
-        agree "$kind"
-      done
-      for kind in page none native; do
-        do_step "steady-$kind" "$((RUN + 200))" frames steady --es kind "$kind" --ei seconds "$RUN"
-      done
+      looks page
+      steady page
+      steady none
+      looks native
+      steady native
       do_step zaps 400 "" zaps --ei zaps "$ZAPS"
       trips
       ;;

@@ -1,0 +1,259 @@
+import { spawnSync } from 'node:child_process';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+
+// The owner's command itself, in a home folder of its own, with a fake adb first on the PATH.
+const HERE = fileURLToPath(new URL('.', import.meta.url));
+const ADDRESS = 'tv.example:40123';
+const DIR = '/data/local/tmp/salon-measure';
+const done = (token: string): string =>
+  `${JSON.stringify({ t: 1, token, step: 'x', what: 'state', value: 'done' })}\n`;
+const PREPARED = ['setup-facts-1', 'setup-signin-1', 'setup-checks-1'].map(done).join('');
+/** The TV's own folder after part 1. */
+const FINISHED: Readonly<Record<string, string>> = {
+  'report.jsonl': PREPARED,
+  'partfeel.done': 'feel\n',
+  'part1.done': 'cold-1\n',
+  'part1.state': 'done',
+};
+
+/** What fake-adb.sh plays. */
+interface Tv {
+  readonly link: 'none' | 'unauthorized' | 'offline' | 'device';
+  /** Is there a TV at this address? */
+  readonly reachable: boolean;
+  /** Does it know the computer already? */
+  readonly knows: boolean;
+  /** The person says yes at the n-th look; null: never. */
+  readonly yesAfter: number | null;
+  /** So many connections find it still waking up. */
+  readonly asleep: number;
+  readonly files: Readonly<Record<string, string>>;
+  readonly app: boolean;
+  /** The TV refuses to uninstall. */
+  readonly keepsApp: boolean;
+  /** How each part ends; one that isn't here never starts. */
+  readonly ends: Readonly<Record<string, string>>;
+  readonly report: string;
+}
+const ENDS = { setup: 'done', feel: 'done', 1: 'running', 2: 'running' };
+const KNOWN: Tv = {
+  link: 'none',
+  reachable: true,
+  knows: true,
+  yesAfter: null,
+  asleep: 0,
+  files: {},
+  app: false,
+  keepsApp: false,
+  ends: ENDS,
+  report: PREPARED + done('feel-feel-1'),
+};
+
+let home = '';
+beforeEach(() => {
+  home = mkdtempSync(join(tmpdir(), 'measure-'));
+  mkdirSync(join(home, 'bin'));
+  symlinkSync(join(HERE, 'fake-adb.sh'), join(home, 'bin/adb'));
+  writeFileSync(join(home, 'salon-measure.apk'), '');
+});
+afterEach(() => {
+  rmSync(home, { recursive: true });
+});
+
+interface Run {
+  readonly code: number | null;
+  readonly text: string;
+  readonly calls: readonly string[];
+  readonly files: readonly string[];
+  readonly app: boolean;
+}
+function run(scene: Partial<Tv>, answers: string, ...args: readonly string[]): Run {
+  const tv = { ...KNOWN, ...scene };
+  const folder = mkdtempSync(join(home, 'fake-'));
+  mkdirSync(join(folder, 'tv'));
+  const files: Record<string, string | null> = {
+    link: tv.link,
+    reachable: tv.reachable ? '' : null,
+    knows: tv.knows ? '' : null,
+    'yes-after': tv.yesAfter === null ? null : String(tv.yesAfter),
+    asleep: String(tv.asleep),
+    app: tv.app ? '' : null,
+    'keeps-app': tv.keepsApp ? '' : null,
+    report: tv.report,
+    ...Object.fromEntries(Object.entries(tv.ends).map(([part, end]) => [`ends-${part}`, end])),
+    ...Object.fromEntries(Object.entries(tv.files).map(([name, text]) => [`tv/${name}`, text])),
+  };
+  for (const [name, text] of Object.entries(files)) {
+    if (text !== null) writeFileSync(join(folder, name), text);
+  }
+  const { status, stdout, stderr } = spawnSync(
+    process.execPath,
+    [join(HERE, 'measure.ts'), ...args],
+    {
+      encoding: 'utf8',
+      input: `${ADDRESS}\n${answers}`,
+      env: {
+        HOME: home,
+        PATH: `${join(home, 'bin')}:/usr/bin:/bin`,
+        FAKE_TV: folder,
+        SALON_MEASURE_PACE: '0',
+      },
+    },
+  );
+  const text = stdout + stderr;
+  // Whatever happens: never the address, never the home folder.
+  expect(text).not.toContain('tv.example');
+  expect(text).not.toContain(home);
+  return {
+    code: status,
+    text,
+    calls: readFileSync(join(folder, 'calls'), 'utf8').split('\n'),
+    files: readdirSync(join(folder, 'tv')),
+    app: existsSync(join(folder, 'app')),
+  };
+}
+const bare = (scene: Partial<Tv>, answers: string): Run =>
+  run(scene, answers, '--apk', join(home, 'salon-measure.apk'));
+const count = (calls: readonly string[], verb: string): number =>
+  calls.filter((call) => call.split(' ')[0] === verb).length;
+
+describe('the TV and the computer', () => {
+  test('the first time: the TV asks, the person says yes', () => {
+    const { code, text, calls } = run(
+      { knows: false, yesAfter: 3, files: FINISHED },
+      '',
+      '--collect',
+    );
+    expect(text).toContain('La télé pose une question');
+    expect(code).toBe(0);
+    expect(count(calls, 'connect')).toBe(1);
+  });
+
+  test('the person says no, or nothing: it was asked once, and says how to be asked again', () => {
+    const { code, text, calls } = run({ knows: false }, '', '--collect');
+    expect(code).toBe(1);
+    expect(text).toContain('Relance la même commande : la télé repose la question.');
+    expect(count(calls, 'connect')).toBe(1);
+  });
+
+  test('the question is gone: the command run again brings it back', () => {
+    const former = { link: 'unauthorized', knows: false, yesAfter: 2, files: FINISHED } as const;
+    const { code, text, calls } = run(former, '', '--collect');
+    expect(text).toContain('La télé pose une question');
+    expect(code).toBe(0);
+    expect(count(calls, 'disconnect')).toBe(1);
+  });
+
+  test('already allowed: no question, and a link that is there is kept', () => {
+    for (const link of ['none', 'device'] as const) {
+      const { code, text, calls } = run({ link, files: FINISHED }, '', '--collect');
+      expect(code).toBe(0);
+      expect(text).not.toContain('pose une question');
+      expect(count(calls, 'disconnect')).toBe(link === 'none' ? 1 : 0);
+    }
+  });
+
+  test('a wrong address: an error at once, the address first', () => {
+    const { code, text } = run({ reachable: false }, '', '--collect');
+    expect(code).toBe(1);
+    expect(text).toContain('La télé ne répond pas (failed to connect');
+    expect(text.indexOf("L'adresse est-elle la bonne")).toBeLessThan(text.indexOf('Débogage USB'));
+  });
+
+  test('a TV that is waking up is waited for; one that sleeps is said to', () => {
+    const waking = run({ asleep: 2, files: FINISHED }, '', '--collect');
+    expect(waking.code).toBe(0);
+    const asleep = run({ asleep: 1_000 }, '', '--collect');
+    expect(asleep.code).toBe(1);
+    expect(asleep.text).toContain('Allume-la avec la télécommande');
+  });
+});
+
+describe('the session', () => {
+  test('goes on to part 1', () => {
+    const { code, text } = bare({}, '');
+    expect(text).toContain('La partie 1 tourne sur la télé');
+    expect(text).not.toContain('Tout recommencer');
+    expect(code).toBe(0);
+  });
+
+  test.each(['', 'non\n', 'on verra\n'])('results are there, the answer is %j: kept', (answer) => {
+    const { code, text, files } = bare({ files: FINISHED }, answer);
+    expect(text).toContain('La télé garde déjà des résultats. Tout recommencer ? (oui / non)');
+    for (const option of ['--part 1', '--part 2', '--collect']) expect(text).toContain(option);
+    expect(code).toBe(0);
+    expect(files).toEqual(Object.keys(FINISHED).sort());
+    expect(readFileSync(join(home, 'salon-mesure/raw/report.jsonl'), 'utf8')).toBe(PREPARED);
+  });
+
+  test('results are there, the answer is yes: they are on the computer first', () => {
+    const { code, calls } = bare({ files: FINISHED }, 'oui\n');
+    expect(code).toBe(0);
+    const at = (what: string): number => calls.findIndex((call) => call.includes(what));
+    expect(at('report.jsonl')).toBeLessThan(at('rm -rf'));
+    const folder = join(home, 'salon-mesure');
+    const former = readdirSync(folder).find((name) => name.startsWith('raw-')) ?? '';
+    expect(readdirSync(join(folder, former)).sort()).toEqual([
+      'public-resultat.json',
+      'public-resultat.txt',
+      'report.jsonl',
+      'resultat-complet.json',
+      'resultat-complet.txt',
+    ]);
+  });
+
+  test('a key that opens another app during the try-out: --part 1 goes round it', () => {
+    const { code, text } = bare({ ends: { ...ENDS, feel: 'stopped' }, report: PREPARED }, '');
+    expect(code).toBe(1);
+    expect(text).toContain('Si une touche a ouvert autre chose');
+    expect(text).toContain('--part 1');
+  });
+
+  test('a part that does not start: what to do next', () => {
+    const { code, text } = bare({ ends: {} }, '');
+    expect(code).toBe(1);
+    expect(text).toContain("La préparation n'a pas démarré. Relance la même commande.");
+  });
+});
+
+describe('the end', () => {
+  test('the files are shown from the home folder', () => {
+    const { text } = run({ files: FINISHED }, '', '--collect');
+    expect(text).toContain('À nous envoyer : salon-mesure/public/resultat.txt');
+  });
+
+  test('erased: the app, its files, the pushed file; then what to switch off', () => {
+    const { code, text, calls, app } = run({ files: FINISHED, app: true }, '', '--remove');
+    expect(code).toBe(0);
+    expect(app).toBe(false);
+    expect(calls.join('\n')).toContain(`rm -rf ${DIR} ${DIR}.apk`);
+    expect(text).toMatch(/L'application est effacée[^]*Débogage USB[^]*Économiseur d'énergie/);
+  });
+
+  test('an app that stays is said to stay', () => {
+    const { code, text } = run({ files: FINISHED, app: true, keepsApp: true }, '', '--remove');
+    expect(code).toBe(1);
+    expect(text).toContain("L'application est encore sur la télé");
+    expect(text).not.toContain('est effacée');
+  });
+
+  test('nothing could be read: it asks before it erases', () => {
+    const { code, text, app } = run({ app: true }, '', '--remove');
+    expect(code).toBe(1);
+    expect(text).toContain('Rien n’est effacé');
+    expect(app).toBe(true);
+  });
+});

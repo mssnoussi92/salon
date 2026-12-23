@@ -373,7 +373,7 @@ class MeasureActivity : ComponentActivity() {
 
     /**
      * Rows 2 to 5: the film, and an arrow every 400 ms over it: half of each window in the list,
-     * half on the wall. `kind` none is the same page, hidden: what the video loses by itself.
+     * half on the wall. `kind` none is the page, hidden and idle: what the video loses by itself.
      * The counters are told for the first and the last window: the same work, so that the 2 hours
      * show a TV that slows down when it is hot.
      */
@@ -391,7 +391,8 @@ class MeasureActivity : ComponentActivity() {
             val from = SystemClock.uptimeMillis()
             for ((half, screen) in listOf("list", "wall").withIndex()) {
                 if (kind != "none" && at + half > 0) stage.open(screen)
-                walk(start + at * window * 1_000L + (half + 1) * window * 500L)
+                val end = start + at * window * 1_000L + (half + 1) * window * 500L
+                if (kind == "none") delay(end - SystemClock.uptimeMillis()) else walk(end)
             }
             if (windows > 1 && at == 0) frames("frames-first", kind, from, here, picture.counters())
             if (windows > 1 && at == windows - 1) frames("frames-last", kind, from, here, picture.counters())

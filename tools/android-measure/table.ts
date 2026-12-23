@@ -122,11 +122,21 @@ function played(line: ReportLine | undefined): number | null {
   const seen = (number(line?.dropped) ?? 0) + (number(line?.shown) ?? 0);
   return seconds === null || seconds === 0 ? null : Math.min(1, seen / (FPS * seconds));
 }
-const whole = (line: ReportLine | undefined): boolean => (played(line) ?? 0) >= 0.9;
-const stopped = (line: ReportLine | undefined): string =>
-  whole(line)
-    ? ''
-    : `; ONLY ${String(Math.round(100 * (played(line) ?? 0)))} % OF THE FILM WAS PLAYED`;
+const whole = (line: ReportLine | undefined, least = 0.9): boolean => (played(line) ?? 0) >= least;
+/** Rounded down, so that 97.96 never reads as 98. */
+const share = (line: ReportLine | undefined, least = 0.9): string => {
+  const percent = String(Math.floor(1000 * (played(line) ?? 0)) / 10);
+  return whole(line, least)
+    ? `; ${percent} % of the film played`
+    : `; ONLY ${percent} % OF THE FILM WAS PLAYED`;
+};
+/** The 2 hours: 2.4 minutes may be missing, no more. */
+const LONG_SHARE = 0.98;
+/**
+ * Seconds of a run without a reading of its frames, that the table forgives. On a 60 Hz screen two
+ * readings that don't overlap hide about half of the lost frames that stand alone.
+ */
+const UNREAD = 3;
 
 /** KB of one `dumpsys meminfo`: TOTAL counts the swapped pages already when they are PSS. */
 export function memoryOf(lines: readonly string[]): number | null {
@@ -328,6 +338,7 @@ export class Results {
   private frames(): Row[] {
     const rows: Row[] = [];
     const lost: Record<string, number | null> = {};
+    const unread: Record<string, number> = {};
     for (const kind of ['none', 'page', 'native']) {
       const name = `1-steady-${kind}`;
       const read = presentedFrames(
@@ -339,16 +350,17 @@ export class Results {
         read.expected < 1_000 || !whole(counted)
           ? null
           : (1000 * (read.expected - read.shown)) / read.expected;
+      unread[kind] = Math.max(read.notRead, (number(counted?.seconds) ?? 0) - read.expected / FPS);
       const decoder =
         counted === undefined
           ? 'not measured'
-          : `decoder: ${String(counted.dropped)} dropped of ${String((number(counted.dropped) ?? 0) + (number(counted.shown) ?? 0))}${stopped(counted)}`;
+          : `decoder: ${String(counted.dropped)} dropped of ${String((number(counted.dropped) ?? 0) + (number(counted.shown) ?? 0))}${share(counted)}`;
       const screen =
         lost[kind] === null
           ? read.expected < 1_000
             ? "the TV doesn't give --latency"
             : 'screen: not judged'
-          : `screen: ${lost[kind].toFixed(1)} per 1,000 of ${String(read.expected)}, not read ${read.notRead.toFixed(0)} s`;
+          : `screen: ${lost[kind].toFixed(1)} per 1,000 of ${String(read.expected)}, not read ${unread[kind].toFixed(0)} s`;
       rows.push({
         row: '2',
         what: `Frames lost, ${kind === 'none' ? 'video alone' : kind === 'page' ? 'page over it' : 'Compose over it'}`,
@@ -364,16 +376,24 @@ export class Results {
       const under = this.of(`1-steady-${kind}`, 'frames').at(-1);
       const guilty =
         whole(this.of('1-steady-none', 'frames').at(-1)) && under !== undefined && !whole(under);
+      // What wasn't read can't be called good; what was read and is bad stays bad.
+      const blind = Math.max(unread[kind] ?? 0, unread.none ?? 0);
+      const unsure = more !== null && more <= 1 && blind > UNREAD;
+      const note = unsure
+        ? ` (NOT SURE: ${blind.toFixed(0)} s weren't read)`
+        : more !== null && more > 0.5 && more < 2
+          ? ' (near the limit: do it again)'
+          : '';
       rows.push({
         row: '2',
         what: `Lost because of the ${kind === 'page' ? 'page' : 'Compose screens'}`,
         value: guilty
-          ? `the film stops under it${stopped(under)}`
+          ? `the film stops under it${share(under)}`
           : more === null
             ? 'not known'
-            : `${more.toFixed(1)} per 1,000 more${more > 0.5 && more < 2 ? ' (near the limit: do it again)' : ''}`,
+            : `${more.toFixed(1)} per 1,000 more${note}`,
         limit: '≤ 1 per 1,000 more',
-        ok: guilty ? false : more === null ? null : more <= 1,
+        ok: guilty ? false : more === null || unsure ? null : more <= 1,
       });
     }
     const kinds = this.taken('1-steady-page', 'composer').flatMap(layerKinds);
@@ -454,12 +474,12 @@ export class Results {
         value:
           long === undefined
             ? 'not measured'
-            : `${String(Math.round((number(long.seconds) ?? 0) / 60))} min, ${String(long.dropped)} frames dropped by the decoder; the player failed ${String(errors)} times${stopped(long)}`,
-        limit: '2 hours, the picture always there',
+            : `${String(Math.round((number(long.seconds) ?? 0) / 60))} min, ${String(long.dropped)} frames dropped by the decoder; the player failed ${String(errors)} times${share(long, LONG_SHARE)}`,
+        limit: '2 hours, 98 % of the film or more, no failure',
         ok:
           long === undefined
             ? null
-            : (number(long.seconds) ?? 0) >= 7_190 && errors === 0 && whole(long),
+            : (number(long.seconds) ?? 0) >= 7_190 && errors === 0 && whole(long, LONG_SHARE),
       },
       {
         row: '5',
@@ -473,7 +493,7 @@ export class Results {
 
   /** The same work at the beginning and at the end of the 2 hours: is the hot TV slower? */
   private heat(): Row[] {
-    const share = (line: ReportLine | undefined): number | null => {
+    const lost = (line: ReportLine | undefined): number | null => {
       const [dropped, shown] = [number(line?.dropped), number(line?.shown)];
       return dropped === null || shown === null || dropped + shown === 0
         ? null
@@ -483,7 +503,7 @@ export class Results {
       this.of('2-long', 'frames-first').at(-1),
       this.of('2-long', 'frames-last').at(-1),
     ];
-    const [cold, hot] = [share(first), share(last)];
+    const [cold, hot] = [lost(first), lost(last)];
     const status = this.taken('2-long', 'heat')
       .map((sample) => /Status: (\d+)/.exec(sample.lines.join(' '))?.[1])
       .filter((value) => value !== undefined)
@@ -495,7 +515,7 @@ export class Results {
         value:
           cold === null || hot === null
             ? 'not measured'
-            : `${cold.toFixed(1)} then ${hot.toFixed(1)} per 1,000 (${String(first?.dropped)} and ${String(last?.dropped)} frames)${stopped(first)}${stopped(last)}`,
+            : `${cold.toFixed(1)} then ${hot.toFixed(1)} per 1,000 (${String(first?.dropped)} and ${String(last?.dropped)} frames)${[first, last].map((line) => (whole(line) ? '' : share(line))).join('')}`,
         limit: '≤ 1 per 1,000 more at the end (proposed)',
         ok: cold === null || hot === null ? null : hot - cold <= 1 && whole(first) && whole(last),
       },
@@ -679,6 +699,17 @@ export class Results {
     });
   }
 
+  /**
+   * The try-out's lines. A key that opened another app stops it after the answers: they still count.
+   */
+  private tried(what: string): ReportLine[] {
+    const tokens = this.lines.filter(
+      (line) => line.what === 'better' && line.token.startsWith('feel-feel-'),
+    );
+    const token = this.token('feel-feel') ?? tokens.at(-1)?.token;
+    return this.lines.filter((line) => line.token === token && line.what === what);
+  }
+
   private person(): Row[] {
     const row = (what: string, value: string): Row => ({
       row: 'You',
@@ -688,8 +719,8 @@ export class Results {
       ok: null,
     });
     const rows: Row[] = [];
-    const better = this.of('feel-feel', 'better').at(-1)?.value;
-    const hole = this.of('feel-feel', 'hole').at(-1)?.value;
+    const better = this.tried('better').at(-1)?.value;
+    const hole = this.tried('hole').at(-1)?.value;
     if (better !== undefined)
       rows.push(
         row(
@@ -698,7 +729,7 @@ export class Results {
         ),
       );
     if (hole !== undefined) rows.push(row('A hole, a flash, a shifted picture', words(hole)));
-    const keys = this.of('feel-feel', 'key');
+    const keys = this.tried('key');
     if (keys.length > 0) {
       rows.push(
         row(
@@ -713,7 +744,7 @@ export class Results {
       );
     }
     for (const kind of ['page', 'native']) {
-      const ms = this.of('feel-feel', 'move')
+      const ms = this.tried('move')
         .filter((line) => line.kind === kind && line.repeat === 0)
         .map((line) => number(line.ms))
         .filter((value) => value !== null);
@@ -729,6 +760,16 @@ export class Results {
   }
 }
 
+/** What the figures don't say. */
+const LIMITS = [
+  'One film only: H.264, 1920 × 1080, 50 frames a second, about 4 Mbit/s. HEVC, 4K and interlaced channels are not measured.',
+  "Row 1 ends when the picture is given to the screen: the panel's own delay is left out, for both.",
+  "The zaps open files of the app: the network's and the provider's time comes on top.",
+  'AC-3, E-AC-3 and DTS: what the TV says of itself. Nobody has heard them.',
+  '"Video alone": the page is there, hidden, and gets no arrow.',
+  "Compose has the page's paint, Android's own font, and nothing of what Salon does behind its screens.",
+];
+
 /** The table as text, for the terminal and result.txt. */
 export function print(rows: readonly Row[], events: readonly string[]): string {
   const mark = (ok: boolean | null): string => (ok === null ? ' · ' : ok ? 'OK ' : 'NO ');
@@ -737,5 +778,6 @@ export function print(rows: readonly Row[], events: readonly string[]): string {
       `${mark(ok)} ${row.padEnd(3)} ${what}: ${value}${limit === '' ? '' : `   [${limit}]`}`,
   );
   if (events.length > 0) lines.push('', 'Events:', ...events.map((event) => `  ${event}`));
+  lines.push('', 'Limits:', ...LIMITS.map((limit) => `  ${limit}`));
   return lines.join('\n');
 }

@@ -8,8 +8,13 @@ import { join } from 'node:path';
 export const PACKAGE = 'household.salon.measure';
 export const TV_DIR = '/data/local/tmp/salon-measure';
 export const APP_FILES = `/sdcard/Android/data/${PACKAGE}/files`;
+/** Where `adb install` puts the file first; it stays there when the network drops in the middle. */
+export const PUSHED = '/data/local/tmp/salon-measure.apk';
 
-export const sleep = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
+/** The tests' fake TV answers at once: they don't wait. */
+const PACE = Number(process.env.SALON_MEASURE_PACE ?? 1);
+export const sleep = (ms: number): Promise<void> =>
+  new Promise((done) => setTimeout(done, ms * PACE));
 
 const SDK_ADB = join(homedir(), 'Android/Sdk/platform-tools/adb');
 const ADB = existsSync(SDK_ADB) ? SDK_ADB : 'adb';
