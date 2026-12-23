@@ -699,11 +699,12 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   // loads a subtitle file where the device has a file picker (PLY-07a: capability data). The
   // film page and the player share the first-use link warning before Copy stream link (US-45a).
   const links = createLinkWarning(stored === undefined ? undefined : stored.db);
+  const filePicker = subtitleFilesFor(profile.id, device);
   const player = playerFeature({
     get uiMode() {
       return ui.mode.get();
     },
-    subtitleFiles: subtitleFilesFor(profile.id, device),
+    subtitleFiles: filePicker,
     ...(stored === undefined ? {} : { settings: stored.db }),
     links,
     busyRetry: busy.refused,
@@ -876,7 +877,8 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
             hosts: () => session.hosts(),
           }),
         },
-        data: dataPrivacy,
+        // Export and Import library (US-41): where there is a file picker, as for a subtitle file.
+        data: filePicker && backup !== null ? { ...dataPrivacy, backup } : dataPrivacy,
       }),
     ],
     root: session.active.get() === null ? WELCOME_PATH : HOME_PATH,

@@ -42,6 +42,7 @@ import {
   type SettingsModel,
 } from './settings-model.ts';
 import styles from './settings.module.css';
+import { rowsIn } from './sections.ts';
 import type { Section, SectionId, SettingsShared } from './types.ts';
 
 const SECTION_ICON = {
@@ -146,7 +147,7 @@ function SectionList({ model }: { readonly model: SettingsModel }) {
 }
 
 /** The pane of the selected section: its title, then its rows, or About. */
-function Pane({ model }: { readonly model: SettingsModel }) {
+function Pane({ model, mode }: { readonly model: SettingsModel; readonly mode: UiMode }) {
   const { t } = useTranslator();
   const { engine, scoped } = useFocusEngine();
   const selected = useStore(model.selected);
@@ -170,7 +171,7 @@ function Pane({ model }: { readonly model: SettingsModel }) {
         {section.id === 'about' ? (
           <AboutContent model={model} />
         ) : (
-          section.rows.map((row) => (
+          rowsIn(section, mode).map((row) => (
             <div key={row} class={styles.rowSlot}>
               <RowView model={model} row={row} />
             </div>
@@ -192,7 +193,7 @@ function PanedSettings({ model, mode }: { readonly model: SettingsModel; readonl
         <PageTop model={model} mode={mode} title={t('settings.title')} />
         <FocusZone id="panes" layout="row" defaultChild="sections" class={styles.panes}>
           <SectionList model={model} />
-          <Pane model={model} />
+          <Pane model={model} mode={mode} />
         </FocusZone>
       </FocusZone>
     </div>
