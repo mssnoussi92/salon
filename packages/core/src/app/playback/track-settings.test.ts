@@ -119,6 +119,19 @@ describe('createTrackService: the preferences', () => {
     expect(service.prefs.get()).toEqual(CHANGED);
   });
 
+  it('reads them again after an import, also once a choice was made (US-41)', async () => {
+    const { db, clock, log } = await openTestLibrary();
+    const service = createTrackService({ db, clock, log });
+    await service.setPrefs(CHANGED);
+    await db.put(LIBRARY_STORES.settings, {
+      key: TRACK_PREFS_SETTING,
+      value: DEFAULT_TRACK_PREFERENCES,
+      updatedAt: clock.now(),
+    });
+    await service.load();
+    expect(service.prefs.get()).toEqual(DEFAULT_TRACK_PREFERENCES);
+  });
+
   it('writes two quick changes in the order they were made', async () => {
     const { db, clock, log } = await openTestLibrary();
     const service = createTrackService({ db, clock, log });

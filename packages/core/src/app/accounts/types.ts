@@ -1,6 +1,7 @@
 // The account services' shapes (CORE-11a; 03 §3.4.4). Not contracts: L3's own, after 03's sketch.
 // View models hold no secret (03 §3.1 rule 6): a host is shown partly hidden, a user name never.
 import type {
+  Account,
   AccountId,
   AccountStatus,
   AppError,
@@ -108,6 +109,12 @@ export interface KeptAccounts {
   readonly openError: AppError | null;
 }
 
+/** An account whose secrets and record are written already (US-41's import). */
+export interface JoinedAccount {
+  readonly account: Account;
+  readonly secrets: SourceSecrets;
+}
+
 /** A replacement on another server (US-08 AC3): "favourites and progress from ‹from› won't match". */
 export interface HostChange {
   /** The saved account's host, partly hidden. */
@@ -198,6 +205,14 @@ export interface AccountService {
    * One that can't be written (STORAGE_FULL) doesn't stop the others. Never rejects for an account.
    */
   keepAll(accounts: readonly AccountToKeep[]): Promise<KeptAccounts>;
+  /**
+   * Accounts that `write` stores itself, with more in the same transaction (an import, US-41). It
+   * runs in the queue of account changes; the ones it `added` then join the list, and the first is
+   * opened when none is in use. Rejects as `write` does, the list as it was.
+   */
+  join<R>(
+    write: () => Promise<{ readonly added: readonly JoinedAccount[]; readonly result: R }>,
+  ): Promise<{ readonly result: R } & Omit<KeptAccounts, 'kept'>>;
   /** Rejects UNKNOWN for an unknown account or an empty nickname, op `rename-account`. */
   rename(id: AccountId, nickname: string): Promise<void>;
   /**

@@ -65,6 +65,20 @@ describe('createAutoplaySetting', () => {
     });
   });
 
+  it('reads the record again after an import, also once a choice was made (US-41)', async () => {
+    const { db, rows } = memoryDb();
+    const setting = createAutoplaySetting({ db, clock, log: logger() });
+    await setting.set(true);
+    rows.set(AUTOPLAY_SETTING, { key: AUTOPLAY_SETTING, value: false, updatedAt: NOW + 1 });
+    await setting.load();
+    expect(setting.value.get()).toBe(false);
+    // A choice made while it is read wins, as at start.
+    const loading = setting.load();
+    void setting.set(true);
+    await loading;
+    expect(setting.value.get()).toBe(true);
+  });
+
   it('ignores a stored value that isn’t on or off', async () => {
     const setting = createAutoplaySetting({ db: memoryDb('off').db, clock, log: logger() });
     await setting.load();

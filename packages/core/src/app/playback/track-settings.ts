@@ -101,8 +101,9 @@ export interface TrackService {
 /** What the composition root holds. */
 export interface TrackServiceHandle extends TrackService {
   /**
-   * Reads the stored preferences (salon-library open); a `setPrefs` made meanwhile wins. Never
-   * rejects: a failed read logs its code and keeps what `prefs` holds.
+   * Reads the stored preferences (salon-library open): at start, and again after an import
+   * (US-41). A `setPrefs` made meanwhile wins. Never rejects: a failed read logs its code and
+   * keeps what `prefs` holds.
    */
   load(): Promise<void>;
 }
@@ -124,8 +125,8 @@ export function createTrackService(deps: TrackServiceDeps): TrackServiceHandle {
   const { db, clock, log } = deps;
   const gaps = new Set((deps.subtitleGaps ?? []).map((c) => c.toLowerCase()));
   const prefs = writable<TrackPreferences>(DEFAULT_TRACK_PREFERENCES);
-  /** A choice was made: a read that ends later doesn't replace it. */
-  let chosen = false;
+  /** Counts the choices: a read that one of them overtook doesn't replace it. */
+  let choices = 0;
   /** Writes in order, so two quick moves land in the order they were made. */
   let saving: Promise<unknown> = Promise.resolve();
 
@@ -133,10 +134,11 @@ export function createTrackService(deps: TrackServiceDeps): TrackServiceHandle {
     prefs,
     async load() {
       if (db === undefined) return;
+      const before = choices;
       try {
         const record = await db.get<SettingRecord>(LIBRARY_STORES.settings, TRACK_PREFS_SETTING);
         const stored = parseTrackPreferences(record?.value);
-        if (!chosen && stored !== undefined) prefs.set(stored);
+        if (before === choices && stored !== undefined) prefs.set(stored);
       } catch (caught) {
         log.warn('tracks: the preferences were not read', {
           code: toAppError(caught, 'load-library').code,
@@ -144,7 +146,7 @@ export function createTrackService(deps: TrackServiceDeps): TrackServiceHandle {
       }
     },
     setPrefs(next) {
-      chosen = true;
+      choices += 1;
       prefs.set(next);
       if (db === undefined) {
         return Promise.reject(new AppFailure(toAppError(undefined, 'save-settings')));

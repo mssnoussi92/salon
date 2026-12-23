@@ -1,0 +1,67 @@
+// The BackupService's lazy chunk (US-41; 04 B7): core's service, with Valibot for the file, and the
+// settings a file carries, each with its owner here, which reads its record again after an import.
+// What isn't in this list stays on the device (docs/briefs/US-41.md §3): the interface mode, the
+// view of the accounts, the channel watched last, the hints' and the link warning's counters.
+import {
+  createBackupService,
+  GROUPED_LIVE_SETTING,
+  OTHER_SOURCES_MODES,
+  OTHER_SOURCES_SETTING,
+  parseTrackPreferences,
+  TRACK_PREFS_SETTING,
+  type AccountServices,
+  type BackupService,
+  type BackupServiceDeps,
+  type PortableSetting,
+} from '@salon/core/app';
+import { parseLanguageChoice } from '@salon/ui';
+import type { AccountStorage } from './accounts.ts';
+import { LANGUAGE_SETTING } from './interface-language.ts';
+import { AUTOPLAY_SETTING } from './stored-setting.ts';
+
+/** Reads the stored record again; never rejects. */
+type Reload = () => Promise<void>;
+
+export interface WebBackupDeps extends Pick<
+  BackupServiceDeps,
+  'flush' | 'buildId' | 'randomBytes' | 'clock' | 'log'
+> {
+  readonly stored: Pick<AccountStorage, 'db' | 'library' | 'secrets'>;
+  readonly services: Pick<AccountServices, 'accounts' | 'session' | 'account'>;
+  readonly reload: {
+    readonly tracks: Reload;
+    readonly autoplay: Reload;
+    readonly otherSources: Reload;
+    readonly groupedLive: Reload;
+    readonly language: Reload;
+  };
+}
+
+const isSwitch = (value: unknown): boolean | undefined =>
+  typeof value === 'boolean' ? value : undefined;
+
+const portableSettings = (reload: WebBackupDeps['reload']): readonly PortableSetting[] => [
+  { key: TRACK_PREFS_SETTING, read: parseTrackPreferences, changed: reload.tracks },
+  { key: AUTOPLAY_SETTING, read: isSwitch, changed: reload.autoplay },
+  {
+    key: OTHER_SOURCES_SETTING,
+    read: (value) => OTHER_SOURCES_MODES.find((mode) => mode === value),
+    changed: reload.otherSources,
+  },
+  { key: GROUPED_LIVE_SETTING, read: isSwitch, changed: reload.groupedLive },
+  { key: LANGUAGE_SETTING, read: parseLanguageChoice, changed: reload.language },
+];
+
+export function webBackupService(deps: WebBackupDeps): BackupService {
+  const { stored, services, reload, ...rest } = deps;
+  return createBackupService({
+    ...rest,
+    db: stored.db,
+    library: stored.library,
+    secrets: stored.secrets,
+    accounts: services.accounts,
+    session: services.session,
+    account: services.account,
+    settings: portableSettings(reload),
+  });
+}

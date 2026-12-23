@@ -79,6 +79,7 @@ import {
   watchBusyRetry,
   type AccountCheck,
   type AppLogger,
+  type BackupService,
   type BootStorage,
   type CreatePlaybackController,
   type DiagnosticsService,
@@ -171,6 +172,7 @@ import {
   type CreateAccountServices,
   type StartedAccounts,
 } from './accounts.ts';
+import { createBackupSlot } from './backup.ts';
 import { afterFirstPaint, WEB_COMPANION_BASE_URL } from './companion.ts';
 import { createDataPrivacy } from './data-privacy.ts';
 import { homeReadyKeeper, watchImages } from './diagnostics.ts';
@@ -248,6 +250,8 @@ export interface App {
   readonly diagnostics: DiagnosticsService;
   /** CORE-12: `capabilities` is null without a companion (v0.1); `requires.server` reads it (v0.2). */
   readonly companion: Pick<CompanionClient, 'capabilities'>;
+  /** Export and Import library (US-41), a lazy part; null when the browser keeps nothing. */
+  readonly backup: BackupService | null;
   /**
    * Tests (and a reload's stand-in): unmounts the shell, stops the playback, removes every
    * listener, and closes the library and the data client.
@@ -368,9 +372,14 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     log,
     randomBytes,
   });
+  // At start, and again after an import (US-41).
+  const readLanguage = (): Promise<void> =>
+    stored === undefined
+      ? Promise.resolve()
+      : connectLanguageSetting(i18n, { db: stored.db, boot, clock, log });
   if (stored !== undefined) {
     const settings = { db: stored.db, boot, clock, log };
-    await Promise.all([connectUiModeSetting(ui, settings), connectLanguageSetting(i18n, settings)]);
+    await Promise.all([connectUiModeSetting(ui, settings), readLanguage()]);
   }
   // The track preferences (US-44a), read while the rest starts: the first play is the user's, long
   // after. US-44 AC9's notice reads this device's capability data.
@@ -595,6 +604,14 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     lifecycle,
     lastChannel: lastChannel.value,
     ...keep,
+    ...(stored === undefined
+      ? {}
+      : {
+          onStored: (listener) =>
+            stored.library.onStored((records) => {
+              if (records.imported === true) listener(records);
+            }),
+        }),
   });
   late.library = library;
   // Live TV, the library and the film and series rails across the accounts (US-67, US-69b): one
@@ -618,6 +635,26 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       log,
     });
   }
+  // Export and import (US-41): what it changes, its owners here read again.
+  const backup =
+    stored === undefined || accounts === undefined || several === undefined
+      ? null
+      : createBackupSlot({
+          stored,
+          services: accounts.services,
+          flush: () => library.flush(),
+          reload: {
+            tracks: () => trackService.load(),
+            autoplay: autoplay.load,
+            otherSources: otherSources.load,
+            groupedLive: () => several.groupedLive.load(),
+            language: readLanguage,
+          },
+          buildId: runningBuild(),
+          randomBytes,
+          clock,
+          log,
+        });
   // Settings → Data and privacy (US-53): each action stops playback first.
   const dataPrivacy = createDataPrivacy({
     playback,
@@ -918,6 +955,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     log,
     diagnostics,
     companion,
+    backup,
     async stop() {
       stopAsking();
       companion.dispose();

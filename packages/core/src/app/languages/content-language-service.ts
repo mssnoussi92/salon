@@ -20,6 +20,8 @@
 //   snapshot (`matchOverrides`, US-63 AC9). The service remembers the last whole list of each
 //   section it was given (`visibleCategories`, `reviewOf`, `review`), so a call about one category
 //   or one item is judged as in that list.
+// - Another writer, an import (US-41), says so through `library.onStored`: the host's choices are
+//   then read again, and the lists follow without a reload.
 // - Logs carry codes, ops and sections only: never a category name.
 import {
   AppFailure,
@@ -153,10 +155,20 @@ export function createContentLanguageService(
     return now;
   }
 
-  const stop: Unsubscribe = active.subscribe(() => {
-    follow();
-  });
+  const stops: Unsubscribe[] = [
+    active.subscribe(() => {
+      follow();
+    }),
+  ];
   follow();
+  // An import (US-41) may have changed this host's choices: read again once the writes before it
+  // are in; the next choice waits for that read.
+  const stopStored = library?.onStored?.(({ libraryKey, imported }) => {
+    if (imported !== true || libraryKey !== followed) return;
+    const mine = generation;
+    loading = loading.then(() => queue).then(() => load(libraryKey, mine));
+  });
+  if (stopStored !== undefined) stops.push(stopStored);
 
   /** The active host, once its choices are read; rejects when there is none or it changed. */
   async function hostForWrite(): Promise<LibraryKey> {
@@ -468,7 +480,7 @@ export function createContentLanguageService(
     },
 
     dispose() {
-      stop();
+      for (const stop of stops) stop();
     },
   };
   return service;

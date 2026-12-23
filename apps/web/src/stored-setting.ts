@@ -19,8 +19,8 @@ export interface StoredSettingDeps {
 export interface StoredSetting<T> {
   readonly value: ReadableStore<T>;
   /**
-   * Reads the stored value; never rejects. A choice made meanwhile wins over it, and a stored value
-   * that isn't one of the setting's is ignored.
+   * Reads the stored value: at start, and again after an import (US-41). Never rejects. A choice
+   * made meanwhile wins over it, and a stored value that isn't one of the setting's is ignored.
    */
   readonly load: () => Promise<void>;
   /**
@@ -42,15 +42,17 @@ export function createStoredSetting<T>(
 ): StoredSetting<T> {
   const { key, name } = spec;
   const value = writable<T>(spec.initial);
-  let chosen = false;
+  /** Counts the choices: a read that one of them overtook sets nothing. */
+  let choices = 0;
   return {
     value,
     async load() {
       if (db === undefined) return;
+      const before = choices;
       try {
         const record = await db.get<SettingRecord>(LIBRARY_STORES.settings, key);
         const stored = record?.value;
-        if (!chosen && spec.is(stored)) value.set(stored);
+        if (before === choices && spec.is(stored)) value.set(stored);
       } catch (caught) {
         log.warn(`${name}: the setting was not read`, {
           code: toAppError(caught, 'load-library').code,
@@ -59,7 +61,7 @@ export function createStoredSetting<T>(
     },
     set(next) {
       const before = value.get();
-      chosen = true;
+      choices += 1;
       value.set(next);
       if (db === undefined) return Promise.resolve();
       const record: SettingRecord = { key, value: next, updatedAt: clock.now() };
