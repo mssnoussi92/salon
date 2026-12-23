@@ -53,7 +53,10 @@ describe('GET /api/v1/health', () => {
         rssBytes: expect.any(Number) as number,
         heapUsedBytes: expect.any(Number) as number,
       },
-      counts: { handoffCodes: 0, indexes: 0, indexBuilds: 0 },
+      counts: {
+        ...{ handoffCodes: 0, indexes: 0, indexBuilds: 0 },
+        ...{ residentIndexes: 0, residentIndexMb: 0 },
+      },
     });
     expect(answer.body).not.toContain('192.0.2');
   });
@@ -71,7 +74,7 @@ describe('GET /api/v1/capabilities', () => {
       serverTime: 1_797_000_000_000,
       features: {
         handoff: true,
-        searchIndex: false,
+        searchIndex: true,
         relay: false,
         sync: false,
         catalogueCache: false,

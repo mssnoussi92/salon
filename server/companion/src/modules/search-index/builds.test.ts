@@ -63,6 +63,7 @@ async function setup({ parts = [] as IndexId[], isDiskGood = true } = {}) {
       return Promise.resolve(123);
     },
     used: (id) => void used.push(id),
+    lost: () => Promise.resolve(),
     sweep(id) {
       sweeps.push(id);
       return isDiskGood ? Promise.resolve(parts) : Promise.reject(new Error('EIO: a path'));

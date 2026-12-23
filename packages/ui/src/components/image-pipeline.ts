@@ -43,6 +43,11 @@ export interface ImagePipeline {
    * `failed` is called once when the load fails: the slot draws its ornament or its initials then.
    */
   load(img: HTMLImageElement, url: string, failed?: () => void): Unsubscribe;
+  /**
+   * Asks for no new image until the returned function is called: a held key races through a list
+   * (US-14b; 05 §2.9). What waits keeps its turn; what runs goes on.
+   */
+  hold(): Unsubscribe;
 }
 
 /** Tells the pipeline when a waiting `<img>` comes on screen or leaves it. */
@@ -108,6 +113,7 @@ export function createImagePipeline(options: ImagePipelineOptions = {}): ImagePi
   const waiting: Job[] = [];
   const watched = new Map<Element, Job>();
   let running = 0;
+  let held = 0;
   let pumping = false;
 
   const visibility = (options.visibility ?? intersection)((img, visible) => {
@@ -180,7 +186,7 @@ export function createImagePipeline(options: ImagePipelineOptions = {}): ImagePi
     if (pumping) return;
     pumping = true;
     try {
-      while (running < limit && waiting.length > 0) {
+      while (held === 0 && running < limit && waiting.length > 0) {
         const onScreen = waiting.findIndex((job) => job.visible);
         const [job] = waiting.splice(onScreen === -1 ? 0 : onScreen, 1);
         if (job !== undefined) start(job);
@@ -222,6 +228,16 @@ export function createImagePipeline(options: ImagePipelineOptions = {}): ImagePi
       visibility?.observe(img);
       pump();
       return () => cancel(job);
+    },
+    hold() {
+      held += 1;
+      let on = true;
+      return () => {
+        if (!on) return;
+        on = false;
+        held -= 1;
+        pump();
+      };
     },
   };
 }

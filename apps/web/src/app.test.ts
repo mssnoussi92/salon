@@ -1744,6 +1744,35 @@ describe('Export and import (US-41)', () => {
     const broken: StorageFactory = { open: () => Promise.reject(new Error('refused')) };
     expect((await start(browser('80'), { storage: broken })).backup).toBeNull();
   });
+
+  /** The rows of Settings → Data and privacy, in the desktop's layout. */
+  async function dataRows(page: Browser, parts: Partial<AppParts> = {}): Promise<string[]> {
+    const started = await start(page, { worker: () => fakeWorker(SESSION_ANSWERS), ...parts });
+    await logIn();
+    started.shell.context.navigation.navigate('/settings');
+    await vi.waitFor(() => expect(heading()).toBe('Settings'), FIRST_CHUNK);
+    button('Data and privacy').click();
+    await vi.waitFor(() => expect(document.querySelector('#app main h2')).not.toBeNull());
+    const rows = [...document.querySelectorAll('#app main section button')];
+    const names = rows.map((row) => row.textContent ?? '');
+    await app?.stop();
+    document.body.replaceChildren();
+    localStorage.clear();
+    return names;
+  }
+
+  it('Settings offers both where the device has a file picker, not on a TV, even in the desktop’s layout', async () => {
+    const [first, , third] = await dataRows(browser(''));
+    expect(first).toBe('Export library');
+    expect(third).toBe('Import library');
+
+    const TV =
+      'Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/87.0.4280.88 Safari/537.36 WebAppManager';
+    const page = browser('', { search: '?ui=desktop' });
+    const names = await dataRows({ ...page, navigator: { ...page.navigator, userAgent: TV } });
+    expect(names[0]).toContain('Clear catalogue cache');
+    expect(names.join()).not.toMatch(/Export|Import/);
+  }, 15_000);
 });
 
 describe('the UpdateService (CORE-13)', () => {

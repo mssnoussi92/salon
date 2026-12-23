@@ -26,6 +26,7 @@ export function watchImages(pipeline: ImagePipeline, shown: () => void): ImagePi
         cancel();
       };
     },
+    hold: () => pipeline.hold(),
   };
 }
 

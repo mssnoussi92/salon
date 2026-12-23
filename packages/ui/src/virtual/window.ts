@@ -95,7 +95,7 @@ export interface WindowOptions {
 }
 
 /** Whole lines covering `screens` viewports, at least one. */
-function screenLines(screens: number, g: Geometry): number {
+export function screenLines(screens: number, g: Geometry): number {
   return Math.max(1, Math.ceil((screens * g.viewport) / g.pitch));
 }
 

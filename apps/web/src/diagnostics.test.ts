@@ -7,21 +7,24 @@ import { homeReadyKeeper, watchImages } from './diagnostics.ts';
 
 function pipeline() {
   const cancels: string[] = [];
+  const release = vi.fn();
   const inner: ImagePipeline = {
     urlFor: (src, use) => `${src}#${use}`,
     failed: (url) => url === 'gone.png',
     load: (_img, url) => () => {
       cancels.push(url);
     },
+    hold: () => release,
   };
-  return { inner, cancels };
+  return { inner, cancels, release };
 }
 
 describe('watchImages', () => {
   it('tells each image shown, once; a cancelled load tells nothing; the rest is the pipeline’s', () => {
-    const { inner, cancels } = pipeline();
+    const { inner, cancels, release } = pipeline();
     const shown = vi.fn();
     const images = watchImages(inner, shown);
+    expect(images.hold()).toBe(release);
     expect(images.urlFor('poster.jpg', 'poster')).toBe('poster.jpg#poster');
     expect(images.failed('gone.png')).toBe(true);
 
