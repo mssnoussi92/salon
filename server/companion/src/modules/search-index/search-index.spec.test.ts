@@ -72,8 +72,11 @@ describe('PR 4, the module: builds.ts, index-files.ts, module.ts (DESIGN.md §2,
   it.todo('M13 a file unused for 30 days goes; a build asked for or a search starts them again');
   it.todo('M14 over the disk budget the longest unused goes first, never the one just built');
   it.todo('M15 the companion stops at once during a build, and leaves no part');
-  it.todo('M16 a missing folder, budget or key stops the start, naming the variable only');
+  it.todo(
+    'M16 a missing folder, budget or key, or a short key, stops the start, naming the variable only',
+  );
   it.todo('M17 health counts the finished indexes and the running build');
   it.todo('M18 the capabilities say searchIndex false until there is a search (CMP-03b)');
   it.todo('M19 a build is given the counts of the last file, unless that is 7 days old or more');
+  it.todo('M20 after AUTH_REFUSED the same login rests, and another one builds at once');
 });

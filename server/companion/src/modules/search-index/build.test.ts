@@ -42,6 +42,8 @@ vi.mock(import('./index-file.ts'), async (original) => {
 });
 
 const HOST = 'provider.example';
+/** A host that a log line holds anyway: the name of an operation. */
+const LOGGED_HOST = 'load-category';
 /** Both are 8 characters or longer, and the password has something to encode. */
 const LOGIN = { username: 'USERNAME-ONE', password: 'PASS word/é&1' };
 const WORDS = [HOST, LOGIN.username, LOGIN.password];
@@ -82,7 +84,7 @@ async function build(
   const guard = createOutboundTransport({
     rule: { ownNetworks: [new BlockList()], allowLoopback },
     clock: hurried,
-    addressesOf: namesOf({ [HOST]: ['127.0.0.1'] }).addressesOf,
+    addressesOf: namesOf({ [HOST]: ['127.0.0.1'], [LOGGED_HOST]: ['127.0.0.1'] }).addressesOf,
   });
   const news: BuildNews[] = [];
   const end = await buildIndex(
@@ -412,7 +414,7 @@ describe('B9 an empty answer replaces no good index', () => {
   });
 });
 
-describe('B15 masks the login in the lines it sends to the log', () => {
+describe('B15 masks the login and the host in the lines it sends to the log', () => {
   it('a login that is the name of what it asks for', async () => {
     let asked = 0;
     const films = FILMS.get_vod_streams as readonly unknown[];
@@ -440,6 +442,16 @@ describe('B15 masks the login in the lines it sends to the log', () => {
         message: 'skipped broken provider entries',
         fields: expect.objectContaining({ endpoint: '•••', op: '•••', skipped: 1 }) as unknown,
       },
+    ]);
+  });
+
+  it('a host that is the name of what it does', async () => {
+    const films = FILMS.get_vod_streams as readonly unknown[];
+    const { port } = await panelOf({ ...FILMS, get_vod_streams: [...films, null] });
+    const { end, lines } = await build(`http://${LOGGED_HOST}:${port}`);
+    expect(end).toMatchObject({ ok: true, skipped: 1 });
+    expect(lines.map(({ fields }) => fields)).toEqual([
+      expect.objectContaining({ endpoint: 'get_vod_streams', op: '•••' }),
     ]);
   });
 });
