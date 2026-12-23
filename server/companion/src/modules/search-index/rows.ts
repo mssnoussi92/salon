@@ -1,0 +1,125 @@
+// What an index file holds (CMP-03a; ADR-0011 §1, §7), format 1. `<indexId>.rows` is:
+//   1. one line of JSON, the header: read alone, it answers `GET /index/<id>`;
+//   2. the matcher's prepared rows (US-38), as numbers: what a search reads, loaded without making
+//      a single row, which is why an index takes 20 MB and not 125 (DESIGN.md §7);
+//   3. the items, 500 to a block: only the blocks of the titles found are opened.
+// 2 and 3 are gzip members, their sizes in the header: `tail -n +2 <file> | zcat` reads them all.
+//
+// No credential is in it: the source drops an image address that holds one, and build.ts leaves out
+// a title that does. No host either: `hostHider`.
+import {
+  splitSourceKey,
+  type CatalogueKind,
+  type Category,
+  type ItemSummary,
+  type SourceKey,
+} from '@salon/core/domain';
+import type { IndexFile } from './types.ts';
+
+/** Raise it when the layout changes: a file of another format is removed, and built again. */
+export const FILE_FORMAT = 1;
+/** Also the largest page of `CMP-05`. */
+export const ITEMS_PER_BLOCK = 500;
+
+export interface FileHeader extends IndexFile {
+  readonly format: typeof FILE_FORMAT;
+  /** In the provider's order, kind by kind, with their language tags (ADR-0019 §1). */
+  readonly categories: readonly (Category & { readonly items: number })[];
+  /** The sizes in bytes of what follows, in its order. */
+  readonly matcher: readonly number[];
+  readonly items: readonly number[];
+}
+
+/** One item as a JSON array: a line of a block. Its place in the file is the matcher's position. */
+export type ItemRow = readonly [
+  kind: CatalogueKind,
+  id: string,
+  name: string,
+  /** null: the same as the name. */
+  title: string | null,
+  categoryIds: readonly string[],
+  year: number | null,
+  rating: number | null,
+  addedAt: number | null,
+  image: string | null,
+  adult: boolean | null,
+  container: string | null,
+  num: number | null,
+  epgChannelId: string | null,
+  archiveDays: number | null,
+];
+
+export function rowOf(kind: CatalogueKind, item: ItemSummary): ItemRow {
+  return [
+    kind,
+    item.id,
+    item.name,
+    item.title === item.name ? null : item.title,
+    item.categoryIds,
+    item.year ?? null,
+    item.rating ?? null,
+    item.addedAt ?? null,
+    item.image ?? null,
+    item.adult ?? null,
+    item.container ?? null,
+    item.num ?? null,
+    item.epgChannelId ?? null,
+    item.archiveDays ?? null,
+  ];
+}
+
+export function itemOf(row: ItemRow): ItemSummary {
+  const [kind, id, name, title, categoryIds, year, rating, addedAt, image, ...rest] = row;
+  const [adult, container, num, epgChannelId, archiveDays] = rest;
+  return {
+    kind,
+    id,
+    name,
+    title: title ?? name,
+    categoryIds,
+    ...(year === null ? {} : { year }),
+    ...(rating === null ? {} : { rating }),
+    ...(addedAt === null ? {} : { addedAt }),
+    ...(image === null ? {} : { image }),
+    ...(adult === null ? {} : { adult }),
+    ...(container === null ? {} : { container }),
+    ...(num === null ? {} : { num }),
+    ...(epgChannelId === null ? {} : { epgChannelId }),
+    ...(archiveDays === null ? {} : { archiveDays }),
+  };
+}
+
+/**
+ * Stands for the account's own host in a file and in every answer made from one:
+ * `http://source.invalid:8080/logo/1.png`. The device knows its account's host and puts it back
+ * (`CORE-16`, `CMP-05`). One that didn't would show no picture and ask nobody: names under
+ * `.invalid` never resolve (RFC 2606).
+ */
+export const SOURCE_HOST = 'source.invalid';
+
+/**
+ * Many panels serve their logos and posters themselves, so their items hold the account's host. The
+ * function given takes it out of a text, wherever it stands: alone, after a name (`img.`), or inside
+ * another address, where it is percent-encoded, once or more (`r?url=http%3A%2F%2F…`).
+ */
+export function hostHider(sourceKey: SourceKey): (text: string) => string {
+  const host = splitSourceKey(sourceKey)?.host;
+  if (host === undefined) throw new RangeError('hostHider: not a source key');
+  const literal = host.replace(/[.[\]]/g, '\\$&');
+  // Not the end of a longer name. The `F` of `%2F` and of `%252F` is a separator's, not a name's.
+  const before = '(?<=^|[^a-z0-9-]|%(?:25)*[0-9a-f]{2})';
+  const whole = new RegExp(`${before}${literal}(?![a-z0-9-]|\\.[a-z0-9])`, 'gi');
+  return (text) => text.replace(whole, SOURCE_HOST);
+}
+
+/** The item as a file may hold it. The matcher's words are made from this one, not from the given. */
+export function withoutHost(item: ItemSummary, hide: (text: string) => string): ItemSummary {
+  const { name, title, image, epgChannelId } = item;
+  return {
+    ...item,
+    name: hide(name),
+    title: hide(title),
+    ...(image === undefined ? {} : { image: hide(image) }),
+    ...(epgChannelId === undefined ? {} : { epgChannelId: hide(epgChannelId) }),
+  };
+}

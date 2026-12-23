@@ -1,6 +1,6 @@
 # The companion
 
-The small Node server behind Caddy that answers `/api/*` ([ADR-0010](../../docs/adr/0010-home-server-services.md), [ADR-0016](../../docs/adr/0016-companion-server-stack.md)). It says that it runs and what it can do, and carries accounts from a phone to a TV; the search index (`CMP-03a`) is a module to come. The web app works without it: `/api/*` answering 404 means "no companion".
+The small Node server behind Caddy that answers `/api/*` ([ADR-0010](../../docs/adr/0010-home-server-services.md), [ADR-0016](../../docs/adr/0016-companion-server-stack.md)). It says that it runs and what it can do, and carries accounts from a phone to a TV; the search index is a module to come (`CMP-03a`; [its design](src/modules/search-index/DESIGN.md)). The web app works without it: `/api/*` answering 404 means "no companion".
 
 | Route | Answer |
 |---|---|

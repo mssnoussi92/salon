@@ -442,12 +442,12 @@ Any recent browser: `html5` for files, hls.js for live (if CORS allows), copy li
 | Validation | **Valibot schemas from `@salon/core/schemas`** through a small `setValidatorCompiler` adapter | The same schema checks the handoff envelope on the phone and on the server |
 | Index builds | **`worker_threads`** worker with `resourceLimits` (ADR-0011 §1) | The API (handoff polls, search) stays responsive; an out-of-memory build fails alone |
 | Logging | pino → stdout → journald (7 days) | Route templates only, no bodies, no query strings (architecture §6.7) |
-| Outbound requests (index builds) | Node's built-in `fetch` behind the **outbound guard** (architecture §7.2), plus `core/sources/xtream` with `role: 'server'` | No extra HTTP client |
+| Outbound requests (index builds) | Node's built-in `node:http` and `node:https` behind the **outbound guard** (architecture §7.2), plus `core/sources/xtream` with `role: 'server'` | No extra HTTP client. The guard's own `lookup` makes the address it checked the one connected to, which the built-in `fetch` can't do without a dependency (amended 2026-12-23, `CMP-03a`; was `fetch`) |
 
 **Alternatives.** **Hono 4** is smaller and built on Web standards, but rate limiting, redacting logs and the per-route body limits would be third-party or our own code. **Go** was rejected by ADR-0002.
 
 ### 5.2 Build and deployment artefact (v0.2)
-- **Rolldown** bundles `server/companion/src/main.ts` **together with the workspace code** (`@salon/core`) into `dist/companion/server.mjs` (amended 2026-12-21, CMP-01: the name `salon-activate` expects; was `dist/companion.mjs`), plus the index-build worker entry (`CMP-03a`). Third-party runtime dependencies (`fastify`, `@fastify/rate-limit`, `pino`) stay **external** and are installed into the release folder with `pnpm deploy --filter @salon/companion --prod`. In `package.json`, `@salon/core` is a **dev** dependency, so `pnpm deploy` doesn't copy TypeScript source into `node_modules`.
+- **Rolldown** bundles `server/companion/src/main.ts` **together with the workspace code** (`@salon/core`) into `dist/companion/server.mjs` (amended 2026-12-21, CMP-01: the name `salon-activate` expects; was `dist/companion.mjs`), plus the index build's worker as a bundle of its own, `dist/companion/index-worker.mjs` (`CMP-03a`). Third-party runtime dependencies (`fastify`, `@fastify/rate-limit`, `pino`) stay **external** and are installed into the release folder with `pnpm deploy --filter @salon/companion --prod`. In `package.json`, `@salon/core` is a **dev** dependency, so `pnpm deploy` doesn't copy TypeScript source into `node_modules`.
 - **Development:** `node --watch server/companion/src/main.ts`, using Node 26's stable type stripping. This is why the codebase uses erasable syntax only and explicit `.ts` extensions. Workspace packages reached through pnpm symlinks need no extra flag (checked by CMP-01 on Node 26.13.1), so `tsx` isn't installed. The screens that need `/api/*` run with `pnpm companion:dev` (`server/companion/README.md`).
 - **Node on CT 110:** NodeSource's `node_26.x` apt repository, installed when v0.2 starts (infrastructure owns the exact steps). The companion's `engines` field rejects any other major. No tarball under `/opt`.
 
@@ -644,7 +644,7 @@ Coverage is a floor, not a goal. Every bug fix comes with a test that reproduces
 │  ├─ android-tv/               [Later] Capacitor project + plugins/salon-native (Kotlin)
 │  └─ webos/                    [Later, or earlier per D-9] appinfo.json, packaging script
 ├─ server/
-│  ├─ companion/                [v0.2] @salon/companion: src/{main.ts,app.ts,guards/,modules/{health,capabilities,handoff,index,qa}/,index-worker.ts}, bench/, rolldown.config.ts
+│  ├─ companion/                [v0.2] @salon/companion: src/{main.ts,app.ts,guards/,modules/{health,capabilities,handoff,search-index,qa}}, bench/, rolldown.config.ts
 │  └─ relay/                    [Later] @salon/relay
 ├─ e2e/                         @salon/e2e: tv/, touch/, desktop/, perf/, helpers/{remote.ts,network.ts}, playwright.config.ts
 ├─ tools/                       @salon/tools: sec08-scan, check-budgets, check-licences, precompress, targets,
