@@ -19,7 +19,7 @@ The companion takes a yearly calendar as text, refuses what it doesn't understan
 - **A1** No calendar: `GET` answers 204, and `features.prayerTimes` is `true`.
 - **A2** A refused file changes nothing: the calendar in use is served as before, and each problem has its code and, when it has one, its line.
 - **A3** Nothing is on disk before `confirm`. After it, the hours are served, also after a restart.
-- **A4** In the calendar's year, every hour served is the file's own (but for a clock change the file has a day off). In the four years after it, shuruq, dhuhr, asr and maghrib are within 3 minutes up to 61° of latitude, and fajr and isha up to 48°, around the clock changes too.
+- **A4** In the calendar's year, every hour served is the file's own (but for a clock change the file has a day off). In the four years after it, shuruq, dhuhr, asr and maghrib are within 3 minutes up to 61° of latitude, and fajr and isha up to 48° with an angle of 18° or less, around the clock changes too.
 - **A5** No log line and no refusal holds an hour, the place, the time zone or a piece of the file.
 
 ## 3. Contracts and types
@@ -44,6 +44,7 @@ interface PrayerPrevious {            // the one calendar that can be put back
   readonly v: 1; readonly year: number; readonly importedAt: number;
   readonly until?: number;            // a removed one: when it is deleted
 }
+interface PrayerRemove { readonly forGood?: true }   // any other value: 400
 interface PrayerImportReview {
   readonly draftId: string; readonly expiresAt: number; readonly year: number;
   readonly timeZone: string; readonly timeThere: string;   // now, written like an hour above
@@ -60,7 +61,8 @@ interface PrayerImportReview {
 | `POST /confirm` `{ draftId }` | 204; 404 `unknown-draft` (ended, replaced, or a restart) |
 | `GET /previous` | 200 `PrayerPrevious`, also while the option is off; 404 `no-previous` |
 | `POST /previous` `{}` | 204: the two calendars change places, or the removed one comes back (its `removedAt` is cleared); 404 `no-previous` |
-| `POST /remove` `{}` | 204: the option is off, the draft is gone, and the calendar becomes the previous one for 30 days. **When the option is already off: the previous one is deleted for good.** So a client never repeats it by itself (`retry: 'never'`) |
+| `POST /remove` `{}` | 204: the option is off, the draft is gone, and the calendar becomes the previous one for 30 days. When the option is already off, it changes nothing: neither what is kept nor its 30 days |
+| `POST /remove` `{ "forGood": true }` | 204: the option is off, and the calendar, the previous one and the draft are deleted at once, whatever the state was |
 
 `POST` only: `HttpRequest` has no `DELETE`. One draft per instance, in memory, 30 minutes; a new import replaces it. `draftId` is 128 random bits.
 
@@ -93,10 +95,10 @@ ADR-0022 accepted; the contract PR; `CMP-01` (Done). No new package.
 ## 7. Test plan
 - **Invented data only,** made by a function in the tests: hours calculated for a point in the open ocean, moved by a few minutes; the zones `EST5EDT` and `Etc/GMT+3`, which name no town. No file that anybody publishes, whole or in part.
 - **The formula:** against sunrises and sunsets of the source's own calculator, to the minute, at the equator, 45° and 61°, in all four seasons, three years apart.
-- **Unit:** each adapter error; each check at its limit and one minute past; a zone an hour off, both ways, and half an hour west; a fajr column that holds the sunrise; two months swapped; both hemispheres' order of changes; isha after midnight; A4 on every day of five years, at 48° and 61°, and at 52° with fajr and isha at 18°, where these two may be up to 15 minutes off and the others may not; a zone that stops changing its clocks (with `offsetAt` replaced); 29 February; the expected days of 2027 (8 February, 9 March).
+- **Unit:** each adapter error; each check at its limit and one minute past; a zone an hour off, both ways, and half an hour west; a fajr column that holds the sunrise; two months swapped; both hemispheres' order of changes; isha after midnight; A4 on every day of five years: all six hours at 48° with an angle of 18°, the other four at 52° and 61° (no limit there for fajr and isha: §11); a zone that stops changing its clocks (with `offsetAt` replaced); 29 February; the expected days of 2027 (8 February, 9 March).
 - **`inject()`:** every row of the table; the 31st import; 64 KB and one byte more; a draft that ends, is replaced, or is confirmed twice; an unknown zone answers 422, never 500; the guards still first.
-- **Disk:** modes; a write cut between its two renames; a damaged file; a restart; a removed calendar put back on day 29 and still there on day 31; one left alone, gone on day 31; one removed twice, gone at once. **Log (A5):** an accepted and a refused import, then none of it in any line.
-- **On staging:** first `GET` must answer 204 and `health` count no kept calendar (`counts.prayerCalendars`, new); **else stop, and touch nothing.** Then an invented calendar, imported with `curl`, confirmed, removed **twice**, and the same two answers again: nothing is left. An agent never puts a real calendar there.
+- **Disk:** modes; a write cut between its two renames; a damaged file; a restart; a removed calendar put back on day 29 and still there on day 31; one left alone, gone on day 31; a second plain `remove` changes neither file nor date; `forGood` leaves no file, with the option on and off. **Log (A5):** an accepted and a refused import, then none of it in any line.
+- **On staging:** first `GET` must answer 204 and `health` count no kept calendar (`counts.prayerCalendars`, new); **else stop, and touch nothing.** Then an invented calendar, imported with `curl`, confirmed, removed, then removed with `forGood`, and the same two answers again: nothing is left. An agent never puts a real calendar there.
 
 ## 8. Budgets
 The answer under 8 KB; an import checked in under 200 ms on the laptop; under 1 MB of memory (ADR-0011 §6's idle limit holds). Web budgets: not affected.
@@ -108,5 +110,5 @@ Rules 1, 2, 12 and 14. The hours alone tell the place, so they are treated like 
 The Settings screen and the device's client (`PRAY-01b`; the rules for every device are in ADR-0022); a calculation that stands in for a calendar; confirming Ramadan or Eid; Home's line, the notice, the adhkar; the app's own format; a name for the calendar; an iqama or Friday column.
 
 ## 11. Open points
-- **UNVERIFIED:** the app's file format and its terms (the owner, ADR-0022 questions 2 and 3); the limits of steps 6 and 7 on a real calendar. Calculated for 2027 up to 61° (2026-12-23): from one day to the next at most 0.5 minutes for noon, 3.2 for sunrise and sunset, 2.3 for asr; fajr at least 40 minutes before sunrise, also where it is set at a seventh of the night. Over the four years after, at 52° with an 18° angle, fajr up to 12.3 minutes late (a calendar of 2027 in 2028). Two swapped months can pass step 6 within 5° of the equator only; what then passes step 7 has a maghrib at most 3 minutes early, and shows as `before-sunset`.
+- **UNVERIFIED:** the app's file format and its terms (the owner, ADR-0022 questions 2 and 3); the limits of steps 6 and 7 on a real calendar. Calculated for 2027 up to 61° (2026-12-23): from one day to the next at most 0.5 minutes for noon, 3.2 for sunrise and sunset, 2.3 for asr; fajr at least 40 minutes before sunrise, also where it is set at a seventh of the night. Over the four years after, at 52° with an 18° angle, the latest fajr is 9 to 21 minutes late by the longitude, 13 to 25 where nights without that twilight take the middle of the night (27 in the reviewer's model), and 171 on a day when the calendar goes from the angle to a seventh of the night. Two swapped months can pass step 6 within 5° of the equator only; what then passes step 7 has a maghrib at most 3 minutes early, and shows as `before-sunset`.
 - **UNVERIFIED:** the companion writing in its state folder under the unit's sandboxing; nothing has written there yet.
