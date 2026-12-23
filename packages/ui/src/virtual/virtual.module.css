@@ -153,6 +153,11 @@
   z-index: -1;
 }
 
+/* On desktop the keyboard's ring, over the next row. */
+:root[data-ui='desktop'] .native .tile:focus-within {
+  z-index: 1;
+}
+
 /* The position pill at the viewport's top end (05 §4.7), above the tiles. */
 .pill {
   position: absolute;

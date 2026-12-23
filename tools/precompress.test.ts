@@ -35,6 +35,7 @@ describe('gzipSibling and transferSize', () => {
     expect(gzipSibling('a.js', Buffer.from(BIG_JS))).toBeDefined();
     expect(gzipSibling('a.js', Buffer.alloc(MIN_BYTES, 'a'))).toBeUndefined();
     expect(gzipSibling('a.png', Buffer.from(BIG_JS))).toBeUndefined();
+    expect(gzipSibling('a.woff2', Buffer.from(BIG_JS))).toBeUndefined();
     expect(gzipSibling('a.json', randomBytes(2000))).toBeUndefined();
   });
 

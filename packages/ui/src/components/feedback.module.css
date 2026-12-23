@@ -91,20 +91,18 @@
 @media (height <= 499px) {
   .compact {
     max-inline-size: none;
-    padding-block-start: var(--space-3);
-    padding-block-end: var(--space-3);
+    padding-block-start: var(--space-2);
+    padding-block-end: var(--space-2);
   }
 
   .compact .panelIcon {
     display: none;
   }
 
-  .compact .panelTitle {
-    margin-block-start: 0;
-  }
-
+  .compact .panelTitle,
+  .compact .panelSentence,
   .compact .actions {
-    margin-block-start: var(--space-2);
+    margin-block-start: 0;
   }
 }
 
