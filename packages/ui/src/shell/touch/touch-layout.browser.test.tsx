@@ -16,6 +16,7 @@ import type { HeaderAccountsView, RouteDef, TouchLight } from '../types.ts';
 import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
 import statesCss from '../../styles/states.css?raw';
+import { appFontCss, latinFontLoaded } from '../../styles/test-support.ts';
 import tokensCss from '../../styles/tokens.css?raw';
 import { account, route, startTouch, sync, type Said, type TouchShell } from './test-support.tsx';
 import { Window, type WindowProps } from './window.tsx';
@@ -34,12 +35,13 @@ beforeAll(async () => {
   fr = await createI18n({ deviceLanguage: 'fr-FR' });
   // The global stylesheet, ahead of the CSS Modules as in the app; nothing moves in these tests.
   const global = document.createElement('style');
-  global.textContent = [tokensCss, baseCss, focusRingCss, statesCss].join('\n');
+  global.textContent = [tokensCss, appFontCss(), baseCss, focusRingCss, statesCss].join('\n');
   document.head.prepend(global);
   const still = document.createElement('style');
   still.textContent =
     '*, *::before, *::after { transition: none !important; animation: none !important; }';
   document.head.append(still);
+  await latinFontLoaded();
 });
 
 let s: TouchShell | undefined;
