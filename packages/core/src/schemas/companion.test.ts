@@ -14,6 +14,7 @@ import type {
 import {
   HANDOFF_MAX_ACCOUNTS,
   HandoffEnvelopeSchema,
+  CategoryPageQuerySchema,
   IndexBuildRequestSchema,
   IndexStatusSchema,
   SEARCH_LIMITS,
@@ -290,6 +291,31 @@ describe('IndexStatusSchema (ADR-0011 §1; CORE-01e)', () => {
     ['a count missing', { ...building, counts: { live: 1, movie: 2 } }, 'counts.series'],
   ])('refuses %s, naming the field', (_, body, field) => {
     expect(parseWith(IndexStatusSchema, body)).toEqual({ ok: false, error: [field] });
+  });
+});
+
+describe('CategoryPageQuerySchema (CMP-05; ADR-0011 §7)', () => {
+  it('reads both numbers from a URL’s text', () => {
+    for (const [offset, limit] of [
+      ['0', '500'],
+      ['35000', '1'],
+    ] as const) {
+      expect(parseWith(CategoryPageQuerySchema, { offset, limit, more: 'x' })).toEqual({
+        ok: true,
+        value: { offset: Number(offset), limit: Number(limit) },
+      });
+    }
+  });
+
+  it('refuses anything but a whole number from 0, and from 1 to 500, naming the field', () => {
+    for (const offset of [undefined, '', '-1', '1.5', '1e3', ' 1', '1'.repeat(10), ['1', '2']]) {
+      const refused = parseWith(CategoryPageQuerySchema, { offset, limit: '500' });
+      expect(refused, String(offset)).toEqual({ ok: false, error: ['offset'] });
+    }
+    for (const limit of [undefined, '0', '501', 'all']) {
+      const refused = parseWith(CategoryPageQuerySchema, { offset: '0', limit });
+      expect(refused, limit).toEqual({ ok: false, error: ['limit'] });
+    }
   });
 });
 

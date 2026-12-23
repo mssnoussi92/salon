@@ -164,6 +164,15 @@ export const SearchRequestSchema = v.object({
   limitPerKind: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(SEARCH_LIMITS.perKind)),
 });
 
+/** As a URL has it. */
+const WholeNumberSchema = v.pipe(v.string(), v.regex(/^\d{1,9}$/), v.transform(Number));
+
+/** The query of `GET /api/v1/index/<indexId>/categories/<kind>/<categoryId>/items` (ADR-0011 §7). */
+export const CategoryPageQuerySchema = v.object({
+  offset: WholeNumberSchema,
+  limit: v.pipe(WholeNumberSchema, v.minValue(1), v.maxValue(500)),
+});
+
 const HitsSchema = v.array(
   v.object({
     kind: v.picklist(CATALOGUE_KINDS),

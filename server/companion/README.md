@@ -13,6 +13,7 @@ The small Node server behind Caddy that answers `/api/*` ([ADR-0010](../../docs/
 | `GET /api/v1/index/:indexId` | How that index is: `state`, `step`, `builtAt`, `counts`, `error`; 404 when there is none |
 | `POST /api/v1/index/builds/:indexId/cancel` | 204, once no build of it runs. The body is `{}` |
 | `POST /api/v1/index/:indexId/search` | A `SearchRequest`: 200 with `SearchResults`; 404 when there is no index |
+| `GET /api/v1/index/:indexId/categories/:kind/:categoryId/items?offset=0&limit=500` | A page of a category: 200 with a `CategoryItemsPage`; 404 when there is no index |
 
 A refusal or an error is `{ "error": "<code>" }` (`src/errors.ts`), never a message.
 

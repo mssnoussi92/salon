@@ -1,4 +1,4 @@
-// The index file (CMP-03a, F1 to F6; DESIGN.md §5): what is written is found again, and nothing a
+// The index file (CMP-03a, F1 to F6; CMP-05, P1 and P2; DESIGN.md §5): what is written is found again, and nothing a
 // disk can hold makes the companion crash. F7 is in index-format.test.ts. Invented names only.
 import { execFileSync } from 'node:child_process';
 import {
@@ -208,6 +208,45 @@ describe('an index file', () => {
     });
     for (const at of [0, 499, 1_000]) {
       expect(await damaged.itemsAt([500, at]), `${at}`).toEqual({ ok: false, error: 'broken' });
+    }
+  });
+
+  it('P1 a category’s titles stand in the provider’s order, whatever their dates', async () => {
+    const given = titles(1_201);
+    const { positionsIn, search, itemsAt } = await opened(await write(given));
+    const ofCategory = (kind: CatalogueKind, id: string): number[] =>
+      given.flatMap(([ofKind, item], at) =>
+        ofKind === kind && item.categoryIds.includes(id) ? [at] : [],
+      );
+    for (const [kind, id, count] of [
+      ['live', '1', 201],
+      ['movie', '1', 800],
+      ['movie', '2', 800 - given.filter(isFilmInOneCategory).length],
+      ['series', '3', 200],
+    ] as const) {
+      const positions = [...positionsIn(kind, id)];
+      expect(positions).toHaveLength(count);
+      expect(positions, `${kind} ${id}`).toEqual(ofCategory(kind, id));
+      const items = await itemsAt(positions);
+      expect(items).toEqual({ ok: true, value: positions.map((at) => given[at]?.[1]) });
+    }
+    // The matcher has them newest first, and a search still does once a category was read.
+    const phares = { q: 'phare', kinds: ['movie'], excludeCategoryIds: {} } as const;
+    const found = search({ ...phares, includeAdultItems: true, limitPerKind: 9 }).movie ?? [];
+    const dates = found.map(({ at }) => given[at]?.[1].addedAt ?? 0);
+    expect(dates).toEqual(dates.slice().sort((a, b) => b - a));
+  });
+
+  it('P2 a category is one of its kind: the same ID in another kind is another', async () => {
+    const { positionsIn } = await opened(await write(titles(60)));
+    for (const [kind, id] of [
+      ['live', '2'],
+      ['movie', '3'],
+      ['movie', '9'],
+      ['series', '1'],
+      ['series', ''],
+    ] as const) {
+      expect([...positionsIn(kind, id)], `${kind} ${id}`).toEqual([]);
     }
   });
 
