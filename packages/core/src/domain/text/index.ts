@@ -5,3 +5,4 @@ export { cleanTitle, type CleanTitle } from './clean-title.ts';
 export { itemTitleOf } from './item-title.ts';
 export { foldWords, normaliseText, withoutArticle } from './normalise.ts';
 export { TITLE_RULES, type TitleRules } from './title-rules.ts';
+export { areTags } from './title-tags.ts';

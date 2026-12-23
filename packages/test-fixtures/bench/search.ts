@@ -5,8 +5,9 @@
 //   pnpm --filter @salon/test-fixtures bench:search
 //
 // The catalogue is made of about 1,000 words, where a real one has tens of thousands, and the matcher
-// compares each distinct word. So a second run ends each row's words in one of 100 ways, which makes
-// more distinct words than a real catalogue should have.
+// compares each distinct word. And only one film in 14 has a tag in its name, where some providers
+// tag them all. So a second run ends each title's words in one of 100 ways, which makes more distinct
+// words than a real catalogue should have, and gives every row two tags.
 import {
   CATALOGUE_KINDS,
   itemTitleOf,
@@ -64,7 +65,9 @@ function itemOf(
 const LATIN_ENDS = [...'abcdefghij'];
 const ARABIC_ENDS = [...'بتثجحخدذرز'];
 
-/** The row with its title's words ended in one of 100 ways. */
+const TAGS = ['fr 4k', 'en hd', 'ar multi', 'vf fhd'];
+
+/** The row with its title's words ended in one of 100 ways, and two more tags. */
 function withMoreWords(row: SearchRow, at: number): SearchRow {
   const end = (letters: readonly string[]): string =>
     `${letters[at % 10] ?? ''}${letters[Math.floor(at / 10) % 10] ?? ''}`;
@@ -72,7 +75,8 @@ function withMoreWords(row: SearchRow, at: number): SearchRow {
     .split(' ')
     .map((word) => word + end(containsArabic(word) ? ARABIC_ENDS : LATIN_ENDS))
     .join(' ');
-  return { ...row, titleWords };
+  const otherWords = `${TAGS[at % TAGS.length] ?? ''} ${row.otherWords}`.trim();
+  return { ...row, titleWords, otherWords };
 }
 
 type Words = readonly string[];
@@ -90,6 +94,7 @@ const FORMS: Readonly<Record<string, (words: Words) => string | undefined>> = {
   'three letters': ([a = '']) => (a.length > 3 ? a.slice(0, 3) : undefined),
   'one word': ([a]) => a,
   'one word, a typo': (words) => words.filter(isLong).slice(0, 1).map(mistyped)[0],
+  'one word and a tag': ([a]) => `${a} vf`,
   'two words begun': ([a, b]) =>
     b === undefined ? undefined : `${a?.slice(0, 4)} ${b.slice(0, 3)}`,
   'two words': ([a, b]) => (b === undefined ? undefined : `${a} ${b}`),
@@ -127,9 +132,10 @@ function queriesFrom(items: readonly ItemSummary[], rows: readonly SearchRow[]):
       for (let i = 0; i < items.length && found.length < QUERIES_OF_EACH; i += 1) {
         const at = (i * 7_919) % items.length;
         const row = rows[at] as SearchRow;
-        if (row.kind === 'live' || !isIn((items[at] as ItemSummary).title)) continue;
+        const { title, year = '' } = items[at] as ItemSummary;
+        if (row.kind === 'live' || !isIn(title)) continue;
         // A title of three words is typed with its year.
-        const q = make([...row.titleWords.split(' '), row.otherWords]);
+        const q = make([...row.titleWords.split(' '), String(year)]);
         if (q !== undefined && q !== '') found.push({ language, form, q });
       }
       queries.push(...found);
@@ -222,4 +228,4 @@ print(
 const rowsOf = (): SearchRow[] =>
   items.map((item) => searchRowOf(item.kind as CatalogueKind, item));
 run('As generated', items, rowsOf);
-run('With more words', items, () => rowsOf().map(withMoreWords));
+run('With more words and tags', items, () => rowsOf().map(withMoreWords));

@@ -9,7 +9,7 @@
 import { withoutArticle, type CatalogueKind } from '../domain/index.ts';
 import type { SearchRequest } from '../ports/index.ts';
 import { CLOSENESS, closenessOf, typedWordOf } from './closeness.ts';
-import { queryWords, wordsOf, type SearchRow } from './words.ts';
+import { queryWords, wordsOf, type QueryWord, type SearchRow } from './words.ts';
 
 /** For each kind asked for, the rows found, best first: their positions among the rows given. */
 export type SearchMatches = Readonly<Partial<Record<CatalogueKind, readonly number[]>>>;
@@ -28,7 +28,7 @@ const RANK = {
   starts: 1,
   /** Each word typed starts a word of the title. */
   words: 2,
-  /** One typing mistake or more, or nothing of the title was typed. */
+  /** A typing mistake, a tag typed that the row doesn't have, or nothing of the title typed. */
   near: 3,
   none: 4,
 } as const;
@@ -157,12 +157,22 @@ function closest(closeness: Uint8Array, cells: Uint32Array, from: number, to: nu
   return best;
 }
 
+/** A word of the query, with how close every distinct word is to it. */
+interface AskedWord extends Pick<QueryWord, 'isOptional'> {
+  readonly closeness: Uint8Array;
+}
+
 /**
- * The rank of a row. `query` holds, for each typed word, how close every distinct word is to it.
- * A typed word that only the row's other words answer is set aside: "larkhollow 2019" is the exact
- * title of a Larkhollow of 2019.
+ * The rank of a row. A typed word that only the row's other words answer is set aside: "larkhollow
+ * 2019" is the exact title of a Larkhollow of 2019. With `besideFirst`, so is one that is exactly one
+ * of them, even when a title word answers too.
  */
-function rankOf(packed: PackedRows, row: number, query: readonly Uint8Array[]): number {
+function rankAs(
+  packed: PackedRows,
+  row: number,
+  query: readonly AskedWord[],
+  besideFirst: boolean,
+): number {
   const { cells } = packed;
   const start = row === 0 ? 0 : (packed.rowEnds[row - 1] as number);
   const titleEnd = packed.titleEnds[row] as number;
@@ -172,11 +182,18 @@ function rankOf(packed: PackedRows, row: number, query: readonly Uint8Array[]): 
   let inOrder = true;
   let isWhole = true;
   let isNear = false;
-  for (const closeness of query) {
+  let lacksOne = false;
+  for (const { closeness, isOptional } of query) {
     const inTitle = closest(closeness, cells, start, titleEnd);
-    if (inTitle === CLOSENESS.none) {
-      const beside = closest(closeness, cells, titleEnd, rowEnd);
-      if (beside === CLOSENESS.none) return RANK.none;
+    const beside =
+      besideFirst || inTitle === CLOSENESS.none
+        ? closest(closeness, cells, titleEnd, rowEnd)
+        : CLOSENESS.none;
+    if (inTitle === CLOSENESS.none || beside === CLOSENESS.same) {
+      if (beside === CLOSENESS.none) {
+        if (!isOptional) return RANK.none;
+        lacksOne = true;
+      }
       isNear = isNear || beside === CLOSENESS.near;
       continue;
     }
@@ -187,16 +204,29 @@ function rankOf(packed: PackedRows, row: number, query: readonly Uint8Array[]): 
     isWhole = here === CLOSENESS.same;
     next += 1;
   }
-  if (isNear || next === start) return RANK.near;
+  // "2019 4k" asks for the films of 2019 in 4K, not for all those of 2019.
+  if (next === start) return lacksOne ? RANK.none : RANK.near;
+  if (isNear || lacksOne) return RANK.near;
   if (!inOrder) return RANK.words;
   return isWhole && next === titleEnd ? RANK.exact : RANK.starts;
+}
+
+/**
+ * The better rank of the two ways to read a query: in "fr frostgate", "fr" starts a word of the title
+ * of `FR - Frostgate`, and is its tag.
+ */
+function rankOf(packed: PackedRows, row: number, query: readonly AskedWord[]): number {
+  const rank = rankAs(packed, row, query, false);
+  // The second way never finds a row the first doesn't, and only makes up for a word out of place.
+  if (rank < RANK.words || rank === RANK.none) return rank;
+  return Math.min(rank, rankAs(packed, row, query, true));
 }
 
 /** The best rows of a kind, at most `limit`. */
 function bestRows(
   packed: PackedRows,
   kind: CatalogueKind,
-  query: readonly Uint8Array[],
+  query: readonly AskedWord[],
   shown: Uint8Array,
   limit: number,
 ): number[] {
@@ -236,10 +266,10 @@ export function createSearchEngine(rows: readonly SearchRow[]): SearchEngine {
     const known = new Map<string, Uint8Array>();
     const matches: Partial<Record<CatalogueKind, readonly number[]>> = {};
     for (const kind of request.kinds) {
-      const query = queryWords(request.q, kind).map((text) => {
+      const query = queryWords(request.q, kind).map(({ text, isOptional }): AskedWord => {
         const closeness = known.get(text) ?? closenessTo(text);
         known.set(text, closeness);
-        return closeness;
+        return { closeness, isOptional };
       });
       matches[kind] =
         query.length === 0 ? [] : bestRows(packed, kind, query, shown, request.limitPerKind);

@@ -68,12 +68,12 @@ export const SEARCH_CASES: readonly SearchCase[] = [
   { raw: 'Tamarind Street شارع التمر', found: ['tamarind شارع', 'street تمر'] },
   { raw: 'Les Marées مواسم البحر', found: ['marees', 'مواسم بحر', 'les البحر'] },
   { raw: 'Kervanlı Yol | طريق القافلة', found: ['yol', 'طريق قافله'] },
-  // Tags are not words of the title, in the name or in the query (AC1).
+  // Tags, in the name and in the query (AC1, US-29 AC5).
   { raw: 'AR - صندوق الرمل (2018)', found: ['صندوق', 'صندوق الرمل 2018', 'رمل ٢٠١٨'] },
   { raw: 'بحيرة الفوانيس [مترجم]', found: ['فوانيس', 'بحيرة الفوانيس مترجم'] },
-  { raw: '|AR| خياط الريح 4K', found: ['خياط', 'خياط الريح 4k'], notFound: ['4k'] },
-  { raw: 'ساحة الحمام [مدبلج] FHD', found: ['ساحه الحمام'], notFound: ['مدبلج'] },
-  { raw: 'أخت القمر | Moon Sister [AR-DUB]', found: ['moon sister', 'اخت قمر'], notFound: ['dub'] },
+  { raw: '|AR| خياط الريح 4K', found: ['خياط', 'خياط الريح 4k', 'خياط الريح fr', '4k'] },
+  { raw: 'ساحة الحمام [مدبلج] FHD', found: ['ساحه الحمام', 'مدبلج'], notFound: ['مترجم'] },
+  { raw: 'أخت القمر | Moon Sister [AR-DUB]', found: ['moon sister ar dub', 'اخت قمر', 'dub'] },
   // One typing mistake in a word of five letters or more (AC3).
   { raw: 'المستودع القديم', found: ['المستوذع', 'مستدوع', 'مستودعع', 'القدم المستودع'] },
   { raw: 'زرافة الميناء', found: ['زرافظ', 'الميناذ', 'زارفة'], notFound: ['زظفة'] },

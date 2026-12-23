@@ -2,7 +2,8 @@
 // left out. Every name is invented (ADR-0001).
 import { describe, expect, it } from 'vitest';
 import type { CatalogueKind, ItemSummary } from '../domain/index.ts';
-import { itemTitleOf } from '../domain/index.ts';
+import { foldWords, itemTitleOf } from '../domain/index.ts';
+import { NAME_CASES } from '../domain/text/clean-title.names.ts';
 import type { SearchRequest } from '../ports/index.ts';
 import { createSearchEngine, searchRowOf, type SearchRow } from './index.ts';
 import { SEARCH_CASES } from './search.names.ts';
@@ -44,13 +45,86 @@ describe('what a film is found by', () => {
     expect(find('brass, bone')).toEqual(['Brass & Bone!']);
   });
 
-  it('AC1: ignores the tags of clean titles, in the name and in the query', () => {
-    const find = among('movie', ['FR - Larkhollow (2019) 4K', 'Larkhollow VOSTFR', 'Frostgate']);
-    expect(find('fr')).toEqual(['Frostgate']);
-    expect(find('4k')).toEqual([]);
-    expect(find('vostfr')).toEqual([]);
-    expect(find('larkhollow 4k')).toHaveLength(2);
-    expect(find('larkhollow vostfr')).toHaveLength(2);
+  const TAGGED = [
+    { name: 'FR - Larkhollow (2019) 4K', addedAt: 4 },
+    { name: 'EN - Larkhollow (2019)', addedAt: 3 },
+    { name: '|AR| Larkhollow MULTI', addedAt: 2 },
+    { name: 'Larkhollow VF', addedAt: 1 },
+    { name: 'Larkhollow' },
+  ];
+
+  it.each([
+    ['fr - larkhollow (2019) 4k', 'FR - Larkhollow (2019) 4K'],
+    ['larkhollow fr', 'FR - Larkhollow (2019) 4K'],
+    ['fr larkhollow', 'FR - Larkhollow (2019) 4K'],
+    ['larkhollow en', 'EN - Larkhollow (2019)'],
+    ['larkhollow multi', '|AR| Larkhollow MULTI'],
+    ['|ar| larkhollow multi', '|AR| Larkhollow MULTI'],
+    ['larkhollow vf', 'Larkhollow VF'],
+  ])('AC1, US-29 AC5: "%s" finds its copy first, in any case', (q, first) => {
+    const find = among('movie', TAGGED);
+    expect(find(q)[0]).toBe(first);
+    expect(find(q.toUpperCase())).toEqual(find(q));
+  });
+
+  it('AC1: a tag typed leaves out no copy, whichever it is of', () => {
+    const find = among('movie', TAGGED);
+    const names = TAGGED.map(({ name }) => name);
+    expect(find('larkhollow')).toEqual(names);
+    expect(find('larkhollow fr')).toEqual(names);
+    expect(find('larkhollow vf')).toEqual(['Larkhollow VF', ...names.filter((n) => !/VF/.test(n))]);
+    expect(find('larkhollow full hd')).toHaveLength(names.length);
+    // The year is no tag, and a word of a tag is none by itself.
+    expect(find('larkhollow 2019 vf')).toEqual(names.slice(0, 2));
+    expect(find('larkhollow full')).toEqual([]);
+  });
+
+  it('US-29 AC5: a tag alone finds the films that have it, after every title it starts a word of', () => {
+    const find = among('movie', [
+      { name: 'FR - Larkhollow 4K', addedAt: 9 },
+      { name: 'Larkhollow VOSTFR', addedAt: 8 },
+      { name: 'Un frère', addedAt: 2 },
+      { name: 'Frostgate', addedAt: 1 },
+    ]);
+    expect(find('fr')).toEqual(['Frostgate', 'Un frère', 'FR - Larkhollow 4K']);
+    expect(find('4k')).toEqual(['FR - Larkhollow 4K']);
+    expect(find('vostfr')).toEqual(['Larkhollow VOSTFR']);
+    // Several tags and no title, or a year: the films that have them all.
+    expect(find('fr 4k')).toEqual(['FR - Larkhollow 4K']);
+    expect(find('fr vostfr')).toEqual([]);
+    expect(among('movie', TAGGED)('2019 4k')).toEqual(['FR - Larkhollow (2019) 4K']);
+  });
+
+  it('US-29 AC5: finds a film by its raw name when the provider gives another title', () => {
+    const find = among('movie', [
+      { name: 'FR - The Paper Bridge', title: 'Le Pont de Papier', addedAt: 1 },
+      { name: 'Paper Bridges' },
+    ]);
+    expect(find('pont papier')).toEqual(['FR - The Paper Bridge']);
+    expect(find('paper bridge')).toEqual(['Paper Bridges', 'FR - The Paper Bridge']);
+  });
+
+  it('US-29 AC5: every name of the clean-title set is found by itself, in any case', () => {
+    const items = NAME_CASES.map(({ raw, given }) =>
+      item('movie', { name: raw, ...(given === undefined ? {} : { year: given }) }),
+    );
+    const search = createSearchEngine(items.map((one) => searchRowOf('movie', one)));
+    items.forEach(({ name }, at) => {
+      if (foldWords(name).length === 0) return;
+      for (const q of [name, name.toLowerCase()]) {
+        expect(search({ ...EVERYTHING, q, limitPerKind: 1_000 }).movie, q).toContain(at);
+      }
+    });
+  });
+
+  it('reads a word that is a tag and starts a title word in the better of the two ways', () => {
+    const find = among('movie', [
+      { name: 'Frostgate Frieze', addedAt: 9 },
+      { name: 'FR - Frostgate', addedAt: 1 },
+    ]);
+    expect(find('fr - frostgate')).toEqual(['FR - Frostgate', 'Frostgate Frieze']);
+    expect(find('frostgate fr')).toEqual(['FR - Frostgate', 'Frostgate Frieze']);
+    expect(find('fr')).toEqual(['Frostgate Frieze', 'FR - Frostgate']);
   });
 
   it('AC2: each word typed may be the start of a title word, in any order', () => {
@@ -107,6 +181,11 @@ describe('what a channel is found by', () => {
     expect(find('brivo tena hd')).toEqual(['FR: Brivo Tena HD']);
     expect(find('fr brivo')).toEqual(['FR: Brivo Tena HD', 'FR: Brivo Tena FHD']);
     expect(find('4k')).toEqual(['Brivo 4K']);
+  });
+
+  it('wants every word typed: a tag tells two copies of a channel apart', () => {
+    expect(find('brivo tena 4k')).toEqual([]);
+    expect(find('nova brivo fr')).toEqual([]);
   });
 
   it('ranks by the name without them', () => {
@@ -255,12 +334,12 @@ describe('what a search leaves out', () => {
 });
 
 describe('a prepared row', () => {
-  it('is the title and the year of a film, the name and the tags of a channel', () => {
+  it('is the name without its tags, and beside it the rest of the raw name and the year', () => {
     const film = item('movie', { name: 'FR - Le Phare Gris (2019) 4K', addedAt: 7, adult: false });
     expect(searchRowOf('movie', film)).toEqual({
       kind: 'movie',
       titleWords: 'le phare gris',
-      otherWords: '2019',
+      otherWords: 'fr 2019 4k',
       categoryIds: ['1'],
       addedAt: 7,
       adult: false,
@@ -272,6 +351,12 @@ describe('a prepared row', () => {
       categoryIds: ['1'],
     });
     expect(searchRowOf('series', item('series', 'Moth'))).toMatchObject({ otherWords: '' });
+    // The provider's year, once, and only when the name doesn't say it.
+    const otherWordsOf = (name: string): string =>
+      searchRowOf('series', item('series', { name, year: 2019 })).otherWords;
+    expect(otherWordsOf('Moth HD')).toBe('hd 2019');
+    expect(otherWordsOf('Moth 2019 HD')).toBe('2019 hd');
+    expect(otherWordsOf('Class of 2019')).toBe('');
   });
 
   it('comes back from a rows file as it was', () => {
