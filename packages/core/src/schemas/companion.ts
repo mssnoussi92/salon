@@ -1,12 +1,13 @@
 // Valibot schemas for companion bodies (04 §3 "Schemas"; 03 §3.4.8, §7.5; ADR-0012 §3,
 // ADR-0016). Shared by the client and the server (`setValidatorCompiler`, v0.2).
 // Stubs from CORE-01 (07 §4.1 row 15): the two bodies the first consumers need. L3 (BE-2) owns
-// core/schemas after it and adds the rest with their items: search and index bodies (v0.2,
-// CMP-03a, CORE-16), the import file (LIB-08, v0.2) and settings.
+// core/schemas after it and adds the rest with their items: the search bodies and a build's request
+// (v0.2, CMP-03a, CMP-03b), the import file (LIB-08, v0.2) and settings.
 // Each schema's output is checked against its port type in companion.test.ts, so the two can't
 // drift: a change to either is a contract PR (07 §7.2 rule 1).
 import * as v from 'valibot';
-import { SOURCE_TYPES } from '../domain/index.ts';
+import { SOURCE_TYPES, isErrorCode, parseIndexId, type IndexId } from '../domain/index.ts';
+import type { IndexStatus } from '../ports/index.ts';
 
 /**
  * `GET /api/v1/capabilities` → ServerCapabilities (CORE-12; in v0.1 a 404 means no companion).
@@ -63,3 +64,36 @@ export const HandoffEnvelopeSchema = v.object({
     v.maxLength(HANDOFF_MAX_ACCOUNTS),
   ),
 });
+
+type IndexStep = NonNullable<IndexStatus['step']>;
+/** A record, so that a step added to the port and not here doesn't compile. */
+const INDEX_STEPS: Readonly<Record<IndexStep, true>> = {
+  categories: true,
+  live: true,
+  movie: true,
+  series: true,
+  saving: true,
+};
+const isIndexStep = (value: unknown): value is IndexStep =>
+  typeof value === 'string' && Object.keys(INDEX_STEPS).includes(value);
+
+/**
+ * An index's status (CORE-01e; ADR-0011 §1). Unknown keys are dropped, and so is a `step` or an
+ * `error` this build doesn't know: they only explain the state, and a newer server may have more
+ * of them. A dropped `error` leaves `failed` without a reason. Another `state` is refused.
+ */
+export const IndexStatusSchema = v.pipe(
+  v.object({
+    indexId: v.custom<IndexId>((raw) => typeof raw === 'string' && parseIndexId(raw) !== null),
+    state: v.picklist(['building', 'ready', 'failed']),
+    builtAt: v.exactOptional(v.number()),
+    counts: v.exactOptional(v.object({ live: v.number(), movie: v.number(), series: v.number() })),
+    step: v.exactOptional(v.unknown()),
+    error: v.exactOptional(v.unknown()),
+  }),
+  v.transform(({ step, error, ...status }) => ({
+    ...status,
+    ...(isIndexStep(step) ? { step } : {}),
+    ...(isErrorCode(error) ? { error } : {}),
+  })),
+);

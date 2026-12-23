@@ -86,6 +86,7 @@ AM-01 to AM-20 are dated 2026-12-07, after the owner's answers (OD-01 to OD-05) 
 | AM-29 | 0001 | 2026-12-22. Item 7: films and episodes may be kept on the phone, on the phone only, once an ADR has chosen the way; recording stays parked | OD-21 |
 | AM-30 | 0021 (new) | 2026-12-22. Accepted by the owner. What it changes in ADR-0001, 0002, 0005, 0006, 0009, 0013 and 0018 is listed in its Consequences; those texts change with `AND-01`, once `AND-00` has measured the TV. |
 | AM-31 | 0011 | 2026-12-23. Decision 1 made exact: the index ID comes from the host and the user name until G0-9 is measured; what a second caller gets, and a cancel; the file holds the matcher's rows as it uses them and the items in compressed blocks, because one JSON row per title doesn't fit the 100 MB of decision 6. No decision is reversed. Drafted by BE-1; accepted when the TL approves the design PR of `CMP-03a` | `CMP-03a`, `server/companion/src/modules/search-index/DESIGN.md` |
+| AM-32 | 0011 | 2026-12-23. The contract that `CMP-03a` asked for: `IndexStatus.step`, `IndexStatus.error` and `CompanionClient.index.cancel`. No decision is changed. `CORE-01e` | `docs/briefs/CMP-03a.md` §3; the TL's review of #91 |
 
 ## Template
 ```markdown

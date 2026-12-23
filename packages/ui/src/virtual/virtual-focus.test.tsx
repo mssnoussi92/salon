@@ -549,7 +549,10 @@ describe('§8 a second focus target per tile', () => {
 
     h.renderedCalls.clear();
     const before = indexes(host).join();
-    for (let step = 0; step < 20 && indexes(host).join() === before; step += 1) h.press('up');
+    for (let step = 0; step < 20 && indexes(host).join() === before; step += 1) {
+      h.press('up');
+      dom.afterMove();
+    }
     expect(indexes(host).join()).not.toBe(before);
     expect(h.renderedCalls.get('s/channels')).toBeGreaterThan(0);
     expect(h.renderedCalls.get('s/stars')).toBe(h.renderedCalls.get('s/channels'));

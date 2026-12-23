@@ -149,6 +149,7 @@ describe('§7 the recycled tile pool', () => {
     for (let step = 0; step < 30; step += 1) {
       const before = indexes(host).join();
       h.press('down');
+      dom.afterMove();
       const records = observer.takeRecords();
       if (indexes(host).join() !== before) shifts += 1;
       expect(records).toEqual([]);
@@ -288,7 +289,11 @@ describe('§7 the recycled tile pool', () => {
     let renders = 0;
     const calls = h.renderedCalls.get('s/grid') ?? 0;
     for (let step = 0; step < 60; step += 1) {
-      renders += diffs(() => h.press('down')).get(VirtualView) ?? 0;
+      const work = diffs(() => {
+        h.press('down');
+        dom.afterMove();
+      });
+      renders += work.get(VirtualView) ?? 0;
     }
     expect(renders).toBeGreaterThan(10);
     expect((h.renderedCalls.get('s/grid') ?? 0) - calls).toBe(renders);

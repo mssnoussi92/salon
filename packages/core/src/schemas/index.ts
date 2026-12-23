@@ -4,6 +4,7 @@
 export {
   HANDOFF_MAX_ACCOUNTS,
   HandoffEnvelopeSchema,
+  IndexStatusSchema,
   ServerCapabilitiesSchema,
   SourceSecretsSchema,
 } from './companion.ts';
