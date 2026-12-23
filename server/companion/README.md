@@ -80,7 +80,7 @@ Write `src/modules/<name>.ts` as a `CompanionModule` and add it to `MODULES` in 
 
 ## Build and deploy
 
-- `pnpm build` writes `dist/companion/`: `server.mjs` (our code and `@salon/core`), `node_modules` (Fastify and its packages) and `version.json`, the web build's own, so one release has one `buildId`.
-- `pnpm build:check` starts that build, reads its `buildId` from `health` and stops it. SEC-08 scans `server.mjs`.
+- `pnpm build` writes `dist/companion/`: `server.mjs` (our code and `@salon/core`), `index-worker.mjs` (the same for the worker of an index build, `CMP-03a`), `node_modules` (Fastify and its packages) and `version.json`, the web build's own, so one release has one `buildId`.
+- `pnpm build:check` runs the worker alone, then starts that build, reads its `buildId` from `health` and stops it. SEC-08 scans both bundles.
 - `scripts/deploy.sh` uploads it with the web app when staging has the companion installed, and deploys web only otherwise or with `--web-only`.
 - `node server/companion/src/main.ts` runs it alone from source, with the variables above set.

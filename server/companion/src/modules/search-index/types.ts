@@ -42,7 +42,10 @@ export interface BuildInput extends BuildRequest {
   readonly ownNetworks: readonly BlockList[];
   /** Only for the `dev` instance: the mock provider is on this laptop. */
   readonly allowLoopback: boolean;
-  /** The last good file's: a kind that had titles and comes back empty fails the build. */
+  /**
+   * The last good file's: a kind that had titles and comes back empty fails the build. Absent for
+   * a first build, and when that file is a week old (DESIGN.md §9).
+   */
   readonly last?: TitleCounts;
 }
 
