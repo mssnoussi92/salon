@@ -1135,7 +1135,7 @@ interface Redactor { setSecrets(values: string[]): void; redact(text: string): s
 **Web globals in the core.** The core has no DOM lib (04 §1.3), so `packages/core/src/env.d.ts` declares the Chromium 79 subset of the few web globals core code uses. All of them exist on the main thread, in the worker, on iOS 16 and in Node: `AbortSignal` (`aborted` and the `abort` event), `AbortController` (`signal`, `abort()`), `URL`, `URLSearchParams` and `TextDecoder`. Timers go through `Clock`. Newer members are left out so core code can't use them: `AbortSignal.timeout()` and `any()`, `reason`, `throwIfAborted()`, `URL.canParse()`, `URLSearchParams.size`. Adding a global is a contract PR.
 
 #### 3.4.8 Companion client (`core/app/companion`): ADR-0010, v0.2
-In v0.1 `GET /api/v1/capabilities` answers 404, so `capabilities` stays `null` and every feature that `requires` the server is hidden. A 404 isn't re-probed until the next start or the next return to Home.
+In v0.1 `GET /api/v1/capabilities` answers 404, so `capabilities` stays `null` and every feature that `requires` the server is hidden. The app asks once per start. While the answer is null, `AccountIndexes` asks again when Search opens, and every 30 s until it closes (`CORE-16`, its third pull request); nothing asks in the background.
 ```ts
 interface ServerCapabilities {
   apiVersion: 1; buildId: string; serverTime: number;
@@ -1513,7 +1513,8 @@ sequenceDiagram
 ```
 
 - **The device's side** (`CORE-16`): [`core/app/search/DESIGN.md`](../packages/core/src/app/search/DESIGN.md) has the states, the builds, the order that keeps still under the focus, and the reasons. The companion never learns that two accounts belong to one household: each request names one index.
-- **A build is asked for only while Search is open,** until the owner has tried one beside a film (OD-23). When something starts to play on the device, its build is cancelled.
+- **A build is asked for only while Search is open,** until the owner has tried one beside a film (OD-23). When something starts to play on the device, its build is cancelled, also one whose answer was still on its way.
+- **When the companion stops answering,** each account is searched in its opened categories, and the status line says so until the companion answers again (US-37 AC5).
 - **One matcher everywhere.** `core/search` holds the matching (each query word matches the start of a title word; one typo allowed in words of 5 letters or more) and the ranking tiers from US-38 AC4. It normalises with `normaliseText` from `core/domain/text` (case, accents, punctuation, and the Arabic rules of ADR-0019 §7: hamza and alef forms, ة/ه, ى/ي, diacritics, tatweel), the function the classifier uses too. An item is found by every word of its raw name (US-29 AC5), and a film or a series by its year too; the rank comes from the title, the name without the tags `cleanTitle` removes, so a tag alone reaches only the last rank. A tag typed with the title of a film or a series is not required and doesn't change the rank: inside a rank, the copies that have it come first. For a channel it is required. The server and the worker run **identical code**, so results agree.
 - **Right-sized algorithm.** A linear scan over rows prepared once (`US-38`): `searchRowOf` makes a row's words at build time, `createSearchEngine` packs the rows as numbers, newest first. On 85,807 synthetic rows, P95 is 11 to 14 ms, and 34 to 133 ms with two tags on every row and 95,000 distinct words, more than a real catalogue should have, on machines busy with other work; the packed rows take 3 to 7 MB. If P95 goes above 200 ms on the server, a prefix map of tokens takes its place behind the same `SearchEngine` type.
 - **Exclusions are computed on the device** by the visibility function (content languages, overrides, adult categories; ADR-0019 §2) and sent as `excludeCategoryIds`. The server never stores household preferences.
@@ -1925,7 +1926,7 @@ function toAppError(caught: unknown, op: OperationId): AppError;
 | `FORMAT_UNSUPPORTED` | Engine `format`/`decode` error while the account is OK | Next route **once** | Open in VLC / another app, Back |
 | `TITLE_REMOVED` | 404 on the stream (when it can be seen) | No | Back |
 | `STREAM_FAILED` | Start failure the classifier can't pin down | Per LIVE-08 / PLY-14 | Retry, Next channel, Back |
-| `COMPANION_UNAVAILABLE` | Companion unreachable (v0.2). In v0.1 a 404 on `/api/*` means "no companion", not this error. | Re-probe in the background | Non-blocking notice |
+| `COMPANION_UNAVAILABLE` | Companion unreachable (v0.2). In v0.1 a 404 on `/api/*` means "no companion", not this error. | Search: its opened categories, and the companion again after 30 s (§4.4) | Non-blocking notice |
 | `HANDOFF_CODE_EXPIRED`, `HANDOFF_RATE_LIMITED` | 404/410 (unknown, expired or used code), 429 (5 wrong codes in a minute) | No | TV: New code. Phone: the code field, cleared (05 §4.3.2) |
 | `STORAGE_FULL` | `QuotaExceededError` | Evict the cache and retry once | Clear cache |
 | `STORAGE_LOST` | Install marker mismatch at start-up | — | First-launch screen + Import |
@@ -1946,7 +1947,7 @@ The UI maps `code + op` to a translated message and actions in **one** table (`u
 | `get_vod_info` / `get_series_info` | 10 s | 2 | user |
 | `get_short_epg` | 5 s | 0. After 3 failures in a row, off for 1 hour per provider (US-23 AC3). | visible, at most 2 at a time |
 | Stream start | 15 s to first frame | LIVE-08 / PLY-14 | — |
-| Companion `/capabilities` (v0.2) | 2 s | Re-probe at 30 s, 60 s, …, then every 5 min at most. A 404 (v0.1) stops re-probing until the next start or return to Home. | background |
+| Companion `/capabilities` (v0.2) | 2 s | Once per start. While there is no answer, or a failure: again when Search opens, then 30 s after each answer until it closes (`CORE-16`). Never while Search is closed. | background |
 | Companion search (v0.2) | 3 s, one request per account | 0, then the local fallback; without an answer the companion isn't asked again for 30 s | user |
 | Index build: ask, status, cancel (v0.2) | 10 s | **Never** by the call. A 503 with `Retry-After` on asking: another account's build runs, ask again then (`CORE-16`) | user |
 | Handoff poll (round 14) | 5 s | Every 2 s until it arrives or the code expires; a poll that fails is asked again at the next one, and after 3 in a row the screen says the helper isn't responding | user |

@@ -1,7 +1,8 @@
 // Specifications of the device's search (CORE-16's DESIGN PR; PRD US-37, US-38 AC4 and AC9, US-69;
 // ADR-0011 §2, §5). What the types promise is checked now; each `it.todo` becomes a test of the same
 // name in the pull request its section names (DESIGN.md §12). The rules have theirs already:
-// builds.test.ts, cards.test.ts, coverage.test.ts, request.test.ts.
+// builds.test.ts, cards.test.ts, coverage.test.ts, request.test.ts. PR 1's (R1 to R3) are in
+// core/search/engine.test.ts.
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { Account } from '../../domain/index.ts';
 import type { CatalogueRepository } from '../../data/index.ts';
@@ -52,7 +53,7 @@ describe('the types (DESIGN.md §1, §4, §8)', () => {
     >();
   });
 
-  it('leave the fallback as the Data API froze it: a request, an answer, no signal yet', () => {
+  it('leave the fallback as the Data API froze it: its signal comes with PR 2 (F10)', () => {
     expectTypeOf<Parameters<NonNullable<CatalogueRepository['searchCached']>>>().toEqualTypeOf<
       [request: SearchRequest]
     >();
@@ -65,12 +66,6 @@ it('answers within a second of the last key (US-37 AC2), merging included', () =
   expect(SEARCH_LIMITS.pauseMs + SEARCH_LIMITS.togetherMs + mergeMs).toBeLessThanOrEqual(1_000);
 });
 
-describe('PR 1, the matcher says the rank: core/search (DESIGN.md §5)', () => {
-  it.todo('R1 each match has its place among the rows and its rank, the best first');
-  it.todo('R2 the rank depends on the title and the query alone: the same in two catalogues');
-  it.todo('R3 two parts of a catalogue, merged by rank and date, give what the whole one gives');
-});
-
 describe('PR 2, the fallback: core/data/search-cached.ts, in the worker (DESIGN.md §9)', () => {
   it.todo('F1 finds what the companion finds, for the categories that are cached (US-38 AC9)');
   it.todo('F2 says `cached-only`, the tags of the categories, and each hit’s rank');
@@ -81,16 +76,17 @@ describe('PR 2, the fallback: core/data/search-cached.ts, in the worker (DESIGN.
   it.todo('F7 an empty text prepares the rows and finds nothing');
   it.todo('F8 the last opened categories first, 20,000 items at most for all the accounts');
   it.todo('F9 a category loaded again is prepared again; an account that is removed is let go');
-  it.todo('F10 a newer call for the account ends the one before, which rejects with UNKNOWN');
+  it.todo('F10 its signal ends a search between two parts; the next one goes on from there');
   it.todo('F11 lets go of everything 60 s after the last call');
   it.todo('F12 through the RPC: a rejection is an AppFailure with the op `search`');
+  it.todo('F13 leaves out the words after the 16th, as the companion does: the ranks compare');
 });
 
 describe('PR 3, the indexes: createAccountIndexes (DESIGN.md §4)', () => {
   it.todo('I1 asks nothing before Search opens: not at start, not when an account changes');
   it.todo('I2 asks for the account in use first, for the next one when that build has ended');
   it.todo('I3 sends one login at a time, reads it for that call and keeps it nowhere');
-  it.todo('I4 asks nothing without `features.searchIndex`');
+  it.todo('I4 asks for no build without `features.searchIndex`');
   it.todo('I5 asks nothing while something plays here, and goes on when it has stopped');
   it.todo('I6 a start sends `cancel` for the build it asked for, and the start waits for nothing');
   it.todo('I7 the same after Search has closed, for 5 minutes; not for a build it never asked for');
@@ -103,6 +99,17 @@ describe('PR 3, the indexes: createAccountIndexes (DESIGN.md §4)', () => {
   it.todo('I14 an account whose login is lost (STORAGE_LOST) gives up, and the next one is asked');
   it.todo('I15 a status whose `error` this app doesn’t know reads as UNKNOWN, not as stopped');
   it.todo('I16 logs counts, codes and times: no index ID, no host, no login');
+  it.todo(
+    'I17 something starts while `ensure` is in the air: its answer sends `cancel` at once, and nothing is followed',
+  );
+  it.todo(
+    'I18 no answer to `ensure` in 10 s, and something plays: `cancel` for the ID of `indexRef`, or nothing without one; `ensure` is not sent again',
+  );
+  it.todo('I19 looks at the playback once more after the login is read, right before `ensure`');
+  it.todo(
+    'I20 `/capabilities` is asked when Search opens while it is null, then 30 s after each answer; never while Search is closed, never two at once',
+  );
+  it.todo('I21 a companion that comes while Search is open: `available`, then the first build');
 });
 
 describe('PR 4, the service: createSearchService (DESIGN.md §2, §3, §5 to §8)', () => {
@@ -119,19 +126,24 @@ describe('PR 4, the service: createSearchService (DESIGN.md §2, §3, §5 to §8
   it.todo('S11 one account chosen: that one alone, nothing grouped');
   it.todo('S12 channels of the other accounts only while Live TV shows them');
   it.todo('S13 an account without an index: its opened categories; again, whole, once it has one');
-  it.todo('S14 no answer from the companion: the opened categories, and no other try for 30 s');
+  it.todo(
+    'S14 no answer from the companion: the opened categories, no other try for 30 s, and each account is `limited` until it answers again',
+  );
   it.todo('S15 a 404: that index is forgotten, and the opened categories answer');
   it.todo('S16 leaves out what each account’s own library hides, and checks the answers again');
   it.todo('S17 a kind whose category list couldn’t be read isn’t asked for');
   it.todo('S18 one account that fails leaves the others’ cards; `error` only when all of them do');
-  it.todo('S19 `line` follows the builds, the view and the accounts');
   it.todo(
-    'S20 `close` aborts what runs and leaves the indexes; `open(again)` starts from the view',
+    'S19 `line` follows the builds, the view, the accounts, and whether the companion answers each of them',
   );
+  it.todo('S20 `close` aborts what runs and leaves the indexes');
   it.todo(
     'S21 `index.search`: 3 s, no second try, 256 KB at most, an answer that isn’t one refused',
   );
   it.todo('S22 logs counts, codes and times: no text typed, no title');
+  it.todo('S23 a 429, a 503 or a 500 is that account’s, for that text: the next text asks again');
+  it.todo('S24 `open(again)` starts from the view, with all its cards held from the first moment');
+  it.todo('S25 a companion that comes while a text is on screen: the text is asked again');
 });
 
 describe('PR 5, the root: apps/web/src/search.ts (DESIGN.md §12)', () => {

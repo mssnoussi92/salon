@@ -9,9 +9,15 @@ export type Coverage =
   /** Its index answers. An old one too: a refresh or a failure keeps the last good one. */
   | { readonly at: 'full' }
   /** The opened categories, until its first index is there. */
-  | { readonly at: 'soon'; readonly late: boolean; readonly step?: IndexStatus['step'] }
-  /** The opened categories, and waiting won't change it. */
+  | { readonly at: 'soon'; readonly wait: Wait; readonly step?: IndexStatus['step'] }
+  /** The opened categories, and nothing says when that changes. */
   | { readonly at: 'limited' };
+
+/**
+ * What may be promised: about a minute; a few, for a build that a film stopped and that rests first;
+ * nothing any more, for one that has passed its promise.
+ */
+type Wait = 'a-minute' | 'minutes' | 'late';
 
 export interface AccountCoverage {
   readonly accountId: AccountId;
@@ -20,24 +26,33 @@ export interface AccountCoverage {
 
 /** What is known of one account's index. */
 export interface CoverageFacts {
-  /** There is a companion that searches. */
+  /** There is a companion that searches: what it said of itself (`/capabilities`). */
   readonly available: boolean;
+  /**
+   * It didn't answer the last search for this account, or refused it, or nobody asks it for now
+   * (DESIGN.md §2, steps 7 and 8): the opened categories were searched, whatever index is kept. True
+   * until it answers a search of the account again. `available` can't tell: it stays true meanwhile.
+   */
+  readonly unanswered: boolean;
   readonly ref: IndexRef | null;
   /** Undefined: Search asks for no build of it. */
   readonly phase: BuildPhase | undefined;
 }
 
 export function coverageOf(
-  { available, ref, phase }: CoverageFacts,
+  { available, unanswered, ref, phase }: CoverageFacts,
   now: number,
   limits: SearchLimits,
 ): Coverage {
-  if (!available) return { at: 'limited' };
+  if (!available || unanswered) return { at: 'limited' };
   if (ref !== null) return { at: 'full' };
-  if (phase?.at === 'waiting') return { at: 'soon', late: false };
+  if (phase?.at === 'waiting') {
+    const isFar = phase.from + limits.usualBuildMs > now + limits.promiseMs;
+    return { at: 'soon', wait: isFar ? 'minutes' : 'a-minute' };
+  }
   if (phase?.at === 'running') {
-    const late = now - phase.since > limits.promiseMs;
-    return { at: 'soon', late, ...(phase.step === undefined ? {} : { step: phase.step }) };
+    const wait = now - phase.since > limits.promiseMs ? 'late' : 'a-minute';
+    return { at: 'soon', wait, ...(phase.step === undefined ? {} : { step: phase.step }) };
   }
   return { at: 'limited' };
 }
@@ -48,15 +63,17 @@ export function coverageOf(
  * limited. It never says why: that is for the account's own page.
  */
 export function scopeLineOf(searched: readonly AccountCoverage[]): ScopeLine | null {
-  const soon = searched.filter(({ coverage }) => coverage.at === 'soon');
+  const soon = searched.flatMap(({ accountId, coverage }) =>
+    coverage.at === 'soon' ? [{ accountId, ...coverage }] : [],
+  );
   const limited = searched.filter(({ coverage }) => coverage.at === 'limited');
   if (soon.length + limited.length === searched.length) {
     if (searched.length === 0) return null;
     if (soon.length === 0) return { say: 'limited' };
-    for (const { coverage } of soon) {
-      if (coverage.at === 'soon' && coverage.late) return { say: 'late', step: coverage.step };
-    }
-    return { say: 'soon', several: soon.length > 1 };
+    const late = soon.find(({ wait }) => wait === 'late');
+    if (late !== undefined) return { say: 'late', step: late.step };
+    const isLong = soon.length > 1 || soon.some(({ wait }) => wait === 'minutes');
+    return { say: 'soon', wait: isLong ? 'minutes' : 'a-minute' };
   }
   const say = soon.length > 0 ? 'soon-for' : 'limited-for';
   const [first, ...others] = soon.length > 0 ? soon : limited;

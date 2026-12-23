@@ -18,7 +18,7 @@ const running = (since: number): BuildPhase => ({
 });
 
 describe('how far a search goes in one account', () => {
-  const none = { available: true, ref: null, phase: undefined };
+  const none = { available: true, unanswered: false, ref: null, phase: undefined };
   it.each<[string, Parameters<typeof coverageOf>[0], Coverage]>([
     ['its index is there', { ...none, ref }, { at: 'full' }],
     [
@@ -32,16 +32,36 @@ describe('how far a search goes in one account', () => {
       { at: 'full' },
     ],
     ['no companion, whatever is kept', { ...none, available: false, ref }, { at: 'limited' }],
-    ['its first build comes', { ...none, phase: { at: 'waiting', from: 0 } }, soon()],
+    [
+      'the companion doesn’t answer, whatever is kept',
+      { ...none, unanswered: true, ref },
+      { at: 'limited' },
+    ],
+    [
+      'the companion doesn’t answer, and its first build was on its way',
+      { ...none, unanswered: true, phase: running(NOW) },
+      { at: 'limited' },
+    ],
+    ['its first build comes', { ...none, phase: { at: 'waiting', from: 0 } }, soon('a-minute')],
+    [
+      'the companion builds another account first: ask again in 15 s',
+      { ...none, phase: { at: 'waiting', from: NOW + 15_000 } },
+      soon('a-minute'),
+    ],
+    [
+      'a film stopped it a minute ago: it rests four minutes more',
+      { ...none, phase: { at: 'waiting', from: NOW + LIMITS.stoppedRestMs - 60_000 } },
+      soon('minutes'),
+    ],
     [
       'its first build runs',
       { ...none, phase: running(NOW - LIMITS.promiseMs) },
-      { at: 'soon', late: false, step: 'movie' },
+      { at: 'soon', wait: 'a-minute', step: 'movie' },
     ],
     [
       'it runs for more than two minutes',
       { ...none, phase: running(NOW - LIMITS.promiseMs - 1) },
-      { at: 'soon', late: true, step: 'movie' },
+      { at: 'soon', wait: 'late', step: 'movie' },
     ],
     ['refused by its provider', { ...none, phase: { at: 'gave-up' } }, { at: 'limited' }],
     ['expired, and chosen by itself', { ...none, phase: { at: 'rest' } }, { at: 'limited' }],
@@ -50,14 +70,15 @@ describe('how far a search goes in one account', () => {
   });
 });
 
-function soon(late = false): Coverage {
-  return { at: 'soon', late };
+function soon(wait: 'a-minute' | 'minutes'): Coverage {
+  return { at: 'soon', wait };
 }
 
 describe('the one line for all of them', () => {
   const full: Coverage = { at: 'full' };
   const limited: Coverage = { at: 'limited' };
-  const late: Coverage = { at: 'soon', late: true, step: 'series' };
+  const comes = soon('a-minute');
+  const late: Coverage = { at: 'soon', wait: 'late', step: 'series' };
   const searched = (...coverages: Coverage[]): AccountCoverage[] =>
     coverages.map((coverage, n) => ({ accountId: [A, B, C][n] as AccountId, coverage }));
 
@@ -65,21 +86,47 @@ describe('the one line for all of them', () => {
     ['nobody to search', [], null],
     ['one account, searched whole', [full], null],
     ['all of them searched whole', [full, full, full], null],
-    ['one account, its first build', [soon()], { say: 'soon', several: false }],
-    ['two first builds', [soon(), soon()], { say: 'soon', several: true }],
-    ['a build past its promise', [late, soon()], { say: 'late', step: 'series' }],
-    ['one that comes, one refused', [limited, soon()], { say: 'soon', several: false }],
+    ['one account, its first build', [comes], { say: 'soon', wait: 'a-minute' }],
+    ['one account, its build rests', [soon('minutes')], { say: 'soon', wait: 'minutes' }],
+    ['two first builds', [comes, comes], { say: 'soon', wait: 'minutes' }],
+    ['a build past its promise', [late, comes], { say: 'late', step: 'series' }],
+    ['one that comes, one refused', [limited, comes], { say: 'soon', wait: 'a-minute' }],
     ['no companion', [limited, limited], { say: 'limited' }],
-    ['one still comes', [full, soon()], { say: 'soon-for', count: 1, accountId: B }],
-    ['two still come', [full, soon(), late], { say: 'soon-for', count: 2 }],
+    ['one still comes', [full, comes], { say: 'soon-for', count: 1, accountId: B }],
+    ['two still come', [full, comes, late], { say: 'soon-for', count: 2 }],
     ['one was refused', [limited, full], { say: 'limited-for', count: 1, accountId: A }],
     ['two were refused', [limited, full, limited], { say: 'limited-for', count: 2 }],
     [
       'one was refused, one still comes: first what will change',
-      [full, limited, soon()],
+      [full, limited, comes],
       { say: 'soon-for', count: 1, accountId: C },
     ],
   ])('%s', (_, coverages, line) => {
     expect(scopeLineOf(searched(...coverages))).toEqual(line);
+  });
+});
+
+describe('the companion stops answering while Search is open (US-37 AC5)', () => {
+  /** Three accounts with an index each, and what the companion did with the last search of each. */
+  const lineAfter = (...unanswered: readonly boolean[]): ScopeLine | null =>
+    scopeLineOf(
+      unanswered.map((one, n) => ({
+        accountId: [A, B, C][n] as AccountId,
+        coverage: coverageOf(
+          { available: true, unanswered: one, ref, phase: { at: 'rest' } },
+          NOW,
+          LIMITS,
+        ),
+      })),
+    );
+
+  it('says so, though each account keeps its index and `/capabilities` once said yes', () => {
+    expect(lineAfter(true, true, true)).toEqual({ say: 'limited' });
+    expect(lineAfter(true)).toEqual({ say: 'limited' });
+  });
+
+  it('names the one account it didn’t answer for, and goes when it has answered again', () => {
+    expect(lineAfter(false, true, false)).toEqual({ say: 'limited-for', count: 1, accountId: B });
+    expect(lineAfter(false, false, false)).toBeNull();
   });
 });

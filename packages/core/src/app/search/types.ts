@@ -46,7 +46,10 @@ export interface SearchLimits {
   readonly maxQueryLength: number;
   /** Requests to the companion at once. */
   readonly accountsAtOnce: number;
-  /** After a search it didn't answer: the opened categories are searched, and it is not asked. */
+  /**
+   * After a search it didn't answer: the opened categories are searched, and it is not asked. The
+   * same between two questions whether there is one (`AccountIndexesDeps.askCapabilities`).
+   */
   readonly companionAwayMs: number;
   /** An older index is built again (US-37 AC3). */
   readonly indexMaxAgeMs: number;
@@ -54,6 +57,8 @@ export interface SearchLimits {
   readonly pollMs: number;
   /** After this device stopped a build: the companion won't start it again before that. */
   readonly stoppedRestMs: number;
+  /** What "about a minute" counts for a build that hasn't begun. */
+  readonly usualBuildMs: number;
   /** "About a minute" is no longer true after this (US-37 AC3's 120 s). */
   readonly promiseMs: number;
   /** The companion ends a build by then: nothing is left to follow, or to stop. */
@@ -99,13 +104,16 @@ export interface SearchView {
  * them is searched whole. With `accountId` the sentence names that account, without it it counts.
  */
 export type ScopeLine =
-  /** No account is searched whole, and an index is on its way: "in about a minute". */
-  | { readonly say: 'soon'; readonly several: boolean }
+  /**
+   * No account is searched whole, and an index is on its way: "in about a minute", or "in a few
+   * minutes" for several of them, or for one that rests first because a film stopped it.
+   */
+  | { readonly say: 'soon'; readonly wait: 'a-minute' | 'minutes' }
   /** The same after `promiseMs`: what the build is doing, in place of a promise. */
   | { readonly say: 'late'; readonly step: IndexStatus['step'] }
-  /** No account is searched whole, and nothing will change by waiting. */
+  /** No account is searched whole, and nothing says when: refused, or the companion is away. */
   | { readonly say: 'limited' }
-  /** The others are searched whole; these wait for their index, or have none to wait for. */
+  /** The others are searched whole; these wait for their index, or have nothing to wait for. */
   | {
       readonly say: 'soon-for' | 'limited-for';
       readonly count: number;
@@ -126,7 +134,7 @@ export interface SearchVisit {
    * at once.
    */
   type(text: string): void;
-  /** The keyboard's Search key, or OK: asks now what the pause would ask. */
+  /** The keyboard's Search key, or OK: asks now what the pause would ask, or the same text again. */
   submit(): void;
   /**
    * The first `count` cards of a kind keep their places from now on, whatever arrives: those up to
@@ -142,7 +150,9 @@ export interface SearchService {
   /**
    * The Search screen opens: the accounts' category lists are read, and indexes are asked for. One
    * visit at a time: another `open` closes the one before. `again` is the view of the visit that
-   * Back returns to: it is there at once, and its text is asked again.
+   * Back returns to: it is there at once, and its text is asked again. The focus comes back on one of
+   * its cards, so all of them are held from the first moment, until `hold` says how many or another
+   * text is typed.
    */
   open(again?: SearchView): SearchVisit;
   /** The root's stop, tests. */
@@ -217,7 +227,11 @@ export type BuildPlan = readonly PlannedBuild[];
  * by a visit that is over still has to be stopped when a film starts.
  */
 export interface AccountIndexes {
-  /** False: no companion, or none that searches (`features.searchIndex`). */
+  /**
+   * False: no companion, or none that searches (`features.searchIndex`). It can turn true while
+   * Search is open (`askCapabilities`), and the builds are asked for from then on. It never turns
+   * false again: that the companion is away is seen by the search (`CoverageFacts.unanswered`).
+   */
   readonly available: ReadableStore<boolean>;
   /** The builds of the visit that is open; empty without one. */
   readonly plan: ReadableStore<BuildPlan>;
@@ -238,6 +252,12 @@ export interface AccountIndexes {
 export interface AccountIndexesDeps {
   readonly index: Pick<CompanionClient['index'], 'ensure' | 'status' | 'cancel'>;
   readonly capabilities: CompanionClient['capabilities'];
+  /**
+   * Asks `/capabilities` again; the answer is in `capabilities`, and it never rejects. Called while
+   * that is null: when Search opens, then `companionAwayMs` after each answer until Search closes
+   * (DESIGN.md §4; built in PR 3, on CORE-12's client).
+   */
+  readonly askCapabilities: () => Promise<void>;
   /** SessionService.accounts: no build for an account that takes no part (ADR-0020 §1.5). */
   readonly accounts: SessionService['accounts'];
   readonly account: (id: AccountId) => Account | undefined;

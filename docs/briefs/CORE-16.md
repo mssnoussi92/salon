@@ -16,7 +16,7 @@ Someone types a few letters and finds a channel, a film or a series in every acc
 ## 2. Acceptance criteria (copied, not linked)
 - **US-37 AC1**: "Search can be reached from Home and from the menu in **≤ 2 presses**. There's one input field. Results are grouped into Channels, Films and Series, **up to 50 of each**."
 - **US-37 AC2**: "With the index ready, results appear **≤ 1 s (P90)** after the user stops typing (a 300 ms pause), on the reference TV."
-- **US-37 AC3**: "Given the active account has no index yet, or its index is more than 24 h old, then: the device asks the companion API to build or refresh it, sending the account's credentials over the private network; the server holds the credentials **in memory only, while the build runs**; a first build for the measured catalogue finishes within **120 s**; meanwhile, search covers the categories cached on the device and shows "Full search ready in about a minute""
+- **US-37 AC3** (amended 2026-12-23, OD-23): "Given an account being searched has no index yet, or its index is more than 24 h old, then: the device asks the companion API to build or refresh it, sending the account's credentials over the private network; the server holds the credentials **in memory only, while the build runs**; a first build for the measured catalogue finishes within **120 s**; meanwhile, search covers the categories cached on the device and shows "Full search ready in about a minute""
 - **US-37 AC5**: "Given the companion API can't be reached, then search covers the categories cached on this device and says "Searching only categories you've opened"."
 - **US-37 AC6**: "Categories hidden by the language choices (US-63) and adult categories (`PAR-02`) are left out of the results."
 - **US-37 AC7**: "Choosing a result opens the same detail page or player as browsing does."
@@ -41,7 +41,7 @@ Two answers can't be put in US-38 AC4's order without it, and only the matcher k
 
 **Consumed as they are:** `CompanionClient.index`, `IndexStatus`, `SearchRequest`, `Account.indexRef`, `CatalogueRepository.searchCached`. "Later" on `ensure` needs nothing: `CORE-01e` settled it.
 
-**Wanted, not made:** a signal for `searchCached` (`core/data/api.ts`, frozen). DESIGN.md §9 has the way around it.
+**Accepted, and made in PR 2:** a signal for `searchCached` (`core/data/api.ts`; orchestrator, 2026-12-23), with "Contract change" in that pull request's description. Nobody calls it yet (DESIGN.md §9).
 
 ## 4. Doc sections that apply
 - `packages/core/src/app/search/DESIGN.md`: the design. Read it before any of the implementation's pull requests.
@@ -49,17 +49,27 @@ Two answers can't be put in US-38 AC4's order without it, and only the matcher k
 - `server/companion/src/modules/search-index/DESIGN.md` §2, §3: what the companion answers.
 
 ## 5. Files and lane
-- **This PR:** `core/app/search/**` (new), one line of `core/app/index.ts`, `core/ports/companion.ts` with its type test. Docs: this brief, 02 (`ACC-14`, US-69 AC7), 03, 05 §4.10, ADR-0011, ADR-0020, `docs/adr/README.md`.
+- **This PR:** `core/app/search/**` (new), one line of `core/app/index.ts`, `core/ports/companion.ts` with its type test. Docs: this brief, 02 (`ACC-14`, US-37 AC3, US-69 AC7), 03, 05 §4.10, ADR-0011, ADR-0020, `docs/adr/README.md`.
 - **Must not touch:** `packages/ui`, `apps/web`, `core/data`, `core/rpc`, `server/companion`.
 
-## 6. Dependencies
-`US-38`, `CORE-12`, `CORE-01e`, `CORE-19a` to `CORE-19f`: merged. `CMP-03a`: merged. `CMP-03b`: next, and it needs three things from here (DESIGN.md §11).
+## 6. Dependencies, and who builds what
+`US-38`, `CORE-12`, `CORE-01e`, `CORE-19a` to `CORE-19f`, `CMP-03a`: merged. `CMP-03b` (#104) is merged after this one: it puts `rank` on its hits (DESIGN.md §11).
+
+The implementation's pull requests (DESIGN.md §12):
+
+| PR | Who | When |
+|---|---|---|
+| 1. The matcher says the rank | An agent of its own, because `CMP-03b` needs it | **Done** (#106) |
+| 2. The fallback, with the signal's contract change | BE-1's lane (L2), an agent of its own | Starts when this is merged |
+| 3. The indexes, and `/capabilities` asked again | L3, an agent of its own | Starts when this is merged, beside 2 |
+| 4. The service | **What the item `CORE-16` builds** (L3) | After 2, 3 and `CMP-03b` |
+| 5. The root | With `US-37` (L5) | With the screen, which can start on a fake once this is merged |
 
 ## 7. Test plan
 - **Unit, in this PR:** the pure rules: the line for every mix of accounts, whose build is asked for and when, the merge, the order that keeps still, the exclusions, the host.
 - **Unit, as `it.todo`:** `search.spec.test.ts`, by implementation pull request.
 - **Measured for the design:** Chromium 79 slowed 6 times, synthetic catalogue (DESIGN.md §9, §10).
-- **Owner, on staging, with `US-37`:** open Search while a film plays on another screen (OD-23 item 2), search in two accounts, stop the companion, search again.
+- **Owner, on staging, with `US-37`:** open Search while a film plays on another screen (OD-23 item 2), search in two accounts, stop the companion, search again: the line says that the search is limited, and goes when it is back.
 
 ## 8. Budgets
 Results ≤ 1 s after typing stops, 300 ms of them the pause. Nothing in the first download (147.5 of 150 KB used). A lazy chunk ≤ 60 KB gzip. No task over 200 ms on the TV's main thread. At most 1,500 elements (`US-37`).
@@ -75,5 +85,5 @@ The screen, the keyboard and the words' files (`US-37`); speech and typing with 
 
 ## 11. Open points
 - **`CHORE-CMP-16`, before the first build on a real account:** no answer of a provider may end the companion (AM-33).
-- **PO:** US-37 AC3 says "the active account", which is older than OD-23. Words proposed in the PR.
+- **A build that can't be stopped:** a film starts, the answer to `ensure` is lost, and the account never had an index (DESIGN.md §4). It ends by itself, in 5 minutes at most.
 - **UNVERIFIED:** the owner's TV (every figure is from a laptop slowed down); a build while a film plays (G0-14).

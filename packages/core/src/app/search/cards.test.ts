@@ -172,10 +172,10 @@ describe('a list that keeps still under the focus', () => {
       [early, answerOf(2, [hit('movie', 'Brivo Three 4K', { rank: 0 })])],
       TOGETHER,
     );
-    expect(read(placed(shown, better, 2, 50))).toEqual([
-      '1:Brivo Two',
-      '1:Brivo Three + 2:Brivo Three 4K',
-    ]);
+    const now = placed(shown, better, 2, 50);
+    expect(read(now)).toEqual(['1:Brivo Two', '1:Brivo Three + 2:Brivo Three 4K']);
+    // The better copy's own card has another key: the focus would jump.
+    expect(now.map(({ key }) => key)).toEqual(shown.map(({ key }) => key));
   });
 
   it('keeps a held card that the new list no longer has, within the 50', () => {

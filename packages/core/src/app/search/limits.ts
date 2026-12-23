@@ -14,6 +14,7 @@ export const SEARCH_LIMITS: SearchLimits = {
   indexMaxAgeMs: 24 * 60 * MINUTE,
   pollMs: 3 * SECOND,
   stoppedRestMs: 5 * MINUTE,
+  usualBuildMs: MINUTE,
   promiseMs: 2 * MINUTE,
   longestBuildMs: 5 * MINUTE,
 };
