@@ -110,6 +110,8 @@ async function opened(path: string): Promise<OpenIndex> {
   return index.value;
 }
 
+const errorOf = (caught: unknown) => (caught as AppFailure).error;
+
 const isFilmInOneCategory = ([kind, item]: Title): boolean =>
   kind === 'movie' && item.categoryIds.length === 1;
 
@@ -440,7 +442,9 @@ describe('F5 a file that is not a whole index of this format', () => {
 
   it('is not written: what passes a limit could not be read again', async () => {
     const part = partFileOf(folder, INDEX_ID);
-    const long = category('movie', '1', 'x'.repeat(MAX_BYTES.header));
+    // As much as the header may have for this one alone, and no room for the rest of it.
+    const spare = MAX_BYTES.header - JSON.stringify(category('movie', '1', '')).length;
+    const long = category('movie', '1', 'x'.repeat(spare));
     await expect(createIndexFileMaker().write(part, 1, [long])).rejects.toThrow('too large');
     // And a disk that refuses is no result either: the build says which failure it was.
     const nowhere = join(folder, 'no-folder', 'x.part');
@@ -448,10 +452,28 @@ describe('F5 a file that is not a whole index of this format', () => {
     expect(readdirSync(folder)).toEqual([`${INDEX_ID}.rows`]);
   });
 
+  it('is not made with more categories than its header holds, whatever makes them long', async () => {
+    const tooHeavy = { code: 'CATEGORY_TOO_LARGE', op: 'load-categories', details: 'too-heavy' };
+    const written = (count: number, name: string): Promise<unknown> => {
+      const many = Array.from({ length: count }, (_, at) => category('movie', `${at}`, name));
+      const write = createIndexFileMaker().write(join(folder, 'x.part'), 1, many);
+      return write.then(
+        ({ builtAt }) => builtAt,
+        (caught: unknown) => errorOf(caught),
+      );
+    };
+    // 4 MB: many of them, long names, and letters that are longer in the header than in memory.
+    expect(await written(20_000, 'Phare')).toBe(1);
+    expect(await written(50_000, 'Phare')).toEqual(tooHeavy);
+    expect(await written(3_000, 'x'.repeat(1_000))).toBe(1);
+    expect(await written(4_000, 'x'.repeat(1_000))).toEqual(tooHeavy);
+    expect(await written(1_000, '\u0001'.repeat(1_000))).toEqual(tooHeavy);
+    expect(await written(2_200, 'ق'.repeat(1_000))).toEqual(tooHeavy);
+  });
+
   it('is not made of titles that the memory could not hold', async () => {
     const [, item] = titles(1)[0] as Title;
     const tooHeavy = { code: 'CATEGORY_TOO_LARGE', op: 'load-category', details: 'too-heavy' };
-    const errorOf = (caught: unknown) => (caught as AppFailure).error;
     /** Where one of these titles is refused, and with what. */
     const refused = (given: (at: number) => ItemSummary): [number, unknown] => {
       const maker = createIndexFileMaker();

@@ -168,6 +168,47 @@ describe('what an answer weighs', () => {
     }
   });
 
+  it('is that of each value, each key and each table', () => {
+    /** Beside the text, which is lighter than its values in all of these. */
+    const values = (text: string): number => weightOf(text) - text.length;
+    const [number, first] = [16, 72];
+    expect(values('[]')).toBe(first);
+    expect(values('[0]')).toBe(first + number);
+    expect(values('[null,null,null]')).toBe(first + 2 * 40);
+    // In eights, and a letter alone is one that the engine has.
+    expect(values('["","a"]')).toBe(first + 40);
+    expect(values('["ab"]')).toBe(first + 16 + 8);
+    expect(values('["abcdefghi"]')).toBe(first + 16 + 16);
+    expect(values('["\\u0642\\u0642\\u0642\\u0642\\u0642"]')).toBe(first + 16 + 16);
+    const key = 200 + 8;
+    expect(values('{"a":0}')).toBe(first + key + number);
+    expect(values('{"a":0,"b":0}')).toBe(first + 8 + 2 * (key + number));
+    expect(values('{"35":0}')).toBe(first + key + 200 + number);
+
+    // What the last of these objects adds to the others, with its comma in the list.
+    const last = (entry: string, ...before: readonly string[]): number =>
+      values(list(...before, entry)) - values(list(...before));
+    const object = (keys: number, name = 'k'): string =>
+      `{${Array.from({ length: keys }, (_, at) => `"${name}${at}":0`).join()}}`;
+    const known = (keys: number): number => 40 + first + (keys - 1) * 8 + keys * number;
+    expect(last(object(2), object(2))).toBe(known(2));
+    // The engine keeps no kind of object with so many keys, and no more than so many kinds.
+    expect(last(object(100), object(100))).toBe(known(100));
+    expect(last(object(101), object(101))).toBe(known(101) + 101 * key);
+    const kinds = (count: number): string[] =>
+      Array.from({ length: count }, (_, at) =>
+        object(10)
+          .replace('"k0"', `"k${10 + (at % 32)}"`)
+          .replace('"k1"', `"k${42 + (at >> 5)}"`),
+      );
+    expect(last(object(10), object(10), ...kinds(999))).toBe(known(10));
+    // A few more than 1,000: two of them can have the same hash, once in ten thousand runs.
+    expect(last(object(10), object(10), ...kinds(1_010))).toBe(known(10) + 10 * key);
+    // And once there are over a thousand names, each object has a table.
+    const names = Array.from({ length: 11 }, (_, at) => object(100, `n${at}_`));
+    expect(last(object(2), object(2), ...names)).toBe(known(2) + 160 + 2 * 64);
+  });
+
   it('is infinite for what no list of titles has: 65 levels, or a string of over a million', () => {
     const nested = (levels: number): string => `${'['.repeat(levels)}${']'.repeat(levels)}`;
     expect(weightOf(nested(64))).toBeLessThan(10_000);
@@ -175,6 +216,12 @@ describe('what an answer weighs', () => {
     const long = (letters: number): string => list(`"${'x'.repeat(letters)}"`);
     expect(weightOf(long(1_000_000))).toBeLessThan(4_100_000);
     expect(weightOf(long(1_000_001))).toBe(Infinity);
+    // A key is a string too, and one with an escape in it ends the process where another does not.
+    const key = (letters: number, first = 'x'): string =>
+      list(`{"${first}${'x'.repeat(letters - 1)}":0}`);
+    expect(weightOf(key(1_000_000, '\\n'))).toBeLessThan(4_100_000);
+    expect(weightOf(key(1_000_001, '\\n'))).toBe(Infinity);
+    expect(weightOf(key(1_000_001))).toBe(Infinity);
   });
 
   it('is a number for a text that is no JSON: that is for the parser to say', () => {
@@ -201,11 +248,13 @@ describe('what the matcher needs for its rows', () => {
     categoryIds,
   });
 
-  it('grows with the rows, their categories, and most of all with their different words', () => {
+  it('grows with the rows, their categories and their IDs, and most of all with their different words', () => {
     const same = bytesToPack(Array.from({ length: 1_000 }, () => row('le phare gris')));
     const more = Array.from({ length: 1_000 }, () => row('le phare gris', ['1', '2', '3']));
     const other = Array.from({ length: 1_000 }, (_, at) => row(`le phare ${at}`));
     expect(bytesToPack(more)).toBeGreaterThan(same);
+    const longId = Array.from({ length: 1_000 }, () => row('le phare gris', ['1'.repeat(64)]));
+    expect(bytesToPack(longId)).toBe(same + 1_000 * 63);
     expect(bytesToPack(other)).toBeGreaterThan(same + 1_000 * 100);
   });
 

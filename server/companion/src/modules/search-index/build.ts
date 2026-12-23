@@ -22,7 +22,7 @@ import {
 } from '@salon/core/domain';
 import type { Clock, HttpTransport, Logger } from '@salon/core/ports';
 import { createXtreamProvider, holdsSecret } from '@salon/core/sources/xtream';
-import { createIndexFileMaker } from './index-file.ts';
+import { checkCategories, createIndexFileMaker } from './index-file.ts';
 import { hostHider, withoutHost } from './rows.ts';
 import type { BuildEnd, BuildInput, BuildNews, BuildStep } from './types.ts';
 
@@ -122,6 +122,8 @@ export async function buildIndex(
       const listed = await source.listCategories(kind);
       checkIsThere(kind, listed.length);
       if (listed.length > 0) kinds.push(kind);
+      // Now, and not only when the file is written: no list of titles is asked for in vain.
+      checkCategories([...categories, ...listed]);
       for (const category of listed) {
         if (textsOf(category).some(holdsLogin)) {
           skipped += 1;

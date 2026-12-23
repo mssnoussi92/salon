@@ -103,6 +103,18 @@ const MATCHER_MEMBERS = 7;
 const sum = (sizes: readonly number[]): number => sizes.reduce((all, size) => all + size, 0);
 const lengthOf = (bytes: Uint8Array): number => bytes.byteLength;
 
+/**
+ * Throws when these categories take more than a header may have. The header is made in one call of the
+ * engine, which can end the whole process (DESIGN.md §6): so they are counted before it, one by one.
+ */
+export function checkCategories(categories: readonly Category[]): void {
+  let bytes = 0;
+  for (const category of categories) {
+    bytes += Buffer.byteLength(JSON.stringify(category));
+    if (bytes > MAX_BYTES.header) throw tooHeavy('load-categories');
+  }
+}
+
 /** Takes a build's titles one by one, and keeps no item: 500 of them become a compressed block. */
 export interface IndexFileMaker {
   /**
@@ -152,6 +164,7 @@ export function createIndexFileMaker(room: () => number = () => Infinity): Index
     },
 
     async write(partFile, builtAt, categories) {
+      checkCategories(categories);
       if (lines.length > 0) closeBlock();
       if (bytesToPack(rows) > room()) throw tooHeavy('load-category');
       const matcher = membersOf(packRows(rows));

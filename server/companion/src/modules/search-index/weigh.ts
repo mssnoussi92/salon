@@ -1,8 +1,9 @@
 // Weighs an answer while it arrives (CHORE-CMP-16; DESIGN.md §6): how much memory its text takes, and
 // what `JSON.parse` makes of it. That is one call into the engine, which doesn't stop at the worker's
 // heap limit: 15 MB of `[[],[],…` need 400 MB, and end the whole companion. So outbound.ts refuses an
-// answer that needs more than there is, before any of it is parsed. The matcher's tables are the
-// other thing that the engine makes in one piece: `bytesToPack`, before the file is written.
+// answer that needs more than there is, before any of it is parsed. The engine makes two other things
+// in one piece, when the file is written: the matcher's tables, weighed by `bytesToPack`, and the
+// header, whose categories index-file.ts counts.
 //
 // One pass over the bytes, and no text is made. The weights are what Node 26 takes, rounded up; the
 // tests have it parse the hostile shapes and compare, so a Node that takes more fails them.
@@ -52,7 +53,7 @@ const MANY_DIGITS = 10;
 const POINT_WORDS = 4;
 /** A list of titles is 3 deep. */
 const DEEPEST = 64;
-/** Of one string. Longer than a picture that someone wrote into a list, and no name at all. */
+/** Of one string or key. Longer than a picture that someone wrote into a list, and no name at all. */
 const LONGEST = 1_000_000;
 
 const QUOTE = 0x22;
@@ -212,6 +213,8 @@ export class Scales {
           continue;
         }
         isInString = false;
+        // Whatever it weighs: one with an escape in it is made in one call, and a key is like a value.
+        if (length > LONGEST) values = Infinity;
         const size = (Math.max(0, isWide ? length * 2 : length) + 7) & ~7;
         if (isKey) {
           const place = hash >>> 22;
@@ -224,7 +227,7 @@ export class Scales {
           keyBytes[depth] = (keyBytes[depth] as number) + size;
         } else if (length > 1 || isWide) {
           // One letter or none: the engine has that string already.
-          values += length > LONGEST ? Infinity : WEIGHT.string + size;
+          values += WEIGHT.string + size;
         }
         continue;
       }
@@ -344,7 +347,8 @@ export function bytesToPack(rows: readonly SearchRow[]): number {
   const words = new Set<string>();
   let bytes = 0;
   for (const { titleWords, otherWords, categoryIds } of rows) {
-    bytes += 40 + categoryIds.length * 40;
+    bytes += 40;
+    for (const id of categoryIds) bytes += 40 + id.length;
     for (const word of `${titleWords} ${otherWords}`.split(' ')) {
       bytes += 20;
       if (words.has(word)) continue;

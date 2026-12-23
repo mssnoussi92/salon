@@ -382,6 +382,24 @@ describe('B7, B8 when a list fails, the build fails with it', () => {
     expect((await build(url, { roomAt: () => 10_000 })).end).toMatchObject({ ok: true });
   });
 
+  it('B8 more categories than the file can say: CATEGORY_TOO_LARGE, and no list of titles is asked for', async () => {
+    const many = Array.from({ length: 2_500 }, (_, at) => ({
+      category_id: `${at}`,
+      category_name: `Phare ${at} `.padEnd(1_000, 'x'),
+    }));
+    // Each list alone would fit.
+    const lists = { ...instead('get_live_categories', many), get_vod_categories: many };
+    const panel = await panelOf(lists);
+    expect(await failed(panel.url)).toEqual({
+      code: 'CATEGORY_TOO_LARGE',
+      op: 'load-categories',
+      details: 'too-heavy',
+    });
+    expect(actionsOf(panel)).toEqual(ACTIONS.slice(0, 2));
+    const one = await panelOf(instead('get_vod_categories', many));
+    expect((await build(one.url)).end).toMatchObject({ ok: true });
+  });
+
   it.each(['ENOSPC', 'EDQUOT', 'EACCES'])('B8 the disk refuses the file: %s', async (code) => {
     const { url } = await panelOf(FILMS);
     // Node's own words: a path, which is the index's ID.
