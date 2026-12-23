@@ -198,7 +198,7 @@ Eight characters of the ID, enough to follow one index and not enough to ask for
 
 | Limit | Value | Why |
 |---|---|---|
-| The query | 100 characters, or 400 | A search field has the same `maxLength` (`SEARCH_LIMITS` in `core/schemas`) |
+| The query | 100 characters, or 400 | No title needs more. The search field is to stop there too (`SEARCH_LIMITS` in `core/schemas`) |
 | Its words | 16; the others are left out | Each costs a pass over the catalogue's distinct words. On the laptop, in the large catalogue: 16 words 0.16 to 0.18 s, 34 words 0.3 s, 5,000 words 2 s. A pasted sentence finds what its first words find |
 | The body | 64 KB, or 413 | Hidden categories: the largest account measured has 458, 5 KB with IDs of 7 digits. There is room for 6,500 |
 | Results | 50 of each kind, and 50 KB | The largest answer of the benchmark has 41 KB. Past 50, each kind loses its last titles, and a title that has no room alone is left out |
@@ -228,7 +228,7 @@ Eight characters of the ID, enough to follow one index and not enough to ask for
 | Five accounts at once, P95 of all five answers | not judged | 44 to 54; busy 347 | 64 to 76; busy 357 |
 | The largest answer | 50 KB | 37 | 41 |
 
-- **The 296 MB are the worst case we could make,** and it does not happen on staging as it is: the QA account alone is there, and nobody types without a pause.
+- **The 296 MB are the worst case we could make,** and no household does it: searches in five accounts without a pause, for as long as a build takes, on staging. On CI's machine the same runs with `QA-04` gave 250 and 274 MB.
 - **A device that closes its request** has the search done for nothing. It costs some milliseconds, and the limit of 600 a minute bounds it.
 - UNVERIFIED: all of it on CT 110, and with a real catalogue (`CMP-04`).
 

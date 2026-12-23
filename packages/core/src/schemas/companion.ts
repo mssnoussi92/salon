@@ -122,8 +122,8 @@ export const IndexStatusSchema = v.pipe(
 
 /**
  * What one search may ask (CMP-03b). Each word of a query costs a pass over the catalogue's distinct
- * words, so the words are counted too: 100 letters can be 50 words, and no title needs them. A search
- * field takes `letters` at most (`maxLength`): a longer query is refused.
+ * words, so the words are counted too: 100 letters can be 50 words, and no title needs them. A longer
+ * query is refused: a search field stops at `letters` itself (`maxLength`).
  */
 export const SEARCH_LIMITS = { letters: 100, words: 16, perKind: 50 } as const;
 
