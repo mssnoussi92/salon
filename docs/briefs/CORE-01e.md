@@ -8,7 +8,7 @@
 | Reviewer | A different agent, for the consumers: BE-2 (`CORE-16`) or BE-1 (`CMP-03a`) |
 | Design PR first? | No: [CMP-03a](CMP-03a.md) §3 is the design, accepted in principle in the review of #91 |
 | Brief written by, date | TL for the orchestrator, 2026-12-23 |
-| Status | In review (PR #97) |
+| Status | Merged (PR #97) |
 
 ## 1. Goal
 A device must be able to say what a build is doing and why one failed, and to stop one when a film starts. The companion's design has all three; the contract didn't. No screen and no service: `CORE-16` uses them.

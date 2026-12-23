@@ -64,7 +64,7 @@ The folder is `search-index` because `modules/index.ts` is the list of modules; 
 - **What it costs:** a trial account that replaces another on the same panel gets a build of its own, under two minutes, and the old file goes after 30 days.
 - **What changes if G0-9 passes:** a second rule signs `['catalogue', source key, fingerprint]`. The first word keeps the two rules' IDs apart, so old files stay valid until they age out. The first answer then takes as long as the category lists, a second or two. Devices change nothing: the ID is opaque to them, and they keep the one the last answer gave.
 
-**Several accounts (OD-14, OD-15).** 07 §6.2 row 4 wants one search in every account. Each account has its own index and its own file, and no file says that another exists. The device sends a request for each, and the indexes of a household stay in memory together (§12; ADR-0011 §6 as AM-34 has it).
+**Several accounts (OD-14, OD-15).** The search covers every account from its first day (OD-23 item 1). Each account has its own index and its own file, and no file says that another exists. The device sends a request for each, and the indexes of a household stay in memory together (§12; ADR-0011 §6 as AM-34 has it).
 
 The grouping of the same film across accounts (ADR-0020 §2) is the device's: the server never learns that two accounts belong to one household.
 

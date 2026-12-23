@@ -14,7 +14,7 @@
 A device asks the companion for the titles that a few letters find in an account's whole catalogue, and gets at most 50 channels, films and series in a few milliseconds. The indexes of all the household's accounts stay in memory together, so that `CORE-16` and the Search screen can search every account at once. `features.searchIndex` turns true. No screen changes yet.
 
 ## 2. Acceptance criteria (copied)
-- **07 §5 row 11:** "exclusions from the visibility function, the adult flag, 50 results per kind, ≤ 200 ms P95, ≤ 50 KB; at most one resident index and memory per the ADR-0011 table". The orchestrator asked for an amendment of the last part: one budget for all the resident indexes, the least recently used dropped first.
+- **07 §5 row 11:** "Search endpoint: exclusions from the visibility function, the adult flag, 50 results per kind, ≤ 200 ms P95, ≤ 50 KB. **Several accounts' indexes stay in memory together, within one budget in MB** (an amendment of ADR-0011 §6 in this item […]). "One resident index" also stands in the PRD (§5.1, Memory) and in 03 (§2.4's diagram and §5.5): this item corrects them."
 - **US-37 AC1:** "Results are grouped into Channels, Films and Series, **up to 50 of each**." **AC4:** "It's deleted after 30 days without use." **AC6:** "Categories hidden by the language choices (US-63) and adult categories (`PAR-02`) are left out of the results."
 - **US-38 AC1 to AC9:** the matcher's, which is `core/search`'s and unchanged. **US-29 AC5:** "Search finds titles by both the raw name and the clean name."
 - **From the task:** a title in two categories is one result, visible if one of its categories is. Every string of a request is bounded, and a hostile query doesn't cost seconds. A request for five accounts one after another doesn't load an index again each time. An index whose build runs, failed or was stopped is searchable while `builtAt` is there; 404 when there is none. A file replaced while it is resident: the next search uses the new one. The log holds neither the query nor a title. The benchmark uses the real route, on both of its catalogues, with a hundred searches in French, English and Arabic.
@@ -36,11 +36,11 @@ A device asks the companion for the titles that a few letters find in an account
 Words after the 16th are left out, not refused. No contract change needed.
 
 ## 4. Doc sections that apply
-ADR-0011 §2, §4, §6; ADR-0019 §2, §5; ADR-0020 §5; 03 §4.4, §6.7, §7.5; `DESIGN.md` §2, §5, §10, §12.
+ADR-0011 §2, §4, §6; ADR-0019 §2, §5; OD-23 item 1; 03 §4.4, §6.7, §7.5; `DESIGN.md` §2, §5, §10, §12.
 
 ## 5. Files and lane
 - **Writes:** `server/companion/src/modules/search-index/**` (new: `residents.ts`, `search.ts`), `src/main.ts` (one flag of V8), `bench/**` (`resident.ts` goes), `README.md`.
-- **Listed edits:** `core/schemas` (L3); a comment in `core/app/companion/index-calls.ts` (L3); a step's name in `.github/workflows/companion-memory.yml` (L1); ADR-0011 with its row AM-34, ADR-0020 §5, 03 §2.4, §4.4, §5.5, §6.7, 04 §6.8.
+- **Listed edits:** `core/schemas` (L3); a comment in `core/app/companion/index-calls.ts` (L3); a step's name in `.github/workflows/companion-memory.yml` (L1); ADR-0011 with its row AM-34, 03 §2.4, §4.4, §5.5, §6.7, 04 §6.8, PRD §5.1 (Memory).
 
 ## 6. Dependencies
 `CMP-03a` (merged: #91, #92, #93, #98, #100) and `US-38` (the matcher). Gate 0: none.
@@ -62,5 +62,5 @@ What a device does with it (`CORE-16`: when it asks, `createIndexCalls.search`, 
 ## 11. Open points
 1. **TL:** AM-34, the budget of the resident indexes. It is counted (48 MB) and measured (100 MB for the process); `DESIGN.md` §12 says why the two differ.
 2. **BE-2, with `CORE-16`:** a search field needs `maxLength` 100 (`SEARCH_LIMITS.letters`), or a longer query gets 400.
-3. **PO:** PRD §5.1 "Memory" still says "at most one resident index of ≤ 100 MB per instance", and 07 row 11 "at most one resident index". Both refer to the ADR-0011 table, which decides.
+3. **BE-2, with `CORE-16`:** ADR-0020 §5 still says "one resident index per companion"; that ADR is amended in `CORE-16`'s design (OD-23).
 4. **UNVERIFIED:** all figures on CT 110 and with a real catalogue (`CMP-04`). A panel that repeats a title once per category, instead of listing its categories: the reader keeps the first one only, so the title would be found under that category alone.
