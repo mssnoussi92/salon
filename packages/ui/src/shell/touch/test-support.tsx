@@ -42,7 +42,7 @@ import { useStore } from '../use-store.ts';
 export const sync = (fn: () => void): void => void act(fn);
 
 const NOW = new Date(2026, 11, 22, 21, 40, 30).getTime();
-export const clock: Clock = { now: () => NOW, monotonic: () => NOW, after: () => () => undefined };
+const clock: Clock = { now: () => NOW, monotonic: () => NOW, after: () => () => undefined };
 
 /** What a test screen says to the frame around it; the test changes it while the screen is up. */
 export interface Said {
@@ -54,7 +54,7 @@ export interface Said {
 }
 
 /** A screen with two keys, then what the test puts in it. */
-export function testScreen(says: ReturnType<typeof writable<Said>>, body?: ComponentChildren) {
+function testScreen(says: ReturnType<typeof writable<Said>>, body?: ComponentChildren) {
   return defineScreen({
     createModel: (): ScreenModel => ({ dispose: () => undefined }),
     View: () => {

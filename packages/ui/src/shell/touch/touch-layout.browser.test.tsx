@@ -11,7 +11,7 @@ import { page } from 'vitest/browser';
 import { createI18n } from '../../i18n/create-i18n.ts';
 import type { I18n } from '../../i18n/types.ts';
 import { settle, warmUp } from '../test-support.tsx';
-import type { TableSlot, WindowPicture } from '../stage/types.ts';
+import type { StageLamp, TableSlot, WindowPicture } from '../stage/types.ts';
 import type { HeaderAccountsView, RouteDef, TouchLight } from '../types.ts';
 import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
@@ -491,10 +491,11 @@ describe('the lamp’s light (05 §2.2, §2.12)', () => {
       const said = writable<Said>({});
       await start([route('/home', said, { touchLight: 'player' })]);
       expect(light()).toBeNull();
-      for (const [lamp, level] of [
+      const levels: [StageLamp, number][] = [
         ['low', 0.6667],
         ['faint', 0.3333],
-      ] as const) {
+      ];
+      for (const [lamp, level] of levels) {
         sync(() => said.set({ stage: { tableTop: 658, light: 'live', lamp } }));
         await frames();
         // The heart is in the hot stop's colour.
