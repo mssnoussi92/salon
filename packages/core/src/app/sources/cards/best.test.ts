@@ -25,6 +25,28 @@ describe('copiesInOrder', () => {
     expect(names([english, french], { languages: ['en', 'fr'] })[0]).toBe('EN: Larkhollow 2021');
   });
 
+  it('goes by the account after the first language, whatever the others are', () => {
+    // French, Arabic, English: the English copy of another account doesn't go before the one here.
+    const elsewhere = copy(2, 'EN: Larkhollow 2021');
+    expect(names([elsewhere, plain])).toEqual(['Larkhollow 2021', 'EN: Larkhollow 2021']);
+    expect(names([elsewhere, copy(1, 'DE: Larkhollow 2021')])[0]).toBe('DE: Larkhollow 2021');
+    // Of one account's, the household's other languages come first.
+    expect(names([plain, english])[0]).toBe('EN: Larkhollow 2021');
+    expect(names([plain, copy(2, 'AR: Larkhollow 2021')], { languages: ['ar', 'fr'] })[0]).toBe(
+      'AR: Larkhollow 2021',
+    );
+  });
+
+  it('finds the language in brackets and at the end too', () => {
+    for (const name of [
+      'Larkhollow [FR] (2021)',
+      'Larkhollow - FR (2021)',
+      'Larkhollow VF (2021)',
+    ]) {
+      expect(names([plain, copy(2, name)])[0]).toBe(name);
+    }
+  });
+
   it('takes a copy that says nothing before a subtitled one, and both before another language', () => {
     const subtitled = copy(1, 'Larkhollow VOSTFR 2021', { tags: ['fr'] });
     const german = copy(1, 'DE: Larkhollow 2021');
@@ -49,6 +71,9 @@ describe('copiesInOrder', () => {
   it('opens 4K by itself only when there is nothing else', () => {
     const [heavy, usualOne] = [copy(1, 'Larkhollow 2021 4K HDR'), copy(1, 'Larkhollow 2021 HD')];
     expect(names([heavy, usualOne])[0]).toBe('Larkhollow 2021 HD');
+    for (const name of ['Larkhollow Ultra HD (2021)', 'Larkhollow (2021) HDR10']) {
+      expect(names([copy(1, name), usualOne])[0]).toBe('Larkhollow 2021 HD');
+    }
     // The account comes first: the household pays for one line, and "from another account" is news.
     expect(names([heavy, copy(2, 'Larkhollow 2021 HD')])[0]).toBe('Larkhollow 2021 4K HDR');
   });

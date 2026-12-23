@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Release / milestone | v0.2 V2.2, right after the search (07 §5 row 14a; OD-24) |
-| Priority, size | M; L with its implementation (five pull requests, DESIGN.md §12) |
+| Priority, size | M; L with its implementation (six small pull requests, DESIGN.md §12) |
 | Lane, author | L3 core/app; TL with BE-2 |
 | Reviewer | FE-2, who builds the screens (`US-71`); BE-1, for what is read and held |
 | Design PR first? | Yes: this one. Interfaces, the pure rules with their tests, the rest as `it.todo` |
@@ -31,7 +31,7 @@ For the design itself:
 ## 3. Contracts and types
 **Changed: none.** The lists come from `GroupedLists.items` (`CatalogueRepository.items`), stars and minutes go through `LibraryService`, the player takes `ZapEntry.accountId` and `PlayContext` as they are.
 
-**L3's own, new** (`core/app/sources/cards/types.ts`): `TitleCard`, `TitleCards`, `TitleCardsVisit`, `EntryCards`, `MemberApart`, `CopyChoice`, `CardCopies`, `CardMemory`, `CardLibrary`, `CardLimits`. In `core/domain/matching`: `cardMatchOf`, `CardMatch`.
+**L3's own, new** (`core/app/sources/cards/types.ts`): `TitleCard`, `TitleCards`, `TitleCardsVisit`, `EntryCards`, `MemberApart`, `CopyChoice`, `CardCopies`, `CardMemory`, `CardLibrary`, `CardLimits`. In `core/domain/matching`: `cardMatchOf` over the clean title, `CardMatch`, `CardItem`, and the languages a name says (`nameLanguagesOf`, `copyLanguagesOf`).
 ```ts
 interface TitleCard {
   readonly key: string;
@@ -47,20 +47,20 @@ The shape of `GroupedChannel` and of #102's `SearchCard`, which becomes this typ
 - 05 §4.7, §4.8, §4.11.7: the grid, the page, Sources.
 
 ## 5. Files and lane
-- **This PR:** `core/app/sources/cards/**` and `core/domain/matching/card.ts` (new), one line each of `core/app/sources/index.ts` and `core/domain/matching/index.ts`. Docs: this brief, 02 (US-71, US-69 AC3 and AC7, US-70 AC2, the `MOV-08` and `ACC-14` rows), 03 §2.3, §3.4.4 and §4.11, 05 §4.5, §4.7 to §4.9, §4.11.7, §4.11.8 and §5.5, ADR-0020, `docs/adr/README.md`.
+- **This PR:** `core/app/sources/cards/**` and `core/domain/matching/card.ts` (new, with its test), an export each of `core/app/sources/index.ts` and `core/domain/matching/index.ts`. Docs: this brief, 02 (US-71, US-69 AC3 and AC7, US-70 AC2, the `MOV-08` and `ACC-14` rows), 03 §2.3, §3.4.4 and §4.11, 05 §4.5, §4.7 to §4.9, §4.11.7, §4.11.8 and §5.5, ADR-0020, `docs/adr/README.md`.
 - **Must not touch:** `core/app/search` (#102), `server/companion` (`CMP-03b`, `CHORE-CMP-16`), `packages/ui`, `apps/web`, 07 and the decisions log.
 
 ## 6. Dependencies
-`CORE-19a` to `CORE-19f`, `CORE-11c`, `US-29b`: merged. #102 for PR 1 only. `CMP-05` isn't needed: DESIGN.md §3.
+`CORE-19a` to `CORE-19f`, `CORE-11c`, `US-29b`: merged. #102 for PR 1 only. `CMP-05` isn't needed: DESIGN.md §3. PR 0 (what an episode's record says) needs nothing and comes first: the records written before it stay alone.
 
 ## 7. Test plan
-- **Unit, in this PR:** the rule for every pair of the table of DESIGN.md §2, in every order of three accounts, and on `QA-02b`'s catalogues, whose true answers are known: no card ever holds two works; the grid that keeps still; the copy that opens; the records by title; the place in another copy; the episodes of two accounts.
+- **Unit, in this PR:** the rule for every pair of the table of DESIGN.md §2, in every order of three accounts, and on `QA-02b`'s catalogues, whose true answers are known: no card ever holds two works; `US-29b`'s names, where two that are shown alike with a year have one key; two accounts on one server; the grid that keeps still; the copy that opens; the records by title, episodes and series included; the place in another copy; the episodes of two accounts.
 - **Unit, as `it.todo`:** `cards.spec.test.ts`, by implementation pull request.
 - **Measured for the design:** DESIGN.md §3.
 - **Owner, on staging, with `US-71`:** open Action with two accounts, scroll while the second joins, open a film both have, choose the other copy, leave in the middle, look at Home; the same with one account chosen.
 
 ## 8. Budgets
-First films about 100 ms later at most than one account's grid today, on the slowed browser. No task over 200 ms while accounts join. At most 10,000 copies held on a TV and an iPhone, 20,000 elsewhere. Nothing in the first download; the rules weigh 2.1 KB gzip in the chunk of several accounts.
+First films about 100 ms later at most than one account's grid today, on the slowed browser. No task over 200 ms while accounts join. At most 10,000 copies held on a TV and an iPhone, 20,000 elsewhere, Movies and Series together. Nothing in the first download; the rules weigh 2.1 KB gzip in the chunk of several accounts.
 
 ## 9. Privacy and safety notes
 - The companion never learns which accounts belong together: nothing of this is sent to it.

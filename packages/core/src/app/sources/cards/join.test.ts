@@ -2,8 +2,10 @@
 // missed one: a film nobody can find because another one is on its card.
 import { describe, expect, it, vi } from 'vitest';
 import { classifyCategory, CONTENT_LANGUAGE_RULES, type LangTag } from '../../../domain/index.ts';
-import { cardsOf, copy, namesOf } from './cards.test-support.ts';
+import type { AccountItem } from '../types.ts';
+import { A, B, C, cardsOf, copy, namesOf } from './cards.test-support.ts';
 import { createCardJoin, keyCopies } from './join.ts';
+import type { TitleCard } from './types.ts';
 
 describe('the title and the year agree: one card', () => {
   it('whatever the account writes around them', () => {
@@ -44,6 +46,45 @@ describe('the title and the year agree: one card', () => {
   });
 });
 
+/** Every way of the review of the design: each is shown as "Larkhollow", 2021. */
+const SHOWN_ALIKE = [
+  'Larkhollow (2021)',
+  'FR - Larkhollow (2021)',
+  'Larkhollow [FR] (2021)',
+  'Larkhollow (2021) [FR]',
+  'Larkhollow (French) (2021)',
+  'Larkhollow - FR (2021)',
+  'Larkhollow (2021) | FR',
+  'Larkhollow (Dubbed) (2021)',
+  'Larkhollow Full HD (2021)',
+  'Larkhollow (2021) HDR10',
+  'Larkhollow H.265 (2021)',
+  'Larkhollow [مترجم] (2021)',
+];
+
+describe('shown alike: the same title and the same year', () => {
+  it('is one card, wherever the provider put its marks', () => {
+    const lists = SHOWN_ALIKE.map((name, at) => [copy(at + 1, name)]);
+    for (const [{ item }] of lists as [AccountItem][]) {
+      expect([item.title, item.year]).toEqual(['Larkhollow', 2021]);
+    }
+    expect(namesOf(cardsOf(...lists))).toEqual([SHOWN_ALIKE]);
+    expect(cardsOf(lists.flat())).toHaveLength(1);
+  });
+
+  it('also when the title is a quality word', () => {
+    expect(cardsOf([copy(1, 'Backup (2021)')], [copy(2, 'FR - Backup (2021) 4K')])).toHaveLength(1);
+  });
+
+  it('and reads what a title keeps in doubt: a small code, a year in no brackets', () => {
+    const cards = cardsOf(
+      [copy(1, 'Larkhollow (2021)')],
+      [copy(2, 'Fr - Larkhollow (2021)'), copy(2, 'Larkhollow VOSTFR 2021')],
+    );
+    expect(cards).toHaveLength(1);
+  });
+});
+
 describe('stay two cards', () => {
   it.each([
     ['a remake: another year', 'Larkhollow (1984)', 'Larkhollow (2021)'],
@@ -51,6 +92,7 @@ describe('stay two cards', () => {
     ['another title, a number included', 'Larkhollow 2 (2021)', 'Larkhollow (2021)'],
     ['two seasons listed as two series', 'Example S01 (2021)', 'Example S02 (2021)'],
     ['a word that isn’t known to be a tag', 'Larkhollow HDCAM (2021)', 'Larkhollow (2021)'],
+    ['a code that tells two series apart', 'Larkhollow (US) (2021)', 'Larkhollow - UK (2021)'],
   ])('%s', (_, one, other) => {
     expect(cardsOf([copy(1, one)], [copy(2, other)])).toHaveLength(2);
   });
@@ -82,6 +124,18 @@ describe('no year on either side', () => {
     expect(cardsOf([copy(1, 'Larkhollow'), copy(1, 'Larkhollow 4K')])).toHaveLength(2);
   });
 
+  it('reads the language wherever the name says it', () => {
+    const cards = cardsOf(
+      [copy(1, 'FR - Larkhollow')],
+      [copy(2, 'Larkhollow [FR]')],
+      [copy(3, 'Larkhollow', { tags: ['fr'] }), copy(3, 'Larkhollow (English)')],
+    );
+    expect(namesOf(cards)).toEqual([
+      ['FR - Larkhollow', 'Larkhollow [FR]', 'Larkhollow'],
+      ['Larkhollow (English)'],
+    ]);
+  });
+
   it('takes nothing from an account that has two, nor gives them anything', () => {
     const two = [copy(1, 'Larkhollow'), copy(1, 'Larkhollow 4K')];
     const cards = cardsOf(two, [copy(2, 'Larkhollow')], [copy(3, 'Larkhollow HD')]);
@@ -90,6 +144,65 @@ describe('no year on either side', () => {
       ['Larkhollow 4K'],
       ['Larkhollow', 'Larkhollow HD'],
     ]);
+  });
+});
+
+describe('two accounts on one server: the same streams', () => {
+  /** What account `n` gives of the server that account 1 is on. */
+  const onFirst = (n: number, id: string, name: string): AccountItem =>
+    copy(n, name, { id, server: 1 });
+  const ids = (cards: readonly TitleCard[]): string[][] =>
+    cards.map(({ sources }) => sources.map(({ accountId, item }) => `${accountId} ${item.id}`));
+
+  it('joins them by the stream first: a film without a year that the server has twice', () => {
+    const [mine, theirs] = [1, 2].map((n) => [
+      onFirst(n, '1', 'Larkhollow'),
+      onFirst(n, '2', 'Larkhollow 4K'),
+    ]) as [AccountItem[], AccountItem[]];
+    expect(ids(cardsOf(mine, theirs))).toEqual([
+      [`${A} 1`, `${B} 1`],
+      [`${A} 2`, `${B} 2`],
+    ]);
+  });
+
+  it('and a name with no title word', () => {
+    expect(cardsOf([onFirst(1, '1', 'FHD')], [onFirst(2, '1', 'FHD')])).toHaveLength(1);
+  });
+
+  it('and one that was given another name since the other account’s list was read', () => {
+    const cards = cardsOf([onFirst(1, '1', 'Larkhollow')], [onFirst(2, '1', 'Harrowmere (2019)')]);
+    expect(ids(cards)).toEqual([[`${A} 1`, `${B} 1`]]);
+  });
+
+  it('never joins two streams of the server by a title alone, whichever accounts give them', () => {
+    const cards = cardsOf(
+      [onFirst(1, '1', 'Larkhollow')],
+      [onFirst(2, '2', 'Larkhollow HD')],
+      [copy(3, 'Larkhollow', { id: '7' })],
+    );
+    expect(ids(cards)).toEqual([[`${A} 1`, `${C} 7`], [`${B} 2`]]);
+  });
+
+  it('puts a stream on one card, and never takes away a card that was shown', () => {
+    const lists = [
+      [copy(3, 'Larkhollow', { id: '7' })],
+      [onFirst(2, '1', 'Larkhollow'), onFirst(2, '2', 'Larkhollow HD')],
+      [onFirst(1, '1', 'Larkhollow')],
+    ];
+    const join = createCardJoin();
+    let before: readonly TitleCard[] = [];
+    for (const list of lists) {
+      join.add(keyCopies(list));
+      join.endAccount();
+      const cards = join.cards();
+      expect(cards.slice(0, before.length).map(({ key }) => key)).toEqual(
+        before.map(({ key }) => key),
+      );
+      before = cards;
+    }
+    expect(ids(before)).toEqual([[`${C} 7`], [`${B} 1`, `${A} 1`], [`${B} 2`]]);
+    const streams = before.map(({ sources }) => new Set(sources.map(({ itemKey }) => itemKey)));
+    expect(streams.map(({ size }) => size)).toEqual([1, 1, 1]);
   });
 });
 

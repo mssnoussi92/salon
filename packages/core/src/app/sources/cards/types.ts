@@ -89,22 +89,28 @@ export interface TitleCardsVisit {
   settle(): void;
   /** Asks the accounts that failed again. */
   retry(): void;
-  /** Nothing is asked for any more. The cards stay for a Back, until another entry is opened. */
+  /**
+   * Nothing is asked for any more. The cards stay for a Back, until another entry opens, of films or
+   * of series.
+   */
   close(): void;
 }
 
 /**
- * The entries of Movies' or Series' rail as cards, one entry at a time. Beside `GroupedTitles`, which
+ * The entries of Movies' and Series' rails as cards, one entry at a time. Beside `GroupedTitles`, which
  * keeps the rail, "Hide this category" and one account's list (an account apart, one account chosen).
+ *
+ * One object for the two kinds, because the bound is the device's (`CardLimits.maxCopies`): an entry of
+ * Series lets the films go, and the other way round.
  */
 export interface TitleCards {
-  readonly kind: TitleKind;
   /**
    * Opens an entry: the first visible account's films as fast as its own grid, the others' as they
    * come. The entry that was open last, asked again, is there at once as it was left: Back from a
-   * film finds its card, whichever account's.
+   * film finds its card, whichever account's. Accounts that were still to come go on from there. Any
+   * other entry, of either kind, lets it go first.
    */
-  open(group: CategoryGroup, order: ItemOrder): TitleCardsVisit;
+  open(kind: TitleKind, group: CategoryGroup, order: ItemOrder): TitleCardsVisit;
   /** Lets the cards kept for a Back go: the view left "All accounts", memory is short, the app stops. */
   forget(): void;
 }
@@ -120,7 +126,7 @@ export interface CardLimits {
    * lets the next one start: it joins when it comes.
    */
   readonly overtakeAfterMs: number;
-  /** Copies of one entry, all accounts together. */
+  /** Copies of the entry that is open or kept for a Back, all accounts together: all that is held. */
   readonly maxCopies: number;
 }
 
@@ -128,9 +134,12 @@ export interface CardLimits {
 export interface CopyChoice {
   /** The accounts that take part, the one in use first (`AccountsView.takingPart`). */
   readonly accounts: readonly AccountId[];
-  /** The household's languages, the first wanted first (`TrackPreferences.audio`). */
+  /**
+   * The household's languages, the first wanted first (`TrackPreferences.audio`). The first one goes
+   * before the account in use, the others only choose among one account's copies.
+   */
   readonly languages: readonly LangTag[];
-  /** The copy begun last, when one was: its library record is the newest of the card's. */
+  /** The copy begun last, when one was (`CardLibrary.begun`). */
   readonly begun?: AccountItem;
   /** Known to be busy or out just now (the other-sources policy); absent: nobody is. */
   readonly out?: (accountId: AccountId) => boolean;
@@ -148,8 +157,10 @@ export interface CardCopies {
    */
   readonly copies: readonly [AccountItem, ...AccountItem[]];
   /**
-   * The accounts whose copies the card doesn't hold, as the finder answers (ADR-0020 §2.4, §3.7):
-   * asked only when the list is opened, and never for an account that joined the entry.
+   * The accounts that have no copy on the card, as the finder answers (ADR-0020 §2.4, §3.7), asked only
+   * when the list is opened. One that joined the entry may be among them: its copy is on another card
+   * then (a year on one side only, another language without a year), and is listed as today, "Year
+   * unknown" or "Other language version". Its lists are in the cache, so nothing is requested again.
    */
   readonly others: ReadableStore<readonly AccountSearch[]>;
 }
@@ -161,7 +172,10 @@ export interface CardCopies {
 export interface CardMemory {
   /** A card was opened, from a grid, the search or Home. The last 100 are kept. */
   note(card: TitleCard): void;
-  /** The card of a copy: one noted, else one of the entry that is open or was last. */
+  /**
+   * The card of a copy: one noted, else one of the entry that is open or was last. A copy is on one
+   * card of an entry, never on two, also when two accounts of one server give it.
+   */
   of(itemKey: ItemKey): TitleCard | undefined;
 }
 
@@ -175,6 +189,18 @@ export type TitleRecords<T extends LibrarySnapshot> = readonly [OnAccount<T>, ..
 export interface CardLibrary {
   /** Films and episodes in progress, newest first, at most 20 titles. */
   readonly continueWatching: ReadableStore<readonly TitleRecords<Progress>[]>;
+  /**
+   * Up next's series, newest first: each once, with its last episode in every library that has one
+   * (`joinLastEpisodes`). The first record is the newest: its account is the one the next episode is
+   * looked for in, and plays from. Not here: a series whose newest record is a card of
+   * `continueWatching`, whichever account's record that card shows.
+   */
+  readonly lastEpisodes: ReadableStore<readonly TitleRecords<Progress>[]>;
+  /**
+   * The copy of a card begun last, with its record: a film's own, or a series' newest episode; watched
+   * ones count. Null when none was begun. What `CopyChoice.begun` takes, and the card's bar and tick.
+   */
+  begun(card: TitleCard): { readonly copy: AccountItem; readonly record: Progress } | null;
   /** Favourite films and series, in the order their first star was added. */
   readonly favourites: Readonly<
     Record<TitleKind, ReadableStore<readonly TitleRecords<Favourite>[]>>
@@ -186,7 +212,8 @@ export interface CardLibrary {
   star(card: TitleCard, copy: AccountItem, on: boolean): Promise<void>;
   /**
    * The person left the film or the episode `itemKey`: its record as it stands goes to the other
-   * libraries that have the title, then again to its own, so that its own stays the newest. Never
+   * libraries that have the title, then again to its own, so that its own stays the newest. An
+   * episode's says its season, its number and its series' year there too: the two are one entry. Never
    * rejects, never delays Back: a library that couldn't be written is logged.
    */
   left(itemKey: ItemKey): Promise<void>;

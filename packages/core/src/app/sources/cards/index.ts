@@ -5,7 +5,14 @@ export { createCardJoin, keyCopies, type CardJoin, type KeyedCopy } from './join
 export { cardLanguages } from './languages.ts';
 export { CARD_LIMITS, maxCopiesOf } from './limits.ts';
 export { placeCards, type PlacedCards } from './place.ts';
-export { copiesToWrite, joinRecords, newestOf, resumeAcross } from './records.ts';
+export {
+  copiesToWrite,
+  joinLastEpisodes,
+  joinRecords,
+  lastEpisodeOf,
+  newestOf,
+  resumeAcross,
+} from './records.ts';
 export { nextElsewhere, sameEpisode } from './series.ts';
 export type {
   CardCopies,

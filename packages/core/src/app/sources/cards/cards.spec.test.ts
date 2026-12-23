@@ -5,10 +5,10 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { TrackPreferences } from '../../../domain/index.ts';
 import { zapEntriesOfRows } from '../grouping.ts';
-import type { AccountItem, GroupedChannel } from '../types.ts';
+import type { AccountItem, GroupedChannel, TitleKind } from '../types.ts';
 import { A, B, cardsOf, copy } from './cards.test-support.ts';
 import { CARD_LIMITS } from './limits.ts';
-import type { CopyChoice, EntryCards, TitleCard } from './types.ts';
+import type { CardLibrary, CopyChoice, EntryCards, TitleCard, TitleCards } from './types.ts';
 
 describe('the types', () => {
   it('take a card as a row of Live TV: Next film walks the cards, across the accounts (US-70)', () => {
@@ -33,6 +33,16 @@ describe('the types', () => {
     >();
   });
 
+  it('give one owner of the open entry to Movies and Series: the bound is the device’s', () => {
+    expectTypeOf<TitleCards>().not.toHaveProperty('kind');
+    expectTypeOf<Parameters<TitleCards['open']>[0]>().toEqualTypeOf<TitleKind>();
+  });
+
+  it('let the copy begun last choose what a card opens, a series’ too', () => {
+    type Begun = NonNullable<ReturnType<CardLibrary['begun']>>;
+    expectTypeOf<Begun['copy']>().toExtend<NonNullable<CopyChoice['begun']>>();
+  });
+
   it('say what is missing while the list can be used', () => {
     type Ready = Extract<EntryCards, { s: 'ready' }>;
     expectTypeOf<keyof Ready>().toEqualTypeOf<'s' | 'cards' | 'waiting' | 'coming' | 'apart'>();
@@ -42,6 +52,14 @@ describe('the types', () => {
 it('reads a slice of names in a task a remote control doesn’t feel: 100 ms', () => {
   // The first slice, the slowest: 60 to 100 ms for 50 names, Chromium 79 slowed 6 times (§3).
   expect(CARD_LIMITS.sliceItems * 2).toBeLessThanOrEqual(100);
+});
+
+describe('PR 0, what an episode’s record says: (DESIGN.md §8, §12)', () => {
+  it.todo('R1 the page, the player’s next episode and Up next give an episode its series’ year');
+  it.todo('R2 so does the finder, for a copy in another account');
+  it.todo('R3 a position saved says the season and the number, those of the episode chosen');
+  it.todo('R4 while the place isn’t read, or can’t be, the position is saved without it');
+  it.todo('R5 an older record is whole once its episode plays again');
 });
 
 describe('PR 1, one rule: core/app/search/cards.ts (DESIGN.md §2)', () => {
@@ -68,13 +86,14 @@ describe('PR 2, the entry that is open: createTitleCards (DESIGN.md §3, §4)', 
   it.todo('T11 with the first cards held, no held card moves or changes its picture');
   it.todo('T12 `waiting` counts what belongs above; `settle` places it');
   it.todo('T13 another order places everything, the lists read once');
-  it.todo('T14 opened again it is as it was left; another entry lets it go');
+  it.todo('T14 opened again it is as it was left; another entry, of either kind, lets it go first');
   it.todo('T15 a category read again behind is joined again whole, the held cards by their keys');
   it.todo('T16 closed, it asks for nothing more, and what comes late is dropped');
   it.todo(
     'T17 an account that joins, leaves or changes server closes the entry and opens it again',
   );
   it.todo('T18 no log line holds a title, a category, an account or a host');
+  it.todo('T19 left while accounts were coming and opened again, they go on joining');
 });
 
 describe('PR 3, the libraries by title: createCardLibrary (DESIGN.md §8)', () => {
@@ -91,15 +110,25 @@ describe('PR 3, the libraries by title: createCardLibrary (DESIGN.md §8)', () =
   it.todo('L11 the account goes away: the star and the minute are in the other one’s library');
   it.todo('L12 with one account shown, every row and every write are AccountsLibrary’s own');
   it.todo('L13 the cards met are found again by any of their copies, 100 at most');
+  it.todo('L14 Up next shows a series once, from its newest episode, in that episode’s account');
+  it.todo('L15 not a series whose newest episode Continue watching shows, from any account');
+  it.todo('L16 `begun` is a series’ copy whose episode was played last, a film’s played last');
+  it.todo('L17 an episode written to the other library is one entry with its own, in both rows');
+  it.todo(
+    'L18 a film ended since on another account isn’t in Continue watching: the newest decides',
+  );
+  it.todo('L19 a record’s names are read once, not at each change of the library');
 });
 
 describe('PR 4, one list of copies: createCardCopies (DESIGN.md §7)', () => {
   it.todo('C1 the card’s copies are there with the page, without a request');
-  it.todo('C2 an account that joined the entry isn’t looked in again');
-  it.todo('C3 an account that didn’t is looked in when the list opens, and says so meanwhile');
+  it.todo('C2 an account with a copy on the card isn’t looked in');
+  it.todo('C3 one without is looked in when the list opens, and says so meanwhile');
   it.todo('C4 a copy both know is one row');
   it.todo('C5 a copy of a category its library hides is no source, here and in the finder');
   it.todo('C6 the player’s list of a film opened from a card has the same rows, in the same order');
+  it.todo('C7 one that joined the entry with another card is too: "Year unknown" is still listed');
+  it.todo('C8 the finder reads a title as the cards do: `Larkhollow [FR] (2021)` is found');
 });
 
 describe('PR 5, a series in two accounts: (DESIGN.md §9)', () => {
@@ -108,4 +137,7 @@ describe('PR 5, a series in two accounts: (DESIGN.md §9)', () => {
   it.todo('E3 lists that count differently write nothing');
   it.todo('E4 after the last episode here, the one that only the other account has is offered');
   it.todo('E5 it never starts by itself');
+  it.todo(
+    'E6 the record written says its season, its number and its series’ year: no second entry',
+  );
 });

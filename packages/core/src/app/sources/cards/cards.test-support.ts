@@ -2,6 +2,7 @@
 // only (AGENTS.md rule 2): provider1.example, invented titles. Imported by tests only.
 import {
   itemKeyOf,
+  itemTitleOf,
   libraryKeyOf,
   sourceKeyOf,
   type AccountId,
@@ -30,21 +31,23 @@ interface CopyOptions extends Partial<Omit<ItemSummary, 'kind' | 'name'>> {
   readonly kind?: TitleKind;
   /** The tags of its category. */
   readonly tags?: readonly LangTag[];
+  /** The server's number, when it isn't the account's: two accounts on one server. */
+  readonly server?: number;
 }
 
 /** The IDs count up, so two copies are never one stream by accident. */
 let lastId = 0;
 
-/** Account `n`'s copy of a film (or of a series), as its list gives it. */
+/** Account `n`'s copy of a film (or of a series), as its list gives it: with its clean title. */
 export function copy(n: number, name: string, o: CopyOptions = {}): AccountItem {
-  const { kind = 'movie', tags = [], id = String(++lastId), title = name, ...rest } = o;
-  const libraryKey = libraryOf(n);
+  const { kind = 'movie', tags = [], id = String(++lastId), server = n, year, ...rest } = o;
+  const libraryKey = libraryOf(server);
   return {
     accountId: accountOf(n).id,
     libraryKey,
     itemKey: itemKeyOf(libraryKey, kind, id),
     langHint: tags,
-    item: { kind, id, name, title, categoryIds: ['7'], ...rest },
+    item: { kind, id, name, ...itemTitleOf(name, year), categoryIds: ['7'], ...rest },
   };
 }
 

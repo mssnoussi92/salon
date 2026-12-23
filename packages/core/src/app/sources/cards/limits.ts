@@ -4,9 +4,9 @@ import { MB } from '../../../ports/index.ts';
 import type { CardLimits } from './types.ts';
 
 /**
- * What a join may hold, by the device's byte guard for one list (`maxCategoryBytes`, 03 §3.7): 10,000
- * copies on a TV and an iPhone (12 MB), about 10 MB of memory; 20,000 on the Android phone and a
- * computer (32 MB).
+ * What the cards may hold, Movies and Series together, by the device's byte guard for one list
+ * (`maxCategoryBytes`, 03 §3.7): 10,000 copies on a TV and an iPhone (12 MB), about 10 MB of memory;
+ * 20,000 on the Android phone and a computer (32 MB).
  */
 export const maxCopiesOf = (maxCategoryBytes: number): number =>
   maxCategoryBytes > 12 * MB ? 20_000 : 10_000;

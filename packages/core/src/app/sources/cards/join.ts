@@ -1,12 +1,13 @@
 // The films and series of several accounts as cards (CORE-20; DESIGN.md §2, §3; ADR-0020 §13). Two
 // steps, because they cost very differently: `keyCopies` reads the names (the long part, 0.25 ms a
-// name on Chromium 79 slowed 6 times), a slice at a time; `createCardJoin` puts the copies together,
-// a map lookup each.
+// name with a year on Chromium 79 slowed 6 times), a slice at a time; `createCardJoin` puts the
+// copies together, a map lookup each.
 import {
   cardMatchOf,
-  itemFactsOf,
   MATCHING_RULES,
   type CardMatch,
+  type ItemKey,
+  type LibraryKey,
   type MatchingRules,
 } from '../../../domain/index.ts';
 import type { AccountItem } from '../types.ts';
@@ -23,10 +24,7 @@ export const keyCopies = (
   copies: readonly AccountItem[],
   rules: MatchingRules = MATCHING_RULES,
 ): KeyedCopy[] =>
-  copies.map((copy) => {
-    const facts = itemFactsOf(copy.item, copy.langHint, rules);
-    return { copy, match: facts === null ? null : cardMatchOf(facts) };
-  });
+  copies.map((copy) => ({ copy, match: cardMatchOf(copy.item, copy.langHint, rules) }));
 
 /** The key of a card that no other copy joins: its own account and ID. No match key starts with `|`. */
 const ownKey = ({ accountId, item }: AccountItem): string => `|${accountId}|${item.id}`;
@@ -51,33 +49,46 @@ export interface CardJoin {
  * One entry's cards, account by account, the account in use's first. A card stands where its first
  * copy does and shows that copy, so what an account adds comes after what was there.
  *
+ * - One stream is on one card, whoever gives it: two accounts on one server have the same ones, and
+ *   that is certain where a title isn't. An account that gives it twice (in two of its categories)
+ *   gives one copy.
  * - Dated copies with one key are one card, the copies of one account too (HD and 4K, VF and VOSTFR).
- * - Undated ones are joined across accounts only, and only from an account that has a single one by
- *   that key: with two of them nobody can say which one another account's is.
- * - A stream that an account gives twice (in two of its categories) is one copy.
+ * - Undated ones are joined across servers only, and only from an account that has a single one by
+ *   that key: with two of them nobody can say which one another account's is. The first account of a
+ *   server says it for the server: what another one has besides is on cards of its own.
  *
- * Which copies are together never depends on the order of the accounts.
+ * Which copies are together never depends on the order of the accounts, but for that last point: two
+ * accounts of one server whose lists differ. A card that is shown would have to go otherwise.
  */
 export function createCardJoin(): CardJoin {
   /** In their places; null where an undated card went to another's (`endAccount`). */
   const cards: (TitleCard | null)[] = [];
   /** Where the card of a match key stands: dated ones, and undated ones of the accounts before. */
   const places = new Map<string, number>();
+  /** Where the card of a stream stands. */
+  const streams = new Map<ItemKey, number>();
+  /** The undated keys that an account has had, by its server: no other account of it joins by them. */
+  const settled = new Map<LibraryKey, Set<string>>();
   /** This account's streams, and its undated cards: where, or -1 when there are two by a key. */
-  let given = new Set<string>();
+  let given = new Set<ItemKey>();
   let undated = new Map<string, number>();
+  let server: LibraryKey | undefined;
 
   function join(at: number, copies: readonly AccountItem[]): void {
     const card = cards[at];
-    if (card != null) cards[at] = { key: card.key, sources: [...card.sources, ...copies] };
+    if (card == null) return;
+    cards[at] = { key: card.key, sources: [...card.sources, ...copies] };
+    for (const { itemKey } of copies) streams.set(itemKey, at);
   }
 
   return {
     add(copies) {
       for (const { copy, match } of copies) {
-        if (given.has(copy.item.id)) continue;
-        given.add(copy.item.id);
-        const at = match?.dated === true ? places.get(match.key) : undefined;
+        const { itemKey, libraryKey } = copy;
+        if (given.has(itemKey)) continue;
+        given.add(itemKey);
+        server = libraryKey;
+        const at = streams.get(itemKey) ?? (match?.dated ? places.get(match.key) : undefined);
         if (at !== undefined) {
           join(at, [copy]);
           continue;
@@ -85,9 +96,12 @@ export function createCardJoin(): CardJoin {
         if (match !== null) {
           const { key, dated } = match;
           if (dated) places.set(key, cards.length);
-          else undated.set(key, undated.has(key) ? -1 : cards.length);
+          else if (!settled.get(libraryKey)?.has(key)) {
+            undated.set(key, undated.has(key) ? -1 : cards.length);
+          }
         }
-        cards.push({ key: match?.dated === true ? match.key : ownKey(copy), sources: [copy] });
+        streams.set(itemKey, cards.length);
+        cards.push({ key: match?.dated ? match.key : ownKey(copy), sources: [copy] });
       }
     },
 
@@ -103,8 +117,12 @@ export function createCardJoin(): CardJoin {
           cards[at] = null;
         }
       }
+      if (server !== undefined) {
+        settled.set(server, new Set([...(settled.get(server) ?? []), ...undated.keys()]));
+      }
       given = new Set();
       undated = new Map();
+      server = undefined;
     },
 
     cards: () => cards.filter((card): card is TitleCard => card !== null),
