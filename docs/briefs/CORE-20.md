@@ -73,5 +73,6 @@ The screens (`US-71`); TMDB and the link map, "Not this film?" (07 §6.2 row 3);
 
 ## 11. Open points
 - **Decided by the owner** (OD-25, 23 December): the five choices that the household sees.
+- **Orchestrator:** OD-25 item 3 says that what was watched on an account that has already ended doesn't come back. With DESIGN.md §8 some of it does, while that account is still saved: to tell the owner.
 - **Orchestrator:** 07 row 14a says the code needs `CMP-05`; it doesn't. AGENTS.md rule 5: a clause proposed in the pull request.
 - **UNVERIFIED:** the owner's devices; how many real titles have a year in every account; whether copies run alike and episodes are numbered alike.

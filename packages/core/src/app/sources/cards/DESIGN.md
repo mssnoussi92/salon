@@ -177,7 +177,7 @@ Taking a star off, or "Remove", also reaches the ended accounts' records, or the
 - a title without a year, and an episode saved before PR 0 whose account has ended: only a record that says its year is written elsewhere;
 - on Home, until the title is opened again: a row shows what the accounts that take part have, and nothing is looked for in their catalogues.
 
-What was watched before this feature on an ended account comes back in the same way, as long as that account is saved: more than what the owner was told (OD-25 item 3).
+The owner was told that what was watched before this feature, on an account that has already ended, doesn't come back (OD-25 item 3). For a film or a star with a known year it now does, while that account is still saved. Nothing was added for that: it is the same reading.
 
 - Only when the year is known (`copiesToWrite`). A title alone may be another film, and a wrong record would stay.
 - Only libraries of accounts whose copy is on the card then.
