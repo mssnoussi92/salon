@@ -48,7 +48,7 @@ The shape of `GroupedChannel` and of `CORE-16`'s `SearchCard`, which becomes thi
 - 05 §4.7, §4.8, §4.11.7: the grid, the page, Sources.
 
 ## 5. Files and lane
-- **This PR:** `core/app/sources/cards/**` and `core/domain/matching/card.ts` (new, with its test), an export each of `core/app/sources/index.ts` and `core/domain/matching/index.ts`. Docs: this brief, 02 (US-71, US-69 AC3 and AC7, US-70 AC2, the `MOV-08` and `ACC-14` rows), 03 §2.3, §3.4.4 and §4.11, 05 §4.5, §4.7 to §4.9, §4.11.7, §4.11.8 and §5.5, ADR-0020, `docs/adr/README.md`.
+- **This PR:** `core/app/sources/cards/**` and `core/domain/matching/card.ts` (new, with its test), an export each of `core/app/sources/index.ts` and `core/domain/matching/index.ts`. Docs: this brief, 02 (US-71, US-69 AC3 and AC7, US-70 AC2, the `MOV-08` and `ACC-14` rows), 03 §2.3, §3.4.4 and §4.11, 05 §4.5, §4.7 to §4.10, §4.11.7, §4.11.8 and §5.5, ADR-0020, `docs/adr/README.md`.
 - **Must not touch:** `core/app/search` (`CORE-16`; PR 1 changes it), `server/companion` (`CMP-03b`, `CHORE-CMP-16`), `packages/ui`, `apps/web`, 07 and the decisions log.
 
 ## 6. Dependencies
