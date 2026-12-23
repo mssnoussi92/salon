@@ -461,7 +461,6 @@
 
 .beside .tabs {
   flex: none;
-  order: 0;
   inline-size: calc(50% - var(--space-5));
   padding-inline-start: var(--space-2);
 }
@@ -516,7 +515,6 @@
 .side .tabs {
   display: flex;
   flex: 1 1 auto;
-  order: 0;
 }
 
 .side .tabRow {
