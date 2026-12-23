@@ -503,6 +503,43 @@ describe('the channel watched last (CORE-11e; 05 §4.5)', () => {
     expect(last(t)).toEqual(['2:5']);
   });
 
+  it('not before its server’s choices are read: one in a category it hides never shows for a moment', async () => {
+    const t = await setup({
+      seed: async (s) => {
+        await EACH(s);
+        await s.library.repo.setCategoryPref({
+          libraryKey: s.key(2),
+          kind: 'live',
+          categoryId: '7',
+          visibility: 'hide',
+          nameSnapshot: 'example category',
+          reason: 'user',
+          updatedAt: NOW,
+        });
+      },
+    });
+    const choices = deferred<void>();
+    const read = t.library.repo.sourcePrefs.bind(t.library.repo);
+    vi.spyOn(t.library.repo, 'sourcePrefs').mockImplementation(async (key) => {
+      if (key === t.key(2)) await choices.promise;
+      return read(key);
+    });
+    watchedOn(t, 2, { categoryIds: ['7'] });
+    const drawn = [last(t)];
+    t.all.lastChannel.subscribe(() => drawn.push(last(t)));
+    await flush();
+    // Its records are read, its choices not yet.
+    expect(t.all.of(t.key(2)).state.get()).toMatchObject({ loaded: true });
+    expect(t.all.state.get()).toEqual({ loaded: false });
+    expect(last(t)).toEqual([]);
+    choices.resolve();
+    await t.all.ready();
+    expect(drawn.flat()).toEqual([]);
+    // Read, and the category is what hides it.
+    watchedOn(t, 2, { categoryIds: ['8'] });
+    expect(last(t)).toEqual(['2:5']);
+  });
+
   it('one account alone: a channel of another server isn’t shown, and is back with it', async () => {
     const t = await setup({ seed: EACH });
     await t.view.setView('one');

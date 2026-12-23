@@ -215,21 +215,34 @@ describe('when a channel counts as watched', () => {
 });
 
 describe('what is kept', () => {
-  it('another account’s copy counts as the channel chosen, in its library (ADR-0020 §3.9)', () => {
-    const { clock, playback, writes } = setup([...HERE, [OTHER_ACCOUNT, OTHER_LIBRARY]]);
+  /** Channel 1 as another account's copy of it plays. */
+  const copyOf1 = (): PlayContext => {
     const { accountId, item, itemKey } = ch(1);
-    const copy: PlayContext = {
+    return {
       accountId: OTHER_ACCOUNT,
       item: { ...item, id: '900', title: 'The copy' },
       itemKey: itemKeyOf(OTHER_LIBRARY, 'live', '900'),
       langHint: ['en'],
       origin: { accountId, item, itemKey, langHint: ['fr'] },
     };
+  };
+
+  it('another account’s copy counts as the channel chosen, in its library (ADR-0020 §3.9)', () => {
+    const { clock, playback, writes } = setup([...HERE, [OTHER_ACCOUNT, OTHER_LIBRARY]]);
     playback.set(playing(ch(1)));
     clock.advance(30_000);
     // The channel failed and its copy took over: the same choice, one count.
-    playback.set(playing(copy));
+    playback.set(playing(copyOf1()));
     clock.advance(30_000);
+    expect(writes).toEqual([kept(1)]);
+  });
+
+  it('so does a copy that plays from the start, the channel itself never having played', () => {
+    const { clock, playback, writes } = setup([...HERE, [OTHER_ACCOUNT, OTHER_LIBRARY]]);
+    playback.set(starting(ch(1)));
+    playback.set(starting(copyOf1()));
+    playback.set(playing(copyOf1()));
+    clock.advance(60_000);
     expect(writes).toEqual([kept(1)]);
   });
 
