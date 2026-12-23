@@ -1,0 +1,98 @@
+MESURER LA TÉLÉ
+
+La télé reste à toi : tu peux la reprendre à tout moment, avec Accueil ou Retour.
+Ce qui est fini est gardé, et tu continues plus tard.
+
+Pas de compte, pas de chaîne, pas de son : seulement des images de test.
+Il faut 25 minutes avec toi, puis la télé travaille seule environ 40 minutes.
+Une deuxième partie dure 2 heures : tu la lances quand tu veux, la nuit par exemple.
+
+Les noms des menus sont écrits de mémoire : sur ta télé, ils peuvent changer un peu.
+
+
+1. PRÉPARE LA TÉLÉ (5 minutes)
+
+   - Paramètres > Préférences relatives à l'appareil > À propos :
+     appuie 7 fois sur la ligne « Build ». La télé dit que tu es développeur.
+   - Reviens en arrière, ouvre « Options pour les développeurs »
+     et active « Débogage USB ».
+     S'il y a aussi « Débogage réseau » ou « Débogage sans fil », active-le.
+   - Dans « Économiseur d'énergie » : note le réglage, puis choisis « Jamais ».
+   - L'adresse de la télé est dans Paramètres > Réseau et Internet, sur ton réseau.
+     C'est une suite de quatre nombres séparés par des points.
+
+
+2. LANCE LA MESURE SUR L'ORDINATEUR (3 minutes)
+
+   Ouvre un terminal, colle cette ligne et appuie sur Entrée :
+
+       node ~/salon-mesure/outil/measure.ts
+
+   Elle te demande l'adresse de la télé : tape-la, puis Entrée.
+
+   - La télé montre une adresse qui finit par « : » et un nombre ? Tape tout.
+   - Elle montre aussi un code ? Utilise plutôt cette ligne :
+
+       node ~/salon-mesure/outil/measure.ts --pair
+
+   Garde cette adresse pour toi : ne l'envoie pas dans la conversation.
+
+
+3. DIS OUI SUR LA TÉLÉ (1 minute)
+
+   Elle demande si elle autorise l'ordinateur : coche « Toujours autoriser sur cet
+   ordinateur », puis OK. La question a disparu trop vite ? Relance la même ligne,
+   elle revient. Si la télé pose une question sur l'application, accepte.
+
+
+4. ATTENDS (6 minutes)
+
+   L'application s'installe et se prépare toute seule. Ne touche à rien.
+
+
+5. PRENDS LA TÉLÉCOMMANDE (8 minutes)
+
+   Suis ce que la télé écrit. Une image bouge derrière une liste : est-ce fluide,
+   vois-tu un trou ou un éclair ? Puis deux listes, A et B : appuie sur les flèches
+   dans chacune, vite, lentement, puis en gardant le doigt dessus. Laquelle répond le
+   mieux ? À la fin, appuie une fois sur chaque touche que l'écran te montre.
+
+   Une touche ouvre autre chose ? Ce n'est pas grave, tes réponses sont gardées.
+   Continue avec cette ligne :
+
+       node ~/salon-mesure/outil/measure.ts --part 1
+
+
+6. LAISSE LA TÉLÉ TRAVAILLER (environ 40 minutes, 50 si elle est lente)
+
+   Ça commence tout seul après l'étape 5. Tu peux fermer l'ordinateur.
+   Tu as repris la télé avant la fin ? La même ligne avec --part 1 refait seulement ce
+   qui manque.
+
+
+7. LA DEUXIÈME PARTIE (2 heures, quand tu veux)
+
+       node ~/salon-mesure/outil/measure.ts --part 2
+
+   Si tu l'arrêtes, elle recommence du début la fois suivante.
+
+
+8. QUAND TOUT EST FINI (2 minutes)
+
+       node ~/salon-mesure/outil/measure.ts --remove
+
+   Elle garde les résultats sur l'ordinateur et enlève l'application de la télé.
+
+   Puis, sur la télé :
+   - coupe « Débogage USB », et « Débogage réseau » ou « sans fil » si tu l'avais
+     activé : sinon la télé reste ouverte au réseau ;
+   - remets « Économiseur d'énergie » comme avant.
+
+   Envoie-moi le fichier resultat.txt, qui est dans le dossier salon-mesure/public.
+   Pas une photo du terminal : l'adresse de la télé y est écrite.
+
+
+ÇA NE MARCHE PAS ?
+
+   L'ordinateur dit toujours quoi faire. Si ça ne suffit pas, copie-moi sa phrase,
+   sans l'adresse.
