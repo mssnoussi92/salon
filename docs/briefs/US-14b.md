@@ -37,7 +37,7 @@ A step every 125 ms: a row from 0.4 s, a screen from 2 s, then from 4 s the shar
 ## 6. What was decided
 - **A repeat moves nothing.** It says that the key is still down; the steps are Salon's own, one a frame at most, and a late frame's are not made up for. Nothing is left to play at the key-up.
 - **A remote with no repeats** races once it has shown that it sends key-ups; one that repeats and falls silent for a second has lost its key-up, and stops.
-- **It ends** with the key-up, another key, Back, the first or last row, or the focus going elsewhere; the rest of the hold does nothing. It goes on through a refresh, from its film's new place.
+- **It ends** with the key-up, another key, Back, the first or last row, or the focus going elsewhere; the rest of the hold does nothing. Once the focus is out of the list its press is forgotten, because the key-up goes to whatever has the focus. It goes on through a refresh, from its film's new place.
 - **What a step draws** is what it shows and no more: the window is the screen, no element comes or goes, a poster is its flat slot and its title. 100 ms after the rest: the focused row whole, the screen, then the rows beyond, two frames apart.
 - **Where:** Up and Down on the TV, lists over 100 with a pill: Movies, Series, channels and their stars, the player's channels, a season of more than 100 episodes (it has a pill now).
 - **Not there:** Left and Right (a row is six posters, and Home's rails are short); the laptop, whose keyboard repeats 30 times a second and which has a scrollbar; touch.
@@ -50,7 +50,7 @@ A step every 125 ms: a row from 0.4 s, a screen from 2 s, then from 4 s the shar
 
 ## 9. Test plan
 - **Unit (`race.test.ts`):** the rhythm with repeats every 33, 50, 110 and 200 ms and with none; crossing times; late frames and a heap of repeats; unflagged repeats, only `down`s, a lost key-up. `race-chunk.test.tsx`: one row a repeat until the race's code is here.
-- **Component (`virtual-race.test.tsx`):** the place, the column, the pill; the short last row, the first row, the stars; another key, Back, a dialog, a refresh, a list that gets short; what is rendered, held and drawn again; where nothing changes. Movies, Live TV and a season of 250 in their own tests.
+- **Component (`virtual-race.test.tsx`):** the place, the column, the pill; the short last row, the first row, the stars; another key, Back, a dialog, a refresh, a list that gets short; out of the list by its first row and back into it, by keys; what is rendered, held and drawn again; where nothing changes. Movies, Live TV and a season of 250 in their own tests.
 - **Chromium (`grid-race.browser.test.tsx`):** 5 s of Down in 2,000 films with the real stylesheets: whole rows of titles at every step, no more tiles changed than a step shows, no poster asked for before the rest.
 - **Owner (staging, the TV when chosen):** Movies and Live TV, Down held for 3 s and to the end, then Up; does it stop where the thumb says? Is the third pace too fast?
 

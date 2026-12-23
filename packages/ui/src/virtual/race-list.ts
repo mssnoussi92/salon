@@ -67,6 +67,7 @@ export class ListRace {
   /** While it lasts: the pictures wait. */
   private unhold: Unsubscribe | undefined;
   private resting: Unsubscribe | undefined;
+  private readonly unwatch: Unsubscribe;
 
   constructor(list: RacedList, tools: LineTools) {
     this.list = list;
@@ -82,6 +83,10 @@ export class ListRace {
       },
       remoteOf(engine),
     );
+    // Whatever takes the focus away: a key, a dialog, a list that is empty now.
+    this.unwatch = engine.focused.subscribe(() => {
+      if (list.focusedIndex() === undefined) this.race.forget();
+    });
   }
 
   /** Each key the list sees, before the feature. True: an arrow's repeat, which moves nothing itself. */
@@ -90,13 +95,14 @@ export class ListRace {
     return this.race.see(event, along && this.long());
   }
 
-  /** The focus went elsewhere by itself. */
+  /** The focus went elsewhere in the list by itself. */
   stop(): void {
     this.race.stop();
   }
 
   /** The list goes: nothing of the race is left to run. */
   leave(): void {
+    this.unwatch();
     this.race.stop();
     this.resting?.();
     this.unhold?.();

@@ -350,16 +350,86 @@ describe('§17 what ends the race', () => {
     expect(passing(host)).toEqual([]);
   });
 
-  it('the list goes: no timer, no frame, and the pictures are free', () => {
+  it('the list goes: no timer, no frame, nobody watches the focus, and the pictures are free', () => {
     const h = harness();
+    let watching = 0;
+    const { focused } = h.engine;
+    const subscribe = focused.subscribe.bind(focused);
+    vi.spyOn(focused, 'subscribe').mockImplementation((listener) => {
+      watching += 1;
+      const stop = subscribe(listener);
+      return () => {
+        watching -= 1;
+        stop();
+      };
+    });
     mount(gridView(h, films(2_000)));
+    expect(watching).toBe(1);
     focus(h, 's/grid', 0);
     hold(h, 3_000);
     expect(holds).toBe(1);
     unmount();
+    expect(watching).toBe(0);
     expect(holds).toBe(0);
     expect(h.clock.pending()).toBe(0);
     expect(dom.queuedFrames()).toBe(0);
+  });
+});
+
+describe('§17 out of the list and back into it by keys: its key-ups went to what had the focus', () => {
+  /** One press of a remote that says when its key is let go. */
+  const tap = (h: Harness, action: 'down' | 'up' | 'right'): void => {
+    h.press(action);
+    pass(h, dom, 75);
+    h.press(action, 'up');
+    pass(h, dom, 50);
+  };
+
+  for (const known of [false, true]) {
+    const remote = known ? 'has shown the list a key-up' : 'has shown the list no key-up yet';
+    it(`Up to the toolbar, then Down held from there: the race, on a remote that ${remote}`, () => {
+      const h = harness();
+      mount(gridView(h, films(2_000)));
+      focus(h, 's/grid', 0);
+      if (known) tap(h, 'right');
+      tap(h, 'up');
+      expect(at(h)).toEqual({ id: 's/toolbar' });
+      hold(h, 3_000);
+      expect(at(h)?.id).toBe('s/grid');
+      expect(lineOf(at(h)?.index ?? 0, G)).toBeGreaterThan(20);
+      h.press('down', 'up');
+      const rest = at(h);
+      pass(h, dom, 2_000);
+      expect(at(h)).toEqual(rest);
+      expect(holds).toBe(0);
+    });
+  }
+
+  it('a quick Up, Down, Up on the first row: each is a press, and the last one leaves again', () => {
+    const h = harness();
+    mount(gridView(h, films(2_000)));
+    focus(h, 's/grid', 0);
+    tap(h, 'right');
+    const places = (['up', 'down', 'up'] as const).map((action) => {
+      tap(h, action);
+      return at(h);
+    });
+    expect(places).toEqual([{ id: 's/toolbar' }, { id: 's/grid', index: 1 }, { id: 's/toolbar' }]);
+  });
+
+  it('a race that a dialog ended, its key let go there: the next hold races', () => {
+    const h = harness();
+    mount(gridView(h, films(2_000)));
+    focus(h, 's/grid', 0);
+    hold(h, 1_000);
+    focus(h, 's/toolbar');
+    expect(holds).toBe(1);
+    pass(h, dom, RACE.restMs);
+    expect(holds).toBe(0);
+    h.press('down', 'up');
+    const from = lineOf(at(h)?.index ?? 0, G);
+    hold(h, 3_000);
+    expect(lineOf(at(h)?.index ?? 0, G)).toBeGreaterThan(from + 20);
   });
 });
 

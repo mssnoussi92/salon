@@ -33,7 +33,7 @@ export function raceLines(heldMs: number, lines: number, screen: number): number
 /** What the race moves: the list. */
 export interface RaceTrack {
   readonly clock: Pick<Clock, 'monotonic' | 'after'>;
-  /** One step; false when there is none to take: the last line, or the focus has left the list. */
+  /** One step; false when there is none to take: the last line, or a list that is short now. */
   step(action: ArrowAction, heldMs: number): boolean;
   /** The race is over, after at least one step. */
   rest(): void;
@@ -47,7 +47,7 @@ export interface Remote {
   ups: boolean;
 }
 
-/** The arrow held now, along the list. */
+/** The arrow held now, along the list; for as long as the focus is in it (`Race.forget`). */
 interface Press {
   readonly action: ArrowAction;
   readonly at: number;
@@ -125,6 +125,15 @@ export class Race {
     if (press.ran) this.track.rest();
   }
 
+  /**
+   * The focus has left the list, and the key-up goes to whatever has it now. So the press is over for
+   * good: a key held when the focus comes back starts a hold of its own.
+   */
+  forget(): void {
+    this.stop();
+    this.press = null;
+  }
+
   /** The next step, in the frame after it is due. */
   private plan(now: number): void {
     this.timer = this.track.clock.after(Math.max(0, this.due - now), () => {
@@ -139,7 +148,8 @@ export class Race {
     if (press === null) return;
     const now = track.clock.monotonic();
     // Still held? A remote that repeats says so; one that doesn't is believed once it has said when a
-    // key is let go. Otherwise the race waits for a repeat: a lost key-up never runs the list away.
+    // key is let go. Otherwise the race waits for a repeat: a remote that never says it can't run the
+    // list away.
     if (remote.repeats ? now - press.seen > RACE.silenceMs : !remote.ups) {
       if (press.ran) track.rest();
       press.ran = false;

@@ -292,6 +292,19 @@ describe('what ends it', () => {
     expect(t.rest).toHaveBeenCalledTimes(1);
   });
 
+  it('the focus leaves: the press is forgotten, so a repeat back in the list is a new hold’s first', () => {
+    const t = track();
+    t.hold(1_500, 50);
+    const from = t.line();
+    t.race.forget();
+    expect(t.rest).toHaveBeenCalledTimes(1);
+    expect(t.idle()).toBe(true);
+    // Its key-up went elsewhere, and another key brought the focus back.
+    expect(t.send('up', 'repeat')).toBe(true);
+    t.pass(RACE.stepMs + FRAME);
+    expect(t.line()).toBe(from - 1);
+  });
+
   it('the opposite arrow: a new hold, from its beginning', () => {
     const t = track();
     t.hold(4_500, 50);

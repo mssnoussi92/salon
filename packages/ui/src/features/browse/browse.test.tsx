@@ -280,6 +280,13 @@ describe('the rail and the grid', () => {
     b.press('back');
     expect(b.focused()).toBe('grid-100-provider');
     expect(b.index()).toBe(0);
+    // Up to Sort, whose key-up the grid never sees, then Down held from there: it races again.
+    b.press('up');
+    expect(b.focused()).toBe('sort');
+    b.press('up', 'up');
+    b.press('down');
+    pass(b, dom, 3_000, 'down');
+    expect(b.index() ?? 0).toBeGreaterThan(100);
   });
 });
 
