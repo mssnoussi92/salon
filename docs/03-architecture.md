@@ -1485,7 +1485,7 @@ sequenceDiagram
   end
 ```
 
-- **What gets refreshed, and when.** Live categories at start-up. The open screen's data when it opens (stale-while-revalidate). The account status every 30 min. Series details older than 6 h, right before the next episode (US-36 AC2). From v0.2, the search index when it's older than 24 h, while Search is open. There is **no** bulk background crawl on any device.
+- **What gets refreshed, and when.** Live categories at start-up. The open screen's data when it opens (stale-while-revalidate). The account status every 30 min. Series details older than 6 h, right before the next episode (US-36 AC2). From v0.2, the search index when it's older than 24 h, while Search or a smart category is open (OD-23, OD-27). There is **no** bulk background crawl on any device.
 - **Deduplication:** two requests for the same key share one in-flight promise.
 - **Cancellation:** leaving a screen aborts its `user` and `visible` requests. Background revalidation finishes, so the cache stays useful.
 - **Partial failure:** if the refresh fails, the stale list stays and the screen shows "Showing the list saved ‹time›". A list with skipped items still renders.
