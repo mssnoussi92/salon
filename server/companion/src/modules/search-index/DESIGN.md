@@ -13,6 +13,7 @@ What the companion does between "a device sends an account's login" and "a file 
 | `rows.ts` | both | Format 1: the header, an item's row, the host taken out | here, tested |
 | `index-file.ts` | both | Writes a file; opens one: header, matcher, a block of items | here, tested |
 | `outbound.ts` | worker | The guard: a `HttpTransport` on `node:http` and `node:https` | here, tested |
+| `weigh.ts` | worker | What an answer, and the matcher's rows, will take of the memory: pure (`CHORE-CMP-16`) | here, tested |
 | `build.ts` | worker | Provider in, part file out: a function of its dependencies | here, tested |
 | `index-worker.ts` | worker | The worker's entry: checks its heap, runs `build.ts`, speaks to the main thread | here, tested |
 | `run-build.ts` | main | Starts the worker with its limits, stops it, says how it ended, removes its part file | here, tested |
@@ -94,24 +95,30 @@ The grouping of the same film across accounts (ADR-0020 §2) is the device's: th
 - **Out:** `step`, `log` (the source's lines, the login and the host already masked) and `end`. The number of broken entries is read from the source's own warning, `DATA_PARTIAL`: `listAllItems` doesn't return it, and the port is a contract.
 - **To stop it, the main thread ends it** (`terminate()`): on `cancel`, after 5 minutes, and when the companion stops. A message would wait until a 23 MB `JSON.parse` is over; ending it closes the connection and frees the login at once. A worker that is ended cleans nothing up, so `run-build.ts` removes the part file, once the worker is gone and whatever ended it, unless the build ended well. While `saving` there is nothing left to spare the provider, and `cancel` lets it finish.
 - **Its heap:** `maxOldGenerationSizeMb: 150`, `maxYoungGenerationSizeMb: 24` (`QA-15` §8), after `v8.setFlagsFromString('--max-old-space-size=0')`, because the units' flag overrides the limits. *Measured:* with the flag left on, a worker's limit is 536 MB in production; cleared, 174. So **the worker reads its own limit first** (`v8.getHeapStatistics()`) and refuses to build when it is above that: a Node update that changes this shows as a failed build, not as a companion the kernel kills. `pnpm build:check` runs the bundled worker without limits and expects that refusal.
-- **What the limit does not hold, measured on the real build.** ADR-0011 §1 says that a worker out of memory fails that build only. That is so for every list of titles we made, up to the 100 MB of text (§7). It is not for a list of millions of tiny values, which only a broken or a hostile panel sends: `JSON.parse` is native code, takes far more memory than the text, and is not stopped at the worker's limit. Of `[[],[],…`, 10 MB failed the build alone (the process at 360 MB); **15 MB ended the whole companion** (V8 aborts, exit 134). Of `[{"a":1},…`, 30 MB failed the build alone at 393 MB, 60 MB at 673 MB, which is over both units' `MemoryMax`, and 90 MB ended the process. systemd starts it again after 2 s and the last good files are there, but a phone's transfer to a TV is lost. That account then rests for 5 minutes (§3), and the build after that ends the companion again. A limit on the bytes would refuse real catalogues first (the largest is 24 MB), and one on the number of values still lets long keys through: neither is in the code. What does hold is a **child process** in place of the worker, which costs a second Node (about 40 MB, *inferred*) and an amendment of ADR-0011: the TL's to decide, before `CORE-16` lets a device ask for builds.
+- **What that limit doesn't hold is weighed before** (`CHORE-CMP-16`, `weigh.ts`). A worker out of memory fails its build alone, unless the engine is in the middle of one native call: `JSON.parse`, or the growth of a large list or table. Then V8 ends the whole process, a phone's transfer to a TV included: 16 MB of `[[],[],…` did, and so did 12 MB of films with 30 new words, or 30 categories, each, one key of 60 MB with an escape in it, and three lists of 100 MB of category names in all. So:
+  - **an answer is weighed while it arrives** (`outbound.ts`), byte by byte and before a text is made of it: its text, and what the engine makes of each value outside a string. Above the room there is, the connection is closed and the build fails with `CATEGORY_TOO_LARGE`, `details=too-heavy`. The weights are what Node 26.13.1 takes, rounded up; `weigh.test.ts` has Node parse some 50 hostile lists and compare, so a Node that takes more fails the tests. A string or a key of over a million letters, and 65 levels, are refused whatever they weigh. It costs 71 to 96 ms for 24 MB on the build container, 135 to 170 on a 1.1 GHz laptop. A loop over the string takes half as long again as one over the bytes, a regular expression five times as long;
+  - **the room** is 150 MB less what the heap holds, asked when an answer begins to come, after a collection (20 ms), because the list before it is as large and is garbage by then;
+  - **the categories are counted while they are read** (`checkCategories`), by the bytes that each takes in the file's header: above the header's 4 MB, all three lists together, the build fails before any list of titles is asked for. Once more before the header is written, because its text is made in one call;
+  - **the maker of the file has limits** (`index-file.ts`): titles in 50,000 categories, 8 MB of text in a block of 500 titles, 250,000 different words, and the room once more for the matcher's rows before they are packed.
+- **What is left that could end the process:** we know of no list that does, and that is no proof: the review of #108 found the key and the category names after we had written that there was none. Lists just under each of these limits, the review's and ours, are built or fail alone (process at 351 MB at most). One cut to fit the heap's last megabyte could still find a call of the engine that needs two; systemd then starts the companion again after 2 s, and that account rests for 5 minutes (§3). The text itself is on the heap and is weighed (71 MB of it at most, 35 with one letter outside ASCII); what `gunzip` gives comes in pieces of 16 KB and counts the same.
+- **Why not a child process.** It would hold V8's abort and nothing else: its memory counts for the same `MemoryMax` (384 MB on staging, 640 in production), and the process was at 530 to 1,700 MB when V8 gave up. The kernel's kill inside a unit stops all of it (`OOMPolicy=stop` is systemd's default; *inferred*, not tried). So it would need the weighing too, a second Node (about 40 MB, *inferred*) and a change of the units.
 - **What the login leaves behind in the companion,** measured with a heap snapshot of the whole process: no string of the user name or the password, during the build or after it. UNVERIFIED: the bytes of the request itself, which such a snapshot doesn't show.
 - **Its own bundle:** `index-worker.mjs` beside `server.mjs`, from a second Rolldown build. Two entries of one build would share a third file with a hash in its name, and a release has a fixed list of files (`tools/check-companion-build.ts`).
 
 ## 7. Memory and time, measured
 
-The real build in the companion as it ships: `pnpm companion:memory`, on the build container, four runs of each catalogue, with `CMP-03a`. §12 has the figures of today. The second is `--large-account`: invented names with the lengths and the list sizes of account-5 (docs/09 §2.7).
+The real build in the companion as it ships: `pnpm companion:memory`, on the build container, four runs of each catalogue, with `CMP-03a`; the peaks are two runs of each since the lists are weighed (`CHORE-CMP-16`). §12 has the figures of today. The second is `--large-account`: invented names with the lengths and the list sizes of account-5 (docs/09 §2.7).
 
 | | Limit | `QA-04`, 85,807 titles | The sizes of account-5, 81,262 titles |
 |---|---|---|---|
 | Idle | 100 MB | 66 | 66 |
-| Build peak, whole process | 300 MB | 220, 236, 216, 238 | **278**, 244, 253, 256 |
+| Build peak, whole process | 300 MB | 206, 210 | 230, 232 |
 | Resident index, above idle, once searched | 100 MB | 20, 22, 21, 20 | 31, 31, 33, 32 |
 | Reload, the fastest of 3 | 1,000 ms | 17, 18, 18, 22 | 20, 28, 23, 112 |
 | The file | | 3.8 MB | 4.4 MB |
 | The build, on the mock provider | | 3.2 to 3.8 s | 3.0 s; 12.7 s in the last run |
 
-- **The large account has 22 MB to spare,** not the 48 of the prototype, and its peak moves by 34 MB from one run to the next (*inferred:* with the moment the garbage collector runs). 300 MB is the budget; staging's `MemoryMax` is 384.
+- **The large account has 68 MB to spare.** It had 22 before the lists were weighed, with peaks of 244 to 278 MB (216 to 238 for `QA-04`) that moved with the moment the garbage collector ran: now it runs before each list. 300 MB is the budget; staging's `MemoryMax` is 384.
 - **A resident index is measured after a search.** One that was only opened took 8 to 14 MB, which says nothing about one in use.
 
 The formats that were compared on the prototype of this design, with the same two catalogues and the same real matcher. This format took 234 to 252 MB at the peak, 20 to 35 resident and 36 to 51 ms there:
@@ -124,7 +131,7 @@ The formats that were compared on the prototype of this design, with the same tw
 
 `QA-15`'s 74 to 80 MB were a stand-in's, without the matcher. The items as objects are what costs; now none is made.
 
-- **Plain `JSON.parse` stays** (ADR-0011 §6 asks). It reads the largest list the household has (71,234 films) and the largest measured (57,910 films, 21.8 MB). The real build still fits 115,000 films, with descriptions of 20 words too, at 256 and 273 MB. At 144,000 (150,000 with descriptions) the worker runs out of memory, the build fails and the process, at 250 to 285 MB, goes on. Above 100 MB of text the guard refuses the list. If a real account gets there: ask for that kind category by category, which needs no contract; a streaming parser would need one (`HttpResponse` gives a text).
+- **Plain `JSON.parse` stays** (ADR-0011 §6 asks). It reads the largest list the household has (71,234 films) and the largest measured (57,910 films, 21.8 MB). The real build still fits 115,000 films, with descriptions of 20 words too, at 256 and 273 MB. At 144,000 (150,000 with descriptions) the worker runs out of memory, the build fails and the process, at 250 to 285 MB, goes on. **Since the lists are weighed** (§6) one that weighs more than the room, 141 MB, is refused before that: about 101,000 films as `QA-04` writes them (99.5 MB for its 71,234), 98,000 with the texts of account-5 (83.8 for 57,910). A list a quarter longer than the household's weighs 124. If a real account gets there: ask for that kind category by category, which needs no contract; a streaming parser would need one (`HttpResponse` gives a text).
 - **Time:** 2 to 6 s of work. The rest of the 120 s of US-37 is the provider's download. UNVERIFIED on CT 110 (`CMP-04`).
 - **Synthetic names compress better than real ones,** and have fewer different words. `US-38` measured 95,000 of them at 80 bytes a row at most, 7 MB; the real file is `CMP-04`'s to read.
 
@@ -160,7 +167,7 @@ Any list that fails, fails the build: half a catalogue would say "nothing found"
 | A page, or what is no JSON | `NOT_XTREAM` |
 | No title in any kind | `UNKNOWN`: an empty answer must not replace a good index |
 | A kind that had titles in the last good file, and none now, or no category any more | `UNKNOWN`: the same, for one kind |
-| More than 100 MB; the worker out of memory (§6 has the exception) | `CATEGORY_TOO_LARGE`; `UNKNOWN` |
+| More than 100 MB, or than the worker's memory or the file's header holds (§6); the worker out of memory all the same | `CATEGORY_TOO_LARGE`; `UNKNOWN` |
 | The worker crashes, or its heap has no limit | `UNKNOWN` |
 | The disk is full | `STORAGE_FULL` |
 | The finished file can't be given its name | `UNKNOWN` |
@@ -190,7 +197,7 @@ index opened          index=3f2a9c01 ms=41 bytes=9355264
 index file lost       index=3f2a9c01 problem=broken
 ```
 
-A stopped build has `stopped=true` and no code, at `info`. A failure's `details`, a word of ours, is on the line too: `code=PROVIDER_UNREACHABLE details=not-allowed` is a refused address, `timeout` the 5 minutes, `out-of-memory`, `heap-limit`, `no-title` and `not-kept` tell the `UNKNOWN`s apart. `index clean-up failed` is a folder that can't be read; the next clean-up tries again.
+A stopped build has `stopped=true` and no code, at `info`. A failure's `details`, a word of ours, is on the line too: `code=PROVIDER_UNREACHABLE details=not-allowed` is a refused address, `timeout` the 5 minutes, `too-heavy` a list that is not too long but needs too much memory (§6), and `out-of-memory`, `heap-limit`, `no-title` and `not-kept` tell the `UNKNOWN`s apart. `index clean-up failed` is a folder that can't be read; the next clean-up tries again.
 
 Eight characters of the ID, enough to follow one index and not enough to ask for it. Never the server's address, the user name, a URL or a title. **Nor the query,** which is personal: a search that finds its index in memory writes no line but the request's own, and that one has the route's template. `bytes` of an opened index is what it takes in memory. `/health` counts `indexes`, `indexBuilds`, `residentIndexes` and `residentIndexMb`.
 
@@ -212,7 +219,7 @@ Eight characters of the ID, enough to follow one index and not enough to ask for
 
 - **48 MB, as we count it:** the lists of numbers and the compressed blocks as they are, the words three times their text. That is 5 indexes of the largest account's size (9 MB each) or 9 of `QA-04`'s (5 MB). The household's five accounts have about 168,000 titles together, which is two large ones.
 - **The process grows by more than that,** and ADR-0011's 100 MB are for all of it. *Measured* with as many indexes as it keeps, after 300 searches in all of them: 67 to 80 MB above idle.
-- **Three things keep it there.** *Unzipped blocks* are given back at once (`ArrayBuffer.transfer`): Node would let 60 MB of them gather first. *A collection after each opening:* without it, five openings and their searches took the process 50 MB higher on the laptop. *V8's young generation stays at 8 MB* (`main.ts`): a search makes much that lives for a moment, and V8 lets that space grow to 50 MB and keeps it while searches come. Without the last one the same benchmark stood at 118 to 133 MB. All three are Node's own ways, but the last two are flags of V8 (`--expose-gc`, `--semi-space-growth-factor`): a Node update that changes them shows in the benchmark.
+- **Three things keep it there.** *Unzipped blocks* are given back at once (`ArrayBuffer.transfer`): Node would let 60 MB of them gather first. *A collection after each opening:* without it, five openings and their searches took the process 50 MB higher on the laptop. *V8's young generation stays at 8 MB* (`main.ts`): a search makes much that lives for a moment, and V8 lets that space grow to 50 MB and keeps it while searches come. Without the last one the same benchmark stood at 118 to 133 MB. All three are Node's own ways, but the last two are flags of V8 (`--expose-gc`, `--semi-space-growth-factor`): a Node update that changes them shows in the benchmark. The collector is taken once in each thread, as it starts (`collect-garbage.ts`): the flag is the whole process's, and a build's worker needs it at the same moment as a search (review of #108; R11).
 - **One request at a time.** Five files opened together would need their room at the same moment.
 - **On staging, a build needs that room** (`MemoryMax` 384 MB): the indexes go before it starts, and while it runs one stays at most, so a search in another account opens its file again. Production keeps them all.
 - **A new build takes over at the next search:** an index is used while its `builtAt` is the file's. A file that is damaged, or gone after 30 days, gives 404, and the device asks for a build.
@@ -231,6 +238,7 @@ Eight characters of the ID, enough to follow one index and not enough to ask for
 | The largest answer | 50 KB | 38 | 42 |
 
 - **The 296 MB are the worst case we could make,** and no household does it: searches in five accounts without a pause, for as long as a build takes, on staging. On CI's machine the same runs with `QA-04` gave 250 and 274 MB.
+- **Since the lists are weighed** (§6; two runs of each, 2026-12-24) the build peaks are lower with five accounts searched: 237 and 255 MB, and 255 and 258 with the sizes of account-5. Alone: 222 and 226, 219 and 227. The other rows are as above.
 - **A device that closes its request** has the search done for nothing. It costs some milliseconds, and the limit of 600 a minute bounds it.
 - UNVERIFIED: all of it on CT 110, and with a real catalogue (`CMP-04`).
 
