@@ -21,7 +21,7 @@ Under All accounts, Movies and Series show one account's films at a time. The ho
 - **US-69 AC8**: "Given one saved account, then there is no All accounts row, no grouping, no account names on screens and no source line: everything is as before."
 - **US-63**: a category that the household's choices hide gives nothing to any list.
 - **OD-25** (#109): the owner's five choices: one card for all the languages; what a card opens; stars and minutes by title; the list that completes itself; the next episode offered from another account.
-- **OD-26** (#113), which replaces the last sentence of OD-25 item 2: "Between versions of one account in the same language, the one named 4K is **tried first**. [...] **If it doesn't start, the next version follows,** by the same setting as for any stream that fails, and the title then keeps to the one that played. The other quality words of a name (HEVC, HDR) no longer change the order."
+- **OD-26** (#113), which replaces the last sentence of OD-25 item 2: "a card no longer keeps a 4K version back." Its "How" is the orchestrator's reading, told to the owner, who hasn't answered yet: "Between versions of one account in the same language, the one named 4K is **tried first**. [...] **If it doesn't start, the next version follows,** by itself or by asking, as the setting **When a stream fails** says, and the title then keeps to the one that played." That HEVC, HDR and the like count neither way is this design's, and the owner hasn't been told.
 - **US-71** AC1 to AC12 (PRD §4, E4, beside US-70): written by this item. AC1, AC3, AC5 and AC8 to AC10 are decided by the owner (OD-25, OD-26), the rest is the PO's draft.
 
 For the design itself:
@@ -73,7 +73,7 @@ First films about 100 ms later at most than one account's grid today, on the slo
 The screens (`US-71`); TMDB and the link map, "Not this film?" (07 §6.2 row 3); "Audio" offering another copy's language in the player; joining channels by this rule; bringing back what was watched on an account that has been removed.
 
 ## 11. Open points
-- **Decided by the owner** (OD-25 and OD-26, 23 December): the five choices that the household sees, and 4K tried first.
+- **Decided by the owner** (OD-25 and OD-26, 23 December): the five choices that the household sees, and 4K no longer kept back. That it is tried first, and that the same account's next version follows, is the orchestrator's reading (OD-26): to change in `best.ts` and DESIGN.md §6 and §7 if the owner says otherwise.
 - **Orchestrator:** OD-25 item 3 says that what was watched on an account that has already ended doesn't come back. With DESIGN.md §8 some of it does, while that account is still saved: to tell the owner.
 - **Orchestrator:** 07 row 14a says the code needs `CMP-05`; it doesn't. AGENTS.md rule 5: a clause proposed in the pull request.
 - **UNVERIFIED:** the owner's devices; how many real titles have a year in every account; whether copies run alike and episodes are numbered alike; how a 4K copy fails on their devices, and how long one waits then (33 s when it hangs, DESIGN.md §7).
