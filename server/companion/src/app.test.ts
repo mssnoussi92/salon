@@ -22,7 +22,7 @@ const JSON_TYPE = { 'content-type': 'application/json' };
 /** Stands for a module: a body with a schema, a bigger limit, a failure. */
 const later: CompanionModule = {
   name: 'handoff',
-  feature: 'handoff',
+  features: ['handoff'],
   routes(app) {
     app.post('/small', () => ({ ok: true }));
     app.put('/large', { bodyLimit: 4096 }, () => ({ ok: true }));
@@ -53,7 +53,10 @@ describe('GET /api/v1/health', () => {
         rssBytes: expect.any(Number) as number,
         heapUsedBytes: expect.any(Number) as number,
       },
-      counts: { handoffCodes: 0 },
+      counts: {
+        ...{ handoffCodes: 0, indexes: 0, indexBuilds: 0 },
+        ...{ residentIndexes: 0, residentIndexMb: 0 },
+      },
     });
     expect(answer.body).not.toContain('192.0.2');
   });
@@ -71,7 +74,8 @@ describe('GET /api/v1/capabilities', () => {
       serverTime: 1_797_000_000_000,
       features: {
         handoff: true,
-        searchIndex: false,
+        searchIndex: true,
+        titles: true,
         relay: false,
         sync: false,
         catalogueCache: false,

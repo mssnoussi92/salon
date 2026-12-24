@@ -16,6 +16,7 @@
   },
   "devDependencies": {
     "@salon/core": "workspace:*",
+    "@salon/test-fixtures": "workspace:*",
     "@types/node": "catalog:",
     "rolldown": "catalog:"
   }

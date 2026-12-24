@@ -25,6 +25,7 @@ import {
   libraryKeyOf,
   sourceKeyOf,
   type AccountId,
+  type IndexId,
   type ItemSummary,
   type LibraryKey,
 } from '@salon/core/domain';
@@ -562,6 +563,38 @@ describe('the saved account (WSK-02)', () => {
     const next = browser('');
     await start(next, parts);
     expect(next.writes).toEqual(['#/welcome']);
+  });
+
+  it('tells the worker where the account’s index is when a category opens (CMP-05)', async () => {
+    const memory = createMemoryStorage();
+    const cached = (data: unknown) => ({ data, fetchedAt: 0, stale: false, origin: 'cache' });
+    const film = { kind: 'movie', id: '9', name: 'Example Films', order: 0, adult: false };
+    const worker = fakeWorker({
+      ...SESSION_ANSWERS,
+      'catalogue.categories': cached([{ ...film, langTags: [] }]),
+      'catalogue.items': cached([{ ...FILM_ITEM, categoryIds: ['9'] }]),
+    });
+    const parts = { worker: () => worker, storage: memory };
+    const { log } = await start(browser(''), parts);
+    await logIn();
+    await app?.stop();
+    document.body.replaceChildren();
+
+    // As a build's answer leaves it in the account's record (CORE-16).
+    const indexId = '0123456789abcdef0123456789abcdef' as IndexId;
+    const stored = await openLibraryDb({ storage: memory, clock: createWebClock(), log });
+    const [account] = await stored.query<{ readonly id: string }>('accounts');
+    await stored.put('accounts', { ...account, indexRef: { indexId, builtAt: 1 } });
+    stored.close();
+    const started = await start(browser(''), parts);
+    started.shell.context.navigation.navigate('/movies');
+    await vi.waitFor(() => expect(heading()).toBe('Example Films · 1 film'), FIRST_CHUNK);
+    const methods = worker.posted.map((sent) => (sent as { readonly method?: string }).method);
+    expect(worker.posted[methods.lastIndexOf('catalogue.items') - 1]).toEqual({
+      salonIndexPlace: 1,
+      accountId: account?.id,
+      place: { baseUrl: '/api/v1', indexId },
+    });
   });
 
   it('says so in plain words when the browser deleted the saved data (the eviction canary)', async () => {
@@ -1590,6 +1623,68 @@ describe('the failure classifier and resume saving (PLY-01b)', () => {
   });
 });
 
+describe('what an episode’s record says (CORE-20)', () => {
+  it('its place is read once it plays, from the catalogue of the account it was chosen in', async () => {
+    let deps: Parameters<CreatePlaybackController>[0] | undefined;
+    const controller: CreatePlaybackController = (given) => {
+      deps = given;
+      return createPlaybackController(given);
+    };
+    const episode = { id: '31', seriesId: '3', season: 2, number: 4, container: 'mkv' };
+    const worker = fakeWorker({
+      ...SESSION_ANSWERS,
+      'catalogue.seriesDetail': {
+        data: { id: '3', seasons: [], episodes: [episode], fetchedAt: 0 },
+        fetchedAt: 0,
+        stale: false,
+        origin: 'network',
+      },
+    });
+    const memory = createMemoryStorage();
+    const started = await start(twoAccountsBrowser(), {
+      worker: () => worker,
+      storage: memory,
+      createPlaybackController: controller,
+    });
+    await logIn();
+    const { library } = started.shell.context.services;
+    const first = started.session.active.get();
+    const observer = deps?.observer;
+    if (library === undefined || first === null || !observer) throw new Error('not wired');
+    await library.ready();
+    const ctx: PlayContext = {
+      accountId: first.id,
+      itemKey: itemKeyOf(first.libraryKey, 'episode', '31'),
+      item: { ...FILM_ITEM, kind: 'episode', id: '31', title: 'Example Series · S02E04' },
+      seriesId: '3',
+    };
+    /** The accounts asked for series 3's details, in order. */
+    const asked = (): string[] =>
+      worker.posted
+        .filter((message) => (message as { method?: unknown }).method === 'catalogue.seriesDetail')
+        .map((message) => (JSON.stringify(message).includes(first.id) ? 'first' : 'other'));
+
+    // Another account came into use since: the episode is still the first one's.
+    document.querySelector<HTMLButtonElement>('#app header [aria-haspopup="dialog"]')?.click();
+    await vi.waitFor(() => button('Add account').click(), FIRST_CHUNK);
+    await logIn('http://second.example:8080', 'Add an account');
+    expect(started.session.active.get()?.id).not.toBe(first.id);
+    observer.started?.(
+      { accountId: first.id, itemKey: ctx.itemKey, kind: 'episode' },
+      { via: 'direct', engine: 'html5', confidence: 'expected' },
+      { input: 10, request: 60, firstFrame: 1_060 },
+      ctx,
+    );
+    await vi.waitFor(() => {
+      observer.position?.(ctx, { current: 300, duration: 1000 }, 'back');
+      expect(memory.rows('salon-library', 'progress')).toMatchObject([
+        { itemKey: ctx.itemKey, positionSec: 300, season: 2, episode: 4, seriesId: '3' },
+      ]);
+    });
+    expect(asked()).toEqual(['first']);
+  });
+});
+
 describe('the live banner’s now/next (US-23b)', () => {
   it('the controller’s lookup asks the catalogue of the account the channel plays from (ADR-0020 §4.8)', async () => {
     let deps: Parameters<CreatePlaybackController>[0] | undefined;
@@ -1683,6 +1778,7 @@ describe('Diagnostics (CORE-14)', () => {
       { accountId: active.id, itemKey: itemKeyOf(active.libraryKey, 'movie', '1'), kind: 'movie' },
       { via: 'direct', engine: 'html5', confidence: 'expected' },
       { input: 10, request: 60, firstFrame: 1_060 },
+      FILM,
     );
     expect(started.diagnostics.snapshot().perf).toMatchObject([
       { type: 'play-vod', kind: 'movie', id: '1', appMs: 50, networkMs: 1_000, engine: 'html5' },
@@ -1718,6 +1814,61 @@ describe('Diagnostics (CORE-14)', () => {
     await started.diagnostics.ready();
     expect(started.diagnostics.snapshot().storage.state).toBe('memory-only');
   });
+});
+
+describe('Export and import (US-41)', () => {
+  it('a file comes in once its lazy part is there; there is nothing to back up without IndexedDB', async () => {
+    const { backup } = await start(browser('80'));
+    const text = JSON.stringify({
+      format: 'salon-export',
+      schemaVersion: 1,
+      exportedAt: '2026-12-07T20:00:00.000Z',
+      settings: { 'display.uiLanguage': { value: 'fr', updatedAt: 1 } },
+    });
+    const outcome = await backup?.importFile({
+      size: text.length,
+      text: () => Promise.resolve(text),
+    });
+    expect(outcome).toMatchObject({
+      kind: 'imported',
+      report: { settings: ['display.uiLanguage'] },
+    });
+    // The interface follows at once (US-61).
+    expect(html.lang).toBe('fr');
+    await app?.stop();
+
+    const broken: StorageFactory = { open: () => Promise.reject(new Error('refused')) };
+    expect((await start(browser('80'), { storage: broken })).backup).toBeNull();
+  });
+
+  /** The rows of Settings → Data and privacy, in the desktop's layout. */
+  async function dataRows(page: Browser, parts: Partial<AppParts> = {}): Promise<string[]> {
+    const started = await start(page, { worker: () => fakeWorker(SESSION_ANSWERS), ...parts });
+    await logIn();
+    started.shell.context.navigation.navigate('/settings');
+    await vi.waitFor(() => expect(heading()).toBe('Settings'), FIRST_CHUNK);
+    button('Data and privacy').click();
+    await vi.waitFor(() => expect(document.querySelector('#app main h2')).not.toBeNull());
+    const rows = [...document.querySelectorAll('#app main section button')];
+    const names = rows.map((row) => row.textContent ?? '');
+    await app?.stop();
+    document.body.replaceChildren();
+    localStorage.clear();
+    return names;
+  }
+
+  it('Settings offers both where the device has a file picker, not on a TV, even in the desktop’s layout', async () => {
+    const [first, , third] = await dataRows(browser(''));
+    expect(first).toBe('Export library');
+    expect(third).toBe('Import library');
+
+    const TV =
+      'Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/87.0.4280.88 Safari/537.36 WebAppManager';
+    const page = browser('', { search: '?ui=desktop' });
+    const names = await dataRows({ ...page, navigator: { ...page.navigator, userAgent: TV } });
+    expect(names[0]).toContain('Clear catalogue cache');
+    expect(names.join()).not.toMatch(/Export|Import/);
+  }, 15_000);
 });
 
 describe('the UpdateService (CORE-13)', () => {
@@ -1771,6 +1922,7 @@ describe('the CompanionClient (CORE-12)', () => {
     features: {
       handoff: true,
       searchIndex: false,
+      titles: false,
       relay: false,
       sync: false,
       catalogueCache: false,
@@ -2016,6 +2168,7 @@ describe('Send to TV (US-05b; 05 §4.3; ADR-0012 §11)', () => {
     features: {
       handoff: true,
       searchIndex: false,
+      titles: false,
       relay: false,
       sync: false,
       catalogueCache: false,

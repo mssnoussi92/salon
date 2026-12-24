@@ -84,7 +84,7 @@
 }
 
 /* The phone's three-part control (S20, 05 §4.17; SegmentedTabs `stacked`): equal parts across the
-   width, each with its name over its count, at the secondary size (the tab bar's stacked tabs use
+   width, each with its name over its count, at the secondary size (the table's stacked tabs use
    the label's). */
 .equal > .tab {
   flex: 1 1 0;

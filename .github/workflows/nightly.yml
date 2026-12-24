@@ -35,7 +35,8 @@ jobs:
 
       - name: Install Playwright Chromium (browser-mode tests only)
         if: hashFiles('packages/platform-web/src/**/*.test.ts') != ''
-        run: pnpm exec playwright install --with-deps chromium
+        timeout-minutes: 5
+        run: tools/playwright-chromium.sh
 
       - name: pnpm verify (G1–G6, SEC-08 on the fixtures)
         run: pnpm verify
@@ -83,7 +84,8 @@ jobs:
       - name: GT-1, Chromium 79 headless with CDP keys (downloads ~124 MB each night)
         run: pnpm smoke:old-chromium
       - name: Install Playwright Chromium
-        run: pnpm exec playwright install --with-deps chromium
+        timeout-minutes: 5
+        run: tools/playwright-chromium.sh
       - name: GT-4, key 461 through a Playwright CDP session
         run: pnpm smoke:key-461
 

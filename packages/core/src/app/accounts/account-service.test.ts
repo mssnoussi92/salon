@@ -4,13 +4,16 @@
 import { describe, expect, it, vi } from 'vitest';
 import { flush } from '../../data/catalogue.test-support.ts';
 import {
+  accountIdFromBytes,
   fail,
   itemKeyOf,
   libraryKeyOf,
   parseIndexId,
   sourceKeyOf,
+  type Account,
   type AccountId,
   type AccountStatus,
+  type IndexId,
   type LibraryKey,
 } from '../../domain/index.ts';
 import { LIBRARY_STORES } from '../library/library-db.ts';
@@ -35,8 +38,10 @@ import {
   UNCHECKED,
   createAccountServices,
   type AccountDraft,
+  type JoinedAccount,
 } from './index.ts';
 
+const INDEX = parseIndexId('0123456789abcdef0123456789abcdef') as IndexId;
 const keyOf = (host: string): LibraryKey =>
   libraryKeyOf(sourceKeyOf('xtream', { scheme: 'http', host, port: 8080 }));
 const LIBRARY = keyOf('provider.example');
@@ -328,10 +333,9 @@ describe('AccountService.replace (ACC-03, US-08; 03 §4.2)', () => {
     const { a } = await savedAndBack(first);
     first.session.dispose();
     // The companion's index (v0.2) was built for the old server.
-    const indexId = parseIndexId('0123456789abcdef0123456789abcdef');
     await first.db.put(LIBRARY_STORES.accounts, {
       ...record(first, a),
-      indexRef: { indexId, builtAt: 1 },
+      indexRef: { indexId: INDEX, builtAt: 1 },
     });
     const t = await setupAccounts(first);
     await t.session.start();
@@ -349,6 +353,25 @@ describe('AccountService.replace (ACC-03, US-08; 03 §4.2)', () => {
     expect(record(t, a)).toMatchObject({ sourceKey: OTHER_LIBRARY, libraryKey: OTHER_LIBRARY });
     expect(record(t, a)).not.toHaveProperty('indexRef');
     expect(t.session.active.get()?.libraryKey).toBe(OTHER_LIBRARY);
+  });
+
+  it('I13 replacing the login drops `indexRef` when the host or the user name changes', async () => {
+    const indexRef = { indexId: INDEX, builtAt: 1 };
+    const after = async (server: string, username: string, password: string) => {
+      const t = await setupAccounts();
+      const { a } = await savedAndBack(t);
+      await t.keepIndexRef(a, indexRef, t.clock.monotonic());
+      expect(record(t, a)).toMatchObject({ indexRef });
+      const draft = t.accounts.draft('xtream', form(server, username, password));
+      if (!draft.ok) throw new Error('bad placeholder form');
+      await t.accounts.replace(a, draft.value, { keepLibrary: true });
+      expect(t.account(a)).toEqual(record(t, a));
+      return record(t, a).indexRef;
+    };
+    // Only the password: the companion's ID is the same (ADR-0011 §1).
+    expect(await after(SERVER, 'USER', 'PASS2')).toEqual(indexRef);
+    expect(await after(SERVER, 'USER2', 'PASS')).toBeUndefined();
+    expect(await after(OTHER_SERVER, 'USER', 'PASS')).toBeUndefined();
   });
 
   it('keeps the library on another host when asked (03 A5)', async () => {
@@ -406,6 +429,175 @@ describe('AccountService.replace (ACC-03, US-08; 03 §4.2)', () => {
       ),
     ).rejects.toMatchObject({ error: { code: 'UNKNOWN', op: 'replace-account' } });
     expect(t.events).toEqual([]);
+  });
+});
+
+describe('keepIndexRef: what the companion said of an account’s index (CORE-16)', () => {
+  const indexRef = { indexId: INDEX, builtAt: 1 };
+
+  it('writes it in the record, and takes it away; the rest and the other accounts stay', async () => {
+    const t = await setupAccounts();
+    const { a, b } = await savedAndBack(t);
+    const before = [record(t, a), record(t, b)];
+    await t.keepIndexRef(a, indexRef, t.clock.monotonic());
+    expect([record(t, a), record(t, b)]).toEqual([{ ...before[0], indexRef }, before[1]]);
+    expect(t.account(a)?.indexRef).toEqual(indexRef);
+    // Its next status check writes the record again, with it.
+    t.clock.advance(STATUS_MIN_INTERVAL_MS);
+    await t.session.refreshStatus(a, 'user');
+    await flush();
+    expect(record(t, a)).toMatchObject({ indexRef });
+    await t.keepIndexRef(a, null, t.clock.monotonic());
+    expect(record(t, a)).not.toHaveProperty('indexRef');
+    expect(t.account(a)).not.toHaveProperty('indexRef');
+  });
+
+  it('waits for the change that runs: a removed account is left alone', async () => {
+    const t = await setupAccounts();
+    const { a, b } = await savedAndBack(t);
+    const removed = t.accounts.remove(b);
+    await Promise.all([removed, t.keepIndexRef(b, indexRef, t.clock.monotonic())]);
+    expect(rows(t, LIBRARY_STORES.accounts).map(({ id }) => id)).toEqual([a]);
+    expect(t.account(b)).toBeUndefined();
+  });
+
+  it('writes no index of the login before: asked with it, answered after the replace', async () => {
+    const t = await setupAccounts();
+    const { a } = await savedAndBack(t);
+    const asked = t.clock.monotonic();
+    t.clock.advance(1_000);
+    const draft = t.accounts.draft('xtream', form(SERVER, 'USER2', 'PASS2'));
+    if (!draft.ok) throw new Error('bad placeholder form');
+    const replaced = t.accounts.replace(a, draft.value, { keepLibrary: false });
+    await Promise.all([replaced, t.keepIndexRef(a, indexRef, asked)]);
+    expect(record(t, a)).not.toHaveProperty('indexRef');
+    // The new login's own is written.
+    t.clock.advance(1_000);
+    await t.keepIndexRef(a, indexRef, t.clock.monotonic());
+    expect(record(t, a)).toMatchObject({ indexRef });
+    // A new password alone is the same account's: an answer from before it counts.
+    const before = t.clock.monotonic();
+    t.clock.advance(1_000);
+    const again = t.accounts.draft('xtream', form(SERVER, 'USER2', 'PASS3'));
+    if (!again.ok) throw new Error('bad placeholder form');
+    await t.accounts.replace(a, again.value, { keepLibrary: false });
+    await t.keepIndexRef(a, { ...indexRef, builtAt: 2 }, before);
+    expect(record(t, a)).toMatchObject({ indexRef: { builtAt: 2 } });
+  });
+
+  it('a full disk: never rejects, says so without the ID, and the index is kept in this page', async () => {
+    const t = await setupAccounts();
+    const { a } = await savedAndBack(t);
+    t.session.dispose();
+    const other = createAccountServices({ ...t.deps, db: failingWrites(t.db, 'accounts') });
+    await other.session.start();
+    await other.keepIndexRef(a, indexRef, t.clock.monotonic());
+    expect(other.account(a)?.indexRef).toEqual(indexRef);
+    expect(record(t, a)).not.toHaveProperty('indexRef');
+    expect(t.log.find('index not kept')).toEqual([
+      { level: 'warn', message: 'accounts: index not kept', fields: { code: 'STORAGE_FULL' } },
+    ]);
+    other.session.dispose();
+  });
+});
+
+describe('AccountService.join (US-41: an import writes its accounts itself)', () => {
+  /** What an import hands over once `n`'s secrets and record are stored. */
+  async function written(t: TestAccounts, n: number): Promise<JoinedAccount> {
+    const id = accountIdFromBytes(new Uint8Array(16).fill(0xa0 + n));
+    const secrets = { username: `USER${String(n)}`, password: 'PASS' };
+    const account: Account = {
+      id,
+      sourceType: 'xtream',
+      nickname: `Trial ${String(n)}`,
+      config: { baseUrl: OTHER_SERVER },
+      sourceKey: sourceKeyOf('xtream', {
+        scheme: 'http',
+        host: 'other.provider.example',
+        port: 8080,
+      }),
+      libraryKey: OTHER_LIBRARY,
+      order: 10 + n,
+      isActive: false,
+      status: UNCHECKED,
+      createdAt: NOW,
+      updatedAt: NOW,
+    };
+    await t.secretStore.set(id, secrets);
+    await t.db.put(LIBRARY_STORES.accounts, account);
+    return { account, secrets };
+  }
+
+  it('lists them after the others and leaves the one in use alone', async () => {
+    const t = await setupAccounts();
+    const { a, b } = await savedAndBack(t);
+    const done = await t.accounts.join(async () => {
+      const added = [await written(t, 1), await written(t, 2)];
+      // The list moves once the write is done, not before.
+      expect(t.session.accounts.get()).toHaveLength(2);
+      return { added, result: 'the counts' };
+    });
+    await flush();
+    expect(done).toEqual({ result: 'the counts', opened: null, openError: null });
+    expect(
+      t.session.accounts
+        .get()
+        .map(({ nickname }) => nickname)
+        .slice(2),
+    ).toEqual(['Trial 1', 'Trial 2']);
+    expect(
+      t.session.accounts
+        .get()
+        .slice(0, 2)
+        .map(({ id }) => id),
+    ).toEqual([a, b]);
+    expect(t.session.active.get()?.id).toBe(a);
+    expect(t.events).toEqual([]);
+    // US-10: the logger masks them from now on.
+    expect(lastOf(t.redacted)).toContain('USER2');
+  });
+
+  it('with none in use, the first is opened and its account checked', async () => {
+    const t = await setupAccounts();
+    const done = await t.accounts.join(async () => ({
+      added: [await written(t, 1), await written(t, 2)],
+      result: null,
+    }));
+    await flush();
+    const [first] = t.session.accounts.get();
+    expect(done).toEqual({ result: null, opened: first?.id, openError: null });
+    expect(t.session.active.get()).toMatchObject({
+      nickname: 'Trial 1',
+      libraryKey: OTHER_LIBRARY,
+    });
+    expect(t.events).toContain(`check:${String(first?.id)}`);
+    expect(lastOf(t.noted)).toBe(true);
+  });
+
+  it('one that doesn’t open is kept, and says why', async () => {
+    const t = await setupAccounts();
+    t.data.openFailure = fail('STORAGE_LOST', 'switch-account');
+    const done = await t.accounts.join(async () => ({
+      added: [await written(t, 1)],
+      result: null,
+    }));
+    expect(done).toMatchObject({ opened: null, openError: { code: 'STORAGE_LOST' } });
+    expect(t.session.accounts.get()).toHaveLength(1);
+  });
+
+  it('nothing added publishes nothing; a write that fails rejects, the list as it was', async () => {
+    const t = await setupAccounts();
+    await savedAndBack(t);
+    const seen = vi.fn();
+    t.session.accounts.subscribe(seen);
+    const nothing = await t.accounts.join(() => Promise.resolve({ added: [], result: 1 }));
+    expect(nothing).toEqual({ result: 1, opened: null, openError: null });
+    const full = fail('STORAGE_FULL', 'import');
+    await expect(t.accounts.join(() => Promise.reject(full))).rejects.toBe(full);
+    expect(seen).not.toHaveBeenCalled();
+    // The queue goes on.
+    await t.accounts.rename(t.session.accounts.get()[1]?.id as AccountId, 'Sister');
+    expect(t.session.accounts.get()[1]?.nickname).toBe('Sister');
   });
 });
 

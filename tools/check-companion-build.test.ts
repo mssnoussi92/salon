@@ -1,11 +1,11 @@
-// The companion's build gate against small builds: the files, then a stand-in server.mjs that
-// starts, answers health and stops as each case asks. The real bundle is checked by
+// The companion's build gate against small builds: the files, then a stand-in index-worker.mjs and a
+// stand-in server.mjs that start, answer and stop as each case asks. The real bundles are checked by
 // `pnpm build:check` itself.
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { checkFiles, checkStart, main } from './check-companion-build.ts';
+import { checkFiles, checkStart, checkWorker, main } from './check-companion-build.ts';
 
 const ID = '20261221-1000-abcdef1';
 const SERVER = (health: string, onTerm = 'process.exit(0)') => `
@@ -20,6 +20,10 @@ server.listen(0, process.env.SALON_LISTEN_HOST, () => {
 process.on('SIGTERM', () => ${onTerm});
 `;
 const GOOD = SERVER(`JSON.stringify({ buildId: '${ID}' })`);
+const WORKER = `
+import { parentPort } from 'node:worker_threads';
+parentPort.postMessage({ type: 'end', end: { ok: false, error: { details: 'heap-limit' } } });
+`;
 
 let base: string;
 let dir: string;
@@ -38,6 +42,7 @@ beforeEach(() => {
   write(join(web, 'version.json'), version);
   write(join(dir, 'version.json'), version);
   write(join(dir, 'server.mjs'), GOOD);
+  write(join(dir, 'index-worker.mjs'), WORKER);
   write(join(dir, 'node_modules/fastify/package.json'), '{}');
 });
 afterEach(() => {
@@ -46,12 +51,13 @@ afterEach(() => {
 });
 
 describe('checkFiles', () => {
-  it('accepts the three parts', () => {
+  it('accepts the four parts', () => {
     expect(checkFiles(dir, web)).toEqual([]);
   });
 
   it('names every missing part', () => {
     expect(checkFiles(join(base, 'none'), web)).toEqual([
+      'index-worker.mjs is missing (run pnpm build)',
       'node_modules is missing (run pnpm build)',
       'server.mjs is missing (run pnpm build)',
       'version.json is missing (run pnpm build)',
@@ -78,6 +84,23 @@ describe('checkFiles', () => {
       'node_modules/@salon: must not be deployed',
       'notes.txt: not a part of the companion',
     ]);
+  });
+});
+
+describe('checkWorker', () => {
+  it('runs it, and hears that it refuses a heap without a limit', async () => {
+    expect(await checkWorker(dir)).toEqual([]);
+  });
+
+  it.each([
+    ['starts a build', `import 'node:fs';`, 'it says nothing'],
+    ['needs a file that is not there', `import './chunk-1.mjs';`, 'Error'],
+  ])('says when it %s', async (_name, code, said) => {
+    write(join(dir, 'index-worker.mjs'), code);
+    const [problem, ...others] = await checkWorker(dir);
+    expect(problem).toMatch(/^index-worker\.mjs does not refuse a heap without a limit: /);
+    expect(problem).toContain(said);
+    expect(others).toEqual([]);
   });
 });
 

@@ -10,15 +10,19 @@
 // every request as a connection, (US-46) a film whose line stalls recovering at its place with a
 // fresh token, and Back during a recovery asking nothing more, and (PLY-07a) subtitles from outside
 // the stream: their cues active at their time on the element, the offset applied, back on a reload
-// of the same film. Every film plays in html5 here (the desktop table sends a raw .ts film to
+// of the same film, and (CORE-20) a copy that this browser can't draw, or that hangs: its account's
+// next copy follows, one stream at a time. Every film plays in html5 here (the desktop table sends a raw .ts film to
 // copy-link first).
 import {
   OUTSIDE_TEXT_ID,
   createFailureClassifier,
+  createOtherSources,
   createPlaybackController,
   createRouteSelector,
   createStreamLease,
-  type OutsideSubtitles,
+  loadSubtitleReader,
+  type AccountView,
+  type OtherSourcesHandle,
   type PlaybackControllerDeps,
   type PlaybackControllerHandle,
 } from '@salon/core/app';
@@ -33,6 +37,7 @@ import {
 import {
   writable,
   type CapabilityProfile,
+  type Db,
   type DeviceInfo,
   type InputMode,
   type LogFields,
@@ -297,6 +302,113 @@ describe('failures reach the failed state, with no retry against the provider', 
     await pc.play(film('ts'));
     expect(pc.state.get()).toMatchObject({ s: 'failed', error: { code: 'FORMAT_UNSUPPORTED' } });
     expect(redirects((await mock.state()).requests)).toHaveLength(1);
+  });
+});
+
+describe('a copy that doesn’t start: its account’s next one follows (CORE-20; OD-26)', () => {
+  const account = (id: AccountView['id'], order: number): AccountView => ({
+    id,
+    sourceType: 'xtream',
+    nickname: `Example ${String(order)}`,
+    maskedHost: 'http://pro•••:8080',
+    order,
+    isActive: order === 1,
+    status: { state: 'active', checkedAt: 0 },
+    countdown: { band: 'never', minutesLeft: null },
+    checkError: null,
+    checking: false,
+  });
+  const TWO = [account(ACCOUNT, 1), account(accountIdFromBytes(new Array<number>(16).fill(8)), 2)];
+  let policy: OtherSourcesHandle | null = null;
+  afterEach(() => policy?.dispose());
+
+  /** The policy over this file's controller, Switch automatically; `copies` are one card's. */
+  async function carded(
+    copies: readonly PlayContext[],
+    timings?: PlaybackControllerDeps['timings'],
+  ): Promise<OtherSourcesHandle> {
+    pc.dispose();
+    pc = controller({
+      engines: [createHtml5EngineFactory({ clock: realClock(), pictureSize: true })],
+      movesOn: (ctx) => policy?.movesOn(ctx) === true,
+      ...(timings === undefined ? {} : { timings }),
+      // The account answers Active, so a start that hangs may have been refused (BUG-PLY-13).
+      classify: createFailureClassifier({
+        online: writable(true),
+        check: () => Promise.resolve({ state: 'active' } as never),
+      }),
+    });
+    const [first, ...others] = copies.map(({ accountId, item, itemKey }) => ({
+      accountId,
+      libraryKey: LIBRARY,
+      item,
+      itemKey,
+      langHint: [],
+    }));
+    const card = first === undefined ? undefined : { key: 'film', sources: [first, ...others] };
+    const made = createOtherSources({
+      playback: pc,
+      intents: pc.intents,
+      finder: {
+        find: () => ({ results: writable([]), done: Promise.resolve([]) }),
+      },
+      accounts: writable(TWO),
+      cards: {
+        of: () => card as never,
+        choice: () => ({ accounts: TWO.map(({ id }) => id), languages: [] }),
+        same: () => Promise.resolve(null),
+      },
+      db: { put: () => Promise.resolve() } as unknown as Db,
+      clock: realClock(),
+      log,
+    });
+    policy = made;
+    await made.setMode('auto');
+    return made;
+  }
+  /** The films asked for, in order (their 302s). */
+  const asked = async (): Promise<(string | undefined)[]> =>
+    redirects((await mock.state()).requests).map(({ params }) => params['id']);
+  const plays = (ctx: PlayContext): Promise<void> =>
+    vi.waitFor(() => {
+      expect(pc.state.get()).toMatchObject({ s: 'playing', ctx: { itemKey: ctx.itemKey } });
+    }, WAIT);
+
+  it('an HEVC picture: FORMAT_UNSUPPORTED at the first frame, then the next copy plays; never two streams', async () => {
+    const [in4K, hd] = [film(), film()];
+    await mock.configure({ hevcStreams: [in4K.item.id] });
+    const made = await carded([in4K, hd]);
+    const codes: string[] = [];
+    pc.state.subscribe((st) => {
+      if (st.s === 'failed') codes.push(st.error.code);
+    });
+    await pc.play(in4K);
+    await plays(hd);
+    expect(codes).toEqual(['FORMAT_UNSUPPORTED']);
+    expect(t.video.videoWidth).toBe(320);
+    expect(made.notice.get()).toBe('version');
+    expect(await mock.counters()).toMatchObject({
+      streamStarts: 2,
+      streamRefusals: 0,
+      maxActiveStreams: 1,
+    });
+  });
+
+  it('one that hangs is let go at the timeout, asked for once, and the next one plays; never two streams', async () => {
+    const [in4K, hd] = [await slow(film()), film()];
+    await carded([in4K, hd], { startTimeoutMs: 800, busyRetryMs: 100 });
+    void pc.play(in4K);
+    await plays(hd);
+    expect(await asked()).toEqual([in4K.item.id, hd.item.id]);
+    expect(await mock.counters()).toMatchObject({ streamRefusals: 0, maxActiveStreams: 1 });
+  });
+
+  it('one that hangs and has no next copy is asked for twice, as before', async () => {
+    const in4K = await slow(film());
+    await carded([in4K], { startTimeoutMs: 400, busyRetryMs: 100 });
+    await pc.play(in4K);
+    expect(pc.state.get()).toMatchObject({ s: 'failed', error: { code: 'STREAM_FAILED' } });
+    expect(await asked()).toEqual([in4K.item.id, in4K.item.id]);
   });
 });
 
@@ -714,14 +826,12 @@ describe('film recovery (US-46; DESIGN.md §7.1, §7.3): a line that stalls, a p
 
 describe('subtitles from outside the stream (PLY-07a; DESIGN.md §10.2)', () => {
   /** Written for the test: no real film's words. */
-  const FILE: OutsideSubtitles = {
-    source: 'file',
-    label: 'Film.fr.srt',
-    cues: [
-      { start: 1, end: 2.5, text: 'Une première ligne' },
-      { start: 5, end: 7, text: 'Une seconde ligne' },
-    ],
-  };
+  const FILE = [
+    ['00:00:01,000 --> 00:00:02,500', 'Une première ligne', ''],
+    ['00:00:05,000 --> 00:00:07,000', 'Une seconde ligne', ''],
+  ]
+    .flat()
+    .join('\n');
 
   /** The one `<track>` on the element. */
   function outside(): HTMLTrackElement | undefined {
@@ -756,7 +866,9 @@ describe('subtitles from outside the stream (PLY-07a; DESIGN.md §10.2)', () => 
     const ctx = film();
     await pc.play(ctx);
     await paused();
-    expect(pc.addSubtitles(FILE)).toBe(true);
+    const read = await loadSubtitleReader();
+    const file = read('Film.fr.srt', new TextEncoder().encode(FILE));
+    expect(file.ok && pc.addSubtitles(file.subtitles)).toBe(true);
     expect(outside()?.track.mode).toBe('showing');
     await shows(1.5, ['Une première ligne']);
     await shows(4, []);

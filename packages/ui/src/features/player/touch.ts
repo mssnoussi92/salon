@@ -8,6 +8,8 @@
 // start or end adds what it could, and one that moved nothing says nothing. While a slow double-tap
 // may still come after a side tap (./gestures.ts), `settling` is true: the screen keeps the controls
 // that tap showed from taking a tap, so the second tap comes to the picture.
+// A part that only a touch device loads, with the player's screen, which waits for it (./parts.ts,
+// CHORE-SIZE-18): the first touch has it.
 import { writable, type Clock, type ReadableStore, type Unsubscribe } from '@salon/core/ports';
 import {
   createGestureRecognizer,
@@ -15,7 +17,6 @@ import {
   type GestureOffers,
   type GestureRecognizer,
 } from './gestures.ts';
-import { SKIP_SEC } from './seek.ts';
 
 /** The volume bar stays this long after the finger lifts. */
 export const VOLUME_BAR_MS = 1_000;
@@ -64,11 +65,11 @@ export interface TouchHost {
    */
   tap(): void;
   /**
-   * The head moves `deltaSec` through −10 s and +10 s's path (the seek 500 ms after the last tap),
-   * the controls hidden: the seconds it really moved, kept between the film's start and end. Null
-   * when nothing can seek now (and nothing changes).
+   * The head moves 10 s that way through −10 s and +10 s's path (the seek 500 ms after the last
+   * tap), the controls hidden: the seconds it really moved, kept between the film's start and end.
+   * Null when nothing can seek now (and nothing changes).
    */
-  nudge(deltaSec: number): number | null;
+  nudge(direction: 1 | -1): number | null;
   /** A new level; `done` when the finger lifts, inside its gesture (the sound may come on). */
   setVolume(level: number, done: boolean): void;
   hideControls(): void;
@@ -99,7 +100,7 @@ export function createPlayerTouch(host: TouchHost): PlayerTouch {
     },
     seek(direction) {
       settle(0);
-      const moved = host.nudge(direction * SKIP_SEC);
+      const moved = host.nudge(direction);
       if (moved === null) return;
       // Whole seconds on its side: less than 10 at the film's start or end, 0 there once held.
       const seconds = Math.max(0, Math.round(moved * direction));

@@ -49,13 +49,21 @@ import { createUiMode } from '../../shell/ui-mode.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { settle, warmUp } from '../../shell/test-support.tsx';
 import type { AccountPages, AppServices, FeatureModule, PageAccount } from '../../shell/types.ts';
+import { loadRace } from '../../virtual/virtual-view.tsx';
 import { playerFeature, type PlayerFeature, type PlayerSources } from './index.ts';
 import styles from './player.module.css';
+import { sheetsPart } from './sheets.ts';
 
 export { settle };
 
-// The player's chunk, before the tests of every file that imports this support (CHORE-FLAKE-9).
-warmUp(() => import('./player-screen.tsx'));
+// The player's chunks, before the tests of every file that imports this support (CHORE-FLAKE-9).
+warmUp(
+  () => import('./player-screen.tsx'),
+  () => import('./guide-part.ts'),
+  () => import('./touch.ts'),
+  () => sheetsPart.load(),
+  loadRace,
+);
 
 /** Runs `fn` and flushes Preact's renders and effects. */
 const sync = (fn: () => void): void => void act(fn);
@@ -545,7 +553,12 @@ export async function startPlayer(options: PlayerOptions = {}): Promise<Player> 
     focus: engineFocusKeeper(engine, document),
     services: { ...options.services, playback },
     video: { element: video },
-    ...(options.accounts === undefined ? {} : { accounts: options.accounts.pages }),
+    ...(options.accounts === undefined
+      ? {}
+      : {
+          accounts: options.accounts.pages,
+          replaceActive: writable(options.accounts.pages.replace(options.accounts.inUse.id)),
+        }),
     // The shell's mode is the player's, as the root makes them: the kit and the panel read it.
     ui: createUiMode({ detected: options.uiMode ?? 'desktop' }),
   });

@@ -47,5 +47,5 @@ jobs:
       - name: pnpm build (the companion's bundle takes the web build's version.json)
         run: pnpm build
 
-      - name: pnpm companion:memory (idle, build peak, resident index, reload)
+      - name: pnpm companion:memory (idle, build peak, resident indexes, reload, searches)
         run: pnpm companion:memory

@@ -11,7 +11,7 @@ import {
 } from '@salon/core/domain';
 import { writable } from '@salon/core/ports';
 import { describe, expect, it } from 'vitest';
-import { accountScreen } from './account-page.tsx';
+import { accountScreen, servicesOf } from './account-page.tsx';
 import type { AccountPages, AppContext, PageAccount, TogetherLists } from './types.ts';
 
 const idOf = (n: number): AccountId => accountIdFromBytes(new Array<number>(16).fill(n));
@@ -22,8 +22,8 @@ const MAIN: PageAccount = { id: idOf(1), libraryKey: keyOf('provider.example') }
 const OTHER: PageAccount = { id: idOf(2), libraryKey: keyOf('other.example') };
 const NEIGHBOUR: PageAccount = { id: idOf(3), libraryKey: MAIN.libraryKey };
 
-/** The context the page of `acc` gets, with MAIN in use. */
-function contextFor(acc: AccountId | undefined, loaded = true) {
+/** The app's context, with MAIN in use. */
+function appContext(loaded = true): AppContext {
   const saved = [MAIN, OTHER, NEIGHBOUR];
   const accounts = {
     list: writable(
@@ -39,7 +39,7 @@ function contextFor(acc: AccountId | undefined, loaded = true) {
     library: { of: (key: LibraryKey) => `library of ${key}` },
     languages: { of: (key: LibraryKey) => ({ state: `choices of ${key}` }) },
   } as unknown as TogetherLists;
-  const ctx = {
+  return {
     accounts,
     services: {
       library: 'own library',
@@ -48,6 +48,11 @@ function contextFor(acc: AccountId | undefined, loaded = true) {
       across: { loaded: () => (loaded ? lists : null) },
     },
   } as unknown as AppContext;
+}
+
+/** The context the page of `acc` gets. */
+function contextFor(acc: AccountId | undefined, loaded = true) {
+  const ctx = appContext(loaded);
   let page: AppContext | undefined;
   const screen = accountScreen({
     inUse: writable<PageAccount | null>(MAIN),
@@ -97,5 +102,28 @@ describe('the services of a page', () => {
     const { library, choices } = contextFor(OTHER.id, false);
     expect(library).toBeUndefined();
     expect(choices).toBe('own choices');
+  });
+});
+
+describe('the services of an item of another account, on a page of MAIN (CORE-20)', () => {
+  const servicesAt = servicesOf(appContext(), MAIN.id);
+  it('its own account’s catalogue and library; the page’s for the page’s account', () => {
+    expect(servicesAt(OTHER.id)).toMatchObject({
+      library: `library of ${OTHER.libraryKey}`,
+      catalogue: `catalogue of ${OTHER.id}`,
+    });
+    expect(servicesAt(NEIGHBOUR.id)).toMatchObject({
+      library: 'own library',
+      catalogue: `catalogue of ${NEIGHBOUR.id}`,
+    });
+    expect(servicesAt(MAIN.id)).toMatchObject({
+      library: 'own library',
+      catalogue: 'own catalogue',
+    });
+  });
+
+  it('an account that is no longer saved: never the page’s', () => {
+    const gone = idOf(9);
+    expect(servicesAt(gone)).toEqual({ catalogue: `catalogue of ${gone}` });
   });
 });

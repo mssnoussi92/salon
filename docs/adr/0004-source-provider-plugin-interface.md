@@ -36,7 +36,7 @@
 7. **Device guard for huge categories** (CTO m-11). Every device `listItems` request carries `maxBytes`, taken from the device profile's `limits.maxCategoryBytes` (capability data, architecture §3.7). The transport counts bytes while it reads the body (`Content-Length` when present, otherwise a streamed counter) and aborts as soon as the limit is passed, before parsing. The source raises `CATEGORY_TOO_LARGE` with the approximate size, and the cache remembers the category as oversize so the next visit shows the message without downloading again.
    - **The threshold is data, set by the tech lead from G0a heap numbers (GA-9).** Starting values (UNVERIFIED): TV profiles 4 MB (about 12,000 films at the measured ~340 bytes per item), iPhone 12 MB, desktop 32 MB.
    - **v0.1:** the category shows "This category is too big to open on this TV" with Back, and a hint to use a smaller category.
-   - **v0.2:** when the companion has an index for the account, the same category opens through the paged index endpoint (ADR-0011 §7), wrapped as a `SourceProvider` decorator, so no screen changes. If the companion is down, the message suggests Search.
+   - **v0.2:** when the companion has an index for the account, the same category opens through the paged index endpoint (ADR-0011 §7), read by the `CatalogueRepository`, so no screen changes. If the companion is down, the message suggests Search (`US-37`).
 
 ## Consequences
 - **Positive:**
@@ -63,3 +63,4 @@
 |---|---|---|
 | 2026-12-07 | Status set to Accepted. Release names (v0.1, v0.2, Later). Circuit breakers removed from the scheduler; concurrency limit, timeouts and backoff stay. New decision 7: device guard for huge categories (`maxCategoryBytes`, `CATEGORY_TOO_LARGE`, paged companion endpoint in v0.2). Lint rule renamed `salon/…`. Transport list mentions the HTTPS-mode proxy. | OD-03, OD-04, CTO M-4, m-11, ADR-0018 |
 | 2026-12-19 | Decision 7's starting values revised as data (capability table v2), the text above unchanged: TV profiles 12 MB (from 4 MB), Android phones and tablets 32 MB in a family of their own (`android-browser`; before, they took the TV's limit); iPhone 12 MB and desktop 32 MB as before. `START_MAX_CATEGORY_BYTES` keeps the starting values: its TV value (4 MB) is the guard's fallback where no profile is known. UNVERIFIED on the devices until the owner's test. | OD-13, PLT-03b |
+| 2026-12-23 | Decision 7, v0.2: the `CatalogueRepository` reads the companion's pages itself, instead of a `SourceProvider` decorator; it is the one that knows the oversize marker. The guard and the marker are unchanged. | `CMP-05`; AM-39; ADR-0011 §7 |

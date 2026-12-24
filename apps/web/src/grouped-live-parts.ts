@@ -7,23 +7,37 @@
 //   GroupedTitles), one category per account at a time (AGENTS.md rule 5). One set of turns for the
 //   three: the pool's limit is shared (CHORE-LIB-15);
 // - the household's library across the accounts (CORE-11c's AccountsLibrary): Home's rows, and any one
-//   server's library for a page of its account. The app's LibraryService stays the one writer.
+//   server's library for a page of its account. The app's LibraryService stays the one writer;
+// - the same by title (CORE-20): a star or a minute goes to each library that has the title, the
+//   minute when the person leaves the film or the episode. The player's state says when. And a series
+//   in two accounts: what the player asks of the other one's list.
 // In one chunk: they share most of their code, and each reads nothing until a screen asks. Nothing
 // here logs a nickname, a host, a title or an AccountId.
 import {
   createAccountsLibrary,
   createAccountTurns,
+  createCardEpisodes,
+  createCardLibrary,
+  createCardMemory,
   createGroupedLive,
   createGroupedTitles,
   createLibraryLanguages,
+  followLeft,
+  goesByTitle,
   type AccountsLibrary,
   type AccountsLibraryDeps,
+  type AccountsView,
+  type CardEpisodes,
+  type CardLibrary,
+  type CardLibraryDeps,
+  type CardMemory,
   type GroupedLive,
   type GroupedLiveDeps,
   type GroupedTitles,
   type GroupedTitlesDeps,
   type LibraryLanguages,
   type LibraryLanguagesDeps,
+  type LeftDeps,
   type TitleKind,
 } from '@salon/core/app';
 
@@ -31,21 +45,30 @@ export interface GroupedPartsDeps
   extends
     Omit<GroupedLiveDeps, 'languages' | 'library' | 'records' | 'rules' | 'turns' | 'view'>,
     Pick<LibraryLanguagesDeps, 'languages'>,
-    Pick<AccountsLibraryDeps, 'lastChannel'> {
+    Pick<AccountsLibraryDeps, 'lastChannel'>,
+    Pick<LeftDeps, 'playback'> {
   /** The app's LibraryService (CORE-11b): the library of the account in use, and the one writer. */
-  readonly library: GroupedLiveDeps['library'] & AccountsLibraryDeps['library'];
+  readonly library: GroupedLiveDeps['library'] &
+    AccountsLibraryDeps['library'] &
+    CardLibraryDeps['positions'];
   /** salon-library's repository (CORE-08): the other hosts' choices and libraries. */
   readonly records: GroupedLiveDeps['records'] &
     AccountsLibraryDeps['records'] &
     LibraryLanguagesDeps['library'];
   /** Who takes part, whether they show together, and the account a record plays from (CORE-19e). */
-  readonly view: GroupedTitlesDeps['view'] & AccountsLibraryDeps['view'];
+  readonly view: GroupedTitlesDeps['view'] &
+    AccountsLibraryDeps['view'] &
+    Pick<AccountsView, 'view'>;
 }
 
 export interface GroupedParts {
   readonly live: GroupedLive;
   readonly titles: Readonly<Record<TitleKind, GroupedTitles>>;
   readonly library: AccountsLibrary;
+  /** The same by title, and the cards met in this session (CORE-20). No screen reads them yet. */
+  readonly cards: CardLibrary;
+  readonly cardMemory: CardMemory;
+  readonly episodes: CardEpisodes;
   /** The same choices, for Settings → Content languages (US-68). */
   readonly languages: LibraryLanguages;
   dispose(): void;
@@ -69,12 +92,32 @@ export function createGroupedParts(deps: GroupedPartsDeps): GroupedParts {
     series: createGroupedTitles('series', shared),
   };
   const library = createAccountsLibrary(shared);
+  const byTitle = goesByTitle(deps.view, accounts);
+  const memory = createCardMemory({ byTitle: () => byTitle.get() });
+  const { playback } = deps;
+  const { turns } = shared;
+  const episodes = createCardEpisodes({ catalogues, turns, playback, memory, clock, log });
+  const cards = createCardLibrary({
+    library,
+    positions: deps.library,
+    memory,
+    episodes,
+    view: deps.view,
+    byTitle,
+    clock,
+    log,
+  });
+  const stopFollowing = followLeft({ playback, memory, library: cards });
   return {
     live,
     titles,
     library,
+    cards,
+    cardMemory: memory,
+    episodes,
     languages,
     dispose() {
+      stopFollowing();
       library.dispose();
       titles.movie.dispose();
       titles.series.dispose();

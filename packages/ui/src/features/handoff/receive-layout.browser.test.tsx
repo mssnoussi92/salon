@@ -6,6 +6,7 @@
 import type { UiMode } from '@salon/core/ports';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { page as browser } from 'vitest/browser';
+import { atRest } from '../../shell/test-support.tsx';
 import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
 import statesCss from '../../styles/states.css?raw';
@@ -13,7 +14,6 @@ import tokensCss from '../../styles/tokens.css?raw';
 import {
   idOf,
   row,
-  settle,
   startReceive,
   stopReceive,
   sync,
@@ -30,13 +30,6 @@ afterEach(() => {
   stopReceive();
   window.scrollTo(0, 0);
 });
-
-/** Lets the renders, the lazy QR code and the page's slide (05 §2.9) finish. */
-async function still(): Promise<void> {
-  await settle();
-  await new Promise((resolve) => setTimeout(resolve, 400));
-  await settle();
-}
 
 function boxOf(element: Element | null): DOMRect {
   if (element === null) throw new Error('not there');
@@ -73,7 +66,7 @@ async function start(
   await vi.waitFor(() => {
     expect(document.querySelector('svg[data-modules]')).not.toBeNull();
   });
-  await still();
+  await atRest();
   return page;
 }
 
@@ -141,7 +134,7 @@ describe('the list of received accounts by keys: the focus stays on screen', () 
     it(`${mode} ${String(width)}×${String(height)}: Keep first, Up to All and Down again`, async () => {
       const page = await start(mode, width, height);
       sixAccounts(page);
-      await still();
+      await atRest();
       expect(page.focused()).toBe('keep');
       expectOnScreen(focusedBox());
       expectNoSideways();
@@ -149,7 +142,7 @@ describe('the list of received accounts by keys: the focus stays on screen', () 
       const stops: string[] = [];
       for (let i = 0; i < 9; i += 1) {
         page.press('up');
-        await still();
+        await atRest();
         stops.push(page.focused() ?? '');
         expectOnScreen(focusedBox());
         expectOnScreen(boxOf(page.button('Keep')));
@@ -157,7 +150,7 @@ describe('the list of received accounts by keys: the focus stays on screen', () 
       expect(stops[stops.length - 1]).toBe('all');
       for (let i = 0; i < 9; i += 1) {
         page.press('down');
-        await still();
+        await atRest();
         expectOnScreen(focusedBox());
       }
       expect(page.focused()).toBe('keep');
@@ -167,7 +160,7 @@ describe('the list of received accounts by keys: the focus stays on screen', () 
   it('touch 412×915: the rows stack, Keep shows, nothing sideways', async () => {
     const page = await start('touch', 412, 915);
     sixAccounts(page);
-    await still();
+    await atRest();
     expectNoSideways();
     expectOnScreen(boxOf(page.button('Keep')));
     for (const box of page.boxes()) {

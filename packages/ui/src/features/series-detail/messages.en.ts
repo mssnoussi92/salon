@@ -30,6 +30,8 @@ export const showEn = {
   'show.episode.untitled': (n: string) => `Episode ${n}`,
   /** A started episode's place (05 §4.9: "12:30 of 44:00"), at the end of its title line. */
   'show.episode.progress': (at: string, of: string) => `${at} of ${of}`,
+  /** The position pill of a season of more than 100 (05 §7.6): numbers grouped by the interface language. */
+  'show.position': (position: string, total: string) => `${position} of ${total}`,
   /** 05 §4.15.1: under the skeletons, after 500 ms. */
   'show.loading': 'Loading the episodes…',
   /** 05 §4.14.1: the details didn't load, a panel in place of the lists. */

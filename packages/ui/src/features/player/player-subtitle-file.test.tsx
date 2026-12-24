@@ -4,18 +4,26 @@
 // with "Load a subtitle file…", which opens the hidden file input within the press; a picked file
 // is read, named in the menu and on, with a toast; its timing moves in 0.5 s steps by the mouse,
 // the keys and the finger; a file that can't be used says why, in English and French; a film the
-// picker's hiding stopped plays on. Where it has none (the TVs), and on live, nothing changes. The
-// subtitle lines are written for the test.
-import type { PlaybackTrack, PlaybackTracks } from '@salon/core/ports';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+// picker's hiding stopped plays on; a file whose reader comes late never lands on another film or
+// episode (CHORE-SIZE-17). Where it has none (the TVs), and on live, nothing changes. The subtitle
+// lines are written for the test.
+import * as app from '@salon/core/app';
+import type { CatalogueService, ReadSubtitleFile } from '@salon/core/app';
+import type { PlaybackTrack, PlaybackTracks, PlayContext } from '@salon/core/ports';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FSI, PDI } from '../../i18n/bidi.ts';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { tracksEn } from '../tracks/messages.en.ts';
 import { tracksFr } from '../tracks/messages.fr.ts';
 import type { PickedFile } from '../tracks/subtitle-files.ts';
+import { episodeItem } from '../series-detail/episodes.ts';
+import { playerEn } from './messages.en.ts';
 import {
   CHANNEL,
+  contextOf,
   FILM,
+  filmContextOf,
+  filmList,
   NO_TRACKS,
   settle,
   startPlayer,
@@ -23,6 +31,14 @@ import {
   type Player,
   type PlayerOptions,
 } from './test-support.tsx';
+
+// The reader's part (CHORE-SIZE-17) is there, unless a test holds it; the rest of what it may do,
+// late or missing, is ../tracks/subtitle-files.test.ts's.
+vi.mock('@salon/core/app', { spy: true });
+let read: ReadSubtitleFile;
+beforeAll(async () => {
+  read = await app.loadSubtitleReader();
+});
 
 let dom: Dom;
 beforeEach(() => {
@@ -131,11 +147,12 @@ describe('where the device has a file picker: always a Subtitles menu on a film 
     p.act(() => select(p)?.click());
     p.act(() => button(tracksEn['tracks.file.load']).click());
     await pick(p, file('Film.fr.srt', SRT));
-    expect(p.playback.addSubtitles).toHaveBeenCalledExactlyOnceWith({
-      source: 'file',
-      label: 'Film.fr',
-      cues: [{ start: 1, end: 2.5, text: 'Une ligne écrite pour le test' }],
-    });
+    expect(p.playback.addSubtitles).toHaveBeenCalledOnce();
+    const added = p.playback.addSubtitles.mock.lastCall?.[0];
+    expect(added).toMatchObject({ source: 'file', label: 'Film.fr' });
+    expect(added?.vtt(0)).toBe(
+      'WEBVTT\n\n00:00:01.000 --> 00:00:02.500\nUne ligne écrite pour le test\n',
+    );
     // Named by the file, less its .srt: in the toast, the trigger and the menu.
     expect(toasts()).toContain(`Subtitles added: ${FSI}Film.fr${PDI}`);
     expect(select(p)?.textContent).toBe('Subtitles:Film.fr');
@@ -176,7 +193,7 @@ describe('where the device has a file picker: always a Subtitles menu on a film 
 
   it('TV layout on a device with a picker: Down past the options to Load, then the timing row', async () => {
     const p = await playing({ uiMode: 'tv' });
-    p.act(() => void p.playback.addSubtitles({ source: 'file', label: 'Film.fr', cues: [] }));
+    p.act(() => void p.playback.addSubtitles({ source: 'file', label: 'Film.fr', vtt: () => '' }));
     p.press('down');
     p.press('right');
     p.press('right');
@@ -266,6 +283,13 @@ describe('the picker hid the page (a phone’s may: US-47 AC1)', () => {
     expect(p.playback.last()).toMatchObject({ item: { id: FILM.id }, startAtSec: 600 });
   });
 
+  it('a file, or its reader, that takes its time never holds the film', async () => {
+    const p = await stoppedByPicker();
+    await pick(p, { ...file('Film.fr.srt', SRT), arrayBuffer: () => new Promise(() => undefined) });
+    expect(p.playback.play).toHaveBeenCalledTimes(2);
+    expect(p.playback.addSubtitles).not.toHaveBeenCalled();
+  });
+
   it('the picker closed with no file: the film plays on too', async () => {
     const p = await stoppedByPicker();
     p.act(() => fileInput(p)?.dispatchEvent(new Event('cancel')));
@@ -282,6 +306,146 @@ describe('the picker hid the page (a phone’s may: US-47 AC1)', () => {
     p.act(() => fileInput(p)?.dispatchEvent(new Event('cancel')));
     await settle();
     expect(p.playback.play).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the reader comes after the screen moved on (CHORE-SIZE-17)', () => {
+  const FILMS = filmList(3);
+  const SETTLE_MS = 400;
+
+  /** The reader's part held from now, until it is given or refused. */
+  function holdReader() {
+    let give: (read: ReadSubtitleFile) => void = () => undefined;
+    let refuse: (error: Error) => void = () => undefined;
+    vi.mocked(app.loadSubtitleReader).mockReturnValueOnce(
+      new Promise((resolve, reject) => {
+        give = resolve;
+        refuse = reject;
+      }),
+    );
+    return {
+      async arrives(): Promise<void> {
+        give(read);
+        await settle();
+      },
+      async fails(): Promise<void> {
+        refuse(new Error('offline'));
+        await settle();
+      },
+    };
+  }
+
+  const plays = (p: Player): void => p.act(() => p.playback.playing());
+
+  /** `ctx` plays, and `Film 2.srt` was picked while its reader is still on its way. */
+  async function waiting(ctx: PlayContext, services?: PlayerOptions['services']) {
+    const p = await startPlayer({
+      subtitleFiles: true,
+      ...(services === undefined ? {} : { services }),
+    });
+    await p.openContext(ctx);
+    plays(p);
+    await settle();
+    const reader = holdReader();
+    await pick(p, file('Film 2.srt', SRT));
+    return { p, reader };
+  }
+
+  const step = (p: Player, to: 'previous' | 'next', index: number): void => {
+    const name = playerEn[`player.film.${to}.to`](FILMS[index]?.title ?? '');
+    p.act(() => p.button(name).click());
+  };
+
+  function nothingShown(p: Player): void {
+    expect(p.playback.addSubtitles).not.toHaveBeenCalled();
+    expect(toasts()).not.toContain('Film 2');
+    expect(toasts()).not.toContain(tracksEn['tracks.file.unloaded']);
+  }
+
+  it('Next film: film 2’s file isn’t shown over film 3, and nothing is said', async () => {
+    const { p, reader } = await waiting(filmContextOf(FILMS, 1));
+    step(p, 'next', 2);
+    p.clock.advance(SETTLE_MS);
+    plays(p);
+    expect(p.playback.last().item.id).toBe('703');
+    await reader.arrives();
+    nothingShown(p);
+    // Film 3's own file, picked now, is.
+    await pick(p, file('Film 3.srt', SRT));
+    expect(p.playback.addSubtitles).toHaveBeenCalledOnce();
+    expect(toasts()).toContain(`${FSI}Film 3${PDI}`);
+  });
+
+  it('Next film, and the reader doesn’t load: film 3 says nothing of it', async () => {
+    const { p, reader } = await waiting(filmContextOf(FILMS, 1));
+    step(p, 'next', 2);
+    p.clock.advance(SETTLE_MS);
+    plays(p);
+    expect(p.playback.last().item.id).toBe('703');
+    await reader.fails();
+    nothingShown(p);
+  });
+
+  it('back on film 2 while film 3 still plays: not shown over film 3', async () => {
+    const { p, reader } = await waiting(filmContextOf(FILMS, 1));
+    step(p, 'next', 2);
+    p.clock.advance(SETTLE_MS);
+    plays(p);
+    // The screen is on film 2 at once; the controller is on film 3 for 400 ms more.
+    step(p, 'previous', 1);
+    expect(p.playback.last().item.id).toBe('703');
+    await reader.arrives();
+    nothingShown(p);
+  });
+
+  it('Next and back before the 400 ms: film 2 never stopped, and gets its file', async () => {
+    const { p, reader } = await waiting(filmContextOf(FILMS, 1));
+    step(p, 'next', 2);
+    step(p, 'previous', 1);
+    await reader.arrives();
+    expect(p.playback.play).toHaveBeenCalledOnce();
+    expect(p.playback.addSubtitles).toHaveBeenCalledOnce();
+    expect(toasts()).toContain(`${FSI}Film 2${PDI}`);
+  });
+
+  it('Next episode: the same, and while its details are read the last one still plays', async () => {
+    const base = { seriesId: '501', season: 1, container: 'mkv' };
+    const episode = (number: number) => ({ ...base, id: `71${String(number)}`, number });
+    const series = { ...FILM, kind: 'series', id: '501', title: 'Example Series' } as const;
+    const episodes = [episode(1), episode(2)];
+    const detail = {
+      data: { id: '501', seasons: [{ number: 1 }], episodes, fetchedAt: 1 },
+      fetchedAt: 1,
+      stale: false,
+      origin: 'cache',
+    } as const;
+    const seriesDetail = vi.fn<CatalogueService['seriesDetail']>(() => Promise.resolve(detail));
+    const catalogue = {
+      seriesDetail,
+      onRevalidated: () => () => undefined,
+    } as unknown as CatalogueService;
+    const first = { ...contextOf(episodeItem(series, episode(1))), seriesId: '501' };
+    const { p, reader } = await waiting(first, { catalogue });
+    let answer = (): void => undefined;
+    seriesDetail.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = () => {
+          resolve(detail);
+        };
+      }),
+    );
+    p.act(() => p.button(playerEn['player.next']).click());
+    await settle();
+    // Episode 2 is on screen, episode 1 still plays: a file of either isn't shown over it.
+    expect(p.playback.last().item.id).toBe('711');
+    await pick(p, file('Film 2.srt', SRT));
+    nothingShown(p);
+    answer();
+    await settle();
+    plays(p);
+    expect(p.playback.last().item.id).toBe('712');
+    await reader.arrives();
+    nothingShown(p);
   });
 });
 

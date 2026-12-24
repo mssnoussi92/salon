@@ -84,8 +84,9 @@ const poll = (code: string, pollToken: string, options: Ask = {}) =>
     ...options,
     headers: { 'x-poll-token': pollToken, ...options.headers },
   });
-const openCodes = async (): Promise<unknown> =>
-  (await ask(test.app, { url: '/api/v1/health' })).json<{ counts: unknown }>().counts;
+const openCodes = async (): Promise<number> =>
+  (await ask(test.app, { url: '/api/v1/health' })).json<{ counts: { handoffCodes: number } }>()
+    .counts.handoffCodes;
 
 /** Codes that aren't open, as a mistyping gives them. */
 function wrongCodes(count: number, ...openOnes: readonly string[]): readonly string[] {
@@ -116,7 +117,7 @@ describe('a code (POST, the TV)', () => {
     const first = await open();
     await vi.advanceTimersByTimeAsync(1_000);
     for (let i = 1; i < MAX_OPEN_CODES; i += 1) expect((await post()).statusCode).toBe(200);
-    expect(await openCodes()).toEqual({ handoffCodes: MAX_OPEN_CODES });
+    expect(await openCodes()).toBe(MAX_OPEN_CODES);
 
     const over = await post();
     expect(over.statusCode).toBe(503);
@@ -125,7 +126,7 @@ describe('a code (POST, the TV)', () => {
     expect((await poll(first.code, first.pollToken)).statusCode).toBe(204);
 
     await vi.advanceTimersByTimeAsync(CODE_LIFETIME_MS - 1_000);
-    expect(await openCodes()).toEqual({ handoffCodes: MAX_OPEN_CODES - 1 });
+    expect(await openCodes()).toBe(MAX_OPEN_CODES - 1);
     expect((await post()).statusCode).toBe(200);
   });
 
@@ -152,7 +153,7 @@ describe('from the phone to the TV', () => {
     expect(received.headers['cache-control']).toBe('no-store');
     expect(received.json()).toEqual(envelope());
 
-    expect(await openCodes()).toEqual({ handoffCodes: 0 });
+    expect(await openCodes()).toBe(0);
     const again = await poll(code, pollToken);
     expect(again.statusCode).toBe(404);
     expect(again.json()).toEqual({ error: 'unknown-code' });
@@ -197,7 +198,7 @@ describe('ten minutes (US-05 AC4)', () => {
     await vi.advanceTimersByTimeAsync(1);
     expect((await poll(code, pollToken)).statusCode).toBe(404);
     expect((await send(code)).statusCode).toBe(404);
-    expect(await openCodes()).toEqual({ handoffCodes: 0 });
+    expect(await openCodes()).toBe(0);
   });
 
   it('deletes accounts nobody read, and sending starts no new ten minutes', async () => {
@@ -206,7 +207,7 @@ describe('ten minutes (US-05 AC4)', () => {
     expect((await send(code)).statusCode).toBe(204);
     await vi.advanceTimersByTimeAsync(1);
     expect((await poll(code, pollToken)).statusCode).toBe(404);
-    expect(await openCodes()).toEqual({ handoffCodes: 0 });
+    expect(await openCodes()).toBe(0);
   });
 
   it("leaves nothing of a read code behind that could end a later one's life", async () => {

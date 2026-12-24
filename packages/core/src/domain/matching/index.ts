@@ -2,6 +2,14 @@
 // and levels, with the matching rules as data. The finder and grouped Live TV that use them are in
 // core/app/sources.
 export { categoryKeyOf } from './category-key.ts';
+export {
+  cardMatchOf,
+  copyLanguagesOf,
+  nameLanguagesOf,
+  titleFactsOf,
+  type CardItem,
+  type CardMatch,
+} from './card.ts';
 export { compareEpisodeCopies, compareItems, rankCandidates } from './compare.ts';
 export { itemFactsOf } from './item-facts.ts';
 export { MATCH_RULES, MATCHING_RULES } from './rules.ts';

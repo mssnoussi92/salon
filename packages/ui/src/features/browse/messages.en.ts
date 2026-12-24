@@ -20,6 +20,14 @@ export const browseEn = {
   'browse.series.soon': 'Series pages are coming soon.',
   /** The library's favourites, first in the rail (US-39 AC2; 05 §4.7: "★ Favourites"). */
   'browse.favourites': 'Favourites',
+  /** The smart categories that are there without a setting (US-64; 05 §4.7), by ./smart-names.ts. */
+  'browse.smart.movies.top': 'Top rated',
+  'browse.smart.movies.recent.fr': 'Recent films in French',
+  'browse.smart.movies.recent.ar': 'Recent films in Arabic',
+  'browse.smart.movies.recent.en': 'Recent films in English',
+  'browse.smart.movies.dub.ar': 'Dubbed into Arabic',
+  'browse.smart.series.top': 'Top rated',
+  'browse.smart.series.dub.ar': 'Dubbed into Arabic',
   /** 05 §4.15.2: Movies/Series "Favourites" empty (the last one removed while it was selected). */
   'browse.movie.favourites.empty': 'No favourite films yet. Open a film and choose Favourite.',
   'browse.series.favourites.empty': 'No favourite series yet. Open a series and choose Favourite.',
@@ -48,6 +56,8 @@ export const browseEn = {
 
   /** The TV focus info line (05 §4.7): "★ 7.2". */
   'browse.rating': (value: string) => `★ ${value}`,
+  /** The wall of the TV's grid (UI-21; 05 §4.7): "2022, rated 8.1". */
+  'browse.wall.rating': (value: string) => `rated ${value}`,
   /** The focused poster's progress in the info line (05 §2.3: "32 min left"), from the duration format. */
   'browse.left': (duration: string) => `${duration} left`,
   /** The position pill (05 §4.7, §7.6): numbers grouped by the interface language. */

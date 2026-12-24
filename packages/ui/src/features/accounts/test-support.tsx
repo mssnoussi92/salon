@@ -37,6 +37,7 @@ import {
   expiryBanner,
   headerAccountsView,
 } from './index.ts';
+import { expiryBannerOf } from './expiry-banner.tsx';
 import type {
   AccountChange,
   AccountRemoval,
@@ -480,13 +481,16 @@ export async function startSwitcher(
     const { nickname, maskedHost, status, countdown, checking } = now;
     return { nickname, maskedHost, status, countdown, checking };
   });
+  // As the root's Home does as it opens (the Home of SECTIONS is a stand-in).
+  const slot = expiryBanner(deps);
+  slot.show(expiryBannerOf);
   const harness = await mountShell(accounts, options, {
     features: [SECTIONS, accountsFeature(deps)],
     extra: {
       header: { account: { active, several: headerAccountsView(deps) } },
       ...(extras.staging === true ? { env: { staging: true } } : {}),
       switcher: accountSwitcher(deps),
-      ...(extras.banner === true ? { banner: expiryBanner(deps) } : {}),
+      ...(extras.banner === true ? { banner: slot.banner } : {}),
       ...(extras.updates === undefined ? {} : { updates: extras.updates }),
     },
     rowsIn: '[role="dialog"]',

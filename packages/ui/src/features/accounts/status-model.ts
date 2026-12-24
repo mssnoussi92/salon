@@ -14,8 +14,8 @@
 import { parseAccountId, type AccountId } from '@salon/core/domain';
 import { derived, writable, type ReadableStore } from '@salon/core/ports';
 import type { AppContext, RouteParams, ScreenModel } from '../../shell/types.ts';
-import { usable } from './expiry-banner-model.ts';
 import type { AccountsDeps, ManagedAccount } from './types.ts';
+import { usable } from './usable.ts';
 
 /** At most one check per account in this window (05 §4.13; CORE-11a's `STATUS_MIN_INTERVAL_MS`). */
 export const CHECK_INTERVAL_MS = 30_000;

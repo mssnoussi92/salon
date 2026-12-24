@@ -1,13 +1,7 @@
 // The index builds' types (CMP-03a; ADR-0011 §1; DESIGN.md beside this file): what the API says,
 // what the main thread and the build's worker say to each other, and the parts the module is made of.
 import type { BlockList } from 'node:net';
-import type {
-  AppError,
-  CatalogueKind,
-  ErrorCode,
-  IndexId,
-  SourceSecrets,
-} from '@salon/core/domain';
+import type { AppError, CatalogueKind, IndexId, SourceSecrets } from '@salon/core/domain';
 import type { IndexStatus, LogFields } from '@salon/core/ports';
 import type { XtreamConfig } from '@salon/core/sources/xtream';
 
@@ -25,17 +19,15 @@ export interface BuildRequest {
 export const BUILD_STEPS = ['categories', 'live', 'movie', 'series', 'saving'] as const;
 export type BuildStep = (typeof BUILD_STEPS)[number];
 
+/** The worker's share of the memory (QA-15 §8; ADR-0011 §6), and what V8 makes of it. */
+export const HEAP_MB = { old: 150, young: 24 } as const;
+export const HEAP_LIMIT_BYTES = (HEAP_MB.old + HEAP_MB.young) * 1024 * 1024;
+
 /**
- * What the API answers: the contract's status and two fields it doesn't have yet (docs/briefs/
- * CMP-03a.md §3). `builtAt` and `counts` are the last good file's: with them the index can be
- * searched, whatever the state.
+ * What the API answers: the contract's status (CORE-01e). `builtAt` and `counts` are the last good
+ * file's: with them the index can be searched, whatever the state.
  */
-export interface IndexAnswer extends IndexStatus {
-  /** While `building`. */
-  readonly step?: BuildStep;
-  /** When `failed`; absent when a device stopped the build. */
-  readonly error?: ErrorCode;
-}
+export type IndexAnswer = IndexStatus;
 
 export type TitleCounts = Readonly<Record<CatalogueKind, number>>;
 
@@ -44,26 +36,34 @@ export type TitleCounts = Readonly<Record<CatalogueKind, number>>;
  * login in the process, and it ends with the worker. No other type below has room for one.
  */
 export interface BuildInput extends BuildRequest {
-  /** `<indexId>.part`, beside the finished files; the main thread renames or removes it. */
+  /** `<indexId>.part`, beside the finished files; the main thread renames it, or removes it. */
   readonly partFile: string;
+  /** The index in a log line: the first 8 characters of its ID, as in the main thread's own lines. */
+  readonly index: string;
   /** The household's own networks, never asked whatever a name resolves to (address.ts). */
   readonly ownNetworks: readonly BlockList[];
   /** Only for the `dev` instance: the mock provider is on this laptop. */
   readonly allowLoopback: boolean;
+  /**
+   * The last good file's: a kind that had titles and comes back empty fails the build. Absent for
+   * a first build, and when that file is a week old (DESIGN.md §9).
+   */
+  readonly last?: TitleCounts;
 }
 
 export type BuildEnd =
-  | {
+  | (IndexFile & {
       readonly ok: true;
-      readonly builtAt: number;
-      readonly counts: TitleCounts;
       /** Broken entries, and titles that hold the login: left out. */
       readonly skipped: number;
-    }
+    })
   | { readonly ok: false; readonly error: AppError };
 
 /** The worker speaks, the main thread listens: to stop a build it ends the worker (DESIGN.md §6). */
-export type WorkerMessage =
+export type WorkerMessage = BuildNews | { readonly type: 'end'; readonly end: BuildEnd };
+
+/** What a build says while it runs. */
+export type BuildNews =
   | { readonly type: 'step'; readonly step: BuildStep }
   /**
    * The source's own log lines, with the login already masked: only the worker knows it. The main
@@ -74,44 +74,81 @@ export type WorkerMessage =
       readonly level: 'info' | 'warn';
       readonly message: string;
       readonly fields: LogFields;
-    }
-  | { readonly type: 'end'; readonly end: BuildEnd };
+    };
 
 export interface RunningBuild {
-  /** Settles once the worker has ended, never before; `stopped` after `stop()`. Never rejects. */
+  /**
+   * Settles once the worker has ended, never before; `stopped` after `stop()`. Never rejects. Unless
+   * it ended well, the part file is gone by then.
+   */
   readonly ended: Promise<BuildEnd | 'stopped'>;
-  stop(): void;
+  readonly stop: () => void;
 }
 
 /** run-build.ts in the companion; a fake in the tests of the builds. */
 export type StartBuild = (input: BuildInput, onStep: (step: BuildStep) => void) => RunningBuild;
 
+/**
+ * Why a file gives no index. `unreadable` is the disk's word, the file itself may be good; the other
+ * two never get better, and the file can go.
+ */
+export type FileProblem = 'unreadable' | 'other-format' | 'broken';
+
+/** Which rules made what a file holds, by their `dataVersion`: RULES in rows.ts is today's. */
+export interface RuleVersions {
+  /** The clean titles (TITLE_RULES). */
+  readonly titles: number;
+  /** The categories' language tags (CONTENT_LANGUAGE_RULES). */
+  readonly languages: number;
+  /** The words of the genres (GENRE_RULES). A file of format 1 has no such list, and doesn't say it. */
+  readonly genres: number;
+}
+
 /** What is known of a finished file without reading its titles: from its first line. */
 export interface IndexFile {
   readonly builtAt: number;
   readonly counts: TitleCounts;
+  /** Absent from a file of before CHORE-SEARCH-17: made by older rules, whichever. */
+  readonly rules?: RuleVersions | undefined;
 }
 
-/** The folder of finished files (index-files.ts). Its first lines are read once, at the start. */
+/** The folder of finished files (index-files.ts). Each first line is read once. */
 export interface IndexFiles {
   get(indexId: IndexId): IndexFile | undefined;
-  partFileOf(indexId: IndexId): string;
-  /** The part becomes the index's file, in place of the one before. */
-  keep(indexId: IndexId, file: IndexFile): Promise<void>;
-  dropPart(indexId: IndexId): Promise<void>;
+  /**
+   * Where a build writes. An empty part is there from now on: one that is found at the start says
+   * that its build ended the whole process.
+   */
+  begin(indexId: IndexId): string;
+  /** The part becomes the index's file, in place of the one before. Gives its size in bytes. */
+  keep(indexId: IndexId, file: IndexFile): Promise<number>;
   /** A build asked for, a search or a page: the 30 days start again. */
   used(indexId: IndexId): void;
-  /** Removes what 30 days, the disk budget or another format rule out; says how many files. */
-  sweep(): Promise<number>;
+  /**
+   * A search could not read it. A damaged file goes. What the disk refuses is only forgotten: the
+   * next clean-up finds it again, unless a build has put a new one in its place.
+   */
+  lost(indexId: IndexId, problem: FileProblem): Promise<void>;
+  /**
+   * Knows the files it finds, and removes what 30 days, the disk budget or another format rule out,
+   * but never the one just built; and every part, so never call it while a build writes one. Gives
+   * the indexes of those parts.
+   */
+  sweep(justBuilt?: IndexId): Promise<readonly IndexId[]>;
   count(): number;
 }
 
 /** The module's middle: one build at a time, and the answers (builds.ts, with rules.ts). */
 export interface IndexBuilds {
-  /** Throws ApiError 503 `build-running` while another account's build runs. */
-  ask(request: BuildRequest): IndexAnswer;
+  /** Reads the folder, and cleans it once a day from then on. Before any other call. */
+  open(): Promise<void>;
+  /** undefined: another account's build runs, and nothing of this request is kept. */
+  ask(request: BuildRequest): IndexAnswer | undefined;
   answerFor(indexId: IndexId): IndexAnswer | undefined;
-  stop(indexId: IndexId): void;
+  /** Resolves once the build is gone. One that is being saved, or isn't there, is left alone. */
+  stop(indexId: IndexId): Promise<void>;
+  /** How many run: 0 or 1. */
+  count(): number;
   /** The companion stops: so does the build, and its part is removed. */
   close(): Promise<void>;
 }

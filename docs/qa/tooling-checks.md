@@ -97,7 +97,7 @@ GT-4 (Playwright delivers keyCode 461) PASS
 Neither check is part of `pnpm verify`. Both run every night in `nightly.yml`'s `chromium-79-self-test` job (`pnpm smoke:old-chromium`, then `pnpm smoke:key-461`) until `QA-05` replaces GT-1 with the real self-test and `QA-03`'s E2E specs cover GT-4's path. Both passed in CI for the first time in GitHub Actions "Nightly" run 47971136855 (2026-12-08).
 ```yaml
   chromium-79-self-test:
-    name: Chromium 79 engine floor (G16; GT-1 until QA-05)
+    name: Chromium 79 engine floor (G16; GT-1 and GT-4 until QA-05)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -110,7 +110,8 @@ Neither check is part of `pnpm verify`. Both run every night in `nightly.yml`'s 
       - name: GT-1, Chromium 79 headless with CDP keys (downloads ~124 MB each night)
         run: pnpm smoke:old-chromium
       - name: Install Playwright Chromium
-        run: pnpm exec playwright install --with-deps chromium
+        timeout-minutes: 5
+        run: tools/playwright-chromium.sh
       - name: GT-4, key 461 through a Playwright CDP session
         run: pnpm smoke:key-461
 ```

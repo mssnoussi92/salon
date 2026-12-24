@@ -14,6 +14,7 @@ export {
 export {
   TOMBSTONE_TTL_MS,
   createLibraryRepository,
+  type ImportedRecords,
   type LibraryRepositoryDeps,
   type LibraryStore,
   type StoredRecords,
@@ -51,9 +52,22 @@ export {
   createAccountsLibrary,
   type AccountsLibrary,
   type AccountsLibraryDeps,
+  type AccountsRecords,
   type OnAccount,
   type OneLibrary,
 } from './accounts-library.ts';
+// Export and import (US-41): the whole of it in a lazy chunk of the root's.
+export { createBackupService } from './backup.ts';
+export type {
+  BackupExport,
+  BackupInput,
+  BackupService,
+  BackupServiceDeps,
+  ImportOutcome,
+  ImportRefusal,
+  ImportReport,
+  PortableSetting,
+} from './backup-types.ts';
 // The channel watched last on this device (CORE-11e): when it counts, when it is forgotten.
 export { LAST_CHANNEL_SETTING, followLastChannel, isLastChannel } from './last-channel.ts';
 export {

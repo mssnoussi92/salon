@@ -6,6 +6,8 @@
   --color-text-secondary: var(--color-text-on-table);
   --color-text-tertiary: var(--color-text-on-table);
 
+  display: flex;
+  flex-direction: column;
   background-color: var(--color-bg-surface-2);
   background-image: var(--table-edge), var(--matter-table);
   background-repeat: no-repeat;
@@ -15,8 +17,6 @@
 }
 
 .dialog {
-  display: flex;
-  flex-direction: column;
   align-items: center;
   max-inline-size: calc(var(--measure-plot) + 2 * var(--space-6));
   margin-inline-start: var(--space-4);
@@ -28,6 +28,11 @@
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-raised);
   text-align: center;
+}
+
+/* The title and the words: one box that scrolls on the phone (below), none elsewhere. */
+.words {
+  display: contents;
 }
 
 .title {
@@ -55,20 +60,51 @@
   margin-inline-end: var(--space-2);
 }
 
-/* The phone (touch, under 600 wide; UI-06b): the buttons one above the other, each the dialog's
-   width, in their order (the safe one first), rather than two widths wrapped and centred. */
-/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered to max-width at build time (04 §1.6) */
-@media (width <= 599px) {
-  :root[data-ui='touch'] .actions {
-    flex-direction: column;
-    align-self: stretch;
+/* The phone (UX §2.16, §4.16): at the foot, as wide as the screen, under the thumb: the words from the
+   start, the keys one above the other, the safe one last. Held sideways too, 420 px wide, the keys side
+   by side. There is no ✕, so the keys never leave the screen: words too long for it scroll above them. */
+/* stylelint-disable plugin/no-unsupported-browser-features, media-feature-range-notation -- lowered at build time (04 §1.6); the older form on purpose, as in header.module.css */
+@media (max-width: 599.98px), (max-height: 499.98px) {
+  :root[data-ui='touch'] .dialog {
+    position: fixed;
+    bottom: 0;
+    /* stylelint-disable-next-line logical-css/require-logical-properties -- the same on both sides, see below */
+    left: 0;
+    /* stylelint-disable-next-line logical-css/require-logical-properties -- the same on both sides, see below */
+    right: 0;
+    align-items: stretch;
+    max-block-size: calc(var(--viewport-block-size) - var(--safe-area-top));
+    max-inline-size: none;
+    margin-inline-start: auto;
+    margin-inline-end: auto;
+    padding-block-end: calc(var(--space-5) + var(--safe-area-bottom));
+    padding-inline-start: var(--page-margin-inline);
+    padding-inline-end: var(--page-margin-inline);
+    border-radius: var(--radius-table) var(--radius-table) 0 0;
+    box-shadow: var(--shadow-table);
+    text-align: start;
+    animation: enter var(--motion-slow) var(--ease-out);
   }
 
-  :root[data-ui='touch'] .action {
-    margin-inline-start: 0;
-    margin-inline-end: 0;
+  :root[data-ui='touch'] .words {
+    display: block;
+    overflow-y: auto;
+    padding-block-end: var(--space-3);
+  }
+
+  /* Less the 8 px each key has on its own sides. */
+  :root[data-ui='touch'] .actions {
+    flex-direction: column;
+    margin-block-start: var(--space-2);
+    margin-inline-start: calc(-1 * var(--space-2));
+    margin-inline-end: calc(-1 * var(--space-2));
+  }
+
+  :root[data-ui='touch'] .safe {
+    order: 1;
   }
 }
+/* stylelint-enable plugin/no-unsupported-browser-features, media-feature-range-notation */
 
 /* The sheet sits at the bottom of the viewport, over the shell's scrim. Its left and right (and its
    two top corners) are equal, so either direction works; inset-* and the logical corner radii need
@@ -80,63 +116,134 @@
   left: 0;
   /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see above */
   right: 0;
-  display: flex;
-  flex-direction: column;
-  max-block-size: calc(var(--viewport-block-size) * 0.9);
+  max-block-size: calc(var(--viewport-block-size) * 0.85);
   margin-inline-start: auto;
   margin-inline-end: auto;
   max-inline-size: 40rem;
   padding-block-end: calc(var(--space-4) + var(--safe-area-bottom));
   padding-inline-start: var(--safe-area-start);
   padding-inline-end: var(--safe-area-end);
-  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  border-radius: var(--radius-table) var(--radius-table) 0 0;
   box-shadow: var(--shadow-table);
   transition: transform var(--motion-base) var(--ease-out);
-  animation: rise var(--motion-slow) var(--ease-out);
+  animation: enter var(--motion-slow) var(--ease-out);
 }
 
-@keyframes rise {
+/* From the edge it stands at: the foot, or the side the rules below give. */
+@keyframes enter {
   from {
-    transform: translateY(100%);
+    transform: var(--enter-from, translateY(100%));
   }
 }
 
-/* The handle and the title: where a drag down starts (UI-06a). The browser leaves the gesture to
-   the sheet there, so it neither scrolls the page nor reloads it. */
+/* The title and ✕, the full target at its end: where a drag down starts (UI-06a). The browser leaves the
+   gesture to the sheet there, so it neither scrolls the page nor reloads it. */
 .grab {
   display: flex;
   flex: none;
-  flex-direction: column;
+  align-items: center;
+  padding-block-start: var(--space-3);
+  padding-block-end: var(--space-1);
+  padding-inline-start: var(--space-4);
+  padding-inline-end: var(--space-2);
   /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- desktop Safari has no touch to act on; iOS Safari applies it */
   touch-action: none;
 }
 
-.handle {
-  align-self: center;
-  inline-size: var(--space-7);
-  block-size: var(--space-1);
-  margin-block-start: var(--space-2);
-  border-radius: var(--radius-pill);
-  background-color: var(--color-line-strong);
-}
-
-.sheetHeader {
-  display: flex;
-  align-items: center;
-  min-block-size: calc(var(--target-min-size) + var(--space-2));
-  padding-inline-start: var(--space-4);
-  padding-inline-end: var(--space-2);
-}
-
 .sheetTitle {
   flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow-wrap: break-word;
   font-size: var(--type-title-2-size);
   line-height: var(--type-title-2-line);
-  text-align: start;
 }
 
 .sheetBody {
+  flex: 1 1 auto;
   overflow-y: auto;
   padding-inline-start: var(--space-4);
   padding-inline-end: var(--space-4);
 }
+
+/* The Fold and a phone held sideways: from the inline-end edge, as high as the screen, 480 px wide on
+   the Fold and a phone's width held sideways, its lit edge toward the page (UX §2.13, §2.16). The box is
+   as high as what is in it, as at the foot, so that a list can still measure the room it is left; the
+   matter behind it is as high as the screen. */
+/* stylelint-disable plugin/no-unsupported-browser-features, media-feature-range-notation -- lowered at build time (04 §1.6); the older form on purpose, as in header.module.css */
+@media (min-width: 600px), (max-height: 499.98px) {
+  :root[data-ui='touch'] .sheet {
+    --enter-from: translateX(100%);
+
+    top: 0;
+    bottom: auto;
+    z-index: 0;
+    inline-size: calc(30rem + var(--safe-area-end));
+    max-inline-size: 100%;
+    max-block-size: var(--viewport-block-size);
+    margin-inline-end: 0;
+    padding-block-start: var(--safe-area-top);
+    padding-inline-start: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  :root[data-ui='touch'] .sheet::before {
+    position: absolute;
+    top: 0;
+    /* stylelint-disable-next-line logical-css/require-logical-properties -- full width, see above */
+    left: 0;
+    z-index: -1;
+    inline-size: 100%;
+    block-size: var(--viewport-block-size);
+    border-radius: var(--radius-table) 0 0 var(--radius-table);
+    background-color: var(--color-bg-surface-2);
+    background-image: var(--table-edge-side), var(--matter-table);
+    background-repeat: no-repeat;
+    background-size:
+      2px 100%,
+      100% 100%;
+    box-shadow: var(--shadow-table);
+    content: '';
+  }
+
+  [dir='rtl'][data-ui='touch'] .sheet {
+    --enter-from: translateX(-100%);
+  }
+
+  [dir='rtl'][data-ui='touch'] .sheet::before {
+    border-radius: 0 var(--radius-table) var(--radius-table) 0;
+    background-position: 100% 0;
+  }
+}
+
+/* A phone held sideways: a narrower sheet, and the dialog's keys side by side, with less air around its
+   words, so that every confirmation shows whole on a screen 344 px high. */
+@media (max-height: 499.98px) {
+  :root[data-ui='touch'] .sheet {
+    inline-size: calc(22.5rem + var(--safe-area-end));
+  }
+
+  :root[data-ui='touch'] .dialog {
+    max-inline-size: 26.25rem;
+    padding-block-start: var(--space-3);
+  }
+
+  :root[data-ui='touch'] .body {
+    margin-block-start: var(--space-2);
+  }
+
+  /* A field sizes itself on the screen's width, which here isn't the dialog's. */
+  :root[data-ui='touch'] .body > * {
+    max-inline-size: 100%;
+  }
+
+  :root[data-ui='touch'] .actions {
+    flex-direction: row;
+    margin-block-start: 0;
+  }
+
+  :root[data-ui='touch'] .action {
+    flex: 1 1 0;
+  }
+}
+/* stylelint-enable plugin/no-unsupported-browser-features, media-feature-range-notation */

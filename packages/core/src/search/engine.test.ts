@@ -1,12 +1,47 @@
 // The matcher (US-38; PRD US-38 AC1–AC9; ADR-0011 §3): what is found, in which order, and what is
 // left out. Every name is invented (ADR-0001).
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { CatalogueKind, ItemSummary } from '../domain/index.ts';
-import { foldWords, itemTitleOf } from '../domain/index.ts';
+import { cleanTitle, foldWords, itemTitleOf } from '../domain/index.ts';
 import { NAME_CASES } from '../domain/text/clean-title.names.ts';
 import type { SearchRequest } from '../ports/index.ts';
-import { createSearchEngine, searchRowOf, type SearchRow } from './index.ts';
+import {
+  createSearchEngine,
+  packRows,
+  searchEngineOf,
+  searchRowOf,
+  type PackedRows,
+  type SearchMatch,
+  type SearchMatches,
+  type SearchRow,
+} from './index.ts';
 import { SEARCH_CASES } from './search.names.ts';
+
+/** What this test reads of the synthetic catalogue (packages/test-fixtures/generate-catalogue). */
+interface Generator {
+  readonly FULL_SPEC: unknown;
+  createCatalogue(spec: unknown): {
+    liveStreams(): Iterable<{ readonly name: string }>;
+    vodStreams(): Iterable<Titled>;
+    series(): Iterable<Titled>;
+  };
+}
+
+interface Titled {
+  readonly name: string;
+  readonly year: string;
+}
+
+function titled(kind: CatalogueKind, { name, year }: Titled): ItemSummary {
+  return item(kind, { name, year: Number(year) });
+}
+
+/** The first `count` of a list that is made as it is read. */
+function first<T>(count: number, all: Iterable<T>): T[] {
+  const taken: T[] = [];
+  for (const one of all) if (taken.push(one) >= count) break;
+  return taken;
+}
 
 type Given = Partial<Omit<ItemSummary, 'kind'>> & { readonly name: string };
 
@@ -30,9 +65,11 @@ function among(kind: CatalogueKind, given: readonly (string | Given)[]) {
   const search = createSearchEngine(items.map((one) => searchRowOf(kind, one)));
   return (q: string, asked: Partial<SearchRequest> = {}): string[] =>
     (search({ ...EVERYTHING, ...asked, q })[kind] ?? []).map(
-      (at) => (items[at] as ItemSummary).name,
+      ({ at }) => (items[at] as ItemSummary).name,
     );
 }
+
+const positionsOf = (found: readonly SearchMatch[] = []): number[] => found.map(({ at }) => at);
 
 describe('what a film is found by', () => {
   it('AC1: ignores case, accents and punctuation', () => {
@@ -112,7 +149,8 @@ describe('what a film is found by', () => {
     items.forEach(({ name }, at) => {
       if (foldWords(name).length === 0) return;
       for (const q of [name, name.toLowerCase()]) {
-        expect(search({ ...EVERYTHING, q, limitPerKind: 1_000 }).movie, q).toContain(at);
+        const { movie } = search({ ...EVERYTHING, q, limitPerKind: 1_000 });
+        expect(positionsOf(movie), q).toContain(at);
       }
     });
   });
@@ -341,20 +379,160 @@ describe('the ranking (AC4)', () => {
     const search = createSearchEngine(rows);
     for (const q of Array.from({ length: 40 }, title)) {
       const find = (asked: string) =>
-        search({ ...EVERYTHING, q: asked, limitPerKind: 2_000 }).movie ?? [];
+        search({ ...EVERYTHING, q: asked, limitPerKind: 2_000 }).movie;
       // No typed word has five letters: a title is found when every word starts one of its words.
       const expected = titles
         .map((name, at) => ({ at, rank: rankOf(name, q) }))
         .filter(({ rank }) => rank < 3)
         .sort((a, b) => a.rank - b.rank || a.at - b.at);
-      const inOrder = expected.map(({ at }) => at);
-      expect(find(q), q).toEqual(inOrder);
-      expect(find(`${q} 4k`), q).toEqual(inOrder);
+      const typed = q.split(' ').length;
+      expect(find(q), q).toEqual(expected.map(({ at, rank }) => ({ at, rank: rank * typed })));
+      // One word more is typed, and none has it.
+      expect(find(`${q} 4k`), q).toEqual(
+        expected.map(({ at, rank }) => ({ at, rank: rank * (typed + 1) + 1 })),
+      );
       const taggedFirst = expected
-        .slice()
-        .sort((a, b) => a.rank - b.rank || Number(isTagged(b.at)) - Number(isTagged(a.at)));
-      expect(find(`${q} vf`), q).toEqual(taggedFirst.map(({ at }) => at));
-      expect(find(`vf ${q}`), q).toEqual(taggedFirst.map(({ at }) => at));
+        .map(({ at, rank }) => ({ at, rank: rank * (typed + 1) + (isTagged(at) ? 0 : 1) }))
+        .sort((a, b) => a.rank - b.rank);
+      expect(find(`${q} vf`), q).toEqual(taggedFirst);
+      expect(find(`vf ${q}`), q).toEqual(taggedFirst);
+    }
+  });
+});
+
+describe('the rank a match gives (CORE-16)', () => {
+  const ranked = (kind: CatalogueKind, names: readonly string[], q: string) => {
+    const rows = names.map((name, at) =>
+      searchRowOf(kind, item(kind, { name, addedAt: names.length - at })),
+    );
+    const found = createSearchEngine(rows)({ ...EVERYTHING, q })[kind] ?? [];
+    return found.map(({ at, rank }) => [names[at], rank]);
+  };
+
+  // From one rank of AC4 to the next: the number of words typed.
+  it.each<[language: string, q: string, expected: readonly [name: string, rank: number][]]>([
+    [
+      'English, one word',
+      'lantern',
+      [
+        ['Lantern', 0],
+        ['Lantern Bay', 1],
+        ['Lanterns', 1],
+        ['The Lantern', 2],
+        ['Lanterm', 3],
+      ],
+    ],
+    [
+      'English, two words',
+      'paper lantern',
+      [
+        ['Paper Lantern', 0],
+        ['Paper Lanterns', 2],
+        ['Lantern of Paper', 4],
+        ['Paper Lanterm', 6],
+      ],
+    ],
+    [
+      'French',
+      'etoile doree',
+      [
+        ['Étoile dorée', 0],
+        ['Étoile dorée du nord', 2],
+        ['L’Étoile dorée', 4],
+        ['Étiole dorée', 6],
+      ],
+    ],
+    [
+      'Arabic, one word',
+      'مدينة',
+      [
+        ['المدينة', 0],
+        ['المدينة القديمة', 1],
+        ['سكان المدينة', 2],
+        ['مدرنة', 3],
+      ],
+    ],
+    [
+      'Arabic, two words, other letter forms',
+      'مناره الضباب',
+      [
+        ['منارة الضباب', 0],
+        ['منارة الضباب البعيدة', 2],
+        ['الضباب فوق المنارة', 4],
+        ['منارة الضبان', 6],
+      ],
+    ],
+  ])('R1 is right in %s: "%s"', (_language, q, expected) => {
+    const names = expected.map(([name]) => name);
+    expect(ranked('movie', names, q)).toEqual(expected);
+    expect(ranked('series', names, q)).toEqual(expected);
+    // The oldest first: only the two of one rank change places.
+    const byRank = [...expected].reverse().sort(([, a], [, b]) => a - b);
+    expect(ranked('movie', names.reverse(), q)).toEqual(byRank);
+  });
+
+  it('R1 counts the tags typed that a film lacks, inside the rank of its title', () => {
+    const names = ['FR - Moth 4K', 'FR - Moth', 'Moth', 'Moth Season 4K', 'Of a Moth'];
+    expect(ranked('movie', names, 'moth fr 4k')).toEqual([
+      ['FR - Moth 4K', 0],
+      ['FR - Moth', 1],
+      ['Moth', 2],
+      ['Moth Season 4K', 4],
+      ['Of a Moth', 8],
+    ]);
+    // A tag alone is a near match. A channel's must be there.
+    expect(ranked('movie', names, 'fr')).toEqual([
+      ['FR - Moth 4K', 3],
+      ['FR - Moth', 3],
+    ]);
+    expect(ranked('live', ['FR: Brivo HD', 'FR: Brivo Tena HD', 'Brivo'], 'brivo hd')).toEqual([
+      ['FR: Brivo HD', 0],
+      ['FR: Brivo Tena HD', 2],
+    ]);
+  });
+
+  const names = [...SEARCH_CASES, ...NAME_CASES].map(({ raw }) => raw);
+  const typed = SEARCH_CASES.flatMap(({ found }) => found);
+
+  it('R2 is the same alone in a catalogue as among all the others', () => {
+    const rows = names.map((name) => searchRowOf('movie', item('movie', name)));
+    const together = createSearchEngine(rows);
+    // One in seven, and the texts that find any of the names.
+    const alone = rows.flatMap((row, at) =>
+      at % 7 === 0 ? [{ at, search: createSearchEngine([row]) }] : [],
+    );
+    for (const q of typed) {
+      const request = { ...EVERYTHING, q, limitPerKind: rows.length };
+      const ranks = new Map(together(request).movie?.map(({ at, rank }) => [at, rank]));
+      expect(ranks.size, q).toBeGreaterThan(0);
+      expect(
+        alone.map(({ search }) => search(request).movie?.[0]?.rank),
+        q,
+      ).toEqual(alone.map(({ at }) => ranks.get(at)));
+    }
+  });
+
+  it('R3 puts the answers of two catalogues in the order of one that has both', () => {
+    const all = names.map((name, at) => ({
+      at,
+      addedAt: (at * 7) % 11,
+      row: searchRowOf('movie', item('movie', { name, addedAt: (at * 7) % 11 })),
+    }));
+    const searchIn = (part: typeof all) => {
+      const search = createSearchEngine(part.map(({ row }) => row));
+      return (q: string) =>
+        (search({ ...EVERYTHING, q, limitPerKind: 5 }).movie ?? []).map(({ at, rank }) => ({
+          ...(part[at] as (typeof all)[number]),
+          rank,
+        }));
+    };
+    const whole = searchIn(all);
+    const parts = [0, 1].map((part) => searchIn(all.filter(({ at }) => at % 2 === part)));
+    for (const q of [...typed, 'a', 'l', 'ا', 'larkhollow 4k', 'the fr']) {
+      const merged = parts
+        .flatMap((search) => search(q))
+        .sort((a, b) => a.rank - b.rank || b.addedAt - a.addedAt || a.at - b.at);
+      expect(merged.slice(0, 5), q).toEqual(whole(q));
     }
   });
 });
@@ -371,7 +549,14 @@ describe('what a search leaves out', () => {
   const search = createSearchEngine(
     items.map((one) => searchRowOf(one.kind as CatalogueKind, one)),
   );
-  const find = (asked: Partial<SearchRequest>) => search({ ...EVERYTHING, q: 'moth', ...asked });
+  const find = (asked: Partial<SearchRequest>) => {
+    const { live, movie, series }: SearchMatches = search({ ...EVERYTHING, q: 'moth', ...asked });
+    return {
+      ...(live && { live: positionsOf(live) }),
+      ...(movie && { movie: positionsOf(movie) }),
+      ...(series && { series: positionsOf(series) }),
+    };
+  };
 
   it('answers each kind asked for, and only those, with positions among the rows', () => {
     expect(find({})).toEqual({ live: [0], movie: [1, 2, 3, 4], series: [5] });
@@ -434,17 +619,75 @@ describe('a prepared row', () => {
     expect(otherWordsOf('Class of 2019')).toBe('');
   });
 
-  it('comes back from a rows file as it was', () => {
+  it('is plain data: JSON gives it back as it was', () => {
     const rows = SEARCH_CASES.map(({ raw }) => searchRowOf('movie', item('movie', raw)));
     const reloaded = JSON.parse(JSON.stringify(rows)) as SearchRow[];
     expect(reloaded).toEqual(rows);
+  });
+
+  it('packed, may be kept and searched by another run: the companion does (CMP-03a)', () => {
+    const rows = [...SEARCH_CASES, ...NAME_CASES].map(({ raw }, at) =>
+      searchRowOf('movie', item('movie', { name: raw, addedAt: at % 9, adult: at % 5 === 0 })),
+    );
+    const { words, places, ranges, ...numbers } = packRows(rows);
+    const kept = JSON.parse(JSON.stringify({ words, places, ranges })) as Pick<
+      PackedRows,
+      'words' | 'places' | 'ranges'
+    >;
+    const [fromRows, fromKept] = [
+      createSearchEngine(rows),
+      searchEngineOf({ ...kept, ...numbers }),
+    ];
+    // Nothing beside the text but typed arrays: bytes, for the one who writes them.
+    expect(Object.values(numbers).every((list) => ArrayBuffer.isView(list))).toBe(true);
+    for (const q of SEARCH_CASES.flatMap(({ found }) => found)) {
+      const request = { ...EVERYTHING, q, includeAdultItems: q.length % 2 === 0 };
+      expect(fromKept(request), q).toEqual(fromRows(request));
+    }
+  });
+
+  it('is made of a name of any length in a time that grows with it, no faster', () => {
+    // Every word of the title was looked up in a list: 80,000 letters took a second or two, and this
+    // name, which a provider can send, a minute.
+    const film = item('movie', { name: `FR ${'a '.repeat(200_000)}`, title: 'a '.repeat(199_999) });
+    expect(searchRowOf('movie', film)).toMatchObject({ otherWords: 'fr a' });
+  });
+
+  it('is what it was before that, for the titles of the synthetic catalogue', async () => {
+    const lookedUp = (raw: readonly string[], clean: readonly string[]): string => {
+      const left = raw.slice();
+      for (const word of clean) {
+        const at = left.indexOf(word);
+        if (at >= 0) left.splice(at, 1);
+      }
+      return left.join(' ');
+    };
+    const generator = await vi.importActual<Generator>(
+      '../../../test-fixtures/generate-catalogue/index.ts',
+    );
+    const catalogue = generator.createCatalogue(generator.FULL_SPEC);
+    const items = [
+      ...first(1_000, catalogue.liveStreams()).map(({ name }) => item('live', name)),
+      ...first(1_000, catalogue.vodStreams()).map((one) => titled('movie', one)),
+      ...first(1_000, catalogue.series()).map((one) => titled('series', one)),
+      ...[...SEARCH_CASES, ...NAME_CASES].map(({ raw }) => item('movie', raw)),
+    ];
+    const others = items.filter((one) => {
+      const title = one.kind === 'live' ? cleanTitle(one.name).title : one.title;
+      const raw = foldWords(one.name);
+      if (one.year !== undefined && !raw.includes(String(one.year))) raw.push(String(one.year));
+      const { otherWords } = searchRowOf(one.kind as CatalogueKind, one);
+      return otherWords !== lookedUp(raw, foldWords(title));
+    });
+    expect(others).toEqual([]);
+    expect(items.length).toBeGreaterThan(3_000);
   });
 
   it('is not needed any more once the engine is made', () => {
     const rows = [searchRowOf('movie', item('movie', 'Moth'))];
     const search = createSearchEngine(rows);
     rows.length = 0;
-    expect(search({ ...EVERYTHING, q: 'moth' }).movie).toEqual([0]);
+    expect(search({ ...EVERYTHING, q: 'moth' }).movie).toEqual([{ at: 0, rank: 0 }]);
   });
 });
 

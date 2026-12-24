@@ -31,6 +31,7 @@ import type {
   Unsubscribe,
   VideoHost,
 } from '../../ports/index.ts';
+import { MB } from '../../ports/index.ts';
 
 /** The zap settle delay (US-20 AC3; 03 §0.2 A1). OD-08 default; G0-10 (try 250–300 ms) did not run. */
 export const DEFAULT_SETTLE_MS = 400;
@@ -153,8 +154,26 @@ export interface OutsideSubtitles {
   readonly source: 'file' | 'online';
   /** What the menu lists them by: the file's name, less its `.srt` or `.vtt`. */
   readonly label: string;
-  readonly cues: readonly SubtitleCue[];
+  /**
+   * The words as one WebVTT file, each cue moved by `offsetSec` (+ later, − earlier). They bring
+   * what writes it with them (./subtitles.ts, by the reader's part), so the controller holds none of
+   * it: it is in the first download, and most films have no subtitles from outside (CHORE-SIZE-17).
+   */
+  vtt(offsetSec: number): string;
 }
+
+/** The largest subtitle file read (PLY-07a: "refuse files over 2 MB"). */
+export const SUBTITLE_FILE_MAX_BYTES = 2 * MB;
+
+/** Why a file gave no subtitles: the words the player shows for each are its own. */
+export type SubtitleFileProblem = 'too-large' | 'no-cues';
+
+export type SubtitleFileResult =
+  | { readonly ok: true; readonly subtitles: OutsideSubtitles }
+  | { readonly ok: false; readonly problem: SubtitleFileProblem };
+
+/** `readSubtitleFile` (./subtitle-file.ts), which `loadSubtitleReader` gives. */
+export type ReadSubtitleFile = (name: string, bytes: Uint8Array) => SubtitleFileResult;
 
 /**
  * The id the outside subtitles have in `PlaybackTracks.text` (last in the list, by their label):
@@ -302,8 +321,11 @@ export type ResumeMoment = 'tick' | 'pause' | 'recovering' | ReleaseReason;
  * delay the release (US-47 AC1: within 2 s). PlayInfo carries kind and ID, never a URL.
  */
 export interface PlaybackObserver {
-  /** The first frame of an attempt (not of a route fallback that failed, a recovery or a reopen). */
-  started?(info: PlayInfo, route: PlaybackRoute, marks: StartMarks): void;
+  /**
+   * The first frame of an attempt (not of a route fallback that failed, a recovery or a reopen).
+   * `ctx` names the item, as `position`'s does.
+   */
+  started?(info: PlayInfo, route: PlaybackRoute, marks: StartMarks, ctx: PlayContext): void;
   /** Before the detach of an in-app holder, with the reason the state shows. */
   releasing?(info: PlayInfo, reason: ReleaseReason, at: PositionSnapshot): void;
   /**
@@ -446,6 +468,11 @@ export interface PlaybackControllerDeps {
    * failure, and the start requests nothing. Default: never refuses.
    */
   readonly refuse?: RefuseStart;
+  /**
+   * Asked when a start hung to its timeout (CORE-20; cards/DESIGN.md §7): another copy of the same
+   * account comes next, so this one isn't tried a second time. Default: never.
+   */
+  readonly movesOn?: (ctx: PlayContext) => boolean;
   readonly timings?: Partial<PlaybackTimings>;
   /**
    * A state write that `canTransition` refuses is a bug (DESIGN.md §4.3). `true` (the test

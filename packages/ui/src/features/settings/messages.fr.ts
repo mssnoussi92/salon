@@ -1,5 +1,6 @@
 // Settings' words in French (UI-08). Draft wording: someone at home checks the French (05 §10.2).
 // A narrow no-break space (U+202F) before ? and : (05 §7.6, French typography).
+import { plural } from '../../i18n/plural.ts';
 import type { settingsEn } from './messages.en.ts';
 
 export const settingsFr = {
@@ -91,6 +92,80 @@ export const settingsFr = {
   'settings.mode.changed': (mode: string) => `Mode d’affichage\u202F: ${mode}`,
   'settings.mode.unsaved':
     'Le mode d’affichage a changé pour l’instant, mais cet appareil n’a pas enregistré ce choix.',
+
+  'settings.export': 'Exporter la bibliothèque',
+  'settings.export.hint':
+    'Favoris, points de reprise, langues et réglages dans un seul fichier, à importer sur un autre appareil. Il nomme le serveur de votre fournisseur\u202f: ne le partagez pas.',
+  'settings.export.busy': 'Exportation…',
+  'settings.export.accounts': 'Inclure les comptes (contient les mots de passe)',
+  'settings.export.accounts.warning':
+    'Toute personne qui ouvre ce fichier peut lire vos mots de passe. Ne l’envoyez à personne. Après l’import, supprimez le fichier.',
+  'settings.export.done': (file: string, held: string) =>
+    `${file} est prêt, avec ${held}. Regardez dans vos téléchargements.`,
+  'settings.export.choices': 'vos langues et vos réglages',
+  /** "Il y manque" agrees with nothing: titles, favourites and pictures can all be in `left`. */
+  'settings.export.left': (left: string) => `Le fichier s’arrête à 5\u00a0Mo. Il y manque ${left}.`,
+  'settings.import': 'Importer une bibliothèque',
+  'settings.import.hint':
+    'Choisissez un fichier exporté par Salon. Son contenu s’ajoute à cet appareil\u202f; rien n’est supprimé.',
+  'settings.import.busy': 'Importation…',
+  'settings.import.added': (items: string) => `Salon a ajouté ${items}.`,
+  'settings.import.updated': (items: string) => `Salon a mis à jour ${items}.`,
+  /** Agreed with what came in: "marques" are feminine; "points de reprise", or both, masculine. */
+  'settings.import.newer': ({ n, marks }: { readonly n: number; readonly marks: boolean }) =>
+    plural(
+      'fr',
+      n,
+      marks
+        ? {
+            one: '# d’entre elles est plus récente que celle de cet appareil.',
+            other: '# d’entre elles sont plus récentes que celles de cet appareil.',
+          }
+        : {
+            one: '# d’entre eux est plus récent que celui de cet appareil.',
+            other: '# d’entre eux sont plus récents que ceux de cet appareil.',
+          },
+    ),
+  'settings.import.choices': (n: number) =>
+    plural('fr', n, {
+      one: '# choix a changé (langues, catégories, son ou réglages).',
+      other: '# choix ont changé (langues, catégories, son ou réglages).',
+    }),
+  'settings.import.nothing': 'Rien de nouveau dans ce fichier.',
+  'settings.import.waiting': (n: number) =>
+    plural('fr', n, {
+      one: '# élément attend un compte absent de cet appareil. Il s’affichera une fois ce compte ajouté.',
+      other:
+        '# éléments attendent un compte absent de cet appareil. Ils s’afficheront une fois ce compte ajouté.',
+    }),
+  'settings.import.password': (name: string) =>
+    `Le mot de passe de «\u202f${name}\u202f» est différent dans le fichier. Cet appareil garde le sien.`,
+  'settings.import.replace': (name: string) =>
+    `Remplacer les identifiants de «\u202f${name}\u202f»`,
+  'settings.import.clocks':
+    'L’horloge de cet appareil et celle du fichier ne s’accordent pas\u202f: le fichier a seulement complété ce qui manquait.',
+  'settings.import.notsalon': 'Ce fichier n’est pas une sauvegarde de Salon. Rien n’a été modifié.',
+  'settings.import.toolarge':
+    'Ce fichier dépasse 5\u00a0Mo, trop pour une sauvegarde de Salon. Rien n’a été modifié.',
+  'settings.import.newerfile':
+    'Cette sauvegarde vient d’une version plus récente de Salon. Rien n’a été modifié. Rechargez Salon, puis réessayez.',
+  'settings.import.damaged':
+    'Cette sauvegarde de Salon est abîmée ou incomplète. Rien n’a été modifié.',
+  'settings.backup.favourites': (n: number) =>
+    plural('fr', n, { one: '# favori', other: '# favoris' }),
+  'settings.backup.positions': (n: number) =>
+    plural('fr', n, { one: '# point de reprise', other: '# points de reprise' }),
+  'settings.backup.watched': (n: number) =>
+    plural('fr', n, { one: '# marque «\u202fVu\u202f»', other: '# marques «\u202fVu\u202f»' }),
+  'settings.backup.started': (n: number) =>
+    plural('fr', n, { one: '# titre commencé ou vu', other: '# titres commencés ou vus' }),
+  'settings.backup.accounts': (n: number) =>
+    plural('fr', n, { one: '# compte', other: '# comptes' }),
+  'settings.backup.pictures': (n: number) => plural('fr', n, { one: '# image', other: '# images' }),
+  'settings.backup.list': (parts: readonly string[]) =>
+    parts.length < 2
+      ? parts.join('')
+      : `${parts.slice(0, -1).join(', ')} et ${parts.slice(-1).join('')}`,
 
   'settings.data.cache': 'Vider le cache du catalogue',
   'settings.data.cache.scope': 'Tous les comptes enregistrés',

@@ -35,6 +35,7 @@ import {
 import { derived, writable, type ReadableStore, type Unsubscribe } from '@salon/core/ports';
 import type { AppContext, RouteParams, ScreenModel } from '../../shell/types.ts';
 import { pathAfterAccountSaved } from '../languages/first-run.ts';
+import { createPasteReading, type PasteWait } from '../onboarding/paste-reading.ts';
 import type { LoginField, LoginFields, ServerChange } from '../onboarding/types.ts';
 import type { HandoffAvailability, HandoffSender, SendToTvDeps } from './send-types.ts';
 
@@ -116,7 +117,9 @@ type PasteNote =
       readonly filled: readonly LoginField[];
       readonly missing: readonly LoginField[];
     }
-  | { readonly s: 'unknown' };
+  | { readonly s: 'unknown' }
+  /** The text waits for its reader, or the reader didn't load (the account form's words). */
+  | PasteWait;
 
 /** The new account's fields, as typed. */
 interface NewAccount {
@@ -132,8 +135,15 @@ interface NewAccount {
 
 /** Where the view moves the focus next: the code (cleared), the problem's action, a field, Done. */
 export type FocusAsk =
-  | { readonly at: 'code' | 'problem' | 'list' | 'mode' | 'send' | 'done' }
+  | { readonly at: 'code' | 'problem' | 'list' | 'mode' | 'send' | 'done' | 'paste' }
   | { readonly at: 'field'; readonly field: LoginField };
+
+interface FocusRequest {
+  readonly n: number;
+  readonly ask: FocusAsk;
+  /** A paste that waited for its reader: only if the focus is still where it was made. */
+  readonly late: boolean;
+}
 
 export interface SendModel extends ScreenModel {
   readonly available: ReadableStore<HandoffAvailability>;
@@ -152,7 +162,7 @@ export interface SendModel extends ScreenModel {
   readonly problem: ReadableStore<ShownProblem | null>;
   readonly block: ReadableStore<SendBlock | null>;
   /** A request for the focus, renewed each time (the view follows it once). */
-  readonly focus: ReadableStore<{ readonly n: number; readonly ask: FocusAsk } | null>;
+  readonly focus: ReadableStore<FocusRequest | null>;
   /** The code field's text: its digits are kept, six at most. */
   setCode(text: string): void;
   tick(id: AccountId, on: boolean): void;
@@ -166,6 +176,8 @@ export interface SendModel extends ScreenModel {
   paste(text: string, into?: 'box' | 'server'): void;
   typePaste(text: string): void;
   leavePaste(): void;
+  /** Try again, after a paste whose reader didn't load. */
+  pasteAgain(): void;
   setSave(on: boolean): void;
   /** The main button, and Try again. Nothing while blocked or sending. */
   send(): Promise<void>;
@@ -183,6 +195,9 @@ export function codeOf(text: string): string {
 }
 
 const NOTHING_TYPED: LoginFields = { server: '', username: '', password: '' };
+
+/** The pasted text hasn't been read: its reader is loading, or didn't load. */
+const isWait = (note: PasteNote | null): boolean => note?.s === 'reading' || note?.s === 'unread';
 
 /** The empty fields, in form order. */
 function missingFields(fields: LoginFields): readonly LoginField[] {
@@ -224,15 +239,20 @@ export function createSendModel(
   const phase = writable<SendPhase>({ s: 'editing' });
   const problem = writable<ShownProblem | null>(null);
   const waiting = writable(false);
-  const focus = writable<{ readonly n: number; readonly ask: FocusAsk } | null>(null);
+  const focus = writable<FocusRequest | null>(null);
   let asks = 0;
-  const ask = (next: FocusAsk): void => {
+  const ask = (next: FocusAsk, late = false): void => {
     asks += 1;
-    focus.set({ n: asks, ask: next });
+    focus.set({ n: asks, ask: next, late });
   };
   let disposed = false;
   let stopWaiting: Unsubscribe = () => undefined;
   const sending = new AbortController();
+  /** What reads a pasted login, asked for as the screen opens (CHORE-SIZE-17). */
+  const reading = createPasteReading(
+    () => deps.form.pasteReader(),
+    () => newAccount.get().fields,
+  );
   /** The new account's draft, kept while its fields don't change: a second send isn't checked again. */
   let drafted: { readonly fields: LoginFields; readonly draft: AccountDraft } | null = null;
 
@@ -393,6 +413,9 @@ export function createSendModel(
 
   async function send(): Promise<void> {
     if (phase.get().s !== 'editing' || block.get() !== null) return;
+    // A paste that still waits is late: the fields stay as they are sent.
+    reading.drop();
+    update((now) => (now.note?.s === 'reading' ? { note: null } : {}));
     const digits = code.get();
     const draft = mode.get() === 'new' ? draftNow() : null;
     if (mode.get() === 'new' && draft === null) return;
@@ -438,13 +461,26 @@ export function createSendModel(
     else if (!navigation.back()) navigation.reset(deps.welcome);
   }
 
-  function paste(text: string, into: 'box' | 'server' = 'box'): void {
-    const found = deps.form.parsePaste(text);
-    if (found === null) {
-      // A plain address in the server field is the clean-up's, when the field is left.
-      if (into === 'box') update(() => ({ paste: text, note: { s: 'unknown' } }));
-      return;
-    }
+  /** `again`: Try again, whose button stays, busy, while the reader is asked for. */
+  function paste(text: string, into: 'box' | 'server' = 'box', again = false): void {
+    const done = reading.read(text, {
+      read(found, late) {
+        if (found === null) {
+          // A plain address in the server field is the clean-up's, when the field is left.
+          if (into === 'box') update(() => ({ paste: text, note: { s: 'unknown' } }));
+          if (again) ask({ at: 'paste' }, late);
+          return;
+        }
+        filledIn(found, late);
+      },
+      unread() {
+        if (into === 'box') update(() => ({ note: { s: 'unread' } }));
+      },
+    });
+    if (!done && into === 'box') update(() => ({ paste: text, note: { s: 'reading', again } }));
+  }
+
+  function filledIn(found: Partial<LoginFields>, late: boolean): void {
     update((now) => {
       const fields = { ...now.fields, ...found };
       const filled = LOGIN_FIELDS.filter((field) => found[field] !== undefined);
@@ -455,12 +491,13 @@ export function createSendModel(
         errors,
         hint: null,
         paste: '',
-        note: { s: 'filled', filled, missing: missingFields(fields) },
+        // None: it waited, and every field it holds was typed by hand meanwhile.
+        note: filled.length === 0 ? null : { s: 'filled', filled, missing: missingFields(fields) },
       };
     });
     edited();
     const [first] = missingFields(newAccount.get().fields);
-    ask(first === undefined ? { at: 'send' } : { at: 'field', field: first });
+    ask(first === undefined ? { at: 'send' } : { at: 'field', field: first }, late);
   }
 
   return {
@@ -521,11 +558,16 @@ export function createSendModel(
     },
     paste,
     typePaste(text) {
-      update(() => ({ paste: text }));
+      reading.drop();
+      update((now) => ({ paste: text, ...(isWait(now.note) ? { note: null } : {}) }));
     },
     leavePaste() {
       const { paste: text, note } = newAccount.get();
-      if (text.trim() !== '' && note?.s !== 'unknown') paste(text);
+      if (text.trim() !== '' && note?.s !== 'unknown' && !isWait(note)) paste(text);
+    },
+    pasteAgain() {
+      const { paste: text, note } = newAccount.get();
+      if (note?.s === 'unread') paste(text, 'box', true);
     },
     setSave(on) {
       update(() => ({ save: on }));
@@ -538,6 +580,7 @@ export function createSendModel(
     },
     dispose() {
       disposed = true;
+      reading.drop();
       stopWaiting();
       sending.abort();
     },

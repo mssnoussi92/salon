@@ -3,9 +3,23 @@
 // two, let go with the root, and a chunk that didn't load leaves the account in use's Live TV and
 // is tried again. Then the parts over stand-ins (over real ones: ./across-accounts.test.ts).
 // Placeholders only (AGENTS.md rule 2).
-import type { AccountView } from '@salon/core/app';
-import { accountIdFromBytes, libraryKeyOf, sourceKeyOf, type AccountId } from '@salon/core/domain';
-import { writable, type Clock, type Logger } from '@salon/core/ports';
+import type { AccountItem, AccountView, TitleCard } from '@salon/core/app';
+import {
+  accountIdFromBytes,
+  itemKeyOf,
+  libraryKeyOf,
+  sourceKeyOf,
+  type AccountId,
+  type Episode,
+} from '@salon/core/domain';
+import {
+  writable,
+  type Clock,
+  type Logger,
+  type PlaybackState,
+  type PlayContext,
+  type WritableStore,
+} from '@salon/core/ports';
 import { describe, expect, it, vi } from 'vitest';
 import { createGroupedParts, type GroupedParts } from './grouped-live-parts.ts';
 import {
@@ -65,14 +79,18 @@ function deps(count: number) {
     library: {
       state: writable({ libraryKey: KEY, loaded: true }),
       badges: writable(new Map()),
+      records: writable([]),
+      progress: writable([]),
       continueWatching: writable([]),
       lastEpisodes: writable([]),
       favourites: { live: writable([]), movie: writable([]), series: writable([]) },
       lastChannel: writable(null),
       isFavourite: () => false,
+      showAdult: writable(false),
     },
     records: {},
     lastChannel: writable(null),
+    playback: writable({ s: 'idle' }),
     clock,
     log,
   } as unknown as GroupedLiveDeps;
@@ -151,6 +169,61 @@ describe('the parts', () => {
     expect([parts.titles.movie.kind, parts.titles.series.kind]).toEqual(['movie', 'series']);
     expect(parts.library.of(KEY)).toBe(given.library);
     expect(given.pool.hold).not.toHaveBeenCalled();
+    parts.dispose();
+  });
+
+  it('an episode played and left asks nothing of anybody while no screen notes a card; with one, the other account’s list (CORE-20)', async () => {
+    const { given } = deps(2);
+    const series = (accountId: AccountId, id: string): AccountItem => ({
+      accountId,
+      libraryKey: KEY,
+      item: { kind: 'series', id, name: 'Harrowmere', title: 'Harrowmere', categoryIds: [] },
+      itemKey: itemKeyOf(KEY, 'series', id),
+      langHint: [],
+    });
+    const [mine, theirs] = [series(A, '70'), series(B, '80')];
+    const card: TitleCard = { key: `s:${mine.itemKey}`, sources: [mine, theirs] };
+    const numbers: Readonly<Record<string, readonly number[]>> = { '70': [4], '80': [4, 5] };
+    const episodeOf = (seriesId: string, number: number): Episode => ({
+      id: `${seriesId}${String(number)}`,
+      seriesId,
+      season: 2,
+      number,
+      container: 'mkv',
+    });
+    const seriesDetail = vi.fn((id: string) =>
+      Promise.resolve({ data: { episodes: numbers[id]?.map((n) => episodeOf(id, n)) ?? [] } }),
+    );
+    const of = vi.mocked(given.catalogues.of);
+    of.mockReturnValue({ seriesDetail } as never);
+    const parts = createGroupedParts(given);
+    const four = episodeOf('70', 4);
+    const ctx: PlayContext = {
+      accountId: A,
+      item: { ...mine.item, kind: 'episode', id: four.id },
+      itemKey: itemKeyOf(KEY, 'episode', four.id),
+      seriesId: '70',
+    };
+    const state = given.playback as WritableStore<PlaybackState>;
+    const watched = async (): Promise<void> => {
+      state.set({ s: 'playing', ctx } as unknown as PlaybackState);
+      state.set({ s: 'releasing', reason: 'ended' });
+      state.set({ s: 'idle' });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    };
+    const next = () =>
+      parts.episodes.next(
+        ctx,
+        () => ({ accounts: [A, B], languages: [] }),
+        new AbortController().signal,
+      );
+    await watched();
+    expect(await next()).toBeNull();
+    expect(of).not.toHaveBeenCalled();
+    expect(given.pool.hold).not.toHaveBeenCalled();
+    parts.cardMemory.note(card);
+    expect(await next()).toMatchObject({ accountId: B, seriesId: '80', item: { id: '805' } });
+    expect(seriesDetail.mock.calls.map(([id]) => id)).toEqual(['70', '80']);
     parts.dispose();
   });
 });

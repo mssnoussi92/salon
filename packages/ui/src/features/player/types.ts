@@ -1,11 +1,19 @@
 // What the player feature takes and gives (US-42). In their own file so the feature's entry
 // (index.ts, in the first download) and its lazy screen share them without an import cycle.
-import type { AccountView, BusyRefusal, GroupedLive, lineOf, OtherSources } from '@salon/core/app';
+import type {
+  AccountView,
+  BusyRefusal,
+  CardEpisodes,
+  GroupedLive,
+  lineOf,
+  listWith,
+  OtherSources,
+} from '@salon/core/app';
 import type { PlayContext, ReadableStore, UiMode } from '@salon/core/ports';
 import type { Navigation, PageAccount } from '../../shell/types.ts';
 import type { GroupedZapLists } from '../live/zap-rows.ts';
 import type { LinkWarning } from '../stream-link/link-warning.ts';
-import type { SettingsStore } from './hint-count.ts';
+import type { SettingsStore } from './hint-read.ts';
 
 /** What `playerFeature` takes from the composition root. */
 export interface PlayerDeps {
@@ -88,6 +96,14 @@ export interface PlayerSources extends Pick<
    * policy's module, which loads only with two saved accounts or more (04 B7).
    */
   readonly lineOf: typeof lineOf;
+  /** The policy's `listWith`, for the same reason: a film's list with the copy chosen in it (CORE-20). */
+  readonly listWith: typeof listWith;
+  /**
+   * What only another account has after `episode`, the last one of the series that plays (CORE-20;
+   * OD-25 item 5): the end screen offers it, and nothing starts it by itself. Null without a card, and
+   * nothing is read then. Never rejects.
+   */
+  nextElsewhere(episode: PlayContext, signal: AbortSignal): ReturnType<CardEpisodes['next']>;
 }
 
 /** What a list, a detail page or Home calls to play an item. */

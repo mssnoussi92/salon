@@ -13,7 +13,7 @@
 // - The code is in the URL and the token in a header: neither is logged, nor is any body. Nothing
 //   here logs.
 import type { GenericSchema, InferOutput } from 'valibot';
-import { fail, toAppError, type AppFailure, type OperationId } from '../../domain/index.ts';
+import { fail, type AppFailure, type OperationId } from '../../domain/index.ts';
 import type {
   CompanionClient,
   HttpRequest,
@@ -21,6 +21,7 @@ import type {
   HttpTransport,
 } from '../../ports/index.ts';
 import { HandoffEnvelopeSchema, parseWith } from '../../schemas/index.ts';
+import { jsonOf, unanswered } from '../companion/answers.ts';
 import { HandoffSessionSchema } from './session.ts';
 
 const HANDOFF_CALL_TIMEOUT_MS = 10_000;
@@ -43,15 +44,6 @@ interface Answer {
   readonly text: string;
 }
 
-/** The body as JSON; undefined when it isn't. */
-function jsonOf(text: string): unknown {
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return undefined;
-  }
-}
-
 /** The companion's own word for a refusal: `{ "error": "unknown-code" }`. */
 function refusalOf(text: string): unknown {
   const body = jsonOf(text);
@@ -70,16 +62,6 @@ function refused({ response, text }: Answer, op: OperationId): AppFailure {
     });
   }
   return fail('COMPANION_UNAVAILABLE', op, { httpStatus });
-}
-
-/** No answer: the transport's codes name the provider, and this is the companion. */
-function unanswered(caught: unknown, op: OperationId): AppFailure {
-  const { code, details } = toAppError(caught, op);
-  return fail(
-    code === 'DEVICE_OFFLINE' ? code : 'COMPANION_UNAVAILABLE',
-    op,
-    details === undefined ? {} : { details },
-  );
 }
 
 /** A 2xx body through its schema; UNKNOWN with the failing paths, never a value. */

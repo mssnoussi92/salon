@@ -5,20 +5,14 @@
 // rows, each registered only when the root hands that page in (`SettingsDeps.pages`). The screens
 // are lazy chunks (04 B7): this entry stays in the first download, so it holds the route table.
 import type { FeatureModule, RouteDef } from '../../shell/types.ts';
-import { ABOUT_PATH, LICENCES_PATH, PAGE_PATHS, SETTINGS_PATH } from './sections.ts';
+import { ABOUT_PATH, LICENCES_PATH, PAGE_PATHS, SETTINGS_PATH } from './paths.ts';
 import type { SettingsDeps, SettingsPages, SettingsShared } from './types.ts';
-import { fetchVersionJson } from './version.ts';
 
 export type { SettingsData, SettingsDeps, SettingsPages } from './types.ts';
 export { ABOUT_PATH, SETTINGS_PATH };
 
-export function settingsFeature(deps: SettingsDeps): FeatureModule {
-  const shared: SettingsShared = {
-    ...deps,
-    version: deps.version ?? fetchVersionJson,
-    known: null,
-    knownLicences: null,
-  };
+export function settingsFeature({ data, ...deps }: SettingsDeps): FeatureModule {
+  const shared: SettingsShared = { ...deps, known: null, knownLicences: null };
   const pages: SettingsPages = deps.pages ?? {};
   const contributed: RouteDef[] = [];
   for (const id of ['tracks', 'languages', 'diagnostics'] as const) {
@@ -39,7 +33,12 @@ export function settingsFeature(deps: SettingsDeps): FeatureModule {
         pattern: SETTINGS_PATH,
         topLevel: true,
         section: 'settings',
-        load: () => import('./settings-screen.tsx').then((m) => m.settingsScreen(shared)),
+        // Data and privacy's actions with the screen: neither is in the first download.
+        load: () =>
+          Promise.all([import('./settings-screen.tsx'), data?.()]).then(([m, actions]) => {
+            if (actions !== undefined) shared.data = actions;
+            return m.settingsScreen(shared);
+          }),
       },
       {
         pattern: ABOUT_PATH,

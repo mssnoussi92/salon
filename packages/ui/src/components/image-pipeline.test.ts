@@ -101,6 +101,22 @@ describe('the queue (US-30 AC3; PRD §5.1 "≤ 6 images")', () => {
     expect(running(list)).toEqual(list.slice(2, 8));
   });
 
+  it('held: nothing starts, what runs ends, what waits keeps its turn; it starts again when the last hold goes (US-14b)', () => {
+    const images = createImagePipeline({ visibility: quiet });
+    const list = imgs(12);
+    loadAll(images, list.slice(0, 8));
+    const race = images.hold();
+    const other = images.hold();
+    fire(list[0], 'load');
+    list.slice(8).forEach((img, i) => images.load(img, url(8 + i)));
+    expect(running(list)).toEqual(list.slice(1, 6));
+    race();
+    race();
+    expect(running(list)).toEqual(list.slice(1, 6));
+    other();
+    expect(running(list)).toEqual(list.slice(1, 7));
+  });
+
   it('never runs more than 6, and leaves no slot idle while loads wait, through loads, errors and cancels', () => {
     const images = createImagePipeline({ visibility: quiet });
     const list = imgs(60);

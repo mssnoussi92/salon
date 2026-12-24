@@ -4,6 +4,70 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 
 ---
 
+## OD-27 · Opening a smart category may prepare the catalogue too, as opening Search does (2026-12-24)
+Owner decision, given in chat on 2026-12-24. The orchestrator asked, in French, whether opening a smart category may also start the preparation of an account's whole film list on the home server, which only opening Search starts today, never during a playback, and recommended yes, by the same rules. The owner answered yes. Recorded by the orchestrator.
+
+**Decision:** when a person opens a smart category (`US-64`) and an account that takes part has no index, or one of more than 24 h, Salon asks the companion to prepare it, **by the same rules as Search** (OD-23 item 2): never beside something that plays on that device, and stopped when a film or a channel starts there. This widens OD-23 item 2 from one occasion to two.
+
+**How** (the orchestrator's part):
+- The rest is Search's own too: the account in use first, one account at a time, not again after a refusal. One piece of code serves both (`AccountIndexes`).
+- **What counts is a smart category's own list on screen,** in Movies or Series: chosen there, or there again because the section opens where it was left. Passing over it on the rail doesn't count: the list has to stay a moment, and `US-64`'s fifth pull request says how long. A smart category's row on Home never asks for a build, and neither does a section that opens on another category, or starting the app.
+- `US-64`'s third pull request builds both behaviours behind one argument, because it was written before the answer. The app's wiring, in the fifth, gives it the yes.
+- Whether preparing a catalogue disturbs a film that plays **on another screen** with the same account stays UNVERIFIED (G0-14). The owner tries it once, as OD-23 item 2 says.
+
+---
+
+## OD-26 · A version named 4K is no longer kept back: Salon tries to open it (2026-12-23)
+Owner decision, given in chat on 2026-12-23, the evening of OD-25: what the household's providers name 4K isn't really 4K, "so we try to open it" (in French). Recorded by the orchestrator.
+
+**Decision:** a card no longer keeps a 4K version back. This replaces the last sentence of OD-25 item 2.
+
+**How** (the orchestrator's reading, told to the owner the same evening, who can change it; no answer yet):
+- Between versions of one account in the same language, the one named 4K is **tried first**. The rest of OD-25 item 2 comes before it: the version begun, the household's first language, the account in use.
+- **If it doesn't start, the next version follows,** by itself or by asking, as the setting **When a stream fails** says, and the title then keeps to the one that played.
+
+**Not told to the owner** (a detail of `CORE-20`'s design): the other quality words of a name, HEVC and HDR for example, don't count in this order.
+
+---
+
+## OD-25 · What the household sees of one card per film and per series: five choices (2026-12-23)
+Owner decision, given in chat on 2026-12-23. OD-24 promised that the choices of `CORE-20`'s design (#105) which change what the household sees are told to the owner before the screens are built. The orchestrator put the five of them in plain words, each with a recommendation, and the owner agreed to all five. Recorded by the orchestrator.
+
+**Decision:**
+1. **One card for all the languages of a title,** with its languages marked on the poster. The other versions are in **Sources**, on the title's page.
+2. **What a card opens:** the version that was begun, else the one in the household's first language, else the one of the account in use. ~~A 4K version doesn't open by itself when the same account also has the film in HD.~~ *(Replaced the same evening by OD-26.)*
+3. **Favourites and "where I was" belong to the title, not to the account.** When an account ends and another one has the film, it stays in the favourites and goes on at the same minute there. What was watched before this arrives, on an account that has already ended, doesn't come back; the owner was told so.
+4. **The list completes itself while one looks at it.** The films of the account in use show at once; those of the other accounts join within a few seconds, and nothing moves under the finger or the remote.
+5. **The next episode on another account is offered, not started.** When the account that the series plays from has no next episode and another one has it, the end screen offers it, names that other account and waits for OK, because two accounts may not number the episodes alike.
+
+**Nothing changes with one account alone** (US-69 AC8).
+
+**How** (the orchestrator's part): `CORE-20`'s design, once approved, says how each one is kept, and `US-71` draws them. **Item 4 in a sorted list:** a film that arrives late and belongs above what is on screen shows once the list is back at its top (told to the owner after the answer; it can be changed). **From: …** comes back, as it is today, for an account whose category is too large for the device or doesn't load; this was told to the owner too. The design's figures (how fast the other accounts join, how many films a device holds) come from a slowed laptop, and are UNVERIFIED on the owner's devices.
+
+---
+
+## OD-24 · One card per film and per series, across the accounts, right after the search (2026-12-23)
+Owner decision, given in chat on 2026-12-23. The owner asked whether films and series are grouped on staging, was told what is there (one list of categories across the accounts, one account's films at a time with **From: …**) and what isn't, and said yes to the orchestrator's proposal to bring the rest forward. Recorded by the orchestrator.
+
+**Decision:**
+1. **Under All accounts, a film is one card in Movies, and a series one card in Series,** whichever accounts have it, with its versions behind the card. It is built **right after the search** (`US-37`), not in the films and series phase. This changes OD-20 item 4 for this item only; the rest of that phase stays where it is.
+2. **The first version joins the copies whose title and year agree.** The owner was told that films which the providers name very differently stay apart. The link map with outside identifiers, and **Not this film?**, stay in the films and series phase (07 §6.2 row 3).
+
+**How** (the orchestrator's part): a design first (`CORE-20`), then the screens (`US-71`). The design comes before `UI-15` and `UI-16` redraw Movies, Series and their pages, so that nothing is drawn twice. It settles where the lists are joined (on the device or by the companion, within the byte guard, never a full list on a device), what a version is, what a card opens, and what happens to progress and favourites of a film that two accounts have. Its choices that change what the household sees are told to the owner before the screens are built. **The screens wait for the search and for these two items,** which wait for the new frame of the TV (`UI-13b`).
+
+---
+
+## OD-23 · The search covers every account from its first day; the catalogue is prepared only when a person opens Search (2026-12-23)
+**The orchestrator's decisions,** under the owner's general go-ahead of the night before ("do what is necessary and go with your recommendation", in French, in chat). Both were told to the owner in chat the same day, with the words that they can be changed; no answer yet.
+
+1. **The search of v0.2 looks in one account or in every account together, from its first day** (`CORE-16`, `US-37`). This changes OD-20 item 4 for the search only: it had moved the search across accounts to the films and series phase. One card per film with all its versions stays there. *(OD-24, the same day, brings it forward too.)*
+   - **Why now:** the household's own wish is every account together by default, with the choice of one (OD-14, OD-15). The reason to wait was memory, and the file built in `CMP-03a` takes 20 to 35 MB per account once in memory, not 109 to 140 (ADR-0011, AM-31).
+   - **What changes with it,** each in the pull request of its item: ADR-0011 §6, 03 and the PRD's memory lines in `CMP-03b`; PRD `ACC-14` and US-69 AC7, and ADR-0020, in `CORE-16`'s design.
+2. **A build starts only when a person opens Search** *(since OD-27, or a smart category)*, never by itself, never while something plays on that device; it stops when a film or a channel starts there. This narrows ADR-0011 decision 5 for the first version (its text changes in `CORE-16`'s design), and settles 07 §14 item 14.
+   - **Why:** whether preparing a catalogue disturbs a film that plays elsewhere on the same account was never measured (G0-14), and no tool may measure it (OD-08). The owner tries it once; then builds in quiet moments are decided again.
+
+---
+
 ## OD-22 · The new look: "Le salon", drawn for the TV first, simple, and ready to be an Android app (2026-12-22)
 Owner decision, given in chat on 2026-12-22, after seeing three directions drawn as pictures of the main screens (OD-20 item 2), and completed the same evening. Recorded by the orchestrator.
 - **Decided by the owner:** items 1 to 5 and the principle of a bundled font (item 6); then, in the evening, the colouring (item 2), the Android app (item 4) and the changes to today's app (item 7).
@@ -82,7 +146,7 @@ Owner decision, given in chat on 2026-12-22, while testing round 14 on the Fold 
    - It comes right after round 15 and before the search screens, so that the screens built after it aren't drawn twice. This is the orchestrator's order. It goes ahead of the rest of OD-14 item 1 unless the owner says otherwise.
    - It may replace the tokens, type, shapes and layouts of docs/05. A bigger size budget (PRD §5.1, checked by 04 B6), a bundled font included, needs the owner's written exception, with the figures (US-57 AC1). It doesn't change the non-negotiables (AGENTS.md), nor the readable text and clear focus a TV needs (PRD §5.7).
 3. **Then the existing plan is finished** in OD-14's order: the companion's search and the rest of v0.2, the iPhone, the CHiQ, the LG. When each device goes to production is still decided at the end of its phase (OD-14 item 1).
-4. **Films and series come right after it,** as one phase: one card per film with all its versions, **To watch**, new arrivals, IMDb and TMDB ratings, actor pages, trailers, similar titles, collections, skip intro, season tracking, history and "You may like". This brings "You may like" forward from the last version (OD-09 item 4), and moves one card per title and search across the accounts from the companion's step (OD-14 item 4, OD-15 item 1) to this phase.
+4. **Films and series come right after it,** as one phase: one card per film with all its versions, **To watch**, new arrivals, IMDb and TMDB ratings, actor pages, trailers, similar titles, collections, skip intro, season tracking, history and "You may like". This brings "You may like" forward from the last version (OD-09 item 4), and moves one card per title and search across the accounts from the companion's step (OD-14 item 4, OD-15 item 1) to this phase. *(For the search, OD-23 brings it back to the companion's step; for one card per title, OD-24 brings it right after the search.)*
 5. **The rest follows in the order of docs/07 §6,** set by the orchestrator: everyday comfort, live TV, the home's screens together, the people at home, then the relay. The owner can change it at any time.
 
 ---

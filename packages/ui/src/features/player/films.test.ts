@@ -2,7 +2,7 @@
 // or the film's own category in the provider's order without what Movies hides, read once and in
 // the background; the ends, which don't wrap; where each film starts. A stand-in catalogue, a
 // manual Clock. Placeholders only.
-import type { ContentLanguageService, LibraryService } from '@salon/core/app';
+import { listWith, type ContentLanguageService, type LibraryService } from '@salon/core/app';
 import { appError, AppFailure, type Category, type ItemSummary } from '@salon/core/domain';
 import { writable, type PlayContext } from '@salon/core/ports';
 import { describe, expect, it, vi } from 'vitest';
@@ -39,7 +39,15 @@ function setUp(
       return durationSec === undefined ? undefined : { durationSec };
     },
   } as unknown as LibraryService;
-  const films = createFilms({ clock, film, catalogue, languages: options.languages, library });
+  const { languages } = options;
+  const films = createFilms({
+    clock,
+    film,
+    catalogue,
+    languages,
+    libraryOf: () => library,
+    listWith,
+  });
   const beside = (): (string | undefined)[] => {
     const { previous, next } = films.beside.get();
     return [previous?.item.id, next?.item.id];
@@ -133,6 +141,25 @@ describe('a film from outside its grid: its own category (AC2)', () => {
     expect(catalogue.items).toHaveBeenCalledOnce();
   });
 
+  it('a copy of it that was chosen stands in its place, and each film names its account (CORE-20)', async () => {
+    const { films, film, catalogue, beside } = setUp(contextOf(two), { items: [one, two, three] });
+    const own = contextOf(two).accountId;
+    const copy: PlayContext = {
+      ...contextOf({ ...two, id: '9', categoryIds: ['555'] }),
+      accountId: 'another' as typeof own,
+    };
+    // The film itself didn't start: the copy is the first to play.
+    film.set(copy);
+    films.read();
+    await settle();
+    expect(catalogue.items).toHaveBeenCalledExactlyOnceWith('movie', '100', expect.anything());
+    expect(beside()).toEqual(['701', '703']);
+    const next = films.step(1);
+    expect(next).toMatchObject({ accountId: own, item: three });
+    if (next !== null) film.set(next);
+    expect(films.step(-1)).toMatchObject({ accountId: copy.accountId, item: copy.item });
+  });
+
   it('its first category that Movies shows', async () => {
     const both = { ...two, categoryIds: ['100', '101'] };
     const { films, catalogue } = setUp(contextOf(both), {
@@ -215,7 +242,8 @@ describe('where a film starts (AC4), and what the library knows of it', () => {
       film: writable(start),
       catalogue: undefined,
       languages: undefined,
-      library: undefined,
+      libraryOf: () => undefined,
+      listWith: undefined,
     });
     expect(films.resumed(start)).not.toHaveProperty('startAtSec');
     const read = vi.fn(() => films.read());

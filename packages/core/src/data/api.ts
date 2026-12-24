@@ -102,8 +102,14 @@ export interface CatalogueRepository {
     channels: readonly ItemSummary[],
     o?: { readonly signal?: AbortSignal },
   ): Promise<ReadonlyMap<string, readonly Programme[]>>;
-  /** v0.2 (US-37 AC5): the fallback search over the categories cached on this device. */
-  searchCached?(request: SearchRequest): Promise<SearchResults>;
+  /**
+   * v0.2 (US-37 AC5): the fallback search over the categories cached on this device. An empty `q`
+   * prepares them and finds nothing.
+   */
+  searchCached?(
+    request: SearchRequest,
+    o?: { readonly signal?: AbortSignal },
+  ): Promise<SearchResults>;
   onRevalidated(listener: (event: Revalidated) => void): Unsubscribe;
   clear(scope: 'account' | 'all'): Promise<void>;
 }

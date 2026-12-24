@@ -15,6 +15,10 @@ export const playerEn = {
   'player.sound.tv': 'Press OK for sound',
   'player.sound.desktop': 'Press Enter or click for sound',
   'player.sound.touch': 'Tap for sound',
+  /** A menu or a sheet pressed before its part has loaded (CHORE-SIZE-18): the chip, the toast. */
+  'player.sheets.loading': 'Loading…',
+  'player.sheets.unloaded':
+    'Part of Salon didn’t load. Check this device’s connection to the home server, then try again.',
   'player.live': 'Live',
 
   /** Icon-only buttons carry their names (05 §2.10, §7.3). */
@@ -84,6 +88,9 @@ export const playerEn = {
   /** The panel once an episode ended, naming the next one as 05 §4.11.2's card does. */
   'player.next.title': (code: string, title: string) =>
     title === '' ? `Next: ${code}` : `Next: ${code} · ${isolate(title)}`,
+  /** The one that only another account has (CORE-20; 05 §4.11.2): offered, never started. */
+  'player.next.elsewhere': (code: string, nickname: string) =>
+    `Next: ${code}, on “${isolate(nickname)}”`,
   'player.ended.sentence': 'This episode has ended. The stream was let go for other devices.',
   /** A film, or the last episode, played to its end (CHORE-UI-9): its own words, not "stopped". */
   'player.ended.film': 'This film has ended',
@@ -127,6 +134,10 @@ export const playerEn = {
   'player.sources.tried': (nicknames: string) => `Also tried: ${nicknames}`,
   /** The notice once a copy plays, 4 s, passive (05 §4.11.7). */
   'player.sources.notice': (nickname: string) => `Now playing from “${isolate(nickname)}”`,
+  /** The same account's other version (CORE-20): an offer, a try by itself, the notice. */
+  'player.sources.version': 'Play another version',
+  'player.sources.version.next': 'Another version takes over',
+  'player.sources.version.now': 'Now playing another version',
   /** ⋯ More's entry and the sheet's title. */
   'player.sources.title': 'Other sources',
   /** The sheet: the source playing, or the one that failed (choosing it is Try again). */

@@ -17,13 +17,14 @@ import {
   type IndexedPatch,
   type WritingDirection,
 } from '@salon/focus';
-import { options, render, type ComponentChildren, type VNode } from 'preact';
+import { options, render, type ComponentChildren, type ComponentType, type VNode } from 'preact';
 import { act } from 'preact/test-utils';
 import { vi } from 'vitest';
 import { AppContextProvider } from '../shell/context.ts';
 import { FocusProvider, FocusScope, FocusZone, useFocusItem } from '../shell/focus/index.ts';
 import type { AppContext } from '../shell/types.ts';
-import type { TileProps } from './types.ts';
+import { paintedTiles, type PaintedTiles } from './painted.ts';
+import type { TileControl, TileProps } from './types.ts';
 
 /** Runs `fn` and flushes the renders and effects it scheduled. */
 export const sync = (fn: () => void): void => void act(fn);
@@ -70,6 +71,8 @@ export interface Dom {
   readonly resize: () => void;
   /** Runs the queued animation frames. */
   readonly frames: () => void;
+  /** The frame that shows a key's move, and the next one, where the window shifts (DESIGN.md §6). */
+  readonly afterMove: () => void;
   readonly queuedFrames: () => number;
   readonly restore: () => void;
 }
@@ -99,6 +102,10 @@ export function installDom(inline = 1388, block = 1004): Dom {
         frames = [];
         due.forEach((fn) => fn?.(0));
       }),
+    afterMove: () => {
+      dom.frames();
+      dom.frames();
+    },
     queuedFrames: () => frames.filter((fn) => fn !== undefined).length,
     restore: () => {
       undo.forEach((fn) => fn());
@@ -377,6 +384,26 @@ export function harness(): Harness {
   };
 }
 
+/**
+ * Time goes by, frames included; the remote repeats `held` every 50 ms, if one is held. `h`: a
+ * harness, or a whole screen's (features/).
+ */
+export function pass(
+  h: {
+    press(action: InputAction, phase?: InputEvent['phase']): unknown;
+    readonly clock: { advance(ms: number): void };
+  },
+  dom: Dom,
+  ms: number,
+  held?: InputAction,
+): void {
+  for (let gone = 0; gone < ms; gone += 25) {
+    h.clock.advance(25);
+    if (held !== undefined && gone % 50 === 25) h.press(held, 'repeat');
+    dom.frames();
+  }
+}
+
 function Button(props: { readonly id: string }): VNode {
   const ref = useFocusItem(props.id);
   return <button type="button" ref={ref} data-name={props.id} />;
@@ -497,6 +524,62 @@ export function ChannelRow(props: TileProps<Film>): VNode {
   );
 }
 
+/** True: the lists of these tests draw painted tiles on the TV (painted-parity.test.tsx). */
+export const painting = { on: false };
+
+const twins = new Map<unknown, PaintedTiles<Film>>();
+
+/**
+ * The painted twin of a test's tile (DESIGN.md §18): the same nodes, made once and written to through a
+ * root of their own, so the same test reads both. Nothing while `painting` is off.
+ */
+export function twinOf(Tile: ComponentType<TileProps<Film>>): {
+  readonly painted?: PaintedTiles<Film>;
+} {
+  if (!painting.on) return {};
+  let twin = twins.get(Tile);
+  if (twin === undefined) {
+    twin = paintedTiles<Film>({
+      tile(starred) {
+        const host = document.createElement('div');
+        const found: { control?: HTMLElement; second?: HTMLElement } = {};
+        const control = (index: number, name: 'control' | 'second'): TileControl => ({
+          ref: (element) => {
+            if (element !== null) found[name] = element;
+          },
+          tabIndex: -1,
+          'data-focus-index': index,
+        });
+        const draw = (item: Film, index: number, passing: boolean): void =>
+          render(
+            <Tile
+              item={item}
+              index={index}
+              passing={passing}
+              control={control(index, 'control')}
+              {...(starred
+                ? { second: { ...control(index, 'second'), 'data-focus-id': 's/stars' } }
+                : {})}
+            />,
+            host,
+          );
+        draw({ id: '', name: '' }, 0, false);
+        const nodes = Array.from(host.children) as HTMLElement[];
+        return {
+          nodes,
+          control: found.control ?? document.createElement('i'),
+          ...(found.second === undefined ? {} : { second: found.second }),
+          show: draw,
+          clear: () => undefined,
+        };
+      },
+      focus: () => ({ over: document.createElement('div'), show: () => undefined }),
+    });
+    twins.set(Tile, twin);
+  }
+  return { painted: twin };
+}
+
 export function SkeletonTile(): VNode {
   return <div data-skeleton="" />;
 }
@@ -514,15 +597,22 @@ export function viewport(host: ParentNode): HTMLElement {
   return element;
 }
 
-/** The translation in an element's inline `transform`, `translate(xpx, ypx)`. */
+/**
+ * The translation in an element's inline `transform`, `translate(xpx, ypx)`: a painted tile's with that of
+ * the line it is in (UI-21).
+ */
 export function shift(element: HTMLElement): { readonly x: number; readonly y: number } {
   const match = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(element.style.transform);
-  return match === null ? { x: 0, y: 0 } : { x: Number(match[1]), y: Number(match[2]) };
+  const own = match === null ? { x: 0, y: 0 } : { x: Number(match[1]), y: Number(match[2]) };
+  const line = element.parentElement;
+  if (line?.getAttribute('role') !== 'none') return own;
+  const { x, y } = shift(line);
+  return { x: own.x + x, y: own.y + y };
 }
 
 /** The tile wrappers of the pool, in DOM order. */
 export function tiles(host: ParentNode): HTMLElement[] {
-  return Array.from(track(host).querySelectorAll<HTMLElement>(':scope > li[aria-posinset]'));
+  return Array.from(track(host).querySelectorAll<HTMLElement>('li[aria-posinset]'));
 }
 
 /** The indexes rendered, ascending. */

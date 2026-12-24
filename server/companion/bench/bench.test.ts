@@ -1,25 +1,24 @@
 // The memory benchmark's own rules (QA-15): a gate must not pass by mistake (04 §6.7). The
 // measures themselves are `pnpm companion:memory`.
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import type { ItemSummary } from '@salon/core/domain';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BUDGET, judge, type Measures } from './budget.ts';
 import { nodeOptionsOf } from './processes.ts';
-import { readRows, rowOf, writeRows, type Row } from './stub/rows.ts';
 
 const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8');
 
 describe('the budget', () => {
-  it('is the ADR-0011 table', () => {
+  it('is the ADR-0011 table, and the limits of a search and of a page of titles', () => {
     const adr = read('docs/adr/0011-whole-catalogue-search-index.md');
     const limitOf = (row: RegExp) => Number(row.exec(adr)?.[1]);
     expect(BUDGET).toEqual({
       idleMb: limitOf(/^ *\| Companion idle [^|]*\| \*\*≤ (\d+) MB\*\* RSS/m),
       buildPeakMb: limitOf(/^ *\| Index build peak [^|]*\| \*\*≤ (\d+) MB\*\* RSS/m),
-      residentIndexMb: limitOf(/^ *\| Resident index \| \*\*≤ (\d+) MB each/m),
-      reloadMs: limitOf(/^ *\| Resident index .*\(target < (\d+) s\)/m) * 1_000,
+      residentIndexesMb: limitOf(/^ *\| Resident indexes \| \*\*≤ (\d+) MB together/m),
+      reloadMs: limitOf(/^ *\| Resident indexes .*\(target < (\d+) s\)/m) * 1_000,
+      searchP95Ms: limitOf(/^ *It returns grouped results in under (\d+) ms on the server/m),
+      titlesP95Ms: limitOf(/^ *It returns a page of titles in under (\d+) ms on the server/m),
+      answerKb: limitOf(/^ *It returns grouped results .* and under (\d+) KB\./m),
     });
   });
 
@@ -40,35 +39,5 @@ describe('the companion under test', () => {
     const unit = 'infra/ct/salon/etc/systemd/system/salon-companion@prod.service.d/limits.conf';
     expect(nodeOptionsOf(read(unit))).toMatch(/^--max-old-space-size=\d+$/);
     expect(() => nodeOptionsOf('[Service]\nMemoryMax=640M\n')).toThrow('no NODE_OPTIONS');
-  });
-});
-
-describe("the stub's rows file", () => {
-  it('gives back every row, over many chunks and in both scripts', async () => {
-    const film = (n: number): ItemSummary => ({
-      kind: 'movie',
-      id: String(n),
-      name: `Exámple ${String(n)} | أفلام مثال (2014)`,
-      title: `Exámple ${String(n)} | أفلام مثال`,
-      year: 2014,
-      categoryIds: ['1001', '1002'],
-    });
-    const rows: Row[] = Array.from({ length: 5_000 }, (_, n) => rowOf('movie', film(n)));
-    expect(rows[7]?.slice(0, 7)).toEqual([
-      'movie',
-      '7',
-      'Exámple 7 | أفلام مثال (2014)',
-      'Exámple 7 | أفلام مثال',
-      'example 7 افلام مثال',
-      '1001,1002',
-      2014,
-    ]);
-    const dir = mkdtempSync(join(tmpdir(), 'salon-rows-'));
-    try {
-      await writeRows(join(dir, 'x.rows.json.gz'), rows);
-      expect(await readRows(join(dir, 'x.rows.json.gz'))).toEqual(rows);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
   });
 });

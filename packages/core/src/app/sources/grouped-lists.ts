@@ -27,9 +27,7 @@ import {
   AppFailure,
   categoryKeyOf,
   fail,
-  isCategoryVisible,
   MATCHING_RULES,
-  matchOverrides,
   type AccountId,
   type AppError,
   type CatalogueKind,
@@ -39,12 +37,14 @@ import {
   type LibraryKey,
   type OperationId,
 } from '../../domain/index.ts';
-import type { Cached, CatalogueRepository, LoadOpts, Revalidated } from '../../data/index.ts';
+import type { Cached, LoadOpts, Revalidated } from '../../data/index.ts';
 import type { Unsubscribe } from '../../ports/index.ts';
 import { failAs } from '../accounts/rules.ts';
-import { adultCategoryRule, itemOfRecord } from '../library/snapshot.ts';
+import { itemOfRecord } from '../library/snapshot.ts';
 import { groupCategories, type AccountCategories } from './grouping.ts';
 import { createLibraryFavourites, type LibraryFavourites } from './library-favourites.ts';
+import { lookUp } from './lookup.ts';
+import { categoriesShown, isAdult, itemsShown } from './shown.ts';
 import type {
   AccountItem,
   CategoryGroup,
@@ -55,9 +55,6 @@ import type {
   GroupedRail,
   GroupNote,
 } from './types.ts';
-
-/** The default adult rule until the household's keyword list exists (US-49): the root's own. */
-const isAdult = adultCategoryRule();
 
 /** Which lists a log line is about. */
 const LABELS: Readonly<Record<CatalogueKind, string>> = {
@@ -132,36 +129,13 @@ export interface GroupedLists {
 }
 
 export function createGroupedLists(kind: CatalogueKind, deps: GroupedListsDeps): GroupedLists {
-  const { pool, data, view, languages, library, records, turns, clock, log } = deps;
+  const { data, view, languages, library, records, turns, clock, log } = deps;
   const rules = deps.rules ?? MATCHING_RULES;
 
   // --- Reading ----------------------------------------------------------------------------------
   const memos = new Map<AccountId, Memo>();
   /** The last code logged for an account that was left out: once until it answers. */
   const logged = new Map<AccountId, AppError['code']>();
-
-  /** One call to an account's catalogue, under a `lookup` hold. */
-  async function read<T>(
-    id: AccountId,
-    op: OperationId,
-    signal: AbortSignal | undefined,
-    call: (catalogue: CatalogueRepository) => Promise<T>,
-  ): Promise<T> {
-    for (let tries = 0; ; tries += 1) {
-      if (signal?.aborted === true) throw fail('UNKNOWN', op);
-      const hold = await pool.hold(id, 'lookup', op);
-      try {
-        return await call(data.catalogue(id));
-      } catch (caught) {
-        // Its session ended under the call: the account was replaced, or another service's lookup
-        // needed the room (the pool's limit, §1.4; `turns` keeps these lists' own calls within it).
-        // Once more, on the session a new hold opens.
-        if (tries > 0 || !hold.ended.aborted) throw caught;
-      } finally {
-        hold.release();
-      }
-    }
-  }
 
   async function gather<T, R>(
     op: OperationId,
@@ -236,43 +210,20 @@ export function createGroupedLists(kind: CatalogueKind, deps: GroupedListsDeps):
     const libraryKey = deps.account(id)?.libraryKey;
     if (libraryKey === undefined) throw fail('UNKNOWN', 'load-categories');
     const [answer] = await Promise.all([
-      read(id, 'load-categories', load.signal, (c) => c.categories(kind, load)),
+      lookUp(deps, id, 'load-categories', load.signal, (c) => c.categories(kind, load)),
       languages.of(libraryKey).ready(),
     ]);
     const { list, keys } = memoOf(id, answer);
-    // Read without `visibleCategories`: two accounts on one server share these choices, and the
-    // service remembers only the last list it was given.
-    const { selection, showAdult, overrides } = languages.of(libraryKey).state.get();
-    const matched = matchOverrides(list.data, overrides[kind]);
+    const isShown = categoriesShown(languages.of(libraryKey).state.get(), kind, list.data);
     return {
       accountId: id,
       libraryKey,
       categories: list.data.map((category) => ({
         category,
         key: keys.get(category.id) ?? null,
-        visible: isCategoryVisible(
-          { adult: isAdult(category), langTags: category.langTags },
-          selection,
-          matched.get(category.id)?.visibility,
-          showAdult,
-        ),
+        visible: isShown(category),
       })),
     };
-  }
-
-  /**
-   * A member's items as its lists show them (US-49 AC1): in an adult category each is marked adult;
-   * elsewhere the ones the panel marks adult hide with that library's adult categories.
-   */
-  function shownIn(
-    member: CategoryGroupMember,
-    items: readonly ItemSummary[],
-  ): readonly ItemSummary[] {
-    if (isAdult(member.category)) {
-      return items.map((item) => (item.adult === true ? item : { ...item, adult: true }));
-    }
-    if (languages.of(member.libraryKey).state.get().showAdult) return items;
-    return items.filter((item) => item.adult !== true);
   }
 
   // --- Favourites -------------------------------------------------------------------------------
@@ -405,10 +356,12 @@ export function createGroupedLists(kind: CatalogueKind, deps: GroupedListsDeps):
       const { accountId, libraryKey, category } = member;
       const load = loadOf({ priority: 'visible', ...o });
       const [items] = await Promise.all([
-        read(accountId, 'load-category', load.signal, (c) => c.items(kind, category.id, load)),
+        lookUp(deps, accountId, 'load-category', load.signal, (c) =>
+          c.items(kind, category.id, load),
+        ),
         languages.of(libraryKey).ready(),
       ]);
-      return shownIn(member, items.data);
+      return itemsShown(languages.of(libraryKey).state.get(), category, items.data);
     },
 
     gather,

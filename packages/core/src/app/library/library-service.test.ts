@@ -578,6 +578,20 @@ describe('progress (LIB-02; US-40 AC1, AC5; 03 §4.6)', () => {
     expect(service.resumeAt(filmKey('2'))).toBe(500);
   });
 
+  it('a position that doesn’t say its episode’s place keeps the record’s, in memory too (CORE-20)', async () => {
+    const { service, saved } = await setup();
+    const { season, episode, ...unplaced } = episodeAt('4', 120);
+    service.recordProgress(episodeAt('4', 100));
+    service.recordProgress(unplaced);
+    expect(service.progressOf(unplaced.itemKey)).toMatchObject({
+      positionSec: 120,
+      season,
+      episode,
+    });
+    await service.flush();
+    expect(await saved()).toMatchObject([{ positionSec: 120, season, episode }]);
+  });
+
   it('a position saved without a backdrop keeps the record’s, at every one the player saves (CORE-11e)', async () => {
     const backdrop = 'http://img.example/wide/1.jpg';
     const { service, clock, saved } = await setup({
@@ -641,6 +655,22 @@ describe('Continue watching (LIB-03; US-40 AC2, AC4; US-16 AC2)', () => {
     expect(service.resumeAt(filmKey('watched'))).toBeUndefined();
     expect(service.resumeAt(filmKey('barely'))).toBeUndefined();
     expect(service.resumeAt(filmKey('nothing'))).toBeUndefined();
+  });
+
+  it('`progress` has every record, watched or hardly begun too, newest first, with no limit', async () => {
+    const { service, clock } = await setup();
+    for (let i = 1; i <= CONTINUE_WATCHING_LIMIT; i += 1) {
+      service.recordProgress(filmAt(String(i), 100));
+      clock.advance(1);
+    }
+    service.recordProgress(filmAt('watched', 990));
+    clock.advance(1);
+    service.recordProgress(filmAt('barely', 30));
+    const all = service.progress.get();
+    expect(all).toHaveLength(CONTINUE_WATCHING_LIMIT + 2);
+    expect(titles(all).slice(0, 3)).toEqual(['Example barely', 'Example watched', 'Example 20']);
+    await service.setFavourite(favourite('movie', '1'), true);
+    expect(service.progress.get()).toBe(all);
   });
 
   it('keeps its value while nothing it shows changed', async () => {
@@ -815,6 +845,25 @@ describe('the rows follow the one visibility rule (US-16 AC5; US-49; CORE-18b)',
     expect(titles(service.favourites.live.get())).toEqual(['Example 1', 'Example 2']);
     // The badge doesn't depend on visibility.
     expect(service.badges.get().get(itemKeyOf(LIBRARY, 'live', '1')).fav).toBe(true);
+  });
+});
+
+describe('every record, whatever the rule hides (CORE-20)', () => {
+  it('`records` has the stars and the positions, hidden ones too, and follows each change', async () => {
+    const { service } = await setup();
+    await service.setFavourite(favourite('movie', '1', { adult: true }), true);
+    service.recordProgress(filmAt('2', 300, 1000, LIBRARY, { adult: true }));
+    service.recordProgress(filmAt('3', 990));
+    expect(service.progress.get()).toHaveLength(1);
+    const seen = vi.fn();
+    service.records.subscribe(seen);
+    const kept = (): string[] =>
+      service.records.get().map((one) => `${'positionSec' in one ? 'at' : 'star'} ${one.itemKey}`);
+    expect(kept()).toEqual([`at ${filmKey('2')}`, `at ${filmKey('3')}`, `star ${filmKey('1')}`]);
+    await service.removeProgress(filmKey('2'));
+    await service.setFavourite(favourite('movie', '1'), false);
+    expect(kept()).toEqual([`at ${filmKey('3')}`]);
+    expect(seen).toHaveBeenCalledTimes(2);
   });
 });
 

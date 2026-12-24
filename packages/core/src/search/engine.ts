@@ -11,8 +11,25 @@ import type { SearchRequest } from '../ports/index.ts';
 import { CLOSENESS, closenessOf, typedWordOf } from './closeness.ts';
 import { queryWords, wordsOf, type QueryWord, type SearchRow } from './words.ts';
 
-/** For each kind asked for, the rows found, best first: their positions among the rows given. */
-export type SearchMatches = Readonly<Partial<Record<CatalogueKind, readonly number[]>>>;
+/** A row found. */
+export interface SearchMatch {
+  /** Its position among the rows given. */
+  readonly at: number;
+  /**
+   * How well it answers, the smaller the better, 0 the best. First by the ranks of US-38 AC4: the
+   * exact title, a title that starts with what was typed, words of it, a near match. Then, within one
+   * of them, by how many of the tags typed the row lacks (AC1). Ties go to the most recently added.
+   *
+   * It comes from the row and the query alone, never from the rows around it: the matches of several
+   * catalogues can be put in one order by it, wherever each was searched (CORE-16). Only for one kind
+   * and one query: from one rank of AC4 to the next it grows by the number of words typed, so 3 is a
+   * near match for one word, and the start of a title for three.
+   */
+  readonly rank: number;
+}
+
+/** For each kind asked for, the rows found, best first. */
+export type SearchMatches = Readonly<Partial<Record<CatalogueKind, readonly SearchMatch[]>>>;
 
 /**
  * Answers a search. Another way to look (a prefix map, ADR-0011 §4) is another function of this
@@ -20,7 +37,7 @@ export type SearchMatches = Readonly<Partial<Record<CatalogueKind, readonly numb
  */
 export type SearchEngine = (request: SearchRequest) => SearchMatches;
 
-/** Where a row found stands (AC4), best first; `none` when it is not found. */
+/** The ranks of AC4, best first; `none` when a row is not found. */
 const RANK = {
   /** The whole title was typed. */
   exact: 0,
@@ -36,8 +53,12 @@ const RANK = {
 /** What rows have in common as far as `isItemVisible` (core/app/languages) goes. */
 type Place = Pick<SearchRow, 'kind' | 'adult' | 'categoryIds'>;
 
-/** The rows by kind, newest first. A row's cells run from the end of the row before it. */
-interface PackedRows {
+/**
+ * The rows by kind, newest first. A row's cells run from the end of the row before it. Strings,
+ * numbers and typed arrays only: the companion keeps them in a file (CMP-03a) and searches them again
+ * without the rows.
+ */
+export interface PackedRows {
   /** Each distinct word once. */
   readonly words: readonly string[];
   /** Where each word starts without its article ال; 0 when it has none. */
@@ -73,7 +94,8 @@ function numbered<T>(keyOf: (value: T) => string) {
   };
 }
 
-function packRows(rows: readonly SearchRow[]): PackedRows {
+/** The slow half of {@link createSearchEngine}, done once. The rows may be let go afterwards. */
+export function packRows(rows: readonly SearchRow[]): PackedRows {
   // A row with no date goes last; two of one date stay in the order given, the provider's.
   const addedAt = rows.map((row) => row.addedAt ?? 0);
   const newestFirst = (a: number, b: number): number =>
@@ -131,11 +153,12 @@ function packRows(rows: readonly SearchRow[]): PackedRows {
 
 /**
  * 1 for each place whose rows may be found, by the rule of the lists (`isItemVisible`): one category
- * that is not excluded is enough, and a row with no category is never excluded.
+ * that is not excluded is enough, and a row with no category is never excluded. The smart categories
+ * of the companion ask it too (US-64), so that a hidden category hides the same titles everywhere.
  */
-function shownPlaces(
-  places: readonly Place[],
-  { excludeCategoryIds, includeAdultItems }: SearchRequest,
+export function shownPlaces(
+  places: PackedRows['places'],
+  { excludeCategoryIds, includeAdultItems }: Omit<SearchRequest, 'q' | 'kinds' | 'limitPerKind'>,
 ): Uint8Array {
   const excluded: Record<CatalogueKind, ReadonlySet<string>> = {
     live: new Set(excludeCategoryIds.live),
@@ -163,9 +186,9 @@ interface AskedWord extends Pick<QueryWord, 'isOptional'> {
 }
 
 /**
- * Where a row stands, the smaller the better: by its rank, then by how many of the tags typed it
- * lacks. A lacking tag never changes the rank (AC1). Fewer tags than words can be lacking, so the
- * places of two ranks don't meet.
+ * Where a row stands, the smaller the better, which is the `rank` of its match: by its rank of AC4,
+ * then by how many of the tags typed it lacks. A lacking tag never changes the rank (AC1). Fewer tags
+ * than words can be lacking, so the places of two ranks don't meet.
  */
 function standing(rank: number, lacking: number, query: readonly AskedWord[]): number {
   return rank * query.length + lacking;
@@ -249,7 +272,7 @@ function bestRows(
   query: readonly AskedWord[],
   shown: Uint8Array,
   limit: number,
-): number[] {
+): SearchMatch[] {
   // One list for each place a row found can stand at, the best first.
   const lists = Array.from({ length: standing(RANK.none, 0, query) }, (): number[] => []);
   const [from, to] = packed.ranges[kind];
@@ -258,18 +281,18 @@ function bestRows(
     const found = lists[standingOf(packed, row, query)];
     if (found !== undefined && found.length < limit) found.push(packed.positions[row] as number);
   }
-  return lists.flat().slice(0, limit);
+  // Plain loops: with `flatMap` and `map` the whole search took a seventh longer.
+  const best: SearchMatch[] = [];
+  for (let rank = 0; rank < lists.length; rank += 1) {
+    for (const at of lists[rank] as number[]) {
+      if (best.length < limit) best.push({ at, rank });
+    }
+  }
+  return best;
 }
 
-/**
- * Prepares rows for searching. The rows may be let go afterwards: the answers are positions among
- * them, for the caller to turn into the items it keeps, in memory or on disk.
- *
- *   const search = createSearchEngine(items.map((item) => searchRowOf('movie', item)));
- *   search({ q: 'harr pot', kinds: ['movie'], … }).movie?.map((at) => items[at]);
- */
-export function createSearchEngine(rows: readonly SearchRow[]): SearchEngine {
-  const packed = packRows(rows);
+/** The quick half: searches rows packed now, or by an earlier run with the same word rules. */
+export function searchEngineOf(packed: PackedRows): SearchEngine {
   const { words, bareAt } = packed;
 
   const closenessTo = (text: string): Uint8Array => {
@@ -285,7 +308,7 @@ export function createSearchEngine(rows: readonly SearchRow[]): SearchEngine {
   return (request) => {
     const shown = shownPlaces(packed.places, request);
     const known = new Map<string, Uint8Array>();
-    const matches: Partial<Record<CatalogueKind, readonly number[]>> = {};
+    const matches: Partial<Record<CatalogueKind, readonly SearchMatch[]>> = {};
     for (const kind of request.kinds) {
       const query = queryWords(request.q, kind).map(({ text, isOptional }): AskedWord => {
         const closeness = known.get(text) ?? closenessTo(text);
@@ -297,4 +320,15 @@ export function createSearchEngine(rows: readonly SearchRow[]): SearchEngine {
     }
     return matches;
   };
+}
+
+/**
+ * Prepares rows for searching. The rows may be let go afterwards: a match gives a position among
+ * them, for the caller to turn into the item it keeps, in memory or on disk.
+ *
+ *   const search = createSearchEngine(items.map((item) => searchRowOf('movie', item)));
+ *   search({ q: 'harr pot', kinds: ['movie'], … }).movie?.map(({ at }) => items[at]);
+ */
+export function createSearchEngine(rows: readonly SearchRow[]): SearchEngine {
+  return searchEngineOf(packRows(rows));
 }

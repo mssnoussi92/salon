@@ -1,0 +1,212 @@
+/* A channel's row on the TV, painted (UI-21; UX §3.2, §4.6): a layer of 1,394 × 84 TV px with its plate and
+   its words. The focused one stands over it, drawn again on its linen, a layer that moves. TV px, 16 to a
+   rem. */
+.channel {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  inline-size: 100%;
+  block-size: 100%;
+  padding-block-start: 0;
+  padding-block-end: 0;
+  padding-inline-start: 0.875rem;
+  padding-inline-end: 0;
+  border: 0;
+  background-color: transparent;
+  color: var(--color-text-on-table);
+  font: inherit;
+  text-align: start;
+}
+
+.channel:focus {
+  outline: none;
+}
+
+.plate {
+  position: relative;
+  overflow: hidden;
+  flex: none;
+  inline-size: 6.75rem;
+  block-size: 4.125rem;
+  border-radius: 0.9rem;
+  background-color: var(--color-plate-2);
+  background-image: var(--matter-plate);
+}
+
+.letters {
+  position: absolute;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 100%;
+  block-size: 100%;
+  color: var(--color-text-inverse);
+  font-size: var(--type-body-lg-size);
+  font-weight: var(--font-weight-semibold);
+}
+
+.letters[hidden] {
+  display: none;
+}
+
+/* The logo whole, a seventh of the plate's height around it. */
+.logo {
+  position: absolute;
+  top: 0.5rem;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- equal on both sides */
+  left: 0.5rem;
+  inline-size: 5.75rem;
+  block-size: 3.125rem;
+  object-fit: contain;
+  visibility: hidden;
+}
+
+.logo[data-loaded] {
+  visibility: visible;
+}
+
+.number {
+  flex: none;
+  inline-size: 3.75rem;
+  text-align: end;
+}
+
+.name {
+  flex: none;
+  inline-size: 17.25rem;
+  margin-inline-start: 1.5rem;
+}
+
+.programme {
+  flex: none;
+  inline-size: 34rem;
+  margin-inline-start: 1.5rem;
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.ends {
+  flex: none;
+  inline-size: 11.5rem;
+  margin-inline-start: 5rem;
+  text-align: end;
+}
+
+.name,
+.programme {
+  display: block;
+  font-size: var(--type-body-lg-size);
+  line-height: var(--type-body-lg-line);
+}
+
+.number,
+.ends {
+  font-size: 1.625rem;
+}
+
+/* The star: a mark when it is a favourite; its own stop, so it shows there in any case. */
+.star {
+  position: absolute;
+  top: 0.625rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 4rem;
+  block-size: 4rem;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- inset-inline-start needs Chromium 87 */
+  left: 67.4rem;
+  padding: 0;
+  border: 0;
+  background-color: transparent;
+  color: var(--color-text-secondary);
+}
+
+[dir='rtl'] .star {
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see above */
+  right: 67.4rem;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see above */
+  left: auto;
+}
+
+.star:focus {
+  outline: none;
+}
+
+.starOn,
+.starOff {
+  display: none;
+}
+
+.star[aria-pressed='true'] .starOn {
+  display: flex;
+}
+
+/* ---- The focused row, drawn again on its linen (UX §2.8): one layer, the only thing drawn when the focus
+   moves. The dark gap, then the ring in the lamp's colour. The marks take their ink from the tokens. ---- */
+.linen {
+  --color-accent: var(--color-text-inverse);
+  --color-accent-2: var(--color-text-inverse-soft);
+}
+
+.linenRow,
+.linenStar {
+  position: absolute;
+  background-color: var(--color-focus);
+  box-shadow:
+    0 0 0 var(--focus-ring-gap) var(--focus-gap-color),
+    0 0 0 calc(var(--focus-ring-gap) + var(--focus-ring-width)) var(--focus-ring-color);
+}
+
+.linenRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 100%;
+  padding-inline-end: 2.25rem;
+  border-radius: var(--radius-md);
+  color: var(--color-text-inverse);
+}
+
+.linenStar {
+  top: 0.625rem;
+  inline-size: 4rem;
+  block-size: 4rem;
+  margin-inline-start: 67.4rem;
+  border-radius: var(--radius-pill);
+  visibility: hidden;
+}
+
+.linen .channel {
+  position: relative;
+  color: var(--color-text-inverse-soft);
+}
+
+.linen .programme {
+  color: var(--color-text-inverse);
+}
+
+/* On the star: the row under it is as it was. */
+.onStar .linenRow,
+.onStar .channel {
+  visibility: hidden;
+}
+
+.onStar .linenStar {
+  visibility: visible;
+}
+
+.onStar .star .starOff {
+  display: flex;
+}
+
+.onStar .star[aria-pressed='true'] .starOff {
+  display: none;
+}
+
+/* OK held down (UX §2.9). */
+.linen[data-pressed] > * {
+  transform: scale(var(--pressed-scale));
+}

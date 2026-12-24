@@ -51,6 +51,7 @@ import type {
   ScreenModule,
 } from '../../shell/types.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
+import { loadRace } from '../../virtual/virtual-view.tsx';
 import { playerFeature } from '../player/index.ts';
 import {
   fakePlayback,
@@ -65,7 +66,7 @@ import type { GroupedZapLists } from './zap-rows.ts';
 export { settle };
 
 // Live TV's chunk, with the player's (registered by its support), before the tests (CHORE-FLAKE-9).
-warmUp(() => import('./live-screen.tsx'));
+warmUp(() => import('./live-screen.tsx'), loadRace);
 
 /** Runs `fn` and flushes Preact's renders and effects. */
 export const sync = (fn: () => void): void => void act(fn);
@@ -377,6 +378,8 @@ export interface LiveOptions {
   readonly open?: string | null;
   /** The library's store (default: empty); false: the app has no LibraryService. */
   readonly library?: FakeLibraryStore | false;
+  /** The TV's own drawing of the screen (UI-21), as the root asks for it. */
+  readonly tvStage?: boolean;
   /** Several saved accounts (US-67, ./grouped.test-support.ts). Default: one, as the page session. */
   readonly accounts?: {
     readonly live: LiveAccounts;
@@ -440,6 +443,7 @@ export async function startLive(options: LiveOptions = {}): Promise<Live> {
         session: { active },
         player,
         ...(options.accounts === undefined ? {} : { accounts: options.accounts.live }),
+        ...(options.tvStage === undefined ? {} : { tvStage: options.tvStage }),
       }),
       player,
     ],

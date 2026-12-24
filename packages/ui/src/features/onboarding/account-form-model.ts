@@ -19,7 +19,9 @@
 //   field, fills what it holds through CORE-04a's parser; the fields it filled are lit for a moment
 //   and named, and nothing is checked until Check account is pressed (AC1). Text it doesn't
 //   recognise changes nothing and the formats it reads are listed (AC4). The browser's own paste
-//   only: the view reads the field after it (AC3), never the clipboard.
+//   only: the view reads the field after it (AC3), never the clipboard. The parser is a lazy chunk
+//   (paste-reading.ts): text pasted before it is there waits for it, and what is typed meanwhile
+//   stays; if it doesn't load, the form says so with Try again.
 // - Replace in place (US-08; 05 §4.2 replace mode, §5.4): the same steps for one saved account,
 //   read first (`target`), the server filled in from it. The check is made for it, and the card's
 //   Replace writes the details into it (`replace`); on another server the view asks first, and its
@@ -45,6 +47,7 @@ import {
 import { isolate } from '../../i18n/bidi.ts';
 import type { AppContext } from '../../shell/types.ts';
 import { HOME_ROUTE, pathAfterAccountSaved } from '../languages/first-run.ts';
+import { createPasteReading, type PasteWait } from './paste-reading.ts';
 import type {
   AccountSession,
   AccountToSave,
@@ -94,10 +97,18 @@ export type PasteNote =
       readonly filled: readonly LoginField[];
       /** Still empty, in form order: the first takes the focus (US-03 AC2). */
       readonly missing: readonly LoginField[];
+      /** It waited for the parser: the focus moves only if it is still where the paste was. */
+      readonly late: boolean;
     }
-  | { readonly s: 'unknown' };
+  | { readonly s: 'unknown' }
+  /** The text waits for the parser, or the parser didn't load. */
+  | (PasteWait & { readonly from: PasteFrom });
 
 const UNKNOWN: PasteNote = { s: 'unknown' };
+
+/** Where the paste a note is about was; unrecognised text is always the box's. */
+export const noteFrom = (note: PasteNote | null): PasteFrom | null =>
+  note === null ? null : note.s === 'unknown' ? 'box' : note.from;
 
 /** Where the focus goes as the form shows again after the card (05 §5.4 "Back to the form"). */
 type FormStop = LoginField | 'submit';
@@ -203,6 +214,8 @@ export interface AccountFormModel extends FormSlotModel {
   typePaste(text: string): void;
   /** The paste box lost the focus: what was typed in it is read as a paste. */
   leavePaste(): void;
+  /** Try again, after a paste whose parser didn't load: it is asked for again, and the text read. */
+  pasteAgain(): void;
   /**
    * Checks the account (Check account; Try again on the card): the card shows what the provider
    * said, or the check's message (US-04). A missing or refused field is named and nothing is sent
@@ -287,6 +300,11 @@ export function createAccountFormModel(
     state.set({ ...now, ...change(now) });
   };
 
+  const reading = createPasteReading(
+    () => session.pasteReader(),
+    () => state.get().fields,
+  );
+
   // Replace mode (US-08): the saved account read, then the form shows with its server filled in
   // (05 §5.4), or with what was typed when it was left before.
   if (replacing !== undefined && replacing !== null) {
@@ -349,9 +367,9 @@ export function createAccountFormModel(
   /**
    * What a paste found fills the form: those fields are lit and named, and the server is cleaned
    * as when its field is left. An empty value fills nothing (the server field's text when the paste
-   * held only credentials).
+   * held only credentials). `late`: it waited for the parser.
    */
-  function fill(found: Partial<LoginFields>, from: PasteFrom): void {
+  function fill(found: Partial<LoginFields>, from: PasteFrom, late: boolean): void {
     const filled = LOGIN_FIELDS.filter((field) => (found[field] ?? '') !== '');
     update((now) => {
       const fields = { ...now.fields, ...found };
@@ -360,7 +378,11 @@ export function createAccountFormModel(
         errors: filled.reduce(clear, now.errors),
         hint: null,
         paste: from === 'box' ? '' : now.paste,
-        pasteNote: { s: 'filled', from, filled, missing: missingFields(fields) },
+        // None: it waited, and every field it holds was typed by hand meanwhile.
+        pasteNote:
+          filled.length === 0
+            ? null
+            : { s: 'filled', from, filled, missing: missingFields(fields), late },
         highlight: filled,
       };
     });
@@ -372,21 +394,64 @@ export function createAccountFormModel(
     });
   }
 
-  function paste(text: string, how: PasteHow = 'paste'): void {
-    const found = text.trim() === '' ? null : session.parsePaste(text);
-    if (found === null) {
-      // Nothing typed is overwritten (AC4), and an earlier paste's light goes out with its words.
-      // Characters that came at once and aren't recognised are typing: read when the box is left.
-      if (how === 'paste' && text.trim() !== '') {
-        unlight?.();
-        unlight = undefined;
-        update(() => ({ paste: text, pasteNote: UNKNOWN, highlight: [] }));
-      } else {
-        update(() => ({ paste: text, pasteNote: null }));
-      }
+  /** `again`: Try again, whose button stays, busy, while the parser is asked for. */
+  function paste(text: string, how: PasteHow = 'paste', again = false): void {
+    if (text.trim() === '') {
+      reading.drop();
+      update(() => ({ paste: text, pasteNote: null }));
       return;
     }
-    fill(found, 'box');
+    const done = reading.read(text, {
+      read(found, late) {
+        if (found !== null) {
+          fill(found, 'box', late);
+          return;
+        }
+        // Nothing typed is overwritten (AC4), and an earlier paste's light goes out with its words.
+        // Characters that came at once and aren't recognised are typing: read when the box is left.
+        if (how === 'paste') {
+          unlight?.();
+          unlight = undefined;
+          update(() => ({ paste: text, pasteNote: UNKNOWN, highlight: [] }));
+        } else {
+          update(() => ({ paste: text, pasteNote: null }));
+        }
+      },
+      unread() {
+        if (how === 'paste') update(() => ({ pasteNote: { s: 'unread', from: 'box' } }));
+      },
+    });
+    if (done) return;
+    const waits: PasteNote = { s: 'reading', from: 'box', again };
+    update(() => ({ paste: text, pasteNote: how === 'paste' ? waits : null }));
+  }
+
+  /** A link pasted in the server field; the clean-up reads one too, as the field is left (US-02). */
+  function pasteServer(text: string, again = false): void {
+    if (text.trim() === '') return;
+    // The box's text is waiting already: an address the keyboard put here is the clean-up's.
+    const { pasteNote } = state.get();
+    if (pasteNote?.s === 'reading' && pasteNote.from === 'box') return;
+    /** Nothing to say of it: after Try again, its line goes. */
+    const silent = (): void =>
+      update((now) => (now.pasteNote?.s === 'reading' ? { pasteNote: null } : {}));
+    const done = reading.read(text, {
+      read(found, late) {
+        if (found === null || (found.username === undefined && found.password === undefined)) {
+          silent();
+          return;
+        }
+        // Credentials without a server: what the field holds isn't an address, so it empties.
+        const empties = found.server === undefined && state.get().fields.server === text;
+        fill(empties ? { ...found, server: '' } : found, 'server', late);
+      },
+      unread() {
+        // The clean-up reads every kind of link: only a message on one line needs the parser.
+        if (state.get().fields.server !== text || session.cleanServer(text).ok) silent();
+        else update(() => ({ pasteNote: { s: 'unread', from: 'server' } }));
+      },
+    });
+    if (!done && again) update(() => ({ pasteNote: { s: 'reading', from: 'server', again } }));
   }
 
   /** The check's outcome: the form's refused fields, or the card (the screen is still open). */
@@ -489,9 +554,7 @@ export function createAccountFormModel(
         highlight: now.highlight.filter((lit) => lit !== field),
         ...(field === 'server' ? { hint: null } : {}),
         // The note under the server field was about what it held.
-        ...(field === 'server' && now.pasteNote?.s === 'filled' && now.pasteNote.from === 'server'
-          ? { pasteNote: null }
-          : {}),
+        ...(field === 'server' && noteFrom(now.pasteNote) === 'server' ? { pasteNote: null } : {}),
       }));
     },
 
@@ -499,20 +562,23 @@ export function createAccountFormModel(
 
     paste,
 
-    pasteServer(text) {
-      const found = text.trim() === '' ? null : session.parsePaste(text);
-      if (found === null || (found.username === undefined && found.password === undefined)) return;
-      // Credentials without a server: what the field holds isn't an address, so it empties.
-      fill({ ...found, server: found.server ?? '' }, 'server');
-    },
+    pasteServer: (text) => pasteServer(text),
 
     typePaste(text) {
+      reading.drop();
       update(() => ({ paste: text, pasteNote: null }));
     },
 
     leavePaste() {
       const { paste: text, pasteNote } = state.get();
       if (text.trim() !== '' && pasteNote === null) paste(text);
+    },
+
+    pasteAgain() {
+      const { paste: text, pasteNote, fields } = state.get();
+      if (pasteNote?.s !== 'unread') return;
+      if (pasteNote.from === 'box') paste(text, 'paste', true);
+      else pasteServer(fields.server, true);
     },
 
     submit() {
@@ -535,7 +601,12 @@ export function createAccountFormModel(
       }
       const running = new AbortController();
       check = running;
-      update(() => ({ status: { s: 'checking', from } }));
+      // A paste that still waits is late: the fields under the check stay as they were sent.
+      reading.drop();
+      update((now) => ({
+        status: { s: 'checking', from },
+        ...(now.pasteNote?.s === 'reading' ? { pasteNote: null } : {}),
+      }));
       // `check` settles with a result; a rejection all the same is a failed check.
       const failed = (caught: unknown): CheckResult => ({
         kind: 'failed',
@@ -596,6 +667,7 @@ export function createAccountFormModel(
 
     dispose() {
       disposed = true;
+      reading.drop();
       check?.abort();
       check = undefined;
       unlight?.();

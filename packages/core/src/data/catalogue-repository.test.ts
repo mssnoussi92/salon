@@ -25,6 +25,7 @@ import {
   type CatalogueSource,
   type SessionCatalogue,
 } from './catalogue-repository.ts';
+import type { ListRefused } from './index-pages.ts';
 import {
   ACCOUNT,
   category,
@@ -62,6 +63,7 @@ interface Options {
   readonly languageRules?: ContentLanguageRules;
   /** The byte guard in force; default {@link TV_LIMIT}. `null`: none known. */
   readonly maxCategoryBytes?: number | null;
+  readonly listRefused?: ListRefused;
 }
 
 async function setup(o: Options = {}) {
@@ -81,6 +83,7 @@ async function setup(o: Options = {}) {
     ...(o.budgetBytes === undefined ? {} : { budgetBytes: o.budgetBytes }),
     ...(o.languageRules === undefined ? {} : { languageRules: o.languageRules }),
     ...(limit === null ? {} : { maxCategoryBytes: limit }),
+    ...(o.listRefused === undefined ? {} : { listRefused: o.listRefused }),
   });
   const events: Revalidated[] = [];
   repo.onRevalidated((event) => events.push(event));
@@ -693,6 +696,111 @@ describe('oversize markers (ADR-0004 §7)', () => {
     expect(log.find('oversize marker not stored')).toHaveLength(1);
     expect(await failureOf(repo.items('live', '40'))).toMatchObject({ code: 'CATEGORY_TOO_LARGE' });
     expect(source.count('listItems')).toBe(1);
+  });
+
+  describe('with an index of the account (CMP-05)', () => {
+    /** An index that has `titles`, or nothing while they are undefined. */
+    function indexed(titles?: ItemSummary[]) {
+      const index = {
+        titles,
+        asked: 0,
+        listRefused: (() => {
+          index.asked += 1;
+          return Promise.resolve(index.titles);
+        }) as ListRefused,
+      };
+      return index;
+    }
+
+    it('gives the index’s list when the provider’s is refused, and keeps it as any list', async () => {
+      const index = indexed(films(3));
+      const { storage, source, repo } = await setup({ listRefused: index.listRefused });
+      source.failures.set('listItems:20', tooLarge);
+      expect(await repo.items('movie', '20')).toEqual({
+        ...{ data: films(3), fetchedAt: NOW, stale: false, origin: 'network' },
+      });
+      await flush();
+      expect(oversizeRows(storage)).toEqual([]);
+      expect(await repo.items('movie', '20')).toMatchObject({ data: films(3), origin: 'cache' });
+      expect([source.count('listItems'), index.asked]).toEqual([1, 1]);
+    });
+
+    it('never asks the index for a category that the provider gives, or that fails otherwise', async () => {
+      const index = indexed(films(3));
+      const { source, repo } = await setup({ listRefused: index.listRefused });
+      source.items.set('20', films(1));
+      source.failures.set('listItems:21', fail('PROVIDER_DOWN', 'load-category'));
+      expect(await repo.items('movie', '20')).toMatchObject({ data: films(1) });
+      expect(await failureOf(repo.items('movie', '21'))).toMatchObject({ code: 'PROVIDER_DOWN' });
+      expect(index.asked).toBe(0);
+    });
+
+    it('opens a category refused before there was an index, without asking the provider', async () => {
+      const index = indexed();
+      const storage = createMemoryStorage();
+      const { source, repo } = await setup({ storage, listRefused: index.listRefused });
+      source.failures.set('listItems:20', tooLarge);
+      expect(await failureOf(repo.items('movie', '20'))).toEqual(tooLarge.error);
+      await flush();
+      index.titles = films(3);
+      // A later start of the app.
+      const later = await setup({ storage, listRefused: index.listRefused });
+      expect(await later.repo.items('movie', '20')).toMatchObject({ data: films(3) });
+      expect(later.source.count('listItems')).toBe(0);
+      await flush();
+      expect(oversizeRows(storage)).toEqual([]);
+    });
+
+    it('while the index doesn’t have it: the same refusal, and the marker keeps its time', async () => {
+      const index = indexed();
+      const { clock, storage, source, repo } = await setup({ listRefused: index.listRefused });
+      source.failures.set('listItems:20', tooLarge);
+      await failureOf(repo.items('movie', '20'));
+      await flush();
+      clock.advance(CATALOGUE_TTL_MS.oversize);
+      expect(await failureOf(repo.items('movie', '20'))).toEqual(tooLarge.error);
+      await flush();
+      expect(oversizeRows(storage)).toMatchObject([{ id: '20', seenAt: NOW }]);
+      expect([source.count('listItems'), index.asked]).toEqual([1, 2]);
+      // 6 h after the refusal, not after the last visit, the provider is asked again.
+      clock.advance(1);
+      await failureOf(repo.items('movie', '20'));
+      expect(source.count('listItems')).toBe(2);
+    });
+
+    it('remembers the refusal of a caller that left while the index was read', async () => {
+      let isAsked = false;
+      const { storage, source, repo } = await setup({
+        listRefused: (_kind, _id, { signal }) =>
+          new Promise((resolve) => {
+            isAsked = true;
+            signal?.addEventListener('abort', () => resolve(undefined));
+          }),
+      });
+      source.failures.set('listItems:20', tooLarge);
+      const leaving = new AbortController();
+      const left = failureOf(repo.items('movie', '20', { signal: leaving.signal }));
+      await flush();
+      expect(isAsked).toBe(true);
+      leaving.abort();
+      expect(await left).toMatchObject({ code: 'UNKNOWN' });
+      await flush();
+      expect(oversizeRows(storage)).toMatchObject([{ id: '20', seenAt: NOW }]);
+    });
+
+    it('refreshes a stale list behind: the provider first, then the index', async () => {
+      const index = indexed(films(3));
+      const { clock, source, repo, events } = await setup({ listRefused: index.listRefused });
+      source.failures.set('listItems:20', tooLarge);
+      await repo.items('movie', '20');
+      clock.advance(CATALOGUE_TTL_MS.items + 1);
+      index.titles = films(4);
+      expect(await repo.items('movie', '20')).toMatchObject({ data: films(3), stale: true });
+      await flush();
+      expect(events).toHaveLength(1);
+      expect(await repo.items('movie', '20')).toMatchObject({ data: films(4), stale: false });
+      expect([source.count('listItems'), index.asked]).toEqual([2, 2]);
+    });
   });
 
   describe('under the device’s current limit (OD-13 item 3, BUG-OVERSIZE-1)', () => {

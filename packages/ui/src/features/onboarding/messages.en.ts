@@ -79,6 +79,11 @@ export const onboardingEn = {
   'onboarding.form.paste.format.stream': 'a stream link with /live/, /movie/ or /series/',
   'onboarding.form.paste.format.message':
     'a message with lines such as Server, Username and Password',
+  /** CHORE-SIZE-17: the part that reads a pasted text is still loading, or didn't load. */
+  'onboarding.form.paste.reading': 'Reading the text…',
+  'onboarding.form.paste.unread':
+    'This text couldn’t be read, because part of Salon didn’t load. Check this device’s connection to the home server, then try again. If it keeps happening, reload the page.',
+  'onboarding.form.paste.again': 'Try again',
   'onboarding.form.or': 'or fill in the fields',
   'onboarding.form.server': 'Server address',
   'onboarding.form.username': 'Username',

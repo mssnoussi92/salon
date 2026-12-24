@@ -11,6 +11,7 @@ import type { Episode, ItemSummary, SeriesDetail } from '@salon/core/domain';
 import type { PlaybackTracks, UiMode } from '@salon/core/ports';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page as browser } from 'vitest/browser';
+import { atRest } from '../../shell/test-support.tsx';
 import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
 import statesCss from '../../styles/states.css?raw';
@@ -23,7 +24,6 @@ import {
   contextOf,
   filmContextOf,
   filmList,
-  settle,
   startPlayer,
   stopPlayers,
   type Player,
@@ -53,12 +53,6 @@ const TRACKS: PlaybackTracks = {
   textBy: 'auto',
 };
 
-/** Lets the renders and the controls' fade (05 §2.9) finish. */
-async function still(): Promise<void> {
-  for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
-  await new Promise((resolve) => setTimeout(resolve, 400));
-}
-
 const box = (element: Element): DOMRect => element.getBoundingClientRect();
 
 function part(p: Player, name: string): HTMLElement {
@@ -79,8 +73,7 @@ async function playing(mode: UiMode, width: number, height: number, locale?: 'fr
     p.playback.position.set({ current: 600, duration: 6000 });
     p.playback.playing();
   });
-  await settle();
-  await still();
+  await atRest();
   return p;
 }
 
@@ -126,7 +119,7 @@ describe('the button row, with both menus', () => {
     expect(words(wide)).toHaveLength(2);
     // The window gets narrower: the row measures again.
     await browser.viewport(960, 700);
-    await still();
+    await atRest();
     expect(part(wide, 'transport').hasAttribute('data-tight')).toBe(true);
     expect(words(wide)).toEqual([]);
     expectApart(part(wide, 'transport'));
@@ -192,8 +185,7 @@ async function episode(width: number, height: number, locale: 'en-GB' | 'fr-FR')
     p.playback.position.set({ current: 4000, duration: 8000 });
     p.playback.playing();
   });
-  await settle();
-  await still();
+  await atRest();
   return p;
 }
 
@@ -247,7 +239,7 @@ describe('the end card (AC6)', () => {
       const p = await playing(mode, width, height, 'fr-FR');
       p.act(() => p.playback.state.set({ s: 'releasing', reason: 'ended' }));
       p.act(() => p.playback.state.set({ s: 'idle' }));
-      await still();
+      await atRest();
       const card = box(part(p, 'card'));
       expect(card.top).toBeGreaterThanOrEqual(box(part(p, 'top')).bottom - 0.5);
       expect(card.bottom).toBeLessThanOrEqual(height + 0.5);

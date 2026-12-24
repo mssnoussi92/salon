@@ -23,6 +23,7 @@ import {
   installDom,
   logOf,
   mount,
+  painting,
   NameTile,
   Screen,
   screenY,
@@ -32,6 +33,7 @@ import {
   sync,
   tileAt,
   tiles,
+  twinOf,
   track,
   trackWrites,
   unmount,
@@ -65,6 +67,7 @@ function gridView(
         items={items}
         itemKey={key}
         Tile={NameTile}
+        {...twinOf(extra.Tile ?? NameTile)}
         label="Films"
         layout={POSTER_GRID.tv}
         next={{ prev: 'rail', up: 'toolbar' }}
@@ -86,6 +89,7 @@ function listView(
         items={items}
         itemKey={key}
         Tile={NameTile}
+        {...twinOf(extra.Tile ?? NameTile)}
         label="Channels"
         layout={CHANNEL_LIST.tv}
         next={{ prev: 'rail' }}
@@ -158,6 +162,7 @@ describe('§3 layouts, measured once', () => {
     h.press('up');
     h.press('ok');
     expect(h.engine.focused.get()).toEqual({ id: 's/grid', index: 235 });
+    dom.afterMove();
     expect(dom.total()).toBe(0);
 
     dom.resize();
@@ -408,7 +413,8 @@ describe('§5 anchored scrolling', () => {
         renders += diffs(() => h.press('down', phase)).get(VirtualView) ?? 0;
       }
       expect(`${viewport(host).className}|${track(host).className}`).toBe(classes);
-      expect(h.clock.pending()).toBe(0);
+      // Painted tiles keep the pictures back until the focus rests (painted.test.tsx).
+      expect(h.clock.pending()).toBe(painting.on ? 1 : 0);
       unmount();
       return renders;
     };
@@ -456,6 +462,8 @@ describe('§5 anchored scrolling', () => {
       `transform:${element.style.transform}`,
       'read:',
       'transition:',
+      // The render that follows keeps the track as long as its content.
+      `block-size:${element.style.blockSize}`,
     ]);
     expect(dom.reads.get('getBoundingClientRect')).toBeUndefined();
     dom.reset();
@@ -699,6 +707,19 @@ describe('§5 anchored scrolling', () => {
   });
 });
 
+describe('§4 the track', () => {
+  it('is as long as its content wherever the window is, on the block axis: its layer keeps its place (CHORE-GRID-16)', () => {
+    const h = harness();
+    const host = mount(gridView(h, films(2000)));
+    const long = `${String(contentSize(2000, G))}px`;
+    expect(track(host).style.blockSize).toBe(long);
+    focus(h, 's/grid', 1500);
+    expect(track(host).style.blockSize).toBe(long);
+    mount(gridView(h, films(12)));
+    expect(track(host).style.blockSize).toBe(`${String(contentSize(12, G))}px`);
+  });
+});
+
 describe('§6 the render window', () => {
   // The three walks below have 30 s. 300 or 333 presses, each a render of the window in happy-dom
   // and a check of the tiles: about 1 s on an idle laptop under coverage, up to 4.9 s with the
@@ -706,13 +727,14 @@ describe('§6 the render window', () => {
   // (CHORE-FLAKE-9). The work is the test, so it gets the time virtual-pool.test.tsx's 2,000-poster
   // walk has (CHORE-FLAKE-8).
 
-  /** Walks Down from index 0 to the end of a 2,000-poster grid, calling `check` after each press. */
+  /** Walks Down from index 0 to the end of a 2,000-poster grid, calling `check` once each move has settled. */
   function walk(check: (host: HTMLElement, h: Harness) => void): void {
     const h = harness();
     const host = mount(gridView(h, films(2000)));
     focus(h, 's/grid', 0);
     for (let step = 0; step < lineCount(2000, G) - 1; step += 1) {
       h.press('down');
+      dom.afterMove();
       check(host, h);
     }
     expect(h.engine.focused.get()?.index).toBe(1998);
@@ -733,21 +755,106 @@ describe('§6 the render window', () => {
     });
   }, 30_000);
 
-  it('keeps the window while it covers half a screen beyond each visible edge; past that, renders once after the focus moved', () => {
+  it('keeps the window while it covers half a screen beyond each visible edge; past that, renders one line of tiles once the move is on screen, never with the key (CHORE-GRID-16)', () => {
     const h = harness();
     const host = mount(gridView(h, films(2000)));
     focus(h, 's/grid', 0);
     let shifts = 0;
     for (let step = 0; step < 100; step += 1) {
-      const before = indexes(host).join();
-      const renders = diffs(() => h.press('down')).get(VirtualView) ?? 0;
-      const changed = indexes(host).join() !== before;
-      expect(renders).toBe(changed ? 1 : 0);
-      if (changed) shifts += 1;
+      const before = new Set(indexes(host));
+      const withKey = diffs(() => h.press('down'));
+      expect([withKey.get(VirtualView) ?? 0, withKey.get(NameTile) ?? 0]).toEqual([0, 0]);
+      // The frame that shows the move renders nothing either; the next one shifts the window.
+      expect(diffs(dom.frames).get(VirtualView) ?? 0).toBe(0);
+      const after = diffs(dom.frames);
+      const fresh = indexes(host).filter((index) => !before.has(index)).length;
+      expect(fresh).toBeLessThanOrEqual(G.columns);
+      expect(after.get(VirtualView) ?? 0).toBe(fresh > 0 && !painting.on ? 1 : 0);
+      // A painted twin renders once more when it is made (test-support.tsx).
+      const made = painting.on ? tiles(host).length - before.size : 0;
+      expect(after.get(NameTile) ?? 0).toBe(fresh + made);
+      if (fresh > 0) shifts += 1;
+      expect(dom.queuedFrames()).toBe(0);
     }
-    // About one render every second row (DESIGN.md §6).
-    expect(shifts).toBeGreaterThan(30);
-    expect(shifts).toBeLessThanOrEqual(55);
+    // One line for each line the focus goes down, but for the first ones (DESIGN.md §6).
+    expect(shifts).toBeGreaterThan(90);
+  });
+
+  it('keys faster than the frames: what is on screen is always rendered, and the window catches up', () => {
+    const h = harness();
+    const host = mount(gridView(h, films(2000)));
+    focus(h, 's/grid', 0);
+    for (let step = 1; step <= 40; step += 1) {
+      h.press('down', step === 1 ? 'down' : 'repeat');
+      const rendered = new Set(indexes(host).map((index) => lineOf(index, G)));
+      const visible = visibleLines(-shift(track(host)).y, 2000, G);
+      for (let line = visible.start; line < visible.end; line += 1) {
+        expect(rendered.has(line)).toBe(true);
+      }
+      if (step % 5 === 0) dom.frames();
+    }
+    dom.afterMove();
+    const visible = visibleLines(-shift(track(host)).y, 2000, G);
+    const half = Math.ceil((0.5 * G.viewport) / G.pitch);
+    expect(indexes(host)).toContain((visible.end + half) * G.columns - 1);
+  });
+
+  it('a list that goes before the frame of its last move shifts nothing', () => {
+    const h = harness();
+    mount(gridView(h, films(2000)));
+    focus(h, 's/grid', 0);
+    for (let step = 0; step < 6; step += 1) h.press('down');
+    expect(dom.queuedFrames()).toBe(1);
+    unmount();
+    expect(dom.queuedFrames()).toBe(0);
+  });
+
+  it('a list or a size that changes while a shift waits: the shift is for what is there now, and the next key has its tiles (CHORE-GRID-16)', () => {
+    const h = harness();
+    const host = mount(gridView(h, films(2000)));
+    /** The window is whole around what shows, in a list of `count` films at the measured size. */
+    const whole = (count: number, viewportBlock: number): void => {
+      expect(dom.queuedFrames()).toBe(0);
+      const g = resolveGeometry(POSTER_GRID.tv, { inline: 1388, block: viewportBlock, rootPx: 16 });
+      const visible = visibleLines(-shift(track(host)).y, count, g);
+      const half = Math.ceil((0.5 * g.viewport) / g.pitch);
+      const rendered = new Set(indexes(host).map((index) => lineOf(index, g)));
+      const last = Math.min(lineCount(count, g), visible.end + half);
+      for (let line = Math.max(0, visible.start - half); line < last; line += 1) {
+        expect(rendered.has(line)).toBe(true);
+      }
+      expect(Math.max(...indexes(host))).toBeLessThan(count);
+      expect(focusedIndex()).toBe(h.engine.focused.get()?.index);
+    };
+    /** Down until a shift of the window waits. */
+    const wait = (): void => {
+      for (let step = 0; step < 20 && dom.queuedFrames() === 0; step += 1) h.press('down');
+      expect(dom.queuedFrames()).toBe(1);
+    };
+
+    focus(h, 's/grid', 600);
+    dom.afterMove();
+    // A refresh with new films before the focused one, then one that leaves few.
+    wait();
+    mount(gridView(h, [...films(60, 'new'), ...films(2000)]));
+    dom.afterMove();
+    whole(2060, 1004);
+    wait();
+    mount(gridView(h, films(45)));
+    dom.afterMove();
+    whole(45, 1004);
+
+    // The header slides away, or comes back: the list is measured again before the shift.
+    mount(gridView(h, films(2000, 'g')));
+    focus(h, 's/grid', 600);
+    dom.afterMove();
+    for (const block of [1180, 828]) {
+      wait();
+      dom.size.block = block;
+      dom.resize();
+      dom.afterMove();
+      whole(2000, block);
+    }
   });
 
   it('a move one line past the visible edge finds its tile rendered already: element(index) is never null on a one-step move', () => {
@@ -774,7 +881,8 @@ describe('§6 the render window', () => {
       h.engine.handle({ action: 'back', phase: 'down', heldMs: 0, at: 0, source: 'keys' });
       during = focusedIndex();
     });
-    expect(during).not.toBe(0);
+    // Painted tiles are there with the key; Preact's come with its render.
+    expect(during === 0).toBe(painting.on);
     expect(focusedIndex()).toBe(0);
     expect(tileAt(host, 0)?.querySelector('button')?.classList.contains('is-focused')).toBe(true);
     expect(h.renderedCalls.get('s/grid')).toBeGreaterThan(calls);

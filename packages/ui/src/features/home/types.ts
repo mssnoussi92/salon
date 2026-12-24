@@ -10,6 +10,7 @@ import type {
   SeriesDetail,
 } from '@salon/core/domain';
 import type { ReadableStore } from '@salon/core/ports';
+import type { ExpiryBannerSlot } from '../accounts/index.ts';
 import type { GroupedZapLists } from '../live/zap-rows.ts';
 import type { PlayerLauncher } from '../player/types.ts';
 import type { MainAction } from '../series-detail/episodes.ts';
@@ -27,6 +28,8 @@ export interface HomeDeps {
   readonly player: PlayerLauncher;
   /** Several saved accounts together (US-69b); absent, Home is always the account in use's. */
   readonly accounts?: HomeAccounts;
+  /** The expiry banner's place above Home (US-09): Home's chunk has the banner (CHORE-SIZE-17). */
+  readonly banner?: Pick<ExpiryBannerSlot, 'show'>;
 }
 
 /** What Home takes for "All accounts", beside `AppContext.accounts` and `AppServices.across`. */

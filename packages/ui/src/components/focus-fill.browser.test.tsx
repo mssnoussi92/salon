@@ -22,6 +22,7 @@ import {
   OrderRow,
   SettingsRow,
 } from './rows.tsx';
+import { pictureOf, type Rgb } from './picture.test-support.ts';
 import rowStyles from './rows.module.css';
 import { kit, unmountKits, type Kit } from './test-support.tsx';
 
@@ -35,8 +36,6 @@ afterEach(() => {
   unmountKits();
   document.documentElement.removeAttribute('data-ui');
 });
-
-type Rgb = readonly [number, number, number];
 
 /** The channels of a computed colour, and its alpha. */
 function parts(color: string): { readonly rgb: Rgb; readonly alpha: number } {
@@ -203,29 +202,6 @@ it('every word on the fill has 4.5:1', async () => {
   );
   expect(all.filter(([, ratio]) => ratio < 4.5)).toEqual([]);
 });
-
-/** An element's picture: the colour at each of its CSS pixels, `at(x, y)` from its top left. */
-async function pictureOf(element: Element) {
-  const base64 = await page.screenshot({ element, save: false });
-  const image = new Image();
-  image.src = `data:image/png;base64,${base64}`;
-  await image.decode();
-  const canvas = document.createElement('canvas');
-  canvas.width = image.width;
-  canvas.height = image.height;
-  const context = canvas.getContext('2d');
-  if (context === null) throw new Error('no canvas');
-  context.drawImage(image, 0, 0);
-  const { data } = context.getImageData(0, 0, image.width, image.height);
-  return {
-    width: image.width,
-    height: image.height,
-    at(x: number, y: number): Rgb {
-      const i = 4 * (Math.floor(y) * image.width + Math.floor(x));
-      return [data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0];
-    },
-  };
-}
 
 /** How far a colour is from every mix of `a` and `b`. */
 function fromMix(color: Rgb, a: Rgb, b: Rgb): number {

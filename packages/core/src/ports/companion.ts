@@ -5,9 +5,12 @@
 // core/schemas (L3), shared by the client and the server.
 import type {
   CatalogueKind,
+  ErrorCode,
   IndexId,
   ItemSummary,
   LangTag,
+  SmartKind,
+  SmartWhere,
   SourceSecrets,
   SourceType,
 } from '../domain/index.ts';
@@ -22,6 +25,11 @@ export interface ServerCapabilities {
   readonly features: {
     readonly handoff: boolean;
     readonly searchIndex: boolean;
+    /**
+     * `index.titles` (US-64). An older companion doesn't say it, and its 404 for the route would read
+     * as "no index": the schema makes an absent one false, and then nothing is asked.
+     */
+    readonly titles: boolean;
     readonly relay: boolean;
     readonly sync: boolean;
     readonly catalogueCache: boolean;
@@ -59,12 +67,23 @@ export interface HandoffEnvelope {
   readonly accounts: readonly HandoffAccount[];
 }
 
+/** An index and its last build: the answer to `ensure` and to `status` (ADR-0011 §1). */
 export interface IndexStatus {
   readonly indexId: IndexId;
   readonly state: 'building' | 'ready' | 'failed';
-  /** Epoch ms of the last finished build. */
+  /**
+   * Epoch ms of the last finished build. Present: the index can be searched, whatever the `state`,
+   * because a refresh, a failure and a stop all keep the last good one.
+   */
   readonly builtAt?: number;
   readonly counts?: Readonly<Record<CatalogueKind, number>>;
+  /**
+   * Only while `building`: the list being read, in this order, then the file being written. There
+   * is no percentage: a list's size is known only once it is there.
+   */
+  readonly step?: 'categories' | 'live' | 'movie' | 'series' | 'saving';
+  /** Why the build failed. `failed` without it: a device stopped the build (`cancel`). */
+  readonly error?: ErrorCode;
 }
 
 /** `POST /api/v1/index/<indexId>/search`, and the device's fallback search (ADR-0011 §2). */
@@ -82,16 +101,55 @@ export interface SearchRequest {
   readonly limitPerKind: number;
 }
 
-/** A search result carries its language tags (ADR-0019 §5). */
+/**
+ * A title found. In an answer of the companion, `source.invalid` stands for the account's own host
+ * in its name, title, image and `epgChannelId`: the device puts the host back.
+ */
 export interface SearchHit extends ItemSummary {
+  /** The tags of its categories (ADR-0019 §5). */
   readonly langTags: readonly LangTag[];
+  /**
+   * Where the matcher puts it for this query, the smaller the better (PRD US-38 AC4). Ties go to
+   * the most recently added. It puts the answers of several accounts in one order, so it compares
+   * only hits of one kind, for the same query. Not a score: 0, 5 and 6 mean nothing by themselves.
+   */
+  readonly rank: number;
 }
 
-/** Grouped by kind, at most `limitPerKind` each, under 50 KB (ADR-0011 §2). */
+/** Grouped by kind, best first, at most `limitPerKind` each, under 50 KB (ADR-0011 §2). */
 export interface SearchResults {
   /** `cached-only`: the device searched the categories it has cached (03 §4.4). */
   readonly scope: 'full' | 'cached-only';
   readonly groups: Readonly<Partial<Record<CatalogueKind, readonly SearchHit[]>>>;
+}
+
+/**
+ * `POST /api/v1/index/<indexId>/titles` (US-64): a smart category's filter, asked of one index. One
+ * index a request, as a search: the companion never learns which accounts belong together.
+ */
+export interface TitlesRequest {
+  readonly kind: SmartKind;
+  readonly where: SmartWhere;
+  /** Of `kind`: the hidden categories and the filter's own, as a search says them (ADR-0011 §2). */
+  readonly excludeCategoryIds: readonly string[];
+  readonly includeAdultItems: boolean;
+  readonly offset: number;
+  /** At most 100. */
+  readonly limit: number;
+}
+
+/**
+ * The answer, the newest added first, under 50 KB: a page may hold fewer titles than its `limit`,
+ * and the next one starts after those it got. `source.invalid` stands for the account's own host, as
+ * in a {@link SearchHit}.
+ */
+export interface TitlesPage {
+  /** The language tags as a hit of the search has them: the categories' and the name's own. */
+  readonly items: readonly (ItemSummary & { readonly langTags: readonly LangTag[] })[];
+  /** All that this index has for the request, whatever the page. */
+  readonly total: number;
+  /** Epoch ms. Another one than the page before had: the index was built again in between. */
+  readonly builtAt: number;
 }
 
 /** A page of a huge category from the index, at most 500 items (ADR-0011 §7). */
@@ -117,7 +175,14 @@ export interface CompanionClient {
       readonly secrets: SourceSecrets;
     }): Promise<IndexStatus>;
     status(indexId: IndexId): Promise<IndexStatus>;
+    /**
+     * Stops this index's build, whichever device asked for it: a film starts (AGENTS.md rule 4).
+     * It resolves when nothing runs too, and a build that is `saving` finishes.
+     */
+    cancel(indexId: IndexId): Promise<void>;
     search(indexId: IndexId, request: SearchRequest, signal?: AbortSignal): Promise<SearchResults>;
+    /** The titles that meet a filter, newest first (US-64). Only while `features.titles` is true. */
+    titles(indexId: IndexId, request: TitlesRequest, signal?: AbortSignal): Promise<TitlesPage>;
     /** Huge categories (ADR-0011 §7): offset and limit ≤ 500. */
     items(
       indexId: IndexId,

@@ -1,0 +1,189 @@
+// The search index over HTTP (CMP-03a, CMP-03b, CMP-05, US-64; ADR-0011 §1, §2, §7; US-37, US-26 AC5;
+// DESIGN.md §2, §12): a device sends an account's login once, and asks how the build goes; the login
+// ends with the build. Then it searches, a request for each account, asks for a smart category's
+// titles in the same way, and reads a category that is too large for it, a page at a time. Neither the
+// query nor a filter nor a title is logged.
+import { CATALOGUE_KINDS, parseIndexId, type Result } from '@salon/core/domain';
+import type { LogFields, SearchRequest, TitlesRequest } from '@salon/core/ports';
+import {
+  CategoryPageQuerySchema,
+  IndexBuildRequestSchema,
+  SearchRequestSchema,
+  TitlesRequestSchema,
+} from '@salon/core/schemas';
+import { splitXtreamAccount } from '@salon/core/sources/xtream';
+import { ApiError } from '../../errors.ts';
+import type { CompanionModule } from '../module.ts';
+import { addressRuleOf } from './address.ts';
+import { createIndexBuilds } from './builds.ts';
+import { systemClock } from './clock.ts';
+import type { OpenIndex } from './index-file.ts';
+import { createIndexFiles } from './index-files.ts';
+import { pageIn } from './pages.ts';
+import { createResidents } from './residents.ts';
+import { createStartBuild } from './run-build.ts';
+import { searchIn } from './search.ts';
+import { titlesIn } from './titles.ts';
+import type { BuildRequest, FileProblem } from './types.ts';
+
+/** An address and a login, each at its limit. */
+export const BUILD_BODY_LIMIT = 2 * 1024;
+export const BUILDS_PER_MINUTE = 10;
+/** A build takes one to two minutes, most of it the provider's download. */
+const RETRY_AFTER_S = 15;
+
+/**
+ * 03 §7.5. The excluded categories fill it: 458 of the largest account measured take 5 KB, and it
+ * has room for 6,500 with IDs of 7 digits. A smart category's request has the same list, of one kind.
+ */
+export const SEARCH_BODY_LIMIT = 64 * 1024;
+/**
+ * A device searches each of its accounts: this is two searches a second in 5 of them, or one every
+ * 2 s in all 20 it can have. A person types more slowly; a loop is stopped.
+ */
+export const SEARCHES_PER_MINUTE = 600;
+/**
+ * The same for the pages of the smart categories: one of 500 cards is 5 of them in an account, and a
+ * filter that is being made asks each account for its total at every change.
+ */
+export const TITLES_PER_MINUTE = 600;
+/** The longest list a device keeps is 189 pages (32 MB: core/data/index-pages.ts): three of them. */
+export const PAGES_PER_MINUTE = 600;
+
+const MB = 1024 * 1024;
+
+interface OfIndex {
+  readonly Params: { readonly indexId: string };
+}
+
+interface OfCategory {
+  readonly Params: OfIndex['Params'] & { readonly kind: string; readonly categoryId: string };
+  readonly Querystring: { readonly offset: number; readonly limit: number };
+}
+
+export const index: CompanionModule = {
+  name: 'index',
+  features: ['searchIndex', 'titles'],
+  routes(app, { config, now, counts }) {
+    const { dir, budgetBytes, hmacKey } = config.index;
+    const lineOf = (level: 'info' | 'warn') => (message: string, fields?: LogFields) => {
+      app.log[level]({ module: 'index', ...fields }, message);
+    };
+    const log = { info: lineOf('info'), warn: lineOf('warn') };
+    const files = createIndexFiles({ dir, budgetBytes, now });
+    // Production alone has the memory for a build beside the indexes that stay (ADR-0011 §6).
+    const isRoomy = config.instance === 'prod';
+    const residents = createResidents({
+      dir,
+      files,
+      isOnlyOneAllowed: () => !isRoomy && builds.count() > 0,
+      log,
+    });
+    const startBuild = createStartBuild({ clock: systemClock, log });
+    const builds = createIndexBuilds({
+      key: hmacKey,
+      rule: addressRuleOf(config),
+      files,
+      startBuild(input, onStep) {
+        if (!isRoomy) residents.clear();
+        return startBuild(input, onStep);
+      },
+      now,
+      log,
+    });
+    counts.set('indexes', () => files.count());
+    counts.set('indexBuilds', () => builds.count());
+    counts.set('residentIndexes', () => residents.count());
+    counts.set('residentIndexMb', () => Math.round(residents.bytes() / MB));
+    app.addHook('onReady', () => builds.open());
+    // Not `onClose`: that one waits for the open requests first, and the build for nobody.
+    app.addHook('preClose', () => builds.close());
+
+    /**
+     * What `read` makes of the index, whatever its state says: a refresh, a failure and a stop all
+     * keep the last good file. 404 without one, or when `read` finds nothing it could answer from.
+     * Otherwise it is a use: the file stays another 30 days.
+     */
+    async function answerFrom<T>(
+      { indexId: given }: OfIndex['Params'],
+      read: (index: OpenIndex) => Promise<Result<T | undefined, FileProblem>>,
+    ): Promise<T> {
+      const indexId = parseIndexId(given);
+      const answer = indexId === null ? undefined : await residents.use(indexId, read);
+      if (indexId === null || answer === undefined) throw new ApiError(404, 'not-found');
+      files.used(indexId);
+      return answer;
+    }
+
+    app.post<{ Body: BuildRequest }>(
+      '/builds',
+      {
+        bodyLimit: BUILD_BODY_LIMIT,
+        config: { rateLimit: { max: BUILDS_PER_MINUTE, timeWindow: 60_000 } },
+        schema: { body: IndexBuildRequestSchema },
+      },
+      ({ body }, reply) => {
+        const account = splitXtreamAccount({ ...body.config, ...body.secrets });
+        if (!account.ok) {
+          const fields = account.error.map(({ field }) =>
+            field === 'baseUrl' ? `config.${field}` : `secrets.${field}`,
+          );
+          throw new ApiError(400, 'invalid-body', fields);
+        }
+        const answer = builds.ask({ type: 'xtream', ...account.value });
+        if (answer === undefined) {
+          reply.header('retry-after', RETRY_AFTER_S);
+          throw new ApiError(503, 'build-running');
+        }
+        return reply.code(answer.state === 'building' ? 202 : 200).send(answer);
+      },
+    );
+
+    app.get<OfIndex>('/:indexId', ({ params }) => {
+      const indexId = parseIndexId(params.indexId);
+      const answer = indexId === null ? undefined : builds.answerFor(indexId);
+      if (answer === undefined) throw new ApiError(404, 'not-found');
+      return answer;
+    });
+
+    app.post<OfIndex & { Body: SearchRequest }>(
+      '/:indexId/search',
+      {
+        bodyLimit: SEARCH_BODY_LIMIT,
+        config: { rateLimit: { max: SEARCHES_PER_MINUTE, timeWindow: 60_000 } },
+        schema: { body: SearchRequestSchema },
+      },
+      ({ params, body }) => answerFrom(params, (index) => searchIn(index, body)),
+    );
+
+    app.post<OfIndex & { Body: TitlesRequest }>(
+      '/:indexId/titles',
+      {
+        bodyLimit: SEARCH_BODY_LIMIT,
+        config: { rateLimit: { max: TITLES_PER_MINUTE, timeWindow: 60_000 } },
+        schema: { body: TitlesRequestSchema },
+      },
+      ({ params, body }) => answerFrom(params, (index) => titlesIn(index, body)),
+    );
+
+    app.get<OfCategory>(
+      '/:indexId/categories/:kind/:categoryId/items',
+      {
+        config: { rateLimit: { max: PAGES_PER_MINUTE, timeWindow: 60_000 } },
+        schema: { querystring: CategoryPageQuerySchema },
+      },
+      ({ params, query }) => {
+        const kind = CATALOGUE_KINDS.find((one) => one === params.kind);
+        if (kind === undefined) throw new ApiError(404, 'not-found');
+        return answerFrom(params, (index) => pageIn(index, kind, params.categoryId, query));
+      },
+    );
+
+    // Whatever the ID: the device wants no build of it to run, and none does.
+    app.post<OfIndex>('/builds/:indexId/cancel', async ({ params }, reply) => {
+      const indexId = parseIndexId(params.indexId);
+      if (indexId !== null) await builds.stop(indexId);
+      return reply.code(204).send();
+    });
+  },
+};

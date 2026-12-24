@@ -716,12 +716,14 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
     if (!isCurrent(run)) return;
     const { maybeRefused = false, ...error } = found;
     const busy = error.code === 'ACCOUNT_BUSY';
-    // A copy from another account (PLY-28, E1) gets no busy retry: the next source is the retry.
+    // A copy from another account (PLY-28, E1) gets no busy retry: the next source is the retry. Nor
+    // does a start that hung and has a next copy in its account (CORE-20): nobody waits 15 s twice.
     if (
       (busy || maybeRefused) &&
       failure.phase === 'start' &&
       !run.busyRetried &&
-      run.ctx.origin === undefined
+      run.ctx.origin === undefined &&
+      !(failure.timedOut === true && movesOn(run.ctx))
     ) {
       run.busyRetried = true;
       const ms = error.retryAfterMs ?? timings.busyRetryMs;
@@ -1001,7 +1003,7 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
       run.started = true;
       unlearn(source, route.engine);
       notify('started', () =>
-        observer?.started?.(infoOf(run.ctx), route, { ...run.marks, request, firstFrame }),
+        observer?.started?.(infoOf(run.ctx), route, { ...run.marks, request, firstFrame }, run.ctx),
       );
     }
     if (movedTo !== undefined) {
@@ -1072,6 +1074,16 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
     } catch {
       log.error('playback: refuse hook failed', about(ctx));
       return null;
+    }
+  }
+
+  /** CORE-20: the `movesOn` hook's answer; false for one that throws, which is logged. */
+  function movesOn(ctx: PlayContext): boolean {
+    try {
+      return deps.movesOn?.(ctx) === true;
+    } catch {
+      log.error('playback: movesOn hook failed', about(ctx));
+      return false;
     }
   }
 

@@ -8,16 +8,16 @@
 // "Status": an account's Status (S08) at `/accounts/:id`, a lazy chunk too, which an error about
 // the account in use opens as well (Check account, through `AppContext.statusActive`); US-51b's
 // panels offer Switch account through `AppContext.switcher`. The expiry banner at the top of Home
-// (US-09) reads the same saved accounts, about the one in use, and stays in the first download.
+// (US-09) reads the same saved accounts, about the one in use, and comes with Home's chunk
+// (CHORE-SIZE-17): this entry holds its place in the shell.
 // OD-11 item 2's dashboard over every account would read them too: nothing here assumes one.
 // With two or more saved accounts the switcher is the account chooser (US-69; ADR-0020 §9; OD-15):
 // All accounts or one, kept on the device, which the header's chip names (`headerAccountsView`).
-import { derived } from '@salon/core/ports';
+import { derived, writable, type ReadableStore } from '@salon/core/ports';
 import type { AccountSwitcher, FeatureModule, HomeBanner } from '../../shell/types.ts';
-import { expiryBannerOf } from './expiry-banner.tsx';
-import { usable } from './expiry-banner-model.ts';
 import { STATUS_PATTERN } from './status-path.ts';
 import type { AccountsDeps } from './types.ts';
+import { usable } from './usable.ts';
 
 export { accountStatusPath } from './status-path.ts';
 /** The header chip's view with two or more saved accounts (US-69), for `HeaderAccount.several`. */
@@ -52,13 +52,30 @@ export function accountsFeature(deps: AccountsDeps): FeatureModule {
   };
 }
 
+/** The expiry banner's place at the top of Home: the shell's side, and Home's. */
+export interface ExpiryBannerSlot {
+  /** For the shell (`ShellOptions.banner`): null until Home has opened once. */
+  readonly banner: ReadableStore<HomeBanner | null>;
+  /**
+   * For Home (`HomeDeps.banner`), whose chunk has the banner: it is made as Home first opens, once,
+   * so what ✕ hid stays hidden for the page's life.
+   */
+  show(bannerOf: (deps: AccountsDeps, manager: string) => HomeBanner): void;
+}
+
 /**
  * The expiry banner (US-09 AC4, US-07 AC3) about the account in use, for the top of Home; the
- * root hands it to the shell (`ShellOptions.banner`). Switch account opens the switcher, or this
+ * root hands its place to the shell and to Home. Switch account opens the switcher, or this
  * manager where the shell has none.
  */
-export function expiryBanner(deps: AccountsDeps): HomeBanner {
-  return expiryBannerOf(deps, ACCOUNTS_PATH);
+export function expiryBanner(deps: AccountsDeps): ExpiryBannerSlot {
+  const banner = writable<HomeBanner | null>(null);
+  return {
+    banner,
+    show(bannerOf) {
+      if (banner.get() === null) banner.set(bannerOf(deps, ACCOUNTS_PATH));
+    },
+  };
 }
 
 type SwitcherView = typeof import('./switcher.tsx');

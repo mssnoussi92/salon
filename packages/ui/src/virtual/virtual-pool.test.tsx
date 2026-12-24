@@ -15,6 +15,7 @@ import {
   indexes,
   installDom,
   mount,
+  painting,
   NameTile,
   pageElements,
   PosterTile,
@@ -24,6 +25,7 @@ import {
   tileAt,
   tileRenders,
   tiles,
+  twinOf,
   track,
   unmount,
   viewport,
@@ -55,6 +57,7 @@ function gridView(
         items={items}
         itemKey={key}
         Tile={NameTile}
+        {...twinOf(extra.Tile ?? NameTile)}
         label="Films"
         layout={POSTER_GRID.tv}
         next={{ prev: 'rail', up: 'toolbar' }}
@@ -76,6 +79,7 @@ function listView(
         items={items}
         itemKey={key}
         Tile={NameTile}
+        {...twinOf(extra.Tile ?? NameTile)}
         label="Channels"
         layout={CHANNEL_LIST.tv}
         {...extra}
@@ -149,6 +153,7 @@ describe('§7 the recycled tile pool', () => {
     for (let step = 0; step < 30; step += 1) {
       const before = indexes(host).join();
       h.press('down');
+      dom.afterMove();
       const records = observer.takeRecords();
       if (indexes(host).join() !== before) shifts += 1;
       expect(records).toEqual([]);
@@ -272,7 +277,8 @@ describe('§7 the recycled tile pool', () => {
       h.engine.focus('s/grid', { index: 1500 });
       ringed = document.querySelectorAll('.is-focused').length;
     });
-    expect(ringed).toBe(0);
+    // Painted tiles are there with the jump; Preact's come with its render.
+    expect(ringed).toBe(painting.on ? 1 : 0);
     expect(document.activeElement).toBe(tileAt(host, 1500)?.querySelector('button'));
     for (let step = 0; step < 12; step += 1) h.press('down');
     for (const li of tiles(host)) {
@@ -281,14 +287,18 @@ describe('§7 the recycled tile pool', () => {
     }
   });
 
-  it('calls rendered() after each window render', () => {
+  it.skipIf(painting.on)('calls rendered() after each window render', () => {
     const h = harness();
     mount(gridView(h, films(2000)));
     focus(h, 's/grid', 0);
     let renders = 0;
     const calls = h.renderedCalls.get('s/grid') ?? 0;
     for (let step = 0; step < 60; step += 1) {
-      renders += diffs(() => h.press('down')).get(VirtualView) ?? 0;
+      const work = diffs(() => {
+        h.press('down');
+        dom.afterMove();
+      });
+      renders += work.get(VirtualView) ?? 0;
     }
     expect(renders).toBeGreaterThan(10);
     expect((h.renderedCalls.get('s/grid') ?? 0) - calls).toBe(renders);

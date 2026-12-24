@@ -132,6 +132,11 @@
   line-height: var(--type-secondary-line);
 }
 
+/* Try again under the note of a text that couldn't be read (CHORE-SIZE-17). */
+.again {
+  margin-block-start: var(--space-2);
+}
+
 .formats {
   margin-block-start: var(--space-1);
   padding-inline-start: calc(var(--icon-size-control) + var(--space-2) + 1.25em);
@@ -194,14 +199,9 @@
   min-inline-size: 24rem;
 }
 
-.panel {
-  margin-block-end: var(--space-5);
-}
-
 /* About 60 % of the TV's width for the boxes, and "Press OK to type" beside them (its place is
    kept on every field, so the boxes line up). */
-:root[data-ui='tv'] .fields,
-:root[data-ui='tv'] .panel {
+:root[data-ui='tv'] .fields {
   max-inline-size: 72rem;
 }
 

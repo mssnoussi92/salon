@@ -1,31 +1,32 @@
 // The CompanionClient, lite (CORE-12; ADR-0003 (b), ADR-0010 §1–2; 03 §3.4.8, §4.1, §6.2).
 // v0.1 has no companion: Caddy answers 404 for every `/api/*` path. This client asks
-// `GET <base>/capabilities` once per start and keeps the answer in a read-only store, which the
-// features that need the companion read through `requires.server` (03 §3.4.9, from v0.2):
+// `GET <base>/capabilities` and keeps the answer in a read-only store, which the features that need
+// the companion read through `requires.server` (03 §3.4.9, from v0.2):
 // - a 2xx whose body is JSON and validates (`ServerCapabilitiesSchema`): the capabilities, unknown
 //   keys dropped, another `apiVersion` refused (03 §5.7);
 // - a 404 (v0.1), another status, a network error, a timeout (2 s, which the transport enforces
 //   over the whole exchange, body included), a body too large, not JSON or not valid: null, "no
-//   companion", and every feature that requires it stays hidden. Nothing is asked again before
-//   the next start: a 404 is never re-probed (ADR-0003); re-probing an unreachable companion
-//   (03 §6.2) comes in v0.2 with the first feature that needs it.
-// When it asks is the composition root's: once, after the first paint, never awaited, so it can't
-// delay the first screen. The request is a bare same-origin GET (no header, no body, no query),
+//   companion", and every feature that requires it stays hidden.
+// It never asks by itself (ADR-0003: no re-probe in the background). The composition root asks once,
+// after the first paint, never awaited, so it can't delay the first screen; while the answer is
+// null, Search asks again as long as it is open (CORE-16, `AccountIndexes`; 03 §6.2), because the
+// companion may just have been starting again. Never two at a time, and never once it has said what
+// it can do. The request is a bare same-origin GET (no header, no body, no query),
 // and the fetch transport sends no cookie and no Referer: no credential and no account data ever
 // goes to the companion from here. Logs carry the outcome, the HTTP status, the error code and the
 // failing schema paths, never the body.
 // The schema check (Valibot) is imported only when a body arrives: on the web a lazy chunk, which
 // v0.1's 404 never downloads.
-// The port's other two parts aren't made here. `handoff` is `createHandoffCalls` (../handoff,
-// CORE-17), in the lazy chunk of the screens that send and receive, because it brings Valibot: this
-// client has no `handoff`, and its type says so (CORE-01c). The search index is CORE-16's: until
-// then its calls reject with COMPANION_UNAVAILABLE.
-import { fail, toAppError } from '../../domain/index.ts';
+// The port's other two parts aren't made here, and this client's type says so (CORE-01c, CORE-01e):
+// both bring Valibot, so each is in the lazy chunk of what uses it. `handoff` is
+// `createHandoffCalls` (../handoff, CORE-17); `index` is `createIndexCalls` (./index-calls.ts).
+import { toAppError } from '../../domain/index.ts';
 import { writable } from '../../ports/store.ts';
 import type {
   CompanionClient,
   HttpRequest,
   HttpTransport,
+  LogFields,
   Logger,
   ServerCapabilities,
 } from '../../ports/index.ts';
@@ -44,19 +45,17 @@ export interface CompanionClientDeps {
   readonly log: Logger;
 }
 
-/** The port without its handoff calls (../handoff), plus what the composition root drives. */
-export interface CompanionClientLite extends Omit<CompanionClient, 'handoff'> {
+/** The port's capabilities, without its calls, plus what the composition root drives. */
+export interface CompanionClientLite extends Pick<CompanionClient, 'capabilities'> {
   /**
-   * Asks `/capabilities`, once: later calls return the same promise. It resolves once the answer
-   * is in `capabilities` (null for "no companion") and never rejects. The root doesn't await it.
+   * Asks `/capabilities`, unless they are known; a call while one is asked shares it. It resolves
+   * once the answer is in `capabilities` (null for "no companion") and never rejects. The root calls
+   * it once and doesn't await it; then it is Search's (`AccountIndexesDeps.askCapabilities`).
    */
   start(): Promise<void>;
   /** Aborts an ask still running; its answer is dropped. */
   dispose(): void;
 }
-
-/** A search call: no companion has an index yet (CORE-16). */
-const unavailable = (): Promise<never> => Promise.reject(fail('COMPANION_UNAVAILABLE', 'search'));
 
 /** The features a companion turned on, for the log: `handoff searchIndex`. */
 function featuresOn(capabilities: ServerCapabilities): string {
@@ -70,7 +69,16 @@ export function createCompanionClient(deps: CompanionClientDeps): CompanionClien
   const { http, baseUrl, log } = deps;
   const capabilities = writable<ServerCapabilities | null>(null);
   const controller = new AbortController();
-  let asked: Promise<void> | null = null;
+  let asking: Promise<void> | null = null;
+  let lastLine = '';
+
+  /** Not the same line again: Search asks every 30 s, and the log keeps its last lines only. */
+  function note(level: 'info' | 'warn', message: string, fields?: LogFields): void {
+    const line = JSON.stringify([message, fields]);
+    if (line === lastLine) return;
+    lastLine = line;
+    log[level](message, fields);
+  }
 
   /** The body's text, or null (logged) when the answer isn't one: no companion. */
   async function fetchBody(base: string): Promise<string | null> {
@@ -89,18 +97,18 @@ export function createCompanionClient(deps: CompanionClientDeps): CompanionClien
       const response = await http.send(request);
       const { status } = response;
       if (status === 404) {
-        log.info('companion: none', { status });
+        note('info', 'companion: none', { status });
         return null;
       }
       if (status < 200 || status > 299) {
-        log.warn('companion: unavailable', { status });
+        note('warn', 'companion: unavailable', { status });
         return null;
       }
       return await response.text();
     } catch (caught) {
       if (!controller.signal.aborted) {
         const { code, details } = toAppError(caught, 'probe-companion');
-        log.warn('companion: unreachable', { code, details });
+        note('warn', 'companion: unreachable', { code, details });
       }
       return null;
     }
@@ -114,25 +122,25 @@ export function createCompanionClient(deps: CompanionClientDeps): CompanionClien
     try {
       body = JSON.parse(text) as unknown;
     } catch {
-      log.warn('companion: the capabilities are not JSON');
+      note('warn', 'companion: the capabilities are not JSON');
       return null;
     }
     let check: typeof parseCapabilities;
     try {
       check = (await import('./capabilities-body.ts')).parseCapabilities;
     } catch {
-      log.warn('companion: the capabilities check did not load');
+      note('warn', 'companion: the capabilities check did not load');
       return null;
     }
     const parsed = check(body);
     if (!parsed.ok) {
       // The schema's paths only (`features.handoff`), never a value from the body.
-      log.warn('companion: the capabilities are not valid', {
+      note('warn', 'companion: the capabilities are not valid', {
         paths: parsed.error.slice(0, 4).join(' '),
       });
       return null;
     }
-    log.info('companion: present', {
+    note('info', 'companion: present', {
       buildId: parsed.value.buildId,
       features: featuresOn(parsed.value),
     });
@@ -146,24 +154,18 @@ export function createCompanionClient(deps: CompanionClientDeps): CompanionClien
       subscribe: (listener) => capabilities.subscribe(listener),
     },
     start() {
-      if (asked !== null) return asked;
-      if (baseUrl === null || controller.signal.aborted) {
-        asked = Promise.resolve();
-        return asked;
+      if (asking !== null) return asking;
+      if (baseUrl === null || controller.signal.aborted || capabilities.get() !== null) {
+        return Promise.resolve();
       }
-      asked = ask(baseUrl).then((answer) => {
+      asking = ask(baseUrl).then((answer) => {
+        asking = null;
         if (!controller.signal.aborted) capabilities.set(answer);
       });
-      return asked;
+      return asking;
     },
     dispose() {
       controller.abort();
-    },
-    index: {
-      ensure: unavailable,
-      status: unavailable,
-      search: unavailable,
-      items: unavailable,
     },
   };
 }

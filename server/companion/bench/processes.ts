@@ -4,17 +4,31 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, readFileSync } from 'node:fs';
-import type { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-import { STAGING_ENV } from '../src/test-support.ts';
+import { stagingEnv } from '../src/env.test-support.ts';
 
 const repo = (path: string) => fileURLToPath(new URL(`../../../${path}`, import.meta.url));
 const BUNDLE = repo('dist/companion/server.mjs');
-const MOCK = repo('packages/test-fixtures/mock-provider/cli.ts');
+/** What the companion is asked to read, each from a program that says where it listens. */
+export const PANELS = {
+  /**
+   * The QA-04 catalogue: 71,234 films, 8,573 series, 6,000 channels. Without the mock's extra 40 MiB
+   * category, which is for the devices' byte guard and would double the film list.
+   */
+  'qa-04': {
+    titles: 85_807,
+    args: [repo('packages/test-fixtures/mock-provider/cli.ts'), '--port', '0', '--huge-mb', '0'],
+  },
+  /** 57,910 films, 9,421 series, 13,931 channels (large-account.ts). */
+  'large-account': {
+    titles: 81_262,
+    args: [repo('packages/test-fixtures/bench/large-account.ts')],
+  },
+} as const;
 /** The production instance's memory settings, from the ADR-0011 table (docs/06 §3.5). */
 const LIMITS = repo('infra/ct/salon/etc/systemd/system/salon-companion@prod.service.d/limits.conf');
 
-/** The mock's placeholder account. */
+/** The panel's placeholder account. */
 export interface Account {
   readonly baseUrl: string;
   readonly username: string;
@@ -41,10 +55,9 @@ async function startUntil(
 ): Promise<{ readonly child: ChildProcess; readonly match: RegExpExecArray }> {
   const child = spawn(process.execPath, args, {
     env,
-    // The channel is the stub's way in (index-driver.ts); without a listener it costs nothing.
-    stdio: ['ignore', 'pipe', 'inherit', 'ipc'],
+    stdio: ['ignore', 'pipe', 'inherit'],
   });
-  const stdout = child.stdout as Readable; // 'pipe'
+  const { stdout } = child;
   let output = '';
   // The pipe stays open: a program whose stdout is closed fails at its next line.
   for await (const chunk of stdout.iterator({ destroyOnReturn: false })) {
@@ -57,33 +70,31 @@ async function startUntil(
   throw new Error(`${args.at(-1) ?? ''} did not start`);
 }
 
-/**
- * The QA-04 catalogue over HTTP: 71,234 films, 8,573 series, 6,000 channels. Without the mock's
- * extra 40 MiB category, which is for the devices' byte guard and would double the film list.
- */
-export async function startMock(): Promise<{ readonly child: ChildProcess; account: Account }> {
+export async function startPanel(
+  name: keyof typeof PANELS,
+): Promise<{ readonly child: ChildProcess; readonly account: Account }> {
   const { child, match } = await startUntil(
     /^mock provider: (http:\S+) .*account (\S+) \/ (\S+);/m,
-    [MOCK, '--port', '0', '--huge-mb', '0'],
+    PANELS[name].args,
     {},
   );
   const [, baseUrl = '', username = '', password = ''] = match;
   return { child, account: { baseUrl, username, password } };
 }
 
-export async function startCompanion(nodeArgs: readonly string[]): Promise<Companion> {
+/**
+ * With the production unit's Node flags, but as `dev`: the guard lets no other instance ask this
+ * machine, where the panel is (03 §7.2). Its index files are in `state`.
+ */
+export async function startCompanion(state: string): Promise<Companion> {
   if (!existsSync(BUNDLE)) throw new Error('dist/companion is missing: run `pnpm build` first');
-  const { child, match } = await startUntil(
-    /listening at http:\/\/127\.0\.0\.1:(\d+)/,
-    [...nodeArgs, BUNDLE],
-    {
-      ...STAGING_ENV,
-      NODE_ENV: 'production',
-      NODE_OPTIONS: nodeOptionsOf(readFileSync(LIMITS, 'utf8')),
-      SALON_INSTANCE: 'prod',
-      SALON_LISTEN_PORT: '0',
-    },
-  );
+  const { child, match } = await startUntil(/listening at http:\/\/127\.0\.0\.1:(\d+)/, [BUNDLE], {
+    ...stagingEnv(state),
+    NODE_ENV: 'production',
+    NODE_OPTIONS: nodeOptionsOf(readFileSync(LIMITS, 'utf8')),
+    SALON_INSTANCE: 'dev',
+    SALON_LISTEN_PORT: '0',
+  });
   return { process: child, port: Number(match[1]) };
 }
 

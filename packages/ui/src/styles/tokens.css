@@ -118,10 +118,13 @@
 
   /* The lamp's light on the wall (UX §2.2, §2.12): the stops of one ellipse, from the lamp's heart to
      the wall, one set per section, for `radial-gradient(ellipse … at …, var(--wall-light))`; and how
-     strongly the lamp burns, the opacity of the layer that holds it. Nothing paints them yet: on
-     today's layout words would stand in the light. UI-13b does. */
+     strongly the lamp burns, the opacity of the layer that holds it. The heart is a token of its own:
+     below `full` it takes the hot stop's colour, because orange thinned over violet turns olive. The
+     phone and the Fold paint them behind a screen that is redrawn (UI-13c); the TV will (UI-13b). */
+  --wall-light-heart: rgb(255 154 102 / 96%);
+  --wall-light-hot: rgb(255 79 120 / 96%);
   --wall-light:
-    rgb(255 154 102 / 96%) 0%, rgb(255 79 120 / 95%) 15%, rgb(255 79 120 / 82%) 26%,
+    var(--wall-light-heart) 0%, rgb(255 79 120 / 95%) 15%, rgb(255 79 120 / 82%) 26%,
     rgb(179 29 124 / 76%) 41%, rgb(179 29 124 / 42%) 56%, rgb(70 18 95 / 46%) 70%,
     rgb(70 18 95 / 18%) 86%, rgb(70 18 95 / 0%) 100%;
   --wall-light-level: 1;
@@ -150,9 +153,16 @@
     ),
     linear-gradient(160deg, var(--color-plate-1), var(--color-plate-2) 50%, var(--color-plate-3));
 
-  /* The table's lit top edge, painted 2 px high over its matter, and a key's 1 px. */
+  /* The table's lit top edge, painted 2 px high over its matter (`side`: down the inner edge of a table
+     that stands on its side), and a key's 1 px. */
   --table-edge: linear-gradient(
     to right,
+    rgb(255 143 166 / 0%) 5%,
+    rgb(255 143 166 / 90%) 50%,
+    rgb(255 143 166 / 0%) 95%
+  );
+  --table-edge-side: linear-gradient(
+    to bottom,
     rgb(255 143 166 / 0%) 5%,
     rgb(255 143 166 / 90%) 50%,
     rgb(255 143 166 / 0%) 95%
@@ -160,6 +170,15 @@
   --key-edge: inset 0 1px 0 rgb(169 150 255 / 40%);
   --key-edge-hover: inset 0 1px 0 rgb(169 150 255 / 80%);
   --plate-edge: inset 0 1px 0 rgb(255 255 255 / 55%);
+
+  /* The rim of light around the arch window (UX §2.14): the lamp's own colours, brighter where the lamp
+     stands, behind the picture. */
+  --window-rim: linear-gradient(
+    to bottom,
+    var(--color-accent-2),
+    var(--color-table-edge) 25%,
+    var(--color-line-strong)
+  );
 
   /* Typography (UX §2.4): one bundled family for Latin and Arabic (fonts.css), then the system's fonts
      for the letters it lacks; size / line height / weight per style. The names are quoted because a
@@ -324,22 +343,28 @@
 /* The sections' lights: Home's is above; none in the player. How strongly the lamp burns: `low` while
    another source is tried, `faint` when nothing plays (UX §2.2). */
 :root[data-light='live'] {
+  --wall-light-heart: rgb(255 176 102 / 96%);
+  --wall-light-hot: rgb(255 91 98 / 96%);
   --wall-light:
-    rgb(255 176 102 / 96%) 0%, rgb(255 91 98 / 95%) 15%, rgb(255 91 98 / 82%) 26%,
+    var(--wall-light-heart) 0%, rgb(255 91 98 / 95%) 15%, rgb(255 91 98 / 82%) 26%,
     rgb(184 31 98 / 76%) 41%, rgb(184 31 98 / 42%) 56%, rgb(74 18 88 / 46%) 70%,
     rgb(74 18 88 / 18%) 86%, rgb(74 18 88 / 0%) 100%;
 }
 
 :root[data-light='films'] {
+  --wall-light-heart: rgb(255 127 160 / 96%);
+  --wall-light-hot: rgb(233 54 143 / 96%);
   --wall-light:
-    rgb(255 127 160 / 96%) 0%, rgb(233 54 143 / 95%) 15%, rgb(233 54 143 / 82%) 26%,
+    var(--wall-light-heart) 0%, rgb(233 54 143 / 95%) 15%, rgb(233 54 143 / 82%) 26%,
     rgb(142 31 147 / 76%) 41%, rgb(142 31 147 / 42%) 56%, rgb(56 20 106 / 46%) 70%,
     rgb(56 20 106 / 18%) 86%, rgb(56 20 106 / 0%) 100%;
 }
 
 :root[data-light='series'] {
+  --wall-light-heart: rgb(229 140 255 / 96%);
+  --wall-light-hot: rgb(167 69 240 / 96%);
   --wall-light:
-    rgb(229 140 255 / 96%) 0%, rgb(167 69 240 / 95%) 15%, rgb(167 69 240 / 82%) 26%,
+    var(--wall-light-heart) 0%, rgb(167 69 240 / 95%) 15%, rgb(167 69 240 / 82%) 26%,
     rgb(91 40 184 / 76%) 41%, rgb(91 40 184 / 42%) 56%, rgb(38 23 107 / 46%) 70%,
     rgb(38 23 107 / 18%) 86%, rgb(38 23 107 / 0%) 100%;
 }
@@ -349,10 +374,12 @@
 }
 
 :root[data-lamp='low'] {
+  --wall-light-heart: var(--wall-light-hot);
   --wall-light-level: 0.6667;
 }
 
 :root[data-lamp='faint'] {
+  --wall-light-heart: var(--wall-light-hot);
   --wall-light-level: 0.3333;
 }
 
@@ -375,18 +402,28 @@
   --pressed-scale: 0.97;
   --page-margin-inline: 1rem;
   --control-height: 3rem;
-  --target-min-size: 2.75rem;
+  --target-min-size: 3rem;
   --icon-size-control: 1.5rem;
   --safe-area-top: env(safe-area-inset-top, 0px);
   --safe-area-bottom: env(safe-area-inset-bottom, 0px);
   --safe-area-start: env(safe-area-inset-left, 0px);
   --safe-area-end: env(safe-area-inset-right, 0px);
+
+  /* On touch the lamp stands behind the window's inline-end side: the rim is lit there and along the
+     top, and hardly shows at the foot. */
+  --window-rim-angle: 235deg;
+  --window-rim: linear-gradient(
+    var(--window-rim-angle),
+    rgb(255 143 166 / 64%) 36%,
+    rgb(200 150 190 / 22%) 62%
+  );
 }
 
 /* The insets are physical: in a right-to-left layout the start is the right edge (UX §7.7). */
 :root[data-ui='touch'][dir='rtl'] {
   --safe-area-start: env(safe-area-inset-right, 0px);
   --safe-area-end: env(safe-area-inset-left, 0px);
+  --window-rim-angle: 125deg;
 }
 
 /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- a feature query: the TVs keep 100vh */
@@ -394,6 +431,14 @@
   :root {
     /* stylelint-disable-next-line plugin/no-unsupported-browser-features -- behind the feature query above */
     --viewport-block-size: 100dvh;
+  }
+}
+
+/* From 400 px wide: 20 px of margin, the phone's and the Fold's (UX §2.5, §3.1). */
+/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- lowered at build time, see below */
+@media (width >= 400px) {
+  :root[data-ui='touch'] {
+    --page-margin-inline: 1.25rem;
   }
 }
 
@@ -410,7 +455,6 @@
     --type-title-2-line: 1.625rem;
     --type-numeral-xl-size: 2.5rem;
     --type-numeral-xl-line: 3rem;
-    --page-margin-inline: 1.5rem;
   }
 }
 

@@ -21,6 +21,8 @@ Control API, on the mock's own port, open to any origin:
 | `POST /__mock/use` | adds a scenario: `{"scenario": "expired", "options": {"times": 1}}` |
 | `POST /__mock/reset` | back to the start settings; no streams, counters or log |
 
+A panel whose API redirects (`CMP-03a`): `{"redirectApi": "http://localhost:8899"}` sends every `player_api.php` call that comes to `127.0.0.1` to the same call at `localhost`, where the same mock answers it.
+
 ## Several accounts (QA-02b)
 
 For the several-accounts work (ADR-0020, OD-14 item 4, OD-15) the mock runs **one instance per account, each on its own loopback port**, with its own catalogue and its own placeholder account. That is the simpler set-up for browser checks: each account is another provider address, as with two real providers, so the app gives it its own library and its own connections, and each mock's own control API sets that account's state. Nothing on one port changes another.
@@ -66,6 +68,7 @@ curl -X POST http://127.0.0.1:8900/__mock/reset
 | `accountState` | `active` | `expired`, `disabled` or `banned`: that account fixture answers every `player_api.php` call (lists and details too, read as `ACCOUNT_EXPIRED` or `ACCOUNT_DISABLED`), and every stream and token request gets 403. UNVERIFIED which real panels answer a list call that way. |
 | `failStreams` | `[]` | Stream IDs (a channel's or film's `stream_id`, an episode's `id`) whose stream URL answers `failStatus` instead of the 302; a stream of one already playing fails at its next request (a live playlist reload, a film byte range). |
 | `failStatus` | `404` | 400 to 599. hls.js reads 404 as `TITLE_REMOVED` and 5xx as `PROVIDER_DOWN`; html5 sees no status, so an Active account's failure reads as `ACCOUNT_BUSY` (ADR-0020 §3.8, UNVERIFIED on real panels). |
+| `hevcStreams` | `[]` | Film IDs whose `.mp4` is `vod-hevc.mp4`, an HEVC picture and AAC sound: a browser with no HEVC decoder plays the sound alone and reports no error (`CORE-20`). |
 
 With an account catalogue, a stream ID that catalogue doesn't have answers 404, so a stream asked of the wrong account shows. Refusals for these reasons count in `failedStreams`; connection refusals in `streamRefusals`. A scenario added with `use()` still answers before `accountState`.
 

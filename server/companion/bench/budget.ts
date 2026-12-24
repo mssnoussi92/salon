@@ -1,11 +1,16 @@
-// What the benchmark judges (QA-15; gate G20): each measure against its limit in the companion
-// memory budget, ADR-0011 §6. That table decides the numbers; bench.test.ts fails when this copy
-// differs. MB as systemd's MemoryMax and V8's heap flags count them: 1,048,576 bytes.
+// What the benchmark judges (QA-15, CMP-03b, US-64; gate G20): each measure against its limit in
+// ADR-0011, the memory table of §6, and in §2 the search's two and that of a smart category's page. The
+// ADR decides the numbers; bench.test.ts fails when this copy differs. MB as systemd's MemoryMax and
+// V8's heap flags count them: 1,048,576 bytes. A KB of an answer is 1,000 bytes, as in the web app's
+// budgets.
 export const BUDGET = {
   idleMb: 100,
   buildPeakMb: 300,
-  residentIndexMb: 100,
+  residentIndexesMb: 100,
   reloadMs: 1_000,
+  searchP95Ms: 200,
+  titlesP95Ms: 100,
+  answerKb: 50,
 } as const;
 
 export type Measures = Readonly<Record<keyof typeof BUDGET, number>>;
@@ -13,8 +18,11 @@ export type Measures = Readonly<Record<keyof typeof BUDGET, number>>;
 const LINES: Readonly<Record<keyof Measures, readonly [name: string, unit: string]>> = {
   idleMb: ['idle, no index', 'MB'],
   buildPeakMb: ['build peak, whole process', 'MB'],
-  residentIndexMb: ['resident index', 'MB'],
-  reloadMs: ['reload from the rows file', 'ms'],
+  residentIndexesMb: ['resident indexes, together', 'MB'],
+  reloadMs: ['reload and first search', 'ms'],
+  searchP95Ms: ['search, P95', 'ms'],
+  titlesP95Ms: ['page of titles, P95', 'ms'],
+  answerKb: ['largest answer', 'KB'],
 };
 
 /** One line per limit, and whether every measure is within its own. One that is NaN is not. */

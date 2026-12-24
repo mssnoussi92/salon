@@ -6,7 +6,7 @@
 import type { ReadableStore } from '@salon/core/ports';
 import type { FocusEngine } from '@salon/focus';
 import type { ComponentChildren } from 'preact';
-import { useLayoutEffect, useRef } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import { cx } from '../components/control.ts';
 import { ErrorPanel } from '../components/feedback.tsx';
 import { holdsSheet } from '../components/overlays.tsx';
@@ -14,11 +14,13 @@ import { useTranslator } from '../i18n/use-translator.ts';
 import { AppContextProvider, useUiMode } from './context.ts';
 import { FocusProvider, FocusScope } from './focus/index.ts';
 import { SCOPE_ATTRIBUTE } from './focus-keeper.ts';
-import { Header, headerShows } from './header/header.tsx';
+import { Header } from './header/header.tsx';
 import type { HeaderModel } from './header/header-model.ts';
 import { screenScope, type NavigationController } from './navigation.ts';
 import type { DialogEntry, OverlayController } from './overlays.ts';
 import styles from './shell.module.css';
+import type { StageControl } from './stage/types.ts';
+import { loadTouchStage, touchStage, useHasTitleLine } from './touch/entry.ts';
 import { useHeaderLayout, type HeaderLayout } from './touch-layout.ts';
 import type { AppContext, HomeBanner, ShellUpdates } from './types.ts';
 import { BannerHost, UpdateBanner } from './update-banner.tsx';
@@ -29,16 +31,17 @@ export interface ShellViewProps {
   readonly engine: FocusEngine;
   readonly navigation: NavigationController;
   readonly overlays: OverlayController;
+  readonly stage: StageControl;
   /** The header (UI-07), when the root gave one. */
   readonly header?: HeaderModel;
   /** The UpdateService (CORE-13): the banner at the top of Home, Reload now on a failed screen. */
   readonly updates?: ShellUpdates;
   /** The accounts' banners at the top of Home (US-09, US-69), above "Update available". */
-  readonly banner?: HomeBanner;
+  readonly banner?: ReadableStore<HomeBanner | null>;
 }
 
 export function ShellView(props: ShellViewProps) {
-  const { context, engine, navigation, overlays, header, updates, banner } = props;
+  const { context, engine, navigation, overlays, stage, header, updates, banner } = props;
   const screen = <ScreenHost navigation={navigation} overlays={overlays} updates={updates} />;
   return (
     <AppContextProvider value={context}>
@@ -52,6 +55,8 @@ export function ShellView(props: ShellViewProps) {
         ) : (
           <HeaderFrame
             header={header}
+            stage={stage}
+            navigation={navigation}
             staging={context.env.staging}
             updates={updates}
             banner={banner}
@@ -69,25 +74,29 @@ export function ShellView(props: ShellViewProps) {
 /** No UpdateService (a test's shell): never an offer. */
 const NO_OFFER: ReadableStore<null> = { get: () => null, subscribe: () => () => undefined };
 
-/** No account banner (a test's shell): nothing to say. */
+/** No account banner (Home hasn't opened yet, or a test's shell): nothing to say. */
+const NO_BANNER: ReadableStore<null> = { get: () => null, subscribe: () => () => undefined };
 const NOTHING: ReadableStore<number> = { get: () => 0, subscribe: () => () => undefined };
 
-/** The room each header layout takes besides its top lines (UI-06a): a bottom bar or a side rail. */
+/** The room a header's layout takes when it isn't its mode's own (UI-06a). */
 const LAYOUT_CLASS: Readonly<Record<HeaderLayout, string | undefined>> = {
   tv: undefined,
   desktop: undefined,
   narrow: styles.narrow,
-  phone: styles.tabBar,
-  landscape: styles.iconRail,
-  tablet: styles.sideRail,
 };
 
+/** Nothing of touch in the other modes. */
+const NOWHERE: ReadableStore<null> = { get: () => null, subscribe: () => () => undefined };
+
 /**
- * The shell with a header: the header above a screen of its section, the space it takes kept at
- * the top (`--header-block-size`), at the bottom (a phone's tab bar, `--nav-block-end-size`) or at
- * the inline start (a side rail, `--nav-inline-start-size`), and in TV mode the screen slid up with
- * it while it is collapsed. The Staging badge goes into the header while it shows (it would sit on
- * the header's tabs); otherwise it hangs from the top edge, above every screen's first control.
+ * The shell with what stands around a screen. TV and desktop: the header above a screen of its
+ * section, the space it takes kept at the top (`--header-block-size`), and in TV mode the screen slid
+ * up with it while it is collapsed. Touch (UI-13c): the title's line at the top, the table at the foot
+ * (`--nav-block-end-size`) or, on a phone held sideways, at the inline start
+ * (`--nav-inline-start-size`), the lamp's light behind the page. One frame for every mode, its
+ * children at fixed places, so a change of mode or of size keeps the screen (US-15 AC4).
+ * The Staging badge goes into the header while it shows (it would sit on the header's tabs); elsewhere
+ * it hangs from the top edge, above every screen's first control, on touch down the side.
  * The banners at the top of Home sit between the header and the screen, in the page's flow, and
  * slide away with the header in TV mode: the accounts' (US-09; US-69: up to two under All accounts)
  * while they have something to say and Home is the top screen, then "Update available" (CORE-13)
@@ -95,25 +104,41 @@ const LAYOUT_CLASS: Readonly<Record<HeaderLayout, string | undefined>> = {
  */
 function HeaderFrame(props: {
   readonly header: HeaderModel;
+  readonly stage: StageControl;
+  readonly navigation: NavigationController;
   readonly staging: boolean;
   readonly updates: ShellUpdates | undefined;
-  readonly banner: HomeBanner | undefined;
+  readonly banner: ReadableStore<HomeBanner | null> | undefined;
   readonly covered: ReadableStore<boolean>;
   readonly children: ComponentChildren;
 }) {
-  const section = useStore(props.header.section);
-  const collapsed = useStore(props.header.collapsed);
+  const { header, stage } = props;
+  const word = props.navigation.touchLight;
+  const section = useStore(header.section);
+  const collapsed = useStore(header.collapsed);
   const offer = useStore(props.updates?.banner ?? NO_OFFER);
-  const said = useStore(props.banner?.count ?? NOTHING);
+  const own = useStore(props.banner ?? NO_BANNER);
+  const said = useStore(own?.count ?? NOTHING);
   const covered = useStore(props.covered);
   const frame = useRef<HTMLDivElement>(null);
-  const layout = useHeaderLayout(useUiMode(), frame);
-  const shown = headerShows(section, layout);
+  const mode = useUiMode();
+  const layout = useHeaderLayout(mode, frame);
+  const touch = mode === 'touch';
+  // The TV's screens on the stage (UI-21): the header is the wall's top line (05 §3.2).
+  const staged = useStore(stage.now).tableTop !== 134 && mode === 'tv';
+  // A screen on touch waited for the stage's chunk; a device switched to touch asks for it now.
+  useEffect(() => {
+    if (touch) loadTouchStage().catch(() => undefined);
+  }, [touch]);
+  const around = useStore(touch ? touchStage : NOWHERE);
+  const notice = useStore(touch ? stage.parts.notice : NOWHERE);
+  const hasLine = useHasTitleLine(header, stage);
+  const shown = touch ? hasLine : section !== null;
   const accounts = shown && section === 'home' ? said : 0;
-  const account = accounts > 0 ? props.banner : undefined;
+  const account = accounts > 0 ? own : null;
   // At most two in all (05 §4.5): with two accounts' under All accounts, the update waits.
   const update = shown && offer !== null && accounts < 2 ? props.updates : undefined;
-  const banners = accounts + (update === undefined ? 0 : 1);
+  const banners = accounts + (update === undefined ? 0 : 1) + (notice === null ? 0 : 1);
   return (
     <div
       ref={frame}
@@ -126,15 +151,22 @@ function HeaderFrame(props: {
         banners > 1 && styles.twoBanners,
       )}
     >
-      <Header model={props.header} layout={layout} />
+      {around !== null && <around.LightLayer stage={stage} word={word} />}
+      {!touch ? (
+        <Header model={header} layout={layout} staged={staged} />
+      ) : (
+        shown && around !== null && <around.TitleLine model={header} stage={stage} word={word} />
+      )}
       {banners > 0 && (
         <BannerHost hidden={covered}>
-          {account !== undefined && <account.View />}
+          {notice !== null && around !== null && <around.TouchNotice line={notice} />}
+          {account !== null && <account.View />}
           {update !== undefined && <UpdateBanner updates={update} />}
         </BannerHost>
       )}
       {props.children}
-      {props.staging && !shown && <StagingBadge />}
+      {around !== null && <around.TouchTable model={header} stage={stage} />}
+      {props.staging && (touch || !shown) && <StagingBadge />}
     </div>
   );
 }

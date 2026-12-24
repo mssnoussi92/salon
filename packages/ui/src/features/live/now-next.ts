@@ -1,6 +1,6 @@
 // Now/next for the channels on screen (US-23b; EPG-01; PRD US-23 AC3–AC4; 05 §4.6, §4.11.3):
-// what Live TV's channel list (US-19) and the channel list over the video (US-21) ask for, and the
-// live banner's lookup (the PlaybackController's `nowNext` seam, core/app/playback DESIGN.md §8).
+// what Live TV's channel list (US-19) and the channel list over the video (US-21) ask for. The live
+// banner's lookup is ./banner-programme.ts, all the first download has of it (CHORE-SIZE-18).
 // Framework-free, so its rules are tested without a view.
 // - Only the rows on screen are asked for, once they have stayed 300 ms: a held arrow or a fling
 //   asks nothing for the rows it passes. One channel a call, so each row's lines show as its answer
@@ -13,12 +13,11 @@
 //   (US-23 AC3: "no error, no empty boxes").
 // - A list of rows of its own (grouped Live TV's, US-67) says how a row is asked for and what it is
 //   kept by (`createProgrammes`); a list of channels asks its catalogue by their IDs.
-import type { CatalogueService, NowNextLookup } from '@salon/core/app';
 import type { ItemSummary, Programme } from '@salon/core/domain';
 import { writable, type Clock, type ReadableStore, type Unsubscribe } from '@salon/core/ports';
+import { EPG_DELAY_MS, type NowNextDeps } from './banner-programme.ts';
 
-/** Now/next waits until the rows on screen, or a zap's channel, have stayed this long. */
-export const EPG_DELAY_MS = 300;
+export { EPG_DELAY_MS };
 
 /** US-23 AC4: "kept for 5 min". A row on screen after that is asked again. */
 export const EPG_KEEP_MS = 5 * 60_000;
@@ -43,11 +42,6 @@ export interface RowProgrammes<R = ItemSummary> {
   readonly refresh: () => void;
   /** Aborts every request; nothing is asked or written after. */
   dispose(): void;
-}
-
-export interface NowNextDeps {
-  readonly catalogue: Pick<CatalogueService, 'nowNext'>;
-  readonly clock: Clock;
 }
 
 /** The channels of one catalogue: the account in use's, or the page's. */
@@ -164,31 +158,4 @@ export function createProgrammes<R>(deps: ProgrammesDeps<R>): RowProgrammes<R> {
       abortAll();
     },
   };
-}
-
-/** Resolves after `ms`, or never once `signal` aborts (the press moved on). */
-function wait(clock: Clock, ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    if (signal.aborted) return;
-    const cancel = clock.after(ms, () => {
-      signal.removeEventListener('abort', stop);
-      resolve();
-    });
-    const stop = (): void => cancel();
-    signal.addEventListener('abort', stop, { once: true });
-  });
-}
-
-/**
- * The live banner's now/next (PRD US-23 AC2, AC4: "the channel being zapped to"): the zapper asks
- * at each press and aborts at the next (core/app/playback DESIGN.md §8), so the channel is asked
- * for once the press has stayed 300 ms, and a held arrow asks nothing for the channels it passes.
- * The answer is the channel's programmes, or none: never an error the banner shows.
- */
-export function channelProgrammes(deps: NowNextDeps): NowNextLookup {
-  const { catalogue, clock } = deps;
-  return (channel, signal) =>
-    wait(clock, EPG_DELAY_MS, signal)
-      .then(() => catalogue.nowNext([channel], { signal }))
-      .then((answers) => answers.get(channel.id) ?? []);
 }

@@ -5,7 +5,7 @@
 | **Stage** | Architecture (planning only, no code) |
 | **Role** | Software Architect |
 | **Date** | 2026-12-07 |
-| **Status** | v2, accepted 2026-12-07 (OD-02 D-11). Amended in place after the owner's decisions ([`decisions-log.md`](decisions-log.md) OD-01 to OD-05) and the CTO review ([`08-cto-review.md`](08-cto-review.md)). §3.4, §3.7 and §6.1 aligned with the `CORE-01` contracts on 2026-12-08 (see §3.4); §3.4.5 with `CORE-01b` (ADR-0020 §6: `PlayOrigin`, `PlayContext.origin`, `ZapEntry.accountId`) on 2026-12-20. §3.1, §3.2, §3.4.1 and §4.4 place the Arabic-aware normaliser in `core/domain/text` (ADR-0019, AM-21, 2026-12-08). §3.4.7 and §3.7 add the `android-browser` family and OD-13's category limits (PLT-03b, 2026-12-19). §2.3, §3.3, §3.4.4, §3.4.5, §3.5, §3.6, §4.5, §4.9, §4.11, §5.1, §5.2, §6.3, §6.4 and §7.2 add several accounts together: lookup sessions, other sources, grouped Live TV and the "All accounts" view ([ADR-0020](adr/0020-several-accounts-together.md), OD-14, OD-15; DOC-0020, 2026-12-20). §2.4, §3.4.8, §3.6, §4.5, §4.7, §6.1, §6.2, §6.4, §7.2 and §7.5 take in the handoff with several accounts (OD-16) and the previous and next film (OD-17; DOC-0012b, 2026-12-21). §2.3, §3.4.1, §3.4.4, §3.5, §3.6, §4.11 and §6.4 name what rounds 14 and 15 built: `AccountsLibrary`, `GroupedTitles`, `cleanTitle`'s language tags, `#/send` and `/api/*` without a companion (DOC-R15, 2026-12-22). §3.4.2 and §3.4.8 aligned with `CORE-01c` (ADR-0012 §3: `HandoffEnvelope` version 2, `HandoffAccount`; `PUT` in `HttpRequest.method`) on 2026-12-22. §3.4.1, §3.4.2, §4.3, §5.2, §5.3 and §5.7 say how films and series get their clean title (US-29b, OD-19, 2026-12-22). When documents disagree, the precedence rule in [`adr/README.md`](adr/README.md) applies. |
+| **Status** | v2, accepted 2026-12-07 (OD-02 D-11). Amended in place after the owner's decisions ([`decisions-log.md`](decisions-log.md) OD-01 to OD-05) and the CTO review ([`08-cto-review.md`](08-cto-review.md)). §3.4, §3.7 and §6.1 aligned with the `CORE-01` contracts on 2026-12-08 (see §3.4); §3.4.5 with `CORE-01b` (ADR-0020 §6: `PlayOrigin`, `PlayContext.origin`, `ZapEntry.accountId`) on 2026-12-20. §3.1, §3.2, §3.4.1 and §4.4 place the Arabic-aware normaliser in `core/domain/text` (ADR-0019, AM-21, 2026-12-08). §3.4.7 and §3.7 add the `android-browser` family and OD-13's category limits (PLT-03b, 2026-12-19). §2.3, §3.3, §3.4.4, §3.4.5, §3.5, §3.6, §4.5, §4.9, §4.11, §5.1, §5.2, §6.3, §6.4 and §7.2 add several accounts together: lookup sessions, other sources, grouped Live TV and the "All accounts" view ([ADR-0020](adr/0020-several-accounts-together.md), OD-14, OD-15; DOC-0020, 2026-12-20). §2.4, §3.4.8, §3.6, §4.5, §4.7, §6.1, §6.2, §6.4, §7.2 and §7.5 take in the handoff with several accounts (OD-16) and the previous and next film (OD-17; DOC-0012b, 2026-12-21). §2.3, §3.4.1, §3.4.4, §3.5, §3.6, §4.11 and §6.4 name what rounds 14 and 15 built: `AccountsLibrary`, `GroupedTitles`, `cleanTitle`'s language tags, `#/send` and `/api/*` without a companion (DOC-R15, 2026-12-22). §3.4.2 and §3.4.8 aligned with `CORE-01c` (ADR-0012 §3: `HandoffEnvelope` version 2, `HandoffAccount`; `PUT` in `HttpRequest.method`) on 2026-12-22. §3.4.1, §3.4.2, §4.3, §5.2, §5.3 and §5.7 say how films and series get their clean title (US-29b, OD-19, 2026-12-22). §2.3, §3.4.3 and §5.4 describe the export file and its import (US-41, 2026-12-23). When documents disagree, the precedence rule in [`adr/README.md`](adr/README.md) applies. |
 | **Inputs** | [`00-context.md`](00-context.md) and [`decisions-log.md`](decisions-log.md) (owner decisions), [`02-prd.md`](02-prd.md), [`01-discovery/feature-brainstorm.md`](01-discovery/feature-brainstorm.md), [`01-discovery/market-and-api-research.md`](01-discovery/market-and-api-research.md) |
 | **Decisions** | [`adr/`](adr/README.md): ADR-0001 to ADR-0020 |
 | **Feeds** | Tech lead ([`04-tech-stack.md`](04-tech-stack.md)), UX/UI designer, QA, infrastructure ([`06-infrastructure.md`](06-infrastructure.md)), implementation plan |
@@ -82,7 +82,7 @@ The lean plan (OD-03) builds less at once; it doesn't change the architecture. E
 
 | Seam | Why it stays in v0.1 |
 |---|---|
-| `SourceProvider` + `HttpTransport` (§3.4.2) | Xtream is the only source, but its quirks stay inside one adapter, and the byte guard and the v0.2 paged-index decorator plug in here |
+| `SourceProvider` + `HttpTransport` (§3.4.2) | Xtream is the only source, but its quirks stay inside one adapter, and the byte guard plugs in here |
 | `PlaybackController` with its connection lease (§3.4.5) | The single-connection rule is a v0.1 requirement |
 | Capability table and key maps as data (§3.7, §3.4.6) | G0a results change data, not code |
 | The data worker (§3.3) | 1–2 MB categories on a Chromium 79 TV |
@@ -304,11 +304,13 @@ flowchart LR
 | Feature modules | main | One per area (onboarding, languages, accounts, home, live, movies, series, search, player, settings, diagnostics, handoff). Each registers routes, menu entries and Home rows. | All epics |
 | SessionService | main | Active account, status refresh (at most once per 30 s, at least every 30 min), clock offset, expiry countdown | ACC-02/04, NOTIF-01 |
 | AccountService | main | Validate, save, rename, delete, replace in place, smart paste (delegated to the source factory) | ONB-02/03/06, ACC-01/03 |
-| LibraryService | main | Favourites, progress, watched state, export/import (v0.2); an in-memory index for O(1) badges | LIB-*, PAR-02 |
+| LibraryService | main | Favourites, progress, watched state; an in-memory index for O(1) badges | LIB-*, PAR-02 |
+| BackupService | main, a lazy chunk | The export file and its import (US-41, §5.4) | LIB-08 |
 | ContentLanguageService | main | The language selection, per-category overrides, the first-run step and the review list; **one visibility function** used by every list, Home and the search exclusions | OD-01, PERS-01, MOV-05 |
 | PlaybackController | main | The playback state machine (PRD US-47), connection lease, zap coalescing, recovery, resume saving, idle timeouts, track preferences after load | PLY-*, LIVE-02/05/07/08 |
 | RouteSelector | main | Picks the ordered playback routes (engine, relay, external) from the capability table, runtime probes and learned failures | PLY-03, MOV-04 |
-| SearchService | main | Server index when available, local fallback otherwise; debounce; ensures the index exists (v0.2) | SRCH-01/02/03/10 |
+| SearchService | main | One search over one account or all of them: each account's index when it has one, its opened categories otherwise; the pause, one list in one order (v0.2) | SRCH-01/02/03/10 |
+| AccountIndexes | main | Which account has an index on the companion; asks for one, follows it, stops it when something plays (v0.2) | SRCH-03, US-37 AC3 |
 | HandoffService | main | Receive (TV) and send (phone) 1 to 20 accounts through the companion: the code and its polling, the received accounts with their checks, matches and ticks, and the one-go keep (`CORE-17`, round 14; §4.7) | ONB-05, SRV-19 |
 | UpdateService | main | Polls `/version.json` on returning to Home; shows "Update available"; recovers from a failed chunk load | SRV-20 |
 | DiagnosticsService | main | Logger, redactor, performance log, key log, capability report, data versions | DIAG-05/10 |
@@ -325,11 +327,13 @@ flowchart LR
 |---|---|---|
 | `SourceSessionPool` | `core/app/sources` (L3) | Opens and closes the worker's sessions by holds (`active`, `play`, `lookup`, `maintenance`); at most 4 lookup sessions; idle ones close after 10 min (ADR-0020 §1) |
 | `PlayHolds` | `core/app/sources` (L3) | Holds the account of each resolve while it plays, then lets it go (§1.4) |
-| `SourceFinder` | `core/app/sources` (L3) | The bounded lookup of an item in another account: its category list, then at most 2 categories by key, never `listAllItems` (§2.4) |
+| `SourceFinder` | `core/app/sources` (L3) | The bounded lookup of an item in another account: its category list, then at most 2 categories by key, never `listAllItems`, nor what that account's library hides (§2.4) |
 | Matching | `core/domain/matching` (L3) | Category keys, item facts and levels (`exact`, `likely`, `differs`), with `MATCH_RULES` as data (§2) |
 | Other-sources policy | `core/app/playback` (L7) | Starts a lookup on a trigger failure, by the setting `playback.otherSources`; automatic tries through the lease; out marks and `refuse(ctx)` (§3) |
 | `GroupedLive` | `core/app/sources` (L3) | Grouped Live TV's rail, rows, favourites, hide and now/next across accounts (§4) |
 | `GroupedTitles` | `core/app/sources` (L3, `CORE-19f`) | Movies' and Series' rail across accounts, one instance per kind; the one source an entry's grid shows, and what the **From:** switch offers; one category of one account at a time; every library's favourites (§11). The rail, its order, the visibility per library and "Hide this category" are grouped Live TV's, from the same internal module (`grouped-lists.ts`). The root makes one per kind, with grouped Live TV's turns, and the screens get them through `AppServices.across` (`US-69b`): Movies and Series (`US-69c`) |
+| `TitleCards`, `CardLibrary`, `CardCopies`, `CardEpisodes` | `core/app/sources/cards` (L3, `CORE-20`) | One card per film and per series under All accounts (OD-24): one entry's lists (Movies and Series together: one entry held) read through `GroupedTitles.items` in the accounts' turns, one after another, and joined on the main thread within `CARD_LIMITS`; the libraries read by title, and a star or a minute written to each one that has the title (`CardLibrary`, over `AccountsLibrary`; the cards met in this session in `CardMemory`); a card's copies for **Sources**, on the page and in the player (`CardCopies`); a series in two accounts, its lists read for an episode's minute, for the copy that follows one that fails and for the next episode that only another account has (`CardEpisodes`). The rule of what is one card is `cardMatchOf` in `core/domain/matching`, over the clean title, for the grids, the search and Home (ADR-0020 §13) |
+| `SmartTitles` | `core/app/smart` (L3, `US-64`; its design: the types and the rules are in, nothing makes it yet) | Smart categories: a saved filter over whole catalogues, asked of one index at a time and merged, a page at a time, into one list of cards, 500 at most (rule 5). The filter, the ratings, the genres and the presets are `core/domain/smart`'s; the companion's half stands beside its index |
 | `AccountsLibrary` | `core/app/library` (L3, `CORE-11c`) | Home's rows under All accounts, from every taking-part library, each record with the account its card opens or plays from; the badges across libraries; `of(libraryKey)`: one library whole, for another account's grid or page (§10). It keeps one `LibraryService` per other library and writes through the app's own. The root makes it beside grouped Live TV's lists, in the same lazy chunk (`AppServices.across`, `US-69b`): Home's rows under All accounts (`ui/features/home/sources.ts`), and a film's or series' page of another account's server has its library |
 | `AccountCatalogues` | `core/app/sources` (L3, `CORE-19e`) | `of(accountId)`: `CatalogueService` for the account in use, another account's reader under a `lookup` hold (§12) |
 | `AccountsView` | `core/app/sources` (L3, `CORE-19e`) | The chooser's view, `'all'` or `'one'` (device `Setting` `accounts.view`), and the taking-part accounts (§9) |
@@ -342,7 +346,7 @@ flowchart LR
   in["HTTP from Caddy<br/>loopback only"] --> guard["Guards<br/>source-address allowlist, Host check (own channel's origins),<br/>Origin + JSON check, body limits, rate limits"]
   guard --> health["Health and capabilities"]
   guard --> hand["Handoff module<br/>in-memory slots (at most 16), 10 min TTL,<br/>read once, 1 to 20 accounts each,<br/>polls answered at once"]
-  guard --> index["Index module<br/>one build at a time in a worker_threads worker,<br/>at most 1 resident index (ADR-0011 table),<br/>search + paged category items"]
+  guard --> index["Index module<br/>one build at a time in a worker_threads worker,<br/>the resident indexes in one budget (ADR-0011 table),<br/>search + paged category items"]
   guard --> qa["QA sink<br/>staging instance only"]
   index --> xt["core/sources/xtream<br/>role = server"]
   index --> sc["core/search<br/>Arabic-aware"]
@@ -537,6 +541,7 @@ interface ItemSummary {
   year?: number; image?: string; rating?: number; addedAt?: number;   // addedAt: epoch ms
   categoryIds: string[]; container?: string; adult?: boolean;
   num?: number; epgChannelId?: string; archiveDays?: number;          // live only
+  genre?: string;          // the list's own text, from a server's source only (US-64): no device gets or keeps one
 }
 interface Codecs { video?: string; audio?: string; audioChannels?: number }
 interface MovieDetail { id: string;
@@ -669,7 +674,7 @@ interface RequestScheduler extends HttpTransport {
 - `direct_source` and any field outside the domain model are **dropped**. An image URL that contains the account's username or password is dropped too.
 - Image URLs are accepted only with the `http:` or `https:` scheme.
 - `ItemSummary.name` is the provider's raw name, always. For films and series, `title` is `cleanTitle` of the provider's own `title` field, else of the name, and `year` is the provider's, else the one the cleaning took off (on the film page, after `info`'s release date); `MovieDetail.tags` come from the raw name (`US-29b`). A channel's `title` is its name: `HD` and `FHD` tell two copies apart.
-- **Huge categories** (ADR-0004 §7): on a device, `listItems` sends its request with `maxBytes = deps.maxCategoryBytes`. When the transport aborts past the limit, it rejects with `CATEGORY_TOO_LARGE` and the approximate size (`approxBytes`), `listItems` passes it on, and the repository stores an oversize marker, so the next visit shows the message without downloading again. From v0.2, a `SourceProvider` decorator reads such a category from the companion's paged index endpoint instead (ADR-0011 §7), so no screen changes.
+- **Huge categories** (ADR-0004 §7): on a device, `listItems` sends its request with `maxBytes = deps.maxCategoryBytes`. When the transport aborts past the limit, it rejects with `CATEGORY_TOO_LARGE` and the approximate size (`approxBytes`), `listItems` passes it on, and the repository stores an oversize marker, so the next visit shows the message without downloading again. From v0.2 (`CMP-05`) the repository then reads the category from the account's index on the companion (`listRefused`, `core/data/index-pages.ts`; ADR-0011 §7): right after the refusal, and on each visit while the marker lasts, without asking the provider. It asks for all pages at once, up to `maxCategoryBytes` / 340 titles, so sorting, the language filter and the focus work as in any category and no screen changes. Without an index, or above that bound, the message stays. The main thread tells the worker where the index is (`Account.indexRef`) with a message of its own before each `items` call.
 
 #### 3.4.3 Data layer (`core/data`): ADR-0007
 The Data API types (`core/data/api.ts`) are a TL contract inside L2's folder. Every rejection across it is an `AppFailure`, serialised by `core/rpc` (`CORE-02`). An aborted call rejects at once on the calling side with `AppFailure(UNKNOWN, op)` and tells the worker to abort; there is no `ABORTED` code. Callers check `signal.aborted` before treating a rejection as an error, and CORE-02 never logs or counts it. The worker forwards its log entries on CORE-02's own event channel, redacted with the secrets it holds; the main thread redacts again. **`ui` and features never import `core/data`** (rule 3; depcruise `ui-uses-services-only`): screen models use `CatalogueService` (§3.4.4), and `@salon/core/app` re-exports the view types `Cached`, `LoadOpts`, `CacheRef` and `Revalidated`.
@@ -697,7 +702,7 @@ interface CatalogueRepository {
   nowNext(channels: ItemSummary[], o?: { signal?: AbortSignal }): Promise<ReadonlyMap<string, Programme[]>>;
                                                       // by ItemSummary.id; 5 min, max 2 at a time, visible lane;
                                                       // a row that scrolled away aborts its request
-  searchCached?(q: SearchRequest): Promise<SearchResults>;                           // fallback, v0.2 (US-37 AC5)
+  searchCached?(q: SearchRequest, o?: { signal?: AbortSignal }): Promise<SearchResults>; // fallback, v0.2 (US-37 AC5)
   onRevalidated(cb: (e: Revalidated) => void): Unsubscribe;
   clear(scope: 'account' | 'all'): Promise<void>;
 }
@@ -731,7 +736,8 @@ interface LibraryRepository {
   setCategoryPref(p: CategoryPref): Promise<void>;
   sourcePrefs(lk: LibraryKey): Promise<SourcePrefs | undefined>;   // undefined: a new libraryKey has none yet
   setSourcePrefs(p: SourcePrefs): Promise<void>;          // includes contentLanguages (ADR-0019 §3)
-  // Export and import (LIB-08, v0.2; §5.4) are added in their own contract PR with that item.
+  // Export and import (US-41, §5.4) needed no method here: they read and write through L3's own
+  // LibraryStore.runImport, one transaction over every store (core/app/library).
   // No sync methods (ADR-0007 §5): every record carries updatedAt and a deletedAt tombstone,
   // so Later sync needs no data migration. changesSince/applyRemote are written with sync itself.
 }
@@ -780,11 +786,17 @@ interface ContentLanguageService {
   review(kind: CatalogueKind): Promise<{ shown: Category[]; hidden: Category[]; notSure: Category[] }>;
   resetToAutomatic(): Promise<void>;                        // drops this host's overrides
 }
-interface SearchService {                                   // v0.2
-  readonly scope: ReadableStore<'full' | 'cached-only' | 'building'>;
-  query(q: string, signal: AbortSignal): Promise<SearchResults>;   // grouped, at most 50 per kind
-  ensureIndex(id: AccountId): Promise<void>;
+/** v0.2, core/app/search (L3's own, not a contract; DESIGN.md there). One account, or all of them. */
+interface SearchService { open(again?: SearchView): SearchVisit; dispose(): void }   // Search opens (or Back returns to it)
+interface SearchVisit {
+  readonly view: ReadableStore<SearchView>;                 // the cards, the text they answer, still busy or not
+  readonly line: ReadableStore<ScopeLine | null>;           // the status line, one for all the accounts (05 §4.10)
+  type(text: string): void;                                 // each change; asked 300 ms after the last one
+  submit(): void;                                           // the keyboard's Search key: asks now
+  hold(kind: CatalogueKind, count: number): void;           // the first cards keep their places from now on
+  close(): void;
 }
+type SearchCard = TitleCard;   // { key, sources }: a card of Movies and Series (CORE-20), or a row of grouped Live TV; ≤ 50 of a kind
 interface DomainEvents {   // typed emitter for cross-cutting listeners (diagnostics, Later sync)
   on<E extends keyof EventMap>(e: E, cb: (p: EventMap[E]) => void): Unsubscribe;
 }
@@ -824,6 +836,9 @@ interface AccountsLibrary {                  // §10 (CORE-11c): LibraryService'
   readonly continueWatching: ReadableStore<readonly OnAccount<Progress>[]>;  // newest first, 20 in all
   readonly lastEpisodes: ReadableStore<readonly OnAccount<Progress>[]>;      // Up next's: per series, watched or not
   readonly favourites: Record<'movie' | 'series', ReadableStore<readonly OnAccount<Favourite>[]>>;
+  readonly progress: ReadableStore<readonly OnAccount<Progress>[]>;          // every record, watched too (CORE-20)
+  readonly saved: AccountsRecords & { ready(): Promise<void> };              // progress and favourites of every saved account (CORE-20)
+  readonly whole: ReadableStore<readonly WholeLibrary[]>;                    // each library with what its choices hide, for no row (CORE-20)
   readonly lastChannel: ReadableStore<OnAccount<LastChannel> | null>;        // CORE-11e: null when not shown here
   readonly badges: ReadableStore<BadgeIndex>;             // each item's from its own library
   of(libraryKey: LibraryKey): OneLibrary;    // one library whole, whatever the view
@@ -835,8 +850,8 @@ interface LibraryStore extends LibraryRepository {        // what createLibraryR
 ```
 - **`SessionService` runs on the pool:** `activate` moves the `active` hold (§4.9); `refreshStatus(id, 'play-refused')` checks any account, through `checkDraft` for one that isn't active (§6.3).
 - **`CatalogueService` (frozen) still follows only the account in use;** screens that show another account read `AccountCatalogues.of(id)`. `SourceFinder`, `GroupedLive` and `PlayHolds` are listed in §2.3.
-- **`LibraryService` holds one library,** that of the account in use. **`AccountsLibrary` reads the others** (`CORE-11c`, ADR-0020 §10): each distinct `libraryKey` once and whole, from the first use of a row on, with one badge index per library; it writes through the app's `LibraryService`, to the record's own library. What the player or grouped Live TV stores in a library it keeps (the position of another account's film, a channel's star) reaches it through `LibraryStore.onStored`; the frozen `LibraryRepository` doesn't change. With one saved account, or one chosen, its rows are the `LibraryService`'s and nothing more is read.
-- **`GroupedTitles` and `GroupedLive` share one module,** `grouped-lists.ts` (internal): the rail, one member's items, hiding, the favourites of each library and `onChanged`. Live TV reads every member of an entry, because its rows merge them; films and series read the one shown.
+- **`LibraryService` holds one library,** that of the account in use. **`AccountsLibrary` reads the others** (`CORE-11c`, ADR-0020 §10): each distinct `libraryKey` once and whole, from the first use of a row on, with one badge index per library; it writes through the app's `LibraryService`, to the record's own library. What the player or grouped Live TV stores in a library it keeps (the position of another account's film, a channel's star) reaches it through `LibraryStore.onStored`; the frozen `LibraryRepository` doesn't change. With one saved account, or one chosen, its rows are the `LibraryService`'s and nothing more is read. `saved` also reads the libraries of the accounts that have ended, for a card that is opened, starred or removed (`CORE-20`); no row shows them. `whole` gives, under All accounts, every record of those libraries, the hidden ones too: what says that a title is adult (ADR-0020 §10.3), and what is taken off or cleared by title. A library's "Clear watch progress" goes to the repository by itself: it names no record.
+- **`GroupedTitles` and `GroupedLive` share one module,** `grouped-lists.ts` (internal): the rail, one member's items, hiding, the favourites of each library and `onChanged`. Live TV reads every member of an entry, because its rows merge them; films and series read the one shown, until the screens use `TitleCards`, which reads them all through the same `items` (`CORE-20`, `US-71`; `core/app/sources/cards`).
 
 #### 3.4.5 Playback (`core/app/playback` and `platform-*`): ADR-0005
 > **Several accounts ([ADR-0020](adr/0020-several-accounts-together.md) §3, §6):** the contract PR `CORE-01b` (#23) added `PlayOrigin`, `PlayContext.origin` (the item first chosen, when a copy from another account plays) and `ZapEntry.accountId` (a zap list that crosses accounts); the block below carries them. The other-sources policy (`core/app/playback/other-sources.ts`), its `refuse(ctx)` hook in `PlaybackControllerDeps` and the now/next lookup by account are L7's, not contracts.
@@ -1128,11 +1143,12 @@ interface Redactor { setSecrets(values: string[]): void; redact(text: string): s
 **Web globals in the core.** The core has no DOM lib (04 §1.3), so `packages/core/src/env.d.ts` declares the Chromium 79 subset of the few web globals core code uses. All of them exist on the main thread, in the worker, on iOS 16 and in Node: `AbortSignal` (`aborted` and the `abort` event), `AbortController` (`signal`, `abort()`), `URL`, `URLSearchParams` and `TextDecoder`. Timers go through `Clock`. Newer members are left out so core code can't use them: `AbortSignal.timeout()` and `any()`, `reason`, `throwIfAborted()`, `URL.canParse()`, `URLSearchParams.size`. Adding a global is a contract PR.
 
 #### 3.4.8 Companion client (`core/app/companion`): ADR-0010, v0.2
-In v0.1 `GET /api/v1/capabilities` answers 404, so `capabilities` stays `null` and every feature that `requires` the server is hidden. A 404 isn't re-probed until the next start or the next return to Home.
+In v0.1 `GET /api/v1/capabilities` answers 404, so `capabilities` stays `null` and every feature that `requires` the server is hidden. The app asks once per start. While the answer is null, `AccountIndexes` asks again when Search opens, and every 30 s until it closes (`CORE-16`); nothing asks in the background.
 ```ts
 interface ServerCapabilities {
   apiVersion: 1; buildId: string; serverTime: number;
   features: { handoff: boolean; searchIndex: boolean; relay: boolean; sync: boolean; catalogueCache: boolean;
+              titles: boolean;                         // index.titles; an older companion doesn't say it: false
               qaSink: boolean };                       // qaSink: staging instance only
   appOrigins: { lan?: string; tailnet?: string };    // this channel's origins, for the handoff QR code
 }
@@ -1140,8 +1156,11 @@ interface HandoffSession { code: string; pollToken: string; expiresAt: number } 
 /** ADR-0012 §3 (amended, OD-16): 1 to 20 accounts, in the phone's order; server memory only, read once, never logged. */
 interface HandoffAccount { sourceType: SourceType; nickname?: string; config: unknown; secrets: SourceSecrets }
 interface HandoffEnvelope { v: 2; enc: 'none'; accounts: HandoffAccount[] }
-interface IndexStatus { indexId: IndexId; state: 'building' | 'ready' | 'failed'; builtAt?: number;
-  counts?: Record<CatalogueKind, number> }
+interface IndexStatus { indexId: IndexId; state: 'building' | 'ready' | 'failed';
+  builtAt?: number;                                  // present: the index can be searched, whatever the state
+  counts?: Record<CatalogueKind, number>;
+  step?: 'categories' | 'live' | 'movie' | 'series' | 'saving';   // only while building
+  error?: ErrorCode }                                // why it failed; failed without it: a device stopped the build
 interface CompanionClient {
   readonly capabilities: ReadableStore<ServerCapabilities | null>;   // null = no companion (404) or unreachable
   handoff: {
@@ -1153,7 +1172,11 @@ interface CompanionClient {
   index: {
     ensure(src: { type: SourceType; config: unknown; secrets: SourceSecrets }): Promise<IndexStatus>;
     status(indexId: IndexId): Promise<IndexStatus>;
+    /** Stops the build, for a film that starts; resolves when nothing runs too (CORE-01e). */
+    cancel(indexId: IndexId): Promise<void>;
     search(indexId: IndexId, req: SearchRequest, signal?: AbortSignal): Promise<SearchResults>;
+    /** The titles that meet a smart category's filter, newest first, ≤ 100 a page (US-64). */
+    titles(indexId: IndexId, req: TitlesRequest, signal?: AbortSignal): Promise<TitlesPage>;
     /** Huge categories, ≤ 500 items per page (ADR-0011 §7). */
     items(indexId: IndexId, kind: CatalogueKind, categoryId: string, page: { offset: number; limit: number },
           signal?: AbortSignal): Promise<CategoryItemsPage>;
@@ -1162,17 +1185,23 @@ interface CompanionClient {
 interface SearchRequest { q: string; kinds: CatalogueKind[];
   excludeCategoryIds: Partial<Record<CatalogueKind, string[]>>;   // per kind: category IDs are unique only within a kind
   includeAdultItems: boolean; limitPerKind: number }
-interface SearchHit extends ItemSummary { langTags: LangTag[] }   // ADR-0019 §5
+interface SearchHit extends ItemSummary { langTags: LangTag[];    // ADR-0019 §5
+  rank: number }                                     // the matcher's (US-38 AC4), the smaller the better: orders several accounts' answers
 interface SearchResults { scope: 'full' | 'cached-only'; groups: Partial<Record<CatalogueKind, SearchHit[]>> }
+interface TitlesRequest { kind: SmartKind; where: SmartWhere;     // core/domain/smart: the filter, its years fixed
+  excludeCategoryIds: string[]; includeAdultItems: boolean; offset: number; limit: number }
+interface TitlesPage { items: (ItemSummary & { langTags: LangTag[] })[]; total: number; builtAt: number }
 interface CategoryItemsPage { items: ItemSummary[]; total: number }
 ```
 > **The contract is made** (`CORE-01c`, 2026-12-22): `core/ports/companion.ts` and `core/schemas/companion.ts` hold the block above, version 2 only, and the phone, the TV and the companion use that one schema ([ADR-0012](adr/0012-phone-to-tv-account-handoff.md) §3).
 
-**The web makes the client in parts.** `createCompanionClient` (`CORE-12`) asks for the capabilities at start and is in the first download. `handoff` is `createHandoffCalls` (`core/app/handoff`, `CORE-17`), in the lazy chunk of S04 and S05, because it brings Valibot. `index` comes with `CORE-16`.
+**The web makes the client in parts.** `createCompanionClient` (`CORE-12`) asks for the capabilities at start and is in the first download. `handoff` is `createHandoffCalls` (`core/app/handoff`, `CORE-17`), in the lazy chunk of S04 and S05, because it brings Valibot. `index` is `createIndexCalls` (`core/app/companion`, `CORE-01e`), for the lazy chunk of what searches (`CORE-16`): `ensure`, `status`, `cancel` and `search`; `titles` joins them with `US-64`'s PR 3. `items` is the data worker's (`core/data/index-pages.ts`, `CMP-05`; §3.4.2), without Valibot because the worker counts in the first download. While another account's build runs, `ensure` rejects with `COMPANION_UNAVAILABLE`, `httpStatus: 503` and `retryAfterMs`: not "no companion", but "ask again then".
 
 **`features.handoff` is the one flag for the whole feature.** The companion sets it to `true` once its handoff module runs (`CMP-02`); `CMP-01`'s skeleton answers `false`. The client shows an entry point, a button or a menu row of the handoff only while it's `true` (05 §4.3); `null` capabilities (a 404, no answer) count as `false`. `appOrigins.tailnet` gives the QR code's address; without it the TV shows the code alone.
 
-The bodies that cross a trust boundary also have Valibot schemas in `core/schemas`, shared by the client and the server and tested against these types: `ServerCapabilitiesSchema` (read by `CORE-12` in v0.1), `HandoffEnvelopeSchema` and `SourceSecretsSchema` (v0.2) so far. `parseWith(schema, input)` returns a `Result` whose error lists only the failing paths, never the input, which may hold credentials.
+**`features.titles` is the smart categories' flag** (`US-64`), beside `searchIndex`: an app may be newer than its companion (a tab left open, a rollback), and the missing route's 404 would read as "no index". The schema reads an absent one as `false`. The companion answers `true` since it has the route (`US-64` PR 2).
+
+The bodies that cross a trust boundary also have Valibot schemas in `core/schemas`, shared by the client and the server and tested against these types: `ServerCapabilitiesSchema` (read by `CORE-12` in v0.1), `HandoffEnvelopeSchema`, `SourceSecretsSchema` and `IndexStatusSchema` (v0.2) so far. The last one drops a `step` that a newer server added, reads an `error` it doesn't know as `UNKNOWN` (without one, `failed` means that a device stopped the build), and reads the rest. `parseWith(schema, input)` returns a `Result` whose error lists only the failing paths, never the input, which may hold credentials.
 
 #### 3.4.9 Feature modules (`packages/ui/features/*`)
 ```ts
@@ -1227,7 +1256,8 @@ The root also injects what isn't a `Platform` port: the `Clock`, and an `Account
 | `playback.state`, `.position`, `.banner` | PlaybackController | app | The state machine; position at most 4 times a second |
 | `ui.mode`, `ui.dir`, `ui.locale`, `input.mode` | Ui / Input | app | TV / touch / desktop; ltr / rtl; keys / pointer / touch |
 | `connectivity` | CompanionClient + online events | app | Online flag, `ServerCapabilities` or null (always null in v0.1) |
-| `search.scope` | SearchService | app | Full, cached-only or building (v0.2) |
+| `SearchVisit.view`, `.line` | SearchService | while Search is open | The cards with the text they answer; the status line for all the accounts searched (v0.2) |
+| `AccountIndexes.plan` | AccountIndexes | app; empty while Search is closed | Whose index is asked for, and how far its build is. The index itself: `Account.indexRef` (v0.2) |
 | `update.available` | UpdateService | app | Shown on Home only, never during playback |
 | Screen models | Each feature | one navigation entry | Ephemeral lists, sort order, loading and error. Snapshot kept on the navigation stack so Back restores the screen. |
 
@@ -1438,7 +1468,7 @@ sequenceDiagram
     alt more than limits.maxCategoryBytes
       Q-->>W: aborted before parsing
       W->>DB: put oversize marker
-      W-->>V: CATEGORY_TOO_LARGE (v0.2: read through the paged companion endpoint instead)
+      W-->>V: CATEGORY_TOO_LARGE, unless the account has an index with it: its pages are the list (v0.2)
     else within the limit
       Q-->>W: body
       W->>W: parse + normalise + clean titles (off the main thread)
@@ -1455,7 +1485,7 @@ sequenceDiagram
   end
 ```
 
-- **What gets refreshed, and when.** Live categories at start-up. The open screen's data when it opens (stale-while-revalidate). The account status every 30 min. Series details older than 6 h, right before the next episode (US-36 AC2). From v0.2, the search index when it's older than 24 h. There is **no** bulk background crawl on any device.
+- **What gets refreshed, and when.** Live categories at start-up. The open screen's data when it opens (stale-while-revalidate). The account status every 30 min. Series details older than 6 h, right before the next episode (US-36 AC2). From v0.2, the search index when it's older than 24 h, while Search or a smart category is open (OD-23, OD-27). There is **no** bulk background crawl on any device.
 - **Deduplication:** two requests for the same key share one in-flight promise.
 - **Cancellation:** leaving a screen aborts its `user` and `visible` requests. Background revalidation finishes, so the cache stays useful.
 - **Partial failure:** if the refresh fails, the stale list stays and the screen shows "Showing the list saved ‹time›". A list with skipped items still renders.
@@ -1468,38 +1498,46 @@ sequenceDiagram
 sequenceDiagram
   autonumber
   participant V as Search screen
-  participant S as SearchService
+  participant S as SearchService and AccountIndexes
   participant C as Companion API
   participant W as Data worker
   participant P as Provider
   V->>S: open
-  S->>C: GET /api/v1/index/INDEX_ID (if the account has an indexId)
-  alt missing, failed or older than 24 h
+  S->>S: the accounts searched and their category lists (cached 6 h): what each one leaves out
+  loop one account at a time, the account in use first, never while something plays here
+    Note over S,C: only for an account with no index, or one older than 24 h
     S->>C: POST /api/v1/index/builds (type, config, secrets)
     C->>C: indexId = HMAC(server secret, sourceKey + username), until G0-9 is measured
-    C-->>S: 202 indexId, state building (200 ready if built less than 6 h ago, 503 while another account's build runs)
+    C-->>S: 202 indexId, state building (200 ready if built less than 6 h ago by today's rules, 503 while another account's build runs)
     C->>P: the category lists, then get_live_streams, get_vod_streams, get_series, one after another
-    C->>C: in a worker_threads worker: normalise with core/sources/xtream, clean titles, tag languages, build rows
+    C->>C: in a worker_threads worker: normalise with core/sources/xtream, clean titles, tag languages, build rows, and the ratings, years, languages and genres as numbers (US-64)
     C->>C: write the index file (no credentials, no host), end the worker and the credentials with it
+    S->>C: GET /api/v1/index/INDEX_ID, every 3 s until it ends
   end
-  V->>S: query amel (300 ms after typing stops)
-  alt index ready and companion reachable
+  V->>S: type amel (asked 300 ms after typing stops, the search before it aborted)
+  par for each account that has an index
     S->>C: POST /api/v1/index/INDEX_ID/search (q, kinds, excluded categories, adult flag, 50 per kind)
     C->>C: linear scan of normalised rows with core/search, rank, slice
-    C-->>S: at most 50 per kind, under 50 KB, under 200 ms
-  else building or companion down
+    C-->>S: at most 50 per kind with their rank, under 50 KB, under 200 ms
+  and for each account that has none, or when the companion doesn't answer
     S->>W: searchCached(same request)
     W->>W: same core/search over the categories cached on this device
     W-->>S: results, scope cached-only
-    S-->>V: banner: full search ready in about a minute, or searching only opened categories
   end
+  S->>S: one list per kind: the same title in several accounts once, in the ranks' order, at most 50
+  S-->>V: the cards together, or after 400 ms those that are in, and one status line
 ```
 
+- **The device's side** (`CORE-16`): [`core/app/search/DESIGN.md`](../packages/core/src/app/search/DESIGN.md) has the states, the builds, the order that keeps still under the focus, and the reasons. The companion never learns that two accounts belong to one household: each request names one index.
+- **A build is asked for only while Search or, with `US-64`, a smart category is open,** until the owner has tried one beside a film (OD-23, OD-27). When something starts to play on the device, its build is cancelled, also one whose answer was still on its way.
+- **When the companion stops answering,** each account is searched in its opened categories, and the status line says so until the companion answers again (US-37 AC5).
 - **One matcher everywhere.** `core/search` holds the matching (each query word matches the start of a title word; one typo allowed in words of 5 letters or more) and the ranking tiers from US-38 AC4. It normalises with `normaliseText` from `core/domain/text` (case, accents, punctuation, and the Arabic rules of ADR-0019 §7: hamza and alef forms, ة/ه, ى/ي, diacritics, tatweel), the function the classifier uses too. An item is found by every word of its raw name (US-29 AC5), and a film or a series by its year too; the rank comes from the title, the name without the tags `cleanTitle` removes, so a tag alone reaches only the last rank. A tag typed with the title of a film or a series is not required and doesn't change the rank: inside a rank, the copies that have it come first. For a channel it is required. The server and the worker run **identical code**, so results agree.
 - **Right-sized algorithm.** A linear scan over rows prepared once (`US-38`): `searchRowOf` makes a row's words at build time, `createSearchEngine` packs the rows as numbers, newest first. On 85,807 synthetic rows, P95 is 11 to 14 ms, and 34 to 133 ms with two tags on every row and 95,000 distinct words, more than a real catalogue should have, on machines busy with other work; the packed rows take 3 to 7 MB. If P95 goes above 200 ms on the server, a prefix map of tokens takes its place behind the same `SearchEngine` type.
 - **Exclusions are computed on the device** by the visibility function (content languages, overrides, adult categories; ADR-0019 §2) and sent as `excludeCategoryIds`. The server never stores household preferences.
+- **One request searches one index** (`CMP-03b`): with several accounts the device sends a request for each, all at once. A query is 100 characters at most, and its words after the 16th are left out. An index is searched whenever its `builtAt` is there, whatever its state; 404 means there is none, and the device asks for a build. An answer that would pass 50 KB loses the last titles of each kind.
+- **A smart category's titles** (`US-64`; ADR-0011, AM-43) come from the same index: `POST /api/v1/index/<indexId>/titles` takes a filter and the excluded categories, and answers at most 100 titles and 50 KB, the newest added first, with the total and `builtAt`. What a household hides is left out by the search's own code (`shownPlaces`, `core/search`). The server keeps nothing between two pages. 404 means no index, or one of format 1 (§5.5). [`core/app/smart/DESIGN.md`](../packages/core/src/app/smart/DESIGN.md) §5 has the reasons.
 - **Memory:** one build at a time, in a `worker_threads` worker, within the ADR-0011 budget table.
-- **Huge categories:** a category that a device's byte guard refused is read from `GET /api/v1/index/<indexId>/categories/<kind>/<categoryId>/items?offset=&limit=` (at most 500 items per page; ADR-0011 §7). The index records each category's item count, so the client can show the size before opening.
+- **Huge categories:** a category that a device's byte guard refused is read from `GET /api/v1/index/<indexId>/categories/<kind>/<categoryId>/items?offset=&limit=` (at most 500 items per page, in the provider's order, each with this category first in `categoryIds`; ADR-0011 §7; the device's side is in §3.4.2). The index records each category's item count, so the client can show the size before opening.
 - **v0.1 has no Search screen** (OD-03). The fallback search over cached categories arrives with search in v0.2.
 
 ### 4.5 Playback: URL resolution, recovery and zapping (PLY-03, PLY-14, PLY-27, LIVE-07, LIVE-08)
@@ -1552,7 +1590,7 @@ sequenceDiagram
 
 **Tracks (`PLY-05`, `PLY-06`).** When the engine reports its tracks, the controller applies `TrackPreferences`. A per-item choice made earlier wins (US-44 AC1). Otherwise it picks the first audio track in the audio order (FR → AR → EN), and turns subtitles on, in the order AR → FR → EN, only when the audio is in another language. When tracks carry no language, `PlayContext.langHint` (the category tags) decides. It re-applies when the track list changes (live HLS can add tracks late) unless the user picked a track, and it never reloads the stream on `html5`. What each engine exposes on each device is GA-10.
 
-**After recovery: other sources** ([ADR-0020](adr/0020-several-accounts-together.md) §3; two or more saved accounts). When the same-source recovery above has failed with a trigger code (`FALLBACK_TRIGGERS`: not `DEVICE_OFFLINE`, `UNKNOWN` or a storage code), the other-sources policy looks for the item in the other taking-part accounts through `SourceFinder` (bounded, `user` lane, aborted by a zap, Back or a newer play), by the setting `playback.otherSources`: `ask` (the default) offers up to 3 copies; `auto` starts `exact` copies one after another (at most 2 per account, 3 in all), each a normal `PlaybackController.play` through the same lease with `origin` set; `off` does nothing. A copy's resume points and favourite go to the origin (`origin.itemKey`). Account-wide failures mark the account out for 10 min, and the controller asks the policy's `refuse(ctx)` before each start, so a start from an out account fails at once without a request. A grouped Live TV row's other sources are its candidates with no lookup.
+**After recovery: other sources** ([ADR-0020](adr/0020-several-accounts-together.md) §3; two or more saved accounts). When the same-source recovery above has failed with a trigger code (`FALLBACK_TRIGGERS`: not `DEVICE_OFFLINE`, `UNKNOWN` or a storage code), the other-sources policy looks for the item in the other taking-part accounts through `SourceFinder` (bounded, `user` lane, aborted by a zap, Back or a newer play), by the setting `playback.otherSources`: `ask` (the default) offers up to 3 copies; `auto` starts `exact` copies one after another (at most 2 per account, 3 in all), each a normal `PlaybackController.play` through the same lease with `origin` set; `off` does nothing. A copy's resume points and favourite go to the origin (`origin.itemKey`); from `US-71` on, a copy of the same card that a person chooses plays without `origin` and has its own, and so does the same account's next copy on the card, which comes before the other accounts, without a lookup, when a copy fails (OD-26; ADR-0020 §3.9); the controller asks the policy's `movesOn(ctx)` then, so a start that hung isn't tried a second time. Account-wide failures mark the account out for 10 min, and the controller asks the policy's `refuse(ctx)` before each start, so a start from an out account fails at once without a request. A grouped Live TV row's other sources are its candidates with no lookup.
 
 ### 4.6 Resume and favourites (LIB-01/02/03; sync Later)
 
@@ -1702,6 +1740,7 @@ Who reads what when two or more accounts are saved:
 | Opening a grouped entry | One category per account, side by side through the one scheduler (`visible` lane), under `lookup` holds | The byte guard per category; a failed or too-big member is left out with a foot line |
 | Home under All accounts | Every taking-part library, whole (IndexedDB, one read per `libraryKey`, through `AccountsLibrary`); up-next series details through `AccountCatalogues` (24 h); once the rows are drawn, each account's live category list | No catalogue request for the rows (US-16 AC4). The details and the lists in the `background` lane, three accounts at a time at most |
 | Movies and Series under All accounts | Each account's film or series category list; **one** category of **one** account in the grid | Non-negotiable 5 unchanged: the source switch loads one category at a time |
+| The same with `US-71` (OD-24, ADR-0020 §13) | The entry's category of every account that has it, one list after another, the account in use's first | One entry held, of Movies or of Series; 10,000 copies on a TV and an iPhone, 20,000 elsewhere; the byte guard per list; an account that doesn't fit keeps the line above |
 | A detail page, series page or player of another account | `AccountCatalogues.of(id)` under a `lookup` hold; the route's `?acc=` | One session per account; at most 4 lookup sessions |
 | A failure with other sources | `SourceFinder`: a category list, then at most 2 categories per account | Never `listAllItems`; results in memory only (200, 12 h) |
 
@@ -1752,11 +1791,11 @@ The catalogue cache is keyed by **account**, not by host. Two accounts on the sa
 | `Account` | `id`, `sourceType`, `nickname`, `config` (`{ baseUrl }`), `sourceKey`, `libraryKey`, `order`, `isActive`, `status: AccountStatus`, `indexRef?: { indexId, builtAt }`, `createdAt`, `updatedAt` | No secrets in the record. On the web, the secrets live in a separate store; in a later APK, in the Keystore. |
 | `SourceSecrets` | `username`, `password` (Xtream) | Only in the `SecretStore` and in the worker's session memory |
 | `Favourite` | `itemKey`, `libraryKey`, `kind`, `addedAt`, `updatedAt`, `deletedAt?`, `snapshot { title, name?, image?, backdrop?, year?, num?, seriesId?, durationSec?, container?, categoryIds?, langTags?, adult? }` | Order = `addedAt` (US-25 AC2). `name`: a film's or a series' raw name, when its clean title is another text; matching across accounts reads it (`US-29b`). `backdrop`: the address of its wide picture, which only a page knows (`CORE-11e`, `UI-16`); a later write without one keeps it |
-| `Progress` | `itemKey`, `libraryKey`, `kind` (movie, episode), `positionSec`, `durationSec?`, `watched`, `updatedAt`, `deletedAt?`, `seriesId?`, `season?`, `episode?`, `snapshot` | Live never creates progress (US-40 AC5) |
+| `Progress` | `itemKey`, `libraryKey`, `kind` (movie, episode), `positionSec`, `durationSec?`, `watched`, `updatedAt`, `deletedAt?`, `seriesId?`, `season?`, `episode?`, `snapshot` | Live never creates progress (US-40 AC5). An episode's record says its `season` and `episode` once its series' details are read, and its series' year in `snapshot.year` (`CORE-20`); one written before says neither, and a later write that doesn't know the place keeps it |
 | `CategoryPref` | `libraryKey`, `kind`, `categoryId`, `visibility` (`show` or `hide`), `nameSnapshot` (normalised name, to re-match after renumbering), `reason: 'user'`, `updatedAt`, `deletedAt?` | PERS-01, ADR-0019 §3. Only user overrides are stored; automatic visibility is computed from the tags and the selection. |
 | `SourcePrefs` | `libraryKey`, `contentLanguages?: { fr, ar, en, sub }` (absent = first-run step not done on this host), `sort` per kind, `showAdult`, `updatedAt` | OD-01, US-26 AC3. `contentLanguages` replaces the prefix filter (`allowedPrefixes`, US-48 AC2). |
 | `ItemPrefs` | `itemKey`, `audioTrack?`, `textTrack?`, `updatedAt` | US-44 AC1 |
-| `Setting` | `key`, `value`, `updatedAt` | Device settings: autoplay next, UI mode override, UI language, track preferences (`playback.trackPrefs`, ADR-0019 §6), adult keyword list, warning dismissals; with ADR-0020: `playback.otherSources` (`'auto' \| 'ask' \| 'off'`, default `'ask'`), `live.allAccounts` (boolean, default `true`), `accounts.view` (`'all' \| 'one'`, default `'all'`); with `CORE-11e`: `live.lastChannel` (a `LastChannel` or null) |
+| `Setting` | `key`, `value`, `updatedAt` | Device settings: autoplay next, UI mode override, UI language, track preferences (`playback.trackPrefs`, ADR-0019 §6), adult keyword list, warning dismissals; with ADR-0020: `playback.otherSources` (`'auto' \| 'ask' \| 'off'`, default `'ask'`), `live.allAccounts` (boolean, default `true`), `accounts.view` (`'all' \| 'one'`, default `'all'`); with `CORE-11e`: `live.lastChannel` (a `LastChannel` or null); with `US-64`: `smart.categories` (`SmartCategories`: the household's own smart categories, the presets it hid, Home's rows) |
 | `LastChannel` | `itemKey`, `libraryKey`, `kind: 'live'`, `snapshot`, `watchedAt` | The value of `live.lastChannel`: the channel watched last on this device (OD-22, J1), one record, never a history and never a `Progress`. Written once a channel has played 60 s without a pause; gone with the last account of its server, with Clear watch progress and with Reset app; read through `LibraryService.lastChannel` and `AccountsLibrary.lastChannel`, which hide it as the rows hide theirs |
 | `CapabilityMemo` | `profileId`, `container`, `video`, `audio`, `engine`, `failedAt` | Learned failures (US-28 AC3). Missing codecs are stored as `''`, because IndexedDB keys can't contain `undefined`. |
 | Catalogue cache entries | §5.3 | Disposable; categories carry their language tags |
@@ -1808,23 +1847,45 @@ Rough size: a compact `ItemSummary` is about 150–250 bytes, so caching every f
 {
   "format": "salon-export",
   "schemaVersion": 1,
-  "exportedAt": "2026-12-07T20:00:00Z",
-  "app": { "version": "0.2.0", "buildId": "20261215-1930-3f2a9c1" },
+  "exportedAt": "2026-12-07T20:00:00.000Z",
+  "app": { "buildId": "20261215-1930-3f2a9c1" },
+  "settings": { "playback.autoplayNext": { "value": false, "updatedAt": 1765130000000 } },
+  "accounts": [{ "sourceType": "xtream", "nickname": "Trial Monday",
+                 "config": { "baseUrl": "http://provider.example:8080" },
+                 "secrets": { "username": "USER", "password": "PASS" },
+                 "libraryKey": "xtream:http://provider.example:8080" }],
+  "sourcePrefs": [{ "libraryKey": "xtream:http://provider.example:8080", "updatedAt": 1765130000000,
+                    "contentLanguages": { "fr": true, "ar": true, "en": false, "sub": true },
+                    "sort": { "movie": "a-z" } }],
+  "categoryPrefs": [{ "libraryKey": "xtream:http://provider.example:8080", "kind": "live",
+                      "categoryId": "10", "visibility": "hide", "nameSnapshot": "example",
+                      "updatedAt": 1765130000000 }],
+  "itemPrefs": [{ "itemKey": "xtream:http://provider.example:8080|movie|12345",
+                  "textTrack": null, "updatedAt": 1765130000000 }],
   "favourites": [{ "itemKey": "xtream:http://provider.example:8080|movie|12345", "kind": "movie",
                    "addedAt": 1765130000000, "updatedAt": 1765130000000,
                    "snapshot": { "title": "Example Title", "name": "EN - Example Title (2020) 4K",
                                  "year": 2020 } }],
-  "progress": [], "categoryPrefs": [], "sourcePrefs": [], "itemPrefs": [], "settings": {},
-  "accounts": []
+  "progress": [{ "itemKey": "xtream:http://provider.example:8080|movie|12345", "kind": "movie",
+                 "positionSec": 2530, "durationSec": 6000, "watched": false,
+                 "updatedAt": 1765130000000, "snapshot": { "title": "Example Title" } }]
 }
 ```
-`accounts` (with credentials) is filled **only** when "Include accounts (contains passwords)" is ticked. Import validates against the schema, rejects files over 5 MB, merges (favourites are combined; for progress the newest `updatedAt` wins) and runs in **one transaction**, so it either fully succeeds or changes nothing (US-41 AC2). Later sync uses the same record shapes. `sourcePrefs` carries the content-language selection and `categoryPrefs` the overrides, so a new origin (the launcher, a later APK) gets the household's language choices back.
+The records are §5.2's, which later sync uses too, with three differences: a favourite and a position leave out `libraryKey` (their key begins with it), a tick its `reason`, and `sourcePrefs` its `showAdult`. Dates are epoch milliseconds; `exportedAt` is ISO 8601. The schema is `core/schemas/backup.ts`, and `docs/briefs/US-41.md` §3 has the reasons.
+
+- **In the file:** what the household has, never what it removed (no tombstone), and six settings: `playback.trackPrefs`, `playback.autoplayNext`, `playback.otherSources`, `live.allAccounts`, `display.uiLanguage`, `smart.categories`. **Not in it,** because they belong to one device: the UI mode, "Show adult categories", the accounts' view, the channel watched last, learned format failures, the hints' counters, IDs, logs and the cache.
+- **`accounts`** (with credentials) is there **only** when "Include accounts (contains passwords)" is ticked. Without it nothing in the file names or opens an account; every key still names the provider's server, so the screen says to keep the file private. With or without it, a picture whose address holds a credential of a saved account is left out.
+- **Size:** 5 MB at most, both ways. An export that would pass it leaves out pictures first, then the oldest positions, and says how many.
+- **Import** checks the whole file before it writes: over 5 MB, not this format, a newer `schemaVersion`, or one record without what it needs, and it is refused with nothing changed. What an older version doesn't know (a field, a setting) is ignored; the number goes up only when an older reader would misread or lose something.
+- **Merge:** the file fills what is missing, the newest `updatedAt` wins, nothing is removed. A favourite or a position removed here comes back; four languages on, which is what the first step saves untouched, gives way to a narrower choice; an account already here is left as it is. A date after the file's `exportedAt`, or after now, only fills a gap, so a clock that is ahead never wins; the same file twice changes nothing.
+- **One transaction** over every store (`LibraryStore.runImport`): it fully succeeds or changes nothing (US-41 AC2). The new accounts' secrets are written before it, and taken out again if it fails (§4.2). Open screens follow through `LibraryStore.onStored`, without a reload.
+- Records of a server that no saved account is on are kept, and shown once such an account is added. So a new origin (the Android app, a browser that lost its data) gets the household's library and its language choices back.
 
 ### 5.5 Server-side data
 
-**v0.2 index rows file:** `/var/lib/salon/<instance>/index/<indexId>.rows`, where `<instance>` is `prod` or `staging`. It contains no credentials, and `source.invalid` stands in place of the provider's host: a device puts its account's own host back. The file is format 1: a header line of JSON (`builtAt`, the counts, the categories with their language tags and number of titles), then the matcher's prepared rows, then the items in compressed blocks of 500. `server/companion/src/modules/search-index/DESIGN.md` §5 describes it, and `rows.ts` beside it has its types.
+**v0.2 index rows file:** `/var/lib/salon/<instance>/index/<indexId>.rows`, where `<instance>` is `prod` or `staging`. It contains no credentials, and `source.invalid` stands in place of the provider's host: a device puts its account's own host back. The file is format 2: a header line of JSON (`builtAt`, the versions of the rules for titles, language tags and genres, the counts, the categories with their language tags and number of titles), then the matcher's prepared rows, then what a smart category asks (`US-64`: a title's rating, year, languages and genres, 5 bytes in all, in the order of those rows), then the items in compressed blocks of 500. Format 1 is the same without those lists: such a file answers the search and the pages until its account's next build, and no smart category (ADR-0011, AM-42). `server/companion/src/modules/search-index/DESIGN.md` §5 describes it, and `rows.ts` beside it has its types.
 
-Files are deleted after 30 days without use. **Memory follows the ADR-0011 budget table:** at most one resident index per instance; any other index is reloaded from its rows file, within the table's reload limit, when it's used. An index is rebuilt at most once every 6 h per account. The same file serves search and the paged category endpoint.
+Files are deleted after 30 days without use. **Memory follows the ADR-0011 budget table:** the indexes in use stay resident together, within one budget, and the one unused for longest goes first; any other is reloaded from its rows file, within the table's reload limit, when it's used. An index is rebuilt at most once every 6 h per account, unless it was made by other rules than today's (ADR-0011, AM-40). The same file serves search, the smart categories and the paged category endpoint.
 
 **Later: sync database (SQLite, sketch):**
 ```sql
@@ -1906,11 +1967,11 @@ function toAppError(caught: unknown, op: OperationId): AppError;
 | `FORMAT_UNSUPPORTED` | Engine `format`/`decode` error while the account is OK | Next route **once** | Open in VLC / another app, Back |
 | `TITLE_REMOVED` | 404 on the stream (when it can be seen) | No | Back |
 | `STREAM_FAILED` | Start failure the classifier can't pin down | Per LIVE-08 / PLY-14 | Retry, Next channel, Back |
-| `COMPANION_UNAVAILABLE` | Companion unreachable (v0.2). In v0.1 a 404 on `/api/*` means "no companion", not this error. | Re-probe in the background | Non-blocking notice |
+| `COMPANION_UNAVAILABLE` | Companion unreachable (v0.2). In v0.1 a 404 on `/api/*` means "no companion", not this error. | Search: its opened categories, and the companion again after 30 s (§4.4) | Non-blocking notice |
 | `HANDOFF_CODE_EXPIRED`, `HANDOFF_RATE_LIMITED` | 404/410 (unknown, expired or used code), 429 (5 wrong codes in a minute) | No | TV: New code. Phone: the code field, cleared (05 §4.3.2) |
 | `STORAGE_FULL` | `QuotaExceededError` | Evict the cache and retry once | Clear cache |
 | `STORAGE_LOST` | Install marker mismatch at start-up | — | First-launch screen + Import |
-| `CATEGORY_TOO_LARGE` | The byte guard aborted a category above the profile's `limits.maxCategoryBytes` (ADR-0004 §7) | No (an oversize marker prevents a new download on the next visit) | v0.1: Back, with a hint to use a smaller category. v0.2: the category opens through the paged companion endpoint, so this shows only when the companion is down, with "Try Search". |
+| `CATEGORY_TOO_LARGE` | The byte guard aborted a category above the profile's `limits.maxCategoryBytes` (ADR-0004 §7) | No (an oversize marker prevents a new download on the next visit) | v0.1: Back, with a hint to use a smaller category. v0.2: the category opens through the paged companion endpoint, so this shows only when the account has no index, the companion is down, or the category is longer than the device takes. `US-37` adds "Try Search", with the screen. |
 | `DATA_PARTIAL` | The adapter skipped items | — | None (logged) |
 | `UNKNOWN` | Anything else | No | Message names the operation ("Couldn't open this category"), plus Retry and Back. Never a bare "Error" (M9). |
 
@@ -1927,8 +1988,9 @@ The UI maps `code + op` to a translated message and actions in **one** table (`u
 | `get_vod_info` / `get_series_info` | 10 s | 2 | user |
 | `get_short_epg` | 5 s | 0. After 3 failures in a row, off for 1 hour per provider (US-23 AC3). | visible, at most 2 at a time |
 | Stream start | 15 s to first frame | LIVE-08 / PLY-14 | — |
-| Companion `/capabilities` (v0.2) | 2 s | Re-probe at 30 s, 60 s, …, then every 5 min at most. A 404 (v0.1) stops re-probing until the next start or return to Home. | background |
-| Companion search (v0.2) | 3 s | 0, then the local fallback | user |
+| Companion `/capabilities` (v0.2) | 2 s | Once per start. While there is no answer, or a failure: again when Search opens, then 30 s after each answer until it closes (`CORE-16`). Never while Search is closed. | background |
+| Companion search (v0.2) | 3 s, one request per account | 0, then the local fallback; without an answer the companion isn't asked again for 30 s | user |
+| Index build: ask, status, cancel (v0.2) | 10 s | **Never** by the call. A 503 with `Retry-After` on asking: another account's build runs, ask again then (`CORE-16`) | user |
 | Handoff poll (round 14) | 5 s | Every 2 s until it arrives or the code expires; a poll that fails is asked again at the next one, and after 3 in a row the screen says the helper isn't responding | user |
 | Handoff open and send (round 14) | 10 s | **Never** (a second `PUT` would find the code used). A `PUT` that the companion refuses (503, in `httpStatus`) stored nothing. One with no answer (timeout, lost connection, or Caddy's own 502 or 504) may have arrived, so the phone says to look at the TV first (05 §4.3.2) | user |
 
@@ -1978,7 +2040,7 @@ The thresholds and the order of the last two branches are **data** (one profile 
 | hls.js blocked (no CORS on the stream chain) | Native engines, external player | Live in desktop browsers | Format/route message with "Copy link" |
 | Image host down | Placeholders with initials | Posters | Nothing (no error) |
 | EPG endpoint failing | Everything | Now/next | The programme part is simply left out (US-23 AC3) |
-| Category too large for the device | Every other category | That category, in v0.1 | `CATEGORY_TOO_LARGE`; from v0.2 it opens through the companion |
+| Category too large for the device | Every other category | That category, in v0.1 | `CATEGORY_TOO_LARGE`; from v0.2 it opens through the companion when the account has an index |
 | Classifier unsure about a category | Everything | — | The category stays visible and is listed under "Not sure" in the review list |
 | Another saved account doesn't answer (ADR-0020) | The other accounts, grouped or not | That account's channels in grouped entries, its copies | A foot line in grouped Live TV ("“‹nickname›” didn't answer."); "Didn't answer" in the Other sources sheet |
 | Another account expired or disabled (ADR-0020 §1.5) | Every taking-part account | That account under All accounts | The chooser marks it "Left out of All accounts"; Home's banner when it is the account in use |
@@ -2006,7 +2068,7 @@ The thresholds and the order of the last two branches are **data** (one profile 
 - **Step A and v0.1:** Caddy's access log and journald only. The G0a probe beacon writes its own JSON log, `/var/log/caddy/probe-report.log` (ADR-0010 §1). The rest of this section applies from v0.2.
 - **Format:** JSON lines on stdout go to journald, kept for 7 days (`MaxRetentionSec=7day`). Fields: time, level, module, **route template** (`/api/v1/handoff/sessions/:code`, never the raw path), status, duration. **No bodies and no query strings.**
 - **Caddy access log:** kept for static files only; `/api/*` is logged without query strings.
-- **`GET /api/v1/health`:** version, uptime, resident memory, number of indexes, builds running, number of handoff slots. No secrets. It can be opened in a browser (PRD §5.10).
+- **`GET /api/v1/health`:** version, uptime, resident memory, number of indexes, those in memory and their MB, builds running, number of handoff slots. No secrets. It can be opened in a browser (PRD §5.10).
 - Later adds an optional, redacted "send diagnostics report to the server" (`DIAG-07`).
 
 ---
@@ -2098,7 +2160,7 @@ It runs hls.js with `enableWorker: false`, so it starts no worker of its own. It
   - route parameters are parsed as IDs
   - imports are validated against a schema
 - **Server:**
-  - every body is validated against a schema, with size limits: handoff ≤ 32 KB (1 to 20 accounts, ADR-0012 §6; 8 KB before OD-16) and at most 16 open codes per instance, index build ≤ 2 KB, search ≤ 64 KB (it carries the excluded category IDs)
+  - every body is validated against a schema, with size limits: handoff ≤ 32 KB (1 to 20 accounts, ADR-0012 §6; 8 KB before OD-16) and at most 16 open codes per instance, index build ≤ 2 KB, a search and a smart category's page ≤ 64 KB (they carry the excluded category IDs)
   - codes must be exactly 6 digits
   - `indexId` must be 32 hex characters
   - the outbound guard from §7.2 applies
@@ -2171,7 +2233,7 @@ Each recipe lists the files touched and the tests that must pass. If a recipe ne
 | AR3 | Back is delivered differently, or the history trap is ignored (GA-3) | Medium | High | `backDelivery` in the key-map data; the trap is pushed after user input; the `DIST-07` launcher bridges Back on the CHiQ; the packaged app on the LG (D-9) | Architect |
 | AR4 | No CORS on the stream chain, so hls.js is unusable on desktop and in the CHiQ launcher (G0-4) | Medium | Medium | Native HLS where possible; copy link; a relay pass-through Later. A data-only change. | Architect |
 | AR5 | The provider's slot is freed slowly; zaps hit "busy" (U5) | Medium | Medium | Await `release()`; the settle delay; one retry after 3 s; tunable per provider | Architect / QA |
-| AR6 | Building the server index exceeds memory (24 MB JSON parse) | Medium | Medium | One budget table (ADR-0011); builds in a `worker_threads` worker with `resourceLimits`, so an out-of-memory build fails alone; lists fetched one after another and released in between; a CI benchmark on the generated 71k + 8.5k catalogue fails above budget, and it exists before the search UI is built; a streaming JSON parser if the measurement says so (`QA-15`: the generated catalogue fits without one, if the worker's heap limits are set) | Tech lead |
+| AR6 | Building the server index exceeds memory (24 MB JSON parse) | Medium | Medium | One budget table (ADR-0011); builds in a `worker_threads` worker with `resourceLimits`, so an out-of-memory build fails alone; a list that needs more memory than the worker has is refused before it is parsed (ADR-0011, AM-37); lists fetched one after another and released in between; a CI benchmark on the generated 71k + 8.5k catalogue fails above budget, and it exists before the search UI is built; a streaming JSON parser if the measurement says so (`QA-15`: the generated catalogue fits without one, if the worker's heap limits are set) | Tech lead |
 | AR7 | The provider reacts badly to bulk list fetches from the server IP, or to API calls during playback (GA-11) | Low | Medium | At most one build per 6 h; one index shared by replacement accounts through the catalogue fingerprint (if G0-9 passes); an honest fallback to cached search; no other server-to-provider traffic in v0.2 | Architect |
 | AR8 | iOS evicts the Home Screen app's storage (G0-3) | Low–Medium | Medium | The eviction canary; export/import (v0.2); sync Later | PO |
 | AR9 | The UI runtime plus libraries break the 150 KB first-download budget | Medium | Medium | A size check on every PR; Preact 10 (about 6 KB); every screen and engine lazy; estimated at about 82 KB (tech stack §2.2) | Tech lead |

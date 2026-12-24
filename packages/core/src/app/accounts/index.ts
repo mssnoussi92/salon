@@ -5,6 +5,7 @@ import type { Account, AccountId } from '../../domain/index.ts';
 import type { ReadableStore } from '../../ports/index.ts';
 import type { SourceSessionPool } from '../sources/types.ts';
 import { createAccountService } from './account-service.ts';
+import { indexRefKeeper } from './index-ref.ts';
 import { createSessionCore, type AccountServicesDeps } from './session-service.ts';
 import type { AccountService, SessionService } from './types.ts';
 
@@ -25,6 +26,7 @@ export type {
   Countdown,
   ExpiryBand,
   HostChange,
+  JoinedAccount,
   KeptAccounts,
   OutReason,
   SessionService,
@@ -47,6 +49,18 @@ export interface AccountServices {
    * `SessionService.accounts`.
    */
   readonly account: (id: AccountId) => Account | undefined;
+  /**
+   * Keeps what the companion said of the account's search index, or takes it away (null), in the
+   * queue of account changes (CORE-16). `loginAt` (`Clock.monotonic`): when the login that index was
+   * asked with was read. Nothing is written for an account that is gone, or whose host or user name
+   * was replaced since: that index is another account's. Never rejects: a full disk is logged, and
+   * the index is kept until the page closes.
+   */
+  readonly keepIndexRef: (
+    id: AccountId,
+    ref: NonNullable<Account['indexRef']> | null,
+    loginAt: number,
+  ) => Promise<void>;
 }
 
 /**
@@ -61,5 +75,6 @@ export function createAccountServices(deps: AccountServicesDeps): AccountService
     pool: core.pool,
     activeId: core.activeId,
     account: (id) => core.state.get(id),
+    keepIndexRef: indexRefKeeper(core, deps.log),
   };
 }

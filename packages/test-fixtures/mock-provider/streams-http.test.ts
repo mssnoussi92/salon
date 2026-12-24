@@ -208,6 +208,14 @@ describe('/play/<token>: a provider stricter with a far seek (BUG-SEEK-1)', () =
     expect(mkv.body.equals(fileBytes('vod.mkv'))).toBe(true);
   });
 
+  it('hevcStreams serves the HEVC film for the .mp4 of those IDs alone', async () => {
+    mock.configure({ hevcStreams: ['92001'] });
+    const hevc = await follow(mock.streamUrl('movie', '92001', 'mp4'));
+    expect(hevc.body.equals(fileBytes('vod-hevc.mp4'))).toBe(true);
+    const other = await follow(mock.streamUrl('movie', '92002', 'mp4'));
+    expect(other.body.equals(fileBytes('vod.mp4'))).toBe(true);
+  });
+
   it('mediaBytesPerSec paces the media: 10 kB at 20 kB/s takes about half a second', async () => {
     mock.configure({ mediaBytesPerSec: 20_000 });
     const location = await tokenUrl('movie', '92001', 'mp4');

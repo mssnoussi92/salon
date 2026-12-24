@@ -12,6 +12,7 @@ import type { FakePlayerEngine } from './testing/fake-engine.ts';
 import { createFakeLogger } from './testing/fake-platform.ts';
 import { channelList, episode, film, liveContext, vodContext } from './testing/fixtures.ts';
 import { createSpecs, type Spec, type SpecOptions } from './testing/spec.ts';
+import { toWebVtt } from './subtitles.ts';
 import { chooseTrack, createTrackPolicy } from './track-policy.ts';
 import {
   LONG_PAUSE_MS,
@@ -30,10 +31,14 @@ const OTHER_FILM = vodContext(film('202'));
 const FILE: OutsideSubtitles = {
   source: 'file',
   label: 'Film.fr.srt',
-  cues: [
-    { start: 1, end: 2, text: 'Une première ligne' },
-    { start: 3, end: 4, text: 'Une seconde ligne' },
-  ],
+  vtt: (offset) =>
+    toWebVtt(
+      [
+        { start: 1, end: 2, text: 'Une première ligne' },
+        { start: 3, end: 4, text: 'Une seconde ligne' },
+      ],
+      offset,
+    ),
 };
 
 const S_FR: Track = { id: 't-fr', kind: 'text', lang: 'fr', isDefault: true };

@@ -15,6 +15,13 @@ export const browseFr = {
   'browse.series.failed': 'Impossible de charger les catégories de séries',
   'browse.series.soon': 'Les pages des séries arrivent bientôt.',
   'browse.favourites': 'Favoris',
+  'browse.smart.movies.top': 'Les mieux notés',
+  'browse.smart.movies.recent.fr': 'Films récents en français',
+  'browse.smart.movies.recent.ar': 'Films récents en arabe',
+  'browse.smart.movies.recent.en': 'Films récents en anglais',
+  'browse.smart.movies.dub.ar': 'Doublés en arabe',
+  'browse.smart.series.top': 'Les mieux notées',
+  'browse.smart.series.dub.ar': 'Doublées en arabe',
   'browse.movie.favourites.empty':
     'Aucun film favori pour l’instant. Ouvrez un film et choisissez Favori.',
   'browse.series.favourites.empty':
@@ -36,6 +43,7 @@ export const browseFr = {
   'browse.source.title': 'Afficher cette catégorie depuis',
 
   'browse.rating': (value: string) => `★ ${value}`,
+  'browse.wall.rating': (value: string) => `note ${value}`,
   'browse.left': (duration: string) => `Il reste ${duration}`,
   'browse.position': (position: string, total: string) => `${position} sur ${total}`,
 

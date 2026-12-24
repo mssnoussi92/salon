@@ -15,7 +15,6 @@ import {
   type PlayerEngine,
 } from '../../ports/index.ts';
 import type { OutsideTextPart } from './internal.ts';
-import { toWebVtt } from './subtitles.ts';
 import {
   OUTSIDE_OFFSET_MAX_SEC,
   OUTSIDE_TEXT_ID,
@@ -78,7 +77,7 @@ export function createOutsideText(deps: { readonly log: Logger }): OutsideTextPa
   /** The engine gets them as they are now. An engine that throws is logged, never fatal. */
   const push = (): void => {
     if (engine === null || subtitles === null || engineItem !== item) return;
-    vtt ??= toWebVtt(subtitles.cues, offset);
+    vtt ??= subtitles.vtt(offset);
     try {
       engine.setOutsideText({ vtt, label: subtitles.label, showing: on });
     } catch {

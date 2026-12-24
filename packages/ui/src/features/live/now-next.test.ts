@@ -5,13 +5,8 @@
 import type { ItemSummary, Programme } from '@salon/core/domain';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { manualClock } from '../player/test-support.tsx';
-import {
-  channelProgrammes,
-  createRowProgrammes,
-  EPG_DELAY_MS,
-  EPG_KEEP_MS,
-  type RowProgrammes,
-} from './now-next.ts';
+import { channelProgrammes } from './banner-programme.ts';
+import { createRowProgrammes, EPG_DELAY_MS, EPG_KEEP_MS, type RowProgrammes } from './now-next.ts';
 import { channels, deferred, fakeCatalogue, programme, type Deferred } from './test-support.tsx';
 
 const flush = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));

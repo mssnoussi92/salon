@@ -7,7 +7,7 @@ import { appError, AppFailure, itemKeyOf, type SeriesDetail } from '@salon/core/
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import rowsCss from '../../components/rows.module.css?raw';
 import rowStyles from '../../components/rows.module.css';
-import { installDom, type Dom } from '../../virtual/test-support.tsx';
+import { installDom, pass, type Dom } from '../../virtual/test-support.tsx';
 import { showEn } from './messages.en.ts';
 import styles from './series-detail.module.css';
 import {
@@ -334,6 +334,8 @@ describe('playing an episode (US-42)', () => {
         categoryIds: ['100'],
         container: 'mkv',
         image: 'http://images.example/poster/42.jpg',
+        // Its series', which its record keeps (CORE-20).
+        year: 2016,
       },
       itemKey: itemKeyOf(ACCOUNT.libraryKey, 'episode', four.id),
       seriesId: '42',
@@ -539,6 +541,27 @@ describe('a long season (AC4)', () => {
     expect(rows(s, 'episodes-1').length).toBeLessThan(40);
     expect(plain(s.text())).toContain('250 · Episode Title 1.250');
   }, 30_000);
+
+  it('TV: held, Up or Down crosses them, and the pill says where (US-14 AC2)', async () => {
+    const s = await startShow({
+      uiMode: 'tv',
+      locale: 'fr-FR',
+      catalogue: answering(showDetail('42', season(1, 250))),
+    });
+    await s.choose(chosenShow('42'));
+    s.press('down');
+    s.press('down', 'up');
+    s.press('down');
+    pass(s, dom, 3_000, 'down');
+    const at = s.index() ?? 0;
+    expect(at).toBeGreaterThan(40);
+    expect(plain(s.text())).toContain(`${String(at + 1)} sur 250`);
+    s.press('down', 'up');
+    s.press('up');
+    pass(s, dom, 6_000, 'up');
+    expect(s.index()).toBe(0);
+    expect(s.focused()).toBe('episodes-1');
+  });
 
   it('desktop: a short season is as tall as its rows, a long one scrolls in a box of its own', async () => {
     const short = await startShow({ catalogue: answering(showDetail('42', season(1, 4))) });

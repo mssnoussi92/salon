@@ -41,7 +41,7 @@ import { isFavourites } from '../live/lists.ts';
 import { nowNextAt } from '../live/programmes.ts';
 import type { ChannelGuide, GuideChannels, GuideRail } from './guide-model.ts';
 import styles from './guide.module.css';
-import { KeyHint, type KeyHintItem } from './key-hint.tsx';
+import type { KeyHint, KeyHintItem } from './key-hint.tsx';
 
 /** The focus IDs, local to the player's scope. */
 const GUIDE_IDS = {
@@ -566,7 +566,8 @@ function CategoriesPanel({ guide, mode, compact, dir, focusRow }: PanelProps) {
 function GuideKeys({
   categories,
   dir,
-}: {
+  KeyHint: Hint,
+}: Pick<GuideProps, 'KeyHint'> & {
   readonly categories: boolean;
   readonly dir: 'ltr' | 'rtl';
 }) {
@@ -587,12 +588,17 @@ function GuideKeys({
         [toEnd, t('player.guide.hint.favourite')],
         [t('player.guide.key.back'), t('player.guide.hint.close')],
       ];
-  return <KeyHint keys={keys} class={styles.hint} />;
+  return <Hint keys={keys} class={styles.hint} />;
 }
 
 export interface GuideProps {
   readonly guide: ChannelGuide;
   readonly mode: UiMode;
+  /**
+   * The line of keys, handed over by the player's screen, whose banner has it too: a chunk for the
+   * two of them would cost more than it holds (CHORE-SIZE-18).
+   */
+  readonly KeyHint: typeof KeyHint;
   /** Stop, from inside the panels (05 §6.2: "Leave"). */
   readonly leave: () => void;
 }
@@ -602,7 +608,7 @@ export interface GuideProps {
  * the channel list (on the row it enters on) when it comes back or a new category's channels are
  * there, a panel's first button when it failed.
  */
-export function Guide({ guide, mode, leave }: GuideProps) {
+export function Guide({ guide, mode, KeyHint, leave }: GuideProps) {
   const { dir } = useTranslator();
   const { engine, scoped } = useFocusEngine();
   const panel = useStore(guide.panel);
@@ -690,7 +696,7 @@ export function Guide({ guide, mode, leave }: GuideProps) {
         {categories && <CategoriesPanel {...props} />}
         {showChannels && <ChannelsPanel {...props} />}
       </FocusZone>
-      {mode === 'tv' && <GuideKeys categories={categories} dir={dir} />}
+      {mode === 'tv' && <GuideKeys categories={categories} dir={dir} KeyHint={KeyHint} />}
     </div>
   );
 }

@@ -10,8 +10,13 @@ import {
   type LibraryKey,
   type SourcePrefs,
 } from '../../domain/index.ts';
+import type { DbTx } from '../../ports/index.ts';
 import { LIBRARY_STORES } from './library-db.ts';
-import { TOMBSTONE_TTL_MS, type StoredRecords } from './library-repository.ts';
+import {
+  TOMBSTONE_TTL_MS,
+  type ImportedRecords,
+  type StoredRecords,
+} from './library-repository.ts';
 import {
   LIBRARY,
   OTHER_LIBRARY,
@@ -266,6 +271,20 @@ describe('progress', () => {
     await repo.removeProgress(episodeAt('1', 0).itemKey);
     await at(300);
     expect((await stored())?.snapshot).toEqual({ title: 'Example 1' });
+  });
+
+  it('a position that doesn’t say its episode’s place keeps the record’s; not a removed one’s (CORE-20)', async () => {
+    const { repo } = await openTestLibrary();
+    const { season, episode, ...unplaced } = episodeAt('4', 120);
+    await repo.saveProgress(episodeAt('4', 60));
+    await repo.saveProgress(unplaced);
+    expect(await repo.progress(LIBRARY)).toMatchObject([{ positionSec: 120, season, episode }]);
+    // The provider numbers it anew: the new place wins.
+    await repo.saveProgress({ ...unplaced, season: 2, episode: 1 });
+    expect(await repo.progress(LIBRARY)).toMatchObject([{ season: 2, episode: 1 }]);
+    await repo.removeProgress(unplaced.itemKey);
+    await repo.saveProgress(unplaced);
+    expect((await repo.progress(LIBRARY))[0]).not.toHaveProperty('season');
   });
 
   it('marks watched at 95 % (LIB-02) and lists in progress only after 60 s (US-40 AC2)', async () => {
@@ -717,6 +736,88 @@ describe('onStored: what is stored, once it is (CORE-11c)', () => {
     expect(heard).not.toHaveBeenCalled();
     stop();
     await repo.saveProgress(episodeAt('1', 120));
+    expect(heard).not.toHaveBeenCalled();
+  });
+});
+
+describe('runImport: one transaction over every store (US-41)', () => {
+  const ticked: ImportedRecords = { libraryKey: OTHER_LIBRARY, favourites: [], progress: [] };
+
+  it('writes to any store, then tells each library as imported, a choice alone included', async () => {
+    const { repo, storage } = await openTestLibrary();
+    const heard: StoredRecords[] = [];
+    repo.onStored((stored) => heard.push(stored));
+    const film = { ...snapshotOf('movie', '1'), addedAt: NOW, updatedAt: NOW };
+    const before = storage.calls.transactions;
+    const result = await repo.runImport(async (t) => {
+      await Promise.all([
+        t.put(LIBRARY_STORES.favourites, film),
+        t.put(LIBRARY_STORES.sourcePrefs, sourcePrefs({ libraryKey: OTHER_LIBRARY })),
+        t.put(LIBRARY_STORES.settings, { key: 'one', value: true, updatedAt: NOW }),
+      ]);
+      expect(heard).toEqual([]);
+      return {
+        result: 3,
+        stored: [{ libraryKey: LIBRARY, favourites: [film], progress: [] }, ticked],
+      };
+    });
+    expect(result).toBe(3);
+    expect(storage.calls.transactions).toBe(before + 1);
+    expect(heard).toEqual([
+      { libraryKey: LIBRARY, favourites: [film], progress: [], imported: true },
+      { ...ticked, imported: true },
+    ]);
+  });
+
+  it('a listener that throws is logged by its code: the others are told, the result stands', async () => {
+    const { repo, log } = await openTestLibrary();
+    const heard: LibraryKey[] = [];
+    repo.onStored(({ libraryKey }) => {
+      throw new Error(`no ${libraryKey}`);
+    });
+    repo.onStored(({ libraryKey }) => heard.push(libraryKey));
+    const result = await repo.runImport(async (t) => {
+      await t.put(LIBRARY_STORES.sourcePrefs, sourcePrefs());
+      return { result: 1, stored: [{ ...ticked, libraryKey: LIBRARY }, ticked] };
+    });
+    expect(result).toBe(1);
+    expect(heard).toEqual([LIBRARY, OTHER_LIBRARY]);
+    expect(await repo.sourcePrefs(LIBRARY)).toBeDefined();
+    const line = expect.objectContaining({ level: 'warn', fields: { code: 'UNKNOWN' } }) as unknown;
+    expect(log.find('a listener failed')).toEqual([line, line]);
+  });
+
+  it('past the quota it runs once more from the start, and is told once', async () => {
+    const evictCache = vi.fn(() => {
+      storage.quotaBytes = undefined;
+      return Promise.resolve();
+    });
+    const { repo, storage } = await openTestLibrary(evictCache);
+    const heard = vi.fn();
+    repo.onStored(heard);
+    storage.quotaBytes = 1;
+    const fn = vi.fn(async (t: DbTx) => {
+      await t.put(LIBRARY_STORES.sourcePrefs, sourcePrefs());
+      return { result: undefined, stored: [ticked] };
+    });
+    await repo.runImport(fn);
+    expect(evictCache).toHaveBeenCalledOnce();
+    expect(fn).toHaveBeenCalledTimes(2);
+    expect(heard).toHaveBeenCalledOnce();
+  });
+
+  it('a failure half-way leaves every store as it was, op `import`, and nobody is told', async () => {
+    const { repo } = await openTestLibrary();
+    const heard = vi.fn();
+    repo.onStored(heard);
+    const failure = await failureOf(
+      repo.runImport(async (t) => {
+        await t.put(LIBRARY_STORES.sourcePrefs, sourcePrefs());
+        throw new Error('no');
+      }),
+    );
+    expect(failure).toMatchObject({ code: 'UNKNOWN', op: 'import' });
+    expect(await repo.sourcePrefs(LIBRARY)).toBeUndefined();
     expect(heard).not.toHaveBeenCalled();
   });
 });

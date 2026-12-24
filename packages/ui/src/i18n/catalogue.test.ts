@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FSI, PDI, isolate } from './bidi.ts';
+import { FSI, PDI, isolate, lineDir } from './bidi.ts';
 import { combine } from './combine.ts';
 import { en } from './en.ts';
 import { fr } from './fr.ts';
@@ -45,5 +45,15 @@ describe('isolate (US-61 AC4: provider text inside an interface sentence)', () =
 
   it('drops isolate controls inside the text, which would close the isolate early', () => {
     expect(isolate(`a${PDI}b\u2066c\u2067d${FSI}`)).toBe(`${FSI}abcd${PDI}`);
+  });
+
+  it('a line that is one name has its own direction; a line of ours, the interface’s', () => {
+    const name = isolate('فيلم 2019');
+    expect(lineDir(name)).toBe('auto');
+    expect(lineDir(`${name} ne démarre pas`)).toBeUndefined();
+    expect(lineDir(`Salon a essayé ${name}`)).toBeUndefined();
+    expect(lineDir(`${name}, ${isolate('Maison')}`)).toBeUndefined();
+    expect(lineDir('Bonsoir')).toBeUndefined();
+    expect(lineDir('')).toBeUndefined();
   });
 });

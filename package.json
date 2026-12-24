@@ -36,10 +36,12 @@
     "build:check": "node tools/check-web-build.ts && node tools/check-companion-build.ts && es-check && node tools/check-css-floor.ts && node tools/sec08-scan.ts && node tools/check-budgets.ts && node tools/precompress.ts --check",
     "sec08:fixtures": "node tools/sec08-scan.ts fixtures",
     "sec08:repo": "node tools/sec08-scan.ts repo",
+    "styles:unused": "node tools/unused-styles.ts",
     "smoke:old-chromium": "node tools/smoke-old-chromium/gt1.ts",
     "smoke:key-461": "node tools/smoke-key-461/gt4.ts",
     "companion:dev": "node server/companion/dev/dev.ts",
     "companion:memory": "node server/companion/bench/index-memory.ts",
+    "companion:search": "node server/companion/dev/search-check.ts",
     "mock:provider": "node packages/test-fixtures/mock-provider/cli.ts",
     "e2e": "echo 'e2e: not set up yet (QA-03)' >&2 && exit 1"
   },
