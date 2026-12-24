@@ -105,21 +105,6 @@ describe('PR 3, the entry that is open', () => {
   it.todo('O5 a card that didn’t change is the same object: the grid draws nothing again');
 });
 
-describe('PR 4, the setting and the presets (DESIGN.md §7, §8)', () => {
-  it.todo('T1 the entries are the presets of the household’s languages, then its own');
-  it.todo('T2 a hidden preset isn’t there');
-  it.todo(
-    'T2b one without a title leaves at the next opening once every account that takes part has answered 0, and stays while one has no index, failed or wasn’t asked',
-  );
-  it.todo(
-    'T2c it is offered again once an account, the `builtAt` of an index or what a library shows is another one',
-  );
-  it.todo('T3 the rail that is open never changes by itself');
-  it.todo('T4 a change that couldn’t be stored rejects, and the entries are as before');
-  it.todo('T5 the backup carries the setting, and an older Salon ignores it');
-  it.todo('T6 a file’s setting replaces this device’s, as its other settings do');
-});
-
 describe('PR 6, a row of Home (DESIGN.md §9)', () => {
   it.todo('H1 it is asked for once Home can be used, and never for a build');
   it.todo('H2 no answer in 3 s, or no title: no row, and nothing moves under the focus');

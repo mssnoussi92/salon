@@ -6,6 +6,7 @@ import {
   GROUPED_LIVE_SETTING,
   LIBRARY_STORES,
   OTHER_SOURCES_SETTING,
+  SMART_CATEGORIES_SETTING,
   TRACK_PREFS_SETTING,
   type BackupService,
 } from '@salon/core/app';
@@ -100,9 +101,13 @@ describe('the settings a file carries (docs/briefs/US-41.md §3)', () => {
     [OTHER_SOURCES_SETTING]: 'auto',
     [GROUPED_LIVE_SETTING]: false,
     [LANGUAGE_SETTING]: 'fr',
+    [SMART_CATEGORIES_SETTING]: {
+      own: [{ id: 'own-a', name: 'Evenings', filter: { v: 1, kind: 'movie', ratingMin: 7 } }],
+      hidden: ['series-top'],
+    },
   };
 
-  it('the five of the household leave, those of the device stay; each owner reads its own again', async () => {
+  it('the six of the household leave, those of the device stay; each owner reads its own again', async () => {
     const from = device();
     for (const [key, value] of Object.entries({
       ...VALUES,
@@ -134,6 +139,7 @@ describe('the settings a file carries (docs/briefs/US-41.md §3)', () => {
       [OTHER_SOURCES_SETTING]: 'always',
       [GROUPED_LIVE_SETTING]: 1,
       [LANGUAGE_SETTING]: 'xx',
+      [SMART_CATEGORIES_SETTING]: ['movies-top'],
     };
     const to = device();
     const text = JSON.stringify({

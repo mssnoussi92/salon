@@ -12,6 +12,11 @@ export const homeEn = {
   'home.row.channels': 'Favourite channels',
   'home.row.movies': 'Favourite films',
   'home.row.series': 'Favourite series',
+  /** A smart category's row says the kind (US-64; 05 §4.5), by browse/smart-names.ts. */
+  'home.row.smart.movies.top': 'Top-rated films',
+  'home.row.smart.movies.dub.ar': 'Films dubbed into Arabic',
+  'home.row.smart.series.top': 'Top-rated series',
+  'home.row.smart.series.dub.ar': 'Series dubbed into Arabic',
   /** The browse tiles' row: first on a new account, last otherwise (05 §4.5). */
   'home.start': 'Start here',
   'home.browse': 'Browse',
