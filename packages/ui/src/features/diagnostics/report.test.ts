@@ -130,7 +130,7 @@ describe('the device’s own facts (US-52b)', () => {
       '1,920 × 1,080 · window 1,920 × 1,080 · pixel ratio 1 · touch screen',
     );
     expect(valueOf(facts, 'player')).toBe('None yet');
-    expect(valueOf(factsOf(input({ touch: false }), fr), 'screen')).toMatch(/ · pas tactile$/);
+    expect(valueOf(factsOf(input({ touch: false }), fr), 'screen')).toMatch(/ · non tactile$/);
     const perf = (['hlsjs', 'html5', undefined] as const).map((engine) => ({
       at: AT,
       type: 'play-live' as const,

@@ -34,7 +34,7 @@ export const diagnosticsFr = {
   'diagnostics.screen': (screen: string, window: string, ratio: string) =>
     `${screen} · fenêtre ${window} · densité ${ratio}`,
   'diagnostics.touch': 'écran tactile',
-  'diagnostics.touch.none': 'pas tactile',
+  'diagnostics.touch.none': 'non tactile',
   'diagnostics.size': (width: string, height: string) => `${width} × ${height}`,
   'diagnostics.plays': (started: string, plays: string, rate: string) =>
     `${started} sur ${plays} démarrées (${rate})`,
