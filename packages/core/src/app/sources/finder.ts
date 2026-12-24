@@ -118,7 +118,7 @@ const two = (n: number): string => (n < 10 ? `0${String(n)}` : String(n));
 
 /**
  * A copy's episode as the player takes it, as the series page builds one (US-33): its own ID and
- * container, "Series Title · S02E04", the series' categories and poster.
+ * container, "Series Title · S02E04", the series' categories, poster and year.
  */
 function episodeItem(series: ItemSummary, episode: Episode): ItemSummary {
   const code = `S${two(episode.season)}E${two(episode.number)}`;
@@ -133,6 +133,7 @@ function episodeItem(series: ItemSummary, episode: Episode): ItemSummary {
   };
   const image = series.image ?? episode.image;
   if (image !== undefined) item.image = image;
+  if (series.year !== undefined) item.year = series.year;
   if (series.adult === true) item.adult = true;
   return item;
 }

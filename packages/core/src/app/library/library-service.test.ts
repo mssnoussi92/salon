@@ -578,6 +578,20 @@ describe('progress (LIB-02; US-40 AC1, AC5; 03 §4.6)', () => {
     expect(service.resumeAt(filmKey('2'))).toBe(500);
   });
 
+  it('a position that doesn’t say its episode’s place keeps the record’s, in memory too (CORE-20)', async () => {
+    const { service, saved } = await setup();
+    const { season, episode, ...unplaced } = episodeAt('4', 120);
+    service.recordProgress(episodeAt('4', 100));
+    service.recordProgress(unplaced);
+    expect(service.progressOf(unplaced.itemKey)).toMatchObject({
+      positionSec: 120,
+      season,
+      episode,
+    });
+    await service.flush();
+    expect(await saved()).toMatchObject([{ positionSec: 120, season, episode }]);
+  });
+
   it('a position saved without a backdrop keeps the record’s, at every one the player saves (CORE-11e)', async () => {
     const backdrop = 'http://img.example/wide/1.jpg';
     const { service, clock, saved } = await setup({

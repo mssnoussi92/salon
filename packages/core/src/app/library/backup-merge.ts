@@ -16,6 +16,7 @@ import {
   type Tombstoned,
 } from '../../domain/index.ts';
 import type { BackupSourcePrefs } from '../../schemas/index.ts';
+import { keepPlace } from './records.ts';
 
 /** Two devices' clocks agree when they are this close. */
 export const CLOCK_TOLERANCE_MS = 10 * 60 * 1000;
@@ -62,12 +63,16 @@ export function mergeFavourite(
   return { ...file, addedAt: dates.at(file.addedAt), updatedAt: dates.at(file.updatedAt) };
 }
 
-/** `file` with the pictures only this device knows (an export may have left them out). */
-function keepPictures(file: ItemSnapshot, here: ItemSnapshot): ItemSnapshot {
-  const { image, backdrop } = here;
+/**
+ * `file` with what only this device knows: the pictures (an export may have left them out) and the
+ * year (a file made before CORE-20 has none for an episode).
+ */
+function keepKnown(file: ItemSnapshot, here: ItemSnapshot): ItemSnapshot {
+  const { image, backdrop, year } = here;
   return {
     ...(image === undefined ? {} : { image }),
     ...(backdrop === undefined ? {} : { backdrop }),
+    ...(year === undefined ? {} : { year }),
     ...file,
   };
 }
@@ -86,7 +91,8 @@ export function mergeProgress(
     file.positionSec === here.positionSec &&
     file.durationSec === here.durationSec &&
     file.watched === here.watched;
-  return same ? null : { ...file, snapshot: keepPictures(file.snapshot, here.snapshot) };
+  if (same) return null;
+  return keepPlace({ ...file, snapshot: keepKnown(file.snapshot, here.snapshot) }, here);
 }
 
 /** The newest choice, a tick taken back here included: that is a choice too. */

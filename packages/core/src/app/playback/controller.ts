@@ -1001,7 +1001,7 @@ export function createPlaybackController(deps: PlaybackControllerDeps): Playback
       run.started = true;
       unlearn(source, route.engine);
       notify('started', () =>
-        observer?.started?.(infoOf(run.ctx), route, { ...run.marks, request, firstFrame }),
+        observer?.started?.(infoOf(run.ctx), route, { ...run.marks, request, firstFrame }, run.ctx),
       );
     }
     if (movedTo !== undefined) {

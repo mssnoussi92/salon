@@ -10,6 +10,7 @@ import {
   type CatalogueKind,
   type ContentLanguageSelection,
   type ItemSnapshot,
+  type Progress,
   type SortOrder,
   type TrackChoice,
 } from '../../domain/index.ts';
@@ -67,6 +68,18 @@ export const keepBackdrop = (next: ItemSnapshot, before: ItemSnapshot | undefine
   next.backdrop !== undefined || before?.backdrop === undefined
     ? next
     : { ...next, backdrop: before.backdrop };
+
+/**
+ * `next` with the place of its episode from the record it replaces, when it doesn't say it: the
+ * series' details could not be read this time (CORE-20), and one key is one episode.
+ */
+export const keepPlace = <T extends Pick<Progress, 'season' | 'episode'>>(
+  next: T,
+  before: Pick<Progress, 'season' | 'episode'> | undefined,
+): T =>
+  next.season !== undefined || before?.season === undefined || before.episode === undefined
+    ? next
+    : { ...next, season: before.season, episode: before.episode };
 
 /** A track choice (ADR-0019 §6); null when it isn't one. */
 export function cleanTrack(value: unknown): TrackChoice | null {

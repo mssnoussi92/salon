@@ -54,15 +54,6 @@ it('reads a slice of names in a task a remote control doesn’t feel: 100 ms', (
   expect(CARD_LIMITS.sliceItems * 2).toBeLessThanOrEqual(100);
 });
 
-describe('PR 0, what an episode’s record says: (DESIGN.md §8, §12)', () => {
-  it.todo('R1 the page, the player’s next episode and Up next give an episode its series’ year');
-  it.todo('R2 so does the finder, for a copy in another account');
-  it.todo('R3 a position saved says the season and the number, those of the episode chosen');
-  it.todo('R4 while the place isn’t read, or can’t be, the position is saved without it');
-  it.todo('R5 an older record is whole once its episode plays again');
-  it.todo('R6 the older way of writing a place is read, and no other text is');
-});
-
 describe('PR 1, one rule: core/app/search/cards.ts (DESIGN.md §2)', () => {
   it.todo('S1 a film found in French and in English is one card when both say the same year');
   it.todo('S2 the copies of one account are one card too, the one that matches best first');

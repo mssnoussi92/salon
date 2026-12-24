@@ -51,6 +51,7 @@ import {
   isOneOf,
   isText,
   keepBackdrop,
+  keepPlace,
 } from './records.ts';
 
 /** How long a tombstone is kept (ADR-0007 §5, 03 §4.6): 90 days. */
@@ -296,8 +297,11 @@ export function createLibraryRepository(deps: LibraryRepositoryDeps): LibrarySto
       if (episode !== undefined) record.episode = episode;
       const progress = await write(op, [S.progress], async (t) => {
         const existing = await t.get<Progress>(S.progress, itemKey);
-        const before = existing !== undefined && isLive(existing) ? existing.snapshot : undefined;
-        const kept = { ...record, snapshot: keepBackdrop(snapshot, before) };
+        const before = existing !== undefined && isLive(existing) ? existing : undefined;
+        const kept = keepPlace(
+          { ...record, snapshot: keepBackdrop(snapshot, before?.snapshot) },
+          before,
+        );
         const saved = stamp<Progress>(kept, clock.now(), false);
         await t.put(S.progress, saved);
         return [saved];

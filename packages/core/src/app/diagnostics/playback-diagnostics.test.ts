@@ -52,14 +52,29 @@ describe('the observer: one perf event and one start per first frame', () => {
   it('a channel, a zap with its settle delay, a film; the provider’s id only, and the engine', () => {
     const r = recorder();
     const { observer } = createPlaybackDiagnostics(r);
-    observer.started?.(info(CHANNEL), HLSJS_ROUTE, { input: 0, request: 120, firstFrame: 2_000 });
-    observer.started?.(info(CHANNEL), HLSJS_ROUTE, {
-      input: 5_000,
-      settled: 5_400,
-      request: 5_450,
-      firstFrame: 7_000,
-    });
-    observer.started?.(info(FILM), HTML5, { input: 9_000, request: 9_200, firstFrame: 12_000 });
+    observer.started?.(
+      info(CHANNEL),
+      HLSJS_ROUTE,
+      { input: 0, request: 120, firstFrame: 2_000 },
+      CHANNEL,
+    );
+    observer.started?.(
+      info(CHANNEL),
+      HLSJS_ROUTE,
+      {
+        input: 5_000,
+        settled: 5_400,
+        request: 5_450,
+        firstFrame: 7_000,
+      },
+      CHANNEL,
+    );
+    observer.started?.(
+      info(FILM),
+      HTML5,
+      { input: 9_000, request: 9_200, firstFrame: 12_000 },
+      FILM,
+    );
     expect(r.spans).toEqual([
       {
         type: 'play-live',
@@ -99,14 +114,14 @@ describe('the observer: one perf event and one start per first frame', () => {
     const diagnostics = createPlaybackDiagnostics(r);
     const marks = { input: 0, request: 10, firstFrame: 20 };
     // Unwatched: it can't tell.
-    diagnostics.observer.started?.(info(RESUMED), HTML5, marks);
+    diagnostics.observer.started?.(info(RESUMED), HTML5, marks, RESUMED);
     const state = writable<PlaybackState>({ s: 'idle' });
     diagnostics.watch(state);
     state.set(playing(RESUMED));
-    diagnostics.observer.started?.(info(RESUMED), HTML5, marks);
+    diagnostics.observer.started?.(info(RESUMED), HTML5, marks, RESUMED);
     // Another item playing now: not this one's position.
     state.set(playing(FILM));
-    diagnostics.observer.started?.(info(RESUMED), HTML5, marks);
+    diagnostics.observer.started?.(info(RESUMED), HTML5, marks, RESUMED);
     expect(r.spans.map((span) => span.type)).toEqual(['play-vod', 'resume', 'play-vod']);
   });
 
@@ -116,6 +131,7 @@ describe('the observer: one perf event and one start per first frame', () => {
       info(FILM),
       { via: 'relay', confidence: 'expected' },
       { input: 0, request: 10, firstFrame: 20 },
+      FILM,
     );
     expect(r.spans[0]).not.toHaveProperty('engine');
   });
@@ -158,7 +174,12 @@ describe('the state watch: failures by code, before or after the first frame', (
     const diagnostics = createPlaybackDiagnostics(r);
     const state = writable<PlaybackState>(playing(FILM));
     diagnostics.watch(state);
-    diagnostics.observer.started?.(info(FILM), HTML5, { input: 0, request: 1, firstFrame: 2 });
+    diagnostics.observer.started?.(
+      info(FILM),
+      HTML5,
+      { input: 0, request: 1, firstFrame: 2 },
+      FILM,
+    );
     state.set({ s: 'failed', ctx: FILM, error: appError('STREAM_FAILED', 'play'), external: [] });
     expect(r.calls).toContain('failed STREAM_FAILED playing');
   });
@@ -180,7 +201,7 @@ describe('joinObservers', () => {
     };
     const both = joinObservers(first, second);
     expect(() =>
-      both.started?.(info(FILM), HTML5, { input: 0, request: 1, firstFrame: 2 }),
+      both.started?.(info(FILM), HTML5, { input: 0, request: 1, firstFrame: 2 }, FILM),
     ).toThrow(broken);
     both.releasing?.(info(FILM), 'back', { current: 1 });
     both.position?.(FILM, { current: 1 }, 'tick');

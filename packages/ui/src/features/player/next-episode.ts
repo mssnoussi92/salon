@@ -33,7 +33,7 @@ export interface EpisodeNext {
 /**
  * The series as the next episode's title line needs it (`episodeItem`): the name the episode on
  * screen carries ("Series Title · S02E04" without its code), else the details' own; the current
- * episode's categories, poster and adult flag, as the list it came from gave them.
+ * episode's categories, poster, year and adult flag, as the list it came from gave them.
  */
 function seriesItemOf(detail: SeriesDetail, current: PlayContext): ItemSummary {
   const own = detail.episodes.find((episode) => episode.id === current.item.id);
@@ -52,6 +52,8 @@ function seriesItemOf(detail: SeriesDetail, current: PlayContext): ItemSummary {
   };
   const image = current.item.image ?? detail.summary?.image;
   if (image !== undefined) item.image = image;
+  const year = current.item.year ?? detail.summary?.year;
+  if (year !== undefined) item.year = year;
   if (current.item.adult === true || detail.summary?.adult === true) item.adult = true;
   return item;
 }
