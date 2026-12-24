@@ -8,7 +8,7 @@
 | Reviewer | FE-2, who builds the screens (`US-71`); BE-1, for what is read and held |
 | Design PR first? | Yes: this one. Interfaces, the pure rules with their tests, the rest as `it.todo` |
 | Brief written by, date | TL for the orchestrator, 2026-12-23 |
-| Status | Design: Done (#105). Implementation (DESIGN.md §12): PR 0 to 3 Done (#120, #119, #123, #124), and what their reviews left (`CHORE-CARDS-17`, §12); PR 4 in two: C1 to C16 (one list of copies) and C17 to C29 (the account's next copy follows one that fails), Done (#127, #134); PR 5 (series in two accounts) In review (PR #138); the screens (`US-71`) to do |
+| Status | Design: Done (#105). Implementation (DESIGN.md §12): PR 0 to 3 Done (#120, #119, #123, #124), and what their reviews left (`CHORE-CARDS-17`, §12); PR 4 in two: C1 to C16 (one list of copies) and C17 to C29 (the account's next copy follows one that fails), Done (#127, #134); PR 5 (series in two accounts) Done (#138), and what the reviews of 4 and 5 left (`CHORE-CARDS-18`, §12); the screens (`US-71`) to do |
 
 ## 1. Goal
 Under All accounts, Movies and Series show one account's films at a time. The household asked to see a film once, whichever accounts have it, with its versions behind the card (OD-24). This item decides how: what one card is, where the lists are joined and how much a device may hold, how the grid keeps still, what a card opens, and what becomes of stars and minutes of a film that two accounts have. `UI-15` and `UI-16` read it before they redraw these screens.
@@ -85,4 +85,5 @@ Settled before a screen uses the cards, one commit each; the rules are in DESIGN
 - **"Clear watch progress" by title** is ready in the core (§8). Settings calls it with `US-71` b, with new words (§12).
 - **An entry whose list is read again:** a category that became empty keeps no old film, and the provider's order is right meanwhile (§3).
 - **Four rules that no test held** have theirs in `card-library.test.ts`.
+- **Of PR 4 and 5** (`CHORE-CARDS-18`, [its brief](CHORE-CARDS-18.md)): a copy that failed isn't started by itself again, a copy begun in an earlier session keeps the title (§7), and the words for a sound without its picture (05 §4.14.2).
 - **Left to `US-71` b:** the open entry's cards in `CardMemory`, Home's rows by title also with one account left, that button (§12).
