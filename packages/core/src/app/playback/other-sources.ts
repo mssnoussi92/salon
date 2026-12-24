@@ -344,6 +344,11 @@ export interface OtherSources {
    * account's out mark first. If it fails again, a new run starts, as for any failure.
    */
   retryOrigin(): Promise<void>;
+  /**
+   * The person left the player: a film's or an episode's copy that failed may start by itself again.
+   * Until then, `auto` leaves it out, whichever account it is in; the person may still choose it.
+   */
+  leave(): void;
   /** Stops listening and cancels a run (the root's stop, tests). */
   dispose(): void;
 }
@@ -514,6 +519,8 @@ function byLevel(candidates: readonly SourceCandidate[]): readonly SourceCandida
 type CopyKey = Pick<SourceCandidate, 'accountId' | 'itemKey'>;
 const sameCopy = (a: CopyKey, b: CopyKey): boolean =>
   a.accountId === b.accountId && a.itemKey === b.itemKey;
+/** Two subscriptions on one server share their keys, so a copy's name says its account too. */
+const copyId = ({ accountId, itemKey }: CopyKey): string => `${accountId} ${itemKey}`;
 
 const candidateAt =
   (level: MatchLevel) =>
@@ -582,6 +589,12 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
   let unproven: { readonly ctx: PlayContext; readonly as: PlayContext } | null = null;
   /** The last play that showed a picture. Not `lastAt`: a start that never shows one may say a place. */
   let shown: PlayContext | null = null;
+  /**
+   * The films' and episodes' copies that failed since the person came to the player, played or not.
+   * None starts by itself again, so two that both stop can't follow each other without end. A channel
+   * isn't here: an evening of zapping never leaves the player, and a channel's source comes back.
+   */
+  const failedHere = new Set<string>();
 
   const set = (next: OtherSourcesState): void => {
     state.set(next);
@@ -634,10 +647,16 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
     out.delete(id);
   }
 
-  /** Every failed state seen: the busy mark (any mode, for the list) and the out mark (`auto`). */
+  const hasFailed = (copy: CopyKey): boolean => failedHere.has(copyId(copy));
+
+  /**
+   * Every failed state seen: the copy, unless the device had no network (that says nothing of it), the
+   * busy mark (any mode, for the list) and the out mark (`auto`).
+   */
   function noteFailure(st: Failed): void {
     if (!several()) return;
     const { code } = st.error;
+    if (st.ctx.item.kind !== 'live' && code !== 'DEVICE_OFFLINE') failedHere.add(copyId(st.ctx));
     if (code === 'ACCOUNT_BUSY') markBusy(st.ctx.accountId);
     if (mode.get() === 'auto' && ACCOUNT_WIDE_FAILURES.includes(code)) {
       markOut(st.ctx.accountId, code);
@@ -781,7 +800,8 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
   /**
    * The copies of its own account that may follow a film's (DESIGN.md §7; OD-26), known without a
    * lookup; an episode's, the series that may have it ({@link inSeries}). `asked`: also those where one
-   * of the two doesn't say its language, which only a person may choose. None without a card.
+   * of the two doesn't say its language, and those that failed before, which only a person may choose.
+   * None without a card.
    */
   function nextOf(ctx: PlayContext, asked: boolean): readonly SourceCandidate[] {
     const { cards } = deps;
@@ -791,10 +811,9 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
     );
     if (cards === undefined || card === undefined || failed === undefined) return [];
     const choice = cards.choice(card);
-    return [
-      ...nextCopies(card, failed, choice).map(candidateAt('exact')),
-      ...(asked ? unstatedCopies(card, failed, choice).map(candidateAt('likely')) : []),
-    ];
+    const next = nextCopies(card, failed, choice).map(candidateAt('exact'));
+    if (!asked) return next.filter((copy) => !hasFailed(copy));
+    return [...next, ...unstatedCopies(card, failed, choice).map(candidateAt('likely'))];
   }
 
   /** Those that follow this run's failure: none after one that the same account would repeat. */
@@ -803,7 +822,10 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
 
   const isEpisode = ({ failure }: Run): boolean => failure.ctx.item.kind === 'episode';
 
-  /** The episode that failed, in each of those `series`, or in the first one that has it. */
+  /**
+   * The episode that failed, in each of those `series`, or in the first one that has it and where it
+   * hasn't failed too.
+   */
   async function inSeries(
     { failure, ac }: Run,
     series: readonly SourceCandidate[],
@@ -816,7 +838,7 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
       const copy = sources.find((one) => sameCopy(one, next));
       if (copy === undefined || deps.cards === undefined) continue;
       const same = await deps.cards.same({ accountId, itemKey, seriesId }, copy, ac.signal);
-      if (same === null) continue;
+      if (same === null || (!all && hasFailed(same))) continue;
       found.push({ ...candidateAt(next.level)(same), seriesId: same.seriesId });
       if (!all) break;
     }
@@ -1027,7 +1049,8 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
    * `auto` (ADR-0020 §3.3): exact copies, account by account, 2 per account, 3 in all. First the next
    * copy of the account that failed, whose second copy it is (OD-26). When it fails too, and the first
    * one had shown no picture either, it is the one that the others take the place of: the failure and
-   * the origin are its own. One that had played keeps its place.
+   * the origin are its own. One that had played keeps its place. No copy that failed since the person
+   * came to the player: an account that has no other was tried, and the panel says so.
    */
   async function switchOver(r: Run): Promise<void> {
     const copies = nextIn(r, false);
@@ -1052,8 +1075,10 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
       if (run !== r) return;
       if (next === null) break;
       const { accountId } = next;
+      const exact = next.exact.filter((copy) => !hasFailed(copy));
+      if (exact.length === 0 && !r.tried.includes(accountId)) r.tried.push(accountId);
       let tries = 0;
-      for (const candidate of next.exact) {
+      for (const candidate of exact) {
         if (tries >= limits.maxTriesPerAccount || r.attempts >= limits.maxTries) break;
         tries += 1;
         const outcome = await tryCopy(r, candidate);
@@ -1376,6 +1401,10 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
 
     choose,
     retryOrigin,
+
+    leave() {
+      failedHere.clear();
+    },
 
     dispose() {
       for (const off of subscriptions.splice(0)) off();

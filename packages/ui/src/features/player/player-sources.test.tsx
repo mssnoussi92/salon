@@ -292,6 +292,9 @@ async function setup(
         list: (signal) => policy.list(signal),
         choose: (candidate) => policy.choose(candidate),
         retryOrigin: () => policy.retryOrigin(),
+        leave: () => {
+          policy.leave();
+        },
         nextElsewhere: () => Promise.resolve(null),
       };
     },
@@ -458,6 +461,25 @@ describe('"Switch automatically"', () => {
     expect(plainText(p)).toContain(plain(playerEn['player.sources.tried']('Backup')));
     expect(p.text()).toContain(labelFor('retry'));
     expect(buttons(p)).toContain(playerEn['player.sources.more']);
+  });
+
+  it('a copy that failed starts by itself again only once the person has left the player (CHORE-CARDS-18)', async () => {
+    const s = await setup();
+    const { p, finder } = s;
+    finder.give(copyOf(FILM, B));
+    await s.policy().setMode('auto');
+    await fail(p, await film(s));
+    await fail(p, p.playback.last());
+    p.act(() => p.button(labelFor('retry')).click());
+    await fail(p, p.playback.last());
+    // Not a second time while the person is here: the panel names its account still.
+    expect(p.playback.last().accountId).toBe(A);
+    expect(plainText(p)).toContain(plain(playerEn['player.sources.tried']('Backup')));
+    p.press('back');
+    await settle();
+    expect(p.text()).toContain(HOME_TITLE);
+    await fail(p, await film(s));
+    expect(p.playback.last().accountId).toBe(B);
   });
 
   it.each(['looking', 'trying'] as const)(

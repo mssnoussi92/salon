@@ -2582,12 +2582,10 @@ describe('the copies of a card (CORE-20)', () => {
       await copyPlays(t, t.vod);
     });
 
-    it('C20 the first one had played: it keeps its place when the 4K one doesn’t start again, its words, Try again and the record', async () => {
-      const t = await carded([CARD], { mode: 'auto' });
+    it('C20 the first one had played: it keeps its place when the next one doesn’t start, its words, Try again and the record', async () => {
+      const t = await carded([cardOf(mineIn4K, mine, inSd, inB, inC)], { mode: 'auto' });
       t.finder.give(LARKHOLLOW, chosen(inB));
-      // The 4K copy doesn't start, the next one follows, plays to 40 min, and breaks for good.
-      await failsToStart(t, IN_4K);
-      await copyPlays(t, t.vod);
+      await playing(t, vodContext(LARKHOLLOW));
       await watched(t, 2_400);
       await breaksAfterTries(t, t.vod);
       const toIt = { ctx: { itemKey: mine.itemKey }, error: { code: 'STREAM_FAILED' } };
@@ -2595,25 +2593,138 @@ describe('the copies of a card (CORE-20)', () => {
       expect(controllerCtx(t)).toEqual({ ...ownOf(mineIn4K), startAtSec: 2_400 });
       t.answers.set(A, 'TITLE_REMOVED');
       await copyFails(t, t.vod);
-      const forIt = { accountId: B, startAtSec: 2_400, origin: { itemKey: mine.itemKey } };
+      const forIt = { startAtSec: 2_400, origin: { itemKey: mine.itemKey } };
       expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: B, failure: toIt });
-      expect(controllerCtx(t)).toMatchObject(forIt);
+      expect(controllerCtx(t)).toMatchObject({ ...forIt, accountId: B });
       await copyFails(t, t.vod);
       expect(stateOf(t)).toMatchObject({ s: 'none', failure: toIt, tried: [B] });
-      // Try again plays it. It doesn't start now, nor does the 4K one: it is still the one that played.
+      // Try again plays it. It doesn't start now, nor does its third: it is still the one that played.
       t.answers.delete(A);
+      t.finder.give(LARKHOLLOW, chosen(inC));
       void t.policy.retryOrigin();
       await settle();
-      expect(controllerCtx(t)).toEqual({ ...ownOf(mine), startAtSec: 2_400 });
+      expect(controllerCtx(t)).toEqual({ ...vodContext(LARKHOLLOW), startAtSec: 2_400 });
       await copyFails(t, t.vod);
-      expect(controllerCtx(t)?.itemKey).toBe(mineIn4K.itemKey);
+      expect(controllerCtx(t)?.itemKey).toBe(inSd.itemKey);
       await copyFails(t, t.vod);
-      expect(controllerCtx(t)).toMatchObject(forIt);
+      expect(controllerCtx(t)).toMatchObject({ ...forIt, accountId: C });
       await copyPlays(t, t.vod);
       await watched(t, 2_460);
       await t.pc.stop('back');
       expect(new Set(t.recorded.map(({ itemKey }) => itemKey))).toEqual(new Set([mine.itemKey]));
       expect(t.opens(CARD)).toBe(mine);
+    });
+
+    describe('none that failed starts by itself again until the person leaves the player (CHORE-CARDS-18)', () => {
+      it('the 4K one didn’t start, the next one played and stops: another account’s at once, recorded for the one that played', async () => {
+        const t = await carded([CARD], { mode: 'auto' });
+        t.finder.give(LARKHOLLOW, chosen(inB));
+        await failsToStart(t, IN_4K);
+        await copyPlays(t, t.vod);
+        await watched(t, 2_400);
+        await breaksAfterTries(t, t.vod);
+        expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: B, attempt: 1 });
+        expect(controllerCtx(t)).toMatchObject({
+          accountId: B,
+          startAtSec: 2_400,
+          origin: { itemKey: mine.itemKey },
+        });
+        await copyPlays(t, t.vod);
+        expect(resolvedIds(t).filter((id) => id === mineIn4K.item.id)).toHaveLength(1);
+      });
+
+      it('two that both stop after their first picture don’t follow each other in turn: the panel says that none is left', async () => {
+        const t = await carded([CARD], { mode: 'auto' });
+        await playing(t, IN_4K);
+        await breaksAfterTries(t, t.vod);
+        await copyPlays(t, t.vod);
+        expect(controllerCtx(t)?.itemKey).toBe(mine.itemKey);
+        await breaksAfterTries(t, t.vod);
+        expect(t.vod.loading).toBe(false);
+        expect(stateOf(t)).toMatchObject({ s: 'none', failure: { ctx: ownOf(mine) }, tried: [] });
+      });
+
+      it('one that the person chooses starts, and so does Try again', async () => {
+        const t = await carded([CARD], { mode: 'auto' });
+        await failsToStart(t, IN_4K);
+        await copyFails(t, t.vod);
+        expect(stateOf(t).s).toBe('none');
+        void t.policy.retryOrigin();
+        await settle();
+        expect(controllerCtx(t)?.itemKey).toBe(mine.itemKey);
+        await copyFails(t, t.vod);
+        expect(stateOf(t).s).toBe('none');
+        void t.policy.choose(chosen(mineIn4K));
+        await settle();
+        expect(controllerCtx(t)?.itemKey).toBe(mineIn4K.itemKey);
+        await copyPlays(t, t.vod);
+      });
+
+      it('once the person has left the player it may again', async () => {
+        const t = await carded([CARD], { mode: 'auto' });
+        await failsToStart(t, IN_4K);
+        await copyFails(t, t.vod);
+        t.policy.leave();
+        await t.pc.stop('back');
+        await failsToStart(t, IN_4K);
+        expect(controllerCtx(t)?.itemKey).toBe(mine.itemKey);
+        await copyPlays(t, t.vod);
+      });
+
+      it('in another account too, card or not: the next account is looked in, and the panel names both', async () => {
+        const t = await carded([], { mode: 'auto' });
+        t.finder.give(LARKHOLLOW, chosen(inB));
+        await failsToStart(t, vodContext(LARKHOLLOW));
+        await copyFails(t, t.vod);
+        expect(stateOf(t)).toMatchObject({ s: 'none', tried: [B] });
+        t.finder.give(LARKHOLLOW, chosen(inC));
+        void t.policy.retryOrigin();
+        await settle();
+        await copyFails(t, t.vod);
+        expect(controllerCtx(t)?.accountId).toBe(C);
+        await copyFails(t, t.vod);
+        expect(stateOf(t)).toMatchObject({ s: 'none', tried: [B, C] });
+        expect(resolvedIds(t)).toEqual(['201', '801', '201', '901']);
+      });
+
+      it('a failure of the device’s network says nothing of the copy: it may start by itself', async () => {
+        const t = await carded([CARD], { mode: 'auto' });
+        t.answers.set(A, 'DEVICE_OFFLINE');
+        await failsToStart(t, IN_4K);
+        expect(stateOf(t)).toEqual({ s: 'idle' });
+        t.answers.delete(A);
+        await failsToStart(t, vodContext(LARKHOLLOW));
+        expect(controllerCtx(t)?.itemKey).toBe(mineIn4K.itemKey);
+        await copyPlays(t, t.vod);
+      });
+
+      it('a channel’s copy isn’t left out: the evening goes on in the player', async () => {
+        const t = await carded([], { mode: 'auto' });
+        t.finder.give(ch(0).item, copyOf(channel(1), B));
+        for (let n = 0; n < 2; n += 1) {
+          await failsToStart(t, ch(0));
+          expect(controllerCtx(t)?.accountId).toBe(B);
+          await copyFails(t);
+        }
+        expect(stateOf(t)).toMatchObject({ s: 'none', tried: [B] });
+      });
+
+      it('one that hangs and has none left after it is tried a second time, as one without a card', async () => {
+        const t = await carded([CARD], { mode: 'auto', spec: { deps: { classify: maybeBusy } } });
+        void t.pc.play(IN_4K);
+        await t.spec.h.time.run(15_000);
+        await settle();
+        await copyPlays(t, t.vod);
+        void t.pc.play(vodContext(LARKHOLLOW));
+        await t.spec.h.time.run(33_000);
+        await settle();
+        expect(askedAt(t)).toEqual([
+          ['202', 0],
+          ['201', 15],
+          ['201', 15],
+          ['201', 33],
+        ]);
+      });
     });
 
     it('C20 it follows a copy that a person chose and that showed no picture: Try again plays the source from before the choice, and another account’s copy is recorded for that one', async () => {
@@ -3044,6 +3155,18 @@ describe('the copies of a card (CORE-20)', () => {
         seriesId: '90',
         origin: { itemKey: contextIn(hd, 4).itemKey, seriesId: '51' },
       });
+      await copyPlays(t, t.vod);
+    });
+
+    it('an episode that failed isn’t started by itself again: the other accounts; the next episode of its series may be (CHORE-CARDS-18)', async () => {
+      const { t } = await inTwoSeries('auto');
+      await failsToStart(t, contextIn(uhd, 4));
+      await copyPlays(t, t.vod);
+      await breaksAfterTries(t, t.vod);
+      expect(controllerCtx(t)).toMatchObject({ accountId: B, origin: { seriesId: '51' } });
+      await copyPlays(t, t.vod);
+      await failsToStart(t, contextIn(hd, 5));
+      expect(controllerCtx(t)).toEqual(contextIn(uhd, 5));
       await copyPlays(t, t.vod);
     });
 

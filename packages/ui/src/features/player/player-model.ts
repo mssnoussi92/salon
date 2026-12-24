@@ -1549,6 +1549,7 @@ export function createPlayerModel(
       guide?.dispose();
       touch?.dispose();
       zapping.dispose();
+      sources?.leave();
       // Back, Close, Stop or any other way off the screen: the lease is released (US-47 AC3).
       void playback.stop('back');
     },
