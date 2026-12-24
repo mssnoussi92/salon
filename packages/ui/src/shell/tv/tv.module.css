@@ -6,7 +6,6 @@
 .wall,
 .light,
 .letters,
-.windowLetters,
 .picture,
 .ornament,
 .marks,
@@ -123,8 +122,6 @@
 
 .title {
   overflow: hidden;
-  margin-block-start: 0;
-  margin-block-end: 0;
   font-size: var(--type-wall-2-size);
   font-weight: var(--type-wall-2-weight);
   letter-spacing: var(--type-wall-tracking);
@@ -145,8 +142,6 @@
 
 .facts {
   overflow: hidden;
-  margin-block-start: 0;
-  margin-block-end: 0;
   color: var(--color-text-secondary);
   font-size: var(--type-title-2-size);
   line-height: var(--type-title-2-line);
@@ -232,38 +227,19 @@
   will-change: transform;
 }
 
-.pane {
-  position: relative;
-  overflow: hidden;
+/* The channel's plate (../../components/plate.tsx), in the window's shape. */
+.window .pane {
   block-size: 100%;
+  padding-block-start: 0;
   border-radius: 13rem 13rem 0 0;
-  background-color: var(--color-plate-2);
-  background-image: var(--matter-plate);
+  box-shadow: none;
 }
 
-.windowLogo {
-  top: 18%;
-  bottom: auto;
-  /* stylelint-disable-next-line logical-css/require-logical-properties -- equal on both sides */
-  left: 15%;
-  /* stylelint-disable-next-line logical-css/require-logical-properties -- equal on both sides */
-  right: 15%;
-  inline-size: 70%;
-  block-size: 64%;
-  object-fit: contain;
+.pane > img {
+  padding: 3.7rem 3.9rem;
 }
 
-.letters,
-.windowLetters {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-text-inverse);
-  font-size: var(--type-body-lg-size);
-  font-weight: var(--font-weight-semibold);
-}
-
-.windowLetters {
+.pane > span {
   font-size: var(--type-wall-2-size);
 }
 
@@ -283,7 +259,6 @@
   border: 0;
   background-color: transparent;
   color: var(--color-text-on-table);
-  font: inherit;
   text-align: start;
 }
 
@@ -296,6 +271,15 @@
   border-radius: 0.9rem;
   background-color: var(--color-plate-2);
   background-image: var(--matter-plate);
+}
+
+.letters {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-inverse);
+  font-size: var(--type-body-lg-size);
+  font-weight: var(--font-weight-semibold);
 }
 
 .letters[hidden] {
@@ -311,11 +295,6 @@
   inline-size: 5.75rem;
   block-size: 3.125rem;
   object-fit: contain;
-  visibility: hidden;
-}
-
-.logo[data-loaded] {
-  visibility: visible;
 }
 
 .number {
@@ -358,7 +337,8 @@
 }
 
 /* The star: a mark when it is a favourite; its own stop, so it shows there in any case. */
-.star {
+.star,
+.linenStar {
   position: absolute;
   top: 0.625rem;
   display: flex;
@@ -367,6 +347,9 @@
   inline-size: 4rem;
   block-size: 4rem;
   margin-inline-start: 67.4rem;
+}
+
+.star {
   padding: 0;
   border: 0;
   background-color: transparent;
@@ -378,7 +361,8 @@
   display: none;
 }
 
-.star[aria-pressed='true'] .starOn {
+.star[aria-pressed='true'] .starOn,
+.onStar .star[aria-pressed='false'] .starOff {
   display: flex;
 }
 
@@ -391,7 +375,6 @@
 
 .linenRow,
 .linenStar {
-  position: absolute;
   background-color: var(--color-focus);
   box-shadow:
     0 0 0 var(--focus-ring-gap) var(--focus-gap-color),
@@ -399,6 +382,7 @@
 }
 
 .linenRow {
+  position: absolute;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -411,10 +395,6 @@
 }
 
 .linenStar {
-  top: 0.625rem;
-  inline-size: 4rem;
-  block-size: 4rem;
-  margin-inline-start: 67.4rem;
   border-radius: var(--radius-pill);
   visibility: hidden;
 }
@@ -428,6 +408,15 @@
   color: var(--color-text-inverse);
 }
 
+/* Nothing known of what is on: the name has that room too. */
+.channel[data-bare] .name {
+  inline-size: 52.75rem;
+}
+
+.channel[data-bare] .programme {
+  display: none;
+}
+
 /* On the star: the row under it is as it was. */
 .onStar .linenRow,
 .onStar .channel {
@@ -436,14 +425,6 @@
 
 .onStar .linenStar {
   visibility: visible;
-}
-
-.onStar .star .starOff {
-  display: flex;
-}
-
-.onStar .star[aria-pressed='true'] .starOff {
-  display: none;
 }
 
 /* OK held down (UX §2.9). */
@@ -469,9 +450,15 @@
 
 .picture {
   object-fit: cover;
+}
+
+/* No picture's box before its picture. */
+.logo,
+.picture {
   visibility: hidden;
 }
 
+.logo[data-loaded],
 .picture[data-loaded] {
   visibility: visible;
 }

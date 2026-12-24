@@ -87,6 +87,8 @@ describe('the rows and the wall', () => {
     const l = await onTv();
     expect(l.focused()).toBe('channels-100');
     expect(wall(l)).toEqual(['Channel 1', expect.stringContaining('Category 1')]);
+    // Nothing known of what is on: the name has the programme's room.
+    expect(focusedRow(l)?.hasAttribute('data-bare')).toBe(true);
     l.press('down');
     expect(l.index()).toBe(1);
     expect(focusedRow(l)?.textContent).toContain('Channel 2');
@@ -105,6 +107,7 @@ describe('the rows and the wall', () => {
     expect(wall(l)[1]).toContain('Channel 1');
     expect(wall(l)[1]).toContain('Later 1');
     expect(focusedRow(l)?.textContent).toContain('Show 1');
+    expect(focusedRow(l)?.hasAttribute('data-bare')).toBe(false);
   });
 
   it('on the categories the wall says the open one, and how many channels', async () => {

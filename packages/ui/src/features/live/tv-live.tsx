@@ -5,10 +5,10 @@
 import type { ChannelSource } from '@salon/core/app';
 import type { ReadableStore, Unsubscribe } from '@salon/core/ports';
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { Artwork } from '../../components/artwork.tsx';
 import { cx } from '../../components/control.ts';
-import { QueuedImage, usePicture } from '../../components/picture.tsx';
-import { initialsOf } from '../../components/initials.ts';
 import type { ImagePipeline } from '../../components/image-pipeline.ts';
+import { initialsOf } from '../../components/plate.tsx';
 import { isolate } from '../../i18n/bidi.ts';
 import type { Translator } from '../../i18n/types.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
@@ -143,6 +143,7 @@ export function channelRows<E extends LiveEntry, R>(
       say.number(item.num === undefined ? '' : String(item.num));
       say.name(item.title);
       say.programme(on?.title ?? '');
+      control.toggleAttribute('data-bare', on === undefined);
       say.ends(on === undefined ? '' : t('live.ends', format.time(on.end)));
       say.also(model.across === undefined ? '' : also(model.across.sourcesOf(next)));
       const pressed = model.starred.get()(next) ? 'true' : 'false';
@@ -291,21 +292,15 @@ export function LiveWall<E extends LiveEntry, R>({ model }: { readonly model: Li
     <>
       <div ref={host} />
       <div class={tvStyles.window} aria-hidden="true" data-stage="window">
-        <div class={tvStyles.pane}>
-          {item !== undefined && (
-            <WindowPlate key={item.image} name={item.title} logo={item.image} />
-          )}
-        </div>
+        <Artwork
+          name={item?.title ?? ''}
+          src={item?.image}
+          shape="logo"
+          width={294}
+          height={210}
+          class={tvStyles.pane}
+        />
       </div>
     </>
-  );
-}
-
-function WindowPlate({ name, logo }: { readonly name: string; readonly logo: string | undefined }) {
-  const picture = usePicture(logo, 'logo');
-  return picture.missing ? (
-    <bdi class={tvStyles.windowLetters}>{initialsOf(name)}</bdi>
-  ) : (
-    <QueuedImage picture={picture} width={294} height={210} class={tvStyles.windowLogo} />
   );
 }
