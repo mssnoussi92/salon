@@ -9,17 +9,13 @@ import { appError } from '@salon/core/domain';
 import type { InputAction, UiMode } from '@salon/core/ports';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page as browser } from 'vitest/browser';
+import { atRest } from '../../shell/test-support.tsx';
 import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
 import statesCss from '../../styles/states.css?raw';
 import tokensCss from '../../styles/tokens.css?raw';
 import { REFRESH_MS } from './diagnostics-model.ts';
-import {
-  settle,
-  startDiagnostics,
-  stopDiagnostics,
-  type DiagnosticsHarness,
-} from './test-support.tsx';
+import { startDiagnostics, stopDiagnostics, type DiagnosticsHarness } from './test-support.tsx';
 
 beforeAll(() => {
   // The global stylesheet (`@salon/ui/styles.css`, its four parts in its order), ahead of the CSS
@@ -49,13 +45,6 @@ function press(page: DiagnosticsHarness, action: InputAction): void {
   page.advance(REFRESH_MS);
 }
 
-/** Lets the renders, the resize observers and the page's slide (05 §2.9: 150 ms on TV) finish. */
-async function still(): Promise<void> {
-  await settle();
-  await new Promise((resolve) => setTimeout(resolve, 400));
-  await settle();
-}
-
 const focusedBox = (): DOMRect => {
   const element = document.activeElement;
   if (element === null || element === document.body) throw new Error('nothing focused');
@@ -79,7 +68,7 @@ function expectOnScreen(box: DOMRect): void {
 async function start(mode: UiMode, width: number, height: number): Promise<DiagnosticsHarness> {
   await browser.viewport(width, height);
   const page = await startDiagnostics({ uiMode: mode });
-  await still();
+  await atRest();
   return page;
 }
 
@@ -92,15 +81,15 @@ describe('the Keys tab by keys, on a first visit (nothing played): the focus sta
       const page = await start(mode, width, height);
       expect(page.focused()).toBe('report');
       press(page, 'down');
-      await still();
+      await atRest();
       expect(page.focused()).toBe('timings');
       press(page, 'right');
       press(page, 'ok');
-      await still();
+      await atRest();
       expect(page.focused()).toBe('keys');
       for (let i = 0; i < 3; i += 1) {
         press(page, 'down');
-        await still();
+        await atRest();
         expect(page.engine.focused.get()?.index).toBe(i);
         expectOnScreen(focusedBox());
       }
@@ -108,11 +97,11 @@ describe('the Keys tab by keys, on a first visit (nothing played): the focus sta
       expectOnScreen(listBox());
       // Up to the tabs, then to the top: each on screen, the page back at its top.
       for (let i = 0; i < 3; i += 1) press(page, 'up');
-      await still();
+      await atRest();
       expect(page.focused()).toBe('keys');
       expectOnScreen(focusedBox());
       press(page, 'up');
-      await still();
+      await atRest();
       expect(page.focused()).toBe('report');
       expectOnScreen(focusedBox());
     });
@@ -126,7 +115,7 @@ describe('a log that fills while the page is open', () => {
     press(page, 'right');
     press(page, 'right');
     press(page, 'ok');
-    await still();
+    await atRest();
     expect(page.focused()).toBe('errors');
     // The first errors arrive after the tab showed its empty line (05 §4.15.2).
     for (let i = 0; i < 6; i += 1) {
@@ -134,11 +123,11 @@ describe('a log that fills while the page is open', () => {
       page.clock.advance(1_000);
     }
     page.advance(REFRESH_MS);
-    await still();
+    await atRest();
     expect(page.rows()).toHaveLength(6);
     for (let i = 0; i < 4; i += 1) {
       press(page, 'down');
-      await still();
+      await atRest();
       expectOnScreen(focusedBox());
     }
     expect(page.engine.focused.get()?.index).toBe(3);

@@ -517,6 +517,7 @@ Docker or Podman, Kubernetes, PM2, nginx, PostgreSQL, Redis, a message broker, a
 - One root `vitest.config.ts` with `test.projects`: `core` (node), `focus-ui` (happy-dom), `platform-web` (browser mode, Chromium), `server` (node, v0.2), `tools` (node).
 - Fake timers for the scheduler, `PlaybackController` and TTLs. An injected `Clock` port (architecture §3.4.7) so tests never sleep.
 - **Coverage** with `@vitest/coverage-v8`, thresholds per project (§6.7).
+- **A test file that hangs ends the run by itself** (`CHORE-FLAKE-17`): Vitest's limits are timers in the page or the worker, so a loop without an end stops them too. `tools/hang-guard.ts`, a reporter, names a file that says nothing for 2 minutes, or for 30 s more than the longest limit of its tests when that is longer (or that lets 6 browser tests in a row run out of time), says where its page's code is, and closes the page.
 
 ### 6.3 Provider fixtures and contract tests
 ```mermaid
