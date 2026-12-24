@@ -8,7 +8,7 @@
 | Reviewer | The TL (07 DL-5; the amendment AM-39); FE-1 for the line in `apps/web/src/app.ts` |
 | Design PR first? | no |
 | Brief written by, date | BE-1 for the orchestrator, 2026-12-23, from 07 §5 row 12, ADR-0011 §7, ADR-0004 §7 and US-26; review: TL |
-| Status | In review (PR #116) |
+| Status | Done (#116) |
 
 ## 1. Goal
 A category that the device refuses, because the provider's answer is above its limit, opens all the same when the companion has an index of the account: the same screen, the same order, the same sorting. Without an index the message of today stays. No screen, word or category that opens today changes.
