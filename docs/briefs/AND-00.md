@@ -8,7 +8,7 @@
 | Reviewer | A different agent, before the owner's session: are the figures measured the right way? |
 | Design PR first? | no |
 | Brief written by, date | The Android architect, 2026-12-22, revised twice after review, then for two parts; review: TL. **2026-12-23:** what the dry runs and the code's review changed |
-| Status | The owner said yes on 2026-12-22 (ADR-0021 §12). Code on the branch, reviewed once, tried whole on emulators; the owner's session is next |
+| Status | **Done** (2026-12-24): [the results](../qa/and-00-results.md). Two things differ from this brief: part 2 ran Compose, not the page, and a part 3 measured the page without its effects and a bare page |
 
 ## 1. Goal
 Find out on the CHiQ whether a web page over a native picture is fast enough, before the Android app and the new look are built on that idea. **The same two screens, with the same pictures, in Compose** tell whether going native would help at all. Nothing written here ships.

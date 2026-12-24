@@ -1318,7 +1318,7 @@ It appears once per provider host, as a step after the first successful login on
 ## 5. Non-functional requirements
 
 ### 5.1 Performance budgets
-The **reference TV** is the slower of the LG browser and the CHiQ launcher's WebView, measured at G0a. Until then, assume a browser engine as old as Chromium 79, about 1.5 GB of RAM and a 1080p interface (UNVERIFIED). Timings assume a healthy provider and a good wired or Wi-Fi connection. The provider's share is recorded separately in `DIAG-10`.
+The **reference TV** is the slower of the LG browser and the CHiQ launcher's WebView, measured at G0a. Until then, assume a browser engine as old as Chromium 79, about 1.5 GB of RAM and a 1080p interface (UNVERIFIED). *(2026-12-24: the household's Android TV has been measured, 1,349 MB and a 1080p interface: [results](qa/and-00-results.md). The LG hasn't.)* Timings assume a healthy provider and a good wired or Wi-Fi connection. The provider's share is recorded separately in `DIAG-10`.
 
 **Timings (P50 target / P90 limit)**
 
