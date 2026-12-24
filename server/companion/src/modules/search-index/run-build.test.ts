@@ -105,6 +105,17 @@ function start(
   return { ...running, lines, steps };
 }
 
+/** A worker of the test's own, in place of the build. */
+async function run(source: string) {
+  program.file = pathToFileURL(join(folder, 'program.mjs'));
+  writeFileSync(
+    program.file,
+    `import { parentPort, workerData } from 'node:worker_threads';${source}`,
+  );
+  const { ended, lines } = start({ port: 9 });
+  return { end: await ended, lines };
+}
+
 const hang = (): void => undefined;
 const inFolder = (): string[] => readdirSync(folder);
 
@@ -138,32 +149,38 @@ describe('a build in its worker', () => {
 });
 
 describe('its memory', () => {
-  it('B10 a catalogue too large for the worker fails that build, and the companion answers on', async () => {
-    // Each film is in 30 categories: small as numbers in a text, large as the IDs of a title. So it
-    // is while it makes the titles that the worker runs out, and soon.
-    const filmsFrom = (first: number): string =>
-      Array.from({ length: 1_000 }, (_, at) => {
-        const ids = Array.from({ length: 30 }, (_one, more) => (first + at) * 7 + more);
-        return `,{"stream_id":${first + at},"name":"N","category_ids":[${ids.join()}]}`;
-      }).join('');
+  it('B10 15 MB of empty lists, which would end the companion, fail that build alone', async () => {
     const panel = await panelOf({
       ...FILMS,
       get_vod_streams(res) {
-        res.write('[null');
-        for (let at = 0; at < 130; at += 1) res.write(filmsFrom(100_000 + at * 1_000));
-        res.end(']');
+        res.end(`[${'[],'.repeat(5_000_000)}[]]`);
       },
     });
     const { ended, steps } = start(panel);
-    expect(await ended).toEqual({
+    const end = await ended;
+    expect(end).toMatchObject({
       ok: false,
-      error: { code: 'UNKNOWN', op: 'load-category', details: 'out-of-memory' },
+      error: { code: 'CATEGORY_TOO_LARGE', op: 'load-category', details: 'too-heavy' },
     });
+    // It didn't wait for the rest of it: 3 MB of these are too many.
+    expect(end !== 'stopped' && !end.ok && end.error.approxBytes).toBeLessThan(5_000_000);
     expect(steps).toEqual(['categories', 'movie']);
     expect(inFolder()).toEqual([]);
     // This process is the companion here: the next build is as good as any.
     expect(await start(await panelOf(FILMS)).ended).toMatchObject({ ok: true });
-    // 3 s alone, most of it V8's last tries to find room.
+  });
+
+  it('B10 a worker that runs out of memory all the same is a failed build, and no more', async () => {
+    // Titles that are light in the list and heavy in the build are found by no weight: a program
+    // that only takes more, and more, stands for them.
+    const { end } = await run('const all = []; for (;;) all.push({ title: [all.length] });');
+    expect(end).toEqual({
+      ok: false,
+      error: { code: 'UNKNOWN', op: 'load-category', details: 'out-of-memory' },
+    });
+    program.file = undefined;
+    expect(await start(await panelOf(FILMS)).ended).toMatchObject({ ok: true });
+    // Seconds, most of it V8's last tries to find room.
   }, 120_000);
 
   it('B11 refuses to start when its heap could grow past its limit', async () => {
@@ -281,17 +298,6 @@ describe('its end', () => {
 });
 
 describe('what the worker has, and what it leaves', () => {
-  /** A worker of the test's own, in place of the build. */
-  async function run(source: string) {
-    program.file = pathToFileURL(join(folder, 'program.mjs'));
-    writeFileSync(
-      program.file,
-      `import { parentPort, workerData } from 'node:worker_threads';${source}`,
-    );
-    const { ended, lines } = start({ port: 9 });
-    return { end: await ended, lines };
-  }
-
   it('B14 has no environment variable, and what it prints goes nowhere', async () => {
     vi.stubEnv('SALON_TEST_WORD', 'a word of the environment');
     const printed: string[] = [];
