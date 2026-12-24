@@ -2,7 +2,7 @@
 // §13). What the types promise is checked now; each `it.todo` becomes a test of the same name, beside
 // its code, in the pull request its section names (DESIGN.md §12). The rules have theirs already:
 // join, place, best, languages, records, series and limits. PR 1's (S1 to S5) are in
-// core/app/search/cards.test.ts.
+// core/app/search/cards.test.ts, PR 3's (L1 to L29) in card-library.test.ts and card-memory.test.ts.
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { TrackPreferences } from '../../../domain/index.ts';
 import { zapEntriesOfRows } from '../grouping.ts';
@@ -79,46 +79,6 @@ describe('PR 2, the entry that is open: createTitleCards (DESIGN.md §3, §4)', 
   );
   it.todo('T18 no log line holds a title, a category, an account or a host');
   it.todo('T19 left while accounts were coming and opened again, they go on joining');
-});
-
-describe('PR 3, the libraries by title: createCardLibrary (DESIGN.md §8)', () => {
-  it.todo('L1 Continue watching shows a film once, at the newest minute, 20 titles at most');
-  it.todo('L2 a favourite shows once, where its first star was added');
-  it.todo('L3 a star goes on the copy shown and on one copy of each other library');
-  it.todo('L4 a star taken off goes from every copy that has it');
-  it.todo('L5 a film left at a minute has that minute in each other library, its own the newest');
-  it.todo('L6 a film ended is seen in each of them');
-  it.todo('L7 a film without a year is written where it was played, nowhere else');
-  it.todo('L8 Remove from Continue watching removes every record of the title');
-  it.todo('L9 nothing is written while a film plays but its own record');
-  it.todo('L10 a library that can’t be written is logged by its code, and Back never waits');
-  it.todo('L11 the account goes away: the star and the minute are in the other one’s library');
-  it.todo('L12 with one saved account, or one chosen, all is AccountsLibrary’s own, as today');
-  it.todo('L13 the cards met are found again by any of their copies, 100 at most');
-  it.todo('L14 Up next shows a series once, from its newest episode, in that episode’s account');
-  it.todo('L15 not a series whose newest episode Continue watching shows, from any account');
-  it.todo('L16 `begun` is a series’ copy whose episode was played last, a film’s played last');
-  it.todo('L17 an episode written to the other library is one entry with its own, in both rows');
-  it.todo(
-    'L18 a film ended since on another account isn’t in Continue watching: the newest decides',
-  );
-  it.todo('L19 a record’s names are read once, not at each change of the library');
-  it.todo('L20 an account added after another ended has its star and its minute, once opened');
-  it.todo(
-    'L21 so has one added while the first still plays: at each opening, only what is missing',
-  );
-  it.todo('L22 the ended account’s newest minute is offered, and no copy counts as begun');
-  it.todo('L23 a star taken off, a title removed: an ended account doesn’t bring them back');
-  it.todo('L24 what is lost: the ended account was removed before the title was opened again');
-  it.todo('L25 a title that only an ended account has is in no row, as today');
-  it.todo(
-    'L26 All accounts, one takes part and another ended: its own rows, but a title opened there has the ended one’s star and minute',
-  );
-  it.todo('L27 there too, a star taken off and Remove reach the ended account’s library');
-  it.todo('L28 there, a film that is two posters has the ended one’s star on one, not on both');
-  it.todo(
-    'L29 a film left after a change of copy: the record of the one that played last is newest',
-  );
 });
 
 describe('PR 4, one list of copies: createCardCopies (DESIGN.md §7)', () => {

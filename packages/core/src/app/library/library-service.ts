@@ -139,8 +139,8 @@ function keyMatches(itemKey: ItemKey, libraryKey: LibraryKey, kind: string): boo
 const durationOf = (record: Progress): number | undefined =>
   record.durationSec ?? record.snapshot.durationSec;
 
-/** CORE-09a's state of a stored record: one answer for the badge, the rows and "Resume". */
-const stateOf = (record: Progress): ProgressState =>
+/** CORE-09a's state of a stored record: one answer for the badge, the rows, the cards and "Resume". */
+export const stateOf = (record: Progress): ProgressState =>
   progressStateOf({ ...record, durationSec: durationOf(record) });
 
 /** Records as they are stored now: a removed one leaves the memory, one being written here waits. */
@@ -460,30 +460,34 @@ export function createLibraryService(deps: LibraryServiceDeps): LibraryService {
   const visible = (kind: ItemKind, record: LibrarySnapshot): boolean =>
     languages.isItemVisible(kind, record.snapshot);
 
-  const continueWatching = derived(
+  const progress = derived(
     [records, languages.state],
     (): readonly Progress[] =>
       [...memory.progress.values()]
-        .filter((record) => stateOf(record) === 'inProgress' && visible(record.kind, record))
-        .sort((a, b) => b.updatedAt - a.updatedAt)
-        .slice(0, CONTINUE_WATCHING_LIMIT),
+        .filter((record) => visible(record.kind, record))
+        .sort((a, b) => b.updatedAt - a.updatedAt),
+    sameItems,
+  );
+
+  const continueWatching = derived(
+    [progress],
+    ([all]): readonly Progress[] =>
+      all.filter((record) => stateOf(record) === 'inProgress').slice(0, CONTINUE_WATCHING_LIMIT),
     sameItems,
   );
 
   // Up next's source (US-34): per series, the record updated last, whatever its state, so a series
   // whose last episode is watched still has a next one. Home works the next episode out from it.
   const lastEpisodes = derived(
-    [records, languages.state],
-    (): readonly Progress[] => {
+    [progress],
+    ([all]): readonly Progress[] => {
       const last = new Map<string, Progress>();
-      for (const record of memory.progress.values()) {
+      for (const record of all) {
         const seriesId =
           record.kind === 'episode' ? (record.seriesId ?? record.snapshot.seriesId) : undefined;
-        if (seriesId === undefined || !visible('episode', record)) continue;
-        const seen = last.get(seriesId);
-        if (seen === undefined || record.updatedAt > seen.updatedAt) last.set(seriesId, record);
+        if (seriesId !== undefined && !last.has(seriesId)) last.set(seriesId, record);
       }
-      return [...last.values()].sort((a, b) => b.updatedAt - a.updatedAt);
+      return [...last.values()];
     },
     sameItems,
   );
@@ -528,6 +532,7 @@ export function createLibraryService(deps: LibraryServiceDeps): LibraryService {
     },
 
     badges,
+    progress,
     continueWatching,
     lastEpisodes,
     favourites,

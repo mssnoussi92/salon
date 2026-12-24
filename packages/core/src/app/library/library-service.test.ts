@@ -657,6 +657,22 @@ describe('Continue watching (LIB-03; US-40 AC2, AC4; US-16 AC2)', () => {
     expect(service.resumeAt(filmKey('nothing'))).toBeUndefined();
   });
 
+  it('`progress` has every record, watched or hardly begun too, newest first, with no limit', async () => {
+    const { service, clock } = await setup();
+    for (let i = 1; i <= CONTINUE_WATCHING_LIMIT; i += 1) {
+      service.recordProgress(filmAt(String(i), 100));
+      clock.advance(1);
+    }
+    service.recordProgress(filmAt('watched', 990));
+    clock.advance(1);
+    service.recordProgress(filmAt('barely', 30));
+    const all = service.progress.get();
+    expect(all).toHaveLength(CONTINUE_WATCHING_LIMIT + 2);
+    expect(titles(all).slice(0, 3)).toEqual(['Example barely', 'Example watched', 'Example 20']);
+    await service.setFavourite(favourite('movie', '1'), true);
+    expect(service.progress.get()).toBe(all);
+  });
+
   it('keeps its value while nothing it shows changed', async () => {
     const { service, clock } = await setup();
     service.recordProgress(filmAt('1', 100));

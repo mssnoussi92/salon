@@ -65,6 +65,7 @@ function deps(count: number) {
     library: {
       state: writable({ libraryKey: KEY, loaded: true }),
       badges: writable(new Map()),
+      progress: writable([]),
       continueWatching: writable([]),
       lastEpisodes: writable([]),
       favourites: { live: writable([]), movie: writable([]), series: writable([]) },
@@ -73,6 +74,7 @@ function deps(count: number) {
     },
     records: {},
     lastChannel: writable(null),
+    playback: writable({ s: 'idle' }),
     clock,
     log,
   } as unknown as GroupedLiveDeps;
