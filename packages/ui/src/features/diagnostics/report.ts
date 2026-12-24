@@ -3,14 +3,15 @@
 // 6; nothing uploaded). Built from the page's facts and its masked view, so it holds nothing the
 // screen doesn't (US-52 AC3). The logs run oldest first, as a log reads; exact values in ms.
 import { PERF_EVENT_TYPES, type PerfSummary } from '@salon/core/app';
+import type { FormatLine } from '@salon/core/capabilities';
 import type { ErrorCode } from '@salon/core/domain';
 import type { Translator } from '../../i18n/types.ts';
-import type { Fact } from './facts.ts';
-import type { DiagnosticsView } from './types.ts';
+import type { DiagnosticsView, Fact } from './types.ts';
 import {
   PERF_TYPE_NAME,
   errorParts,
   errorTitle,
+  formatFacts,
   joined,
   keyAction,
   keyName,
@@ -23,6 +24,8 @@ import {
 
 export interface ReportInput {
   readonly facts: readonly Fact[];
+  /** What the browser says it plays (US-52b); empty: it didn't answer. */
+  readonly formats: readonly FormatLine[];
   readonly view: DiagnosticsView;
   /** Epoch ms. */
   readonly takenAt: number;
@@ -77,6 +80,13 @@ export function buildReport(input: ReportInput, words: Translator): string {
     ),
   ];
 
+  // The words, then the question and each answer as they were: what a developer reads.
+  const formats = formatFacts(input.formats, words).map((fact) => {
+    const line = t('diagnostics.report.line', fact.label, fact.value ?? t('diagnostics.none'));
+    const raw = input.formats.find((format) => format.id === fact.id)?.raw;
+    return raw === undefined ? line : `${line} [${raw}]`;
+  });
+
   const byType = new Map(snapshot.summary.map((line) => [line.type, line]));
   const perf = [
     [
@@ -123,6 +133,7 @@ export function buildReport(input: ReportInput, words: Translator): string {
 
   return [
     ...head,
+    ...section(t('diagnostics.formats'), formats, words),
     ...section(t('diagnostics.perf.title'), perf, words),
     ...section(t('diagnostics.tab.timings'), timings, words),
     ...section(t('diagnostics.report.counters'), plays, words),

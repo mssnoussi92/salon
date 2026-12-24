@@ -1,14 +1,16 @@
-// Diagnostics (S18; US-52a; PRD US-52 AC1–AC4; 05 §4.13, §4.15.2, §5.4, §5.8): a lazy screen at
+// Diagnostics (S18; US-52a, US-52b; PRD US-52 AC1–AC5; 05 §4.13, §4.15.2, §5.4, §5.8): a lazy screen at
 // `/diagnostics`, opened from Settings' row. Top to bottom, as 05 §4.13's wireframe: ‹ Back (not on
 // TV) and the title, with **Show report as text** at the line's end (TV, desktop; under the table
 // on the phone, as in the wireframe); the facts (app and build, interface, the rules' versions,
-// the device data, the browser, the screen, the plays, where the logs are kept); the performance
-// table (P50, P90 and the app's share per event type over the last 50 events, or 05 §4.15.2's
-// line before any); then the three logs (timings, keys, errors), newest first, in UI-04's
-// virtual list under segmented tabs, which follow what arrives while the page is open.
+// the device data, the browser, the screen, the plays, where the logs are kept); what the browser
+// says it plays and **Test the keys** (US-52b, device-report.tsx); the performance table (P50, P90
+// and the app's share per event type over the last 50 events, or 05 §4.15.2's line before any);
+// then the three logs (timings, keys, errors), newest first, in UI-04's virtual list under
+// segmented tabs, which follow what arrives while the page is open.
 // - Keys (TV, desktop): ‹ Back and Show report as text (the first focus, 05 §5.4) on the first
-//   line · the tabs · the list. On TV the page moves with the focus by one transform (the document
-//   never scrolls there), with the keys on the desktop the window scrolls; the list scrolls itself.
+//   line · Test the keys · the tabs · the list. On TV the page moves with the focus by one transform
+//   (the document never scrolls there), with the keys on the desktop the window scrolls; the list
+//   scrolls itself.
 // - Mouse and touch: the window scrolls the page, the list its rows; a tap on a tab shows its log.
 // - The report opens over the page (05 §4.16's frame; the kit's Sheet on the phone): a read-only
 //   text area to select and copy (US-52 AC4; no Clipboard API), Up and Down scroll it on TV.
@@ -22,7 +24,6 @@ import { SegmentedTabs } from '../../components/choice.tsx';
 import { cx, useControl } from '../../components/control.ts';
 import { EmptyState } from '../../components/feedback.tsx';
 import { Sheet } from '../../components/overlays.tsx';
-import { Skeleton } from '../../components/spinner.tsx';
 import { Icon } from '../../icons/index.ts';
 import type { Translator } from '../../i18n/types.ts';
 import { useTranslator } from '../../i18n/use-translator.ts';
@@ -36,9 +37,10 @@ import { LIST_ANCHOR, type ListLayout, type Padding } from '../../virtual/geomet
 import type { TileProps } from '../../virtual/types.ts';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
 import { measurePage, shiftFor, type PagePlaces } from '../tracks/page-scroll.ts';
+import { DeviceFormats, FactLine, FORMATS_ZONE, KEY_TEST_BUTTON } from './device-report.tsx';
 import { createDiagnosticsModel, type DiagnosticsModel } from './diagnostics-model.ts';
 import styles from './diagnostics.module.css';
-import { factsOf, type Fact } from './facts.ts';
+import { factsOf } from './facts.ts';
 import type { DiagnosticsPageDeps, ErrorRow, KeyRow, LogTab, TimingRow } from './types.ts';
 import { LOG_TABS } from './types.ts';
 import {
@@ -123,8 +125,10 @@ function measurePlaces(page: HTMLElement, list: HTMLElement | null, view: number
  * size (05 §4.15.2's line replaced by the table, a log's empty line by its list, the facts
  * loaded), and on a resize. A log's row takes the whole list box's place, as UI-04's list moves
  * its rows inside it and its rows come and go; the logs' zone while the box isn't measured yet.
+ * Test the keys takes the place of its whole section when the screen holds it, so that one picture
+ * of the screen has every format (US-52b).
  */
-function usePageReveal(mode: UiMode, logs: string) {
+function usePageReveal(mode: UiMode, zones: { readonly formats: string; readonly logs: string }) {
   const page = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -166,7 +170,12 @@ function usePageReveal(mode: UiMode, logs: string) {
     const known = places.current;
     if (known === null || source === 'pointer' || mode === 'touch') return;
     let id = at.id;
-    if (at.index !== undefined) id = known.items.has(LIST_BOX) ? LIST_BOX : logs;
+    if (at.index !== undefined) id = known.items.has(LIST_BOX) ? LIST_BOX : zones.logs;
+    else if (id.endsWith(`/${KEY_TEST_BUTTON}`)) {
+      const box = known.items.get(zones.formats);
+      const fits = box !== undefined && box.bottom - box.top + 2 * known.margin <= known.view;
+      if (fits) id = zones.formats;
+    }
     if (mode === 'tv') write(shiftFor(known, id, shift.current));
     else if (source === 'keys') window.scrollTo(0, shiftFor(known, id, window.pageYOffset));
   };
@@ -189,6 +198,7 @@ function Facts({ model }: { readonly model: DiagnosticsModel }) {
   const { i18n, ui } = useApp();
   useStore(model.view);
   useStore(model.version);
+  useStore(model.device);
   useStore(ui.state);
   useStore(i18n.choice);
   useResized();
@@ -199,26 +209,6 @@ function Facts({ model }: { readonly model: DiagnosticsModel }) {
         <FactLine key={fact.id} fact={fact} />
       ))}
     </dl>
-  );
-}
-
-function FactLine({ fact }: { readonly fact: Fact }) {
-  const ltr = fact.ltr === true;
-  return (
-    <div class={styles.fact}>
-      <dt class={styles.factLabel}>{fact.label}</dt>
-      <dd class={cx(styles.factValue, fact.id === 'browser' && styles.factSmall)}>
-        {fact.value === null ? (
-          <span class={styles.factSkeleton}>
-            <Skeleton shape="text" />
-          </span>
-        ) : (
-          <span class={ltr ? tabularNums : undefined} dir={ltr ? 'ltr' : undefined}>
-            {fact.value}
-          </span>
-        )}
-      </dd>
-    </div>
   );
 }
 
@@ -443,7 +433,7 @@ function Logs(props: {
       <h2 id={titleId} class={styles.heading}>
         {t('diagnostics.logs')}
       </h2>
-      <FocusZone id="logs" layout="column" order={2}>
+      <FocusZone id="logs" layout="column" order={3}>
         <div class={styles.tabs}>
           <SegmentedTabs
             id="tabs"
@@ -629,7 +619,11 @@ function DiagnosticsPage({ model }: ScreenProps<DiagnosticsModel>) {
   const mode = useUiMode();
   // A tab change renders the page again, so its places are measured with the new log's (reveal).
   useStore(model.tab);
-  const { page, content, list, reveal } = usePageReveal(mode, useFocusEngine().scoped('logs'));
+  const { scoped } = useFocusEngine();
+  const { page, content, list, reveal } = usePageReveal(mode, {
+    formats: scoped(FORMATS_ZONE),
+    logs: scoped('logs'),
+  });
   const openReport = (): void => {
     const text = model.report();
     overlays.openDialog({
@@ -649,7 +643,7 @@ function DiagnosticsPage({ model }: ScreenProps<DiagnosticsModel>) {
       icon="list"
       variant="primary"
       haspopup="dialog"
-      focus={{ order: 1 }}
+      focus={{ order: 2 }}
       onPress={openReport}
     />
   );
@@ -675,6 +669,7 @@ function DiagnosticsPage({ model }: ScreenProps<DiagnosticsModel>) {
             {!touch && <div class={styles.reportTop}>{report}</div>}
           </FocusZone>
           <Facts model={model} />
+          <DeviceFormats model={model} />
           <Performance model={model} />
           {touch && <div class={styles.reportSlot}>{report}</div>}
           <Logs model={model} mode={mode} box={list} />
