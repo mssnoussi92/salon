@@ -194,7 +194,7 @@ Each ends green and changes nothing that shows until PR 5.
 | PR | What | Lane | Size | After |
 |---|---|---|---|---|
 | 0 | The contract of §11, its schemas, stubs. **Done** (PR #132) | TL | S | this one |
-| 1 | The four lists in the file, format 2; the genre from the lists; the counts in the log (N1 to N8). **In review** (PR #NNN) | L4, L2 for the source | M | 0, `CHORE-SEARCH-17` |
+| 1 | The four lists in the file, format 2; the genre from the lists; the counts in the log (N1 to N8). **In review** (PR #136) | L4, L2 for the source | M | 0, `CHORE-SEARCH-17` |
 | 2 | The route, its limits, the benchmark with pages (P1 to P8) | L4 | S | 1 |
 | 3 | The device's call and `SmartTitles`: pages, merge, states (D, E, O) | L3 | M | 0; the owner's answer (§6); testable against the port's fake before 2 |
 | 4 | The setting, the presets by household, the backup (T1 to T6) | L3 | S | 0 |
