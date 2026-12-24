@@ -228,6 +228,14 @@ function episodeAt(series: AccountItem, number: number, minutes: number): Progre
   };
 }
 
+/** The same as it was written before PR 0: no place, and no year of its series. */
+function olderEpisodeAt(series: AccountItem, number: number, minutes: number): ProgressInput {
+  const { season, episode, snapshot, ...rest } = episodeAt(series, number, minutes);
+  const { year, ...older } = snapshot;
+  if ([season, episode, year].includes(undefined)) throw new Error('nothing to leave out');
+  return { ...rest, snapshot: older };
+}
+
 /** One film in the three accounts, the first one twice. */
 function larkhollow(t: Test) {
   const hd = t.copy(1, 'Larkhollow (2021)', { id: '11' });
@@ -345,6 +353,28 @@ describe('the rows, each title once', () => {
     expect(vi.mocked(cardMatchOf).mock.calls.length - before).toBe(3);
   });
 
+  it('an older episode is of the series that a favourite of its account says, in both rows', async () => {
+    const t = await setup();
+    const first = t.copy(1, 'Larkhollow (2021)', { id: '7', kind: 'series' });
+    const second = t.copy(2, 'Larkhollow (2021)', { id: '8', kind: 'series' });
+    // Two series of that title are known, so the title alone doesn't tell which one it is.
+    const other = t.copy(3, 'Larkhollow (1984)', { id: '9', kind: 'series' });
+    for (const minutes of [40, 99]) {
+      await t.episodeAt(other, 1, 99);
+      await t.episodeAt(second, 4, minutes);
+      t.app.recordProgress(olderEpisodeAt(first, 4, minutes));
+      await t.app.flush();
+      t.pass();
+      await t.all.ready();
+      const row = t.cards[minutes === 40 ? 'continueWatching' : 'lastEpisodes'];
+      const at = String(minutes);
+      expect(t.row(row.get()).slice(0, 2)).toEqual([`1:704@${at}`, `2:804@${at}`]);
+      await t.starred(first);
+      expect(t.row(row.get())[0]).toBe(`1:704@${at} 2:804@${at}`);
+      await t.app.setFavourite(snapshotOf(first), false);
+    }
+  });
+
   it('L25 a title that only an ended account has is in no row, as today', async () => {
     const t = await setup({ statuses: { 3: EXPIRED } });
     const film = t.copy(3, 'Larkhollow (2021)');
@@ -408,6 +438,40 @@ describe('the star', () => {
     expect([await t.stars(1), await t.stars(3)]).toEqual([[], []]);
   });
 
+  it('L4 so does that of a title without a year, which no other library is asked for', async () => {
+    const t = await setup();
+    const first = t.copy(1, 'Nimbrel', { id: '15' });
+    const second = t.copy(2, 'Nimbrel', { id: '25' });
+    const card = cardOf(first, second);
+    await t.starred(first);
+    await t.starred(second);
+    await t.starred(t.copy(3, 'Nimbrel', { id: '35' }));
+    await t.cards.star(card, first, false);
+    // The third one may be of another film: it is on no copy of this card.
+    expect([await t.stars(1), await t.stars(2), await t.stars(3)]).toEqual([[], [], ['35']]);
+  });
+
+  it('a star, and a minute, have the tags of their copy’s category', async () => {
+    const t = await setup();
+    const played = t.copy(1, 'Larkhollow (2021)', { id: '11' });
+    const other = t.copy(2, 'Larkhollow (2021)', { id: '21', tags: ['fr'] });
+    const card = cardOf(played, other);
+    t.memory.note(card);
+    await t.cards.star(card, played, true);
+    await t.at(played, 40);
+    await t.cards.left(played.itemKey);
+    const kept = [
+      ...(await t.library.repo.favourites(t.key(2))),
+      ...(await t.library.repo.progress(t.key(2))),
+    ];
+    // Without them, that library's language choices would have nothing to go by.
+    expect(kept.map(({ snapshot }) => snapshot.langTags)).toEqual([['fr'], ['fr']]);
+    await t.all.ready();
+    await t.choices.of(t.key(2)).setSelection({ fr: false, ar: true, en: true, sub: true });
+    expect(t.row(t.cards.favourites.movie.get())).toEqual(['1:11']);
+    expect(t.row(t.cards.continueWatching.get())).toEqual(['1:11@40']);
+  });
+
   it('taken off reaches an account that takes part and didn’t answer: no copy on the card', async () => {
     const t = await setup();
     const { hd, second, third } = larkhollow(t);
@@ -465,6 +529,21 @@ describe('the minute, when the film is left', () => {
       durationSec: LENGTH,
       snapshot: { title: 'Larkhollow', year: 2021 },
     });
+  });
+
+  it('L5 left while a position still waits to be saved: that one is passed on', async () => {
+    const t = await setup();
+    const { second, card } = larkhollow(t);
+    t.memory.note(card);
+    await t.at(second, 40);
+    // Under the 5 s of the pace, and in another library than the one of the account in use.
+    t.app.recordProgress(filmAt(second, 41));
+    await t.cards.left(second.itemKey);
+    expect([await t.minutes(1), await t.minutes(2), await t.minutes(3)]).toEqual([
+      { 11: 41 },
+      { 21: 41 },
+      { 31: 41 },
+    ]);
   });
 
   it('L6 a film ended is seen in each of them', async () => {
