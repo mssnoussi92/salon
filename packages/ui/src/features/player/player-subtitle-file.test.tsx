@@ -409,8 +409,8 @@ describe('the reader comes after the screen moved on (CHORE-SIZE-17)', () => {
   });
 
   it('Next episode: the same, and while its details are read the last one still plays', async () => {
-    const episode = (number: number) =>
-      ({ id: `71${String(number)}`, seriesId: '501', season: 1, number }) as const;
+    const base = { seriesId: '501', season: 1, container: 'mkv' };
+    const episode = (number: number) => ({ ...base, id: `71${String(number)}`, number });
     const series = { ...FILM, kind: 'series', id: '501', title: 'Example Series' } as const;
     const episodes = [episode(1), episode(2)];
     const detail = {
