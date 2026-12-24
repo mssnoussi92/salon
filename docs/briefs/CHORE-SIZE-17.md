@@ -8,7 +8,7 @@
 | Reviewer | A different agent; also for L7 (`outside-text.ts`) and L5 (the shell's banner) |
 | Design PR first? | no |
 | Brief written by, date | FE-3 for the orchestrator, 2026-12-24 |
-| Status | In progress |
+| Status | In review (PR #122) |
 
 ## 1. Goal
 The first download is 148.5 KB of 150, and the next screens need the room. The table "What else could leave the first download" of #114 names four parts that no first screen uses. Each one loads with what uses it. Nothing changes for the household.
@@ -45,7 +45,7 @@ No frozen type changes. The features' own:
 - **Real browser** (the test build, a mock account): the requests in order, a part refused then given, Home with an account about to expire, in French at 344 px and on a laptop.
 
 ## 8. Budgets
-First download 150 KB: 148.5 before, 143.1 after. By part, in bytes: 148,487 → 145,420 (paste) → 144,661 (subtitles) → 143,516 (banner) → 143,066 (Settings). A lazy chunk 60 KB: `player-screen` 59.7 → 59.6, `home-screen` 31.0 → 32.1, `settings-screen` 21.3 → 21.9, `account-form-screen` 12.8 → 13.7. No limit changes.
+First download 150 KB: 148.5 before, 143.1 after (143.4 with #120, merged since). By part, in bytes: 148,487 → 145,420 (paste) → 144,661 (subtitles) → 143,516 (banner) → 143,066 (Settings). A lazy chunk 60 KB: `player-screen` 59.7 → 59.6, `home-screen` 31.0 → 32.1, `settings-screen` 21.3 → 21.9, `account-form-screen` 12.8 → 13.7. No limit changes.
 
 ## 9. Privacy and safety notes
 Pasted text stays in the form's memory while it waits and is never logged; what the reader finds goes to the redactor as before.
