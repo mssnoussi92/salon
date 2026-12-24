@@ -100,11 +100,12 @@ export function createIndexBuilds(deps: IndexBuildsDeps): IndexBuilds {
   }
 
   function begin(indexId: IndexId, login: string, request: BuildRequest): void {
-    log.info('index build started', { index: indexId.slice(0, 8) });
+    const index = indexId.slice(0, 8);
+    log.info('index build started', { index });
     const run: Running = { indexId, step: 'categories', from: now(), login };
     const last = lastCountsOf(files.get(indexId), now());
     const { ended, stop } = startBuild(
-      { ...request, ...rule, ...last, partFile: files.begin(indexId) },
+      { ...request, ...rule, ...last, index, partFile: files.begin(indexId) },
       (step) => {
         run.step = step;
       },

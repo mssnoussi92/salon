@@ -476,7 +476,7 @@ describe('what is left of the account', () => {
     expect(linesOf(test)).toMatchObject([
       { level: 'info', msg: 'index build started', index },
       { level: 'warn', msg: 'skipped broken provider entries', skipped: 1 },
-      { level: 'info', msg: 'index titles read', kind: 'movie', titles: 2, genre: 0 },
+      { level: 'info', msg: 'index titles read', index, kind: 'movie', titles: 2, genre: 0 },
       {
         level: 'info',
         msg: 'index build ended',

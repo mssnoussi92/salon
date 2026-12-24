@@ -102,7 +102,7 @@ The grouping of the same film across accounts (ADR-0020 §2) is the device's: th
 
 ## 6. The worker
 
-- **In:** `BuildInput` as `workerData`, with the last good file's counts (§9). The main thread keeps no reference to it, so the login ends with the worker. `env: {}`, no flag of the process, and what it prints is thrown away.
+- **In:** `BuildInput` as `workerData`, with the last good file's counts (§9) and the index's 8 characters for the log (§11). The main thread keeps no reference to it, so the login ends with the worker. `env: {}`, no flag of the process, and what it prints is thrown away.
 - **Out:** `step`, `log` (the source's lines, the login and the host already masked) and `end`. The number of broken entries is read from the source's own warning, `DATA_PARTIAL`: `listAllItems` doesn't return it, and the port is a contract.
 - **To stop it, the main thread ends it** (`terminate()`): on `cancel`, after 5 minutes, and when the companion stops. A message would wait until a 23 MB `JSON.parse` is over; ending it closes the connection and frees the login at once. A worker that is ended cleans nothing up, so `run-build.ts` removes the part file, once the worker is gone and whatever ended it, unless the build ended well. While `saving` there is nothing left to spare the provider, and `cancel` lets it finish.
 - **Its heap:** `maxOldGenerationSizeMb: 150`, `maxYoungGenerationSizeMb: 24` (`QA-15` §8), after `v8.setFlagsFromString('--max-old-space-size=0')`, because the units' flag overrides the limits. *Measured:* with the flag left on, a worker's limit is 536 MB in production; cleared, 174. So **the worker reads its own limit first** (`v8.getHeapStatistics()`) and refuses to build when it is above that: a Node update that changes this shows as a failed build, not as a companion the kernel kills. `pnpm build:check` runs the bundled worker without limits and expects that refusal.
@@ -304,6 +304,7 @@ Eight characters of the ID, enough to follow one index and not enough to ask for
 | Resident indexes, searched and asked for pages | 100 MB | 69, 70 (8) | 79, 89 (5) |
 | Build peak, five accounts asked both without a pause | 300 MB | 252, 255 | 251, 252 |
 
+- **What to expect of a later run** (every one up to 2026-12-24, the review of #137 included): a page 6 to 16 ms at P95 and resident indexes 67 to 90 MB, on both machines. The build peak is 251 to 268 MB on the container and **269 to 293 on CI's machine** (eight runs, `QA-04`; the same code gave 269 and 286): it moves with the moment the collector runs, and has little room there under the 300.
 - **The 89 MB don't grow.** Four runs before these stood at 84 to 90. Asked 4,800 times, five indexes of account-5's sizes stayed at 72 to 83 MB above idle, and at the same place for searches alone (75 to 79) and for pages alone (69 to 77).
 - **The benchmark hides a third of the categories of `QA-04` only since then.** The mock provider's lists of categories are not those of its generated titles, so what it hid there held no title; it takes them from the titles now. So `QA-04`'s films have the languages of their names alone, which is why so few are "in French" here.
 - UNVERIFIED: all of it on CT 110, and with a real catalogue.
