@@ -9,7 +9,8 @@ import { hangGuard } from './tools/hang-guard.ts';
 const floor = (lines: number, branches: number) => ({ lines, branches });
 
 export default defineConfig({
-  // A file that says nothing for two minutes is named, and the run ends (CHORE-FLAKE-17).
+  // A file that says nothing for two minutes, or for longer than its tests may take, is named, and the
+  // run ends (CHORE-FLAKE-17).
   plugins: [hangGuard()],
   test: {
     // The workspace starts empty; a project with no test files yet is not a failure.

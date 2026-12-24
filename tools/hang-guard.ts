@@ -7,17 +7,22 @@
 // that until CI's 20 minutes were up, with no word on which file it was.
 //
 // This reporter counts how long each running file has said nothing: a test or a hook that begins or
-// ends. Past the limit, which no test's own reaches, it says which file, what it said last and, in the
-// browser, where its page's code is and whether it still draws; then it closes the page. Vitest then
-// fails the run and names the file, and the other pages finish theirs. A worker of Node's own is ended
-// with the whole process. A page that no longer draws isn't quiet: each of its tests runs out of its
-// time in turn, for as long as there are tests. Some in a row count as a hang too.
+// ends. Past its limit it says which file, what it said last and, in the browser, where its page's code
+// is and whether it still draws; then it closes the page. Vitest then fails the run and names the file,
+// and the other pages finish theirs. A worker of Node's own is ended with the whole process. A test
+// inside its own limit, however long, is never stopped: the file's limit goes past it.
+// A page that no longer draws isn't quiet: each of its tests runs out of its time in turn, for as long
+// as there are tests. Some in a row count as a hang too.
 import { relative } from 'node:path';
 import type { CDPSession, Page } from 'playwright';
 import type { Plugin } from 'vite';
 import type { Reporter, TestCase, TestModule, TestSpecification, Vitest } from 'vitest/node';
 
-/** The longest limit a test has is 60 s (backup.browser.test.ts, search-index's module.test.ts). */
+/**
+ * How long a file may say nothing. When one of its tests may take longer: that test's own limit and a
+ * quarter of this, for a late timer and a late word. Vitest doesn't report a hook's limit: none here is
+ * above 30 s.
+ */
 const SILENT_MS = 120_000;
 /** Time is counted in ticks that ran: a laptop that slept isn't a hang. */
 const TICK_MS = 5_000;
@@ -41,6 +46,8 @@ interface Running {
   readonly module: TestModule;
   /** Since it said something. */
   silentMs: number;
+  /** What `silentMs` may reach. */
+  limitMs: number;
   last: string;
   /** Tests out of their time since the last that wasn't. */
   outOfTime: number;
@@ -165,6 +172,8 @@ export class HangGuard implements Reporter {
   private isGivenUp = false;
   /** Since any file said something. */
   private silentMsOfAll = 0;
+  /** The longest limit a file of this run has had. */
+  private longestMs = 0;
 
   constructor(options: HangGuardOptions = {}) {
     this.silentMs = options.silentMs ?? SILENT_MS;
@@ -182,6 +191,7 @@ export class HangGuard implements Reporter {
     for (const file of files) this.left.add(nameOf(file));
     this.isGivenUp = false;
     this.silentMsOfAll = 0;
+    this.longestMs = this.silentMs;
     clearInterval(this.timer);
     this.timer = setInterval(() => void this.tick(), this.tickMs);
     this.timer.unref();
@@ -202,7 +212,12 @@ export class HangGuard implements Reporter {
     );
   }
   onTestModuleCollected(module: TestModule): void {
-    this.heard(module, 'its tests were read');
+    const each = this.heard(module, 'its tests were read');
+    // Now, and not when a test begins: one that keeps its page busy from its first line never says so.
+    for (const { options } of module.children.allTests()) {
+      each.limitMs = Math.max(each.limitMs, (options.timeout ?? 0) + this.silentMs / 4);
+    }
+    this.longestMs = Math.max(this.longestMs, each.limitMs);
   }
   onTestCaseReady(test: TestCase): void {
     this.heard(test.module, `“${test.fullName}” began`);
@@ -229,8 +244,8 @@ export class HangGuard implements Reporter {
   }
 
   private heard(module: TestModule, last: string): Running {
-    const { outOfTime = 0 } = this.running.get(nameOf(module)) ?? {};
-    const now = { module, silentMs: 0, last, outOfTime };
+    const { outOfTime = 0, limitMs = this.silentMs } = this.running.get(nameOf(module)) ?? {};
+    const now = { module, silentMs: 0, limitMs, last, outOfTime };
     if (this.left.has(nameOf(module))) this.running.set(nameOf(module), now);
     this.silentMsOfAll = 0;
     return now;
@@ -241,7 +256,7 @@ export class HangGuard implements Reporter {
     for (const each of this.running.values()) {
       each.silentMs += this.tickMs;
       const isIll = each.outOfTime >= OUT_OF_TIME && pagesOf(each.module).length > 0;
-      if (isIll || each.silentMs >= this.silentMs) hung.push(each);
+      if (isIll || each.silentMs >= each.limitMs) hung.push(each);
     }
     // All of them at once: the next tick comes while their pages are asked.
     for (const { module } of hung) {
@@ -253,16 +268,16 @@ export class HangGuard implements Reporter {
     this.silentMsOfAll += this.tickMs;
     // Nothing from any file: a page that never opened its next one, or that is closed here and that
     // Vitest still waits for. The coverage report comes after the last file, and is long.
-    const limit = this.silentMs * (this.left.size > 0 || this.isGivenUp ? 2 : 5);
+    const limit = this.left.size > 0 || this.isGivenUp ? 2 * this.longestMs : 5 * this.silentMs;
     if (this.silentMsOfAll >= limit) await this.endAll();
   }
 
   /** A file that hangs: says what is known of it, and closes its page. */
-  private async closeFor({ module, silentMs, last, outOfTime }: Running): Promise<void> {
+  private async closeFor({ module, silentMs, limitMs, last, outOfTime }: Running): Promise<void> {
     const open = [...module.children.allTests('pending')].map((test) => `“${test.fullName}”`);
     const words = [
       `hang-guard: ${nameOf(module)} ${
-        silentMs >= this.silentMs
+        silentMs >= limitMs
           ? `has said nothing for ${minutes(silentMs)}`
           : `let ${String(outOfTime)} tests in a row run out of time`
       }.`,

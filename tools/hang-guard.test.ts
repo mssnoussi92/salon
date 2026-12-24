@@ -82,10 +82,11 @@ function runOf(page?: ReturnType<typeof pageOf>, silentMs = 10_000, files = 1) {
       project,
       children: { allTests: () => pending },
     }) as unknown as TestModule;
-  const test = (fullName: string, message?: string): TestCase =>
+  const test = (fullName: string, message?: string, timeout = 5_000): TestCase =>
     ({
       type: 'test',
       fullName,
+      options: { timeout },
       module: module(),
       result: () => ({ errors: message === undefined ? undefined : [{ message }] }),
     }) as unknown as TestCase;
@@ -227,6 +228,29 @@ it('a file that says something now and then goes on, whatever its length', async
   expect(words).toEqual([]);
 });
 
+it('a test inside its own limit is never stopped, however long that is', async () => {
+  const page = pageOf();
+  const { guard, module, test, pending, words, end } = runOf(page);
+  await guard.onTestModuleQueued(module());
+  pending.push(test('short'), test('long', undefined, 40_000), test('last'));
+  guard.onTestModuleCollected(module());
+  guard.onTestCaseReady(test('short'));
+  guard.onTestCaseResult(test('short'));
+  // The long one keeps its page busy: nobody hears that it began.
+  await seconds(42);
+  // Not by the limit of the whole run either.
+  expect([words, page.close.mock.calls, end.mock.calls]).toEqual([[], [], []]);
+  // It had to end at 40 s: a quarter of the guard's own limit later, it hangs.
+  await seconds(1 + 5);
+  expect(words[0]).toContain('has said nothing for 43 s.\n  The last it said: “short” ended.');
+  expect(page.close).toHaveBeenCalledOnce();
+  // Vitest gets as long again to end the run by itself.
+  await seconds(84 - 48);
+  expect(end).not.toHaveBeenCalled();
+  await seconds(1 + 5);
+  expect(end).toHaveBeenCalledOnce();
+});
+
 it('a file that has ended stays so when a test’s result comes after its end', async () => {
   const { guard, module, test, words, end } = runOf(undefined, 10_000, 2);
   await guard.onTestModuleQueued(module());
@@ -320,12 +344,14 @@ describe('hangGuard()', () => {
     try {
       const guard = fileURLToPath(new URL('./hang-guard.ts', import.meta.url));
       writeFileSync(join(folder, 'loop.test.js'), `it('loops for ever', () => { for (;;); });`);
+      // Its worker has twice `silentMs` to start: 10 s, where a core with eight busy processes took
+      // 2.7 s. The test's own limit is short, or the guard would wait for that.
       writeFileSync(
         join(folder, 'vitest.config.mjs'),
         `import { hangGuard } from ${JSON.stringify(guard)};
         export default {
-          plugins: [hangGuard({ silentMs: 1_000, tickMs: 100 })],
-          test: { globals: true, projects: [{ test: { name: 'one', globals: true } }] },
+          plugins: [hangGuard({ silentMs: 5_000, tickMs: 100 })],
+          test: { projects: [{ test: { name: 'one', globals: true, testTimeout: 1_000 } }] },
         };`,
       );
       const vitest = fileURLToPath(new URL('../node_modules/vitest/vitest.mjs', import.meta.url));
@@ -333,7 +359,7 @@ describe('hangGuard()', () => {
       let said = '';
       run.stderr.on('data', (chunk: Buffer) => (said += chunk.toString()));
       const code = await new Promise((resolve) => run.once('exit', resolve));
-      expect(said).toContain('hang-guard: loop.test.js (one) has said nothing for 1 s.');
+      expect(said).toContain('hang-guard: loop.test.js (one) has said nothing for 5 s.');
       expect(code).toBe(1);
     } finally {
       rmSync(folder, { recursive: true, force: true });
