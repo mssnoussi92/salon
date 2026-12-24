@@ -24,6 +24,13 @@ export interface KeyHintCount {
   zap(now: number): boolean;
 }
 
+/** What the feature keeps for the player from one opening to the next. */
+export interface HintMemory {
+  readonly stored: StoredHint | undefined;
+  /** Made with the player's first screen. */
+  count?: KeyHintCount;
+}
+
 const ignore = (): void => undefined;
 
 /** A stored count, or 0 for anything else. */
