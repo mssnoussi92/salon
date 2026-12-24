@@ -56,7 +56,7 @@ The line takes them together (`scopeLineOf`); the words, English and French, are
 
 ## 4. When a build is asked for
 
-**Only while Search is open** (OD-23 item 2), never by a timer or at start, until the owner has tried a build beside a film. ADR-0011 §5's other occasion, a quiet moment, comes later and changes one caller.
+**Only while Search is open** (OD-23 item 2) or, with `US-64`, a smart category (OD-27), never by a timer or at start, until the owner has tried a build beside a film. ADR-0011 §5's other occasion, a quiet moment, comes later and changes one caller.
 
 - **Is there a companion?** The app asks `/capabilities` once, after its first screen. If the companion was starting again just then, the answer stays null, and a TV can stay on for days. So **`AccountIndexes` asks again when Search opens, if the last answer was a failure (a 404 too) or is missing, then 30 s after each answer, until one says yes or Search closes.** Never while Search is closed. A yes makes `available` true: the builds below are asked for, and a text on screen is asked again. The handoff's screens read the same answer, so they come back with it. The log says the same outcome once, not every 30 s.
 - **Who needs one:** an account without an index, or with one of more than 24 h (US-37 AC3), that takes part and whose source the companion can index. The companion answers `ready` at once within 6 h of the last build, whichever device asked for it, so a second TV costs the provider nothing (once more after a release with other title rules: ADR-0011, AM-40).
