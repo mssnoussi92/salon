@@ -212,13 +212,28 @@ describe('the key test', () => {
     expect(page.listening()).toBe(false);
   });
 
-  it('desktop: a focus on Close (the mouse over it) gives no key a way to act', async () => {
+  it('desktop: the arrows can’t go from the box to Close, so OK doesn’t close it', async () => {
     const page = await startDiagnostics();
     await openTest(page);
-    const close = page.button(en['diagnostics.report.close']);
-    close.focus();
-    page.key(OK);
     page.key(ARROW_DOWN);
+    expect(page.focused()).toBe('keytest.keys');
+    page.key(OK);
+    await settle();
+    expect(page.dialog()).not.toBeNull();
+    expect(shown(page)).toHaveLength(2);
+  });
+
+  it('desktop: with the focus on Close (Tab, or a mouse button held on it), no key acts either', async () => {
+    const page = await startDiagnostics();
+    await openTest(page);
+    // The engine's focus, not the DOM's alone: the root's `focusin` listener isn't in this harness.
+    page.engine.focus('keytest.close');
+    expect(page.focused()).toBe('keytest.close');
+    page.key(OK);
+    await settle();
+    expect(page.dialog()).not.toBeNull();
+    page.key({ key: 'ArrowUp', keyCode: 38, action: 'up' });
+    expect(page.focused()).toBe('keytest.close');
     expect(page.dialog()).not.toBeNull();
     expect(shown(page)).toHaveLength(2);
   });
