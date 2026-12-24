@@ -67,6 +67,12 @@ export const LAZY_PARTS: readonly LazyPart[] = [
   // Two of Settings': Data and privacy's actions, and About's version. Words of their errors.
   { source: 'apps/web/src/data-privacy.ts', text: 'the app was reset' },
   { source: 'packages/ui/src/features/settings/version.ts', text: 'about: version.json' },
+  // The player's parts (CHORE-SIZE-18). The channel list, a channel's alone: its second panel.
+  {
+    source: 'packages/ui/src/features/player/guide.tsx',
+    text: 'guide-rail-panel',
+    partOf: 'player-screen',
+  },
 ];
 /** The languages' words, a chunk each (packages/ui/src/i18n). */
 const WORDS = /(^|\/)i18n\/[a-z]{2}\.ts$/;

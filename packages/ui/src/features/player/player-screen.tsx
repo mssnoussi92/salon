@@ -70,15 +70,17 @@ import {
   type FullscreenControl,
 } from './controls.tsx';
 import { openExternal } from './external.ts';
-import { Guide } from './guide.tsx';
 import type { GesturePoint } from './gestures.ts';
 import type { GuidePanel } from './guide-model.ts';
 import type { FilmEdge } from './films.ts';
 import { STEP_IDS, useFilmsBeside } from './film-steps.tsx';
-import type { KeyHintCount } from './hint-count.ts';
+import { createKeyHintCount } from './hint-count.ts';
+import type { HintMemory } from './hint-read.ts';
 import { trackNames } from '../tracks/names.ts';
+import { KeyHint } from './key-hint.tsx';
 import { filmKey, handleKey, type KeyHost } from './keys.ts';
 import { CARD_ZONE, NextCard, useNextCard } from './next-card.tsx';
+import type { PlayerParts } from './parts.ts';
 import { createPlayerModel, panelUp, type PlayerModel, type PlayerView } from './player-model.ts';
 import styles from './player.module.css';
 import { openSourcesSheet, SourceNotice, SourceOffers, useSourceName } from './sources.tsx';
@@ -566,12 +568,16 @@ function holdsFocus(root: HTMLElement | null, zoneId: string): boolean {
 const isThere = (root: HTMLElement | null, id: string): boolean =>
   root?.querySelector(`[data-focus-id="${id}"]`) != null;
 
-function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
+function PlayerScreenView({
+  model,
+  parts,
+}: ScreenProps<PlayerModel> & { readonly parts: PlayerParts }) {
   const { t } = useTranslator();
   const { engine, scoped } = useFocusEngine();
   const view = useStore(model.view);
   const shown = useStore(model.controls);
   const guideOpen = useStore(model.guide?.panel ?? NO_GUIDE) !== 'closed';
+  const Guide = parts.guide?.Guide;
   const root = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   useVideo(stage);
@@ -827,8 +833,13 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
         {model.live && !guideOpen && !underPanel && (
           <ChannelBannerBar model={model} view={view} raised={raised} />
         )}
-        {model.guide !== null && guideOpen && (
-          <Guide guide={model.guide} mode={model.uiMode} leave={() => model.leave()} />
+        {model.guide !== null && guideOpen && Guide !== undefined && (
+          <Guide
+            guide={model.guide}
+            mode={model.uiMode}
+            KeyHint={KeyHint}
+            leave={() => model.leave()}
+          />
         )}
         {picker.field}
       </FocusZone>
@@ -846,12 +857,16 @@ const NO_ACCOUNT: ReadableStore<PageAccount | null> = writable(null);
 export function playerScreen(
   deps: PlayerDeps,
   handoff: Handoff,
-  hints: KeyHintCount,
+  hints: HintMemory,
   links: LinkWarning,
   volume: VolumeMemory = { level: null },
   /** Other sources (US-65): null with one saved account. */
   sources: PlayerSources | null = null,
+  /** The parts that came with it (CHORE-SIZE-18). */
+  parts: PlayerParts = {},
 ): ScreenModule {
+  // One count for the feature, from the record it asked for as the app started (US-23a).
+  const count = (hints.count ??= createKeyHintCount(deps.settings, hints.stored));
   return accountScreen({
     inUse: deps.session?.active ?? NO_ACCOUNT,
     createModel: (ctx, params) =>
@@ -860,14 +875,15 @@ export function playerScreen(
         handoff,
         params,
         deps.uiMode,
-        hints,
+        count,
         deps.subtitleFiles === true,
         links,
         deps.busyRetry,
         volume,
         sources,
         deps,
+        parts,
       ),
-    View: PlayerScreenView,
+    View: ({ model }: ScreenProps<PlayerModel>) => <PlayerScreenView model={model} parts={parts} />,
   });
 }

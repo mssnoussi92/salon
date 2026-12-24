@@ -318,7 +318,16 @@ describe('main', () => {
     expect(main([dir, dir])).toBe(2);
 
     writeBuild();
-    write({ '.vite/manifest.json': JSON.stringify(MANIFEST) });
+    // The screens that have parts of their own (LAZY_PARTS).
+    const screens = Object.fromEntries(
+      LAZY_PARTS.flatMap(({ partOf: name }) =>
+        name === undefined ? [] : [[name, { file: 'assets/screen.js', name }]],
+      ),
+    );
+    write({
+      '.vite/manifest.json': JSON.stringify({ ...MANIFEST, ...screens }),
+      'assets/screen.js': 'a screen',
+    });
     // The parts kept out by name are nowhere in this build.
     expect(main([dir])).toBe(1);
     write({ 'assets/parts.js': LAZY_PARTS.map(({ text }) => text).join('\n') });

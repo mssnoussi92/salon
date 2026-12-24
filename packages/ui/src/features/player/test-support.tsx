@@ -55,8 +55,12 @@ import styles from './player.module.css';
 
 export { settle };
 
-// The player's chunk, before the tests of every file that imports this support (CHORE-FLAKE-9).
-warmUp(() => import('./player-screen.tsx'), loadRace);
+// The player's chunks, before the tests of every file that imports this support (CHORE-FLAKE-9).
+warmUp(
+  () => import('./player-screen.tsx'),
+  () => import('./guide-part.ts'),
+  loadRace,
+);
 
 /** Runs `fn` and flushes Preact's renders and effects. */
 const sync = (fn: () => void): void => void act(fn);

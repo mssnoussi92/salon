@@ -110,9 +110,10 @@ import {
 import { createAutoplay, type Autoplay } from './autoplay.ts';
 import { createFilms, type Films } from './films.ts';
 import type { GestureOffers } from './gestures.ts';
-import { createChannelGuide, groupedGuide, type ChannelGuide } from './guide-model.ts';
+import type { ChannelGuide } from './guide-model.ts';
 import { createKeyHintCount, type KeyHintCount } from './hint-count.ts';
 import { createEpisodeNext } from './next-episode.ts';
+import type { PlayerParts } from './parts.ts';
 import { clampTo, CONTROLS_HIDE_MS, SEEK_COMMIT_MS, stepFor } from './seek.ts';
 import { bufferedEnd } from './time.ts';
 import {
@@ -622,6 +623,8 @@ export function createPlayerModel(
   sources: PlayerSources | null = null,
   /** Autoplay next episode (US-35); grouped Live TV's lists for the list over the video (US-67b). */
   more: Pick<PlayerDeps, 'autoplay' | 'grouped'> = {},
+  /** The parts that came with the screen (CHORE-SIZE-18). */
+  parts: PlayerParts = {},
 ): PlayerModel {
   const playback = playbackOf(ctx);
   const { clock } = ctx;
@@ -820,14 +823,18 @@ export function createPlayerModel(
       : null;
   episodes?.follow(item);
   const stopFollowing = onScreen.subscribe((film) => episodes?.follow(film));
-  /** The channel list over the video (US-21): live, with a catalogue to read the categories from. */
+  /**
+   * The channel list over the video (US-21): live, with a catalogue to read the categories from. Its
+   * part is there before a channel's screen is (./index.ts).
+   */
+  const list = parts.guide;
   const guide =
-    live && catalogue !== undefined
-      ? createChannelGuide({
+    live && catalogue !== undefined && list !== undefined
+      ? list.createChannelGuide({
           ctx,
           catalogue,
           item,
-          ...groupedGuide(more.grouped),
+          ...list.groupedGuide(more.grouped),
           channel: zapping.channel,
           // A channel chosen there is a zap's target: the banner names it, the controls stay hidden.
           tune(next) {
