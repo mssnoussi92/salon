@@ -1,6 +1,6 @@
 // The window's pictures against a manual clock (UI-13b design; 05 §2.14; DESIGN.md §4): asked for once
 // the focus rests, the last one kept until the next is decoded but never for more than 1 s after the
-// words have stopped naming it, two at most, one request at a time.
+// words have stopped naming it, a film's poster until its backdrop, two at most, one request at a time.
 import { writable } from '@salon/core/ports';
 import { describe, expect, it } from 'vitest';
 import { manualClock } from './manual-clock.test-support.ts';
@@ -8,6 +8,7 @@ import type { WallSays, WindowPicture } from './types.ts';
 import {
   createWindowModel,
   pictureKey,
+  pictureUrl,
   WINDOW_FADE_MS,
   WINDOW_PATIENCE_MS,
   WINDOW_REST_MS,
@@ -26,6 +27,12 @@ const says = (window?: WindowPicture): WallSays => ({
 const A = film('a');
 const B = film('b');
 const C = film('c');
+/** Another picture of the film `a`: what the list knows of it, before its details. */
+const POSTER_A: WindowPicture = {
+  kind: 'poster',
+  url: 'http://provider.example/a-poster.jpg',
+  seed: 'a',
+};
 
 /** A held key's repeat on Android (DESIGN.md §8), and the steps the longer tests look at the window in. */
 const STEP_MS = 50;
@@ -101,6 +108,18 @@ describe('a screen opens', () => {
     say();
     clock.advance(WINDOW_REST_MS);
     expect(now()).toEqual({ under: null, on: null, coming: null });
+  });
+
+  it('a picture said just after the window was emptied has a whole second of its own', () => {
+    const { say, now, clock } = standing();
+    say();
+    clock.advance(WINDOW_PATIENCE_MS - 100);
+    expect(now().on).toBeNull();
+    say(B);
+    clock.advance(WINDOW_PATIENCE_MS - 1);
+    expect(now()).toEqual({ under: null, on: null, coming: B });
+    clock.advance(1);
+    expect(now().on).toEqual({ kind: 'ornament', seed: 'b' });
   });
 });
 
@@ -230,6 +249,46 @@ describe("a picture that doesn't come", () => {
   });
 });
 
+describe("a film's page: its poster from the list, then its backdrop (05 §4.8)", () => {
+  it('a slow backdrop: the poster stands until it is decoded, however long that takes', () => {
+    const { say, now, clock, model } = standing(POSTER_A);
+    say(A);
+    clock.advance(WINDOW_REST_MS);
+    expect(now()).toEqual({ under: null, on: POSTER_A, coming: A });
+    // The words still name the film: no second is counted.
+    expect(clock.pending()).toBe(0);
+    clock.advance(WINDOW_PATIENCE_MS * 10);
+    expect(now()).toEqual({ under: null, on: POSTER_A, coming: A });
+    model.arrived(pictureKey(A));
+    expect(now()).toEqual({ under: POSTER_A, on: A, coming: null });
+  });
+
+  it('a backdrop that fails: the poster stays for good, and it is not asked for again', () => {
+    const { say, now, clock, model } = standing(POSTER_A);
+    say(A);
+    clock.advance(WINDOW_REST_MS);
+    model.failed(pictureKey(A));
+    const stays = { under: null, on: POSTER_A, coming: null };
+    expect(now()).toEqual(stays);
+    say(film('a'));
+    clock.advance(WINDOW_PATIENCE_MS * 10);
+    expect(now()).toEqual(stays);
+    expect(clock.pending()).toBe(0);
+  });
+
+  it('it leaves like any other once the words name another film', () => {
+    const { say, now, clock, model } = standing(POSTER_A);
+    say(A);
+    clock.advance(WINDOW_REST_MS);
+    model.failed(pictureKey(A));
+    say(B);
+    clock.advance(WINDOW_PATIENCE_MS - 1);
+    expect(now().on).toEqual(POSTER_A);
+    clock.advance(1);
+    expect(now().on).toEqual({ kind: 'ornament', seed: 'b' });
+  });
+});
+
 describe('a long hold (05 §2.14: 1 s from the moment the words stop naming the picture)', () => {
   const ornamentOf = (seed: string): WindowPicture => ({ kind: 'ornament', seed });
 
@@ -315,6 +374,7 @@ describe('whatever one does', () => {
   }
   const PICTURES: readonly WindowPicture[] = [
     A,
+    POSTER_A,
     B,
     C,
     { kind: 'ornament', seed: 'a' },
@@ -324,7 +384,7 @@ describe('whatever one does', () => {
     { kind: 'mark', lit: true },
   ];
 
-  /** The rules that one walk of eighty presses broke. */
+  /** The rules that one walk of 160 steps broke. */
   function walk(seed: number): string[] {
     const roll = dice(seed);
     const { clock, wall, model, say, hold, now } = setup();
@@ -335,14 +395,21 @@ describe('whatever one does', () => {
     let held = false;
     let said: WindowPicture | undefined;
     let unnamedFor = 0;
+    let resting = 0;
     const press = (): void => {
-      const move = roll(9);
+      if (resting > 0) {
+        resting -= 1;
+        return;
+      }
+      const move = roll(10);
       if (move < 4) say((said = PICTURES[roll(PICTURES.length)]));
       else if (move === 4) say((said = undefined));
       else if (move === 5) {
         said = undefined;
         wall.set(null);
       } else if (move === 6) hold((held = !held));
+      // Long enough to be asked for, and for the second to run out now and then.
+      else if (move === 9) resting = 2 + roll(WINDOW_PATIENCE_MS / STEP_MS);
       else {
         const { coming } = now();
         if (coming !== null) model[move === 7 ? 'arrived' : 'failed'](pictureKey(coming));
@@ -356,10 +423,19 @@ describe('whatever one does', () => {
         'seed' in of ? of.seed : 'name' in of ? of.name : of.kind;
       return name(on) === name(said);
     };
-    for (let i = 0; i < 80; i++) {
+    /** A picture gave way to the ornament of its own title, which the words didn't ask for. */
+    const isGivenUp = (before: WindowPicture | null): boolean => {
+      const { on } = now();
+      if (before === null || !('seed' in before) || pictureUrl(before) === undefined) return false;
+      if (said === undefined || !pictureUrl(said)) return false;
+      return on?.kind === 'ornament' && on.seed === before.seed;
+    };
+    for (let i = 0; i < 160; i++) {
       const before = now().coming;
+      const stood = now().on;
       press();
       const { under, on, coming } = now();
+      rule('a picture stays while the words name its title', !isGivenUp(stood));
       const keys = [under, on, coming].flatMap((each) => (each === null ? [] : [pictureKey(each)]));
       rule(
         'two pictures at most, each once',
@@ -367,6 +443,7 @@ describe('whatever one does', () => {
       );
       if (isNamed()) unnamedFor = 0;
       clock.advance(STEP_MS);
+      rule('a picture stays while the words name its title', !isGivenUp(on));
       const later = now().coming;
       rule('none asked for while a key repeats', !held || later === null || later === before);
       unnamedFor = isNamed() ? 0 : unnamedFor + STEP_MS;

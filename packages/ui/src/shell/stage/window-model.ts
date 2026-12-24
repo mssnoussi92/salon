@@ -1,8 +1,9 @@
 // Which picture stands in the arch window (UI-13b design; 05 §2.14; DESIGN.md §4). It follows the
 // wall: the picture is asked for once the focus has rested 300 ms, and the last one stays until the
 // next is decoded, but no longer than 1 s after the words have stopped naming it, in a long hold too:
-// then the ornament takes its place, so the window never keeps a film that the words don't name. At
-// most two pictures at once, one request at a time.
+// then the ornament takes its place, so the window never keeps a film that the words don't name. A
+// title may have two pictures: a film's poster stands until its backdrop is decoded, and for good when
+// that one fails (05 §4.8). At most two pictures at once, one request at a time.
 //
 // No second request: the `<img>` that loads is the one that is shown. The view draws `under`, `on`
 // and `coming` keyed by `pictureKey`, so a picture keeps its element from `coming` to `on`; it hands
@@ -75,6 +76,10 @@ function standIn(picture: WindowPicture): WindowPicture {
   return 'seed' in picture ? { kind: 'ornament', seed: picture.seed } : picture;
 }
 
+/** Two pictures of one title: a film's poster and its backdrop, or the ornament of either. */
+const isSameTitle = (a: WindowPicture, b: WindowPicture): boolean =>
+  'seed' in a && 'seed' in b && a.seed === b.seed;
+
 /** A provider's empty URL is no picture, as for `Artwork`: its stand-in, from the start. */
 const saidBy = (picture: WindowPicture | undefined): WindowPicture | null => {
   if (picture === undefined) return null;
@@ -96,10 +101,11 @@ export function createWindowModel(options: WindowModelOptions): WindowModel {
   const isKey = (picture: WindowPicture | null, key: string): picture is WindowPicture =>
     picture !== null && pictureKey(picture) === key;
 
-  /** What stands is the picture the words name, or its stand-in; nothing, when they name none. */
+  /** What stands is of the title the words name, or its stand-in; nothing, when they name none. */
   const named = (): boolean => {
     const { on } = pictures.get();
     if (on === null || latest === null) return on === latest;
+    if (isSameTitle(on, latest)) return true;
     const key = pictureKey(on);
     return key === pictureKey(latest) || key === pictureKey(standIn(latest));
   };
@@ -213,7 +219,9 @@ export function createWindowModel(options: WindowModelOptions): WindowModel {
       const { coming, on } = pictures.get();
       if (!isKey(coming, key)) return;
       const instead = standIn(coming);
-      if (isKey(on, pictureKey(instead))) pictures.update((now) => ({ ...now, coming: null }));
+      // The film's poster is there, or the ornament already: it stays.
+      const stays = on !== null && (isSameTitle(on, coming) || isKey(on, pictureKey(instead)));
+      if (stays) pictures.update((now) => ({ ...now, coming: null }));
       else stand(instead);
     },
     dispose() {
