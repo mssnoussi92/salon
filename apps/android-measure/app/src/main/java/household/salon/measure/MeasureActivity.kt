@@ -19,7 +19,6 @@ import androidx.activity.OnBackPressedCallback
 import androidx.lifecycle.lifecycleScope
 import java.net.InetSocketAddress
 import java.net.Socket
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -255,7 +254,7 @@ class MeasureActivity : ComponentActivity() {
             it.close()
         }
         stage = next
-        root.addView(next.view, whole(next))
+        root.addView(next.view, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         next.view.requestFocus()
         drawing = 0
         next.onFocus = {
@@ -269,20 +268,6 @@ class MeasureActivity : ComponentActivity() {
                 waiting?.run { shown.complete(Shown(told - from, ready - from, at - from)) }
             }
         }
-    }
-
-    /** The whole screen; a view that is drawn smaller is scaled up to it. */
-    private fun whole(next: Stage): FrameLayout.LayoutParams {
-        if (next.share == 1f) return FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)
-        next.view.pivotX = 0f
-        next.view.pivotY = 0f
-        next.view.scaleX = 1 / next.share
-        next.view.scaleY = 1 / next.share
-        val screen = resources.displayMetrics
-        return FrameLayout.LayoutParams(
-            (screen.widthPixels * next.share).roundToInt(),
-            (screen.heightPixels * next.share).roundToInt(),
-        )
     }
 
     fun overlay(view: View, params: FrameLayout.LayoutParams) = root.addView(view, params)

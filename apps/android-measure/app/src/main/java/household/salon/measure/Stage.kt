@@ -14,9 +14,6 @@ interface Stage {
     /** Tiles on one line: one arrow down moves by this many. */
     val columns: Int
 
-    /** The share of the screen's width and height it is drawn at; Android scales it up to the whole. */
-    val share: Float get() = 1f
-
     /** Told at every change of the focus, right after it and before it is drawn. */
     var onFocus: () -> Unit
 

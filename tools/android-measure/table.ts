@@ -193,6 +193,63 @@ const words = (value: unknown): string =>
 /** `83.0.4103.106` → `83`. */
 export const major = (version: string | null): string | null => version?.split('.')[0] ?? null;
 
+/** Row 1: from the key to the frame that shows the focus. */
+function focusRow(label: string, moves: readonly ReportLine[]): Row {
+  const all = moves.map((line) => number(line.ms));
+  const ms = all.filter((value) => value !== null);
+  const p50 = percentile(ms, 0.5);
+  const p90 = percentile(ms, 0.9);
+  const missed = all.length - ms.length;
+  return {
+    row: '1',
+    what: `Focus: ${label}`,
+    value:
+      p50 === null
+        ? 'not measured'
+        : `P50 ${String(p50)} ms, P90 ${String(p90)} ms, ${String(ms.length)} moves${missed > 0 ? `, ${String(missed)} never shown` : ''}`,
+    limit: 'P50 ≤ 100, P90 ≤ 150 ms',
+    ok: p50 === null || p90 === null ? null : p50 <= 100 && p90 <= 150 && missed === 0,
+  };
+}
+
+/** Row 1b. `soon`: the rows moved 100 ms after the last repeat (from the app of part 3 on). */
+function heldRow(label: string, holds: readonly ReportLine[], late = ''): Row {
+  const ms = percentile(
+    holds.map((line) => number(line.ms) ?? Infinity),
+    0.5,
+  );
+  const moved = holds.map((line) => number(line.rows) ?? 0);
+  const soon = holds.map((line) => number(line.soon)).filter((value) => value !== null);
+  const then = soon.length === 0 ? '' : `; 100 ms after it: ${soon.join(', ')}`;
+  return {
+    row: '1b',
+    what: `Arrow held: ${label}`,
+    value:
+      ms === null
+        ? 'not measured'
+        : `${String(ms)} ms after the last repeat (median); rows moved: ${moved.join(', ')}${then}${late}`,
+    limit: '≤ 100 ms, 100 rows each time',
+    ok: ms === null ? null : ms <= 100 && late === '' && moved.every((count) => count >= 100),
+  };
+}
+
+/** The highest of a run's memory samples, in MB. */
+function highestMb(samples: readonly Sample[]): { mb: number; readings: number } | null {
+  const totals = samples.map(memorySample).filter((kb) => kb !== null);
+  return totals.length === 0
+    ? null
+    : { mb: Math.round(Math.max(...totals) / 1024), readings: totals.length };
+}
+
+/** Part 3's looks, and the screens each one was run on: idle, then over the video. */
+const LOOKS = [
+  { kind: 'page', label: "Salon's page", screens: ['wall'] },
+  { kind: 'light', label: "Salon's page, lighter look", screens: ['list', 'wall'] },
+  { kind: 'bare', label: 'bare page', screens: ['list', 'wall'] },
+  { kind: 'native', label: 'Compose', screens: ['wall'] },
+] as const;
+const SCREENS = { list: '2,000 channels', wall: '5,000 films' } as const;
+
 export class Results {
   private readonly lines: readonly ReportLine[];
   private readonly samples: readonly Sample[];
@@ -232,9 +289,16 @@ export class Results {
   /** What went wrong, whatever the step: killed, failed, stopped by the person, a stray key. */
   events(): string[] {
     const events = this.samples
-      .filter((sample) => ['killed', 'failed', 'stopped', 'late'].includes(sample.kind))
+      .filter((sample) => ['killed', 'failed', 'stopped', 'late', 'no-time'].includes(sample.kind))
       .map((sample) => `${sample.token.replace(/-\d+$/, '')}: ${sample.kind}`);
-    for (const what of ['error', 'renderer-gone', 'mock-gone', 'player-error', 'stray-key']) {
+    for (const what of [
+      'error',
+      'csp',
+      'renderer-gone',
+      'mock-gone',
+      'player-error',
+      'stray-key',
+    ]) {
       const lines = this.lines.filter((line) => line.what === what);
       const last = lines.at(-1);
       if (last === undefined) continue;
@@ -271,37 +335,13 @@ export class Results {
         for (const video of ['false', 'true']) {
           const name = `1-focus-${kind}-${screen}-${video}`;
           const label = `${kind === 'page' ? 'page' : 'Compose'}, ${screen === 'list' ? '2,000 channels' : '5,000 films'}${video === 'true' ? ', over the video' : ''}`;
-          const moves = this.of(name, 'move').map((line) => number(line.ms));
-          const ms = moves.filter((value) => value !== null);
-          const p50 = percentile(ms, 0.5);
-          const p90 = percentile(ms, 0.9);
-          const missed = moves.length - ms.length;
-          rows.push({
-            row: '1',
-            what: `Focus: ${label}`,
-            value:
-              p50 === null
-                ? 'not measured'
-                : `P50 ${String(p50)} ms, P90 ${String(p90)} ms, ${String(ms.length)} moves${missed > 0 ? `, ${String(missed)} never shown` : ''}`,
-            limit: 'P50 ≤ 100, P90 ≤ 150 ms',
-            ok: p50 === null || p90 === null ? null : p50 <= 100 && p90 <= 150 && missed === 0,
-          });
-          const holds = this.of(name, 'hold');
-          const late = percentile(
-            holds.map((line) => number(line.ms) ?? Infinity),
-            0.5,
-          );
-          const moved = holds.map((line) => number(line.rows) ?? 0);
-          rows.push({
-            row: '1b',
-            what: `Arrow held: ${label}`,
-            value:
-              late === null
-                ? 'not measured'
-                : `${String(late)} ms after the last repeat (median); rows moved: ${moved.join(', ')}`,
-            limit: '≤ 100 ms, 100 rows each time',
-            ok: late === null ? null : late <= 100 && moved.every((count) => count >= 100),
-          });
+          // The first message after the five held arrows was answered when the page had handled every
+          // key: part 1's app stopped counting 700 ms after the last frame, too early for a slow page.
+          const behind = (2 * (number(this.of(name, 'message')[0]?.us) ?? 0)) / 1e6;
+          const late =
+            behind < 0.2 ? '' : `; STILL MOVING ${behind.toFixed(1)} S AFTER THE FIVE RUNS`;
+          rows.push(focusRow(label, this.of(name, 'move')));
+          rows.push(heldRow(label, this.of(name, 'hold'), late));
         }
       }
     }
@@ -419,21 +459,96 @@ export class Results {
       ['1-steady-native', 'Compose over the video'],
       ['2-long', 'page, 2 hours'],
     ].map(([name = '', label = '']) => {
-      const totals = this.taken(name, 'memory')
-        .map(memorySample)
-        .filter((kb) => kb !== null);
-      const highest = totals.length === 0 ? null : Math.round(Math.max(...totals) / 1024);
+      const highest = highestMb(this.taken(name, 'memory'));
       return {
         row: '4',
         what: `Memory: ${label}`,
         value:
           highest === null
             ? 'not measured'
-            : `${String(highest)} MB at most (${String(totals.length)} readings)`,
+            : `${String(highest.mb)} MB at most (${String(highest.readings)} readings)`,
         limit: small ? '≤ 280 MB' : '≤ 280 MB on a 1 GB TV',
-        ok: highest === null || !small ? null : highest <= 280,
+        ok: highest === null || !small ? null : highest.mb <= 280,
       };
     });
+  }
+
+  /** Part 3: how fast can a page be on this TV? Empty as long as nothing of it was measured. */
+  floor(): Row[] {
+    const rows: Row[] = [];
+    // An app that doesn't know a look must never be taken for it: the page says which one it is.
+    const seen = (step: string, kind: string, what: string): ReportLine[] =>
+      kind === 'native' || this.of(step, 'page').at(-1)?.look === kind ? this.of(step, what) : [];
+    for (const screen of ['list', 'wall'] as const) {
+      for (const video of [false, true]) {
+        for (const { kind, label, screens } of LOOKS) {
+          if (!(screens as readonly string[]).includes(screen)) continue;
+          const step = `3-${video ? 'film' : 'idle'}-${kind}`;
+          const of = (what: string): ReportLine[] =>
+            seen(step, kind, what).filter((line) => line.screen === screen);
+          const name = `${label}, ${SCREENS[screen]}${video ? ', over the video' : ''}`;
+          rows.push(focusRow(name, of('move')), heldRow(name, of('hold')));
+          const told = this.costs(name, of('move'), of('costs').at(-1)?.value);
+          if (told !== null) rows.push(told);
+        }
+      }
+    }
+    for (const { kind, label } of LOOKS.filter((look) => look.screens.length === 2)) {
+      const step = `3-film-${kind}`;
+      const highest =
+        seen(step, kind, 'frames').length === 0 ? null : highestMb(this.taken(step, 'memory'));
+      rows.push({
+        row: '4',
+        what: `Memory: ${label} over the video, 5 minutes`,
+        value:
+          highest === null
+            ? 'not measured'
+            : `${String(highest.mb)} MB at most (${String(highest.readings)} readings)`,
+        limit: '≤ 280 MB on a 1 GB TV',
+        ok: null,
+      });
+      const dropped = (lines: readonly ReportLine[]): string => {
+        const sum = (field: string): number =>
+          lines.reduce((total, line) => total + (number(line[field]) ?? 0), 0);
+        return `${String(sum('dropped'))} dropped of ${String(sum('dropped') + sum('shown'))}`;
+      };
+      const over = seen(step, kind, 'frames');
+      rows.push({
+        row: '2',
+        what: `Frames dropped by the decoder under the ${label}`,
+        value:
+          over.length === 0
+            ? 'not measured'
+            : `${dropped(over)}; of them, while the arrow came every 400 ms: ${dropped(seen(step, kind, 'frames-walk'))}`,
+        limit: '',
+        ok: null,
+      });
+    }
+    return rows.some((row) => row.value !== 'not measured') ? rows : [];
+  }
+
+  /** Where a page's time goes, in medians: by the app's clock, then by the page's own. */
+  private costs(name: string, moves: readonly ReportLine[], value: unknown): Row | null {
+    if (value === undefined || value === null) return null;
+    const own = value as Readonly<Record<string, number | null>>;
+    const median = (field: string): string =>
+      String(
+        percentile(
+          moves.map((line) => number(line[field])).filter((ms) => ms !== null),
+          0.5,
+        ),
+      );
+    const said = (field: string): string => String(own[field] ?? '?');
+    return {
+      row: '1',
+      what: `Its time, after the key: ${name}`,
+      value:
+        `focus changed ${median('told')} ms, ready to be drawn ${median('ready')}, on the screen ${median('ms')}; ` +
+        `the page's own clock (${said('keys')} keys): handler from ${said('waited')} for ${said('handled')} ms, picture at ${said('shown')}; ` +
+        `${said('frames')} frames over 50 ms: script ${said('script')} (layout it forced ${said('forced')}), style to paint ${said('painted')}`,
+      limit: '',
+      ok: null,
+    };
   }
 
   private staying(): Row[] {
@@ -771,13 +886,34 @@ const LIMITS = [
   "Compose has the page's paint, Android's own font, and nothing of what Salon does behind its screens.",
 ];
 
+const FLOOR_LIMITS = [
+  'Lighter look: one style sheet over today’s page, and pictures made at the size shown by the app. Its code is the same.',
+  'Bare page: nothing of Salon; flat colours, the focus first, the rest of the picture one frame later, no picture asked for while an arrow is held. No real page can be faster.',
+  'Arrow held: counted until the page has handled every key. Part 1 stopped 700 ms after the last frame.',
+  '5 minutes over the video: 100 arrows, five held ones, then an arrow every 400 ms, on each list. Part 1 held none in its 5 minutes.',
+  'Salon’s page: three held arrows, not five. The page’s own clock is the browser’s Event Timing (steps of 8 ms).',
+];
+
+const text = (rows: readonly Row[]): string[] =>
+  rows.map(
+    ({ row, what, value, limit, ok }) =>
+      `${ok === null ? ' · ' : ok ? 'OK ' : 'NO '} ${row.padEnd(3)} ${what}: ${value}${limit === '' ? '' : `   [${limit}]`}`,
+  );
+
+/** Part 3's table, after the first one. */
+export const printFloor = (rows: readonly Row[]): string =>
+  [
+    'Part 3: how fast can a page be on this TV?',
+    '',
+    ...text(rows),
+    '',
+    'Limits:',
+    ...FLOOR_LIMITS.map((limit) => `  ${limit}`),
+  ].join('\n');
+
 /** The table as text, for the terminal and result.txt. */
 export function print(rows: readonly Row[], events: readonly string[]): string {
-  const mark = (ok: boolean | null): string => (ok === null ? ' · ' : ok ? 'OK ' : 'NO ');
-  const lines = rows.map(
-    ({ row, what, value, limit, ok }) =>
-      `${mark(ok)} ${row.padEnd(3)} ${what}: ${value}${limit === '' ? '' : `   [${limit}]`}`,
-  );
+  const lines = text(rows);
   if (events.length > 0) lines.push('', 'Events:', ...events.map((event) => `  ${event}`));
   lines.push('', 'Limits:', ...LIMITS.map((limit) => `  ${limit}`));
   return lines.join('\n');

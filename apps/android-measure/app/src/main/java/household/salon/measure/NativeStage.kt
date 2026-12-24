@@ -1,7 +1,6 @@
 package household.salon.measure
 
 import android.app.Activity
-import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.SystemClock
 import android.util.LruCache
@@ -28,13 +27,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,11 +55,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalConfiguration
@@ -137,7 +129,6 @@ class NativeStage(private val activity: Activity, private val overVideo: Boolean
     }
 
     override fun press(event: KeyEvent) {
-        Pictures.held = event.action == KeyEvent.ACTION_DOWN && event.repeatCount > 0
         compose.dispatchKeyEvent(event)
     }
 
@@ -354,57 +345,35 @@ private fun Information(item: Item) {
     }
 }
 
-/**
- * The wall moves by index and jumps to its row, as Salon's own focus does (docs/05 §5.3, rules 2, 4
- * and 5). With Compose's focus search a held arrow lost a third of its rows: the next one was looked
- * for while the grid was still sliding to the one before.
- */
 @Composable
 private fun Films(items: List<Item>, focused: (Int) -> Unit) {
     val first = remember { FocusRequester() }
-    val grid = rememberLazyGridState()
-    var at by remember { mutableIntStateOf(0) }
-    val lead = with(LocalDensity.current) { 93.tv().roundToPx() }
-    val move = Modifier.onKeyEvent { event ->
-        val step = when (event.key) {
-            Key.DirectionDown -> FILMS
-            Key.DirectionUp -> -FILMS
-            Key.DirectionLeft -> if (at % FILMS == 0) 0 else -1
-            Key.DirectionRight -> if (at % FILMS == FILMS - 1) 0 else 1
-            else -> return@onKeyEvent false
-        }
-        if (event.type == KeyEventType.KeyDown && step != 0 && at + step in items.indices) {
-            at += step
-            val row = at / FILMS
-            // The focused row under the foot of the one before; the first two don't scroll.
-            if (row < 2) grid.requestScrollToItem(0) else grid.requestScrollToItem(row * FILMS, -lead)
-            focused(at)
-        }
-        true
-    }
-    Box(Modifier.fillMaxSize().then(move).focusRequester(first).onFocusChanged { if (it.isFocused) focused(at) }.focusable()) {
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(FILMS),
-            state = grid,
-            contentPadding = PaddingValues(16.tv()),
-            horizontalArrangement = Arrangement.spacedBy(24.tv()),
-            verticalArrangement = Arrangement.spacedBy(24.tv()),
-            userScrollEnabled = false,
-        ) {
-            items(items.size, key = { it }) { index ->
-                val here by remember { derivedStateOf { at == index } }
-                Film(items[index], here)
-            }
-        }
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(6),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.tv()),
+        horizontalArrangement = Arrangement.spacedBy(24.tv()),
+        verticalArrangement = Arrangement.spacedBy(24.tv()),
+    ) {
+        items(items.size, key = { it }) { at -> Film(items[at], if (at == 0) Modifier.focusRequester(first) else Modifier) { focused(at) } }
     }
     LaunchedEffect(Unit) { first.requestFocus() }
 }
 
-private const val FILMS = 6
-
 @Composable
-private fun Film(item: Item, here: Boolean) {
-    Column(Modifier.zIndex(if (here) 1f else 0f).scale(if (here) 1.08f else 1f)) {
+private fun Film(item: Item, start: Modifier, focused: () -> Unit) {
+    var here by remember { mutableStateOf(false) }
+    Column(
+        Modifier
+            .zIndex(if (here) 1f else 0f)
+            .scale(if (here) 1.08f else 1f)
+            .then(start)
+            .onFocusChanged {
+                here = it.isFocused
+                if (it.isFocused) focused()
+            }
+            .focusable(),
+    ) {
         Box(Modifier.halo(here).ring(here, Linen, 7.tv(), 7.tv(), 20.tv())) {
             Art(item, 206, 310, ContentScale.Crop, Modifier.fillMaxWidth().aspectRatio(2f / 3f), 20.tv())
         }
@@ -457,10 +426,6 @@ private object Pictures {
         override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4 / 1024
     }
 
-    /** An arrow is held: no picture is asked for until it is let go (docs/05 §5.3, rule 5). */
-    @Volatile
-    var held = false
-
     fun ready(address: String, width: Int): ImageBitmap? = kept.get("$address $width")
 
     fun clear() = kept.evictAll()
@@ -468,7 +433,6 @@ private object Pictures {
     suspend fun load(address: String, width: Int, height: Int): ImageBitmap? {
         // A picture that scrolls away at once isn't asked for.
         delay(60)
-        while (held) delay(50)
         return withContext(workers) {
             val bytes = try {
                 val connection = URL(address).openConnection() as HttpURLConnection
@@ -482,14 +446,8 @@ private object Pictures {
             while (options.outWidth / (sample * 2) >= width && options.outHeight / (sample * 2) >= height) sample *= 2
             options.inJustDecodeBounds = false
             options.inSampleSize = sample
-            val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return@withContext null
-            // Half the size at a time only: what is left over would go to the GPU, and stay there.
-            val shown = if (decoded.width * 4 > width * 5) {
-                Bitmap.createScaledBitmap(decoded, width, decoded.height * width / decoded.width, true)
-            } else {
-                decoded
-            }
-            shown.asImageBitmap().also { kept.put("$address $width", it) }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
+                ?.also { kept.put("$address $width", it) }
         }
     }
 }

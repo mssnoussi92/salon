@@ -4,6 +4,8 @@
 //   … --part 1            starts part 1 again (the missing steps only)
 //   … --part 1 --again    the three videos only: the lost frames were near the limit
 //   … --part 2            starts the 2-hour run, when the person chooses
+//   … --part 3 [--apk <file>]   how fast can a page be (30 minutes at most, nobody needed). Another
+//        build on the TV is replaced by this one; the results of parts 1 and 2 are kept, on both
 //   … --collect           fetches the files and prints the table
 //   … --remove            the same, then uninstalls the app and disconnects
 //   --out <folder>        in place of ~/salon-mesure; never inside a git repository
@@ -14,7 +16,8 @@
 // second one, so that a workflow's log or a copied terminal never tells more.
 // It is the person who starts it. What it prints for them is in French. The TV's address is asked
 // for, never written: not in a file, not on the command line, and adb's texts say <tv>.
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
@@ -22,7 +25,7 @@ import { text } from 'node:stream/consumers';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { APP_FILES, Adb, PACKAGE, PUSHED, TV_DIR, sleep } from './adb.ts';
-import { Results, major, print } from './table.ts';
+import { Results, major, print, printFloor } from './table.ts';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const { values } = parseArgs({
@@ -176,8 +179,32 @@ function install(adb: Adb, apk: string): void {
     `am broadcast -a androidx.profileinstaller.action.INSTALL_PROFILE ${PACKAGE}/androidx.profileinstaller.ProfileInstallReceiver`,
   );
   adb.shell(`am force-stop ${PACKAGE}`);
+  // Its account went away with the former one: part 3 signs in again.
+  adb.shell(`sed -i '/^signin$/d' ${TV_DIR}/part3.done 2>/dev/null`);
   const compiled = adb.shell(`cmd package compile -f -m speed-profile ${PACKAGE}`, 300_000);
   if (!compiled.includes('Success')) say(`(profil non compilé : ${compiled})`);
+}
+
+/** The first app that knows the bare page (build.gradle.kts); an older one would show Salon's instead. */
+const FLOOR_APP = 2;
+
+/** Part 3 is for this very file: any other build on the TV is replaced, the results stay there. */
+async function renew(adb: Adb, apk: string): Promise<void> {
+  if (!existsSync(apk)) stop('Il manque le fichier de l’application : --apk <fichier>.');
+  const sum = createHash('sha256').update(readFileSync(apk)).digest('hex');
+  await free(adb);
+  const installed = adb.shell(
+    `sha256sum "$(pm path ${PACKAGE} | head -n 1 | cut -d : -f 2)" 2>/dev/null`,
+  );
+  if (!installed.startsWith(sum)) {
+    // What the TV knows of parts 1 and 2 comes to the computer first.
+    if (await tables(adb)) say(`Copiés sur l'ordinateur : ${shown('public/resultat.txt')}`);
+    install(adb, apk);
+  }
+  const version = /versionCode=(\d+)/.exec(adb.shell(`dumpsys package ${PACKAGE}`))?.[1];
+  if (Number(version ?? 0) < FLOOR_APP) {
+    stop("Ce fichier est l'application d'avant : elle n'a pas la partie 3.");
+  }
 }
 
 /** Before each thing that must be read right: a cut network is waited for, never misread. */
@@ -191,7 +218,7 @@ async function found(adb: Adb): Promise<void> {
 async function free(adb: Adb): Promise<void> {
   await found(adb);
   const runs = (): boolean =>
-    ['setup', 'feel', '1', '2'].some((part) => adb.part(part) === 'running');
+    ['setup', 'feel', '1', '2', '3'].some((part) => adb.part(part) === 'running');
   // A part that was just stopped needs a second or two to put its things away.
   for (let tries = 0; tries < 15 && adb.busy() && !runs(); tries += 1) await sleep(1_000);
   if (adb.busy()) {
@@ -206,6 +233,7 @@ const NAMES: Readonly<Record<string, string>> = {
   feel: "L'essai avec la télécommande",
   1: 'La partie 1',
   2: 'La partie 2',
+  3: 'La partie 3',
 };
 
 /** The part goes on by itself on the TV: the network may drop, the laptop may be closed. */
@@ -270,6 +298,18 @@ async function keep(adb: Adb): Promise<void> {
   process.exit(0);
 }
 
+/** The raw files and their tables go to a folder of their own, dated: nothing is written over them. */
+function setAside(): void {
+  const former = join(out, `raw-${String(Date.now())}`);
+  renameSync(join(out, 'raw'), former);
+  for (const [name] of TABLES) {
+    for (const file of [`${name}.txt`, `${name}.json`]) {
+      if (existsSync(join(out, file)))
+        renameSync(join(out, file), join(former, file.replace('/', '-')));
+    }
+  }
+}
+
 async function session(adb: Adb, apk: string): Promise<void> {
   await allowed(adb);
   await free(adb);
@@ -278,16 +318,7 @@ async function session(adb: Adb, apk: string): Promise<void> {
   sleepSettings(adb);
   adb.shell(`rm -rf ${TV_DIR}; mkdir -p ${TV_DIR}`);
   // A former session's files, its tables too, are kept beside the new ones.
-  if (existsSync(join(out, 'raw'))) {
-    const former = join(out, `raw-${String(Date.now())}`);
-    renameSync(join(out, 'raw'), former);
-    for (const [name] of TABLES) {
-      for (const file of [`${name}.txt`, `${name}.json`]) {
-        if (existsSync(join(out, file)))
-          renameSync(join(out, file), join(former, file.replace('/', '-')));
-      }
-    }
-  }
+  if (existsSync(join(out, 'raw'))) setAside();
   install(adb, apk);
   const since = Date.now();
   say("L'application se prépare toute seule sur la télé. Ne touche à rien.");
@@ -334,14 +365,28 @@ async function fetch_(adb: Adb): Promise<Results> {
   await found(adb);
   const raw = join(out, 'raw');
   mkdirSync(raw, { recursive: true });
-  const pull = (from: string, to: string): string => {
-    const answer = adb.run(['pull', from, join(raw, to)], 120_000);
-    return answer.ok ? readFileSync(join(raw, to), 'utf8') : '';
+  const next = join(raw, 'next');
+  const pull = (from: string): string => {
+    const answer = adb.run(['pull', from, next], 120_000);
+    const text = answer.ok ? readFileSync(next, 'utf8') : '';
+    rmSync(next, { force: true });
+    return text;
   };
-  let report = pull(`${TV_DIR}/report.jsonl`, 'report.jsonl');
+  let report = pull(`${TV_DIR}/report.jsonl`);
   // A TV that keeps no log: the app's own folder, if this Android lets the shell read it.
-  if (report === '') report = pull(`${APP_FILES}/report.jsonl`, 'report.jsonl');
-  return new Results(report, pull(`${TV_DIR}/samples.txt`, 'samples.txt'));
+  if (report === '') report = pull(`${APP_FILES}/report.jsonl`);
+  const samples = pull(`${TV_DIR}/samples.txt`);
+  if (report === '') return new Results('', '');
+  // The TV only ever adds to its files. If this isn't what we had and more, it has lost some of it:
+  // what the computer has is kept beside the new files.
+  const file = join(raw, 'report.jsonl');
+  if (existsSync(file) && !report.startsWith(readFileSync(file, 'utf8').trimEnd())) {
+    setAside();
+    mkdirSync(raw);
+  }
+  writeFileSync(file, report);
+  writeFileSync(join(raw, 'samples.txt'), samples);
+  return new Results(report, samples);
 }
 
 const TABLES = [
@@ -359,8 +404,13 @@ async function tables(adb: Adb): Promise<boolean> {
   }
   for (const [name, exact] of TABLES) {
     const rows = results.rows(exact);
-    writeFileSync(join(out, `${name}.txt`), `${print(rows, events)}\n`);
-    writeFileSync(join(out, `${name}.json`), `${JSON.stringify({ rows, events }, null, 2)}\n`);
+    const floor = results.floor();
+    const part3 = floor.length === 0 ? '' : `\n${printFloor(floor)}\n`;
+    writeFileSync(join(out, `${name}.txt`), `${print(rows, events)}\n${part3}`);
+    writeFileSync(
+      join(out, `${name}.json`),
+      `${JSON.stringify({ rows, events, part3: floor }, null, 2)}\n`,
+    );
   }
   return true;
 }
@@ -377,7 +427,8 @@ async function collect(adb: Adb): Promise<boolean> {
     cut: 'coupée (la télé a redémarré ?), à relancer',
     '': 'pas encore lancée',
   };
-  say(`Partie 1 : ${words[adb.part('1')] ?? '?'}. Partie 2 : ${words[adb.part('2')] ?? '?'}.`);
+  const part = (name: string): string => `Partie ${name} : ${words[adb.part(name)] ?? '?'}.`;
+  say([part('1'), part('2'), ...(adb.part('3') === '' ? [] : [part('3')])].join(' '));
   say(`À nous envoyer : ${shown('public/resultat.txt')}`);
   say(`À garder pour toi : ${shown('resultat-complet.txt')}`);
   return true;
@@ -426,17 +477,20 @@ if (values.collect || values.remove) {
     await remove(adb);
   }
 } else if (values.part !== undefined) {
-  if (values.part !== '1' && values.part !== '2') stop('--part 1 ou --part 2.');
+  const part = values.part;
+  if (!['1', '2', '3'].includes(part)) stop('--part 1, --part 2 ou --part 3.');
   await allowed(adb);
   if (!adb.shell(`cat ${TV_DIR}/partsetup.done`).includes('checks')) {
     stop("L'application n'est pas prête sur cette télé : commence par la commande sans option.");
   }
-  await start(adb, values.part);
-  say(
-    values.part === '1'
-      ? 'La partie 1 reprend : seulement ce qui manque. Accueil ou Retour l’arrête.'
-      : 'La partie 2 tourne : 2 heures, sans le son. Accueil ou Retour l’arrête ; il faudra alors la refaire en entier.',
-  );
+  if (part === '3') await renew(adb, apk);
+  await start(adb, part);
+  const started: Record<string, string> = {
+    1: 'La partie 1 reprend : seulement ce qui manque. Accueil ou Retour l’arrête.',
+    2: 'La partie 2 tourne : 2 heures, sans le son. Accueil ou Retour l’arrête ; il faudra alors la refaire en entier.',
+    3: 'La partie 3 tourne : 30 minutes au plus, sans le son, sans personne. Accueil ou Retour l’arrête ; relancée, elle fait seulement ce qui manque.',
+  };
+  say(started[part] ?? '');
 } else {
   await session(adb, apk);
 }

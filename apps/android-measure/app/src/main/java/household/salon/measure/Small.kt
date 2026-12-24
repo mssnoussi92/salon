@@ -9,7 +9,6 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
-import kotlin.math.roundToInt
 
 /**
  * The provider's picture at the size it is shown, made on the device: the light pages ask for the
@@ -23,12 +22,12 @@ object Small {
     private const val LOGO = 180
 
     /** Null: not a picture, the WebView fetches it itself. */
-    fun answer(address: Uri, share: Float): WebResourceResponse? {
+    fun answer(address: Uri): WebResourceResponse? {
         val path = address.path.orEmpty()
         val poster = path.startsWith("/img/poster/")
         if (!poster && !path.startsWith("/img/logo/")) return null
-        val width = ((if (poster) POSTER_WIDTH else LOGO) * share).roundToInt()
-        val height = ((if (poster) POSTER_HEIGHT else LOGO) * share).roundToInt()
+        val width = if (poster) POSTER_WIDTH else LOGO
+        val height = if (poster) POSTER_HEIGHT else LOGO
         val type = if (poster) "image/jpeg" else "image/png"
         return WebResourceResponse(type, null, Later { make(address.toString(), width, height, poster) })
     }

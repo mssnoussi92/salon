@@ -32,13 +32,12 @@ const val PAGE_ORIGIN = "http://appassets.androidplatform.net"
 /**
  * Which page: Salon as it is; the same with everything costly taken off (page/measure-light.css); or
  * a page of our own that does as little as it can (page/bare.js). The last two get their pictures at
- * the size they are shown ([Small]). `share`: see [Stage.share].
+ * the size they are shown ([Small]).
  */
-enum class Look(val address: String, val small: Boolean, val share: Float) {
-    PAGE("/?ui=tv", false, 1f),
-    LIGHT("/?ui=tv&measure=light", true, 1f),
-    BARE("/bare.html", true, 1f),
-    BARE720("/bare.html", true, 2f / 3f),
+enum class Look(val address: String, val small: Boolean) {
+    PAGE("/?ui=tv", false),
+    LIGHT("/?ui=tv&measure=light", true),
+    BARE("/bare.html", true),
 }
 
 /** Today's production build of Salon, from the APK, in a see-through WebView (ADR-0021 §1 to §3). */
@@ -50,7 +49,6 @@ class PageStage(
     private val look: Look = Look.PAGE,
 ) : Stage {
     override val name = "page"
-    override val share get() = look.share
     private val web = WebView(activity)
     override val view: View get() = web
     override var index = -1
@@ -269,7 +267,7 @@ class PageStage(
     private inner class Client : WebViewClient() {
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
             if (request.url.host != Uri.parse(PAGE_ORIGIN).host) {
-                return if (look.small) Small.answer(request.url, look.share) else null
+                return if (look.small) Small.answer(request.url) else null
             }
             if (request.url.path?.contains("data-worker") == true) report.line("worker", "asked" to true)
             if (request.url.path == "/native/") return native(request)

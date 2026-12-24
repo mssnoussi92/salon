@@ -309,7 +309,7 @@ looks() {
   done
   agree "$kind"
 }
-# Part 3: how fast can a page be on this TV? Five looks of the same two lists. The page as it is and
+# Part 3: how fast can a page be on this TV? A lighter look and a bare page. The page as it is and
 # Compose come back on the wall only, so that the figures of one day are compared.
 # What doesn't fit any more before the end is left for another run of this part.
 fits() { # seconds the step needs
@@ -326,9 +326,9 @@ floor_step() { # name, seconds it needs, longest wait, watch, app step, extrasâ€
   fits "$needs" "$floor_name" && do_step "$floor_name" "$@"
 }
 # Both lists without the video: 100 arrows and 5 held ones on each.
-idle() { # look, seconds it needs, list or wall when it is one of them
+idle() { # look, seconds it needs, list or wall when it is one of them, held arrows
   floor_step "idle-$1" "$2" 400 "" focus --es kind "$1" --es screen "${3:-list,wall}" \
-    --ez video false --ez costs true --ei moves "$MOVES" --ei holds "$HOLDS"
+    --ez video false --ez costs true --ei moves "$MOVES" --ei holds "${4:-$HOLDS}"
 }
 # The same over the video, then single arrows until the 5 minutes are over: the memory with it.
 film() {
@@ -347,10 +347,9 @@ floors() {
   film bare
   idle light "$((MOVES + 100))"
   film light
-  idle bare720 "$((MOVES + 70))"
-  film bare720
   # The page needs 15 s for each held arrow on the wall: three of them, not five.
   reference page "$((HOLDS < 3 ? HOLDS : 3))"
+  idle page "$MOVES" wall "$((HOLDS < 3 ? HOLDS : 3))"
   reference native "$HOLDS"
   idle native "$MOVES" wall
 }
