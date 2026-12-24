@@ -8,7 +8,7 @@
 | Reviewer | FE-2, who builds the screens (`US-71`); BE-1, for what is read and held |
 | Design PR first? | Yes: this one. Interfaces, the pure rules with their tests, the rest as `it.todo` |
 | Brief written by, date | TL for the orchestrator, 2026-12-23 |
-| Status | Design: Done (#105). Implementation (DESIGN.md §12): PR 0 Done (#120), PR 1 Done (#119), PR 2 in review (#123), PR 3 Done (#124); the others to do |
+| Status | Design: Done (#105). Implementation (DESIGN.md §12): PR 0 to 3 Done (#120, #119, #123, #124), and what their reviews left (`CHORE-CARDS-17`, §12); the others to do |
 
 ## 1. Goal
 Under All accounts, Movies and Series show one account's films at a time. The household asked to see a film once, whichever accounts have it, with its versions behind the card (OD-24). This item decides how: what one card is, where the lists are joined and how much a device may hold, how the grid keeps still, what a card opens, and what becomes of stars and minutes of a film that two accounts have. `UI-15` and `UI-16` read it before they redraw these screens.
@@ -77,3 +77,12 @@ The screens (`US-71`); TMDB and the link map, "Not this film?" (07 §6.2 row 3);
 - **Orchestrator:** OD-25 item 3 says that what was watched on an account that has already ended doesn't come back. With DESIGN.md §8 some of it does, while that account is still saved: to tell the owner.
 - **Orchestrator:** 07 row 14a says the code needs `CMP-05`; it doesn't. AGENTS.md rule 5: a clause proposed in the pull request.
 - **UNVERIFIED:** the owner's devices; how many real titles have a year in every account; whether copies run alike and episodes are numbered alike; how a 4K copy fails on their devices, and how long one waits then (33 s when it hangs, DESIGN.md §7).
+
+## 12. What the reviews left (`CHORE-CARDS-17`)
+Settled before a screen uses the cards, one commit each; the rules are in DESIGN.md, at the section named.
+- **An adult title stays hidden wherever its record goes** (§8; ADR-0020 §10.3): the mark of any copy is written with the star and the minute, and a row judges a title by all its records.
+- **What a library's choices hide is taken off with the rest:** the star, and the place in Continue watching (§8).
+- **"Clear watch progress" by title** is ready in the core (§8). Settings calls it with `US-71` b, with new words (§12).
+- **An entry whose list is read again:** a category that became empty keeps no old film, and the provider's order is right meanwhile (§3).
+- **Four rules that no test held** have theirs in `card-library.test.ts`.
+- **Left to `US-71` b:** the open entry's cards in `CardMemory`, Home's rows by title also with one account left, that button (§12).
