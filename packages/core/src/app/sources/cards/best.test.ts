@@ -1,6 +1,6 @@
 // Which copy a card opens, and which one follows a copy that doesn't start (CORE-20; DESIGN.md §6, §7).
 import { describe, expect, it } from 'vitest';
-import { copiesInOrder, nextCopies } from './best.ts';
+import { copiesInOrder, nextCopies, unstatedCopies } from './best.ts';
 import { A, B, C, cardOf, copy } from './cards.test-support.ts';
 import type { AccountItem } from '../types.ts';
 import type { CopyChoice } from './types.ts';
@@ -194,5 +194,21 @@ describe('nextCopies', () => {
     const mkv = copy(1, 'Larkhollow 2021 FHD', { container: 'mkv' });
     const cannotPlay = ({ container }: { readonly container?: string }) => container === 'mkv';
     expect(after(four, [mkv, hd], { cannotPlay })).toEqual(['Larkhollow 2021 HD']);
+  });
+
+  it('unstatedCopies: those where one of the two doesn’t say its language, for a person to choose', () => {
+    const french = copy(1, 'FR: Larkhollow 2021 4K');
+    const [none, english, avi] = [
+      copy(1, 'Larkhollow 2021'),
+      copy(1, 'EN: Larkhollow 2021'),
+      copy(1, 'Larkhollow 2021 SD', { container: 'avi' }),
+    ];
+    const theirs = copy(2, 'Larkhollow 2021');
+    const card = cardOf(french, none, english, avi, theirs);
+    const cannotPlay = ({ container }: { readonly container?: string }) => container === 'avi';
+    const choice = { ...usual, cannotPlay };
+    expect(unstatedCopies(card, french, choice)).toEqual([none]);
+    expect(unstatedCopies(card, none, choice)).toEqual(expect.arrayContaining([french, english]));
+    expect(unstatedCopies(card, none, choice)).toHaveLength(2);
   });
 });

@@ -468,6 +468,11 @@ export interface PlaybackControllerDeps {
    * failure, and the start requests nothing. Default: never refuses.
    */
   readonly refuse?: RefuseStart;
+  /**
+   * Asked when a start hung to its timeout (CORE-20; cards/DESIGN.md §7): another copy of the same
+   * account comes next, so this one isn't tried a second time. Default: never.
+   */
+  readonly movesOn?: (ctx: PlayContext) => boolean;
   readonly timings?: Partial<PlaybackTimings>;
   /**
    * A state write that `canTransition` refuses is a bug (DESIGN.md §4.3). `true` (the test

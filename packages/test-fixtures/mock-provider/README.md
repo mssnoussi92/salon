@@ -68,6 +68,7 @@ curl -X POST http://127.0.0.1:8900/__mock/reset
 | `accountState` | `active` | `expired`, `disabled` or `banned`: that account fixture answers every `player_api.php` call (lists and details too, read as `ACCOUNT_EXPIRED` or `ACCOUNT_DISABLED`), and every stream and token request gets 403. UNVERIFIED which real panels answer a list call that way. |
 | `failStreams` | `[]` | Stream IDs (a channel's or film's `stream_id`, an episode's `id`) whose stream URL answers `failStatus` instead of the 302; a stream of one already playing fails at its next request (a live playlist reload, a film byte range). |
 | `failStatus` | `404` | 400 to 599. hls.js reads 404 as `TITLE_REMOVED` and 5xx as `PROVIDER_DOWN`; html5 sees no status, so an Active account's failure reads as `ACCOUNT_BUSY` (ADR-0020 §3.8, UNVERIFIED on real panels). |
+| `hevcStreams` | `[]` | Film IDs whose `.mp4` is `vod-hevc.mp4`, an HEVC picture and AAC sound: a browser with no HEVC decoder plays the sound alone and reports no error (`CORE-20`). |
 
 With an account catalogue, a stream ID that catalogue doesn't have answers 404, so a stream asked of the wrong account shows. Refusals for these reasons count in `failedStreams`; connection refusals in `streamRefusals`. A scenario added with `use()` still answers before `accountState`.
 

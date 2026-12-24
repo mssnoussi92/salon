@@ -72,6 +72,22 @@ export function copiesInOrder(
   return ranked.map(({ copy }) => copy) as [AccountItem, ...AccountItem[]];
 }
 
+const languagesOf = ({ item, langHint }: AccountItem): string =>
+  copyLanguagesOf(item, langHint).join(',');
+
+/** The other copies of `failed`'s own account, in the order above, but one known not to play here. */
+const ownOthers = (
+  card: TitleCard,
+  failed: AccountItem,
+  choice: CopyChoice,
+): readonly AccountItem[] =>
+  copiesInOrder(card, choice).filter(
+    ({ accountId, itemKey, item }) =>
+      accountId === failed.accountId &&
+      itemKey !== failed.itemKey &&
+      choice.cannotPlay?.(item) !== true,
+  );
+
 /**
  * The copies that may follow `failed` when it doesn't start or stops (OD-26; DESIGN.md §7): its own
  * account's, in its language, in the order above. They come before any other account, and need no
@@ -85,14 +101,19 @@ export function nextCopies(
   failed: AccountItem,
   choice: CopyChoice,
 ): readonly AccountItem[] {
-  const languagesOf = ({ item, langHint }: AccountItem): string =>
-    copyLanguagesOf(item, langHint).join(',');
   const languages = languagesOf(failed);
-  return copiesInOrder(card, choice).filter(
-    (copy) =>
-      copy.accountId === failed.accountId &&
-      copy.itemKey !== failed.itemKey &&
-      languagesOf(copy) === languages &&
-      choice.cannotPlay?.(copy.item) !== true,
-  );
+  return ownOthers(card, failed, choice).filter((copy) => languagesOf(copy) === languages);
+}
+
+/**
+ * Those that only a person may choose instead (Ask me, after the ones above): one of the two says its
+ * language and the other says none, so nobody knows that it is the same. "Language not stated".
+ */
+export function unstatedCopies(
+  card: TitleCard,
+  failed: AccountItem,
+  choice: CopyChoice,
+): readonly AccountItem[] {
+  const unstated = languagesOf(failed) === '';
+  return ownOthers(card, failed, choice).filter((copy) => (languagesOf(copy) === '') !== unstated);
 }

@@ -20,6 +20,7 @@
 //   With `connectionsPer: 'request'` each open `/play/` answer takes one, a stream's own byte
 //   ranges included; `tokenLifeMs` ends a token's life after its 302; `mediaBytesPerSec` paces the
 //   media and `longFilm` serves a 60-s film, so a far seek needs a range of its own (BUG-SEEK-1);
+//   `hevcStreams` names films whose picture is HEVC (CORE-20);
 //   `stallStreams` stalls the streams given out so far, mid-body, while a fresh 302 plays (US-46).
 // - `redirectApi` answers `player_api.php` itself with a 302 to another origin (CMP-03a).
 // - `streamRequests` counts every request on a stream's path, whatever the answer, with the time of
@@ -676,10 +677,12 @@ export class MockProvider {
         await this.endlessTs(exchange, session);
         return;
       }
+      const { longFilm, hevcStreams } = this.settings;
+      const film = longFilm ? 'vod-long.mp4' : 'vod.mp4';
       const main: Readonly<Record<string, string>> = {
         m3u8: 'master.m3u8',
         ts: 'live.ts',
-        mp4: this.settings.longFilm ? 'vod-long.mp4' : 'vod.mp4',
+        mp4: hevcStreams.includes(session.id) ? 'vod-hevc.mp4' : film,
         mkv: 'vod.mkv',
       };
       const name = main[session.ext];

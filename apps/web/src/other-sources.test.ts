@@ -14,6 +14,7 @@ import {
   type SessionHold,
   type TitleCard,
 } from '@salon/core/app';
+import { capabilityProfileFor } from '@salon/core/capabilities';
 import {
   accountIdFromBytes,
   appError,
@@ -106,6 +107,11 @@ function deps(count: number): SourcesPartsDeps & { readonly hold: ReturnType<typ
     accounts: writable([view(A, 1), view(B, 2)].slice(0, count)),
     catalogues: { of: vi.fn() as never },
     mode: writable<OtherSourcesMode>('ask'),
+    profile: capabilityProfileFor({
+      family: 'desktop-chromium',
+      engine: { name: 'chromium', major: 120 },
+    }),
+    engineMajor: 120,
     db: db as Db,
     clock,
     log,
@@ -120,6 +126,7 @@ function fakeLoader() {
   const whole: SourcesParts = {
     resolver: { resolvePlayback },
     refuse: () => appError('ACCOUNT_EXPIRED', 'play'),
+    movesOn: () => true,
     player: {} as SourcesParts['player'],
     dispose,
   };
@@ -144,6 +151,7 @@ describe('the slot in the first download', () => {
     await slot.resolver.resolvePlayback(A, { kind: 'movie', id: '1' } as never, {} as never);
     expect(data.resolvePlayback).toHaveBeenCalledOnce();
     expect(slot.refuse(ctx)).toBeNull();
+    expect(slot.movesOn(ctx)).toBe(false);
     // No saved account yet (the page's session): null.
     expect(await slot.load()).toBeNull();
     slot.connect(deps(1));
@@ -166,6 +174,7 @@ describe('the slot in the first download', () => {
     expect(loader.resolvePlayback).toHaveBeenCalledOnce();
     expect(data.resolvePlayback).not.toHaveBeenCalled();
     expect(slot.refuse(ctx)?.code).toBe('ACCOUNT_EXPIRED');
+    expect(slot.movesOn(ctx)).toBe(true);
     slot.dispose();
     expect(loader.dispose).toHaveBeenCalledOnce();
     expect(slot.refuse(ctx)).toBeNull();
@@ -299,6 +308,48 @@ describe('the parts', () => {
     expect(begun).toHaveBeenCalledWith(card);
     // No card of it: the other account alone, looked in as before.
     expect(rows(() => undefined)).toEqual([[B, []]]);
+  });
+
+  it('C27 a hanging film moves on only to a copy of its account that this device’s rules let play (CORE-20)', () => {
+    const film = (id: string, container: string): ItemSummary => ({
+      kind: 'movie',
+      id,
+      name: 'Example Film',
+      title: 'Example Film',
+      categoryIds: [],
+      container,
+    });
+    const copyOf = (id: string, container: string) => ({
+      accountId: A,
+      item: film(id, container),
+      itemKey: itemKeyOf('01'.repeat(16) as LibraryKey, 'movie', id),
+      langHint: [],
+    });
+    const failed = copyOf('1', 'mkv');
+    const movesOnTo = (container: string | null): boolean => {
+      const sources = container === null ? [failed] : [failed, copyOf('2', container)];
+      const parts = createSourcesParts({
+        ...deps(2),
+        household: {
+          load: () => Promise.resolve(null),
+          loaded: () =>
+            ({
+              cardMemory: { of: () => (container === null ? undefined : { key: 'k', sources }) },
+              cards: { begun: () => null },
+              languages: { of: () => null },
+            }) as never,
+          takingPart: writable([A, B]),
+          languages: () => ['fr'],
+        },
+      });
+      const answer = parts.movesOn(failed);
+      parts.dispose();
+      return answer;
+    };
+    expect(movesOnTo('mkv')).toBe(true);
+    // Desktop Chrome plays no AVI: the table's rule, whatever failed here before.
+    expect(movesOnTo('avi')).toBe(false);
+    expect(movesOnTo(null)).toBe(false);
   });
 
   it("the policy follows Settings' choice: the record read first, then each change, until dispose", async () => {

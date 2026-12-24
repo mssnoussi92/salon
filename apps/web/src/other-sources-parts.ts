@@ -12,7 +12,9 @@
 //   An episode's place in its series is read from the series details of its own account, the one
 //   in use or another (US-69: AccountCatalogues, ADR-0020 §12.4);
 // - with the household's libraries (./grouped-live-parts.ts, CORE-20): the finder leaves out what
-//   each library hides, and the policy knows the card of what plays. Without them, as before.
+//   each library hides, and the policy knows the card of what plays, which of its copies follows one
+//   that doesn't start, and which this device can't play, by its profile's rules. Without them, as
+//   before.
 // Nothing here logs a nickname, a host, a title, an AccountId or a URL.
 import {
   createOtherSources,
@@ -25,14 +27,16 @@ import {
   type AccountServices,
   type AccountView,
   type OtherSourcesDeps,
+  type OtherSourcesHandle,
   type OtherSourcesMode,
   type PlaybackControllerHandle,
   type PlaybackResolver,
   type RefuseStart,
 } from '@salon/core/app';
+import { ruledOut } from '@salon/core/capabilities';
 import type { DataClient } from '@salon/core/data';
 import type { AccountId, LangTag } from '@salon/core/domain';
-import type { Clock, Db, Logger, ReadableStore } from '@salon/core/ports';
+import type { CapabilityProfile, Clock, Db, Logger, ReadableStore } from '@salon/core/ports';
 import type { PlayerSources } from '@salon/ui';
 import type { GroupedParts } from './grouped-live-parts.ts';
 
@@ -61,6 +65,9 @@ export interface SourcesPartsDeps {
     /** The household's languages, the first wanted first (`TrackPreferences.audio`). */
     readonly languages: () => readonly LangTag[];
   };
+  /** This device's profile and engine: what it can't play is neither tried nor offered (CORE-20). */
+  readonly profile: CapabilityProfile;
+  readonly engineMajor: number;
   /** salon-library: the policy's setting record. */
   readonly db: Db;
   readonly clock: Clock;
@@ -70,6 +77,8 @@ export interface SourcesPartsDeps {
 export interface SourcesParts {
   readonly resolver: PlaybackResolver;
   readonly refuse: RefuseStart;
+  /** The controller's `movesOn` hook (CORE-20). */
+  readonly movesOn: OtherSourcesHandle['movesOn'];
   /** The player's `sources` dep. */
   readonly player: PlayerSources;
   dispose(): void;
@@ -115,6 +124,8 @@ export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
               return {
                 accounts: household.takingPart.get(),
                 languages: household.languages(),
+                cannotPlay: ({ container = '' }) =>
+                  ruledOut(deps.profile, { mode: 'vod', container }, deps.engineMajor),
                 ...(begun === null ? {} : { begun }),
               };
             },
@@ -134,6 +145,7 @@ export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
   return {
     resolver: holds.resolver,
     refuse: policy.refuse,
+    movesOn: policy.movesOn,
     player: {
       state: policy.state,
       notice: policy.notice,

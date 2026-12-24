@@ -242,7 +242,7 @@ export interface PlayerModel extends ScreenModel {
   readonly busyRetry: ReadableStore<boolean>;
   /** The container of the film or episode on screen (`mkv`), for a failure's words; none for live. */
   readonly container: ReadableStore<string | undefined>;
-  /** The account a failure is about, when the copy on screen was chosen in another one; else null. */
+  /** The account a failure is about, when the copy that failed is another one's; else null. */
   elsewhere(): AccountId | null;
   /** The controls (or live's overlay) are shown. */
   readonly controls: ReadableStore<boolean>;
@@ -662,6 +662,10 @@ export function createPlayerModel(
   const external = derived([onScreen], ([film]) =>
     playback.externalOptions(film).filter((kind) => kind === 'copy-link' || opensApp(kind)),
   );
+  // A copy of the card chosen here (CORE-20) plays as what the person chose, with no origin: it is
+  // this screen's too, though the film on screen stays the one before it until it plays. So is the
+  // account's next copy, which follows one that doesn't start.
+  let picked: ItemKey | null = null;
   // Other sources (US-65): the policy's run while it is this screen's. A zap press leaves the run's
   // failure behind at once (`leftRun`), before the policy sees the zap settle.
   let leftRun: FailedPlay | null = null;
@@ -680,7 +684,7 @@ export function createPlayerModel(
   const ownedRun = derived(
     [sources?.state ?? NO_RUN, playback.state, playback.banner, onScreen],
     ([run, state, banner, film]): SourcesRun | null =>
-      ownRun(run, leftRun, screenCtx(state, banner, film)),
+      ownRun(run, leftRun, screenCtx(state, banner, film), picked),
   );
   /** A zap is pressed (a key, ▲ ▼, Last channel, the list, a swipe): the run stays behind. */
   const leaveRun = (): void => {
@@ -698,9 +702,6 @@ export function createPlayerModel(
   // as it was (`kept`), without the run's offers, until something starts here: Try again, a zap,
   // another film or episode.
   let kept: PlayerView | null = null;
-  // A copy of the card chosen here (CORE-20) plays as what the person chose, with no origin: it is
-  // this screen's too, though the film on screen stays the one before it until it plays.
-  let picked: ItemKey | null = null;
   /** The key of what this screen plays: a channel tuned now, a film's own, a copy chosen here. */
   const mineIn = (
     state: PlaybackState,
@@ -733,6 +734,9 @@ export function createPlayerModel(
       }
       // The policy handles this screen's failure: its panel stays through every try (US-65).
       if (run !== null) {
+        if (!live && run.s === 'trying' && state.s === 'starting' && !state.ctx.origin) {
+          picked = state.ctx.itemKey;
+        }
         shown = runView(run.failure, shown);
         asked = null;
         failedOn = run.failure.ctx;
@@ -772,10 +776,8 @@ export function createPlayerModel(
         })
       : null;
   const stepped = writable(false);
-  const elsewhere = (): AccountId | null => {
-    const { accountId } = onScreen.get();
-    return accountId === item.accountId ? null : accountId;
-  };
+  const elsewhere = (accountId = onScreen.get().accountId): AccountId | null =>
+    accountId === item.accountId ? null : accountId;
   /** Another film than the one handed over is on screen: Back opens its page (AC10). */
   const movedTo = (): PlayContext | null => {
     const film = onScreen.get();
@@ -1019,6 +1021,14 @@ export function createPlayerModel(
   let picking = false;
   let stoppedWhilePicking = false;
 
+  // The next copy of the account, which followed by itself, failed too (CORE-20): unless the film on
+  // screen had played, it has taken its place, so its words, Try again and Next film are its own.
+  const stopTaking = ownedRun.subscribe((run) => {
+    const failed = run?.failure.ctx;
+    if (failed?.itemKey !== picked || failed?.origin !== undefined) return;
+    if (failed.itemKey !== onScreen.get().itemKey) onScreen.set(failed);
+  });
+
   let was = view.get();
   const stopWatching = view.subscribe((now) => {
     const before = was.s;
@@ -1132,6 +1142,7 @@ export function createPlayerModel(
   let settleFilm: Unsubscribe | undefined;
   let leaving: {
     readonly film: PlayContext;
+    readonly picked: ItemKey | null;
     readonly view: PlayerView;
     readonly position: typeof lastPosition;
   } | null = null;
@@ -1142,7 +1153,7 @@ export function createPlayerModel(
     leaveRun();
     settleFilm?.();
     settleFilm = undefined;
-    leaving ??= { film: onScreen.get(), view: view.get(), position: lastPosition };
+    leaving ??= { film: onScreen.get(), picked, view: view.get(), position: lastPosition };
     if (leaving.film.itemKey === target.itemKey) {
       // Back on the film that plays (or failed, or ended): as it was, never asked for again.
       const was = leaving;
@@ -1150,6 +1161,8 @@ export function createPlayerModel(
       if (was.view.s !== 'starting') settled.set(true);
       shown = was.view;
       lastPosition = was.position;
+      // A copy chosen there may still be starting: it is this screen's again.
+      picked = was.picked;
       onScreen.set(was.film);
       return true;
     }
@@ -1330,9 +1343,10 @@ export function createPlayerModel(
           source: derived([sourceId, sources.accounts], ([id, views]) =>
             views.length >= 2 ? nicknameOf(views, id) || null : null,
           ),
-          notice: derived([sources.notice, sources.accounts], ([id, views]) =>
-            id === null ? null : nicknameOf(views, id) || null,
-          ),
+          notice: derived([sources.notice, sources.accounts], ([id, views]) => {
+            if (id === 'version') return '';
+            return id === null ? null : nicknameOf(views, id) || null;
+          }),
           accounts: sources.accounts,
           lineOf: sources.lineOf,
           listable: () => kept === null,
@@ -1367,7 +1381,8 @@ export function createPlayerModel(
     view,
     busyRetry,
     container,
-    elsewhere,
+    // A film's copy that shows no picture isn't the film on screen: its failure names its account.
+    elsewhere: () => elsewhere(live ? undefined : failedOn?.accountId),
     controls,
     time,
     tracks: playback.tracks,
@@ -1498,6 +1513,7 @@ export function createPlayerModel(
       cancelCommit();
       stopWatching();
       stopSource();
+      stopTaking();
       stopPositions();
       stopCovered();
       stopFollowing();

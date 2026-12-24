@@ -58,7 +58,10 @@ export function SourceOffers(props: {
   let words: string | null = null;
   if (line.line === 'looking') words = t('player.sources.looking');
   else if (line.line === 'trying' && line.accounts[0] !== undefined) {
-    words = t('player.sources.trying', name(line.accounts[0]));
+    words =
+      run.s === 'trying' && run.version === true
+        ? t('player.sources.version.next')
+        : t('player.sources.trying', name(line.accounts[0]));
   } else if (line.line === 'not-found') words = t('player.sources.none');
   else if (line.line === 'also-tried') {
     words = t('player.sources.tried', line.accounts.map((id) => isolate(name(id))).join(', '));
@@ -75,7 +78,11 @@ export function SourceOffers(props: {
           <FocusZone id="offers" layout="row" class={styles.row} rememberLast={false}>
             {offers.map((offer, i) => {
               const label = copyLabel(offer, origin);
-              const words = t('player.sources.offer', name(offer.accountId));
+              // The failed copy's own account: another version, known by the card (CORE-20).
+              const own = offer.accountId === run.failure.ctx.accountId;
+              const words = own
+                ? t('player.sources.version')
+                : t('player.sources.offer', name(offer.accountId));
               return (
                 <Button
                   key={`${offer.accountId}-${offer.itemKey}`}
@@ -103,7 +110,10 @@ export function SourceOffers(props: {
   );
 }
 
-/** "Now playing from “‹nickname›”" for 4 s once a copy plays (05 §4.11.7): passive, never focused. */
+/**
+ * "Now playing from “‹nickname›”", or "Now playing another version", for 4 s once a copy plays (05
+ * §4.11.7): passive, never focused.
+ */
 export function SourceNotice({ sources }: { readonly sources: PlayerSourcesModel }) {
   const { t } = useTranslator();
   const name = useStore(sources.notice);
@@ -111,7 +121,9 @@ export function SourceNotice({ sources }: { readonly sources: PlayerSourcesModel
   return (
     <p class={cx(playerStyles.status, styles.notice)}>
       <Icon name="info" />
-      <span>{t('player.sources.notice', name)}</span>
+      <span>
+        {name === '' ? t('player.sources.version.now') : t('player.sources.notice', name)}
+      </span>
     </p>
   );
 }

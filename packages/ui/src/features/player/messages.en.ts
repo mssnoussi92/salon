@@ -131,6 +131,10 @@ export const playerEn = {
   'player.sources.tried': (nicknames: string) => `Also tried: ${nicknames}`,
   /** The notice once a copy plays, 4 s, passive (05 §4.11.7). */
   'player.sources.notice': (nickname: string) => `Now playing from “${isolate(nickname)}”`,
+  /** The same account's other version (CORE-20): an offer, a try by itself, the notice. */
+  'player.sources.version': 'Play another version',
+  'player.sources.version.next': 'Another version takes over',
+  'player.sources.version.now': 'Now playing another version',
   /** ⋯ More's entry and the sheet's title. */
   'player.sources.title': 'Other sources',
   /** The sheet: the source playing, or the one that failed (choosing it is Try again). */
