@@ -36,6 +36,8 @@ export * from './companion/index.ts';
 export * from './handoff/index.ts';
 // Search in every account, and the accounts' indexes (CORE-16, ADR-0011).
 export * from './search/index.ts';
+// Smart categories: a filter over the accounts' whole catalogues (US-64, its design).
+export * from './smart/index.ts';
 // The PlaybackController's module (L7, PLT; PLY-01a): `createPlaybackController`, the lease, the
 // stand-in route selector, the construction types, seams, timings and the US-47 machine as data.
 export * from './playback/index.ts';
