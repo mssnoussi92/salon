@@ -37,7 +37,7 @@ export interface ShellViewProps {
   /** The UpdateService (CORE-13): the banner at the top of Home, Reload now on a failed screen. */
   readonly updates?: ShellUpdates;
   /** The accounts' banners at the top of Home (US-09, US-69), above "Update available". */
-  readonly banner?: HomeBanner;
+  readonly banner?: ReadableStore<HomeBanner | null>;
 }
 
 export function ShellView(props: ShellViewProps) {
@@ -74,7 +74,8 @@ export function ShellView(props: ShellViewProps) {
 /** No UpdateService (a test's shell): never an offer. */
 const NO_OFFER: ReadableStore<null> = { get: () => null, subscribe: () => () => undefined };
 
-/** No account banner (a test's shell): nothing to say. */
+/** No account banner (Home hasn't opened yet, or a test's shell): nothing to say. */
+const NO_BANNER: ReadableStore<null> = { get: () => null, subscribe: () => () => undefined };
 const NOTHING: ReadableStore<number> = { get: () => 0, subscribe: () => () => undefined };
 
 /** The room a header's layout takes when it isn't its mode's own (UI-06a). */
@@ -107,7 +108,7 @@ function HeaderFrame(props: {
   readonly navigation: NavigationController;
   readonly staging: boolean;
   readonly updates: ShellUpdates | undefined;
-  readonly banner: HomeBanner | undefined;
+  readonly banner: ReadableStore<HomeBanner | null> | undefined;
   readonly covered: ReadableStore<boolean>;
   readonly children: ComponentChildren;
 }) {
@@ -116,7 +117,8 @@ function HeaderFrame(props: {
   const section = useStore(header.section);
   const collapsed = useStore(header.collapsed);
   const offer = useStore(props.updates?.banner ?? NO_OFFER);
-  const said = useStore(props.banner?.count ?? NOTHING);
+  const own = useStore(props.banner ?? NO_BANNER);
+  const said = useStore(own?.count ?? NOTHING);
   const covered = useStore(props.covered);
   const frame = useRef<HTMLDivElement>(null);
   const mode = useUiMode();
@@ -131,7 +133,7 @@ function HeaderFrame(props: {
   const hasLine = useHasTitleLine(header, stage);
   const shown = touch ? hasLine : section !== null;
   const accounts = shown && section === 'home' ? said : 0;
-  const account = accounts > 0 ? props.banner : undefined;
+  const account = accounts > 0 ? own : null;
   // At most two in all (05 §4.5): with two accounts' under All accounts, the update waits.
   const update = shown && offer !== null && accounts < 2 ? props.updates : undefined;
   const banners = accounts + (update === undefined ? 0 : 1) + (notice === null ? 0 : 1);
@@ -156,7 +158,7 @@ function HeaderFrame(props: {
       {banners > 0 && (
         <BannerHost hidden={covered}>
           {notice !== null && around !== null && <around.TouchNotice line={notice} />}
-          {account !== undefined && <account.View />}
+          {account !== null && <account.View />}
           {update !== undefined && <UpdateBanner updates={update} />}
         </BannerHost>
       )}

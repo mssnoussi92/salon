@@ -50,6 +50,11 @@ export const LAZY_PARTS: readonly { readonly source: string; readonly text: stri
   { source: 'packages/core/src/sources/xtream/paste.ts', text: 'بورتال' },
   // The reader of a subtitle file: an entity it knows.
   { source: 'packages/core/src/app/playback/subtitles.ts', text: 'nbsp' },
+  // The expiry banner, in Home's chunk: a message of its own.
+  {
+    source: 'packages/ui/src/features/accounts/expiry-banner.tsx',
+    text: 'accounts.banner.expired.unknown',
+  },
 ];
 const FONT = /\.(woff2?|ttf|otf)$/i;
 const LATIN_FONT = /(^|\/)salon-latin[-.][^/]*$/;

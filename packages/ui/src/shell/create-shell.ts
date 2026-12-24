@@ -99,9 +99,10 @@ export interface ShellOptions {
   readonly updates?: ShellUpdates;
   /**
    * The accounts' banners at the top of Home (US-09: the account in use's; US-69: up to two under
-   * All accounts), above "Update available". Absent: none (a test's shell).
+   * All accounts), above "Update available"; null until Home, whose chunk has them, first opens.
+   * Absent: none (a test's shell).
    */
-  readonly banner?: HomeBanner;
+  readonly banner?: ReadableStore<HomeBanner | null>;
   /** A screen's chunk or model failed (the Logger arrives with CORE-03). */
   readonly onError?: (error: unknown) => void;
 }
