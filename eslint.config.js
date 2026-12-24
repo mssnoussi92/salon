@@ -77,6 +77,14 @@ export default defineConfig(
           selector: 'PrivateIdentifier',
           message: 'Use TypeScript `private`: Chromium 79 has no #private methods (04 §1.6).',
         },
+        {
+          // The build moves such a handler inside Vite's own wait for the chunk's stylesheets: one
+          // that fails goes past it (04 B7; CHORE-SIZE-18, CHORE-SHELL-17).
+          selector:
+            'CallExpression > MemberExpression.callee:matches([property.name="catch"], [property.name="finally"]) > ImportExpression.object, CallExpression[arguments.length=2] > MemberExpression.callee[property.name="then"] > ImportExpression.object',
+          message:
+            'Await the import in a function of its own and catch outside it: a stylesheet that fails goes past a handler here (04 B7).',
+        },
       ],
     },
   },
