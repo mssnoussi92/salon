@@ -100,6 +100,7 @@ Added by `FND-09` on 2026-12-08, with the same rule: the newest release at least
 | pnpm/action-setup | **v6.1.1** | 2026-11-03 | `73e46992e05b19abd31f2f3c20e0e7370d762115` (annotated tag `9bbca1e9…`) | — | Installs pnpm from `packageManager` (pnpm 12 support since v6.1.0) and caches the store. Node comes from `devEngines.runtime`, so `actions/setup-node` isn't used. |
 | actions/upload-artifact | **v7.0.2** | 2026-10-07 | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` | — | `release.yml`: `dist/web` as `web-<buildId>`, `dist/companion` as `companion-<buildId>` |
 | actions/setup-node | not used | — | — | v7.2.0 (2026-12-02) | Listed so the next resolver knows it was left out on purpose |
+| actions/cache | not used | — | — | v6.1.0 (2026-06-26) | For Playwright's Chromium: 5 s with it, 9 to 13 s without, and 307 MB for each runner image (`CHORE-CI-17`, 2026-12-24). pnpm/action-setup has its own for the store |
 
 ## Removed from the earlier plan
 | Package | Reason |
