@@ -848,6 +848,25 @@ describe('the rows follow the one visibility rule (US-16 AC5; US-49; CORE-18b)',
   });
 });
 
+describe('every record, whatever the rule hides (CORE-20)', () => {
+  it('`records` has the stars and the positions, hidden ones too, and follows each change', async () => {
+    const { service } = await setup();
+    await service.setFavourite(favourite('movie', '1', { adult: true }), true);
+    service.recordProgress(filmAt('2', 300, 1000, LIBRARY, { adult: true }));
+    service.recordProgress(filmAt('3', 990));
+    expect(service.progress.get()).toHaveLength(1);
+    const seen = vi.fn();
+    service.records.subscribe(seen);
+    const kept = (): string[] =>
+      service.records.get().map((one) => `${'positionSec' in one ? 'at' : 'star'} ${one.itemKey}`);
+    expect(kept()).toEqual([`at ${filmKey('2')}`, `at ${filmKey('3')}`, `star ${filmKey('1')}`]);
+    await service.removeProgress(filmKey('2'));
+    await service.setFavourite(favourite('movie', '1'), false);
+    expect(kept()).toEqual([`at ${filmKey('3')}`]);
+    expect(seen).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('the channel watched last (CORE-11e; 05 §4.5)', () => {
   const NEWS: Category = {
     kind: 'live',

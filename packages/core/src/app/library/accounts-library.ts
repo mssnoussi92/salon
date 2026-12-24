@@ -69,6 +69,18 @@ export type OneLibrary = Omit<
   'recordProgress' | 'flush' | 'clearProgress' | 'dispose'
 >;
 
+/** What a library holds, whether its choices show it or not. For no row (CORE-20). */
+export interface WholeLibrary {
+  readonly libraryKey: LibraryKey;
+  /** The account that its records are on. */
+  readonly accountId: AccountId;
+  /** Its records and its choices are read; `records` is empty before. */
+  readonly loaded: boolean;
+  /** Its own "Show adult categories". */
+  readonly showAdult: boolean;
+  readonly records: readonly (Progress | Favourite)[];
+}
+
 /** Records of several libraries together, each with its account. */
 export interface AccountsRecords {
   /** Films and episodes with a record, watched or not, newest first. */
@@ -103,6 +115,12 @@ export interface AccountsLibrary extends AccountsRecords {
     ready(): Promise<void>;
   };
   /**
+   * Under "All accounts" every saved account's library, as `saved`; else the one shown, and nothing
+   * more is read. With what their choices hide: what says that a title is adult, and what is taken off
+   * or cleared by title.
+   */
+  readonly whole: ReadableStore<readonly WholeLibrary[]>;
+  /**
    * The channel watched last (CORE-11e), when its server is shown and that server's own choices show
    * it; null otherwise.
    */
@@ -131,7 +149,7 @@ export interface AccountsLibraryDeps {
   /** Each library's choices (CORE-19d). */
   readonly languages: Pick<LibraryLanguages, 'of' | 'onChanged'>;
   /** Who takes part, whether they show together, and the account a record plays from (CORE-19e). */
-  readonly view: Pick<AccountsView, 'together' | 'takingPart' | 'playsFrom'>;
+  readonly view: Pick<AccountsView, 'view' | 'together' | 'takingPart' | 'playsFrom'>;
   /** SessionService.accounts: when an account's server may have changed (a replace). */
   readonly accounts: ReadableStore<readonly AccountView[]>;
   /** The saved account records: each account's LibraryKey. */
@@ -194,6 +212,11 @@ export function createAccountsLibrary(deps: AccountsLibraryDeps): AccountsLibrar
     sameShown,
   );
 
+  /** Those whose records count for a title, whoever takes part. */
+  const wide = derived([view.view, saved, shown], ([chosen, every, own]) =>
+    chosen === 'all' ? every : own,
+  );
+
   /** The repository as another library's service uses it: it reads there, the app's one writes. */
   const store: Required<LibraryServiceDeps>['library'] = {
     favourites: (key) => records.favourites(key),
@@ -216,9 +239,11 @@ export function createAccountsLibrary(deps: AccountsLibraryDeps): AccountsLibrar
       log,
     });
     own.set(libraryKey, service);
-    const { state, progress, favourites, lastChannel } = service;
+    const { state, records: whole, progress, favourites, lastChannel, showAdult } = service;
     const rows: readonly ReadableStore<unknown>[] = [
       state,
+      whole,
+      showAdult,
       // Continue watching and Up next's records are taken from it.
       progress,
       favourites.movie,
@@ -269,7 +294,7 @@ export function createAccountsLibrary(deps: AccountsLibraryDeps): AccountsLibrar
     asked.add(libraries);
     keepRead();
   };
-  stops.push(...[shown, saved, library.state].map((store) => store.subscribe(keepRead)));
+  stops.push(...[shown, saved, wide, library.state].map((store) => store.subscribe(keepRead)));
 
   /** `store`, whose first use is the first need of what it shows. */
   const asking = <T>(store: ReadableStore<T>, libraries = shown): ReadableStore<T> => ({
@@ -320,6 +345,21 @@ export function createAccountsLibrary(deps: AccountsLibraryDeps): AccountsLibrar
       series: rowOf((one) => one.favourites.series, byAdded, { from }),
     },
   });
+
+  const whole = derived(
+    [wide, library.state, library.records, library.showAdult, rowMoves],
+    ([libraries]): readonly WholeLibrary[] =>
+      libraries.map(({ libraryKey, accountId }) => {
+        const one = isRead(libraryKey) ? heldOf(libraryKey) : undefined;
+        return {
+          libraryKey,
+          accountId,
+          loaded: one !== undefined,
+          showAdult: one?.showAdult.get() === true,
+          records: one?.records.get() ?? [],
+        };
+      }),
+  );
 
   const lastChannel = derived(
     [shown, library.state, library.lastChannel, rowMoves],
@@ -373,6 +413,7 @@ export function createAccountsLibrary(deps: AccountsLibraryDeps): AccountsLibrar
         await Promise.all(saved.get().map(({ libraryKey }) => read(libraryKey)));
       },
     },
+    whole: asking(whole, wide),
     state: asking(state),
 
     async ready() {

@@ -64,7 +64,7 @@ async function setup(o: Partial<GroupedSetup> = {}) {
     t.library.clock.advance(ms);
   };
   const byTitle = goesByTitle(t.view, t.views);
-  const memory = createCardMemory({ byTitle });
+  const memory = createCardMemory({ byTitle: () => byTitle.get() });
   const during = { wait: (): Promise<void> => Promise.resolve() };
   const cards = createCardLibrary({
     library: all,
@@ -150,6 +150,21 @@ async function setup(o: Partial<GroupedSetup> = {}) {
     refuses(n: number | null): void {
       full = n === null ? null : t.key(n);
     },
+    /** "Show adult categories" on or off, on the servers of these accounts. */
+    async adult(on: boolean, ...accounts: readonly number[]): Promise<void> {
+      for (const n of accounts) await t.choices.of(t.key(n)).setShowAdult(on);
+      await flush();
+    },
+    /** What account `n`'s library says is adult, as stored: each film's or episode's, each star's. */
+    async marked(n: number): Promise<string[]> {
+      const kept = [
+        ...(await repo.progress(t.key(n))),
+        ...(await repo.favourites(t.key(n))).map((star) => ({ ...star, positionSec: null })),
+      ];
+      return kept
+        .filter(({ snapshot }) => snapshot.adult === true)
+        .map(({ itemKey, positionSec }) => `${idOf(itemKey)}${positionSec === null ? '*' : ''}`);
+    },
     /** The writes from now on. */
     writes() {
       return {
@@ -203,6 +218,7 @@ function episodeAt(series: AccountItem, number: number, minutes: number): Progre
     snapshot: {
       title: `${item.title} · S02E0${String(number)}`,
       ...(item.year === undefined ? {} : { year: item.year }),
+      ...(item.adult === true ? { adult: true } : {}),
       seriesId: item.id,
     },
   };
@@ -679,7 +695,7 @@ describe('Remove from Continue watching', () => {
     const t = await setup({ statuses: { 3: EXPIRED } });
     await t.at(t.copy(3, 'Nimbrel', { id: '35' }), 20);
     await t.at(t.copy(1, 'Nimbrel', { id: '15' }), 40);
-    await t.all.ready();
+    await t.all.saved.ready();
     const [film] = t.cards.continueWatching.get();
     if (film === undefined) throw new Error('one title');
     await t.cards.remove(film);
@@ -800,6 +816,169 @@ describe('an account goes away, another comes', () => {
   });
 });
 
+describe('an adult title stays hidden wherever its record goes (ADR-0020 §10.3)', () => {
+  const ALL = [1, 2, 3] as const;
+
+  /** One film and one series that account 1 marks adult and the others don't, adult ones shown. */
+  async function mixed(o: Partial<GroupedSetup> = {}) {
+    const t = await setup(o);
+    await t.adult(true, ...ALL);
+    const film = ALL.map((n) =>
+      t.copy(n, 'Larkhollow (2021)', { id: `${String(n)}1`, ...(n === 1 ? { adult: true } : {}) }),
+    ) as [AccountItem, AccountItem, AccountItem];
+    const series = ALL.map((n) =>
+      t.copy(n, 'Harrowmere (2019)', {
+        id: `${String(n)}7`,
+        kind: 'series',
+        ...(n === 1 ? { adult: true } : {}),
+      }),
+    ) as [AccountItem, AccountItem, AccountItem];
+    return { t, film, series };
+  }
+
+  const rowsOf = (t: Test) => ({
+    going: t.row(t.cards.continueWatching.get()),
+    next: t.row(t.cards.lastEpisodes.get()),
+    films: t.row(t.cards.favourites.movie.get()),
+    series: t.row(t.cards.favourites.series.get()),
+  });
+  const NOTHING = { going: [], next: [], films: [], series: [] };
+
+  it('L30 a star says it in every library, a film’s and a series’, whichever copy was shown', async () => {
+    const { t, film, series } = await mixed();
+    await t.cards.star(cardOf(...film), film[1], true);
+    await t.cards.star(cardOf(...series), series[2], true);
+    for (const n of ALL) expect(await t.marked(n)).toEqual([`${String(n)}1*`, `${String(n)}7*`]);
+    await t.all.ready();
+    expect(rowsOf(t)).toMatchObject({ films: ['1:11 2:21 3:31'], series: ['1:17 2:27 3:37'] });
+    await t.adult(false, ...ALL);
+    expect(rowsOf(t)).toEqual(NOTHING);
+    // Each record by itself too, on a screen of its own account.
+    for (const n of ALL) expect(t.all.of(t.key(n)).favourites.movie.get()).toEqual([]);
+  });
+
+  it('L31 so does a minute, in the library of the copy that played too', async () => {
+    const { t, film } = await mixed();
+    t.memory.note(cardOf(...film));
+    await t.at(film[1], 40);
+    expect(await t.marked(2)).toEqual([]);
+    await t.cards.left(film[1].itemKey);
+    for (const n of ALL) expect(await t.marked(n)).toEqual([`${String(n)}1`]);
+    expect(rowsOf(t).going).toEqual([expect.stringMatching(/^2:21@40 /)]);
+    await t.adult(false, ...ALL);
+    expect(rowsOf(t)).toEqual(NOTHING);
+    for (const n of ALL) expect(t.all.of(t.key(n)).continueWatching.get()).toEqual([]);
+  });
+
+  it('its own record gets the mark when no other library has anything to get', async () => {
+    const { t, film } = await mixed();
+    t.memory.note(cardOf(...film));
+    await t.at(film[1], 40);
+    t.use(2);
+    t.mark(1, EXPIRED);
+    t.mark(3, EXPIRED);
+    await t.cards.left(film[1].itemKey);
+    expect([await t.minutes(1), await t.marked(2), await t.minutes(3)]).toEqual([{}, ['21'], {}]);
+    const { minute } = t.writes();
+    await t.cards.left(film[1].itemKey);
+    await t.cards.opened(cardOf(...film));
+    expect(minute).not.toHaveBeenCalled();
+  });
+
+  it('L32 what an ended account knew is passed on with its mark', async () => {
+    const { t, film } = await mixed();
+    await t.at(film[0], 40);
+    await t.starred(film[0]);
+    t.use(2);
+    t.mark(1, EXPIRED);
+    await t.cards.opened(cardOf(film[1], film[2]));
+    expect([await t.marked(2), await t.marked(3)]).toEqual([
+      ['21', '21*'],
+      ['31', '31*'],
+    ]);
+  });
+
+  it('L33 an older record without the mark: judged by the others of its title, in every row', async () => {
+    const { t, film, series } = await mixed();
+    // Each saved from its own account's page: account 1's alone has the mark.
+    await t.at(film[0], 97);
+    await t.starred(film[1]);
+    await t.at(film[1], 40);
+    await t.starred(series[0]);
+    await t.starred(series[2]);
+    await t.episodeAt(series[1], 4, 30);
+    await t.episodeAt(series[2], 5, 99);
+    const other = t.copy(2, 'Larkhollow (1984)', { id: '29' });
+    await t.at(other, 5);
+    await t.starred(other);
+    await t.all.ready();
+    expect(rowsOf(t)).toEqual({
+      going: ['2:29@5', '2:2704@30', '2:21@40 1:11@97'],
+      next: ['3:3705@99 2:2704@30'],
+      films: ['2:21', '2:29'],
+      series: ['1:17 3:37'],
+    });
+    expect([await t.marked(2), await t.marked(3)]).toEqual([[], []]);
+    await t.adult(false, ...ALL);
+    expect(rowsOf(t)).toEqual({ going: ['2:29@5'], next: [], films: ['2:29'], series: [] });
+    await t.adult(true, ...ALL);
+    expect(rowsOf(t).films).toEqual(['2:21', '2:29']);
+  });
+
+  it('each record under its own library’s switch, as if it had the mark', async () => {
+    const { t, film } = await mixed();
+    for (const one of film) await t.starred(one);
+    await t.all.ready();
+    await t.adult(false, 1, 3);
+    expect(rowsOf(t).films).toEqual(['2:21']);
+    await t.adult(false, 2);
+    await t.adult(true, 3);
+    expect(rowsOf(t).films).toEqual(['3:31']);
+  });
+
+  it('L34 the account that says it has ended: still hidden, and nothing shows before it is read', async () => {
+    const { t, film } = await mixed();
+    await t.starred(film[0]);
+    await t.starred(film[1]);
+    const other = t.copy(2, 'Harrowmere (2019)', { id: '22' });
+    await t.starred(other);
+    await t.adult(false, ...ALL);
+    t.use(2);
+    t.mark(1, EXPIRED);
+    await t.all.ready();
+    const seen: string[][] = [];
+    const see = (): unknown => seen.push(t.row(t.cards.favourites.movie.get()));
+    see();
+    expect(t.cards.state.get()).toEqual({ loaded: false });
+    const stop = t.cards.favourites.movie.subscribe(see);
+    await vi.waitFor(() => expect(t.cards.state.get()).toEqual({ loaded: true }));
+    stop();
+    expect(seen).toEqual([[], ['2:22']]);
+    // One account alone is left: its own rows, judged all the same.
+    t.mark(3, EXPIRED);
+    expect(t.view.together.get()).toBe(false);
+    expect(t.row(t.cards.favourites.movie.get())).toEqual(['2:22']);
+  });
+
+  it('with one account chosen, its own records alone count, and no other library is read', async () => {
+    const { t, film } = await mixed();
+    await t.starred(film[0]);
+    await t.starred(film[1]);
+    await t.at(film[1], 40);
+    // Marked in that account too, on another copy: today each record goes by its own mark.
+    await t.starred(t.copy(2, 'Larkhollow 4K (2021)', { id: '22', adult: true }));
+    await t.adult(false, ...ALL);
+    await t.view.setView('one');
+    t.use(2);
+    await t.app.ready();
+    const read = vi.spyOn(t.library.repo, 'favourites');
+    expect(rowsOf(t)).toEqual({ ...NOTHING, going: ['2:21@40'], films: ['2:21'] });
+    await flush();
+    expect(t.cards.state.get()).toEqual({ loaded: true });
+    expect(read).not.toHaveBeenCalled();
+  });
+});
+
 describe('one account on screen (DESIGN.md §11)', () => {
   it('L12 with one saved account, or one chosen, all is AccountsLibrary’s own, as today', async () => {
     const t = await setup();
@@ -867,7 +1046,7 @@ describe('one account on screen (DESIGN.md §11)', () => {
   it('L26 All accounts, one takes part and another ended: its own rows, but a title opened there has the ended one’s star and minute', async () => {
     const { t, hd, uhd } = await oneLeft();
     await t.at(uhd, 10);
-    await t.all.ready();
+    await t.all.saved.ready();
     expect(t.row(t.cards.continueWatching.get())).toEqual(['1:12@10']);
     expect(t.cards.favourites.movie.get()).toEqual([]);
     const other = t.copy(1, 'Harrowmere (2019)', { id: '13' });

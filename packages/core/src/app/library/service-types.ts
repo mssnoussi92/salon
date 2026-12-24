@@ -101,6 +101,11 @@ export interface LibraryService {
    */
   readonly progress: ReadableStore<readonly Progress[]>;
   /**
+   * Every record, those that the visibility rule hides too, in no order. For no row and no screen: it
+   * says that a title is adult, and what is taken off by title (CORE-20).
+   */
+  readonly records: ReadableStore<readonly (Progress | Favourite)[]>;
+  /**
    * Continue watching (US-40 AC4, US-16 AC2): films and episodes in progress, newest first, at most
    * {@link CONTINUE_WATCHING_LIMIT}, without those the visibility rule hides (US-16 AC5).
    */

@@ -247,6 +247,14 @@ So **when an account goes away** (a trial ends, an account is removed), the star
 
 Taking a star off, or "Remove", also reaches the ended accounts' records, or the next opening would bring them back.
 
+**An adult title stays hidden wherever its record goes** (ADR-0020 §10.3). Providers don't agree on what is adult: one marks a film, or has it in an adult category, and another has it among the others. Each record is hidden by its own library's switch, so without more, a film played or starred while adult categories were shown would come back on Home from the account that doesn't mark it. So:
+- **what is written says `adult: true`** when any copy on the card has the mark, or the record that is passed on: the star, the minute, and the film's own record, written again when it is left (also when no other library has anything to get);
+- **a row judges a title by all its records** (`adultTitlesIn`, the rule of §2; a series by its star and by any episode). With a mark on one, each is shown or hidden as if it had it, by its own library's switch. So a record written before this, or by the player while the film runs, doesn't show it either. The records that hidden choices keep out of the rows count, and those of an account that has ended (`AccountsLibrary.whole`): the one with the mark is usually hidden itself;
+- **so the rows wait** until every saved account's library is read: they are empty, and `CardLibrary.state` says so. It is one read of the device's storage for each account that has ended;
+- with one saved account, or one chosen, nothing changes: a record goes by its own mark.
+
+What is left: a record without the mark, when no saved account's library has another one of that title with it. Nobody can tell then.
+
 **What is still lost:**
 - the account that ended was **removed** before its title was opened again with another account (its library stays on the device, US-06 AC3, but no saved account leads to it);
 - a title without a year, and an episode saved before PR 0 whose account has ended: only a record that says its year is written elsewhere;

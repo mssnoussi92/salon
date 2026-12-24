@@ -872,6 +872,54 @@ describe('every record, and every saved account (CORE-20; sources/cards/DESIGN.m
     t.views.update((views) => views.filter(({ id }) => id !== t.id(3)));
     expect(cards(t, t.all.saved.progress.get())).toEqual(['1:11', '2:21']);
   });
+
+  /** Each library as `<n>:`, with an `a` where adult ones show, and its records; `…` until it is read. */
+  const wholes = (t: Test): string[] =>
+    t.all.whole
+      .get()
+      .map(({ accountId, loaded, showAdult, records }) =>
+        [
+          `${String(t.number(accountId))}${showAdult ? 'a' : ''}:`,
+          ...(loaded ? records.map(({ itemKey }) => splitItemKey(itemKey)?.providerId) : ['…']),
+        ].join(' '),
+      );
+  const HIDDEN = seeded([
+    [1, ['film', '11', 10]],
+    [3, ['film', '31', 40, { adult: true }]],
+    [3, ['star', 'movie', '39', { categoryIds: ['7'], langTags: ['other'] }]],
+    [2, ['star', 'series', '29', { adult: true }]],
+  ]);
+
+  it('`whole` has every saved account’s library, with what its choices hide', async () => {
+    const t = await setup({ statuses: { 3: EXPIRED }, seed: HIDDEN });
+    expect(wholes(t)).toEqual(['1: 11', '2: …', '3: …']);
+    await t.all.saved.ready();
+    expect(wholes(t)).toEqual(['1: 11', '2: 29', '3: 31 39']);
+    expect(cards(t, t.all.saved.favourites.movie.get())).toEqual([]);
+    // What changes there without a row changing is told too.
+    const seen = vi.fn();
+    const stop = t.all.whole.subscribe(seen);
+    await t.app.setFavourite(star(t.key(3), 'movie', '39'), false);
+    await flush();
+    expect(wholes(t)[2]).toBe('3: 31');
+    expect(seen).toHaveBeenCalled();
+    seen.mockClear();
+    await t.choices.of(t.key(2)).setShowAdult(true);
+    expect(wholes(t)).toEqual(['1: 11', '2a: 29', '3: 31']);
+    expect(seen).toHaveBeenCalled();
+    stop();
+  });
+
+  it('with one account chosen `whole` is its library, and nothing more is read', async () => {
+    const t = await setup({ seed: HIDDEN });
+    await t.view.setView('one');
+    expect(wholes(t)).toEqual(['1: 11']);
+    await flush();
+    expect(t.reads()).toEqual({ 1: 2, 2: 0, 3: 0 });
+    // All accounts again: the others are read by themselves.
+    await t.view.setView('all');
+    await vi.waitFor(() => expect(wholes(t)).toEqual(['1: 11', '2: 29', '3: 31 39']));
+  });
 });
 
 describe('one account: exactly as before (ADR-0020 §9.7, §10.7; US-69 AC8)', () => {
