@@ -1,7 +1,9 @@
 // What FILE_FORMAT covers (CMP-03a, F7; DESIGN.md §5). The query is cut into words by today's code,
 // the titles in a file were cut by the code that built it: when the two differ, a search misses
 // titles and nothing says so. So the words, the tags and the layout that a format stands for are
-// written down here. Invented names only.
+// written down here. The title and language rules have versions of their own in the header (RULES,
+// CHORE-SEARCH-17): they move a word from the title to the words beside it, or change a tag, and a
+// search misses a title for that in one corner only (DESIGN.md §5). Invented names only.
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -22,12 +24,16 @@ import { FILE_FORMAT, ITEMS_PER_BLOCK } from './rows.ts';
 const WHAT_TO_DO = `
 What an index file holds of the same names is no longer what FORMAT in this test says.
 
-The files on the server were made by the code before yours. With the same number they would still be
-opened, and searches would miss titles in them without a word. If you meant this change:
-  1. raise FILE_FORMAT by one, in server/companion/src/modules/search-index/rows.ts: the files of
-     the old format are then removed, and each index is built again when a device asks for it;
-  2. in index-format.test.ts, put the new number in FORMAT together with what was received below.
-     Never the one without the other.
+The files on the server were made by the code before yours. If you meant this change, it is one of two:
+  - a word is on the other side of the |, or a tag differs, because you changed TITLE_RULES or
+    CONTENT_LANGUAGE_RULES and raised their dataVersion. Leave FILE_FORMAT: a file says which rules
+    made it, still answers, and is built again when a device asks. In index-format.test.ts, put in
+    FORMAT what was received below;
+  - anything else: names are cut into other words, or the layout is another. With the same number the
+    old files would still be opened, and searches would miss titles in them without a word:
+      1. raise FILE_FORMAT by one, in server/companion/src/modules/search-index/rows.ts: the files of
+         the old format are then removed, and each index is built again when a device asks for it;
+      2. put the new number in FORMAT together with what was received. Never the one without the other.
 If you did not mean it, the change is in core/search, core/domain (text, language), rows.ts or
 index-file.ts.
 `;
@@ -91,7 +97,7 @@ const ITEMS = NAMES.map(([kind, name, year], at): ItemSummary => {
   return { kind, id: String(at), name, ...titled, categoryIds: ['1'], addedAt: at };
 });
 
-it('F7 other words or tags from the same names fail this test until FILE_FORMAT is raised', () => {
+it('F7 other words or tags from the same names fail this test, which says what to raise', () => {
   const words = ITEMS.map((item) => {
     const { titleWords, otherWords } = searchRowOf(item.kind as CatalogueKind, item);
     return [item.name, `${titleWords} | ${otherWords}`];

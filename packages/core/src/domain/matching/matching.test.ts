@@ -28,9 +28,9 @@ import {
   type RankCandidates,
 } from './types.ts';
 
-describe('MATCH_RULES v1: data (ADR-0020 §2.2)', () => {
-  it('is version 1, with years from 1900 to 2099', () => {
-    expect(MATCH_RULES.dataVersion).toBe(1);
+describe('MATCH_RULES v2: data (ADR-0020 §2.2)', () => {
+  it('is version 2, with years from 1900 to 2099', () => {
+    expect(MATCH_RULES.dataVersion).toBe(2);
     expect(MATCH_RULES.yearMin).toBe(1900);
     expect(MATCH_RULES.yearMax).toBe(2099);
   });

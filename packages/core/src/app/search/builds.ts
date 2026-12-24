@@ -16,7 +16,7 @@ export interface IndexFacts {
    * index a source like it (`SourceCapabilities.serverIndexable`).
    */
   readonly mayBuild: boolean;
-  /** When this device stopped its build; undefined: it didn't. */
+  /** When this device last stopped its build; undefined: it didn't. */
   readonly stoppedAt?: number;
 }
 
@@ -43,12 +43,12 @@ export function planOf(
   return accounts.map(({ accountId, ref, mayBuild, stoppedAt }): PlannedBuild => {
     const known = before.find((one) => one.accountId === accountId);
     if (known !== undefined && known.phase.at !== 'rest') return known;
-    const rested = stoppedAt === undefined ? now : stoppedAt + limits.stoppedRestMs;
     const phase: BuildPhase =
-      mayBuild && isOld(ref, now, limits)
-        ? { at: 'waiting', from: Math.max(now, rested) }
-        : { at: 'rest' };
-    return { accountId, phase, askedAgain: known?.askedAgain ?? false };
+      mayBuild && isOld(ref, now, limits) ? { at: 'waiting', from: now } : { at: 'rest' };
+    return {
+      ...{ accountId, phase, askedAgain: known?.askedAgain ?? false },
+      ...(stoppedAt === undefined ? {} : { restsUntil: stoppedAt + limits.stoppedRestMs }),
+    };
   });
 }
 
@@ -94,9 +94,13 @@ export function afterAnswer(
   now: number,
   limits: SearchLimits,
 ): BuildPlan {
-  const phaseAfter = (before: BuildPhase): BuildPhase => {
+  const phaseAfter = ({ phase: before, restsUntil = 0 }: PlannedBuild): BuildPhase => {
     const { state, indexId, step, error } = status;
     if (state === 'ready') return { at: 'rest' };
+    // Our own stop: its turn comes once it has rested.
+    if (state === 'failed' && error === undefined && restsUntil > now) {
+      return { at: 'waiting', from: restsUntil };
+    }
     // No second try: the provider would refuse again. Without an error another screen stopped it,
     // for a film that is still playing there.
     if (state === 'failed') return { at: 'gave-up', ...(error === undefined ? {} : { error }) };
@@ -111,7 +115,7 @@ export function afterAnswer(
       askAt: now + limits.pollMs,
     };
   };
-  return withPhase(plan, accountId, (one) => ({ ...one, phase: phaseAfter(one.phase) }));
+  return withPhase(plan, accountId, (one) => ({ ...one, phase: phaseAfter(one) }));
 }
 
 /** Nothing that searches is there: no answer, or the server's own 502 in its place (ADR-0012 §11). */
@@ -153,8 +157,8 @@ export const mayHaveStarted = ({ httpStatus }: AppError): boolean =>
 /**
  * The index of this account is gone: the companion started again in the middle of the build, a build
  * failed while this device was asleep (its failure is told for 5 minutes, CORE-01e), or nobody
- * searched it for 30 days. It is asked for once more, after its rest if it has one; not at all when
- * its build was given up already.
+ * searched it for 30 days. It is asked for once more, not before its turn if it waits for one; not at
+ * all when its build was given up already.
  */
 export function afterGone(plan: BuildPlan, accountId: AccountId, now: number): BuildPlan {
   return withPhase(plan, accountId, (one) => {
@@ -166,7 +170,10 @@ export function afterGone(plan: BuildPlan, accountId: AccountId, now: number): B
   });
 }
 
-/** This device stopped the build of this account, for something that plays: it rests first. */
+/**
+ * This device stopped the build of this account, for something that plays. It is asked for as soon as
+ * nothing plays any more: one that was over by then, or being saved, is there. Else it rests first.
+ */
 export function afterStopped(
   plan: BuildPlan,
   accountId: AccountId,
@@ -175,7 +182,7 @@ export function afterStopped(
 ): BuildPlan {
   return withPhase(plan, accountId, (one) =>
     one.phase.at === 'waiting' || one.phase.at === 'running'
-      ? { ...one, phase: { at: 'waiting', from: now + limits.stoppedRestMs } }
+      ? { ...one, phase: { at: 'waiting', from: now }, restsUntil: now + limits.stoppedRestMs }
       : one,
   );
 }

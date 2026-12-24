@@ -36,9 +36,9 @@ export function createIndexFiles({ dir, budgetBytes, now }: IndexFilesDeps): Ind
     const path = indexFileOf(dir, indexId);
     const header = await readIndexHeader(path);
     if (header.ok) {
-      const { builtAt, counts } = header.value;
+      const { builtAt, rules, counts } = header.value;
       const { size, mtimeMs } = await stat(path);
-      known.set(indexId, { builtAt, counts, bytes: size, usedAt: mtimeMs });
+      known.set(indexId, { builtAt, rules, counts, bytes: size, usedAt: mtimeMs });
       // What the disk refuses to read may be good. The others never get better.
     } else if (header.error !== 'unreadable') await remove(indexId);
   }
@@ -56,10 +56,10 @@ export function createIndexFiles({ dir, budgetBytes, now }: IndexFilesDeps): Ind
       return part;
     },
 
-    async keep(indexId, { builtAt, counts }) {
+    async keep(indexId, { builtAt, rules, counts }) {
       await keepPart(dir, indexId);
       const { size } = await stat(indexFileOf(dir, indexId));
-      known.set(indexId, { builtAt, counts, bytes: size, usedAt: now() });
+      known.set(indexId, { builtAt, rules, counts, bytes: size, usedAt: now() });
       return size;
     },
 

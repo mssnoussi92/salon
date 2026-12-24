@@ -10,7 +10,7 @@ import { cleanTitle } from '../text/clean-title.ts';
 import { foldWords } from '../text/normalise.ts';
 import { itemFactsOf } from './item-facts.ts';
 import { MATCHING_RULES } from './rules.ts';
-import type { MatchingRules } from './types.ts';
+import type { ItemMatchFacts, MatchingRules } from './types.ts';
 
 /** What a card reads of a copy: its raw name, and the title and the year its list shows. */
 export type CardItem = Pick<ItemSummary, 'kind' | 'name' | 'title' | 'year'>;
@@ -69,6 +69,30 @@ export function copyLanguagesOf(
   return LANG_TAGS.filter((tag) => said.includes(tag) || categoryTags.includes(tag));
 }
 
+/** The title and the year that the lists show, read by the words of ADR-0020 §2.2 once more. */
+function shownFactsOf(
+  { kind, title, year }: CardItem,
+  rules: MatchingRules,
+): ItemMatchFacts | null {
+  const shown = { kind, name: title, ...(year === undefined ? {} : { year }) };
+  return itemFactsOf(shown, [], rules);
+}
+
+/**
+ * The facts of a film or a series as a card reads it, for `compareItems`: `Larkhollow [FR] (2021)`
+ * is `Larkhollow (2021)` in French, which its raw name (`itemFactsOf`) doesn't say.
+ */
+export function titleFactsOf(
+  item: CardItem,
+  categoryTags: readonly LangTag[],
+  rules: MatchingRules = MATCHING_RULES,
+): ItemMatchFacts | null {
+  const facts = shownFactsOf(item, rules);
+  return facts === null
+    ? null
+    : { ...facts, langFacts: copyLanguagesOf(item, categoryTags, rules) };
+}
+
 /**
  * The card of a film or a series; null when nothing is left to agree on (`FHD`, no year).
  *
@@ -87,11 +111,7 @@ export function cardMatchOf(
   rules: MatchingRules = MATCHING_RULES,
 ): CardMatch | null {
   const { kind, title, year } = item;
-  const facts = itemFactsOf(
-    { kind, name: title, ...(year === undefined ? {} : { year }) },
-    [],
-    rules,
-  );
+  const facts = shownFactsOf(item, rules);
   if (facts?.year !== undefined) {
     return { key: `${kind}|${facts.key}|${String(facts.year)}`, dated: true, title: facts.key };
   }

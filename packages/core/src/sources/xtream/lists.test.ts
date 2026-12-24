@@ -344,6 +344,27 @@ describe('readItem: films', () => {
   });
 });
 
+describe('readItem: the categories of a title', () => {
+  const idsOf = (fields: object, categoryId?: string): readonly string[] | undefined =>
+    readItem('movie', { name: 'A', stream_id: 1, ...fields }, categoryId, SECRETS)?.categoryIds;
+
+  it('are each there once: the one asked for, then the title’s own, in their order', () => {
+    const own = { category_id: 7, category_ids: ['9', 7, '3', '9', null, '5'] };
+    expect(idsOf(own, '3')).toStrictEqual(['3', '7', '9', '5']);
+    expect(idsOf(own)).toStrictEqual(['7', '9', '3', '5']);
+    expect(idsOf({}, '3')).toStrictEqual(['3']);
+    expect(idsOf({})).toStrictEqual([]);
+  });
+
+  it('are read in a time that grows with their number, no faster', () => {
+    // Each was looked up in the list of those before it: minutes for this title.
+    const many = Array.from({ length: 150_000 }, (_, at) => at + 1);
+    const ids = idsOf({ category_ids: many }, '150000');
+    expect(ids).toHaveLength(many.length);
+    expect(ids?.slice(0, 3)).toStrictEqual(['150000', '1', '2']);
+  });
+});
+
 describe('readItem: series', () => {
   it('reads a series from series_id and cover; addedAt from last_modified', () => {
     expect(

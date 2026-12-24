@@ -1,6 +1,13 @@
 // What the player feature takes and gives (US-42). In their own file so the feature's entry
 // (index.ts, in the first download) and its lazy screen share them without an import cycle.
-import type { AccountView, BusyRefusal, GroupedLive, lineOf, OtherSources } from '@salon/core/app';
+import type {
+  AccountView,
+  BusyRefusal,
+  GroupedLive,
+  lineOf,
+  listWith,
+  OtherSources,
+} from '@salon/core/app';
 import type { PlayContext, ReadableStore, UiMode } from '@salon/core/ports';
 import type { Navigation, PageAccount } from '../../shell/types.ts';
 import type { GroupedZapLists } from '../live/zap-rows.ts';
@@ -88,6 +95,8 @@ export interface PlayerSources extends Pick<
    * policy's module, which loads only with two saved accounts or more (04 B7).
    */
   readonly lineOf: typeof lineOf;
+  /** The policy's `listWith`, for the same reason: a film's list with the copy chosen in it (CORE-20). */
+  readonly listWith: typeof listWith;
 }
 
 /** What a list, a detail page or Home calls to play an item. */

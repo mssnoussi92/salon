@@ -1,4 +1,4 @@
-// The clean-title rules, v3 (US-29b; PRD US-29 AC1, MOV-05). DATA: the words `cleanTitle` takes off a
+// The clean-title rules, v4 (US-29b; PRD US-29 AC1, MOV-05). DATA: the words `cleanTitle` takes off a
 // film's or a series' raw name, and where in the name it may take them. The PO tunes it in a data PR
 // with names in clean-title.names.ts, bumping `dataVersion`: the lists a device has saved are then
 // cleaned again, from their raw names (core/data/catalogue-repository.ts). Bump it too when the code
@@ -55,7 +55,7 @@ export interface TitleRules {
 }
 
 export const TITLE_RULES: TitleRules = {
-  dataVersion: 3,
+  dataVersion: 4,
   language: CONTENT_LANGUAGE_RULES,
   match: MATCH_RULES,
 
@@ -110,6 +110,7 @@ export const TITLE_RULES: TitleRules = {
     '8K',
     'Full HD',
     'Ultra HD',
+    'UltraHD',
     'MULTI',
     'VF',
     'VFF',

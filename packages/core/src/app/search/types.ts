@@ -215,6 +215,11 @@ export interface PlannedBuild {
   readonly phase: BuildPhase;
   /** Its index was gone once, and was asked for again. Not a second time. */
   readonly askedAgain: boolean;
+  /**
+   * This device stopped its build, which the companion won't start again before then. It is asked for
+   * all the same, once: the build may have been over, or nearly.
+   */
+  readonly restsUntil?: number;
 }
 
 /** Whose index is asked for, in this order, one at a time: the account in use first. */

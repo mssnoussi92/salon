@@ -8,7 +8,7 @@
 // on nothing (CHORE-PLAYER-15).
 // TV and the desktop keep their one line and Last channel's word. happy-dom lays nothing out:
 // player-last, player-banner and player-sources.test.tsx check the behaviour. Placeholders only.
-import { lineOf, type AccountView } from '@salon/core/app';
+import { lineOf, listWith, type AccountView } from '@salon/core/app';
 import { accountIdFromBytes, appError, type AccountId } from '@salon/core/domain';
 import { writable, type PlaybackTracks, type UiMode } from '@salon/core/ports';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -128,6 +128,7 @@ async function start(
       notice: writable(null),
       accounts: writable(views),
       lineOf,
+      listWith,
       list: () => null,
       choose: () => Promise.resolve(),
       retryOrigin: () => Promise.resolve(),

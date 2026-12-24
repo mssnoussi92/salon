@@ -300,6 +300,11 @@ export function setupSearch(o: Options = {}) {
       refs.set(id(n), refOf(n));
       setPhase(n, { at: 'rest' });
     },
+    /** The question how its build goes was answered 404: its index is gone, and asked for again. */
+    lost(n: number) {
+      refs.delete(id(n));
+      setPhase(n, { at: 'waiting', from: clock.now() });
+    },
     /** What was asked since the last time, without what only prepares. */
     asked(): string[] {
       const some = questions.splice(0).map(({ what }) => what);
