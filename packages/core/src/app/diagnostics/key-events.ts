@@ -2,7 +2,8 @@
 // `keys`: "`key`, `code`, `keyCode`, the mapped action"; US-14 AC1, GA-3: which keys and which Back
 // each device delivers). US-11b's input source makes them (`KeyLogEntry` in @salon/focus, which the
 // core can't import: the same fields, structurally): every key the page received, mapped or not,
-// and never one typed in a text field (focus DESIGN.md §13), so nothing typed reaches the log.
+// and never one typed in a text field (focus DESIGN.md §13), so nothing typed reaches the log. Since
+// US-52b the root records them only while Diagnostics' key test is open (US-52 AC5, 2026-12-24).
 import { INPUT_ACTIONS, type InputAction, type InputEvent } from '../../ports/index.ts';
 
 /** One key received, as `salon-diag` and Diagnostics keep it. */

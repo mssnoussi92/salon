@@ -8,8 +8,12 @@
 // oldest first.
 import type { Db, StorageFactory, UpgradeFn } from '../../ports/index.ts';
 
-/** Bump it to change a store: `salon-diag` is dropped and recreated, never migrated (03 §5.3). */
-export const SALON_DIAG_VERSION = 1;
+/**
+ * Bump it to change a store: `salon-diag` is dropped and recreated, never migrated (03 §5.3).
+ * 2: the keys of whole sessions that version 1 kept are gone; only Diagnostics' key test records
+ * keys now (US-52b; US-52 AC5).
+ */
+export const SALON_DIAG_VERSION = 2;
 
 /** 03 §5.3: the last 200 log entries, 50 perf events (DIAG-10) and 50 key events (DIAG-05). */
 export const DIAG_RING_CAPACITY = { logs: 200, perf: 50, keys: 50 } as const;

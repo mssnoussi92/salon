@@ -2,10 +2,11 @@
 // detail parts of a timing, a key and an error, shared by the rows and the report so both say the
 // same. Pure: the translator comes in.
 import type { PerfEvent, PerfEventType } from '@salon/core/app';
+import type { FormatId, FormatLine, FormatVerdict } from '@salon/core/capabilities';
 import type { ItemKind } from '@salon/core/domain';
-import type { EngineId, LogEntry } from '@salon/core/ports';
+import type { EngineId, InputAction, LogEntry } from '@salon/core/ports';
 import type { MessageKey, Translator } from '../../i18n/types.ts';
-import type { ErrorRow, KeyRow } from './types.ts';
+import type { ErrorRow, Fact, KeyRow } from './types.ts';
 
 /** 05 §4.13's names of the event types, in CORE-14's order. */
 export const PERF_TYPE_NAME = {
@@ -19,7 +20,7 @@ export const PERF_TYPE_NAME = {
 } as const satisfies Readonly<Record<PerfEventType, MessageKey>>;
 
 /** The playback engines by their own names (US-52 AC2: "with the playback engine used"). */
-const ENGINE_NAME: Readonly<Record<EngineId, string>> = {
+export const ENGINE_NAME: Readonly<Record<EngineId, string>> = {
   html5: 'HTML5',
   hlsjs: 'hls.js',
   mpegts: 'mpegts.js',
@@ -40,11 +41,54 @@ const CATEGORY = {
   episode: 'diagnostics.category.episode',
 } as const satisfies Readonly<Record<ItemKind, MessageKey>>;
 
-const PHASE = {
-  down: 'diagnostics.phase.down',
-  repeat: 'diagnostics.phase.repeat',
-  up: 'diagnostics.phase.up',
-} as const satisfies Readonly<Record<KeyRow['event']['phase'], MessageKey>>;
+/** The formats asked about (US-52b), in the report's order. */
+const FORMAT_NAME = {
+  live: 'diagnostics.format.live',
+  'live-hlsjs': 'diagnostics.format.live.hlsjs',
+  'live-hevc': 'diagnostics.format.live.hevc',
+  h264: 'diagnostics.format.h264',
+  'h264-4k': 'diagnostics.format.h264.uhd',
+  hevc: 'diagnostics.format.hevc',
+  'hevc-4k': 'diagnostics.format.hevc.uhd',
+  'hevc-4k-10bit': 'diagnostics.format.hevc.uhd.tenbit',
+  mkv: 'diagnostics.format.mkv',
+  ts: 'diagnostics.format.ts',
+  avi: 'diagnostics.format.avi',
+  ac3: 'diagnostics.format.ac3',
+  eac3: 'diagnostics.format.eac3',
+  dts: 'diagnostics.format.dts',
+} as const satisfies Readonly<Record<FormatId, MessageKey>>;
+const FORMATS = Object.keys(FORMAT_NAME) as readonly FormatId[];
+
+const VERDICT = {
+  yes: 'diagnostics.format.yes',
+  no: 'diagnostics.format.no',
+  unsure: 'diagnostics.format.unsure',
+  unknown: 'diagnostics.format.unknown',
+} as const satisfies Readonly<Record<FormatVerdict, MessageKey>>;
+
+/** What a key does in Salon, as the remote's keys are called at home. A digit has its own words. */
+const ACTION_NAME = {
+  up: 'diagnostics.action.up',
+  down: 'diagnostics.action.down',
+  left: 'diagnostics.action.left',
+  right: 'diagnostics.action.right',
+  ok: 'diagnostics.action.ok',
+  back: 'diagnostics.action.back',
+  menu: 'diagnostics.action.menu',
+  playPause: 'diagnostics.action.playpause',
+  play: 'diagnostics.action.play',
+  pause: 'diagnostics.action.pause',
+  stop: 'diagnostics.action.stop',
+  fastForward: 'diagnostics.action.fastforward',
+  rewind: 'diagnostics.action.rewind',
+  channelUp: 'diagnostics.action.channelup',
+  channelDown: 'diagnostics.action.channeldown',
+  red: 'diagnostics.action.red',
+  green: 'diagnostics.action.green',
+  yellow: 'diagnostics.action.yellow',
+  blue: 'diagnostics.action.blue',
+} as const satisfies Readonly<Record<Exclude<InputAction, `digit${number}`>, MessageKey>>;
 
 /** "2.1 s" · "2,1 s": tenths of a second, one decimal always, so the table's columns line up. */
 export function seconds(ms: number, words: Translator): string {
@@ -115,34 +159,84 @@ export function timingParts(
   return parts;
 }
 
+/**
+ * "No · Salon expects yes": the browser's answer (US-52b), whether the picture may stutter, and what
+ * the capability table believes when it is the opposite.
+ */
+function formatValue(line: FormatLine | undefined, words: Translator): string {
+  const { t } = words;
+  const parts = [t(VERDICT[line?.says ?? 'unknown'])];
+  if (line?.stutters === true) parts.push(t('diagnostics.format.stutters'));
+  if (line?.expects !== undefined) {
+    parts.push(
+      t(
+        line.expects === 'yes' ? 'diagnostics.format.expects.yes' : 'diagnostics.format.expects.no',
+      ),
+    );
+  }
+  return joined(parts);
+}
+
+/** The formats' lines; the values are null until the browser has answered (`lines` null). */
+export function formatFacts(lines: readonly FormatLine[] | null, words: Translator): Fact[] {
+  return FORMATS.map((id) => ({
+    id,
+    label: words.t(FORMAT_NAME[id]),
+    value:
+      lines === null
+        ? null
+        : formatValue(
+            lines.find((line) => line.id === id),
+            words,
+          ),
+  }));
+}
+
 /** A key's name as the page received it; webOS reports Back (461) with no name. */
 export function keyName(row: KeyRow, words: Translator): string {
-  const { key } = row.event;
+  const { key, delivery } = row.event;
+  if (delivery === 'popstate') return words.t('diagnostics.key.popstate');
+  if (key === ' ') return 'Space';
   return key === '' || key === 'Unidentified' ? words.t('diagnostics.key.unnamed') : key;
 }
 
-/** The action the key map gave it (`→ down`), or none. */
+/** What Salon does with it (`→ Down`), or that it does nothing. */
 export function keyAction(row: KeyRow, words: Translator): string {
+  const { t } = words;
   const { action } = row.event;
-  return action === undefined
-    ? words.t('diagnostics.key.unmapped')
-    : words.t('diagnostics.key.action', action);
+  if (action === undefined) return t('diagnostics.key.unmapped');
+  const digit = /^digit(\d)$/.exec(action)?.[1];
+  return t(
+    'diagnostics.key.action',
+    digit === undefined
+      ? t(ACTION_NAME[action as keyof typeof ACTION_NAME])
+      : t('diagnostics.action.digit', digit),
+  );
 }
 
-/** A key's details: pressed, held or released; its code; whether Salon handled it. */
+/** A key's details: its codes, and whether it was held. A Back from the browser has none. */
 export function keyParts(row: KeyRow, words: Translator): string[] {
   const { t } = words;
   const { event } = row;
-  if (event.delivery === 'popstate') return [t('diagnostics.key.popstate')];
+  if (event.delivery === 'popstate') return [];
+  const code = event.code === '' ? t('diagnostics.none') : event.code;
   return [
-    t(PHASE[event.phase]),
-    t(
-      'diagnostics.key.code',
-      event.code === '' ? t('diagnostics.none') : event.code,
-      String(event.keyCode),
-    ),
-    t(event.consumed ? 'diagnostics.key.consumed' : 'diagnostics.key.free'),
+    t('diagnostics.key.code', code, String(event.keyCode)),
+    ...(event.phase === 'repeat' ? [t('diagnostics.key.held')] : []),
   ];
+}
+
+/**
+ * A key's line in the key test, short enough for a picture with many of them: a code that is the
+ * key's name isn't said twice (the text report has them all in full).
+ */
+export function keyFact(row: KeyRow, words: Translator): Fact {
+  const { event, key } = row;
+  const parts = keyParts(row, words);
+  if (event.code !== '' && event.code === event.key) {
+    parts[0] = words.t('diagnostics.key.number', String(event.keyCode));
+  }
+  return { id: key, label: keyName(row, words), value: joined([keyAction(row, words), ...parts]) };
 }
 
 /** A log entry's fields as `key=value`. */

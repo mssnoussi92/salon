@@ -3,24 +3,13 @@
 // screen, the M8 counters and where the logs are kept. Pure: the screen and the report write the
 // same lines from the same input.
 import type { DiagnosticsSnapshot } from '@salon/core/app';
-import type { DeviceInfo, UiMode } from '@salon/core/ports';
+import type { DeviceInfo, EngineName, UiMode } from '@salon/core/ports';
 import type { LanguageChoice, Locale } from '../../i18n/locale.ts';
 import type { MessageKey, Translator } from '../../i18n/types.ts';
 import type { UiModeSource, UiModeState } from '../../shell/types.ts';
 import type { VersionState } from '../settings/types.ts';
-import { joined } from './words.ts';
-
-type FactId =
-  'app' | 'build' | 'interface' | 'rules' | 'device' | 'browser' | 'screen' | 'plays' | 'storage';
-
-export interface Fact {
-  readonly id: FactId;
-  readonly label: string;
-  /** Null while it loads: a text bar shows (05 §4.15.1). */
-  readonly value: string | null;
-  /** A technical value (the build ID, the user agent): left to right, in tabular digits. */
-  readonly ltr?: true;
-}
+import type { Fact } from './types.ts';
+import { ENGINE_NAME, joined } from './words.ts';
 
 export interface FactsInput {
   readonly version: VersionState;
@@ -34,7 +23,9 @@ export interface FactsInput {
     readonly keys: number;
   };
   readonly profile: string;
-  readonly device: Pick<DeviceInfo, 'userAgent' | 'screen'>;
+  readonly device: Pick<DeviceInfo, 'userAgent' | 'screen' | 'engine'>;
+  /** Absent: not known, or not yet. */
+  readonly touch?: boolean;
   readonly viewport: { readonly w: number; readonly h: number };
   readonly snapshot: DiagnosticsSnapshot;
 }
@@ -50,6 +41,16 @@ const LANGUAGE_NAME = {
   en: 'settings.language.en',
   fr: 'settings.language.fr',
 } as const satisfies Readonly<Record<Locale, MessageKey>>;
+
+const BROWSER_NAME: Readonly<Record<EngineName, string>> = {
+  chromium: 'Chromium',
+  webkit: 'WebKit (Safari)',
+  gecko: 'Gecko (Firefox)',
+};
+
+/** "Chromium 120": the browser's engine and its version, which the rules go by. */
+export const browserName = ({ engine }: FactsInput['device']): string =>
+  `${BROWSER_NAME[engine.name]} ${String(engine.major)}`;
 
 /**
  * "TV (automatic)", "TV (from the address)", "TV (chosen in Settings)" (US-52 AC1). A switch, not
@@ -113,6 +114,12 @@ function storageFact(snapshot: DiagnosticsSnapshot, words: Translator): string {
     : where;
 }
 
+/** The engine of the last play (US-43 AC4), of this session or an earlier one. */
+function playerFact(snapshot: DiagnosticsSnapshot, words: Translator): string {
+  const last = [...snapshot.perf].reverse().find((event) => event.engine !== undefined);
+  return last?.engine === undefined ? words.t('diagnostics.player.none') : ENGINE_NAME[last.engine];
+}
+
 /** The facts, in the order the screen lists them. */
 export function factsOf(input: FactsInput, words: Translator): Fact[] {
   const { t, format } = words;
@@ -152,17 +159,24 @@ export function factsOf(input: FactsInput, words: Translator): Fact[] {
       label: t('diagnostics.fact.device'),
       value: t('diagnostics.device', input.profile, n(rules.formats), n(rules.keys)),
     },
+    { id: 'engine', label: t('diagnostics.fact.engine'), value: browserName(device), ltr: true },
     { id: 'browser', label: t('diagnostics.fact.browser'), value: device.userAgent, ltr: true },
     {
       id: 'screen',
       label: t('diagnostics.fact.screen'),
-      value: t(
-        'diagnostics.screen',
-        size(device.screen.w, device.screen.h),
-        size(viewport.w, viewport.h),
-        format.number(device.screen.dpr),
-      ),
+      value: joined([
+        t(
+          'diagnostics.screen',
+          size(device.screen.w, device.screen.h),
+          size(viewport.w, viewport.h),
+          format.number(device.screen.dpr),
+        ),
+        ...(input.touch === undefined
+          ? []
+          : [t(input.touch ? 'diagnostics.touch' : 'diagnostics.touch.none')]),
+      ]),
     },
+    { id: 'player', label: t('diagnostics.fact.player'), value: playerFact(input.snapshot, words) },
     { id: 'plays', label: t('diagnostics.fact.plays'), value: playsFact(input.snapshot, words) },
     {
       id: 'storage',

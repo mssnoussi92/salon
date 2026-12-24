@@ -37,6 +37,7 @@ function input(overrides: Partial<FactsInput> = {}): FactsInput {
     device: {
       userAgent: 'Mozilla/5.0 (Web0S; Linux/SmartTV) Chrome/79.0.3945.79',
       screen: { w: 1920, h: 1080, dpr: 1 },
+      engine: { name: 'chromium', major: 79 },
     },
     viewport: { w: 1920, h: 1080 },
     snapshot: EMPTY,
@@ -121,10 +122,31 @@ describe('factsOf', () => {
   });
 });
 
+describe('the device’s own facts (US-52b)', () => {
+  it('the engine and its version, the touch, and the player of the last play', () => {
+    const facts = factsOf(input({ touch: true }), en);
+    expect(valueOf(facts, 'engine')).toBe('Chromium 79');
+    expect(valueOf(facts, 'screen')).toBe(
+      '1,920 × 1,080 · window 1,920 × 1,080 · pixel ratio 1 · touch screen',
+    );
+    expect(valueOf(facts, 'player')).toBe('None yet');
+    expect(valueOf(factsOf(input({ touch: false }), fr), 'screen')).toMatch(/ · pas tactile$/);
+    const perf = (['hlsjs', 'html5', undefined] as const).map((engine) => ({
+      at: AT,
+      type: 'play-live' as const,
+      totalMs: 1,
+      outcome: 'ok' as const,
+      ...(engine === undefined ? {} : { engine }),
+    }));
+    const played = factsOf(input({ snapshot: { ...EMPTY, perf } }), en);
+    expect(valueOf(played, 'player')).toBe('HTML5');
+  });
+});
+
 describe('buildReport', () => {
   it('an empty session: every section says "(none)", the table "–"', () => {
     const report = buildReport(
-      { facts: factsOf(input(), en), view: viewOf(EMPTY), takenAt: AT },
+      { facts: factsOf(input(), en), formats: [], view: viewOf(EMPTY), takenAt: AT },
       en,
     ).split('\n');
     expect(report.slice(0, 3)).toEqual([
