@@ -517,8 +517,11 @@ const FILE_NEWS = {
   'too-large': 'tracks.file.large',
   'no-cues': 'tracks.file.empty',
   unreadable: 'tracks.file.unreadable',
+  'not-loaded': 'tracks.file.unloaded',
   'not-shown': 'tracks.file.unsupported',
 } as const satisfies Readonly<Record<Exclude<SubtitleFileNews['kind'], 'added'>, MessageKey>>;
+/** That one is two sentences with something to do: longer than a toast's 3 s. */
+const NOT_LOADED_MS = 8000;
 
 /** A stopped film starts again where it was, unless it was near its end (then from the start). */
 const RESUME_BEFORE_END_SEC = 10;
@@ -966,11 +969,14 @@ export function createPlayerModel(
       ? null
       : createSubtitleFiles({
           control: outside,
+          left: () => left,
           tell(news) {
             const { t } = ctx.i18n.translator.get();
             const text =
               news.kind === 'added' ? t('tracks.file.added', news.name) : t(FILE_NEWS[news.kind]);
-            ctx.overlays.showToast({ text });
+            ctx.overlays.showToast(
+              news.kind === 'not-loaded' ? { text, durationMs: NOT_LOADED_MS } : { text },
+            );
           },
         });
   let picking = false;
@@ -1172,11 +1178,9 @@ export function createPlayerModel(
             picking = false;
             stoppedWhilePicking = false;
             if (left) return;
-            const after = (): void => {
-              if (!left && resume && view.get().s === 'stopped') retry();
-            };
-            if (file === null) after();
-            else void files.load(file).then(after);
+            if (file !== null) void files.load(file);
+            // The film never waits for the file, nor for what reads it (CHORE-SIZE-17).
+            if (resume && view.get().s === 'stopped') retry();
           },
           shift(deltaSec) {
             show();

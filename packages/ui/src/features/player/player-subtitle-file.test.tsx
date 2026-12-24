@@ -6,8 +6,9 @@
 // the keys and the finger; a file that can't be used says why, in English and French; a film the
 // picker's hiding stopped plays on. Where it has none (the TVs), and on live, nothing changes. The
 // subtitle lines are written for the test.
+import { loadSubtitleReader } from '@salon/core/app';
 import type { PlaybackTrack, PlaybackTracks } from '@salon/core/ports';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FSI, PDI } from '../../i18n/bidi.ts';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { tracksEn } from '../tracks/messages.en.ts';
@@ -23,6 +24,12 @@ import {
   type Player,
   type PlayerOptions,
 } from './test-support.tsx';
+
+// The reader's part (CHORE-SIZE-17) is there: that it may be late or missing is
+// ../tracks/subtitle-files.test.ts's.
+beforeAll(async () => {
+  await loadSubtitleReader();
+});
 
 let dom: Dom;
 beforeEach(() => {
@@ -131,11 +138,12 @@ describe('where the device has a file picker: always a Subtitles menu on a film 
     p.act(() => select(p)?.click());
     p.act(() => button(tracksEn['tracks.file.load']).click());
     await pick(p, file('Film.fr.srt', SRT));
-    expect(p.playback.addSubtitles).toHaveBeenCalledExactlyOnceWith({
-      source: 'file',
-      label: 'Film.fr',
-      cues: [{ start: 1, end: 2.5, text: 'Une ligne écrite pour le test' }],
-    });
+    expect(p.playback.addSubtitles).toHaveBeenCalledOnce();
+    const added = p.playback.addSubtitles.mock.lastCall?.[0];
+    expect(added).toMatchObject({ source: 'file', label: 'Film.fr' });
+    expect(added?.vtt(0)).toBe(
+      'WEBVTT\n\n00:00:01.000 --> 00:00:02.500\nUne ligne écrite pour le test\n',
+    );
     // Named by the file, less its .srt: in the toast, the trigger and the menu.
     expect(toasts()).toContain(`Subtitles added: ${FSI}Film.fr${PDI}`);
     expect(select(p)?.textContent).toBe('Subtitles:Film.fr');
@@ -176,7 +184,7 @@ describe('where the device has a file picker: always a Subtitles menu on a film 
 
   it('TV layout on a device with a picker: Down past the options to Load, then the timing row', async () => {
     const p = await playing({ uiMode: 'tv' });
-    p.act(() => void p.playback.addSubtitles({ source: 'file', label: 'Film.fr', cues: [] }));
+    p.act(() => void p.playback.addSubtitles({ source: 'file', label: 'Film.fr', vtt: () => '' }));
     p.press('down');
     p.press('right');
     p.press('right');
@@ -264,6 +272,13 @@ describe('the picker hid the page (a phone’s may: US-47 AC1)', () => {
     expect(p.playback.addSubtitles).toHaveBeenCalledOnce();
     expect(p.playback.play).toHaveBeenCalledTimes(2);
     expect(p.playback.last()).toMatchObject({ item: { id: FILM.id }, startAtSec: 600 });
+  });
+
+  it('a file, or its reader, that takes its time never holds the film', async () => {
+    const p = await stoppedByPicker();
+    await pick(p, { ...file('Film.fr.srt', SRT), arrayBuffer: () => new Promise(() => undefined) });
+    expect(p.playback.play).toHaveBeenCalledTimes(2);
+    expect(p.playback.addSubtitles).not.toHaveBeenCalled();
   });
 
   it('the picker closed with no file: the film plays on too', async () => {

@@ -3,12 +3,15 @@
 // (2 MB at most, cues in it), turned into cues by the core and handed to the PlaybackController,
 // which shows them over the film and keeps them for the item; a toast says what happened. Nothing
 // is stored or logged: the words go to the controller, the name to the menu and the toast only.
+// What reads a file is a part of its own, asked for as a file is chosen (CHORE-SIZE-17): the film
+// goes on meanwhile; when it doesn't load the toast says so, and the next file asks for it again.
 // Which devices offer it is capability data (`subtitleFilesFor`), never the UI mode.
 import {
   SUBTITLE_FILE_MAX_BYTES,
-  readSubtitleFile,
+  loadSubtitleReader,
   type OutsideSubtitlesControl,
   type OutsideTextState,
+  type ReadSubtitleFile,
 } from '@salon/core/app';
 import type { ReadableStore } from '@salon/core/ports';
 
@@ -32,13 +35,13 @@ export interface PickedFile {
 /** What the player says after a file, as a toast (05 §4.14.1). */
 export type SubtitleFileNews =
   | { readonly kind: 'added'; readonly name: string }
-  | { readonly kind: 'too-large' | 'no-cues' | 'unreadable' | 'not-shown' };
+  | { readonly kind: 'too-large' | 'no-cues' | 'unreadable' | 'not-loaded' | 'not-shown' };
 
 /** The Subtitles menu's side of the files, for one player screen. */
 export interface SubtitleFiles {
   /** The subtitles from a file now: their entry in the menu, the offset; null when none. */
   readonly outside: ReadableStore<OutsideTextState | null>;
-  /** The picker gave `file`: read, checked and shown, or a toast says why not. */
+  /** The picker gave `file`: read, checked and shown, or a toast says why not. Never rejects. */
   load(file: PickedFile): Promise<void>;
   /** −0.5 s or +0.5 s: earlier or later. */
   shift(deltaSec: number): void;
@@ -47,8 +50,12 @@ export interface SubtitleFiles {
 export function createSubtitleFiles(deps: {
   readonly control: OutsideSubtitlesControl;
   readonly tell: (news: SubtitleFileNews) => void;
+  /** The player was left: a file still being read is let go, never shown over the next film. */
+  readonly left: () => boolean;
+  /** For the tests: the reader's part (`loadSubtitleReader`). */
+  readonly reader?: () => Promise<ReadSubtitleFile>;
 }): SubtitleFiles {
-  const { control, tell } = deps;
+  const { control, tell, left, reader = loadSubtitleReader } = deps;
   return {
     outside: control.outsideText,
     async load(file) {
@@ -57,6 +64,7 @@ export function createSubtitleFiles(deps: {
         tell({ kind: 'too-large' });
         return;
       }
+      const part = reader().catch(() => null);
       let bytes: Uint8Array;
       try {
         bytes = new Uint8Array(await file.arrayBuffer());
@@ -64,7 +72,13 @@ export function createSubtitleFiles(deps: {
         tell({ kind: 'unreadable' });
         return;
       }
-      const result = readSubtitleFile(file.name, bytes);
+      const read = await part;
+      if (left()) return;
+      if (read === null) {
+        tell({ kind: 'not-loaded' });
+        return;
+      }
+      const result = read(file.name, bytes);
       if (!result.ok) {
         tell({ kind: result.problem });
         return;

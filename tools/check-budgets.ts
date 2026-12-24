@@ -48,6 +48,8 @@ const ENGINE_SOURCES: readonly RegExp[] = [/(^|\/)hls\.js\//];
 export const LAZY_PARTS: readonly { readonly source: string; readonly text: string }[] = [
   // The reader of pasted logins: one of its label words.
   { source: 'packages/core/src/sources/xtream/paste.ts', text: 'بورتال' },
+  // The reader of a subtitle file: an entity it knows.
+  { source: 'packages/core/src/app/playback/subtitles.ts', text: 'nbsp' },
 ];
 const FONT = /\.(woff2?|ttf|otf)$/i;
 const LATIN_FONT = /(^|\/)salon-latin[-.][^/]*$/;

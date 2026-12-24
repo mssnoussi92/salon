@@ -63,12 +63,7 @@ export {
   type RouteSelectorDeps,
   type RouteSelectorHandle,
 } from './route-selector.ts';
-export {
-  SUBTITLE_FILE_MAX_BYTES,
-  readSubtitleFile,
-  type SubtitleFileProblem,
-  type SubtitleFileResult,
-} from './subtitle-file.ts';
+export { loadSubtitleReader } from './subtitle-reader.ts';
 export {
   chooseTrack,
   createTrackPolicy,
@@ -108,6 +103,7 @@ export {
   STALL_VOD_MS,
   START_TIMEOUT_MS,
   STILL_WATCHING_MS,
+  SUBTITLE_FILE_MAX_BYTES,
   WATCHDOG_MS,
   type ActivitySource,
   type CreatePlaybackController,
@@ -126,12 +122,15 @@ export {
   type PlaybackResolver,
   type PlaybackTimings,
   type PositionSnapshot,
+  type ReadSubtitleFile,
   type RefuseStart,
   type ResumeMoment,
   type SeekInPlace,
   type StartFailure,
   type StartMarks,
   type SubtitleCue,
+  type SubtitleFileProblem,
+  type SubtitleFileResult,
   type TrackChoice,
   type TrackLists,
   type TrackPolicy,

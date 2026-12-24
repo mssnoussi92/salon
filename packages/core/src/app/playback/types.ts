@@ -31,6 +31,7 @@ import type {
   Unsubscribe,
   VideoHost,
 } from '../../ports/index.ts';
+import { MB } from '../../ports/index.ts';
 
 /** The zap settle delay (US-20 AC3; 03 §0.2 A1). OD-08 default; G0-10 (try 250–300 ms) did not run. */
 export const DEFAULT_SETTLE_MS = 400;
@@ -153,8 +154,26 @@ export interface OutsideSubtitles {
   readonly source: 'file' | 'online';
   /** What the menu lists them by: the file's name, less its `.srt` or `.vtt`. */
   readonly label: string;
-  readonly cues: readonly SubtitleCue[];
+  /**
+   * The words as one WebVTT file, each cue moved by `offsetSec` (+ later, − earlier). They bring
+   * what writes it with them (./subtitles.ts, by the reader's part), so the controller holds none of
+   * it: it is in the first download, and most films have no subtitles from outside (CHORE-SIZE-17).
+   */
+  vtt(offsetSec: number): string;
 }
+
+/** The largest subtitle file read (PLY-07a: "refuse files over 2 MB"). */
+export const SUBTITLE_FILE_MAX_BYTES = 2 * MB;
+
+/** Why a file gave no subtitles: the words the player shows for each are its own. */
+export type SubtitleFileProblem = 'too-large' | 'no-cues';
+
+export type SubtitleFileResult =
+  | { readonly ok: true; readonly subtitles: OutsideSubtitles }
+  | { readonly ok: false; readonly problem: SubtitleFileProblem };
+
+/** `readSubtitleFile` (./subtitle-file.ts), which `loadSubtitleReader` gives. */
+export type ReadSubtitleFile = (name: string, bytes: Uint8Array) => SubtitleFileResult;
 
 /**
  * The id the outside subtitles have in `PlaybackTracks.text` (last in the list, by their label):
