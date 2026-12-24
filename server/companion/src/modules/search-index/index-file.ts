@@ -483,15 +483,17 @@ export interface OpenIndex {
   readonly header: FileHeader;
   /** The `at` of its matches are positions for `itemsAt`. */
   readonly search: SearchEngine;
+  /** The matcher's rows, which a smart category reads with the facts (US-64). */
+  readonly rows: PackedRows;
   /**
-   * What a smart category asks, in the order of the matcher's rows (US-64). undefined: a file of
-   * format 1, which has none until its account's next build.
+   * What a smart category asks, in the order of `rows` (US-64). undefined: a file of format 1, which
+   * has none until its account's next build.
    */
   readonly facts: TitleFacts | undefined;
   /** The positions of a category's titles, in the provider's order (CMP-05). */
   readonly positionsIn: (kind: CatalogueKind, categoryId: string) => Uint32Array;
   /**
-   * Rejects for a position that no title has. Those that `search` and `positionsIn` give were
+   * Rejects for a position that no title has. Those of `search`, `rows` and `positionsIn` were
    * compared with the counts when the file was opened, so this one is the caller's own mistake: it
    * fails that request, and not a file that is good, which `broken` would remove.
    */
@@ -521,6 +523,7 @@ export function openIndexFile(path: string): Promise<Result<OpenIndex, FileProbl
     return {
       header,
       search: searchEngineOf(packed),
+      rows: packed,
       facts,
       positionsIn: (kind, categoryId) => positionsIn(packed, kind, categoryId),
       async itemsAt(positions) {

@@ -1,7 +1,7 @@
 // The index over HTTP, on the real worker, folder and guard (CMP-03a: DESIGN.md §2, §3, §10, §11; M1
-// to M4, M6 to M12, M15, M17, M18, M21; CMP-03b: §12, S8 to S16; CMP-05: P3 to P8; US-64: N1). `dev`, whose guard lets it
-// ask this machine: the panels are here. The rules that need days or a refusal are in builds.test.ts.
-// Invented names only.
+// to M4, M6 to M12, M15, M17, M18, M21; CMP-03b: §12, S8 to S16; CMP-05: P3 to P8; US-64: N1, and P6 of
+// its route, whose other tests are in titles.test.ts). `dev`, whose guard lets it ask this machine: the
+// panels are here. The rules that need days or a refusal are in builds.test.ts. Invented names only.
 import {
   copyFileSync,
   mkdirSync,
@@ -31,6 +31,8 @@ import type {
   IndexStatus,
   SearchRequest,
   SearchResults,
+  TitlesPage,
+  TitlesRequest,
 } from '@salon/core/ports';
 import { parseWith, SearchResultsSchema } from '@salon/core/schemas';
 import { createXtreamProvider } from '@salon/core/sources/xtream';
@@ -191,6 +193,15 @@ async function namesIn(test: TestApp, indexId: string, more?: Partial<SearchRequ
   if (answer.statusCode !== 200) return answer.statusCode;
   return (answer.json<SearchResults>().groups.movie ?? []).map(({ name }) => name);
 }
+
+/** Every film, as a smart category without a condition asks for them. */
+const titlesOf = (test: TestApp, indexId: string) => {
+  const request: TitlesRequest = {
+    ...{ kind: 'movie', where: {}, excludeCategoryIds: [], includeAdultItems: false },
+    ...{ offset: 0, limit: 100 },
+  };
+  return post(test, `${indexId}/titles`, request);
+};
 
 /** The companion's own lines about builds and searches. */
 const linesOf = ({ lines }: TestApp) =>
@@ -552,6 +563,7 @@ describe('from one start to the next', () => {
     const isThere = async (test: TestApp) => {
       expect(await namesIn(test, indexId)).toEqual(['Le Phare Gris']);
       expect((await pageOf(test, `${indexId}/categories/movie/1`)).statusCode).toBe(200);
+      expect((await titlesOf(test, indexId)).statusCode).toBe(404);
       expect(readFileSync(path).equals(old)).toBe(true);
     };
 
@@ -579,6 +591,7 @@ describe('from one start to the next', () => {
     const made = await openIndexFile(path);
     expect(made).toMatchObject({ ok: true, value: { header: { format: 2 } } });
     expect(made.ok && made.value.facts?.years).toHaveLength(2);
+    expect((await titlesOf(third, indexId)).json()).toMatchObject({ total: 2 });
     expect([...second.lines, ...third.lines].join('\n')).not.toContain('index file lost');
   });
 
@@ -636,13 +649,13 @@ describe('from one start to the next', () => {
     });
   });
 
-  it('M18 the capabilities say searchIndex (CMP-03b), in a folder that nobody made for it', async () => {
+  it('M18 the capabilities say searchIndex (CMP-03b) and titles (US-64), in a folder that nobody made for it', async () => {
     mkdirSync(join(folder, 'more'));
     const test = await companion({ SALON_INDEX_DIR: join(folder, 'more', 'index') });
     const { features } = (await ask(test.app, { url: '/api/v1/capabilities' })).json<{
       features: unknown;
     }>();
-    expect(features).toMatchObject({ handoff: true, searchIndex: true });
+    expect(features).toMatchObject({ handoff: true, searchIndex: true, titles: true });
     // It is there now, and nobody else's to read.
     expect(readdirSync(join(folder, 'more'))).toEqual(['index']);
   });
@@ -839,6 +852,34 @@ describe('POST /index/:indexId/search', () => {
     await build(prod, slow.url);
     await searchBoth(prod);
     expect(await healthOf(prod)).toMatchObject({ residentIndexes: 2 });
+  });
+});
+
+describe('POST /index/:indexId/titles', () => {
+  it('P6 answers from the index a build made, with source.invalid for the account’s host', async () => {
+    const host = 'localhost';
+    const films = [
+      film(1, `Le Phare Gris (${host})`, { stream_icon: `http://${host}/1.png`, rating: '7.5' }),
+      film(2, 'Paper Bridge', {
+        stream_icon: `http://images.example/r?url=http%3A%2F%2F${host}%2F2.png`,
+      }),
+    ];
+    const panel = await panelOf({ ...FILMS, get_vod_streams: films });
+    const test = await companion();
+    const { indexId, builtAt } = await built(test, `http://${host}:${panel.port}`);
+    const answer = await titlesOf(test, indexId);
+    expect(answer.json<TitlesPage>()).toMatchObject({
+      items: [
+        {
+          name: 'Le Phare Gris (source.invalid)',
+          image: 'http://source.invalid/1.png',
+          rating: 7.5,
+        },
+        { image: 'http://images.example/r?url=http%3A%2F%2Fsource.invalid%2F2.png' },
+      ],
+      ...{ total: 2, builtAt },
+    });
+    expect(foundIn(answer.body, [host, '127.0.0.1', LOGIN.username, LOGIN.password])).toEqual([]);
   });
 });
 
