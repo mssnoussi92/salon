@@ -59,6 +59,9 @@ const SHOWN_ALIKE = [
   'Larkhollow Full HD (2021)',
   'Larkhollow (2021) HDR10',
   'Larkhollow H.265 (2021)',
+  'Larkhollow Ultra HD (2021)',
+  'Larkhollow (2021) Ultra-HD',
+  'Larkhollow (2021) UltraHD',
   'Larkhollow [مترجم] (2021)',
 ];
 
@@ -79,7 +82,11 @@ describe('shown alike: the same title and the same year', () => {
   it('and reads what a title keeps in doubt: a small code, a year in no brackets', () => {
     const cards = cardsOf(
       [copy(1, 'Larkhollow (2021)')],
-      [copy(2, 'Fr - Larkhollow (2021)'), copy(2, 'Larkhollow VOSTFR 2021')],
+      [
+        copy(2, 'Fr - Larkhollow (2021)'),
+        copy(2, 'Larkhollow VOSTFR 2021'),
+        copy(2, 'Larkhollow UltraHD 2021'),
+      ],
     );
     expect(cards).toHaveLength(1);
   });

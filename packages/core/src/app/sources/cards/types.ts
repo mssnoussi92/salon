@@ -22,6 +22,7 @@ import type {
   AccountSearch,
   CategoryGroup,
   CategoryGroupMember,
+  FindRun,
   TitleKind,
 } from '../types.ts';
 
@@ -160,17 +161,19 @@ export interface CopyChoice {
  */
 export interface CardCopies {
   /**
-   * The copies known, there as soon as the page is: the one it opened, then account by account in the
-   * accounts' order, the best of each first (`copiesInOrder`).
+   * The copies known beside the one that is open, there as soon as the page is, without a request: a
+   * row for each account that has one, its own account's first, then in the accounts' order; in a row,
+   * the best first (`copiesInOrder`).
    */
-  readonly copies: readonly [AccountItem, ...AccountItem[]];
+  readonly known: readonly Extract<AccountSearch, { readonly state: 'found' }>[];
   /**
-   * The accounts that have no copy on the card, as the finder answers (ADR-0020 §2.4, §3.7), asked only
-   * when the list is opened. One that joined the entry may be among them: its copy is on another card
-   * then (a year on one side only, another language without a year), and is listed as today, "Year
-   * unknown" or "Other language version". Its lists are in the cache, so nothing is requested again.
+   * The list, opened: the same rows and, in their places, the accounts that have no copy on the card,
+   * as the finder answers (ADR-0020 §2.4, §3.7), until `signal` aborts. One that joined the entry may
+   * be among them: its copy is on another card then (a year on one side only, another language without
+   * a year), and is listed as today, "Year unknown" or "Other language version". Its lists are in the
+   * cache, so nothing is requested again.
    */
-  readonly others: ReadableStore<readonly AccountSearch[]>;
+  list(signal: AbortSignal): FindRun;
 }
 
 /**

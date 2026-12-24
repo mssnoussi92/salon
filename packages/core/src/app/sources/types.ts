@@ -270,6 +270,11 @@ export interface SourceFinderDeps {
   readonly accounts: ReadableStore<readonly AccountView[]>;
   /** The saved account records (CORE-19c): each copy's `itemKey` is under its account's library. */
   readonly account: (id: AccountId) => Account | undefined;
+  /**
+   * What a library shows (`LibraryLanguages.of`): a copy of a category it hides is no source (US-63;
+   * CORE-20). Absent, or null while the libraries' choices aren't loaded: nothing is left out.
+   */
+  readonly choices?: (libraryKey: LibraryKey) => Pick<LibraryChoices, 'ready' | 'state'> | null;
   readonly clock: Clock;
   readonly log: Logger;
   readonly limits?: Partial<FinderLimits>;
