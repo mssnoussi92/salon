@@ -19,7 +19,7 @@ import { SEARCH_CASES } from './search.names.ts';
 
 /** What this test reads of the synthetic catalogue (packages/test-fixtures/generate-catalogue). */
 interface Generator {
-  readonly FULL_SPEC: unknown;
+  readonly SAMPLE_SPEC: { readonly live: object; readonly vod: object; readonly series: object };
   createCatalogue(spec: unknown): {
     liveStreams(): Iterable<{ readonly name: string }>;
     vodStreams(): Iterable<Titled>;
@@ -34,13 +34,6 @@ interface Titled {
 
 function titled(kind: CatalogueKind, { name, year }: Titled): ItemSummary {
   return item(kind, { name, year: Number(year) });
-}
-
-/** The first `count` of a list that is made as it is read. */
-function first<T>(count: number, all: Iterable<T>): T[] {
-  const taken: T[] = [];
-  for (const one of all) if (taken.push(one) >= count) break;
-  return taken;
 }
 
 type Given = Partial<Omit<ItemSummary, 'kind'>> & { readonly name: string };
@@ -665,22 +658,42 @@ describe('a prepared row', () => {
     const generator = await vi.importActual<Generator>(
       '../../../test-fixtures/generate-catalogue/index.ts',
     );
-    const catalogue = generator.createCatalogue(generator.FULL_SPEC);
-    const items = [
-      ...first(1_000, catalogue.liveStreams()).map(({ name }) => item('live', name)),
-      ...first(1_000, catalogue.vodStreams()).map((one) => titled('movie', one)),
-      ...first(1_000, catalogue.series()).map((one) => titled('series', one)),
-      ...[...SEARCH_CASES, ...NAME_CASES].map(({ raw }) => item('movie', raw)),
+    // A category gives its titles their tags: many small ones, not the full catalogue, whose lists
+    // are made whole (71,234 films) and begin with two large categories that have hardly any.
+    const wide = { categories: 60, maxCategorySize: 40 };
+    const small = generator.SAMPLE_SPEC;
+    const catalogue = generator.createCatalogue({
+      ...small,
+      live: { ...small.live, channels: 300, ...wide },
+      vod: { ...small.vod, films: 300, ...wide },
+      series: { ...small.series, series: 300, ...wide },
+    });
+    // It repeats no word in a name. Here the title has one of the copies, or two of three.
+    const repeated = [
+      { name: 'FR Moth HD Moth', title: 'Moth' },
+      { name: 'FR Moth HD Moth Moth', title: 'Moth Moth' },
+      { name: 'HD Moth 4K HD', title: 'Moth HD' },
+      { name: 'Moth 2019 FR 2019', title: 'Moth 2019', year: 2019 },
     ];
+    const items = [
+      ...[...catalogue.liveStreams()].map(({ name }) => item('live', name)),
+      ...[...catalogue.vodStreams()].map((one) => titled('movie', one)),
+      ...[...catalogue.series()].map((one) => titled('series', one)),
+      ...[...SEARCH_CASES, ...NAME_CASES].map(({ raw }) => item('movie', raw)),
+      ...repeated.map((one) => item('movie', one)),
+    ];
+    const seen = new Set<string>();
     const others = items.filter((one) => {
       const title = one.kind === 'live' ? cleanTitle(one.name).title : one.title;
       const raw = foldWords(one.name);
       if (one.year !== undefined && !raw.includes(String(one.year))) raw.push(String(one.year));
       const { otherWords } = searchRowOf(one.kind as CatalogueKind, one);
+      seen.add(otherWords);
       return otherWords !== lookedUp(raw, foldWords(title));
     });
     expect(others).toEqual([]);
-    expect(items.length).toBeGreaterThan(3_000);
+    expect(items.length).toBeGreaterThan(900);
+    expect(seen.size).toBeGreaterThan(100);
   });
 
   it('is not needed any more once the engine is made', () => {
