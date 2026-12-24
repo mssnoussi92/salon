@@ -7,6 +7,8 @@
 //   AGENTS.md rule 5) in the provider's order, without what Movies hides (US-49 AC1; the grid's own
 //   filter). A category too big for this device or one that didn't load, or a film Movies hides:
 //   no list, and the player is as without this story (AC8).
+// - The film on screen may be another copy of the first one, chosen in Sources (CORE-20): it stands in
+//   that one's place in the list, and each film is played, and was left, in its own account.
 // - A list doesn't start over (AC7): at its ends there is no neighbour, and a press there says so
 //   for 2 s (`edge`).
 // Framework-free. It asks for no stream and logs nothing; the model plays the film it names.
@@ -15,6 +17,7 @@ import {
   type CatalogueService,
   type ContentLanguageService,
   type LibraryService,
+  type listWith,
 } from '@salon/core/app';
 import { splitItemKey } from '@salon/core/domain';
 import {
@@ -76,13 +79,18 @@ export function createFilms(host: {
   readonly clock: Clock;
   /** The film on screen, each step's target included. */
   readonly film: ReadableStore<PlayContext>;
-  /** The catalogue of the film's account; undefined: no list but the one handed over. */
+  /** The catalogue of the first film's account; undefined: no list but the one handed over. */
   readonly catalogue: CatalogueService | undefined;
   readonly languages: ContentLanguageService | undefined;
-  /** Absent before the library opened: every film starts at its beginning. */
-  readonly library: Pick<LibraryService, 'resumeAt' | 'progressOf'> | undefined;
+  /** The library of a film's account. Absent before it opened: the film starts at its beginning. */
+  readonly libraryOf: (
+    film: PlayContext,
+  ) => Pick<LibraryService, 'resumeAt' | 'progressOf'> | undefined;
+  /** Other sources' `listWith`: a copy chosen there, in its film's list. */
+  readonly listWith: typeof listWith | undefined;
 }): Films {
-  const { clock, film, catalogue, languages, library } = host;
+  const { clock, film, catalogue, languages, libraryOf, listWith } = host;
+  const first = film.get();
   /** The first film's own category, once read: the films stepped to carry their list themselves. */
   const own = writable<FilmList | null>(null);
   const edge = writable<FilmEdge | null>(null);
@@ -93,7 +101,14 @@ export function createFilms(host: {
   /** The film on screen with its list; null with no list to step through. */
   const listed = (): PlayContext | null => {
     const on = film.get();
-    const zapList = handedList(on) ?? own.get();
+    let zapList = handedList(on);
+    if (zapList === null) {
+      zapList = own.get();
+      // The first film, or the copy of it that other sources played.
+      if (on !== first && zapList !== null && listWith !== undefined) {
+        zapList = listWith(zapList, on, first.accountId);
+      }
+    }
     return zapList === null || zapList.entries.length < 2 ? null : { ...on, zapList };
   };
   const besideAt = (step: 1 | -1): PlayContext | null => {
@@ -102,20 +117,20 @@ export function createFilms(host: {
   };
 
   async function readOwn(from: CatalogueService): Promise<void> {
-    const on = film.get();
-    const parts = splitItemKey(on.itemKey);
-    if (parts === null || on.item.categoryIds.length === 0) return;
+    const { item, itemKey } = first;
+    const parts = splitItemKey(itemKey);
+    if (parts === null || item.categoryIds.length === 0) return;
     const options = { priority: 'background', signal: reading.signal } as const;
     const all = (await from.categories('movie', options)).data;
     const shown = languages?.visibleCategories('movie', all) ?? all;
-    const category = on.item.categoryIds
+    const category = item.categoryIds
       .map((id) => shown.find((one) => one.id === id))
       .find((one) => one !== undefined);
     if (category === undefined || reading.signal.aborted) return;
     const items = (await from.items('movie', category.id, options)).data;
     if (reading.signal.aborted) return;
     const kept = visibleItemsOf(languages, 'movie')(items, category);
-    const index = kept.findIndex((item) => item.id === on.item.id);
+    const index = kept.findIndex((each) => each.id === item.id);
     if (index < 0) return;
     own.set({
       listId: zapListIdOf(category.id),
@@ -125,6 +140,7 @@ export function createFilms(host: {
   }
 
   const factsOf = (item: PlayContext): FilmFacts => {
+    const library = libraryOf(item);
     const atSec = library?.resumeAt(item.itemKey);
     const durationSec = library?.progressOf(item.itemKey)?.durationSec;
     return {

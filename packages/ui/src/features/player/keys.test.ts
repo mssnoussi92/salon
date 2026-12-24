@@ -45,6 +45,7 @@ function stubHost(live = false, canZap = live, hasLast = false) {
     uiMode: 'tv',
     view: writable<PlayerView>({ s: 'playing', muted: false, paused: false }),
     busyRetry: writable(false),
+    elsewhere: () => null,
     container: writable<string | undefined>('mp4'),
     controls: writable(true),
     time: writable<PlayerTime>({ position: 0, duration: 0, buffered: 0, seeking: false }),

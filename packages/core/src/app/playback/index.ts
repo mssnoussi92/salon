@@ -35,6 +35,7 @@ export {
   OTHER_SOURCES_LIMITS,
   createOtherSources,
   lineOf,
+  listWith,
   type FailedPlay,
   type OtherSources,
   type OtherSourcesDeps,

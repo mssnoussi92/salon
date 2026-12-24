@@ -3,17 +3,13 @@
 // an episode is on screen, the one after it is worked out from the series details already loaded
 // (AC1) and kept in `next`: Next episode shows only when there is one, and US-35's card will name
 // it. It is worked out again when the screen moves to another episode, and when a revalidation
-// changed the series' details. Starting it (`resolve`) reads the details again, fetched first when
-// older than 6 h (AC2); the model then plays it through the controller. No stream URL is asked for
-// here, and nothing is logged.
-import { createNextEpisodes, type NextUp } from '@salon/core/app';
-import type { Episode, ItemSummary, SeriesDetail } from '@salon/core/domain';
-import {
-  writable,
-  type PlayContext,
-  type ReadableStore,
-  type Unsubscribe,
-} from '@salon/core/ports';
+// changed the series' details. An episode chosen in another account (CORE-20) has its next one there:
+// the details and the library are those of the account of the episode on screen. Starting it
+// (`resolve`) reads the details again, fetched first when older than 6 h (AC2); the model then plays
+// it through the controller. No stream URL is asked for here, and nothing is logged.
+import { createNextEpisodes, type CatalogueService, type NextUp } from '@salon/core/app';
+import type { AccountId, Episode, ItemSummary, SeriesDetail } from '@salon/core/domain';
+import { writable, type PlayContext, type ReadableStore } from '@salon/core/ports';
 import type { AppServices } from '../../shell/types.ts';
 import { codeOf, episodeItem } from '../series-detail/episodes.ts';
 
@@ -64,18 +60,12 @@ function itemOf(episode: Episode, detail: SeriesDetail, current: PlayContext): I
   return episodeItem(series.title === '' ? null : series, episode);
 }
 
-export function createEpisodeNext(services: {
-  readonly catalogue: NonNullable<AppServices['catalogue']>;
-  /** Absent before the account's library opened: the next episode then starts at its beginning. */
-  readonly library: AppServices['library'];
-}): EpisodeNext {
-  const { catalogue, library } = services;
-  const finder = createNextEpisodes({
-    catalogue,
-    itemOf,
-    // Read at each call: an episode started before goes on where it was left (US-40).
-    resumeAt: (key) => library?.resumeAt(key),
-  });
+export function createEpisodeNext(
+  /** The account of the episode that the screen opened with, and its catalogue. */
+  own: { readonly account: AccountId; readonly catalogue: CatalogueService },
+  /** `library` absent before it opened: the next episode then starts at its beginning. */
+  servicesOf: (account: AccountId) => Pick<AppServices, 'catalogue' | 'library'>,
+): EpisodeNext {
   const next = writable<NextUp | null>(null);
   let current: PlayContext | null = null;
   let peeking: AbortController | null = null;
@@ -87,19 +77,37 @@ export function createEpisodeNext(services: {
     if (on === null) return;
     const turn = new AbortController();
     peeking = turn;
-    void finder.peek(on, turn.signal).then((found) => {
+    void reader.finder.peek(on, turn.signal).then((found) => {
       if (peeking === turn) next.set(found);
     });
   }
 
-  const stopRevalidated: Unsubscribe = catalogue.onRevalidated(({ ref, changed }) => {
-    if (changed && ref.store === 'series-detail' && ref.id === current?.seriesId) peek();
-  });
+  /** What reads the series' details of `account`, until `stop`. */
+  function readerOf(account: AccountId) {
+    const { catalogue = own.catalogue, library } = servicesOf(account);
+    return {
+      account,
+      finder: createNextEpisodes({
+        catalogue,
+        itemOf,
+        // Read at each call: an episode started before goes on where it was left (US-40).
+        resumeAt: (key) => library?.resumeAt(key),
+      }),
+      stop: catalogue.onRevalidated(({ ref, changed }) => {
+        if (changed && ref.store === 'series-detail' && ref.id === current?.seriesId) peek();
+      }),
+    };
+  }
+  let reader = readerOf(own.account);
 
   return {
     next,
     follow(on) {
       if (current?.itemKey === on.itemKey) return;
+      if (reader.account !== on.accountId) {
+        reader.stop();
+        reader = readerOf(on.accountId);
+      }
       current = on;
       next.set(null);
       peek();
@@ -108,7 +116,7 @@ export function createEpisodeNext(services: {
       starting?.abort();
       const turn = new AbortController();
       starting = turn;
-      return finder.resolve(from, turn.signal).then((found) => {
+      return reader.finder.resolve(from, turn.signal).then((found) => {
         if (starting === turn) starting = null;
         return turn.signal.aborted ? null : found;
       });
@@ -117,7 +125,7 @@ export function createEpisodeNext(services: {
       peeking?.abort();
       starting?.abort();
       current = null;
-      stopRevalidated();
+      reader.stop();
     },
   };
 }

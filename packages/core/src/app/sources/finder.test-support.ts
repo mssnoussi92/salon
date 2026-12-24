@@ -44,7 +44,7 @@ import type { AccountView } from '../accounts/types.ts';
 import { createSourceFinder } from './finder.ts';
 import { createSourceSessionPool } from './pool.ts';
 import { accountOf, nameOf } from './sources.test-support.ts';
-import type { FinderLimits, SourceFinder, SourceSessionPool } from './types.ts';
+import type { FinderLimits, SourceFinder, SourceFinderDeps, SourceSessionPool } from './types.ts';
 
 export { nameOf };
 
@@ -184,6 +184,8 @@ export interface FinderSetup {
   readonly accounts?: readonly number[];
   readonly statuses?: Readonly<Record<number, AccountStatus>>;
   readonly limits?: Partial<FinderLimits>;
+  /** What each library shows (CORE-20). Default: all of it. */
+  readonly choices?: SourceFinderDeps['choices'];
   /** The secrets are read some microtasks later, as from a real store. Default: at once. */
   readonly slowSecrets?: boolean;
 }
@@ -311,6 +313,7 @@ export async function setupFinder(setup: FinderSetup): Promise<TestFinder> {
     clock,
     log,
     ...(setup.limits === undefined ? {} : { limits: setup.limits }),
+    ...(setup.choices === undefined ? {} : { choices: setup.choices }),
   });
 
   await pool.hold(id(1), 'active', 'start');

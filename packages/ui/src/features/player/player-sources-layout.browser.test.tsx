@@ -9,6 +9,7 @@
 // accounts "Trial Monday", "Backup" and "Spare" on provider.example.
 import {
   lineOf,
+  listWith,
   type AccountView,
   type OtherSourcesState,
   type SourceAccountRow,
@@ -108,6 +109,7 @@ async function offered(mode: UiMode, width: number, height: number): Promise<Pla
       notice: writable(null),
       accounts: writable([view(A, 1, 'Trial Monday'), view(B, 2, 'Backup'), view(C, 3, 'Spare')]),
       lineOf,
+      listWith,
       list: () => {
         const ctx = failedCtx;
         if (ctx === null) return null;

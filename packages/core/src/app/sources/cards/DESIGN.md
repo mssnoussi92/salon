@@ -12,7 +12,7 @@ Today, under All accounts, Movies and Series have one list of categories and sho
 | `records.ts`, `series.ts` | The libraries read by title, a series' last episode, the place in another copy; the same episode in two accounts |
 | `title-cards.ts`, `entry.ts` | `TitleCards`, the one open entry of the two rails: reads its lists, joins them, keeps it for a Back |
 | `card-library.ts`, `card-memory.ts` | `CardLibrary`: Continue watching, Up next, favourites, stars and places by title. `CardMemory`: the cards met in this session; and when a film is left |
-| `CardCopies` (to build) | A card's copies as the page's **Sources** lists them |
+| `card-copies.ts` | `CardCopies`: a card's copies as **Sources** lists them, on the page and in the player |
 
 All of it runs on the main thread, in the chunk that already loads with two or more saved accounts. **No contract changes:** the lists come from `GroupedTitles.items`, one category of one account at a time, in its account's turn, as today. `GroupedTitles` stays: it keeps the rail, "Hide this category" and one account's list.
 
@@ -23,7 +23,7 @@ All of it runs on the main thread, in the chunk that already loads with two or m
 | Copies | Cards |
 |---|---|
 | `Larkhollow (2021)` · `FR - LARKHOLLOW 2021 FHD` · `Larkhollow`, year 2021 in the list | One |
-| `Larkhollow [FR] (2021)` · `(French) (2021)` · `- FR (2021)` · `(2021) \| FR` · `Full HD (2021)` · `(2021) HDR10` | One, with those above |
+| `Larkhollow [FR] (2021)` · `(French) (2021)` · `- FR (2021)` · `(2021) \| FR` · `Full HD (2021)` · `UltraHD (2021)` · `(2021) HDR10` | One, with those above |
 | The same film in French, subtitled and in English | One: they are versions of it |
 | `Larkhollow 2021 HD` and `Larkhollow 2021 4K` **in one account** | One, under All accounts |
 | `Larkhollow (1984)` and `Larkhollow (2021)` | Two: a remake |
@@ -45,9 +45,9 @@ All of it runs on the main thread, in the chunk that already loads with two or m
 
 **Two rules, two uses.** The player still changes source by itself only for an `exact` copy: never another language (ADR-0020 §3.3). A card is wider, because a person chooses.
 
-**A hidden language is no version** (US-63): the categories a library hides are never read, so their copies are on no card. `SourceFinder` doesn't look at that today; it will (PR 4).
+**A hidden language is no version** (US-63): the categories a library hides are never read, so their copies are on no card. `SourceFinder` leaves them out too, with the same rule (`../shown.ts`), and what a library's adult switch hides (US-49).
 
-**The finder reads raw names** and misses the same marks: `Larkhollow [FR] (2021)` isn't found for `Larkhollow (2021)`. PR 4 gives it the clean title too, so that Sources finds what a card would join.
+**The finder reads raw names,** which miss the same marks: `Larkhollow [FR] (2021)` isn't `Larkhollow (2021)`. So it reads a film or a series by its clean title too (`titleFactsOf`), and Sources finds what a card would join. What the raw name matches keeps its level.
 
 **One rule for all.** The search (`CORE-16`, `core/app/search/cards.ts`) takes this rule for films and series, by `createCardJoin`; its channels are grouped as in Live TV. A `SearchCard` is a `TitleCard`, with two things of its own: the copy that matches the text best is first, so "4k" opens the 4K one, and the key is that copy's, so that a card held under the focus keeps it. Its `DESIGN.md` §6 says the same.
 
@@ -178,13 +178,22 @@ OK on a row plays that copy, from the minute reached. On the TV Sources is the f
 - **Once it plays, the player is on that copy,** as after Next film: Try again, Play again, the star and Back are its own. The list it came from stays (§10). Each entry of that list then has to name its account: without `origin`, one that names none would be looked for in the copy's (`contextAt`, `core/app/playback/zap.ts`).
 - Two accounts on one server share their records: it is the same file, and the first of the two in §6's order plays it.
 
-PR 4 builds it in the player. The page (`US-71` b) goes by the same table: it plays a copy of the card as it plays its own film, without `origin`.
+This is built in the player. The page (`US-71` b) goes by the same table: it plays a copy of the card as it plays its own film, without `origin`.
+
+**As built by PR 4's first half** (C1 to C16), where the code said more than this design:
+- **`CardCopies` gives rows, one for each account** (`known`), each copy with its level beside the one that is open: the sheet's shape, so that the page and the player draw the same list with the same labels. `list(signal)` is that list opened, with the accounts that the finder looks in at their places. An account that has ended keeps its word ("Expired") and lists no copy, card or not.
+- **An episode's copies are still looked for in each account:** the card is its series', and knows no episode. The one chosen is of the card when its own series is.
+- **A choice that shows no picture** has no run to remember what it was chosen from when the setting is Do nothing, or when it was chosen while the film played. So the policy keeps the source that it stands for until its first frame (`standing`), whatever the setting.
+- **The list it came from** has the copy in the place of the first one, and each of the others names its account (`listWith`). The player does the same with the list that it reads by itself for a film opened from Home: the category of the first film, in the first film's account, whichever copy plays.
+- **On screen,** from its first frame: the title, the source line, the length and the place of the next films (each from the library of its own account), the page that Back opens, and the account that a failure is about. The next episode is read from the series of the episode on screen, in its account. Back from an episode goes to the page it was opened from: the account whose seasons that page shows is `US-71` b's.
+- **The finder** reads the clean title only of the names that hold the title's first word: it costs as much as the first reading. It forgets what it found once a library's choices change. While the household's libraries aren't loaded it leaves nothing out and there is no card, as before.
+- **For the second half:** `apps/web/src/other-sources-parts.ts` gives the policy the order of a card's copies (`cards.choice`) without `out` and `cannotPlay` yet. A version chosen in the same account says "Now playing from ‹the same account›" until C29.
 
 ### A copy that doesn't start: its account's next one (OD-26)
 
 The card may open a 4K copy that this device can't play. **The next copy of the same account in the same language follows** (`nextCopies`: the card's copies in §6's order, without the one that failed), before any other account. The rule is for any copy that fails, 4K or not, whichever account it is from.
 
-**Where it comes from.** Today the policy never looks at the account that failed: `startFind` and `list` leave it out. PR 4 asks the card first (`CardMemory.of` the copy in hand): the next copy is there at once, without a lookup or a request. Only then does the finder look in the other accounts, as today. Without a card (one account chosen, a channel), or with one that has no such copy, all is as today. A film opened from Home is such a case when only the copy that failed has a record: Home knows no other.
+**Where it comes from.** Today the policy never looks for a next copy in the account that failed: `startFind` leaves it out (its list has it, since C6). PR 4's second half asks the card first (`CardMemory.of` the copy in hand): the next copy is there at once, without a lookup or a request. Only then does the finder look in the other accounts, as today. Without a card (one account chosen, a channel), or with one that has no such copy, all is as today. A film opened from Home is such a case when only the copy that failed has a record: Home knows no other.
 
 **Which failures lead to it:** those of one stream, `STREAM_FAILED`, `TITLE_REMOVED`, `FORMAT_UNSUPPORTED` and `PROVIDER_DOWN` (one file's own 5xx, ADR-0020 §3.3 item 8). Never `ACCOUNT_BUSY`, nor the failures of the whole account (`ACCOUNT_WIDE_FAILURES`): the same account would refuse the next copy too, so the other accounts come at once. The same-source tries come first, as before any change of source (US-24, US-46).
 
@@ -326,7 +335,7 @@ About 7 agent-days for the core. Each pull request turns its part of `cards.spec
 | **1. One rule.** **Done** (#119) | `core/app/search/cards.ts` takes `createCardJoin`; `SearchCard` is `TitleCard` | L3 | S |
 | **2. The open entry.** **Done** (#123) | `title-cards.ts`, `entry.ts`: `createTitleCards` on `GroupedTitles.items`, the accounts' turns, the limits. On the mock provider's three catalogues. §3's table again, from the real code | L3 | M |
 | **3. The libraries by title.** **Done** (#124) | `card-library.ts` (Continue watching, Up next, favourites, `begun`, the star, the minute, what an ended account knew, also when one account is left: §11), `card-memory.ts`; the call when a film is left, from the composition root (`apps/web`, L5: the player's state in `app.ts`, the rest in the lazy chunk). `AccountsLibrary` gives every record (`progress`) and those of every saved account (`saved`). What the code added: §8, "As built by PR 3" | L3 | M |
-| **4. One list of copies** | `card-copies.ts`; the finder leaves hidden categories out and reads the clean title. The player's sheet gets the same rows, and **a copy of the card that a person chooses plays without `origin`** (§7): `core/app/playback/other-sources.ts` (L7's) asks `CardMemory`, and `resume.ts` needs nothing for it. The player's screen moves to that copy as to the next film (`ui/features/player`, L6, about 20 lines). **The account's next copy follows one that fails** (OD-26, §7): for a film, `other-sources.ts` takes it from `CardMemory` and `nextCopies` before it looks in another account; its states say it (an offer while it still looks; a try and a notice of the same account). In two pull requests if it passes 400 lines: C1 to C16, then C17 to C29 | L3, L7, L6 | M |
+| **4. One list of copies.** **First half, C1 to C16: Done** (#127); the second one, C17 to C29, to do | `card-copies.ts`; the finder leaves hidden categories out and reads the clean title. The player's sheet gets the same rows, and **a copy of the card that a person chooses plays without `origin`** (§7): `core/app/playback/other-sources.ts` (L7's) asks `CardMemory`, and `resume.ts` needs nothing for it. The player's screen moves to that copy as to the next film (`ui/features/player`, L6, about 20 lines). **The account's next copy follows one that fails** (OD-26, §7): for a film, `other-sources.ts` takes it from `CardMemory` and `nextCopies` before it looks in another account; its states say it (an offer while it still looks; a try and a notice of the same account). In two pull requests: C1 to C16, then C17 to C29. What the first one added: §7, "As built" | L3, L7, L6 | M |
 | **5. Series in two accounts** | `sameEpisode` and `nextElsewhere` in use: the minute, the end screen's offer, and the next copy of an episode that fails, in another series of its account (§7) | L3, L7 | M |
 | **`US-71` a. The grids** | After 2 and `UI-15`: `features/browse/grouped-model.ts` over `TitleCards`, From only for accounts apart | L6 | M |
 | **`US-71` b. The pages and Home** | After 3, 4 and `UI-16`: Sources, the shared star, Continue watching, Up next and favourites once; the card of one copy that a page makes when one account is left (§11); Play on a copy known not to play here (§7) | L6 | M |
@@ -339,7 +348,7 @@ About 7 agent-days for the core. Each pull request turns its part of `cards.spec
 - **The open entry's cards go to `createCardMemory`** (its optional `entry`), so that the next film in a grid is known too when it is left. Not before Home goes by title, or a film left would be there twice; so `US-71` a leaves it out, as it leaves `note`. `TitleCards` has no way to give these cards yet: a line to add in `title-cards.ts` then.
 - **"Clear watch progress" goes by title** when `goesByTitle` says so (§8): `apps/web/src/data-privacy.ts` gets `CardLibrary` as its `library`, after the playback stop as today. In `features/settings`, under All accounts: the scope says every saved account, the row works without an account in use as long as one is saved, "lost" names no account, and "kept" says the favourites alone (`settings.data.progress.scope`, `hint`, `lost`, `kept`, `none`, in both languages; 05 §4.12).
 
-**Weight:** the rules are 3 KB (minified, gzip), in the chunk of several accounts, beside `cleanTitle` (6.2 KB with its words), which the grids, the pages and Home load already and share, and which PR 4 brings to the chunk of the other sources. The first download gets nothing. The player's screen has 0.3 KB left of its 60 (59.7 KB since #110). So PR 4's rows, and its words for a next copy, go in the chunk of the other sources (11.5 KB), and its move to the copy chosen (about 20 lines) may not fit: PR 4 then moves a part of that screen to a chunk of its own first. PR 5's offer has the same choice.
+**Weight:** the rules are 3 KB (minified, gzip), in the chunk of several accounts, beside `cleanTitle` (6.2 KB with its words), which the grids, the pages and Home load already and share, and which PR 4's first half brought to the chunk of the other sources (11.5 KB before it, 17.8 with it). The first download got the few lines that join the two chunks (0.1 KB). The player's screen has nothing left of its 60 KB: 59.7 before PR 4, 59.96 with the move to the copy chosen. So the words for a next copy (PR 4's second half) go in the chunk of the other sources, or after `CHORE-SIZE-18`, which moves parts of that screen to chunks of their own. PR 5's offer has the same choice.
 
 ## 13. What `UI-15` and `UI-16` leave room for
 
