@@ -8,6 +8,7 @@ import type { ComponentChildren } from 'preact';
 import { act } from 'preact/test-utils';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
+import { pictureOf, type Picture, type Rgb } from '../../components/picture.test-support.ts';
 import { createI18n } from '../../i18n/create-i18n.ts';
 import type { I18n } from '../../i18n/types.ts';
 import { settle, warmUp } from '../test-support.tsx';
@@ -307,31 +308,6 @@ describe('folding while a sheet is open (05 §3.5)', () => {
 
 /* ---- The colours, read from the screen ---- */
 
-type Rgb = readonly [number, number, number];
-
-/** The whole screen as it is painted: `at(x, y)` in CSS px. */
-async function screen() {
-  const base64 = await page.screenshot({ element: document.documentElement, save: false });
-  const image = new Image();
-  image.src = `data:image/png;base64,${base64}`;
-  await image.decode();
-  const canvas = document.createElement('canvas');
-  canvas.width = image.width;
-  canvas.height = image.height;
-  const context = canvas.getContext('2d');
-  if (context === null) throw new Error('no canvas');
-  context.drawImage(image, 0, 0);
-  const { data } = context.getImageData(0, 0, image.width, image.height);
-  return {
-    height: image.height,
-    at(x: number, y: number): Rgb {
-      const i = 4 * (Math.floor(y) * image.width + Math.floor(x));
-      return [data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0];
-    },
-  };
-}
-type Screen = Awaited<ReturnType<typeof screen>>;
-
 const luminance = (color: Rgb): number => {
   const [r, g, b] = color.map((c) => {
     const v = c / 255;
@@ -357,7 +333,7 @@ const token = (name: string): string =>
   getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 /** The lowest contrast of a colour over a box of the screen. */
-function worst(on: Screen, color: Rgb, area: Omit<DOMRect, 'toJSON' | 'x' | 'y'>): number {
+function worst(on: Picture, color: Rgb, area: Omit<DOMRect, 'toJSON' | 'x' | 'y'>): number {
   let low = Infinity;
   for (let y = area.top; y < area.bottom; y += 2) {
     for (let x = area.left; x < area.right; x += 2)
@@ -408,9 +384,9 @@ async function expectLightAt([cx, cy, rx, ry]: Place, level: number, heart: stri
   const layer = light();
   if (layer === null) throw new Error('no light');
   bare(true);
-  const lit = await screen();
+  const lit = await pictureOf();
   layer.style.visibility = 'hidden';
-  const wall = await screen();
+  const wall = await pictureOf();
   layer.style.visibility = '';
   bare(false);
   const diff = (x: number, y: number): number | null =>
@@ -452,9 +428,8 @@ const KINDS: readonly (readonly [TouchLight, Partial<RouteDef>, string])[] = [
   ['series', {}, 'series'],
 ];
 
-// One test for each thing read from the screen, here and below: a screenshot is slow, and Vitest
-// gives a test's last one what is left of its 15 s, so several in one test ran out of them on a busy
-// machine ("waiting for element to be stable"; CHORE-FORM-16).
+// One test for each thing read from the screen, here and below: a picture of it is slow on a busy
+// machine, and a test with several ran out of its 15 s (CHORE-FORM-16, CHORE-FLAKE-17).
 describe('the lamp’s light (05 §2.2, §2.12)', () => {
   for (const [i, [width, height]] of SCREENS.entries()) {
     const at = `${String(width)} × ${String(height)}`;
@@ -548,7 +523,7 @@ describe('the lamp’s light (05 §2.2, §2.12)', () => {
           each.style.color = 'transparent';
         }
         main.style.visibility = 'hidden';
-        const shown = await screen();
+        const shown = await pictureOf();
         expect(worst(shown, primary(), ink), `${name}: the title`).toBeGreaterThanOrEqual(4.5);
         for (const icon of icons) {
           expect(worst(shown, primary(), icon), `${name}: an icon`).toBeGreaterThanOrEqual(3);
@@ -571,7 +546,7 @@ describe('the lamp’s light (05 §2.2, §2.12)', () => {
         const line = t.line();
         if (line === null) throw new Error('no line');
         line.style.visibility = 'hidden';
-        const without = await screen();
+        const without = await pictureOf();
         const from = beside + 2;
         for (let x = from; x < width; x += 7) {
           for (const y of [1, box(line).bottom - 2]) {
@@ -697,7 +672,7 @@ describe('the arch window on touch (05 §2.14)', () => {
           return range.getBoundingClientRect();
         });
         for (const each of words) each.style.color = 'transparent';
-        const shown = await screen();
+        const shown = await pictureOf();
         // The picture is there, bare above the words' veil.
         const pane = box(found);
         const bright = apart(shown.at(pane.left + pane.width / 2, pane.top + 40), [255, 255, 255]);

@@ -6,6 +6,7 @@
 // Placeholders only: made-up names, no provider.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
+import { atRest } from '../../shell/test-support.tsx';
 import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
 import statesCss from '../../styles/states.css?raw';
@@ -35,8 +36,6 @@ afterEach(() => {
 });
 
 const frame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()));
-/** The slide, the header's too, and what waits for a move's frame. */
-const rest = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 400));
 
 interface Grid {
   readonly b: Browse;
@@ -72,7 +71,7 @@ async function grid(index: number): Promise<Grid> {
     b.press(at + COLUMNS <= index ? 'down' : 'right');
     await frame();
   }
-  await rest();
+  await atRest();
   expect(b.index()).toBe(index);
   const track = b.posters()[0]?.closest('ul');
   if (track === null || track === undefined) throw new Error('no grid');
@@ -130,7 +129,7 @@ describe('a move of the focus in the poster grid on TV (CHORE-GRID-16)', () => {
       expect(changed()).toBe(2);
       // A fade is a picture of its own per card: the grid is split around both and drawn again.
       expect(moving(track)).toEqual([]);
-      await rest();
+      await atRest();
       expect(changed()).toBe(0);
     }
   });
@@ -145,7 +144,7 @@ describe('a move of the focus in the poster grid on TV (CHORE-GRID-16)', () => {
       await frame();
       expect(moving(track)).toEqual(['transform']);
       expect(changed()).toBe(0);
-      await rest();
+      await atRest();
       const tiles = changed();
       expect(tiles).toBeLessThanOrEqual(COLUMNS);
       shifted += tiles;
@@ -174,7 +173,7 @@ describe('a move of the focus in the poster grid on TV (CHORE-GRID-16)', () => {
     const { height } = start;
     for (let row = 0; row < 8; row += 1) {
       b.press('down');
-      await rest();
+      await atRest();
       expect(track.getBoundingClientRect().height).toBe(height);
     }
     expect(height).toBeGreaterThan(40 * 300);
@@ -187,7 +186,7 @@ describe('a move of the focus in the poster grid on TV (CHORE-GRID-16)', () => {
     const words = (): string => document.querySelector('main p[aria-hidden]')?.textContent ?? '';
     expect(words()).not.toContain('FR');
     b.press('right');
-    await rest();
+    await atRest();
     expect(words()).toContain('FR');
     expect(tall()).toBe(before);
   });
@@ -198,7 +197,7 @@ describe('a move of the focus in the poster grid on TV (CHORE-GRID-16)', () => {
       getComputedStyle(focusedCard(track)).getPropertyValue('--screen-block-size');
     expect(handed()).toBe('');
     b.press('down');
-    await rest();
+    await atRest();
     expect(handed()).toBe('');
   });
 });
