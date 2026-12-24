@@ -91,6 +91,11 @@ export interface SmartTitles {
    */
   readonly entries: Readonly<Record<SmartKind, ReadableStore<readonly SmartEntry[]>>>;
   /**
+   * The section opens: its rail is decided now, and doesn't change by itself until the next time.
+   * What the household hides, makes, changes or deletes meanwhile shows at once.
+   */
+  opened(kind: SmartKind): void;
+  /**
    * One at a time: another entry closes the one before. The one that was open last is there at once,
    * as it was left.
    */
@@ -108,8 +113,16 @@ export interface SmartTitles {
 /** The setting `smart.categories` of this device, which the backup carries (`PortableSetting`). */
 export interface SmartSetting {
   readonly value: ReadableStore<SmartCategories>;
-  /** Rejects when it couldn't be stored, and the value is as before. */
+  /**
+   * Applies at once, then stores it. Rejects, op `save-settings`, when it couldn't be stored, and the
+   * value is as before; also when it holds a smart category that couldn't be read back
+   * (`SMART_LIMITS`), and then nothing has changed.
+   */
   save(value: SmartCategories): Promise<void>;
+  /**
+   * Reads what is stored: before the first rail, and after an import (US-41). A `save` made meanwhile
+   * wins. Never rejects: a failed read logs its code and keeps the value.
+   */
   load(): Promise<void>;
 }
 

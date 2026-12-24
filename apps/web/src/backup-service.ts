@@ -8,6 +8,8 @@ import {
   OTHER_SOURCES_MODES,
   OTHER_SOURCES_SETTING,
   parseTrackPreferences,
+  readSmartCategories,
+  SMART_CATEGORIES_SETTING,
   TRACK_PREFS_SETTING,
   type AccountServices,
   type BackupService,
@@ -54,6 +56,9 @@ const portableSettings = ({
   },
   { key: GROUPED_LIVE_SETTING, read: isSwitch, changed: reload.groupedLive },
   { key: LANGUAGE_SETTING, read: parseLanguage, changed: reload.language },
+  // Nothing in the page holds it before the rails do (US-64, pull request 5): they read it when they
+  // open, and from then on an import has to tell them.
+  { key: SMART_CATEGORIES_SETTING, read: readSmartCategories, changed: () => Promise.resolve() },
 ];
 
 export function webBackupService(deps: WebBackupDeps): BackupService {
