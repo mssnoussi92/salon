@@ -13,10 +13,10 @@ import { actionForKey, keyMapFor, type KeyFacts } from './select.ts';
 const mapOf = (family: DeviceFamily, major = 120): KeyMapProfile =>
   keyMapFor({ family, engine: { name: 'chromium', major } });
 
-describe('the key-map profiles v2 (PLT-03, OD-08 defaults; PLT-03b, OD-13)', () => {
-  it('type-checks against the frozen KeyMapTable and is dataVersion 2 (OD-13)', () => {
+describe('the key-map profiles v3 (PLT-03, OD-08 defaults; PLT-03b, OD-13; CHORE-BACK-19)', () => {
+  it('type-checks against the frozen KeyMapTable and is dataVersion 3 (CHORE-BACK-19)', () => {
     expectTypeOf(KEY_MAP_TABLE.profiles).toEqualTypeOf<readonly KeyMapProfile[]>();
-    expect(KEY_MAP_TABLE.dataVersion).toBe(2);
+    expect(KEY_MAP_TABLE.dataVersion).toBe(3);
   });
 
   it('gives an Android phone or tablet the keys and Back a TV’s Android browser has (OD-13)', () => {
@@ -108,7 +108,7 @@ describe('actionForKey on the v1 data: by key, then kc:<keyCode> (05 §6.1)', ()
     ['lg-webos-browser', k('5', 53), undefined],
     ['lg-webos-browser', k('Escape', 27), undefined],
     ['lg-webos-app', k('', 461), 'back'],
-    // The CHiQ launcher (names UNVERIFIED, G0-2). Back comes from the bridge, not a key.
+    // The CHiQ launcher (names UNVERIFIED, G0-2). Back comes from the bridge, or as the Escape its app sends.
     ['android-launcher', k('ArrowLeft', 37), 'left'],
     ['android-launcher', k('Escape', 27), 'back'],
     ['android-launcher', k('Enter', 13), 'ok'],

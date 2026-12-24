@@ -1,4 +1,4 @@
-// The key-map profiles, v2 (PLT-03, PLT-03b; 03 §3.4.6; ADR-0006 §1, §4; 05 §6.1). DATA, typed by
+// The key-map profiles, v3 (PLT-03, PLT-03b, CHORE-BACK-19; 03 §3.4.6; ADR-0006 §1, §4; 05 §6.1). DATA, typed by
 // the frozen `KeyMapTable` (ports/input.ts). The input normaliser (US-11b) turns raw keys into
 // `InputAction`s through the profile `keyMapFor(device)` picks; a device result changes this file
 // only, with a `dataVersion` bump and the evidence in the PR (07 §8.2).
@@ -14,6 +14,7 @@
 // lists without an `InputAction` (Info, next and previous track) are left out (PR open question).
 // v2 (OD-13) adds the `android-browser` family (an Android phone or tablet) with the keys and the
 // Back delivery it had as `android-tv-browser`: nothing changes for it but the profile's name.
+// v3 (CHORE-BACK-19): `android-launcher` takes `Escape` as Back, which the app on the TV sends.
 import type { DeviceFamily } from '../ports/device.ts';
 import {
   START_BACK_DELIVERY,
@@ -158,7 +159,7 @@ const keyMap = (
  * an OD-08 default; revisit after the owner's device test.
  */
 export const KEY_MAP_TABLE: KeyMapTable = {
-  dataVersion: 2,
+  dataVersion: 3,
   profiles: [
     // The LG browser: popstate plus kc:461, from the Chromium 79 floor (D-7). A webOS version that
     // behaves differently gets its own row above this one (WOS-01).
