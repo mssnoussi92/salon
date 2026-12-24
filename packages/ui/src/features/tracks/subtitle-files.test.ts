@@ -1,8 +1,9 @@
 // The part that reads a subtitle file (CHORE-SIZE-17; PLY-07a): asked for when a file is chosen and
 // never before, said in a toast when it doesn't load and asked for again by the next file; a player
-// left meanwhile shows nothing over the next film. The files themselves, read and refused, are
-// ../player/player-subtitle-file.test.tsx's and the core's.
+// left meanwhile, or on another item, is shown and told nothing. The files themselves, read and
+// refused, and the player's own steps are ../player/player-subtitle-file.test.tsx's and the core's.
 import type { OutsideSubtitlesControl, OutsideTextState, ReadSubtitleFile } from '@salon/core/app';
+import type { ItemKey } from '@salon/core/domain';
 import { writable } from '@salon/core/ports';
 import { describe, expect, it, vi } from 'vitest';
 import { createSubtitleFiles, type PickedFile, type SubtitleFileNews } from './subtitle-files.ts';
@@ -14,6 +15,8 @@ const FILE: PickedFile = {
   arrayBuffer: () => Promise.resolve(bytes.slice().buffer),
 };
 const GONE: PickedFile = { ...FILE, arrayBuffer: () => Promise.reject(new Error('gone')) };
+const FILM_2 = 'film-2' as ItemKey;
+const FILM_3 = 'film-3' as ItemKey;
 const SUBTITLES = { source: 'file', label: 'Film.fr', vtt: () => 'WEBVTT' } as const;
 
 function setup() {
@@ -21,7 +24,8 @@ function setup() {
   const read = vi.fn<ReadSubtitleFile>(() => ({ ok: true, subtitles: SUBTITLES }));
   const reader = vi.fn<() => Promise<ReadSubtitleFile>>(() => Promise.resolve(read));
   const addSubtitles = vi.fn<OutsideSubtitlesControl['addSubtitles']>(() => true);
-  let left = false;
+  let away = false;
+  let item = FILM_2;
   const files = createSubtitleFiles({
     control: {
       outsideText: writable<OutsideTextState | null>(null),
@@ -29,13 +33,17 @@ function setup() {
       shiftSubtitles: () => undefined,
     },
     tell: (news) => told.push(news),
-    left: () => left,
+    item: () => item,
+    away: () => away,
     reader,
   });
   const leave = (): void => {
-    left = true;
+    away = true;
   };
-  return { files, told, read, reader, addSubtitles, leave };
+  const moveTo = (next: ItemKey): void => {
+    item = next;
+  };
+  return { files, told, read, reader, addSubtitles, leave, moveTo };
 }
 
 describe('the reader’s part (CHORE-SIZE-17)', () => {
@@ -69,19 +77,50 @@ describe('the reader’s part (CHORE-SIZE-17)', () => {
     expect(told).toEqual([{ kind: 'unreadable' }, { kind: 'unreadable' }]);
   });
 
-  it('the player left while it loads: nothing is shown and nothing said', async () => {
-    const { files, reader, read, told, addSubtitles, leave } = setup();
-    let arrive: (read: ReadSubtitleFile) => void = () => undefined;
-    reader.mockReturnValueOnce(
+  /** `FILE` chosen on film 2, its reader still on its way: `arrive` gives it. */
+  function chosen(player: ReturnType<typeof setup>) {
+    let give: (read: ReadSubtitleFile) => void = () => undefined;
+    player.reader.mockReturnValueOnce(
       new Promise((resolve) => {
-        arrive = resolve;
+        give = resolve;
       }),
     );
-    const loading = files.load(FILE);
-    leave();
-    arrive(read);
+    const loading = player.files.load(FILE);
+    return (): Promise<void> => {
+      give(player.read);
+      return loading;
+    };
+  }
+
+  it('the player left while it loads: nothing is shown and nothing said', async () => {
+    const player = setup();
+    const arrive = chosen(player);
+    player.leave();
+    await arrive();
+    expect(player.addSubtitles).not.toHaveBeenCalled();
+    expect(player.told).toEqual([]);
+  });
+
+  it('another item on screen by then: the same; back on the file’s own, it is shown', async () => {
+    const player = setup();
+    const late = chosen(player);
+    player.moveTo(FILM_3);
+    await late();
+    expect(player.addSubtitles).not.toHaveBeenCalled();
+    expect(player.told).toEqual([]);
+    player.moveTo(FILM_2);
+    const back = chosen(player);
+    player.moveTo(FILM_3);
+    player.moveTo(FILM_2);
+    await back();
+    expect(player.addSubtitles).toHaveBeenCalledExactlyOnceWith(SUBTITLES);
+  });
+
+  it('a file that can’t be read says so on its own item only', async () => {
+    const player = setup();
+    const loading = player.files.load(GONE);
+    player.moveTo(FILM_3);
     await loading;
-    expect(addSubtitles).not.toHaveBeenCalled();
-    expect(told).toEqual([]);
+    expect(player.told).toEqual([]);
   });
 });

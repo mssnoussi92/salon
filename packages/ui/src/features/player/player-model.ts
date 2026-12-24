@@ -969,7 +969,9 @@ export function createPlayerModel(
       ? null
       : createSubtitleFiles({
           control: outside,
-          left: () => left,
+          item: () => onScreen.get().itemKey,
+          // A step's film or episode is on screen before the controller lets the last one go.
+          away: () => left || moving || settleFilm !== undefined,
           tell(news) {
             const { t } = ctx.i18n.translator.get();
             const text =

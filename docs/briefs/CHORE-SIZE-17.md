@@ -40,7 +40,7 @@ No frozen type changes. The features' own:
 #112 (the worker's part of the paste reader) and #114: merged.
 
 ## 7. Test plan
-- **Unit and component:** a paste before the reader is there, after it, and when it doesn't load (Try again); typing meanwhile; the same on the sending screen; a subtitle file whose part doesn't load; Settings and Home with their parts.
+- **Unit and component:** a paste before the reader is there, after it, and when it doesn't load (Try again); typing meanwhile; the same on the sending screen; a subtitle file whose part doesn't load, or comes after the player was left or moved to another film or episode; Settings and Home with their parts.
 - **Gate:** `check-budgets` finds each part by a text of its own: in a lazy file, never in the first download.
 - **Real browser** (the test build, a mock account): the requests in order, a part refused then given, Home with an account about to expire, in French at 344 px and on a laptop.
 
