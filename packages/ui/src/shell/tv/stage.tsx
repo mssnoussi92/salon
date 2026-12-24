@@ -8,7 +8,7 @@ import { KEY_REPEAT_ATTRIBUTE } from '@salon/focus';
 import { useLayoutEffect } from 'preact/hooks';
 import { cx } from '../../components/control.ts';
 import type { StageLight } from '../stage/types.ts';
-import styles from './stage.module.css';
+import styles from './tv.module.css';
 
 export { styles as tvStyles };
 

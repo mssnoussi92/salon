@@ -21,21 +21,15 @@
 .alone,
 .focus,
 .line {
+  contain: size layout;
   will-change: transform;
 }
 
 .line {
   inline-size: 100%;
-  contain: size layout;
-}
-
-.tile[hidden],
-.line[hidden] {
-  display: none;
 }
 
 .focus {
-  contain: size layout;
   pointer-events: none;
 }
 

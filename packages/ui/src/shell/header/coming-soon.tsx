@@ -6,7 +6,7 @@ import { useTranslator } from '../../i18n/use-translator.ts';
 import { Icon } from '../../icons/index.ts';
 import { defineScreen } from '../screen.ts';
 import type { ScreenModel, ScreenModule, ScreenProps, TopSection } from '../types.ts';
-import styles from './header.module.css';
+import styles from './coming-soon.module.css';
 import { sectionDef } from './sections.ts';
 
 interface ComingSoonModel extends ScreenModel {

@@ -1,0 +1,21 @@
+/* A tab no feature has taken yet (05 §4.15.2). Apart from the header's sheet, which is in the first
+   download: a sheet of two chunks is a file of its own (04 B6). */
+.soon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-block-start: calc(var(--page-margin-block) + var(--space-8));
+  padding-inline-start: var(--page-margin-inline);
+  padding-inline-end: var(--page-margin-inline);
+}
+
+.soonIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: calc(var(--icon-size-feature) * 2.5);
+  block-size: calc(var(--icon-size-feature) * 2.5);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-bg-surface-1);
+  color: var(--color-text-secondary);
+}

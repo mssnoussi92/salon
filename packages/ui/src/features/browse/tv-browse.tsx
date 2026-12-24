@@ -22,7 +22,6 @@ import { paintedTiles, type PaintedTile, type PaintedTiles } from '../../virtual
 import { isFavourites } from '../live/lists.ts';
 import type { BrowseModel } from './browse-view.ts';
 import { markerOf, type Marker } from './markers.ts';
-import styles from './tv-browse.module.css';
 
 export { tvStyles };
 
@@ -95,17 +94,17 @@ export function posters(
     let item: ItemSummary | undefined;
     let flat = false;
     const nodes = made(
-      <button type="button" class={styles.poster} data-part="poster">
-        <span class={styles.ornament} data-part="ornament" />
+      <button type="button" class={tvStyles.poster} data-part="poster">
+        <span class={tvStyles.ornament} data-part="ornament" />
         <img
-          class={styles.picture}
+          class={tvStyles.picture}
           data-part="picture"
           width={206}
           height={309}
           alt=""
           decoding="async"
         />
-        <span class={styles.marks} aria-hidden="true" data-part="marks" />
+        <span class={tvStyles.marks} aria-hidden="true" data-part="marks" />
       </button>,
     );
     const control = part(nodes, 'poster');
@@ -127,13 +126,13 @@ export function posters(
       let what: ComponentChildren = null;
       if (watched) {
         what = (
-          <span class={styles.tick}>
+          <span class={tvStyles.tick}>
             <WatchedBadge />
           </span>
         );
       } else if (progress !== undefined) {
         what = (
-          <span class={styles.thread}>
+          <span class={tvStyles.thread}>
             <Thread at={progress} size="card" />
           </span>
         );
@@ -177,11 +176,11 @@ export function posters(
         // The poster again, larger, in its frame: over its neighbours. The halo under them all.
         const [under, over] = made(
           <>
-            <div class={styles.halo} data-look="halo" />
-            <div class={styles.lit}>
-              <div class={styles.whole}>
-                <div class={styles.frame} />
-                <div class={styles.grown} data-part="grown" />
+            <div class={tvStyles.halo} data-look="halo" />
+            <div class={tvStyles.lit}>
+              <div class={tvStyles.whole}>
+                <div class={tvStyles.frame} />
+                <div class={tvStyles.grown} data-part="grown" />
               </div>
             </div>
           </>,
