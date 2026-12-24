@@ -26,17 +26,18 @@ const ignore = (): void => undefined;
 let there: SheetsPart | undefined;
 let coming: Promise<SheetsPart> | undefined;
 
+const fetched = async (): Promise<SheetsPart> => (there = await import('./sheets-part.tsx'));
+
 /** The part's one load for the page; one that didn't come is asked for again the next time. */
 export const sheetsPart = {
   now: (): SheetsPart | undefined => there,
   load(): Promise<SheetsPart> {
-    coming ??= import('./sheets-part.tsx').then(
-      (part) => (there = part),
-      (error: unknown) => {
-        coming = undefined;
-        throw error;
-      },
-    );
+    // Caught here and not on the import itself: the build waits for the part's stylesheets before
+    // it, and one that fails would go past a handler there.
+    coming ??= fetched().catch((error: unknown) => {
+      coming = undefined;
+      throw error;
+    });
     return coming;
   },
 };

@@ -106,14 +106,14 @@ describe('the part comes after the picture', () => {
     p.clock.advance(SHEETS_AFTER_MS - 1);
     expect(part.asked).toBe(0);
     // The stream opens again at a place: the 2 s start over with the picture.
-    p.act(() => p.playback.play(contextOf(FILM)));
+    p.act(() => void p.playback.play(contextOf(FILM)));
     p.clock.advance(10_000);
     expect(part.asked).toBe(0);
     p.act(() => p.playback.playing());
     p.clock.advance(SHEETS_AFTER_MS);
     expect(part.asked).toBe(1);
     await part.give();
-    p.act(() => p.playback.play(contextOf(FILM)));
+    p.act(() => void p.playback.play(contextOf(FILM)));
     p.act(() => p.playback.playing());
     p.clock.advance(SHEETS_AFTER_MS);
     expect(part.asked).toBe(1);
