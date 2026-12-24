@@ -1,6 +1,7 @@
-// Smart categories on the device (US-64's DESIGN pull request; DESIGN.md; PRD US-64): the shapes. L3's
-// own (core/app, not contracts). merge.ts is beside this file with its tests; the rest is DESIGN.md
-// §12's pull requests, and smart.spec.test.ts says what it must do.
+// Smart categories on the device (DESIGN.md; PRD US-64): the shapes. L3's own (core/app, not
+// contracts). The setting, what the household chose, the entries of each rail and the accounts' pages
+// as one list are beside this file, with their tests. The service is PR 3 of DESIGN.md §12:
+// smart.spec.test.ts says what it must do.
 //
 // Privacy: nothing here holds a host, a nickname or a login. A filter says what a household watches:
 // logs carry counts, codes and times only, never a filter, a name or an index ID.
@@ -116,7 +117,9 @@ export interface SmartSetting {
   /**
    * Applies at once, then stores it. Rejects, op `save-settings`, when it couldn't be stored, and the
    * value is as before; also when it holds a smart category that couldn't be read back
-   * (`SMART_LIMITS`), and then nothing has changed.
+   * (`SMART_LIMITS`), and then nothing has changed. Once a `load` has failed it reads first: when more
+   * is stored than the change was made from, it rejects, nothing is written, and the value is what is
+   * stored. The household sees it then, and can make its change again.
    */
   save(value: SmartCategories): Promise<void>;
   /**

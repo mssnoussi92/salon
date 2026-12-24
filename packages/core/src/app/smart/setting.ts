@@ -5,6 +5,8 @@
 // - One schema reads the store and a backup file (US-41), whoever wrote them: what this build can't
 //   read goes alone, the rest stays. Reading writes nothing, so after a return to a newer Salon all
 //   of it is there again. A change writes the setting as this build reads it.
+// - What the household made is nowhere else: a change made after a failed read never replaces what
+//   that read didn't show.
 // - It says what a household watches: logs carry codes only.
 import { fail, toAppError, type SmartCategories } from '../../domain/index.ts';
 import { writable, type Clock, type Db, type Logger } from '../../ports/index.ts';
@@ -48,6 +50,22 @@ export function createSmartSetting({ db, clock, log }: SmartSettingDeps): SmartS
   let changes = 0;
   /** The writes, one after another, in the order they were made. */
   let saving: Promise<void> = Promise.resolve();
+  /** A read has failed: more may be stored than `kept` says, so a change is compared with it first. */
+  let isUnsure = false;
+  /** The changes up to this one were made from less than what is stored: none of them is written. */
+  let outdated = 0;
+
+  const stored = async (): Promise<SmartCategories | undefined> => {
+    const record = await db.get<SettingRecord>(SETTINGS_STORE, SMART_CATEGORIES_SETTING);
+    return readSmartCategories(record?.value);
+  };
+
+  async function compare(): Promise<void> {
+    const found = await stored();
+    if (found === undefined || JSON.stringify(found) === JSON.stringify(kept)) return;
+    kept = found;
+    outdated = changes;
+  }
 
   return {
     value,
@@ -66,31 +84,31 @@ export function createSmartSetting({ db, clock, log }: SmartSettingDeps): SmartS
         value: read,
         updatedAt: clock.now(),
       };
-      const write = saving.then(() => db.put<SettingRecord>(SETTINGS_STORE, record));
+      const write = saving.then(async () => {
+        if (isUnsure) await compare();
+        if (mine <= outdated) throw fail('UNKNOWN', 'save-settings', { details: 'read late' });
+        await db.put<SettingRecord>(SETTINGS_STORE, record);
+        kept = read;
+      });
       saving = write.catch(() => undefined);
-      return write.then(
-        () => {
-          kept = read;
-        },
-        (caught: unknown) => {
-          const failure = failAs(caught, 'save-settings');
-          log.warn('smart categories: the setting was not saved', { code: failure.error.code });
-          if (mine === changes) value.set(kept);
-          throw failure;
-        },
-      );
+      return write.catch((caught: unknown) => {
+        const failure = failAs(caught, 'save-settings');
+        log.warn('smart categories: the setting was not saved', { code: failure.error.code });
+        if (mine === changes) value.set(kept);
+        throw failure;
+      });
     },
 
     async load() {
       const before = changes;
       await saving;
       try {
-        const record = await db.get<SettingRecord>(SETTINGS_STORE, SMART_CATEGORIES_SETTING);
-        const read = readSmartCategories(record?.value);
+        const read = await stored();
         if (before !== changes || read === undefined) return;
         kept = read;
         value.set(read);
       } catch (caught) {
+        isUnsure = true;
         log.warn('smart categories: the setting was not read', {
           code: toAppError(caught, 'load-library').code,
         });

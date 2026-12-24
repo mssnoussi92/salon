@@ -177,3 +177,69 @@ describe('T4 a change that couldn’t be stored', () => {
     expect(t.setting.value.get().own[0]?.id).toBe('own-c');
   });
 });
+
+describe('a change after a read that failed: what is stored is the only copy', () => {
+  const HIDDEN: SmartCategories = { own: [], hidden: ['movies-top'] };
+  const refused = { error: { code: 'UNKNOWN', op: 'save-settings' } };
+  /** The first `failures` reads fail, on a connection that works again afterwards. */
+  async function failedOnce(kept?: SmartCategories, failures = 1) {
+    const t = await setup();
+    if (kept !== undefined) await t.store(kept);
+    let left = failures;
+    const get: Db['get'] = (store, key) =>
+      (left -= 1) >= 0 ? Promise.reject(new Error('closed')) : t.db.get(store, key);
+    const db = { get, put: t.db.put.bind(t.db) };
+    const setting = createSmartSetting({ ...t, db });
+    await setting.load();
+    expect(setting.value.get()).toEqual(NONE);
+    return { ...t, setting };
+  }
+
+  it('is refused when more is stored than it was made from; it shows then, and the next one is kept', async () => {
+    const t = await failedOnce(MINE);
+    await expect(t.setting.save(HIDDEN)).rejects.toMatchObject(refused);
+    expect(t.setting.value.get()).toEqual(MINE);
+    expect(await t.stored()).toMatchObject({ value: MINE });
+    expect(logged(t.log)).not.toMatch(/Evenings|Concerts|own-/);
+
+    const next = { ...t.setting.value.get(), hidden: [] };
+    await t.setting.save(next);
+    expect(await t.stored()).toMatchObject({ value: next });
+  });
+
+  it('so are the ones made right after it, from the same value', async () => {
+    const t = await failedOnce(MINE);
+    const saves = [HIDDEN, NONE].map((one) => t.setting.save(one));
+    const ends = await Promise.allSettled(saves);
+    expect(ends.map(({ status }) => status)).toEqual(['rejected', 'rejected']);
+    expect(t.setting.value.get()).toEqual(MINE);
+    expect(await t.stored()).toMatchObject({ value: MINE });
+  });
+
+  it('is refused while the store still can’t be read, and nothing is written', async () => {
+    const t = await failedOnce(MINE, 2);
+    await expect(t.setting.save(HIDDEN)).rejects.toMatchObject(refused);
+    expect(t.setting.value.get()).toEqual(NONE);
+    expect(await t.stored()).toMatchObject({ value: MINE });
+    // The next one reads again too.
+    await expect(t.setting.save(HIDDEN)).rejects.toMatchObject(refused);
+    expect(t.setting.value.get()).toEqual(MINE);
+  });
+
+  it('is kept when nothing else is stored', async () => {
+    for (const stored of [undefined, NONE]) {
+      const t = await failedOnce(stored);
+      await t.setting.save(HIDDEN);
+      expect(t.setting.value.get()).toEqual(HIDDEN);
+      expect(await t.stored()).toMatchObject({ value: HIDDEN });
+    }
+  });
+
+  it('is kept after a read that went well', async () => {
+    const t = await failedOnce(MINE);
+    await t.setting.load();
+    expect(t.setting.value.get()).toEqual(MINE);
+    await t.setting.save(HIDDEN);
+    expect(await t.stored()).toMatchObject({ value: HIDDEN });
+  });
+});
