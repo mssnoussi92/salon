@@ -41,8 +41,8 @@ Release names follow the lean plan (OD-03): **Step A** (server setup + G0a devic
 | [0018](0018-https-mode-deferred.md) | HTTPS mode (deferred) | Accepted as deferred (2026-12-07) |
 | [0019](0019-content-languages.md) | Content languages: category classifier, track preferences, Arabic-aware search | Accepted (2026-12-07) |
 | [0020](0020-several-accounts-together.md) | Several accounts together: other sources, grouped Live TV and "All accounts" (OD-14 item 4, OD-15) | Accepted (2026-12-20); proposed 2026-12-19, amended for OD-15 (AM-23) and with round 15's findings (AM-26) |
-| [0021](0021-android-app.md) | Salon as an Android app, for the TV and for the phone: web screens in the APK, Android's player under them | Accepted (2026-12-22) by the owner; the TV is measured first (`AND-00`) (AM-30) |
-| [0023](0023-tv-screens-in-compose.md) | The TV's screens in Compose, over our TypeScript core in a hidden page; the web screens stay for every other device | Proposed (2026-12-24); waits for the lighter page's figures, the two-hour run, `AND-00b` and the owner |
+| [0021](0021-android-app.md) | Salon as an Android app, for the TV and for the phone: web screens in the APK, Android's player under them | Accepted (2026-12-22) by the owner; the TV is measured (`AND-00`), its lists are rebuilt on the web first (AM-30, AM-44) |
+| [0023](0023-tv-screens-in-compose.md) | The TV's screens: web lists rebuilt first, Compose over our TypeScript core as plan B | Proposed (2026-12-24); the prototype `UI-21`, measured on the TV, closes it |
 
 **Numbering:** the next free number is **0024** (0022 is taken by the draft #88).
 
@@ -99,6 +99,7 @@ AM-01 to AM-20 are dated 2026-12-07, after the owner's answers (OD-01 to OD-05) 
 | AM-41 | 0011 | 2026-12-24. The contract that `US-64`'s design asked for: `CompanionClient.index.titles` with `TitlesRequest` and `TitlesPage`, `ServerCapabilities.features.titles`, `ItemSummary.genre`. No decision is changed. Drafted by the TL, and accepted on 2026-12-24 (#132) | `packages/core/src/app/smart/DESIGN.md` §11; the design's pull request, #125 |
 | AM-42 | 0011 | 2026-12-24. The index file has four lists more, which the smart categories ask: a title's rating, year, languages and genres, 5 bytes in all. It is format 2; a file of format 1 answers the search and the pages until its account's next build, which is due at once. The build's log counts what a provider's lists say. No decision is reversed and no limit changes. Drafted by BE-1; accepted by the TL on 2026-12-24 (#136), files of format 1 kept until their next build included | `US-64` PR 1; `packages/core/src/app/smart/DESIGN.md` §3 |
 | AM-43 | 0011 | 2026-12-24. The route of the smart categories, beside the search: a filter asked of one index, 100 titles a page, under 100 ms (P95) and 50 KB, with the search's own rule of what a household hides. The benchmark judges the 100 ms. An index of format 1 answers 404 there. No decision is reversed. Drafted by BE-1; accepted by the TL on 2026-12-24 (#137) | `US-64` PR 2; `packages/core/src/app/smart/DESIGN.md` §5 |
+| AM-44 | 0021 | 2026-12-24. `AND-00` has measured the TV: Salon's page is too slow there, a bare web page isn't, Compose isn't either. The way out of §1.5 changes: the TV's lists and walls are rebuilt on the web first (`UI-21`), Compose comes only if that fails. The texts that wait for `AND-01` (AM-30) still do | `docs/qa/and-00-results.md`; ADR-0023 |
 
 ## Template
 ```markdown
