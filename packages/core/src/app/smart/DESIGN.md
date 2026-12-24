@@ -218,7 +218,7 @@ Each ends green and changes nothing that shows until PR 5.
 | 0 | The contract of §11, its schemas, stubs. **Done** (PR #132) | TL | S | this one |
 | 1 | The four lists in the file, format 2; the genre from the lists; the counts in the log (N1 to N8). **Done** (PR #136) | L4, L2 for the source | M | 0, `CHORE-SEARCH-17` |
 | 2 | The route, its limits, the benchmark with pages (P1 to P8). **Done** (PR #137) | L4 | S | 1 |
-| 3 | The device's call and `SmartTitles`: pages, merge, states, builds (D, E, O; `smart-titles.test.ts`, and once on the real companion in `server/companion/dev/search.test.ts`); its `opened` is `rails.ts`'s, which it tells the first totals (`answered`), and so are its `entries`, but empty while no companion says `titles` (D1): the rails don't look at that. **In review** (PR #NNN) | L3 | M | 0 |
+| 3 | The device's call and `SmartTitles`: pages, merge, states, builds (D, E, O; `smart-titles.test.ts`, and once on the real companion in `server/companion/dev/search.test.ts`); its `opened` is `rails.ts`'s, which it tells the first totals (`answered`), and so are its `entries`, but empty while no companion says `titles` (D1): the rails don't look at that. **In review** (PR #145) | L3 | M | 0 |
 | 4 | The setting, the presets by household, the backup (T1 to T6). **Done** (PR #135) | L3 | S | 0 |
 | 5 | The rails of Movies and Series, and the root's wiring: the setting and the household read first, `opened` at each opening, `SmartSetting.load` after an import (`apps/web/src/backup-service.ts`); one `AccountIndexes` and one set of turns for the search and this; how long a list stays before it asks for a build (`stayMs`, §6) | L6, L5 for the root | M | 2, 3, 4, `UI-15` |
 | 6 | The row of Home (H1, H2) | L6 | S | 5, `UI-14` |
