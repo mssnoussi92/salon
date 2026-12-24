@@ -60,6 +60,7 @@ export { settle };
 warmUp(
   () => import('./player-screen.tsx'),
   () => import('./guide-part.ts'),
+  () => import('./touch.ts'),
   () => sheetsPart.load(),
   loadRace,
 );

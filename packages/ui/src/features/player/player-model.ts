@@ -114,7 +114,7 @@ import type { ChannelGuide } from './guide-model.ts';
 import { createKeyHintCount, type KeyHintCount } from './hint-count.ts';
 import { createEpisodeNext } from './next-episode.ts';
 import type { PlayerParts } from './parts.ts';
-import { clampTo, CONTROLS_HIDE_MS, SEEK_COMMIT_MS, stepFor } from './seek.ts';
+import { clampTo, CONTROLS_HIDE_MS, SEEK_COMMIT_MS, SKIP_SEC, stepFor } from './seek.ts';
 import { bufferedEnd } from './time.ts';
 import {
   contextOf,
@@ -125,7 +125,7 @@ import {
   type PlayerSourcesModel,
   type SourcesRun,
 } from './sources-model.ts';
-import { createPlayerTouch, type PlayerTouch } from './touch.ts';
+import type { PlayerTouch } from './touch.ts';
 import type { Handoff, PlayerDeps, PlayerSources } from './types.ts';
 import { settableVolume, type VolumeMemory } from './volume.ts';
 import { createZapping } from './zapping.ts';
@@ -1245,12 +1245,12 @@ export function createPlayerModel(
     };
   };
   const touch =
-    uiMode === 'touch'
-      ? createPlayerTouch({
+    uiMode === 'touch' && parts.touch !== undefined
+      ? parts.touch.createPlayerTouch({
           clock,
           offers,
           tap,
-          nudge: (deltaSec) => moveHead(deltaSec, false),
+          nudge: (direction) => moveHead(direction * SKIP_SEC, false),
           setVolume(level, done) {
             if (sound === null || left) return;
             sound.volume = level;

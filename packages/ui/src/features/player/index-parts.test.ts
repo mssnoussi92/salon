@@ -1,17 +1,21 @@
-// The channel list, a part of its own (CHORE-SIZE-18): the player's route waits for it with a
-// channel, never asks for it with a film, and says it didn't load when it doesn't come, so the
-// shell offers Try again.
-import { writable } from '@salon/core/ports';
+// The channel list and the finger's gestures, parts of their own (CHORE-SIZE-18): the player's route
+// waits for the list with a channel and for the gestures on touch, never asks for them otherwise,
+// and fails when one doesn't come, so the shell offers Try again.
+import { writable, type UiMode } from '@salon/core/ports';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppContext, Navigation } from '../../shell/types.ts';
 import { playerFeature } from './index.ts';
 import { CHANNEL, contextOf, FILM } from './test-support.tsx';
 
 /** The part's import: how often it was asked for, and whether it comes. */
-const part = vi.hoisted(() => ({ asked: 0, comes: true }));
+const part = vi.hoisted(() => ({ asked: 0, comes: true, touch: 0 }));
 beforeEach(() => {
   vi.resetModules();
-  Object.assign(part, { asked: 0, comes: true });
+  Object.assign(part, { asked: 0, comes: true, touch: 0 });
+  vi.doMock('./touch.ts', () => {
+    part.touch += 1;
+    return { createPlayerTouch: vi.fn() };
+  });
   vi.doMock('./guide-part.ts', () => {
     part.asked += 1;
     if (!part.comes) throw new Error('not loaded');
@@ -25,8 +29,8 @@ const navigation = {
   path: writable('/home'),
 } as unknown as Navigation;
 
-function opened(item: typeof FILM) {
-  const feature = playerFeature({ uiMode: 'tv' });
+function opened(item: typeof FILM, uiMode: UiMode = 'tv') {
+  const feature = playerFeature({ uiMode });
   const [route] = feature.routes ?? [];
   if (route === undefined) throw new Error('no route');
   feature.play(navigation, contextOf(item));
@@ -63,5 +67,19 @@ describe('the channel list is a part of a channel’s screen alone (CHORE-SIZE-1
     part.comes = true;
     await route.load(ctx);
     expect(route.stale?.(ctx)).toBe(false);
+  });
+});
+
+describe('the gestures are a part of a touch device’s player alone (CHORE-SIZE-18)', () => {
+  it.each([
+    ['tv', 0],
+    ['desktop', 0],
+    ['touch', 1],
+  ] as const)('%s: asked for %i times over two films', async (uiMode, times) => {
+    const { route } = opened(FILM, uiMode);
+    await route.load(ctx);
+    await route.load(ctx);
+    expect(part.touch).toBe(times);
+    expect(part.asked).toBe(0);
   });
 });
