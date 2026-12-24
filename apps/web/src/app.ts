@@ -164,6 +164,7 @@ import {
   type AddressBar,
   type CreateFocusEngine,
   type FocusEngine,
+  type SettingsData,
   type Shell,
   type UiModeControl,
 } from '@salon/ui';
@@ -175,7 +176,6 @@ import {
 } from './accounts.ts';
 import { createBackupSlot } from './backup.ts';
 import { afterFirstPaint, WEB_COMPANION_BASE_URL } from './companion.ts';
-import { createDataPrivacy } from './data-privacy.ts';
 import { homeReadyKeeper, watchImages } from './diagnostics.ts';
 import { handoffParts, opensSend } from './handoff.ts';
 import { createAutoplaySetting, createLastChannelSetting } from './stored-setting.ts';
@@ -657,23 +657,29 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
           clock,
           log,
         });
-  // Settings → Data and privacy (US-53): each action stops playback first.
-  const dataPrivacy = createDataPrivacy({
-    playback,
-    session,
-    data,
-    library,
-    lastChannel,
-    libraryOpened: stored !== undefined,
-    deleteDatabase: (name) => storage.deleteDatabase?.(name) ?? Promise.resolve(),
-    boot,
-    clock,
-    log,
-    reload: () => browser.location.reload(),
-    welcome: WELCOME_PATH,
-    ...(accounts === undefined ? {} : { accounts: accounts.services.accounts }),
-    ...(stored === undefined ? {} : { canary: stored.canary }),
-  });
+  // Settings → Data and privacy (US-53): each action stops playback first. A part of its own, asked
+  // for with Settings' chunk (CHORE-SIZE-17).
+  const dataPrivacy = async (): Promise<SettingsData> => {
+    const { createDataPrivacy } = await import('./data-privacy.ts');
+    const actions = createDataPrivacy({
+      playback,
+      session,
+      data,
+      library,
+      lastChannel,
+      libraryOpened: stored !== undefined,
+      deleteDatabase: (name) => storage.deleteDatabase?.(name) ?? Promise.resolve(),
+      boot,
+      clock,
+      log,
+      reload: () => browser.location.reload(),
+      welcome: WELCOME_PATH,
+      ...(accounts === undefined ? {} : { accounts: accounts.services.accounts }),
+      ...(stored === undefined ? {} : { canary: stored.canary }),
+    });
+    // Export and Import library (US-41): where there is a file picker, as for a subtitle file.
+    return filePicker && backup !== null ? { ...actions, backup } : actions;
+  };
 
   // 8. The focus engine. The DOM focus moved by itself (a click, the Tab key): it follows (05 §5.7).
   const engine = (parts.createFocusEngine ?? createFocusEngine)({
@@ -881,8 +887,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
             hosts: () => session.hosts(),
           }),
         },
-        // Export and Import library (US-41): where there is a file picker, as for a subtitle file.
-        data: filePicker && backup !== null ? { ...dataPrivacy, backup } : dataPrivacy,
+        data: dataPrivacy,
       }),
     ],
     root: session.active.get() === null ? WELCOME_PATH : HOME_PATH,

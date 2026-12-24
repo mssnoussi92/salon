@@ -55,6 +55,9 @@ export const LAZY_PARTS: readonly { readonly source: string; readonly text: stri
     source: 'packages/ui/src/features/accounts/expiry-banner.tsx',
     text: 'accounts.banner.expired.unknown',
   },
+  // Two of Settings': Data and privacy's actions, and About's version. Words of their errors.
+  { source: 'apps/web/src/data-privacy.ts', text: 'the app was reset' },
+  { source: 'packages/ui/src/features/settings/version.ts', text: 'about: version.json' },
 ];
 const FONT = /\.(woff2?|ttf|otf)$/i;
 const LATIN_FONT = /(^|\/)salon-latin[-.][^/]*$/;
