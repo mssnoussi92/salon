@@ -888,10 +888,10 @@ const LIMITS = [
 
 const FLOOR_LIMITS = [
   'Lighter look: one style sheet over today’s page, and pictures made at the size shown by the app. Its code is the same.',
-  'Bare page: nothing of Salon; flat colours, the focus first, the rest of the picture one frame later, no picture asked for while an arrow is held. No real page can be faster.',
+  'Bare page: nothing of Salon; flat colours, the focus first, the rest of the picture one frame later, no picture asked for while an arrow is held. A real page has more to do; that none can be faster is not proven.',
   'Arrow held: counted until the page has handled every key. Part 1 stopped 700 ms after the last frame.',
   '5 minutes over the video: 100 arrows, five held ones, then an arrow every 400 ms, on each list. Part 1 held none in its 5 minutes.',
-  'Salon’s page: three held arrows, not five. The page’s own clock is the browser’s Event Timing (steps of 8 ms).',
+  'Salon’s page: three held arrows, not five. The page’s own clock is the browser’s Event Timing (steps of 8 ms). On the second list of a step it counts each key and each long frame twice; the medians are the same.',
 ];
 
 const text = (rows: readonly Row[]): string[] =>
