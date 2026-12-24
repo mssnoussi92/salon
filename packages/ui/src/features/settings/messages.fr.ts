@@ -103,19 +103,29 @@ export const settingsFr = {
   'settings.export.done': (file: string, held: string) =>
     `${file} est prêt, avec ${held}. Regardez dans vos téléchargements.`,
   'settings.export.choices': 'vos langues et vos réglages',
-  'settings.export.left': (left: string) =>
-    `Le fichier s’arrête à 5\u00a0Mo. Laissés de côté\u202f: ${left}.`,
+  /** "Il y manque" agrees with nothing: titles, favourites and pictures can all be in `left`. */
+  'settings.export.left': (left: string) => `Le fichier s’arrête à 5\u00a0Mo. Il y manque ${left}.`,
   'settings.import': 'Importer une bibliothèque',
   'settings.import.hint':
     'Choisissez un fichier exporté par Salon. Son contenu s’ajoute à cet appareil\u202f; rien n’est supprimé.',
   'settings.import.busy': 'Importation…',
   'settings.import.added': (items: string) => `Salon a ajouté ${items}.`,
   'settings.import.updated': (items: string) => `Salon a mis à jour ${items}.`,
-  'settings.import.newer': (n: number) =>
-    plural('fr', n, {
-      one: '# d’entre eux est plus récent que celui de cet appareil.',
-      other: '# d’entre eux sont plus récents que ceux de cet appareil.',
-    }),
+  /** Agreed with what came in: "marques" are feminine; "points de reprise", or both, masculine. */
+  'settings.import.newer': ({ n, marks }: { readonly n: number; readonly marks: boolean }) =>
+    plural(
+      'fr',
+      n,
+      marks
+        ? {
+            one: '# d’entre elles est plus récente que celle de cet appareil.',
+            other: '# d’entre elles sont plus récentes que celles de cet appareil.',
+          }
+        : {
+            one: '# d’entre eux est plus récent que celui de cet appareil.',
+            other: '# d’entre eux sont plus récents que ceux de cet appareil.',
+          },
+    ),
   'settings.import.choices': (n: number) =>
     plural('fr', n, {
       one: '# choix a changé (langues, catégories, son ou réglages).',

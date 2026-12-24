@@ -794,7 +794,7 @@ interface SearchVisit {
   hold(kind: CatalogueKind, count: number): void;           // the first cards keep their places from now on
   close(): void;
 }
-interface SearchCard { key: string; sources: [AccountItem, ...AccountItem[]] }   // a row of grouped Live TV; ≤ 50 of a kind
+type SearchCard = TitleCard;   // { key, sources }: a card of Movies and Series (CORE-20), or a row of grouped Live TV; ≤ 50 of a kind
 interface DomainEvents {   // typed emitter for cross-cutting listeners (diagnostics, Later sync)
   on<E extends keyof EventMap>(e: E, cb: (p: EventMap[E]) => void): Unsubscribe;
 }
@@ -1138,7 +1138,7 @@ interface Redactor { setSecrets(values: string[]): void; redact(text: string): s
 **Web globals in the core.** The core has no DOM lib (04 §1.3), so `packages/core/src/env.d.ts` declares the Chromium 79 subset of the few web globals core code uses. All of them exist on the main thread, in the worker, on iOS 16 and in Node: `AbortSignal` (`aborted` and the `abort` event), `AbortController` (`signal`, `abort()`), `URL`, `URLSearchParams` and `TextDecoder`. Timers go through `Clock`. Newer members are left out so core code can't use them: `AbortSignal.timeout()` and `any()`, `reason`, `throwIfAborted()`, `URL.canParse()`, `URLSearchParams.size`. Adding a global is a contract PR.
 
 #### 3.4.8 Companion client (`core/app/companion`): ADR-0010, v0.2
-In v0.1 `GET /api/v1/capabilities` answers 404, so `capabilities` stays `null` and every feature that `requires` the server is hidden. The app asks once per start. While the answer is null, `AccountIndexes` asks again when Search opens, and every 30 s until it closes (`CORE-16`, its third pull request); nothing asks in the background.
+In v0.1 `GET /api/v1/capabilities` answers 404, so `capabilities` stays `null` and every feature that `requires` the server is hidden. The app asks once per start. While the answer is null, `AccountIndexes` asks again when Search opens, and every 30 s until it closes (`CORE-16`); nothing asks in the background.
 ```ts
 interface ServerCapabilities {
   apiVersion: 1; buildId: string; serverTime: number;
@@ -1188,7 +1188,7 @@ interface CategoryItemsPage { items: ItemSummary[]; total: number }
 
 **`features.handoff` is the one flag for the whole feature.** The companion sets it to `true` once its handoff module runs (`CMP-02`); `CMP-01`'s skeleton answers `false`. The client shows an entry point, a button or a menu row of the handoff only while it's `true` (05 §4.3); `null` capabilities (a 404, no answer) count as `false`. `appOrigins.tailnet` gives the QR code's address; without it the TV shows the code alone.
 
-The bodies that cross a trust boundary also have Valibot schemas in `core/schemas`, shared by the client and the server and tested against these types: `ServerCapabilitiesSchema` (read by `CORE-12` in v0.1), `HandoffEnvelopeSchema`, `SourceSecretsSchema` and `IndexStatusSchema` (v0.2) so far. The last one drops a `step` or an `error` that a newer server added, and reads the rest. `parseWith(schema, input)` returns a `Result` whose error lists only the failing paths, never the input, which may hold credentials.
+The bodies that cross a trust boundary also have Valibot schemas in `core/schemas`, shared by the client and the server and tested against these types: `ServerCapabilitiesSchema` (read by `CORE-12` in v0.1), `HandoffEnvelopeSchema`, `SourceSecretsSchema` and `IndexStatusSchema` (v0.2) so far. The last one drops a `step` that a newer server added, reads an `error` it doesn't know as `UNKNOWN` (without one, `failed` means that a device stopped the build), and reads the rest. `parseWith(schema, input)` returns a `Result` whose error lists only the failing paths, never the input, which may hold credentials.
 
 #### 3.4.9 Feature modules (`packages/ui/features/*`)
 ```ts

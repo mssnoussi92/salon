@@ -1,6 +1,7 @@
 // The CompanionClient, lite (CORE-12; ADR-0003 (b), 03 §3.4.8, §6.2): one bare GET of
-// `/api/v1/capabilities` per start; a 404, another status, a network error, a timeout and a body
-// that isn't valid all leave `capabilities` null ("no companion"); nothing in the way of the start.
+// `/api/v1/capabilities` each time it is asked for, never by itself; a 404, another status, a network
+// error, a timeout and a body that isn't valid all leave `capabilities` null ("no companion"); nothing
+// in the way of the start.
 // A fake transport (the HttpTransport port's contract: any status resolves, failures reject with
 // an AppFailure, the timeout is the transport's) and a fake clock. Build IDs are made up.
 import { describe, expect, expectTypeOf, it } from 'vitest';
@@ -241,7 +242,7 @@ describe('what each answer means', () => {
     },
   );
 
-  it('a timeout: the transport gives up at 2 s, no companion, and nothing is asked again', async () => {
+  it('a timeout: the transport gives up at 2 s, no companion, and nothing asks again by itself', async () => {
     const { time, client, requests, last } = setup(timesOut);
     let settled = false;
     void client.start().then(() => {
@@ -263,7 +264,7 @@ describe('what each answer means', () => {
     expect(requests).toHaveLength(1);
   });
 
-  it('a companion that never answers holds nothing up and is never asked again', async () => {
+  it('a companion that never answers holds nothing up', async () => {
     const { time, client, requests, seen } = setup(hang);
     void client.start();
     await time.run(10 * MINUTE);
@@ -322,14 +323,14 @@ describe('what each answer means', () => {
   });
 });
 
-describe('once, and never in the way', () => {
+describe('one at a time, and never in the way', () => {
   it('sends nothing until start(), which returns at once while the companion keeps quiet', async () => {
     const companion = later();
     const { client, requests, seen } = setup(companion.send);
     expect(requests).toEqual([]);
     const started = client.start();
     expect(requests).toHaveLength(1);
-    // Asked once: a second start shares the first.
+    // One at a time: a second call shares the first.
     expect(client.start()).toBe(started);
     await flush();
     expect(client.capabilities.get()).toBeNull();
@@ -337,15 +338,41 @@ describe('once, and never in the way', () => {
     await started;
     expect(client.capabilities.get()).toStrictEqual(EXPECTED);
     expect(seen).toHaveLength(1);
+    // It has said what it can do: nothing is asked again before the next start.
     await client.start();
     expect(requests).toHaveLength(1);
   });
 
-  it('is not asked again after a 404 either', async () => {
-    const { client, requests } = setup(reply(404));
+  it.each([
+    ['a 404', reply(404)],
+    ['a 502: it was starting again', reply(502)],
+    ['no answer', () => Promise.reject(fail('PROVIDER_UNREACHABLE', 'probe-companion'))],
+  ])('can be asked again after %s, and the companion is there (CORE-16)', async (_, first) => {
+    let answer: Answer = first;
+    const { client, requests, seen } = setup((request, time) => answer(request, time));
     await client.start();
+    expect(client.capabilities.get()).toBeNull();
+    answer = json(BODY);
     await client.start();
-    expect(requests).toHaveLength(1);
+    expect(requests).toHaveLength(2);
+    expect(client.capabilities.get()).toStrictEqual(EXPECTED);
+    expect(seen).toStrictEqual([EXPECTED]);
+  });
+
+  it('says the same thing once in the log, however often it is asked', async () => {
+    let answer: Answer = reply(404);
+    const { client, requests, log } = setup((request, time) => answer(request, time));
+    for (let i = 0; i < 5; i += 1) await client.start();
+    answer = reply(502);
+    for (let i = 0; i < 5; i += 1) await client.start();
+    answer = reply(404);
+    await client.start();
+    expect(requests).toHaveLength(11);
+    expect(log.entries().map(({ message }) => message)).toEqual([
+      'companion: none',
+      'companion: unavailable',
+      'companion: none',
+    ]);
   });
 
   it('dispose() aborts the ask and drops a late answer, without a warning', async () => {

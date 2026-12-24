@@ -8,7 +8,7 @@
 |---|---|---|
 | `SearchService` | main, Search's lazy chunk | One visit while the screen is open: the pause, one request per account, one list |
 | `AccountIndexes` | main, the same chunk | Which account has an index; asks for one, follows it, stops it. Made at the first Search and kept for the app's life: it must still stop a build after Search has closed (§4) |
-| `coverage.ts`, `builds.ts`, `exclusions.ts`, `found.ts`, `cards.ts` | main | The pure rules (this pull request) |
+| `coverage.ts`, `builds.ts`, `exclusions.ts`, `found.ts`, `cards.ts` | main | The pure rules |
 | `CatalogueRepository.searchCached` | data worker | The fallback: the same matcher over the categories cached on the device (§9) |
 | The companion | server | An index per account and its search (`CMP-03a`, `CMP-03b`) |
 
@@ -58,24 +58,25 @@ The line takes them together (`scopeLineOf`); the words, English and French, are
 
 **Only while Search is open** (OD-23 item 2), never by a timer or at start, until the owner has tried a build beside a film. ADR-0011 §5's other occasion, a quiet moment, comes later and changes one caller.
 
-- **Is there a companion?** The app asks `/capabilities` once, after its first screen. If the companion was starting again just then, the answer stays null, and a TV can stay on for days. So **`AccountIndexes` asks again when Search opens, if the last answer was a failure (a 404 too) or is missing, then 30 s after each answer, until one says yes or Search closes.** Never while Search is closed. A yes makes `available` true: the builds below are asked for, and a text on screen is asked again. The handoff's screens read the same answer, so they come back with it. PR 3 builds it (§12).
+- **Is there a companion?** The app asks `/capabilities` once, after its first screen. If the companion was starting again just then, the answer stays null, and a TV can stay on for days. So **`AccountIndexes` asks again when Search opens, if the last answer was a failure (a 404 too) or is missing, then 30 s after each answer, until one says yes or Search closes.** Never while Search is closed. A yes makes `available` true: the builds below are asked for, and a text on screen is asked again. The handoff's screens read the same answer, so they come back with it. The log says the same outcome once, not every 30 s.
 - **Who needs one:** an account without an index, or with one of more than 24 h (US-37 AC3), that takes part and whose source the companion can index. The companion answers `ready` at once within 6 h of the last build, whichever device asked for it, so a second TV costs the provider nothing.
 - **In which order:** the account in use, then the saved order, **one at a time**. The companion refuses a second one anyway (503 `build-running`). `ensure` is asked for the next one only when the one before has ended.
 - **"Later":** 503 and 429 come with `Retry-After`; every account of the plan waits that long, since the reason is the house's one build and not the account.
 - **While it runs:** `status` every 3 s. A build of a minute costs 20 answers of 200 bytes. A question without an answer is asked again; after 5 minutes, the companion's own limit, the device stops asking.
-- **Refused or failed:** not again while Search is open. The provider has just said no.
+- **A 404 of `status`:** the companion has started again in the middle, or the build failed more than 5 minutes ago while this device slept (`CORE-01e`). `ensure` is asked once more in the same visit, and no third time.
+- **Refused or failed:** not again while Search is open, also when the accounts searched change meanwhile. The provider has just said no.
 
-**A film or a channel starts here** (AGENTS.md rule 4). Whatever the state of Search, `AccountIndexes` sees the playback leave `idle`, sends `cancel` for the build it had asked for, and doesn't wait for the answer: the film is never delayed. Nothing is asked for until the playback is `idle` or `failed` again. The companion won't start a stopped build for 5 minutes, and the device doesn't ask before; the line says "in a few minutes" then.
+**A film or a channel starts here** (AGENTS.md rule 4). Whatever the state of Search, `AccountIndexes` sees the playback leave `idle`, sends `cancel` for the build it had asked for, and doesn't wait for the answer: the film is never delayed. Nothing is asked for until the playback is `idle` or `failed` again. A `cancel` that got no answer goes again with the next start. The companion won't start a stopped build for 5 minutes, counted from the end of its worker, which `cancel` waits for. The device counts from its own `cancel`, so it waits 10 s more: asked before, the companion would answer as if another screen had stopped the build, and the account would be left out until Search opens again. The line says "in a few minutes" then.
 
 **The film starts while `ensure` is in the air.** A build is this device's from the moment `ensure` is sent, not from its answer. Until then there is no index ID to cancel, and the plan still says `waiting`. The login is read first and the playback looked at once more before sending, so this lasts one trip to the companion, or 10 s at most.
 - **The answer comes and something plays:** if it says `building`, `cancel` goes at once with its ID, and nothing is followed. The account rests like after any build stopped here. If the film has already stopped, the build is followed as usual.
-- **The answer is lost** (10 s, or the link was cut): the companion may have started the build, or not. If the account had an index before, its ID is known (`indexRef`; the same login gives the same ID): when something plays, or starts within 5 minutes, `cancel` goes with it. **Without one this device can't stop the build,** which ends by itself: after a minute as a rule, after 5 at most. `ensure` isn't sent again to learn the ID: where no build runs, it would start one beside the film. As after any `ensure` without an answer, nobody else is asked until Search opens again; `ensure` then joins the build or gets `ready`.
+- **The answer is lost** (10 s, or the link was cut): the companion may have started the build, or not. If the account had an index before, its ID is known (`indexRef`; the same login gives the same ID): when something plays, or starts within 5 minutes, `cancel` goes with it. Not after a 4xx or a 503: those are the companion's own refusals, and it started nothing. **Without one this device can't stop the build,** which ends by itself: after a minute as a rule, after 5 at most. `ensure` isn't sent again to learn the ID: where no build runs, it would start one beside the film. As after any `ensure` without an answer, nobody else is asked until Search opens again; `ensure` then joins the build or gets `ready`.
 
 **Another screen stopped it:** `failed` without an `error`. It isn't asked for again until Search opens the next time: a film has just started over there.
 
 **Search closes in the middle.** The build that runs goes on: it is the companion's, it takes a minute, and stopping it would throw away what the provider has already sent. The accounts whose turn hadn't come aren't asked for. If a film starts within 5 minutes, `cancel` still goes. Opened again, Search asks `ensure` again: it joins the build, or gets `ready`.
 
-**What is kept:** `Account.indexRef`, the index ID and when it was built, in the account's own record (`salon-library`, ADR-0007), written when an answer has `builtAt`. It goes with the account, by itself. It is an HMAC, no secret, and is useless without the companion. When an account's login is replaced it is dropped if the host **or the user name** changed; today's code looks at the host only, and a new trial on the same server would search the old one's list. A build in progress isn't kept.
+**What is kept:** `Account.indexRef`, the index ID and when it was built, in the account's own record (`salon-library`, ADR-0007), written when an answer has `builtAt`. It goes with the account, by itself. It is an HMAC, no secret, and is useless without the companion. When an account's login is replaced it is dropped if the host **or the user name** changed; today's code looks at the host only, and a new trial on the same server would search the old one's list. An answer to an `ensure` that left before the replace isn't written either. A build in progress isn't kept.
 
 ## 5. Several answers, one list
 
@@ -88,16 +89,16 @@ The line takes them together (`scopeLineOf`); the words, English and French, are
 - *Running the matcher again on the hits, on the device:* it gives the same ranks, for one more copy of the matcher on the main thread or a trip through the worker.
 - *The accounts one after another, each with its own rows:* five accounts would show the same film five times. That is what the household asked not to see (OD-14).
 
-**The list keeps still.** `hold(kind, count)`: the first `count` cards of a kind don't move any more. The screen gives the cards up to the last one it shows, as soon as the person is among them: the remote's focus is in the results, a finger has touched them, the pointer is over them. While the focus is in the field nothing is held, and a late exact title can still come first. A held card can gain accounts; it keeps its poster and opens the same thing (`placed`).
+**The list keeps still.** `hold(kind, count)`: the first `count` cards of a kind don't move any more. The screen gives the cards up to the last one it shows, as soon as the person is among them: the remote's focus is in the results, a finger has touched them, the pointer is over them. While the focus is in the field nothing is held, and a late exact title can still come first. A held card can gain copies; it keeps its poster and opens the same thing (`placed`). It can lose one too: a film without a year, when an account's index brings a second copy of it (§6).
 
 ## 6. The same title in several accounts
 
-The rules are ADR-0020's (§2.3, §4.6), not new ones. Two titles are one card when they are an `exact` match: the same title key, years equal or both unknown, a language in common or none known on both sides. Anything less sure stays two cards.
+The rules are those of the screens where one browses, not new ones: a person who sees one card there would not understand three here.
 
-- **Channels** are grouped as Live TV groups them, `HD` and `FHD` of one account included. A person who sees one row there would not understand three here. Who types "brivo hd" gets the HD ones only: a channel's tag is required (`US-38`).
-- **Films and series** are grouped across accounts only. In one account, two copies are two posters in Movies too, and "larkhollow 4k" must find the 4K one.
-- **A card opens the best match,** then the account in use's. So "4k" opens the copy in 4K even when the account in use has the other one. The other accounts' copies are one step away, in the page's and the player's Sources (US-65).
-- **At most 50 cards after grouping** (US-37 AC1). Each account is asked for 50, so several accounts never give fewer films than one would. For channels they can: 50 hits of one account may be 20 rows.
+- **Channels** are grouped as Live TV groups them (ADR-0020 §4.6), `HD` and `FHD` of one account included. Who types "brivo hd" gets the HD ones only: a channel's tag is required (`US-38`).
+- **Films and series** are grouped as Movies and Series group them (`CORE-20`: ADR-0020 §13.1, `../sources/cards/DESIGN.md` §2), by the same code, `createCardJoin`: the title and the year agree. **Neither the language nor the quality makes a second card** (OD-25 item 1), so a film in French and in English is one, and so are one account's HD and 4K. Without a year, copies join only across accounts, in one language, and only from an account that has a single one: when it has two, nobody can say which of them the other account's is. "A single one" is said of its answer, 50 at most, not of its whole catalogue.
+- **A card opens the best match,** then the account in use's. So "4k" opens the copy in 4K, and "vostfr" the subtitled one, even when the account in use has another one first. The other copies are one step away, in the page's and the player's Sources (US-65, US-71). This order is the search's own: in a grid the first copy is the first that came. So is the card's key, its first copy's, which a held card keeps (§5).
+- **At most 50 cards after grouping** (US-37 AC1). Each account is asked for 50, so several accounts never give fewer titles than one would. The cards can be fewer than 50 all the same: 50 hits of one account may be 20 channels, or 30 films in HD and in 4K.
 - **What it can't do:** when an account's copy is not among its own best 50, the card doesn't name that account. The page's Sources finds it.
 
 Under one account nothing is grouped, exactly as in its lists.
@@ -160,10 +161,21 @@ The visibility rule stays where it is (`LibraryChoices.isVisible`: adult, the pe
 | Three kinds merged into cards: 1, 2 and 5 accounts of 150 hits | 10, 16, 16 ms | 84, 128, 233 ms (first time 279) |
 
 - **Merging five accounts is over the 200 ms a task may take on the TV.** So each kind is merged in a task of its own, channels first: under 100 ms each.
+- **With the grids' rule** (§6, PR 1 of `CORE-20`), the films of five accounts, 50 of each, on `QA-04`'s names. Before and after in the same run, the least disturbed of ten, slowed 6 times:
+
+  | | Before | After |
+  |---|---|---|
+  | Every film has its year: the first merge; half of the next ones; the longest | 82; 31; 78 ms | 72; 31; 67 ms |
+  | None has: the same | 81; 32; 80 ms | 221; 86; 151 ms |
+  | None has, and every name ends in its language (`… [FR]`): the same | 77; 30; 82 ms | 340; 139; 224 ms |
+  | The three kinds, one after another: the first merge with years; without | 273; 272 ms | 253; 484 ms |
+  | Memory held by an answer, three kinds, with years; made on the way | 102 KB; 5.6 MB | 133 KB; 4.8 MB |
+
+  A film without a year is slower because its language is part of its key, and is read in its name. So **where no film has a year, the first merge passes 200 ms**, and with a language behind every name a later one can. How many real films have none is UNVERIFIED. If a TV shows it, an account's names can be read when its answer arrives (`keyCopies`), in a task of its own. An answer holds more because more copies are on its cards.
 - **In one task,** the largest category measured (6,676 films) would take over a second to prepare: hence the parts of 500.
 - **UNVERIFIED on the owner's TV.** The factor 6 is an assumption, and a slowed laptop doesn't have the TV's memory.
 
-**Weight** (minified, gzip): these rules 2.3 KB beside what the app already has. The service and the calls bring Search's chunk to an estimated 7 KB before the screen, of the 60 KB a lazy chunk may have. **The first download:** the worker's file is a part of it, and the fallback weighs 3.5 KB there, of which 1.7 is the matcher. The same pull request takes 3.1 KB out of that file, the reading of a pasted login, which only the form on the main thread does: 0.4 KB more in all, 148.6 of the 150 with #111. The root loads the rest the first time Search opens.
+**Weight** (minified, gzip): these rules 3.0 KB beside what the app already has, 0.7 of them the grids' rule, which the chunk of several accounts will have too; that rule also needs `cleanTitle` (6.2 KB), which the grids, the pages and Home load and share. The service and the calls bring Search's chunk to an estimated 8 KB before the screen, of the 60 KB a lazy chunk may have. **The first download:** the worker's file is a part of it, and the fallback weighs 3.5 KB there, of which 1.7 is the matcher. The same pull request takes 3.1 KB out of that file, the reading of a pasted login, which only the form on the main thread does: 0.4 KB more in all, 148.6 of the 150 with #111. The root loads the rest the first time Search opens.
 
 ## 11. What the others provide
 
@@ -172,7 +184,7 @@ The visibility rule stays where it is (`LibraryChoices.isVisible`: adult, the pe
 2. **Room for several indexes.** Five accounts search at once, and ADR-0011 §6 kept one index in memory: each search would load the others again, 17 to 112 ms each. #104 has 100 MB **for all of them**, the least recently searched out first (AM-36).
 3. A body with room for §7's lists, and a rate limit of its own: five accounts and a text every 300 ms is more than the 300 requests a minute a device has in all. #104 has 64 KB and 600 searches a minute.
 
-**`IndexStatusSchema`:** an `error` that a newer server added is dropped, and `failed` without an error means "stopped". It should be read as `UNKNOWN`. One line of `core/schemas/companion.ts`, in PR 3.
+**`IndexStatusSchema`:** `failed` without an error means "stopped by a device", so an `error` that a newer server added is read as `UNKNOWN`, not dropped (PR 3).
 
 **`CHORE-CMP-16`, before a first build on a real account:** no answer of a provider may end the companion (AM-33).
 
@@ -184,7 +196,7 @@ About 5 agent-days. Each pull request turns its part of `search.spec.test.ts` in
 |---|---|---|
 | **1. The matcher says the rank** (L3). **Done** (#106) | `core/search/engine.ts`: `SearchMatches` gives `{ at, rank }` in place of positions, and its callers with it. What was left of it goes with `CMP-03b` (#104): `rows.ts` takes `SOURCE_HOST` from `core/search`, where the device has it now | S |
 | **2. The fallback** (L2, BE-1). **Done** (#112) | `core/data/search-cached.ts`; `catalogue-repository.ts`; the row of `core/rpc/data-client.ts`; its cache read by last use. **Contract change:** `searchCached`'s signal in `core/data/api.ts` (§9). On the synthetic catalogue; the figures of §10 again, from the real code in a worker | M |
-| **3. The indexes** (L3) | `AccountServices.keepIndexRef` in the accounts' own queue; `replace` drops the reference when the user name changes; the schema's `UNKNOWN`; **`/capabilities` asked again** (§4): `CompanionClientLite` of `core/app/companion` can be asked more than once, never two at a time; `createAccountIndexes` on `builds.ts`. Beside 2. Against `companion:dev`, whose index module is there | M |
+| **3. The indexes** (L3). **Done** (#117) | `AccountServices.keepIndexRef` in the accounts' own queue; `replace` drops the reference when the user name changes; the schema's `UNKNOWN`; **`/capabilities` asked again** (§4): `CompanionClientLite` of `core/app/companion` can be asked more than once, never two at a time; `createAccountIndexes` on `builds.ts`. Proved on the real companion with the mock provider's accounts: `server/companion/dev/account-indexes.test.ts`. Nothing makes it yet: that is PR 5 | M |
 | **4. The service** (L3) | `index.search` in `core/app/companion/index-calls.ts`; `createSearchService`. After 2, 3 and `CMP-03b`, against the real route | M |
 | **5. The root** (L5, with `US-37`) | `apps/web/src/search.ts`, a lazy chunk like `handoff.ts`: makes both, gives them the playback's state, keeps `AccountIndexes` for the app's life. No screen: that is `US-37` | S |
 

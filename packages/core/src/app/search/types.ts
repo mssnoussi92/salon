@@ -1,8 +1,8 @@
 // The device's search in one account and in all of them (CORE-16; PRD US-37, US-69; ADR-0011 §2, §5;
-// 03 §3.4.4, §4.4). L3's own shapes (core/app, not contracts). DESIGN PR: the interfaces, their
-// dependencies, the pure rules beside this file (coverage.ts, builds.ts, exclusions.ts, found.ts,
-// cards.ts) and the specifications of the rest (search.spec.test.ts). DESIGN.md has the reasons, and
-// the pull requests that build it (§12).
+// 03 §3.4.4, §4.4). L3's own shapes (core/app, not contracts): the interfaces and their
+// dependencies. Beside this file: the pure rules (coverage.ts, builds.ts, exclusions.ts, found.ts,
+// cards.ts), the accounts' indexes (account-indexes.ts), and the specifications of the rest
+// (search.spec.test.ts). DESIGN.md has the reasons, and the pull requests that build it (§12).
 //
 // Privacy: nothing here holds a secret, a host or a nickname. Screens read nicknames from
 // SessionService.accounts. Logs carry counts, codes and times: never a query, a title or an index ID.
@@ -25,9 +25,9 @@ import type {
   SecretStore,
 } from '../../ports/index.ts';
 import type { AccountView, SessionService } from '../accounts/types.ts';
+import type { TitleCard } from '../sources/cards/types.ts';
 import type {
   AccountCatalogues,
-  AccountItem,
   AccountsView,
   GroupedLiveSetting,
   LibraryLanguages,
@@ -55,7 +55,10 @@ export interface SearchLimits {
   readonly indexMaxAgeMs: number;
   /** Between two questions about a build that runs. */
   readonly pollMs: number;
-  /** After this device stopped a build: the companion won't start it again before that. */
+  /**
+   * After this device stopped a build: the companion won't start it again before that. Its own five
+   * minutes, and some seconds more.
+   */
   readonly stoppedRestMs: number;
   /** What "about a minute" counts for a build that hasn't begun. */
   readonly usualBuildMs: number;
@@ -70,18 +73,14 @@ export interface SearchLimits {
 // ---------------------------------------------------------------------------------------------
 
 /**
- * One title or one channel with its accounts. The shape of a grouped Live TV row (`GroupedChannel`),
- * so the zap order of a list of channels is `zapEntriesOfRows`.
+ * One title or one channel with its copies: a card of Movies and Series, or a row of grouped Live TV
+ * (`GroupedChannel`), so the zap order of a list of channels is `zapEntriesOfRows`.
+ *
+ * Two things are the search's own. The first copy, which is shown, opened and played, is the best
+ * match, and between equals the account in use's, then the saved order. The key is that copy's: the
+ * same as long as the first copy is, so a held card keeps it (`placed`).
  */
-export interface SearchCard {
-  /** Unique among the cards of its kind, and the same as long as its first source is. */
-  readonly key: string;
-  /**
-   * The first is shown, opened and played: the best match, and between equals the account in use's,
-   * then the saved order. Each is an `exact` match of every other (ADR-0020 §2.3).
-   */
-  readonly sources: readonly [AccountItem, ...AccountItem[]];
-}
+export type SearchCard = TitleCard;
 
 export type SearchCards = Readonly<Record<CatalogueKind, readonly SearchCard[]>>;
 
@@ -239,7 +238,8 @@ export interface AccountIndexes {
   refOf(id: AccountId): IndexRef | null;
   /**
    * Search opens: asks for what is missing or old among these accounts, one after another. Never
-   * while something plays here.
+   * while something plays here. Again before `leave`: the accounts searched have changed. What is
+   * known of those that stay is kept, so a build that was refused isn't asked for a second time.
    */
   follow(ids: readonly AccountId[]): void;
   /** Search closes: asks for nothing more. The build that runs goes on. */
@@ -253,19 +253,19 @@ export interface AccountIndexesDeps {
   readonly index: Pick<CompanionClient['index'], 'ensure' | 'status' | 'cancel'>;
   readonly capabilities: CompanionClient['capabilities'];
   /**
-   * Asks `/capabilities` again; the answer is in `capabilities`, and it never rejects. Called while
-   * that is null: when Search opens, then `companionAwayMs` after each answer until Search closes
-   * (DESIGN.md §4; built in PR 3, on CORE-12's client).
+   * Asks `/capabilities` again (`CompanionClientLite.start`): the answer is in `capabilities`, and
+   * it never rejects. Called while that is null: when Search opens, then `companionAwayMs` after
+   * each answer until Search closes (DESIGN.md §4).
    */
   readonly askCapabilities: () => Promise<void>;
   /** SessionService.accounts: no build for an account that takes no part (ADR-0020 §1.5). */
   readonly accounts: SessionService['accounts'];
   readonly account: (id: AccountId) => Account | undefined;
   /**
-   * Writes an account's `indexRef`, or takes it away, in the account services' own queue
-   * (core/app/accounts; DESIGN.md §12, PR 3). An account that is gone is left alone.
+   * Writes an account's `indexRef`, or takes it away: `AccountServices.keepIndexRef`. `loginAt`
+   * (`Clock.monotonic`): when the login that index was asked with was read.
    */
-  readonly keep: (id: AccountId, ref: IndexRef | null) => Promise<void>;
+  readonly keep: (id: AccountId, ref: IndexRef | null, loginAt: number) => Promise<void>;
   /** Read for `ensure`, and let go when it is sent. */
   readonly secrets: Pick<SecretStore, 'get'>;
   /** PlaybackController.state: no build beside a stream (AGENTS.md rule 4). */

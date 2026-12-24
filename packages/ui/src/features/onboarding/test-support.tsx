@@ -21,7 +21,7 @@ import { defineScreen } from '../../shell/screen.ts';
 import { settle, warmUp } from '../../shell/test-support.tsx';
 import type { FeatureModule, ScreenModel, ScreenModule, UiModeChoice } from '../../shell/types.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
-import { ABOUT_PATH } from '../settings/sections.ts';
+import { ABOUT_PATH } from '../settings/paths.ts';
 import { onboardingFeature, WELCOME_PATH } from './index.ts';
 import type { WelcomeProblem } from './types.ts';
 
