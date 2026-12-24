@@ -27,6 +27,7 @@ It serves the test build as Caddy does (same CSP) and passes `/api/*` to the com
 
 - **Two devices in one browser:** `http://127.0.0.1:4180` and `http://localhost:4180` are two origins with separate storage. Use one as the TV and the other as the phone. In `capabilities`, the first is the `lan` origin and the second the `tailnet` one.
 - **An account:** `pnpm mock:provider --accounts a,b,c` in another terminal prints addresses and logins to type in. Never a real account.
+- **Search, before it has a screen:** `pnpm build:test && pnpm companion:search` starts its own mock provider, companion and browser, searches in French and in Arabic, stops the companion, and prints how long each text took. It ends with 1 when the cards aren't the right ones. `--slower 6` slows the page six times.
 - **Without a companion:** `pnpm companion:dev --no-companion` answers 404 to `/api/*`, as staging did before `INF-7`.
 - `--port <n>` takes another port, `--dir <folder>` another web build. Stop it with Ctrl+C, or `kill` the PID it prints.
 
