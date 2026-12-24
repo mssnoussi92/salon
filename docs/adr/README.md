@@ -44,7 +44,7 @@ Release names follow the lean plan (OD-03): **Step A** (server setup + G0a devic
 | [0021](0021-android-app.md) | Salon as an Android app, for the TV and for the phone: web screens in the APK, Android's player under them | Accepted (2026-12-22) by the owner; the TV is measured (`AND-00`), its lists are rebuilt on the web first (AM-30, AM-44) |
 | [0023](0023-tv-screens-in-compose.md) | The TV's screens: web lists rebuilt first, Compose over our TypeScript core as plan B | Proposed (2026-12-24); its order is the owner's (OD-28); the prototype `UI-21`, measured on the TV, closes it |
 
-**Numbering:** the next free number is **0024** (0022 is taken by the draft #88).
+**Numbering:** the next free number is **0025** (0022 is taken by the draft #88, 0024 by `US-72`'s design).
 
 ## How ADRs change
 - **Small amendments are made in place:** the decision text is replaced (never left in two versions), the ADR gets a row in its own "Amendments" section, and the change is listed in the table below. The decisions log keeps the owner's decisions only.
@@ -100,7 +100,7 @@ AM-01 to AM-20 are dated 2026-12-07, after the owner's answers (OD-01 to OD-05) 
 | AM-42 | 0011 | 2026-12-24. The index file has four lists more, which the smart categories ask: a title's rating, year, languages and genres, 5 bytes in all. It is format 2; a file of format 1 answers the search and the pages until its account's next build, which is due at once. The build's log counts what a provider's lists say. No decision is reversed and no limit changes. Drafted by BE-1; accepted by the TL on 2026-12-24 (#136), files of format 1 kept until their next build included | `US-64` PR 1; `packages/core/src/app/smart/DESIGN.md` §3 |
 | AM-43 | 0011 | 2026-12-24. The route of the smart categories, beside the search: a filter asked of one index, 100 titles a page, under 100 ms (P95) and 50 KB, with the search's own rule of what a household hides. The benchmark judges the 100 ms. An index of format 1 answers 404 there. No decision is reversed. Drafted by BE-1; accepted by the TL on 2026-12-24 (#137) | `US-64` PR 2; `packages/core/src/app/smart/DESIGN.md` §5 |
 | AM-44 | 0021 | 2026-12-24. `AND-00` has measured the TV; nobody passes every row. §1.5: the way out is now `UI-21` (the TV's lists and walls rebuilt on the web), then Compose. Two limits are set by us: 350 MB on this TV, on the highest reading of two hours (280 stays for a TV of 1 GB), and the frames by the decoder's count. Only `AND-01` and `INF-4a` may start before `UI-21`'s result. Drafted by the TL; accepted by the orchestrator. The texts that wait for `AND-01` (AM-30) still do | OD-28; `docs/qa/and-00-results.md`; ADR-0023 |
-| AM-45 | 0011 | 2026-12-24. A smart category whose list stays on screen asks for the indexes that are missing, as Search does when it opens, by the same rules and with the same code. The owner decided it (OD-27). Drafted by BE-2 | OD-27; `US-64` PR 3; `packages/core/src/app/smart/DESIGN.md` §6 |
+| AM-45 | 0011 | 2026-12-24. A smart category whose list stays on screen asks for the indexes that are missing, as Search does when it opens, by the same rules and with the same code. The owner decided it (OD-27). Drafted by BE-2, and accepted by the TL on 2026-12-24 | OD-27; `US-64` PR 3; `packages/core/src/app/smart/DESIGN.md` §6 |
 
 ## Template
 ```markdown

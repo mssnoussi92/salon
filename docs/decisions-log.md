@@ -4,12 +4,32 @@ Newest first. Each entry outranks anything in docs 01–08 that disagrees with i
 
 ---
 
+## OD-29 · Salon makes its own categories, and a film database fills what the provider leaves empty (2026-12-24)
+Owner decision, given in chat in the evening of 2026-12-24, after trying the grouped accounts on their devices. Recorded by the orchestrator.
+
+**What the owner found:** with all accounts together, the sections show one account's categories after the other's. That isn't the grouping they had in mind (OD-14, OD-15).
+
+**Decision:**
+1. **One global list of categories for all accounts, by meaning** and not strictly by the providers' names. In this household Arabic comes first, then French, then English.
+2. **Salon's own categories,** made from the providers' category names, the names of films and channels, and the home server's index. The orchestrator asked whether they replace the providers' categories by default, which stay one step away. **The owner answered yes.**
+3. **Films: the database TMDB is wanted now** (O-34), with **a category for each of the last three years and a genre filter in it.**
+4. **The rules are written from real lists.** The owner lets the orchestrator read the names of categories, channels and films in their accounts, on their own TV. These names stay on the owner's computer, apart from the project, and are deleted afterwards. The repository gets rules and invented examples only (rules 1, 2 and 13 of AGENTS.md stay as they are; no agent reads them).
+5. **Today's version as an app on the TV, for a test.** The TV's browser moves a cursor with the arrows, so the remote's keys never reach Salon there. A throwaway test app shows the staging version full screen. It is built from a branch that is never merged, and it is not the Android app of [ADR-0021](adr/0021-android-app.md).
+
+**How** (the orchestrator's part, which it can change):
+- The design is `US-72` with ADR-0024: a language and a theme for each category. The order of the languages becomes a setting of its own, Arabic, French, English to start with (today only the audio and subtitle tracks have an order, and it stays).
+- Reading languages in category names is mended first (`CORE-18c`): the filter leaves nearly everything on screen when a provider writes the language in a way that the rules don't know.
+- TMDB is `CMP-06`, brought forward. Its terms, read on 2026-12-24: free for non-commercial use, nothing kept for more than 6 months, its logo and its notice in About. The owner creates the account and the key. The key stays on the home server, and only titles, years and ids leave the house. Without a key Salon works as before, with the provider's own genres.
+- A category that a household hid, adult categories and the content languages keep their meaning inside Salon's categories.
+
+---
+
 ## OD-28 · The TV's lists are rebuilt on the web and measured on the TV, before anything is made a second time (2026-12-24)
 Owner decision, given in chat on 2026-12-24. The orchestrator told the owner the results of the three parts of the measure on the TV ([`AND-00`](qa/and-00-results.md)) and recommended the order below. The owner said go. Recorded by the orchestrator.
 
 **Decision:** the TV's lists and walls are first rebuilt on the web side, with the real look, as a prototype that is measured on the owner's TV (`UI-21`). Making the TV's screens a second time in Android's own way (Compose) stays ready as the second plan, for the case where the prototype fails ([ADR-0023](adr/0023-tv-screens-in-compose.md)). If the prototype passes, every device keeps one interface, as OD-22 item 4 has it.
 
-**Still the owner's to decide, only if the prototype fails:** the second plan and its price, **every new screen of the TV made twice.** The owner accepted that price on 2026-12-22, before any figure was known (ADR-0021 §12); it is put to the owner again, with the figures.
+**Still the owner's to decide, only if the prototype fails:** the second plan and its price, **every new screen of the TV made twice.** The owner accepted that price on 2026-12-22, before any figure was known (ADR-0021 §12). Putting it to the owner again, with the figures, is the orchestrator's choice.
 
 **How** (the orchestrator's part, which it can change):
 - the technique, in ADR-0023 §2 and `UI-21`'s brief;
