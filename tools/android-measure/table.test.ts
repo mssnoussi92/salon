@@ -10,6 +10,7 @@ import {
   presentedFrames,
   print,
   printFloor,
+  printRebuilt,
 } from './table.ts';
 
 let clock = 0;
@@ -386,5 +387,97 @@ describe('part 3', () => {
     const row = find(new Results(report, '').rows(false), 'Arrow held: page, 5,000 films');
     expect(row?.ok).toBe(false);
     expect(row?.value).toContain('STILL MOVING 38.0 S');
+  });
+});
+
+describe('parts 4 and 5', () => {
+  const run = (token: string, look: string, lines: readonly object[]): string =>
+    [{ what: 'page', look }, ...lines, { what: 'state', value: 'done' }]
+      .map((fields) => line({ token, step: 'x', ...fields }))
+      .join('');
+  const film = (seconds: number, dropped: number, shown = 50 * seconds - dropped): object => ({
+    what: 'frames',
+    seconds,
+    dropped,
+    shown,
+  });
+  const find = (rows: readonly Row[], what: string): Row | undefined =>
+    rows.find((row) => row.what === what);
+  const memory = (token: string, mbs: readonly number[]): string =>
+    mbs.map((mb) => `@ ${token} memory 5\npid 10\n  TOTAL: ${String(1024 * mb)}\n`).join('');
+
+  test('nothing of them: no table', () => {
+    expect(new Results('', '').rebuilt()).toEqual([]);
+  });
+
+  test('the rebuilt page by the limits, beside the flat one, the bare one and the one of before', () => {
+    const moves = (screen: string, ms: number): object[] =>
+      Array.from({ length: 100 }, () => ({ what: 'move', screen, told: 9, ready: ms - 9, ms }));
+    const report =
+      run('4-film-next-1', 'next', [
+        ...moves('list', 80),
+        ...moves('wall', 120),
+        { what: 'hold', screen: 'list', ms: 60, rows: 380, soon: 380 },
+        film(300, 20),
+      ]) +
+      run('4-film-flat-1', 'flat', moves('list', 70)) +
+      run('4-film-bare-1', 'bare', moves('wall', 50)) +
+      run('4-film-page-1', 'page', moves('wall', 350)) +
+      run('4-film-none-1', 'page', [film(300, 10)]);
+    const rows = new Results(report, memory('4-film-next-1', [200, 340])).rebuilt();
+    expect(find(rows, 'Focus: rebuilt page, 2,000 channels, over the video')?.ok).toBe(true);
+    expect(find(rows, 'Focus: rebuilt page, 5,000 films, over the video')?.ok).toBe(false);
+    expect(find(rows, 'Arrow held: rebuilt page, 2,000 channels, over the video')?.ok).toBe(true);
+    for (const label of ['rebuilt page, flat, 2,000 channels', 'bare page, 5,000 films']) {
+      expect(find(rows, `Focus: ${label}, over the video`)?.value).toContain('100 moves');
+    }
+    expect(find(rows, 'Focus: page of before, 5,000 films, over the video')?.ok).toBe(false);
+    // What isn't in the plan isn't "not measured".
+    expect(find(rows, 'Focus: bare page, 2,000 channels')).toBeUndefined();
+    const lost = find(rows, 'Frames dropped by the decoder under the rebuilt page, 5 minutes');
+    expect(lost?.value).toContain('20, 1.3 per 1,000');
+    expect(lost?.value).toContain('the film alone: 10, 0.7 per 1,000');
+    expect(lost?.ok).toBe(true);
+    const kept = find(rows, 'Memory: rebuilt page over the video, 5 minutes');
+    expect(kept?.value).toContain('340 MB at most');
+    // Five minutes decide nothing: the 2 hours do.
+    expect(kept?.ok).toBeNull();
+    expect(printRebuilt(rows)).toContain('NO  1   Focus: page of before');
+  });
+
+  test('two hours: the highest reading decides, and both halves are told', () => {
+    const long = (mbs: readonly number[], dropped: number): Row[] => {
+      const report =
+        run('4-film-none-1', 'page', [film(300, 0)]) +
+        run('5-long-1', 'next', [film(7_200, dropped)]);
+      return new Results(report, memory('5-long-1', mbs)).rebuilt();
+    };
+    const good = long([290, 300, 310, 349], 300);
+    const kept = find(good, 'Memory: rebuilt page over the video, 2 hours');
+    expect(kept?.value).toContain('the first half 300 MB, the second 349 MB');
+    expect(kept?.ok).toBe(true);
+    expect(find(good, 'The long run')?.ok).toBe(true);
+    const what = 'Frames dropped by the decoder under the rebuilt page, 2 hours';
+    expect(find(good, what)?.ok).toBe(true);
+    const bad = long([290, 351, 300, 300], 400);
+    expect(find(bad, 'Memory: rebuilt page over the video, 2 hours')?.ok).toBe(false);
+    expect(find(bad, what)?.ok).toBe(false);
+  });
+
+  test('a film that stops under the page drops nothing, and is a no', () => {
+    const report =
+      run('4-film-none-1', 'page', [film(300, 0)]) +
+      run('4-film-next-1', 'next', [film(300, 0, 7_000)]);
+    const row = find(
+      new Results(report, '').rebuilt(),
+      'Frames dropped by the decoder under the rebuilt page, 5 minutes',
+    );
+    expect(row?.ok).toBe(false);
+    expect(row?.value).toContain('OF THE FILM WAS PLAYED');
+  });
+
+  test('an app that shows another page than the rebuilt one: not measured', () => {
+    const report = run('4-idle-next-1', 'page', [{ what: 'move', screen: 'list', ms: 60 }]);
+    expect(new Results(report, '').rebuilt()).toEqual([]);
   });
 });

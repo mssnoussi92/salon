@@ -30,17 +30,21 @@ import org.json.JSONObject
 const val PAGE_ORIGIN = "http://appassets.androidplatform.net"
 
 /**
- * Which page: Salon as it is; the same with everything costly taken off (page/measure-light.css); or
- * a page of our own that does as little as it can (page/bare.js). The last two get their pictures at
- * the size they are shown ([Small]).
+ * Which page: Salon as it was before UI-21, the web build's switch off; the same with everything costly
+ * taken off (page/measure-light.css); a page of our own that does as little as it can (page/bare.js);
+ * the lists and walls drawn again for the TV (UI-21), as the build shows them; the same without the
+ * parts of the look that cost something (page/measure-flat.css). All but the first get their pictures
+ * at the size they are shown ([Small]).
  */
 enum class Look(val address: String, val small: Boolean) {
-    PAGE("/?ui=tv", false),
-    LIGHT("/?ui=tv&measure=light", true),
+    PAGE("/?ui=tv&stage=off", false),
+    LIGHT("/?ui=tv&stage=off&measure=light", true),
     BARE("/bare.html", true),
+    NEXT("/?ui=tv", true),
+    FLAT("/?ui=tv&measure=flat", true),
 }
 
-/** Today's production build of Salon, from the APK, in a see-through WebView (ADR-0021 §1 to §3). */
+/** The production build of Salon, from the APK, in a see-through WebView (ADR-0021 §1 to §3). */
 @SuppressLint("SetJavaScriptEnabled")
 class PageStage(
     private val activity: Activity,

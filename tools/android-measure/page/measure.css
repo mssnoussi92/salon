@@ -13,3 +13,13 @@
 :root[data-measure='video'] #app {
   background-color: rgb(8 8 16 / 55%);
 }
+
+/* The rebuilt page (UI-21): its stage without the wall, so that the video is seen; the lamp's light, the
+   window and the table stay, as they are part of what is measured. */
+:root[data-measure='video'] [data-stage='behind'] {
+  background-color: transparent;
+}
+
+:root[data-measure='video'] [data-stage='wall'] {
+  display: none;
+}

@@ -6,6 +6,8 @@
 //   … --part 2            starts the 2-hour run, when the person chooses
 //   … --part 3 [--apk <file>]   how fast can a page be (30 minutes at most, nobody needed). Another
 //        build on the TV is replaced by this one; the results of parts 1 and 2 are kept, on both
+//   … --part 4 [--apk <file>]   the lists and walls drawn again for the TV (UI-21), as part 3
+//   … --part 5 [--apk <file>]   the same page for 2 hours over the video, as part 2
 //   … --collect           fetches the files and prints the table
 //   … --remove            the same, then uninstalls the app and disconnects
 //   --out <folder>        in place of ~/salon-mesure; never inside a git repository
@@ -25,7 +27,7 @@ import { text } from 'node:stream/consumers';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { APP_FILES, Adb, PACKAGE, PUSHED, TV_DIR, sleep } from './adb.ts';
-import { Results, major, print, printFloor } from './table.ts';
+import { Results, major, print, printFloor, printRebuilt } from './table.ts';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const { values } = parseArgs({
@@ -179,17 +181,22 @@ function install(adb: Adb, apk: string): void {
     `am broadcast -a androidx.profileinstaller.action.INSTALL_PROFILE ${PACKAGE}/androidx.profileinstaller.ProfileInstallReceiver`,
   );
   adb.shell(`am force-stop ${PACKAGE}`);
-  // Its account went away with the former one: part 3 signs in again.
-  adb.shell(`sed -i '/^signin$/d' ${TV_DIR}/part3.done 2>/dev/null`);
+  // Its account went away with the former one: parts 3 to 5 sign in again.
+  for (const part of Object.keys(LOOKS_APP)) {
+    adb.shell(`sed -i '/^signin$/d' ${TV_DIR}/part${part}.done 2>/dev/null`);
+  }
   const compiled = adb.shell(`cmd package compile -f -m speed-profile ${PACKAGE}`, 300_000);
   if (!compiled.includes('Success')) say(`(profil non compilé : ${compiled})`);
 }
 
-/** The first app that knows the bare page (build.gradle.kts); an older one would show Salon's instead. */
-const FLOOR_APP = 2;
+/**
+ * The parts that need no person, and the first app that knows the pages of each (build.gradle.kts): an
+ * older one would show another page instead.
+ */
+const LOOKS_APP: Readonly<Record<string, number>> = { 3: 2, 4: 3, 5: 3 };
 
-/** Part 3 is for this very file: any other build on the TV is replaced, the results stay there. */
-async function renew(adb: Adb, apk: string): Promise<void> {
+/** These parts are for this very file: any other build on the TV is replaced, the results stay there. */
+async function renew(adb: Adb, apk: string, part: string): Promise<void> {
   if (!existsSync(apk)) stop('Il manque le fichier de l’application : --apk <fichier>.');
   const sum = createHash('sha256').update(readFileSync(apk)).digest('hex');
   await free(adb);
@@ -202,8 +209,8 @@ async function renew(adb: Adb, apk: string): Promise<void> {
     install(adb, apk);
   }
   const version = /versionCode=(\d+)/.exec(adb.shell(`dumpsys package ${PACKAGE}`))?.[1];
-  if (Number(version ?? 0) < FLOOR_APP) {
-    stop("Ce fichier est l'application d'avant : elle n'a pas la partie 3.");
+  if (Number(version ?? 0) < (LOOKS_APP[part] ?? 0)) {
+    stop(`Ce fichier est l'application d'avant : elle n'a pas la partie ${part}.`);
   }
 }
 
@@ -218,7 +225,7 @@ async function found(adb: Adb): Promise<void> {
 async function free(adb: Adb): Promise<void> {
   await found(adb);
   const runs = (): boolean =>
-    ['setup', 'feel', '1', '2', '3'].some((part) => adb.part(part) === 'running');
+    ['setup', 'feel', '1', '2', '3', '4', '5'].some((part) => adb.part(part) === 'running');
   // A part that was just stopped needs a second or two to put its things away.
   for (let tries = 0; tries < 15 && adb.busy() && !runs(); tries += 1) await sleep(1_000);
   if (adb.busy()) {
@@ -234,6 +241,8 @@ const NAMES: Readonly<Record<string, string>> = {
   1: 'La partie 1',
   2: 'La partie 2',
   3: 'La partie 3',
+  4: 'La partie 4',
+  5: 'La partie 5',
 };
 
 /** The part goes on by itself on the TV: the network may drop, the laptop may be closed. */
@@ -405,11 +414,18 @@ async function tables(adb: Adb): Promise<boolean> {
   for (const [name, exact] of TABLES) {
     const rows = results.rows(exact);
     const floor = results.floor();
-    const part3 = floor.length === 0 ? '' : `\n${printFloor(floor)}\n`;
-    writeFileSync(join(out, `${name}.txt`), `${print(rows, events)}\n${part3}`);
+    const rebuilt = results.rebuilt();
+    const more = [
+      ...(floor.length === 0 ? [] : [printFloor(floor)]),
+      ...(rebuilt.length === 0 ? [] : [printRebuilt(rebuilt)]),
+    ];
+    writeFileSync(
+      join(out, `${name}.txt`),
+      [print(rows, events), ...more].map((table) => `${table}\n`).join('\n'),
+    );
     writeFileSync(
       join(out, `${name}.json`),
-      `${JSON.stringify({ rows, events, part3: floor }, null, 2)}\n`,
+      `${JSON.stringify({ rows, events, part3: floor, part4: rebuilt }, null, 2)}\n`,
     );
   }
   return true;
@@ -428,7 +444,8 @@ async function collect(adb: Adb): Promise<boolean> {
     '': 'pas encore lancée',
   };
   const part = (name: string): string => `Partie ${name} : ${words[adb.part(name)] ?? '?'}.`;
-  say([part('1'), part('2'), ...(adb.part('3') === '' ? [] : [part('3')])].join(' '));
+  const later = Object.keys(LOOKS_APP).filter((name) => adb.part(name) !== '');
+  say(['1', '2', ...later].map(part).join(' '));
   say(`À nous envoyer : ${shown('public/resultat.txt')}`);
   say(`À garder pour toi : ${shown('resultat-complet.txt')}`);
   return true;
@@ -478,17 +495,19 @@ if (values.collect || values.remove) {
   }
 } else if (values.part !== undefined) {
   const part = values.part;
-  if (!['1', '2', '3'].includes(part)) stop('--part 1, --part 2 ou --part 3.');
+  if (!['1', '2', '3', '4', '5'].includes(part)) stop('--part 1, 2, 3, 4 ou 5.');
   await allowed(adb);
   if (!adb.shell(`cat ${TV_DIR}/partsetup.done`).includes('checks')) {
     stop("L'application n'est pas prête sur cette télé : commence par la commande sans option.");
   }
-  if (part === '3') await renew(adb, apk);
+  if (LOOKS_APP[part] !== undefined) await renew(adb, apk, part);
   await start(adb, part);
   const started: Record<string, string> = {
     1: 'La partie 1 reprend : seulement ce qui manque. Accueil ou Retour l’arrête.',
     2: 'La partie 2 tourne : 2 heures, sans le son. Accueil ou Retour l’arrête ; il faudra alors la refaire en entier.',
     3: 'La partie 3 tourne : 30 minutes au plus, sans le son, sans personne. Accueil ou Retour l’arrête ; relancée, elle fait seulement ce qui manque.',
+    4: 'La partie 4 tourne : 30 minutes au plus, sans le son, sans personne. Accueil ou Retour l’arrête ; relancée, elle fait seulement ce qui manque.',
+    5: 'La partie 5 tourne : 2 heures, sans le son. Accueil ou Retour l’arrête ; il faudra alors la refaire en entier.',
   };
   say(started[part] ?? '');
 } else {

@@ -52,7 +52,15 @@ interface Tv {
   readonly ends: Readonly<Record<string, string>>;
   readonly report: string;
 }
-const ENDS = { setup: 'done', feel: 'done', 1: 'running', 2: 'running', 3: 'running' };
+const ENDS = {
+  setup: 'done',
+  feel: 'done',
+  1: 'running',
+  2: 'running',
+  3: 'running',
+  4: 'running',
+  5: 'running',
+};
 const KNOWN: Tv = {
   link: 'none',
   reachable: true,
@@ -62,7 +70,7 @@ const KNOWN: Tv = {
   files: {},
   app: false,
   sum: '',
-  version: 2,
+  version: 3,
   keepsApp: false,
   ends: ENDS,
   report: PREPARED + done('feel-feel-1'),
@@ -277,6 +285,44 @@ describe('part 3', () => {
       readFileSync(join(home, 'salon-mesure', former ?? '', 'report.jsonl'), 'utf8'),
     ).toContain('another-day');
     expect(readFileSync(join(raw, 'report.jsonl'), 'utf8')).toBe(PREPARED);
+  });
+});
+
+describe('parts 4 and 5', () => {
+  const READY = {
+    ...FINISHED,
+    'partsetup.done': 'facts\nsignin\nchecks\n',
+    'part3.done': 'signin\nfilm-bare\n',
+  };
+  const run4 = (part: string, scene: Partial<Tv>): Run =>
+    run(scene, '', '--part', part, '--apk', join(home, 'salon-measure.apk'));
+
+  test.each([
+    ['4', '30 minutes au plus'],
+    ['5', '2 heures'],
+  ])('part %s: the new app takes the place of the one that is there', (part, words) => {
+    const { code, text, calls, files } = run4(part, { files: READY, app: true });
+    expect(text).toContain(`La partie ${part} tourne : ${words}`);
+    expect(code).toBe(0);
+    expect(calls.join('\n')).toContain('install --no-streaming');
+    // The account goes with the former app: each of these parts signs in again.
+    for (const of of ['3', '4', '5']) {
+      expect(calls.join('\n')).toContain(`/^signin$/d' ${DIR}/part${of}.done`);
+    }
+    expect(files).toEqual(expect.arrayContaining(Object.keys(READY)));
+  });
+
+  test('the app of part 3 does not know the rebuilt page', () => {
+    const { code, text } = run4('4', { files: READY, version: 2 });
+    expect(code).toBe(1);
+    expect(text).toContain("elle n'a pas la partie 4");
+  });
+
+  test('--collect says how each part that was started ended', () => {
+    const files = { ...READY, 'part4.state': 'done', 'part5.state': 'stopped' };
+    const { text } = run({ files }, '', '--collect');
+    expect(text).toContain('Partie 4 : complète. Partie 5 : arrêtée, à relancer.');
+    expect(text).not.toContain('Partie 3 :');
   });
 });
 

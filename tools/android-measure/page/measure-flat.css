@@ -1,0 +1,17 @@
+/* UI-21 (never merged): the rebuilt page without the parts of its look that cost something at a move, or
+   that lie over the video: the lamp's light, the arch window, the halo behind the poster, the slide of
+   the list. What they cost on the TV is the difference with the whole look. measure.js adds it to the
+   page for the look `flat` only. `!important`: it comes on top of sheets that load after it. */
+/* stylelint-disable declaration-no-important -- it is laid over Salon's own sheets */
+[data-stage='light'],
+[data-stage='window'],
+[data-look='halo'] {
+  display: none !important;
+}
+
+*,
+*::before,
+*::after {
+  transition: none !important;
+  animation: none !important;
+}

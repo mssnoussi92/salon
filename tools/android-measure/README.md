@@ -12,6 +12,15 @@ Everything it shows is made up: test patterns, plain shapes, a fixture catalogue
   page be on this TV? `light` is Salon's page under one more style sheet (`page/measure-light.css`),
   `bare` a page without any of Salon's code (`page/bare.*`); the page as it is and Compose come back
   on the wall. It replaces the app by the given one and keeps the results of parts 1 and 2.
+- **Part 4** (`measure.ts --part 4 --apk <file>`, 30 minutes at most, nobody needed): the lists and
+  walls drawn again for the TV (UI-21, `docs/briefs/UI-21.md`), with the real look. `next` is that page,
+  `flat` the same without the lamp's light, the arch window, the halo and the slide
+  (`page/measure-flat.css`: the difference is what they cost), `none` the film with the page hidden;
+  the bare page and `page`, today's (the build's own switch, `?stage=off`), come back on the wall.
+  Limits: focus P50 ≤ 100 ms and P90 ≤ 150; a held arrow stops within 100 ms of the last repeat, 100
+  rows or more; 1 dropped frame per 1,000 more than the film alone, by the decoder's count.
+- **Part 5** (`--part 5`, 2 hours, nobody needed): the same page over the film, list and wall in turn.
+  Limits: 350 MB on the highest reading, 98 % of the film played, no failure.
 - `measure.test.ts` plays the command against a fake TV (`fake-adb.sh`).
 - Never written anywhere: the TV's address. The full table, with the exact versions, stays on the
   owner's computer; `public/resultat.txt` has major versions only.

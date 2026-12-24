@@ -130,6 +130,13 @@ const share = (line: ReportLine | undefined, least = 0.9): string => {
     ? `; ${percent} % of the film played`
     : `; ONLY ${percent} % OF THE FILM WAS PLAYED`;
 };
+/** Frames dropped by the decoder, per 1,000 that it was given. */
+function lostOf(line: ReportLine | undefined): number | null {
+  const [dropped, shown] = [number(line?.dropped), number(line?.shown)];
+  return dropped === null || shown === null || dropped + shown === 0
+    ? null
+    : (1000 * dropped) / (dropped + shown);
+}
 /** The 2 hours: 2.4 minutes may be missing, no more. */
 const LONG_SHARE = 0.98;
 /**
@@ -241,14 +248,35 @@ function highestMb(samples: readonly Sample[]): { mb: number; readings: number }
     : { mb: Math.round(Math.max(...totals) / 1024), readings: totals.length };
 }
 
-/** Part 3's looks, and the screens each one was run on: idle, then over the video. */
-const LOOKS = [
-  { kind: 'page', label: "Salon's page", screens: ['wall'] },
-  { kind: 'light', label: "Salon's page, lighter look", screens: ['list', 'wall'] },
-  { kind: 'bare', label: 'bare page', screens: ['list', 'wall'] },
-  { kind: 'native', label: 'Compose', screens: ['wall'] },
-] as const;
+type Screen = 'list' | 'wall';
+/** What a part showed: on which screens without the video, on which over it, and for 5 minutes or not. */
+interface Shown {
+  readonly kind: string;
+  readonly label: string;
+  readonly idle: readonly Screen[];
+  readonly film: readonly Screen[];
+  readonly long: boolean;
+}
+const BOTH = ['list', 'wall'] as const;
+const PART3: readonly Shown[] = [
+  { kind: 'page', label: "Salon's page", idle: ['wall'], film: ['wall'], long: false },
+  { kind: 'light', label: "Salon's page, lighter look", idle: BOTH, film: BOTH, long: true },
+  { kind: 'bare', label: 'bare page', idle: BOTH, film: BOTH, long: true },
+  { kind: 'native', label: 'Compose', idle: ['wall'], film: ['wall'], long: false },
+];
+const PART4: readonly Shown[] = [
+  { kind: 'next', label: 'rebuilt page', idle: BOTH, film: BOTH, long: true },
+  { kind: 'flat', label: 'rebuilt page, flat', idle: [], film: BOTH, long: false },
+  { kind: 'bare', label: 'bare page', idle: ['wall'], film: ['wall'], long: false },
+  { kind: 'page', label: 'page of before', idle: ['wall'], film: ['wall'], long: false },
+];
+/** What the rebuilt page may take: the highest reading, on this TV (UI-21). */
+const REBUILT_MB = 350;
 const SCREENS = { list: '2,000 channels', wall: '5,000 films' } as const;
+
+/** The rows of a part, or none when nothing of it was measured. */
+const measured = (rows: readonly Row[]): Row[] =>
+  rows.some(({ value }) => !['not measured', 'not told'].includes(value)) ? [...rows] : [];
 
 export class Results {
   private readonly lines: readonly ReportLine[];
@@ -473,19 +501,23 @@ export class Results {
     });
   }
 
-  /** Part 3: how fast can a page be on this TV? Empty as long as nothing of it was measured. */
-  floor(): Row[] {
+  /** An app that doesn't know a look must never be taken for it: the page says which one it is. */
+  private seen(step: string, kind: string, what: string): ReportLine[] {
+    return kind === 'native' || this.of(step, 'page').at(-1)?.look === kind
+      ? this.of(step, what)
+      : [];
+  }
+
+  /** Rows 1 and 1b of a part's looks, on each list, without and over the video. */
+  private arrows(part: string, looks: readonly Shown[]): Row[] {
     const rows: Row[] = [];
-    // An app that doesn't know a look must never be taken for it: the page says which one it is.
-    const seen = (step: string, kind: string, what: string): ReportLine[] =>
-      kind === 'native' || this.of(step, 'page').at(-1)?.look === kind ? this.of(step, what) : [];
-    for (const screen of ['list', 'wall'] as const) {
+    for (const screen of BOTH) {
       for (const video of [false, true]) {
-        for (const { kind, label, screens } of LOOKS) {
-          if (!(screens as readonly string[]).includes(screen)) continue;
-          const step = `3-${video ? 'film' : 'idle'}-${kind}`;
+        for (const { kind, label, idle, film } of looks) {
+          if (!(video ? film : idle).includes(screen)) continue;
+          const step = `${part}-${video ? 'film' : 'idle'}-${kind}`;
           const of = (what: string): ReportLine[] =>
-            seen(step, kind, what).filter((line) => line.screen === screen);
+            this.seen(step, kind, what).filter((line) => line.screen === screen);
           const name = `${label}, ${SCREENS[screen]}${video ? ', over the video' : ''}`;
           rows.push(focusRow(name, of('move')), heldRow(name, of('hold')));
           const told = this.costs(name, of('move'), of('costs').at(-1)?.value);
@@ -493,10 +525,16 @@ export class Results {
         }
       }
     }
-    for (const { kind, label } of LOOKS.filter((look) => look.screens.length === 2)) {
+    return rows;
+  }
+
+  /** Part 3: how fast can a page be on this TV? Empty as long as nothing of it was measured. */
+  floor(): Row[] {
+    const rows = this.arrows('3', PART3);
+    for (const { kind, label } of PART3.filter((look) => look.long)) {
       const step = `3-film-${kind}`;
       const highest =
-        seen(step, kind, 'frames').length === 0 ? null : highestMb(this.taken(step, 'memory'));
+        this.seen(step, kind, 'frames').length === 0 ? null : highestMb(this.taken(step, 'memory'));
       rows.push({
         row: '4',
         what: `Memory: ${label} over the video, 5 minutes`,
@@ -512,19 +550,74 @@ export class Results {
           lines.reduce((total, line) => total + (number(line[field]) ?? 0), 0);
         return `${String(sum('dropped'))} dropped of ${String(sum('dropped') + sum('shown'))}`;
       };
-      const over = seen(step, kind, 'frames');
+      const over = this.seen(step, kind, 'frames');
       rows.push({
         row: '2',
         what: `Frames dropped by the decoder under the ${label}`,
         value:
           over.length === 0
             ? 'not measured'
-            : `${dropped(over)}; of them, while the arrow came every 400 ms: ${dropped(seen(step, kind, 'frames-walk'))}`,
+            : `${dropped(over)}; of them, while the arrow came every 400 ms: ${dropped(this.seen(step, kind, 'frames-walk'))}`,
         limit: '',
         ok: null,
       });
     }
-    return rows.some((row) => row.value !== 'not measured') ? rows : [];
+    return measured(rows);
+  }
+
+  /**
+   * Parts 4 and 5: the lists and walls drawn again for the TV (UI-21). Frames are judged by the
+   * decoder's count, against the same film with the page hidden, a few minutes later.
+   */
+  rebuilt(): Row[] {
+    const alone = this.of('4-film-none', 'frames').at(-1);
+    const own = lostOf(alone);
+    const rows = this.arrows('4', PART4);
+    for (const [step, label] of [
+      ['4-film-next', '5 minutes'],
+      ['5-long', '2 hours'],
+    ] as const) {
+      const run = this.seen(step, 'next', 'frames').at(-1);
+      const lost = lostOf(run);
+      const more = lost === null || own === null ? null : lost - own;
+      rows.push({
+        row: '2',
+        what: `Frames dropped by the decoder under the rebuilt page, ${label}`,
+        value:
+          run === undefined || lost === null
+            ? 'not measured'
+            : `${String(run.dropped)}, ${lost.toFixed(1)} per 1,000${share(run)}; ` +
+              (own === null
+                ? 'the film alone was not measured'
+                : `the film alone: ${String(alone?.dropped)}, ${own.toFixed(1)} per 1,000${share(alone)}`),
+        limit: '≤ 1 per 1,000 more',
+        // A film that stops drops nothing: that is no good result.
+        ok:
+          run !== undefined && !whole(run)
+            ? false
+            : more === null || !whole(alone)
+              ? null
+              : more <= 1,
+      });
+      const readings = run === undefined ? [] : this.taken(step, 'memory');
+      const highest = highestMb(readings);
+      const half = Math.ceil(readings.length / 2);
+      const halves = [readings.slice(0, half), readings.slice(half)].map(
+        (some) => `${String(highestMb(some)?.mb ?? '?')} MB`,
+      );
+      rows.push({
+        row: '4',
+        what: `Memory: rebuilt page over the video, ${label}`,
+        value:
+          highest === null
+            ? 'not measured'
+            : `${String(highest.mb)} MB at most (${String(highest.readings)} readings; the first half ${halves.join(', the second ')})`,
+        limit: `≤ ${String(REBUILT_MB)} MB on the 2 hours`,
+        ok: highest === null || step !== '5-long' ? null : highest.mb <= REBUILT_MB,
+      });
+    }
+    const [long, heat] = [this.longRun('5-long'), this.heat('5-long')];
+    return measured([...rows, long, ...heat]);
   }
 
   /** Where a page's time goes, in medians: by the app's clock, then by the page's own. */
@@ -556,8 +649,6 @@ export class Results {
     const good = zaps.filter((ms) => ms !== null);
     const trips = this.of('1-trips', 'trip').filter((line) => line.way === 'back');
     const same = trips.filter((line) => line.sameProcess === true).length;
-    const long = this.of('2-long', 'frames').at(-1);
-    const errors = this.of('2-long', 'player-error').length;
     const killed = this.samples.filter((sample) => sample.kind === 'killed').length;
     const gone = this.lines.filter((line) => line.what === 'renderer-gone').length;
     return [
@@ -584,19 +675,7 @@ export class Results {
             ? null
             : trips.length >= 3 && trips.every((line) => (number(line.index) ?? -1) >= 0),
       },
-      {
-        row: '5',
-        what: 'The long run',
-        value:
-          long === undefined
-            ? 'not measured'
-            : `${String(Math.round((number(long.seconds) ?? 0) / 60))} min, ${String(long.dropped)} frames dropped by the decoder; the player failed ${String(errors)} times${share(long, LONG_SHARE)}`,
-        limit: '2 hours, 98 % of the film or more, no failure',
-        ok:
-          long === undefined
-            ? null
-            : (number(long.seconds) ?? 0) >= 7_190 && errors === 0 && whole(long, LONG_SHARE),
-      },
+      this.longRun('2-long'),
       {
         row: '5',
         what: 'Killed while in front',
@@ -607,20 +686,32 @@ export class Results {
     ];
   }
 
-  /** The same work at the beginning and at the end of the 2 hours: is the hot TV slower? */
-  private heat(): Row[] {
-    const lost = (line: ReportLine | undefined): number | null => {
-      const [dropped, shown] = [number(line?.dropped), number(line?.shown)];
-      return dropped === null || shown === null || dropped + shown === 0
-        ? null
-        : (1000 * dropped) / (dropped + shown);
+  private longRun(step: string): Row {
+    const long = this.of(step, 'frames').at(-1);
+    const errors = this.of(step, 'player-error').length;
+    return {
+      row: '5',
+      what: 'The long run',
+      value:
+        long === undefined
+          ? 'not measured'
+          : `${String(Math.round((number(long.seconds) ?? 0) / 60))} min, ${String(long.dropped)} frames dropped by the decoder; the player failed ${String(errors)} times${share(long, LONG_SHARE)}`,
+      limit: '2 hours, 98 % of the film or more, no failure',
+      ok:
+        long === undefined
+          ? null
+          : (number(long.seconds) ?? 0) >= 7_190 && errors === 0 && whole(long, LONG_SHARE),
     };
+  }
+
+  /** The same work at the beginning and at the end of the 2 hours: is the hot TV slower? */
+  private heat(step = '2-long'): Row[] {
     const [first, last] = [
-      this.of('2-long', 'frames-first').at(-1),
-      this.of('2-long', 'frames-last').at(-1),
+      this.of(step, 'frames-first').at(-1),
+      this.of(step, 'frames-last').at(-1),
     ];
-    const [cold, hot] = [lost(first), lost(last)];
-    const status = this.taken('2-long', 'heat')
+    const [cold, hot] = [lostOf(first), lostOf(last)];
+    const status = this.taken(step, 'heat')
       .map((sample) => /Status: (\d+)/.exec(sample.lines.join(' '))?.[1])
       .filter((value) => value !== undefined)
       .map(Number);
@@ -894,6 +985,15 @@ const FLOOR_LIMITS = [
   'Salon’s page: three held arrows, not five. The page’s own clock is the browser’s Event Timing (steps of 8 ms). On the second list of a step it counts each key and each long frame twice; the medians are the same.',
 ];
 
+const REBUILT_LIMITS = [
+  'Rebuilt page: the list and the wall drawn without Preact at a move, the look whole: the lamp’s light, the arch window, the halo, the slide. The words over the list change in the frame of the focus; the bare page’s come one frame later, and its figure doesn’t count them.',
+  'Its pictures are made at the size shown by the app, as the bare page’s: a browser alone gets the provider’s. They come 200 ms after the last arrow, so no figure here counts them.',
+  'Over the video the wall behind the page is left out, so that the film is seen; the light, the window and the table stay.',
+  'Rebuilt page, flat: without the light, the window, the halo and the slide. The difference is what they cost.',
+  'Page of before: today’s, the switch off, with the provider’s own pictures; three held arrows, not five. In a list of more than 100 a held arrow goes faster and faster on both of Salon’s pages (US-14b): more rows than keys.',
+  'Memory: the app and its renderer. In the 2 hours it is read every 2 minutes and a half, in turn on the list and on the wall.',
+];
+
 const text = (rows: readonly Row[]): string[] =>
   rows.map(
     ({ row, what, value, limit, ok }) =>
@@ -909,6 +1009,17 @@ export const printFloor = (rows: readonly Row[]): string =>
     '',
     'Limits:',
     ...FLOOR_LIMITS.map((limit) => `  ${limit}`),
+  ].join('\n');
+
+/** Parts 4 and 5's, after it. */
+export const printRebuilt = (rows: readonly Row[]): string =>
+  [
+    'Parts 4 and 5: the lists and walls drawn again for the TV (UI-21)',
+    '',
+    ...text(rows),
+    '',
+    'Limits:',
+    ...REBUILT_LIMITS.map((limit) => `  ${limit}`),
   ].join('\n');
 
 /** The table as text, for the terminal and result.txt. */

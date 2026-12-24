@@ -3,7 +3,7 @@
 # is gone. It starts the app once per step, waits for the app's `state`, and takes what only the
 # shell may read (SurfaceFlinger, memory). It touches this app only, and changes no setting: only
 # the log level of this app's two tags, which --remove or the next start of the TV clears.
-#   sh on-tv.sh setup|feel|1|2|3 [short]      (feel goes on with part 1 by itself)
+#   sh on-tv.sh setup|feel|1|2|3|4|5 [short]      (feel goes on with part 1 by itself)
 # Using the TV (Home, Back, another app, the power key) stops the part: the app says `stopped`, or
 # this script sees it between two steps, and ends. A later run of the same part does the steps that
 # are missing.
@@ -22,7 +22,7 @@ else
   RUN=300; LONG=7200; WINDOW=300; MOVES=100; HOLDS=5; COLD=10; ZAPS=20; AWAY=20
 fi
 
-# Part 3 has an end: 30 minutes, whatever happens (seconds since the TV started; 0: no end).
+# Parts 3 and 4 have an end: 30 minutes, whatever happens (seconds since the TV started; 0: no end).
 END=0
 LIMIT=1800
 
@@ -192,7 +192,10 @@ watch_end() {
             [ $((tick % 15)) -eq 7 ] && composer
             [ $((tick % 30)) -eq 12 ] && memory
             ;;
+          # Every 5 minutes: always on the list, as the film began again with it (part 2).
           long) [ $((tick % 150)) -eq 12 ] && memory && heat ;;
+          # Every 2 minutes and a half: on the list, then on the wall.
+          both) [ $((tick % 75)) -eq 12 ] && memory && heat ;;
         esac
         ;;
     esac
@@ -314,7 +317,7 @@ looks() {
 # What doesn't fit any more before the end is left for another run of this part.
 fits() { # seconds the step needs
   [ "$(($(now) / 1000 + $1))" -le "$END" ] && return 0
-  token="3-$2-$(date +%s)"
+  token="$PART-$2-$(date +%s)"
   note "no-time"
   miss
   return 1
@@ -322,7 +325,7 @@ fits() { # seconds the step needs
 floor_step() { # name, seconds it needs, longest wait, watch, app step, extras…
   floor_name="$1"; needs="$2"
   shift 2
-  grep -q -x "$floor_name" "$D/part3.done" 2>/dev/null && return 0
+  grep -q -x "$floor_name" "$D/part$PART.done" 2>/dev/null && return 0
   fits "$needs" "$floor_name" && do_step "$floor_name" "$@"
 }
 # Both lists without the video: 100 arrows and 5 held ones on each.
@@ -352,6 +355,22 @@ floors() {
   idle page "$MOVES" wall "$((HOLDS < 3 ? HOLDS : 3))"
   reference native "$HOLDS"
   idle native "$MOVES" wall
+}
+# Part 4: the lists and walls drawn again for the TV (UI-21), with the real look. The same film with
+# the page hidden, for the frames that the film loses by itself. Then what the look costs, and the
+# bare page and the page of before on the wall, so that the figures of one day are compared.
+rebuilt() {
+  END="$((PART_START + LIMIT))"
+  do_step signin 180 "" signin
+  idle next "$((MOVES + 70))"
+  film next
+  floor_step film-none "$((RUN + 20))" "$((RUN + 200))" "" steady --es kind none --ei seconds "$RUN"
+  floor_step film-flat "$((2 * MOVES))" 400 "" focus --es kind flat --es screen list,wall \
+    --ez video true --ez costs true --ei moves "$MOVES" --ei holds "$HOLDS"
+  reference bare "$HOLDS"
+  reference page "$((HOLDS < 3 ? HOLDS : 3))"
+  idle bare "$MOVES" wall
+  idle page "$MOVES" wall "$((HOLDS < 3 ? HOLDS : 3))"
 }
 steady() { do_step "steady-$1" "$((RUN + 200))" frames steady --es kind "$1" --ei seconds "$RUN"; }
 
@@ -385,6 +404,11 @@ steps() {
       trips
       ;;
     3) floors ;;
+    4) rebuilt ;;
+    5)
+      do_step signin 180 "" signin &&
+        do_step long "$((LONG + 300))" both steady --es kind next --ei seconds "$LONG" --ei window "$WINDOW"
+      ;;
     2) do_step long "$((LONG + 300))" long steady --es kind page --ei seconds "$LONG" --ei window "$WINDOW" ;;
   esac
 }
@@ -392,7 +416,7 @@ steps() {
 case "$PART" in setup | feel) rm -f "$D/part$PART.done" ;; esac
 MISSED=0
 steps
-if [ "$MISSED" -gt 0 ] && [ "$PART" != 2 ] && [ "$PART" != feel ]; then
+if [ "$MISSED" -gt 0 ] && [ "$PART" != 2 ] && [ "$PART" != 5 ] && [ "$PART" != feel ]; then
   MISSED=0
   steps
 fi

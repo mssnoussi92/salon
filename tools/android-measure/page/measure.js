@@ -7,11 +7,13 @@
   const app = window.SalonMeasure;
   if (app === undefined) return;
   const say = (message) => app.postMessage(JSON.stringify(message));
-  // Part 3's lighter look: one sheet more, and nothing else (measure-light.css).
-  if (new URLSearchParams(location.search).get('measure') === 'light') {
+  // Part 3's lighter look and part 4's: one sheet more, and nothing else (measure-light.css and
+  // measure-flat.css).
+  const less = new URLSearchParams(location.search).get('measure');
+  if (less === 'light' || less === 'flat') {
     const sheet = document.createElement('link');
     sheet.rel = 'stylesheet';
-    sheet.href = '/measure-light.css';
+    sheet.href = `/measure-${less}.css`;
     document.head.append(sheet);
   }
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
