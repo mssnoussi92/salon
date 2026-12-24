@@ -53,21 +53,22 @@ Two answers can't be put in US-38 AC4's order without it, and only the matcher k
 - **Must not touch:** `packages/ui`, `apps/web`, `core/data`, `core/rpc`, `server/companion`.
 
 ## 6. Dependencies, and who builds what
-`US-38`, `CORE-12`, `CORE-01e`, `CORE-19a` to `CORE-19f`, `CMP-03a`, `CMP-03b`: merged.
+`US-38`, `CORE-12`, `CORE-01e`, `CORE-19a` to `CORE-19f`, `CMP-03a`, `CMP-03b` (#104, with `rank` on its hits: DESIGN.md §11): merged.
 
 The implementation's pull requests (DESIGN.md §12):
 
 | PR | Who | When |
 |---|---|---|
 | 1. The matcher says the rank | An agent of its own, because `CMP-03b` needs it | **Done** (#106) |
-| 2. The fallback, with the signal's contract change | BE-1's lane (L2), an agent of its own | In review (#112) |
-| 3. The indexes, and `/capabilities` asked again | L3, an agent of its own | Starts when this is merged, beside 2 |
+| 2. The fallback, with the signal's contract change | BE-1's lane (L2), an agent of its own | **Done** (#112) |
+| 3. The indexes, and `/capabilities` asked again | L3, an agent of its own | In review (#117) |
 | 4. The service | **What the item `CORE-16` builds** (L3) | After 2, 3 and `CMP-03b` |
 | 5. The root | With `US-37` (L5) | With the screen, which can start on a fake once this is merged |
 
 ## 7. Test plan
 - **Unit, in this PR:** the pure rules: the line for every mix of accounts, whose build is asked for and when, the merge, the order that keeps still, the exclusions, the host.
 - **Unit, as `it.todo`:** `search.spec.test.ts`, by implementation pull request.
+- **On the real companion, over HTTP (PR 3):** `server/companion/dev/account-indexes.test.ts`, with the mock provider's three accounts: three builds in turn, one refused, one stopped by a film, the companion gone in the middle.
 - **Measured for the design:** Chromium 79 slowed 6 times, synthetic catalogue (DESIGN.md §9, §10).
 - **Owner, on staging, with `US-37`:** open Search while a film plays on another screen (OD-23 item 2), search in two accounts, stop the companion, search again: the line says that the search is limited, and goes when it is back.
 
