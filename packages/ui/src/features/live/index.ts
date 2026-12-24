@@ -11,7 +11,7 @@ export type { GroupedLists, LiveAccount, LiveAccounts, LiveDeps, LiveSession } f
 /** Grouped Live TV's zap lists and their rows (US-67b): the root's, for other sources and the player. */
 export { createGroupedZapLists, type GroupedZapLists } from './zap-rows.ts';
 /** The live banner's now/next (US-23b): the PlaybackController's `nowNext`, bound by the root. */
-export { channelProgrammes } from './now-next.ts';
+export { channelProgrammes } from './banner-programme.ts';
 
 /** The Live TV feature: `/live` opens on the remembered or first category, `/live/c/:catId` on that one. */
 export function liveFeature(deps: LiveDeps): FeatureModule {

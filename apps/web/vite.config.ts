@@ -9,6 +9,7 @@
 import { preact } from '@preact/preset-vite';
 import { gitShortSha } from '@salon/tools/build-id';
 import { licences } from '@salon/tools/licences';
+import { retryStyles } from '@salon/tools/retry-styles';
 import { shortClassNames } from '@salon/tools/short-class-names';
 import { strictBuild } from '@salon/tools/strict-build';
 import { toLightningCssTargets, viteTargets } from '@salon/tools/targets';
@@ -51,6 +52,7 @@ export default defineConfig(({ command }) => {
     plugins: [
       preact({ reactAliasesEnabled: false }),
       ...classNames,
+      retryStyles(),
       ...(stamp === undefined ? [] : [versionJson(stamp), listed.plugin, strict.plugin]),
     ],
     // Vite gives Lightning CSS `build.cssTarget` only when it minifies; the CSS Modules step reads

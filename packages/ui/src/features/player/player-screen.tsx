@@ -69,19 +69,20 @@ import {
   hasRowMore,
   type FullscreenControl,
 } from './controls.tsx';
-import { openExternal } from './external.ts';
-import { Guide } from './guide.tsx';
 import type { GesturePoint } from './gestures.ts';
 import type { GuidePanel } from './guide-model.ts';
 import type { FilmEdge } from './films.ts';
 import { STEP_IDS, useFilmsBeside } from './film-steps.tsx';
-import type { KeyHintCount } from './hint-count.ts';
+import { createKeyHintCount, type HintMemory } from './hint-count.ts';
 import { trackNames } from '../tracks/names.ts';
+import { KeyHint } from './key-hint.tsx';
 import { filmKey, handleKey, type KeyHost } from './keys.ts';
 import { CARD_ZONE, NextCard, useNextCard } from './next-card.tsx';
+import type { PlayerParts } from './parts.ts';
 import { createPlayerModel, panelUp, type PlayerModel, type PlayerView } from './player-model.ts';
 import styles from './player.module.css';
-import { openSourcesSheet, SourceNotice, SourceOffers, useSourceName } from './sources.tsx';
+import { SheetsContext, useNewSheets, useSheets } from './sheets.ts';
+import { SourceNotice, SourceOffers, useSourceName } from './sources.tsx';
 import { useStillWatching } from './still-watching.tsx';
 import type { PlayerTouch, SeekFeedback, VolumeFeedback } from './touch.ts';
 import type { Handoff, PlayerDeps, PlayerSources } from './types.ts';
@@ -285,6 +286,8 @@ function StatusChip({ model, view }: { readonly model: PlayerModel; readonly vie
   // A zap's banner says "Starting…" itself (05 §4.11.3).
   const banner = useStore(model.banner);
   const busy = useStore(model.busyRetry);
+  // A sheet was pressed before its part came (./sheets.ts).
+  const waiting = useStore(useSheets().waiting);
   // A refused start's one retry (US-51b; 03 §6.1): said at once, a channel's banner or not.
   if (busy && (view.s === 'starting' || view.s === 'playing')) {
     return (
@@ -294,11 +297,11 @@ function StatusChip({ model, view }: { readonly model: PlayerModel; readonly vie
       </p>
     );
   }
-  if (view.s === 'starting' && banner === null) {
+  if (waiting || (view.s === 'starting' && banner === null)) {
     return (
       <p class={cx(styles.status, styles.delayed)}>
         <Spinner size="inline" delayed={false} />
-        <span>{t('player.starting')}</span>
+        <span>{t(waiting ? 'player.sheets.loading' : 'player.starting')}</span>
       </p>
     );
   }
@@ -402,6 +405,7 @@ function FailurePanel(props: {
   const { model, view } = props;
   const { t } = useTranslator();
   const app = useApp();
+  const sheets = useSheets();
   const container = useStore(model.container);
   const leave = (): void => model.leave();
   // The error table's words and actions (US-51a): Try again when there is something to play, Back
@@ -433,7 +437,11 @@ function FailurePanel(props: {
         on={
           external === undefined
             ? on
-            : { ...on, 'open-external': () => openExternal(model, app, external) }
+            : {
+                ...on,
+                'open-external': () =>
+                  sheets.open((part) => part.openExternal(model, app, external)),
+              }
         }
         labels={{ 'open-external': t(external === 'copy-link' ? 'link.copy' : 'link.app') }}
       />
@@ -568,17 +576,22 @@ function holdsFocus(root: HTMLElement | null, zoneId: string): boolean {
 const isThere = (root: HTMLElement | null, id: string): boolean =>
   root?.querySelector(`[data-focus-id="${id}"]`) != null;
 
-function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
+function PlayerScreenView({
+  model,
+  parts,
+}: ScreenProps<PlayerModel> & { readonly parts: PlayerParts }) {
   const { t } = useTranslator();
   const { engine, scoped } = useFocusEngine();
   const view = useStore(model.view);
   const shown = useStore(model.controls);
   const guideOpen = useStore(model.guide?.panel ?? NO_GUIDE) !== 'closed';
+  const Guide = parts.guide?.Guide;
   const root = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   useVideo(stage);
   const fullscreen = useFullscreen(model.uiMode !== 'tv');
   const picker = useSubtitlePicker(model);
+  const sheets = useNewSheets(model);
   // "Still watching?" after 4 h of live TV with no input (US-47 AC2), and after three episodes that
   // started by themselves (US-35 AC3).
   const leave = useCallback(() => model.leave(), [model]);
@@ -717,7 +730,7 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
   // Registered by the screen, beside the `player` zone and not in it: it answers Back itself.
   const picture = useFocusItem('picture', {
     onAction: (event) => handleKey(host, event, 'picture'),
-    onBack: () => model.onBack(),
+    onBack: () => sheets.cancel() || model.onBack(),
   });
   const failed = view.s === 'failed' ? view : null;
   const stopped = view.s === 'stopped' ? view : null;
@@ -730,111 +743,120 @@ function PlayerScreenView({ model }: ScreenProps<PlayerModel>) {
   // The title carries the account (US-65): on the phone a line of its own, the chips lower by it.
   const sourced = useSourceName(model) !== null;
   return (
-    <section
-      ref={root}
-      class={styles.player}
-      data-guide={guideOpen ? '' : undefined}
-      data-controls={shown && !underPanel ? '' : undefined}
-      data-settling={settling ? '' : undefined}
-      data-card={card === null ? undefined : ''}
-      data-source={sourced ? '' : undefined}
-      onPointerMove={(event) => {
-        // A moving mouse or pointer shows the controls (05 §4.11.1); a finger taps instead.
-        if (event.pointerType === 'touch') return;
-        model.input();
-        model.show();
-      }}
-      onPointerDownCapture={() => model.input()}
-    >
-      <FocusZone
-        id="player"
-        layout="column"
-        defaultChild="picture"
-        onBack={() => model.onBack()}
-        onAction={(event) => {
+    <SheetsContext.Provider value={sheets}>
+      <section
+        ref={root}
+        class={styles.player}
+        data-guide={guideOpen ? '' : undefined}
+        data-controls={shown && !underPanel ? '' : undefined}
+        data-settling={settling ? '' : undefined}
+        data-card={card === null ? undefined : ''}
+        data-source={sourced ? '' : undefined}
+        onPointerMove={(event) => {
+          // A moving mouse or pointer shows the controls (05 §4.11.1); a finger taps instead.
+          if (event.pointerType === 'touch') return;
           model.input();
-          // Stop leaves from anywhere, a panel too (05 §6.2), and CH± goes on to another film from
-          // the panel of a film that was stopped (US-70 AC1).
-          if (event.action !== 'stop') return filmKey(model, event);
-          if (event.phase === 'down') model.leave();
-          return true;
+          model.show();
         }}
+        onPointerDownCapture={() => model.input()}
       >
-        <div ref={stage} class={styles.stage} />
-        <button
-          ref={picture}
-          type="button"
-          tabIndex={-1}
-          class={styles.picture}
-          aria-label={name === null ? undefined : t(name)}
-          aria-hidden={name === null ? 'true' : undefined}
-          onClick={(event) => {
-            // After a finger's lift, the recognizer runs the taps it owes and says whether this
-            // click is a tap of its own (US-42c).
-            if (touch?.gestures.takeClick(pointerTypeOf(event)) !== true) model.tap();
+        <FocusZone
+          id="player"
+          layout="column"
+          defaultChild="picture"
+          onBack={() => sheets.cancel() || model.onBack()}
+          onAction={(event) => {
+            model.input();
+            // Stop leaves from anywhere, a panel too (05 §6.2), and CH± goes on to another film from
+            // the panel of a film that was stopped (US-70 AC1).
+            if (event.action !== 'stop') return filmKey(model, event);
+            if (event.phase === 'down') model.leave();
+            return true;
           }}
-          {...touchHandlers(touch)}
-        />
-        {/* Under the chips at the top: what Next film says at the list's end is read there too. */}
-        {stopped !== null && film && card === null && (
-          <div ref={panelBox} class={styles.panel}>
-            <StoppedPanel model={model} ended={stopped.ended === true} />
-          </div>
-        )}
-        {(stopped === null || !film || card !== null) && (
-          <Controls
-            model={model}
-            view={view}
-            // A failure keeps them shown, its panel in them (US-51c), and so does a stopped channel
-            // (BUG-PLY-13); the channel list covers them.
-            shown={underPanel ? !guideOpen : shown}
-            host={host}
-            fullscreen={fullscreen}
-            files={picker.rows}
-            ended={stopped !== null && card !== null}
-            panel={
-              !underPanel || card !== null ? undefined : (
-                <div ref={dockBox}>
-                  {failed !== null ? (
-                    <FailurePanel model={model} view={failed} />
-                  ) : (
-                    <StoppedPanel model={model} ended={false} />
-                  )}
-                  {failed !== null && model.sources !== null && (
-                    <SourceOffers
-                      sources={model.sources}
-                      openSheet={() => openSourcesSheet(overlays, model)}
-                    />
-                  )}
-                </div>
-              )
-            }
+        >
+          <div ref={stage} class={styles.stage} />
+          <button
+            ref={picture}
+            type="button"
+            tabIndex={-1}
+            class={styles.picture}
+            aria-label={name === null ? undefined : t(name)}
+            aria-hidden={name === null ? 'true' : undefined}
+            onClick={(event) => {
+              // After a finger's lift, the recognizer runs the taps it owes and says whether this
+              // click is a tap of its own (US-42c).
+              if (touch?.gestures.takeClick(pointerTypeOf(event)) !== true) model.tap();
+            }}
+            {...touchHandlers(touch)}
           />
-        )}
-        <div class={styles.statusBar} role="status">
-          {model.sources !== null && <SourceNotice sources={model.sources} />}
-          <StatusChip model={model} view={view} />
-          <EdgeChip model={model} />
-        </div>
-        <div class={styles.autoBar} role="status">
-          <AutoLine model={model} />
-        </div>
-        {touch !== null && !underPanel && <SeekBubble feedback={touch.seek} />}
-        {touch !== null && !underPanel && <VolumeBar feedback={touch.volume} />}
-        {card !== null && (
-          <div ref={cardBox}>
-            <NextCard kind={card} model={model} host={host} raised={shown && !underPanel} />
+          {/* Under the chips at the top: what Next film says at the list's end is read there too. */}
+          {stopped !== null && film && card === null && (
+            <div ref={panelBox} class={styles.panel}>
+              <StoppedPanel model={model} ended={stopped.ended === true} />
+            </div>
+          )}
+          {(stopped === null || !film || card !== null) && (
+            <Controls
+              model={model}
+              view={view}
+              // A failure keeps them shown, its panel in them (US-51c), and so does a stopped channel
+              // (BUG-PLY-13); the channel list covers them.
+              shown={underPanel ? !guideOpen : shown}
+              host={host}
+              fullscreen={fullscreen}
+              files={picker.rows}
+              ended={stopped !== null && card !== null}
+              panel={
+                !underPanel || card !== null ? undefined : (
+                  <div ref={dockBox}>
+                    {failed !== null ? (
+                      <FailurePanel model={model} view={failed} />
+                    ) : (
+                      <StoppedPanel model={model} ended={false} />
+                    )}
+                    {failed !== null && model.sources !== null && (
+                      <SourceOffers
+                        sources={model.sources}
+                        openSheet={() =>
+                          sheets.open((part) => part.openSourcesSheet(overlays, model))
+                        }
+                      />
+                    )}
+                  </div>
+                )
+              }
+            />
+          )}
+          <div class={styles.statusBar} role="status">
+            {model.sources !== null && <SourceNotice sources={model.sources} />}
+            <StatusChip model={model} view={view} />
+            <EdgeChip model={model} />
           </div>
-        )}
-        {model.live && !guideOpen && !underPanel && (
-          <ChannelBannerBar model={model} view={view} raised={raised} />
-        )}
-        {model.guide !== null && guideOpen && (
-          <Guide guide={model.guide} mode={model.uiMode} leave={() => model.leave()} />
-        )}
-        {picker.field}
-      </FocusZone>
-    </section>
+          <div class={styles.autoBar} role="status">
+            <AutoLine model={model} />
+          </div>
+          {touch !== null && !underPanel && <SeekBubble feedback={touch.seek} />}
+          {touch !== null && !underPanel && <VolumeBar feedback={touch.volume} />}
+          {card !== null && (
+            <div ref={cardBox}>
+              <NextCard kind={card} model={model} host={host} raised={shown && !underPanel} />
+            </div>
+          )}
+          {model.live && !guideOpen && !underPanel && (
+            <ChannelBannerBar model={model} view={view} raised={raised} />
+          )}
+          {model.guide !== null && guideOpen && Guide !== undefined && (
+            <Guide
+              guide={model.guide}
+              mode={model.uiMode}
+              KeyHint={KeyHint}
+              leave={() => model.leave()}
+            />
+          )}
+          {picker.field}
+        </FocusZone>
+      </section>
+    </SheetsContext.Provider>
   );
 }
 
@@ -848,12 +870,16 @@ const NO_ACCOUNT: ReadableStore<PageAccount | null> = writable(null);
 export function playerScreen(
   deps: PlayerDeps,
   handoff: Handoff,
-  hints: KeyHintCount,
+  hints: HintMemory,
   links: LinkWarning,
   volume: VolumeMemory = { level: null },
   /** Other sources (US-65): null with one saved account. */
   sources: PlayerSources | null = null,
+  /** The parts that came with it (CHORE-SIZE-18). */
+  parts: PlayerParts = {},
 ): ScreenModule {
+  // One count for the feature, from the record it asked for as the app started (US-23a).
+  const count = (hints.count ??= createKeyHintCount(deps.settings, hints.stored));
   return accountScreen({
     inUse: deps.session?.active ?? NO_ACCOUNT,
     createModel: (ctx, params) =>
@@ -862,14 +888,15 @@ export function playerScreen(
         handoff,
         params,
         deps.uiMode,
-        hints,
+        count,
         deps.subtitleFiles === true,
         links,
         deps.busyRetry,
         volume,
         sources,
         deps,
+        parts,
       ),
-    View: PlayerScreenView,
+    View: ({ model }: ScreenProps<PlayerModel>) => <PlayerScreenView model={model} parts={parts} />,
   });
 }

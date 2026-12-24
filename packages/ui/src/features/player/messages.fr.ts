@@ -10,6 +10,10 @@ export const playerFr = {
   'player.sound.tv': 'Appuyez sur OK pour activer le son',
   'player.sound.desktop': 'Appuyez sur Entrée ou cliquez pour activer le son',
   'player.sound.touch': 'Touchez l’écran pour activer le son',
+  /** A menu or a sheet pressed before its part has loaded (CHORE-SIZE-18): the chip, the toast. */
+  'player.sheets.loading': 'Chargement…',
+  'player.sheets.unloaded':
+    'Une partie de Salon ne s’est pas chargée. Vérifiez la connexion de cet appareil au serveur de la maison, puis réessayez.',
   'player.live': 'En direct',
 
   'player.close': 'Fermer le lecteur',
