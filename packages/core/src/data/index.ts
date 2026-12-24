@@ -28,6 +28,8 @@ export type {
   CatalogueSource,
   SessionCatalogue,
 } from './catalogue-repository.ts';
+export { createIndexPages } from './index-pages.ts';
+export type { IndexPagesDeps, IndexPlace, ListRefused } from './index-pages.ts';
 export {
   NOW_NEXT_FAILURES_BEFORE_PAUSE,
   NOW_NEXT_MAX_IN_FLIGHT,

@@ -17,6 +17,9 @@
 //   once (OD-13 item 3): the category is asked again, and the guard marks it again if it still
 //   doesn't fit. A download of that category that succeeds (a forced refresh) removes the marker,
 //   stored or not.
+// - A refused category comes from the account's index instead, when there is one (CMP-05:
+//   index-pages.ts): right after the provider's refusal, and while a marker blocks, without asking
+//   the provider. If the index doesn't have it, the refusal stands, and so does the marker as it was.
 // - 50 MB per sourceKey: each write walks that source's entries least recently used first and
 //   evicts until the total fits (US-55 AC5). STORAGE_FULL: 25 % of the whole cache is evicted, least
 //   recently used first, and the write retried once; then the entry stays in memory for the session
@@ -69,6 +72,7 @@ import {
   type UsageRecord,
 } from './catalogue-cache.ts';
 import { contentHash } from './content-hash.ts';
+import type { ListRefused } from './index-pages.ts';
 import { createNowNextLoader } from './now-next.ts';
 import type { CachedSearch, SearchableCache } from './search-cached.ts';
 import { SharedFlights, type Flight } from './shared-flights.ts';
@@ -114,6 +118,8 @@ export interface CatalogueRepositoryDeps {
    * Absent (a test, a server without a guard): no limit is known, and every fresh marker blocks.
    */
   readonly maxCategoryBytes?: number;
+  /** A category past the byte guard, from the account's index (CMP-05). Absent: there is none. */
+  readonly listRefused?: ListRefused;
   /** Default `CONTENT_LANGUAGE_RULES`. */
   readonly languageRules?: ContentLanguageRules;
   /** The runtime's search: it stands back while a list or a detail is read from the cache. */
@@ -161,6 +167,8 @@ interface EntrySpec<T> extends EntryAddress {
   /** A shallow check of what storage handed back. */
   readonly isData: (value: unknown) => value is T;
   readonly fetch: (o: SourceCallOpts) => Promise<T>;
+  /** What the byte guard refused, from elsewhere; undefined: the refusal stands. */
+  readonly fetchRefused?: (o: SourceCallOpts) => Promise<T | undefined>;
   /**
    * What rules the data was made with: categories' tags, films' and series' titles. `apply` makes
    * it again from data stored by the rules `storedBy`, or before they had a version.
@@ -265,7 +273,7 @@ function seriesTitled(detail: SeriesDetail, storedBy: number | undefined): Serie
 }
 
 export function createCatalogueRepository(deps: CatalogueRepositoryDeps): SessionCatalogue {
-  const { accountId, source, db, clock, log } = deps;
+  const { accountId, source, db, clock, log, listRefused } = deps;
   const budgetBytes = deps.budgetBytes ?? DEFAULT_CACHE_BUDGET_BYTES;
   const limitBytes = deps.maxCategoryBytes;
   const rules = deps.languageRules ?? CONTENT_LANGUAGE_RULES;
@@ -605,12 +613,22 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
     }
   }
 
-  async function fetchEntry<T>(spec: EntrySpec<T>, o: SourceCallOpts): Promise<Fetched<T>> {
+  /** `marked`: what the oversize marker says. The provider isn't asked then. */
+  async function fetchEntry<T>(
+    spec: EntrySpec<T>,
+    o: SourceCallOpts,
+    marked: AppFailure | undefined,
+  ): Promise<Fetched<T>> {
     let data: T;
     try {
+      if (marked !== undefined) throw marked;
       data = await spec.fetch(o);
     } catch (caught) {
-      throw asFailure(caught, spec.op);
+      const failure = asFailure(caught, spec.op);
+      const isTooLarge = failure.error.code === 'CATEGORY_TOO_LARGE';
+      const refused = isTooLarge ? await spec.fetchRefused?.(o) : undefined;
+      if (refused === undefined) throw failure;
+      data = refused;
     }
     return {
       ...measure(data),
@@ -625,9 +643,11 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
     signal: AbortSignal,
     priority: RequestPriority | undefined,
     previousHash: string | undefined,
+    marked?: AppFailure,
   ): Flight<Fetched<T>> {
     const startedIn = generation;
-    const data = fetchEntry(spec, { signal, ...(priority === undefined ? {} : { priority }) });
+    const call = { signal, ...(priority === undefined ? {} : { priority }) };
+    const data = fetchEntry(spec, call, marked);
     const done = data.then(
       (fetched) => {
         // The category fits now. This session's marker goes at once, whatever the write does:
@@ -641,7 +661,10 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
       },
       async (caught: unknown) => {
         const { code, approxBytes } = toAppError(caught, spec.op);
-        if (code !== 'CATEGORY_TOO_LARGE' || signal.aborted || startedIn !== generation) return;
+        // The provider refused, even if the caller left while the index was asked. A marker that was
+        // there stays as it is: its 6 h count from the last time the provider was asked.
+        if (code !== 'CATEGORY_TOO_LARGE' || marked !== undefined) return;
+        if (disposed || startedIn !== generation) return;
         await markOversize(spec, approxBytes);
       },
     );
@@ -652,11 +675,12 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
     spec: EntrySpec<T>,
     o: LoadOpts,
     previousHash: string | undefined,
+    marked?: AppFailure,
   ): Promise<Cached<T>> {
     const caller = o.signal === undefined ? { op: spec.op } : { signal: o.signal, op: spec.op };
     const fetched = await spec.flights.join(
       entryKey(spec),
-      (signal) => startFlight(spec, signal, o.priority, previousHash),
+      (signal) => startFlight(spec, signal, o.priority, previousHash, marked),
       caller,
     );
     return { data: fetched.data, fetchedAt: fetched.fetchedAt, stale: false, origin: 'network' };
@@ -702,7 +726,9 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
         touch(spec, entry, now);
         return { data: entry.data, fetchedAt: entry.fetchedAt, stale, origin: 'cache' };
       }
-      if (oversize !== undefined) throw fail('CATEGORY_TOO_LARGE', spec.op, oversize);
+      if (oversize !== undefined) {
+        return fromNetwork(spec, o, undefined, fail('CATEGORY_TOO_LARGE', spec.op, oversize));
+      }
     }
     return fromNetwork(spec, o, undefined);
   }
@@ -767,6 +793,9 @@ export function createCatalogueRepository(deps: CatalogueRepositoryDeps): Sessio
       }
       return items;
     },
+    ...(listRefused === undefined
+      ? {}
+      : { fetchRefused: (call: SourceCallOpts) => listRefused(kind, categoryId, call) }),
     // A channel's title is its name.
     ...(kind === 'live'
       ? {}
