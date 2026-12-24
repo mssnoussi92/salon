@@ -241,6 +241,8 @@ export interface PlayerModel extends ScreenModel {
   readonly busyRetry: ReadableStore<boolean>;
   /** The container of the film or episode on screen (`mkv`), for a failure's words; none for live. */
   readonly container: ReadableStore<string | undefined>;
+  /** The account a failure is about, when the copy on screen was chosen in another one; else null. */
+  elsewhere(): AccountId | null;
   /** The controls (or live's overlay) are shown. */
   readonly controls: ReadableStore<boolean>;
   readonly time: ReadableStore<PlayerTime>;
@@ -568,6 +570,7 @@ function unplayable(uiMode: UiMode, leave: () => void, links: LinkWarning): Play
     view: writable<PlayerView>({ s: 'failed', error: appError('UNKNOWN', 'play') }),
     busyRetry: writable(false),
     container: writable<string | undefined>(undefined),
+    elsewhere: () => null,
     controls: writable(false),
     time: writable<PlayerTime>({ position: 0, duration: 0, buffered: 0, seeking: false }),
     tracks: writable(NO_TRACKS),
@@ -751,8 +754,7 @@ export function createPlayerModel(
   // Previous and next film (US-70): a film's list, its own category's once it plays.
   const { catalogue, languages } = ctx.services;
   /** What an item is read from: the page's own, another account's for a copy chosen there. */
-  const servicesAt = (id: AccountId): ReturnType<typeof servicesOf> =>
-    servicesOf(ctx, item.accountId, id);
+  const servicesAt = servicesOf(ctx, item.accountId);
   const films =
     item.item.kind === 'movie'
       ? createFilms({
@@ -761,9 +763,14 @@ export function createPlayerModel(
           catalogue,
           languages,
           libraryOf: (film) => servicesAt(film.accountId).library,
+          listWith: sources?.listWith,
         })
       : null;
   const stepped = writable(false);
+  const elsewhere = (): AccountId | null => {
+    const { accountId } = onScreen.get();
+    return accountId === item.accountId ? null : accountId;
+  };
   /** Another film than the one handed over is on screen: Back opens its page (AC10). */
   const movedTo = (): PlayContext | null => {
     const film = onScreen.get();
@@ -777,7 +784,7 @@ export function createPlayerModel(
     const film = movedTo();
     if (film === null || handoff.onPage === true) return false;
     // The page of its account (US-69): the route named this screen's unless it was the one in use.
-    const its = film.accountId === item.accountId ? account : film.accountId;
+    const its = elsewhere() ?? account;
     return ctx.navigation.navigate(accountPath(moviePath(film.item.id), its, ''), {
       replace: true,
     });
@@ -835,7 +842,9 @@ export function createPlayerModel(
   let scrubbing = false;
   /** An episode's next one (US-36): with a catalogue to read the series' details from. */
   const episodes =
-    item.item.kind === 'episode' && catalogue !== undefined ? createEpisodeNext(servicesAt) : null;
+    item.item.kind === 'episode' && catalogue !== undefined
+      ? createEpisodeNext({ account: item.accountId, catalogue }, servicesAt)
+      : null;
   episodes?.follow(item);
   const stopFollowing = onScreen.subscribe((film) => episodes?.follow(film));
   /** The channel list over the video (US-21): live, with a catalogue to read the categories from. */
@@ -1014,10 +1023,7 @@ export function createPlayerModel(
       keepPosition(playback.position.get());
       // The copy chosen plays: it is the film on screen from now on, as after Next film.
       const chosen = pickedIn(playback.state.get());
-      if (chosen !== null) {
-        picked = null;
-        onScreen.set(chosen);
-      }
+      if (chosen !== null) onScreen.set(chosen);
       // A film with no list plays: its own category is read now (US-70 AC2), never before.
       films?.read();
     }
@@ -1323,7 +1329,7 @@ export function createPlayerModel(
           choose(candidate) {
             if (left) return;
             begin(() => {
-              if (!live) picked = candidate.itemKey;
+              picked = candidate.itemKey;
               return sources.choose(candidate);
             });
           },
@@ -1350,6 +1356,7 @@ export function createPlayerModel(
     view,
     busyRetry,
     container,
+    elsewhere,
     controls,
     time,
     tracks: playback.tracks,

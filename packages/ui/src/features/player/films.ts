@@ -17,6 +17,7 @@ import {
   type CatalogueService,
   type ContentLanguageService,
   type LibraryService,
+  type listWith,
 } from '@salon/core/app';
 import { splitItemKey } from '@salon/core/domain';
 import {
@@ -74,16 +75,6 @@ function handedList(film: PlayContext): FilmList | null {
   return list?.entries[list.index]?.itemKey === film.itemKey ? list : null;
 }
 
-/** `first`'s list with `film` in its place: itself, or the copy of it that was chosen. */
-function listWith(film: PlayContext, first: PlayContext, list: FilmList | null): FilmList | null {
-  const { itemKey, item, accountId } = film;
-  if (list === null || itemKey === first.itemKey) return list;
-  const entries = list.entries.map((entry, at) =>
-    at === list.index ? { itemKey, item, accountId } : { ...entry, accountId: first.accountId },
-  );
-  return { ...list, entries };
-}
-
 export function createFilms(host: {
   readonly clock: Clock;
   /** The film on screen, each step's target included. */
@@ -95,8 +86,10 @@ export function createFilms(host: {
   readonly libraryOf: (
     film: PlayContext,
   ) => Pick<LibraryService, 'resumeAt' | 'progressOf'> | undefined;
+  /** Other sources' `listWith`: a copy chosen there, in its film's list. */
+  readonly listWith: typeof listWith | undefined;
 }): Films {
-  const { clock, film, catalogue, languages, libraryOf } = host;
+  const { clock, film, catalogue, languages, libraryOf, listWith } = host;
   const first = film.get();
   /** The first film's own category, once read: the films stepped to carry their list themselves. */
   const own = writable<FilmList | null>(null);
@@ -108,7 +101,14 @@ export function createFilms(host: {
   /** The film on screen with its list; null with no list to step through. */
   const listed = (): PlayContext | null => {
     const on = film.get();
-    const zapList = handedList(on) ?? listWith(on, first, own.get());
+    let zapList = handedList(on);
+    if (zapList === null) {
+      zapList = own.get();
+      // The first film, or the copy of it that other sources played.
+      if (on !== first && zapList !== null && listWith !== undefined) {
+        zapList = listWith(zapList, on, first.accountId);
+      }
+    }
     return zapList === null || zapList.entries.length < 2 ? null : { ...on, zapList };
   };
   const besideAt = (step: 1 | -1): PlayContext | null => {

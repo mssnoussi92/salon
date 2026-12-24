@@ -9,6 +9,7 @@
 import {
   createOtherSources,
   lineOf,
+  listWith,
   type AccountSearch,
   type AccountView,
   type FindOpts,
@@ -254,6 +255,7 @@ async function setup(
         notice: policy.notice,
         accounts,
         lineOf,
+        listWith,
         list: (signal) => policy.list(signal),
         choose: (candidate) => policy.choose(candidate),
         retryOrigin: () => policy.retryOrigin(),

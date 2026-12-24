@@ -90,8 +90,7 @@ export function copyLabel(
   const mine = itemFactsOf(origin.item, origin.langHint ?? []);
   const theirs = itemFactsOf(candidate.item, candidate.langHint);
   if (mine === null || theirs === null) return 'language';
-  const known = (mine.year === undefined ? 0 : 1) + (theirs.year === undefined ? 0 : 1);
-  return known === 1 ? 'year' : 'language';
+  return (mine.year === undefined) === (theirs.year === undefined) ? 'language' : 'year';
 }
 
 /** An account's nickname as screens show it (US-10); '' while the account is unknown here. */

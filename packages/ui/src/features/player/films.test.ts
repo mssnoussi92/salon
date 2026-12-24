@@ -2,7 +2,7 @@
 // or the film's own category in the provider's order without what Movies hides, read once and in
 // the background; the ends, which don't wrap; where each film starts. A stand-in catalogue, a
 // manual Clock. Placeholders only.
-import type { ContentLanguageService, LibraryService } from '@salon/core/app';
+import { listWith, type ContentLanguageService, type LibraryService } from '@salon/core/app';
 import { appError, AppFailure, type Category, type ItemSummary } from '@salon/core/domain';
 import { writable, type PlayContext } from '@salon/core/ports';
 import { describe, expect, it, vi } from 'vitest';
@@ -40,7 +40,14 @@ function setUp(
     },
   } as unknown as LibraryService;
   const { languages } = options;
-  const films = createFilms({ clock, film, catalogue, languages, libraryOf: () => library });
+  const films = createFilms({
+    clock,
+    film,
+    catalogue,
+    languages,
+    libraryOf: () => library,
+    listWith,
+  });
   const beside = (): (string | undefined)[] => {
     const { previous, next } = films.beside.get();
     return [previous?.item.id, next?.item.id];
@@ -217,6 +224,7 @@ describe('where a film starts (AC4), and what the library knows of it', () => {
       catalogue: undefined,
       languages: undefined,
       libraryOf: () => undefined,
+      listWith: undefined,
     });
     expect(films.resumed(start)).not.toHaveProperty('startAtSec');
     const read = vi.fn(() => films.read());

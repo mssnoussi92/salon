@@ -7,8 +7,8 @@
 // the details and the library are those of the account of the episode on screen. Starting it (`resolve`) reads the details again, fetched first when
 // older than 6 h (AC2); the model then plays it through the controller. No stream URL is asked for
 // here, and nothing is logged.
-import { createNextEpisodes, type NextUp } from '@salon/core/app';
-import type { AccountId, Episode, ItemKey, ItemSummary, SeriesDetail } from '@salon/core/domain';
+import { createNextEpisodes, type CatalogueService, type NextUp } from '@salon/core/app';
+import type { AccountId, Episode, ItemSummary, SeriesDetail } from '@salon/core/domain';
 import {
   writable,
   type PlayContext,
@@ -65,12 +65,12 @@ function itemOf(episode: Episode, detail: SeriesDetail, current: PlayContext): I
   return episodeItem(series.title === '' ? null : series, episode);
 }
 
-/** `library` absent before it opened: the next episode then starts at its beginning. */
 export function createEpisodeNext(
+  /** The account of the episode that the screen opened with, and its catalogue. */
+  own: { readonly account: AccountId; readonly catalogue: CatalogueService },
+  /** `library` absent before it opened: the next episode then starts at its beginning. */
   servicesOf: (account: AccountId) => Pick<AppServices, 'catalogue' | 'library'>,
 ): EpisodeNext {
-  let finder: ReturnType<typeof createNextEpisodes> | null = null;
-  let stopRevalidated: Unsubscribe | undefined;
   const next = writable<NextUp | null>(null);
   let current: PlayContext | null = null;
   let peeking: AbortController | null = null;
@@ -79,41 +79,49 @@ export function createEpisodeNext(
   function peek(): void {
     peeking?.abort();
     const on = current;
-    if (on === null || finder === null) return;
+    if (on === null) return;
     const turn = new AbortController();
     peeking = turn;
-    void finder.peek(on, turn.signal).then((found) => {
+    void reader.finder.peek(on, turn.signal).then((found) => {
       if (peeking === turn) next.set(found);
     });
   }
 
-  /** The details of `account`'s series, from now on. */
-  function readFrom(account: AccountId): void {
-    stopRevalidated?.();
-    const { catalogue, library } = servicesOf(account);
-    // Read at each call: an episode started before goes on where it was left (US-40).
-    const resumeAt = (key: ItemKey) => library?.resumeAt(key);
-    finder = catalogue === undefined ? null : createNextEpisodes({ catalogue, itemOf, resumeAt });
-    stopRevalidated = catalogue?.onRevalidated(({ ref, changed }) => {
-      if (changed && ref.store === 'series-detail' && ref.id === current?.seriesId) peek();
-    });
+  /** What reads the series' details of `account`, until `stop`. */
+  function readerOf(account: AccountId) {
+    const { catalogue = own.catalogue, library } = servicesOf(account);
+    return {
+      account,
+      finder: createNextEpisodes({
+        catalogue,
+        itemOf,
+        // Read at each call: an episode started before goes on where it was left (US-40).
+        resumeAt: (key) => library?.resumeAt(key),
+      }),
+      stop: catalogue.onRevalidated(({ ref, changed }) => {
+        if (changed && ref.store === 'series-detail' && ref.id === current?.seriesId) peek();
+      }),
+    };
   }
+  let reader = readerOf(own.account);
 
   return {
     next,
     follow(on) {
       if (current?.itemKey === on.itemKey) return;
-      if (current?.accountId !== on.accountId) readFrom(on.accountId);
+      if (reader.account !== on.accountId) {
+        reader.stop();
+        reader = readerOf(on.accountId);
+      }
       current = on;
       next.set(null);
       peek();
     },
     resolve(from) {
       starting?.abort();
-      if (finder === null) return Promise.resolve(null);
       const turn = new AbortController();
       starting = turn;
-      return finder.resolve(from, turn.signal).then((found) => {
+      return reader.finder.resolve(from, turn.signal).then((found) => {
         if (starting === turn) starting = null;
         return turn.signal.aborted ? null : found;
       });
@@ -122,7 +130,7 @@ export function createEpisodeNext(
       peeking?.abort();
       starting?.abort();
       current = null;
-      stopRevalidated?.();
+      reader.stop();
     },
   };
 }

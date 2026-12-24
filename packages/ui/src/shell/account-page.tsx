@@ -91,19 +91,19 @@ function contextOf(
 
 /**
  * The catalogue and the library that the item of `account` is read from, on a page of `page` (`ctx`
- * is its own): the player on a copy that the person chose (CORE-20). Neither for an account that is
- * no longer saved: the page's would be another film's.
+ * is its own): the player on a copy that the person chose (CORE-20). Never the page's under another
+ * account's name: one that is no longer saved has a catalogue that answers nothing, and no library.
  */
-export function servicesOf(
-  ctx: AppContext,
-  page: AccountId,
-  account: AccountId,
-): Pick<AppServices, 'catalogue' | 'library'> {
-  const { accounts } = ctx;
-  if (accounts === undefined || account === page) return ctx.services;
-  const its = accounts.find(account);
-  return its === null ? {} : contextOf(ctx, accounts, its, accounts.find(page)).services;
-}
+export const servicesOf =
+  (ctx: AppContext, page: AccountId) =>
+  (account: AccountId): Pick<AppServices, 'catalogue' | 'library'> => {
+    const { accounts } = ctx;
+    if (accounts === undefined || account === page) return ctx.services;
+    const its = accounts.find(account);
+    return its === null
+      ? { catalogue: accounts.catalogue(account) }
+      : contextOf(ctx, accounts, its, accounts.find(page)).services;
+  };
 
 function pageOf(ctx: AppContext, params: RouteParams, inUse: Active): Page {
   const { accounts } = ctx;

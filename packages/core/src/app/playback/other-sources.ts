@@ -215,6 +215,23 @@ export function lineOf(
 }
 
 /**
+ * The list of a film once a person chose another copy of it (CORE-20): `copy` stands in its place, and
+ * each of the others names its account, the list's own when it named none (without an origin,
+ * `contextAt` would take the copy's).
+ */
+export function listWith(
+  list: NonNullable<PlayContext['zapList']>,
+  { accountId, item, itemKey, langHint }: SourceCandidate | PlayContext,
+  own: AccountId,
+): NonNullable<PlayContext['zapList']> {
+  const copy = { accountId, item, itemKey, ...(langHint === undefined ? {} : { langHint }) };
+  const entries = list.entries.map((entry, at) =>
+    at === list.index ? copy : { ...entry, accountId: entry.accountId ?? own },
+  );
+  return { ...list, entries };
+}
+
+/**
  * One account's word in the manual list when it lists no copy (05 §4.11.7's sheet): `looking`
  * "Looking…", `not-found` "Not found", `too-large` "Too big for this device", `no-answer` "Didn't
  * answer", `expired` "Expired", `disabled` "Disabled", `login-missing` "Login missing".
@@ -653,8 +670,7 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
 
   /**
    * The context of a copy that a person chose. One of the card is what they chose (ADR-0020 §12.3): it
-   * has no origin, and the list it came from goes on, where it stands in the first one's place and
-   * each entry names its account (without an origin, `contextAt` would take the copy's).
+   * has no origin, and the list it came from goes on (`listWith`).
    */
   function chosenContext(
     base: PlayContext,
@@ -665,16 +681,10 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
     const as = copyContext(base, candidate, origin, startAt);
     const key = cardKeyOf(candidate);
     if (cardOf(origin)?.sources.some(({ itemKey }) => itemKey === key) !== true) return as;
-    const { accountId, item, itemKey, langHint } = candidate;
     const list = base.zapList;
-    const entries = list?.entries.map((entry, at) =>
-      at === list.index
-        ? { accountId, item, itemKey, langHint }
-        : { ...entry, accountId: entry.accountId ?? origin.accountId },
-    );
     const ctx: PlayContext = {
       ...originContext(base, candidate, startAt),
-      ...(list === undefined || entries === undefined ? {} : { zapList: { ...list, entries } }),
+      ...(list === undefined ? {} : { zapList: listWith(list, candidate, origin.accountId) }),
     };
     unproven = { ctx, as };
     return ctx;
