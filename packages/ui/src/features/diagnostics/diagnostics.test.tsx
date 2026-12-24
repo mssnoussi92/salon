@@ -154,7 +154,7 @@ describe('the page (from Settings’ Diagnostics row)', () => {
     );
     expect(facts).toContain(`Browser ${USER_AGENT}`);
     expect(facts.find((line) => line.startsWith('Screen'))).toMatch(
-      /^Screen 1,920 × 1,080 · window \d[\d,]* × \d[\d,]* · pixel ratio 1$/,
+      /^Screen 1,920 × 1,080 · window \d[\d,]* × \d[\d,]* · pixel ratio 1 · no touch$/,
     );
     expect(facts.find((line) => line.startsWith('Plays'))).toMatch(
       /^Plays 2 of 3 started \(66\.6 %\) · since /,
@@ -197,13 +197,13 @@ describe('the logs (UI-04’s list, newest first)', () => {
     expect(rows[4]).toBe('Start to usable Home / 2.1 s / 21:40:00');
   });
 
-  it('Keys: the name, the action, pressed or held, the code, and who handled it', async () => {
+  it('Keys: the name, the action in words, and the code', async () => {
     const page = await startDiagnostics({ before: session });
     await page.click(page.button('Keys3'));
     expect(page.rows()).toEqual([
-      '(no name) / no action / 21:40:07 · Back from the browser',
-      '(no name) / → back / 21:40:06 · pressed · code – · 461 · handled by Salon',
-      'ArrowDown / → down / 21:40:05 · pressed · code ArrowDown · 40 · handled by Salon',
+      'Back from the browser / no action / 21:40:07',
+      '(no name) / → Back / 21:40:06 · code – · 461',
+      'ArrowDown / → Down / 21:40:05 · code ArrowDown · 40',
     ]);
   });
 
@@ -232,9 +232,7 @@ describe('the logs (UI-04’s list, newest first)', () => {
     });
     expect(page.rows()).toHaveLength(3);
     page.advance(REFRESH_MS);
-    expect(page.rows()[0]).toBe(
-      'ArrowUp / → up / 21:40:10 · held · code ArrowUp · 38 · left to the browser',
-    );
+    expect(page.rows()[0]).toBe('ArrowUp / → Up / 21:40:10 · code ArrowUp · 38 · held');
     expect(page.button('Keys4')).toBeDefined();
   });
 
@@ -291,7 +289,7 @@ describe('the report (Show report as text; US-52 AC4)', () => {
     expect(lines).toContain('stopped after the first frame: (none)');
     const keys = lines.indexOf('Keys');
     expect(lines[keys + 1]).toBe(
-      '2026-12-12 21:40:05.000 · ArrowDown · → down · pressed · code ArrowDown · 40 · handled by Salon',
+      '2026-12-12 21:40:05.000 · ArrowDown · → Down · code ArrowDown · 40',
     );
     const errors = lines.indexOf('Errors');
     expect(lines[errors + 1]).toBe(
@@ -321,7 +319,7 @@ describe('the report (Show report as text; US-52 AC4)', () => {
 });
 
 describe('by keys (TV)', () => {
-  it('from Settings’ row: on Show report as text; Down to the tabs and the list; Back to the row', async () => {
+  it('from Settings’ row: on Show report as text; Down to the key test, the tabs and the list; Back to the row', async () => {
     const page = await startDiagnostics({ uiMode: 'tv', before: session, stayInSettings: true });
     for (let i = 0; i < 6 && page.focused() !== 'section.diagnostics'; i += 1) page.press('down');
     expect(page.focused()).toBe('section.diagnostics');
@@ -333,6 +331,8 @@ describe('by keys (TV)', () => {
     expect(page.focused()).toBe('report');
     // TV has its Back key: no ‹ Back.
     expect(() => page.button(en['diagnostics.back'])).toThrow();
+    page.press('down');
+    expect(page.focused()).toBe('keytest');
     page.press('down');
     expect(page.focused()).toBe('timings');
     page.press('right');
@@ -348,24 +348,16 @@ describe('by keys (TV)', () => {
     expect(page.focused()).toBe('row.diagnostics');
   });
 
-  it('Keys tab: the focus keeps its place as each press adds rows, so Up reaches the tabs', async () => {
+  it('Errors tab: the focus keeps its place as rows arrive above it, so Up reaches the tabs', async () => {
     const page = await startDiagnostics({ uiMode: 'tv', before: session });
-    // As the root wires it: every key the page gets is logged (down and up), and shows 250 ms on.
     const press = (action: InputAction): void => {
       page.press(action);
-      for (const phase of ['down', 'up'] as const) {
-        page.service.recordKey({
-          phase,
-          key: 'Arrow',
-          code: 'Arrow',
-          keyCode: 40,
-          action,
-          consumed: true,
-        });
-      }
+      page.service.recordError(appError('PROVIDER_DOWN', 'load-category'));
       page.advance(REFRESH_MS);
     };
     press('down');
+    press('down');
+    press('right');
     press('right');
     press('ok');
     press('down');
@@ -374,7 +366,7 @@ describe('by keys (TV)', () => {
     press('up');
     expect(page.engine.focused.get()?.index).toBe(0);
     press('up');
-    expect(page.focused()).toBe('keys');
+    expect(page.focused()).toBe('errors');
   });
 
   it('the report: OK opens it on the text; Up and Down scroll it, then Down reaches Close', async () => {

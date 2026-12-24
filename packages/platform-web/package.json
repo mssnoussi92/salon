@@ -5,7 +5,8 @@
   "description": "Web platform adapters: engines, Db, SecretStore, lifecycle",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./formats": "./src/formats/index.ts"
   },
   "dependencies": {
     "@salon/core": "workspace:*",
