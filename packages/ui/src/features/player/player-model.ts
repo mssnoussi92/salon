@@ -1407,8 +1407,9 @@ export function createPlayerModel(
     view,
     busyRetry,
     container,
-    // A film's copy that shows no picture isn't the film on screen: its failure names its account.
-    elsewhere: () => elsewhere(live ? undefined : failedOn?.accountId),
+    // The account of the copy that failed, a channel's too: not the page's, nor that of the film on
+    // screen (a copy that shows no picture never becomes it).
+    elsewhere: () => elsewhere(failedOn?.accountId),
     controls,
     time,
     tracks: playback.tracks,
