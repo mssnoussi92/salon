@@ -30,6 +30,8 @@ const TRACKS: PlaybackTracks = {
   textBy: 'user',
 };
 
+type SheetsPart = NonNullable<ReturnType<typeof sheetsPart.now>>;
+
 /** The part's import as the test holds it: every ask waits until it is given or refused. */
 let part: {
   asked: number;
@@ -42,7 +44,7 @@ beforeEach(() => {
   const real = sheetsPart.now();
   if (real === undefined) throw new Error('warmed up by test-support');
   let there = false;
-  let asks: { resolve: (it: typeof real) => void; reject: (error: Error) => void }[] = [];
+  let asks: { resolve: (it: SheetsPart) => void; reject: (error: Error) => void }[] = [];
   const answered = async (answer: () => void): Promise<void> => {
     answer();
     asks = [];
