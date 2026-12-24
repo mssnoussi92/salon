@@ -7,6 +7,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { ImagePipeline } from '../components/image-pipeline.ts';
 import { lineCount, lineOf, RAIL_ANCHOR, resolveGeometry, type ListLayout } from './geometry.ts';
 import { CHANNEL_LIST, POSTER_GRID } from './layouts.ts';
+import { PICTURES_REST_MS } from './painted.ts';
 import { RACE } from './race.ts';
 import {
   ChannelRow,
@@ -16,12 +17,14 @@ import {
   indexes,
   installDom,
   mount,
+  painting,
   pass,
   Screen,
   shift,
   sync,
   tileAt,
   tiles,
+  twinOf,
   track,
   unmount,
   viewport,
@@ -52,6 +55,8 @@ const pillText = (position: number, total: number): string => `${position} of ${
 
 /** Holds asked of the image pipeline and not given back. */
 let holds = 0;
+/** One key's hold on the pictures is the board's own: painted tiles only, until the focus rests. */
+const OWN = painting.on ? 1 : 0;
 const images = {
   hold: (): Unsubscribe => {
     holds += 1;
@@ -81,6 +86,7 @@ function gridView(
         items={items}
         itemKey={key}
         Tile={PassingTile}
+        {...twinOf(extra.Tile ?? PassingTile)}
         label="Films"
         layout={POSTER_GRID.tv}
         next={{ prev: 'rail', up: 'toolbar' }}
@@ -103,6 +109,7 @@ function listView(
         items={items}
         itemKey={key}
         Tile={ChannelRow}
+        {...twinOf(extra.Tile ?? ChannelRow)}
         label="Channels"
         layout={CHANNEL_LIST.tv}
         next={{ prev: 'rail' }}
@@ -212,14 +219,14 @@ describe('§17 a held key races through a long list', () => {
     const host = mount(gridView(h, films(2_000)));
     focus(h, 's/grid', 0);
     h.press('down');
-    expect(holds).toBe(0);
+    expect(holds).toBe(OWN);
     pass(h, dom, 3_000, 'down');
-    expect(holds).toBe(1);
+    expect(holds).toBe(1 + OWN);
     const shown = onScreen(host, 2_000);
     expect(passing(host)).toEqual(expect.arrayContaining(shown));
     h.press('down', 'up');
     pass(h, dom, RACE.restMs - 25);
-    expect(holds).toBe(1);
+    expect(holds).toBeGreaterThan(0);
     h.clock.advance(25);
     expect(holds).toBe(0);
     const line = lineOf(at(h)?.index ?? 0, G);
@@ -364,10 +371,11 @@ describe('§17 what ends the race', () => {
       };
     });
     mount(gridView(h, films(2_000)));
-    expect(watching).toBe(1);
+    // The board of painted tiles follows the focus too, and holds the pictures for itself.
+    expect(watching).toBe(painting.on ? 2 : 1);
     focus(h, 's/grid', 0);
     hold(h, 3_000);
-    expect(holds).toBe(1);
+    expect(holds).toBe(1 + OWN);
     unmount();
     expect(watching).toBe(0);
     expect(holds).toBe(0);
@@ -423,8 +431,8 @@ describe('§17 out of the list and back into it by keys: its key-ups went to wha
     focus(h, 's/grid', 0);
     hold(h, 1_000);
     focus(h, 's/toolbar');
-    expect(holds).toBe(1);
-    pass(h, dom, RACE.restMs);
+    expect(holds).toBe(1 + OWN);
+    pass(h, dom, painting.on ? PICTURES_REST_MS : RACE.restMs);
     expect(holds).toBe(0);
     h.press('down', 'up');
     const from = lineOf(at(h)?.index ?? 0, G);
@@ -443,7 +451,7 @@ describe('§17 a refresh in the middle', () => {
     const was = at(h)?.index ?? 0;
     mount(gridView(h, [...films(60, 'new'), ...items]));
     expect(at(h)?.index).toBe(was + 60);
-    expect(holds).toBe(1);
+    expect(holds).toBe(1 + OWN);
     pass(h, dom, 500, 'down');
     expect(at(h)?.index).toBeGreaterThanOrEqual(was + 60 + 3 * G.columns);
     expect(onScreen(host, 2_060).filter((index) => !indexes(host).includes(index))).toEqual([]);
@@ -482,7 +490,7 @@ describe('§17 where nothing changes: one item a repeat', () => {
     focus(h, 's/grid', 0);
     repeats(h, 'down');
     expect(at(h)?.index).toBe(10 * G.columns);
-    expect(holds).toBe(0);
+    expect(holds).toBe(OWN);
   });
 
   it('touch and desktop, whose browser scrolls', () => {

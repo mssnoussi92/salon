@@ -17,13 +17,14 @@ import {
   type IndexedPatch,
   type WritingDirection,
 } from '@salon/focus';
-import { options, render, type ComponentChildren, type VNode } from 'preact';
+import { options, render, type ComponentChildren, type ComponentType, type VNode } from 'preact';
 import { act } from 'preact/test-utils';
 import { vi } from 'vitest';
 import { AppContextProvider } from '../shell/context.ts';
 import { FocusProvider, FocusScope, FocusZone, useFocusItem } from '../shell/focus/index.ts';
 import type { AppContext } from '../shell/types.ts';
-import type { TileProps } from './types.ts';
+import { paintedTiles, type PaintedTiles } from './painted.ts';
+import type { TileControl, TileProps } from './types.ts';
 
 /** Runs `fn` and flushes the renders and effects it scheduled. */
 export const sync = (fn: () => void): void => void act(fn);
@@ -521,6 +522,62 @@ export function ChannelRow(props: TileProps<Film>): VNode {
       )}
     </>
   );
+}
+
+/** True: the lists of these tests draw painted tiles on the TV (painted-parity.test.tsx). */
+export const painting = { on: false };
+
+const twins = new Map<unknown, PaintedTiles<Film>>();
+
+/**
+ * The painted twin of a test's tile (DESIGN.md §18): the same nodes, made once and written to through a
+ * root of their own, so the same test reads both. Nothing while `painting` is off.
+ */
+export function twinOf(Tile: ComponentType<TileProps<Film>>): {
+  readonly painted?: PaintedTiles<Film>;
+} {
+  if (!painting.on) return {};
+  let twin = twins.get(Tile);
+  if (twin === undefined) {
+    twin = paintedTiles<Film>({
+      tile(starred) {
+        const host = document.createElement('div');
+        const found: { control?: HTMLElement; second?: HTMLElement } = {};
+        const control = (index: number, name: 'control' | 'second'): TileControl => ({
+          ref: (element) => {
+            if (element !== null) found[name] = element;
+          },
+          tabIndex: -1,
+          'data-focus-index': index,
+        });
+        const draw = (item: Film, index: number, passing: boolean): void =>
+          render(
+            <Tile
+              item={item}
+              index={index}
+              passing={passing}
+              control={control(index, 'control')}
+              {...(starred
+                ? { second: { ...control(index, 'second'), 'data-focus-id': 's/stars' } }
+                : {})}
+            />,
+            host,
+          );
+        draw({ id: '', name: '' }, 0, false);
+        const nodes = Array.from(host.children) as HTMLElement[];
+        return {
+          nodes,
+          control: found.control ?? document.createElement('i'),
+          ...(found.second === undefined ? {} : { second: found.second }),
+          show: draw,
+          clear: () => undefined,
+        };
+      },
+      focus: () => ({ over: document.createElement('div'), show: () => undefined }),
+    });
+    twins.set(Tile, twin);
+  }
+  return { painted: twin };
 }
 
 export function SkeletonTile(): VNode {

@@ -1,0 +1,34 @@
+/* Painted tiles (UI-21; DESIGN.md §18), on the TV: each tile, and what stands on the focused one, is a
+   small layer of its own that the browser moves and never draws again for that. The tiles sit at the
+   track's inline-start corner, as virtual.module.css's do, moved by their transform. */
+.tile,
+.focus {
+  position: absolute;
+  top: 0;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see virtual.module.css */
+  left: 0;
+  will-change: transform;
+}
+
+.tile {
+  inline-size: var(--tile-inline);
+  block-size: var(--tile-block);
+  contain: size layout;
+  pointer-events: auto;
+}
+
+.tile[hidden] {
+  display: none;
+}
+
+.focus {
+  pointer-events: none;
+}
+
+[dir='rtl'] .tile,
+[dir='rtl'] .focus {
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see virtual.module.css */
+  left: auto;
+  /* stylelint-disable-next-line logical-css/require-logical-properties -- see virtual.module.css */
+  right: 0;
+}

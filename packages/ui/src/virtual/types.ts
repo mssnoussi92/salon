@@ -5,6 +5,7 @@ import type { InputEvent } from '@salon/core/ports';
 import type { ActionResult, FocusTarget, LogicalDir } from '@salon/focus';
 import type { ComponentType, VNode } from 'preact';
 import type { GridLayout, ListLayout } from './geometry.ts';
+import type { PaintedTiles } from './painted.ts';
 import type { IndexRange } from './window.ts';
 
 /**
@@ -91,6 +92,12 @@ export interface VirtualProps<T> {
    * so Preact remounts every slot and the DOM focus is lost (DESIGN.md §9).
    */
   readonly Tile: ComponentType<TileProps<T>>;
+  /**
+   * The TV (transform model): tiles drawn without Preact, one small layer each, and a focus that is a
+   * layer of its own (DESIGN.md §18; painted.ts). `Tile` is not rendered then. It keeps its identity
+   * across renders, like `Tile`; the other modes ignore it.
+   */
+  readonly painted?: PaintedTiles<T>;
   /** The list's accessible name, on its `role="list"` element (05 §7.3). */
   readonly label: ListName;
   /** True while `items` is empty because the first load is running: placeholders fill a screen. */
