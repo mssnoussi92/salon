@@ -8,7 +8,7 @@
 | Reviewer | FE-2, who builds the screens (`US-71`); BE-1, for what is read and held |
 | Design PR first? | Yes: this one. Interfaces, the pure rules with their tests, the rest as `it.todo` |
 | Brief written by, date | TL for the orchestrator, 2026-12-23 |
-| Status | Design: Done (#105). Implementation, by DESIGN.md §12: PR 0 in review (PR #PRNUM), the others to do |
+| Status | Design: Done (#105). Implementation (DESIGN.md §12): PR 0 in review (#120), PR 1 in review (#119); the others to do |
 
 ## 1. Goal
 Under All accounts, Movies and Series show one account's films at a time. The household asked to see a film once, whichever accounts have it, with its versions behind the card (OD-24). This item decides how: what one card is, where the lists are joined and how much a device may hold, how the grid keeps still, what a card opens, and what becomes of stars and minutes of a film that two accounts have. `UI-15` and `UI-16` read it before they redraw these screens.
@@ -40,7 +40,7 @@ interface TitleCard {
   readonly sources: readonly [AccountItem, ...AccountItem[]]; // the first one is shown
 }
 ```
-The shape of `GroupedChannel` and of `CORE-16`'s `SearchCard`, which becomes this type.
+The shape of `GroupedChannel`. `CORE-16`'s `SearchCard` is this type (PR 1).
 
 ## 4. Doc sections that apply
 - `packages/core/src/app/sources/cards/DESIGN.md`: the design. Read it before any pull request of the implementation, `UI-15`, `UI-16` and `US-71`.
