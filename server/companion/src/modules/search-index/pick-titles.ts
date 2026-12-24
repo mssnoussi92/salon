@@ -1,4 +1,4 @@
-// The titles of one index that meet a filter (US-64's DESIGN pull request; core/app/smart/DESIGN.md
+// The titles of one index that meet a filter (US-64; core/app/smart/DESIGN.md
 // §5), pure: one pass over a kind's rows, numbers only. Nothing is sorted: the matcher's rows stand
 // newest first already, and that is the one order a smart category has.
 import { GENRE_IDS, LANG_TAGS, type SmartWhere } from '@salon/core/domain';

@@ -1,4 +1,4 @@
-# The search index (`CMP-03a`, `CMP-03b`, `CMP-05`): design
+# The search index (`CMP-03a`, `CMP-03b`, `CMP-05`, `US-64`): design
 
 What the companion does between "a device sends an account's login" and "a file can be searched" (§1 to §11), then how it is searched (§12). The items are [docs/briefs/CMP-03a.md](../../../../../docs/briefs/CMP-03a.md) and [docs/briefs/CMP-03b.md](../../../../../docs/briefs/CMP-03b.md); the decision they rest on is [ADR-0011](../../../../../docs/adr/0011-whole-catalogue-search-index.md) §1, §6 and §7, inside the guards of [ADR-0010](../../../../../docs/adr/0010-home-server-services.md) §3. *Measured* means on a prototype of this design in the real companion (the build container, Node 26.13.1); from §6 on, *the real build* is the code of this folder.
 
@@ -10,8 +10,11 @@ What the companion does between "a device sends an account's login" and "a file 
 | `rules.ts` | main | What a request gets, and an index's state: pure | here, tested |
 | `identity.ts` | main | The index ID | here, tested |
 | `address.ts` | worker | Which addresses may be connected to: pure | here, tested |
-| `rows.ts` | both | Format 1: the header, an item's row, the host taken out | here, tested |
-| `index-file.ts` | both | Writes a file; opens one: header, matcher, a block of items | here, tested |
+| `rows.ts` | both | Format 2: the header, an item's row, the host taken out | here, tested |
+| `index-file.ts` | both | Writes a file; opens one: header, matcher, facts, a block of items | here, tested |
+| `facts.ts` | both | What a smart category asks of a title, as numbers: rating, year, languages, genres (`US-64`); and the counts for the log | here, tested |
+| `lang-tags.ts` | both | The languages of a title, for a result's chips and for the facts: pure | here, tested |
+| `pick-titles.ts` | main | The titles that meet a filter, newest first, in one pass over the facts: pure | here, tested; no route yet (`US-64` PR 2) |
 | `outbound.ts` | worker | The guard: a `HttpTransport` on `node:http` and `node:https` | here, tested |
 | `weigh.ts` | worker | What an answer, and the matcher's rows, will take of the memory: pure (`CHORE-CMP-16`) | here, tested |
 | `build.ts` | worker | Provider in, part file out: a function of its dependencies | here, tested |
@@ -72,23 +75,26 @@ The folder is `search-index` because `modules/index.ts` is the list of modules; 
 
 The grouping of the same film across accounts (ADR-0020 §2) is the device's: the server never learns that two accounts belong to one household.
 
-## 5. The file, format 1
+## 5. The file, format 2
 
 `<indexId>.rows` in `SALON_INDEX_DIR` (the folder 0700, the file 0600), described at the top of `rows.ts`:
 
 1. **a line of JSON:** the format, `builtAt`, the versions of the rules that made it, the counts, the categories with their language tags and number of titles, and the sizes of what follows;
 2. **the matcher's prepared rows,** seven gzip members: `packRows` makes them once, at the build, and `searchEngineOf` searches them as they are read back. The words, the places and the ranges are JSON; the lists of numbers are four bytes a number, the smallest first, and are copied when read: a buffer may start where a typed array can't;
-3. **the items,** 500 to a gzip block. The matcher gives each title's place in the file (`at`) with its rank; `at / 500` is the block. A resident index keeps the blocks compressed.
+3. **the facts** (`US-64`; `facts.ts`), four gzip members: a title's rating, year, languages and genres as numbers, 5 bytes in all, in the order of the matcher's rows. The header has each one's size under its name. What they mean, and why these, is in [`core/app/smart/DESIGN.md`](../../../../../packages/core/src/app/smart/DESIGN.md) §3 and §4;
+4. **the items,** 500 to a gzip block. The matcher gives each title's place in the file (`at`) with its rank; `at / 500` is the block. A resident index keeps the blocks compressed.
 
 - **Why not one JSON row per title,** as `QA-15`'s stub had: it does not fit (§7).
-- **The format's number** covers the words too. `core/search` and `core/domain/text` decide them, the query is cut by the same code *today*, and a file made by last month's would quietly miss titles. So does the layout. Test F7 (`index-format.test.ts`) fails when one of them changes for its fixed names, and says what to do. A file of another format is removed at the start; the device finds a 404 and asks for a build.
-- **The versions of the rules** (`RULES` in `rows.ts`, `CHORE-SEARCH-17`) are those of the clean titles (`TITLE_RULES`) and of the categories' language tags (`CONTENT_LANGUAGE_RULES`). They change what a title looks like and its rank, and hardly ever which titles are found: a row holds every word of the raw name, on one side or the other. **One corner is left:** when nothing typed is in the title, the matcher asks for every tag typed ("2019 4k": the films of 2019 in 4K). With `garden` beside the title, `garden 4k` doesn't find a film without the tag 4K; with `garden` in the title it does. So where new rules move a word across, an old file can miss such a title, or give one more, until its next build. That is not worth removing the file for, which would find nothing at all meanwhile. So a file made by other ones, older or newer (after a return to the release before), is worth keeping until the next build, and counts as old (§3). A file without them, as any made before `CHORE-SEARCH-17`, or with something else in their place, is an old one too, never a broken one.
+- **The format's number** covers the words too. `core/search` and `core/domain/text` decide them, the query is cut by the same code *today*, and a file made by last month's would quietly miss titles. So does the layout. Test F7 (`index-format.test.ts`) fails when one of them changes for its fixed names, and says what to do; it holds the facts and the order of their bits too (N7b). A file of another format is removed at the start; the device finds a 404 and asks for a build.
+- **Format 1 is the exception:** it is this file without the facts, with the same words and the same layout, and F7 holds that too. So such a file answers the search and the pages until its account's next build, and only a smart category will find no index there (`US-64` PR 2). Removing it would have taken the search away until a build ended well, for something that no screen shows. The exception ends with the next change of the words or the layout: `FORMAT_WITHOUT_FACTS` goes then.
+- **A list of facts that is missing, or not as long as the titles,** makes a file of format 2 broken (N3). One with a name that this build doesn't know is passed over and never read (N4): a later list needs no format 3, and after a return to an older release the files stay.
+- **The versions of the rules** (`RULES` in `rows.ts`, `CHORE-SEARCH-17`) are those of the clean titles (`TITLE_RULES`), of the categories' language tags (`CONTENT_LANGUAGE_RULES`) and of the genres' words (`GENRE_RULES`, `US-64`). The genres' change the facts alone. The others change what a title looks like and its rank, and hardly ever which titles are found: a row holds every word of the raw name, on one side or the other. **One corner is left:** when nothing typed is in the title, the matcher asks for every tag typed ("2019 4k": the films of 2019 in 4K). With `garden` beside the title, `garden 4k` doesn't find a film without the tag 4K; with `garden` in the title it does. So where new rules move a word across, an old file can miss such a title, or give one more, until its next build. That is not worth removing the file for, which would find nothing at all meanwhile. So a file made by other ones, older or newer (after a return to the release before), is worth keeping until the next build, and counts as old (§3). A file without them, as any made before `CHORE-SEARCH-17`, without the genres' alone, as any of format 1, or with something else in their place, is an old one too, never a broken one.
 - **Written beside, then renamed:** `<indexId>.part`. A file that has its name is whole.
 - **Opening one never throws, and says why there is no index.** `other-format` and `broken` (cut, damaged, sizes that don't add up): the file can go. `unreadable`: the disk refused, and the file may be good. A block is unzipped when a title of it is asked for, so a damaged one is found then: that search fails as `broken`, too.
 - **A mistake of ours is not the file's** (`CHORE-SEARCH-17`). `broken` removes the file, and a household would download its catalogue again for it. What tells them apart: whatever the file says is checked when it is opened, the matcher's positions against its counts too, so afterwards a position that no title has can only come from our own code. `itemsAt` throws then, before it reads anything: that request gets a 500 and a line in the log, and the file stays (F9, R12). What fails while a block is read is still the file's.
 - **Its sizes are bounded before anything is read:** a header of 4 MB, a file of 64 MB that is exactly as long as its header says, 32 MB for one member unzipped, and for the lists no more than the counts need. The writer keeps to the same limits, so a catalogue that passes one fails its build. 85,807 titles with 95,000 different words take 44 KB, 5 MB and 2 MB.
 
-**What is not in it (US-37 AC4).** The login: a title or category whose text holds the user name or the password, as it is or percent-encoded, once or more, is left out and counted, where that is 8 characters or longer (a shorter one can be an ordinary word). A picture's address that holds it goes, and the title stays. The host: panels serve their own logos, so a list is full of it. `hostHider` puts `source.invalid` in its place, also where it is percent-encoded inside another address (a picture resizer's), before the matcher's words are made, and the device puts its own host back (`CORE-16`, `CMP-05`). Nothing else says whose it is: no nickname, no expiry date, no source key, and the ID is an HMAC.
+**What is not in it (US-37 AC4).** The login: a title or category whose text holds the user name or the password, as it is or percent-encoded, once or more, is left out and counted, where that is 8 characters or longer (a shorter one can be an ordinary word). A picture's address that holds it goes, and the title stays. The host: panels serve their own logos, so a list is full of it. `hostHider` puts `source.invalid` in its place, also where it is percent-encoded inside another address (a picture resizer's), before the matcher's words are made, and the device puts its own host back (`CORE-16`, `CMP-05`). Nothing else says whose it is: no nickname, no expiry date, no source key, and the ID is an HMAC. A genre's words aren't in the file, their bits are, so they aren't looked at for the login: "Aventure" can be a user name, and every film of adventure would go.
 
 **What stays:** the hosts of other picture servers. A result without its poster would not be worth showing, and a public picture host names no account. So do a sibling or the parent of the account's own host (an account on `line.provider.example`, logos on `provider.example`), and the host where it isn't readable as one: in base64, or as the name of a file (`provider.example.png`).
 
@@ -190,10 +196,11 @@ Any list that fails, fails the build: half a catalogue would say "nothing found"
 
 ## 11. What is logged
 
-One line when a build starts and one when it ends, with the source's own between them:
+One line when a build starts and one when it ends, with the source's own between them, and one for the films and one for the series that were read:
 
 ```
 index build started   index=3f2a9c01
+index titles read     index=3f2a9c01 kind=movie titles=71234 rating=60120 ratingNotBelieved=310 rating7=20450 rating8=6120 year=65400 genre=0 genreUnknown=0
 index build ended     index=3f2a9c01 ok=true ms=48213 live=6000 movie=71234 series=8573 skipped=12 bytes=3984211
 index build ended     index=3f2a9c01 ok=false ms=90112 step=movie code=PROVIDER_UNREACHABLE status=504
 index opened          index=3f2a9c01 ms=41 bytes=9355264
@@ -201,6 +208,8 @@ index file lost       index=3f2a9c01 problem=broken
 ```
 
 A stopped build has `stopped=true` and no code, at `info`. A failure's `details`, a word of ours, is on the line too: `code=PROVIDER_UNREACHABLE details=not-allowed` is a refused address, `timeout` the 5 minutes, `too-heavy` a list that is not too long but needs too much memory (§6), and `out-of-memory`, `heap-limit`, `no-title` and `not-kept` tell the `UNKNOWN`s apart. `step` is the last one the worker said, also when it ends without a word: out of memory, crashed, or ended after the 5 minutes. The failure's own `op`, which no log line and no answer has, says the same (B17). `index clean-up failed` is a folder that can't be read; the next clean-up tries again.
+
+**`index titles read`** (`US-64`, N8) says what a provider's lists are worth, which no tool may measure (OD-08): how many titles have a rating, one above 9.5 that no filter believes, 7 and more, 8 and more, a year, one of the 16 genres, and words that name none of them. Counts only: no title, no genre's words, no category.
 
 Eight characters of the ID, enough to follow one index and not enough to ask for it. Never the server's address, the user name, a URL or a title. **Nor the query,** which is personal: a search that finds its index in memory writes no line but the request's own, and that one has the route's template. `bytes` of an opened index is what it takes in memory. `/health` counts `indexes`, `indexBuilds`, `residentIndexes` and `residentIndexMb`.
 
@@ -220,7 +229,7 @@ Eight characters of the ID, enough to follow one index and not enough to ask for
 
 **The indexes stay in memory, within one budget** (`residents.ts`; ADR-0011 §6, AM-36). The one unused for longest goes first; an index that is over the budget alone is searched, and stays alone.
 
-- **48 MB, as we count it:** the lists of numbers and the compressed blocks as they are, the words three times their text. That is 5 indexes of the largest account's size (9 MB each) or 9 of `QA-04`'s (5 MB). The household's five accounts have about 168,000 titles together, which is two large ones.
+- **48 MB, as we count it:** the lists of numbers and the compressed blocks as they are, the words three times their text. That is 5 indexes of the largest account's size (9.3 MB each) or 8 of `QA-04`'s (5.5 MB); before the facts of `US-64`, 9 of them. The household's five accounts have about 168,000 titles together, which is two large ones.
 - **The process grows by more than that,** and ADR-0011's 100 MB are for all of it. *Measured* with as many indexes as it keeps, after 300 searches in all of them: 67 to 80 MB above idle.
 - **Three things keep it there.** *Unzipped blocks* are given back at once (`ArrayBuffer.transfer`): Node would let 60 MB of them gather first. *A collection after each opening:* without it, five openings and their searches took the process 50 MB higher on the laptop. *V8's young generation stays at 8 MB* (`main.ts`): a search makes much that lives for a moment, and V8 lets that space grow to 50 MB and keeps it while searches come. Without the last one the same benchmark stood at 118 to 133 MB. All three are Node's own ways, but the last two are flags of V8 (`--expose-gc`, `--semi-space-growth-factor`): a Node update that changes them shows in the benchmark. The collector is taken once in each thread, as it starts (`collect-garbage.ts`): the flag is the whole process's, and a build's worker needs it at the same moment as a search (review of #108; R11).
 - **One request at a time.** Five files opened together would need their room at the same moment.
@@ -242,6 +251,17 @@ Eight characters of the ID, enough to follow one index and not enough to ask for
 
 - **The 296 MB are the worst case we could make,** and no household does it: searches in five accounts without a pause, for as long as a build takes, on staging. On CI's machine the same runs with `QA-04` gave 250 and 274 MB.
 - **Since the lists are weighed** (§6; two runs of each, 2026-12-24) the build peaks are lower with five accounts searched: 237 and 255 MB, and 255 and 258 with the sizes of account-5. Alone: 222 and 226, 219 and 227. The other rows are as above.
+- **With the facts of `US-64`** (two runs of each before and after, 2026-12-24; the films of account-5's sizes have genres since). In one of the two runs with the facts the machine was busy: its times are apart.
+
+| | `QA-04`, before | With the facts | Account-5, before | With the facts |
+|---|---|---|---|---|
+| Build peak, alone | 218, 221 | 223, 222 | 219, 222 | 230, 218 |
+| Build peak, five accounts searched | 253, 241 | 254, 253 | 248, 252 | 255, 253 |
+| Resident indexes | 70, 71 (9) | 65, 73 (8) | 80, 78 (5) | 80, 80 (5) |
+| Reload and first search | 30, 29 | 38; busy 166 | 51, 47 | 58; busy 295 |
+| Search, P95 | 11, 10 | 13; busy 76 | 15, 14 | 14; busy 90 |
+| The file, in MB | 3.8 | 3.9 | 4.4 | 4.6 |
+
 - **A device that closes its request** has the search done for nothing. It costs some milliseconds, and the limit of 600 a minute bounds it.
 - UNVERIFIED: all of it on CT 110, and with a real catalogue (`CMP-04`).
 

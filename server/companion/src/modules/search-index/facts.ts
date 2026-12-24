@@ -1,12 +1,8 @@
-// What a smart category asks about a title, as numbers beside the matcher's rows (US-64's DESIGN pull
-// request; core/app/smart/DESIGN.md §3): 5 bytes a title. The items have the rating and the year too,
-// but in compressed blocks that a question about a whole catalogue would all have to open; the
-// languages and the genres stand nowhere else.
-//
-// Not in the file yet: DESIGN.md §12's PR 1 writes these four lists, each a gzip member named in the
-// header, with the file's format 2.
+// What a smart category asks about a title, as numbers beside the matcher's rows (US-64;
+// core/app/smart/DESIGN.md §3): 5 bytes a title. The items have the rating and the year too, but in
+// compressed blocks that a question about a whole catalogue would all have to open; the languages and
+// the genres stand nowhere else. Each list is a gzip member of the file, under its name (index-file.ts).
 import {
-  cleanTitle,
   GENRE_IDS,
   genresOf,
   LANG_TAGS,
@@ -20,7 +16,7 @@ import type { PackedRows } from '@salon/core/search';
  * One number a title in each list, in the order of the matcher's rows: newest first in a kind.
  *
  * The orders of `LANG_TAGS` and of `GENRE_IDS` are the layout of the file: changing one takes a new
- * format (PR 1's test F7 holds them).
+ * format (index-format.test.ts holds them, F7).
  */
 export interface TitleFacts {
   /** Tenths; 0: none to believe (`ratingTenths`). */
@@ -32,6 +28,14 @@ export interface TitleFacts {
   /** A bit each, in the order of `GENRE_IDS`. */
   readonly genres: Uint16Array;
 }
+
+/** The names that every file has. One added later is "not known" in a file without it. */
+export const FACT_LISTS = [
+  'ratings',
+  'years',
+  'languages',
+  'genres',
+] as const satisfies readonly (keyof TitleFacts)[];
 
 /** The same of one title, while an index is built. */
 export type TitleFact = Readonly<Record<keyof TitleFacts, number>>;
@@ -45,19 +49,67 @@ export const yearByte = (year: number | undefined): number =>
 export const bitsOf = <T>(all: readonly T[], some: readonly T[]): number =>
   all.reduce((bits, one, at) => (some.includes(one) ? bits | (1 << at) : bits), 0);
 
-/** The languages are a hit's (search.ts): its categories' tags, and those its name says. */
-export function factOf(
-  item: ItemSummary,
-  tagsOf: (categoryId: string) => readonly LangTag[],
-): TitleFact {
-  const { name, title, year, rating, genre, categoryIds } = item;
-  const own = name === title ? [] : cleanTitle(name, year).langTags;
-  return {
-    ratings: ratingTenths(rating),
-    years: yearByte(year),
-    languages: bitsOf(LANG_TAGS, [...own, ...categoryIds.flatMap(tagsOf)]),
-    genres: bitsOf(GENRE_IDS, genresOf(genre)),
+/** A panel writes a few words there. A million commas would be a list of a million, made in one call. */
+const MOST_GENRE_LETTERS = 500;
+
+/** `langTags`: the title's, as a hit of the search has them (lang-tags.ts). */
+export const factOf = (
+  { year, rating, genre }: ItemSummary,
+  langTags: readonly LangTag[],
+): TitleFact => ({
+  ratings: ratingTenths(rating),
+  years: yearByte(year),
+  languages: bitsOf(LANG_TAGS, langTags),
+  genres: bitsOf(GENRE_IDS, genresOf(genre?.slice(0, MOST_GENRE_LETTERS))),
+});
+
+/**
+ * How many titles of a kind say something of themselves: what the build's log tells of a provider's
+ * lists, which no tool may read (OD-08). Numbers only, never a title, a genre's words or a category.
+ */
+export type FactCounts = Record<
+  | 'titles'
+  | 'rating'
+  /** Of those: above 9.5, so that no filter finds them (`ratingTenths`). */
+  | 'ratingNotBelieved'
+  /** And of 7 and more, and 8 and more, as the presets ask. */
+  | 'rating7'
+  | 'rating8'
+  | 'year'
+  /** With one of `GENRE_IDS`; then with words that name none of them. */
+  | 'genre'
+  | 'genreUnknown',
+  number
+>;
+
+export const noFactCounts = (): FactCounts => ({
+  titles: 0,
+  rating: 0,
+  ratingNotBelieved: 0,
+  rating7: 0,
+  rating8: 0,
+  year: 0,
+  genre: 0,
+  genreUnknown: 0,
+});
+
+/** Adds a title, with the fact made of it. */
+export function countFact(counts: FactCounts, item: ItemSummary, fact: TitleFact): void {
+  const isRated = item.rating !== undefined;
+  const hasGenre = fact.genres !== 0;
+  const says: Readonly<Record<keyof FactCounts, boolean>> = {
+    titles: true,
+    rating: isRated,
+    ratingNotBelieved: isRated && fact.ratings === 0,
+    rating7: fact.ratings >= 70,
+    rating8: fact.ratings >= 80,
+    year: fact.years !== 0,
+    genre: hasGenre,
+    genreUnknown: item.genre !== undefined && !hasGenre,
   };
+  for (const name of Object.keys(says) as (keyof FactCounts)[]) {
+    if (says[name]) counts[name] += 1;
+  }
 }
 
 /** `facts` in the order the titles were added, as `positions` counts them. */

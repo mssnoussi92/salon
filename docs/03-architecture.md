@@ -1510,7 +1510,7 @@ sequenceDiagram
     C->>C: indexId = HMAC(server secret, sourceKey + username), until G0-9 is measured
     C-->>S: 202 indexId, state building (200 ready if built less than 6 h ago by today's rules, 503 while another account's build runs)
     C->>P: the category lists, then get_live_streams, get_vod_streams, get_series, one after another
-    C->>C: in a worker_threads worker: normalise with core/sources/xtream, clean titles, tag languages, build rows
+    C->>C: in a worker_threads worker: normalise with core/sources/xtream, clean titles, tag languages, build rows, and the ratings, years, languages and genres as numbers (US-64)
     C->>C: write the index file (no credentials, no host), end the worker and the credentials with it
     S->>C: GET /api/v1/index/INDEX_ID, every 3 s until it ends
   end
@@ -1882,7 +1882,7 @@ The records are §5.2's, which later sync uses too, with three differences: a fa
 
 ### 5.5 Server-side data
 
-**v0.2 index rows file:** `/var/lib/salon/<instance>/index/<indexId>.rows`, where `<instance>` is `prod` or `staging`. It contains no credentials, and `source.invalid` stands in place of the provider's host: a device puts its account's own host back. The file is format 1: a header line of JSON (`builtAt`, the versions of the rules for titles and language tags, the counts, the categories with their language tags and number of titles), then the matcher's prepared rows, then the items in compressed blocks of 500. `server/companion/src/modules/search-index/DESIGN.md` §5 describes it, and `rows.ts` beside it has its types.
+**v0.2 index rows file:** `/var/lib/salon/<instance>/index/<indexId>.rows`, where `<instance>` is `prod` or `staging`. It contains no credentials, and `source.invalid` stands in place of the provider's host: a device puts its account's own host back. The file is format 2: a header line of JSON (`builtAt`, the versions of the rules for titles, language tags and genres, the counts, the categories with their language tags and number of titles), then the matcher's prepared rows, then what a smart category asks (`US-64`: a title's rating, year, languages and genres, 5 bytes in all, in the order of those rows), then the items in compressed blocks of 500. Format 1 is the same without those lists: such a file answers the search and the pages until its account's next build, and no smart category (ADR-0011, AM-42). `server/companion/src/modules/search-index/DESIGN.md` §5 describes it, and `rows.ts` beside it has its types.
 
 Files are deleted after 30 days without use. **Memory follows the ADR-0011 budget table:** the indexes in use stay resident together, within one budget, and the one unused for longest goes first; any other is reloaded from its rows file, within the table's reload limit, when it's used. An index is rebuilt at most once every 6 h per account, unless it was made by other rules than today's (ADR-0011, AM-40). The same file serves search and the paged category endpoint.
 

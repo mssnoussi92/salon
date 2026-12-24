@@ -1,7 +1,10 @@
-// The index file, format 1 (CMP-03a; DESIGN.md §5): the build's worker writes one, the main thread
-// opens it. After the header's line it is gzip members, one after another, their sizes in the header:
+// The index file, format 2 (CMP-03a, US-64; DESIGN.md §5): the build's worker writes one, the main
+// thread opens it. After the header's line it is gzip members, one after another, their sizes in the
+// header:
 //   matcher  the matcher's words, places and ranges, as JSON; then its lists of numbers, in the order
 //            of `membersOf`: `bareAt` a byte each, the others four, the smallest first;
+//   facts    a list of numbers for each name, in the order of the matcher's rows: a byte a title, the
+//            genres two (facts.ts). A file of format 1 has none, and is read all the same;
 //   items    the titles in the order they were added, ITEMS_PER_BLOCK to a member, a line of JSON each.
 //
 // The file on the disk may be cut, damaged or another version's. Opening one never throws: it gives
@@ -20,8 +23,11 @@ import {
   type SearchEngine,
   type SearchRow,
 } from '@salon/core/search';
+import { FACT_LISTS, factOf, packFacts, type TitleFact, type TitleFacts } from './facts.ts';
+import { langTagsAmong } from './lang-tags.ts';
 import {
   FILE_FORMAT,
+  FORMAT_WITHOUT_FACTS,
   itemOf,
   ITEMS_PER_BLOCK,
   rowOf,
@@ -62,16 +68,17 @@ export const partFileOf = (folder: string, indexId: IndexId): string =>
 export const keepPart = (folder: string, indexId: IndexId): Promise<void> =>
   rename(partFileOf(folder, indexId), indexFileOf(folder, indexId));
 
-/** Four bytes each, the smallest first, on any machine. */
-export function bytesOf(numbers: Uint32Array): Buffer {
-  const bytes = Buffer.allocUnsafe(numbers.length * 4);
-  numbers.forEach((number, at) => bytes.writeUInt32LE(number, at * 4));
+/** Each number in the bytes of its list, one, two or four, the smallest first, on any machine. */
+export function bytesOf(numbers: Uint8Array | Uint16Array | Uint32Array): Buffer {
+  const { length, BYTES_PER_ELEMENT: size } = numbers;
+  const bytes = Buffer.allocUnsafe(length * size);
+  numbers.forEach((number, at) => bytes.writeUIntLE(number, at * size, size));
   return bytes;
 }
 
 /**
- * The numbers {@link bytesOf} wrote. Never a view on the bytes themselves: a Buffer may start
- * anywhere in its memory, and a Uint32Array only at a multiple of 4.
+ * The numbers of four bytes that {@link bytesOf} wrote. Never a view on the bytes themselves: a
+ * Buffer may start anywhere in its memory, and a Uint32Array only at a multiple of 4.
  */
 export function numbersOf(bytes: Uint8Array): Uint32Array {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -120,24 +127,32 @@ export function checkCategories(categories: readonly Category[]): void {
 export interface IndexFileMaker {
   /**
    * The login and the account's host are taken out before (build.ts; `withoutHost`). Throws when the
-   * titles are too much for the memory.
+   * titles are too much for the memory. Gives the numbers that the file will have of the title.
    */
-  add(kind: CatalogueKind, item: ItemSummary): void;
+  add(kind: CatalogueKind, item: ItemSummary): TitleFact;
   /**
    * Writes the whole file, new, readable by the companion's user alone, and on the disk when this
    * resolves. Rejects when the disk refuses, and when a limit is passed: a file that could not be
    * opened again is no index, nor is one that there is no memory to make. The part it leaves is the
    * caller's to remove.
    */
-  write(partFile: string, builtAt: number, categories: readonly Category[]): Promise<IndexFile>;
+  write(partFile: string, builtAt: number): Promise<IndexFile>;
 }
 
-/** `room`: how much memory there is, in bytes, when it is asked. */
-export function createIndexFileMaker(room: () => number = () => Infinity): IndexFileMaker {
+/**
+ * `categories`: of the titles to come, with their language tags. `room`: how much memory there is, in
+ * bytes, when it is asked.
+ */
+export function createIndexFileMaker(
+  categories: readonly Category[],
+  room: () => number = () => Infinity,
+): IndexFileMaker {
   const counts: Record<CatalogueKind, number> = { live: 0, movie: 0, series: 0 };
   const titlesIn = new Map<string, number>();
   const categoryKey = (kind: CatalogueKind, id: string): string => `${kind}:${id}`;
+  const langTagsOf = langTagsAmong(categories);
   const rows: SearchRow[] = [];
+  const facts: TitleFact[] = [];
   const blocks: Buffer[] = [];
   let lines: string[] = [];
   let letters = 0;
@@ -155,6 +170,8 @@ export function createIndexFileMaker(room: () => number = () => Infinity): Index
         titlesIn.set(key, (titlesIn.get(key) ?? 0) + 1);
       }
       rows.push(searchRowOf(kind, item));
+      const fact = factOf(item, langTagsOf(kind, item));
+      facts.push(fact);
       const line = `${JSON.stringify(rowOf(kind, item))}\n`;
       lines.push(line);
       letters += line.length;
@@ -162,13 +179,17 @@ export function createIndexFileMaker(room: () => number = () => Infinity): Index
         throw tooHeavy('load-category');
       }
       if (lines.length === ITEMS_PER_BLOCK) closeBlock();
+      return fact;
     },
 
-    async write(partFile, builtAt, categories) {
+    async write(partFile, builtAt) {
       checkCategories(categories);
       if (lines.length > 0) closeBlock();
       if (bytesToPack(rows) > room()) throw tooHeavy('load-category');
-      const matcher = membersOf(packRows(rows));
+      const packed = packRows(rows);
+      const matcher = membersOf(packed);
+      const lists = packFacts(facts, packed.positions);
+      const factMembers = FACT_LISTS.map((list) => [list, zipped(bytesOf(lists[list]))] as const);
       const header: FileHeader = {
         format: FILE_FORMAT,
         builtAt,
@@ -179,10 +200,11 @@ export function createIndexFileMaker(room: () => number = () => Infinity): Index
           items: titlesIn.get(categoryKey(category.kind, category.id)) ?? 0,
         })),
         matcher: matcher.map(lengthOf),
+        facts: Object.fromEntries(factMembers.map(([list, member]) => [list, lengthOf(member)])),
         items: blocks.map(lengthOf),
       };
       const line = Buffer.from(`${JSON.stringify(header)}\n`);
-      const parts = [line, ...matcher, ...blocks];
+      const parts = [line, ...matcher, ...factMembers.map(([, member]) => member), ...blocks];
       check(line.byteLength <= MAX_BYTES.header, 'the header is too large');
       check(sum(parts.map(lengthOf)) <= MAX_BYTES.file, 'the file is too large');
       // `wx` makes a new file: one left behind would keep its own mode.
@@ -248,14 +270,19 @@ async function firstLineOf(file: FileHandle, size: number): Promise<Buffer> {
 
 const isSize = (value: unknown): boolean => Number.isSafeInteger(value) && (value as number) >= 0;
 
+/** Of the lists of facts, the ones we don't know included, in the file's order; none in format 1. */
+const factSizesOf = ({ facts = {} }: Pick<FileHeader, 'facts'>): number[] => Object.values(facts);
+
 function parseHeader(line: Buffer): FileHeader {
   // Its fields are checked below: nothing else about a line of the disk is sure.
   const header = JSON.parse(line.toString('utf8')) as FileHeader;
-  if (header.format !== FILE_FORMAT) throw new OtherFormat();
-  const { builtAt, counts, categories, matcher, items } = header;
+  const { format, builtAt, counts, categories, matcher, facts = {}, items } = header;
+  const hasFacts = format !== FORMAT_WITHOUT_FACTS;
+  if (hasFacts && format !== FILE_FORMAT) throw new OtherFormat();
   const { live, movie, series } = counts;
   check(
-    [builtAt, live, movie, series, ...matcher, ...items].every(isSize) &&
+    [builtAt, live, movie, series, ...matcher, ...factSizesOf(header), ...items].every(isSize) &&
+      (!hasFacts || FACT_LISTS.every((list) => Object.hasOwn(facts, list))) &&
       Array.isArray(categories) &&
       matcher.length === MATCHER_MEMBERS &&
       items.length === Math.ceil((live + movie + series) / ITEMS_PER_BLOCK),
@@ -270,10 +297,8 @@ async function headerIn(file: FileHandle): Promise<{ header: FileHeader; end: nu
   const line = await firstLineOf(file, size);
   const header = parseHeader(line);
   const end = line.byteLength + 1;
-  check(
-    size <= MAX_BYTES.file && size === end + sum(header.matcher) + sum(header.items),
-    'the sizes do not add up',
-  );
+  const members = [...header.matcher, ...factSizesOf(header), ...header.items];
+  check(size <= MAX_BYTES.file && size === end + sum(members), 'the sizes do not add up');
   return { header, end };
 }
 
@@ -329,25 +354,34 @@ async function readFrom<T>(
   }
 }
 
+/** A list of one byte each, never a view on the member: its memory is given back. */
+const copyOf = (bytes: Buffer): Uint8Array => new Uint8Array(bytes);
+
+/** What `read` makes of a list that must have this length in bytes. */
+const listOf = <T>(
+  member: Buffer | undefined,
+  length: number,
+  read: (bytes: Buffer) => T,
+): Promise<T> =>
+  readFrom(unzipped(member, length), (bytes) => {
+    check(bytes.byteLength === length, 'a list has another length');
+    return read(bytes);
+  });
+
 /** The matcher's rows, and what they take in memory. */
 async function packedOf(
   members: readonly Buffer[],
   titles: number,
 ): Promise<{ readonly packed: PackedRows; readonly bytes: number }> {
-  const listOf = <T>(at: number, length: number, read: (bytes: Buffer) => T): Promise<T> =>
-    readFrom(unzipped(members[at], length), (bytes) => {
-      check(bytes.byteLength === length, 'a list has another length');
-      return read(bytes);
-    });
   const listIn = (at: number, length: number): Promise<Uint32Array> =>
-    listOf(at, length * 4, numbersOf);
+    listOf(members[at], length * 4, numbersOf);
 
   let jsonBytes = 0;
   const { words, places, ranges } = await readFrom(unzipped(members[0]), (json) => {
     jsonBytes = json.byteLength;
     return JSON.parse(json.toString('utf8')) as Pick<PackedRows, 'words' | 'places' | 'ranges'>;
   });
-  const bareAt = await listOf(1, words.length, (bytes) => new Uint8Array(bytes));
+  const bareAt = await listOf(members[1], words.length, copyOf);
   const titleEnds = await listIn(2, titles);
   const rowEnds = await listIn(3, titles);
   const placeOf = await listIn(4, titles);
@@ -360,6 +394,25 @@ async function packedOf(
   const lists = { bareAt, titleEnds, rowEnds, placeOf, positions, cells };
   const bytes = jsonBytes * PARSED_SIZE + sum(Object.values(lists).map(lengthOf));
   return { packed: { words, places, ranges, ...lists }, bytes };
+}
+
+/** The facts, from the members under their names; undefined for a file of format 1. */
+async function factsOf(
+  { format, facts = {} }: FileHeader,
+  members: readonly Buffer[],
+  titles: number,
+): Promise<TitleFacts | undefined> {
+  if (format === FORMAT_WITHOUT_FACTS) return undefined;
+  const names = Object.keys(facts);
+  const memberOf = (list: keyof TitleFacts): Buffer | undefined => members[names.indexOf(list)];
+  return {
+    ratings: await listOf(memberOf('ratings'), titles, copyOf),
+    years: await listOf(memberOf('years'), titles, copyOf),
+    languages: await listOf(memberOf('languages'), titles, copyOf),
+    genres: await listOf(memberOf('genres'), titles * 2, (bytes) =>
+      Uint16Array.from({ length: titles }, (_, at) => bytes.readUInt16LE(at * 2)),
+    ),
+  };
 }
 
 /**
@@ -430,6 +483,11 @@ export interface OpenIndex {
   readonly header: FileHeader;
   /** The `at` of its matches are positions for `itemsAt`. */
   readonly search: SearchEngine;
+  /**
+   * What a smart category asks, in the order of the matcher's rows (US-64). undefined: a file of
+   * format 1, which has none until its account's next build.
+   */
+  readonly facts: TitleFacts | undefined;
   /** The positions of a category's titles, in the provider's order (CMP-05). */
   readonly positionsIn: (kind: CatalogueKind, categoryId: string) => Uint32Array;
   /**
@@ -454,12 +512,16 @@ export function openIndexFile(path: string): Promise<Result<OpenIndex, FileProbl
     const { header, end } = await headerIn(file);
     const { live, movie, series } = header.counts;
     const titles = live + movie + series;
-    const matcher = await membersAt(file, end, header.matcher);
-    const { packed, bytes } = await packedOf(matcher, titles);
-    const blocks = await membersAt(file, end + sum(header.matcher), header.items);
+    const sizes = [...header.matcher, ...factSizesOf(header)];
+    const lists = await membersAt(file, end, sizes);
+    const { packed, bytes } = await packedOf(lists, titles);
+    const facts = await factsOf(header, lists.slice(MATCHER_MEMBERS), titles);
+    const factBytes = sum(Object.values(facts ?? {}).map(lengthOf));
+    const blocks = await membersAt(file, end + sum(sizes), header.items);
     return {
       header,
       search: searchEngineOf(packed),
+      facts,
       positionsIn: (kind, categoryId) => positionsIn(packed, kind, categoryId),
       async itemsAt(positions) {
         // Where it stands, not what it is: a wrong position can be `undefined`, as one read past the
@@ -469,7 +531,7 @@ export function openIndexFile(path: string): Promise<Result<OpenIndex, FileProbl
         if (wrong >= 0) throw new RangeError(`itemsAt: no title at ${positions[wrong]}`);
         return tried(() => itemsIn(blocks, positions));
       },
-      bytes: end * PARSED_SIZE + bytes + sum(header.items),
+      bytes: end * PARSED_SIZE + bytes + factBytes + sum(header.items),
     };
   });
 }

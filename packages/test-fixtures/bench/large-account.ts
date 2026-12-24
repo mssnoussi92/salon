@@ -4,7 +4,8 @@
 //
 // Every name is invented (QA-04's generator). The generator knows about 1,000 words, where a real
 // catalogue has tens of thousands, and the matcher keeps each different one: so the words of each
-// title end in one of 100 ways, as in the search's own benchmark (US-38).
+// title end in one of 100 ways, as in the search's own benchmark (US-38). Its films say their genres,
+// as some panels do (US-64): the generator gives the series some, and the films none.
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { containsArabic, createCatalogue, FULL_SPEC } from '../generate-catalogue/index.ts';
@@ -31,6 +32,16 @@ const endedIn = (text: string, at: number): string =>
     return `${word}${letters[at % 10] ?? ''}${letters[Math.floor(at / 10) % 10] ?? ''}`;
   });
 
+const GENRES = (catalogue.respond('get_series', {}) as { readonly genre: string }[]).map(
+  ({ genre }) => genre,
+);
+
+/** Its genre, in the place of two fields that Salon doesn't read: the list keeps its size. */
+const filmAt = (at: number) => ({
+  ...{ direct_source: undefined, tmdb: undefined },
+  genre: GENRES[at % GENRES.length],
+});
+
 const sizeOf = (list: readonly object[]): number => Buffer.byteLength(JSON.stringify(list));
 
 function answerTo(action: string): string {
@@ -41,6 +52,7 @@ function answerTo(action: string): string {
     ...entry,
     name: endedIn(entry.name, at),
     ...(entry.title === undefined ? {} : { title: endedIn(entry.title, at) }),
+    ...(action === 'get_vod_streams' ? filmAt(at) : {}),
     custom_sid: '',
   }));
   // The rest is what a panel writes and Salon doesn't read.

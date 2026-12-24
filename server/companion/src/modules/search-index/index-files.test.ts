@@ -38,13 +38,13 @@ const usedAt = (indexId: IndexId): number =>
 
 /** A finished file of `titles` titles, last used so long ago. */
 async function put(indexId: IndexId, { titles = 1, ago = 0 } = {}): Promise<number> {
-  const maker = createIndexFileMaker();
+  const maker = createIndexFileMaker([]);
   for (let at = 0; at < titles; at += 1) {
     const name = `Phare ${at}`;
     maker.add('movie', { kind: 'movie', id: String(at), name, title: name, categoryIds: [] });
   }
   const path = indexFileOf(dir, indexId);
-  await maker.write(path, NOW - ago, []);
+  await maker.write(path, NOW - ago);
   utimesSync(path, (NOW - ago) / 1000, (NOW - ago) / 1000);
   return statSync(path).size;
 }
@@ -54,7 +54,7 @@ describe('the first sweep', () => {
     await put(A, { titles: 3 });
     writeFileSync(partFileOf(dir, A), 'the start of one');
     writeFileSync(partFileOf(dir, B), '');
-    writeFileSync(indexFileOf(dir, B), '{"format":2}\n');
+    writeFileSync(indexFileOf(dir, B), '{"format":3}\n');
     writeFileSync(indexFileOf(dir, C), 'cut');
     for (const name of ['notes.txt', 'x.rows', `${A}.rows.bak`]) writeFileSync(join(dir, name), '');
     const files = filesOf();

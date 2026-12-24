@@ -1,6 +1,6 @@
 // The index over HTTP, on the real worker, folder and guard (CMP-03a: DESIGN.md §2, §3, §10, §11; M1
-// to M4, M6 to M12, M15, M17, M18, M21; CMP-03b: §12, S8 to S16; CMP-05: P3 to P8). `dev`, whose guard lets it ask this
-// machine: the panels are here. The rules that need days or a refusal are in builds.test.ts.
+// to M4, M6 to M12, M15, M17, M18, M21; CMP-03b: §12, S8 to S16; CMP-05: P3 to P8; US-64: N1). `dev`, whose guard lets it
+// ask this machine: the panels are here. The rules that need days or a refusal are in builds.test.ts.
 // Invented names only.
 import {
   copyFileSync,
@@ -13,6 +13,7 @@ import {
   utimesSync,
   writeFileSync,
 } from 'node:fs';
+import type { ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { WorkerOptions } from 'node:worker_threads';
@@ -48,7 +49,7 @@ import {
   textOfFile,
   type Lists,
 } from './build.test-support.ts';
-import { searchFor, withoutRules } from './index.test-support.ts';
+import { asFormat1, searchFor, withoutRules } from './index.test-support.ts';
 import { indexFileOf, openIndexFile, partFileOf } from './index-file.ts';
 import {
   BUILD_BODY_LIMIT,
@@ -464,6 +465,7 @@ describe('what is left of the account', () => {
     expect(linesOf(test)).toMatchObject([
       { level: 'info', msg: 'index build started', index },
       { level: 'warn', msg: 'skipped broken provider entries', skipped: 1 },
+      { level: 'info', msg: 'index titles read', kind: 'movie', titles: 2, genre: 0 },
       {
         level: 'info',
         msg: 'index build ended',
@@ -533,6 +535,51 @@ describe('from one start to the next', () => {
     expect((await build(second, panel.url)).statusCode).toBe(200);
     await second.app.close();
     expect((await build(await companion(), panel.url)).statusCode).toBe(200);
+  });
+
+  it('N1 an index of format 1 answers until a build has made another, however long that takes', async () => {
+    let answer: (res: ServerResponse) => void = (res) => {
+      res.end(JSON.stringify(FILMS.get_vod_streams));
+    };
+    const panel = await panelOf({ ...FILMS, get_vod_streams: (res) => answer(res) });
+    const first = await companion();
+    const ready = await built(first, panel.url);
+    const { indexId, builtAt, counts } = ready;
+    const path = indexFileOf(folder, indexId);
+    await first.app.close();
+    asFormat1(path);
+    const old = readFileSync(path);
+    const isThere = async (test: TestApp) => {
+      expect(await namesIn(test, indexId)).toEqual(['Le Phare Gris']);
+      expect((await pageOf(test, `${indexId}/categories/movie/1`)).statusCode).toBe(200);
+      expect(readFileSync(path).equals(old)).toBe(true);
+    };
+
+    // The release with the facts starts: its clean-up knows the file, and asks the provider nothing.
+    const second = await companion();
+    const asked = panel.asked.length;
+    expect(await statusOf(second, indexId)).toEqual(ready);
+    await isThere(second);
+    expect(panel.asked).toHaveLength(asked);
+
+    // The build that a device asks for fails, and the companion starts again.
+    answer = (res) => res.writeHead(401).end();
+    expect((await build(second, panel.url)).json()).toMatchObject({ state: 'building', builtAt });
+    await isThere(second);
+    await expect.poll(async () => (await statusOf(second, indexId)).state, SOON).toBe('failed');
+    await isThere(second);
+    await second.app.close();
+    const third = await companion();
+    await isThere(third);
+
+    // Another build ends well: only now is the old one gone.
+    answer = (res) => res.end(JSON.stringify(FILMS.get_vod_streams));
+    expect(await built(third, panel.url)).toMatchObject({ state: 'ready', counts });
+    expect(await namesIn(third, indexId)).toEqual(['Le Phare Gris']);
+    const made = await openIndexFile(path);
+    expect(made).toMatchObject({ ok: true, value: { header: { format: 2 } } });
+    expect(made.ok && made.value.facts?.years).toHaveLength(2);
+    expect([...second.lines, ...third.lines].join('\n')).not.toContain('index file lost');
   });
 
   it('a build that ended the whole companion rests after the next start', async () => {

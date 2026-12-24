@@ -1,14 +1,17 @@
-// What an index file holds (CMP-03a; ADR-0011 §1, §7), format 1. `<indexId>.rows` is:
+// What an index file holds (CMP-03a; ADR-0011 §1, §7), format 2. `<indexId>.rows` is:
 //   1. one line of JSON, the header: read alone, it answers `GET /index/<id>`;
 //   2. the matcher's prepared rows (US-38), as numbers: what a search reads, loaded without making
 //      a single row, which is why an index takes 20 MB and not 125 (DESIGN.md §7);
-//   3. the items, 500 to a block: only the blocks of the titles found are opened.
-// 2 and 3 are gzip members, their sizes in the header: `tail -n +2 <file> | zcat` reads them all.
+//   3. the facts of the titles, as numbers in the order of those rows (US-64; facts.ts): what a smart
+//      category asks. Format 1 is the same file without them;
+//   4. the items, 500 to a block: only the blocks of the titles found are opened.
+// 2 to 4 are gzip members, their sizes in the header: `tail -n +2 <file> | zcat` reads them all.
 //
 // No credential is in it: the source drops an image address that holds one, and build.ts leaves out
 // a title that does. No host either: `hostHider`.
 import {
   CONTENT_LANGUAGE_RULES,
+  GENRE_RULES,
   splitSourceKey,
   TITLE_RULES,
   type CatalogueKind,
@@ -23,7 +26,16 @@ import type { IndexFile, RuleVersions } from './types.ts';
  * Raise it when the layout changes, or the way a name is cut into words: a file of another format is
  * removed, and built again.
  */
-export const FILE_FORMAT = 1;
+export const FILE_FORMAT = 2;
+/**
+ * The one before, of which there are files on the server: it has the same words and the same layout,
+ * and no facts. So it goes on answering the search and the pages until the next build, which its
+ * rules make due at once (rules.ts), and only a smart category finds no index there (`/titles`).
+ *
+ * That is true of these two formats, and of no other pair: when FILE_FORMAT goes up because the words
+ * or the layout changed, this one goes (F7).
+ */
+export const FORMAT_WITHOUT_FACTS = 1;
 /**
  * Today's rules, written in each file. One made by others still answers, with its titles as they
  * were, and counts as out of date when a device asks for a build (rules.ts).
@@ -31,16 +43,22 @@ export const FILE_FORMAT = 1;
 export const RULES: RuleVersions = {
   titles: TITLE_RULES.dataVersion,
   languages: CONTENT_LANGUAGE_RULES.dataVersion,
+  genres: GENRE_RULES.dataVersion,
 };
 /** Also a device's page of a category (`CMP-05`): one or two blocks where its titles stand together. */
 export const ITEMS_PER_BLOCK = 500;
 
 export interface FileHeader extends IndexFile {
-  readonly format: typeof FILE_FORMAT;
+  readonly format: typeof FILE_FORMAT | typeof FORMAT_WITHOUT_FACTS;
   /** In the provider's order, kind by kind, with their language tags (ADR-0019 §1). */
   readonly categories: readonly (Category & { readonly items: number })[];
   /** The sizes in bytes of what follows, in its order (index-file.ts). */
   readonly matcher: readonly number[];
+  /**
+   * The lists of facts by name, in the file's order: all of `FACT_LISTS`. One with another name is a
+   * later build's, and is passed over. Absent from format 1.
+   */
+  readonly facts?: Readonly<Record<string, number>>;
   readonly items: readonly number[];
 }
 
