@@ -8,7 +8,7 @@
 | Reviewer | FE-2, who builds the screens (`US-71`); BE-1, for what is read and held |
 | Design PR first? | Yes: this one. Interfaces, the pure rules with their tests, the rest as `it.todo` |
 | Brief written by, date | TL for the orchestrator, 2026-12-23 |
-| Status | Design: Done (#105). Implementation (DESIGN.md §12): PR 1 in review (#119); the others to do |
+| Status | Design: Done (#105). Implementation (DESIGN.md §12): PR 1 Done (#119), PR 2 in review (#PRNUM); the others to do |
 
 ## 1. Goal
 Under All accounts, Movies and Series show one account's films at a time. The household asked to see a film once, whichever accounts have it, with its versions behind the card (OD-24). This item decides how: what one card is, where the lists are joined and how much a device may hold, how the grid keeps still, what a card opens, and what becomes of stars and minutes of a film that two accounts have. `UI-15` and `UI-16` read it before they redraw these screens.
@@ -31,7 +31,7 @@ For the design itself:
 - No migration, and nothing in a library can be lost.
 
 ## 3. Contracts and types
-**Changed: none.** The lists come from `GroupedLists.items` (`CatalogueRepository.items`), stars and minutes go through `LibraryService`, the player takes `ZapEntry.accountId` and `PlayContext` as they are.
+**Changed: none.** The lists come from `GroupedTitles.items` (`GroupedLists`, `CatalogueRepository.items`), stars and minutes go through `LibraryService`, the player takes `ZapEntry.accountId` and `PlayContext` as they are.
 
 **L3's own, new** (`core/app/sources/cards/types.ts`): `TitleCard`, `TitleCards`, `TitleCardsVisit`, `EntryCards`, `MemberApart`, `CopyChoice`, `CardCopies`, `CardMemory`, `CardLibrary`, `CardLimits`. In `core/domain/matching`: `cardMatchOf` over the clean title, `CardMatch`, `CardItem`, and the languages a name says (`nameLanguagesOf`, `copyLanguagesOf`).
 ```ts

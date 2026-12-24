@@ -384,7 +384,7 @@ About 15.5 agent-days; both rounds about 29. Grouped Live TV (`CORE-19d`, `US-67
   - Grouped Live TV merges lists on the main thread; UNVERIFIED on the TVs, which come last (OD-14).
   - A category hidden on two hosts is shown again in each host's review list.
   - Under "All accounts", Movies and Series still show one account's grid at a time, and Home may show one film twice when two hosts have it (§10.2, §11), until `US-71` (§13). After it, films that two providers name or date differently still show twice; a wrong join is possible when two films have the same title and the same year.
-  - A joined entry costs one list per account instead of one, and up to about 10 MB on a TV (§13.4, measured on a slowed laptop, UNVERIFIED on the TVs).
+  - A joined entry costs one list per account instead of one, and up to about 12 MB on a TV (§13.4, measured on a slowed laptop, UNVERIFIED on the TVs).
   - The account in use matters less to the household under "All accounts" but still decides orders; changing it without leaving "All accounts" is the Accounts manager's Use this account (§9.3).
   - Home reads every taking-part library and warms every account's live categories: more IndexedDB reads and provider calls at start-up. UNVERIFIED on the TVs.
 - **Follow-up:** the owner's device test on the Fold 4 with two accounts (what was found, what wasn't); the default of `playback.otherSources` once heartbeats exist; a worker-side lookup if a TV is slow.

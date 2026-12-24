@@ -1,7 +1,7 @@
 // One card per film and per series across the accounts (CORE-20; DESIGN.md; ADR-0020 §13; OD-24):
-// the shapes. L3's own (core/app, not contracts). DESIGN PR: the pure rules are beside this file with
-// their tests; `createTitleCards` and what the library adds are DESIGN.md §12's pull requests, and
-// cards.spec.test.ts says what they must do.
+// the shapes. L3's own (core/app, not contracts). The pure rules and `createTitleCards` are beside this
+// file with their tests; what the library adds is DESIGN.md §12's pull requests, and cards.spec.test.ts
+// says what they must do.
 //
 // Privacy: nothing here holds a host, a nickname, a login or a stream URL. Logs carry counts, codes
 // and times only.
@@ -22,6 +22,8 @@ import type {
   AccountSearch,
   CategoryGroup,
   CategoryGroupMember,
+  GroupedListsDeps,
+  GroupedTitles,
   TitleKind,
 } from '../types.ts';
 
@@ -63,7 +65,10 @@ export type EntryCards =
   | { readonly s: 'failed'; readonly error: AppError; readonly accountId: AccountId }
   | {
       readonly s: 'ready';
-      /** In the order chosen. A card that didn't change is the same object. */
+      /**
+       * In the order chosen. A card that didn't change is the same object, until a list is read again
+       * behind: all are new then, with the keys they had.
+       */
       readonly cards: readonly TitleCard[];
       /** Found, and to be placed above what the person looks at: `TitleCardsVisit.settle`. */
       readonly waiting: number;
@@ -108,17 +113,36 @@ export interface TitleCards {
    * Opens an entry: the first visible account's films as fast as its own grid, the others' as they
    * come. The entry that was open last, asked again, is there at once as it was left: Back from a
    * film finds its card, whichever account's. Accounts that were still to come go on from there. Any
-   * other entry, of either kind, lets it go first.
+   * other entry, of either kind, lets it go first: its state says `loading` again.
+   *
+   * To call again with the new rail's entry when the rail changed (`GroupedTitles.onChanged`): the
+   * same accounts, servers, categories and adult switches are the same entry, and what is held stays
+   * held; else it is read anew. `order` is the same function for the same order. The visit before,
+   * whichever screen has it, does nothing any more.
    */
   open(kind: TitleKind, group: CategoryGroup, order: ItemOrder): TitleCardsVisit;
-  /** Lets the cards kept for a Back go: the view left "All accounts", memory is short, the app stops. */
+  /**
+   * Lets the cards kept for a Back go: the view left "All accounts", memory is short, the app stops.
+   * An entry that is open goes too: its state says `loading`, and its visit does nothing any more.
+   */
   forget(): void;
+}
+
+export interface TitleCardsDeps extends Pick<
+  GroupedListsDeps,
+  'account' | 'languages' | 'clock' | 'log' | 'rules'
+> {
+  /** Movies' and Series' lists: one category of one account, in the account's turn. */
+  readonly titles: Readonly<Record<TitleKind, Pick<GroupedTitles, 'items' | 'onChanged'>>>;
+  readonly limits: CardLimits;
 }
 
 /** The numbers of a join (./limits.ts). */
 export interface CardLimits {
-  /** Names read in one go: a task under 100 ms on the TV. */
+  /** Names read in one task at most, and before the first films are drawn: enough for a screen. */
   readonly sliceItems: number;
+  /** A task that reads names stops after this, with fewer: they take the longest just after a start. */
+  readonly sliceMs: number;
   /** The cards of a list being read are published at most this often, after its first slice. */
   readonly publishEveryMs: number;
   /**
