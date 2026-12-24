@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.graphics.Color
 import android.net.Uri
+import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View
 import android.webkit.ConsoleMessage
@@ -28,14 +29,28 @@ import org.json.JSONObject
 
 const val PAGE_ORIGIN = "http://appassets.androidplatform.net"
 
+/**
+ * Which page: Salon as it is; the same with everything costly taken off (page/measure-light.css); or
+ * a page of our own that does as little as it can (page/bare.js). The last two get their pictures at
+ * the size they are shown ([Small]). `share`: see [Stage.share].
+ */
+enum class Look(val address: String, val small: Boolean, val share: Float) {
+    PAGE("/?ui=tv", false, 1f),
+    LIGHT("/?ui=tv&measure=light", true, 1f),
+    BARE("/bare.html", true, 1f),
+    BARE720("/bare.html", true, 2f / 3f),
+}
+
 /** Today's production build of Salon, from the APK, in a see-through WebView (ADR-0021 §1 to §3). */
 @SuppressLint("SetJavaScriptEnabled")
 class PageStage(
     private val activity: Activity,
     private val report: Report,
     private val overVideo: Boolean,
+    private val look: Look = Look.PAGE,
 ) : Stage {
     override val name = "page"
+    override val share get() = look.share
     private val web = WebView(activity)
     override val view: View get() = web
     override var index = -1
@@ -88,14 +103,19 @@ class PageStage(
     }
 
     private fun load() {
-        web.loadUrl("$PAGE_ORIGIN/?ui=tv")
+        web.loadUrl(PAGE_ORIGIN + look.address)
     }
 
     private fun hear(message: WebMessageCompat) {
         val json = JSONObject(message.data ?: return)
         when (json.getString("what")) {
             "hello" -> {
-                report.line("page", "width" to json.get("width"), "ratio" to json.get("ratio"))
+                report.line(
+                    "page",
+                    "look" to look.name.lowercase(),
+                    "width" to json.get("width"),
+                    "ratio" to json.get("ratio"),
+                )
                 if (overVideo) script("document.documentElement.setAttribute('data-measure','video')")
                 hello.complete(Unit)
             }
@@ -155,7 +175,7 @@ class PageStage(
                 id.isEmpty() || id.startsWith("header/") -> KeyEvent.KEYCODE_DPAD_DOWN
                 else -> KeyEvent.KEYCODE_DPAD_RIGHT
             }
-            val now = android.os.SystemClock.uptimeMillis()
+            val now = SystemClock.uptimeMillis()
             press(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0))
             press(KeyEvent(now, now, KeyEvent.ACTION_UP, code, 0))
             val before = id
@@ -187,10 +207,18 @@ class PageStage(
         if (web.canGoBack()) web.goBack()
     }
 
-    override fun whenShown(done: (Long) -> Unit) {
+    /** The page answers a message after the keys that came before it. */
+    override suspend fun caughtUp() {
+        ask("where")
+    }
+
+    override fun whenShown(done: (ready: Long, at: Long) -> Unit) {
         frames += 1
         web.postVisualStateCallback(frames, object : WebView.VisualStateCallback() {
-            override fun onComplete(requestId: Long) = web.whenDrawn(done)
+            override fun onComplete(requestId: Long) {
+                val ready = SystemClock.uptimeMillis()
+                web.whenDrawn { at -> done(ready, at) }
+            }
         })
     }
 
@@ -240,7 +268,9 @@ class PageStage(
 
     private inner class Client : WebViewClient() {
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-            if (request.url.host != Uri.parse(PAGE_ORIGIN).host) return null
+            if (request.url.host != Uri.parse(PAGE_ORIGIN).host) {
+                return if (look.small) Small.answer(request.url, look.share) else null
+            }
             if (request.url.path?.contains("data-worker") == true) report.line("worker", "asked" to true)
             if (request.url.path == "/native/") return native(request)
             return loader.shouldInterceptRequest(request.url) ?: missing()

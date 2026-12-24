@@ -1,0 +1,250 @@
+/* AND-00 (never merged): the look of bare.js. Salon's sizes (1rem = 16 pixels of a 1920 × 1080 picture),
+   flat colours, Android's own font, square corners, opaque rows. Each row is a layer of its own,
+   painted once when it is filled; a move only shifts layers. */
+html {
+  overflow: hidden;
+  background-color: #140720;
+  color: #fff3ec;
+  font-family: sans-serif;
+  font-size: calc(100vw / 120);
+}
+
+:root[data-measure='video'] {
+  background-color: transparent;
+}
+
+body {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 2rem;
+  white-space: nowrap;
+}
+
+/* The provider's names: each in its own direction, cut at its end. */
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  unicode-bidi: plaintext;
+}
+
+.soft {
+  color: #e9c3d6;
+}
+
+.rail {
+  position: absolute;
+  top: 2.375rem;
+  left: 6rem;
+  width: 20rem;
+  height: 61.75rem;
+  overflow: hidden;
+  background-color: #140720;
+  contain: strict;
+}
+
+.rail p {
+  height: 4rem;
+  margin: 0;
+  padding: 0 1rem 0 2.5rem;
+  line-height: 4rem;
+}
+
+.rail .open {
+  font-weight: bold;
+}
+
+.heading {
+  position: absolute;
+  top: 1.375rem;
+  height: 4.75rem;
+  margin: 0;
+  font-size: 2rem;
+  font-weight: bold;
+  line-height: 4.75rem;
+}
+
+.view {
+  position: absolute;
+  bottom: 0;
+  overflow: hidden;
+  contain: strict;
+}
+
+.track,
+.row,
+.frame {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  will-change: transform;
+}
+
+.row {
+  top: 0;
+  left: 0;
+  background-color: #2a0f3a;
+  contain: strict;
+}
+
+/* The focus: one empty frame over the rows, never repainted. */
+.frame {
+  box-sizing: border-box;
+  margin: -0.6875rem 0 0 -0.6875rem;
+  border: 0.4375rem solid #fff3ec;
+}
+
+.plate {
+  position: relative;
+  overflow: hidden;
+  background-color: #8d78cc;
+  color: #2b0522;
+  font-size: 2rem;
+  font-weight: bold;
+  text-align: center;
+  contain: strict;
+}
+
+.plate img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+}
+
+.plate img:not([src]) {
+  display: none;
+}
+
+/* ---- The channels: number, logo, name, star; the information beside them ---- */
+.list .heading,
+.list .view {
+  left: 28rem;
+}
+
+.list .view {
+  top: 8.25rem;
+  left: 27rem;
+  width: 52rem;
+}
+
+.list .row {
+  display: flex;
+  align-items: center;
+  width: 50rem;
+  height: 5rem;
+}
+
+.list .frame {
+  width: 51.375rem;
+  height: 6.375rem;
+}
+
+.list .number {
+  width: 5rem;
+  text-align: right;
+}
+
+.list .row .plate {
+  width: 6rem;
+  height: 3.375rem;
+  margin: 0 1rem;
+  line-height: 3.375rem;
+}
+
+.list .plate img {
+  padding: 8%;
+  object-fit: contain;
+}
+
+.list .row .name {
+  flex: 1;
+}
+
+.list .star {
+  width: 4.75rem;
+  text-align: center;
+}
+
+.information {
+  position: absolute;
+  top: 7.375rem;
+  left: 80rem;
+  box-sizing: border-box;
+  width: 34rem;
+  height: 23rem;
+  padding: 2rem;
+  background-color: #2a0f3a;
+  contain: strict;
+}
+
+.information .plate {
+  width: 20rem;
+  height: 11.25rem;
+  margin: 0 auto 2rem;
+  line-height: 11.25rem;
+}
+
+.information .name {
+  font-size: 2rem;
+  line-height: 2.75rem;
+}
+
+/* ---- The films: six to a row, the name and the year under each ---- */
+.wall .heading {
+  left: 29rem;
+}
+
+.wall .information {
+  top: 6.125rem;
+  left: 29rem;
+  width: 84.75rem;
+  height: 2rem;
+  padding: 0;
+  background-color: transparent;
+}
+
+.wall .information .name {
+  font-size: 1.5rem;
+  line-height: 2rem;
+}
+
+.wall .view {
+  top: 8.125rem;
+  left: 28rem;
+  width: 87rem;
+}
+
+.wall .row {
+  width: 84.75rem;
+  height: 21.5625rem;
+}
+
+.wall .frame {
+  width: 14.25rem;
+  height: 20.6875rem;
+}
+
+.tile {
+  position: absolute;
+  top: 0;
+  width: 12.875rem;
+}
+
+.tile .plate {
+  height: 19.3125rem;
+  background-color: #4a1050;
+  color: #fff3ec;
+  line-height: 19.3125rem;
+}
+
+.tile .words {
+  display: flex;
+  font-size: 1.25rem;
+  line-height: 2.25rem;
+}
+
+.tile .soft {
+  margin-left: 0.5rem;
+}

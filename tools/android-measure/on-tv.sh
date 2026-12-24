@@ -3,7 +3,7 @@
 # is gone. It starts the app once per step, waits for the app's `state`, and takes what only the
 # shell may read (SurfaceFlinger, memory). It touches this app only, and changes no setting: only
 # the log level of this app's two tags, which --remove or the next start of the TV clears.
-#   sh on-tv.sh setup|feel|1|2 [short]        (feel goes on with part 1 by itself)
+#   sh on-tv.sh setup|feel|1|2|3 [short]      (feel goes on with part 1 by itself)
 # Using the TV (Home, Back, another app, the power key) stops the part: the app says `stopped`, or
 # this script sees it between two steps, and ends. A later run of the same part does the steps that
 # are missing.
@@ -21,6 +21,10 @@ if [ -n "$SHORT" ]; then
 else
   RUN=300; LONG=7200; WINDOW=300; MOVES=100; HOLDS=5; COLD=10; ZAPS=20; AWAY=20
 fi
+
+# Part 3 has an end: 30 minutes, whatever happens (seconds since the TV started; 0: no end).
+END=0
+LIMIT=1800
 
 # Milliseconds since the TV started, the clock of Android's elapsedRealtime.
 now() {
@@ -167,6 +171,7 @@ finish() {
 }
 watch_end() {
   until_="$(($(now) / 1000 + $1))"
+  [ "$END" -gt 0 ] && [ "$until_" -gt "$END" ] && until_="$END"
   watch="$2"
   name=""
   tick=0
@@ -304,8 +309,54 @@ looks() {
   done
   agree "$kind"
 }
+# Part 3: how fast can a page be on this TV? Five looks of the same two lists. The page as it is and
+# Compose come back on the wall only, so that the figures of one day are compared.
+# What doesn't fit any more before the end is left for another run of this part.
+fits() { # seconds the step needs
+  [ "$(($(now) / 1000 + $1))" -le "$END" ] && return 0
+  token="3-$2-$(date +%s)"
+  note "no-time"
+  miss
+  return 1
+}
+floor_step() { # name, seconds it needs, longest wait, watch, app step, extras…
+  floor_name="$1"; needs="$2"
+  shift 2
+  grep -q -x "$floor_name" "$D/part3.done" 2>/dev/null && return 0
+  fits "$needs" "$floor_name" && do_step "$floor_name" "$@"
+}
+# Both lists without the video: 100 arrows and 5 held ones on each.
+idle() { # look, seconds it needs, list or wall when it is one of them
+  floor_step "idle-$1" "$2" 400 "" focus --es kind "$1" --es screen "${3:-list,wall}" \
+    --ez video false --ez costs true --ei moves "$MOVES" --ei holds "$HOLDS"
+}
+# The same over the video, then single arrows until the 5 minutes are over: the memory with it.
+film() {
+  floor_step "film-$1" "$((RUN + 20))" "$((RUN + 200))" frames steady --es kind "$1" --ei seconds "$RUN" \
+    --ez arrows true --ez costs true --ei moves "$MOVES" --ei holds "$HOLDS"
+}
+reference() { # look, held arrows
+  floor_step "film-$1" "$((MOVES + 30))" 300 "" focus --es kind "$1" --es screen wall \
+    --ez video true --ez costs true --ei moves "$MOVES" --ei holds "$2"
+}
+floors() {
+  END="$((PART_START + LIMIT))"
+  # An app that was just installed has no account.
+  do_step signin 180 "" signin
+  idle bare "$((MOVES + 70))"
+  film bare
+  idle light "$((MOVES + 100))"
+  film light
+  idle bare720 "$((MOVES + 70))"
+  film bare720
+  # The page needs 15 s for each held arrow on the wall: three of them, not five.
+  reference page "$((HOLDS < 3 ? HOLDS : 3))"
+  reference native "$HOLDS"
+  idle native "$MOVES" wall
+}
 steady() { do_step "steady-$1" "$((RUN + 200))" frames steady --es kind "$1" --ei seconds "$RUN"; }
 
+PART_START="$(($(now) / 1000))"
 echo $$ > "$D/pid"
 echo running > "$D/part$PART.state"
 listen
@@ -334,6 +385,7 @@ steps() {
       do_step zaps 400 "" zaps --ei zaps "$ZAPS"
       trips
       ;;
+    3) floors ;;
     2) do_step long "$((LONG + 300))" long steady --es kind page --ei seconds "$LONG" --ei window "$WINDOW" ;;
   esac
 }

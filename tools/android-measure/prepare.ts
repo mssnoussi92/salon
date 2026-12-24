@@ -1,6 +1,6 @@
 // AND-00 (branch exp/and-00-measure-tv, never merged): what goes into the measuring app's assets.
 //   node tools/android-measure/prepare.ts [--out out/android-measure/assets]
-// - web/   the production build (dist/web, `pnpm build` first), with measure.js and measure.css added
+// - web/   the production build (dist/web, `pnpm build` first), with page/ added
 // - mock/  what the app's own small server answers: the synthetic catalogue (QA-04), its pictures
 //          pointed at 127.0.0.1 (images.example answers nothing, so nothing would be decoded)
 // media.sh adds the pictures and the films. Synthetic only: SEC-08's fixture rules run on mock/.
@@ -36,11 +36,11 @@ cpSync(web, join(out, 'web'), {
   recursive: true,
   filter: (path) => !path.endsWith('.gz') && !path.includes('/.vite'),
 });
-for (const file of ['measure.js', 'measure.css', 'measure-worker.js']) {
-  cpSync(join(HERE, 'page', file), join(out, 'web', file));
-}
+// Beside them, part 3's pages: the lighter look's sheet, and the bare page.
+cpSync(join(HERE, 'page'), join(out, 'web'), { recursive: true });
 const index = readFileSync(join(out, 'web/index.html'), 'utf8');
-const tags = '<link rel="stylesheet" href="/measure.css"><script src="/measure.js"></script>';
+const tags =
+  '<link rel="stylesheet" href="/measure.css"><script src="/measure-costs.js"></script><script src="/measure.js"></script>';
 if (!index.includes('</title>')) throw new Error('prepare: index.html has no </title>');
 writeFileSync(join(out, 'web/index.html'), index.replace('</title>', `</title>${tags}`));
 

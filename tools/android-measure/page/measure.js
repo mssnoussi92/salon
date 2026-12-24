@@ -7,6 +7,13 @@
   const app = window.SalonMeasure;
   if (app === undefined) return;
   const say = (message) => app.postMessage(JSON.stringify(message));
+  // Part 3's lighter look: one sheet more, and nothing else (measure-light.css).
+  if (new URLSearchParams(location.search).get('measure') === 'light') {
+    const sheet = document.createElement('link');
+    sheet.rel = 'stylesheet';
+    sheet.href = '/measure-light.css';
+    document.head.append(sheet);
+  }
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
   /** The nodes of Salon's focus engine whose name ends with `suffix` (`s2/rail` for `/rail`). */
@@ -71,6 +78,8 @@
 
   const does = {
     where: () => Promise.resolve(where()),
+    watch: () => Promise.resolve(window.SalonCosts.watch()),
+    costs: () => Promise.resolve(window.SalonCosts.read()),
 
     /** Welcome, the form, the account's check, the languages, Home. */
     signIn: async ({ server, user, pass }) => {

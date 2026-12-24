@@ -19,6 +19,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.lifecycle.lifecycleScope
 import java.net.InetSocketAddress
 import java.net.Socket
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -53,7 +54,13 @@ class MeasureActivity : ComponentActivity() {
     private var pending: Pending? = null
     private var lastShown = 0L
 
-    private class Pending(val from: Long, val shown: CompletableDeferred<Long>)
+    /** Changes of the focus that are told, and not on the screen yet. */
+    private var drawing = 0
+
+    private class Pending(val from: Long, val shown: CompletableDeferred<Shown>)
+
+    /** One arrow, in ms from the key: the change was told, was ready to be drawn, was on the screen. */
+    private class Shown(val told: Long, val ready: Long, val at: Long)
 
     private val mock = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) = Unit
@@ -175,11 +182,11 @@ class MeasureActivity : ComponentActivity() {
     /** Measures a key that this app didn't send. */
     private fun time(how: String, event: KeyEvent) {
         val from = event.eventTime
-        val shown = CompletableDeferred<Long>()
+        val shown = CompletableDeferred<Shown>()
         pending = Pending(from, shown)
         lifecycleScope.launch {
-            val at = withTimeoutOrNull(3_000) { shown.await() } ?: return@launch
-            report.line("move", "how" to how, "kind" to stage?.name, "repeat" to event.repeatCount, "ms" to at - from)
+            val ms = withTimeoutOrNull(3_000) { shown.await() }?.at ?: return@launch
+            report.line("move", "how" to how, "kind" to stage?.name, "repeat" to event.repeatCount, "ms" to ms)
         }
     }
 
@@ -198,13 +205,13 @@ class MeasureActivity : ComponentActivity() {
     }
 
     /** One arrow, and the time until the frame that shows the new focus; null after 3 s. */
-    private suspend fun move(code: Int): Long? {
+    private suspend fun move(code: Int): Shown? {
         val from = SystemClock.uptimeMillis()
-        val shown = CompletableDeferred<Long>()
+        val shown = CompletableDeferred<Shown>()
         pending = Pending(from, shown)
         press(code, from)
         release(code, from)
-        return withTimeoutOrNull(3_000) { shown.await() }?.minus(from)
+        return withTimeoutOrNull(3_000) { shown.await() }
     }
 
     // ---- What is on the screen
@@ -232,7 +239,11 @@ class MeasureActivity : ComponentActivity() {
     }
 
     suspend fun show(kind: String, screen: String, overVideo: Boolean): Stage {
-        val next = if (kind == "native") NativeStage(this, overVideo) else PageStage(this, report, overVideo)
+        val next = if (kind == "native") {
+            NativeStage(this, overVideo)
+        } else {
+            PageStage(this, report, overVideo, Look.valueOf(kind.uppercase()))
+        }
         attach(next)
         next.open(screen)
         return next
@@ -244,16 +255,34 @@ class MeasureActivity : ComponentActivity() {
             it.close()
         }
         stage = next
-        root.addView(next.view, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        root.addView(next.view, whole(next))
         next.view.requestFocus()
+        drawing = 0
         next.onFocus = {
             val waiting = pending
             pending = null
-            next.whenShown { at ->
+            val told = SystemClock.uptimeMillis()
+            drawing += 1
+            next.whenShown { ready, at ->
+                if (next === stage) drawing -= 1
                 lastShown = at
-                waiting?.shown?.complete(at)
+                waiting?.run { shown.complete(Shown(told - from, ready - from, at - from)) }
             }
         }
+    }
+
+    /** The whole screen; a view that is drawn smaller is scaled up to it. */
+    private fun whole(next: Stage): FrameLayout.LayoutParams {
+        if (next.share == 1f) return FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)
+        next.view.pivotX = 0f
+        next.view.pivotY = 0f
+        next.view.scaleX = 1 / next.share
+        next.view.scaleY = 1 / next.share
+        val screen = resources.displayMetrics
+        return FrameLayout.LayoutParams(
+            (screen.widthPixels * next.share).roundToInt(),
+            (screen.heightPixels * next.share).roundToInt(),
+        )
     }
 
     fun overlay(view: View, params: FrameLayout.LayoutParams) = root.addView(view, params)
@@ -301,7 +330,7 @@ class MeasureActivity : ComponentActivity() {
         val shown = CompletableDeferred<Long>()
         val page = PageStage(this, report, overVideo = false)
         attach(page)
-        page.onHome = { page.whenShown { shown.complete(SystemClock.elapsedRealtime()) } }
+        page.onHome = { page.whenShown { _, _ -> shown.complete(SystemClock.elapsedRealtime()) } }
         val at = withTimeoutOrNull(60_000) { shown.await() } ?: error("Home never took the focus")
         val asked = intent.getStringExtra("from")?.toLongOrNull()
         val started = SystemClock.elapsedRealtime() - SystemClock.uptimeMillis() + android.os.Process.getStartUptimeMillis()
@@ -309,21 +338,17 @@ class MeasureActivity : ComponentActivity() {
         delay(1_500)
     }
 
-    /** Rows 1 and 1b. */
-    private suspend fun focus(kind: String, screen: String, overVideo: Boolean) {
-        val moves = intent.getIntExtra("moves", 100)
-        val holds = intent.getIntExtra("holds", 5)
+    /** Rows 1 and 1b. `screens`: `list`, `wall`, or both with a comma, one after the other. */
+    private suspend fun focus(kind: String, screens: String, overVideo: Boolean) {
         if (overVideo) video()
-        val stage = show(kind, screen, overVideo)
-        delay(2_000)
-        report.state("running")
-        repeat(moves) {
-            val start = SystemClock.uptimeMillis()
-            val ms = move(KeyEvent.KEYCODE_DPAD_DOWN)
-            report.line("move", "how" to "own", "kind" to kind, "screen" to screen, "video" to overVideo, "ms" to ms)
-            delay((start + 400 - SystemClock.uptimeMillis()).coerceAtLeast(1))
+        val each = screens.split(',')
+        val stage = show(kind, each.first(), overVideo)
+        for ((at, screen) in each.withIndex()) {
+            if (at > 0) stage.open(screen)
+            delay(2_000)
+            if (at == 0) report.state("running")
+            arrows(stage, kind, screen, overVideo)
         }
-        repeat(holds) { hold(stage, kind, screen, overVideo) }
         if (stage is PageStage) {
             // What the page pays more than Compose: one message to the app for each move.
             repeat(100) {
@@ -332,6 +357,33 @@ class MeasureActivity : ComponentActivity() {
                 report.line("message", "us" to (SystemClock.elapsedRealtimeNanos() - start) / 2_000)
             }
         }
+    }
+
+    /** One arrow every 400 ms, 100 times; then one that is held, five times. */
+    private suspend fun arrows(stage: Stage, kind: String, screen: String, overVideo: Boolean) {
+        // Part 3 asks the page what its own clock says, too.
+        val page = (stage as? PageStage)?.takeIf { intent.getBooleanExtra("costs", false) }
+        page?.ask("watch")
+        repeat(intent.getIntExtra("moves", 100)) {
+            val start = SystemClock.uptimeMillis()
+            val shown = move(KeyEvent.KEYCODE_DPAD_DOWN)
+            report.line(
+                "move",
+                "how" to "own",
+                "kind" to kind,
+                "screen" to screen,
+                "video" to overVideo,
+                "told" to shown?.told,
+                "ready" to shown?.ready,
+                "ms" to shown?.at,
+            )
+            delay((start + 400 - SystemClock.uptimeMillis()).coerceAtLeast(1))
+        }
+        if (page != null) {
+            delay(500)
+            report.line("costs", "kind" to kind, "screen" to screen, "video" to overVideo, "value" to page.ask("costs"))
+        }
+        repeat(intent.getIntExtra("holds", 5)) { hold(stage, kind, screen, overVideo) }
     }
 
     /** An arrow held down: 100 keys, one every 50 ms as Android repeats them, late ones at once. */
@@ -347,11 +399,14 @@ class MeasureActivity : ComponentActivity() {
         }
         val last = down + (HELD - 1) * REPEAT_MS
         release(KeyEvent.KEYCODE_DPAD_DOWN, down)
-        // Quiet for 700 ms: the focus has caught up.
+        delay(100)
+        val soon = stage.index
+        // A page may have many keys in hand still, and show nothing meanwhile: a pause is no end.
+        stage.caughtUp()
         var seen = -1L
-        while (seen != lastShown) {
+        while ((seen != lastShown || drawing > 0) && SystemClock.uptimeMillis() < last + 60_000) {
             seen = lastShown
-            delay(700)
+            delay(300)
         }
         report.line(
             "hold",
@@ -360,6 +415,7 @@ class MeasureActivity : ComponentActivity() {
             "video" to overVideo,
             "ms" to (lastShown - last).coerceAtLeast(0),
             "rows" to (stage.index - from) / stage.columns,
+            "soon" to (soon - from) / stage.columns,
         )
     }
 
@@ -376,8 +432,11 @@ class MeasureActivity : ComponentActivity() {
      * half on the wall. `kind` none is the page, hidden and idle: what the video loses by itself.
      * The counters are told for the first and the last window: the same work, so that the 2 hours
      * show a TV that slows down when it is hot.
+     * With `arrows` (part 3), each half begins with rows 1 and 1b: one run gives them, the memory
+     * and the lost frames.
      */
     private suspend fun steady(kind: String, seconds: Int, window: Int) {
+        val measured = intent.getBooleanExtra("arrows", false)
         val picture = video()
         val stage = show(if (kind == "none") "page" else kind, "list", overVideo = true)
         if (kind == "none") stage.view.visibility = View.INVISIBLE
@@ -392,7 +451,14 @@ class MeasureActivity : ComponentActivity() {
             for ((half, screen) in listOf("list", "wall").withIndex()) {
                 if (kind != "none" && at + half > 0) stage.open(screen)
                 val end = start + at * window * 1_000L + (half + 1) * window * 500L
+                if (measured) {
+                    delay(1_000)
+                    arrows(stage, kind, screen, overVideo = true)
+                }
+                val alone = SystemClock.uptimeMillis()
+                val then = picture.counters()
                 if (kind == "none") delay(end - SystemClock.uptimeMillis()) else walk(end)
+                if (measured) frames("frames-walk", kind, alone, then, picture.counters())
             }
             if (windows > 1 && at == 0) frames("frames-first", kind, from, here, picture.counters())
             if (windows > 1 && at == windows - 1) frames("frames-last", kind, from, here, picture.counters())

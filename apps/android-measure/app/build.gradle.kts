@@ -13,8 +13,9 @@ android {
         applicationId = "household.salon.measure"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1"
+        // 2: part 3 (measure.ts looks at it, an app without the bare page can't do that part).
+        versionCode = 2
+        versionName = "2"
     }
     buildTypes {
         release {

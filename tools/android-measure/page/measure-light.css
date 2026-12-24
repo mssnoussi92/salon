@@ -1,0 +1,82 @@
+/* AND-00 (never merged): today's page with everything costly taken off, by this sheet alone. No
+   gradient, mask, halo, shadow, blur, transition or animation; nothing grows; the rows are opaque,
+   and over the video there is no veil. measure.js adds it to the page for the look `light` only. The
+   app gives the pictures at the size they are shown (Small.kt). `!important`: it comes on top of
+   sheets that load after it. */
+:root,
+:root[data-ui='tv'] {
+  --matter-wall: none !important;
+  --matter-table: none !important;
+  --matter-key: none !important;
+  --matter-button: none !important;
+  --matter-plate: none !important;
+  --table-edge: none !important;
+  --key-edge: none !important;
+  --key-edge-hover: none !important;
+  --plate-edge: none !important;
+  --shadow-raised: none !important;
+  --shadow-table: none !important;
+  --wall-light: transparent, transparent !important;
+  --focus-halo: none !important;
+  --focus-scale: 1 !important;
+  --motion-fast: 0ms !important;
+  --motion-base: 0ms !important;
+  --motion-slow: 0ms !important;
+  --motion-fade: 0ms !important;
+  --motion-nudge: 0ms !important;
+}
+
+*,
+*::before,
+*::after {
+  background-image: none !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  filter: none !important;
+  mask-image: none !important;
+  transition: none !important;
+  animation: none !important;
+}
+
+/* The wall is one flat colour, the page's own. */
+body::before {
+  content: none !important;
+}
+
+:root:not([data-measure='video']),
+:root:not([data-measure='video']) body {
+  background-color: #140720 !important;
+}
+
+:root[data-measure='video'] #app {
+  background-color: transparent !important;
+}
+
+/* A frame for the element that has the focus, instead of an invisible one on each of them. */
+.focusRing:not(.is-focused)::after,
+.focusScale::before {
+  content: none !important;
+}
+
+.focusScale.is-focused,
+.focusScale.is-focused [class*='_words'] {
+  transform: none !important;
+}
+
+/* A picture has square corners: a round one is a mask on each of them. */
+[class*='_art'],
+[class*='_plate'] {
+  overflow: visible !important;
+  border-radius: 0 !important;
+}
+
+/* Each tile is laid out by itself, and none goes over or under the others. */
+[class*='_tile'] {
+  z-index: auto !important;
+  contain: size layout style;
+}
+
+[class*='_row']:not(.is-focused),
+[class*='_card'] {
+  background-color: #2a0f3a !important;
+}
