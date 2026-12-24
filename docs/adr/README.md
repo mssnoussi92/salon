@@ -42,8 +42,9 @@ Release names follow the lean plan (OD-03): **Step A** (server setup + G0a devic
 | [0019](0019-content-languages.md) | Content languages: category classifier, track preferences, Arabic-aware search | Accepted (2026-12-07) |
 | [0020](0020-several-accounts-together.md) | Several accounts together: other sources, grouped Live TV and "All accounts" (OD-14 item 4, OD-15) | Accepted (2026-12-20); proposed 2026-12-19, amended for OD-15 (AM-23) and with round 15's findings (AM-26) |
 | [0021](0021-android-app.md) | Salon as an Android app, for the TV and for the phone: web screens in the APK, Android's player under them | Accepted (2026-12-22) by the owner; the TV is measured first (`AND-00`) (AM-30) |
+| [0023](0023-tv-screens-in-compose.md) | The TV's screens in Compose, over our TypeScript core in a hidden page; the web screens stay for every other device | Proposed (2026-12-24); waits for the lighter page's figures, the two-hour run, `AND-00b` and the owner |
 
-**Numbering:** the next free number is **0022**.
+**Numbering:** the next free number is **0024** (0022 is taken by the draft #88).
 
 ## How ADRs change
 - **Small amendments are made in place:** the decision text is replaced (never left in two versions), the ADR gets a row in its own "Amendments" section, and the change is listed in the table below. The decisions log keeps the owner's decisions only.
