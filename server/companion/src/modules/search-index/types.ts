@@ -50,13 +50,11 @@ export interface BuildInput extends BuildRequest {
 }
 
 export type BuildEnd =
-  | {
+  | (IndexFile & {
       readonly ok: true;
-      readonly builtAt: number;
-      readonly counts: TitleCounts;
       /** Broken entries, and titles that hold the login: left out. */
       readonly skipped: number;
-    }
+    })
   | { readonly ok: false; readonly error: AppError };
 
 /** The worker speaks, the main thread listens: to stop a build it ends the worker (DESIGN.md §6). */
@@ -94,10 +92,20 @@ export type StartBuild = (input: BuildInput, onStep: (step: BuildStep) => void) 
  */
 export type FileProblem = 'unreadable' | 'other-format' | 'broken';
 
+/** Which rules made what a file holds, by their `dataVersion`: RULES in rows.ts is today's. */
+export interface RuleVersions {
+  /** The clean titles (TITLE_RULES). */
+  readonly titles: number;
+  /** The categories' language tags (CONTENT_LANGUAGE_RULES). */
+  readonly languages: number;
+}
+
 /** What is known of a finished file without reading its titles: from its first line. */
 export interface IndexFile {
   readonly builtAt: number;
   readonly counts: TitleCounts;
+  /** Absent from a file of before CHORE-SEARCH-17: made by older rules, whichever. */
+  readonly rules?: RuleVersions | undefined;
 }
 
 /** The folder of finished files (index-files.ts). Each first line is read once. */

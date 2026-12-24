@@ -1,7 +1,7 @@
 // What the types of the index builds promise (CMP-03a; ADR-0011 §1, §6; ADR-0010 §3; US-37 AC3, AC4).
-// The specifications are tests beside their files. DESIGN.md §13: F1 to F7 (index-file, format), G1 to
-// G12 (outbound), B1 to B16 (build, run-build), M1 to M20 (module, builds, index-files, and the
-// companion's config). §12: R1 to R11 (residents), S1 to S16 (search, module).
+// The specifications are tests beside their files. DESIGN.md §13: F1 to F9 (index-file, format), G1 to
+// G12 (outbound), B1 to B17 (build, run-build), M1 to M21 (module, builds, rules, index-files, and the
+// companion's config). §12: R1 to R12 (residents), S1 to S16 (search, module).
 import type { AppError, CatalogueKind, IndexId } from '@salon/core/domain';
 import type { CompanionClient, IndexStatus } from '@salon/core/ports';
 import { describe, expect, expectTypeOf, it } from 'vitest';
@@ -38,7 +38,7 @@ describe('the types (DESIGN.md §2, §5, §6)', () => {
 
   it('give a file no place for an account, and a file is found by its index ID alone', () => {
     expectTypeOf<keyof FileHeader>().toEqualTypeOf<
-      'format' | 'builtAt' | 'counts' | 'categories' | 'matcher' | 'items'
+      'format' | 'builtAt' | 'rules' | 'counts' | 'categories' | 'matcher' | 'items'
     >();
     expectTypeOf<Parameters<IndexFiles['begin']>>().toEqualTypeOf<[IndexId]>();
   });

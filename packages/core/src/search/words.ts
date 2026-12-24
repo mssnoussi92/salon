@@ -25,14 +25,24 @@ export interface SearchRow extends Pick<ItemSummary, 'addedAt' | 'adult' | 'cate
   readonly otherWords: string;
 }
 
-/** The words of `raw` that `clean`, the same name without its tags, no longer has. */
+/**
+ * The words of `raw` that `clean`, the same name without its tags, no longer has: each word of
+ * `clean` takes off one, the first. Counted, never looked up in a list: that takes minutes for a name
+ * of a million letters, and a provider can send one.
+ */
 function wordsTakenOff(raw: readonly string[], clean: readonly string[]): string[] {
-  const left = raw.slice();
-  for (const word of clean) {
-    const at = left.indexOf(word);
-    if (at >= 0) left.splice(at, 1);
-  }
-  return left;
+  // The words both begin with go first: in most names that is the whole title, and nothing is counted.
+  let same = 0;
+  while (same < clean.length && raw[same] === clean[same]) same += 1;
+  const rest = raw.slice(same);
+  if (same === clean.length) return rest;
+  const counts = new Map<string, number>();
+  for (const word of clean.slice(same)) counts.set(word, (counts.get(word) ?? 0) + 1);
+  return rest.filter((word) => {
+    const count = counts.get(word) ?? 0;
+    if (count > 0) counts.set(word, count - 1);
+    return count === 0;
+  });
 }
 
 /**

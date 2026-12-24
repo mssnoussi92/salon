@@ -338,7 +338,7 @@ describe('one at a time, and never in the way', () => {
     await started;
     expect(client.capabilities.get()).toStrictEqual(EXPECTED);
     expect(seen).toHaveLength(1);
-    // It has said what it can do: nothing is asked again before the next start.
+    // It has said what it can do: from now on nothing is asked again, whoever calls it.
     await client.start();
     expect(requests).toHaveLength(1);
   });

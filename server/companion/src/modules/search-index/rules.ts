@@ -2,6 +2,7 @@
 // AC4), as pure rules over what is known: the build that runs, the finished file, and a build that
 // ended badly a moment ago. builds.ts keeps those facts; rules.test.ts is the table.
 import type { ErrorCode, IndexId } from '@salon/core/domain';
+import { RULES } from './rows.ts';
 import type { BuildStep, IndexAnswer, IndexFile, TitleCounts } from './types.ts';
 
 /** US-37 AC4: "It's refreshed at most once every 6 hours per account." */
@@ -29,6 +30,15 @@ const TRUST_MS = 7 * 24 * 60 * 60_000;
 /** Both ways: a clock set back must not keep an old index for good. */
 const isWithin = (span: number, at: number, now: number): boolean => Math.abs(now - at) < span;
 
+/**
+ * Not worth a build. A file made by other rules is: older ones after a release, newer ones after a
+ * return to the release before. Its first line comes from the disk, so anything may stand there.
+ */
+const isFresh = ({ builtAt, rules }: IndexFile, now: number): boolean =>
+  isWithin(REUSE_MS, builtAt, now) &&
+  rules?.titles === RULES.titles &&
+  rules.languages === RULES.languages;
+
 /** The answer for an index; undefined when nothing is known of it (404). */
 export function answerOf(
   indexId: IndexId,
@@ -54,7 +64,7 @@ export function onAsked(
 ): 'start' | 'answer' | 'refuse' {
   const { running, file, lastEnd } = facts;
   if (running?.indexId === indexId) return 'answer';
-  if (file !== undefined && isWithin(REUSE_MS, file.builtAt, now)) return 'answer';
+  if (file !== undefined && isFresh(file, now)) return 'answer';
   if (lastEnd !== undefined && isWithin(REST_MS, lastEnd.at, now)) return 'answer';
   return running === undefined ? 'start' : 'refuse';
 }

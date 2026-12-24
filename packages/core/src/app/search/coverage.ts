@@ -37,17 +37,20 @@ export interface CoverageFacts {
   readonly ref: IndexRef | null;
   /** Undefined: Search asks for no build of it. */
   readonly phase: BuildPhase | undefined;
+  /** This device stopped it, and the companion won't build it before then (`PlannedBuild`). */
+  readonly restsUntil?: number | undefined;
 }
 
 export function coverageOf(
-  { available, unanswered, ref, phase }: CoverageFacts,
+  { available, unanswered, ref, phase, restsUntil = 0 }: CoverageFacts,
   now: number,
   limits: SearchLimits,
 ): Coverage {
   if (!available || unanswered) return { at: 'limited' };
   if (ref !== null) return { at: 'full' };
   if (phase?.at === 'waiting') {
-    const isFar = phase.from + limits.usualBuildMs > now + limits.promiseMs;
+    const from = Math.max(phase.from, restsUntil);
+    const isFar = from + limits.usualBuildMs > now + limits.promiseMs;
     return { at: 'soon', wait: isFar ? 'minutes' : 'a-minute' };
   }
   if (phase?.at === 'running') {
