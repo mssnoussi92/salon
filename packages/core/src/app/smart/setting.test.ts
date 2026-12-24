@@ -181,13 +181,16 @@ describe('T4 a change that couldn’t be stored', () => {
 describe('a change after a read that failed: what is stored is the only copy', () => {
   const HIDDEN: SmartCategories = { own: [], hidden: ['movies-top'] };
   const refused = { error: { code: 'UNKNOWN', op: 'save-settings' } };
-  /** The first `failures` reads fail, on a connection that works again afterwards. */
-  async function failedOnce(kept?: SmartCategories, failures = 1) {
+  /** The first `failures` reads fail, on a connection that works again; `onRead` gets each one's number. */
+  async function failedOnce(kept?: SmartCategories, failures = 1, onRead?: (n: number) => void) {
     const t = await setup();
     if (kept !== undefined) await t.store(kept);
-    let left = failures;
-    const get: Db['get'] = (store, key) =>
-      (left -= 1) >= 0 ? Promise.reject(new Error('closed')) : t.db.get(store, key);
+    let reads = 0;
+    const get: Db['get'] = (store, key) => {
+      reads += 1;
+      onRead?.(reads);
+      return reads <= failures ? Promise.reject(new Error('closed')) : t.db.get(store, key);
+    };
     const db = { get, put: t.db.put.bind(t.db) };
     const setting = createSmartSetting({ ...t, db });
     await setting.load();
@@ -214,6 +217,22 @@ describe('a change after a read that failed: what is stored is the only copy', (
     expect(ends.map(({ status }) => status)).toEqual(['rejected', 'rejected']);
     expect(t.setting.value.get()).toEqual(MINE);
     expect(await t.stored()).toMatchObject({ value: MINE });
+  });
+
+  it('one made while they are being refused starts from what is stored, and is kept with it', async () => {
+    const late: Promise<void>[] = [];
+    // Read 1 is the start's, 2 the first change's, 3 the second's: the third change is made then.
+    const t = await failedOnce(MINE, 1, (n) => {
+      if (n !== 3) return;
+      late.push(t.setting.save({ ...t.setting.value.get(), hidden: ['movies-top'] }));
+    });
+    const ends = await Promise.allSettled([HIDDEN, NONE].map((one) => t.setting.save(one)));
+    expect(ends.map(({ status }) => status)).toEqual(['rejected', 'rejected']);
+    expect(late).toHaveLength(1);
+    await Promise.all(late);
+    const both = { ...MINE, hidden: ['movies-top'] };
+    expect(t.setting.value.get()).toEqual(both);
+    expect(await t.stored()).toMatchObject({ value: both });
   });
 
   it('is refused while the store still can’t be read, and nothing is written', async () => {

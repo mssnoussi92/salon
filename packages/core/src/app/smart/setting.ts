@@ -65,6 +65,8 @@ export function createSmartSetting({ db, clock, log }: SmartSettingDeps): SmartS
     if (found === undefined || JSON.stringify(found) === JSON.stringify(kept)) return;
     kept = found;
     outdated = changes;
+    // At once: the next change may be made while another refused one still reads.
+    value.set(found);
   }
 
   return {
