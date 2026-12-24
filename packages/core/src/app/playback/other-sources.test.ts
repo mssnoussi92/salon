@@ -2728,6 +2728,83 @@ describe('the copies of a card (CORE-20)', () => {
         await copyPlays(t, t.vod);
       });
 
+      describe('an account that was only in use elsewhere isn’t left out until then: its five minutes say when it may be tried again (CHORE-CARDS-19)', () => {
+        const HOUR_MS = 3_600_000;
+        /** The film fails in A, B is busy, C plays it for `ms` and then breaks. */
+        const busyThenPlays = async (ms: number): Promise<Setup> => {
+          const t = await carded([], { mode: 'auto' });
+          t.answers.set(B, 'ACCOUNT_BUSY');
+          t.finder.give(LARKHOLLOW, chosen(inB), chosen(inC));
+          await failsToStart(t, vodContext(LARKHOLLOW));
+          expect(controllerCtx(t)?.accountId).toBe(B);
+          await copyFails(t, t.vod);
+          expect(controllerCtx(t)?.accountId).toBe(C);
+          await copyPlays(t, t.vod);
+          await t.spec.h.time.run(ms);
+          await breaksAfterTries(t, t.vod);
+          return t;
+        };
+        const askedOfB = (t: Setup): number => resolvedAccounts(t).filter((id) => id === B).length;
+
+        it('tried when the next one stops an hour later, and it plays', async () => {
+          const t = await busyThenPlays(HOUR_MS);
+          expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: B, attempt: 1 });
+          await copyPlays(t, t.vod);
+          expect(controllerCtx(t)?.itemKey).toBe(inB.itemKey);
+          expect(askedOfB(t)).toBe(2);
+        });
+
+        it('still busy then: tried once, and the run ends; nothing starts when its five minutes are over', async () => {
+          const t = await busyThenPlays(HOUR_MS);
+          await copyFails(t, t.vod);
+          expect(stateOf(t)).toMatchObject({ s: 'none', tried: [B] });
+          await t.spec.h.time.run(3 * OTHER_SOURCES_LIMITS.busySkipMs);
+          await settle();
+          expect(stateOf(t).s).toBe('none');
+          expect(askedOfB(t)).toBe(2);
+        });
+
+        it('the next one stops within its five minutes: it isn’t asked again', async () => {
+          const t = await busyThenPlays(60_000);
+          expect(stateOf(t).s).toBe('none');
+          // Two looks for the first failure, one for this one: B isn't even looked in.
+          expect(t.finder.calls).toHaveLength(3);
+          expect(t.finder.calls[2]?.opts.exclude).toContain(B);
+          expect(askedOfB(t)).toBe(1);
+        });
+
+        it('the same account’s next copy too: Try again doesn’t bring it back before then', async () => {
+          const t = await carded([CARD], { mode: 'auto' });
+          const triedNext = (): number =>
+            resolvedIds(t).filter((id) => id === mineIn4K.item.id).length;
+          await playing(t, vodContext(LARKHOLLOW));
+          await breaksAfterTries(t, t.vod);
+          expect(controllerCtx(t)?.itemKey).toBe(mineIn4K.itemKey);
+          t.answers.set(A, 'ACCOUNT_BUSY');
+          await copyFails(t, t.vod);
+          // As any start without an origin, it waits once for a busy account.
+          await t.spec.h.time.run(3_000);
+          await copyFails(t, t.vod);
+          expect(stateOf(t)).toMatchObject({
+            s: 'none',
+            failure: { ctx: { itemKey: mine.itemKey } },
+          });
+          const asked = triedNext();
+          t.answers.delete(A);
+          void t.policy.retryOrigin();
+          await settle();
+          await copyFails(t, t.vod);
+          expect(stateOf(t).s).toBe('none');
+          expect(triedNext()).toBe(asked);
+          await t.spec.h.time.run(OTHER_SOURCES_LIMITS.busySkipMs);
+          void t.policy.retryOrigin();
+          await settle();
+          await copyFails(t, t.vod);
+          expect(controllerCtx(t)?.itemKey).toBe(mineIn4K.itemKey);
+          await copyPlays(t, t.vod);
+        });
+      });
+
       it('a channel’s copy isn’t left out: the evening goes on in the player', async () => {
         const t = await carded([], { mode: 'auto' });
         t.finder.give(ch(0).item, copyOf(channel(1), B));
