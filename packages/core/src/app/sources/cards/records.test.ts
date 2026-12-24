@@ -12,6 +12,7 @@ import type { AccountItem } from '../types.ts';
 import { copiesInOrder, nextCopies } from './best.ts';
 import { A, B, cardOf, cardsOf, copy } from './cards.test-support.ts';
 import {
+  adultTitlesIn,
   copiesToWrite,
   joinLastEpisodes,
   joinRecords,
@@ -420,6 +421,78 @@ describe('recordsOfTitle', () => {
     expect(recordsOfTitle([recordOf(series)])(card)).toEqual([recordOf(series)]);
     expect(recordsOfTitle([last])(card)).toEqual([last]);
     expect(recordsOfTitle([episode(3, 'Larkhollow', [2, 4], { older: true })])(card)).toEqual([]);
+  });
+});
+
+describe('adultTitlesIn', () => {
+  const adult = <T extends LibrarySnapshot>(record: T): T => ({
+    ...record,
+    snapshot: { ...record.snapshot, adult: true },
+  });
+  /** Which of the records are of an adult title. */
+  const judged = (records: readonly OnAccount<LibrarySnapshot>[]): boolean[] =>
+    records.map(adultTitlesIn(records));
+
+  it('a film is, once one of its records says so: not that of another year', () => {
+    const hd = recordOf(copy(1, 'Larkhollow (2021)'));
+    const others = [
+      copy(2, 'FR - Larkhollow 2021 4K'),
+      copy(1, 'Larkhollow (1984)'),
+      copy(3, 'Larkhollow'),
+      copy(3, 'Larkhollow (2021)', { kind: 'series' }),
+    ].map(recordOf);
+    expect(judged([adult(hd), ...others])).toEqual([true, true, false, false, false]);
+    expect(judged([hd, ...others])).toEqual(others.concat(hd).map(() => false));
+  });
+
+  it('a series is, by its star or by any of its episodes, and so is each of its records', () => {
+    const show = recordOf(copy(1, 'Example Series (2021)', { kind: 'series', id: '60' }));
+    const own = episode(1, 'Example Series', [1, 1], { year: 2021 });
+    const theirs = [
+      episode(2, 'Example Series', [2, 4], { year: 2021, id: '77' }),
+      episode(2, 'Example Series', [2, 5], { year: 2021, id: '78' }),
+      recordOf(copy(3, 'Example Series 2021', { kind: 'series' })),
+      // Saved before a record said its series' year.
+      episode(3, 'Example Series', [2, 5], { older: true, id: '79' }),
+    ];
+    expect(judged([adult(show), own, ...theirs])).toEqual(Array(6).fill(true));
+    expect(judged([adult(own), show, ...theirs])).toEqual(Array(6).fill(true));
+    // The series of 1984 isn't, and nobody can say any more which one the older episode is of.
+    const other = episode(2, 'Example Series', [2, 4], { year: 1984, seriesId: '61', id: '80' });
+    expect(judged([adult(own), ...theirs, other])).toEqual([true, true, true, true, false, false]);
+  });
+
+  it('without a year it goes as the cards do: one language, one in each library', () => {
+    const [first, second, third] = [1, 2, 3].map((n) => recordOf(copy(n, 'Nimbrel'))) as [
+      OnAccount<LibrarySnapshot>,
+      OnAccount<LibrarySnapshot>,
+      OnAccount<LibrarySnapshot>,
+    ];
+    const french = recordOf(copy(2, 'Nimbrel', { tags: ['fr'] }));
+    expect(judged([adult(first), second, third])).toEqual([true, true, true]);
+    expect(judged([adult(first), french])).toEqual([true, false]);
+    // Two in one account: nobody can say which one is another account's.
+    expect(judged([adult(first), second, recordOf(copy(2, 'Nimbrel HD'))])).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    // Several episodes of one series are one series.
+    const episodes = [1, 2].map((number) =>
+      episode(2, 'Nimbrel', [1, number], { id: `7${String(number)}` }),
+    );
+    const show = recordOf(copy(1, 'Nimbrel', { kind: 'series' }));
+    expect(judged([adult(show), ...episodes])).toEqual([true, true, true]);
+  });
+
+  it('a star and a minute of one copy are of one title, a damaged or a nameless one too', () => {
+    const one = recordOf(copy(1, 'FHD'));
+    expect(judged([adult(one), { ...one }])).toEqual([true, true]);
+    // The name of the record that says the year counts for both.
+    const film = copy(1, 'Larkhollow (2021)');
+    const old = { ...recordOf(film), snapshot: { title: 'Larkhollow' } };
+    const other = recordOf(copy(2, 'Larkhollow (2021)'));
+    expect(judged([old, adult(recordOf(film)), other])).toEqual([true, true, true]);
   });
 });
 

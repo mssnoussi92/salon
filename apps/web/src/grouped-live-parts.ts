@@ -89,7 +89,7 @@ export function createGroupedParts(deps: GroupedPartsDeps): GroupedParts {
   };
   const library = createAccountsLibrary(shared);
   const byTitle = goesByTitle(deps.view, accounts);
-  const memory = createCardMemory({ byTitle });
+  const memory = createCardMemory({ byTitle: () => byTitle.get() });
   const cards = createCardLibrary({
     library,
     positions: deps.library,

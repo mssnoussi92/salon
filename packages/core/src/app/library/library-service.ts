@@ -469,6 +469,15 @@ export function createLibraryService(deps: LibraryServiceDeps): LibraryService {
     sameItems,
   );
 
+  const everyRecord = derived(
+    [records],
+    (): readonly (Progress | Favourite)[] => [
+      ...memory.progress.values(),
+      ...memory.favourites.values(),
+    ],
+    sameItems,
+  );
+
   const continueWatching = derived(
     [progress],
     ([all]): readonly Progress[] =>
@@ -533,6 +542,7 @@ export function createLibraryService(deps: LibraryServiceDeps): LibraryService {
 
     badges,
     progress,
+    records: everyRecord,
     continueWatching,
     lastEpisodes,
     favourites,
