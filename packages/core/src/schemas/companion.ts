@@ -16,10 +16,13 @@ import {
   type IndexId,
 } from '../domain/index.ts';
 import type { IndexStatus } from '../ports/index.ts';
+import { SmartWhereSchema } from './smart.ts';
 
 /**
  * `GET /api/v1/capabilities` → ServerCapabilities (CORE-12; in v0.1 a 404 means no companion).
  * Unknown keys, such as a feature added by a newer server, are dropped; another `apiVersion` fails.
+ * A feature added since the first companion is false when an older one doesn't name it: an app and its
+ * companion aren't always of one build (a tab left open, a rollback).
  */
 export const ServerCapabilitiesSchema = v.object({
   apiVersion: v.literal(1),
@@ -28,6 +31,7 @@ export const ServerCapabilitiesSchema = v.object({
   features: v.object({
     handoff: v.boolean(),
     searchIndex: v.boolean(),
+    titles: v.exactOptional(v.boolean(), false),
     relay: v.boolean(),
     sync: v.boolean(),
     catalogueCache: v.boolean(),
@@ -174,30 +178,44 @@ export const CategoryPageQuerySchema = v.object({
   limit: v.pipe(WholeNumberSchema, v.minValue(1), v.maxValue(500)),
 });
 
-const HitsSchema = v.array(
-  v.object({
-    kind: v.picklist(CATALOGUE_KINDS),
-    id: v.string(),
-    name: v.string(),
-    title: v.string(),
-    year: v.exactOptional(v.number()),
-    image: v.exactOptional(v.string()),
-    rating: v.exactOptional(v.number()),
-    addedAt: v.exactOptional(v.number()),
-    categoryIds: v.array(v.string()),
-    container: v.exactOptional(v.string()),
-    adult: v.exactOptional(v.boolean()),
-    num: v.exactOptional(v.number()),
-    epgChannelId: v.exactOptional(v.string()),
-    archiveDays: v.exactOptional(v.number()),
-    // A tag this build doesn't know gives no chip.
-    langTags: v.pipe(
-      v.array(v.string()),
-      v.transform((tags) => LANG_TAGS.filter((tag) => tags.includes(tag))),
-    ),
-    rank: v.number(),
-  }),
-);
+/**
+ * `POST /api/v1/index/<indexId>/titles` (US-64). Strict, as the filter is: a condition that this
+ * companion doesn't know is refused, not passed over, or its answer would be another filter's. The
+ * number of categories has no limit of its own, as in a search.
+ */
+export const TitlesRequestSchema = v.strictObject({
+  kind: v.picklist(['movie', 'series']),
+  where: SmartWhereSchema,
+  excludeCategoryIds: CategoryIdsSchema,
+  includeAdultItems: v.boolean(),
+  offset: v.pipe(v.number(), v.integer(), v.minValue(0)),
+  limit: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100)),
+});
+
+/** A title found. Not its `genre`: that one is the server's, and no device keeps it. */
+const HitSchema = v.object({
+  kind: v.picklist(CATALOGUE_KINDS),
+  id: v.string(),
+  name: v.string(),
+  title: v.string(),
+  year: v.exactOptional(v.number()),
+  image: v.exactOptional(v.string()),
+  rating: v.exactOptional(v.number()),
+  addedAt: v.exactOptional(v.number()),
+  categoryIds: v.array(v.string()),
+  container: v.exactOptional(v.string()),
+  adult: v.exactOptional(v.boolean()),
+  num: v.exactOptional(v.number()),
+  epgChannelId: v.exactOptional(v.string()),
+  archiveDays: v.exactOptional(v.number()),
+  // A tag this build doesn't know gives no chip.
+  langTags: v.pipe(
+    v.array(v.string()),
+    v.transform((tags) => LANG_TAGS.filter((tag) => tags.includes(tag))),
+  ),
+  rank: v.number(),
+});
+const HitsSchema = v.array(HitSchema);
 
 /** The answer to a search. Unknown keys are dropped. */
 export const SearchResultsSchema = v.object({
@@ -207,4 +225,11 @@ export const SearchResultsSchema = v.object({
     movie: v.exactOptional(HitsSchema),
     series: v.exactOptional(HitsSchema),
   }),
+});
+
+/** A page of titles that meet a filter (US-64), as hits without a rank. Unknown keys are dropped. */
+export const TitlesPageSchema = v.object({
+  items: v.array(v.omit(HitSchema, ['rank'])),
+  total: v.number(),
+  builtAt: v.number(),
 });

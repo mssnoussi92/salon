@@ -31,6 +31,7 @@ export const capabilities: CompanionModule = {
       features: {
         handoff: features.has('handoff'),
         searchIndex: features.has('searchIndex'),
+        titles: features.has('titles'),
         relay: features.has('relay'),
         sync: features.has('sync'),
         catalogueCache: features.has('catalogueCache'),
