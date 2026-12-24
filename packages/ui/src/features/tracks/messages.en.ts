@@ -76,6 +76,8 @@ export const tracksEn = {
   'tracks.file.large': 'This file is too large for subtitles. Choose one under 2 MB.',
   'tracks.file.empty': 'No subtitles found in this file. Choose an .srt or .vtt file.',
   'tracks.file.unreadable': 'This file couldn’t be read. Try another one.',
+  'tracks.file.unloaded':
+    'Part of Salon didn’t load. Check this device’s connection to the home server, then choose the file again.',
   'tracks.file.unsupported': 'Subtitles from a file can’t show on this film.',
   /** The file's timing, under the menu's options while its subtitles are on (PLY-07a). */
   'tracks.timing': 'Timing',

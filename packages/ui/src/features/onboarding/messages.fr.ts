@@ -82,6 +82,10 @@ export const onboardingFr = {
   'onboarding.form.paste.format.stream': 'un lien de flux contenant /live/, /movie/ ou /series/',
   'onboarding.form.paste.format.message':
     'un message avec des lignes comme Serveur, Identifiant et Mot de passe',
+  'onboarding.form.paste.reading': 'Lecture du texte…',
+  'onboarding.form.paste.unread':
+    'Ce texte n’a pas pu être lu, car une partie de Salon ne s’est pas chargée. Vérifiez la connexion de cet appareil au serveur de la maison, puis réessayez. Si cela se reproduit, rechargez la page.',
+  'onboarding.form.paste.again': 'Réessayer',
   'onboarding.form.or': 'ou remplissez les champs',
   'onboarding.form.server': 'Adresse du serveur',
   'onboarding.form.username': 'Identifiant',

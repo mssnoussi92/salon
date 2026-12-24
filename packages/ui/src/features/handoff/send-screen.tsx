@@ -42,7 +42,7 @@ import { useStore } from '../../shell/use-store.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
 import { rowWords } from '../accounts/row-words.ts';
 import { AppErrorPanel } from '../errors/index.ts';
-import { PasteBox } from '../onboarding/paste-box.tsx';
+import { PasteBox, PasteWaitNote, stillAtPaste } from '../onboarding/paste-box.tsx';
 import type { LoginField } from '../onboarding/types.ts';
 import { CodeField } from './code-field.tsx';
 import {
@@ -61,6 +61,7 @@ const CODE_ID = 'code';
 const LIST_ID = 'list';
 const ALL_ID = 'all';
 const FORM_ID = 'form';
+const PASTE_ID = 'paste';
 const OTHER_ID = 'other';
 const PROBLEM_ID = 'problem';
 const RETRY_ID = 'retry';
@@ -288,7 +289,7 @@ function NewAccountForm({ model, phone }: { readonly model: SendModel; readonly 
         {!tv && (
           <div class={styles.field}>
             <PasteBox
-              id="paste"
+              id={PASTE_ID}
               label={t('onboarding.form.paste')}
               placeholder={t('onboarding.form.paste.placeholder')}
               value={typed.paste}
@@ -298,14 +299,18 @@ function NewAccountForm({ model, phone }: { readonly model: SendModel; readonly 
             />
             {note !== null && (
               <div class={styles.note}>
-                <Notice
-                  live
-                  text={
-                    note.s === 'filled'
-                      ? t('onboarding.form.paste.filled', note.filled, note.missing)
-                      : t('onboarding.form.paste.unknown')
-                  }
-                />
+                {note.s === 'reading' || note.s === 'unread' ? (
+                  <PasteWaitNote wait={note} onAgain={() => model.pasteAgain()} />
+                ) : (
+                  <Notice
+                    live
+                    text={
+                      note.s === 'filled'
+                        ? t('onboarding.form.paste.filled', note.filled, note.missing)
+                        : t('onboarding.form.paste.unknown')
+                    }
+                  />
+                )}
               </div>
             )}
             <p class={styles.or}>{t('onboarding.form.or')}</p>
@@ -437,8 +442,9 @@ function Problem({
 function useFocusAsks(model: SendModel): void {
   const ask = useStore(model.focus);
   const { engine, scoped } = useFocusEngine();
+  const atPaste = stillAtPaste(engine, scoped);
   useEffect(() => {
-    if (ask === null) return;
+    if (ask === null || (ask.late && !atPaste)) return;
     const where = (to: FocusAsk): string => {
       switch (to.at) {
         case 'code':
@@ -453,6 +459,8 @@ function useFocusAsks(model: SendModel): void {
           return SEND_ID;
         case 'done':
           return DONE_ID;
+        case 'paste':
+          return PASTE_ID;
         case 'field':
           return fieldId(to.field);
       }

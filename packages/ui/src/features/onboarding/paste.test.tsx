@@ -8,24 +8,32 @@
 import { writable } from '@salon/core/ports';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AppContext } from '../../shell/types.ts';
-import { createAccountFormModel, PASTE_HIGHLIGHT_MS } from './account-form-model.ts';
+import {
+  createAccountFormModel,
+  PASTE_HIGHLIGHT_MS,
+  type AccountFormModel,
+} from './account-form-model.ts';
 import {
   blur,
+  deferred,
   fakeSession,
   field,
   SERVER,
+  settle,
   startForm,
   stopForms,
   sync,
   type,
+  type Deferred,
   type FakeSession,
   type FormHarness,
 } from './account-form-test-support.tsx';
 import styles from './account-form.module.css';
+import { ABOUT_PATH } from '../settings/paths.ts';
 import { onboardingEn as en } from './messages.en.ts';
 import { onboardingFr as fr } from './messages.fr.ts';
 import { PASTE_CHUNK, pasteHow } from './paste-box.tsx';
-import type { KeptFields } from './types.ts';
+import type { KeptFields, PasteReader } from './types.ts';
 
 afterEach(stopForms);
 
@@ -37,7 +45,7 @@ const MESSAGE_WITHOUT_PASSWORD = 'Host: provider.example\nPort: 8080\nUser: USER
 const ALL = { server: SERVER, username: 'USER', password: 'PASS' } as const;
 
 /** A session whose parser finds `found` in any text. */
-function finding(found: ReturnType<FakeSession['parsePaste']>): FakeSession {
+function finding(found: ReturnType<PasteReader>): FakeSession {
   const session = fakeSession(null);
   session.parsePaste.mockReturnValue(found);
   return session;
@@ -145,7 +153,7 @@ describe('the paste box fills the form (US-03 AC1, AC2)', () => {
     expect(h.focused()).toBe('submit');
   });
 
-  it('a pasted value clears its field’s message; a field still empty keeps its own', () => {
+  it('a pasted value clears its field’s message; a field still empty keeps its own', async () => {
     const ctx = {
       navigation: { reset: () => true },
       clock: { after: () => () => undefined },
@@ -155,6 +163,7 @@ describe('the paste box fills the form (US-03 AC1, AC2)', () => {
       finding({ server: SERVER, username: 'USER' }),
       writable<KeptFields>({ server: '', username: '' }),
     );
+    await settle();
     // Enter from the keyboard with nothing typed: the three are named (US-02 AC4).
     model.submit();
     expect(Object.keys(model.state.get().errors)).toEqual(['server', 'username', 'password']);
@@ -324,11 +333,17 @@ describe('the light (05 §4.2 "briefly highlights them")', () => {
     };
     return { ctx, timers, fire };
   }
-  const nothingKept = () => writable<KeptFields>({ server: '', username: '' });
+  /** The form's model, its reader there. */
+  async function modelOver(ctx: AppContext, session: FakeSession): Promise<AccountFormModel> {
+    const kept = writable<KeptFields>({ server: '', username: '' });
+    const model = createAccountFormModel(ctx, session, kept);
+    await settle();
+    return model;
+  }
 
-  it('stays PASTE_HIGHLIGHT_MS on the Clock; a field typed in goes dark at once', () => {
+  it('stays PASTE_HIGHLIGHT_MS on the Clock; a field typed in goes dark at once', async () => {
     const { ctx, timers, fire } = clocked();
-    const model = createAccountFormModel(ctx, finding(ALL), nothingKept());
+    const model = await modelOver(ctx, finding(ALL));
     model.paste(LINK);
     expect(model.state.get().highlight).toEqual(['server', 'username', 'password']);
     expect(timers.map((timer) => timer.ms)).toEqual([PASTE_HIGHLIGHT_MS]);
@@ -340,10 +355,10 @@ describe('the light (05 §4.2 "briefly highlights them")', () => {
     expect(model.state.get().pasteNote?.s).toBe('filled');
   });
 
-  it('an unrecognised paste puts out an earlier paste’s light with its words', () => {
+  it('an unrecognised paste puts out an earlier paste’s light with its words', async () => {
     const { ctx, timers } = clocked();
     const session = finding(ALL);
-    const model = createAccountFormModel(ctx, session, nothingKept());
+    const model = await modelOver(ctx, session);
     model.paste(LINK);
     session.parsePaste.mockReturnValue(null);
     model.paste('see you at eight');
@@ -354,14 +369,293 @@ describe('the light (05 §4.2 "briefly highlights them")', () => {
     expect(model.state.get().fields.password).toBe('PASS');
   });
 
-  it('a second paste starts the light again; leaving the screen stops it', () => {
+  it('a second paste starts the light again; leaving the screen stops it', async () => {
     const { ctx, timers } = clocked();
-    const model = createAccountFormModel(ctx, finding(ALL), nothingKept());
+    const model = await modelOver(ctx, finding(ALL));
     model.paste(LINK);
     model.paste(LINK);
     expect(timers.map((timer) => timer.live)).toEqual([false, true]);
     model.dispose();
     expect(timers.every((timer) => !timer.live)).toBe(true);
+  });
+});
+
+describe('the parser is a lazy chunk (CHORE-SIZE-17)', () => {
+  const READING = en['onboarding.form.paste.reading'];
+  const UNREAD = en['onboarding.form.paste.unread'];
+
+  /** A session whose parser finds `found`, once `reader` lets it load. */
+  function lazily(found: ReturnType<PasteReader>): {
+    session: FakeSession;
+    reader: Deferred<PasteReader>;
+    /** The chunk is there. */
+    load: () => Promise<void>;
+  } {
+    const session = finding(found);
+    const reader = deferred<PasteReader>();
+    session.pasteReader.mockReturnValueOnce(reader.promise);
+    const load = async (): Promise<void> => {
+      reader.resolve(session.parsePaste);
+      await settle();
+    };
+    return { session, reader, load };
+  }
+
+  const again = (h: FormHarness): HTMLButtonElement => h.button('Try again');
+
+  it('the form shows without it, and asks for it once, as it opens', async () => {
+    const { session, load } = lazily(ALL);
+    const h = await startForm({ session });
+    expect(h.focused()).toBe('paste');
+    expect(statuses(h)).toEqual([]);
+    expect(session.pasteReader).toHaveBeenCalledOnce();
+    await load();
+    arrive(pasteBox(h), LINK);
+    // There: read in the event that brought the text, and not asked for again.
+    expect(field(h, 'Password').value).toBe('PASS');
+    expect(session.pasteReader).toHaveBeenCalledOnce();
+  });
+
+  it('a paste right after the form opened waits for it, then fills the form', async () => {
+    const { session, load } = lazily(ALL);
+    const h = await startForm({ session });
+    const box = pasteBox(h);
+    arrive(box, LINK);
+    expect(box.value).toBe(LINK);
+    expect(statuses(h)).toEqual([READING]);
+    expect(field(h, 'Username').value).toBe('');
+    // Leaving the box meanwhile reads nothing twice.
+    sync(() => box.dispatchEvent(new Event('blur')));
+    await load();
+    expect(session.parsePaste.mock.calls).toEqual([[LINK]]);
+    expect(box.value).toBe('');
+    expect(field(h, 'Server address').value).toBe(SERVER);
+    expect(field(h, 'Password').value).toBe('PASS');
+    expect(statuses(h)).toEqual([
+      en['onboarding.form.paste.filled'](['server', 'username', 'password'], []),
+    ]);
+    expect(lit(h, 'Username')).toBe(true);
+    expect(h.focused()).toBe('submit');
+    expect(session.check).not.toHaveBeenCalled();
+  });
+
+  it('a keyboard’s clipboard waits too, whose lines are an event each with the same text', async () => {
+    const { session, load } = lazily(ALL);
+    const h = await startForm({ session });
+    const box = pasteBox(h);
+    for (let line = 0; line < 3; line += 1) arrive(box, `${LINK}\nhello\n`, 'insertText');
+    // Whether it holds a login isn't known yet, so nothing is said: it may be typing.
+    expect(statuses(h)).toEqual([]);
+    await load();
+    expect(session.parsePaste).toHaveBeenCalledOnce();
+    expect(field(h, 'Username').value).toBe('USER');
+    expect(box.value).toBe('');
+  });
+
+  it('text it doesn’t recognise then lists the formats, as at once', async () => {
+    const { session, load } = lazily(null);
+    const h = await startForm({ session });
+    arrive(pasteBox(h), 'see you at eight');
+    await load();
+    expect(statuses(h)[0]).toContain(en['onboarding.form.paste.unknown']);
+    expect(h.focused()).toBe('paste');
+  });
+
+  it('a field typed in meanwhile keeps what was typed, and the focus stays there', async () => {
+    const { session, load } = lazily(ALL);
+    const h = await startForm({ session });
+    arrive(pasteBox(h), LINK);
+    sync(() => field(h, 'Username').focus());
+    type(h, 'Username', 'OTHER');
+    await load();
+    expect(field(h, 'Username').value).toBe('OTHER');
+    expect(field(h, 'Password').value).toBe('PASS');
+    expect(statuses(h)).toEqual([en['onboarding.form.paste.filled'](['server', 'password'], [])]);
+    expect(h.focused()).toBe('username');
+  });
+
+  it('all three typed meanwhile: they stay, the box empties and nothing is said', async () => {
+    const { session, load } = lazily(ALL);
+    const h = await startForm({ session });
+    arrive(pasteBox(h), LINK);
+    type(h, 'Server address', 'http://other.example');
+    type(h, 'Username', 'OTHER');
+    type(h, 'Password', 'OTHERPASS');
+    await load();
+    expect(field(h, 'Server address').value).toBe('http://other.example');
+    expect(field(h, 'Password').value).toBe('OTHERPASS');
+    expect(pasteBox(h).value).toBe('');
+    expect(statuses(h)).toEqual([]);
+  });
+
+  it('a check started meanwhile keeps the fields it was sent with', async () => {
+    const { session, load } = lazily({ server: SERVER, username: 'USER', password: 'PASS' });
+    const answer = deferred<Awaited<ReturnType<FakeSession['check']>>>();
+    session.check.mockReturnValue(answer.promise);
+    const h = await startForm({ session });
+    type(h, 'Server address', 'http://other.example');
+    type(h, 'Username', 'OTHER');
+    type(h, 'Password', 'OTHERPASS');
+    arrive(pasteBox(h), LINK);
+    sync(() => h.button('Check account').click());
+    await load();
+    expect(session.parsePaste).not.toHaveBeenCalled();
+    expect(field(h, 'Username').value).toBe('OTHER');
+    expect(statuses(h)).toEqual([en['onboarding.form.checking']]);
+  });
+
+  it('characters at once are said nothing about until the box is left', async () => {
+    const { session, load } = lazily(ALL);
+    const h = await startForm({ session, uiMode: 'touch' });
+    const box = pasteBox(h);
+    arrive(box, LINK, 'insertText');
+    expect(statuses(h)).toEqual([]);
+    sync(() => box.dispatchEvent(new Event('blur')));
+    expect(statuses(h)).toEqual([READING]);
+    await load();
+    expect(field(h, 'Password').value).toBe('PASS');
+  });
+
+  it('text edited meanwhile isn’t read as it was pasted', async () => {
+    const { session, load } = lazily(ALL);
+    const h = await startForm({ session });
+    const box = pasteBox(h);
+    arrive(box, LINK);
+    arrive(box, `${LINK}x`, 'insertText');
+    expect(statuses(h)).toEqual([]);
+    await load();
+    expect(session.parsePaste).not.toHaveBeenCalled();
+    sync(() => box.dispatchEvent(new Event('blur')));
+    expect(session.parsePaste.mock.calls).toEqual([[`${LINK}x`]]);
+  });
+
+  it('not loaded: said in words, the text kept; Try again asks for it again and reads it', async () => {
+    const session = finding(ALL);
+    session.pasteReader.mockRejectedValueOnce(new TypeError('no chunk'));
+    session.pasteReader.mockRejectedValueOnce(new TypeError('no chunk'));
+    const h = await startForm({ session });
+    // Nothing is said before a paste needs it.
+    expect(statuses(h)).toEqual([]);
+    const box = pasteBox(h);
+    arrive(box, LINK);
+    expect(statuses(h)).toEqual([READING]);
+    await settle();
+    expect(statuses(h)).toEqual([UNREAD]);
+    expect(box.value).toBe(LINK);
+
+    // Try again by the keys: one Down from the box. It stays, busy, while the chunk is asked for.
+    const reader = deferred<PasteReader>();
+    session.pasteReader.mockReturnValueOnce(reader.promise);
+    box.setSelectionRange(LINK.length, LINK.length);
+    sync(() => void h.press('down'));
+    expect(h.focused()).toBe('paste-again');
+    h.ok();
+    expect(again(h).getAttribute('aria-busy')).toBe('true');
+    expect(statuses(h)).toEqual([READING]);
+    h.ok();
+    expect(session.pasteReader).toHaveBeenCalledTimes(3);
+    reader.reject(new TypeError('no chunk'));
+    await settle();
+    expect(statuses(h)).toEqual([UNREAD]);
+    expect(h.focused()).toBe('paste-again');
+
+    h.ok();
+    await settle();
+    expect(session.pasteReader).toHaveBeenCalledTimes(4);
+    expect(field(h, 'Password').value).toBe('PASS');
+    expect(box.value).toBe('');
+    expect(h.focused()).toBe('submit');
+  });
+
+  it('Try again on a text it doesn’t recognise: the focus goes back to the box', async () => {
+    const session = finding(null);
+    session.pasteReader.mockRejectedValueOnce(new TypeError('no chunk'));
+    session.pasteReader.mockRejectedValueOnce(new TypeError('no chunk'));
+    const h = await startForm({ session });
+    arrive(pasteBox(h), 'see you at eight');
+    await settle();
+    sync(() => again(h).focus());
+    expect(h.focused()).toBe('paste-again');
+    sync(() => again(h).click());
+    await settle();
+    expect(statuses(h)[0]).toContain(en['onboarding.form.paste.unknown']);
+    expect(h.focused()).toBe('paste');
+  });
+
+  it('the next paste asks for it again by itself', async () => {
+    const session = finding(ALL);
+    session.pasteReader.mockRejectedValueOnce(new TypeError('no chunk'));
+    const h = await startForm({ session });
+    arrive(pasteBox(h), LINK);
+    await settle();
+    expect(session.pasteReader).toHaveBeenCalledTimes(2);
+    expect(field(h, 'Password').value).toBe('PASS');
+  });
+
+  it('TV, the server field: a link waits; the field cleaned meanwhile keeps what it filled', async () => {
+    const { session, load } = lazily(ALL);
+    const h = await startForm({ session, uiMode: 'tv' });
+    arrive(field(h, 'Server address'), LINK);
+    expect(field(h, 'Server address').value).toBe(LINK);
+    await load();
+    expect(field(h, 'Server address').value).toBe(SERVER);
+    expect(field(h, 'Password').value).toBe('PASS');
+    expect(h.focused()).toBe('submit');
+
+    const late = lazily({ username: 'USER', password: 'PASS' });
+    late.session.cleanServer.mockReturnValue({
+      ok: true,
+      server: SERVER,
+      changes: ['credentials-removed'],
+      https: false,
+      username: 'USER',
+      password: 'PASS',
+    });
+    const second = await startForm({ session: late.session, uiMode: 'tv' });
+    arrive(field(second, 'Server address'), LINK);
+    blur(second, 'Server address');
+    const said = second.text();
+    await late.load();
+    expect(field(second, 'Server address').value).toBe(SERVER);
+    expect(field(second, 'Username').value).toBe('USER');
+    expect(second.text()).toBe(said);
+  });
+
+  it('the server field: a link needs nothing more than the clean-up; a message says it wasn’t read', async () => {
+    const session = finding(ALL);
+    session.pasteReader.mockRejectedValue(new TypeError('no chunk'));
+    const h = await startForm({ session, uiMode: 'tv' });
+    arrive(field(h, 'Server address'), LINK);
+    await settle();
+    expect(statuses(h)).toEqual([]);
+
+    const message = 'User: USER Pass: PASS Host: provider.example:8080';
+    session.cleanServer.mockReturnValue({ ok: false, error: 'invalid' });
+    arrive(field(h, 'Server address'), message);
+    await settle();
+    expect(statuses(h)).toEqual([UNREAD]);
+    session.pasteReader.mockResolvedValue(session.parsePaste);
+    session.cleanServer.mockReturnValue({
+      ok: true,
+      server: SERVER,
+      changes: [],
+      https: false,
+    });
+    sync(() => again(h).focus());
+    sync(() => again(h).click());
+    await settle();
+    expect(session.parsePaste.mock.calls).toEqual([[message]]);
+    expect(field(h, 'Password').value).toBe('PASS');
+    expect(h.focused()).toBe('submit');
+  });
+
+  it('leaving the form forgets a text that waits', async () => {
+    const { session, load } = lazily(ALL);
+    const h = await startForm({ session });
+    arrive(pasteBox(h), LINK);
+    await h.open(ABOUT_PATH);
+    await load();
+    expect(session.parsePaste).not.toHaveBeenCalled();
   });
 });
 

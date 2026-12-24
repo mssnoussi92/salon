@@ -53,7 +53,7 @@ export interface HandoffAccounts {
    * The web session over them: its start-up problem and Remove all accounts (S04's Keep), the
    * login form's smart paste and server clean-up (S05's new account).
    */
-  readonly session: Pick<WebSession, 'problem' | 'saved' | 'parsePaste' | 'cleanServer'>;
+  readonly session: Pick<WebSession, 'problem' | 'saved' | 'pasteReader' | 'cleanServer'>;
 }
 
 export interface HandoffPartsDeps {
@@ -149,7 +149,7 @@ function sendParts(
             username: fields.username,
             password: fields.password,
           }),
-        parsePaste: (text) => session.parsePaste(text),
+        pasteReader: () => session.pasteReader(),
         cleanServer: (text) => session.cleanServer(text),
         nickname: (server) => nicknameOf(server, clock.now()),
       },

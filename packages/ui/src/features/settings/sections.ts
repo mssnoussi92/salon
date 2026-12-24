@@ -9,7 +9,7 @@
 // under Manage accounts. A row still to come: Adult keywords (US-49's open point: the keyword
 // editor).
 import type { UiMode } from '@salon/core/ports';
-import type { BackupRowId, DataRowId, RowId, Section, SectionId, SettingsDeps } from './types.ts';
+import type { BackupRowId, DataRowId, RowId, Section, SectionId, SettingsParts } from './types.ts';
 
 /** Export and Import library (US-41), before the rows that take something away. */
 const BACKUP_ROWS: readonly BackupRowId[] = ['export', 'import'];
@@ -34,16 +34,16 @@ const ORDER: readonly SectionId[] = [
 ];
 
 /** When a stream fails shows with two or more saved accounts (US-66 AC1, AC3; ADR-0020 §3.1). */
-function severalAccounts(deps: SettingsDeps): boolean {
+function severalAccounts(deps: SettingsParts): boolean {
   return (deps.otherSources?.accounts.list.get().length ?? 0) >= 2;
 }
 
 /** So does Live TV from every account (US-66 AC2, AC3; ADR-0020 §4.1). */
-function liveTogether(deps: SettingsDeps): boolean {
+function liveTogether(deps: SettingsParts): boolean {
   return (deps.liveTogether?.accounts.list.get().length ?? 0) >= 2;
 }
 
-function rowsOf(id: SectionId, deps: SettingsDeps): RowId[] {
+function rowsOf(id: SectionId, deps: SettingsParts): RowId[] {
   const pages = deps.pages ?? {};
   switch (id) {
     case 'accounts':
@@ -81,7 +81,7 @@ function rowsOf(id: SectionId, deps: SettingsDeps): RowId[] {
 }
 
 /** The sections to show, in order, each with its rows. */
-export function visibleSections(deps: SettingsDeps): Section[] {
+export function visibleSections(deps: SettingsParts): Section[] {
   return ORDER.map((id) => ({ id, rows: rowsOf(id, deps) })).filter((s) => s.rows.length > 0);
 }
 

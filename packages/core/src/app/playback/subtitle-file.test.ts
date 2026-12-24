@@ -5,12 +5,9 @@
 // Chromium by platform-web's outside-track test.
 import { describe, expect, it } from 'vitest';
 import { MB } from '../../ports/index.ts';
-import {
-  SUBTITLE_FILE_MAX_BYTES,
-  decodeSubtitleBytes,
-  looksArabic,
-  readSubtitleFile,
-} from './subtitle-file.ts';
+import { decodeSubtitleBytes, looksArabic, readSubtitleFile } from './subtitle-file.ts';
+import { loadSubtitleReader } from './subtitle-reader.ts';
+import { SUBTITLE_FILE_MAX_BYTES } from './types.ts';
 
 const FRENCH = [
   '1',
@@ -117,22 +114,27 @@ describe('decodeSubtitleBytes: the encodings a household’s files come in (PLY-
 describe('readSubtitleFile: the cues, or why there are none (PLY-07a)', () => {
   it('names the subtitles by the file and gives their cues', () => {
     const result = readSubtitleFile('  Film.fr.srt ', encode(FRENCH, 'windows-1252'));
-    expect(result).toEqual({
-      ok: true,
-      subtitles: {
-        source: 'file',
-        label: 'Film.fr',
-        cues: [
-          { start: 1, end: 3, text: 'Été comme hiver, à côté du château.' },
-          { start: 4, end: 6, text: '« Ça va ? » — Très bien, merci : 5 €.' },
-        ],
-      },
-    });
+    if (!result.ok) throw new Error(result.problem);
+    expect(result.subtitles).toMatchObject({ source: 'file', label: 'Film.fr' });
+    expect(result.subtitles.vtt(0)).toBe(
+      'WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nÉté comme hiver, à côté du château.\n\n' +
+        '00:00:04.000 --> 00:00:06.000\n« Ça va ? » — Très bien, merci : 5 €.\n',
+    );
     const arabic = readSubtitleFile('Film.ar.srt', encode(ARABIC, 'windows-1256'));
-    expect(arabic.ok && arabic.subtitles.cues.map((c) => c.text)).toEqual([
-      'مرحبا بكم في البيت',
-      'كيف حالك اليوم؟',
-    ]);
+    const words = arabic.ok ? arabic.subtitles.vtt(0) : '';
+    expect(words).toContain('\nمرحبا بكم في البيت\n');
+    expect(words).toContain('\nكيف حالك اليوم؟\n');
+  });
+
+  it('writes them again at each offset, which they don’t keep', () => {
+    const result = readSubtitleFile('Film.fr.srt', utf8(FRENCH));
+    if (!result.ok) throw new Error(result.problem);
+    expect(result.subtitles.vtt(-0.5)).toContain('00:00:00.500 --> 00:00:02.500\nÉté');
+    expect(result.subtitles.vtt(1)).toContain('00:00:02.000 --> 00:00:04.000\nÉté');
+  });
+
+  it('is what the lazy part gives (CHORE-SIZE-17)', async () => {
+    await expect(loadSubtitleReader()).resolves.toBe(readSubtitleFile);
   });
 
   it('drops the .srt or .vtt from the name, whatever its case, and nothing else', () => {

@@ -10,11 +10,11 @@ Today, under All accounts, Movies and Series have one list of categories and sho
 | `join.ts`, `place.ts`, `limits.ts` | The cards of several lists, the grid that keeps still, the numbers |
 | `best.ts`, `languages.ts` | Which copy a card opens, and which one follows a copy that doesn't start; what its chips say |
 | `records.ts`, `series.ts` | The libraries read by title, a series' last episode, the place in another copy; the same episode in two accounts |
-| `TitleCards` (to build) | The one open entry of the two rails: reads its lists, joins them, keeps it for a Back |
+| `title-cards.ts`, `entry.ts` | `TitleCards`, the one open entry of the two rails: reads its lists, joins them, keeps it for a Back |
 | `card-library.ts`, `card-memory.ts` | `CardLibrary`: Continue watching, Up next, favourites, stars and places by title. `CardMemory`: the cards met in this session; and when a film is left |
 | `CardCopies` (to build) | A card's copies as the page's **Sources** lists them |
 
-All of it runs on the main thread, in the chunk that already loads with two or more saved accounts. **No contract changes:** the lists come from `GroupedLists.items`, one category of one account at a time, as today. `GroupedTitles` stays: it keeps the rail, "Hide this category" and one account's list.
+All of it runs on the main thread, in the chunk that already loads with two or more saved accounts. **No contract changes:** the lists come from `GroupedTitles.items`, one category of one account at a time, in its account's turn, as today. `GroupedTitles` stays: it keeps the rail, "Hide this category" and one account's list.
 
 ## 2. What is one card
 
@@ -55,30 +55,46 @@ All of it runs on the main thread, in the chunk that already loads with two or m
 
 ## 3. Where the lists are joined
 
-**On the device, account after account.** The account in use's list first; its films show; then the others', one after another. For each: load the list as today (the worker, its 12 h cache, the byte guard), read its names 50 at a time, join, let the list go.
+**On the device, account after account.** The account in use's list first; its films show; then the others', one after another. For each: load the list as today (the worker, its 12 h cache, the byte guard), read its names in short tasks, join. The cards of an account show together, once its last list is in: without a year, what it has twice decides (§2). One that takes over 3 s to answer lets the next one start, and what it gave before is shown. Until then another order, or `settle`, places the cards of the accounts before it and none of its.
 
-**The first films wait for no other account.** They are drawn after one slice of names. For an order that needs the whole list (A–Z), that list is sorted first, as today.
+**A task that reads names stops after 50 names or 50 ms** (`CardLimits.sliceItems`, `sliceMs`), whichever comes first. The names cost the most just after a start, and more without a year, so a number of names alone doesn't bound a task. An account's new cards are sorted in a task of their own, before they go among the others.
+
+**The lists stay, with their keys,** while the entry is held. When one is read again behind (the worker refreshed it), it alone is read name by name, and all are joined again: the same keys, so a held card stays held, but every card is a new object. A list that fails then, or has grown past the bound, stays as it was. Without the kept keys the entry would hold 1.5 MB less for 10,000 copies, and one refresh would read every name again.
+
+**The first films wait for no other account.** They are drawn after 50 names, in as many tasks as these take. For an order that needs the whole list (A–Z), that list is sorted first, as today; choosing Provider order later puts it back from the kept list, with nothing read.
 
 **One entry in all,** not one for each kind: `TitleCards` is one object for Movies and Series, and opening an entry of either lets the one before go. Coming back to Movies from Series by the rail reads the lists again, from the cache; Back from a film finds its grid as it was.
 
-**Measured** (Chromium 79 of `pnpm smoke:old-chromium`, headless on the laptop, main thread slowed 6 times; synthetic catalogue `QA-04`, each word ended in one of 100 ways; 60 % of each account's films in the others', one in ten twice, in HD and 4K). Ranges over four runs and more. Not in them: the network, IndexedDB, drawing.
+**An entry is its key, its visible categories, and for each the account, its server and its library's adult switch.** When the rail changes (`GroupedTitles.onChanged`), the screen opens the entry of the new rail: if all of that is the same, it is the same entry and nothing moves; else (an account joined, left, or changed server) it is read anew, from the cache.
+
+**Measured, from the code itself** (PR 2; Chromium 79 of `pnpm smoke:old-chromium`, headless on the laptop with nothing else running, main thread slowed 6 times; synthetic catalogue `QA-04`, each word ended in one of 100 ways, a year on every film; 60 % of each account's films in the others', one in ten twice, in HD and 4K). Four runs each. Not in them: the network, IndexedDB, drawing. Two figures are Provider order, then A–Z.
 
 | 5 accounts of | 700 films | 2,000 | 4,000 | One account of 6,676 |
 |---|---|---|---|---|
-| Copies → cards | 3,500 → 1,566 | 10,000 → 5,631 | 20,000 → 11,285 | 6,676 → 6,038 |
-| Receive one list from the worker (as today) | 3–15 ms | 17–58 ms | 43–110 ms | 118–210 ms |
-| **Added before the first films** (first 50 names) | 46–85 ms | 39–80 ms | 48–102 ms | 42–86 ms |
-| Read the names of one account, in slices | 0.05–0.4 s | 0.1–0.9 s | 0.3–1.4 s | 0.9–1.7 s |
-| Join one account | ≤ 32 ms | ≤ 71 ms | ≤ 111 ms | – |
-| Place its cards: Provider order; A–Z | ≤ 14; ≤ 40 ms | ≤ 42; ≤ 160 ms | ≤ 113; ≤ 358 ms | – |
-| **Longest task** | 85 ms | 160 ms | 113 ms (A–Z 358) | 216 ms (today's sort) |
-| Everything joined | 1.0–1.8 s | 2.4–4.7 s | 4.5–8.7 s | 1.7–2.9 s |
-| Another order, once all is joined (A–Z, once per choice) | ≤ 66 ms | 160–260 ms | 550–640 ms | ≤ 216 ms |
-| Memory held | 3.5 MB | 9.9 MB | 19.5 MB | 7.3 MB |
+| Copies → cards | 3,500 → 1,928 | 9,985 → 5,541 | 20,000 → 11,087 | 6,676 → 5,992 |
+| Receive one list from the worker (as today) | 8–13 ms | 23–41 ms | 48–89 ms | 116–136 ms |
+| **Added before the first films,** the first time after a start | 52–82; 64–161 ms | 41–52; 85–94 ms | 51–56; 139–155 ms | 44–84; 192–199 ms |
+| The same, at every later opening | 20–25; 31–47 ms | 11–12; 52–53 ms | 14–15; 95–99 ms | 13–18; 155–182 ms |
+| Join one account | 21–69 ms | 27–73 ms | 57–133 ms | – |
+| **Longest task** | 60; 65 ms | 54; 73 ms | 130; 175 ms | 136 ms (receiving); 165 ms (today's sort) |
+| Everything joined | 0.9–1.1; 1.1–1.2 s | 2.1–2.2; 2.4–2.5 s | 4.2; 4.8–5.1 s | 1.4; 1.6–1.7 s |
+| Another order, once all is joined (A–Z, once per choice) | 59–63 ms | 180–193 ms | 393–410 ms | 168–175 ms |
+| Memory held | 4.0 MB | 11.4 MB | 22.8 MB | 7.8 MB |
 
 An account has about 700 films a category (18,416 to 71,234 films in about 100 categories, docs/09 §2.7); the largest seen has 6,676.
 
-The table was measured when the key was read from the raw name. From the clean title, on the laptop: a name with a year costs 0.8 times that (4.2 µs for 5.4). One without a year costs 2.4 times, because its language is part of the key, and 7 times when its language stands behind the title (`… [FR]`). The catalogue measured gives a year to every film, so its figures stand. For lists without years, a slice of 50 names may then take up to 90 ms once warm, where it takes 13: PR 2 measures them, and cuts its slices by time if they pass 100 ms.
+**Without years** the language is part of the key, and a name costs more. The same, with no year anywhere, A–Z:
+
+| 5 accounts of | 2,000 | 4,000 | One account of 6,676 |
+|---|---|---|---|
+| Added before the first films: the first time; later | 108–112; 59–66 ms | 190–209; 108–124 ms | 211–243; 162–169 ms |
+| Longest task | 95 ms | 209 ms once, else 191 | 149 ms |
+| Everything joined | 3.8–3.9 s | 7.4–7.8 s | 2.6–2.7 s |
+| Memory held | 12.0 MB | 23.9 MB | 8.1 MB |
+
+A slice of 50 such names, uncut, takes 103–131 ms the first time, 15–25 ms at the middle and up to 74 ms later: hence `sliceMs`. The language behind the title (`… [FR]`) costs the most: 5 accounts of 2,000 were joined in 7.3 s, the longest task being 106 ms.
+
+**With other work on the laptop** everything takes twice as long, or more. The tasks that then pass 200 ms are two that one account's grid has today: receiving a list of 6,676 films, and sorting it in one go (up to 340 ms).
 
 **The new bound, in place of "one category of one account" (US-69 AC7):**
 
@@ -88,11 +104,11 @@ The table was measured when the key was read from the raw name. From the clean t
 | Each list | the byte guard, 12 MB | the byte guard, 32 MB |
 | Lists being read | 1; one that takes over 3 s lets the next start | the same |
 | Lists of one entry | one per category that the entry holds (5 accounts: usually 5) | the same |
-| **Copies held, all accounts** | **10,000** (about 10 MB) | **20,000** (about 20 MB) |
+| **Copies held, all accounts** | **10,000** (about 12 MB) | **20,000** (about 24 MB) |
 
-At 10,000 no task of the joining passes the 200 ms of US-26 AC4; choosing A–Z on the whole of it may, once, as it does today on the largest category. At 20,000 A–Z does too, on devices with a faster processor than the one this stands for (UNVERIFIED). AGENTS.md rule 5 holds: never a full list, one category at a time, the byte guard on.
+At 10,000 no task of the joining passes the 200 ms of US-26 AC4 (95 ms at most); choosing A–Z on the whole of it comes close, once (177–198 ms). At 20,000 the joining stays under it but for one task of 209 ms, and choosing A–Z takes 400 ms, on devices with a faster processor than the one this stands for (UNVERIFIED). AGENTS.md rule 5 holds: never a full list, one category at a time, the byte guard on.
 
-**Above the bound, today's screen.** An account whose list doesn't fit is **apart** (`MemberApart`): `too-many`, `too-large` (byte guard) or `failed`. The others are joined all the same. The screen then shows **From** again, with two kinds of rows: the joined accounts together, and each account apart, whose own grid opens as today. Without an account apart there is no From. When the first list is over the bound by itself, it is shown alone, and the others are apart.
+**Above the bound, today's screen.** An account whose list doesn't fit is **apart** (`MemberApart`): `too-many`, `too-large` (byte guard) or `failed`. The others are joined all the same, and once the bound is reached nothing more is asked for. Try again asks the accounts that failed, and all of them when there is nothing to show; a list over the byte guard gives the same answer until its refusal expires (6 h). The screen then shows **From** again, with two kinds of rows: the joined accounts together, and each account apart, whose own grid opens as today. Without an account apart there is no From. When the first list is over the bound by itself, it is shown alone, and the others are apart.
 
 **The companion isn't needed,** so production has the feature too. What else was looked at:
 - *The companion joins:* it would learn which accounts belong to one household (ADR-0011: it doesn't), and each account's index would have to exist first.
@@ -113,7 +129,7 @@ OD-25 item 4. A card stands where its first copy does and keeps that copy's pict
 
 Rejected: inserting above and scrolling by as much (the columns shift unless a whole number of rows comes in, and moving a scroll under a finger stops it on iOS); putting late films right after the held ones, as the search does (an A–Z grid that isn't in order looks broken); a "12 new films" button (one more thing to reach with a remote).
 
-**Back** finds the grid as it was left, whichever account's film was opened: the last entry is kept, not read again. Accounts that were still coming when the film was opened go on from there. After a reload the place is looked for as the accounts join.
+**Back** finds the grid as it was left, whichever account's film was opened: the last entry is kept, not read again. Accounts that were still coming when the film was opened go on from there. A first list that was left half read is read before any other, whichever account's it is: only it gives the cards on screen again, and they stay meanwhile. After a reload the place is looked for as the accounts join.
 
 ## 5. What a card shows
 
@@ -298,8 +314,8 @@ About 7 agent-days for the core. Each pull request turns its part of `cards.spec
 |---|---|---|---|
 | **0. What an episode's record says.** **Done** (#120) | As soon as this is merged: until then every episode played leaves an older record (§8). The series' year in the episode's item, so in its snapshot: `episodeItem` of the series page, the series that Up next and the player's next episode build for it (`features/series-detail/episodes.ts`, `home/up-next.ts`, `player/next-episode.ts`) and the finder's (`core/app/sources/finder.ts`). The season and the number in the position saved: `core/app/playback/resume.ts` asks for the place of the episode chosen once, when it starts, with the function that the other sources have (`episodePlaceIn`, from the cached details), because `PlayContext` has no field for it. What the code added: §8, "As built" | L3, L6, L7 | S |
 | **1. One rule.** **Done** (#119) | `core/app/search/cards.ts` takes `createCardJoin`; `SearchCard` is `TitleCard` | L3 | S |
-| **2. The open entry** | `title-cards.ts`: `createTitleCards` on `GroupedLists`, the accounts' turns, the limits. On the mock provider's three catalogues. §3's table again, from the real code | L3 | M |
-| **3. The libraries by title.** In review (#124) | `card-library.ts` (Continue watching, Up next, favourites, `begun`, the star, the minute, what an ended account knew, also when one account is left: §11), `card-memory.ts`; the call when a film is left, from the composition root (`apps/web`, L5: the player's state in `app.ts`, the rest in the lazy chunk). `AccountsLibrary` gives every record (`progress`) and those of every saved account (`saved`). What the code added: §8, "As built by PR 3" | L3 | M |
+| **2. The open entry.** **Done** (#123) | `title-cards.ts`, `entry.ts`: `createTitleCards` on `GroupedTitles.items`, the accounts' turns, the limits. On the mock provider's three catalogues. §3's table again, from the real code | L3 | M |
+| **3. The libraries by title.** **Done** (#124) | `card-library.ts` (Continue watching, Up next, favourites, `begun`, the star, the minute, what an ended account knew, also when one account is left: §11), `card-memory.ts`; the call when a film is left, from the composition root (`apps/web`, L5: the player's state in `app.ts`, the rest in the lazy chunk). `AccountsLibrary` gives every record (`progress`) and those of every saved account (`saved`). What the code added: §8, "As built by PR 3" | L3 | M |
 | **4. One list of copies** | `card-copies.ts`; the finder leaves hidden categories out and reads the clean title. The player's sheet gets the same rows, and **a copy of the card that a person chooses plays without `origin`** (§7): `core/app/playback/other-sources.ts` (L7's) asks `CardMemory`, and `resume.ts` needs nothing for it. The player's screen moves to that copy as to the next film (`ui/features/player`, L6, about 20 lines). **The account's next copy follows one that fails** (OD-26, §7): for a film, `other-sources.ts` takes it from `CardMemory` and `nextCopies` before it looks in another account; its states say it (an offer while it still looks; a try and a notice of the same account). In two pull requests if it passes 400 lines: C1 to C16, then C17 to C29 | L3, L7, L6 | M |
 | **5. Series in two accounts** | `sameEpisode` and `nextElsewhere` in use: the minute, the end screen's offer, and the next copy of an episode that fails, in another series of its account (§7) | L3, L7 | M |
 | **`US-71` a. The grids** | After 2 and `UI-15`: `features/browse/grouped-model.ts` over `TitleCards`, From only for accounts apart | L6 | M |

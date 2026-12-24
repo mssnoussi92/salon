@@ -132,6 +132,11 @@
   line-height: var(--type-secondary-line);
 }
 
+/* Try again under the note of a text that couldn't be read (CHORE-SIZE-17). */
+.again {
+  margin-block-start: var(--space-2);
+}
+
 .formats {
   margin-block-start: var(--space-1);
   padding-inline-start: calc(var(--icon-size-control) + var(--space-2) + 1.25em);

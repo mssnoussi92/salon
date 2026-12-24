@@ -2,13 +2,13 @@
 // §13). What the types promise is checked now; each `it.todo` becomes a test of the same name, beside
 // its code, in the pull request its section names (DESIGN.md §12). The rules have theirs already:
 // join, place, best, languages, records, series and limits. PR 1's (S1 to S5) are in
-// core/app/search/cards.test.ts, PR 3's (L1 to L29) in card-library.test.ts and card-memory.test.ts.
+// core/app/search/cards.test.ts, PR 2's (T1 to T19) in title-cards.test.ts, PR 3's (L1 to L29) in
+// card-library.test.ts and card-memory.test.ts.
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { TrackPreferences } from '../../../domain/index.ts';
 import { zapEntriesOfRows } from '../grouping.ts';
 import type { AccountItem, GroupedChannel, TitleKind } from '../types.ts';
 import { A, B, cardsOf, copy } from './cards.test-support.ts';
-import { CARD_LIMITS } from './limits.ts';
 import type { CardLibrary, CopyChoice, EntryCards, TitleCard, TitleCards } from './types.ts';
 
 describe('the types', () => {
@@ -48,37 +48,6 @@ describe('the types', () => {
     type Ready = Extract<EntryCards, { s: 'ready' }>;
     expectTypeOf<keyof Ready>().toEqualTypeOf<'s' | 'cards' | 'waiting' | 'coming' | 'apart'>();
   });
-});
-
-it('reads a slice of names in a task a remote control doesn’t feel: 100 ms', () => {
-  // The first slice, the slowest: 60 to 100 ms for 50 names, Chromium 79 slowed 6 times (§3).
-  expect(CARD_LIMITS.sliceItems * 2).toBeLessThanOrEqual(100);
-});
-
-describe('PR 2, the entry that is open: createTitleCards (DESIGN.md §3, §4)', () => {
-  it.todo('T1 the first account’s first cards are there after one slice, before any other account');
-  it.todo('T2 the others join one after another, in the accounts’ order');
-  it.todo(
-    'T3 an account that takes more than 3 s lets the next one start, and joins when it comes',
-  );
-  it.todo('T4 one that fails is apart with its error; Try again asks it alone');
-  it.todo('T5 the first account fails: the next one’s films show; all fail: the first failure');
-  it.todo('T6 an account that would pass `maxCopies` is apart, and those after it are still tried');
-  it.todo('T7 a list over the byte guard is apart, and nothing else of it is read');
-  it.todo('T8 a first list over `maxCopies` by itself is shown alone, the others apart');
-  it.todo('T9 no request but the entry’s categories: one of each account, one list at a time');
-  it.todo('T10 hidden categories and adult items are judged by each account’s own library');
-  it.todo('T11 with the first cards held, no held card moves or changes its picture');
-  it.todo('T12 `waiting` counts what belongs above; `settle` places it');
-  it.todo('T13 another order places everything, the lists read once');
-  it.todo('T14 opened again it is as it was left; another entry, of either kind, lets it go first');
-  it.todo('T15 a category read again behind is joined again whole, the held cards by their keys');
-  it.todo('T16 closed, it asks for nothing more, and what comes late is dropped');
-  it.todo(
-    'T17 an account that joins, leaves or changes server closes the entry and opens it again',
-  );
-  it.todo('T18 no log line holds a title, a category, an account or a host');
-  it.todo('T19 left while accounts were coming and opened again, they go on joining');
 });
 
 describe('PR 4, one list of copies: createCardCopies (DESIGN.md §7)', () => {

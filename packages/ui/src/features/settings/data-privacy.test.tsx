@@ -5,10 +5,11 @@
 // the mouse on the desktop, a finger on the phone, and French. The root's actions are the
 // test-support fake; placeholders only.
 import { appError } from '@salon/core/domain';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { account, fakeAccounts } from '../accounts/test-support.tsx';
 // The support loads Settings' lazy chunk before the tests (CHORE-FLAKE-8, -9).
 import { fakeData, settle, startSettings, stopSettings, sync } from './test-support.tsx';
+import type { SettingsData } from './types.ts';
 
 afterEach(stopSettings);
 
@@ -91,6 +92,33 @@ describe('the section (05 §4.12; OD-11: whom each action applies to)', () => {
   it('is hidden when the root gives no actions (05 P6)', async () => {
     await startSettings({ uiMode: 'tv' });
     expect(document.querySelector('nav')?.textContent).not.toContain('Data and privacy');
+  });
+});
+
+describe('its actions are a lazy part of the root’s (CHORE-SIZE-17)', () => {
+  it('asked for when Settings opens, not before, and not by About', async () => {
+    const loadData = vi.fn(() => Promise.resolve<SettingsData>(fakeData()));
+    const s = await startSettings({ open: '/about', loadData });
+    expect(loadData).not.toHaveBeenCalled();
+    await s.open('/settings');
+    expect(loadData).toHaveBeenCalledOnce();
+    expect(document.querySelector('nav')?.textContent).toContain('Data and privacy');
+    // Opened again: the same ones.
+    await s.open('/home');
+    await s.open('/settings');
+    expect(loadData).toHaveBeenCalledOnce();
+  });
+
+  it('not loaded: Settings says it didn’t load, and Try again asks for it again', async () => {
+    const loadData = vi.fn(() => Promise.resolve<SettingsData>(fakeData()));
+    loadData.mockRejectedValueOnce(new Error('offline'));
+    const s = await startSettings({ loadData });
+    expect(s.host.textContent).toContain('This screen didn’t load');
+    expect(document.querySelector('nav')).toBeNull();
+    sync(() => s.button('Try again').click());
+    await settle();
+    expect(loadData).toHaveBeenCalledTimes(2);
+    expect(document.querySelector('nav')?.textContent).toContain('Data and privacy');
   });
 });
 

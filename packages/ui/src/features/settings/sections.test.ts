@@ -5,14 +5,14 @@ import { defineScreen } from '../../shell/screen.ts';
 import { account, fakeAccounts } from '../accounts/test-support.tsx';
 import { rowsIn, visibleSections } from './sections.ts';
 import { fakeBackup, fakeData, fakeOtherSources } from './test-support.tsx';
-import type { SettingsDeps } from './types.ts';
+import type { SettingsParts } from './types.ts';
 
 const page = () =>
   Promise.resolve(
     defineScreen({ createModel: () => ({ dispose: () => undefined }), View: () => null }),
   );
 
-const base: SettingsDeps = {};
+const base: SettingsParts = {};
 
 const adult = { showAdult: writable(false), setShowAdult: () => Promise.resolve() };
 const autoplay = { on: writable(true), set: () => Promise.resolve() };
@@ -26,7 +26,7 @@ describe('visibleSections', () => {
   });
 
   it('adds each row once its feature is there, in 05 §4.12 order', () => {
-    const deps: SettingsDeps = {
+    const deps: SettingsParts = {
       ...base,
       accounts: '/accounts',
       adult,

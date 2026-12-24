@@ -65,6 +65,8 @@ export const tracksFr = {
     'Ce fichier est trop gros pour des sous-titres. Choisissez-en un de moins de 2 Mo.',
   'tracks.file.empty': 'Aucun sous-titre dans ce fichier. Choisissez un fichier .srt ou .vtt.',
   'tracks.file.unreadable': 'Ce fichier n’a pas pu être lu. Essayez-en un autre.',
+  'tracks.file.unloaded':
+    'Une partie de Salon ne s’est pas chargée. Vérifiez la connexion de cet appareil au serveur de la maison, puis choisissez de nouveau le fichier.',
   'tracks.file.unsupported': 'Les sous-titres d’un fichier ne peuvent pas s’afficher sur ce film.',
   'tracks.timing': 'Décalage',
   'tracks.timing.earlier': '−0,5 s',

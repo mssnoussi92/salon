@@ -27,7 +27,7 @@ import { createLanguagesSummary, type LanguagesSummary } from './languages-summa
 import { ABOUT_PATH, LICENCES_PATH, PAGE_PATHS } from './paths.ts';
 import { visibleSections } from './sections.ts';
 import type { Section, SectionId, SettingsShared, VersionState, Working } from './types.ts';
-import { parseVersionInfo } from './version.ts';
+import { fetchVersionJson, parseVersionInfo } from './version.ts';
 
 /** A language's own name (05 §7.6): the same words in both catalogues. */
 export const LANGUAGE_NAME = {
@@ -141,7 +141,7 @@ function createBase(ctx: AppContext, shared: SettingsShared): SettingsBaseModel 
         reading = false;
         if (!disposed) version.set(state);
       };
-      shared.version().then(
+      (shared.version ?? fetchVersionJson)().then(
         (body) => {
           const info = parseVersionInfo(body);
           if (info !== null) shared.known = info;

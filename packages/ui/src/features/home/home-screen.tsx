@@ -47,6 +47,7 @@ import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
 import { VirtualList } from '../../virtual/virtual-list.tsx';
 import type { TileProps } from '../../virtual/types.ts';
+import { expiryBannerOf } from '../accounts/expiry-banner.tsx';
 import { markerOf } from '../browse/markers.ts';
 import { openActionMenu } from '../movie-detail/more-menu.tsx';
 import { clockOf } from '../player/time.ts';
@@ -649,7 +650,11 @@ function HomeView({ model }: ScreenProps<HomeModel>) {
 /** Home's screen, for the active account (`deps`), with the feature's Up next details (`memory`). */
 export function homeScreen(deps: HomeDeps, memory: UpNextMemory): ScreenModule {
   return defineScreen({
-    createModel: (ctx) => createHomeModel(ctx, deps, memory),
+    createModel(ctx) {
+      // In the tick that shows Home, so its first render has the banner and nothing moves for it.
+      deps.banner?.show(expiryBannerOf);
+      return createHomeModel(ctx, deps, memory);
+    },
     View: HomeView,
   });
 }
