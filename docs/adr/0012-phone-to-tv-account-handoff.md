@@ -20,7 +20,7 @@
 2. **Reading needs the poll token**, which only the TV has. Guessing a code can at most *send* an account to a TV, and the TV **checks every account it receives** with the provider before showing the check card.
 3. **The envelope is versioned and holds a list** (amended for OD-16):
    ```ts
-   { v: 2, enc: 'none', accounts: [{ sourceType, nickname?, config, secrets }, …] }   // 1 to 20 accounts
+   { v: 2, enc: 'none', accounts: [{ sourceType, nickname?, config, secrets }, …] }   // 1 to 40 accounts
    ```
    - One account is a list of one: there is one shape, one schema and one TV screen. The order is the phone's (Accounts' order). The same server and user name appears once at most: the phone sends the first.
    - **Nobody reads a v1 envelope.** v1 carried one `account`. It was designed and never sent: no companion had shipped, and v0.1's client refused every handoff call (`CORE-12`). So v2 is the first version on the wire. The server answers 400 to any other `v`, and stores nothing.
@@ -33,7 +33,7 @@
    | Limit | Value | Why |
    |---|---|---|
    | Accounts per handoff | **20** | The number of saved accounts Salon supports (US-06 AC2), so "All" always fits. The schema refuses 0 and 21 |
-   | Body of the `PUT` | **32 KB** (was 8 KB); 413 above | A usual account is about 200 bytes, so 20 are about 4 KB. An account with every field at its limit (user name and password 256 characters each, a long address, a nickname) is about 1.2 KB, so 20 are about 24 KB |
+   | Body of the `PUT` | **64 KB** (was 8, then 32 KB); 413 above | A usual account is about 200 bytes, so 40 are about 8 KB. An account with every field at its limit (user name and password 256 characters each, a long address, a nickname) is about 1.2 KB, so 40 are about 48 KB |
    | Body of the `POST` | 1 KB (an empty JSON object) | It carries nothing; the JSON content type is the CSRF guard (03 §7.5) |
    | Open codes per instance | **16**; 503 above (the TV says the helper isn't responding) | A slot can now hold 32 KB. 16 slots are at most 512 KB, nothing beside the search index (ADR-0011). A household opens one or two |
    | Life of a code, read once, memory only, wrong codes | Unchanged: 10 min, once, never on disk, 5 per minute and per address | The rate limit counts codes, not accounts: one right code sends the whole list |
@@ -87,7 +87,7 @@
   export interface HandoffEnvelope {
     readonly v: 2;
     readonly enc: 'none';
-    /** 1 to 20 (HANDOFF_MAX_ACCOUNTS), in the phone's order. */
+    /** 1 to 40 (HANDOFF_MAX_ACCOUNTS), in the phone's order. */
     readonly accounts: readonly HandoffAccount[];
   }
   ```
@@ -112,4 +112,5 @@
 | 2026-12-07 | Status set to Accepted; first item of v0.2. Long-poll replaced by 2-second polling (GET answers 204 or 200 at once); `flush_interval -1`, GA-8 and GI-6 dropped. QR codes use the same channel's tailnet origin. A3 accepted. | CTO M-4; OD-02 D-11; OD-03 |
 | 2026-12-21 | Several accounts in one handoff: the envelope is v2 with 1 to 20 accounts (§3; v1 was never sent), the body limit goes from 8 to 32 KB, 16 open codes at most (§6), the phone's list with checkboxes and "All" (§7), the TV's check and choice screen (§8), the match by server and user name (§9), Replace becomes an unticked offer for an account that is out or nearly (§10), the entry points and the capabilities flag (§11). Protocol, rate limit, life of a code, read-once and memory-only unchanged. A contract PR changes `HandoffEnvelope` before `CMP-02`. `DOC-0012b` | OD-16 item 2 |
 | 2026-12-22 | §11: a 502 counts as no companion too (production until its first promote), and the page behind `#/send` says that sending needs the home server instead of not appearing, as `US-05b` built it. No decision is reversed. | #51, #61 |
+| 2026-12-24 | §3, §6: 1 to 40 accounts in one handoff instead of 20, and a body of 64 KB instead of 32: the owner's household has 22 saved accounts. The codes, their life, read-once and memory-only are unchanged; 16 open codes hold 1 MB at most. | The owner's test of 2026-12-24; `CHORE-SEND-19`; AM-46 |
 | 2026-12-22 | The contract is made (Consequences): `HandoffEnvelope` and `HandoffEnvelopeSchema` in core are version 2, the two temporary copies are gone, and `HttpRequest.method` takes `PUT`. The wire doesn't change. No decision is reversed. | `CORE-01c`; #46, #49 |

@@ -63,7 +63,7 @@ export interface HandoffAccount {
 export interface HandoffEnvelope {
   readonly v: 2;
   readonly enc: 'none';
-  /** 1 to 20 (HANDOFF_MAX_ACCOUNTS), in the phone's order. */
+  /** 1 to 40 (HANDOFF_MAX_ACCOUNTS), in the phone's order. */
   readonly accounts: readonly HandoffAccount[];
 }
 

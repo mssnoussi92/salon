@@ -158,12 +158,12 @@ describe('HandoffEnvelopeSchema (ADR-0012 §3)', () => {
     expect(result).toEqual({ ok: true, value: envelope });
   });
 
-  it('holds 1 to 20 accounts', () => {
+  it('holds 1 to 40 accounts', () => {
     const many = (count: number) => envelopeOf(...Array.from({ length: count }, () => account));
-    expect(HANDOFF_MAX_ACCOUNTS).toBe(20);
+    expect(HANDOFF_MAX_ACCOUNTS).toBe(40);
     expect(parseWith(HandoffEnvelopeSchema, many(1)).ok).toBe(true);
-    expect(parseWith(HandoffEnvelopeSchema, many(20)).ok).toBe(true);
-    for (const count of [0, 21]) {
+    expect(parseWith(HandoffEnvelopeSchema, many(40)).ok).toBe(true);
+    for (const count of [0, 41]) {
       expect(parseWith(HandoffEnvelopeSchema, many(count))).toEqual({
         ok: false,
         error: ['accounts'],

@@ -26,8 +26,8 @@ import { HandoffSessionSchema } from './session.ts';
 
 const HANDOFF_CALL_TIMEOUT_MS = 10_000;
 const HANDOFF_POLL_TIMEOUT_MS = 5_000;
-/** Above any answer: the companion takes envelopes of 32 KB at most (ADR-0012 §6). */
-const MAX_BYTES = 64_000;
+/** Above any answer: the companion takes envelopes of 64 KB at most (ADR-0012 §6). */
+const MAX_BYTES = 80_000;
 
 export interface HandoffCallsDeps {
   /** The platform's transport on the main thread, as CORE-12's client. */
