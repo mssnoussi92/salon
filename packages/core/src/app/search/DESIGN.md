@@ -177,13 +177,13 @@ The visibility rule stays where it is (`LibraryChoices.isVisible`: adult, the pe
 - **In one task,** the largest category measured (6,676 films) would take over a second to prepare: hence the parts of 500.
 - **UNVERIFIED on the owner's TV.** The factor 6 is an assumption, and a slowed laptop doesn't have the TV's memory.
 
-**From the last key to the cards** (`pnpm companion:search`): the test build's worker and CSP in today's Chromium, the real companion, the mock provider's three small accounts, one of them slow and one refused. The 300 ms of the pause are in every figure. The lowest and the highest of the runs, three to five a figure, on a build server that others use too.
+**From the last key to the cards** (`pnpm companion:search`): the test build's worker and CSP in today's Chromium, the real companion, the mock provider's three small accounts, one of them slow and one refused. The 300 ms of the pause are in every figure. The lowest and the highest of the runs, five to seven a figure, on a build server that others use too: with nobody else on it (`CHORE-SEARCH-17`, two runs of each) the cold search takes 326 ms, and 342 and 345 slowed. The 540 are from the review of #118.
 
 | | Not slowed | The page slowed 6 times |
 |---|---|---|
-| Cold: one account by its index, two by their opened categories | 376 to 498 ms | 350 to 701 ms |
-| Warm: two by their index, the refused one by its opened categories | 307 to 495 ms | 315 to 576 ms |
-| Without the companion, the first text after it went included | 305 to 330 ms | 323 to 420 ms |
+| Cold: one account by its index, two by their opened categories | 326 to 540 ms | 342 to 701 ms |
+| Warm: two by their index, the refused one by its opened categories | 306 to 495 ms | 312 to 576 ms |
+| Without the companion, the first text after it went included | 304 to 330 ms | 304 to 420 ms |
 
 The catalogues are tiny, so this is the way there and back, not the matching: that is above, and in ADR-0011 §6 for the companion. Only the page is slowed, not its worker.
 

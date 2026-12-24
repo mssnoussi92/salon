@@ -264,6 +264,44 @@ describe('several accounts, one list', () => {
     expect(changes).toBe(2);
   });
 
+  it('S8 indexes that come one after another don’t push the 400 ms back', async () => {
+    const t = opened({ indexed: [] });
+    for (const n of [1, 2]) {
+      t.at(n).titles.push(title('movie', '3', `Quill whole ${String(n)}`, { categoryIds: ['8'] }));
+    }
+    await t.search('quill');
+    expect(t.films()).not.toContain('Quill whole 1 1');
+    // The second one comes before the first has answered, and takes a while.
+    t.at(1).ms.index = 200;
+    t.at(2).ms.index = 3 * SECOND;
+    t.built(1);
+    await t.run(100);
+    t.built(2);
+    await t.run(299);
+    expect(t.films()).not.toContain('Quill whole 1 1');
+    await t.run(1);
+    expect(t.films()).toContain('Quill whole 1 1');
+    expect(t.visit.view.get().busy).toBe(true);
+    await t.run(3 * SECOND);
+    expect(t.films()).toContain('Quill whole 2 2');
+    expect(t.visit.view.get().busy).toBe(false);
+  });
+
+  it('S9 an answer that comes while the others are being merged joins them: one list, once', async () => {
+    const t = opened();
+    const seen: string[][] = [];
+    let last = t.visit.view.get().cards;
+    t.visit.view.subscribe(({ cards }) => {
+      if (cards !== last) seen.push(shown(cards.movie));
+      last = cards;
+    });
+    // Its time comes with the end of the wait, after the merge has begun and before its first task.
+    t.at(3).ms.index = 400;
+    await t.search('quill');
+    expect(seen).toEqual([['Quill 1 2 3', 'Quill part 1 1', 'Quill part 2 2', 'Quill part 3 3']]);
+    expect(t.log.lines.filter(({ message }) => message === 'search: answered')).toHaveLength(1);
+  });
+
   it('S9 each kind is merged in a task of its own', async () => {
     const t = opened({ accounts: [{ n: 1 }] });
     t.visit.type('quill');
@@ -463,6 +501,16 @@ describe('an account that has no index, and a companion that doesn’t answer', 
       expect(t.visit.line.get()).toBeNull();
     },
   );
+
+  it('S23 a refused one whose index then goes is waited for: the line speaks of its build', async () => {
+    const t = opened({ accounts: [{ n: 1 }, { n: 2 }] });
+    t.at(2).failures.index = refused(500);
+    await t.search('quill');
+    expect(t.visit.line.get()).toEqual({ say: 'limited-for', count: 1, accountId: id(2) });
+    // No search says so: the question about its build does.
+    t.lost(2);
+    expect(t.visit.line.get()).toEqual({ say: 'soon-for', count: 1, accountId: id(2) });
+  });
 
   it('S25 a companion that comes while a text is on screen: the text is asked again', async () => {
     const t = opened({ accounts: [{ n: 1 }, { n: 2 }], indexed: [1], isAvailable: false });
