@@ -202,6 +202,35 @@ describe('a preset without a title (DESIGN.md §6)', () => {
     expect(offers(adult, DUB)).toBe(true);
   });
 
+  it('T2c not for a switch that only puts the ticks of a library in another order', async () => {
+    const t = await setup();
+    for (const id of ['9', '3']) {
+      const category = {
+        kind: 'movie',
+        id,
+        name: `Concerts ${id}`,
+        order: 0,
+        adult: false,
+      } as const;
+      await t.choices(1).setOverride('movie', { ...category, langTags: ['ar'] }, 'hide');
+    }
+    await flush();
+    const ticks = () =>
+      t
+        .choices(1)
+        .state.get()
+        .overrides.movie.map((one) => one.categoryId);
+    expect(ticks()).toEqual(['9', '3']);
+    answer(t, DUB, { 1: 0, 2: 0, 3: 0 });
+    expect(offers(t, DUB)).toBe(false);
+
+    await t.session.activate(t.session.id(2));
+    await t.choices(1).ready();
+    await flush();
+    expect(ticks()).toEqual(['3', '9']);
+    expect(offers(t, DUB)).toBe(false);
+  });
+
   it('T2c not for what changes none of them: another account in use, a check, a channel hidden', async () => {
     const t = await emptied();
     await t.session.activate(t.session.id(2));

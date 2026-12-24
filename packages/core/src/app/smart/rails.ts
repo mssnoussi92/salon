@@ -43,8 +43,9 @@ export function createSmartRails(deps: SmartRailsDeps): SmartRails {
         const libraryKey = account(id)?.libraryKey;
         if (libraryKey === undefined) return [id];
         const { selection, showAdult, overrides } = languages.of(libraryKey).state.get();
-        const ticks = overrides[kind].map((one) => [one.categoryId, one.visibility]);
-        return [id, indexes.refOf(id)?.builtAt, selection, showAdult, ticks];
+        const ticks = overrides[kind].map((one) => `${one.categoryId} ${one.visibility}`);
+        // In no order: they stand as they were made, and after a switch as the store has them.
+        return [id, indexes.refOf(id)?.builtAt, selection, showAdult, ticks.sort()];
       }),
     );
 

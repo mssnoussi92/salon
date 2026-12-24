@@ -80,6 +80,7 @@ const inputFor = ({ port }: Pick<Panel, 'port'>): BuildInput => ({
   config: { baseUrl: `http://127.0.0.1:${port}` },
   secrets: LOGIN,
   partFile,
+  index: '3f2a9c01',
   ownNetworks: [new BlockList()],
   allowLoopback: true,
 });

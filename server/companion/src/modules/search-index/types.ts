@@ -38,6 +38,8 @@ export type TitleCounts = Readonly<Record<CatalogueKind, number>>;
 export interface BuildInput extends BuildRequest {
   /** `<indexId>.part`, beside the finished files; the main thread renames it, or removes it. */
   readonly partFile: string;
+  /** The index in a log line: the first 8 characters of its ID, as in the main thread's own lines. */
+  readonly index: string;
   /** The household's own networks, never asked whatever a name resolves to (address.ts). */
   readonly ownNetworks: readonly BlockList[];
   /** Only for the `dev` instance: the mock provider is on this laptop. */
