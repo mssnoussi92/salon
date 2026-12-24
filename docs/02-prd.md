@@ -506,7 +506,7 @@ If v0.1 runs late, cut these **Should** items in this order. Each one moves to v
 | PERS-09 | Clean-titles switch | C | Later (was R2) | |
 | PERS-10 | Smart categories (saved filters) | M | v0.2 | **OD-09:** rating ≥ N, year, language chips, genre; built from the companion's whole-catalogue index (`US-64`) |
 | PERS-11 | "You may like" recommendations | C | Later (07 §6.2, OD-20) | **OD-09:** from the household's own watch history, computed on the home server, no outside service (`REC-01`) |
-| PERS-10 | Idle screensaver | C | Later | |
+| PERS-12 | Idle screensaver | C | Later | `PERS-10` until 2026-12-24, an ID that smart categories had too |
 
 #### Sync (SYNC)
 | ID | Feature | Pri | Release | Notes |
@@ -991,7 +991,7 @@ The stories are grouped into twelve epics. Every v0.1 and v0.2 feature ID is cov
   - the server holds the credentials **in memory only, while the build runs**
   - a first build for the measured catalogue finishes within **120 s**
   - meanwhile, search covers the categories cached on the device and shows "Full search ready in about a minute"
-- **AC4** The index contains no credentials. Its ID is computed on the server, as an HMAC of the host and the username or, if G0-9 shows that replacement accounts share stream ids, of the host and a catalogue fingerprint, so a replacement account reuses the index (A4, CTO m-10). It's deleted after 30 days without use. It's refreshed at most once every 6 hours per account.
+- **AC4** The index contains no credentials. Its ID is computed on the server, as an HMAC of the host and the username or, if G0-9 shows that replacement accounts share stream ids, of the host and a catalogue fingerprint, so a replacement account reuses the index (A4, CTO m-10). It's deleted after 30 days without use. It's refreshed at most once every 6 hours per account, and once more when a new version of Salon reads titles or languages by other rules (AM-40): only when a build is asked for, never by itself.
 - **AC5** Given the companion API can't be reached, then search covers the categories cached on this device and says "Searching only categories you've opened".
 - **AC6** Categories hidden by the language choices (US-63) and adult categories (`PAR-02`) are left out of the results.
 - **AC7** Choosing a result opens the same detail page or player as browsing does.
