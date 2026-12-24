@@ -13,7 +13,9 @@ export const SEARCH_LIMITS: SearchLimits = {
   companionAwayMs: 30 * SECOND,
   indexMaxAgeMs: 24 * 60 * MINUTE,
   pollMs: 3 * SECOND,
-  stoppedRestMs: 5 * MINUTE,
+  // The companion's own five minutes begin later, once its worker has ended: `cancel` waits for that,
+  // 10 s at most. Asked before, it answers as if another screen had stopped the build.
+  stoppedRestMs: 5 * MINUTE + 10 * SECOND,
   usualBuildMs: MINUTE,
   promiseMs: 2 * MINUTE,
   longestBuildMs: 5 * MINUTE,
