@@ -31,7 +31,7 @@ With what only they bring, a build without the channel list is 17.7 KB lighter, 
 4. **The fingers** (`touch`): with the screen, on touch only, so the first touch has them. After a switch of the interface mode to Touch they come with the next film (US-15 AC2).
 5. **A failed stylesheet** is asked for again (`tools/retry-styles.ts`). Found by hand: Vite's loader never does, so Try again brought a screen back without its styles, and a panel's part never came.
 
-The first four columns are from before #127, the last two with it (`CORE-20`), since it took the chunk to its limit:
+The first four columns are from before #127 (`CORE-20`), which took the chunk to its limit; the last two are with it:
 
 | KB | Before | List | Sheets | Fingers | `main`, d25e38b | This branch on it | Limit |
 |---|---|---|---|---|---|---|---|
