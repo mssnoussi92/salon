@@ -83,6 +83,8 @@ describe('copiesInOrder', () => {
       'Larkhollow [4K] (2021)',
       'Larkhollow UHD 2021',
       'Larkhollow Ultra HD (2021)',
+      'Larkhollow Ultra-HD 2021',
+      'Larkhollow (2021) UltraHD',
       'Larkhollow 2021 2160p HEVC HDR',
     ]) {
       expect(names([hd, fhd, copy(1, name)])).toEqual([name, hd.item.name, fhd.item.name]);

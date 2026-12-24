@@ -2,12 +2,13 @@
 // engine, Movies grid, film page and player, over CORE-11b's LibraryService: Play takes the grid
 // with it, in its order; Next film in the player, then Back: the page of the film on screen, in the
 // first one's place, then the grid on its poster. Placeholders only.
-import { itemKeyOf, type Progress } from '@salon/core/domain';
-import type { PlayContext } from '@salon/core/ports';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { itemKeyOf, type AccountId, type Progress } from '@salon/core/domain';
+import { writable, type PlayContext } from '@salon/core/ports';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
 import { testLibrary } from '../browse/test-support.tsx';
 import { movieEn } from './messages.en.ts';
+import { createMovieDetailModel } from './movie-detail-model.ts';
 import {
   ACCOUNT,
   cached,
@@ -176,6 +177,41 @@ describe('Back from another film (AC10)', () => {
     expect(heading(d)).toBe(title(2));
     expect(d.writes[d.writes.length - 1]).toBe(pathOf(2));
   });
+
+  it.each([
+    ['the account in use', undefined, ACCOUNT.id, undefined],
+    ['another account', OTHER.id, OTHER.id, OTHER.id],
+    [
+      'the account in use, a copy of it chosen in another one (CORE-20)',
+      undefined,
+      OTHER.id,
+      OTHER.id,
+    ],
+    ['another account, one chosen in the one in use', OTHER.id, ACCOUNT.id, ACCOUNT.id],
+  ])(
+    'the page of a film of %s: its own, by its account',
+    async (_name, acc, accountId: AccountId, named) => {
+      const active = writable<typeof ACCOUNT | null>(acc === undefined ? ACCOUNT : OTHER);
+      const [first, then] = FILMS;
+      if (first === undefined || then === undefined) throw new Error('no film');
+      const itemKey = itemKeyOf(ACCOUNT.libraryKey, 'movie', then.id);
+      const d = await startDetail();
+      const navigate = vi.fn(() => true);
+      const model = createMovieDetailModel(
+        { ...d.shell.context, navigation: { ...d.shell.context.navigation, navigate } },
+        {
+          session: { active },
+          player: { play: () => true, lastFilm: () => ({ accountId, item: then, itemKey }) },
+        },
+        { item: null },
+        { id: first.id, ...(acc === undefined ? {} : { acc }) },
+      );
+      model.restore?.(null);
+      const path = `/movie/${then.id}${named === undefined ? '' : `?acc=${named}`}`;
+      expect(navigate).toHaveBeenCalledExactlyOnceWith(path, { replace: true });
+      model.dispose();
+    },
+  );
 
   it('back on the film it was opened on: that film’s page and poster, as before', async () => {
     const d = await pageOf(1);

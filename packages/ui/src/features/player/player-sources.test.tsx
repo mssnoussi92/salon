@@ -3,19 +3,25 @@
 // panel's offers ("Looking…", the offers labelled, "Trying “‹nickname›”…", "Not in your other
 // accounts", "Also tried: …", Other sources…), which never take the focus; the notice and the
 // source line once a copy plays; Try again plays the first source; the sheet from ⋯ More and from
-// the panel; a zap or Back cancels; with one saved account nothing new shows. French words too.
+// the panel; a zap or Back cancels; with one saved account nothing new shows. A copy of the film's card
+// chosen there is the film on screen once it plays (CORE-20). French words too.
 // Placeholders only (AGENTS.md rule 2): accounts "Trial Monday", "Backup" and "Spare" on
 // provider.example.
 import {
+  createCardMemory,
   createOtherSources,
   lineOf,
+  listWith,
   type AccountSearch,
   type AccountView,
+  type BusyRefusal,
   type FindOpts,
   type FindOrigin,
   type FindRun,
+  type LibraryService,
   type OtherSourcesHandle,
   type SourceCandidate,
+  type TitleCard,
 } from '@salon/core/app';
 import {
   accountIdFromBytes,
@@ -24,7 +30,9 @@ import {
   libraryKeyOf,
   sourceKeyOf,
   type AccountId,
+  type ItemKey,
   type ItemSummary,
+  type LibraryKey,
 } from '@salon/core/domain';
 import {
   writable,
@@ -36,23 +44,32 @@ import {
   type WritableStore,
 } from '@salon/core/ports';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { defineScreen } from '../../shell/screen.ts';
+import type { FeatureModule, TogetherLists } from '../../shell/types.ts';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
+import { ACCOUNT, cached, fakeCatalogue } from '../browse/test-support.tsx';
 import { labelFor } from '../errors/test-support.ts';
+import { fakePages } from '../movie-detail/test-support.tsx';
+import { episodeItem } from '../series-detail/episodes.ts';
 import { streamLinkEn } from '../stream-link/messages.en.ts';
 import { playerEn } from './messages.en.ts';
 import { playerFr } from './messages.fr.ts';
 import {
   contextOf,
   FILM,
+  filmContextOf,
+  filmList,
   handOver,
   HOME_TITLE,
   liveChannels,
+  ROUTE,
   settle,
   startPlayer,
   stopPlayers,
   zapContextOf,
   type FakePlayback,
   type Player,
+  type PlayerOptions,
 } from './test-support.tsx';
 
 let dom: Dom;
@@ -95,25 +112,28 @@ function yearless(item: ItemSummary): ItemSummary {
   return out;
 }
 
-/** Account `id`'s copy of `item` (its own port on provider.example), at `level`. */
-function copyOf(
-  item: ItemSummary,
-  id: AccountId,
-  level: SourceCandidate['level'] = 'exact',
-  extra: Partial<ItemSummary> = {},
-): SourceCandidate {
-  const library = libraryKeyOf(
+/** Account `id`'s server: its own port on provider.example. */
+const libraryOf = (id: AccountId): LibraryKey =>
+  libraryKeyOf(
     sourceKeyOf('xtream', {
       scheme: 'http',
       host: 'provider.example',
       port: 9000 + parseInt(id.slice(-2), 16),
     }),
   );
+
+/** Account `id`'s copy of `item`, at `level`. */
+function copyOf(
+  item: ItemSummary,
+  id: AccountId,
+  level: SourceCandidate['level'] = 'exact',
+  extra: Partial<ItemSummary> = {},
+): SourceCandidate {
   const copy: ItemSummary = { ...item, id: `${item.id}-${id.slice(-1)}`, ...extra };
   return {
     accountId: id,
     item: copy,
-    itemKey: itemKeyOf(library, item.kind, copy.id),
+    itemKey: itemKeyOf(libraryOf(id), item.kind, copy.id),
     level,
     langHint: ['fr'],
   };
@@ -229,20 +249,32 @@ async function setup(
     readonly uiMode?: UiMode;
     readonly locale?: 'fr-FR';
     readonly accounts?: readonly AccountView[];
+    /** The card met (CORE-20). Default: none, as while no screen notes one. */
+    readonly card?: TitleCard;
+    readonly player?: Pick<PlayerOptions, 'accounts' | 'services' | 'pages' | 'busyRetry'>;
   } = {},
 ): Promise<Setup> {
   const accounts = writable<readonly AccountView[]>(options.accounts ?? THREE);
   const finder = new Finder(() => accounts.get().map((one) => one.id));
+  const memory = createCardMemory({ byTitle: () => true });
+  if (options.card !== undefined) memory.note(options.card);
   let made: OtherSourcesHandle | null = null;
   const p = await startPlayer({
     uiMode: options.uiMode ?? 'tv',
     ...(options.locale === undefined ? {} : { locale: options.locale }),
+    ...options.player,
     sources: (playback, clock) => {
       const policy = createOtherSources({
         playback,
         intents: countIntents(playback),
         finder,
         accounts,
+        // An episode is looked for by its place in the series (CORE-20's test).
+        episodePlace: () => Promise.resolve({ season: 1, number: 1 }),
+        cards: {
+          of: (key) => memory.of(key),
+          choice: () => ({ accounts: [A, B, C], languages: [] }),
+        },
         db: memoryDb(),
         clock,
         log: silent,
@@ -254,6 +286,7 @@ async function setup(
         notice: policy.notice,
         accounts,
         lineOf,
+        listWith,
         list: (signal) => policy.list(signal),
         choose: (candidate) => policy.choose(candidate),
         retryOrigin: () => policy.retryOrigin(),
@@ -843,5 +876,431 @@ describe('in French (05 §4.11.7)', () => {
     await fail(p, ctx);
     expect(plainButtons(p)).toContain(plain(playerFr['player.sources.offer']('Backup')));
     expect(buttons(p)).toContain(playerFr['player.sources.more']);
+  });
+});
+
+describe('a copy of the film’s card, chosen in Sources (CORE-20)', () => {
+  const FILMS = filmList(4);
+  const FILM_2 = FILMS[1] as ItemSummary;
+  const FILM_3 = FILMS[2] as ItemSummary;
+  const mine = contextOf(FILM_2);
+  /** The account in use has it twice; Backup has it under an ID that is another film's here. */
+  const mineIn4K = { ...contextOf({ ...FILM_2, id: '790', name: 'Film 2 4K' }), langHint: [] };
+  const theirs = copyOf(FILM_2, B, 'exact', {
+    id: FILM_3.id,
+    name: 'Example Film 2',
+    title: 'Example Film 2',
+  });
+  const CARD = {
+    key: 'movie|film 2|2002',
+    sources: [{ ...mine, langHint: [] }, mineIn4K, theirs],
+  } as unknown as TitleCard; // only what the policy reads
+
+  const libraryAt = (left: Readonly<Record<string, number>>): LibraryService =>
+    ({
+      resumeAt: (key: ItemKey) => left[key],
+      progressOf: () => undefined,
+    }) as unknown as LibraryService; // only what the player reads
+  const page = defineScreen({
+    createModel: (_ctx, params) => ({ id: params['id'], dispose: () => undefined }),
+    View: ({ model }) => <h1>{`Page ${String(model.id)}`}</h1>,
+  });
+  const pages: FeatureModule = {
+    id: 'pages',
+    routes: ['/movie/:id', '/accounts/:id/replace'].map((pattern) => ({
+      pattern,
+      load: () => Promise.resolve(page),
+    })),
+  };
+
+  /**
+   * Two servers, each with its library: Film 3 left at 100 s here, Backup's copy at 750 s there.
+   * `server`: Backup's; the first account's own for two subscriptions on one server.
+   */
+  const refused = writable<BusyRefusal | null>(null);
+  async function start(
+    card: TitleCard | null = CARD,
+    opened: PlayContext = filmContextOf(FILMS, 1),
+    server: LibraryKey = libraryOf(B),
+  ): Promise<Setup> {
+    const there = libraryAt({ [theirs.itemKey]: 750 });
+    const lists = {
+      library: { of: (key: LibraryKey) => (key === libraryOf(B) ? there : libraryAt({})) },
+      languages: { of: () => ({}) },
+    } as unknown as TogetherLists; // only what the player's page reads
+    const s = await setup({
+      ...(card === null ? {} : { card }),
+      player: {
+        pages: [pages],
+        busyRetry: refused,
+        accounts: {
+          pages: fakePages([
+            { ...ACCOUNT, nickname: 'Trial Monday', catalogue: fakeCatalogue() },
+            { id: B, libraryKey: server, nickname: 'Backup', catalogue: fakeCatalogue() },
+          ]),
+          inUse: ACCOUNT,
+        },
+        services: {
+          library: libraryAt({ [contextOf(FILM_3).itemKey]: 100 }),
+          across: { load: () => Promise.resolve(lists), loaded: () => lists, missing: () => false },
+        },
+      },
+    });
+    await s.p.openContext(opened);
+    plays(s.p, 600);
+    return s;
+  }
+  function plays(p: Player, current: number): void {
+    p.act(() => {
+      p.playback.position.set({ current, duration: 6000 });
+      p.playback.playing();
+    });
+  }
+  async function openSheet(p: Player): Promise<void> {
+    if (!p.shown()) p.press('up');
+    p.act(() => p.button(playerEn['player.more']).click());
+    await settle();
+    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (each) => each.textContent === playerEn['player.sources.title'],
+    );
+    if (item === undefined) p.act(() => p.button(playerEn['player.sources.title']).click());
+    else p.act(() => item.click());
+    await settle();
+  }
+  /** Chooses the row of the sheet with this name. */
+  async function choose(p: Player, name: string): Promise<void> {
+    await openSheet(p);
+    const row = [...document.querySelectorAll<HTMLElement>('[role="dialog"] button')].find((each) =>
+      each.textContent?.startsWith(name),
+    );
+    if (row === undefined) throw new Error(`no "${name}" row`);
+    p.act(() => row.click());
+    await settle();
+  }
+  /** The film plays to its end. */
+  async function ends(p: Player): Promise<void> {
+    await settle();
+    p.act(() => p.playback.state.set({ s: 'releasing', reason: 'ended' }));
+    p.act(() => p.playback.state.set({ s: 'idle' }));
+  }
+  /** `ctx` fails because its account has expired; then the panel's Replace details. */
+  async function expires(p: Player, ctx: PlayContext): Promise<void> {
+    const error = appError('ACCOUNT_EXPIRED', 'play');
+    p.act(() => p.playback.state.set({ s: 'releasing', reason: 'error' }));
+    p.act(() => p.playback.state.set({ s: 'failed', ctx, error, external: [] }));
+    await settle();
+    p.act(() => p.button(labelFor('replace')).click());
+  }
+  /** Channel ▲, and the channel that it starts. */
+  function zapped(p: Player): PlayContext {
+    p.press('channelUp');
+    p.act(() => p.clock.advance(400));
+    const now = p.playback.state.get();
+    if (now.s !== 'starting') throw new Error(`no zap (${now.s})`);
+    return now.ctx;
+  }
+  /** The title and the source line, as the controls show them. */
+  const line = (p: Player): string => plain(heading(p));
+  const last = (p: Player): PlayContext => p.playback.last();
+  const chosenThere = { accountId: B, itemKey: theirs.itemKey };
+
+  it('C6 the sheet: its own account’s other version right under it, then the others’, at once', async () => {
+    const s = await start();
+    s.finder.holding = true;
+    await openSheet(s.p);
+    const rows = [...document.querySelectorAll('[role="dialog"] button, [role="dialog"] p')].map(
+      (each) => plain(each.textContent ?? ''),
+    );
+    expect(rows.slice(rows.indexOf('Trial MondayPlaying'))).toEqual([
+      'Trial MondayPlaying',
+      'Film 2 4K',
+      'Backup',
+      'Example Film 2',
+      'SpareLooking…',
+      playerEn['player.sources.foot'],
+    ]);
+  });
+
+  it('C15 once it plays it is the film on screen: its title, its account, Play again and Back', async () => {
+    const { p } = await start();
+    await choose(p, 'Example Film 2');
+    expect(last(p)).toMatchObject({ ...chosenThere, startAtSec: 600 });
+    expect(last(p).origin).toBeUndefined();
+    // Until it shows a picture the screen is on the film before it.
+    expect(line(p)).toBe('Film 2·, Backup');
+    plays(p, 620);
+    expect(line(p)).toBe('Example Film 2·, Backup');
+    // To its end, then Play again.
+    await ends(p);
+    p.act(() => p.button(playerEn['player.again']).click());
+    expect(last(p)).toMatchObject({ ...chosenThere, startAtSec: 0 });
+    expect(last(p).origin).toBeUndefined();
+    plays(p, 5);
+    p.press('back');
+    p.press('back');
+    await settle();
+    expect(heading(p)).toBe(`Page ${theirs.item.id}`);
+    expect(p.writes[p.writes.length - 1]).toBe(
+      `#/movie/${theirs.item.id}?acc=${encodeURIComponent(B)}`,
+    );
+  });
+
+  it('C15 when it stops, Try again is its own, and the panel is about its account', async () => {
+    const s = await start();
+    const { p } = s;
+    await s.policy().setMode('off');
+    await choose(p, 'Example Film 2');
+    plays(p, 620);
+    p.act(() => p.playback.state.set({ s: 'releasing', reason: 'error' }));
+    const error = appError('ACCOUNT_EXPIRED', 'play');
+    p.act(() => p.playback.state.set({ s: 'failed', ctx: last(p), error, external: [] }));
+    await settle();
+    p.act(() => p.button(labelFor('retry')).click());
+    expect(last(p)).toMatchObject({ ...chosenThere, startAtSec: 620 });
+    p.act(() => p.playback.state.set({ s: 'failed', ctx: last(p), error, external: [] }));
+    await settle();
+    p.act(() => p.button(labelFor('replace')).click());
+    expect(p.writes[p.writes.length - 1]).toBe(`#/accounts/${B}/replace`);
+  });
+
+  it.each(['ask', 'off'] as const)(
+    'C14 it shows no picture (%s): its failure, then Try again plays the film before it, where it was',
+    async (mode) => {
+      const s = await start();
+      const { p } = s;
+      await s.policy().setMode(mode);
+      await choose(p, 'Example Film 2');
+      await fail(p, last(p));
+      expect(line(p)).toBe('Film 2·, Backup');
+      expect(p.focused()).toBe('retry');
+      p.press('ok');
+      await settle();
+      expect(last(p)).toMatchObject({ accountId: A, itemKey: mine.itemKey, startAtSec: 600 });
+      plays(p, 600);
+      expect(line(p)).toBe('Film 2·, Trial Monday');
+    },
+  );
+
+  it('C14 a busy account: "Trying again…" while its one retry waits', async () => {
+    const { p } = await start();
+    await choose(p, 'Example Film 2');
+    p.act(() => p.playback.state.set({ s: 'releasing', reason: 'zap' }));
+    p.act(() => p.playback.state.set({ s: 'starting', ctx: last(p), route: ROUTE, since: 0 }));
+    p.act(() => p.playback.state.set({ s: 'releasing', reason: 'error' }));
+    expect(p.text()).toContain(playerEn['player.starting']);
+    p.act(() => refused.set({ itemKey: theirs.itemKey }));
+    expect(p.text()).toContain(playerEn['player.busy.retry']);
+    p.act(() => p.playback.state.set({ s: 'starting', ctx: last(p), route: ROUTE, since: 0 }));
+    expect(p.text()).toContain(playerEn['player.busy.retry']);
+  });
+
+  it('C16 Next film goes on in the same list, and Previous film is the copy again, each from its own account and library', async () => {
+    const { p } = await start();
+    await choose(p, 'Example Film 2');
+    plays(p, 620);
+    p.press('channelUp');
+    p.act(() => p.clock.advance(400));
+    // The same ID in the two servers: two films, two places.
+    expect(last(p)).toMatchObject({ ...contextOf(FILM_3), startAtSec: 100 });
+    plays(p, 101);
+    p.press('channelDown');
+    p.act(() => p.clock.advance(400));
+    expect(last(p)).toMatchObject({ ...chosenThere, startAtSec: 750 });
+    expect(last(p).origin).toBeUndefined();
+  });
+
+  it('C13 one that isn’t on its card plays in the film’s name, as before', async () => {
+    const s = await start(null);
+    const { p, finder } = s;
+    finder.give(theirs);
+    await choose(p, 'Example Film 2');
+    expect(last(p).origin).toMatchObject({ accountId: A, itemKey: mine.itemKey });
+    plays(p, 620);
+    expect(line(p)).toBe('Film 2·, Backup');
+    p.press('channelUp');
+    p.act(() => p.clock.advance(400));
+    expect(last(p)).toMatchObject({ ...contextOf(FILM_3), startAtSec: 100 });
+    expect(last(p).zapList?.entries).toEqual(filmContextOf(FILMS, 1).zapList?.entries);
+  });
+
+  it('C12 the copy that follows it by itself is not the film on screen: Play again is the one chosen', async () => {
+    const s = await start();
+    const { p, finder } = s;
+    await s.policy().setMode('auto');
+    await choose(p, 'Example Film 2');
+    plays(p, 620);
+    finder.give(copyOf(FILM_2, C));
+    await fail(p, last(p));
+    expect(last(p)).toMatchObject({ accountId: C, origin: { itemKey: theirs.itemKey } });
+    plays(p, 640);
+    await settle();
+    expect(line(p)).toBe('Example Film 2·, Spare');
+    await ends(p);
+    p.act(() => p.button(playerEn['player.again']).click());
+    expect(last(p)).toMatchObject({ ...chosenThere, startAtSec: 0 });
+  });
+
+  // Two subscriptions on one server: a copy has the key of the source it takes the place of.
+  describe('C13 two accounts on one server, no card: as before', () => {
+    const onOneServer = (item: ItemSummary): SourceCandidate => ({
+      ...copyOf(item, B),
+      item,
+      itemKey: contextOf(item).itemKey,
+    });
+
+    /** The film of the first account plays; then Backup's copy, chosen in Sources. */
+    async function chosen(): Promise<Setup> {
+      const s = await start(null, filmContextOf(FILMS, 1), ACCOUNT.libraryKey);
+      await s.policy().setMode('off');
+      s.finder.give(onOneServer(FILM_2));
+      await choose(s.p, 'Film 2');
+      expect(last(s.p)).toMatchObject({ accountId: B, itemKey: mine.itemKey, origin: mine });
+      plays(s.p, 620);
+      expect(line(s.p)).toBe('Film 2·, Backup');
+      return s;
+    }
+
+    it('a film: Try again plays the first source, and its failure is about its own account', async () => {
+      const { p } = await chosen();
+      await fail(p, last(p));
+      p.act(() => p.button(labelFor('retry')).click());
+      expect(last(p)).toMatchObject({ accountId: A, itemKey: mine.itemKey });
+      expect(last(p).origin).toBeUndefined();
+      await expires(p, last(p));
+      expect(p.writes[p.writes.length - 1]).toBe(`#/accounts/${A}/replace`);
+    });
+
+    it('a film played to its end: Play again plays the first source', async () => {
+      const { p } = await chosen();
+      await ends(p);
+      p.act(() => p.button(playerEn['player.again']).click());
+      expect(last(p)).toMatchObject({ accountId: A, itemKey: mine.itemKey, startAtSec: 0 });
+      expect(last(p).origin).toBeUndefined();
+    });
+
+    it('a channel: after a zap, a failure is about the account the player was opened from', async () => {
+      const LIST = liveChannels(2);
+      const s = await start(null, zapContextOf(LIST, 0), ACCOUNT.libraryKey);
+      const { p, finder } = s;
+      await s.policy().setMode('off');
+      finder.give(onOneServer(LIST[0] as ItemSummary));
+      await choose(p, 'Channel 11');
+      expect(last(p)).toMatchObject({ accountId: B, origin: { accountId: A } });
+      plays(p, 0);
+      await expires(p, zapped(p));
+      expect(p.writes[p.writes.length - 1]).toBe(`#/accounts/${A}/replace`);
+    });
+  });
+
+  it('C13 a channel of the grouped list, chosen in Sources and then zapped to: the same', async () => {
+    const [one, two] = liveChannels(2) as [ItemSummary, ItemSummary];
+    const copy = copyOf(one, B);
+    const opened = zapContextOf([one, two, copy.item], 0);
+    const entries = (opened.zapList?.entries ?? []).map((entry, i) =>
+      i < 2 ? entry : { item: copy.item, itemKey: copy.itemKey, accountId: B },
+    );
+    const s = await start(null, {
+      ...opened,
+      zapList: { listId: 'category:200', entries, index: 0 },
+    });
+    const { p, finder } = s;
+    await s.policy().setMode('off');
+    finder.give(copy);
+    await choose(p, 'Channel 11');
+    plays(p, 0);
+    expect(zapped(p)).toMatchObject({ accountId: A, item: { id: two.id } });
+    plays(p, 0);
+    expect(zapped(p)).toMatchObject({ accountId: B, itemKey: copy.itemKey });
+    plays(p, 0);
+    await expires(p, zapped(p));
+    expect(p.writes[p.writes.length - 1]).toBe(`#/accounts/${A}/replace`);
+  });
+});
+
+describe('an episode of the series’ card, chosen in Sources (CORE-20)', () => {
+  const series = (id: string): ItemSummary => ({
+    kind: 'series',
+    id,
+    name: 'Example Series',
+    title: 'Example Series',
+    categoryIds: ['300'],
+  });
+  const episodesOf = (seriesId: string) =>
+    [1, 2].map((number) => ({
+      id: `${seriesId}${String(number)}`,
+      seriesId,
+      season: 1,
+      number,
+      container: 'mkv',
+    }));
+  const first = (seriesId: string): ItemSummary => {
+    const [episode] = episodesOf(seriesId);
+    if (episode === undefined) throw new Error('no episode');
+    return episodeItem(series(seriesId), episode);
+  };
+  const catalogueWith = (seriesId: string) =>
+    Object.assign(fakeCatalogue(), {
+      seriesDetail: vi.fn(() =>
+        Promise.resolve(
+          cached({
+            id: seriesId,
+            seasons: [{ number: 1 }],
+            episodes: episodesOf(seriesId),
+            fetchedAt: 1,
+          }),
+        ),
+      ),
+    });
+
+  it('C10 its next episode is its own account’s', async () => {
+    const [here, there] = [catalogueWith('70'), catalogueWith('80')];
+    const seriesKey = (id: AccountId, library: LibraryKey, seriesId: string) => ({
+      accountId: id,
+      item: series(seriesId),
+      itemKey: itemKeyOf(library, 'series', seriesId),
+      langHint: [],
+    });
+    const s = await setup({
+      card: {
+        key: 'series|example series',
+        sources: [seriesKey(A, ACCOUNT.libraryKey, '70'), seriesKey(B, libraryOf(B), '80')],
+      } as unknown as TitleCard, // only what the policy reads
+      player: {
+        accounts: {
+          pages: fakePages([
+            { ...ACCOUNT, nickname: 'Trial Monday', catalogue: here },
+            { id: B, libraryKey: libraryOf(B), nickname: 'Backup', catalogue: there },
+          ]),
+          inUse: ACCOUNT,
+        },
+        services: { catalogue: here },
+      },
+    });
+    const { p, finder } = s;
+    finder.give({ ...copyOf(first('80'), B, 'exact', { id: '801' }), seriesId: '80' });
+    await p.openContext({ ...contextOf(first('70')), seriesId: '70' });
+    p.act(() => p.playback.playing());
+    await settle();
+    p.act(() => p.button(playerEn['player.more']).click());
+    p.act(() => p.button(playerEn['player.sources.title']).click());
+    await settle();
+    // The focus is on the first copy.
+    p.press('ok');
+    await settle();
+    expect(p.playback.last()).toMatchObject({ accountId: B, item: { id: '801' }, seriesId: '80' });
+    expect(p.playback.last().origin).toBeUndefined();
+    expect(there.seriesDetail).not.toHaveBeenCalled();
+    p.act(() => p.playback.playing());
+    await settle();
+    here.seriesDetail.mockClear();
+    p.act(() => p.button(playerEn['player.next']).click());
+    await settle();
+    expect(p.playback.last()).toMatchObject({
+      accountId: B,
+      item: { id: '802' },
+      itemKey: itemKeyOf(libraryOf(B), 'episode', '802'),
+      seriesId: '80',
+    });
+    expect(here.seriesDetail).not.toHaveBeenCalled();
   });
 });

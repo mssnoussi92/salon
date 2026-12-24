@@ -12,8 +12,17 @@ import {
   type OtherSourcesMode,
   type PlaybackControllerHandle,
   type SessionHold,
+  type TitleCard,
 } from '@salon/core/app';
-import { accountIdFromBytes, appError, type AccountId } from '@salon/core/domain';
+import {
+  accountIdFromBytes,
+  appError,
+  itemKeyOf,
+  type AccountId,
+  type ItemKey,
+  type ItemSummary,
+  type LibraryKey,
+} from '@salon/core/domain';
 import {
   writable,
   type Clock,
@@ -163,6 +172,28 @@ describe('the slot in the first download', () => {
     expect(await slot.load()).toBeNull();
   });
 
+  it("the household's libraries are there before the player has the sources (CORE-20)", async () => {
+    const loader = fakeLoader();
+    const slot = createSourcesSlot({ resolvePlayback: vi.fn() }, loader.load);
+    let come: (() => void) | undefined;
+    const household: SourcesPartsDeps['household'] = {
+      load: () => new Promise<void>((resolve) => (come = resolve)),
+      loaded: () => null,
+      takingPart: writable([A, B]),
+      languages: () => [],
+    };
+    slot.connect({ ...deps(2), household });
+    let answered = false;
+    const loading = slot.load().then((player) => {
+      answered = true;
+      return player;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(answered).toBe(false);
+    come?.();
+    expect(await loading).toBe(loader.whole.player);
+  });
+
   it('a chunk that did not load: null, a warning with no detail, and the next opening tries again', async () => {
     warnings.length = 0;
     const loader = fakeLoader();
@@ -224,6 +255,50 @@ describe('the parts', () => {
     expect(seriesDetail).toHaveBeenCalledWith('3', expect.objectContaining({ priority: 'user' }));
     done.abort();
     parts.dispose();
+  });
+
+  it("a film's card is asked of the household, with who takes part and the languages; without it, the finder's list (CORE-20)", () => {
+    const given = deps(2);
+    const film = (id: string, name: string): ItemSummary =>
+      ({ kind: 'movie', id, name, title: name, categoryIds: [] }) as unknown as ItemSummary;
+    const keyOf = (byte: number, id: string): ItemKey =>
+      itemKeyOf(`${byte.toString(16).padStart(2, '0').repeat(16)}` as LibraryKey, 'movie', id);
+    const mine = { accountId: A, item: film('1', 'Example Film'), itemKey: keyOf(1, '1') };
+    const own = { accountId: A, item: film('2', 'Example Film 4K'), itemKey: keyOf(1, '2') };
+    const theirs = { accountId: B, item: film('9', 'Example Film'), itemKey: keyOf(2, '9') };
+    const card: TitleCard = {
+      key: `m:${mine.itemKey}`,
+      sources: [mine, own, theirs].map((copy) => ({ ...copy, langHint: [] })),
+    } as unknown as TitleCard;
+    (given.playback.state as WritableStore<PlaybackState>).set({
+      s: 'playing',
+      ctx: mine,
+    } as unknown as PlaybackState);
+    const rows = (of: (key: ItemKey) => TitleCard | undefined, begun = vi.fn(() => null)) => {
+      const parts = createSourcesParts({
+        ...given,
+        household: {
+          load: () => Promise.resolve(null),
+          loaded: () =>
+            ({ cardMemory: { of }, cards: { begun }, languages: { of: () => null } }) as never,
+          takingPart: writable([A, B]),
+          languages: () => ['fr'],
+        },
+      });
+      const done = new AbortController();
+      const found = parts.player.list(done.signal)?.rows.get() ?? [];
+      done.abort();
+      parts.dispose();
+      return found.map((row) => [row.accountId, row.copies.map((each) => each.item.id)]);
+    };
+    const begun = vi.fn(() => null);
+    expect(rows((key) => (key === mine.itemKey ? card : undefined), begun)).toEqual([
+      [A, ['2']],
+      [B, ['9']],
+    ]);
+    expect(begun).toHaveBeenCalledWith(card);
+    // No card of it: the other account alone, looked in as before.
+    expect(rows(() => undefined)).toEqual([[B, []]]);
   });
 
   it("the policy follows Settings' choice: the record read first, then each change, until dispose", async () => {

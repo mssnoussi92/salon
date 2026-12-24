@@ -557,6 +557,8 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   // The view (US-69: All accounts, or the account in use alone), read before the shell mounts, and
   // any saved account's catalogue, for the banner and a route that names one (./several-accounts.ts).
   let several: SeveralAccounts | undefined;
+  /** What the accounts have together, made below. */
+  let groupedLive: GroupedLiveSlot | undefined;
   late.catalogueOf = (id) => several?.catalogues.of(id) ?? catalogue;
   // The banner asks for the channel of each press once it has stayed 300 ms (US-23 AC4), from the
   // account it plays from: a row of grouped Live TV and a copy have their own provider's channel
@@ -586,6 +588,12 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       catalogues: several.catalogues,
       mode: otherSources.mode,
       sourcesOf: zap.sourcesOf,
+      household: {
+        load: () => groupedLive?.across.load() ?? Promise.resolve(null),
+        loaded: () => groupedLive?.across.loaded() ?? null,
+        takingPart: several.view.takingPart,
+        languages: () => trackService.prefs.get().audio,
+      },
       db: stored.db,
       clock,
       log,
@@ -627,7 +635,6 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   late.library = library;
   // Live TV, the library and the film and series rails across the accounts (US-67, US-69b): one
   // lazy chunk, loaded by the first screen that needs it with two or more saved accounts.
-  let groupedLive: GroupedLiveSlot | undefined;
   if (several !== undefined && accounts !== undefined && stored !== undefined) {
     groupedLive = createGroupedLiveSlot({
       zap,

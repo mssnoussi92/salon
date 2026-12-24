@@ -11,7 +11,7 @@ import type { CopyChoice, TitleCard } from './types.ts';
  * that aren't, so it says nothing against a copy, and the next one follows when it doesn't start. The
  * other quality words (HEVC, H.265, HDR, 8K, FHD) change no order.
  */
-const FOUR_K_WORDS = ['4k', 'uhd', 'ultra hd', '2160p'];
+const FOUR_K_WORDS = ['4k', 'uhd', 'ultra hd', 'ultrahd', '2160p'];
 
 /** Whether a copy is in a wanted language: one dubbed into Arabic is Arabic, a subtitled one isn't. */
 const speaks = (tags: readonly LangTag[], wanted: LangTag | undefined): boolean =>

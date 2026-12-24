@@ -301,7 +301,9 @@ export function createMovieDetailModel(
         handoff.item = left.item;
         handoff.list = left.zapList ?? null;
         handoff.shown = { id: left.item.id, listId: left.zapList?.listId ?? '' };
-        const path = accountPath(moviePath(left.item.id), params[ACCOUNT_PARAM], '');
+        // Another account's when a copy was chosen there (CORE-20).
+        const its = left.accountId === page?.id ? params[ACCOUNT_PARAM] : left.accountId;
+        const path = accountPath(moviePath(left.item.id), its, '');
         ctx.navigation.navigate(path, { replace: true });
         return;
       }
