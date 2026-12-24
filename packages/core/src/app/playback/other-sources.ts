@@ -431,11 +431,14 @@ interface Pending {
 interface Run {
   /**
    * The next copy of its account that followed and failed too takes its place, and the origin's, when
-   * what failed had shown no picture (`played`; C20).
+   * what failed had never shown a picture (`played`; C20).
    */
   failure: FailedPlay;
   origin: PlayOrigin;
-  /** What failed is the copy that showed the last picture: the title keeps to it (OD-26). */
+  /**
+   * What failed is the copy that showed the last picture, here or in an earlier session: the title keeps
+   * to it (OD-26).
+   */
   readonly played: boolean;
   /** What failed had no `origin`, whatever it stands for: its account's next copy has none either. */
   readonly chosen: boolean;
@@ -757,6 +760,16 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
     return key === null || origin.item.kind === 'live' ? undefined : deps.cards?.of(key);
   }
 
+  /**
+   * The household has begun its card with this copy, an episode's series: it has a record, whenever
+   * that was. By its key alone, because two accounts on one server share the record.
+   */
+  function isBegun(ctx: PlayContext): boolean {
+    const card = cardOf(ctx);
+    const begun = card === undefined ? undefined : deps.cards?.choice(card).begun;
+    return begun !== undefined && begun.itemKey === cardKeyOf(ctx);
+  }
+
   /** A copy with no origin: its record is its own, and the list it came from goes on (`listWith`). */
   function ownContext(
     base: PlayContext,
@@ -1048,8 +1061,8 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
   /**
    * `auto` (ADR-0020 §3.3): exact copies, account by account, 2 per account, 3 in all. First the next
    * copy of the account that failed, whose second copy it is (OD-26). When it fails too, and the first
-   * one had shown no picture either, it is the one that the others take the place of: the failure and
-   * the origin are its own. One that had played keeps its place. No copy that failed since the person
+   * one had never shown a picture either, it is the one that the others take the place of: the failure
+   * and the origin are its own. One that had played keeps its place. No copy that failed since the person
    * came to the player: an account that has no other was tried, and the panel says so.
    */
   async function switchOver(r: Run): Promise<void> {
@@ -1140,7 +1153,7 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
     const r: Run = {
       failure: { ctx, error: st.error, external: st.external },
       origin,
-      played: shown !== null && sameCopy(shown, st.ctx),
+      played: (shown !== null && sameCopy(shown, st.ctx)) || isBegun(st.ctx),
       chosen: st.ctx.origin === undefined,
       ac: new AbortController(),
       startAt: placeOf(ctx),

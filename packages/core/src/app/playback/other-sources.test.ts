@@ -2159,6 +2159,8 @@ describe('the copies of a card (CORE-20)', () => {
     cards: readonly TitleCard[] | null,
     o: SetupOptions & {
       readonly cannotPlay?: CopyChoice['cannotPlay'];
+      /** The copy begun in an earlier session: a film's, or the series of the episode seen last. */
+      readonly begun?: AccountItem;
       /** What the accounts' series list (E9 to E11). */
       readonly lists?: ReturnType<typeof fakeSeriesLists>;
     } = {},
@@ -2190,11 +2192,26 @@ describe('the copies of a card (CORE-20)', () => {
       }),
       catalogueOf: () => null,
     });
-    const choice = (): CopyChoice => ({
-      accounts: [A, B, C],
-      languages: ['fr'],
-      ...(o.cannotPlay === undefined ? {} : { cannotPlay: o.cannotPlay }),
-    });
+    /** The card's copy recorded last is the one begun (`CardLibrary.begun`). */
+    const begunOf = (card: TitleCard): AccountItem | undefined => {
+      const last = lastOf(recorded);
+      if (last === undefined) return o.begun;
+      const { itemKey, libraryKey, seriesId } = last;
+      return card.sources.find((copy) =>
+        seriesId === undefined
+          ? copy.itemKey === itemKey
+          : copy.libraryKey === libraryKey && copy.item.id === seriesId,
+      );
+    };
+    const choice = (card: TitleCard): CopyChoice => {
+      const begun = begunOf(card);
+      return {
+        accounts: [A, B, C],
+        languages: ['fr'],
+        ...(o.cannotPlay === undefined ? {} : { cannotPlay: o.cannotPlay }),
+        ...(begun === undefined ? {} : { begun }),
+      };
+    };
     const t = await setup({
       ...o,
       deps: {
@@ -2207,17 +2224,8 @@ describe('the copies of a card (CORE-20)', () => {
     return {
       ...t,
       recorded,
-      /** What the card opens now: its copy recorded last is the one begun (`CardLibrary.begun`). */
-      opens(card) {
-        const last = lastOf(recorded);
-        const { libraryKey, seriesId } = last ?? {};
-        const begun = card.sources.find((copy) =>
-          seriesId === undefined
-            ? copy.itemKey === last?.itemKey
-            : copy.libraryKey === libraryKey && copy.item.id === seriesId,
-        );
-        return copiesInOrder(card, { ...choice(), ...(begun === undefined ? {} : { begun }) })[0];
-      },
+      /** What the card opens now. */
+      opens: (card) => copiesInOrder(card, choice(card))[0],
     };
   }
   /** The film watched to `sec`. */
@@ -2608,6 +2616,28 @@ describe('the copies of a card (CORE-20)', () => {
       expect(controllerCtx(t)?.itemKey).toBe(inSd.itemKey);
       await copyFails(t, t.vod);
       expect(controllerCtx(t)).toMatchObject({ ...forIt, accountId: C });
+      await copyPlays(t, t.vod);
+      await watched(t, 2_460);
+      await t.pc.stop('back');
+      expect(new Set(t.recorded.map(({ itemKey }) => itemKey))).toEqual(new Set([mine.itemKey]));
+      expect(t.opens(CARD)).toBe(mine);
+    });
+
+    it('the one begun in an earlier session doesn’t start, nor does the next one: the title keeps to it, its words, Try again and the record (CHORE-CARDS-18)', async () => {
+      const t = await carded([CARD], { mode: 'auto', begun: mine });
+      t.finder.give(LARKHOLLOW, chosen(inB));
+      expect(t.opens(CARD)).toBe(mine);
+      await failsToStart(t, vodContext(LARKHOLLOW, 2_400));
+      expect(controllerCtx(t)?.itemKey).toBe(mineIn4K.itemKey);
+      t.answers.set(A, 'TITLE_REMOVED');
+      await copyFails(t, t.vod);
+      const itsOwn = { ctx: { itemKey: mine.itemKey }, error: { code: 'STREAM_FAILED' } };
+      expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: B, failure: itsOwn });
+      expect(controllerCtx(t)).toMatchObject({
+        accountId: B,
+        startAtSec: 2_400,
+        origin: { itemKey: mine.itemKey },
+      });
       await copyPlays(t, t.vod);
       await watched(t, 2_460);
       await t.pc.stop('back');
@@ -3168,6 +3198,18 @@ describe('the copies of a card (CORE-20)', () => {
       await failsToStart(t, contextIn(hd, 5));
       expect(controllerCtx(t)).toEqual(contextIn(uhd, 5));
       await copyPlays(t, t.vod);
+    });
+
+    it('the series begun earlier keeps the title when its episode doesn’t start, nor the next one’s (CHORE-CARDS-18)', async () => {
+      const { t } = await inTwoSeries('auto', { begun: hd });
+      await failsToStart(t, contextIn(hd, 4));
+      expect(controllerCtx(t)).toEqual(contextIn(uhd, 4));
+      await copyFails(t, t.vod);
+      expect(controllerCtx(t)).toMatchObject({ accountId: B, origin: { seriesId: '51' } });
+      await copyPlays(t, t.vod);
+      await watched(t, 300);
+      await t.pc.stop('back');
+      expect(t.opens(SERIES)).toBe(hd);
     });
 
     it('E11 that series’ list is read then, in the user lane, from the cache of a day', async () => {
