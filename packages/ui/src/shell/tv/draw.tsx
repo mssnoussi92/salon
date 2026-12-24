@@ -40,6 +40,9 @@ export function words(node: HTMLElement): (text: string) => void {
   };
 }
 
+/** The pipeline's mark on an image that is there: a tile's picture is seen with it only. */
+const LOADED = 'data-loaded';
+
 /** What a tile's picture has come to: nothing asked, on its way, there, or none to be had. */
 type PictureState = 'none' | 'waiting' | 'there' | 'missing';
 
@@ -103,6 +106,8 @@ export class TilePicture {
     this.cancel?.();
     this.cancel = undefined;
     this.url = undefined;
+    // The pipeline takes the picture back, not the mark: without it, the browser's empty frame showed.
+    this.img.removeAttribute(LOADED);
     this.come('none');
   }
 
@@ -118,9 +123,12 @@ export class TilePicture {
     this.missing(leader?.state === 'missing');
     if (url === this.url) return;
     this.url = url;
-    img.hidden = url === undefined;
-    if (url === undefined) return;
+    if (url === undefined) {
+      img.removeAttribute(LOADED);
+      img.removeAttribute('src');
+      return;
+    }
     img.src = url;
-    img.setAttribute('data-loaded', '');
+    img.setAttribute(LOADED, '');
   }
 }

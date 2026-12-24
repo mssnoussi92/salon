@@ -378,6 +378,8 @@ export interface LiveOptions {
   readonly open?: string | null;
   /** The library's store (default: empty); false: the app has no LibraryService. */
   readonly library?: FakeLibraryStore | false;
+  /** The TV's own drawing of the screen (UI-21), as the root asks for it. */
+  readonly tvStage?: boolean;
   /** Several saved accounts (US-67, ./grouped.test-support.ts). Default: one, as the page session. */
   readonly accounts?: {
     readonly live: LiveAccounts;
@@ -441,6 +443,7 @@ export async function startLive(options: LiveOptions = {}): Promise<Live> {
         session: { active },
         player,
         ...(options.accounts === undefined ? {} : { accounts: options.accounts.live }),
+        ...(options.tvStage === undefined ? {} : { tvStage: options.tvStage }),
       }),
       player,
     ],

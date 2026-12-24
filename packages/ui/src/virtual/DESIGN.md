@@ -34,6 +34,9 @@ packages/ui/src/virtual/
   virtual-list.tsx    VirtualList = the core with a ListLayout and a `column` or `row` node
   position-pill.tsx   the pill leaf, bound to its own store
   virtual.module.css  viewport, track, tile, pill
+  painted.ts          the TV's tiles without Preact: TileBoard, paintedTiles (§18); in the chunks of
+                      the screens' TV halves, not in index.ts
+  painted.module.css  their layers
 ```
 Imports: `@salon/focus` (types, `FOCUS_INDEX_ATTRIBUTE`), `@salon/core/ports` (`UiMode`, `InputEvent`, stores), `../shell` (`useFocusIndexed`, `useFocusEngine`, `useApp` for the Clock, `useImagePipeline`). Nothing from `core/data` or `platform-web` (depcruise `ui-uses-services-only`).
 
@@ -191,3 +194,24 @@ From end to end: about 10 s for 2,000 films or 2,000 channels, and under 12 for 
 - the image pipeline starts no load (`ImagePipeline.hold`), `onVisible` waits for the rest (now/next isn't asked for either), and motion is off (`data-key-repeat`, which the race sets itself for a remote that repeats nothing).
 
 **After it.** 100 ms after the last step's key-up (`restMs`) the pipeline goes on and the tiles are drawn whole, two frames apart: the focused line's, the rest of the screen's, then one more line either side at a time until the window of §6 is back. A key pressed meanwhile moves at once.
+
+## 18. Painted tiles: the TV's channel list and wall of posters (UI-21)
+**Why.** On the owner's TV a move took 217 ms on the list and 353 on the wall, a page with recycled nodes and flat colours 49. The figures and the three causes are in [UI-21's brief](../../../../docs/briefs/UI-21.md): large shared layers drawn again, a costly path from the key to the commit (Preact's diff, styles, layout, paint), too many frames for one key. So the core above is unchanged (geometry, window, pool, focus, race, pill, names) and only the drawing of the tiles is another: `painted.ts`, in the chunk of the screens' TV half, never loaded by a phone or a desktop.
+
+**How a screen asks for it.** `painted={…}` on `VirtualGrid` or `VirtualList`, transform model only; `Tile` stays and is what every other mode renders. The value comes from `paintedTiles(painter, window?)` and keeps its identity, like `Tile` (§9). A painter gives:
+- `tile(second)`: one tile's nodes, made once (`nodes`, `control`, `second`), with `show(item, index, passing)` and `clear()`. It writes only what differs: a text node's `data`, an attribute, an `<img>`. No `render()` in the key's frame, except for what most tiles don't have (the ornament, the thread, chips);
+- `focus(second)`: the focused tile drawn a second time as the focus wants it (`over`), and what lies under the tiles (`under`, the halo). `show(item, index, second, tile)` runs in the key's own frame;
+- `watch(changed)`: something else than `items` changed (a programme, a favourite).
+
+**Who draws when.** `Core.render()` calls the board (`TileBoard.draw`) in place of a render of the component; the component still renders for a new layout, a new list or another state (`stale`), and `core.draw()` runs after it. The window, the slots and the passing tiles come from the same `Core.arrange` as Preact's tiles, so §5 to §7 and §17 hold, and `painted-parity.test.tsx` runs this folder's tests over again with painted tiles.
+
+**Layers.** What the compositor pays for on this TV is drawing, not moving; and the main thread pays for each layer in every frame (56 poster layers: 27 ms of a key's frame at a sixth of a laptop's speed).
+- One line of tiles is one layer (`.line`; in a list of one column, the tile's own `<li>`), drawn when it is filled and never again until it is recycled. The `<div role="none">` around six `<li>` keeps the list's roles.
+- The focus is two layers at most, in the track, placed on the focused tile. The real tile keeps the DOM focus, the focus attributes and the name; the copy is `aria-hidden` with no `id` or focus attribute, so a screen reader and the engine know one tile. `data-focus-nudge` and `data-pressed` are mirrored on it by a MutationObserver.
+- `will-change: transform` on these and on the track only. Nothing of the page's background is under them: the stage (`shell/tv/stage.tsx`) is one still, opaque layer.
+
+**Fewer lines around the screen.** `TV_WINDOW` keeps a quarter of a screen either side (§6 keeps one): a line of posters is 2.1 MB of the TV's memory at 960 CSS px and ratio 2.
+
+**Pictures.** No load starts during a move or for `PICTURES_REST_MS` (200) after it (`ImagePipeline.hold`), and there is no fade: a fade is ten more frames, each drawing the line. While an arrow is held a tile has no picture at all (§17).
+
+**What it may not do.** Read a style or a size in the key's frame (`Place` remembers what it wrote; the wall's title is measured on a canvas). Create nodes in a move, the first pass through the pool aside. Reach outside its own tile.

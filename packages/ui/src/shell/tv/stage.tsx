@@ -28,7 +28,11 @@ export function TvStage({ light, tableTop }: TvStageProps) {
     };
   }, [light]);
   return (
-    <div class={cx(styles.stage, tableTop === 270 ? styles.grid : styles.list)} aria-hidden="true">
+    <div
+      class={cx(styles.stage, tableTop === 270 ? styles.grid : styles.list)}
+      aria-hidden="true"
+      data-stage="behind"
+    >
       <div class={styles.wall} data-stage="wall" />
       <div class={styles.light} data-stage="light" />
       <div class={styles.table} data-stage="table" />

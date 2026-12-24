@@ -93,8 +93,8 @@ export interface VirtualProps<T> {
    */
   readonly Tile: ComponentType<TileProps<T>>;
   /**
-   * The TV (transform model): tiles drawn without Preact, one small layer each, and a focus that is a
-   * layer of its own (DESIGN.md §18; painted.ts). `Tile` is not rendered then. It keeps its identity
+   * The TV (transform model): tiles drawn without Preact, one layer for each line of them, and a focus
+   * that is a layer of its own (DESIGN.md §18; painted.ts). `Tile` is not rendered then. It keeps its identity
    * across renders, like `Tile`; the other modes ignore it.
    */
   readonly painted?: PaintedTiles<T>;

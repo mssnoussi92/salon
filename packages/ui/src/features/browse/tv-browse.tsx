@@ -1,7 +1,7 @@
 // Movies and Series on the TV (UI-21; 05 §3.2, §4.7 "The look"): the painter of the wall of posters, and
 // what the wall over it says of the one the remote is on. In the chunk that only a TV asks for
 // (./index.ts). The screen around it, its rail, its panels and its rules, is ./browse-screen.tsx's.
-import type { ItemSummary, LanguageChip } from '@salon/core/domain';
+import type { ItemSummary } from '@salon/core/domain';
 import type { ReadableStore } from '@salon/core/ports';
 import { render, type ComponentChildren } from 'preact';
 import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';

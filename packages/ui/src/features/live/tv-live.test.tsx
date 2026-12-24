@@ -1,0 +1,163 @@
+// Live TV as the TV draws it (UI-21; 05 §3.2, §4.6), in the real shell, header, focus engine and
+// virtualiser: the stage, the painted rows and their names, the wall's words with the focus, the plate in
+// the window, the star, and who gets it. Placeholders only: made-up IDs and names.
+import type { Programme } from '@salon/core/domain';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { componentsEn } from '../../components/messages.en.ts';
+import header from '../../shell/header/header.module.css';
+import { installDom, type Dom } from '../../virtual/test-support.tsx';
+import {
+  cached,
+  categories,
+  channels,
+  programme,
+  settle,
+  startLive,
+  stopLive,
+  sync,
+  type FakeCatalogue,
+  type Live,
+  type LiveOptions,
+} from './test-support.tsx';
+import './tv-live.tsx';
+
+let dom: Dom;
+beforeEach(() => {
+  dom = installDom();
+});
+afterEach(() => {
+  stopLive();
+  dom.restore();
+});
+
+const MINUTE = 60_000;
+
+function standard(catalogue: FakeCatalogue): void {
+  catalogue.categories.mockResolvedValue(cached(categories(3)));
+  catalogue.items.mockResolvedValue(cached(channels(40)));
+}
+
+function guide(catalogue: FakeCatalogue): void {
+  standard(catalogue);
+  catalogue.nowNext.mockImplementation((asked) => {
+    const lists = asked.map(({ id }): [string, Programme[]] => [
+      id,
+      [
+        programme(`epg-${id}`, `Show ${id}`, 0, 30 * MINUTE),
+        programme(`epg-${id}`, `Later ${id}`, 30 * MINUTE, 60 * MINUTE),
+      ],
+    ]);
+    return Promise.resolve(new Map(lists));
+  });
+}
+
+const onTv = (options: LiveOptions = {}): Promise<Live> =>
+  startLive({ uiMode: 'tv', tvStage: true, setup: standard, ...options });
+
+const stage = (l: Live, part: string): HTMLElement | null =>
+  l.host.querySelector<HTMLElement>(`[data-stage='${part}']`);
+const wall = (l: Live): string[] =>
+  [...(stage(l, 'words')?.querySelectorAll('p') ?? [])].map((p) => p.textContent ?? '');
+const focusedRow = (l: Live): Element | null => l.host.querySelector('main .is-focused');
+
+describe('who gets it', () => {
+  it('a TV whose root asks for it: the stage, a header of one line, rows painted', async () => {
+    const l = await onTv();
+    expect(stage(l, 'behind')).not.toBeNull();
+    expect(stage(l, 'window')).not.toBeNull();
+    expect(document.documentElement.dataset['light']).toBe('live');
+    expect(l.info()).toBeUndefined();
+    const line = l.host.querySelector('header');
+    expect(line?.className).toContain(header.staged);
+    // The sections, then the accounts: one line on the wall.
+    const words = line?.textContent ?? '';
+    expect(words.indexOf('Live TV')).toBeLessThan(words.indexOf('provider.example'));
+    expect(l.rows()).toBeGreaterThan(6);
+  });
+
+  it.each([
+    ['a TV whose root does not', { uiMode: 'tv', tvStage: false }],
+    ['a desktop', { uiMode: 'desktop', tvStage: true }],
+    ['a phone', { uiMode: 'touch', tvStage: true }],
+  ] satisfies [string, LiveOptions][])('not %s', async (_who, options) => {
+    const l = await startLive({ setup: standard, ...options });
+    expect(stage(l, 'behind')).toBeNull();
+    expect(l.rows()).toBeGreaterThan(0);
+  });
+});
+
+describe('the rows and the wall', () => {
+  it('the focus is on a real row, and the wall says its channel in the same frame', async () => {
+    const l = await onTv();
+    expect(l.focused()).toBe('channels-100');
+    expect(wall(l)).toEqual(['Channel 1', expect.stringContaining('Category 1')]);
+    l.press('down');
+    expect(l.index()).toBe(1);
+    expect(focusedRow(l)?.textContent).toContain('Channel 2');
+    expect(document.activeElement).toBe(focusedRow(l));
+    expect(wall(l)[0]).toBe('Channel 2');
+    expect(l.host.querySelectorAll('main .is-focused')).toHaveLength(1);
+  });
+
+  it('what is on: in the row and on the wall, with when it ends and what comes next', async () => {
+    const l = await onTv({ setup: guide });
+    sync(() => l.clock.advance(1_000));
+    await settle();
+    // What the rows show changed: they are written in the next frame, all together.
+    sync(() => dom.frames());
+    expect(wall(l)[0]).toBe('Show 1');
+    expect(wall(l)[1]).toContain('Channel 1');
+    expect(wall(l)[1]).toContain('Later 1');
+    expect(focusedRow(l)?.textContent).toContain('Show 1');
+  });
+
+  it('on the categories the wall says the open one, and how many channels', async () => {
+    const l = await onTv();
+    l.press('left');
+    expect(l.focused()).toBe('rail');
+    expect(wall(l)).toEqual(['Category 1', '40 channels']);
+  });
+
+  it('Right reaches the star, OK saves the channel, and the row says so', async () => {
+    const l = await onTv();
+    l.press('right');
+    const star = document.activeElement;
+    expect(star?.getAttribute('aria-label')).toBe(componentsEn['components.favourite']);
+    expect(star?.getAttribute('aria-pressed')).toBe('false');
+    l.press('ok');
+    l.press('ok', 'up');
+    await settle();
+    // What the rows show changed: they are written in the next frame, all together.
+    sync(() => dom.frames());
+    expect(document.activeElement?.getAttribute('aria-pressed')).toBe('true');
+    expect(l.store.stored.size).toBe(1);
+  });
+
+  it('OK on a row plays it', async () => {
+    const l = await onTv();
+    l.press('down');
+    l.press('ok');
+    l.press('ok', 'up');
+    await settle();
+    expect(l.writes[l.writes.length - 1]).toContain('/play');
+  });
+
+  it('the plate comes into the window once the focus rests', async () => {
+    const l = await onTv();
+    const letters = (): string => stage(l, 'window')?.textContent ?? '';
+    expect(letters()).not.toBe('');
+    l.press('down');
+    l.press('down');
+    const before = letters();
+    sync(() => l.clock.advance(299));
+    expect(letters()).toBe(before);
+    sync(() => l.clock.advance(1));
+    expect(letters()).not.toBe('');
+  });
+
+  it('leaving takes the light with it', async () => {
+    const l = await onTv();
+    await l.open('/settings');
+    expect(document.documentElement.dataset['light']).toBeUndefined();
+  });
+});
