@@ -55,15 +55,6 @@ it('reads a slice of names in a task a remote control doesn’t feel: 100 ms', (
   expect(CARD_LIMITS.sliceItems * 2).toBeLessThanOrEqual(100);
 });
 
-describe('PR 0, what an episode’s record says: (DESIGN.md §8, §12)', () => {
-  it.todo('R1 the page, the player’s next episode and Up next give an episode its series’ year');
-  it.todo('R2 so does the finder, for a copy in another account');
-  it.todo('R3 a position saved says the season and the number, those of the episode chosen');
-  it.todo('R4 while the place isn’t read, or can’t be, the position is saved without it');
-  it.todo('R5 an older record is whole once its episode plays again');
-  it.todo('R6 the older way of writing a place is read, and no other text is');
-});
-
 describe('PR 2, the entry that is open: createTitleCards (DESIGN.md §3, §4)', () => {
   it.todo('T1 the first account’s first cards are there after one slice, before any other account');
   it.todo('T2 the others join one after another, in the accounts’ order');

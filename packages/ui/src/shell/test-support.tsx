@@ -34,8 +34,13 @@ export async function settle(): Promise<void> {
 
 const frame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
-/** A transition or an animation that ends by itself: not a spinner's. */
+/**
+ * A transition or an animation still to end by itself: not a spinner's, which never does, nor one
+ * that has ended and stays listed because it keeps its last state (`forwards`: the spinner's own
+ * late start, CHORE-FORM-17).
+ */
 const ends = (each: Animation): boolean =>
+  each.playState !== 'finished' &&
   Number.isFinite(Number(each.effect?.getComputedTiming().endTime));
 
 /**

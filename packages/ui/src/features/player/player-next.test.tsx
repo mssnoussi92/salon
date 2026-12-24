@@ -231,6 +231,31 @@ describe('while an episode plays: the next one from the details already loaded (
     expect(p.playback.play).toHaveBeenCalledExactlyOnceWith(episodeContext(ep(1, 2)));
   });
 
+  it('R1 it has the series’ year: that of the episode on screen, else the details’ (CORE-20)', async () => {
+    const yearOf = async (shown: number | undefined, details: number | undefined) => {
+      const detail = {
+        ...ALL,
+        summary: details === undefined ? SERIES : { ...SERIES, year: details },
+      };
+      const { service } = fakeCatalogue(detail);
+      const p = await startPlayer({ uiMode: 'desktop', services: { catalogue: service } });
+      const on = episodeContext(ep(1, 2));
+      const ctx = shown === undefined ? on : { ...on, item: { ...on.item, year: shown } };
+      await p.openContext(ctx);
+      p.act(() => p.playback.playing());
+      await settle();
+      p.act(() => p.button(NEXT).click());
+      await settle();
+      const item = p.playback.play.mock.calls[1]?.[0].item;
+      stopPlayers();
+      expect(item).toMatchObject({ id: ep(1, 3).id, title: 'Example Series · S01E03' });
+      return item;
+    };
+    expect((await yearOf(2021, 2020))?.year).toBe(2021);
+    expect((await yearOf(undefined, 2020))?.year).toBe(2020);
+    expect(await yearOf(undefined, undefined)).not.toHaveProperty('year');
+  });
+
   it('none for the last episode, a film, or an episode the details don’t list', async () => {
     const last = await watching(ep(2, 1));
     expect(has(last.p, NEXT)).toBe(false);

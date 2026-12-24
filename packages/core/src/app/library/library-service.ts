@@ -57,6 +57,7 @@ import {
   isRecord,
   isText,
   keepBackdrop,
+  keepPlace,
 } from './records.ts';
 import type {
   BadgeIndex,
@@ -260,11 +261,12 @@ export function createLibraryService(deps: LibraryServiceDeps): LibraryService {
     records.update((n) => n + 1);
   }
 
-  /** The record in memory in place of the item's earlier one, whose backdrop it keeps. */
+  /** The record in memory in place of the item's earlier one, whose backdrop and place it keeps. */
   function remember(record: Progress): void {
     const { itemKey } = record;
-    const snapshot = keepBackdrop(record.snapshot, memory.progress.get(itemKey)?.snapshot);
-    memory.progress.set(itemKey, { ...record, snapshot });
+    const before = memory.progress.get(itemKey);
+    const snapshot = keepBackdrop(record.snapshot, before?.snapshot);
+    memory.progress.set(itemKey, keepPlace({ ...record, snapshot }, before));
   }
 
   /** The record in memory, when it belongs to the active host. */

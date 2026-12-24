@@ -108,7 +108,10 @@ async function setup(...servers: readonly string[]) {
   };
   await app.ready();
   /** What the root gives the PlaybackController: it saves through the app's LibraryService. */
-  const saver = createResumeSaver({ library: () => app });
+  const saver = createResumeSaver({
+    library: () => app,
+    catalogueOf: (id) => several.catalogues.of(id),
+  });
   return {
     across: slot.across,
     app,
