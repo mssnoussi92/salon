@@ -33,10 +33,10 @@ With what only they bring, a build without the channel list is 17.7 KB lighter, 
 
 The first four columns are from before #127 (`CORE-20`), which took the chunk to its limit; the last two are with it:
 
-| KB | Before | List | Sheets | Fingers | `main`, d25e38b | This branch on it | Limit |
+| KB | Before | List | Sheets | Fingers | `main`, b1da777 | This branch on it | Limit |
 |---|---|---|---|---|---|---|---|
 | `player-screen` | 59.7 | 42.2 | 37.0 | 35.7 | 60.0 | **36.1** | 60 |
-| First download | 144.6 | 144.4 | 144.4 | 144.4 | 144.8 | **144.5** | 150 |
+| First download | 144.6 | 144.4 | 144.4 | 144.4 | 144.8 | **144.6** | 150 |
 | All CSS | 41.4 | 41.9 | 41.9 | 41.9 | 41.4 | **41.9** | 45 |
 
 **Left out: the ends** (the next one's card, "Still watching?"). Their drawings alone gave 0.7 KB in a trial build, and about 0.45 with what waits for them, less than half of 1.1. A countdown could also have run unseen, and `UI-18b` rewrites both.
