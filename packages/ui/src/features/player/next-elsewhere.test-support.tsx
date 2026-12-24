@@ -135,6 +135,7 @@ export async function lastEpisode(
             list: () => null,
             choose: () => Promise.resolve(),
             retryOrigin: () => Promise.resolve(),
+            leave: () => undefined,
             nextElsewhere,
           }),
         }),

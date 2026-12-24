@@ -164,6 +164,9 @@ export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
       list: (signal) => policy.list(signal),
       choose: (candidate) => policy.choose(candidate),
       retryOrigin: () => policy.retryOrigin(),
+      leave: () => {
+        policy.leave();
+      },
       nextElsewhere: (episode, signal) =>
         household?.loaded()?.episodes.next(episode, choice, signal) ?? Promise.resolve(null),
     },

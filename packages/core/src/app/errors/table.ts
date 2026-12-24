@@ -6,11 +6,13 @@
 // an offline panel tries again by itself once the device is back online (`whenOnline`).
 import type { AppError, ErrorCode, OperationId } from '../../domain/index.ts';
 import { errorDetailsOf } from './details.ts';
+import { NO_PICTURE } from './no-picture.ts';
 
 /**
  * What went wrong, as the household sees it: one row of 05 §4.14.2 each. A code is one condition,
  * except STREAM_FAILED, whose words say whether a film or a channel failed, and whether it had
- * played (BUG-SEEK-1: "This video stopped" never says the stream didn't start).
+ * played (BUG-SEEK-1: "This video stopped" never says the stream didn't start), and
+ * FORMAT_UNSUPPORTED, whose words name the format only when the format is why (CHORE-CARDS-18).
  */
 export const ERROR_CONDITIONS = [
   'login-refused',
@@ -22,6 +24,8 @@ export const ERROR_CONDITIONS = [
   'device-offline',
   'not-xtream',
   'format-unsupported',
+  /** The sound plays, and this device can't show the picture (CORE-20). */
+  'no-picture',
   'title-removed',
   /** A film didn't start. */
   'stream-failed',
@@ -245,7 +249,8 @@ const STREAM_CONDITIONS = {
   live: { before: 'channel-failed', after: 'channel-stopped' },
 } as const satisfies Record<string, Record<string, ErrorCondition>>;
 
-function conditionOf(code: ErrorCode, context: ErrorContext): ErrorCondition {
+function conditionOf({ code, details }: AppError, context: ErrorContext): ErrorCondition {
+  if (code === 'FORMAT_UNSUPPORTED' && details === NO_PICTURE) return 'no-picture';
   if (code !== 'STREAM_FAILED') return ERROR_TABLE[code].condition;
   return STREAM_CONDITIONS[context.live === true ? 'live' : 'film'][
     context.afterPlay === true ? 'after' : 'before'
@@ -297,7 +302,7 @@ export function describeError(error: AppError, context: ErrorContext = {}): Erro
     code: error.code,
     op: error.op,
     place,
-    condition: conditionOf(error.code, context),
+    condition: conditionOf(error, context),
     actions,
     autoRetry: row.autoRetry ?? null,
     whenOnline: row.whenOnline === true && place !== 'check',

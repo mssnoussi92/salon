@@ -48,6 +48,9 @@ export const errorsFr = {
     f.format === undefined
       ? `${f.tv ? 'Ce téléviseur' : 'Cet appareil'} ne peut pas lire cette vidéo dans Salon.`
       : `Cette vidéo est au format ${f.format}, que ${device(f)} ne sait pas lire.`,
+  'errors.no.picture': plain('Du son, mais pas d’image'),
+  'errors.no.picture.sentence': (f: WordsFacts): string =>
+    `${f.tv ? 'Ce téléviseur' : 'Cet appareil'} lit le son de cette vidéo, mais ne peut pas en afficher l’image dans Salon.`,
   'errors.title.removed': (f: WordsFacts): string =>
     f.live ? 'Cette chaîne n’est plus disponible' : 'Ce titre n’est plus disponible',
   'errors.title.removed.sentence': (f: WordsFacts): string =>

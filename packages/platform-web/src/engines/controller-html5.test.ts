@@ -20,6 +20,7 @@ import {
   createPlaybackController,
   createRouteSelector,
   createStreamLease,
+  describeError,
   loadSubtitleReader,
   type AccountView,
   type OtherSourcesHandle,
@@ -29,9 +30,11 @@ import {
 import { CAPABILITY_TABLE, capabilityProfileFor } from '@salon/core/capabilities';
 import {
   accountIdFromBytes,
+  appError,
   itemKeyOf,
   libraryKeyOf,
   sourceKeyOf,
+  type AppError,
   type ItemSummary,
 } from '@salon/core/domain';
 import {
@@ -378,13 +381,15 @@ describe('a copy that doesn’t start: its account’s next one follows (CORE-20
     const [in4K, hd] = [film(), film()];
     await mock.configure({ hevcStreams: [in4K.item.id] });
     const made = await carded([in4K, hd]);
-    const codes: string[] = [];
+    const errors: AppError[] = [];
     pc.state.subscribe((st) => {
-      if (st.s === 'failed') codes.push(st.error.code);
+      if (st.s === 'failed') errors.push(st.error);
     });
     await pc.play(in4K);
     await plays(hd);
-    expect(codes).toEqual(['FORMAT_UNSUPPORTED']);
+    // Its words are about the picture, not the MP4 (CHORE-CARDS-18).
+    expect(errors).toEqual([appError('FORMAT_UNSUPPORTED', 'play', { details: 'no picture' })]);
+    expect(errors.map((error) => describeError(error).condition)).toEqual(['no-picture']);
     expect(t.video.videoWidth).toBe(320);
     expect(made.notice.get()).toBe('version');
     expect(await mock.counters()).toMatchObject({

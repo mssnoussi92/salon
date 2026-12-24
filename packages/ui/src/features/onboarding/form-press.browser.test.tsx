@@ -159,6 +159,7 @@ describe('the TV’s form stays under a press and comes down after its click', (
   for (const [what, end] of [
     ['the window loses the focus', () => window.dispatchEvent(new Event('blur'))],
     ['a key is pressed', () => document.dispatchEvent(new KeyboardEvent('keydown'))],
+    ['Ctrl+click on a Mac', () => document.dispatchEvent(new MouseEvent('contextmenu'))],
   ] as const) {
     it(`a release that never comes doesn’t hold the form: ${what}`, async () => {
       const h = await open();
@@ -302,6 +303,28 @@ describe('a line that the press itself brings waits for its click (CHORE-FORM-17
         expect(field(h, 'Password').type).toBe('text');
         expect(line(h)).toBe(ADDED);
       });
+
+      if (by === 'finger') {
+        // A phone sends `contextmenu` while the finger is still down; this Chromium doesn't.
+        it('a long press, with the menu event of the phone: nothing moves before it lifts', async () => {
+          const h = await openHere();
+          type(h, 'Username', 'USER');
+          type(h, 'Password', 'PASS');
+          await editing(h, 'Server address', TYPED);
+          const button = h.button('Check account');
+          const menu = (): void =>
+            void button.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
+          const seen: string[] = [];
+          const see = (event: Event): void => void seen.push(event.type);
+          const events = ['touchstart', 'contextmenu', 'mousedown', 'mouseup'];
+          for (const kind of events) button.addEventListener(kind, see);
+          button.addEventListener('touchstart', menu, { once: true });
+          await pressHeld(by, button);
+          expect(seen).toEqual(['touchstart', 'contextmenu', 'mousedown', 'mouseup']);
+          expect(h.session.check).toHaveBeenCalledTimes(1);
+          expect(line(h)).toBe(ADDED);
+        });
+      }
 
       if (ui !== 'tv') {
         it('text typed in the paste box that isn’t recognised: the formats come after the check', async () => {

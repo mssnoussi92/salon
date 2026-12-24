@@ -113,6 +113,7 @@ async function offered(mode: UiMode, width: number, height: number): Promise<Pla
       },
       choose: () => Promise.resolve(),
       retryOrigin: () => Promise.resolve(),
+      leave: () => undefined,
       nextElsewhere: () => Promise.resolve(null),
     }),
   });

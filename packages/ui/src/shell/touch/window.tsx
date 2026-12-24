@@ -24,17 +24,20 @@ type PictureView = ComponentType<{ readonly picture: WindowPicture }>;
 /** The chunk once it is there: the next window draws its picture in its first render. */
 let ready: PictureView | null = null;
 
+const fetched = async (): Promise<PictureView> =>
+  (ready = (await import('./window-picture.tsx')).WindowPictureView);
+
 function usePictureView(wanted: boolean): PictureView | null {
   const [view, setView] = useState<PictureView | null>(() => ready);
   useEffect(() => {
     if (!wanted || view !== null) return undefined;
     let here = true;
-    import('./window-picture.tsx').then(
-      (chunk) => {
-        ready = chunk.WindowPictureView;
-        if (here) setView(() => ready);
+    fetched().then(
+      (found) => {
+        if (here) setView(() => found);
       },
-      // The window stays a flat place, with its words.
+      // The window stays a flat place, with its words; the next one asks again. Not on the import
+      // itself: a stylesheet that fails goes past a handler there (entry.ts).
       () => undefined,
     );
     return () => {

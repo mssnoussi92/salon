@@ -70,6 +70,11 @@ const CONDITION_WORDS: Readonly<Record<ErrorCondition, ConditionWords>> = {
     sentence: 'errors.format.unsupported.sentence',
     subject: false,
   },
+  'no-picture': {
+    title: 'errors.no.picture',
+    sentence: 'errors.no.picture.sentence',
+    subject: false,
+  },
   'title-removed': {
     title: 'errors.title.removed',
     sentence: 'errors.title.removed.sentence',
@@ -159,6 +164,7 @@ const CONDITION_ACTION_WORDS: Partial<
   Readonly<Record<ErrorCondition, Partial<Readonly<Record<ErrorAction, MessageKey>>>>>
 > = {
   'format-unsupported': { retry: 'errors.action.try.here' },
+  'no-picture': { retry: 'errors.action.try.here' },
 };
 
 /** What each operation couldn't do: UNKNOWN's title (03 §6.1, M9). */
