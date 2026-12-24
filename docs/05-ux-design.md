@@ -15,6 +15,7 @@
 - **TV px** means CSS pixels on the 1920×1080 TV design canvas (§3.2). Phone, Fold and desktop values are plain CSS px, which equal points on the iPhone.
 - Placeholders only: `http://provider.example:8080`, `USER`, `PASS`. Names such as "Trial Monday", "Channel A", "FR | News" and "The Long Film Title" are invented examples.
 - The product is called **Salon** (OD-04). The wordmark in the frames is the plain word "Salon".
+- **What changed on 2026-12-23 (`CORE-20`; OD-24, OD-25, OD-26):** one card per film and per series under All accounts, designed ahead for `US-71`: §4.5, §4.7, §4.8, §4.9, §4.11.7 (the same account's other version comes first when one doesn't start), §4.11.8, §5.5; and in the search: §4.10.
 - **What changed on 2026-12-22 (`UI-12`; OD-22), the new look:** the TV with its remote is the design target, then the Fold, then the phone, then the laptop. New tokens, type, shapes, focus and motion (§2); the wall, the table and its slot, the arch window (§2.12 to §2.17, §3.6); what the design asks of the Android app (§3.7); a block **"The look"** at the head of each screen (§4), with [one picture per screen](design/README.md); the 18 changes the owner said yes to (§5.4); Arabic blocks and digits (§7.7, §7.8). What was dropped on purpose is listed in §11. The app gets it item by item, `UI-13a` to `UI-20` (07 §6.1): **until an item is merged, its screen follows v2.**
 - **What changed on 2026-12-23 (`UI-12`), the second pictures:** what was still to draw is drawn, and what drawing it settled is in place: the poster whole in the window (§2.14), the end of a film on the wall (§4.11.2), the phone held sideways and the Fold's player (§4.11.4), a channel's evening (§4.6, §2.17), Home without history and before an account ends (§4.5), the accounts received (§4.3.1), margins, targets and tab labels on touch (§2.5, §3.3), how wide words may be on the wall (§3.6), where the light hangs and how large the window is on every kind of touch screen (§2.12, §2.14), one name for the list of sources (§4.11.7).
 - **What changed on 2026-12-23 (`US-41b`):** Export and Import library as built (§4.12): where they show, the words, how the outcome is told.
@@ -1613,7 +1614,7 @@ flowchart TB
 - Removing an item from Continue watching (US-40 AC4): the card's ⋯ on touch and on the desktop, with the long press as the shortcut on touch; on the TV the item's detail page (**More**).
 
 **Under All accounts** (two or more saved accounts, two or more taking part; US-69, [ADR-0020](adr/0020-several-accounts-together.md) §10)
-- **The same rows, from every taking-part library:** Continue (one list by date, 20 cards at most in all), the favourite channels' evening, Favourite films, Favourite series. Two accounts on one server share one library, so their records show once.
+- **The same rows, from every taking-part library:** Continue (one list by date, 20 cards at most in all), the favourite channels' evening, Favourite films, Favourite series. Two accounts on one server share one library, so their records show once. **With `US-71`** (OD-24, §4.7) a film, a series and an episode show once whichever accounts have them, from the newest record (the next episode is the one after the episode played last, in its account), and the two points below about them (a second card, removing from one server's library only) end: the star and the removal are the title's.
 - **Favourite channels** merge like grouped Live TV's Favourites entry (§4.6): one tile per channel, even when two accounts have it; OK plays its first source. **Favourite films and series** don't merge: two servers' records of one film are two cards. When one row shows the same title from two accounts (a film, a series, an episode's series, or a channel whose sources didn't merge), each of those cards names its account on the line under its title ("Backup"), so the two can be told apart; two cards of one account don't.
 - **Every card's accessible name ends with its account** ("…, from Backup"), and its detail page names it in the meta line (§4.8). A card opens or plays from the account in use when the record's server is its own; else from the first taking-part account, in the saved order, on that server.
 - **Watched ticks, bars and removal** stay per server: removing a card from Continue watching removes it from that server's library only.
@@ -1755,6 +1756,20 @@ flowchart TB
 | It failed | Couldn't load Action from “‹nickname›” | Impossible de charger Action depuis « ‹nickname› » |
 | One source, another account's | From: ‹nickname› | Depuis : ‹nickname› |
 
+**One card per film and per series** (`US-71`, OD-24 and the owner's five choices of OD-25, v0.2; not built. Until then the block above stands, and after it for an account that couldn't be joined). Every account's films of a category are in one grid, each film once, whichever accounts have it; so for series. The rules: [`cards/DESIGN.md`](../packages/core/src/app/sources/cards/DESIGN.md).
+- **The poster** is the account in use's when it has the film, else the first account's that does, and it stays: another account's copy that joins later changes no picture and no title. The chips are the languages of all the copies, two at most on the poster, all of them on the wall. The tick, the thread and the star are the title's, from any copy. No account is named, on the wall either.
+- **The grid grows.** The account in use's films show first, the others join, and the count and the position pill follow; "Loading the other accounts…" stays at the grid's foot meanwhile. **Nothing on screen moves.** Provider order adds at the end. In another order, a film whose place is above what is on screen waits until the grid is back at its first row, or the focus has left it. Nothing says that films wait.
+- **From** goes, on every device. It comes back only when an account couldn't be joined (too many films to hold, or its list failed): its first row is the accounts that are together, then one row per account that isn't, whose own grid opens. The foot says why.
+- **OK** opens the copy last begun, one chosen in Sources included, else one in the household's first language, else the account in use's, whatever its language, else one in the household's next languages. When one account has it twice in one language, the one named 4K is tried first (OD-26); if it doesn't start, the other follows (§4.11.7). Its page names the account, as today, and **Sources** has the others (§4.8).
+- **Favourites** in the rail shows a title once.
+- **Hide this category** and what it hides don't change.
+
+| Where | English | Français |
+|---|---|---|
+| From's first row, the accounts together | Together: ‹nickname›, ‹nickname› | Ensemble : ‹nickname›, ‹nickname› |
+| Grid foot, an account with too many films | “‹nickname›” has too many films here to show with the others. Choose it in From. | « ‹nickname› » a trop de films ici pour les montrer avec les autres. Choisissez-le dans Depuis. |
+| The same, series | “‹nickname›” has too many series here to show with the others. Choose it in From. | « ‹nickname› » a trop de séries ici pour les montrer avec les autres. Choisissez-le dans Depuis. |
+
 ### 4.8 Movie details (S12)
 **Purpose:** decide and play (US-27, US-28, US-29, US-39, US-40).
 
@@ -1812,6 +1827,10 @@ On the TV it is a side sheet; its text is one block that has the focus, Up and D
 | Resume point (60 s to 95 %) | **▶ Resume** (its place and end are on the thread beside it) · ☆ Favourite · ↺ From the start · ⋯ More |
 | Container won't play here (iPhone MKV/AVI) | **Open in VLC** · ☆ Favourite · Try here anyway · ⋯ More |
 
+**With `US-71`** (OD-24, §4.7): **Sources** has every copy of the card as soon as the page opens, the one that is open first, then account by account; an account with several copies has a row for each, with its quality and its language. It is there from two copies on, also when both are one account's. Only an account that isn't on the card is still looked in, when the list opens; what it has says "Year unknown" or "Other language version", as in §4.11.7. The star and the minute are the title's, whichever copy is open. A copy chosen there is the one the card opens the next time.
+
+**A version that this device is known not to play** (`US-71`, OD-26): the page's details name its codecs and a rule says no. Play doesn't try it. With **Switch automatically** (§4.11.7), Play or Resume starts the same account's other version, and the page shows no badge for the one it leaves out. With **Ask me**, **Play another version** stands first, before another app and Try here anyway. With **Do nothing**, or without another version, the row is the table's above.
+
 **⋯ More** holds Sources, About this film and what's rare: Open in another app (CHiQ) or Copy stream link (desktop), Remove from Continue watching, Hide this category.
 
 **Rules**
@@ -1862,6 +1881,7 @@ On the TV it is a side sheet; its text is one block that has the focus, Up and D
 - A season with more than 200 episodes is virtualised (US-33 AC4).
 - Phone: the seasons are chips above the episodes; past six seasons, one key "Season 2 ▾" opens a sheet with them.
 - **Until the look reaches this page** (as built, `US-29b`): the other tags removed from the raw name (`MULTI`, `4K`) end the meta line, after the chips, and the raw provider name is under the plot, as on the film page. Then both go into **About this series**.
+- **With `US-71`** (OD-24, §4.7): the page shows the seasons of the copy it opened, one account's, never two lists mixed; **Sources** in More has the other accounts'; an episode played from one of them makes it the one the series goes on from. So does the same account's other version of the series, when an episode of the first one doesn't start (§4.11.7). When the account that the series plays from (not always the one in use) has no next episode, the end screen offers the next one from an account that has it, with its name: "Next: S2 E5, on “‹nickname›”", in French "Suivant : S2 É5, sur « ‹nickname› »". It waits for OK; autoplay stays for the episodes of the account that plays.
 
 
 ### 4.10 Search (S14), v0.2
@@ -1873,7 +1893,7 @@ On the TV it is a side sheet; its text is one block that has the focus, Up and D
 
 **Rules**
 - **One field.** Results come 300 ms after typing stops, grouped as **Channels**, **Films**, **Series**, at most 50 each (US-37 AC1, AC2). Matching is forgiving (US-38): the design never asks for exact spelling.
-- **Every account at once** (OD-14, OD-15; `CORE-16`). Under **All accounts** a search covers each account that takes part; with one account chosen, that one. The same title in several accounts is **one card**: a channel as in grouped Live TV (§4.6), a film or a series when its title, year and language agree. The card opens the copy that fits best what was typed, then the account in use's; the other copies are in the page's and the player's **Sources**. Two cards that show the same title name their accounts on the line under it, as on Home (§4.5). With one saved account no account is named.
+- **Every account at once** (OD-14, OD-15; `CORE-16`). Under **All accounts** a search covers each account that takes part; with one account chosen, that one. The same title in several accounts is **one card**: a channel as in grouped Live TV (§4.6), a film or a series when its title and year agree, whatever the language and the quality, one account's copies too, as in Movies and Series (§4.7; OD-25 item 1). Without a year, only across accounts and in the same language. (The code follows in PR 1 of `CORE-20`: until then a film in French and in English is two cards here, and so are one account's HD and 4K.) The card carries the languages of all its copies, and opens the copy that fits best what was typed, then the account in use's; the other copies are in the page's and the player's **Sources**. Two cards that still show the same title name their accounts on the line under it, as on Home (§4.5). With one saved account no account is named.
 - **Status line** under the field, in `type-secondary` with the info icon, only when it applies: **one line for all the accounts**, never a list of them. It says where the search is incomplete, and whether waiting helps; it doesn't say why (the accounts' page does). An account left out of All accounts isn't mentioned.
 
   | The accounts searched | English | Français |
@@ -2254,12 +2274,18 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
 - **Switch automatically:** the wall says "‹nickname› takes over" while copies are tried one after another (sure matches only, at most 3), and the table's first line shows the accounts as stops (§4.14). A copy that plays brings the picture back with the **notice**, "Now playing from “‹nickname›”", for 4 s at the top, passive; the source line changes. None plays: §4.14, no source left.
 - **Do nothing:** the failure's words and the keys, **Try again** first, without Choose the source; no lookup, no offer.
 - **Try again** always plays the first source again, from its own account.
+- **With `US-71`, the same account's other version comes first** (OD-26, §4.7). A card opens the version named 4K, and this device may not play it. When a film or an episode doesn't start, or stops, and its account has another version of it in the same language, that one is next, before any other account. Nothing has to be looked for: it is there at once.
+  - *Switch automatically:* the wall says "Another version takes over"; the account keeps its one stop, which is "starting" again. The picture comes back at the same minute, with the notice "Now playing another version"; the source line stays, because the account does. If that version doesn't start either, the other accounts follow, with two tries left; the failure's words and **Try again** are then that version's.
+  - *Ask me:* the first line says "Another version in “Trial Monday”", and the other accounts are added to it as they are found. "Play another version" is the first of the three offers. On the TV, Choose the source opens the list on it: OK, OK, as for any offer.
+  - *Do nothing:* nothing follows.
+  - **In the list** the other versions of the first account are rows right under its own ("Playing" or "Try again"), as those of the other accounts are under theirs.
+  - **Never when the account itself is the cause** (in use elsewhere, expired, disabled, refused, not reachable): it would refuse the other version too, so the other accounts come at once.
 - **One list, one name: Sources.** First the source playing ("Playing") or the one that failed ("Try again"), then every other saved account in the user's order, **one row per account,** with its state in a word at the end when it has one ("Looking…", "Not found", "Too big for this device", "Didn't answer", "Expired", "Disabled", "Login missing", "In use elsewhere"). OK on a row plays from that account. Where an account has several copies, or one that isn't a sure match, they are the rows, under its name: each with the copy's own name (so "HD" or "VOSTFR" shows) and its label. "In use elsewhere" (another screen refused it a few minutes ago) can still be chosen: try first. The foot line says how copies are found. Results fill in as they come, two accounts at a time.
 - **Where it stands.** On the TV, the laptop and the Fold **in the side sheet itself, under the heading Sources:** the player's options on a channel, its More on a film or an episode, More on a film's page, the channel's sheet in Live TV (§4.6). On the phone those have **one row, Sources,** which opens the list as a bottom sheet (on a film's page it is a key of the table). While something starts, plays or has failed, so under **Do nothing** too. After a failure **Choose the source** opens the list alone, in a sheet headed "Sources" with the title under it, on the first copy not tried yet.
 - **The other accounts are searched** when the remote reaches the list, or, with a finger or a mouse, when the sheet that shows it opens: Favourite, in the same sheet, asks nobody anything.
 - **Choosing a copy** plays it, as an offer does: the playing or failed stream stops first (one stream per screen), and the notice and the source line follow. Choosing the first source's row is Try again.
 - **On a grouped Live TV row** (§4.6), the list has the row's sources at once, with no search.
-- **Resume, Favourites and Continue watching** follow the title chosen first: a copy's position is saved for the first source, so Home resumes it as before.
+- **Resume, Favourites and Continue watching** follow the title chosen first: a copy's position is saved for the first source, so Home resumes it as before. With `US-71` the other accounts' libraries that have the title get the same place when it is left (§4.7), and **a version of the same card that the person chooses is the title chosen from then on:** once it plays, its position is its own, the card opens it the next time, and Try again, Back and the next episode are its account's. The same holds for the same account's other version, once it plays in the place of one that didn't start. A copy of another account that Switch automatically plays, one that isn't on the card ("Year unknown") and, with one account chosen, any copy stay as before.
 
 **Focus (TV)**
 - The focus is given once, when the failure shows, and nothing that arrives later moves it (the one exception: no source left, §4.14). Left and Right walk the keys, Up and Down change channel.
@@ -2271,16 +2297,20 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
 | The key | Choose the source | Choisir la source |
 | The table's first line, while looking | Looking in your other accounts… | Recherche dans vos autres comptes… |
 | … when a copy is found | Also in “‹nickname›” and “‹nickname›” | Aussi dans « ‹nickname› » et « ‹nickname› » |
+| … when the same account has another version (`US-71`) | Another version in “‹nickname›” · Another version in “‹nickname›”, also in “‹nickname›” | Une autre version dans « ‹nickname› » · Une autre version dans « ‹nickname› », aussi dans « ‹nickname› » |
 | An offer | Play from “‹nickname›” | Lire depuis « ‹nickname› » |
+| An offer, the same account's other version (`US-71`; on the film's page too, §4.8) | Play another version | Lire une autre version |
 | An offer, not a sure match | Play from “‹nickname›” · Year unknown | Lire depuis « ‹nickname› » · Année inconnue |
 | The labels | Year unknown · Language not stated · Other language version | Année inconnue · Langue non précisée · Autre version linguistique |
 | … when nothing is found | Not in your other accounts | Introuvable dans vos autres comptes |
 | Switching automatically | ‹nickname› takes over / ‹Channel B› doesn't answer on ‹nickname› | ‹nickname› prend le relais / ‹Channel B› ne répond pas chez ‹nickname› |
+| The same, to the same account's other version (`US-71`) | Another version takes over / The first one doesn't start on ‹nickname› · The first one stopped on ‹nickname› | Une autre version prend le relais / La première ne démarre pas chez ‹nickname› · La première s'est arrêtée chez ‹nickname› |
 | A stop's state | doesn't answer · starting · in reserve · in use on another screen · not found there | ne répond pas · démarre · en réserve · déjà pris sur un autre écran · introuvable |
 | Under it, a film or an episode that had been begun | Your place is kept, at ‹56 min› | Votre place est gardée, à ‹56 min› |
 | No source left | ‹Channel B› doesn't answer / Salon tried ‹nickname›, ‹nickname› and ‹nickname› | ‹Channel B› ne répond pas / Salon a essayé ‹nickname›, ‹nickname› et ‹nickname› |
 | The same, a film or an episode (there ‹title› is the series' name, and the sentence starts with "Season 2, episode 4") | ‹title› doesn't start / Salon tried ‹nickname›, ‹nickname› and ‹nickname› | ‹title› ne démarre pas / Salon a essayé ‹nickname›, ‹nickname› et ‹nickname› |
 | The notice | Now playing from “‹nickname›” | Lecture depuis « ‹nickname› » |
+| The notice, the same account's other version (`US-71`) | Now playing another version | Lecture d'une autre version |
 | The source line | ‹title› · ‹nickname› | ‹title› · ‹nickname› |
 | The list's heading, the phone's row, the title of its sheet | Sources | Sources |
 | The list, the source playing / failed | Playing · Try again | En lecture · Réessayer |
@@ -2438,7 +2468,7 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
 **Purpose:** move to the next film of the category from the player, as on live TV, without going back to the grid.
 
 **Rules**
-- **The list** is the one the person came from: the grid with its category, its sort and its filters, as it stood when the film was opened. A film opened from anywhere else (Home, Continue watching, a favourite, search, a reload) uses **its own category, in the provider's order**, read once the film is playing and **filtered as the Movies grid is**: a film Movies hides (marked adult while **Show adult categories** is off, US-49 AC1) isn't in it, so no button, key or swipe opens one. Under All accounts it's the category of the account the film comes from (§4.7).
+- **The list** is the one the person came from: the grid with its category, its sort and its filters, as it stood when the film was opened. A film opened from anywhere else (Home, Continue watching, a favourite, search, a reload) uses **its own category, in the provider's order**, read once the film is playing and **filtered as the Movies grid is**: a film Movies hides (marked adult while **Show adult categories** is off, US-49 AC1) isn't in it, so no button, key or swipe opens one. Under All accounts it's the category of the account the film comes from (§4.7); with `US-71` it's the category's cards.
 - **Controls**
 
   | Device | Next film | Previous film |
@@ -3563,7 +3593,7 @@ stateDiagram-v2
 - **When it's used:** returning with Back (US-11 AC2), switching back to a tab within the session, and reopening the player's channel list (the playing channel wins).
 - **How long:** for the session, in memory, the 30 most recent screens. The last category of Live TV, Movies and Series, and the item in it, are also kept on the device (J10), by identity, for the view and account they belong to. A reload restores the screen from its path and starts with default focus.
 - **Cleared:** when the account changes (a different catalogue), when the chooser's view changes between All accounts and one account (OD-15; [ADR-0020](adr/0020-several-accounts-together.md) §9.8: the rails, lists and Home rows it changes, and Home opens on its first row), and for a category when its contents change so much that the item is gone (the focus then follows rule 8 in §5.3).
-- **Under All accounts:** a grouped rail entry is remembered by its entry (the category across the accounts), not by one account's category; the source chosen in a Movies or Series entry is remembered per entry for the session, also when the account in use changes (§4.7).
+- **Under All accounts:** a grouped rail entry is remembered by its entry (the category across the accounts), not by one account's category; the source chosen in a Movies or Series entry is remembered per entry for the session, also when the account in use changes (§4.7). With `US-71` the place in a joined grid is a card's: it is found again by any copy of it.
 
 ### 5.6 LG Magic Remote pointer
 - **Hover = focus.** Pointing at an element focuses it with the normal signs (§2.8); there is never a separate hover look, so two elements never look focused (US-13 AC2).
