@@ -1,7 +1,7 @@
 // Smart categories on the device (US-64; DESIGN.md): the shapes, the numbers, the accounts' pages as
 // one list of cards, the service, the setting and what the household chose already. The backup reads
-// the setting (US-41); nothing makes the rest before the rails have them (DESIGN.md §12), and then in
-// the chunk of Movies and Series.
+// the setting (US-41); nothing makes the rest before the rails have them, and then in a lazy chunk of
+// their own (DESIGN.md §12).
 export {
   openPresetHousehold,
   type PresetHouseholdDeps,
