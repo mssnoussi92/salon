@@ -1,12 +1,12 @@
 // The build's worker (CMP-03a; DESIGN.md §6): dist/companion/index-worker.mjs, a bundle of its own,
 // started by run-build.ts for one build. The login is in `workerData`, and nowhere else in the
 // process: it ends with this worker.
-import { getHeapStatistics, setFlagsFromString } from 'node:v8';
-import { runInNewContext } from 'node:vm';
+import { getHeapStatistics } from 'node:v8';
 import { parentPort, workerData } from 'node:worker_threads';
 import { appError } from '@salon/core/domain';
 import { buildIndex } from './build.ts';
 import { systemClock as clock } from './clock.ts';
+import { collectGarbage } from './collect-garbage.ts';
 import { createOutboundTransport } from './outbound.ts';
 import {
   HEAP_LIMIT_BYTES,
@@ -19,11 +19,6 @@ import {
 const say = (message: WorkerMessage): void => {
   parentPort?.postMessage(message);
 };
-
-/** The engine's own collector: a function that only a new context has, while the flag is on. */
-setFlagsFromString('--expose-gc');
-const collectGarbage = runInNewContext('gc') as () => void;
-setFlagsFromString('--no-expose-gc');
 
 /**
  * What the heap has left for the next answer. The list before is garbage by now, and as large as

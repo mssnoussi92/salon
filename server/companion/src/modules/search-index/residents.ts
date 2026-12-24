@@ -4,10 +4,9 @@
 //
 // One request at a time. Five accounts asked together would open five files together, and a build on
 // staging leaves room for one.
-import { setFlagsFromString } from 'node:v8';
-import { runInNewContext } from 'node:vm';
 import type { IndexId, Result } from '@salon/core/domain';
 import type { Logger } from '@salon/core/ports';
+import { collectGarbage } from './collect-garbage.ts';
 import { indexFileOf, openIndexFile, type OpenIndex } from './index-file.ts';
 import type { FileProblem, IndexFiles } from './types.ts';
 
@@ -43,18 +42,6 @@ export interface Residents {
   bytes(): number;
 }
 
-/**
- * Collects what nothing holds any more, now. Left to itself, Node keeps what an opening leaves until
- * its heap grows, and dropped indexes for the whole of a build: the main thread does nothing then.
- */
-function collectGarbage(): void {
-  // Node's way in is a flag of the process: a context made while it is on has the function.
-  setFlagsFromString('--expose-gc');
-  const collect = runInNewContext('gc') as () => void;
-  setFlagsFromString('--no-expose-gc');
-  collect();
-}
-
 export function createResidents(deps: ResidentsDeps): Residents {
   const { dir, files, isOnlyOneAllowed, log, budgetBytes = RESIDENT_BYTES } = deps;
   /** The longest unused first. */
@@ -70,6 +57,7 @@ export function createResidents(deps: ResidentsDeps): Residents {
   const clear = (): void => {
     if (held.size === 0) return;
     held.clear();
+    // Left to itself, Node keeps them for the whole of a build: the main thread does nothing then.
     collectGarbage();
   };
 
@@ -102,6 +90,7 @@ export function createResidents(deps: ResidentsDeps): Residents {
         if (bytes() + index.bytes <= budgetBytes) break;
         held.delete(oldest);
       }
+      // Left to itself, Node keeps what an opening leaves until its heap grows.
       collectGarbage();
       const ms = Math.round(performance.now() - from);
       log.info('index opened', { ...line, ms, bytes: index.bytes });

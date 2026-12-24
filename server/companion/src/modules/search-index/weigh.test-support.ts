@@ -1,8 +1,8 @@
 // The lists that weigh.test.ts and run-build.test.ts weigh (CHORE-CMP-16): each kind of value on its
 // own, in the shape that costs the engine the most, and a list as a panel sends it. Then what Node
 // itself takes for them. Invented names only.
-import { runInNewContext } from 'node:vm';
-import { getHeapStatistics, setFlagsFromString } from 'node:v8';
+import { getHeapStatistics } from 'node:v8';
+import { collectGarbage } from './collect-garbage.ts';
 import { Scales } from './weigh.ts';
 
 const word = (at: number, letters: number): string => at.toString(36).padStart(letters, 'q');
@@ -142,8 +142,6 @@ export interface Weighed {
 
 /** Parses each list, and measures it. For a process of its own: another test would count. */
 export function weighAll(letters: number): Weighed[] {
-  setFlagsFromString('--expose-gc');
-  const collectGarbage = runInNewContext('gc') as () => void;
   const inUse = (): number => {
     collectGarbage();
     return getHeapStatistics().used_heap_size;
