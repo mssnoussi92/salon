@@ -15,6 +15,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { WorkerOptions } from 'node:worker_threads';
 import { createIndexCalls } from '@salon/core/app';
 import { createIndexPages } from '@salon/core/data';
 import {
@@ -33,7 +34,9 @@ import type {
 import { parseWith, SearchResultsSchema } from '@salon/core/schemas';
 import { createXtreamProvider } from '@salon/core/sources/xtream';
 import { startMockProvider } from '@salon/test-fixtures/mock-provider';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { build as bundle } from 'rolldown';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { workerConfig } from '../../../rolldown.config.ts';
 import { loadConfig } from '../../config.ts';
 import { ask, STAGING_ENV, TAILNET_CLIENT, testApp, type TestApp } from '../../test-support.ts';
 import {
@@ -56,9 +59,40 @@ import {
 } from './module.ts';
 import type { Panel } from './outbound.test-support.ts';
 import { REST_MS, REUSE_MS } from './rules.ts';
+import type * as Threads from 'node:worker_threads';
+
+/**
+ * A build's worker as the release has it, bundled once for this file; run-build.test.ts starts it from
+ * source. From source each start reads the TypeScript of @salon/core again, 1.3 s of the processor's
+ * time against 0.2 s, some fifty times here: on a busy machine builds outlasted `SOON` (CHORE-FLAKE-17).
+ */
+const worker = vi.hoisted(() => ({ file: '' }));
+vi.mock(import('node:worker_threads'), async (original) => {
+  const real: typeof Threads = await original();
+  class Bundled extends real.Worker {
+    constructor(_source: string | URL, options?: WorkerOptions) {
+      super(worker.file, options);
+    }
+  }
+  return { ...real, Worker: Bundled };
+});
+let release: string;
+beforeAll(async () => {
+  release = mkdtempSync(join(tmpdir(), 'salon-index-worker-'));
+  worker.file = join(release, 'index-worker.mjs');
+  await bundle({ ...workerConfig, output: { ...workerConfig.output, file: worker.file } });
+}, 30_000);
+afterAll(() => {
+  rmSync(release, { recursive: true, force: true });
+});
 
 const LOGIN = { username: 'USERNAME-ONE', password: 'PASS word/é&1' };
-const SOON = { timeout: 20_000 };
+/**
+ * A look every 200 ms: the companion answers a device 300 times a minute, and a test has a minute.
+ * At the default 50 ms, builds that took 15 s together on a busy machine used them up, and the next
+ * look was refused: `undefined` for a step or a state (CHORE-FLAKE-17).
+ */
+const SOON = { timeout: 20_000, interval: 200 };
 const hang = (): void => undefined;
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -117,8 +151,13 @@ const search = (test: TestApp, indexId: string, request: object = searchFor('pha
 const get = ({ app }: TestApp, path: string) => ask(app, { url: `/api/v1/index/${path}` });
 const pageOf = (test: TestApp, category: string, offset: unknown = 0, limit: unknown = 500) =>
   get(test, `${category}/items?offset=${String(offset)}&limit=${String(limit)}`);
+/** The status answered; a refusal fails with its own name (`429 {"error":"rate-limited"}`). */
+const statusIn = ({ statusCode, body }: Awaited<ReturnType<typeof ask>>): IndexStatus => {
+  if (statusCode >= 400) throw new Error(`refused: ${String(statusCode)} ${body}`);
+  return JSON.parse(body) as IndexStatus;
+};
 const statusOf = async (test: TestApp, indexId: string): Promise<IndexStatus> =>
-  (await get(test, indexId)).json<IndexStatus>();
+  statusIn(await get(test, indexId));
 const healthOf = async ({ app }: TestApp): Promise<unknown> =>
   (await ask(app, { url: '/api/v1/health' })).json<{ counts: unknown }>().counts;
 
@@ -140,7 +179,7 @@ const deviceOf = ({ app }: TestApp): Pick<HttpTransport, 'send'> => ({
 
 /** Asks for a build and waits until it has ended. */
 async function built(test: TestApp, baseUrl: string, secrets?: object): Promise<IndexStatus> {
-  const { indexId } = (await build(test, baseUrl, secrets)).json<IndexStatus>();
+  const { indexId } = statusIn(await build(test, baseUrl, secrets));
   await expect.poll(async () => (await statusOf(test, indexId)).state, SOON).not.toBe('building');
   return statusOf(test, indexId);
 }

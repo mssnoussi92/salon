@@ -10,6 +10,7 @@ import { appError } from '@salon/core/domain';
 import type { UiMode } from '@salon/core/ports';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page as browser } from 'vitest/browser';
+import { atRest } from '../../shell/test-support.tsx';
 import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
 import statesCss from '../../styles/states.css?raw';
@@ -38,12 +39,6 @@ afterEach(() => {
   document.documentElement.removeAttribute('data-ui');
 });
 
-/** Lets the renders and the controls' fade (05 §2.9) finish. */
-async function still(): Promise<void> {
-  for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
-  await new Promise((resolve) => setTimeout(resolve, 400));
-}
-
 const box = (element: Element): DOMRect => element.getBoundingClientRect();
 
 function part(p: Player, name: string): HTMLElement {
@@ -70,7 +65,7 @@ async function failed(mode: UiMode, width: number, height: number, live = true) 
       external: [],
     }),
   );
-  await still();
+  await atRest();
   const retry = p.button(labelFor('retry', 'fr'));
   return { p, card: part(p, 'failure'), top: part(p, 'top'), retry };
 }
@@ -83,7 +78,7 @@ async function stopped(mode: UiMode, width: number, height: number) {
   await p.openContext(zapContextOf(liveChannels(6), 3));
   p.act(() => p.playback.playing());
   p.act(() => void p.playback.stop('external'));
-  await still();
+  await atRest();
   return {
     p,
     card: part(p, 'failure'),
