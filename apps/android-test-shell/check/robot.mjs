@@ -19,7 +19,18 @@ const HOST = [10, 0, 2, 2].join('.');
 const [WEB, DOOR, MOCK] = [4180, 4181, 9100];
 const ADDRESS = `http://${HOST}:${DOOR}`;
 const PROVIDER = `http://${HOST}:${MOCK}`;
-const KEY = { home: 3, back: 4, up: 19, down: 20, left: 21, right: 22, ok: 23, enter: 66 };
+const KEY = {
+  home: 3,
+  back: 4,
+  up: 19,
+  down: 20,
+  left: 21,
+  right: 22,
+  ok: 23,
+  enter: 66,
+  sleep: 223,
+  wake: 224,
+};
 
 const began = Date.now();
 const failures = [];
@@ -83,11 +94,14 @@ const inFront = async () =>
   /mCurrentFocus=.*household\.salon\.tvtest/.test(
     await shell('dumpsys window | grep mCurrentFocus'),
   );
+/** Android holds the screen on for the window that asks for it. */
+const awake = async () =>
+  /SCREEN_BRIGHT_WAKE_LOCK\s+'WindowManager'/.test(await shell('dumpsys power'));
 const keyboard = async () =>
   (await shell('dumpsys input_method | grep -o "mInputShown=[a-z]*"')).includes('=true');
 const start = (more = '') => shell(`am start -n ${APP}/.MainActivity ${more}`);
 
-/** Whether the middle of the screen changes: the film moves, the controls are elsewhere. */
+/** Whether the picture moves: the mock's films count the seconds in a square on the right. */
 async function moves() {
   const grab = () => adb(['exec-out', 'screencap'], 'buffer');
   const one = await grab();
@@ -97,8 +111,8 @@ async function moves() {
   const head = one.length - width * height * 4;
   let changed = 0;
   let seen = 0;
-  for (let y = Math.round(height * 0.3); y < height * 0.6; y += 4) {
-    for (let x = Math.round(width * 0.25); x < width * 0.75; x += 4) {
+  for (let y = Math.round(height * 0.36); y < height * 0.62; y += 4) {
+    for (let x = Math.round(width * 0.8); x < width * 0.9; x += 4) {
       const at = head + (y * width + x) * 4;
       seen += 1;
       const apart = [0, 1, 2].some((c) => Math.abs(one[at + c] - two[at + c]) > 12);
@@ -106,7 +120,7 @@ async function moves() {
     }
   }
   const share = Math.round((changed / seen) * 1000) / 10;
-  log(`     ${share} % of the middle changed in 1.3 s`);
+  log(`     ${share} % of the seconds' square changed in 1.3 s`);
   return share > 0.2;
 }
 
@@ -171,6 +185,7 @@ async function freed(name, what) {
 await openDoor();
 await sleep(3_000);
 await adb(['uninstall', APP]);
+await adb(['logcat', '-G', '16M']);
 await adb(['logcat', '-c']);
 const installed = await adb(['install', values.apk]);
 if (!check(/Success/.test(installed), 'the app installs')) process.exit(1);
@@ -228,8 +243,9 @@ await shot('account-checked');
 await key('ok', 3_000);
 await shot('languages');
 await key('ok', 4_000);
-await sees(/Home|Accueil/, 30, 'signed in: Home');
+await sees(/Settings|Réglages/, 30, 'signed in: Home');
 await shot('home');
+check(!(await awake()), 'nothing plays: the TV may sleep');
 
 log('== Around, by keys');
 await keys('up', 'right');
@@ -240,11 +256,10 @@ await shot('live-list');
 await key('ok', 6_000);
 await shot('channel');
 check(await moves(), 'the channel moves');
-log(`     ${(await shell('dumpsys window | grep -i mHoldScreenWindow')).split('\n')[0]}`);
-log(`     ${await shell('dumpsys power | grep -A6 "Wake Locks: size"')}`);
-await key(166, 5_000);
+check(await awake(), 'the TV stays awake while a channel plays');
+await key(166, 2_000);
 await shot('channel-plus');
-await key(167, 5_000);
+await key(167, 2_000);
 await shot('channel-minus');
 await key(85, 1_500);
 await shot('play-pause');
@@ -267,7 +282,7 @@ for (const name of ['back-1', 'back-2', 'back-3', 'back-4']) {
 async function fresh() {
   await shell(`am force-stop ${APP}`);
   await start();
-  await sees(/Home|Accueil/, 40, 'a new start opens Home, without the address');
+  await sees(/Settings|Réglages/, 40, 'a new start opens Home, without the address');
   await sleep(1_500);
 }
 
@@ -288,6 +303,12 @@ await freed('home', 'Home from a film: the provider is free within 2 s');
 await start();
 await sleep(2_500);
 await shot('film-after-home');
+await key('ok', 6_000);
+await freed('sleep', 'the TV goes to standby: the provider is free within 2 s');
+await key('wake', 4_000);
+if (!(await inFront())) await start();
+await sleep(2_000);
+await shot('film-after-standby');
 await fresh();
 await keys('up', 'right', 'right');
 await sleep(1_500);
@@ -308,65 +329,61 @@ await sleep(2_500);
 await key('down', 1_500);
 await shot('diagnostics');
 await key('ok', 1_500);
-const REMOTE = {
-  DPAD_UP: 19,
-  DPAD_DOWN: 20,
-  DPAD_LEFT: 21,
-  DPAD_RIGHT: 22,
-  DPAD_CENTER: 23,
-  ENTER: 66,
-  CHANNEL_UP: 166,
-  CHANNEL_DOWN: 167,
-  LAST_CHANNEL: 229,
-  GUIDE: 172,
-  CAPTIONS: 175,
-  INFO: 165,
-  MENU: 82,
-  MEDIA_AUDIO_TRACK: 222,
-  MEDIA_PLAY_PAUSE: 85,
-  MEDIA_PLAY: 126,
-  MEDIA_PAUSE: 127,
-  MEDIA_STOP: 86,
-  MEDIA_REWIND: 89,
-  MEDIA_FAST_FORWARD: 90,
-  MEDIA_NEXT: 87,
-  MEDIA_PREVIOUS: 88,
-  PROG_RED: 183,
-  PROG_GREEN: 184,
-  PROG_YELLOW: 185,
-  PROG_BLUE: 186,
-  ...Object.fromEntries([...'0123456789'].map((digit) => [digit, 7 + Number(digit)])),
-};
-/** The test's own lines, the newest first. */
-const arrived = async () => {
-  const all = await texts();
-  const from = all.findIndex((text) => /android-launcher/.test(text));
-  return from === -1 ? [] : all.slice(from + 1);
-};
-let known = await arrived();
-const table = [];
-for (const [name, code] of Object.entries(REMOTE)) {
+const REMOTE = [
+  ['DPAD_UP', 19],
+  ['DPAD_DOWN', 20],
+  ['DPAD_LEFT', 21],
+  ['DPAD_RIGHT', 22],
+  ['DPAD_CENTER', 23],
+  ['ENTER', 66],
+  ['CHANNEL_UP', 166],
+  ['CHANNEL_DOWN', 167],
+  ['LAST_CHANNEL', 229],
+  ['GUIDE', 172],
+  ['CAPTIONS', 175],
+  ['INFO', 165],
+  ['MENU', 82],
+  ['MEDIA_AUDIO_TRACK', 222],
+  ['MEDIA_PLAY_PAUSE', 85],
+  ['MEDIA_PLAY', 126],
+  ['MEDIA_PAUSE', 127],
+  ['MEDIA_STOP', 86],
+  ['MEDIA_REWIND', 89],
+  ['MEDIA_FAST_FORWARD', 90],
+  ['MEDIA_NEXT', 87],
+  ['MEDIA_PREVIOUS', 88],
+  ['PROG_RED', 183],
+  ['PROG_GREEN', 184],
+  ['PROG_YELLOW', 185],
+  ['PROG_BLUE', 186],
+  ...[...'0123456789'].map((digit) => [digit, 7 + Number(digit)]),
+];
+// The lines aren't in what `texts` reads: the pictures have them, the newest first. No more than 24
+// keys fit on the screen, so the test is opened twice.
+for (const [index, [name, code]] of REMOTE.entries()) {
+  if (index === 20) {
+    await key('back', 1_500);
+    await key('ok', 1_500);
+  }
   await key(code, 500);
-  const now = await arrived();
-  const came = now.slice(0, Math.max(0, now.length - known.length)).join(' ');
-  known = now;
-  table.push(`${name.padEnd(20)} ${came || '(nothing)'}`);
-  log(`     ${table.at(-1)}`);
-  if (Object.keys(REMOTE).indexOf(name) % 12 === 11) await shot('key-test');
+  if (index % 10 === 9) await shot(`key-test-to-${name}`);
   if (!(await inFront())) {
     log(`     ${name} left the app`);
     await start();
     await sleep(1_500);
   }
 }
-await shot('key-test');
-writeFileSync(join(out, 'keys.txt'), `${table.join('\n')}\n`);
+await shot('key-test-end');
+log(
+  `     keys this Android keeps for itself: ${await shell('dumpsys window policy | grep -A8 mKeyMapping')}`,
+);
 await key('back', 1_500);
 await shot('key-test-over');
 check(await inFront(), 'Back ends the key test');
 
 log('== Quitter');
 await fresh();
+await keys('right', 'left');
 await key('back', 1_800);
 await shot('leave');
 await key('right');
@@ -379,14 +396,19 @@ await fresh();
 for (const time of [1, 2, 3]) {
   const found = await shell('ps -A -o PID,NAME | grep -i sandboxed_process');
   log(`     ${found.split('\n').length} page process(es): ${found.replaceAll(/\s+/g, ' ')}`);
-  await shell(`su 0 kill -9 ${found.trim().split(/\s+/)[0]}`);
+  const pid = found.trim().split(/\s+/)[0];
+  log(`     ${await shell(`su 0 kill -9 ${pid}`)}`);
+  await sleep(500);
+  if ((await shell(`ps -p ${pid} -o PID=`)).trim() === pid) {
+    log(`     not dead yet: ${await shell(`am crash ${pid}`)}`);
+  }
   await sleep(6_000);
   await shot(`renderer-${time}`);
   check(await inFront(), `the app survives, time ${time}`);
 }
 await sees(/L’affichage s’est arrêté/, 10, 'the third time, it says so instead');
 await key('ok', 5_000);
-await sees(/Home|Accueil/, 30, 'and it can try again');
+await sees(/Settings|Réglages/, 30, 'and it can try again');
 
 log('== The server is off, then the provider');
 await closeDoor();
@@ -396,7 +418,7 @@ await sees(/Salon ne répond pas\./, 40, 'a server that is off is told in plain 
 await shot('server-off');
 await openDoor();
 await key('ok', 5_000);
-await sees(/Home|Accueil/, 30, 'Réessayer opens Salon');
+await sees(/Settings|Réglages/, 30, 'Réessayer opens Salon');
 await mock('config', { busy: true });
 await keys('up', 'right');
 await sleep(1_000);
@@ -419,7 +441,9 @@ for (const word of told) {
 const pid = (await shell(`pidof ${APP}`)).trim();
 const ours = words.split('\n').filter((line) => pid !== '' && line.includes(` ${pid} `));
 writeFileSync(join(out, 'logcat-of-the-app.txt'), `${ours.slice(-300).join('\n')}\n`);
-const crashes = words.split('\n').filter((line) => /FATAL EXCEPTION|ANR in household/.test(line));
+const crashes = words
+  .split('\n')
+  .filter((line) => /Process: household\.salon\.tvtest,|ANR in household/.test(line));
 check(crashes.length === 0, 'no crash');
 log(`     memory: ${(await shell(`dumpsys meminfo ${APP} | grep "TOTAL PSS"`)).trim()}`);
 

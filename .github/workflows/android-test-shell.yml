@@ -62,10 +62,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 30 is Android 11, with its first WebView.
+        # 30 is Android 11, with an old WebView; 36 has a recent one.
         include:
           - api: 30
             image: system-images;android-30;android-tv;x86
+          - api: 36
+            image: system-images;android-36;android-tv;x86_64
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -99,7 +101,6 @@ jobs:
           adb="${ANDROID_HOME}/platform-tools/adb"
           export ANDROID_AVD_HOME="${RUNNER_TEMP}/avd"
           mkdir -p "${ANDROID_AVD_HOME}"
-          "${tools}/sdkmanager" --list 2> /dev/null | grep -E 'system-images;android-3[0-9][^ ]*(android|google)-tv' | sort -u || true
           (yes || true) | "${tools}/sdkmanager" --install emulator platform-tools "${IMAGE}" > /dev/null
           echo no | "${tools}/avdmanager" create avd --name tv --package "${IMAGE}" --device tv_1080p
           "${adb}" start-server
