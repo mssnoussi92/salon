@@ -4,7 +4,7 @@
 import { fail, type SmartFilter, type SmartKind } from '../../domain/index.ts';
 import { derived, writable, type ReadableStore } from '../../ports/index.ts';
 import { keyCopies } from '../sources/cards/join.ts';
-import { createAccountTitles, type AccountPage } from './account-titles.ts';
+import { createAccountTitles, isSameIndex, type AccountPage } from './account-titles.ts';
 import { askedAccounts } from './household.ts';
 import { SMART_PAGES } from './limits.ts';
 import { mergePages } from './merge.ts';
@@ -46,6 +46,7 @@ export function createSmartTitles(deps: SmartTitlesDeps): SmartTitles {
     const answers = await Promise.all(
       asked.get().map(async (accountId) => {
         const account = deps.account(accountId);
+        const ref = titles.refOf(accountId);
         let page: AccountPage | null = null;
         try {
           if (account !== undefined) {
@@ -54,7 +55,7 @@ export function createSmartTitles(deps: SmartTitlesDeps): SmartTitles {
         } catch {
           // Nothing waits for it, and nothing names it: a row and a count go without.
         }
-        return page === null ? [] : [{ accountId, page }];
+        return page === null ? [] : [{ accountId, ref, page }];
       }),
     );
     stopWaiting();
@@ -87,7 +88,11 @@ export function createSmartTitles(deps: SmartTitlesDeps): SmartTitles {
     async row(entry, signal) {
       const answers = await firstPages(entry.filter, pages.homeCards, signal);
       if (signal.aborted) return null;
-      rails.answered(entry, countsOf(answers));
+      // As in the open list: an index that was built again since hasn't answered.
+      const ofNow = answers.filter(({ accountId, ref }) =>
+        isSameIndex(ref, titles.refOf(accountId)),
+      );
+      rails.answered(entry, countsOf(ofNow));
       const { cards } = mergePages(
         answers.map(({ accountId, page: { copies, given, total } }) => ({
           accountId,

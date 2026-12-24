@@ -236,8 +236,11 @@ export function createSmartList(
     part.total = given === 0 ? part.at : total;
     leftOut.delete(part.account.id);
     if (!isFirst) return;
-    const totals = parts.flatMap((one) =>
-      one.total === undefined ? [] : [{ accountId: one.account.id, total: one.total }],
+    const totals = parts.flatMap(({ account: { id: accountId }, ref, total }) =>
+      // The rails keep what they hear under the index of now: one built again since hasn't answered.
+      total === undefined || !isSameIndex(ref, titles.refOf(accountId))
+        ? []
+        : [{ accountId, total }],
     );
     answered(entry, totals);
   }

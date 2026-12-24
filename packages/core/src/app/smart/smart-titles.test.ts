@@ -919,4 +919,30 @@ describe('the rail hears what the accounts have (DESIGN.md §6)', () => {
     await answered;
     expect(offers(t)).toBe(false);
   });
+
+  it('a total of an index that was built again meanwhile proves nothing', async () => {
+    const t = setupTitles({ accounts: [1, 2], indexed: [] });
+    t.built(1, 25 * HOUR);
+    const visit = t.service.open(TOP);
+    await t.run(stayMs + SOON);
+    // Both builds run, the first account's then the second's, which has no film either.
+    t.at(1).titles = [film('Tern (2024)', 1)];
+    await t.run(4 * BUILT);
+    visit.close();
+    expect(offers(t)).toBe(true);
+    const again = t.service.open(TOP);
+    await t.run(SOON);
+    expect(drawn(again)).toEqual(['Tern 1']);
+  });
+
+  it('nor does it in a row of Home, when another account answers after that build', async () => {
+    const t = setupTitles({ accounts: [1, 2] });
+    t.at(2).ms.titles = SECOND;
+    const row = t.service.row(TOP, new AbortController().signal);
+    await t.run(SOON);
+    t.built(1, 0);
+    await t.run(SECOND);
+    await expect(row).resolves.toBeNull();
+    expect(offers(t)).toBe(true);
+  });
 });
