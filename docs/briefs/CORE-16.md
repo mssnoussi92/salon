@@ -8,7 +8,7 @@
 | Reviewer | BE-1, for the companion and the worker; FE-3, for what `US-37`'s screen gets |
 | Design PR first? | Yes: this one. Interfaces, the pure rules with their tests, the rest as `it.todo` |
 | Brief written by, date | TL for the orchestrator, 2026-12-23 |
-| Status | Design merged (#102). Implementation: PR 1 and PR 2 merged (#106, #112), PR 3 in review (#117), 4 and 5 to do (§6) |
+| Status | Design merged (#102). Implementation: PR 1 to 3 merged (#106, #112, #117), PR 4 in review (PR #118), PR 5 with `US-37` (§6) |
 
 ## 1. Goal
 Someone types a few letters and finds a channel, a film or a series in every account the household has, without knowing which account has it. The companion can build and hold an index per account (`CMP-03a`, `CMP-03b`). This item is the device's side: when to ask for an index, whom to ask for results, how to make one list of several answers, and what to do for an account that has no index yet.
@@ -61,14 +61,15 @@ The implementation's pull requests (DESIGN.md §12):
 |---|---|---|
 | 1. The matcher says the rank | An agent of its own, because `CMP-03b` needs it | **Done** (#106) |
 | 2. The fallback, with the signal's contract change | BE-1's lane (L2), an agent of its own | **Done** (#112) |
-| 3. The indexes, and `/capabilities` asked again | L3, an agent of its own | In review (#117) |
-| 4. The service | **What the item `CORE-16` builds** (L3) | After 2, 3 and `CMP-03b` |
+| 3. The indexes, and `/capabilities` asked again | L3, an agent of its own | **Done** (#117) |
+| 4. The service | **What the item `CORE-16` builds** (L3) | In review (#118) |
 | 5. The root | With `US-37` (L5) | With the screen, which can start on a fake once this is merged |
 
 ## 7. Test plan
 - **Unit, in this PR:** the pure rules: the line for every mix of accounts, whose build is asked for and when, the merge, the order that keeps still, the exclusions, the host.
 - **Unit, as `it.todo`:** `search.spec.test.ts`, by implementation pull request.
 - **On the real companion, over HTTP (PR 3):** `server/companion/dev/account-indexes.test.ts`, with the mock provider's three accounts: three builds in turn, one refused, one stopped by a film, the companion gone in the middle.
+- **The whole search, end to end without a screen (PR 4):** `server/companion/dev/search.test.ts`, on every pull request: the app's own services and the data worker's code, the real companion, three accounts, one slow and one refused, in French and in Arabic, then without the companion. In a browser, with the test build's own worker and the server's CSP, and timed: `pnpm build:test && pnpm companion:search` (`server/companion/dev/search-check.ts`).
 - **Measured for the design:** Chromium 79 slowed 6 times, synthetic catalogue (DESIGN.md §9, §10).
 - **Owner, on staging, with `US-37`:** open Search while a film plays on another screen (OD-23 item 2), search in two accounts, stop the companion, search again: the line says that the search is limited, and goes when it is back.
 
