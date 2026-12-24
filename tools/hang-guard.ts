@@ -96,7 +96,7 @@ async function stackOf({ cdp, scripts }: Watched, root: string): Promise<string>
   // The packages' frames say nothing, unless the page is in them.
   const ours = places.filter((place) => !place.includes('/node_modules/'));
   return places.length === 0
-    ? '    nowhere: it waits'
+    ? '    not found: none ran'
     : (ours.length > 0 ? ours : places).slice(0, 12).join('\n');
 }
 
@@ -143,7 +143,10 @@ const some = (all: readonly string[]): string =>
 const minutes = (ms: number): string =>
   ms < 60_000 ? `${String(ms / 1000)} s` : `${String(Math.round(ms / 6_000) / 10)} min`;
 
+const NAME = 'salon-hang-guard';
+
 export class HangGuard implements Reporter {
+  readonly name = NAME;
   private readonly silentMs: number;
   private readonly tickMs: number;
   private readonly say: (text: string) => void;
@@ -290,16 +293,15 @@ export class HangGuard implements Reporter {
   }
 }
 
-const guarded = new WeakSet<Vitest>();
-
 /** Adds the guard to a run, once for all its projects, whatever `--reporter` says; not to a watch. */
 export function hangGuard(options: HangGuardOptions = {}): Plugin {
   return {
-    name: 'salon-hang-guard',
+    name: NAME,
     configureVitest({ vitest }) {
-      if (guarded.has(vitest) || vitest.config.watch || vitest.config.inspector.enabled) return;
-      guarded.add(vitest);
-      vitest.config.reporters.push(new HangGuard(options));
+      const { reporters, watch: isWatching, inspector } = vitest.config;
+      // By name: Vitest loads the config again for the browser's server, and this module with it.
+      const isThere = reporters.some((each) => (each as { name?: unknown }).name === NAME);
+      if (!isThere && !isWatching && !inspector.enabled) reporters.push(new HangGuard(options));
     },
   };
 }

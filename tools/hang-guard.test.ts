@@ -171,7 +171,7 @@ describe('a file that goes quiet in the browser', () => {
         '  The last it said: “late” ran out of time.',
         '  Tests without a result: none.',
         '  Its page’s code is',
-        '    nowhere: it waits',
+        '    not found: none ran',
         '  It draws nothing, and it is hidden.',
         '  The page is closed: the run fails.',
       ].join('\n'),
@@ -184,7 +184,7 @@ describe('a file that goes quiet in the browser', () => {
     const { guard, module, words } = runOf(page);
     await guard.onTestModuleQueued(module());
     await seconds(10 + 5);
-    expect(words.join()).toContain('nowhere: it waits\n  It draws nothing');
+    expect(words.join()).toContain('not found: none ran\n  It draws nothing');
     expect(page.close).toHaveBeenCalledOnce();
   });
 
@@ -263,19 +263,19 @@ describe('a run where no file says anything', () => {
 
 describe('hangGuard()', () => {
   const addedTo = (config: object, times = 1): number => {
-    const reporters: Reporter[] = [];
+    const reporters: Reporter[] = [{}];
     const vitest = {
       config: { watch: false, inspector: { enabled: false }, reporters, ...config },
     };
-    const { configureVitest } = hangGuard();
-    if (typeof configureVitest !== 'function') throw new Error('no hook');
     for (let i = 0; i < times; i += 1) {
+      const { configureVitest } = hangGuard();
+      if (typeof configureVitest !== 'function') throw new Error('no hook');
       configureVitest.call(
         {} as never,
         { vitest } as unknown as Parameters<typeof configureVitest>[0],
       );
     }
-    return reporters.length;
+    return reporters.length - 1;
   };
 
   it('adds the guard once, whatever the number of projects', () => {
