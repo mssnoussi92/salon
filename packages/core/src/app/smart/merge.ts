@@ -41,9 +41,11 @@ export interface MergedCards {
   readonly cards: readonly TitleCard[];
   /**
    * Films whose copies are all newer than the last held card, and not shown: they take their place
-   * once nothing is held. A film with a copy at or below that card is shown there, and never waits
-   * for its newer one. It may go up then too, held or not, and it isn't counted: put them in order at
-   * 0 as well.
+   * once nothing is held. It is no number for a screen ("3 new films"): one is counted too when
+   * another account has a copy that it hasn't given yet, and that will stand below the screen.
+   *
+   * A film with a copy at or below that card is shown there, and never waits for its newer one. It
+   * may go up then too, held or not, and it isn't counted: put them in order at 0 as well.
    */
   readonly waiting: number;
   /** Whose next page is needed; empty: there are enough cards, or there are no others. */

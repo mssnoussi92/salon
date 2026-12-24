@@ -21,7 +21,8 @@ export interface SmartRailsDeps extends Pick<
 export interface SmartRails extends Pick<SmartTitles, 'entries' | 'opened'> {
   /**
    * How many titles the accounts have for an entry: those that answered, whole, for what is shown
-   * now. One that has no index, failed or wasn't asked isn't among them, and then nothing is sure.
+   * now, by the index they have now. One that has no index, failed, wasn't asked or whose index was
+   * built again since isn't among them, and then nothing is sure.
    */
   answered(entry: SmartEntry, counts: readonly AccountCount[]): void;
 }
