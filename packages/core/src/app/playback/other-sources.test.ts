@@ -2735,6 +2735,17 @@ describe('the copies of a card (CORE-20)', () => {
         expect(resolvedIds(t)).toEqual(['201', '801', '201', '901']);
       });
 
+      it('two accounts on one server give their copies the same key: one still takes over from the other (CHORE-CARDS-19)', async () => {
+        const t = await carded([], { mode: 'auto' });
+        const sameKey = { ...chosen(inB), item: LARKHOLLOW, itemKey: mine.itemKey };
+        t.finder.give(LARKHOLLOW, sameKey);
+        await playing(t, vodContext(LARKHOLLOW));
+        await breaksAfterTries(t, t.vod);
+        expect(stateOf(t)).toMatchObject({ s: 'trying', accountId: B });
+        await copyPlays(t, t.vod);
+        expect(controllerCtx(t)).toMatchObject({ accountId: B, itemKey: mine.itemKey });
+      });
+
       it('a failure of the device’s network says nothing of the copy: it may start by itself', async () => {
         const t = await carded([CARD], { mode: 'auto' });
         t.answers.set(A, 'DEVICE_OFFLINE');
