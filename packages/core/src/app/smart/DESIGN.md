@@ -71,7 +71,7 @@ Today (`rows.ts`, `index-file.ts`) the year and the rating of a title are in its
 The provider's own: `rating`, else `rating_5based` twice (`readRating`). Nobody has measured them (UNVERIFIED), and a list never says how many people voted. Three rules, in the order of what they do:
 
 1. **The rating says who is in, never who is first.** The order is by date (§5). So a film rated 9 by two people is one card among many, at its date, and not the first thing one sees; and the row changes when the provider adds films, which a list by rating never does.
-2. **Above 9.5 a rating isn't believed** (`ratingTenths`): the title counts as unrated. No film or series with many votes gets there: the best stand between 8.5 and 9.5 in the public databases. A 10 is one vote, or a panel's filler.
+2. **Above 9.5 a rating isn't believed** (`ratingTenths`): the title counts as unrated. No film or series with many votes gets there: the best stand between 8.5 and 9.5 in the public databases (general knowledge, not checked for this design; PR 1's counts say what a provider has above it). A 10 is one vote, or a panel's filler.
 3. **0 is no rating** (already so in the source).
 
 It is compared as the card shows it, in tenths: a film shown as 7.0 is in "7 and more".
