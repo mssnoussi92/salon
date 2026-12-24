@@ -16,6 +16,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import {
   itemTitleOf,
   parseIndexId,
+  type AppFailure,
   type CatalogueKind,
   type Category,
   type IndexId,
@@ -108,6 +109,8 @@ async function opened(path: string): Promise<OpenIndex> {
   if (!index.ok) throw new Error(index.error);
   return index.value;
 }
+
+const errorOf = (caught: unknown) => (caught as AppFailure).error;
 
 const isFilmInOneCategory = ([kind, item]: Title): boolean =>
   kind === 'movie' && item.categoryIds.length === 1;
@@ -450,15 +453,60 @@ describe('F5 a file that is not a whole index of this format', () => {
 
   it('is not written: what passes a limit could not be read again', async () => {
     const part = partFileOf(folder, INDEX_ID);
-    const long = category('movie', '1', 'x'.repeat(MAX_BYTES.header));
+    // As much as the header may have for this one alone, and no room for the rest of it.
+    const spare = MAX_BYTES.header - JSON.stringify(category('movie', '1', '')).length;
+    const long = category('movie', '1', 'x'.repeat(spare));
     await expect(createIndexFileMaker().write(part, 1, [long])).rejects.toThrow('too large');
-    const [, item] = titles(1)[0] as Title;
-    const maker = createIndexFileMaker();
-    maker.add('movie', { ...item, image: 'x'.repeat(MAX_BYTES.member) });
-    await expect(maker.write(part, 1, [])).rejects.toThrow('too large');
     // And a disk that refuses is no result either: the build says which failure it was.
     const nowhere = join(folder, 'no-folder', 'x.part');
     await expect(createIndexFileMaker().write(nowhere, 1, [])).rejects.toThrow('ENOENT');
+    expect(readdirSync(folder)).toEqual([`${INDEX_ID}.rows`]);
+  });
+
+  it('is not made with more categories than its header holds, whatever makes them long', async () => {
+    const tooHeavy = { code: 'CATEGORY_TOO_LARGE', op: 'load-categories', details: 'too-heavy' };
+    const written = (count: number, name: string): Promise<unknown> => {
+      const many = Array.from({ length: count }, (_, at) => category('movie', `${at}`, name));
+      const write = createIndexFileMaker().write(join(folder, 'x.part'), 1, many);
+      return write.then(
+        ({ builtAt }) => builtAt,
+        (caught: unknown) => errorOf(caught),
+      );
+    };
+    // 4 MB: many of them, long names, and letters that are longer in the header than in memory.
+    expect(await written(20_000, 'Phare')).toBe(1);
+    expect(await written(50_000, 'Phare')).toEqual(tooHeavy);
+    expect(await written(3_000, 'x'.repeat(1_000))).toBe(1);
+    expect(await written(4_000, 'x'.repeat(1_000))).toEqual(tooHeavy);
+    expect(await written(1_000, '\u0001'.repeat(1_000))).toEqual(tooHeavy);
+    expect(await written(2_200, 'ق'.repeat(1_000))).toEqual(tooHeavy);
+  });
+
+  it('is not made of titles that the memory could not hold', async () => {
+    const [, item] = titles(1)[0] as Title;
+    const tooHeavy = { code: 'CATEGORY_TOO_LARGE', op: 'load-category', details: 'too-heavy' };
+    /** Where one of these titles is refused, and with what. */
+    const refused = (given: (at: number) => ItemSummary): [number, unknown] => {
+      const maker = createIndexFileMaker();
+      let at = 0;
+      try {
+        for (; at < 2_000; at += 1) maker.add('movie', given(at));
+      } catch (caught) {
+        return [at, errorOf(caught)];
+      }
+      return [at, undefined];
+    };
+    // 50,000 categories, 8 MB of titles in one block: neither has an account to it.
+    const ids = (at: number) => Array.from({ length: 100 }, (_, more) => `${at * 100 + more}`);
+    expect(refused((at) => ({ ...item, categoryIds: ids(at) }))).toEqual([500, tooHeavy]);
+    expect(refused((at) => ({ ...item, categoryIds: ids(at % 500) }))).toEqual([2_000, undefined]);
+    const image = 'x'.repeat(100_000);
+    expect(refused(() => ({ ...item, image }))).toEqual([83, tooHeavy]);
+
+    const maker = createIndexFileMaker(() => 1_000);
+    for (const [kind, one] of titles(1_000)) maker.add(kind, one);
+    const written = maker.write(partFileOf(folder, INDEX_ID), 1, CATEGORIES);
+    expect(await written.catch(errorOf)).toEqual(tooHeavy);
     expect(readdirSync(folder)).toEqual([`${INDEX_ID}.rows`]);
   });
 });
