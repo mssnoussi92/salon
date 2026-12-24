@@ -5,7 +5,9 @@
 // core/app/search/cards.test.ts, PR 2's (T1 to T19) in title-cards.test.ts, PR 3's (L1 to L29) in
 // card-library.test.ts and card-memory.test.ts, PR 4's (C1 to C29) in card-copies.test.ts,
 // core/app/playback/other-sources.test.ts and ui/features/player, its waits and its file without a
-// picture in platform-web/src/engines.
+// picture in platform-web/src/engines, PR 5's (E1 to E11) in card-library.test.ts, episodes.test.ts,
+// other-sources.test.ts and ui/features/player/player-next-elsewhere.test.tsx. What is left is the
+// screens' (US-71 b).
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { TrackPreferences } from '../../../domain/index.ts';
 import { zapEntriesOfRows } from '../grouping.ts';
@@ -50,28 +52,6 @@ describe('the types', () => {
     type Ready = Extract<EntryCards, { s: 'ready' }>;
     expectTypeOf<keyof Ready>().toEqualTypeOf<'s' | 'cards' | 'waiting' | 'coming' | 'apart'>();
   });
-});
-
-describe('PR 5, a series in two accounts: (DESIGN.md §9)', () => {
-  it.todo('E1 an episode left has its minute in the other library, at the same season and number');
-  it.todo('E2 the other account’s series is read once a day at most, in the background lane');
-  it.todo('E3 lists that count differently write nothing');
-  it.todo(
-    'E4 the account that plays has no next episode and another has it: offered, with its name',
-  );
-  it.todo('E5 it never starts by itself; the next one of the account that plays does, as in US-35');
-  it.todo(
-    'E6 the record written says its season, its number and its series’ year: no second entry',
-  );
-  it.todo('E7 the account in use has the next episode, the one that plays hasn’t: offered too');
-  it.todo('E8 a series’ page opened after its account ended finds its last episode and its minute');
-  it.todo(
-    'E9 an episode of a 4K series doesn’t start, or stops: the same episode of its account’s next series plays, at that minute (`sameEpisode`)',
-  );
-  it.todo('E10 it is recorded with its own series: the card opens that one, and goes on with it');
-  it.todo(
-    'E11 that series’ list is read then, in the user lane, from the cache of a day; the two count differently: the other accounts, as today',
-  );
 });
 
 describe('US-71 b, Play on a page whose copy this device can’t play: (DESIGN.md §7; OD-26)', () => {

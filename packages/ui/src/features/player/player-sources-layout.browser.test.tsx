@@ -113,6 +113,7 @@ async function offered(mode: UiMode, width: number, height: number): Promise<Pla
       },
       choose: () => Promise.resolve(),
       retryOrigin: () => Promise.resolve(),
+      nextElsewhere: () => Promise.resolve(null),
     }),
   });
   const ctx = await p.open(FILM);

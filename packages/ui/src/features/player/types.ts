@@ -3,6 +3,7 @@
 import type {
   AccountView,
   BusyRefusal,
+  CardEpisodes,
   GroupedLive,
   lineOf,
   listWith,
@@ -97,6 +98,12 @@ export interface PlayerSources extends Pick<
   readonly lineOf: typeof lineOf;
   /** The policy's `listWith`, for the same reason: a film's list with the copy chosen in it (CORE-20). */
   readonly listWith: typeof listWith;
+  /**
+   * What only another account has after `episode`, the last one of the series that plays (CORE-20;
+   * OD-25 item 5): the end screen offers it, and nothing starts it by itself. Null without a card, and
+   * nothing is read then. Never rejects.
+   */
+  nextElsewhere(episode: PlayContext, signal: AbortSignal): ReturnType<CardEpisodes['next']>;
 }
 
 /** What a list, a detail page or Home calls to play an item. */

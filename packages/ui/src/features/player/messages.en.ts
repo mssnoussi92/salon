@@ -88,6 +88,9 @@ export const playerEn = {
   /** The panel once an episode ended, naming the next one as 05 §4.11.2's card does. */
   'player.next.title': (code: string, title: string) =>
     title === '' ? `Next: ${code}` : `Next: ${code} · ${isolate(title)}`,
+  /** The one that only another account has (CORE-20; 05 §4.11.2): offered, never started. */
+  'player.next.elsewhere': (code: string, nickname: string) =>
+    `Next: ${code}, on “${isolate(nickname)}”`,
   'player.ended.sentence': 'This episode has ended. The stream was let go for other devices.',
   /** A film, or the last episode, played to its end (CHORE-UI-9): its own words, not "stopped". */
   'player.ended.film': 'This film has ended',
