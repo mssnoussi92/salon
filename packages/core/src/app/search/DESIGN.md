@@ -6,7 +6,7 @@
 
 | Part | Thread | What it does |
 |---|---|---|
-| `SearchService` | main, Search's lazy chunk | One visit while the screen is open: the pause, one request per account, one list |
+| `SearchService` | main, Search's lazy chunk | One visit while the screen is open: the pause, one request per account, one list. `search-service.ts` has the visit, `account-search.ts` one account's answer, `index-search.ts` what the companion's refusals and its silence mean |
 | `AccountIndexes` | main, the same chunk | Which account has an index; asks for one, follows it, stops it. Made at the first Search and kept for the app's life: it must still stop a build after Search has closed (§4) |
 | `coverage.ts`, `builds.ts`, `exclusions.ts`, `found.ts`, `cards.ts` | main | The pure rules |
 | `CatalogueRepository.searchCached` | data worker | The fallback: the same matcher over the categories cached on the device (§9) |
@@ -21,9 +21,9 @@
 1. `type(text)` at each change of the field. Nothing is asked until 300 ms without a change (US-37 AC2). `submit()`, the keyboard's Search key, asks at once.
 2. A text without a word (nothing, spaces, a dash) empties the list at once and asks nobody. **One letter is searched** like any other text: the matcher took at most 26 ms (P95) for it on the whole catalogue, and 50 results after one letter are what a person expects on a TV, where each letter costs several presses.
 3. The text goes as typed, trimmed, cut at 100 characters. **Arabic has no path of its own**: the matcher normalises it (US-38 AC5 to AC9), on the server and in the worker, so the device never does it a third time.
-4. A new text aborts the requests of the one before. Each search also has a number, and an answer with an older number is dropped: an abort that comes too late changes nothing. That is the rule that makes "never overtaken" true; the abort only saves work.
-5. The results of the text before stay on screen until the first answers to the new one (05 §4.15.1). `SearchView.query` says which text the cards answer, so the screen never writes "No matches" for a text nobody has answered yet.
-6. Each account's request: its index if there is one, else `searchCached`. When an index becomes ready while a text is on screen, that account is asked again and its cards join. So are all of them when a companion comes (§4).
+4. A new text aborts the requests of the one before. An answer to a search that is over is dropped, whatever became of its request: an abort that comes too late changes nothing. That is the rule that makes "never overtaken" true; the abort only saves work.
+5. The results of the text before stay on screen until the first answers to the new one (05 §4.15.1). `SearchView.query` says which text the cards answer, so the screen never writes "No matches" for a text nobody has answered yet. The same text asked again by the Search key keeps each account's cards until that account has answered again. `error` is there only when no account could answer, and the cards before stay then too.
+6. Each account's request: its index if there is one, else `searchCached`. When an index becomes ready while a text is on screen, that account is asked again and its cards join, also when its opened categories couldn't answer. So are all of them when a companion comes (§4).
 7. **The companion doesn't answer** (3 s, 03 §6.2; no second try), or Caddy says in its place that it isn't there (502, 504): that account's opened categories are searched instead, and for 30 s all of them, without asking the companion again. Else each text would wait 3 s. After that the next text, or the Search key on the same one, asks it again. The line says it all that time (§3).
 8. **It answers no.** A 404 says the index is gone: it is forgotten, a build is asked for (§4), and the opened categories answer. A 429, a 503 or a 500 is about this account and this text: the opened categories answer it, the line says so, and the next text asks again.
 
@@ -108,7 +108,7 @@ Under one account nothing is grouped, exactly as in its lists.
 The visibility rule stays where it is (`LibraryChoices.isVisible`: adult, the person's own ticks, the languages). `exclusionsOf` asks it for every category of the account's three lists, and sends the IDs of those it hides, per kind: a category ID means something only within its kind. `includeAdultItems` is the library's own switch.
 
 - **The lists come first.** They are the ones Live TV, Movies and Series read, cached 6 h. On a device that has never opened an account, the first Search reads three small lists of it. They are read when Search opens, not at the first letter.
-- **A kind whose list can't be read isn't searched.** Nobody could say what to leave out, adult categories first.
+- **A kind whose list can't be read isn't searched.** Nobody could say what to leave out, adult categories first. The lists are read once a visit; one that failed is read again for a text asked 30 s later, or at once when the Search key is pressed.
 - **Checked again on the answer** (`isItemVisible`), for a category the provider has added since the list was read and for a tick changed meanwhile.
 - **Size:** about 8 bytes an ID. The household's list hid 140 of its 351 categories: about 1 KB. All 458 categories of the largest list measured (docs/09) hidden: 4 KB. It goes with every request, because the companion keeps no preference (ADR-0011 §1).
 
@@ -164,7 +164,17 @@ The visibility rule stays where it is (`LibraryChoices.isVisible`: adult, the pe
 - **In one task,** the largest category measured (6,676 films) would take over a second to prepare: hence the parts of 500.
 - **UNVERIFIED on the owner's TV.** The factor 6 is an assumption, and a slowed laptop doesn't have the TV's memory.
 
-**Weight** (minified, gzip): these rules 2.3 KB beside what the app already has. The service and the calls bring Search's chunk to an estimated 7 KB before the screen, of the 60 KB a lazy chunk may have. **The first download:** the worker's file is a part of it, and the fallback weighs 3.5 KB there, of which 1.7 is the matcher. The same pull request takes 3.1 KB out of that file, the reading of a pasted login, which only the form on the main thread does: 0.4 KB more in all, 148.6 of the 150 with #111. The root loads the rest the first time Search opens.
+**From the last key to the cards** (`pnpm companion:search`): the test build's worker and CSP in today's Chromium, the real companion, the mock provider's three small accounts, one of them slow and one refused. The 300 ms of the pause are in every figure. The lowest and the highest of the runs, two to four a figure, on a build server that others use too.
+
+| | Not slowed | The page slowed 6 times |
+|---|---|---|
+| Cold: one account by its index, two by their opened categories | 376 to 498 ms | 350 to 663 ms |
+| Warm: two by their index, the refused one by its opened categories | 307 to 495 ms | 315 to 576 ms |
+| Without the companion, the first text after it went included | 305 to 330 ms | 323 to 420 ms |
+
+The catalogues are tiny, so this is the way there and back, not the matching: that is above, and in ADR-0011 §6 for the companion. Only the page is slowed, not its worker.
+
+**Weight** (minified, gzip): these rules 2.3 KB beside what the app already has. With the service, the indexes and the calls, Search's code is 6.3 KB before the screen, of the 60 KB a lazy chunk may have. **The first download:** the worker's file is a part of it, and the fallback weighs 3.5 KB there, of which 1.7 is the matcher. The same pull request takes 3.1 KB out of that file, the reading of a pasted login, which only the form on the main thread does: 0.4 KB more in all, 148.6 of the 150 with #111. The root loads the rest the first time Search opens.
 
 ## 11. What the others provide
 
@@ -186,7 +196,7 @@ About 5 agent-days. Each pull request turns its part of `search.spec.test.ts` in
 | **1. The matcher says the rank** (L3). **Done** (#106) | `core/search/engine.ts`: `SearchMatches` gives `{ at, rank }` in place of positions, and its callers with it. What was left of it goes with `CMP-03b` (#104): `rows.ts` takes `SOURCE_HOST` from `core/search`, where the device has it now | S |
 | **2. The fallback** (L2, BE-1). **Done** (#112) | `core/data/search-cached.ts`; `catalogue-repository.ts`; the row of `core/rpc/data-client.ts`; its cache read by last use. **Contract change:** `searchCached`'s signal in `core/data/api.ts` (§9). On the synthetic catalogue; the figures of §10 again, from the real code in a worker | M |
 | **3. The indexes** (L3). **Done** (#117) | `AccountServices.keepIndexRef` in the accounts' own queue; `replace` drops the reference when the user name changes; the schema's `UNKNOWN`; **`/capabilities` asked again** (§4): `CompanionClientLite` of `core/app/companion` can be asked more than once, never two at a time; `createAccountIndexes` on `builds.ts`. Proved on the real companion with the mock provider's accounts: `server/companion/dev/account-indexes.test.ts`. Nothing makes it yet: that is PR 5 | M |
-| **4. The service** (L3) | `index.search` in `core/app/companion/index-calls.ts`; `createSearchService`. After 2, 3 and `CMP-03b`, against the real route | M |
+| **4. The service** (L3). **Done** (this pull request) | `index.search` in `core/app/companion/index-calls.ts`; `createSearchService`. Proved without a screen: `server/companion/dev/search.test.ts` on every pull request (the real companion, provider and data worker's code), and `pnpm companion:search` in a browser with the test build. Nothing makes it yet: that is PR 5 | M |
 | **5. The root** (L5, with `US-37`) | `apps/web/src/search.ts`, a lazy chunk like `handoff.ts`: makes both, gives them the playback's state, keeps `AccountIndexes` for the app's life. No screen: that is `US-37` | S |
 
 `US-37` can start on a fake of `SearchVisit` as soon as this design is merged.

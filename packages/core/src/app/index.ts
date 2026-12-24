@@ -34,7 +34,7 @@ export * from './update/index.ts';
 export * from './companion/index.ts';
 // Phone-to-TV login: the HandoffService, the TV's side and the phone's (CORE-17, ADR-0012).
 export * from './handoff/index.ts';
-// Search in every account: the accounts' indexes, and the shapes of the rest (CORE-16, ADR-0011).
+// Search in every account, and the accounts' indexes (CORE-16, ADR-0011).
 export * from './search/index.ts';
 // The PlaybackController's module (L7, PLT; PLY-01a): `createPlaybackController`, the lease, the
 // stand-in route selector, the construction types, seams, timings and the US-47 machine as data.

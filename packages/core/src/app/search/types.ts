@@ -1,8 +1,8 @@
 // The device's search in one account and in all of them (CORE-16; PRD US-37, US-69; ADR-0011 §2, §5;
 // 03 §3.4.4, §4.4). L3's own shapes (core/app, not contracts): the interfaces and their
 // dependencies. Beside this file: the pure rules (coverage.ts, builds.ts, exclusions.ts, found.ts,
-// cards.ts), the accounts' indexes (account-indexes.ts), and the specifications of the rest
-// (search.spec.test.ts). DESIGN.md has the reasons, and the pull requests that build it (§12).
+// cards.ts), the accounts' indexes (account-indexes.ts), the search (search-service.ts) and the
+// specifications (search.spec.test.ts). DESIGN.md has the reasons, and what is left to build (§12).
 //
 // Privacy: nothing here holds a secret, a host or a nickname. Screens read nicknames from
 // SessionService.accounts. Logs carry counts, codes and times: never a query, a title or an index ID.
