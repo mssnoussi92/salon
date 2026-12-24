@@ -2,7 +2,13 @@
 // answer means. A transport the test answers: the routes are CMP-03a's. Placeholders only (rule 2).
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { fail, parseIndexId, type IndexId } from '../../domain/index.ts';
-import type { CompanionClient, HttpRequest, HttpResponse } from '../../ports/index.ts';
+import type {
+  CompanionClient,
+  HttpRequest,
+  HttpResponse,
+  SearchRequest,
+  SearchResults,
+} from '../../ports/index.ts';
 import { createIndexCalls, type IndexCalls, type IndexCallsDeps } from './index-calls.ts';
 
 const INDEX = parseIndexId('0123456789abcdef0123456789abcdef') as IndexId;
@@ -11,6 +17,29 @@ const SOURCE = {
   config: { baseUrl: 'http://provider.example:8080' },
   secrets: { username: 'USER', password: 'PASS' },
 } as const;
+const REQUEST: SearchRequest = {
+  q: 'quill',
+  kinds: ['live', 'movie'],
+  excludeCategoryIds: { movie: ['7'] },
+  includeAdultItems: false,
+  limitPerKind: 50,
+};
+const FOUND: SearchResults = {
+  scope: 'full',
+  groups: {
+    movie: [
+      {
+        kind: 'movie',
+        id: '1',
+        name: 'Quill',
+        title: 'Quill',
+        categoryIds: ['8'],
+        langTags: ['fr'],
+        rank: 1,
+      },
+    ],
+  },
+};
 const BUILDING = { indexId: INDEX, state: 'building', step: 'categories' } as const;
 
 function answer(
@@ -37,6 +66,7 @@ const CALLS: readonly [string, (calls: IndexCalls) => Promise<unknown>][] = [
   ['ensure', (calls) => calls.ensure(SOURCE)],
   ['status', (calls) => calls.status(INDEX)],
   ['cancel', (calls) => calls.cancel(INDEX)],
+  ['search', (calls) => calls.search(INDEX, REQUEST)],
 ];
 const guards = {
   timeoutMs: 10_000,
@@ -47,10 +77,8 @@ const guards = {
 };
 const json = { 'Content-Type': 'application/json' };
 
-it('are the port’s', () => {
-  expectTypeOf<IndexCalls>().toEqualTypeOf<
-    Pick<CompanionClient['index'], 'ensure' | 'status' | 'cancel'>
-  >();
+it('are the port’s, but the one that no route answers yet', () => {
+  expectTypeOf<IndexCalls>().toEqualTypeOf<Omit<CompanionClient['index'], 'items'>>();
 });
 
 describe('what is sent, once', () => {
@@ -94,6 +122,25 @@ describe('what is sent, once', () => {
         body: '{}',
         endpoint: 'index-cancel',
         ...guards,
+      },
+    ]);
+  });
+
+  it('S21 search posts the question to one index, with 3 s and 256 KB for the answer', async () => {
+    const { calls, requests } = setup(answer(200, FOUND));
+    const { signal } = new AbortController();
+    await expect(calls.search(INDEX, REQUEST, signal)).resolves.toEqual(FOUND);
+    expect(requests).toEqual([
+      {
+        url: `/api/v1/index/${INDEX}/search`,
+        method: 'POST',
+        headers: json,
+        body: JSON.stringify(REQUEST),
+        endpoint: 'index-search',
+        signal,
+        ...guards,
+        timeoutMs: 3_000,
+        maxBytes: 256 * 1_024,
       },
     ]);
   });
@@ -154,6 +201,16 @@ describe('what an answer means', () => {
       httpStatus: 200,
       details,
     });
+  });
+
+  it('S21 refuses an answer that isn’t a search’s, naming the fields and never a value', async () => {
+    const other = { scope: 'all', groups: { movie: [{ id: 'USER' }] } };
+    const failure: unknown = await setup(answer(200, other))
+      .calls.search(INDEX, REQUEST)
+      .catch((caught: unknown) => caught);
+    expect(failure).toMatchObject({ error: { code: 'COMPANION_UNAVAILABLE', httpStatus: 200 } });
+    expect(JSON.stringify(failure)).toMatch(/scope/);
+    expect(JSON.stringify(failure)).not.toMatch(/USER|quill/);
   });
 
   it('refuses an answer that is cut', async () => {

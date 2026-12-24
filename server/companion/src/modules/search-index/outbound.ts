@@ -33,6 +33,7 @@ import {
   type HttpTransport,
 } from '@salon/core/ports';
 import { mayConnect, type AddressRule } from './address.ts';
+import { Scales, tooHeavy } from './weigh.ts';
 
 const API_PATH = '/player_api.php';
 const MAX_REDIRECTS = 3;
@@ -58,6 +59,8 @@ export interface OutboundDeps {
   readonly clock: Pick<Clock, 'now' | 'after'>;
   /** Default: the system's resolver. A test has its own names. */
   readonly addressesOf?: AddressesOf;
+  /** How much memory there is for an answer, its text and its values, when it begins to come. */
+  readonly room: () => number;
 }
 
 const nothing = (): void => undefined;
@@ -117,8 +120,15 @@ function retryAfterMs(value: string | undefined, now: number): number | undefine
   return ms > 0 ? ms : undefined;
 }
 
-/** Decoded while it is read, so the bytes are never held beside the text (docs/briefs/QA-15.md §8). */
-async function textOf(response: IncomingMessage, request: HttpRequest): Promise<string> {
+/**
+ * Decoded while it is read, so the bytes are never held beside the text (docs/briefs/QA-15.md §8),
+ * and weighed: the source parses what this gives, whatever it is.
+ */
+async function textOf(
+  response: IncomingMessage,
+  request: HttpRequest,
+  room: number,
+): Promise<string> {
   const limit = Math.min(request.maxBytes ?? MAX_TEXT_BYTES, MAX_TEXT_BYTES);
   const zipped = response.headers['content-encoding']?.toLowerCase() === 'gzip';
   await once(response, 'readable');
@@ -127,11 +137,13 @@ async function textOf(response: IncomingMessage, request: HttpRequest): Promise<
   const body: Readable =
     zipped && !isEmpty ? pipeline(response, createGunzip(), nothing) : response;
   const decoder = new TextDecoder();
+  const scales = new Scales();
   let bytes = 0;
   let text = '';
   for await (const chunk of body as AsyncIterable<Buffer>) {
     bytes += chunk.length;
     if (bytes > limit) throw fail('CATEGORY_TOO_LARGE', request.op, { approxBytes: bytes });
+    if (scales.add(chunk) > room) throw tooHeavy(request.op, bytes);
     text += decoder.decode(chunk, { stream: true });
   }
   return text + decoder.decode();
@@ -167,7 +179,7 @@ async function ask(
     if (REDIRECTS.includes(status) && headers.location !== undefined) {
       return allowed(URL.parse(headers.location, url), op, deps.rule, url);
     }
-    const text = await textOf(response, request);
+    const text = await textOf(response, request, deps.room());
     const contentType = headers['content-type'];
     const retryAfter = retryAfterMs(headers['retry-after'], deps.clock.now());
     return {

@@ -1,8 +1,10 @@
-// The indexes that stay in memory (CMP-03b, R1 to R10; DESIGN.md §12; ADR-0011 §6), on real files.
+// The indexes that stay in memory (CMP-03b, R1 to R11; DESIGN.md §12; ADR-0011 §6), on real files.
 // Invented names only.
+import { once } from 'node:events';
 import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Worker } from 'node:worker_threads';
 import type { IndexId } from '@salon/core/domain';
 import type { LogFields } from '@salon/core/ports';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -142,6 +144,28 @@ describe('the indexes in memory', () => {
       expect(residents.count()).toBe(1);
     }
     expect(opened()).toBe('ab');
+  });
+
+  // A build's worker switches the same flag as it starts: this one never stops doing so.
+  it('R11 opens and lets go while another thread switches the flags of the process', async () => {
+    for (const id of [A, B]) await put(id, 'Phare');
+    const { residents, opened } = residentsOf({ budgetBytes: 1 });
+    const other = new Worker(
+      `const { setFlagsFromString } = require('node:v8');
+      require('node:worker_threads').parentPort.postMessage('started');
+      for (;;) setFlagsFromString('--no-expose-gc');`,
+      { eval: true },
+    );
+    try {
+      await once(other, 'message');
+      for (let turn = 0; turn < 4; turn += 1) {
+        for (const id of [A, B]) expect(await residents.use(id, names)).toEqual(['Phare']);
+        residents.clear();
+      }
+    } finally {
+      await other.terminate();
+    }
+    expect(opened()).toBe('ab'.repeat(4));
   });
 });
 
