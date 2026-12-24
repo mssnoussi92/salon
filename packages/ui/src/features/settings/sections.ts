@@ -1,13 +1,18 @@
 // Which sections and rows Settings shows (UI-08; 05 §4.12, P6). Pure: the deps say what is built.
 // A row whose feature isn't built yet is hidden, never shown greyed out with nothing behind it,
 // and a section left with no row is hidden too (05 P6: "Empty menus are never shown"). About always
-// shows. Accounts opens the Accounts manager (US-06); Data and privacy holds US-53's four actions;
-// Playback's When a stream fails (US-66) shows with two or more saved accounts, counted when
-// Settings opens: the count changes only on other screens (the Accounts manager, the form,
-// Welcome), and Settings is built again each time it opens; so does Accounts' Live TV from every
-// account (US-67), under Manage accounts. Rows still to come, with the item that adds them: Adult
-// keywords (US-49's open point: the keyword editor), Export and Import library (LIB-08, v0.2).
-import type { DataRowId, RowId, Section, SectionId, SettingsDeps } from './types.ts';
+// shows. Accounts opens the Accounts manager (US-06); Data and privacy holds Export and Import
+// library (US-41), then US-53's four actions; Playback's When a stream fails (US-66) shows with two
+// or more saved accounts, counted when Settings opens: the count changes on other screens (the
+// Accounts manager, the form, Welcome), and Settings is built again each time it opens (after an
+// import that added accounts, the next time); so does Accounts' Live TV from every account (US-67),
+// under Manage accounts. A row still to come: Adult keywords (US-49's open point: the keyword
+// editor).
+import type { UiMode } from '@salon/core/ports';
+import type { BackupRowId, DataRowId, RowId, Section, SectionId, SettingsDeps } from './types.ts';
+
+/** Export and Import library (US-41), before the rows that take something away. */
+const BACKUP_ROWS: readonly BackupRowId[] = ['export', 'import'];
 
 /** Data and privacy's rows (US-53), in 05 §4.12's order. */
 const DATA_ROWS: readonly DataRowId[] = [
@@ -66,7 +71,8 @@ function rowsOf(id: SectionId, deps: SettingsDeps): RowId[] {
       // interface mode is US-15's, through `AppContext.ui`.
       return ['interface-language', 'interface-mode'];
     case 'data':
-      return deps.data === undefined ? [] : [...DATA_ROWS];
+      if (deps.data === undefined) return [];
+      return [...(deps.data.backup === undefined ? [] : BACKUP_ROWS), ...DATA_ROWS];
     case 'diagnostics':
       return pages.diagnostics === undefined ? [] : ['diagnostics'];
     case 'about':
@@ -77,6 +83,15 @@ function rowsOf(id: SectionId, deps: SettingsDeps): RowId[] {
 /** The sections to show, in order, each with its rows. */
 export function visibleSections(deps: SettingsDeps): Section[] {
   return ORDER.map((id) => ({ id, rows: rowsOf(id, deps) })).filter((s) => s.rows.length > 0);
+}
+
+/**
+ * A section's rows in one layout: the TV's has neither Export nor Import library, on any device
+ * (US-41 AC1), since a remote can't drive the system's file window.
+ */
+export function rowsIn(section: Section, mode: UiMode): readonly RowId[] {
+  const hidden: readonly RowId[] = mode === 'tv' ? BACKUP_ROWS : [];
+  return section.rows.filter((row) => !hidden.includes(row));
 }
 
 /** The routes of the pages other items build (03 §3.6). */

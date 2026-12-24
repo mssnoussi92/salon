@@ -6,8 +6,9 @@ import {
   type ItemSummary,
   type SourceKey,
 } from '@salon/core/domain';
+import { SOURCE_HOST } from '@salon/core/search';
 import { describe, expect, it } from 'vitest';
-import { hostHider, itemOf, rowOf, SOURCE_HOST, withoutHost } from './rows.ts';
+import { hostHider, itemOf, rowOf, withoutHost } from './rows.ts';
 
 const FULL: ItemSummary = {
   kind: 'live',

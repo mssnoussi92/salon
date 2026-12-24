@@ -56,7 +56,7 @@ ADR-0011 §1, §6, §7; ADR-0010 §3, §4; 03 §4.4, §6.7, §7.2, §7.5; 06 §3
 | 3 | **The build** (PR #98, merged): `build.ts`, `index-worker.ts`, `run-build.ts` (limits, stop, time limit), the second bundle, `check-companion-build` | M | 1, 2 |
 | 4 | **The module** (PR #100, merged): `builds.ts`, `index-files.ts` (clean-up), `module.ts`, settings, `companion:dev`, health counts, README; the benchmark over the API, `bench/stub/` deleted | M | 3 |
 
-`DESIGN.md` §12 has the order of the files and which specification each PR turns into a test.
+`DESIGN.md` §13 has the order of the files and which specification each PR turns into a test.
 
 ## 7. Test plan
 - **Every specification is a test:** the file (F1 to F7), the guard (G1 to G12), the build (B1 to B16) and the module (M1 to M20), beside the code. Unit with fakes for the one build at a time, on a real folder for the clean-up, `inject()` and the real worker on a panel for the routes; one test searches the file, the log and the answers for the login and the host.

@@ -1,8 +1,8 @@
 // What the Settings screens share (UI-08; 05 §4.12): the page's top line with ‹ Back, the About
 // content (S19; US-54 AC1) with its Open-source licences row, the rows of each section (Data and
-// privacy's in data-rows.tsx, US-53), and the dialogs and menus they open. Dumb: they read the
-// model's stores and call its methods; dialogs and menus go through the shell's overlay layer
-// (`useApp().overlays`), with the kit's OptionsMenu inside.
+// privacy's in data-rows.tsx, US-53, and backup-rows.tsx, US-41), and the dialogs and menus they
+// open. Dumb: they read the model's stores and call its methods; dialogs and menus go through the
+// shell's overlay layer (`useApp().overlays`), with the kit's OptionsMenu inside.
 import type { ReadableStore, UiMode } from '@salon/core/ports';
 import { useEffect } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
@@ -26,6 +26,7 @@ import {
   type SettingsBaseModel,
   type SettingsModel,
 } from './settings-model.ts';
+import { exportFocusIds, ExportRow, ImportRow } from './backup-rows.tsx';
 import { DataRow } from './data-rows.tsx';
 import type { LanguagesSummary, SummarySwitch } from './languages-summary.ts';
 import { choiceFocusId, OtherSourcesGroup } from './other-sources-row.tsx';
@@ -46,14 +47,13 @@ export const SECTION_TITLE = {
 export const rowFocusId = (row: RowId): string => `row.${row}`;
 
 /**
- * What takes the focus in a row: the row itself, or the choices of When a stream fails (US-66),
- * whose row is their zone.
+ * What takes the focus in a row: the row itself, the choices of When a stream fails (US-66), whose
+ * row is their zone, or Export library and its box (US-41).
  */
 export function focusIdsOf(row: RowId): readonly string[] {
   const id = rowFocusId(row);
-  return row === 'other-sources'
-    ? OTHER_SOURCES_CHOICES.map((mode) => choiceFocusId(id, mode))
-    : [id];
+  if (row === 'other-sources') return OTHER_SOURCES_CHOICES.map((mode) => choiceFocusId(id, mode));
+  return row === 'export' ? exportFocusIds(id) : [id];
 }
 
 /** About's own controls: Try again (the version), Open-source licences (US-54). */
@@ -380,6 +380,10 @@ export function RowView({ model, row }: { readonly model: SettingsModel; readonl
       return <LanguageRow model={model} />;
     case 'interface-mode':
       return <ModeRow model={model} state={model.uiMode} />;
+    case 'export':
+      return model.backup === null ? null : <ExportRow model={model.backup} id={rowFocusId(row)} />;
+    case 'import':
+      return model.backup === null ? null : <ImportRow model={model.backup} id={rowFocusId(row)} />;
     case 'clear-cache':
     case 'clear-progress':
     case 'remove-accounts':

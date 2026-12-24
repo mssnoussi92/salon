@@ -13,7 +13,7 @@ import * as browse from '../../features/browse/test-support.tsx';
 import { homeFeature } from '../../features/home/index.ts';
 import * as home from '../../features/home/test-support.tsx';
 import * as live from '../../features/live/test-support.tsx';
-import { manualClock } from '../../features/player/test-support.tsx';
+import { manualClock, type ManualClock } from '../../features/player/test-support.tsx';
 import { createI18n } from '../../i18n/create-i18n.ts';
 import baseCss from '../../styles/base.css?raw';
 import focusRingCss from '../../styles/focus-ring.css?raw';
@@ -231,7 +231,8 @@ for (const [width, height] of [
       expect(await walk(two.at, [DOWN, UP, DOWN])).toEqual([true, false, true]);
       browse.stopBrowses();
 
-      const { b, at } = await posters('movie', 120, 'category');
+      // A row for each repeat: a longer grid has a rhythm of its own (US-14b).
+      const { b, at } = await posters('movie', 100, 'category');
       at.slides();
       await hold(at, DOWN, 15);
       expect([b.index(), at.slides(), at.away()]).toEqual([96, 1, true]);
@@ -277,6 +278,72 @@ for (const [width, height] of [
     });
   });
 }
+
+describe('the header and a held key’s race (US-14b): gone with its first step, back with its last', () => {
+  /** What is raced through: the grid, or the channels. */
+  interface Raced {
+    readonly clock: Pick<ManualClock, 'advance'>;
+    index(): number | undefined;
+  }
+  /** A frame, in the list's own time: a step every 125 ms at most (RACE). */
+  const FRAME_MS = 100;
+
+  /**
+   * The key held, a repeat a frame, until the focus is on `end`, then let go. The focused tile is on
+   * screen at every frame. Returns where the focus was each time the header left or came back.
+   */
+  async function race(list: Raced, at: Watched, key: InputAction, end: number) {
+    const slides: (number | undefined)[] = [];
+    let steps = 0;
+    const look = async (count: number): Promise<void> => {
+      const from = list.index();
+      for (let i = 0; i < count; i += 1) {
+        list.clock.advance(FRAME_MS);
+        await frames(1);
+        for (let n = at.slides(); n > 0; n -= 1) slides.push(list.index());
+        const focused = document.activeElement?.closest('[aria-posinset]');
+        expect(Number(focused?.getAttribute('aria-posinset')) - 1).toBe(list.index());
+        const box = focused?.getBoundingClientRect() ?? new DOMRect();
+        const header = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
+        expect(box.top).toBeGreaterThanOrEqual(Math.max(0, header) - 1);
+        expect(box.bottom).toBeLessThanOrEqual(innerHeight + 1);
+      }
+      if (list.index() !== from) steps += 1;
+    };
+    at.slides();
+    at.press(key);
+    await look(1);
+    for (let held = 0; held < 100 && list.index() !== end; held += 1) {
+      at.press(key, 'repeat');
+      await look(1);
+    }
+    at.press(key, 'up');
+    await look(SLIDE + STILL);
+    expect(list.index()).toBe(end);
+    return { slides, steps };
+  }
+
+  it('Movies, 30 rows down and up', async () => {
+    await tv(1280, 720);
+    const { b, at } = await posters('movie', 180, 'category');
+    const down = await race(b, at, DOWN, 174);
+    // By rows, then by screens (after 2 s).
+    expect(down.steps).toBeLessThan(25);
+    expect([down.slides, at.away()]).toEqual([[6], true]);
+    const up = await race(b, at, UP, 0);
+    expect([up.slides, at.away()]).toEqual([[0], false]);
+  });
+
+  it('Live TV, 120 channels down and up', async () => {
+    await tv(1280, 720);
+    const { l, at } = await channels(120, 'category');
+    const down = await race(l, at, DOWN, 119);
+    expect(down.steps).toBeLessThan(30);
+    expect([down.slides, at.away()]).toEqual([[3], true]);
+    const up = await race(l, at, UP, 0);
+    expect([up.slides, at.away()]).toEqual([[0], false]);
+  });
+});
 
 describe('the header and the wheel (05 §5.6): the view moves, the focus stays', () => {
   const FIRST = 'main ul[aria-labelledby]';

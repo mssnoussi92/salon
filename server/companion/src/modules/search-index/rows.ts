@@ -14,6 +14,7 @@ import {
   type ItemSummary,
   type SourceKey,
 } from '@salon/core/domain';
+import { SOURCE_HOST } from '@salon/core/search';
 import type { IndexFile } from './types.ts';
 
 /** Raise it when the layout changes: a file of another format is removed, and built again. */
@@ -90,17 +91,11 @@ export function itemOf(row: ItemRow): ItemSummary {
 }
 
 /**
- * Stands for the account's own host in a file and in every answer made from one:
- * `http://source.invalid:8080/logo/1.png`. The device knows its account's host and puts it back
- * (`CORE-16`, `CMP-05`). One that didn't would show no picture and ask nobody: names under
- * `.invalid` never resolve (RFC 2606).
- */
-export const SOURCE_HOST = 'source.invalid';
-
-/**
  * Many panels serve their logos and posters themselves, so their items hold the account's host. The
- * function given takes it out of a text, wherever it stands: alone, after a name (`img.`), or inside
- * another address, where it is percent-encoded, once or more (`r?url=http%3A%2F%2F…`).
+ * function given puts `SOURCE_HOST` in its place, wherever it stands in a text: alone, after a name
+ * (`img.`), or inside another address, where it is percent-encoded, once or more
+ * (`r?url=http%3A%2F%2F…`). A device that didn't put its own host back would show no picture and ask
+ * nobody: names under `.invalid` never resolve (RFC 2606).
  */
 export function hostHider(sourceKey: SourceKey): (text: string) => string {
   const host = splitSourceKey(sourceKey)?.host;

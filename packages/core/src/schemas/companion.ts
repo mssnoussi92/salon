@@ -1,12 +1,20 @@
 // Valibot schemas for companion bodies (04 §3 "Schemas"; 03 §3.4.8, §7.5; ADR-0012 §3,
 // ADR-0016). Shared by the client and the server (`setValidatorCompiler`, v0.2).
-// Stubs from CORE-01 (07 §4.1 row 15): the two bodies the first consumers need. L3 (BE-2) owns
-// core/schemas after it and adds the rest with their items: the search bodies (CMP-03b), the import
-// file (LIB-08, v0.2) and settings.
+// Stubs from CORE-01 (07 §4.1 row 15). L3 (BE-2) owns core/schemas after it; the bodies arrive with
+// their items. Still to come: the import file (LIB-08, v0.2) and settings.
 // Each schema's output is checked against its port type in companion.test.ts, so the two can't
 // drift: a change to either is a contract PR (07 §7.2 rule 1).
 import * as v from 'valibot';
-import { SOURCE_TYPES, isErrorCode, parseIndexId, type IndexId } from '../domain/index.ts';
+import {
+  CATALOGUE_KINDS,
+  LANG_TAGS,
+  SOURCE_TYPES,
+  foldWords,
+  isErrorCode,
+  parseIndexId,
+  type CatalogueKind,
+  type IndexId,
+} from '../domain/index.ts';
 import type { IndexStatus } from '../ports/index.ts';
 
 /**
@@ -111,3 +119,82 @@ export const IndexStatusSchema = v.pipe(
     ...(isErrorCode(error) ? { error } : {}),
   })),
 );
+
+/**
+ * What one search may ask (CMP-03b). Each word of a query costs a pass over the catalogue's distinct
+ * words, so the words are counted too: 100 letters can be 50 words, and no title needs them. A longer
+ * query is refused: a search field stops at `letters` itself (`maxLength`).
+ */
+export const SEARCH_LIMITS = { letters: 100, words: 16, perKind: 50 } as const;
+
+/** The query, without the words past the limit, counted as the matcher does. */
+function firstWords(query: string): string {
+  const words = foldWords(query);
+  return words.length > SEARCH_LIMITS.words ? words.slice(0, SEARCH_LIMITS.words).join(' ') : query;
+}
+
+/**
+ * A list with one check for all of it: a refusal names the list. `v.array` would name each wrong
+ * entry, and a body of 64 KB has room for 30,000.
+ */
+const listOf = <T>(isOne: (one: unknown) => one is T, longest = Infinity) =>
+  v.custom<T[]>((list) => Array.isArray(list) && list.length <= longest && list.every(isOne));
+
+const isCatalogueKind = (value: unknown): value is CatalogueKind =>
+  CATALOGUE_KINDS.some((kind) => kind === value);
+/** As long as a source's IDs can be (core/sources/xtream `readId`). */
+const isCategoryId = (value: unknown): value is string =>
+  typeof value === 'string' && value.length <= 64;
+const CategoryIdsSchema = listOf(isCategoryId);
+
+/**
+ * `POST /api/v1/index/<indexId>/search` (CMP-03b; ADR-0011 §2). The words after the 16th are left
+ * out: a pasted sentence finds what its first words find. The number of categories has no limit of
+ * its own; the body has (64 KB: 03 §7.5).
+ */
+export const SearchRequestSchema = v.object({
+  q: v.pipe(textOf(SEARCH_LIMITS.letters), v.transform(firstWords)),
+  kinds: listOf(isCatalogueKind, CATALOGUE_KINDS.length),
+  excludeCategoryIds: v.object({
+    live: v.exactOptional(CategoryIdsSchema),
+    movie: v.exactOptional(CategoryIdsSchema),
+    series: v.exactOptional(CategoryIdsSchema),
+  }),
+  includeAdultItems: v.boolean(),
+  limitPerKind: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(SEARCH_LIMITS.perKind)),
+});
+
+const HitsSchema = v.array(
+  v.object({
+    kind: v.picklist(CATALOGUE_KINDS),
+    id: v.string(),
+    name: v.string(),
+    title: v.string(),
+    year: v.exactOptional(v.number()),
+    image: v.exactOptional(v.string()),
+    rating: v.exactOptional(v.number()),
+    addedAt: v.exactOptional(v.number()),
+    categoryIds: v.array(v.string()),
+    container: v.exactOptional(v.string()),
+    adult: v.exactOptional(v.boolean()),
+    num: v.exactOptional(v.number()),
+    epgChannelId: v.exactOptional(v.string()),
+    archiveDays: v.exactOptional(v.number()),
+    // A tag this build doesn't know gives no chip.
+    langTags: v.pipe(
+      v.array(v.string()),
+      v.transform((tags) => LANG_TAGS.filter((tag) => tags.includes(tag))),
+    ),
+    rank: v.number(),
+  }),
+);
+
+/** The answer to a search. Unknown keys are dropped. */
+export const SearchResultsSchema = v.object({
+  scope: v.picklist(['full', 'cached-only']),
+  groups: v.object({
+    live: v.exactOptional(HitsSchema),
+    movie: v.exactOptional(HitsSchema),
+    series: v.exactOptional(HitsSchema),
+  }),
+});

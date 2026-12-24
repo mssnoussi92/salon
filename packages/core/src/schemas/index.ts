@@ -19,6 +19,9 @@ export {
   HandoffEnvelopeSchema,
   IndexBuildRequestSchema,
   IndexStatusSchema,
+  SEARCH_LIMITS,
+  SearchRequestSchema,
+  SearchResultsSchema,
   ServerCapabilitiesSchema,
   SourceSecretsSchema,
 } from './companion.ts';

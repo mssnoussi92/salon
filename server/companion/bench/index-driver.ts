@@ -1,37 +1,41 @@
-// How the benchmark has the companion build an index, over its API as a device does (QA-15; CMP-03a),
-// and has the finished file made resident (resident.ts).
+// How the benchmark uses the companion (QA-15; CMP-03a, CMP-03b): over its API, as a device does. It
+// has an index built, then searches it, in French, English and Arabic.
 import { once } from 'node:events';
 import { request } from 'node:http';
-import { join } from 'node:path';
-import { json } from 'node:stream/consumers';
+import { buffer } from 'node:stream/consumers';
 import { setTimeout as pause } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
-import type { IndexStatus } from '@salon/core/ports';
-import { build } from 'rolldown';
-import config from '../rolldown.config.ts';
-import { LAN_CLIENT, LAN_HOST } from '../src/env.test-support.ts';
+import { CATALOGUE_KINDS, foldWords, type CatalogueKind } from '@salon/core/domain';
+import type { IndexStatus, SearchRequest, SearchResults } from '@salon/core/ports';
+import { parseWith, SearchResultsSchema } from '@salon/core/schemas';
+import { LAN_HOST } from '../src/env.test-support.ts';
 import type { Account, Companion } from './processes.ts';
-import type { Opened } from './resident.ts';
 
 const ASK_EVERY_MS = 200;
 
+let asked = 0;
+/** A hundred devices ask in turn: what is measured is the search, and one device has its limit. */
+const nextDevice = (): string => `192.0.2.${String(100 + (asked++ % 100))}`;
+
 /** Asks as Caddy passes a device's request on: a `GET`, or a `POST` with this body. */
-async function ask({ port }: Companion, path: string, body?: object): Promise<IndexStatus> {
+async function ask({ port }: Companion, path: string, body?: object): Promise<Buffer> {
   const call = request({
     host: '127.0.0.1',
     port,
-    path: `/api/v1/index/${path}`,
+    path: `/api/v1/${path}`,
     method: body === undefined ? 'GET' : 'POST',
     headers: {
       host: LAN_HOST,
-      'x-forwarded-for': LAN_CLIENT,
+      'x-forwarded-for': nextDevice(),
       'content-type': 'application/json',
     },
   });
   call.end(body === undefined ? undefined : JSON.stringify(body));
   const [answer] = (await once(call, 'response')) as [NodeJS.ReadableStream];
-  return (await json(answer)) as IndexStatus;
+  return buffer(answer);
 }
+
+const statusIn = (answer: Buffer): IndexStatus =>
+  JSON.parse(answer.toString('utf8')) as IndexStatus;
 
 /** Resolves once the file is there and the build's worker has ended. */
 export async function buildIndex(
@@ -40,39 +44,90 @@ export async function buildIndex(
 ): Promise<{ readonly indexId: string; readonly titles: number }> {
   const { baseUrl, username, password } = account;
   const secrets = { username, password };
-  let status = await ask(companion, 'builds', { type: 'xtream', config: { baseUrl }, secrets });
+  const order = { type: 'xtream', config: { baseUrl }, secrets };
+  let status = statusIn(await ask(companion, 'index/builds', order));
   while (status.state === 'building') {
     await pause(ASK_EVERY_MS);
-    status = await ask(companion, status.indexId);
+    status = statusIn(await ask(companion, `index/${status.indexId}`));
   }
   const { indexId, state, error = 'no error', counts } = status;
   if (state !== 'ready' || counts === undefined) throw new Error(`the build: ${state}, ${error}`);
   return { indexId, titles: counts.live + counts.movie + counts.series };
 }
 
-/**
- * Writes resident.ts as the companion's own bundle, because Node's type stripping would count in the
- * measures. Gives the arguments for Node before the companion's bundle.
- */
-export async function bundleResident(dir: string): Promise<readonly string[]> {
-  const input = fileURLToPath(new URL('./resident.ts', import.meta.url));
-  const file = join(dir, 'resident.mjs');
-  await build({ ...config, input, output: { file, format: 'esm' } });
-  return ['--import', file];
+/** How many indexes are in memory now. */
+export async function residentsOf(companion: Companion): Promise<number> {
+  const health = JSON.parse((await ask(companion, 'health')).toString('utf8')) as {
+    readonly counts: { readonly residentIndexes: number };
+  };
+  return health.counts.residentIndexes;
 }
 
-/** Opens this file in place of the one before. */
-export async function openIndex({ process }: Companion, file: string) {
-  const over = new AbortController();
-  try {
-    process.send(file);
-    const [reply] = (await Promise.race([
-      once(process, 'message', over),
-      once(process, 'exit', over).then(() => [{ error: 'the companion ended' }]),
-    ])) as [Opened];
-    if ('error' in reply) throw new Error(`the index file: ${reply.error}`);
-    return reply;
-  } finally {
-    over.abort();
+export interface Searched {
+  readonly ms: number;
+  readonly bytes: number;
+  readonly results: SearchResults;
+}
+
+/** What a household hides: category IDs by kind. */
+export type Hidden = SearchRequest['excludeCategoryIds'];
+
+/** One search in all three kinds, from the question to the last byte of the answer. */
+export async function searchIndex(
+  companion: Companion,
+  indexId: string,
+  q: string,
+  excludeCategoryIds: Hidden,
+): Promise<Searched> {
+  const body: SearchRequest = {
+    q,
+    kinds: CATALOGUE_KINDS,
+    excludeCategoryIds,
+    includeAdultItems: false,
+    limitPerKind: 50,
+  };
+  const from = performance.now();
+  const answer = await ask(companion, `index/${indexId}/search`, body);
+  const ms = performance.now() - from;
+  const results = parseWith(SearchResultsSchema, JSON.parse(answer.toString('utf8')));
+  if (!results.ok) throw new Error(`a search: ${answer.toString('utf8', 0, 200)}`);
+  return { ms, bytes: answer.byteLength, results: results.value };
+}
+
+export const titlesOf = ({ groups }: SearchResults): string[] =>
+  (Object.keys(groups) as CatalogueKind[]).flatMap((kind) =>
+    (groups[kind] ?? []).map(({ title }) => title),
+  );
+
+const ARABIC = /[\u0621-\u064A]/;
+/** The generator's Latin titles with accents stand for French, those without for English. */
+const LANGUAGES: readonly ((title: string) => boolean)[] = [
+  (title) => !ARABIC.test(title) && /[^\u0000-\u007F]/.test(title),
+  (title) => /^[\u0000-\u007F]*$/.test(title),
+  (title) => ARABIC.test(title) && !/[a-z]/i.test(title),
+];
+/** As a person types: the start of a word, a word, one with a mistake, more words. */
+const FORMS: readonly ((words: readonly string[]) => string)[] = [
+  ([a = '']) => a.slice(0, 2),
+  ([a = '']) => a,
+  (words) => {
+    const long = words.find(({ length }) => length >= 5) ?? '';
+    return `${long.slice(0, 2)}${long.slice(3)}`;
+  },
+  ([a = '', b = '']) => `${a.slice(0, 4)} ${b.slice(0, 3)}`,
+  (words) => words.slice(0, 4).join(' '),
+];
+
+/** `count` queries from titles, a third in each language, in every form. */
+export function queriesFrom(titles: readonly string[], count: number): string[] {
+  const queries: string[] = [];
+  for (let at = 0; queries.length < count; at += 1) {
+    const own = titles.filter(LANGUAGES[at % LANGUAGES.length] as (title: string) => boolean);
+    // 37 shares no factor with the usual lengths: titles from the whole list.
+    const words = foldWords(own[(at * 37) % own.length] ?? '');
+    const query = FORMS[Math.floor(at / LANGUAGES.length) % FORMS.length]?.(words).trim() ?? '';
+    if (own.length === 0 || at > count * 10) throw new Error('not enough titles to search for');
+    if (query !== '') queries.push(query);
   }
+  return queries;
 }

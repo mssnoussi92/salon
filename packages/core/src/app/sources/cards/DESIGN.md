@@ -1,0 +1,316 @@
+# One card per film and per series, across the accounts (CORE-20)
+
+Today, under All accounts, Movies and Series have one list of categories and show one account's films at a time (**From: ‹account›**). OD-24 asks for one card per film, whichever accounts have it, with its versions behind the card. This file says how, and why. The shapes are in `types.ts`; the rules that need no clock and no network are beside it, with their tests. The rest is specified in `cards.spec.test.ts` and built by §12's pull requests. The decision is ADR-0020 §13; what the household sees is PRD US-71, and **the owner chose five points of it (OD-25)**: one card for all the languages (§2), what a card opens (§6), stars and minutes by title (§8), the list that completes itself (§3, §4), the next episode offered from another account (§9). The same evening they changed one, a 4K copy is no longer kept back (OD-26). So **a copy named 4K is tried first, and the next one follows when it doesn't start** (§6, §7): that is the orchestrator's reading, told to the owner, who hasn't answered yet.
+
+## 1. The parts
+
+| Part | What it does |
+|---|---|
+| `core/domain/matching/card.ts` | What puts two copies on one card. One rule for the grids, the search and Home |
+| `join.ts`, `place.ts`, `limits.ts` | The cards of several lists, the grid that keeps still, the numbers |
+| `best.ts`, `languages.ts` | Which copy a card opens, and which one follows a copy that doesn't start; what its chips say |
+| `records.ts`, `series.ts` | The libraries read by title, a series' last episode, the place in another copy; the same episode in two accounts |
+| `TitleCards` (to build) | The one open entry of the two rails: reads its lists, joins them, keeps it for a Back |
+| `CardLibrary`, `CardMemory` (to build) | Continue watching, Up next, favourites, stars and places by title; the cards met in this session |
+| `CardCopies` (to build) | A card's copies as the page's **Sources** lists them |
+
+All of it runs on the main thread, in the chunk that already loads with two or more saved accounts. **No contract changes:** the lists come from `GroupedLists.items`, one category of one account at a time, as today. `GroupedTitles` stays: it keeps the rail, "Hide this category" and one account's list.
+
+## 2. What is one card
+
+**Two copies are one card when they have the same kind, the same title and the same known year.** The title is the clean one, the text that the lists show (`ItemSummary.title`, US-29, made by the worker). So **two copies that are shown alike, with a year, are always one card**, wherever the provider put its marks. It is folded and read by ADR-0020 §2.2's words, because a clean title keeps a code, a mark or a year when it is in doubt (`Fr - …`, `… VOSTFR 2021` where no field gives the year).
+
+| Copies | Cards |
+|---|---|
+| `Larkhollow (2021)` · `FR - LARKHOLLOW 2021 FHD` · `Larkhollow`, year 2021 in the list | One |
+| `Larkhollow [FR] (2021)` · `(French) (2021)` · `- FR (2021)` · `(2021) \| FR` · `Full HD (2021)` · `(2021) HDR10` | One, with those above |
+| The same film in French, subtitled and in English | One: they are versions of it |
+| `Larkhollow 2021 HD` and `Larkhollow 2021 4K` **in one account** | One, under All accounts |
+| `Larkhollow (1984)` and `Larkhollow (2021)` | Two: a remake |
+| `Larkhollow` and `Larkhollow (2021)` | Two: nobody can say which it is |
+| `Larkhollow` and `Larkhollow HD`, no year anywhere, one in each account, same language | One |
+| The same two in **one** account | Two, and neither takes another account's |
+| `Series S01 (2021)` and `Series S02 (2021)`, listed as two series | Two: their titles differ |
+| A film and a series of one name | Two, always |
+| `Larkhollow (US) (2021)` and `Larkhollow - UK (2021)` | Two: the clean title keeps what tells two series apart |
+| A word no rule knows: `Larkhollow HDCAM 2021` | Two, until the word is added to the rules (data) |
+| One stream that two accounts of one server give, whatever its name | One |
+
+**Why these:**
+- **Languages don't separate** (OD-25 item 1). OD-24 says "the title and the year agree". If French and English were two cards, the household would see the film twice, which is what it asked not to see, and "its versions" would be 4K and HD only.
+- **The copies of one account join too.** Otherwise a film that one account has in HD and in 4K and another in HD would be one card or two depending on which copy met which. With the year known, "same key" is an equivalence: the result doesn't depend on the order of the accounts (tested in all six orders).
+- **Without a year, a title is not enough.** Two films can have it. So such copies join only across accounts, in the same language, and only from an account that has a single one: that is what `exact` means today (ADR-0020 §2.3), made independent of the order. The language is what the name says, in front, in brackets or at the end, else the category's (`copyLanguagesOf`).
+- **The stream comes before the title.** Two accounts on one server (ADR-0020 plans for them) give the same streams: the same `itemKey` is certainly the same film. So a stream is on one card, never on two, and a star, a noted card and a kept place have one answer. For copies without a year, the first account of a server speaks for the server: when a second one has other streams of that title, they are cards of their own, never joined by the title alone. There only, when the two lists differ, the order of the accounts counts: the other way would take away a card that is already shown.
+- **A wrong join is worse than a missed one.** A missed one shows a film twice; a wrong one hides a film behind another. A wrong join needs two films with the same year, in the same category, whose titles are the same or differ by a word the rules drop (`4K`, `Sub`). **The way out:** the page's Sources shows each copy under the provider's own name, and a choice there plays that copy; or the household chooses one account, where nothing is joined.
+
+**Two rules, two uses.** The player still changes source by itself only for an `exact` copy: never another language (ADR-0020 §3.3). A card is wider, because a person chooses.
+
+**A hidden language is no version** (US-63): the categories a library hides are never read, so their copies are on no card. `SourceFinder` doesn't look at that today; it will (PR 4).
+
+**The finder reads raw names** and misses the same marks: `Larkhollow [FR] (2021)` isn't found for `Larkhollow (2021)`. PR 4 gives it the clean title too, so that Sources finds what a card would join.
+
+**One rule for all.** The search (`CORE-16`, `core/app/search/cards.ts`) groups films across accounts only, and by language. It takes this rule: `createCardJoin` in place of `mergeSources` and `oneOfEachAccount` for films and series; channels stay as they are. "4k" still opens the 4K copy, because the search puts the copy that matches best first in its card. With a year, a film in French and in English becomes one card there too, and so do one account's HD and 4K. Without one, one of its tests changes its answer: "keeps two copies of a film in one account apart, and pairs them with the other's" gives three cards, because nobody can say which of the two the other account has. Its `DESIGN.md` §6 follows. PR 1.
+
+**Counts are cards.** "Action, 1,240 films" and the position pill count what one can walk through. The number grows while accounts join.
+
+## 3. Where the lists are joined
+
+**On the device, account after account.** The account in use's list first; its films show; then the others', one after another. For each: load the list as today (the worker, its 12 h cache, the byte guard), read its names 50 at a time, join, let the list go.
+
+**The first films wait for no other account.** They are drawn after one slice of names. For an order that needs the whole list (A–Z), that list is sorted first, as today.
+
+**One entry in all,** not one for each kind: `TitleCards` is one object for Movies and Series, and opening an entry of either lets the one before go. Coming back to Movies from Series by the rail reads the lists again, from the cache; Back from a film finds its grid as it was.
+
+**Measured** (Chromium 79 of `pnpm smoke:old-chromium`, headless on the laptop, main thread slowed 6 times; synthetic catalogue `QA-04`, each word ended in one of 100 ways; 60 % of each account's films in the others', one in ten twice, in HD and 4K). Ranges over four runs and more. Not in them: the network, IndexedDB, drawing.
+
+| 5 accounts of | 700 films | 2,000 | 4,000 | One account of 6,676 |
+|---|---|---|---|---|
+| Copies → cards | 3,500 → 1,566 | 10,000 → 5,631 | 20,000 → 11,285 | 6,676 → 6,038 |
+| Receive one list from the worker (as today) | 3–15 ms | 17–58 ms | 43–110 ms | 118–210 ms |
+| **Added before the first films** (first 50 names) | 46–85 ms | 39–80 ms | 48–102 ms | 42–86 ms |
+| Read the names of one account, in slices | 0.05–0.4 s | 0.1–0.9 s | 0.3–1.4 s | 0.9–1.7 s |
+| Join one account | ≤ 32 ms | ≤ 71 ms | ≤ 111 ms | – |
+| Place its cards: Provider order; A–Z | ≤ 14; ≤ 40 ms | ≤ 42; ≤ 160 ms | ≤ 113; ≤ 358 ms | – |
+| **Longest task** | 85 ms | 160 ms | 113 ms (A–Z 358) | 216 ms (today's sort) |
+| Everything joined | 1.0–1.8 s | 2.4–4.7 s | 4.5–8.7 s | 1.7–2.9 s |
+| Another order, once all is joined (A–Z, once per choice) | ≤ 66 ms | 160–260 ms | 550–640 ms | ≤ 216 ms |
+| Memory held | 3.5 MB | 9.9 MB | 19.5 MB | 7.3 MB |
+
+An account has about 700 films a category (18,416 to 71,234 films in about 100 categories, docs/09 §2.7); the largest seen has 6,676.
+
+The table was measured when the key was read from the raw name. From the clean title, on the laptop: a name with a year costs 0.8 times that (4.2 µs for 5.4). One without a year costs 2.4 times, because its language is part of the key, and 7 times when its language stands behind the title (`… [FR]`). The catalogue measured gives a year to every film, so its figures stand. For lists without years, a slice of 50 names may then take up to 90 ms once warm, where it takes 13: PR 2 measures them, and cuts its slices by time if they pass 100 ms.
+
+**The new bound, in place of "one category of one account" (US-69 AC7):**
+
+| | TV, iPhone | Android phone and tablet, computer |
+|---|---|---|
+| Entries held, Movies and Series together | 1: the one open, or the last one, kept for Back | the same |
+| Each list | the byte guard, 12 MB | the byte guard, 32 MB |
+| Lists being read | 1; one that takes over 3 s lets the next start | the same |
+| Lists of one entry | one per category that the entry holds (5 accounts: usually 5) | the same |
+| **Copies held, all accounts** | **10,000** (about 10 MB) | **20,000** (about 20 MB) |
+
+At 10,000 no task of the joining passes the 200 ms of US-26 AC4; choosing A–Z on the whole of it may, once, as it does today on the largest category. At 20,000 A–Z does too, on devices with a faster processor than the one this stands for (UNVERIFIED). AGENTS.md rule 5 holds: never a full list, one category at a time, the byte guard on.
+
+**Above the bound, today's screen.** An account whose list doesn't fit is **apart** (`MemberApart`): `too-many`, `too-large` (byte guard) or `failed`. The others are joined all the same. The screen then shows **From** again, with two kinds of rows: the joined accounts together, and each account apart, whose own grid opens as today. Without an account apart there is no From. When the first list is over the bound by itself, it is shown alone, and the others are apart.
+
+**The companion isn't needed,** so production has the feature too. What else was looked at:
+- *The companion joins:* it would learn which accounts belong to one household (ADR-0011: it doesn't), and each account's index would have to exist first.
+- *The companion's pages (`CMP-05`) for ordinary categories:* a page is in one account's order. Joining needs every page anyway. They serve a category over the byte guard, one account at a time, behind the same From.
+- *In the data worker:* it would free the main thread of 1 to 5 s of short tasks. It needs a call across sessions in the frozen Data API. Not wanted now: no task is long. If a TV stutters, the cheapest step is the card's key on each item, computed by the worker as it answers.
+- *All the lists before the first film:* the slowest provider would decide when Movies opens.
+
+**What it costs the providers:** one list per account and entry opened, cached 12 h, instead of one. An entry left meanwhile stops the reading.
+
+## 4. The grid keeps still
+
+OD-25 item 4. A card stands where its first copy does and keeps that copy's picture and title. A later copy only adds itself. So in **Provider order**, the default, joining only ever adds at the end: the account in use's films, then what the second account adds, and so on.
+
+**Sorted by title, date or rating,** a late film may belong above what one is looking at. `placeCards`:
+- nobody is in the grid (the remote is in the list of categories, no finger has touched it): everything takes its place;
+- somebody is: the cards up to the last one on screen are **held**. What belongs after them is placed at once. What belongs above **waits** and is counted. It is placed when the grid is next at its top (Back in the grid, a scroll that comes to rest at the first row), when the focus leaves the grid, or at the next visit (`settle`).
+- the focus, once they are placed: after Back in the grid it is on the first card, whichever that is now. A return to the grid finds the card that was left, wherever it stands now.
+
+Rejected: inserting above and scrolling by as much (the columns shift unless a whole number of rows comes in, and moving a scroll under a finger stops it on iOS); putting late films right after the held ones, as the search does (an A–Z grid that isn't in order looks broken); a "12 new films" button (one more thing to reach with a remote).
+
+**Back** finds the grid as it was left, whichever account's film was opened: the last entry is kept, not read again. Accounts that were still coming when the film was opened go on from there. After a reload the place is looked for as the accounts join.
+
+## 5. What a card shows
+
+The picture, the title and the year of its first copy: the account in use's when it has the film. **The chips** are the languages of all its copies (`cardLanguages`: the category's tags and the marks of the name, as in one account's grid, US-29 AC2), at most two on the poster as now, all of them on the wall. **No account is named** at rest; the wall and the accessible name don't either. The tick, the thread and the star are the title's: from the newest record of any copy, and the star if any copy has it.
+
+## 6. What it opens
+
+`copiesInOrder`, the first that applies (OD-25 item 2):
+1. a copy that can be played now: its account isn't known to be busy or out, its container plays here. An expired account takes no part at all;
+2. the copy begun last (`CardLibrary.begun`: a film's newest record, a series' newest episode);
+3. a copy in the household's **first** language (the first of the audio order of Settings → Playback; French by default);
+4. the account in use's, whatever its language;
+5. the household's other languages in their order, then a copy that doesn't say, then a subtitled one, then another language; then the accounts in their saved order. Among the account in use's own copies this order holds too;
+6. among one account's copies in one language, the one whose name says 4K, UHD or 2160p (OD-26: what the household's providers name 4K isn't really 4K, so it is tried like the others). HEVC, H.265, HDR and 8K count neither way. The name decides the order and nothing else; nobody measures the film;
+7. the provider's order.
+
+**It is a try.** Whether the device plays that copy is known once it starts; when it doesn't, §7 says what follows.
+
+Said in one sentence: **"the one you had begun, else the one in your first language, else the one from the account in use, in 4K when it has one".** The page then names the account it reads, as today, and makes one request.
+
+**Only the first language goes before the account.** With French, Arabic and English, a film that the account in use has without saying its language isn't left for another account's `EN: …`: the household gave its order for the sound of one film, not to change subscription. The price: when no copy is in the first language, the account in use's opens even in a language that isn't on the list, and the others are in Sources. When it has none either, the next languages decide, not the order of the other accounts.
+
+## 7. The other copies: one list, Sources
+
+The page, the player, a failure: the same list, the same name (05 §4.11.7). Nothing new is added to the page. What changes is that **the card's copies are there at once** (`CardCopies`): the copy that is open, then account by account; an account with several copies has them as rows under its name, each with its quality and its language as the provider wrote them.
+
+**An account that has no copy on the card is looked in** (`SourceFinder`), when the list opens, as US-65 does today. One that joined the entry too: its copy may be on another card, because only one side says a year, or because neither does and the languages differ. It is listed as today, "Year unknown" or "Other language version", never as "Not found". It costs no request: those are the lists that the entry has just read. An account that is on the card isn't looked in for more; what else it has of that title is a card of the grid.
+
+OK on a row plays that copy, from the minute reached. On the TV Sources is the first group of More: three presses from Play show it (four when the film had been begun), as `UI-16` draws it. On the phone **Sources** is a key.
+
+"When a stream fails" (Settings) keeps its three choices, and Switch automatically takes `exact` copies only. What is new: **the account of the copy that failed is asked first,** when it has another version (below).
+
+**A version chosen in Sources is the version begun** (OD-25 item 2), so the card opens it the next time. Today it wouldn't: the player plays every other copy with `origin`, and its minute goes to the record of the copy it took the place of (ADR-0020 §3.9). The card would open that first copy again, at the minute reached in the other one. So:
+
+| What plays | `origin` | Whose record, star and next episode |
+|---|---|---|
+| A copy **of the card** that a person chooses: in Sources, on the page or in the player, or among the offers after a failure | None: it is what the person chose (ADR-0020 §12.3) | **Its own** |
+| **The same account's next copy,** which Switch automatically plays when one doesn't start (OD-26, below) | As the copy it follows: none, when that one had none | **Its own.** The title keeps to the copy that played. Recorded for the 4K one, the card would open that one again, and it would fail again, every time |
+| A copy of another account that Switch automatically tries | The one it takes the place of, as today: of the first account's copies, the last one tried | That one's. Nobody chose the other, and what failed today may play tomorrow |
+| A copy that isn't on the card, which the finder found ("Year unknown") | The same, as today | That one's. The card would never find a record under the other's key, and Home would show the film twice |
+| Any copy, with one account chosen (§11) | The same, as today | The first one's (US-65 AC6) |
+
+- **Of the card:** `CardMemory.of` the copy in hand has the one chosen. For an episode, the card is its series': the copy chosen is of it when its own series is.
+- **An episode** chosen there is recorded with its own series, so the series' card opens in that account the next time, and its next episode is that account's, which starts by itself as in US-35. On a series' page, Sources changes the account whose seasons show, and what plays from there is that account's.
+- **It counts once it plays.** One that shows no picture writes nothing: the controller keeps no position for it. It gets the one retry of a busy account, as any film that a person opens; then it is a failed try as today: the other offers come back (05 §4.11.7), and Try again plays the source that was there before it. The policy keeps that source for the run, because a context without `origin` doesn't say it.
+- **Once it plays, the player is on that copy,** as after Next film: Try again, Play again, the star and Back are its own. The list it came from stays (§10). Each entry of that list then has to name its account: without `origin`, one that names none would be looked for in the copy's (`contextAt`, `core/app/playback/zap.ts`).
+- Two accounts on one server share their records: it is the same file, and the first of the two in §6's order plays it.
+
+PR 4 builds it in the player. The page (`US-71` b) goes by the same table: it plays a copy of the card as it plays its own film, without `origin`.
+
+### A copy that doesn't start: its account's next one (OD-26)
+
+The card may open a 4K copy that this device can't play. **The next copy of the same account in the same language follows** (`nextCopies`: the card's copies in §6's order, without the one that failed), before any other account. The rule is for any copy that fails, 4K or not, whichever account it is from.
+
+**Where it comes from.** Today the policy never looks at the account that failed: `startFind` and `list` leave it out. PR 4 asks the card first (`CardMemory.of` the copy in hand): the next copy is there at once, without a lookup or a request. Only then does the finder look in the other accounts, as today. Without a card (one account chosen, a channel), or with one that has no such copy, all is as today. A film opened from Home is such a case when only the copy that failed has a record: Home knows no other.
+
+**Which failures lead to it:** those of one stream, `STREAM_FAILED`, `TITLE_REMOVED`, `FORMAT_UNSUPPORTED` and `PROVIDER_DOWN` (one file's own 5xx, ADR-0020 §3.3 item 8). Never `ACCOUNT_BUSY`, nor the failures of the whole account (`ACCOUNT_WIDE_FAILURES`): the same account would refuse the next copy too, so the other accounts come at once. The same-source tries come first, as before any change of source (US-24, US-46).
+
+| When a stream fails | What happens |
+|---|---|
+| **Switch automatically** | The next copy plays by itself, from the minute reached when the first one stopped in the middle, else from where it was asked to start. The notice says "Now playing another version" |
+| **Ask me** | "Play another version" is the first offer. It is there at once, while the other accounts are looked in. The offers stay one for each account and three in all; when the copy chosen doesn't start either, its account's next one takes its place |
+| **Do nothing** | Nothing. The next opening tries the same copy again, until another one is chosen in Sources and begun |
+
+The words are in 05 §4.11.7.
+
+**How many.** It counts like any try: 2 copies for each account, 3 tries in all (`OTHER_SOURCES_LIMITS`). The copy that failed was its account's first, so one more follows there by itself, and two tries are left for the other accounts. A third version of the same account is in Sources. In another account too, the card's copies come in §6's order, so its 4K one first.
+
+**When that one fails too,** it has taken the place of the copy it followed: the screen's words are its own, Try again plays it, and it is the `origin` of another account's copy that then plays. So the minute goes to its record, and the card opens it the next time, not the 4K one that failed before it. The 4K one isn't lost: it is now the next of its account. This is for a copy that followed by itself. One that a person chose, and that showed no picture, takes nobody's place (above): under Ask me the first copy stays the one that Try again plays.
+
+**A copy known not to play here.** From a list only the container is known, and §6 puts such a copy last. Its codecs are known once the film's page has read its details, and only where the provider gives them. When a rule for them says no (`Playability` answers `wont-play`), Play counts the copy as failed, without asking the provider for its stream:
+- *Switch automatically:* Play starts the next copy at once. The key says Play or Resume, and the page shows no badge for a copy that isn't the one that plays;
+- *Ask me:* **Play another version** stands first, Try here anyway after it;
+- *Do nothing,* or no next copy: Try here anyway, as today.
+
+A next copy that is known not to play is neither tried nor offered; it stays in Sources. A copy that only warns ("Likely no sound: AC-3") is tried. So is one that **a learned failure** speaks against (US-28 AC3): such a memo is about a container, not a film, because `resolvePlayback` knows no codec. The memo of a 4K MKV that failed a second ago would rule out the HD one, an MKV too. So `cannotPlay` reads the profile's rules, never the memos.
+
+Today no rule of the capability table is about a picture's codec, only about sound (DTS, AC-3). A browser finds out that it can't play HEVC by trying. The Android app can say it from its decoders (ADR-0021); a rule is data, and nothing here changes for it.
+
+**An episode.** Its card is its series', so the next copy is another series of the same account. The episode is found there by `sameEpisode`, the strict rule of §9: at the same season and number, when both lists count alike so far. That needs the other series' list, asked for then, in the `user` lane, and kept a day. When nothing is found, the other accounts follow, as today. Its record names its own series, so the card opens that one the next time, and the next episode is that series' own: a 4K series that doesn't play is tried once, not at each episode. **PR 5** builds it, with `sameEpisode`; until then a failed episode goes to the other accounts, as today.
+
+**How long one waits,** with today's timings. A copy whose container the element refuses fails at once. One that it can't open fails twice, 3 s apart. One that hangs keeps the person **33 s**: the 15 s of a start, 3 s, then 15 s again, because a start that fails without a status may be a slot that isn't free yet (`maybeRefused`). The account check comes on top, twice. How the household's 4K copies fail is UNVERIFIED. If many hang, that second try is the first thing to cut, for a copy that has a next one: 15 s instead of 33.
+
+## 8. Progress, seen, favourites
+
+**Stars and minutes belong to the title, not to the account** (OD-25 item 3).
+
+**Records stay where they are:** one per copy, in its own server's library. No new store, no migration, nothing deleted.
+
+**Read by title** (`joinRecords`, the rule of §2). Continue watching and Home's favourites show a title once; the newest record gives the minute, the first star its place in the row. A film ended on one account isn't brought back by an older minute on another: the newest record decides, a watched one included (PR 3 has the libraries' watched films for it). "Remove from Continue watching" removes every record of the title. A record's name is read once and kept with it, not at each change of the library.
+
+**An episode** is joined by its series' title and year, as the grids join the series, and by its season and its number. Today its record has neither: its title is "Larkhollow · S02E04", and nothing says that it is the series of 2021 and not that of 1984. **PR 0 writes them,** in fields that exist: the series' year in `ItemSnapshot.year`, the place in `ProgressInput.season` and `episode`. Nothing reads the place from the text of such a record, so the screens may write "S2 E4" or "S2 É4". Then:
+- two series of one title and two years stay two entries, and "Remove" touches one;
+- one episode in French here and in English there is one entry, as its series is one card;
+- a record that says its place and no year is of a series without a year: joined across libraries, in one language, as §2 says;
+- **an older record** has neither. Its place is read from its text, which every screen wrote in one way (`S02E04`); no other text is. Its series is the one that its library knows by the same ID (a star, a later episode), with its year or without one, else **the only one known by that title**. When two are known, or none, it stays an entry of its own: "Remove" would take another series' record with it. It is whole again as soon as its episode plays, or when the other account's copy is left (E1 writes over it). The price: with only the 2021 series known, an older episode of the 1984 one joins it, until it is played again. It joins what is shown; nothing is written into a library on the strength of it.
+
+**Up next** is one entry for each series, not for each episode: one account may be at S02E04 and the other at S02E05 (`joinLastEpisodes`, `CardLibrary.lastEpisodes`). The newest record decides: the next episode is the one after it, in its account's list, and plays from there. A series whose newest episode Continue watching shows isn't in Up next, whichever account's record that card shows.
+
+**The copy begun last** is the one whose record is the newest. A film's record has the key of the copy that played, chosen in Sources or not; one that followed a copy of its own account by itself has its own too (OD-26). Only a copy of another account that nobody chose, or one that isn't on the card, is recorded under the one it took the place of (§7). A series has no record: `lastEpisodeOf` gives the last episode of each copy by the series' own key, an older record's too, and `CardLibrary.begun` the newest of them.
+
+**Written to each library that has the title:**
+- the star: on, on the copy shown and on one copy of each other library; off, from every copy that has it;
+- the minute: while a film plays, only its own record is written, as today. When it is left, one copy of each other library gets the same minute, then its own is written again so that it stays the newest. Going from one copy to another in Sources isn't leaving: "its own" is the copy that played last. An episode's record there says its place and its series' year too, so the two are one entry.
+
+So **when an account goes away** (a trial ends, an account is removed), the star and the minute are in the other account's library.
+
+**An account added later finds them too,** also when it comes after the first one ended: the usual life of a trial. An ended account is still saved, and its library is on the device. So whenever a card is opened, starred or played, its title is looked for in the library of every saved account, an ended one's included (`recordsOfTitle`: the title and the year; an episode by its series'). What the card's own copies don't have is written to one of each library (`CardLibrary.opened`); the newest minute decides, and when it is the ended account's, the card opens by §6 as if none had been begun, at that minute. At each opening, not only the first: only what is missing is written. For a series, the last episode is written when the page has read the new account's episodes: at the same season and number, by `sameEpisode` while the ended account's list is still in the cache, else by the number alone, which nobody can check any more. The page then says "Resume S2 E4", with Start over beside it.
+
+Taking a star off, or "Remove", also reaches the ended accounts' records, or the next opening would bring them back.
+
+**What is still lost:**
+- the account that ended was **removed** before its title was opened again with another account (its library stays on the device, US-06 AC3, but no saved account leads to it);
+- a title without a year, and an episode saved before PR 0 whose account has ended: only a record that says its year is written elsewhere;
+- on Home, until the title is opened again: a row shows what the accounts that take part have, and nothing is looked for in their catalogues.
+
+The owner was told that what was watched before this feature, on an account that has already ended, doesn't come back (OD-25 item 3). For a film or a star with a known year it now does, while that account is still saved. Nothing was added for that: it is the same reading.
+
+- Only when the year is known (`copiesToWrite`). A title alone may be another film, and a wrong record would stay. So a version without a year that was chosen in Sources has its minute alone.
+- Without a year, "a single one" means a single record here: an account with `Larkhollow` and `Larkhollow 4K`, one of them starred, is joined on Home with another account's star, though the grid shows them apart. Taking the star off reaches both.
+- Only libraries of accounts whose copy is on the card then.
+- **Another copy goes on at the same minute** (`resumeAcross`): the same second when the lengths agree within 1 %, or when one isn't known; the same share when they differ by up to 5 % (a film at 25 images a second); else from the start: another cut. UNVERIFIED on real films.
+- Rejected: one shared record per title (a new store, a migration, and a wrong join would mix two films' records for good); reading joins only (the minute goes with the trial).
+
+**Channels** keep grouped Live TV's rule for stars.
+
+## 9. Series
+
+- **A page shows one account's seasons,** those of the copy it opened, and never mixes two lists. Sources offers the others.
+- **The same episode** in another account is the one at the same season and number, **when both lists have the same numbers in that season so far** (`sameEpisode`). Else nothing passes: one counts in another way. How often real lists differ is UNVERIFIED.
+- **The minute** goes to the other libraries as in §8. It needs the other series' episode list: read when an episode is left, in the background lane, at most once a day per series (the 24 h cache).
+- **An episode only another account has** (OD-25 item 5): when **the account that the series plays from** has no next episode, the end screen offers "Next: S2 E5, on ‹account›" (`nextElsewhere`) and waits for OK. The account in use doesn't count here: a series often plays from another one (§6). So with A in use and the series playing from B, A's next episode is offered when B has none, and B's own starts by itself as in US-35, whether A has it or not.
+
+## 10. What stays as it is
+
+- **The entry:** its name, its place, "Hide this category" (every account that has it), the rail (ADR-0020 §11.1). The Favourites entry shows each title once.
+- **Sort:** the four orders, kept per device and kind. A card is sorted by the copy it shows. Another order reads nothing again.
+- **The routes:** `#/movie/:id?acc=…` names the copy that is open, so a link and a reload open that copy; the category's route names the entry's first member. A card has no address of its own: its key is made of a title.
+- **Previous and next film** (US-70) walk the cards, in the grid's order; the copy that plays is chosen by §6 when its turn comes. This changes US-70 AC2's last sentence. `ZapEntry.accountId` exists already.
+- **Where one was** (J10, §5.5 of 05): kept by the `itemKey` of the copy shown, found again by any copy of the card.
+
+## 11. One account
+
+"One account on screen" is two cases, and only the first one is today's app:
+
+| | Lists, rows, From | A title that is opened, starred, played or removed |
+|---|---|---|
+| **One saved account, or one chosen** in the chooser | Today's (US-69 AC8, US-71 AC12): no joining, HD and 4K are two posters | Today's: one library is read and written |
+| **All accounts, and only one of them takes part:** a trial has ended, its successor was added. The usual life of a trial | Today's, of the account in use: no `TitleCards`, and every row is `AccountsLibrary`'s own | **§8's:** `begun`, `opened`, `star` and `remove` also read the ended accounts' libraries |
+| All accounts, two or more take part | §2 to §6 | §7, §8 |
+
+**The second case is what OD-25 item 3 was written for,** and `AccountsView.together` is false in it, as in the first. So the screens' lists go by `together`, and `CardLibrary` by "the view is All accounts, and two or more accounts are saved".
+
+There the page makes the card itself, of the one copy it shows (`createCardJoin`), and notes it in `CardMemory`. `recordsOfTitle`, `newestOf` and `copiesToWrite` take it as any other card. For "Remove" on Home, the row's record makes it. Two posters of one film in that account stay two: `opened` writes only what the account's library has on none of its copies of the title, so a star doesn't go on both.
+
+With one account chosen nothing is looked for: what an ended one knew comes when the title is opened under All accounts.
+
+## 12. The implementation
+
+About 7 agent-days for the core. Each pull request turns its part of `cards.spec.test.ts` into tests beside the code, and has at most 400 lines of code.
+
+| PR | In this order | Lane | Size |
+|---|---|---|---|
+| **0. What an episode's record says** | As soon as this is merged: until then every episode played leaves an older record (§8). The series' year in the episode's item, so in its snapshot: `episodeItem` of the series page, the series that Up next and the player's next episode build for it (`features/series-detail/episodes.ts`, `home/up-next.ts`, `player/next-episode.ts`) and the finder's (`core/app/sources/finder.ts`). The season and the number in the position saved: `core/app/playback/resume.ts` asks for the place of the episode chosen once, when it starts, with the function that the other sources have (`episodePlace`, from the cached details), because `PlayContext` has no field for it | L3, L6, L7 | S |
+| **1. One rule** | `core/app/search/cards.ts` takes `createCardJoin`; `SearchCard` is `TitleCard`. As soon as this design is merged (#102 is); `CORE-16`'s own service can start on it | L3 | S |
+| **2. The open entry** | `title-cards.ts`: `createTitleCards` on `GroupedLists`, the accounts' turns, the limits. On the mock provider's three catalogues. §3's table again, from the real code | L3 | M |
+| **3. The libraries by title** | `card-library.ts` (Continue watching, Up next, favourites, `begun`, the star, the minute, what an ended account knew, also when one account is left: §11), `card-memory.ts`; the call when a film is left, from the composition root (`apps/web`: 20 lines, L5) | L3 | M |
+| **4. One list of copies** | `card-copies.ts`; the finder leaves hidden categories out and reads the clean title. The player's sheet gets the same rows, and **a copy of the card that a person chooses plays without `origin`** (§7): `core/app/playback/other-sources.ts` (L7's) asks `CardMemory`, and `resume.ts` needs nothing for it. The player's screen moves to that copy as to the next film (`ui/features/player`, L6, about 20 lines). **The account's next copy follows one that fails** (OD-26, §7): for a film, `other-sources.ts` takes it from `CardMemory` and `nextCopies` before it looks in another account; its states say it (an offer while it still looks; a try and a notice of the same account). In two pull requests if it passes 400 lines: C1 to C16, then C17 to C29 | L3, L7, L6 | M |
+| **5. Series in two accounts** | `sameEpisode` and `nextElsewhere` in use: the minute, the end screen's offer, and the next copy of an episode that fails, in another series of its account (§7) | L3, L7 | M |
+| **`US-71` a. The grids** | After 2 and `UI-15`: `features/browse/grouped-model.ts` over `TitleCards`, From only for accounts apart | L6 | M |
+| **`US-71` b. The pages and Home** | After 3, 4 and `UI-16`: Sources, the shared star, Continue watching, Up next and favourites once; the card of one copy that a page makes when one account is left (§11); Play on a copy known not to play here (§7) | L6 | M |
+| **`US-71` c. The next episode elsewhere** | After 5 | L6 | S |
+
+0, 1, 2 and 3 can run side by side after this is merged. None needs `CMP-05` or `CMP-03b`.
+
+**Weight:** the rules are 3 KB (minified, gzip), in the chunk of several accounts, beside `cleanTitle` (6.2 KB with its words), which the grids, the pages and Home load already and share, and which PR 4 brings to the chunk of the other sources. The first download gets nothing. The player's screen has 0.3 KB left of its 60 (59.7 KB since #110). So PR 4's rows, and its words for a next copy, go in the chunk of the other sources (11.5 KB), and its move to the copy chosen (about 20 lines) may not fit: PR 4 then moves a part of that screen to a chunk of its own first. PR 5's offer has the same choice.
+
+## 13. What `UI-15` and `UI-16` leave room for
+
+**`UI-15`, the grid:**
+1. It draws from a list of things with a `key`, not of items with an `id`: a card's key isn't a provider's ID.
+2. **From** is a row that may be absent, and its rows aren't only accounts ("Together", then accounts). "From: ‹nickname›" on the wall goes when the grid is joined.
+3. The number of films can grow while one looks. The foot line "Loading the other accounts…" is already there.
+4. The place kept on the device (J10) is an `itemKey`, never an index.
+5. The model can tell when the person enters the grid, what the last row on screen is, when the grid is back at its first row and when the focus leaves it (§4).
+
+**`UI-16`, the pages:**
+1. The page gets its copies with the item (`Handoff`), so Sources can be full before anything is asked.
+2. Sources is the first group of More, with several rows under one account. A page opened from a card with two copies or more always has it, also when they are of one account.
+3. The star and the minute come from one object, not from one `itemKey`.
+4. The end screen of a series has room for one offer that names an account.
+5. The page's line of keys has room for one more, before another app's: "Play another version" (§7, Ask me).
+
+## 14. UNVERIFIED
+
+- The owner's TV and phone: every figure is from a slowed laptop.
+- How many real titles have a year in all the accounts. It decides how much is joined. The generator gives one to every film; the providers' share was never counted.
+- Whether two providers' copies of a film run alike (§8), and whether they number episodes alike (§9).
+- How a copy named 4K fails on the owner's devices: at once, or by hanging (§7), and how often.
+- **A copy that gives its sound and no picture.** A browser may do that with a codec it can't show, and the element then says that it plays (`showsFrame` looks at no picture size). Nothing would follow, and that copy would be the one begun. PR 4 tries it with an HEVC file on Chrome; if it is so, a film whose element has no picture size (`videoWidth`) is a start that failed, in the html5 engine (L7). Until then Sources is the way out.

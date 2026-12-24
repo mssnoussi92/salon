@@ -12,7 +12,7 @@ export {
   xtreamSourceKey,
 } from './config.ts';
 export type { XtreamAccountParts, XtreamConfig, XtreamSecrets } from './config.ts';
-export { xtreamFactory } from './factory.ts';
+export { xtreamDataFactory, xtreamFactory } from './factory.ts';
 export { MAX_PASTE_LENGTH, parseXtreamPaste } from './paste.ts';
 export { createXtreamProvider, XTREAM_PAGE_SIZE } from './provider.ts';
 export type { XtreamSession } from './provider.ts';

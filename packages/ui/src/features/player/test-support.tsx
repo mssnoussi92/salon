@@ -49,13 +49,14 @@ import { createUiMode } from '../../shell/ui-mode.ts';
 import { defineScreen } from '../../shell/screen.ts';
 import { settle, warmUp } from '../../shell/test-support.tsx';
 import type { AccountPages, AppServices, FeatureModule, PageAccount } from '../../shell/types.ts';
+import { loadRace } from '../../virtual/virtual-view.tsx';
 import { playerFeature, type PlayerFeature, type PlayerSources } from './index.ts';
 import styles from './player.module.css';
 
 export { settle };
 
 // The player's chunk, before the tests of every file that imports this support (CHORE-FLAKE-9).
-warmUp(() => import('./player-screen.tsx'));
+warmUp(() => import('./player-screen.tsx'), loadRace);
 
 /** Runs `fn` and flushes Preact's renders and effects. */
 const sync = (fn: () => void): void => void act(fn);
