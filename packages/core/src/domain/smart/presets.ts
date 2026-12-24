@@ -2,7 +2,7 @@
 // most, three for films and two for series, by the household's languages. Their names are the
 // screens' (05 §4.7), by ID.
 import type { TrackLang, TrackPreferences } from '../language-prefs.ts';
-import type { PresetId, SmartFilter } from './types.ts';
+import { PRESET_IDS, type PresetId, type SmartFilter } from './types.ts';
 
 /** A preset has no name here: the screens name it, by its ID. */
 export interface SmartPreset {
@@ -18,10 +18,23 @@ export interface PresetHousehold {
   readonly shown: readonly TrackLang[];
 }
 
-const recentIn = (language: TrackLang): SmartPreset => ({
-  id: `movies-recent-${language}`,
-  filter: { v: 1, kind: 'movie', languages: [language], ratingMin: 7, years: { last: 3 } },
+const recentIn = (language: TrackLang): SmartFilter => ({
+  v: 1,
+  kind: 'movie',
+  languages: [language],
+  ratingMin: 7,
+  years: { last: 3 },
 });
+
+const FILTERS: Readonly<Record<PresetId, SmartFilter>> = {
+  'movies-top': { v: 1, kind: 'movie', ratingMin: 8 },
+  'movies-recent-fr': recentIn('fr'),
+  'movies-recent-ar': recentIn('ar'),
+  'movies-recent-en': recentIn('en'),
+  'movies-dub-ar': { v: 1, kind: 'movie', languages: ['dub-ar'] },
+  'series-top': { v: 1, kind: 'series', ratingMin: 8 },
+  'series-dub-ar': { v: 1, kind: 'series', languages: ['dub-ar'] },
+};
 
 /**
  * In the order of the rails, films first. "Recent" is in the first language of the household that an
@@ -31,26 +44,8 @@ const recentIn = (language: TrackLang): SmartPreset => ({
  */
 export function presetsFor({ audio, shown }: PresetHousehold): readonly SmartPreset[] {
   const first = audio.find((language) => shown.includes(language));
-  const dubbed = shown.includes('ar');
-  return [
-    { id: 'movies-top', filter: { v: 1, kind: 'movie', ratingMin: 8 } },
-    ...(first === undefined ? [] : [recentIn(first)]),
-    ...(dubbed
-      ? [
-          {
-            id: 'movies-dub-ar',
-            filter: { v: 1, kind: 'movie', languages: ['dub-ar'] },
-          } satisfies SmartPreset,
-        ]
-      : []),
-    { id: 'series-top', filter: { v: 1, kind: 'series', ratingMin: 8 } },
-    ...(dubbed
-      ? [
-          {
-            id: 'series-dub-ar',
-            filter: { v: 1, kind: 'series', languages: ['dub-ar'] },
-          } satisfies SmartPreset,
-        ]
-      : []),
-  ];
+  const offered = new Set<PresetId>(['movies-top', 'series-top']);
+  if (first !== undefined) offered.add(`movies-recent-${first}`);
+  if (shown.includes('ar')) offered.add('movies-dub-ar').add('series-dub-ar');
+  return PRESET_IDS.filter((id) => offered.has(id)).map((id) => ({ id, filter: FILTERS[id] }));
 }
