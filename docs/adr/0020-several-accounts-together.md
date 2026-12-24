@@ -157,7 +157,7 @@ Pure functions in `core/domain/matching/` (L3), built on CORE-18a: `foldWords` (
 
 ### 5. What waits for the companion (OD-14 step 3)
 - ~~**One dashboard:** Movies, Series and Home with **one card per title** across the accounts~~: brought forward by OD-24, and done on the device: §13. Measured, the downloads and the memory that this ADR feared stay within a bound for ordinary categories. A category over the byte guard still waits for the companion's pages.
-- ~~**Search across accounts**~~: comes with the search itself (OD-23; `CORE-16`). One request per taking-part account, merged on the device: channels as in §4.6, films and series by §13's rule (by §2.3's `exact` level, across accounts only, until `CORE-20`'s PR 1). An account without an index is searched in its opened categories, and one line says so (05 §4.10). The several indexes in the companion's memory are ADR-0011's amendment.
+- ~~**Search across accounts**~~: comes with the search itself (OD-23; `CORE-16`). One request per taking-part account, merged on the device: channels as in §4.6, films and series by §13's rule. An account without an index is searched in its opened categories, and one line says so (05 §4.10). The several indexes in the companion's memory are ADR-0011's amendment.
 - ~~Favourites, Continue watching and Up next from every account on Home~~: brought forward by OD-15 item 1 (open question 3). They are library data and need no companion: §10, round 14.
 - **The link map** with TMDB ids and "Not this film?" (ideas list), which lifts film matches above names. Until then a card joins only what names and years say (§13).
 - **Heartbeats:** which screen plays on which account, so automatic switching skips an account in use and its default can become `auto`.

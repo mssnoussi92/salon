@@ -1,4 +1,5 @@
-// The answers of several accounts as one list (CORE-16; DESIGN.md §5, §6; US-38 AC4, ADR-0020 §2.3).
+// The answers of several accounts as one list (CORE-16; DESIGN.md §5, §6; US-38 AC4; ADR-0020 §4.6,
+// §13), films and series by the grids' own rule (CORE-20's S1 to S5).
 import { describe, expect, it } from 'vitest';
 import { cardsOf, placed, type CardsOptions } from './cards.ts';
 import { A, answerOf, B, C, hit } from './search.test-support.ts';
@@ -73,31 +74,88 @@ describe('the same title in several accounts', () => {
     expect(read(cards)).toEqual(['2:Larkhollow 4K + 1:Larkhollow']);
   });
 
-  it('keeps two copies of a film in one account apart, and pairs them with the other’s', () => {
+  it('is never grouped when one account is searched', () => {
+    const answer = answerOf(1, [hit('live', 'Channel A HD'), hit('live', 'Channel A FHD')]);
+    expect(read(cardsOf('live', [answer], ALONE))).toEqual(['1:Channel A HD', '1:Channel A FHD']);
+  });
+});
+
+describe('one rule with Movies and Series (CORE-20; its DESIGN.md §2; OD-25 item 1)', () => {
+  it('S1 a film found in French and in English is one card when both say the same year', () => {
+    const cards = cardsOf(
+      'movie',
+      [
+        answerOf(1, [hit('movie', 'FR - Frostgate (2021)', { langTags: ['fr'] })]),
+        answerOf(2, [
+          hit('movie', 'Frostgate', { langTags: ['en'], year: 2021 }),
+          hit('movie', 'Frostgate (1984)', { langTags: ['en'] }),
+        ]),
+      ],
+      TOGETHER,
+    );
+    expect(read(cards)).toEqual(['1:FR - Frostgate (2021) + 2:Frostgate', '2:Frostgate (1984)']);
+  });
+
+  it('S2 the copies of one account are one card too, the one that matches best first', () => {
     const cards = cardsOf(
       'series',
       [
-        answerOf(1, [hit('series', 'Frostgate'), hit('series', 'Frostgate 4K')]),
-        answerOf(2, [hit('series', 'Frostgate HD')]),
+        answerOf(1, [
+          hit('series', 'Frostgate 2021 4K', { rank: 0 }),
+          hit('series', 'Frostgate 2021 HD', { rank: 1 }),
+        ]),
+        answerOf(2, [hit('series', 'Frostgate (2021)', { rank: 0 })]),
       ],
       TOGETHER,
     );
-    expect(read(cards)).toEqual(['1:Frostgate + 2:Frostgate HD', '1:Frostgate 4K']);
+    expect(read(cards)).toEqual(['1:Frostgate 2021 4K + 2:Frostgate (2021) + 1:Frostgate 2021 HD']);
   });
 
-  it('groups channels as Live TV does: the copies of one account too', () => {
+  it.each([
+    ['4k', 'Frostgate 2021 4K'],
+    ['vostfr', 'Frostgate VOSTFR (2021)'],
+  ])('S3 "%s" opens the copy that has it', (_, wanted) => {
+    const mine = ['Frostgate 2021 HD', 'Frostgate 2021 4K', 'Frostgate VOSTFR (2021)'];
     const cards = cardsOf(
-      'live',
+      'movie',
       [
-        answerOf(1, [hit('live', 'Channel A HD'), hit('live', 'Channel A FHD')]),
-        answerOf(2, [hit('live', 'Channel A')]),
+        answerOf(1, [hit('movie', 'Frostgate (2021)', { rank: 1 })]),
+        answerOf(
+          2,
+          mine.map((name) => hit('movie', name, { rank: name === wanted ? 0 : 1 })),
+        ),
       ],
       TOGETHER,
     );
-    expect(read(cards)).toEqual(['1:Channel A HD + 1:Channel A FHD + 2:Channel A']);
+    expect(cards).toHaveLength(1);
+    expect(cards[0]?.sources[0]).toMatchObject({ accountId: B, item: { name: wanted } });
   });
 
-  it('are two cards when the languages differ, or when one of them isn’t known', () => {
+  it('S4 a film without a year is grouped as in the grids: across accounts, one of each', () => {
+    const single = cardsOf(
+      'movie',
+      [
+        answerOf(1, [hit('movie', 'Frostgate')]),
+        answerOf(2, [hit('movie', 'Frostgate HD')]),
+        answerOf(3, [hit('movie', 'Frostgate (2021)')]),
+      ],
+      TOGETHER,
+    );
+    expect(read(single)).toEqual(['1:Frostgate + 2:Frostgate HD', '3:Frostgate (2021)']);
+
+    // Nobody can say which of the two the other account has.
+    const two = cardsOf(
+      'movie',
+      [
+        answerOf(1, [hit('movie', 'Frostgate'), hit('movie', 'Frostgate 4K')]),
+        answerOf(2, [hit('movie', 'Frostgate HD')]),
+      ],
+      TOGETHER,
+    );
+    expect(read(two)).toEqual(['1:Frostgate', '1:Frostgate 4K', '2:Frostgate HD']);
+  });
+
+  it('S4 and in one language: another one, or one that isn’t known, is another card', () => {
     const cards = cardsOf(
       'movie',
       [
@@ -109,9 +167,22 @@ describe('the same title in several accounts', () => {
     expect(cards).toHaveLength(3);
   });
 
-  it('is never grouped when one account is searched', () => {
-    const answer = answerOf(1, [hit('live', 'Channel A HD'), hit('live', 'Channel A FHD')]);
-    expect(read(cardsOf('live', [answer], ALONE))).toEqual(['1:Channel A HD', '1:Channel A FHD']);
+  it('S5 a channel is grouped as Live TV groups it, unchanged', () => {
+    const cards = cardsOf(
+      'live',
+      [
+        answerOf(1, [
+          hit('live', 'Channel A HD', { langTags: ['fr'] }),
+          hit('live', 'Channel A FHD', { langTags: ['fr'] }),
+        ]),
+        answerOf(2, [
+          hit('live', 'Channel A', { langTags: ['fr'] }),
+          hit('live', 'Channel A', { langTags: ['ar'] }),
+        ]),
+      ],
+      TOGETHER,
+    );
+    expect(read(cards)).toEqual(['1:Channel A HD + 1:Channel A FHD + 2:Channel A', '2:Channel A']);
   });
 });
 
@@ -181,6 +252,18 @@ describe('a list that keeps still under the focus', () => {
   it('keeps a held card that the new list no longer has, within the 50', () => {
     const other = cardsOf('movie', [late], TOGETHER);
     expect(read(placed(shown, other, 2, 3))).toEqual(['1:Brivo Two', '1:Brivo Three', '2:Brivo']);
+  });
+
+  it('lets go of a copy when its account turns out to have two, and nobody can say which', () => {
+    const mine = answerOf(1, [hit('movie', 'Tam')]);
+    const cached = hit('movie', 'Tam HD');
+    const before = cardsOf('movie', [mine, answerOf(2, [cached])], TOGETHER);
+    expect(read(before)).toEqual(['1:Tam + 2:Tam HD']);
+    // Its index came, and has one more than the categories opened.
+    const indexed = answerOf(2, [cached, hit('movie', 'Tam 4K')]);
+    const now = placed(before, cardsOf('movie', [mine, indexed], TOGETHER), 1, 50);
+    expect(read(now)).toEqual(['1:Tam', '2:Tam HD', '2:Tam 4K']);
+    expect(now[0]?.key).toBe(before[0]?.key);
   });
 
   it('never shows a title twice when two held cards turn out to be one', () => {
