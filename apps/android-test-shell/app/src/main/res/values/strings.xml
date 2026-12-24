@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="name">Salon (essai)</string>
+    <string name="opening">Ouverture de Salon…</string>
+    <string name="ask">Tapez l’adresse de Salon, celle que vous ouvrez dans un navigateur.</string>
+    <string name="example">http://…</string>
+    <string name="open">Ouvrir</string>
+    <string name="wrong">Cette adresse n’est pas complète. Elle commence par http:// et finit par le numéro du port, sans rien après.</string>
+    <string name="no_answer">Salon ne répond pas à cette adresse. Vérifiez-la, et que la télé est sur le réseau de la maison.</string>
+    <string name="unreachable">Salon ne répond pas. Vérifiez que la télé est sur le réseau de la maison et que le serveur est allumé.</string>
+    <string name="stopped">L’affichage s’est arrêté plusieurs fois de suite. La télé manque peut-être de mémoire.</string>
+    <string name="again">Réessayer</string>
+    <string name="change">Pour changer d’adresse, effacez les données de Salon (essai) dans les paramètres de la télé, à Applications.</string>
+</resources>
