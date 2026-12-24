@@ -2061,7 +2061,7 @@ The thresholds and the order of the last two branches are **data** (one profile 
   - UI mode, user agent, screen and pixel ratio
   - the device report (US-52b): one line per format, by `canPlayType`, `MediaSource.isTypeSupported` and, where it exists, `mediaCapabilities.decodingInfo`; what the capability table believes when it is the opposite. It is asked when the screen opens (a lazy part), plays nothing, sends no request and makes no `<video>`; an API that is missing, throws or stays silent for 1 s says "Not known"
   - the last engine used, companion status, cache sizes
-  - the keys of the **key test**, and the last errors (code + redacted details). The root gives the input source's key log to the test alone, and only while it is open: nothing listens otherwise
+  - the keys of the **key test**, and the last errors (code + redacted details). The root gives the input source's key log to the test alone, and only while it is open; once a Back has closed it, Back alone is still recorded for 2 s (that Back, and the second one of a TV that sends it twice)
   - **Show report as text**. Nothing is uploaded.
 - **Counters** for M8: plays started, and failures per code, split into provider-side and app-side.
 

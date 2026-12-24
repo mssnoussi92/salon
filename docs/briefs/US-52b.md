@@ -19,7 +19,7 @@ No agent touches a real device (OD-08): the owner is the one who can send what a
 - **Frozen, used as they are:** `DeviceInfo` (`canPlayType`, `engine`, `screen`), `CapabilityProfile`, `Clock`. **No contract change.**
 - **New, `core/capabilities/format-checks.ts`** (data and pure functions, lazy): `FORMAT_CHECKS` (14 lines: live 3, pictures 5, files 3, sound 3), `FormatAnswer`, `formatLines(answers, profile, engineMajor)` → `FormatLine { id, says: 'yes' | 'no' | 'unsure' | 'unknown', stutters?, expects?: 'yes' | 'no', raw }`. A test holds the list to the table: every container and codec that a rule names has a line.
 - **New, `platform-web/formats`:** `askFormats(checks, scope)`: `canPlayType`, `isTypeSupported`, and `mediaCapabilities.decodingInfo` for the lines with a picture size; each answer alone can be missing, throw or never come (1 s).
-- **Diagnostics' own:** `DiagnosticsPageDeps.report()` (the lines and touch, lazy) and `listenToKeys(listener | null)`: the root hands keys to this listener alone, so nothing listens outside the test.
+- **Diagnostics' own:** `DiagnosticsPageDeps.report()` (the lines and touch, lazy) and `listenToKeys(listener | null)`: the root hands keys to this listener alone, so nothing listens outside the test (after a Back, Back alone for 2 s more).
 
 ## 4. Doc sections that apply
 03 §3.7, §5.3, §6.6; 05 §4.13, §5.4; ADR-0005 §4; ADR-0006 §1; `docs/briefs/US-52a.md`.
