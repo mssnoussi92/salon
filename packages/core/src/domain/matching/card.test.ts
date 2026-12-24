@@ -5,7 +5,15 @@ import type { LangTag } from '../catalogue.ts';
 import { NAME_CASES } from '../text/clean-title.names.ts';
 import { cleanTitle } from '../text/clean-title.ts';
 import { itemTitleOf } from '../text/item-title.ts';
-import { cardMatchOf, copyLanguagesOf, nameLanguagesOf, type CardItem } from './card.ts';
+import {
+  cardMatchOf,
+  copyLanguagesOf,
+  nameLanguagesOf,
+  titleFactsOf,
+  type CardItem,
+} from './card.ts';
+import { compareItems } from './compare.ts';
+import { itemFactsOf } from './item-facts.ts';
 
 const film = (name: string, year?: number): CardItem => ({
   kind: 'movie',
@@ -51,6 +59,24 @@ describe('cardMatchOf', () => {
   it('is nothing for a name of tags, unless the list gives it a year', () => {
     expect(cardMatchOf(film('FHD'), [])).toBeNull();
     expect(cardMatchOf(film('Backup (2021)'), [])?.key).toBe('movie|backup|2021');
+  });
+});
+
+describe('titleFactsOf', () => {
+  const PLAIN = film('Larkhollow (2021)');
+  it('reads a name as its list shows it, for the levels of a source', () => {
+    const facts = titleFactsOf(film('Larkhollow [FR] (2021)'), []);
+    expect(facts).toMatchObject({ key: 'larkhollow', year: 2021, langFacts: ['fr'] });
+    const [here, there] = [titleFactsOf(PLAIN, ['fr']), titleFactsOf(PLAIN, ['en'])];
+    if (facts === null || here === null || there === null) throw new Error('no facts');
+    expect(compareItems(here, facts)).toBe('exact');
+    expect(compareItems(there, facts)).toBe('differs');
+    // By its raw name it is another film.
+    expect(itemFactsOf(film('Larkhollow [FR] (2021)'), [])?.key).not.toBe('larkhollow');
+  });
+
+  it('is nothing for a name of tags', () => {
+    expect(titleFactsOf(film('FHD'), [])).toBeNull();
   });
 });
 

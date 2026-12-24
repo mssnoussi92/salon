@@ -698,16 +698,18 @@ export function createPlayerModel(
   // A copy of the card chosen here (CORE-20) plays as what the person chose, with no origin: it is
   // this screen's too, though the film on screen stays the one before it until it plays.
   let picked: ItemKey | null = null;
-  const pickedIn = (state: PlaybackState): PlayContext | null => {
-    const ctxNow = contextOf(state);
-    return ctxNow !== null && chosenOf(ctxNow).itemKey === picked ? ctxNow : null;
-  };
   /** The key of what this screen plays: a channel tuned now, a film's own, a copy chosen here. */
   const mineIn = (
     state: PlaybackState,
     banner: ChannelBanner | null,
     film: PlayContext,
-  ): ItemKey => (live ? zapping.mine(banner) : (pickedIn(state) ?? film).itemKey);
+  ): ItemKey => {
+    if (live) return zapping.mine(banner);
+    const on = contextOf(state);
+    return picked === null || (on !== null && chosenOf(on).itemKey !== picked)
+      ? film.itemKey
+      : picked;
+  };
   // The item that failed here: Copy stream link resolves its link, again on the dialog's Try again.
   let failedOn: PlayContext | null = null;
   // Play/Pause on a film asks for a state the controller's may not show yet (CHORE-UI-9): while the
@@ -807,8 +809,7 @@ export function createPlayerModel(
         if (refusal !== null && state.s === 'releasing') waiting = refusal.itemKey;
       }
       if (!retryingAfterRefusal(state)) waiting = null;
-      const mine = mineIn(state, banner, film);
-      return waiting !== null && (waiting === mine || waiting === picked);
+      return waiting === mineIn(state, banner, film);
     },
   );
   const controls = writable(true);
@@ -1022,8 +1023,8 @@ export function createPlayerModel(
     if (now.s === 'playing') {
       keepPosition(playback.position.get());
       // The copy chosen plays: it is the film on screen from now on, as after Next film.
-      const chosen = pickedIn(playback.state.get());
-      if (chosen !== null) onScreen.set(chosen);
+      const on = playback.state.get();
+      if (on.s === 'playing' && chosenOf(on.ctx).itemKey === picked) onScreen.set(on.ctx);
       // A film with no list plays: its own category is read now (US-70 AC2), never before.
       films?.read();
     }

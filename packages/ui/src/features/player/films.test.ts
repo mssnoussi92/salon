@@ -141,6 +141,25 @@ describe('a film from outside its grid: its own category (AC2)', () => {
     expect(catalogue.items).toHaveBeenCalledOnce();
   });
 
+  it('a copy of it that was chosen stands in its place, and each film names its account (CORE-20)', async () => {
+    const { films, film, catalogue, beside } = setUp(contextOf(two), { items: [one, two, three] });
+    const own = contextOf(two).accountId;
+    const copy: PlayContext = {
+      ...contextOf({ ...two, id: '9', categoryIds: ['555'] }),
+      accountId: 'another' as typeof own,
+    };
+    // The film itself didn't start: the copy is the first to play.
+    film.set(copy);
+    films.read();
+    await settle();
+    expect(catalogue.items).toHaveBeenCalledExactlyOnceWith('movie', '100', expect.anything());
+    expect(beside()).toEqual(['701', '703']);
+    const next = films.step(1);
+    expect(next).toMatchObject({ accountId: own, item: three });
+    if (next !== null) film.set(next);
+    expect(films.step(-1)).toMatchObject({ accountId: copy.accountId, item: copy.item });
+  });
+
   it('its first category that Movies shows', async () => {
     const both = { ...two, categoryIds: ['100', '101'] };
     const { films, catalogue } = setUp(contextOf(both), {
