@@ -22,7 +22,7 @@ import {
 } from '@salon/core/domain';
 import type { Clock, HttpTransport, Logger } from '@salon/core/ports';
 import { createXtreamProvider, holdsSecret } from '@salon/core/sources/xtream';
-import { createIndexFileMaker } from './index-file.ts';
+import { checkCategories, createIndexFileMaker } from './index-file.ts';
 import { hostHider, withoutHost } from './rows.ts';
 import type { BuildEnd, BuildInput, BuildNews, BuildStep } from './types.ts';
 
@@ -34,6 +34,8 @@ export interface BuildDeps {
   readonly transport: HttpTransport;
   readonly clock: Clock;
   readonly say: (news: BuildNews) => void;
+  /** How much memory is left, in bytes: before the matcher's rows are made (weigh.ts). */
+  readonly room: () => number;
 }
 
 /** A shorter user name or password can be an ordinary word, and is no reason to hide a title. */
@@ -78,7 +80,7 @@ function errorOf(caught: unknown, op: OperationId): AppError {
 /** Never rejects. On a failure the part file may be there: run-build.ts removes it. */
 export async function buildIndex(
   { config, secrets, partFile, last }: BuildOrder,
-  { transport, clock, say }: BuildDeps,
+  { transport, clock, say, room }: BuildDeps,
 ): Promise<BuildEnd> {
   let op: OperationId = 'load-categories';
   let skipped = 0;
@@ -120,6 +122,8 @@ export async function buildIndex(
       const listed = await source.listCategories(kind);
       checkIsThere(kind, listed.length);
       if (listed.length > 0) kinds.push(kind);
+      // Now, and not only when the file is written: no list of titles is asked for in vain.
+      checkCategories([...categories, ...listed]);
       for (const category of listed) {
         if (textsOf(category).some(holdsLogin)) {
           skipped += 1;
@@ -139,7 +143,7 @@ export async function buildIndex(
     };
 
     op = 'load-category';
-    const maker = createIndexFileMaker();
+    const maker = createIndexFileMaker(room);
     let titles = 0;
     for (const kind of kinds) {
       step(kind);
