@@ -56,7 +56,7 @@ fi
 case "$verb" in
   get-state) echo device ;;
   install)
-    touch app
+    sha256sum "$3" > app
     echo Success
     ;;
   uninstall)
@@ -76,6 +76,8 @@ case "$verb" in
         [ -e app ] && echo 'package:/data/app/base.apk'
         case "$2" in *'echo looked') echo looked ;; esac
         ;;
+      'sha256sum '*) [ -e app ] && cat app ;;
+      'dumpsys package '*) echo "    versionCode=$(cat version) minSdk=30" ;;
       'cat '*)
         for path in $2; do
           case "$path" in /data/local/tmp/*) cat "tv/${path##*/}" 2> /dev/null ;; esac

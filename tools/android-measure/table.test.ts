@@ -9,6 +9,7 @@ import {
   percentile,
   presentedFrames,
   print,
+  printFloor,
 } from './table.ts';
 
 let clock = 0;
@@ -294,5 +295,96 @@ describe('the table', () => {
   test('the table says what its figures leave out', () => {
     const table = print([], []);
     for (const word of ['H.264', "network's", 'AC-3', 'Video alone']) expect(table).toContain(word);
+  });
+});
+
+describe('part 3', () => {
+  const step = (name: string, look: string, lines: readonly object[]): string =>
+    [{ what: 'page', look }, ...lines, { what: 'state', value: 'done' }]
+      .map((fields) => line({ token: `3-${name}-1`, step: 'x', ...fields }))
+      .join('');
+  const moves = (screen: string, video: boolean, ms: number): object[] =>
+    Array.from({ length: 100 }, () => ({
+      what: 'move',
+      screen,
+      video,
+      told: 10,
+      ready: ms - 20,
+      ms,
+    }));
+  const find = (rows: readonly Row[], what: string): Row | undefined =>
+    rows.find((row) => row.what === what);
+
+  test('nothing of it: no table', () => {
+    expect(new Results('', '').floor()).toEqual([]);
+  });
+
+  test('each look on each list, idle and over the video, by the limits of part 1', () => {
+    const report =
+      step('idle-bare', 'bare', [
+        ...moves('list', false, 60),
+        ...moves('wall', false, 160),
+        { what: 'hold', screen: 'list', video: false, ms: 40, rows: 100, soon: 100 },
+        { what: 'hold', screen: 'wall', video: false, ms: 900, rows: 100, soon: 80 },
+        {
+          what: 'costs',
+          screen: 'list',
+          video: false,
+          value: { keys: 20, waited: 1, handled: 3, shown: 56, frames: 2, script: 4, painted: 30 },
+        },
+      ]) +
+      step('film-bare', 'bare', [
+        ...moves('list', true, 90),
+        { what: 'frames', shown: 100, dropped: 4 },
+        { what: 'frames-walk', shown: 50, dropped: 3 },
+      ]);
+    const samples = '@ 3-film-bare-1 memory 5\npid 10\n  TOTAL: 204800\n';
+    const rows = new Results(report, samples).floor();
+    expect(find(rows, 'Focus: bare page, 2,000 channels')?.ok).toBe(true);
+    expect(find(rows, 'Focus: bare page, 5,000 films')?.ok).toBe(false);
+    expect(find(rows, 'Focus: bare page, 2,000 channels, over the video')?.value).toBe(
+      'P50 90 ms, P90 90 ms, 100 moves',
+    );
+    expect(find(rows, 'Focus: bare page, 5,000 films, over the video')?.value).toBe('not measured');
+    expect(find(rows, 'Arrow held: bare page, 2,000 channels')?.ok).toBe(true);
+    const slow = find(rows, 'Arrow held: bare page, 5,000 films');
+    expect(slow?.ok).toBe(false);
+    expect(slow?.value).toContain('100 ms after it: 80');
+    expect(rows.find((row) => row.what.startsWith('Its time'))?.value).toContain(
+      'focus changed 10 ms, ready to be drawn 40, on the screen 60',
+    );
+    expect(find(rows, 'Memory: bare page over the video, 5 minutes')?.value).toBe(
+      '200 MB at most (1 readings)',
+    );
+    expect(find(rows, 'Frames dropped by the decoder under the bare page')?.value).toBe(
+      '4 dropped of 104; of them, while the arrow came every 400 ms: 3 dropped of 53',
+    );
+    expect(printFloor(rows)).toContain('NO  1b  Arrow held: bare page, 5,000 films');
+  });
+
+  test('an app that opened another page than the one asked for: not measured', () => {
+    const report =
+      step('idle-light', 'page', moves('list', false, 60)) +
+      step('idle-bare', 'bare', moves('list', false, 60));
+    const rows = new Results(report, '').floor();
+    expect(find(rows, "Focus: Salon's page, lighter look, 2,000 channels")?.value).toBe(
+      'not measured',
+    );
+  });
+
+  test('part 1: a page that was still moving is said to', () => {
+    const report =
+      line({
+        token: '1-focus-page-wall-false-1',
+        step: 'focus',
+        what: 'hold',
+        ms: 0,
+        rows: 100,
+      }) +
+      line({ token: '1-focus-page-wall-false-1', step: 'focus', what: 'message', us: 19_000_000 }) +
+      line({ token: '1-focus-page-wall-false-1', step: 'focus', what: 'state', value: 'done' });
+    const row = find(new Results(report, '').rows(false), 'Arrow held: page, 5,000 films');
+    expect(row?.ok).toBe(false);
+    expect(row?.value).toContain('STILL MOVING 38.0 S');
   });
 });

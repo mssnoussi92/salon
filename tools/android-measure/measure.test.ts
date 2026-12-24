@@ -42,13 +42,17 @@ interface Tv {
   readonly asleep: number;
   readonly files: Readonly<Record<string, string>>;
   readonly app: boolean;
+  /** What sha256sum says of the app that is there. */
+  readonly sum: string;
+  /** The build number of the app that --apk brings. */
+  readonly version: number;
   /** The TV refuses to uninstall. */
   readonly keepsApp: boolean;
   /** How each part ends; one that isn't here never starts. */
   readonly ends: Readonly<Record<string, string>>;
   readonly report: string;
 }
-const ENDS = { setup: 'done', feel: 'done', 1: 'running', 2: 'running' };
+const ENDS = { setup: 'done', feel: 'done', 1: 'running', 2: 'running', 3: 'running' };
 const KNOWN: Tv = {
   link: 'none',
   reachable: true,
@@ -57,6 +61,8 @@ const KNOWN: Tv = {
   asleep: 0,
   files: {},
   app: false,
+  sum: '',
+  version: 2,
   keepsApp: false,
   ends: ENDS,
   report: PREPARED + done('feel-feel-1'),
@@ -90,7 +96,8 @@ function run(scene: Partial<Tv>, answers: string, ...args: readonly string[]): R
     knows: tv.knows ? '' : null,
     'yes-after': tv.yesAfter === null ? null : String(tv.yesAfter),
     asleep: String(tv.asleep),
-    app: tv.app ? '' : null,
+    app: tv.app ? tv.sum : null,
+    version: String(tv.version),
     'keeps-app': tv.keepsApp ? '' : null,
     report: tv.report,
     ...Object.fromEntries(Object.entries(tv.ends).map(([part, end]) => [`ends-${part}`, end])),
@@ -227,6 +234,49 @@ describe('the session', () => {
     const { code, text } = bare({ ends: {} }, '');
     expect(code).toBe(1);
     expect(text).toContain("La préparation n'a pas démarré. Relance la même commande.");
+  });
+});
+
+describe('part 3', () => {
+  const READY = { ...FINISHED, 'partsetup.done': 'facts\nsignin\nchecks\n' };
+  const third = (scene: Partial<Tv>): Run =>
+    run(scene, '', '--part', '3', '--apk', join(home, 'salon-measure.apk'));
+
+  test('another app is there: replaced, and what was measured stays on both sides', () => {
+    const { code, text, calls, files } = third({ files: READY, app: true });
+    expect(text).toContain('La partie 3 tourne');
+    expect(code).toBe(0);
+    const at = (what: string): number => calls.findIndex((call) => call.includes(what));
+    expect(at('pull')).toBeLessThan(at('uninstall'));
+    expect(at('uninstall')).toBeLessThan(at('install --no-streaming'));
+    expect(calls.join('\n')).not.toContain('rm -rf');
+    expect(files).toEqual(expect.arrayContaining(Object.keys(READY)));
+    expect(readFileSync(join(home, 'salon-mesure/raw/report.jsonl'), 'utf8')).toBe(PREPARED);
+  });
+
+  test('the same app is there: nothing is installed again', () => {
+    const sum = spawnSync('sha256sum', [join(home, 'salon-measure.apk')], { encoding: 'utf8' });
+    const { code, calls } = third({ files: READY, app: true, sum: sum.stdout });
+    expect(code).toBe(0);
+    expect(calls.join('\n')).not.toContain('install --no-streaming');
+  });
+
+  test('the app of parts 1 and 2 cannot do it', () => {
+    const { code, text } = third({ files: READY, version: 1 });
+    expect(code).toBe(1);
+    expect(text).toContain("elle n'a pas la partie 3");
+  });
+
+  test('files of another day on the computer are kept beside the new ones', () => {
+    const raw = join(home, 'salon-mesure/raw');
+    mkdirSync(raw, { recursive: true });
+    writeFileSync(join(raw, 'report.jsonl'), done('1-another-day-1'));
+    expect(run({ files: FINISHED }, '', '--collect').code).toBe(0);
+    const former = readdirSync(join(home, 'salon-mesure')).find((name) => name.startsWith('raw-'));
+    expect(
+      readFileSync(join(home, 'salon-mesure', former ?? '', 'report.jsonl'), 'utf8'),
+    ).toContain('another-day');
+    expect(readFileSync(join(raw, 'report.jsonl'), 'utf8')).toBe(PREPARED);
   });
 });
 

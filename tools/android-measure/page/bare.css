@@ -1,6 +1,8 @@
 /* AND-00 (never merged): the look of bare.js. Salon's sizes (1rem = 16 pixels of a 1920 × 1080 picture),
    flat colours, Android's own font, square corners, opaque rows. Each row is a layer of its own,
    painted once when it is filled; a move only shifts layers. */
+/* stylelint-disable color-no-hex, no-descending-specificity, property-disallowed-list, plugin/no-unsupported-browser-features --
+   not a page of Salon: no tokens here, and a layer of its own for each row is what it measures */
 html {
   overflow: hidden;
   background-color: #140720;
@@ -34,16 +36,16 @@ body {
 .rail {
   position: absolute;
   top: 2.375rem;
-  left: 6rem;
-  width: 20rem;
-  height: 61.75rem;
+  inset-inline-start: 6rem;
+  inline-size: 20rem;
+  block-size: 61.75rem;
   overflow: hidden;
   background-color: #140720;
   contain: strict;
 }
 
 .rail p {
-  height: 4rem;
+  block-size: 4rem;
   margin: 0;
   padding: 0 1rem 0 2.5rem;
   line-height: 4rem;
@@ -56,7 +58,7 @@ body {
 .heading {
   position: absolute;
   top: 1.375rem;
-  height: 4.75rem;
+  block-size: 4.75rem;
   margin: 0;
   font-size: 2rem;
   font-weight: bold;
@@ -75,13 +77,13 @@ body {
 .frame {
   position: absolute;
   top: 1rem;
-  left: 1rem;
+  inset-inline-start: 1rem;
   will-change: transform;
 }
 
 .row {
   top: 0;
-  left: 0;
+  inset-inline-start: 0;
   background-color: #2a0f3a;
   contain: strict;
 }
@@ -107,10 +109,10 @@ body {
 .plate img {
   position: absolute;
   top: 0;
-  left: 0;
+  inset-inline-start: 0;
   box-sizing: border-box;
-  width: 100%;
-  height: 100%;
+  inline-size: 100%;
+  block-size: 100%;
 }
 
 .plate img:not([src]) {
@@ -120,35 +122,35 @@ body {
 /* ---- The channels: number, logo, name, star; the information beside them ---- */
 .list .heading,
 .list .view {
-  left: 28rem;
+  inset-inline-start: 28rem;
 }
 
 .list .view {
   top: 8.25rem;
-  left: 27rem;
-  width: 52rem;
+  inset-inline-start: 27rem;
+  inline-size: 52rem;
 }
 
 .list .row {
   display: flex;
   align-items: center;
-  width: 50rem;
-  height: 5rem;
+  inline-size: 50rem;
+  block-size: 5rem;
 }
 
 .list .frame {
-  width: 51.375rem;
-  height: 6.375rem;
+  inline-size: 51.375rem;
+  block-size: 6.375rem;
 }
 
 .list .number {
-  width: 5rem;
-  text-align: right;
+  inline-size: 5rem;
+  text-align: end;
 }
 
 .list .row .plate {
-  width: 6rem;
-  height: 3.375rem;
+  inline-size: 6rem;
+  block-size: 3.375rem;
   margin: 0 1rem;
   line-height: 3.375rem;
 }
@@ -163,25 +165,25 @@ body {
 }
 
 .list .star {
-  width: 4.75rem;
+  inline-size: 4.75rem;
   text-align: center;
 }
 
 .information {
   position: absolute;
   top: 7.375rem;
-  left: 80rem;
+  inset-inline-start: 80rem;
   box-sizing: border-box;
-  width: 34rem;
-  height: 23rem;
+  inline-size: 34rem;
+  block-size: 23rem;
   padding: 2rem;
   background-color: #2a0f3a;
   contain: strict;
 }
 
 .information .plate {
-  width: 20rem;
-  height: 11.25rem;
+  inline-size: 20rem;
+  block-size: 11.25rem;
   margin: 0 auto 2rem;
   line-height: 11.25rem;
 }
@@ -193,14 +195,14 @@ body {
 
 /* ---- The films: six to a row, the name and the year under each ---- */
 .wall .heading {
-  left: 29rem;
+  inset-inline-start: 29rem;
 }
 
 .wall .information {
   top: 6.125rem;
-  left: 29rem;
-  width: 84.75rem;
-  height: 2rem;
+  inset-inline-start: 29rem;
+  inline-size: 84.75rem;
+  block-size: 2rem;
   padding: 0;
   background-color: transparent;
 }
@@ -212,28 +214,28 @@ body {
 
 .wall .view {
   top: 8.125rem;
-  left: 28rem;
-  width: 87rem;
+  inset-inline-start: 28rem;
+  inline-size: 87rem;
 }
 
 .wall .row {
-  width: 84.75rem;
-  height: 21.5625rem;
+  inline-size: 84.75rem;
+  block-size: 21.5625rem;
 }
 
 .wall .frame {
-  width: 14.25rem;
-  height: 20.6875rem;
+  inline-size: 14.25rem;
+  block-size: 20.6875rem;
 }
 
 .tile {
   position: absolute;
   top: 0;
-  width: 12.875rem;
+  inline-size: 12.875rem;
 }
 
 .tile .plate {
-  height: 19.3125rem;
+  block-size: 19.3125rem;
   background-color: #4a1050;
   color: #fff3ec;
   line-height: 19.3125rem;
@@ -246,5 +248,5 @@ body {
 }
 
 .tile .soft {
-  margin-left: 0.5rem;
+  margin-inline-start: 0.5rem;
 }

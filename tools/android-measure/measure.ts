@@ -385,7 +385,7 @@ async function fetch_(adb: Adb): Promise<Results> {
     mkdirSync(raw);
   }
   writeFileSync(file, report);
-  writeFileSync(join(raw, 'samples.txt'), samples);
+  if (samples !== '') writeFileSync(join(raw, 'samples.txt'), samples);
   return new Results(report, samples);
 }
 

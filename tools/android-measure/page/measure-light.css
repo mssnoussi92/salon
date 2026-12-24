@@ -3,6 +3,8 @@
    and over the video there is no veil. measure.js adds it to the page for the look `light` only. The
    app gives the pictures at the size they are shown (Small.kt). `!important`: it comes on top of
    sheets that load after it. */
+/* stylelint-disable declaration-no-important, color-no-hex, selector-class-pattern, no-descending-specificity --
+   it is laid over Salon's own sheets, whose class names it can only match in their built form */
 :root,
 :root[data-ui='tv'] {
   --matter-wall: none !important;
