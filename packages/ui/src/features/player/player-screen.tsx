@@ -78,6 +78,7 @@ import { trackNames } from '../tracks/names.ts';
 import { KeyHint } from './key-hint.tsx';
 import { filmKey, handleKey, type KeyHost } from './keys.ts';
 import { CARD_ZONE, NextCard, useNextCard } from './next-card.tsx';
+import type { NextElsewhere } from './next-elsewhere.ts';
 import type { PlayerParts } from './parts.ts';
 import { createPlayerModel, panelUp, type PlayerModel, type PlayerView } from './player-model.ts';
 import styles from './player.module.css';
@@ -94,6 +95,8 @@ const ignore = (): void => undefined;
 const NO_GUIDE = writable<GuidePanel>('closed');
 /** An episode's, or a channel's: no films beside it. */
 const NO_EDGE = writable<FilmEdge | null>(null);
+/** One saved account: no next episode in another. */
+const NOT_ELSEWHERE = writable<NextElsewhere | null>(null);
 /** TV and the desktop: no gestures, so no slow double-tap to wait for. */
 const NOT_SETTLING = writable(false);
 
@@ -359,11 +362,23 @@ function EdgeChip({ model }: { readonly model: PlayerModel }) {
  * played to its end says so (CHORE-UI-9), Back first: OK goes back to its page, never starts it all
  * again; Play again plays it from its start. Stopped from elsewhere: "Playback stopped". The next
  * episode's or film's card comes in its place while there is one (./next-card.tsx).
+ * After the last episode of the account that plays, the next one that only another account has is
+ * offered, with that account's name (CORE-20, ./next-elsewhere.ts): first, with the focus, when it
+ * is known as the panel comes; last, the focus where it is, when it comes later, so OK never starts
+ * what nobody has read.
  */
 function StoppedPanel(props: { readonly model: PlayerModel; readonly ended: boolean }) {
   const { model, ended } = props;
   const { t } = useTranslator();
+  const { engine, scoped } = useFocusEngine();
+  const { dialogOpen } = useApp().overlays;
   const next = useStore(model.next);
+  const there = useStore(model.sources?.next ?? NOT_ELSEWHERE);
+  const soon = next === null && there?.soon === true;
+  // The panel is a new one then, entered on its first action, as the screen enters every panel.
+  useLayoutEffect(() => {
+    if (soon && !dialogOpen.get()) engine.focus(scoped('panel'));
+  }, [soon, dialogOpen, engine, scoped]);
   const back = { id: 'back', label: t('player.back'), onPress: () => model.leave() };
   const again = { id: 'again', label: t('player.again'), onPress: () => model.retry() };
   const onward = { id: 'next', label: t('player.next'), onPress: () => model.playNext() };
@@ -375,6 +390,11 @@ function StoppedPanel(props: { readonly model: PlayerModel; readonly ended: bool
     title = t('player.next.title', code, next.ctx.item.name === code ? '' : next.ctx.item.name);
     sentence = t('player.ended.sentence');
     actions = [onward, again, back];
+  } else if (there !== null) {
+    const onwardThere = { ...onward, onPress: () => model.sources?.playNext() };
+    title = t('player.next.elsewhere', there.code, there.nickname);
+    sentence = t('player.ended.sentence');
+    actions = soon ? [onwardThere, again, back] : [back, again, onwardThere];
   } else if (ended) {
     title = t(model.episode ? 'player.ended.episode' : 'player.ended.film');
     sentence = t('player.ended.released');
@@ -382,6 +402,7 @@ function StoppedPanel(props: { readonly model: PlayerModel; readonly ended: bool
   }
   return (
     <ErrorPanel
+      key={soon ? 'offer' : 'stop'}
       id="panel"
       icon="info"
       alert={false}

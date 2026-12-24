@@ -62,6 +62,8 @@ export const playerFr = {
   'player.next': 'Épisode suivant',
   'player.next.title': (code: string, title: string) =>
     title === '' ? `Suivant : ${code}` : `Suivant : ${code} · ${isolate(title)}`,
+  'player.next.elsewhere': (code: string, nickname: string) =>
+    `Suivant\u00a0: ${code}, sur «\u00a0${isolate(nickname)}\u00a0»`,
   'player.ended.sentence':
     'Cet épisode est terminé. Le flux a été libéré pour les autres appareils.',
   'player.ended.film': 'Ce film est terminé',

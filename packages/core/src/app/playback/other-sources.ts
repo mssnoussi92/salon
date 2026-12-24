@@ -29,7 +29,8 @@
 // a person chooses is what they chose: it plays without an origin, so its record is its own. What the
 // policy tries by itself in another account keeps the origin. A film's copy that doesn't start, or
 // stops, is followed by the next one of its own account first (OD-26): at once, with no lookup, and
-// recorded as the one it follows. Without a card all is as above.
+// recorded as the one it follows. So is an episode, by the same one in the account's next series, once
+// the two lists are read. Without a card all is as above.
 import {
   AppFailure,
   appError,
@@ -57,7 +58,8 @@ import type { AccountView } from '../accounts/types.ts';
 import type { LIBRARY_STORES } from '../library/library-db.ts';
 import { copiesInOrder, nextCopies, unstatedCopies } from '../sources/cards/best.ts';
 import { cardKeyOf, createCardCopies } from '../sources/cards/card-copies.ts';
-import type { CardMemory, CopyChoice, TitleCard } from '../sources/cards/types.ts';
+import type { CardMemory, CopyChoice, EpisodeRef, TitleCard } from '../sources/cards/types.ts';
+import type { EpisodeCopy } from '../sources/episode-item.ts';
 import type {
   AccountItem,
   AccountSearch,
@@ -388,6 +390,12 @@ export interface OtherSourcesDeps {
    */
   readonly cards?: Pick<CardMemory, 'of'> & {
     readonly choice: (card: TitleCard) => CopyChoice;
+    /** The same episode in another series of its card, read then (`CardEpisodes.same`). */
+    readonly same: (
+      episode: EpisodeRef,
+      series: AccountItem,
+      signal: AbortSignal,
+    ) => Promise<EpisodeCopy | null>;
   };
   /** `salon-library`, for the setting record. */
   readonly db: Db;
@@ -772,19 +780,47 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
 
   /**
    * The copies of its own account that may follow a film's (DESIGN.md §7; OD-26), known without a
-   * lookup. `asked`: also those where one of the two doesn't say its language, which only a person may
-   * choose. None without a card. An episode's is another series of the account: PR 5.
+   * lookup; an episode's, the series that may have it ({@link inSeries}). `asked`: also those where one
+   * of the two doesn't say its language, which only a person may choose. None without a card.
    */
   function nextOf(ctx: PlayContext, asked: boolean): readonly SourceCandidate[] {
     const { cards } = deps;
-    const card = ctx.item.kind === 'movie' ? cards?.of(ctx.itemKey) : undefined;
-    const failed = card?.sources.find((copy) => sameCopy(copy, ctx));
+    const [card, key] = [cardOf(ctx), cardKeyOf(ctx)];
+    const failed = card?.sources.find(
+      ({ accountId, itemKey }) => accountId === ctx.accountId && itemKey === key,
+    );
     if (cards === undefined || card === undefined || failed === undefined) return [];
     const choice = cards.choice(card);
     return [
       ...nextCopies(card, failed, choice).map(candidateAt('exact')),
       ...(asked ? unstatedCopies(card, failed, choice).map(candidateAt('likely')) : []),
     ];
+  }
+
+  /** Those that follow this run's failure: none after one that the same account would repeat. */
+  const nextIn = ({ failure }: Run, asked: boolean): readonly SourceCandidate[] =>
+    NEXT_COPY_TRIGGERS.includes(failure.error.code) ? nextOf(failure.ctx, asked) : [];
+
+  const isEpisode = ({ failure }: Run): boolean => failure.ctx.item.kind === 'episode';
+
+  /** The episode that failed, in each of those `series`, or in the first one that has it. */
+  async function inSeries(
+    { failure, ac }: Run,
+    series: readonly SourceCandidate[],
+    all: boolean,
+  ): Promise<readonly SourceCandidate[]> {
+    const { accountId, itemKey, seriesId = '' } = failure.ctx;
+    const sources = cardOf(failure.ctx)?.sources ?? [];
+    const found: SourceCandidate[] = [];
+    for (const next of series) {
+      const copy = sources.find((one) => sameCopy(one, next));
+      if (copy === undefined || deps.cards === undefined) continue;
+      const same = await deps.cards.same({ accountId, itemKey, seriesId }, copy, ac.signal);
+      if (same === null) continue;
+      found.push({ ...candidateAt(next.level)(same), seriesId: same.seriesId });
+      if (!all) break;
+    }
+    return found;
   }
 
   /** One account's copies as the card orders them (its 4K one first); then the others, as found. */
@@ -891,30 +927,36 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
   const baseExclude = (r: Run): AccountId[] =>
     r.failure.ctx.accountId === r.origin.accountId ? [] : [r.failure.ctx.accountId];
 
+  /** `ask`: what every other account has. */
+  async function lookEverywhere(r: Run): Promise<readonly SourceCandidate[]> {
+    const sources = rowSources(r.failure.ctx, r.origin);
+    if (sources !== null) return sources;
+    const { signal } = r.ac;
+    const find = startFind(r.origin, { mode: 'all', signal, exclude: baseExclude(r) });
+    return (await find.done).flatMap((row) =>
+      row.state === 'found' ? inCardOrder(r, row.candidates) : [],
+    );
+  }
+
   /**
    * `ask` (ADR-0020 §3.4): every other account looked in, then up to `maxOffers` offers. The account's
-   * own next copy is offered meanwhile, and may be chosen before the others are found.
+   * own next copy is offered meanwhile, an episode's once its series' lists are read, and may be chosen
+   * before the others are found.
    */
   async function offer(r: Run): Promise<void> {
-    if (NEXT_COPY_TRIGGERS.includes(r.failure.error.code)) {
-      r.candidates = nextOf(r.failure.ctx, true);
-      if (r.candidates.length > 0) showOffers(r);
+    const next = nextIn(r, true);
+    const show = (own: readonly SourceCandidate[]): void => {
+      r.candidates = own;
+      if (own.length > 0) showOffers(r);
+    };
+    if (!isEpisode(r)) show(next);
+    const looking = lookEverywhere(r);
+    if (isEpisode(r) && next.length > 0) {
+      const own = await inSeries(r, next, true);
+      if (run !== r) return;
+      show(own);
     }
-    let candidates: readonly SourceCandidate[];
-    const sources = rowSources(r.failure.ctx, r.origin);
-    if (sources !== null) {
-      await Promise.resolve();
-      candidates = sources;
-    } else {
-      const found = await startFind(r.origin, {
-        mode: 'all',
-        signal: r.ac.signal,
-        exclude: baseExclude(r),
-      }).done;
-      candidates = found.flatMap((row) =>
-        row.state === 'found' ? inCardOrder(r, row.candidates) : [],
-      );
-    }
+    const candidates = await looking;
     if (run !== r) return;
     r.finding = false;
     const theirs = byLevel(candidates.filter((c) => takingPart(c.accountId)));
@@ -988,9 +1030,9 @@ export function createOtherSources(deps: OtherSourcesDeps): OtherSourcesHandle {
    * the origin are its own. One that had played keeps its place.
    */
   async function switchOver(r: Run): Promise<void> {
-    const [next] = NEXT_COPY_TRIGGERS.includes(r.failure.error.code)
-      ? nextOf(r.failure.ctx, false)
-      : [];
+    const copies = nextIn(r, false);
+    const [next] = isEpisode(r) && copies.length > 0 ? await inSeries(r, copies, false) : copies;
+    if (run !== r) return;
     if (next !== undefined) {
       // After the controller's own turn: the failure is told, then the next play starts.
       await Promise.resolve();

@@ -2,7 +2,13 @@
 // the library when it is left and for the player when a copy doesn't start. In memory only: a card's
 // key is made of a title, so it is never logged, stored or put in a route.
 import type { ItemKey } from '../../../domain/index.ts';
-import type { PlaybackState, ReadableStore, Unsubscribe } from '../../../ports/index.ts';
+import type {
+  PlaybackState,
+  PlayOrigin,
+  ReadableStore,
+  Unsubscribe,
+} from '../../../ports/index.ts';
+import { cardKeyOf } from './card-copies.ts';
 import type { CardLibrary, CardMemory, TitleCard } from './types.ts';
 
 /** How many of the cards noted are kept: more films than an evening opens. */
@@ -49,18 +55,19 @@ export interface LeftDeps {
  */
 export function followLeft({ playback, memory, library }: LeftDeps): Unsubscribe {
   /** What its position is saved for (`createResumeSaver`): the copy chosen. Null while none played. */
-  let last: ItemKey | null = null;
-  const leave = (next: ItemKey | null): void => {
-    const card = last === null || next === null ? undefined : memory.of(last);
-    const same = last === next || card?.sources.some(({ itemKey }) => itemKey === next) === true;
-    if (last !== null && !same) void library.left(last);
+  let last: PlayOrigin | null = null;
+  const leave = (next: PlayOrigin | null): void => {
+    const is = ({ itemKey }: Pick<PlayOrigin, 'itemKey'>): boolean => itemKey === next?.itemKey;
+    if (last !== null && !is(last) && memory.of(last.itemKey)?.sources.some(is) !== true) {
+      void library.left(last.itemKey, cardKeyOf(last) ?? undefined);
+    }
     last = next;
   };
   const seen = (state: PlaybackState): void => {
     if (state.s === 'idle') leave(null);
     else if (state.s === 'playing') {
-      const { item, itemKey } = state.ctx.origin ?? state.ctx;
-      leave(item.kind === 'live' ? null : itemKey);
+      const chosen = state.ctx.origin ?? state.ctx;
+      leave(chosen.item.kind === 'live' ? null : chosen);
     }
   };
   seen(playback.get());

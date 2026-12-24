@@ -9,12 +9,14 @@
 // - the household's library across the accounts (CORE-11c's AccountsLibrary): Home's rows, and any one
 //   server's library for a page of its account. The app's LibraryService stays the one writer;
 // - the same by title (CORE-20): a star or a minute goes to each library that has the title, the
-//   minute when the person leaves the film. The player's state says when.
+//   minute when the person leaves the film or the episode. The player's state says when. And a series
+//   in two accounts: what the player asks of the other one's list.
 // In one chunk: they share most of their code, and each reads nothing until a screen asks. Nothing
 // here logs a nickname, a host, a title or an AccountId.
 import {
   createAccountsLibrary,
   createAccountTurns,
+  createCardEpisodes,
   createCardLibrary,
   createCardMemory,
   createGroupedLive,
@@ -25,6 +27,7 @@ import {
   type AccountsLibrary,
   type AccountsLibraryDeps,
   type AccountsView,
+  type CardEpisodes,
   type CardLibrary,
   type CardLibraryDeps,
   type CardMemory,
@@ -65,6 +68,7 @@ export interface GroupedParts {
   /** The same by title, and the cards met in this session (CORE-20). No screen reads them yet. */
   readonly cards: CardLibrary;
   readonly cardMemory: CardMemory;
+  readonly episodes: CardEpisodes;
   /** The same choices, for Settings → Content languages (US-68). */
   readonly languages: LibraryLanguages;
   dispose(): void;
@@ -90,22 +94,27 @@ export function createGroupedParts(deps: GroupedPartsDeps): GroupedParts {
   const library = createAccountsLibrary(shared);
   const byTitle = goesByTitle(deps.view, accounts);
   const memory = createCardMemory({ byTitle: () => byTitle.get() });
+  const { playback } = deps;
+  const { turns } = shared;
+  const episodes = createCardEpisodes({ catalogues, turns, playback, memory, clock, log });
   const cards = createCardLibrary({
     library,
     positions: deps.library,
     memory,
+    episodes,
     view: deps.view,
     byTitle,
     clock,
     log,
   });
-  const stopFollowing = followLeft({ playback: deps.playback, memory, library: cards });
+  const stopFollowing = followLeft({ playback, memory, library: cards });
   return {
     live,
     titles,
     library,
     cards,
     cardMemory: memory,
+    episodes,
     languages,
     dispose() {
       stopFollowing();

@@ -356,6 +356,7 @@ describe('a copy that doesn’t start: its account’s next one follows (CORE-20
       cards: {
         of: () => card as never,
         choice: () => ({ accounts: TWO.map(({ id }) => id), languages: [] }),
+        same: () => Promise.resolve(null),
       },
       db: { put: () => Promise.resolve() } as unknown as Db,
       clock: realClock(),

@@ -1,7 +1,8 @@
 // The household's libraries by title (CORE-20; DESIGN.md §8, §11; PRD US-71 AC7 to AC9), by the names
 // cards.spec.test.ts gave them: over a real salon-library, the app's LibraryService, AccountsLibrary
-// and AccountsView, with three accounts on three servers, account 1 in use. No panel is ever asked.
-// Every title is invented (AGENTS.md rule 2).
+// and AccountsView, with three accounts on three servers, account 1 in use. No panel is ever asked: a
+// series' lists, where an episode is looked for (E1 to E8), are the test's own. Every title is invented
+// (AGENTS.md rule 2).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { failureOf, flush } from '../../../data/catalogue.test-support.ts';
 import {
@@ -22,10 +23,12 @@ import type { RecordOptions } from '../../library/service-types.ts';
 import { librarySnapshotOf } from '../../library/snapshot.ts';
 import { EXPIRED } from '../finder.test-support.ts';
 import { setupGrouped, storedBy, type GroupedSetup } from '../grouped-live.test-support.ts';
+import { createTurns } from '../turns.ts';
 import type { AccountItem } from '../types.ts';
 import { createCardLibrary, goesByTitle } from './card-library.ts';
 import { createCardMemory, followLeft } from './card-memory.ts';
-import { cardOf, copy } from './cards.test-support.ts';
+import { cardOf, copy, episodeOf, fakeSeriesLists } from './cards.test-support.ts';
+import { createCardEpisodes } from './episodes.ts';
 import type { TitleRecords } from './types.ts';
 
 // L19: how often a name is read. Everything else is the real thing.
@@ -66,10 +69,21 @@ async function setup(o: Partial<GroupedSetup> = {}) {
   const byTitle = goesByTitle(t.view, t.views);
   const memory = createCardMemory({ byTitle: () => byTitle.get() });
   const during = { wait: (): Promise<void> => Promise.resolve() };
+  const lists = fakeSeriesLists();
+  const playback = writable<PlaybackState>({ s: 'idle' });
+  const episodes = createCardEpisodes({
+    catalogues: lists.catalogues,
+    turns: createTurns(3, () => false),
+    playback,
+    memory,
+    clock: t.clock,
+    log: t.library.log,
+  });
   const cards = createCardLibrary({
     library: all,
     positions: t.app,
     memory,
+    episodes,
     view: t.view,
     byTitle,
     clock: {
@@ -113,6 +127,8 @@ async function setup(o: Partial<GroupedSetup> = {}) {
     all,
     cards,
     memory,
+    lists,
+    playback,
     pass,
     /** Runs while the others' minutes are written and the film's own isn't again yet. */
     during,
@@ -871,6 +887,215 @@ describe('Clear watch progress (US-53)', () => {
     t.refuses(null);
     await t.cards.clearProgress();
     expect(await minutesOf(t)).toEqual([{}, {}, {}]);
+  });
+});
+
+describe('the minute, when an episode is left (DESIGN.md §9)', () => {
+  /** One series in accounts 1 and 2, episodes 1 to 5 of its season 2 in both. */
+  async function twoAccounts() {
+    const t = await setup();
+    const [here, there] = [1, 2].map((n) =>
+      t.copy(n, 'Larkhollow (2021)', { id: `${String(n)}0`, kind: 'series' }),
+    ) as [AccountItem, AccountItem];
+    const card = cardOf(here, there);
+    t.memory.note(card);
+    for (const series of [here, there]) t.lists.has(series, 1, 2, 3, 4, 5);
+    /** The person leaves the episode, as `followLeft` tells it. */
+    const leave = (series: AccountItem, number: number): Promise<void> =>
+      t.cards.left(episodeKey(series, number), series.itemKey);
+    return { t, here, there, card, leave };
+  }
+  const episodeKey = (series: AccountItem, number: number) =>
+    itemKeyOf(series.libraryKey, 'episode', episodeOf(series, number).id);
+
+  it('E1 an episode left has its minute in the other library, at the same season and number', async () => {
+    const { t, here, card, leave } = await twoAccounts();
+    await t.episodeAt(here, 4, 12);
+    await leave(here, 4);
+    expect([await t.minutes(1), await t.minutes(2)]).toEqual([{ 1004: 12 }, { 2004: 12 }]);
+    // Its own stays the newest: the card opens the account that it was watched in.
+    expect(t.cards.begun(card)).toMatchObject({ copy: { itemKey: here.itemKey } });
+    // That account ends: the other one goes on from there.
+    t.mark(1, EXPIRED);
+    expect(t.cards.begun(card)?.record).toMatchObject({ season: 2, episode: 4, positionSec: 720 });
+  });
+
+  it('E1 from the account that isn’t in use too, and one that has ended gets nothing', async () => {
+    const { t, there, leave } = await twoAccounts();
+    await t.episodeAt(there, 3, 9);
+    await leave(there, 3);
+    expect(await t.minutes(1)).toEqual({ 1003: 9 });
+    t.mark(1, EXPIRED);
+    await t.episodeAt(there, 4, 9);
+    await leave(there, 4);
+    expect(await t.minutes(1)).toEqual({ 1003: 9 });
+  });
+
+  it('E3 lists that count differently write nothing', async () => {
+    const { t, here, there, leave } = await twoAccounts();
+    t.lists.has(there, 1, 3, 4, 5);
+    await t.episodeAt(here, 4, 12);
+    await leave(here, 4);
+    expect(await t.minutes(2)).toEqual({});
+    // Nor does a list that can't be read, and nobody is told.
+    t.lists.fails(here, 'PROVIDER_DOWN');
+    await expect(leave(here, 4)).resolves.toBeUndefined();
+    expect(await t.minutes(2)).toEqual({});
+  });
+
+  it('E6 the record written says its season, its number and its series’ year: no second entry', async () => {
+    const { t, here, leave } = await twoAccounts();
+    await t.episodeAt(here, 4, 12);
+    await leave(here, 4);
+    const [record] = await t.library.repo.progress(t.key(2));
+    expect(record).toMatchObject({
+      kind: 'episode',
+      seriesId: '20',
+      season: 2,
+      episode: 4,
+      durationSec: LENGTH,
+      snapshot: { title: 'Larkhollow · S02E04', year: 2021, seriesId: '20', container: 'mkv' },
+    });
+    await t.all.ready();
+    expect(t.row(t.cards.continueWatching.get())).toEqual(['1:1004@12 2:2004@12']);
+    expect(t.row(t.cards.lastEpisodes.get())).toEqual([]);
+  });
+
+  it('the next one began meanwhile: it stays the title’s newest', async () => {
+    const { t, here, there, card, leave } = await twoAccounts();
+    const answer = t.lists.hold(there);
+    await t.episodeAt(here, 4, 99);
+    const left = leave(here, 4);
+    await flush();
+    await t.episodeAt(here, 5, 3);
+    answer();
+    await left;
+    expect(await t.minutes(2)).toEqual({ 2004: 99 });
+    expect(t.cards.begun(card)?.record).toMatchObject({ episode: 5, libraryKey: here.libraryKey });
+  });
+
+  it('removed, or played on in the other account, while its list was read: nothing over it', async () => {
+    const { t, here, there, card, leave } = await twoAccounts();
+    let answer = t.lists.hold(there);
+    await t.episodeAt(here, 4, 12);
+    let left = leave(here, 4);
+    await flush();
+    await t.episodeAt(there, 4, 30);
+    answer();
+    await left;
+    expect(await t.minutes(2)).toEqual({ 2004: 30 });
+    expect(t.cards.begun(card)).toMatchObject({ copy: { itemKey: there.itemKey } });
+    answer = t.lists.hold(there);
+    await t.episodeAt(here, 5, 12);
+    left = leave(here, 5);
+    await flush();
+    const [entry] = t.cards.continueWatching.get();
+    if (entry === undefined) throw new Error('no entry');
+    await t.cards.remove(entry);
+    answer();
+    await left;
+    expect([await t.minutes(1), await t.minutes(2)]).toEqual([{ 1004: 12 }, { 2004: 30 }]);
+  });
+
+  it('a star doesn’t wait for the lists', async () => {
+    const { t, here, there, card, leave } = await twoAccounts();
+    const answer = t.lists.hold(there);
+    await t.episodeAt(here, 4, 12);
+    const left = leave(here, 4);
+    await flush();
+    await t.cards.star(card, here, true);
+    expect([await t.stars(1), await t.stars(2)]).toEqual([['10'], ['20']]);
+    answer();
+    await left;
+    expect(await t.minutes(2)).toEqual({ 2004: 12 });
+  });
+
+  it('one hardly begun, one without a year and one that no card was noted for go nowhere', async () => {
+    const { t, here, leave } = await twoAccounts();
+    await t.episodeAt(here, 2, 0.5);
+    await leave(here, 2);
+    const undated = [1, 2].map((n) =>
+      t.copy(n, 'Nimbrel', { id: `${String(n)}5`, kind: 'series' }),
+    ) as [AccountItem, AccountItem];
+    t.memory.note(cardOf(...undated));
+    const other = t.copy(1, 'Harrowmere (2019)', { id: '17', kind: 'series' });
+    for (const series of [...undated, other]) t.lists.has(series, 1, 2);
+    t.lists.asked.length = 0;
+    for (const series of [undated[0], other]) {
+      await t.episodeAt(series, 2, 12);
+      await leave(series, 2);
+    }
+    expect(await t.minutes(2)).toEqual({});
+    expect(t.lists.asked).toEqual([]);
+  });
+
+  it('its adult mark goes with it, whichever account says it', async () => {
+    const { t, here, there, leave } = await twoAccounts();
+    t.memory.note(cardOf(here, { ...there, item: { ...there.item, adult: true } }));
+    await t.episodeAt(here, 4, 12);
+    await leave(here, 4);
+    expect([await t.marked(1), await t.marked(2)]).toEqual([['1004'], ['2004']]);
+  });
+
+  describe('E8 a series’ page opened after its account ended', () => {
+    /** Account 1 has ended at episode 4, never passed on; the page shows account 2's series. */
+    async function ended() {
+      const all = await twoAccounts();
+      await all.t.episodeAt(all.here, 4, 12);
+      all.t.mark(1, EXPIRED);
+      const card = cardOf(all.there);
+      const page = (...numbers: readonly number[]) => ({
+        copy: all.there,
+        list: { episodes: numbers.map((number) => episodeOf(all.there, number)) },
+      });
+      return { ...all, card, page };
+    }
+
+    it('E8 finds its last episode and its minute', async () => {
+      const { t, card, page } = await ended();
+      // Before the page has read its episodes, nothing can be said of them.
+      await t.cards.opened(card);
+      expect(await t.minutes(2)).toEqual({});
+      await t.cards.opened(card, page(1, 2, 3, 4, 5));
+      expect(await t.minutes(2)).toEqual({ 2004: 12 });
+      // The ended account's stays the newest until an episode is played.
+      expect(t.cards.begun(card)).toMatchObject({ copy: null, record: { episode: 4 } });
+      // At each opening, and only what is missing.
+      const { minute } = t.writes();
+      await t.cards.opened(card, page(1, 2, 3, 4, 5));
+      expect(minute).not.toHaveBeenCalled();
+    });
+
+    it('its list still says how it counts: another way of counting, and nothing is written', async () => {
+      const { t, card, page } = await ended();
+      await t.cards.opened(card, page(1, 3, 4, 5));
+      expect(await t.minutes(2)).toEqual({});
+    });
+
+    it('its list is gone, or empty by now: by the season and the number alone', async () => {
+      for (const gone of ['empty', 'refused'] as const) {
+        const { t, here, card, page } = await ended();
+        if (gone === 'empty') t.lists.has(here);
+        else t.lists.fails(here, 'ACCOUNT_EXPIRED');
+        await t.cards.opened(card, page(1, 3, 4, 5));
+        expect(await t.minutes(2)).toEqual({ 2004: 12 });
+        close();
+        close = () => undefined;
+      }
+    });
+
+    it('not the last episode, nor an account that is still there: its list has to say it', async () => {
+      const { t, here, there, card, page } = await ended();
+      await t.cards.opened(card, page(1, 2, 3));
+      expect(await t.minutes(2)).toEqual({});
+      t.mark(1, { state: 'active', checkedAt: 1 });
+      t.lists.fails(here, 'PROVIDER_DOWN');
+      await t.cards.opened(cardOf(here, there), page(1, 2, 3, 4, 5));
+      expect(await t.minutes(2)).toEqual({});
+      t.lists.has(here, 1, 2, 3, 4);
+      await t.cards.opened(cardOf(here, there), page(1, 2, 3, 4, 5));
+      expect(await t.minutes(2)).toEqual({ 2004: 12 });
+    });
   });
 });
 

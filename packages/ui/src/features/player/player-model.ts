@@ -31,6 +31,8 @@
 // moves to it at once (its title, "Starting…"), and stays on it: Try again and Play again start it.
 // At an episode's end the next one starts by itself after a countdown (US-35, ./autoplay.ts), unless
 // Settings says no; after three in a row with no input it asks "Still watching?" first.
+// After the last one, what only another account has is offered on the end screen, never started by
+// itself (CORE-20, ./next-elsewhere.ts); a press plays it there, and the series goes on there.
 // Previous and next film (US-70, ./films.ts): the buttons, CH± and the sideways swipe step through
 // the list the film came from. The screen moves to the film pressed at once (its title, where it was
 // left, "Starting…"), and only the last press's film is played, 400 ms after it; until then the one
@@ -114,6 +116,7 @@ import { createFilms, type Films } from './films.ts';
 import type { GestureOffers } from './gestures.ts';
 import type { ChannelGuide } from './guide-model.ts';
 import { createKeyHintCount, type KeyHintCount } from './hint-count.ts';
+import { watchNextElsewhere, type NextElsewhere } from './next-elsewhere.ts';
 import { createEpisodeNext } from './next-episode.ts';
 import type { PlayerParts } from './parts.ts';
 import { clampTo, CONTROLS_HIDE_MS, SEEK_COMMIT_MS, SKIP_SEC, stepFor } from './seek.ts';
@@ -544,6 +547,8 @@ const NO_REFUSAL: ReadableStore<BusyRefusal | null> = writable(null);
 /** One saved account, or no policy: never a run. */
 const IDLE: OtherSourcesState = { s: 'idle' };
 const NO_RUN: ReadableStore<OtherSourcesState> = writable(IDLE);
+/** A film, a channel: no next episode in another account. */
+const NOT_ELSEWHERE: ReadableStore<NextElsewhere | null> = writable(null);
 /** Autoplay next episode is on by default (US-35 AC2): a root without the setting. */
 const AUTOPLAY_ON: ReadableStore<boolean> = writable(true);
 
@@ -1196,6 +1201,20 @@ export function createPlayerModel(
           },
         });
 
+  // The next episode that only another account has (CORE-20): the end screen's offer, on a press.
+  const nextThere =
+    episodes === null || sources === null
+      ? null
+      : watchNextElsewhere({
+          find: (episode, signal) => sources.nextElsewhere(episode, signal),
+          view,
+          own: episodes.next,
+          episode: () => onScreen.get(),
+          nicknameOf: (id) => nicknameOf(sources.accounts.get(), id),
+          servicesOf: servicesAt,
+          clock,
+        });
+
   const retry = (): void => {
     // Try again plays the first source from its own account (US-65; 05 §4.11.7), after the
     // policy's run or a copy's failure; the policy goes on from where the failed play was. Not once
@@ -1361,6 +1380,13 @@ export function createPlayerModel(
           retry() {
             if (!left) begin(() => sources.retryOrigin());
           },
+          next: nextThere?.offer ?? NOT_ELSEWHERE,
+          playNext() {
+            const found = nextThere?.offer.get() ?? null;
+            if (left || found === null) return;
+            moveTo(found.ctx);
+            start();
+          },
         };
 
   return {
@@ -1517,6 +1543,7 @@ export function createPlayerModel(
       stopPositions();
       stopCovered();
       stopFollowing();
+      nextThere?.dispose();
       episodes?.dispose();
       autoLine.dispose();
       guide?.dispose();
