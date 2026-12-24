@@ -25,8 +25,8 @@ No agent touches a real device (OD-08): the owner is the one who can send what a
 03 §3.7, §5.3, §6.6; 05 §4.13, §5.4; ADR-0005 §4; ADR-0006 §1; `docs/briefs/US-52a.md`.
 
 ## 5. Files and lane
-- **Writes (L7):** `core/capabilities/format-checks*`, `platform-web/{formats,engines/hlsjs-factory}`, this brief.
-- **Listed edits:** `ui/features/diagnostics/**` (L6); `apps/web/src/{app,device-report}.ts` (the root); `core/app/diagnostics/diag-db.ts` (L3, one number: §9); PRD US-52 AC5, 03, 05 §4.13, ADR-0006 §1 and `focus/DESIGN.md` §13 (what records keys).
+- **Writes (L7):** `core/capabilities/format-checks*`, `platform-web/{formats,engines/hlsjs-factory}` (and an entry `./formats` in its `package.json`), this brief.
+- **Listed edits:** `ui/features/diagnostics/**` (L6); `apps/web/src/{app,device-report}.ts` (the root); `core/app/diagnostics/{diag-db,key-events}.ts` (L3: one number, §9, and a comment); PRD US-52 AC5, 03, 05 §4.13, ADR-0006 §1 and `focus/DESIGN.md` §13 (what records keys).
 - **Must not touch:** contracts, `core/app/{sources,playback}`, `ui/features/player` (#138), 07, the decisions log.
 
 ## 6. Dependencies
@@ -39,7 +39,7 @@ US-52a, CORE-14, US-11b, PLT-03, US-43: merged. Gate 0: none.
 - **Owner, on each device:** Settings → Diagnostics, a picture of the formats; **Test the keys**, every key of the remote, a picture.
 
 ## 8. Budgets
-First download 150 KB (144.9 on main): a few bytes. All CSS 45 KB (41.9): under 0.1 KB. The Diagnostics chunk stays far under 60 KB.
+As built, main → this item: first download 145.0 → 145.1 of 150 KB; all CSS 41.9 → 42.0 of 45 KB; Diagnostics' lazy part 17.8 → 19.4 of 60 KB; the report's own lazy part 1.9 KB. The words are in the languages' lazy parts.
 
 ## 9. Privacy and safety
 Rules 2, 4 and 12. The keys of earlier sessions that `salon-diag` still holds go: its version goes from 1 to 2, which drops and recreates it (03 §5.3), so the timings and the play counters start again once.

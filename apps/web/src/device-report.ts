@@ -4,7 +4,7 @@
 // questions. It plays nothing and sends nothing.
 import { FORMAT_CHECKS, formatLines } from '@salon/core/capabilities';
 import type { CapabilityProfile, DeviceInfo } from '@salon/core/ports';
-import { askFormats, type FormatScope } from '@salon/platform-web';
+import { askFormats, type FormatScope } from '@salon/platform-web/formats';
 import type { DeviceReport } from '@salon/ui';
 
 export interface DeviceReportDeps extends FormatScope {
