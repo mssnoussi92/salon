@@ -10,7 +10,8 @@ A smart category is a saved filter over whole catalogues: "films in French, 7 an
 | The setting and what a file may say | `core/schemas/smart.ts` | The schemas, with their tests |
 | The numbers beside the index's rows, and the pass over them | `server/companion/src/modules/search-index/{facts,pick-titles}.ts` | The rules, with their tests; not in the file yet |
 | Several accounts, one list of cards that keeps still | `core/app/smart/merge.ts` | The rule, with its tests |
-| The service, its setting, the states | `core/app/smart/types.ts` | The types; `smart.spec.test.ts` says what they must do |
+| The setting, what the household chose already, the entries of each rail | `core/app/smart/{setting,household,rails}.ts` | Built by PR 4, with their tests |
+| The service, the states | `core/app/smart/types.ts` | The types; `smart.spec.test.ts` says what they must do |
 
 ## 1. The way of one question
 ```
@@ -125,8 +126,8 @@ A smart category uses the search's `AccountIndexes` (`core/app/search`), so ther
   Not taken: reading down to the last card shown. Nothing bounds it: "Top rated" has 13,212 films on `QA-04` (§7), and an account whose dates are those of one import has them all above, 130 requests away.
 - **What a library no longer shows goes at once, held or not:** a category that was just hidden, adult titles, an account that was removed. The list shown loses them first (`onlyWith`, as in the search), then the accounts are asked again.
 - **No answer from the opened categories instead.** The search falls back to the categories that the device has. "Top rated" out of three opened categories would look like an answer and be wrong, and the device's part would be a second engine for these filters. Nothing is better.
-- **A preset without a title leaves the rail when that is sure:** every account that takes part has answered it, each with a total of 0. An account without an index, refused, silent, or not asked because its category list can't be read has not answered, and the preset stays. The indexes are built one after another: the Arabic account's, ready first, has no recent film in French, and says nothing of the French one's. The rail changes at the next opening of the section, never while it is open.
-- **And it comes back.** The conclusion is kept in memory with what it was drawn from: the accounts that take part, the `builtAt` of each one's index as this device knows it, and what each library shows. At each opening of the section it holds only if all of that is still so. So a TV that stays on for days offers the preset again after the next build that it hears of.
+- **A preset without a title leaves the rail when that is sure:** every account that takes part has answered it, each with a total of 0. An account without an index, refused, silent, or not asked because its category list can't be read has not answered, and the preset stays. The indexes are built one after another: the Arabic account's, ready first, has no recent film in French, and says nothing of the French one's. The rail changes at the next opening of the section, never while it is open. The section says that it opens (`SmartTitles.opened`), and its presets are decided then, by the household's languages of that moment too. What the household does itself (hide, make, change, delete) shows at once.
+- **And it comes back.** The conclusion is kept in memory with what it was drawn from: the accounts that take part, the `builtAt` of each one's index as this device knows it, and what each library shows. At each opening of the section it holds only if all of that is still so (of that kind: hiding a channel changes nothing for films; nor does another account in use, when the same ones take part). So a TV that stays on for days offers the preset again after the next build that it hears of.
 
 **Who asks for a build: not decided.** OD-23 item 2 says that a build starts only when a person opens Search. As it stands, a smart category asks for none: the accounts that have been searched once have an index, the others are named, and the key is **Open Search**. **Proposed:** opening a smart category counts as opening Search. It is the same act of a person, on the same screen, with the same rules: never beside a stream, cancelled when one starts, one account at a time, not again after a refusal. In the code it is one call, `AccountIndexes.follow`. The owner decides, through the orchestrator, before PR 3. A row of Home never asks for one, whatever the answer.
 
@@ -144,7 +145,8 @@ Five at most, there without a setting (`presetsFor`):
 | `series-dub-ar` | Dubbed into Arabic | Doublées en arabe | Dubbed into Arabic | An account shows العربية |
 
 - On Home the row's name says the kind: "Top-rated films" (« Films les mieux notés »), "Top-rated series" (« Séries les mieux notées »), "Films dubbed into Arabic" (« Films doublés en arabe »), "Series dubbed into Arabic" (« Séries doublées en arabe »).
-- **By the household's own choices,** which it has made already: the audio order (`playback.trackPrefs`: French, Arabic, English by default) and the languages that an account shows. No question is added.
+- **By the household's own choices,** which it has made already: the audio order (`playback.trackPrefs`: French, Arabic, English by default) and the languages that an account shows (all three on a server where nobody chose yet, as in its lists). No question is added. With one account chosen, its languages alone. They are read before the first rail is made (`openPresetHousehold`): a preset offered by the defaults and taken away once Arabic turns out to be off would change the rail under the person.
+- **The words** are in the screens' catalogues (`ui/features/browse/smart-names.ts`, by ID): a preset without a name in both languages doesn't compile.
 - **8 for "Top rated", 7 with a language and years:** the narrower filter needs the lower bar to have a screen of films. On `QA-04`, whose ratings are even from 1 to 9.5, that is 13,212 films and 356; a real catalogue has fewer good ones (UNVERIFIED, PR 1's counts say).
 - **No preset by genre:** nobody knows yet whether the lists have genres (§3). HOME-05 is a smart category of one genre, made by the household; a preset can follow PR 1's counts, as data.
 - A preset is hidden, never edited: "Change" on one makes a copy of the household's own, and hides it.
@@ -152,7 +154,9 @@ Five at most, there without a setting (`presetsFor`):
 ## 8. Where it is kept
 One setting of the device, `smart.categories` in `salon-library`: `SmartCategories`, the household's own (20 at most), the presets it hid, and Home's rows. `SmartCategoriesSchema` reads it, from the store and from a file: what can't be read goes alone, the rest stays. **After a return to an older Salon,** what that one can't read isn't shown, and is still stored until the household changes something there: a change writes the setting as that build reads it. Keeping what it can't read would take a second, raw copy of the setting, for a case that a new release ends.
 
-**The backup carries it** as one more `PortableSetting` (`core/app/library/backup-types.ts`): the format `salon-export` stays version 1, an older Salon ignores a setting it doesn't know, and a file's setting replaces the device's as the others do. Names of categories are in such a file already (`CategoryPref.nameSnapshot`); no account and no host is in a filter.
+A change applies at once, then is stored; when it can't be, it is undone and the screen is told. What the next start couldn't read back (a 21st, a name of 61 letters) is refused and not dropped in silence: the form of "Make your own" keeps to `SMART_LIMITS`.
+
+**The backup carries it** as one more `PortableSetting` (`core/app/library/backup-types.ts`): the format `salon-export` stays version 1, an older Salon ignores a setting it doesn't know, and a file's setting replaces the device's as the others do: whole, when its date is the newer one. Of a newer Salon's file, this one takes what it can read, and a file that it writes has no more than that. An import tells the setting's owner to read it again; until PR 5 makes one, nothing in the page holds it. Names of categories are in such a file already (`CategoryPref.nameSnapshot`); no account and no host is in a filter.
 
 **From the phone to the TV: not yet.** "Make your own" is on the phone, and the TV has no file to import. Until the screens share their choices (07 §6.5 row 3), or the code that brings an account to a TV brings settings too (row 8), a TV has the presets only. The presets are therefore worked out from choices that each device has, and all of what the household needs most should be among them. Of the two, row 8 is small and would be enough: a proposal to the orchestrator, not part of this item.
 
@@ -192,9 +196,9 @@ Each ends green and changes nothing that shows until PR 5.
 | 0 | The contract of §11, its schemas, stubs. **In review** (PR #132) | TL | S | this one |
 | 1 | The four lists in the file, format 2; the genre from the lists; the counts in the log (N1 to N8) | L4, L2 for the source | M | 0, `CHORE-SEARCH-17` |
 | 2 | The route, its limits, the benchmark with pages (P1 to P8) | L4 | S | 1 |
-| 3 | The device's call and `SmartTitles`: pages, merge, states (D, E, O) | L3 | M | 0; the owner's answer (§6); testable against the port's fake before 2 |
-| 4 | The setting, the presets by household, the backup (T1 to T6) | L3 | S | 0 |
-| 5 | The rails of Movies and Series, and the root's wiring | L6, L5 for the root | M | 2, 3, 4, `UI-15` |
+| 3 | The device's call and `SmartTitles`: pages, merge, states (D, E, O); its `entries` and `opened` are `rails.ts`'s, which it tells the first totals (`answered`) | L3 | M | 0; the owner's answer (§6); testable against the port's fake before 2 |
+| 4 | The setting, the presets by household, the backup (T1 to T6). **In review** (PR #PRNUM) | L3 | S | 0 |
+| 5 | The rails of Movies and Series, and the root's wiring: the setting and the household read first, `opened` at each opening, `SmartSetting.load` after an import (`apps/web/src/backup-service.ts`) | L6, L5 for the root | M | 2, 3, 4, `UI-15` |
 | 6 | The row of Home (H1, H2) | L6 | S | 5, `UI-14` |
 | 7 | Make your own (W1, W2) | L6 | M | 5 |
 
