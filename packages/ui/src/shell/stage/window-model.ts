@@ -1,7 +1,8 @@
 // Which picture stands in the arch window (UI-13b design; 05 §2.14; DESIGN.md §4). It follows the
-// wall: the picture is asked for once the focus has rested 300 ms, the last one stays until the next
-// is decoded, and after 1 s without it the ornament takes its place, so the window never names a film
-// the words don't. At most two pictures at once, one request at a time.
+// wall: the picture is asked for once the focus has rested 300 ms, and the last one stays until the
+// next is decoded, but no longer than 1 s after the words have stopped naming it, in a long hold too:
+// then the ornament takes its place, so the window never keeps a film that the words don't name. At
+// most two pictures at once, one request at a time.
 //
 // No second request: the `<img>` that loads is the one that is shown. The view draws `under`, `on`
 // and `coming` keyed by `pictureKey`, so a picture keeps its element from `coming` to `on`; it hands
@@ -14,7 +15,7 @@ import type { WallSays, WindowPicture } from './types.ts';
 
 /** The focus rests this long before its picture is asked for (05 §2.14). */
 export const WINDOW_REST_MS = 300;
-/** Asked for this long ago and still not there: the old picture leaves for the stand-in. */
+/** The words stopped naming a picture this long ago: it leaves for the stand-in of what they name. */
 export const WINDOW_PATIENCE_MS = 1000;
 /** `motion-base` on TV: the new picture fades in over the old one. */
 export const WINDOW_FADE_MS = 150;
@@ -65,10 +66,13 @@ export function pictureUrl(picture: WindowPicture): string | undefined {
   return 'url' in picture ? picture.url : undefined;
 }
 
-/** What stands there when it doesn't come (05 §2.11): the initials on the plate, or the ornament. */
+/**
+ * What stands there when it doesn't come (05 §2.11): the initials on the plate, or the ornament. What
+ * needs no request stands in for itself.
+ */
 function standIn(picture: WindowPicture): WindowPicture {
   if (picture.kind === 'plate') return { kind: 'plate', name: picture.name };
-  return { kind: 'ornament', seed: 'seed' in picture ? picture.seed : '' };
+  return 'seed' in picture ? { kind: 'ornament', seed: picture.seed } : picture;
 }
 
 /** A provider's empty URL is no picture, as for `Artwork`: its stand-in, from the start. */
@@ -92,12 +96,43 @@ export function createWindowModel(options: WindowModelOptions): WindowModel {
   const isKey = (picture: WindowPicture | null, key: string): picture is WindowPicture =>
     picture !== null && pictureKey(picture) === key;
 
+  /** What stands is the picture the words name, or its stand-in; nothing, when they name none. */
+  const named = (): boolean => {
+    const { on } = pictures.get();
+    if (on === null || latest === null) return on === latest;
+    const key = pictureKey(on);
+    return key === pictureKey(latest) || key === pictureKey(standIn(latest));
+  };
+
+  /** From the moment the words stop naming what stands: one second, however often they change. */
+  const watch = (): void => {
+    if (named()) {
+      patience?.();
+      patience = undefined;
+      return;
+    }
+    patience ??= clock.after(WINDOW_PATIENCE_MS, () => {
+      patience = undefined;
+      const { coming } = pictures.get();
+      if (latest === null) empty();
+      else if (coming === null) stand(standIn(latest));
+      // It may still come: it stays in the queue, and replaces its stand-in when it does.
+      else pictures.set({ under: null, on: standIn(latest), coming });
+    });
+  };
+
+  const empty = (): void => {
+    fade?.();
+    pictures.set(EMPTY);
+    watch();
+  };
+
   /** `next` stands at once, the one before it fading out under it. */
   const stand = (next: WindowPicture): void => {
-    patience?.();
     fade?.();
     const under = pictures.get().on;
     pictures.set({ under, on: next, coming: null });
+    watch();
     if (under === null) return;
     fade = clock.after(WINDOW_FADE_MS, () => {
       pictures.update((now) => ({ ...now, under: null }));
@@ -105,21 +140,14 @@ export function createWindowModel(options: WindowModelOptions): WindowModel {
   };
 
   const ask = (picture: WindowPicture): void => {
+    // A long hold has already put it there: what needs no request stands in for itself.
+    if (isKey(pictures.get().on, pictureKey(picture))) return;
     if (pictureUrl(picture) === undefined) {
       stand(picture);
       return;
     }
     fade?.();
-    patience?.();
     pictures.set({ under: null, on: pictures.get().on, coming: picture });
-    patience = clock.after(WINDOW_PATIENCE_MS, () => {
-      // It may still come: it stays in the queue, and replaces its stand-in when it does.
-      pictures.update(({ on, coming }) => ({
-        under: null,
-        on: coming === null ? on : standIn(coming),
-        coming,
-      }));
-    });
   };
 
   /** Asks for the latest picture once nothing has moved for 300 ms, and no key repeats. */
@@ -127,11 +155,8 @@ export function createWindowModel(options: WindowModelOptions): WindowModel {
     rest?.();
     rest = clock.after(WINDOW_REST_MS, () => {
       if (options.repeating?.() === true) askRested();
-      else if (latest !== null) ask(latest);
-      else {
-        for (const cancel of [patience, fade]) cancel?.();
-        pictures.set(EMPTY);
-      }
+      else if (latest === null) empty();
+      else ask(latest);
     });
   };
 
@@ -141,6 +166,7 @@ export function createWindowModel(options: WindowModelOptions): WindowModel {
       // The next screen may show the same picture, so this one stays for the time of a rest.
       latest = null;
       wanted = null;
+      watch();
       askRested();
       return;
     }
@@ -153,7 +179,6 @@ export function createWindowModel(options: WindowModelOptions): WindowModel {
     wanted = key;
     if (isKey(now.on, key)) {
       rest?.();
-      patience?.();
       pictures.set({ ...now, on: picture, coming: null });
     } else if (isKey(now.coming, key)) {
       rest?.();
@@ -165,13 +190,13 @@ export function createWindowModel(options: WindowModelOptions): WindowModel {
       stand(picture);
     } else if (!known) {
       // The focus moved on: the request under way isn't wanted any more (one at a time).
-      patience?.();
       if (now.coming !== null) pictures.set({ ...now, coming: null });
       if (fresh && options.repeating?.() !== true) {
         rest?.();
         ask(picture);
       } else askRested();
     }
+    watch();
   };
 
   const listen = (): void => hear(saidBy(wall.get()?.window));
@@ -188,10 +213,8 @@ export function createWindowModel(options: WindowModelOptions): WindowModel {
       const { coming, on } = pictures.get();
       if (!isKey(coming, key)) return;
       const instead = standIn(coming);
-      if (isKey(on, pictureKey(instead))) {
-        patience?.();
-        pictures.update((now) => ({ ...now, coming: null }));
-      } else stand(instead);
+      if (isKey(on, pictureKey(instead))) pictures.update((now) => ({ ...now, coming: null }));
+      else stand(instead);
     },
     dispose() {
       stop();

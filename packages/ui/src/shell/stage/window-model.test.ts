@@ -1,5 +1,6 @@
 // The window's pictures against a manual clock (UI-13b design; 05 §2.14; DESIGN.md §4): asked for once
-// the focus rests, the last one kept until the next is decoded, two at most, one request at a time.
+// the focus rests, the last one kept until the next is decoded but never for more than 1 s after the
+// words have stopped naming it, two at most, one request at a time.
 import { writable } from '@salon/core/ports';
 import { describe, expect, it } from 'vitest';
 import { manualClock } from './manual-clock.test-support.ts';
@@ -25,6 +26,9 @@ const says = (window?: WindowPicture): WallSays => ({
 const A = film('a');
 const B = film('b');
 const C = film('c');
+
+/** A held key's repeat on Android (DESIGN.md §8), and the steps the longer tests look at the window in. */
+const STEP_MS = 50;
 
 function setup(first: WindowPicture | null = null) {
   const clock = manualClock();
@@ -84,7 +88,7 @@ describe('a screen opens', () => {
     say();
     say(B);
     expect(now().coming).toBeNull();
-    clock.advance(WINDOW_REST_MS * 5);
+    clock.advance(WINDOW_REST_MS * 3);
     expect(now()).toEqual({ under: null, on: A, coming: null });
     hold(false);
     clock.advance(WINDOW_REST_MS);
@@ -172,10 +176,12 @@ describe('the focus moves along a row', () => {
 });
 
 describe("a picture that doesn't come", () => {
-  it('after 1 s the old one leaves for the ornament, and the picture may still come', () => {
+  it('1 s after the words left it the old one goes for the ornament, and the picture may still come', () => {
     const { say, now, clock, model } = standing();
     say(B);
-    clock.advance(WINDOW_REST_MS + WINDOW_PATIENCE_MS);
+    clock.advance(WINDOW_PATIENCE_MS - 1);
+    expect(now()).toEqual({ under: null, on: A, coming: B });
+    clock.advance(1);
     const ornament: WindowPicture = { kind: 'ornament', seed: 'b' };
     expect(now()).toEqual({ under: null, on: ornament, coming: B });
     model.arrived(pictureKey(B));
@@ -196,7 +202,7 @@ describe("a picture that doesn't come", () => {
   it('an error after the ornament has taken its place changes nothing on screen', () => {
     const { say, now, clock, model } = standing();
     say(B);
-    clock.advance(WINDOW_REST_MS + WINDOW_PATIENCE_MS);
+    clock.advance(WINDOW_PATIENCE_MS);
     model.failed(pictureKey(B));
     expect(now()).toEqual({ under: null, on: { kind: 'ornament', seed: 'b' }, coming: null });
   });
@@ -221,6 +227,154 @@ describe("a picture that doesn't come", () => {
     const { now, model } = setup(plate);
     model.failed(pictureKey(plate));
     expect(now().on).toEqual({ kind: 'plate', name: 'Channel A' });
+  });
+});
+
+describe('a long hold (05 §2.14: 1 s from the moment the words stop naming the picture)', () => {
+  const ornamentOf = (seed: string): WindowPicture => ({ kind: 'ornament', seed });
+
+  it('the old picture leaves for the ornament of what the words name, and nothing is asked for', () => {
+    const { say, now, clock, hold } = standing();
+    hold(true);
+    // Another film at each repeat: the second counts from the first of them.
+    for (let i = 1; i <= WINDOW_PATIENCE_MS / STEP_MS; i++) {
+      expect(now()).toEqual({ under: null, on: A, coming: null });
+      say(film(`f${i}`));
+      clock.advance(STEP_MS);
+    }
+    expect(now()).toEqual({ under: A, on: ornamentOf('f20'), coming: null });
+    clock.advance(WINDOW_FADE_MS);
+    expect(now()).toEqual({ under: null, on: ornamentOf('f20'), coming: null });
+  });
+
+  it('it goes on: one ornament a second, then the picture once the key is let go', () => {
+    const { say, now, clock, hold, model } = standing();
+    const stood = new Set<WindowPicture | null>();
+    hold(true);
+    for (let i = 1; i <= 60; i++) {
+      say(film(`f${i}`));
+      clock.advance(STEP_MS);
+      expect(now().coming).toBeNull();
+      stood.add(now().on);
+    }
+    // A, then two or three in three seconds of repeats.
+    expect(stood.size).toBeLessThanOrEqual(4);
+    hold(false);
+    clock.advance(WINDOW_REST_MS);
+    expect(now().coming).toEqual(film('f60'));
+    model.arrived(pictureKey(film('f60')));
+    expect(now().on).toEqual(film('f60'));
+  });
+
+  it('back on the picture before the second is over: it stays, and the next second is whole', () => {
+    const { say, now, clock, hold } = standing();
+    hold(true);
+    say(B);
+    clock.advance(WINDOW_PATIENCE_MS - 100);
+    say(A);
+    say(C);
+    clock.advance(WINDOW_PATIENCE_MS - 100);
+    expect(now().on).toEqual(A);
+    clock.advance(100);
+    expect(now().on).toEqual(ornamentOf('c'));
+  });
+
+  it('what needs no request stands in for itself, once', () => {
+    const { say, now, clock, hold } = standing();
+    const icon: WindowPicture = { kind: 'icon', icon: 'clock' };
+    hold(true);
+    say(icon);
+    clock.advance(WINDOW_PATIENCE_MS + WINDOW_FADE_MS);
+    expect(now()).toEqual({ under: null, on: icon, coming: null });
+    hold(false);
+    // Nor does it fade in over itself when the rest is over.
+    for (let at = 0; at < WINDOW_REST_MS; at += STEP_MS) {
+      clock.advance(STEP_MS);
+      expect(now()).toEqual({ under: null, on: icon, coming: null });
+    }
+    expect(clock.pending()).toBe(0);
+  });
+
+  it('a wall without a window empties it after the second, though the key still repeats', () => {
+    const { say, now, clock, hold } = standing();
+    hold(true);
+    say();
+    clock.advance(WINDOW_PATIENCE_MS);
+    expect(now()).toEqual({ under: null, on: null, coming: null });
+  });
+});
+
+describe('whatever one does', () => {
+  /** The same walks at each run. */
+  function dice(seed: number): (sides: number) => number {
+    let state = seed;
+    return (sides) => {
+      state = (state * 48_271) % 2_147_483_647;
+      return state % sides;
+    };
+  }
+  const PICTURES: readonly WindowPicture[] = [
+    A,
+    B,
+    C,
+    { kind: 'ornament', seed: 'a' },
+    { kind: 'plate', name: 'Channel A', url: 'http://provider.example/a.png' },
+    { kind: 'plate', name: 'Channel A' },
+    { kind: 'poster', url: '', seed: 'b' },
+    { kind: 'mark', lit: true },
+  ];
+
+  function walk(seed: number): void {
+    const at = `walk ${seed}`;
+    const roll = dice(seed);
+    const { clock, wall, model, say, hold, now } = setup();
+    let held = false;
+    let said: WindowPicture | undefined;
+    let unnamedFor = 0;
+    const press = (): void => {
+      const move = roll(9);
+      if (move < 4) say((said = PICTURES[roll(PICTURES.length)]));
+      else if (move === 4) say((said = undefined));
+      else if (move === 5) wall.set((said = undefined) ?? null);
+      else if (move === 6) hold((held = !held));
+      else {
+        const { coming } = now();
+        if (coming !== null) model[move === 7 ? 'arrived' : 'failed'](pictureKey(coming));
+      }
+    };
+    /** What the words name, or what stands in for it. */
+    const isNamed = (): boolean => {
+      const { on } = now();
+      if (on === null || said === undefined) return on === null && said === undefined;
+      const name = (of: WindowPicture): string =>
+        'seed' in of ? of.seed : 'name' in of ? of.name : of.kind;
+      return name(on) === name(said);
+    };
+    for (let i = 0; i < 80; i++) {
+      const before = now().coming;
+      press();
+      const { under, on, coming } = now();
+      const keys = [under, on, coming].flatMap((each) => (each === null ? [] : [pictureKey(each)]));
+      expect(keys.length, at).toBeLessThanOrEqual(2);
+      expect(new Set(keys).size, at).toBe(keys.length);
+      if (held && coming !== null) expect(before, at).toEqual(coming);
+      if (isNamed()) unnamedFor = 0;
+      clock.advance(STEP_MS);
+      unnamedFor = isNamed() ? 0 : unnamedFor + STEP_MS;
+      expect(unnamedFor, at).toBeLessThanOrEqual(WINDOW_PATIENCE_MS);
+    }
+    // Let go, rested, and every picture arrives: what the words name stands, and nothing waits.
+    hold(false);
+    clock.advance(WINDOW_REST_MS);
+    const { coming } = now();
+    if (coming !== null) model.arrived(pictureKey(coming));
+    clock.advance(WINDOW_PATIENCE_MS);
+    expect(isNamed(), at).toBe(true);
+    expect([now().under, now().coming, clock.pending()], at).toEqual([null, null, 0]);
+  }
+
+  it('two pictures at most, each once; none asked for while a key repeats; none unnamed for over 1 s', () => {
+    for (let seed = 1; seed <= 200; seed++) walk(seed);
   });
 });
 
