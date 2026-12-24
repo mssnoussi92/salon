@@ -2690,6 +2690,24 @@ describe('the copies of a card (CORE-20)', () => {
         await copyPlays(t, t.vod);
       });
 
+      it('Ask me offers it still, when the next one stops (CHORE-CARDS-19)', async () => {
+        const t = await carded([CARD]);
+        await failsToStart(t, IN_4K);
+        void t.policy.choose(chosen(mine));
+        await settle();
+        await copyPlays(t, t.vod);
+        await breaksAfterTries(t, t.vod);
+        expect(stateOf(t)).toMatchObject({
+          s: 'offers',
+          failure: { ctx: { itemKey: mine.itemKey } },
+          offers: [chosen(mineIn4K)],
+        });
+        void t.policy.choose(chosen(mineIn4K));
+        await settle();
+        await copyPlays(t, t.vod);
+        expect(controllerCtx(t)?.itemKey).toBe(mineIn4K.itemKey);
+      });
+
       it('once the person has left the player it may again', async () => {
         const t = await carded([CARD], { mode: 'auto' });
         await failsToStart(t, IN_4K);
