@@ -1,15 +1,15 @@
 /* PROOF ONLY (UI-13b design): the wall, the window and the lamp drawn from the stage's types alone, at
-   the TV's sizes (16 TV px = 1rem). Never imported by the app. What it shows that works, UI-13b's
-   first pull request takes over into the shell's stylesheet: one block per table top holds the
-   window's size, the words' width and the lamp's place, so no script writes a size. */
+   the TV's sizes (16 TV px = 1rem), in the app's own tokens. Never imported by the app. What it shows
+   that works, the frames take over (DESIGN.md §9): one block per table top holds the window's size,
+   the words' width and the lamp's place, so no script writes a size. */
 
 .stage {
   position: relative;
   overflow: hidden;
   block-size: 100vh;
-  background: linear-gradient(var(--wall-top), var(--wall-mid) 55%, var(--wall-low));
-  color: var(--text);
-  font-family: var(--proof-font);
+  background: var(--matter-wall);
+  color: var(--color-text-primary);
+  font-family: var(--font-family-base);
 
   /* The window's height: it stands on the table, 48 from the top (05 §3.2), 2 behind the edge. */
   --window-h: calc(var(--table-top) - 2.875rem);
@@ -52,7 +52,7 @@
   --window-wide: 38.625rem;
   --title-w: 64rem;
   --line-w: 58rem;
-  --lamp-at: 78.5rem 18.75rem;
+  --lamp-at: 81.625rem 21.25rem;
   --lamp-size: 53.75rem 43.75rem;
 }
 
@@ -61,7 +61,7 @@
   --window-wide: 50.75rem;
   --title-w: 52.125rem;
   --line-w: 43.5rem;
-  --lamp-at: 66.375rem 18.75rem;
+  --lamp-at: 69.5rem 21.25rem;
   --lamp-size: 53.75rem 43.75rem;
 }
 
@@ -70,7 +70,7 @@
   --window-wide: 54rem;
   --title-w: 41.5rem;
   --line-w: 37rem;
-  --lamp-at: 63.125rem 18.75rem;
+  --lamp-at: 66.25rem 21.25rem;
   --lamp-size: 53.75rem 43.75rem;
 }
 
@@ -79,7 +79,7 @@
   --window-wide: 54rem;
   --title-w: 41.5rem;
   --line-w: 37rem;
-  --lamp-at: 63.125rem 18.75rem;
+  --lamp-at: 66.25rem 21.25rem;
   --lamp-size: 53.75rem 43.75rem;
 }
 
@@ -92,13 +92,9 @@
   block-size: 100%;
 }
 
-/* A code's window is narrower, a poster's two thirds of its height (05 §3.2, §2.14). */
+/* A code's window is narrower (05 §3.2); a poster's isn't (§2.14). */
 .back[data-window='qr'] {
   --window-w: 41.25rem;
-}
-
-.back[data-window='poster'] {
-  --window-w: calc(var(--window-h) * 2 / 3);
 }
 
 /* ---- The lamp: one layer of its own, removable (05 §2.2, §3.7) ---- */
@@ -109,31 +105,9 @@
   top: 0;
   inline-size: 100%;
   block-size: 100%;
+  background: radial-gradient(ellipse var(--lamp-size) at var(--lamp-at), var(--wall-light));
+  opacity: var(--wall-light-level);
   transform: translateX(calc(var(--window-wide) - var(--window-w)));
-}
-
-.stage[data-light='home'] .lamp {
-  background: radial-gradient(ellipse var(--lamp-size) at var(--lamp-at), var(--light-home));
-}
-
-.stage[data-light='live'] .lamp {
-  background: radial-gradient(ellipse var(--lamp-size) at var(--lamp-at), var(--light-live));
-}
-
-.stage[data-light='films'] .lamp {
-  background: radial-gradient(ellipse var(--lamp-size) at var(--lamp-at), var(--light-films));
-}
-
-.stage[data-light='series'] .lamp {
-  background: radial-gradient(ellipse var(--lamp-size) at var(--lamp-at), var(--light-series));
-}
-
-.stage[data-lamp='low'] .lamp {
-  opacity: 0.667;
-}
-
-.stage[data-lamp='faint'] .lamp {
-  opacity: 0.333;
 }
 
 /* ---- The top line and the notice ---- */
@@ -149,7 +123,7 @@
   padding-inline-start: 6rem;
   padding-inline-end: 6rem;
   font-size: 1.75rem;
-  color: var(--text-2);
+  color: var(--color-text-secondary);
 }
 
 .tab {
@@ -164,13 +138,13 @@
 }
 
 .tab[aria-current] {
-  color: var(--text);
+  color: var(--color-text-primary);
   font-weight: 600;
 }
 
 .clock {
   margin-inline-start: auto;
-  color: var(--text);
+  color: var(--color-text-primary);
 }
 
 .notice {
@@ -184,8 +158,8 @@
   padding-inline-end: 1.5rem;
   border-radius: 2rem;
   border-width: 0;
-  background: var(--surface-1);
-  color: var(--text);
+  background: var(--color-bg-surface-1);
+  color: var(--color-text-primary);
   font-size: 1.5rem;
 }
 
@@ -216,7 +190,7 @@
   padding-inline-start: 0.1875rem;
   padding-inline-end: 0.1875rem;
   border-radius: calc(var(--window-w) / 2) calc(var(--window-w) / 2) 0 0;
-  background: linear-gradient(100deg, var(--lamp-colour-2), var(--table-edge) 40%, var(--rim-end));
+  background: var(--window-rim);
 }
 
 .pane {
@@ -225,7 +199,7 @@
   inline-size: 100%;
   block-size: 100%;
   border-radius: calc(var(--window-w) / 2) calc(var(--window-w) / 2) 0 0;
-  background: var(--surface-1);
+  background: var(--color-bg-surface-1);
 }
 
 .picture {
@@ -254,11 +228,19 @@
   object-position: 50% 35%;
 }
 
+/* Whole, standing on the table: 640 high in a window of 722 (05 §2.14). */
+.poster {
+  align-items: flex-end;
+}
+
+.poster .image {
+  inline-size: 26.6875rem;
+  block-size: 40rem;
+  border-radius: var(--radius-poster) var(--radius-poster) 0 0;
+}
+
 .plate {
-  background: var(--plate);
-  color: var(--ink);
-  font-size: 7rem;
-  font-weight: 700;
+  background: var(--matter-plate);
 }
 
 .logo {
@@ -267,15 +249,9 @@
   object-fit: contain;
 }
 
-.ornament {
-  background:
-    radial-gradient(circle at 50% 100%, var(--ornament-arch) 33%, transparent 33.5%),
-    var(--ornament);
-}
-
 .code {
-  background: var(--text);
-  color: var(--ink);
+  background: var(--color-text-primary);
+  color: var(--color-text-inverse);
 }
 
 .codeBox {
@@ -293,7 +269,7 @@
   box-sizing: border-box;
   inline-size: 100%;
   block-size: 100%;
-  border: 5.625rem solid var(--text);
+  border: 5.625rem solid var(--color-text-primary);
   border-block-end-width: 0;
   border-radius: 13.125rem 13.125rem 2.8125rem 2.8125rem;
 }
@@ -305,11 +281,11 @@
   block-size: 11rem;
   margin-inline-start: 7.625rem;
   border-radius: 50%;
-  background: var(--key);
+  background: var(--color-bg-surface-3);
 }
 
 .markDot.isLit {
-  background: var(--lamp-colour);
+  background: var(--color-accent);
 }
 
 .veil {
@@ -317,7 +293,7 @@
   top: 0;
   inline-size: 100%;
   block-size: 100%;
-  background: var(--veil);
+  background: var(--color-veil-sheet);
 }
 
 .windowIcon svg {
@@ -390,7 +366,7 @@
 
 .title.isSmall {
   max-inline-size: 36rem;
-  color: var(--text-2);
+  color: var(--color-text-secondary);
   font-size: 2.5rem;
   font-weight: 400;
   letter-spacing: 0;
@@ -430,7 +406,7 @@
 
 .facts {
   overflow: hidden;
-  color: var(--text-2);
+  color: var(--color-text-secondary);
   font-size: 2rem;
   line-height: 2.75rem;
   text-overflow: ellipsis;
@@ -468,7 +444,7 @@
   padding-inline-start: 0.75rem;
   padding-inline-end: 0.75rem;
   border-radius: 1.0625rem;
-  background: var(--key);
+  background: var(--color-bg-surface-3);
   font-size: 1.375rem;
   font-weight: 600;
   line-height: 2.125rem;
@@ -482,7 +458,7 @@
   padding: 0;
   border-width: 0;
   background: none;
-  color: var(--text);
+  color: var(--color-text-primary);
   font: inherit;
   font-size: 1.75rem;
   line-height: 2.375rem;
@@ -527,7 +503,7 @@
   padding-inline-start: 6rem;
   padding-inline-end: 6rem;
   border-radius: 3.5rem 3.5rem 0 0;
-  background: linear-gradient(var(--table), var(--table-low));
+  background: var(--matter-table);
 }
 
 .table::before {
@@ -535,7 +511,7 @@
   top: 0;
   inline-size: calc(100% - 12rem);
   block-size: 0.125rem;
-  background: linear-gradient(90deg, transparent, var(--table-edge), transparent);
+  background: var(--table-edge);
   content: '';
 }
 
@@ -551,7 +527,7 @@
   margin-inline-end: 2.75rem;
   border-width: 0;
   border-radius: 1.5rem;
-  background: var(--key);
+  background: var(--color-bg-surface-3);
 }
 
 .key {
@@ -562,25 +538,25 @@
   padding-inline-end: 2.25rem;
   border-width: 0;
   border-radius: 2.75rem;
-  background: linear-gradient(var(--key), var(--key-low));
-  box-shadow: inset 0 0.0625rem 0 var(--key-edge);
-  color: var(--text);
+  background: var(--matter-key);
+  box-shadow: var(--key-edge);
+  color: var(--color-text-primary);
   font: inherit;
   font-size: 1.75rem;
   font-weight: 600;
 }
 
 .stage [class~='is-focused'] {
-  background: var(--text);
+  background: var(--color-text-primary);
   box-shadow:
-    0 0 0 0.4375rem var(--canvas),
-    0 0 0 0.6875rem var(--lamp-colour);
-  color: var(--ink);
+    0 0 0 0.4375rem var(--color-bg-canvas),
+    0 0 0 0.6875rem var(--color-accent);
+  color: var(--color-text-inverse);
 }
 
 .stage .card[class~='is-focused'] {
-  background: var(--key);
+  background: var(--color-bg-surface-3);
   box-shadow:
-    0 0 0 0.4375rem var(--canvas),
-    0 0 0 0.875rem var(--text);
+    0 0 0 0.4375rem var(--color-bg-canvas),
+    0 0 0 0.875rem var(--color-text-primary);
 }

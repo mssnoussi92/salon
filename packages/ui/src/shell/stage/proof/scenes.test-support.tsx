@@ -304,7 +304,10 @@ function Failure(props: {
 
 export interface Scene {
   readonly name: string;
-  /** What its RouteDef says before the chunk is there: a page without a section names its light. */
+  /**
+   * What the shell gives the stage for its route, before the chunk is there: the RouteDef's `stage`,
+   * with the light its `touchLight` names, once for every device (DESIGN.md §3).
+   */
   readonly route: StageSpec | null;
   /** The shell's `navigation.section`: null on a detail page, in the player and on the forms. */
   readonly routeSection: TopSection | null;
@@ -327,7 +330,7 @@ const POSTER: WindowPicture = {
   seed: 'Le Phare de Brumeval',
 };
 
-/** The routes one level down, as RouteDef will say them (DESIGN.md §3). */
+/** The routes one level down: `touchLight` says `films`, `series`, `player` (DESIGN.md §3). */
 const FILM_PAGE: StageSpec = { tableTop: 768, light: 'films' };
 const SERIES_PAGE: StageSpec = { tableTop: 660, light: 'series' };
 /** The player's: the picture fills the screen, `off`, until a failure asks for its stage. */

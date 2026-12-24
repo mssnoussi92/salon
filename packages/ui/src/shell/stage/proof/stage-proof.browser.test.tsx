@@ -6,9 +6,7 @@
 // the light, and an Arabic name that turns nothing but itself.
 //
 // Pictures for the eye, never committed (OD-12): `VITE_STAGE_SHOTS=1 pnpm exec vitest run --project
-// ui-layout stage-proof` writes one PNG per scene into the git-ignored out/ui-13b/. The Rubik of
-// UI-13a isn't there yet: without a Rubik on the machine the words are in the system's font, so the
-// tests ask for nothing that depends on a width a few per cent off.
+// ui-layout stage-proof` writes one PNG per scene into the git-ignored out/ui-13b/.
 import { writable, type Clock, type InputEvent } from '@salon/core/ports';
 import { createFocusEngine, type FocusEngine } from '@salon/focus';
 import { render } from 'preact';
@@ -18,7 +16,8 @@ import { page } from 'vitest/browser';
 import { createImagePipeline } from '../../../components/image-pipeline.ts';
 import spriteUrl from '../../../icons/sprite.svg';
 import baseCss from '../../../styles/base.css?raw';
-import globalTokensCss from '../../../styles/tokens.css?raw';
+import { appFontCss, latinFontLoaded } from '../../../styles/test-support.ts';
+import tokensCss from '../../../styles/tokens.css?raw';
 import { screenScope } from '../../navigation.ts';
 import type { AppContext, TopSection } from '../../types.ts';
 import { createStage } from '../stage-store.ts';
@@ -26,7 +25,6 @@ import type { StageControl, StageLight, StageSpec } from '../types.ts';
 import { WINDOW_FADE_MS, WINDOW_PATIENCE_MS } from '../window-model.ts';
 import { Drawing } from './drawing.test-support.tsx';
 import { ARABIC, Film, Home, SCENES, THREE_ACCOUNTS, type Scene } from './scenes.test-support.tsx';
-import tokensCss from './tokens.css?raw';
 
 /** The TV's page: 1920 × 1080, so 16 px to the rem, the TV px of docs/05. */
 const WIDTH = 1920;
@@ -47,10 +45,11 @@ const clock: Clock = {
 
 const sheet = document.createElement('style');
 beforeAll(async () => {
-  sheet.textContent = [globalTokensCss, baseCss, tokensCss].join('\n');
+  sheet.textContent = [tokensCss, appFontCss(), baseCss].join('\n');
   document.head.prepend(sheet);
   document.documentElement.dataset.ui = 'tv';
   await page.viewport(WIDTH, HEIGHT);
+  await latinFontLoaded();
 });
 afterAll(() => {
   sheet.remove();
@@ -166,8 +165,8 @@ const PLACES: Readonly<
   failureFaint: [658, [1206, 48, 618, 612]],
   failureArabic: [658, [1206, 48, 618, 612]],
   films: [270, null],
-  // §2.14: an arch of the same height, two thirds as wide.
-  filmPoster: [768, [1824 - (722 * 2) / 3, 48, (722 * 2) / 3, 722]],
+  // §2.14: the poster stands whole in the same window.
+  filmPoster: [768, [960, 48, 864, 722]],
   filmIcon: [768, [960, 48, 864, 722]],
   filmOrnament: [768, [960, 48, 864, 722]],
 };
@@ -247,7 +246,7 @@ describe('the light a page stands in (DESIGN.md §3)', () => {
   ];
   it.each(LIGHTS)('%s: %s', (name, light) => {
     open(SCENES[name]);
-    expect(document.querySelector<HTMLElement>('[data-proof]')?.dataset.light).toBe(light);
+    expect(document.documentElement.dataset.light).toBe(light);
   });
 });
 
@@ -380,6 +379,17 @@ describe('the wall in the path of the keys (docs/briefs/UI-13b.md §3)', () => {
 });
 
 describe('the window’s picture', () => {
+  it('a poster stands whole in it, on the table: 05 §2.14', async () => {
+    open(SCENES.filmPoster);
+    await settled();
+    const { x, y, right, bottom } = box(
+      document.querySelector('[data-picture="on"] img') as Element,
+    );
+    expect([right - x, bottom - y].map(Math.round)).toEqual([427, 640]);
+    expect((x + right) / 2).toBeCloseTo(960 + 864 / 2, 0);
+    expect(bottom).toBeCloseTo(48 + 722, 0);
+  });
+
   // Vite serves each module as a request: the browser's list of 250 is full before the first test.
   beforeEach(() => performance.clearResourceTimings());
 

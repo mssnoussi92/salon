@@ -1,14 +1,15 @@
 // PROOF ONLY (UI-13b design; docs/briefs/UI-13b.md §3 "Proof that the API is large enough"): the shell's
 // side of the stage, small, for the browser test beside it. It reads the stage's stores and nothing
-// else of a screen, so what it can draw is what the types can say. Never imported by the app; UI-13b's
-// first pull request writes the real view (DESIGN.md §9) and deletes this folder.
+// else of a screen, so what it can draw is what the types can say. Never imported by the app; the
+// frames of DESIGN.md §9 are the real views, and take its tests as they come.
 import type { ImageUse } from '@salon/core/domain';
 import type { Clock } from '@salon/core/ports';
 import type { FocusEngine } from '@salon/focus';
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { cx, useControl } from '../../../components/control.ts';
-import { initialsOf } from '../../../components/artwork.tsx';
+import { Ornament } from '../../../components/ornament.tsx';
+import { InitialsTile } from '../../../components/plate.tsx';
 import { lineDir } from '../../../i18n/bidi.ts';
 import { Icon } from '../../../icons/index.ts';
 import { AppContextProvider, useImagePipeline } from '../../context.ts';
@@ -88,7 +89,9 @@ function PictureContent({
   if (url !== undefined) return <QueuedPicture picture={picture} url={url} model={model} />;
   switch (picture.kind) {
     case 'plate':
-      return <bdi dir="auto">{initialsOf(picture.name)}</bdi>;
+      return <InitialsTile name={picture.name} />;
+    case 'ornament':
+      return <Ornament title={picture.seed} label="none" />;
     case 'mark':
       return (
         <div class={styles.mark}>
@@ -110,15 +113,15 @@ function PictureContent({
 }
 
 const KIND_CLASS: Readonly<Partial<Record<WindowPicture['kind'], string | undefined>>> = {
+  poster: styles.poster,
   plate: styles.plate,
-  ornament: styles.ornament,
   qr: styles.code,
   icon: styles.windowIcon,
 };
 
 /**
- * The lamp and the window. The window takes the shape of the picture that stands in it, not of the
- * one the words name: a poster after a backdrop narrows it when it arrives. The words don't move.
+ * The lamp and the window. The window takes the shape of what stands in it, not of what the words
+ * name: a code's is narrower. The words don't move.
  */
 function Back(props: {
   readonly model: WindowModel;
@@ -219,9 +222,10 @@ function Words(props: {
   const { says, top } = props;
   const inline = top === 270;
   const facts = typeof says.facts === 'string' ? [says.facts] : (says.facts ?? []);
-  const leading = inline || facts.length > 1;
+  // Over a series' two lines of facts, under a film's one (05 §4.8, §4.9).
+  const first = !inline && facts.length > 1;
   const chips = says.chips !== undefined && (
-    <div class={cx(styles.chips, !leading && styles.isOwnLine)} data-part="chips">
+    <div class={cx(styles.chips, !inline && styles.isOwnLine)} data-part="chips">
       {says.chips}
     </div>
   );
@@ -249,18 +253,18 @@ function Words(props: {
             {says.sentence}
           </p>
         )}
+        {first && chips}
         {facts.map((line, i) => (
           <div
             key={i}
             class={cx(styles.factsLine, says.sentence !== undefined && styles.isSmallPrint)}
           >
-            {i === 0 && leading && !inline && chips}
             <p class={styles.facts} dir={lineDir(line)} data-part="facts">
               {line}
             </p>
           </div>
         ))}
-        {(!leading || inline) && chips}
+        {!first && chips}
         {says.plot !== undefined && <Plot plot={says.plot} />}
         {says.keys !== undefined && (
           <FocusZone id="keys" layout="row" order={1} class={styles.keys}>
@@ -319,15 +323,18 @@ function Frame(props: {
   const notice = useStore(stage.parts.notice);
   const model = useMemo(() => createWindowModel({ wall: stage.parts.wall, clock }), [stage, clock]);
   useLayoutEffect(() => () => model.dispose(), [model]);
+  // The two attributes that pick one of the light's variants (tokens.css), as touch/light.tsx does.
+  useLayoutEffect(() => {
+    const { dataset } = document.documentElement;
+    Object.assign(dataset, { light: now.light, lamp: now.lamp });
+    return () => {
+      delete dataset.light;
+      delete dataset.lamp;
+    };
+  }, [now]);
   const picture = says?.window;
   return (
-    <div
-      class={styles.stage}
-      data-proof
-      data-top={now.tableTop}
-      data-light={now.light}
-      data-lamp={now.lamp}
-    >
+    <div class={styles.stage} data-top={now.tableTop}>
       <Back model={model} shown={picture !== undefined} veiled={picture?.veiled === true} />
       <TopLine section={props.section} />
       {/* On Home's first row only: Up reaches it from there, and there the title leaves it room. */}
