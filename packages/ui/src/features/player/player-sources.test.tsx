@@ -271,7 +271,10 @@ async function setup(
         accounts,
         // An episode is looked for by its place in the series (CORE-20's test).
         episodePlace: () => Promise.resolve({ season: 1, number: 1 }),
-        cards: { of: memory.of, choice: () => ({ accounts: [A, B, C], languages: [] }) },
+        cards: {
+          of: (key) => memory.of(key),
+          choice: () => ({ accounts: [A, B, C], languages: [] }),
+        },
         db: memoryDb(),
         clock,
         log: silent,

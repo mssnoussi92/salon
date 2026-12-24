@@ -2348,34 +2348,33 @@ describe('the copies of a card (CORE-20)', () => {
       await copyPlays(t, t.vod);
     });
 
-    it.each(['ask', 'off'] as const)(
-      'chosen in Sources while the film plays (%s)',
-      async (mode) => {
-        const t = await carded([CARD], { mode });
-        t.finder.give(LARKHOLLOW, chosen(inB), chosen(inC));
-        await playing(t, vodContext(LARKHOLLOW));
-        await watched(t, 600);
-        void t.policy.choose(chosen(inB));
-        await settle();
-        const before = t.recorded.length;
-        await copyFails(t, t.vod);
-        // The run is the film's, as for any copy; its account isn't looked in again.
-        if (mode === 'ask') {
-          expect(stateOf(t)).toMatchObject({
-            s: 'offers',
-            offers: [chosen(inC)],
-            failure: { ctx: { accountId: B, origin: { itemKey: mine.itemKey } } },
-          });
-        } else expect(stateOf(t)).toEqual({ s: 'idle' });
-        expect(t.recorded.slice(before)).toEqual([]);
-        const list = t.policy.list(new AbortController().signal);
-        expect([list?.origin.itemKey, list?.playing]).toEqual([mine.itemKey, null]);
-        void t.policy.retryOrigin();
-        await settle();
-        expect(controllerCtx(t)).toMatchObject({ ...vodContext(LARKHOLLOW, 600) });
-        await copyPlays(t, t.vod);
-      },
-    );
+    // The run is the film's, as for any copy; its account isn't looked in again.
+    const ofTheFilm = {
+      s: 'offers',
+      offers: [chosen(inC)],
+      failure: { ctx: { accountId: B, origin: { itemKey: mine.itemKey } } },
+    };
+    it.each([
+      ['ask', ofTheFilm],
+      ['off', { s: 'idle' }],
+    ] as const)('chosen in Sources while the film plays (%s)', async (mode, after) => {
+      const t = await carded([CARD], { mode });
+      t.finder.give(LARKHOLLOW, chosen(inB), chosen(inC));
+      await playing(t, vodContext(LARKHOLLOW));
+      await watched(t, 600);
+      void t.policy.choose(chosen(inB));
+      await settle();
+      const before = t.recorded.length;
+      await copyFails(t, t.vod);
+      expect(stateOf(t)).toMatchObject(after);
+      expect(t.recorded.slice(before)).toEqual([]);
+      const list = t.policy.list(new AbortController().signal);
+      expect([list?.origin.itemKey, list?.playing]).toEqual([mine.itemKey, null]);
+      void t.policy.retryOrigin();
+      await settle();
+      expect(controllerCtx(t)).toMatchObject({ ...vodContext(LARKHOLLOW, 600) });
+      await copyPlays(t, t.vod);
+    });
 
     it('a busy account gets the one retry of any film that a person opens', async () => {
       const t = await carded([CARD]);

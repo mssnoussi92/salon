@@ -4,17 +4,12 @@
 // (AC1) and kept in `next`: Next episode shows only when there is one, and US-35's card will name
 // it. It is worked out again when the screen moves to another episode, and when a revalidation
 // changed the series' details. An episode chosen in another account (CORE-20) has its next one there:
-// the details and the library are those of the account of the episode on screen. Starting it (`resolve`) reads the details again, fetched first when
-// older than 6 h (AC2); the model then plays it through the controller. No stream URL is asked for
-// here, and nothing is logged.
+// the details and the library are those of the account of the episode on screen. Starting it
+// (`resolve`) reads the details again, fetched first when older than 6 h (AC2); the model then plays
+// it through the controller. No stream URL is asked for here, and nothing is logged.
 import { createNextEpisodes, type CatalogueService, type NextUp } from '@salon/core/app';
 import type { AccountId, Episode, ItemSummary, SeriesDetail } from '@salon/core/domain';
-import {
-  writable,
-  type PlayContext,
-  type ReadableStore,
-  type Unsubscribe,
-} from '@salon/core/ports';
+import { writable, type PlayContext, type ReadableStore } from '@salon/core/ports';
 import type { AppServices } from '../../shell/types.ts';
 import { codeOf, episodeItem } from '../series-detail/episodes.ts';
 
