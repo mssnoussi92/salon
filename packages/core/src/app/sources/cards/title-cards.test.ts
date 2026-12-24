@@ -823,6 +823,27 @@ describe('leaving it, and coming back (DESIGN.md §3, §4)', () => {
     expect(titlesIn(again)).toEqual(['Arbor', 'Cove', 'Delta', 'Fen', 'Grove', 'Heath']);
   });
 
+  it('T15 Provider order chosen while one of two lists is read again: right in any task', async () => {
+    const letters = (all: string): string[] => all.split(' ').map((one) => `Example ${one} (2020)`);
+    const t = await setup({ films: { 1: letters('D B C A'), 2: letters('Z X Y'), 3: [] } });
+    const visit = t.cards.open('movie', await entry(t), aToZ);
+    await rest(t);
+    expect(titlesIn(visit).join(' ')).toBe('A B C D X Y Z');
+    t.clock.advance(13 * HOUR);
+    give(2, letters('Z X W Y'));
+    const second = (await entry(t)).members.find(({ accountId }) => accountId === t.id(2));
+    if (second === undefined) throw new Error('no member');
+    await t.titles.movie.items(second);
+    const seen = new Set<string>();
+    for (let i = 0; i < 40; i += 1) {
+      await flush();
+      for (const order of [aToZ, null]) visit.sort(order);
+      seen.add(titlesIn(visit).join(' '));
+      t.clock.advance(0);
+    }
+    expect([...seen]).toEqual(['D B C A Z X Y', 'D B C A Z X W Y']);
+  });
+
   it('T15 a list that can’t be read again, or that grew past the bound, stays as it was', async () => {
     const t = await setup({ limits: { maxCopies: 9 }, films: { 3: ['Example Voyage (2019)'] } });
     const visit = t.cards.open('movie', await entry(t), null);
@@ -849,6 +870,26 @@ describe('leaving it, and coming back (DESIGN.md §3, §4)', () => {
     expect(items).toHaveBeenCalledTimes(2);
     expect(cardsIn(t, visit)).toEqual(before);
     expect(comingIn(t, visit)).toEqual([]);
+  });
+
+  it('T15 two lists that grew together past the bound: the second one stays as it was', async () => {
+    const t = await setup({
+      limits: { maxCopies: 8 },
+      films: { 1: numbered(100, 3), 2: numbered(200, 3), 3: [] },
+    });
+    const visit = t.cards.open('movie', await entry(t), null);
+    await rest(t);
+    visit.close();
+    t.clock.advance(13 * HOUR);
+    give(1, numbered(100, 5));
+    give(2, numbered(200, 5));
+    const films = await entry(t);
+    for (const member of films.members) await t.titles.movie.items(member);
+    await rest(t);
+    const back = t.cards.open('movie', films, null);
+    await rest(t);
+    expect(cardsIn(t, back)).toHaveLength(8);
+    expect(apartIn(t, back)).toEqual([]);
   });
 
   it('T15 changed while a film was open: as it was left at once, then with what is new', async () => {
@@ -973,6 +1014,34 @@ describe('leaving it, and coming back (DESIGN.md §3, §4)', () => {
     expect(titlesIn(back)).toEqual(names.map((name) => name.slice('Example '.length, -7)));
     // The first list was in the cache.
     expect(askedIn(t)).toEqual(['2:6240', '3:6340']);
+  });
+
+  it('T19 its category is empty when it is read again, and it is left in any task: its old films go', async () => {
+    for (let tasks = 1; tasks <= 6; tasks += 1) {
+      const t = await setup({ films: { 1: numbered(100, 120) } });
+      const group = await entry(t);
+      const members = group.members.filter(({ accountId }) => accountId === t.id(1));
+      const [member] = members;
+      if (member === undefined) throw new Error('no member');
+      const films = { ...group, members };
+      const visit = t.cards.open('movie', films, null);
+      await task(t);
+      visit.close();
+      expect(cardsIn(t, visit)).toHaveLength(50);
+      t.clock.advance(13 * HOUR);
+      give(1, []);
+      await t.titles.movie.items(member);
+      await rest(t);
+      const back = t.cards.open('movie', films, null);
+      for (let i = 0; i < tasks; i += 1) await task(t);
+      back.close();
+      await rest(t);
+      const last = t.cards.open('movie', films, null);
+      await rest(t);
+      expect([tasks, cardsIn(t, last), comingIn(t, last)]).toEqual([tasks, [], []]);
+      t.cards.forget();
+      t.close();
+    }
   });
 
   it('T19 and another account’s, the first one being slow: the cards held at Back stay', async () => {

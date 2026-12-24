@@ -59,7 +59,7 @@ All of it runs on the main thread, in the chunk that already loads with two or m
 
 **A task that reads names stops after 50 names or 50 ms** (`CardLimits.sliceItems`, `sliceMs`), whichever comes first. The names cost the most just after a start, and more without a year, so a number of names alone doesn't bound a task. An account's new cards are sorted in a task of their own, before they go among the others.
 
-**The lists stay, with their keys,** while the entry is held. When one is read again behind (the worker refreshed it), it alone is read name by name, and all are joined again: the same keys, so a held card stays held, but every card is a new object. A list that fails then, or has grown past the bound, stays as it was. Without the kept keys the entry would hold 1.5 MB less for 10,000 copies, and one refresh would read every name again.
+**The lists stay, with their keys,** while the entry is held. When one is read again behind (the worker refreshed it), it alone is read name by name, and all are joined again: the same keys, so a held card stays held, but every card is a new object. Until all are joined, what is shown is put in order by the lists that it was joined from. A list that fails then, or has grown past the bound, stays as it was. Without the kept keys the entry would hold 1.5 MB less for 10,000 copies, and one refresh would read every name again.
 
 **The first films wait for no other account.** They are drawn after 50 names, in as many tasks as these take. For an order that needs the whole list (A–Z), that list is sorted first, as today; choosing Provider order later puts it back from the kept list, with nothing read.
 
