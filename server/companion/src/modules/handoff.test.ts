@@ -329,7 +329,7 @@ describe('five wrong codes a minute (US-05 AC5)', () => {
 });
 
 describe('the envelope (ADR-0012 §3, §6)', () => {
-  it('holds 20 accounts with every field at its limit', async () => {
+  it('holds 40 accounts with every field at its limit', async () => {
     const { code, pollToken } = await open();
     const full = {
       ...envelope(),
@@ -344,7 +344,7 @@ describe('the envelope (ADR-0012 §3, §6)', () => {
     expect((await poll(code, pollToken)).json()).toEqual(full);
   });
 
-  it('stops at 32 KB', async () => {
+  it('stops at 64 KB', async () => {
     const { code, pollToken } = await open();
     /** A valid envelope of exactly this many bytes. */
     const ofBytes = (bytes: number): string => {
@@ -360,7 +360,7 @@ describe('the envelope (ADR-0012 §3, §6)', () => {
 
   it.each([
     ['no account', { ...envelope(), accounts: [] }, 'accounts'],
-    ['21 accounts', envelope(HANDOFF_MAX_ACCOUNTS + 1), 'accounts'],
+    ['41 accounts', envelope(HANDOFF_MAX_ACCOUNTS + 1), 'accounts'],
     ['version 1', { v: 1, enc: 'none', account: account(1) }, 'v'],
     ['a later version', { ...envelope(), v: 3 }, 'v'],
     ['an encryption nobody knows', { ...envelope(), enc: 'x25519' }, 'enc'],

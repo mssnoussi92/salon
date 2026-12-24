@@ -4,7 +4,7 @@
 // OD-08 default; revisit after the owner's device test (G0-2, GA-3, UV-6): protocol 1 as below. The
 // launcher bridges Back and the media keys (ADR-0009, 04 §4.2, US-18d): a stock Android WebView
 // doesn't pass `KEYCODE_BACK` to the page (UNVERIFIED on the CHiQ), so the `android-launcher` key
-// map lists `['native-event', 'popstate']`. Other keys are bridged only where the WebView doesn't
+// map lists `['native-event', 'keydown', 'popstate']`: `Escape` is Back there (CHORE-BACK-19). Other keys are bridged only where the WebView doesn't
 // deliver them. Handing a stream to VLC through an intent (CHiQ criterion 3) is UNVERIFIED until
 // the owner tries it.
 import { INPUT_ACTIONS, type InputAction } from './input.ts';
