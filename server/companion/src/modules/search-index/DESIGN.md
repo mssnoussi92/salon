@@ -304,7 +304,7 @@ Eight characters of the ID, enough to follow one index and not enough to ask for
 | Resident indexes, searched and asked for pages | 100 MB | 69, 70 (8) | 79, 89 (5) |
 | Build peak, five accounts asked both without a pause | 300 MB | 252, 255 | 251, 252 |
 
-- **What to expect of a later run:** a page 6 to 16 ms at P95, resident indexes 67 to 90 MB, a build peak of 251 to 269 MB. That is every run up to 2026-12-24: also two on CI's machine (12 and 14 ms, 68 and 67 MB, 269 MB twice; `QA-04`) and those of the review of #137 (16 ms and 83 MB with account-5's sizes, 268 MB with `QA-04`).
+- **What to expect of a later run** (every one up to 2026-12-24, the review of #137 included): a page 6 to 16 ms at P95 and resident indexes 67 to 90 MB, on both machines. The build peak is 251 to 268 MB on the container and **269 to 293 on CI's machine** (eight runs, `QA-04`; the same code gave 269 and 286): it moves with the moment the collector runs, and has little room there under the 300.
 - **The 89 MB don't grow.** Four runs before these stood at 84 to 90. Asked 4,800 times, five indexes of account-5's sizes stayed at 72 to 83 MB above idle, and at the same place for searches alone (75 to 79) and for pages alone (69 to 77).
 - **The benchmark hides a third of the categories of `QA-04` only since then.** The mock provider's lists of categories are not those of its generated titles, so what it hid there held no title; it takes them from the titles now. So `QA-04`'s films have the languages of their names alone, which is why so few are "in French" here.
 - UNVERIFIED: all of it on CT 110, and with a real catalogue.
