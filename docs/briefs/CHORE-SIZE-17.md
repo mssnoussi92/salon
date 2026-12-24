@@ -25,7 +25,8 @@ The first download is 148.5 KB of 150, and the next screens need the room. The t
 ## 3. Contracts and types
 No frozen type changes. The features' own:
 - `AccountSession.pasteReader(): Promise<PasteReader>` in place of `parsePaste`; `SendForm` the same. A text pasted before the reader is there waits for it (`features/onboarding/paste-reading.ts`); a field typed in meanwhile keeps what was typed.
-- L7: `OutsideSubtitles` brings its own WebVTT writer, since whoever read the file has the module. So the controller never loads anything.
+- L7: `OutsideSubtitles.vtt(offsetSec)` in place of `cues`: the subtitles bring their own WebVTT writer, so the controller never loads anything. `loadSubtitleReader()` in place of `readSubtitleFile` in the public entry.
+- L5: `ShellOptions.banner` is a store, null until Home first opens (`expiryBanner(deps)` gives it, and `show` for Home). `SettingsDeps.data` is a function that loads.
 
 ## 4. Doc sections that apply
 04 §1.5 B6 (first download) and B7 (lazy chunks); 05 §4.2, §4.3.2, §4.5, §4.14.1; `core/app/playback/DESIGN.md` §10.2.
@@ -44,7 +45,7 @@ No frozen type changes. The features' own:
 - **Real browser** (the test build, a mock account): the requests in order, a part refused then given, Home with an account about to expire, in French at 344 px and on a laptop.
 
 ## 8. Budgets
-First download 150 KB: 148.5 before. A lazy chunk 60 KB: `player-screen` 59.7, `home-screen` 31.0, `settings-screen` 21.3. No limit changes.
+First download 150 KB: 148.5 before, 143.1 after. By part, in bytes: 148,487 → 145,420 (paste) → 144,661 (subtitles) → 143,516 (banner) → 143,066 (Settings). A lazy chunk 60 KB: `player-screen` 59.7 → 59.6, `home-screen` 31.0 → 32.1, `settings-screen` 21.3 → 21.9, `account-form-screen` 12.8 → 13.7. No limit changes.
 
 ## 9. Privacy and safety notes
 Pasted text stays in the form's memory while it waits and is never logged; what the reader finds goes to the redactor as before.
@@ -53,4 +54,4 @@ Pasted text stays in the form's memory while it waits and is never logged; what 
 The data worker's part (done in #112), the update service, any other module of the first download.
 
 ## 11. Open points
-None at the start.
+- When Home's chunk doesn't load, its error panel shows without the expiry banner above it (the header's chip still says the time left).
