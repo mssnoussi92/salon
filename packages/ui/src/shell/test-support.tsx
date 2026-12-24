@@ -32,6 +32,31 @@ export async function settle(): Promise<void> {
   await tick();
 }
 
+const frame = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+
+/** A transition or an animation that ends by itself: not a spinner's. */
+const ends = (each: Animation): boolean =>
+  Number.isFinite(Number(each.effect?.getComputedTiming().endTime));
+
+/**
+ * In a real browser: waits until nothing moves any more. What was rendered is drawn, and every
+ * transition it started has ended, however long this machine takes for a frame. A wait in
+ * milliseconds is over too soon on a busy one: a transition's time starts with its first frame
+ * (CHORE-FORM-16: 300 ms after the key, the header's slide hadn't begun).
+ */
+export async function atRest(): Promise<void> {
+  await settle();
+  for (;;) {
+    // The render's frame, then the one of what it measured (a resize observer, a shift).
+    for (let i = 0; i < 3; i += 1) await frame();
+    // eslint-disable-next-line compat/compat -- the tests' own Chromium has it (84), not the floor's
+    const moving = document.getAnimations().filter(ends);
+    if (moving.length === 0) break;
+    await Promise.allSettled(moving.map((each) => each.finished));
+  }
+  await settle();
+}
+
 /**
  * The warm-up's limit: every chunk named, cold, with the whole suite running beside it (in a real
  * Chromium too, where each module is a request to Vite). The work is legitimately slow, so it has
