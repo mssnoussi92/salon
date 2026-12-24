@@ -61,7 +61,7 @@ The implementation's pull requests (DESIGN.md §12):
 |---|---|---|
 | 1. The matcher says the rank | An agent of its own, because `CMP-03b` needs it | **Done** (#106) |
 | 2. The fallback, with the signal's contract change | BE-1's lane (L2), an agent of its own | **Done** (#112) |
-| 3. The indexes, and `/capabilities` asked again | L3, an agent of its own | In review (#117) |
+| 3. The indexes, and `/capabilities` asked again | L3, an agent of its own | **Done** (#117) |
 | 4. The service | **What the item `CORE-16` builds** (L3) | In review (#118) |
 | 5. The root | With `US-37` (L5) | With the screen, which can start on a fake once this is merged |
 

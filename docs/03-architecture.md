@@ -794,7 +794,7 @@ interface SearchVisit {
   hold(kind: CatalogueKind, count: number): void;           // the first cards keep their places from now on
   close(): void;
 }
-interface SearchCard { key: string; sources: [AccountItem, ...AccountItem[]] }   // a row of grouped Live TV; ≤ 50 of a kind
+type SearchCard = TitleCard;   // { key, sources }: a card of Movies and Series (CORE-20), or a row of grouped Live TV; ≤ 50 of a kind
 interface DomainEvents {   // typed emitter for cross-cutting listeners (diagnostics, Later sync)
   on<E extends keyof EventMap>(e: E, cb: (p: EventMap[E]) => void): Unsubscribe;
 }

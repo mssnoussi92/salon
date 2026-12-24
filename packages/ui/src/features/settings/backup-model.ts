@@ -6,6 +6,8 @@
 // - The box "Include accounts" is off each time Settings opens, and never stored.
 // - The outcome stays under its row until the next one: counts and codes only. The file's text, which
 //   may hold passwords, goes to the download and is kept nowhere here.
+// - Ticking or unticking the box takes the last export's outcome away: under the warning, the words
+//   on a file without the accounts would read as if it had them.
 // - Failed: the AppError, which the view shows. Nothing is logged here (the service logs codes).
 import type { BackupInput, BackupService } from '@salon/core/app';
 import { toAppError, type AccountId, type AppError } from '@salon/core/domain';
@@ -21,6 +23,7 @@ export interface BackupModel {
   readonly working: ReadableStore<BackupRowId | DataRowId | null>;
   /** The box "Include accounts (contains passwords)". */
   readonly accounts: ReadableStore<boolean>;
+  /** Ticks or unticks it, and clears `exported`: that file was made with the box as it was. */
   includeAccounts(on: boolean): void;
   readonly exported: ReadableStore<ExportDone | null>;
   /** Makes the file and saves it with the downloads. The AppError to show, or null. */
@@ -38,11 +41,16 @@ export interface BackupModel {
   dispose(): void;
 }
 
-/** `salon-backup-2026-12-23.json`, by this device's calendar: nothing in it about the household. */
-export function backupFileName(at: number): string {
+/**
+ * `salon-backup-2026-12-23.json`, by this device's calendar, or
+ * `salon-backup-with-passwords-2026-12-23.json` for a file that holds accounts: the one to delete
+ * once it is imported. Nothing else in it about the household.
+ */
+export function backupFileName(at: number, withPasswords: boolean): string {
   const day = new Date(at);
   const two = (n: number): string => String(n).padStart(2, '0');
-  return `salon-backup-${String(day.getFullYear())}-${two(day.getMonth() + 1)}-${two(day.getDate())}.json`;
+  const date = `${String(day.getFullYear())}-${two(day.getMonth() + 1)}-${two(day.getDate())}`;
+  return `salon-backup-${withPasswords ? 'with-passwords-' : ''}${date}.json`;
 }
 
 export function createBackupModel(
@@ -81,17 +89,23 @@ export function createBackupModel(
   return {
     working,
     accounts,
-    includeAccounts: (on) => accounts.set(on),
+    includeAccounts(on) {
+      exported.set(null);
+      accounts.set(on);
+    },
     exported,
     exportLibrary: () =>
       run('export', async () => {
         exported.set(null);
-        const { text, ...made } = await service.exportFile({ accounts: accounts.get() });
-        const file = backupFileName(ctx.clock.now());
+        const asked = accounts.get();
+        const { text, ...made } = await service.exportFile({ accounts: asked });
+        const file = backupFileName(ctx.clock.now(), made.accounts > 0);
         saveFile(ctx.clock, file, text);
         const done = { file, made };
-        exported.set(done);
-        if (left) say(exportWords(done, words())[0]);
+        // Under the box only while the box says how the file was made: a toast when it was turned
+        // meanwhile, as when Settings was left.
+        if (left || accounts.get() !== asked) say(exportWords(done, words())[0]);
+        else exported.set(done);
         return null;
       }),
     imported,

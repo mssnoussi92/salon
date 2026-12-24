@@ -481,7 +481,7 @@ describe('what a household doesn’t want to see', () => {
     for (const n of [1, 2]) {
       t.at(n).categories = [categoryOf('movie', String(7 + n))];
       t.at(n).titles = [
-        title('movie', '1', `Quill ${String(n)}`, { categoryIds: [String(7 + n)] }),
+        title('movie', String(n), `Quill ${String(n)}`, { categoryIds: [String(7 + n)] }),
       ];
     }
     t.at(1).ms.index = 50;

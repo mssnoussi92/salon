@@ -334,15 +334,62 @@ function withText<K extends string>(
 }
 
 /**
+ * What ends a press: its release; or, without one, selected text dragged away and the keys taking
+ * over (so a release that never came can't hold the form for good).
+ */
+const PRESS_ENDS = ['mouseup', 'pointercancel', 'keydown'] as const;
+
+/**
  * TV: while a field is edited, the form shifts up so the field sits in the top third of the screen,
  * above the system keyboard (05 §4.2). One layout read when editing starts, none on a key press;
  * the outer box never moves, so the field's place is read without the shift. UNVERIFIED (G0-1,
  * G0-2): how much of the screen each TV's keyboard covers.
+ *
+ * The form never moves under a press (CHORE-FORM-16; 05 §5.6). The mouse's or the LG pointer's
+ * `mousedown` takes the focus from the field: were the form to come down then, the release would
+ * land beside the button and there would be no click. So a shift that comes with the button down
+ * waits for its release. A finger's tap sends the same `mousedown` and `mouseup`.
  */
 function useTvLift(tv: boolean) {
   const [lift, setLift] = useState(0);
   const outer = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
+  /** The press under way, with the last shift asked for during it. */
+  const press = useRef<{ shift?: number } | null>(null);
+  const shiftTo = (shift: number): void => {
+    if (press.current === null) setLift(shift);
+    else press.current.shift = shift;
+  };
+  useEffect(() => {
+    if (!tv) return undefined;
+    let frame = 0;
+    const down = (event: MouseEvent): void => {
+      // Another button's press has no click, and may end in a menu, without a `mouseup`.
+      if (event.button !== 0) return;
+      cancelAnimationFrame(frame);
+      press.current ??= {};
+    };
+    // The click comes in the task of its `mouseup`, if there is one: the next frame is after it.
+    const up = (): void => {
+      if (press.current === null) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const shift = press.current?.shift;
+        press.current = null;
+        if (shift !== undefined) setLift(shift);
+      });
+    };
+    document.addEventListener('mousedown', down, true);
+    for (const end of PRESS_ENDS) document.addEventListener(end, up, true);
+    window.addEventListener('blur', up);
+    return () => {
+      cancelAnimationFrame(frame);
+      press.current = null;
+      document.removeEventListener('mousedown', down, true);
+      for (const end of PRESS_ENDS) document.removeEventListener(end, up, true);
+      window.removeEventListener('blur', up);
+    };
+  }, [tv]);
   return {
     outer,
     inner,
@@ -353,7 +400,7 @@ function useTvLift(tv: boolean) {
       const view = box === null ? null : box.ownerDocument.defaultView;
       const [from, moved] = [outer.current, inner.current];
       if (!tv || box === null || view === null || from === null || moved === null) {
-        setLift(0);
+        shiftTo(0);
         return;
       }
       // Where the field's bottom would be without the shift: the inner box's own offset.
@@ -361,11 +408,11 @@ function useTvLift(tv: boolean) {
         from.getBoundingClientRect().top +
         box.getBoundingClientRect().bottom -
         moved.getBoundingClientRect().top;
-      setLift(Math.max(0, Math.ceil(bottom - view.innerHeight / 3)));
+      shiftTo(Math.max(0, Math.ceil(bottom - view.innerHeight / 3)));
     },
     onFocusOut: (event: FocusEvent): void => {
       const next = event.relatedTarget;
-      if (!(next instanceof Node) || outer.current?.contains(next) !== true) setLift(0);
+      if (!(next instanceof Node) || outer.current?.contains(next) !== true) shiftTo(0);
     },
   };
 }
