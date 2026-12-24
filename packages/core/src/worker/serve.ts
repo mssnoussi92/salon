@@ -9,9 +9,12 @@
 //   from reaching the main thread's `error` event, which would close the client for good: the
 //   calls keep their own error answers. An error before the boot has finished still reaches it.
 import { createLogger } from '../app/diagnostics/index.ts';
+import type { IndexPlace } from '../data/index.ts';
+import type { AccountId } from '../domain/index.ts';
 import type { RpcMessageEvent, RpcPort } from '../rpc/index.ts';
 import { serveDataClient } from '../rpc/index.ts';
 import { FALLBACK_LIMITS, readBoot } from './boot.ts';
+import { readPlace } from './index-place.ts';
 import { createDataRuntime, type DataRuntimeDeps } from './runtime.ts';
 
 /** The part of an uncaught error's event this end uses. */
@@ -26,7 +29,7 @@ export interface DataWorkerScope extends RpcPort {
 }
 
 /** What the entry passes in; the boot message gives the limits, this end makes the logger. */
-export type DataWorkerDeps = Omit<DataRuntimeDeps, 'log' | 'limits' | 'onSecrets'>;
+export type DataWorkerDeps = Omit<DataRuntimeDeps, 'log' | 'limits' | 'indexOf' | 'onSecrets'>;
 
 export function serveDataWorker(scope: DataWorkerScope, deps: DataWorkerDeps): void {
   const log = createLogger({ thread: 'worker', clock: deps.clock });
@@ -35,10 +38,16 @@ export function serveDataWorker(scope: DataWorkerScope, deps: DataWorkerDeps): v
     const boot = readBoot(event.data);
     if (boot === undefined) return;
     scope.removeEventListener('message', onBoot);
+    const places = new Map<AccountId, IndexPlace | undefined>();
+    scope.addEventListener('message', ({ data }) => {
+      const told = readPlace(data);
+      if (told !== undefined) places.set(told.accountId, told.place);
+    });
     const runtime = createDataRuntime({
       ...deps,
       log,
       limits: boot === 'malformed' ? FALLBACK_LIMITS : boot,
+      indexOf: (accountId) => places.get(accountId),
       onSecrets: (secrets) => log.setSecrets(secrets),
     });
     const server = serveDataClient(scope, runtime, { log });

@@ -402,11 +402,30 @@ async function itemsIn(
   return items;
 }
 
+/**
+ * Where a category's titles stand in the file, the first first: that is the provider's order, while
+ * the matcher's rows have the newest first.
+ */
+function positionsIn(
+  { places, placeOf, positions, ranges }: PackedRows,
+  kind: CatalogueKind,
+  categoryId: string,
+): Uint32Array {
+  const isIn = places.map((place) => place.categoryIds.includes(categoryId));
+  const [from, to] = ranges[kind];
+  return positions
+    .subarray(from, to)
+    .filter((_, row) => isIn[placeOf[from + row] as number])
+    .sort();
+}
+
 /** An index in memory: what a search reads, and the items still compressed. */
 export interface OpenIndex {
   readonly header: FileHeader;
   /** The `at` of its matches are positions for `itemsAt`. */
   readonly search: SearchEngine;
+  /** The positions of a category's titles, in the provider's order (CMP-05). */
+  readonly positionsIn: (kind: CatalogueKind, categoryId: string) => Uint32Array;
   readonly itemsAt: (
     positions: readonly number[],
   ) => Promise<Result<readonly ItemSummary[], FileProblem>>;
@@ -429,6 +448,7 @@ export function openIndexFile(path: string): Promise<Result<OpenIndex, FileProbl
     return {
       header,
       search: searchEngineOf(packed),
+      positionsIn: (kind, categoryId) => positionsIn(packed, kind, categoryId),
       itemsAt: (positions) => tried(() => itemsIn(blocks, positions)),
       bytes: end * PARSED_SIZE + bytes + sum(header.items),
     };

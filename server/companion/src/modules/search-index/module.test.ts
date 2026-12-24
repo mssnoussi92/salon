@@ -1,5 +1,5 @@
 // The index over HTTP, on the real worker, folder and guard (CMP-03a: DESIGN.md §2, §3, §10, §11; M1
-// to M4, M6 to M12, M15, M17, M18; CMP-03b: §12, S8 to S16). `dev`, whose guard lets it ask this
+// to M4, M6 to M12, M15, M17, M18; CMP-03b: §12, S8 to S16; CMP-05: P3 to P8). `dev`, whose guard lets it ask this
 // machine: the panels are here. The rules that need days or a refusal are in builds.test.ts.
 // Invented names only.
 import {
@@ -16,9 +16,22 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createIndexCalls } from '@salon/core/app';
-import type { ErrorCode, IndexId } from '@salon/core/domain';
-import type { HttpTransport, IndexStatus, SearchRequest, SearchResults } from '@salon/core/ports';
+import { createIndexPages } from '@salon/core/data';
+import {
+  CATALOGUE_KINDS,
+  type ErrorCode,
+  type IndexId,
+  type ItemSummary,
+} from '@salon/core/domain';
+import type {
+  CategoryItemsPage,
+  HttpTransport,
+  IndexStatus,
+  SearchRequest,
+  SearchResults,
+} from '@salon/core/ports';
 import { parseWith, SearchResultsSchema } from '@salon/core/schemas';
+import { createXtreamProvider } from '@salon/core/sources/xtream';
 import { startMockProvider } from '@salon/test-fixtures/mock-provider';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadConfig } from '../../config.ts';
@@ -37,6 +50,7 @@ import { indexFileOf, openIndexFile, partFileOf } from './index-file.ts';
 import {
   BUILD_BODY_LIMIT,
   BUILDS_PER_MINUTE,
+  PAGES_PER_MINUTE,
   SEARCH_BODY_LIMIT,
   SEARCHES_PER_MINUTE,
 } from './module.ts';
@@ -101,10 +115,28 @@ const cancel = (test: TestApp, indexId: string) => post(test, `builds/${indexId}
 const search = (test: TestApp, indexId: string, request: object = searchFor('phare')) =>
   post(test, `${indexId}/search`, request);
 const get = ({ app }: TestApp, path: string) => ask(app, { url: `/api/v1/index/${path}` });
+const pageOf = (test: TestApp, category: string, offset: unknown = 0, limit: unknown = 500) =>
+  get(test, `${category}/items?offset=${String(offset)}&limit=${String(limit)}`);
 const statusOf = async (test: TestApp, indexId: string): Promise<IndexStatus> =>
   (await get(test, indexId)).json<IndexStatus>();
 const healthOf = async ({ app }: TestApp): Promise<unknown> =>
   (await ask(app, { url: '/api/v1/health' })).json<{ counts: unknown }>().counts;
+
+/** The device's transport, to this companion. */
+const deviceOf = ({ app }: TestApp): Pick<HttpTransport, 'send'> => ({
+  async send({ url, method, headers, body }) {
+    const answer = await ask(app, {
+      url,
+      ...(method === 'POST' ? { method, payload: body as string } : {}),
+      ...(headers === undefined ? {} : { headers: { ...headers } }),
+    });
+    return {
+      status: answer.statusCode,
+      finalUrl: url,
+      text: () => Promise.resolve(answer.body),
+    };
+  },
+});
 
 /** Asks for a build and waits until it has ended. */
 async function built(test: TestApp, baseUrl: string, secrets?: object): Promise<IndexStatus> {
@@ -166,22 +198,7 @@ describe('a build', () => {
   it('is what the device calls (CORE-01e), on the mock provider', async () => {
     const mock = await startMockProvider({ catalogue: 'a' });
     undo.push(() => mock.close());
-    const { app } = await companion();
-    const http: Pick<HttpTransport, 'send'> = {
-      async send({ url, method, headers, body }) {
-        const answer = await ask(app, {
-          url,
-          ...(method === 'POST' ? { method, payload: body as string } : {}),
-          ...(headers === undefined ? {} : { headers: { ...headers } }),
-        });
-        return {
-          status: answer.statusCode,
-          finalUrl: url,
-          text: () => Promise.resolve(answer.body),
-        };
-      },
-    };
-    const calls = createIndexCalls({ http, baseUrl: '/api/v1' });
+    const calls = createIndexCalls({ http: deviceOf(await companion()), baseUrl: '/api/v1' });
     const account = { type: 'xtream', config: { baseUrl: mock.url }, secrets: mock.credentials };
     const { indexId, state } = await calls.ensure({ ...account, type: 'xtream' });
     expect(state).toBe('building');
@@ -706,5 +723,190 @@ describe('POST /index/:indexId/search', () => {
     await build(prod, slow.url);
     await searchBoth(prod);
     expect(await healthOf(prod)).toMatchObject({ residentIndexes: 2 });
+  });
+});
+
+describe('GET /index/:indexId/categories/:kind/:categoryId/items', () => {
+  /** 1,203 films of category 1 in the provider's order, the newest last, and one in category 2. */
+  const LONG: Lists = {
+    get_vod_categories: [
+      { category_id: '1', category_name: 'FR | Phares' },
+      { category_id: '2', category_name: 'EN | Bridges' },
+      { category_id: '3', category_name: 'Empty' },
+    ],
+    get_vod_streams: [
+      ...Array.from({ length: 1_203 }, (_, at) => film(at, `Phare ${at}`, { added: `${at + 1}` })),
+      film(5_000, 'Paper Bridge', { category_id: '2' }),
+    ],
+  };
+
+  it('P3 answers what the contract says, from the index a build made', async () => {
+    const { url } = await panelOf(FILMS);
+    const test = await companion();
+    const { indexId } = await built(test, url);
+    const answer = await pageOf(test, `${indexId}/categories/movie/1`);
+    expect(answer.statusCode).toBe(200);
+    expect(answer.headers['cache-control']).toBe('no-store');
+    const page: CategoryItemsPage = {
+      items: ['Le Phare Gris', 'Paper Bridge'].map((name, at) => ({
+        ...{ kind: 'movie', id: String(at + 1), name, title: name },
+        ...{ categoryIds: ['1'], container: 'mkv' },
+      })),
+      total: 2,
+    };
+    expect(answer.json()).toStrictEqual(page);
+  });
+
+  it('P4 page after page is the whole category once, in the provider’s order', async () => {
+    const { url } = await panelOf(LONG);
+    const test = await companion();
+    const { indexId } = await built(test, url);
+    const ids: string[] = [];
+    const sizes: number[] = [];
+    for (let offset = 0; offset <= 1_500; offset += 500) {
+      const answer = await pageOf(test, `${indexId}/categories/movie/1`, offset);
+      const { items, total } = answer.json<CategoryItemsPage>();
+      expect(total).toBe(1_203);
+      sizes.push(items.length);
+      ids.push(...items.map(({ id }) => id));
+    }
+    expect(sizes).toEqual([500, 500, 203, 0]);
+    expect(ids).toEqual(Array.from({ length: 1_203 }, (_, at) => String(at)));
+    const one = await pageOf(test, `${indexId}/categories/movie/1`, 700, 1);
+    expect(one.json<CategoryItemsPage>().items.map(({ name }) => name)).toEqual(['Phare 700']);
+  });
+
+  /** Every category's list as a device has it: from the provider itself, and from the index. */
+  async function bothLists(url: string, secrets: typeof LOGIN) {
+    const test = await companion();
+    const { indexId } = await built(test, url, secrets);
+    const log = { debug: hang, info: hang, warn: hang, error: hang };
+    const clock = { now: Date.now, monotonic: Date.now, after: () => hang };
+    const http: HttpTransport = {
+      kind: 'fetch',
+      canSetRestrictedHeaders: false,
+      async send({ url: asked }) {
+        const answer = await fetch(asked);
+        return { status: answer.status, finalUrl: asked, text: () => answer.text() };
+      },
+    };
+    const provider = createXtreamProvider(
+      { config: { baseUrl: url }, secrets },
+      { http, log, clock, role: 'device', maxCategoryBytes: 32_000_000 },
+    );
+    const listRefused = createIndexPages({
+      http: deviceOf(test),
+      place: () => ({ baseUrl: '/api/v1', indexId }),
+      sourceKey: provider.sourceKey,
+      maxCategoryBytes: 32_000_000,
+      log,
+    });
+    const own: Record<string, ItemSummary[]> = {};
+    const indexed: typeof own = {};
+    for (const kind of CATALOGUE_KINDS) {
+      for (const { id } of await provider.listCategories(kind)) {
+        const items: ItemSummary[] = [];
+        for await (const page of provider.listItems(kind, id)) items.push(...page);
+        own[`${kind} ${id}`] = items;
+        indexed[`${kind} ${id}`] = (await listRefused(kind, id, {})) ?? [];
+      }
+    }
+    return { own, indexed };
+  }
+
+  it('P4 a device reads the provider’s own list from it, title by title', async () => {
+    const mock = await startMockProvider({ catalogue: 'a' });
+    undo.push(() => mock.close());
+    const { own, indexed } = await bothLists(mock.url, mock.credentials);
+    expect(indexed).toEqual(own);
+    expect(Object.values(own).flat().length).toBeGreaterThan(10);
+  });
+
+  it('P4 a film in two categories has first the one it is read from, as the provider’s list has', async () => {
+    const films = [
+      film(1, 'Le Phare Gris', { category_ids: [1] }),
+      film(2, 'Paper Bridge', { category_ids: [1, 2] }),
+      film(3, 'Harbour Lanterns', { category_id: '3', category_ids: [3, 1, 2] }),
+    ] as readonly { readonly category_ids: readonly number[] }[];
+    const { url } = await panelOf({
+      ...LONG,
+      // As a panel does: the whole list for a build, one category's for a device.
+      get_vod_streams: (res) => {
+        const asked = new URL(res.req.url ?? '', 'http://panel.example').searchParams;
+        const id = asked.get('category_id');
+        const list = films.filter((one) => id === null || one.category_ids.includes(Number(id)));
+        res.end(JSON.stringify(list));
+      },
+    });
+    const { own, indexed } = await bothLists(url, LOGIN);
+    const idsIn = (category: string) => indexed[category]?.map((one) => one.categoryIds);
+    expect(idsIn('movie 1')).toEqual([['1'], ['1', '2'], ['1', '3', '2']]);
+    expect(idsIn('movie 2')).toEqual([
+      ['2', '1'],
+      ['2', '3', '1'],
+    ]);
+    expect(idsIn('movie 3')).toEqual([['3', '1', '2']]);
+    expect(indexed).toEqual(own);
+  });
+
+  it('P5 a category without titles, or that the index doesn’t know, has none', async () => {
+    const { url } = await panelOf(LONG);
+    const test = await companion();
+    const { indexId } = await built(test, url);
+    for (const category of ['movie/3', 'movie/99', 'live/1', 'series/2', 'movie/1%2F2']) {
+      const answer = await pageOf(test, `${indexId}/categories/${category}`);
+      expect([answer.statusCode, answer.json()], category).toEqual([200, { items: [], total: 0 }]);
+    }
+  });
+
+  it('P6 404 without an index or for no kind; 400 names the numbers that are wrong', async () => {
+    const { url } = await panelOf(FILMS);
+    const test = await companion();
+    const { indexId } = await built(test, url);
+    for (const path of ['a'.repeat(32), 'A'.repeat(32), 'builds'].map((id) => `${id}/categories`)) {
+      const answer = await pageOf(test, `${path}/movie/1`);
+      expect([answer.statusCode, answer.json()], path).toEqual([404, { error: 'not-found' }]);
+    }
+    expect((await pageOf(test, `${indexId}/categories/radio/1`)).statusCode).toBe(404);
+    for (const [offset, limit, fields] of [
+      [-1, 500, ['offset']],
+      [0, 501, ['limit']],
+      ['', 0, ['offset', 'limit']],
+    ] as const) {
+      const answer = await pageOf(test, `${indexId}/categories/movie/1`, offset, limit);
+      expect([answer.statusCode, answer.json()]).toEqual([400, { error: 'invalid-body', fields }]);
+    }
+  });
+
+  it('P7 600 pages a minute from one device, and its searches are counted apart', async () => {
+    const { url } = await panelOf(FILMS);
+    const test = await companion();
+    const { indexId } = await built(test, url);
+    for (let times = 0; times < PAGES_PER_MINUTE; times += 1) {
+      expect((await pageOf(test, `${indexId}/categories/movie/1`)).statusCode).toBe(200);
+    }
+    const refused = await pageOf(test, `${indexId}/categories/movie/1`);
+    expect([refused.statusCode, refused.json()]).toEqual([429, { error: 'rate-limited' }]);
+    expect((await search(test, indexId)).statusCode).toBe(200);
+  });
+
+  it('P8 a page is a use, and the log holds neither a title nor the category', async () => {
+    const { url } = await panelOf({
+      get_vod_categories: [{ category_id: '7001', category_name: 'FR | Phares' }],
+      get_vod_streams: [film(1, 'Le Phare Gris', { category_id: '7001' })],
+    });
+    const first = await companion();
+    const { indexId } = await built(first, url);
+    await first.app.close();
+    const path = indexFileOf(folder, indexId);
+    const weeksAgo = Date.now() / 1000 - 29 * 24 * 60 * 60;
+    utimesSync(path, weeksAgo, weeksAgo);
+    const second = await companion();
+    const before = second.lines.length;
+    await pageOf(second, `${indexId}/categories/movie/7001`);
+    await expect.poll(() => statSync(path).mtimeMs / 1000).toBeGreaterThan(weeksAgo + 1);
+    const lines = second.lines.slice(before).join('\n');
+    expect(lines).toContain('/categories/:kind/:categoryId/items');
+    expect(foundIn(lines, ['phare', 'gris', '7001', indexId])).toEqual([]);
   });
 });

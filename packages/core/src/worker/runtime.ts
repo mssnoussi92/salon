@@ -13,6 +13,8 @@
 //   `maxCategoryBytes`; every repository gets its `cacheBudgetBytes`, and the same
 //   `maxCategoryBytes`, so an oversize marker recorded under a smaller limit no longer blocks
 //   (OD-13 item 3).
+// - A category past that limit is read from the account's index (CMP-05), when the main thread has
+//   said where it is (`indexOf`).
 // - A call for an account with no open session rejects with UNKNOWN and the call's op.
 // - The account check goes in its 03 §6.2 row's lane (`user`): DataClient.checkAccount carries no
 //   priority, and the check the refusal classifier asks for must not wait behind lists.
@@ -42,10 +44,11 @@ import type {
   StorageFactory,
   Unsubscribe,
 } from '../ports/index.ts';
-import type { CatalogueRepository, DataClient } from '../data/index.ts';
+import type { CatalogueRepository, DataClient, IndexPlace } from '../data/index.ts';
 import {
   createCachedSearch,
   createCatalogueRepository,
+  createIndexPages,
   createRequestScheduler,
   openCatalogueCache,
   type SessionCatalogue,
@@ -64,6 +67,8 @@ export interface DataRuntimeDeps {
   readonly deleteDatabase?: (name: DbName) => Promise<void>;
   /** The device profile's limits, from the boot message (03 §3.4.10). */
   readonly limits: CapabilityLimits;
+  /** Where the account's index is, as far as the main thread has said (index-place.ts). */
+  readonly indexOf?: (accountId: AccountId) => IndexPlace | undefined;
   /** The source factories by type. Default: Xtream only (v0.1). */
   readonly sources?: readonly SourceFactory<unknown>[];
   /** Every secret the runtime holds, each time that set changes: the logger's `setSecrets`. */
@@ -206,6 +211,13 @@ export function createDataRuntime(deps: DataRuntimeDeps): DataClient {
         clock,
         log,
         maxCategoryBytes: limits.maxCategoryBytes,
+        listRefused: createIndexPages({
+          http: deps.transport,
+          place: () => deps.indexOf?.(accountId),
+          sourceKey: provider.sourceKey,
+          maxCategoryBytes: limits.maxCategoryBytes,
+          log,
+        }),
         search,
         ...budget,
       });

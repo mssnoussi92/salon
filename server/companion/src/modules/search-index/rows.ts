@@ -19,7 +19,7 @@ import type { IndexFile } from './types.ts';
 
 /** Raise it when the layout changes: a file of another format is removed, and built again. */
 export const FILE_FORMAT = 1;
-/** Also the largest page of `CMP-05`. */
+/** Also a device's page of a category (`CMP-05`): one or two blocks where its titles stand together. */
 export const ITEMS_PER_BLOCK = 500;
 
 export interface FileHeader extends IndexFile {

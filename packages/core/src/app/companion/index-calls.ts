@@ -1,6 +1,6 @@
 // The search index's calls to the companion (CORE-01e, CORE-16; ADR-0011 §1, §2; 03 §3.4.8, §4.4,
 // §6.2): ask for a build, ask how it goes, stop it, and search. When to call them is core/app/search's
-// to say. `items` comes with its own route (CMP-05).
+// to say. `items` is the data worker's (CMP-05: core/data/index-pages.ts).
 //
 // - None is ever retried here. A search has 3 s, the others 10 s. `ensure` can be asked again at any
 //   time: the companion joins a build that runs, and answers `ready` when the index is fresh.

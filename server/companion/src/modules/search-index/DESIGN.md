@@ -1,4 +1,4 @@
-# The search index (`CMP-03a`, `CMP-03b`): design
+# The search index (`CMP-03a`, `CMP-03b`, `CMP-05`): design
 
 What the companion does between "a device sends an account's login" and "a file can be searched" (§1 to §11), then how it is searched (§12). The items are [docs/briefs/CMP-03a.md](../../../../../docs/briefs/CMP-03a.md) and [docs/briefs/CMP-03b.md](../../../../../docs/briefs/CMP-03b.md); the decision they rest on is [ADR-0011](../../../../../docs/adr/0011-whole-catalogue-search-index.md) §1, §6 and §7, inside the guards of [ADR-0010](../../../../../docs/adr/0010-home-server-services.md) §3. *Measured* means on a prototype of this design in the real companion (the build container, Node 26.13.1); from §6 on, *the real build* is the code of this folder.
 
@@ -22,6 +22,7 @@ What the companion does between "a device sends an account's login" and "a file 
 | `index-files.ts` | main | The folder: the finished files, and the clean-up | here, tested |
 | `residents.ts` | main | The indexes in memory: which stay, one request at a time (§12) | here, tested |
 | `search.ts` | main | One search in one index: the contract's request in, its results out (§12) | here, tested |
+| `pages.ts` | main | One page of a category, in the provider's order (§12) | here, tested |
 | `module.ts` | main | The routes, their limits, the health counts | here, tested |
 
 The folder is `search-index` because `modules/index.ts` is the list of modules; the module's name, and so its path, is `index`. The module turns `features.searchIndex` on. No device calls anything here before `CORE-16`.
@@ -34,6 +35,7 @@ The folder is `search-index` because `modules/index.ts` is the list of modules; 
 | `GET /api/v1/index/:indexId` | **200** the state; **404** `not-found` |
 | `POST /api/v1/index/builds/:indexId/cancel` with `{}` | **204**, always |
 | `POST /api/v1/index/:indexId/search` with a `SearchRequest` | **200** `SearchResults`; **404** `not-found`: there is no index, so ask for a build. **400** `invalid-body` (§12) |
+| `GET /api/v1/index/:indexId/categories/:kind/:categoryId/items?offset=0&limit=500` | **200** `CategoryItemsPage`: at most 500 titles, and how many the category has. **404** `not-found`: there is no index, or no such kind. **400** `invalid-body` (§12) |
 
 - **The ID is in the first answer.** It needs no request to the provider (§4), so the device can store it, close its screen and ask again tomorrow.
 - **Progress is a step, not a percentage:** `categories`, `live`, `movie`, `series`, `saving`. Panels rarely send a list's size, and the films take most of the time: a bar would stand still, then jump. "Reading the films" is true at any moment.
@@ -240,6 +242,24 @@ Eight characters of the ID, enough to follow one index and not enough to ask for
 - **A device that closes its request** has the search done for nothing. It costs some milliseconds, and the limit of 600 a minute bounds it.
 - UNVERIFIED: all of it on CT 110, and with a real catalogue (`CMP-04`).
 
+**A category, page by page** (`pages.ts`, `CMP-05`; ADR-0011 §7). A device whose byte guard refuses a category asks for its titles here, 500 at a time, all pages at once: the first tells how many there are, then four at a time ([the brief](../../../../../docs/briefs/CMP-05.md) §4 says why).
+
+- **The order is the provider's,** as in the file. The matcher's rows have the newest first, so a page takes the rows of the category's places and puts their positions in order: under 10 ms for 71,234 films, each time. Nothing is kept from one page to the next.
+- **The category asked for comes first in each title's `categoryIds`,** as in the provider's own list of it. The device takes a title's language, and the films that Previous and Next walk, from the first. The file has the title's own order.
+- **No second order in the file.** How many blocks a page opens depends on how the provider's list lies. *Measured* on `QA-04`'s titles (build container, 351 categories, 456 pages), with the list as it is and put in two other orders:
+
+| The provider's list | Blocks of a page, P50 / P95 / most | A page, P50 / P95 / longest |
+|---|---|---|
+| Category after category | 1 / 2 / 2 | 1.6 / 8.4 / 18 ms |
+| By date added | 11 / 105 / 139 | 2.9 / 42 / 82 ms |
+| In no order: the worst case | 12 / 106 / 140 | 6.1 / 47 / 87 ms |
+
+- **The first page of an index that isn't in memory opens it too,** as a search does: the reload measured above comes on top.
+- **A category the index doesn't have** gives 200 with `total` 0, not 404: a 404 says that there is no index.
+- **600 pages a minute from one device.** The longest list that a device takes is 189 pages.
+- **A page is a use,** as a search is: the file stays another 30 days.
+- UNVERIFIED: how real whole lists lie. docs/09 has their sizes, not their order.
+
 ## 13. The implementation of the builds
 
 About 3.5 agent-days, each pull request at most 400 lines of code. The specifications began as `it.todo` in `search-index.spec.test.ts`; all of them are tests now, next to the code.
@@ -252,5 +272,5 @@ About 3.5 agent-days, each pull request at most 400 lines of code. The specifica
 | **4. The module** | `IndexBuildRequestSchema` in `core/schemas`; the settings, `companion:dev` and the smoke test's; `index-files.ts`, `builds.ts`, `module.ts`; health; README; the benchmark over the API, with `bench/stub/` deleted | M1–M20: tests now | M |
 
 **What the next items find ready**
-- **`CMP-05`:** `residents.use(indexId, …)` for the index in memory; the categories and their numbers in the header, each title's categories in the matcher, 500 titles to a block.
+- **`CMP-05`:** built (§12).
 - **`CORE-16`:** the answers of §2 and §3; the account in use first, one build at a time, 503 means later; the device's own host in place of `source.invalid`. For the search: `SearchRequestSchema`, `SearchResultsSchema` and `SEARCH_LIMITS` in `core/schemas`; `createIndexCalls` has no `search` yet; 404 means ask for a build.
