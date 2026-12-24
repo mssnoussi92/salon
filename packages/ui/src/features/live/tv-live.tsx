@@ -15,7 +15,7 @@ import { useTranslator } from '../../i18n/use-translator.ts';
 import { Icon } from '../../icons/index.ts';
 import { useApp } from '../../shell/context.ts';
 import { useFocusEngine } from '../../shell/focus/index.ts';
-import { made, part, TilePicture, TV_WINDOW, write } from '../../shell/tv/draw.tsx';
+import { made, part, TilePicture, TV_WINDOW, words } from '../../shell/tv/draw.tsx';
 import { TvStage, tvStyles, WallBoard, type WallWords } from '../../shell/tv/stage.tsx';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
 import type { ListLayout } from '../../virtual/index.ts';
@@ -70,8 +70,6 @@ interface Row<R> extends PaintedTile<R> {
   write(row: R): void;
 }
 
-const PARTS = ['letters', 'number', 'name', 'programme', 'ends', 'also'] as const;
-
 /** The rows of a channel list (05 §3.2): plate, number, name, what is on, star, "ends at 22:00". */
 export function channelRows<E extends LiveEntry, R>(
   model: LiveTv<E, R>,
@@ -119,14 +117,15 @@ export function channelRows<E extends LiveEntry, R>(
     );
     const control = part(nodes, 'row');
     const second = starred ? part(nodes, 'star') : undefined;
-    const [letters, number, name, programme, ends, others] = PARTS.map((id) => part(nodes, id)) as [
-      HTMLElement,
-      HTMLElement,
-      HTMLElement,
-      HTMLElement,
-      HTMLElement,
-      HTMLElement,
-    ];
+    const letters = part(nodes, 'letters');
+    const say = {
+      letters: words(letters),
+      number: words(part(nodes, 'number')),
+      name: words(part(nodes, 'name')),
+      programme: words(part(nodes, 'programme')),
+      ends: words(part(nodes, 'ends')),
+      also: words(part(nodes, 'also')),
+    };
     const logo = new TilePicture(part(nodes, 'logo'), images, 'logo', (missing) => {
       letters.hidden = !missing;
     });
@@ -141,12 +140,12 @@ export function channelRows<E extends LiveEntry, R>(
       const item = model.itemOf(next);
       const guide = model.programmes.get().get(model.epgKeyOf(next));
       const { now: on } = nowNextAt(guide, model.now.get());
-      write(letters, initialsOf(item.title));
-      write(number, item.num === undefined ? '' : String(item.num));
-      write(name, item.title);
-      write(programme, on?.title ?? '');
-      write(ends, on === undefined ? '' : t('live.ends', format.time(on.end)));
-      write(others, model.across === undefined ? '' : also(model.across.sourcesOf(next)));
+      say.letters(initialsOf(item.title));
+      say.number(item.num === undefined ? '' : String(item.num));
+      say.name(item.title);
+      say.programme(on?.title ?? '');
+      say.ends(on === undefined ? '' : t('live.ends', format.time(on.end)));
+      say.also(model.across === undefined ? '' : also(model.across.sourcesOf(next)));
       const pressed = model.starred.get()(next) ? 'true' : 'false';
       if (second !== undefined && second.getAttribute('aria-pressed') !== pressed)
         second.setAttribute('aria-pressed', pressed);
@@ -230,7 +229,7 @@ export function LiveWall<E extends LiveEntry, R>({ model }: { readonly model: Li
   const { t, format } = useTranslator();
   const host = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState<R | undefined>(undefined);
-  const words = useMemo(() => {
+  const wall = useMemo(() => {
     /** The row the remote is on, else the one the list is entered at. */
     const row = (): R | undefined => {
       const at = engine.focused.get();
@@ -271,12 +270,12 @@ export function LiveWall<E extends LiveEntry, R>({ model }: { readonly model: Li
     host.current?.append(board.node);
     let rest: Unsubscribe | undefined;
     const follow = (): void => {
-      board.say(words.say);
+      board.say(wall.say);
       rest?.();
-      rest = clock.after(WINDOW_REST_MS, () => setShown(() => words.row()));
+      rest = clock.after(WINDOW_REST_MS, () => setShown(() => wall.row()));
     };
     follow();
-    setShown(() => words.row());
+    setShown(() => wall.row());
     const stops = [engine.focused, model.list, model.channels, model.programmes, model.now].map(
       (store: ReadableStore<unknown>) => store.subscribe(follow),
     );
@@ -286,7 +285,7 @@ export function LiveWall<E extends LiveEntry, R>({ model }: { readonly model: Li
       board.leave();
       board.node.remove();
     };
-  }, [clock, engine, model, words]);
+  }, [clock, engine, model, wall]);
 
   const item = shown === undefined ? undefined : model.itemOf(shown);
   return (

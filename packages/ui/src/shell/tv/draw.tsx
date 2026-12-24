@@ -31,9 +31,13 @@ export function part(root: readonly HTMLElement[], name: string): HTMLElement {
   throw new Error(`no part ${name}`);
 }
 
-/** Writes a line, only when it says something else. */
-export function write(node: HTMLElement, text: string): void {
-  if (node.textContent !== text) node.textContent = text;
+/** What writes a line of words into `node`: only when they change, and into the same text node. */
+export function words(node: HTMLElement): (text: string) => void {
+  const text = document.createTextNode('');
+  node.append(text);
+  return (say) => {
+    if (text.data !== say) text.data = say;
+  };
 }
 
 /** What a tile's picture has come to: nothing asked, on its way, there, or none to be had. */

@@ -23,6 +23,9 @@
   overflow: hidden;
   inline-size: 100%;
   block-size: 100%;
+
+  /* Opaque, so that the browser draws nothing of the page's own wall under it. */
+  background-color: var(--color-wall-mid);
   will-change: transform;
 }
 

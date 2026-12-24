@@ -58,16 +58,16 @@ const WAIT_MS = 100;
 export class WallBoard {
   readonly node = document.createElement('div');
   private readonly title = document.createElement('p');
-  private readonly name = document.createElement('bdi');
-  private readonly facts = document.createElement('p');
+  private readonly name = document.createTextNode('');
+  private readonly facts = document.createTextNode('');
   private readonly end = document.createElement('div');
   private readonly draw: ((chips: readonly LanguageChip[], into: HTMLElement) => void) | undefined;
   private readonly clock: Pick<Clock, 'after'>;
   private readonly ruler: CanvasRenderingContext2D | null;
   private readonly room: number;
-  private readonly family: string;
   private said = { title: '', facts: '', chips: '' };
-  private size = 0;
+  /** Which of the sizes the title has; none yet. */
+  private size = -1;
   private waiting: Unsubscribe | undefined;
   private next: (() => WallWords) | undefined;
 
@@ -87,13 +87,20 @@ export class WallBoard {
     this.node.className = cx(styles.words, line ? styles.oneLine : styles.twoLines);
     this.node.setAttribute('aria-hidden', 'true');
     this.node.dataset['stage'] = 'words';
-    this.name.dir = 'auto';
-    this.title.append(this.name);
-    this.facts.className = styles.facts ?? '';
+    const name = document.createElement('bdi');
+    name.dir = 'auto';
+    name.append(this.name);
+    this.title.append(name);
+    const facts = document.createElement('p');
+    facts.className = styles.facts ?? '';
+    facts.append(this.facts);
     this.end.className = styles.chips ?? '';
-    this.node.append(this.title, this.facts, this.end);
+    this.node.append(this.title, facts, this.end);
+    // In TV px: the canvas knows nothing of the root's size, and the proportions are the same.
     this.ruler = document.createElement('canvas').getContext('2d');
-    this.family = getComputedStyle(document.documentElement).fontFamily;
+    if (this.ruler !== null) {
+      this.ruler.font = `600 100px ${getComputedStyle(document.documentElement).fontFamily}`;
+    }
     this.fit('');
   }
 
@@ -121,28 +128,22 @@ export class WallBoard {
     const { title, facts, chips = NO_CHIPS } = this.next();
     const codes = chips.join(' ');
     if (title !== this.said.title) {
-      this.name.textContent = title;
+      this.name.data = title;
       this.fit(title);
     }
-    if (facts !== this.said.facts) this.facts.textContent = facts;
+    if (facts !== this.said.facts) this.facts.data = facts;
     if (codes !== this.said.chips) this.draw?.(chips, this.end);
     this.said = { title, facts, chips: codes };
   }
 
-  /** Measured on a canvas: no layout is asked for in the key's frame. */
+  /** Measured on a canvas, once: no layout is asked for in the key's frame. */
   private fit(title: string): void {
-    const at = this.ruler === null ? 0 : TITLE_SIZES.findIndex((size) => this.fits(title, size));
+    // The width of a title of 1 TV px, with the look's tracking.
+    const width = this.ruler === null ? 0 : this.ruler.measureText(title).width * 0.0096;
+    const at = TITLE_SIZES.findIndex((rem) => width * rem * 16 <= this.room);
     const size = at < 0 ? TITLE_SIZES.length - 1 : at;
-    if (size === this.size && this.title.className !== '') return;
+    if (size === this.size) return;
     this.size = size;
     this.title.className = cx(styles.title, size > 0 && styles.small);
-  }
-
-  private fits(title: string, rem: number): boolean {
-    const { ruler } = this;
-    if (ruler === null) return true;
-    // In TV px: the canvas knows nothing of the root's size, and the proportions are the same.
-    ruler.font = `600 ${rem * 16}px ${this.family}`;
-    return ruler.measureText(title).width * 0.96 <= this.room;
   }
 }

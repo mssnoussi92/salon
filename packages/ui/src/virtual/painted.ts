@@ -96,6 +96,7 @@ const MIRRORED = [FOCUS_NUDGE_ATTRIBUTE, PRESSED_ATTRIBUTE] as const;
 
 interface Cell<T, Tile> {
   readonly li: HTMLLIElement;
+  readonly place: Place;
   readonly tile: Tile;
   index: number | undefined;
   item: T | undefined;
@@ -106,15 +107,25 @@ interface Cell<T, Tile> {
 interface Line<T, Tile> {
   readonly node: HTMLElement;
   readonly cells: Cell<T, Tile>[];
+  readonly place: Place;
   line: number | undefined;
-  /** Where it stands, as last written. */
-  place: string;
 }
 
-function move(node: HTMLElement, x: number, y: number): string {
-  const place = `translate(${x}px, ${y}px)`;
-  if (node.style.transform !== place) node.style.transform = place;
-  return place;
+/** Where a layer or a tile stands, as last written: reading a style back costs more than writing it. */
+class Place {
+  private readonly node: HTMLElement;
+  private at = '';
+
+  constructor(node: HTMLElement) {
+    this.node = node;
+  }
+
+  go(x: number, y: number): void {
+    const place = `translate(${x}px, ${y}px)`;
+    if (this.at === place) return;
+    this.at = place;
+    this.node.style.transform = place;
+  }
 }
 
 /** A painter with the code that draws with it, and the lines it keeps around the ones on screen. */
@@ -134,6 +145,7 @@ class TileBoard<T, Tile extends PaintedTile<T>> implements Board {
   private readonly shown = new Map<number, Cell<T, Tile>>();
   private readonly focus: PaintedFocus<T, Tile>;
   private readonly layers: readonly HTMLElement[];
+  private readonly places: readonly Place[];
   /** What the focus shows now. */
   private lit: { index: number; item: T; second: boolean } | undefined;
   private unhold: Unsubscribe | undefined;
@@ -149,6 +161,7 @@ class TileBoard<T, Tile extends PaintedTile<T>> implements Board {
     this.focus = painter.focus(list.secondId !== undefined);
     const { over, under } = this.focus;
     this.layers = under === undefined ? [over] : [under, over];
+    this.places = this.layers.map((node) => new Place(node));
     for (const node of this.layers) {
       node.classList.add(styles.focus ?? '');
       node.setAttribute('aria-hidden', 'true');
@@ -244,18 +257,20 @@ class TileBoard<T, Tile extends PaintedTile<T>> implements Board {
     const alone = this.list.geometry?.columns === 1;
     const cells: Cell<T, Tile>[] = [];
     let node: HTMLElement;
+    let place: Place;
     if (alone) {
       const cell = this.cell();
       cells.push(cell);
-      node = cell.li;
+      ({ li: node, place } = cell);
       node.classList.add(styles.alone ?? '');
     } else {
       node = document.createElement('div');
       node.setAttribute('role', 'none');
       node.className = styles.line ?? '';
+      place = new Place(node);
     }
     track.insertBefore(node, focus.over);
-    const line: Line<T, Tile> = { node, cells, line: undefined, place: '' };
+    const line: Line<T, Tile> = { node, cells, place, line: undefined };
     lines.push(line);
     return line;
   }
@@ -272,7 +287,14 @@ class TileBoard<T, Tile extends PaintedTile<T>> implements Board {
       tile.second.tabIndex = -1;
       tile.second.setAttribute(FOCUS_ID_ATTRIBUTE, secondId);
     }
-    return { li, tile, index: undefined, item: undefined, passing: false };
+    return {
+      li,
+      place: new Place(li),
+      tile,
+      index: undefined,
+      item: undefined,
+      passing: false,
+    };
   }
 
   /** Writes a line: the tiles whose item or state changed, and its place. */
@@ -289,11 +311,11 @@ class TileBoard<T, Tile extends PaintedTile<T>> implements Board {
       }
       this.write(cell, index);
       const { x, y } = tilePosition(index, g, this.list.dir);
-      if (node === cell.li) line.place = move(node, x, y);
+      if (node === cell.li) line.place.go(x, y);
       else {
         // Across: the tile's own, the same for good. Along: the line's.
-        move(cell.li, x, 0);
-        if (column === 0) line.place = move(node, 0, y);
+        cell.place.go(x, 0);
+        if (column === 0) line.place.go(0, y);
       }
     });
     for (let rest = indexes.length; rest < cells.length; rest += 1) this.hide(cells[rest]);
@@ -358,10 +380,8 @@ class TileBoard<T, Tile extends PaintedTile<T>> implements Board {
     if (moved && before !== undefined) this.pause();
     this.lit = { index, item, second };
     const { x, y } = tilePosition(index, g, list.dir);
-    for (const node of this.layers) {
-      move(node, x, y);
-      if (before === undefined) node.style.visibility = '';
-    }
+    this.places.forEach((place) => place.go(x, y));
+    if (before === undefined) this.layers.forEach((node) => (node.style.visibility = ''));
     const tile = this.shown.get(index)?.tile;
     // In a race the tiles are drawn before the focus is there: nothing of the former one's is left.
     const again = drawn && tile !== undefined;

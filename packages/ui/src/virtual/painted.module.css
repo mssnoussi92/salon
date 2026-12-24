@@ -35,6 +35,7 @@
 }
 
 .focus {
+  contain: size layout;
   pointer-events: none;
 }
 
