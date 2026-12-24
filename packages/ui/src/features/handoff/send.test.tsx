@@ -92,6 +92,18 @@ describe('the code (05 §4.3.2: six boxes that behave as one field)', () => {
     expect(s.reason()).toBe('Tick at least one account.');
   });
 
+  it('more accounts ticked than one code carries: the button says so before the code is typed', async () => {
+    const many = Array.from({ length: 41 }, (_, i) =>
+      view(i + 1, { nickname: `Trial ${String(i)}` }),
+    );
+    const s = await startSend(fakeSendDeps(many));
+    sync(() => s.ticks()[0]?.click());
+    expect(plain(s.sendButton().textContent)).toBe('Send 41 accounts');
+    expect(s.reason()).toBe('Tick 40 accounts at most: that’s the most one code carries.');
+    sync(() => s.ticks()[1]?.click());
+    expect(s.reason()).toBe('Enter the 6 digits shown on the TV.');
+  });
+
   it('from the TV’s QR code (`?code=`): the six digits are there, and the focus is past them', async () => {
     const s = await startSend(two(), `/send?code=${CODE}`, { from: 'address' });
     expect(s.path()).toBe(`/send?code=${CODE}`);

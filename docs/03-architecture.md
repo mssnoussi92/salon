@@ -311,7 +311,7 @@ flowchart LR
 | RouteSelector | main | Picks the ordered playback routes (engine, relay, external) from the capability table, runtime probes and learned failures | PLY-03, MOV-04 |
 | SearchService | main | One search over one account or all of them: each account's index when it has one, its opened categories otherwise; the pause, one list in one order (v0.2) | SRCH-01/02/03/10 |
 | AccountIndexes | main | Which account has an index on the companion; asks for one, follows it, stops it when something plays (v0.2) | SRCH-03, US-37 AC3 |
-| HandoffService | main | Receive (TV) and send (phone) 1 to 20 accounts through the companion: the code and its polling, the received accounts with their checks, matches and ticks, and the one-go keep (`CORE-17`, round 14; §4.7) | ONB-05, SRV-19 |
+| HandoffService | main | Receive (TV) and send (phone) 1 to 40 accounts through the companion: the code and its polling, the received accounts with their checks, matches and ticks, and the one-go keep (`CORE-17`, round 14; §4.7) | ONB-05, SRV-19 |
 | UpdateService | main | Polls `/version.json` on returning to Home; shows "Update available"; recovers from a failed chunk load | SRV-20 |
 | DiagnosticsService | main | Logger, redactor, performance log, the key test's keys, data versions; the screen adds the capability report (`core/capabilities/format-checks.ts`, US-52b) | DIAG-05/10 |
 | Image pipeline | main | TMDB size rewriting; queue of at most 6; cancels work for tiles that left the screen; placeholders | PERF-04, MOV-06 |
@@ -345,7 +345,7 @@ flowchart LR
 flowchart LR
   in["HTTP from Caddy<br/>loopback only"] --> guard["Guards<br/>source-address allowlist, Host check (own channel's origins),<br/>Origin + JSON check, body limits, rate limits"]
   guard --> health["Health and capabilities"]
-  guard --> hand["Handoff module<br/>in-memory slots (at most 16), 10 min TTL,<br/>read once, 1 to 20 accounts each,<br/>polls answered at once"]
+  guard --> hand["Handoff module<br/>in-memory slots (at most 16), 10 min TTL,<br/>read once, 1 to 40 accounts each,<br/>polls answered at once"]
   guard --> index["Index module<br/>one build at a time in a worker_threads worker,<br/>the resident indexes in one budget (ADR-0011 table),<br/>search + paged category items"]
   guard --> qa["QA sink<br/>staging instance only"]
   index --> xt["core/sources/xtream<br/>role = server"]
@@ -1153,7 +1153,7 @@ interface ServerCapabilities {
   appOrigins: { lan?: string; tailnet?: string };    // this channel's origins, for the handoff QR code
 }
 interface HandoffSession { code: string; pollToken: string; expiresAt: number }   // 6 digits, 128 bits, 10 min
-/** ADR-0012 §3 (amended, OD-16): 1 to 20 accounts, in the phone's order; server memory only, read once, never logged. */
+/** ADR-0012 §3 (amended, OD-16): 1 to 40 accounts, in the phone's order; server memory only, read once, never logged. */
 interface HandoffAccount { sourceType: SourceType; nickname?: string; config: unknown; secrets: SourceSecrets }
 interface HandoffEnvelope { v: 2; enc: 'none'; accounts: HandoffAccount[] }
 interface IndexStatus { indexId: IndexId; state: 'building' | 'ready' | 'failed';
@@ -1633,7 +1633,7 @@ sequenceDiagram
     PH->>P: account check (ONB-06) on the phone first
     P-->>PH: Active
   end
-  PH->>C: PUT /api/v1/handoff/sessions/482913 (envelope v2, 1 to 20 accounts, enc none)
+  PH->>C: PUT /api/v1/handoff/sessions/482913 (envelope v2, 1 to 40 accounts, enc none)
   C->>C: check the schema and the size, keep it in memory only, never logged
   TV->>C: next poll
   C-->>TV: 200 envelope (read once, then deleted)
@@ -1646,7 +1646,7 @@ sequenceDiagram
 ```
 
 - **Delivery** takes at most about 2 s plus network time, inside the 3 s target. There's **no long-poll** (CTO M-4), so Caddy needs no special flushing. Wrong codes are limited to **5 per minute per source address**, after which that address waits 1 minute (US-05 AC5).
-- **Limits:** 1 to 20 accounts, a 32 KB body, 16 open codes per instance (§7.5; why: ADR-0012 §6).
+- **Limits:** 1 to 40 accounts, a 64 KB body, 16 open codes per instance (§7.5; why: ADR-0012 §6).
 - **Reading needs the `pollToken`,** which only the TV has, so guessing a code can at most *send* accounts. The TV checks every account and saves nothing until the person presses Keep; until then the accounts are in the page's memory.
 - **Same server and user name = the same account.** `HandoffService` compares the parsed config's `SourceKey` and the trimmed user name on the main thread, as the login form does, and shows neither. A match goes through `AccountService.replace` (the same server, so the library stays): id, nickname, order and language choices stay too, and a failed or unanswered check changes nothing. Anything else is a new account.
 - **Replace isn't a default any more:** a new account whose check answered Active, on the server of a saved one that is out (or has under 6 h left), can take its place through the same `replace`, only when the person ticks it. `HandoffService` makes the offers (ADR-0012 §10): never for a saved account that a received one matches (two `replace` calls on one id would lose a login), and each saved account on one row only, the first new account of its server, in the phone's order, that answered Active. One that didn't answer gets no offer: `replace` would check it again and reject (US-08 AC4).
@@ -2117,7 +2117,7 @@ flowchart LR
 | Companion API | CSRF from another origin | No cookies and no ambient authentication. State changes require `Content-Type: application/json` (so a preflight happens, and the server sends no CORS headers) and an `Origin` that is either absent or on the allowlist. |
 | Companion API | Use from outside the household | Source address must be in the LAN range (from config) or `100.64.0.0/10` / `fd7a:115c:a1e0::/48` (tailnet). Checked in Caddy **and** in the app (US-58 AC3). |
 | Companion index build | **SSRF**: a LAN user makes the server fetch internal URLs, such as the Proxmox UI | Outbound guard: `http`/`https` only; the host is resolved once and for IPv4 only, the address checked is the one connected to, and **public addresses only** are allowed (no RFC 1918, loopback, link-local, CGNAT or tailnet); `GET /player_api.php` only; redirects are checked the same way; response size limit (100 MB) and time limit |
-| Handoff | Guessing codes; accounts slipped onto a TV; more credentials in one message (up to 20 accounts, OD-16) | 6 digits, 10 min, 5 tries per minute per address, read once. **Reading needs the poll token,** so a guessed code can only send. The TV checks every account, shows each one with its server (partly hidden) and saves nothing before **Keep**; an update whose check fails changes nothing, and nothing is replaced without a tick. The body and the slots are bounded (32 KB, 16 codes), in memory only, never logged. Comparing user names happens on the device and is never shown or logged. |
+| Handoff | Guessing codes; accounts slipped onto a TV; more credentials in one message (up to 40 accounts, OD-16) | 6 digits, 10 min, 5 tries per minute per address, read once. **Reading needs the poll token,** so a guessed code can only send. The TV checks every account, shows each one with its server (partly hidden) and saves nothing before **Keep**; an update whose check fails changes nothing, and nothing is replaced without a tick. The body and the slots are bounded (32 KB, 16 codes), in memory only, never logged. Comparing user names happens on the device and is never shown or logged. |
 | UI | **XSS** through provider text (names, plots, EPG) | Text-only rendering; a lint rule bans `innerHTML` and its equivalents; CSP `script-src 'self'` |
 | UI | Hostile image or link URLs (`javascript:`) | Only the `http:` and `https:` schemes are accepted from provider data |
 | Import file | Hostile or malformed JSON | 5 MB limit, schema validation, never evaluated, all-or-nothing |
@@ -2161,7 +2161,7 @@ It runs hls.js with `enableWorker: false`, so it starts no worker of its own. It
   - route parameters are parsed as IDs
   - imports are validated against a schema
 - **Server:**
-  - every body is validated against a schema, with size limits: handoff ≤ 32 KB (1 to 20 accounts, ADR-0012 §6; 8 KB before OD-16) and at most 16 open codes per instance, index build ≤ 2 KB, a search and a smart category's page ≤ 64 KB (they carry the excluded category IDs)
+  - every body is validated against a schema, with size limits: handoff ≤ 64 KB (1 to 40 accounts, ADR-0012 §6; 8 KB before OD-16) and at most 16 open codes per instance, index build ≤ 2 KB, a search and a smart category's page ≤ 64 KB (they carry the excluded category IDs)
   - codes must be exactly 6 digits
   - `indexId` must be 32 hex characters
   - the outbound guard from §7.2 applies

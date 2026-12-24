@@ -12,9 +12,9 @@ import type { CompanionModule } from './module.ts';
 
 /** How long a code lives, and the longest an account stays here (ADR-0012 §6). */
 export const CODE_LIFETIME_MS = 10 * 60_000;
-/** 20 accounts with every field at its limit are about 24 KB. */
-export const ENVELOPE_LIMIT = 32 * 1024;
-/** Together at most 512 KB of envelopes. A household opens one or two. */
+/** 40 accounts with every field at its limit are about 48 KB. */
+export const ENVELOPE_LIMIT = 64 * 1024;
+/** Together at most 1 MB of envelopes. A household opens one or two. */
 export const MAX_OPEN_CODES = 16;
 /** US-05 AC5: after this many wrong codes within a minute, the address waits a minute. */
 export const MAX_WRONG_CODES = 5;

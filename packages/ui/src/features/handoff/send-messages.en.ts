@@ -36,7 +36,7 @@ export const handoffSendEn = {
   'handoff.send.sending': 'Sending…',
   'handoff.send.block.code': 'Enter the 6 digits shown on the TV.',
   'handoff.send.block.tick': 'Tick at least one account.',
-  'handoff.send.block.many': 'Tick 20 accounts at most: that’s the most one code carries.',
+  'handoff.send.block.many': 'Tick 40 accounts at most: that’s the most one code carries.',
   'handoff.send.block.wait': 'Too many wrong codes. Wait a minute, then try again.',
   'handoff.send.sent': 'Sent. Look at the TV.',
   'handoff.send.sent.count': (n: number) =>
@@ -60,7 +60,7 @@ export const handoffSendEn = {
       other:
         'The saved details of # accounts you ticked can’t be read on this device any more, so nothing was sent. They are unticked now: replace their details in Accounts to send them.',
     }),
-  'handoff.send.many': 'One code carries 20 accounts at most, so nothing was sent. Untick some.',
+  'handoff.send.many': 'One code carries 40 accounts at most, so nothing was sent. Untick some.',
   'handoff.send.foot':
     'They go through your home server, which deletes them as soon as the TV has them.',
   /** The screen waits for the companion's answer (CORE-12 asks once, after the first paint). */

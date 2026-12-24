@@ -51,13 +51,13 @@ export const SourceSecretsSchema = v.object({
   token: v.exactOptional(v.string()),
 });
 
-/** The saved accounts Salon supports (US-06 AC2), so the phone's "All" always fits (ADR-0012 §6). */
-export const HANDOFF_MAX_ACCOUNTS = 20;
+/** Twice the 20 saved accounts of US-06 AC2: a household has 22 (ADR-0012 §6, AM-46). */
+export const HANDOFF_MAX_ACCOUNTS = 40;
 
 /**
  * The handoff envelope, version 2 (ADR-0012 §3): `PUT` by the phone, read once by the TV (CMP-02,
  * CORE-17). Unknown keys are dropped; any other version is refused. `config` stays `unknown` here:
- * the source type's own parser reads it (ONB-02). The server's 32 KB body limit (03 §7.5) is
+ * the source type's own parser reads it (ONB-02). The server's 64 KB body limit (03 §7.5) is
  * Fastify's, not the schema's.
  */
 export const HandoffEnvelopeSchema = v.object({

@@ -75,7 +75,7 @@ describe('saved accounts (ADR-0012 §7)', () => {
     expect(h.companion.sent).toEqual([]);
   });
 
-  it('sends 20 at most', async () => {
+  it('sends 40 at most', async () => {
     const h = await setupHandoff();
     const ids: AccountId[] = [];
     for (let i = 0; i <= HANDOFF_MAX_ACCOUNTS; i += 1) {
@@ -83,7 +83,7 @@ describe('saved accounts (ADR-0012 §7)', () => {
     }
     await expect(h.service.send(CODE, ids)).resolves.toMatchObject({ why: 'too-many' });
     expect(h.companion.sent).toEqual([]);
-    await expect(h.service.send(CODE, ids.slice(1))).resolves.toEqual({ kind: 'sent', count: 20 });
+    await expect(h.service.send(CODE, ids.slice(1))).resolves.toEqual({ kind: 'sent', count: 40 });
   });
 });
 

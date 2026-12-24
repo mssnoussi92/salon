@@ -79,7 +79,7 @@ describe('the input source with PLT-03’s key maps (US-11b; 05 §5.7, §6.1)', 
     input.dispose();
   });
 
-  it('the CHiQ launcher: the remote’s names, digits and CH±; Back is the launcher’s bridge, never a key', () => {
+  it('the CHiQ launcher: the remote’s names, digits and CH±; Back is the bridge, or the Escape its app sends', () => {
     const { input, press } = inputFor('android-launcher');
     const names = ['ArrowUp', 'Enter', 'MediaPlayPause', 'ChannelUp', '5', 'ColorF0Red'];
     expect(names.map((name) => press(name))).toEqual([
@@ -91,7 +91,7 @@ describe('the input source with PLT-03’s key maps (US-11b; 05 §5.7, §6.1)', 
       'red',
     ]);
     expect([press('Escape'), press('', 461), press('GoBack')]).toEqual([
-      undefined,
+      'back',
       undefined,
       undefined,
     ]);
