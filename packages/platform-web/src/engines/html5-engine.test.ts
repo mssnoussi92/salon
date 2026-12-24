@@ -196,6 +196,7 @@ describe('a picture this browser can’t draw (CORE-20): it plays the sound of a
     const source = await hevcOn(true);
     expect(await outcome(engine.load(source, { muted: true, signal: live() }))).toEqual({
       kind: 'decode',
+      soundAlone: true,
     });
     await engine.release();
     expect(t.video.hasAttribute('src')).toBe(false);
@@ -206,7 +207,7 @@ describe('a picture this browser can’t draw (CORE-20): it plays the sound of a
     const source = await hevcOn(true);
     expect(await outcome(engine.load(source, { signal: live() }))).toEqual({ kind: 'blocked' });
     engine.setMuted(true);
-    expect(await outcome(engine.play())).toEqual({ kind: 'decode' });
+    expect(await outcome(engine.play())).toEqual({ kind: 'decode', soundAlone: true });
   });
 
   it.each(['mp4', 'mkv'])('an H.264 .%s has its size by then: it plays', async (ext) => {

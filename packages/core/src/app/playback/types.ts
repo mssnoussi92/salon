@@ -135,6 +135,17 @@ export interface SeekInPlace {
 }
 
 /**
+ * What an engine rejects a start with when the stream gives its sound and no picture: `decode`, and
+ * this, so that the words don't blame the file's format (CHORE-CARDS-18). Not part of the frozen
+ * `EngineError`: the classifier looks for it. The html5 engine alone says it (CORE-20). Proposed as
+ * `EngineError.soundAlone?` (contract change, TL).
+ */
+export interface SoundAlone extends EngineError {
+  readonly kind: 'decode';
+  readonly soundAlone: true;
+}
+
+/**
  * One subtitle of text from outside the stream (PLY-07a): its times in seconds, and its words as
  * WebVTT cue text, lines joined by `\n`, escaped, with the tags `<i>`, `<b>` and `<u>` only.
  */

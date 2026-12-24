@@ -1964,7 +1964,7 @@ function toAppError(caught: unknown, op: OperationId): AppError;
 | `PROVIDER_DOWN` | HTTP 5xx, Cloudflare 52x, or 429, after the scheduler's retries (429: TL, `CORE-04b`, #39); keeps `httpStatus` and `retryAfterMs` | Same (backoff only; no circuit breaker, ADR-0004 §4) | Retry |
 | `DEVICE_OFFLINE` | `navigator.onLine === false` and the request failed | Waits for the `online` event | Retry |
 | `NOT_XTREAM` | The account check returned HTML or something that isn't JSON | No | Edit |
-| `FORMAT_UNSUPPORTED` | Engine `format`/`decode` error while the account is OK | Next route **once** | Open in VLC / another app, Back |
+| `FORMAT_UNSUPPORTED` | Engine `format`/`decode` error while the account is OK. `details` is `no picture` when the sound plays alone (`CHORE-CARDS-18`): the table has words of its own for it | Next route **once** | Open in VLC / another app, Back |
 | `TITLE_REMOVED` | 404 on the stream (when it can be seen) | No | Back |
 | `STREAM_FAILED` | Start failure the classifier can't pin down | Per LIVE-08 / PLY-14 | Retry, Next channel, Back |
 | `COMPANION_UNAVAILABLE` | Companion unreachable (v0.2). In v0.1 a 404 on `/api/*` means "no companion", not this error. | Search: its opened categories, and the companion again after 30 s (§4.4) | Non-blocking notice |

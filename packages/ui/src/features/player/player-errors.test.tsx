@@ -209,6 +209,18 @@ describe('the other playback conditions in the player’s panel (05 §4.14.2)', 
     expect(p.playback.play.mock.lastCall?.[0].itemKey).toBe(ctx.itemKey);
   });
 
+  it('the sound plays and the picture doesn’t: said so, never "This video is MP4", with the same ways out (CHORE-CARDS-18)', async () => {
+    const h = await open({ ...FILM, container: 'mp4' });
+    const error = appError('FORMAT_UNSUPPORTED', 'play', { details: 'no picture' });
+    fail(h, h.ctx, error, ['copy-link']);
+    await settle();
+    expect(panel(h.p)).toEqual({
+      title: 'Sound, but no picture',
+      sentence: 'This device plays the sound of this video, but can’t show its picture in Salon.',
+      buttons: [streamLinkEn['link.copy'], 'Try here anyway', 'Back', 'Details'],
+    });
+  });
+
   it('on the TV, with no other app: "this TV", Try here anyway first; in French', async () => {
     const h = await open({ ...FILM, container: 'avi' }, { uiMode: 'tv', locale: 'fr-FR' });
     fail(h, h.ctx, appError('FORMAT_UNSUPPORTED', 'play'));

@@ -54,6 +54,8 @@ describe('the table (03 §6.1: one row per code)', () => {
         reached.add(describeError(appError(code, 'play'), context).condition);
       }
     }
+    const noPicture = appError('FORMAT_UNSUPPORTED', 'play', { details: 'no picture' });
+    reached.add(describeError(noPicture).condition);
     expect([...reached].sort()).toEqual([...ERROR_CONDITIONS].sort());
   });
 });
@@ -196,6 +198,18 @@ describe('describeError: playback', () => {
       maxConnections: 0,
     });
     expect(format.facts).toEqual({ place: 'play', tv: false, live: false, container: 'mkv' });
+  });
+
+  it('a sound without a picture is a condition of its own, with a format’s actions (CHORE-CARDS-18)', () => {
+    const error = appError('FORMAT_UNSUPPORTED', 'play', { details: 'no picture' });
+    expect(describeError(error)).toMatchObject({
+      condition: 'no-picture',
+      actions: actionsOf('FORMAT_UNSUPPORTED', 'play'),
+      details: 'FORMAT_UNSUPPORTED · play · no picture',
+    });
+    expect(describeError(appError('FORMAT_UNSUPPORTED', 'play')).condition).toBe(
+      'format-unsupported',
+    );
   });
 });
 
