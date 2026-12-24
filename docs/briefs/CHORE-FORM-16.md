@@ -8,7 +8,7 @@
 | Reviewer | A different agent |
 | Design PR first? | no |
 | Brief written by, date | FE-1 for the orchestrator, 2026-12-23 |
-| Status | In review (PR #PRNUM) |
+| Status | In review (PR #115) |
 
 ## 1. Goal
 In the TV's layout with a mouse (a laptop with `?ui=tv`; later the LG's pointer), a press on **Check account** did nothing about once in twelve. While a field is edited the form is shifted up, to leave room for the keyboard. The press takes the focus from the field, so the form came down between the button's `mousedown` and its `mouseup`: the release landed on a field, and there was no click. OK on a remote isn't concerned.
