@@ -25,6 +25,7 @@ import {
   itemOf,
   ITEMS_PER_BLOCK,
   rowOf,
+  RULES,
   type FileHeader,
   type ItemRow,
 } from './rows.ts';
@@ -171,6 +172,7 @@ export function createIndexFileMaker(room: () => number = () => Infinity): Index
       const header: FileHeader = {
         format: FILE_FORMAT,
         builtAt,
+        rules: RULES,
         counts: { ...counts },
         categories: categories.map((category) => ({
           ...category,
@@ -186,7 +188,7 @@ export function createIndexFileMaker(room: () => number = () => Infinity): Index
       // `wx` makes a new file: one left behind would keep its own mode.
       await rm(partFile, { force: true });
       await writeFile(partFile, parts, { flag: 'wx', mode: 0o600, flush: true });
-      return { builtAt, counts: header.counts };
+      return { builtAt, rules: header.rules, counts: header.counts };
     },
   };
 }

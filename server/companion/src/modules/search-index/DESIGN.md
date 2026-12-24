@@ -50,11 +50,12 @@ The folder is `search-index` because `modules/index.ts` is the list of modules; 
 | What is known of this index | `POST /builds` | `GET` |
 |---|---|---|
 | It is being built | 202 `building`, joined | `building` |
-| A file of less than 6 h | 200 `ready` | `ready` |
+| A file of less than 6 h, made by today's rules (§5) | 200 `ready` | `ready` |
 | Its last build failed or was stopped less than 5 min ago | 200 `failed` | `failed` |
 | An older file, or nothing | starts: 202. If another index is being built: 503 | `ready`, or 404 |
 
 - **`builtAt` means it can be searched**, whatever the state. A refresh and a failure both keep the last good file, so the search never goes away because an update does.
+- **A file made by other rules is an old file** (`CHORE-SEARCH-17`), however new it is: it answers, and the next request for a build starts one. Nothing starts by itself, and the device isn't told: it asks when what it knows is 24 h old (`core/app/search/DESIGN.md` §3), so the titles of before last a day at most where Search is used. To say it in the answer would take a new field of the contract. The build that follows writes today's rules, so there is one more build after such a release, not one per request; one that fails rests like any other.
 - **Why the second account isn't queued.** Its login would wait in the server's memory while another build runs; US-37 AC3 allows it "only while the build runs". The device keeps its own logins and asks again: the account in use first, the others after (`CORE-16`).
 - **Why a failure rests for 5 minutes.** Two devices with Search open would otherwise ask a provider that refuses them in a loop. A stopped build rests too: it was stopped for a film (§8), and the phone in the next room would bring it back at once. The price: a search opened in those minutes looks in the categories already opened, as it does before the first build.
 - **Except after `AUTH_REFUSED`, for another login** (review of PR #91; M20). The index ID holds no password, so a corrected one would be told `AUTH_REFUSED` for 5 minutes. The companion keeps an HMAC of the refused login in memory for that time, and nothing else of it: the same login rests, another one builds.
@@ -75,12 +76,13 @@ The grouping of the same film across accounts (ADR-0020 §2) is the device's: th
 
 `<indexId>.rows` in `SALON_INDEX_DIR` (the folder 0700, the file 0600), described at the top of `rows.ts`:
 
-1. **a line of JSON:** the format, `builtAt`, the counts, the categories with their language tags and number of titles, and the sizes of what follows;
+1. **a line of JSON:** the format, `builtAt`, the versions of the rules that made it, the counts, the categories with their language tags and number of titles, and the sizes of what follows;
 2. **the matcher's prepared rows,** seven gzip members: `packRows` makes them once, at the build, and `searchEngineOf` searches them as they are read back. The words, the places and the ranges are JSON; the lists of numbers are four bytes a number, the smallest first, and are copied when read: a buffer may start where a typed array can't;
 3. **the items,** 500 to a gzip block. The matcher gives each title's place in the file (`at`) with its rank; `at / 500` is the block. A resident index keeps the blocks compressed.
 
 - **Why not one JSON row per title,** as `QA-15`'s stub had: it does not fit (§7).
-- **The format's number** covers the words too. `core/search` and `core/domain/text` decide them, the query is cut by the same code *today*, and a file made by last month's would quietly miss titles. So does the layout, and so do the language tags of the categories. Test F7 (`index-format.test.ts`) fails when one of them changes for its fixed names, and says what to do. A file of another format is removed at the start; the device finds a 404 and asks for a build.
+- **The format's number** covers the words too. `core/search` and `core/domain/text` decide them, the query is cut by the same code *today*, and a file made by last month's would quietly miss titles. So does the layout. Test F7 (`index-format.test.ts`) fails when one of them changes for its fixed names, and says what to do. A file of another format is removed at the start; the device finds a 404 and asks for a build.
+- **The versions of the rules** (`RULES` in `rows.ts`, `CHORE-SEARCH-17`) are those of the clean titles (`TITLE_RULES`) and of the categories' language tags (`CONTENT_LANGUAGE_RULES`). They change what a title looks like and its rank, but never which titles are found: a row holds every word of the raw name, on one side or the other. So a file made by other ones, older or newer (after a return to the release before), is worth keeping until the next build, and counts as old (§3). A file without them, as any made before `CHORE-SEARCH-17`, or with something else in their place, is an old one too, never a broken one.
 - **Written beside, then renamed:** `<indexId>.part`. A file that has its name is whole.
 - **Opening one never throws, and says why there is no index.** `other-format` and `broken` (cut, damaged, sizes that don't add up): the file can go. `unreadable`: the disk refused, and the file may be good. A block is unzipped when a title of it is asked for, so a damaged one is found then: that search fails as `broken`, too.
 - **Its sizes are bounded before anything is read:** a header of 4 MB, a file of 64 MB that is exactly as long as its header says, 32 MB for one member unzipped, and for the lists no more than the counts need. The writer keeps to the same limits, so a catalogue that passes one fails its build. 85,807 titles with 95,000 different words take 44 KB, 5 MB and 2 MB.
@@ -266,10 +268,10 @@ About 3.5 agent-days, each pull request at most 400 lines of code. The specifica
 
 | PR | In this order | Specifications | Size |
 |---|---|---|---|
-| **1. The file** | `core/search`: `packRows` and the engine over packed rows (`searchEngineOf`) as two exports, `createSearchEngine(rows)` unchanged. Then `index-file.ts` | F1–F7: tests now | S–M |
+| **1. The file** | `core/search`: `packRows` and the engine over packed rows (`searchEngineOf`) as two exports, `createSearchEngine(rows)` unchanged. Then `index-file.ts` | F1–F7: tests now (F8 with `CHORE-SEARCH-17`) | S–M |
 | **2. The guard** (beside 1) | `outbound.ts`, on loopback servers and the mock; the mock learns a redirect of the API | G1–G12: tests now | S–M |
 | **3. The build** | `holdsSecret` exported by `core/sources/xtream`; `build.ts` on the mock; `index-worker.ts`, `run-build.ts`; the second bundle, `build.ts` of the companion, `check-companion-build` (a third file) | B1–B16: tests now | M |
-| **4. The module** | `IndexBuildRequestSchema` in `core/schemas`; the settings, `companion:dev` and the smoke test's; `index-files.ts`, `builds.ts`, `module.ts`; health; README; the benchmark over the API, with `bench/stub/` deleted | M1–M20: tests now | M |
+| **4. The module** | `IndexBuildRequestSchema` in `core/schemas`; the settings, `companion:dev` and the smoke test's; `index-files.ts`, `builds.ts`, `module.ts`; health; README; the benchmark over the API, with `bench/stub/` deleted | M1–M20: tests now (M21 with `CHORE-SEARCH-17`) | M |
 
 **What the next items find ready**
 - **`CMP-05`:** built (§12).

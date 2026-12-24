@@ -154,7 +154,8 @@ describe('a build on the mock provider', () => {
     expect(provider.counters().streamRequests).toBe(0);
 
     const { header } = await opened();
-    expect(end).toEqual({ ok: true, builtAt: header.builtAt, counts: header.counts, skipped: 0 });
+    const { builtAt, rules, counts } = header;
+    expect(end).toEqual({ ok: true, builtAt, rules, counts, skipped: 0 });
     expect(header.builtAt).toBeGreaterThanOrEqual(before);
     expect(Math.min(...Object.values(header.counts))).toBeGreaterThan(0);
   });

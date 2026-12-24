@@ -1,4 +1,4 @@
-// The index file (CMP-03a, F1 to F6; CMP-05, P1 and P2; DESIGN.md §5): what is written is found again, and nothing a
+// The index file (CMP-03a, F1 to F6 and F8; CMP-05, P1 and P2; DESIGN.md §5): what is written is found again, and nothing a
 // disk can hold makes the companion crash. F7 is in index-format.test.ts. Invented names only.
 import { execFileSync } from 'node:child_process';
 import {
@@ -14,8 +14,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import {
+  CONTENT_LANGUAGE_RULES,
   itemTitleOf,
   parseIndexId,
+  TITLE_RULES,
   type AppFailure,
   type CatalogueKind,
   type Category,
@@ -37,7 +39,8 @@ import {
   readIndexHeader,
   type OpenIndex,
 } from './index-file.ts';
-import { itemOf, type FileHeader, type ItemRow } from './rows.ts';
+import { withoutRules } from './index.test-support.ts';
+import { itemOf, RULES, type FileHeader, type ItemRow } from './rows.ts';
 
 const INDEX_ID = parseIndexId('0123456789abcdef0123456789abcdef') as IndexId;
 const BUILT_AT = 1_798_000_000_000;
@@ -123,6 +126,7 @@ describe('an index file', () => {
     expect(header).toMatchObject({
       format: 1,
       builtAt: BUILT_AT,
+      rules: { titles: TITLE_RULES.dataVersion, languages: CONTENT_LANGUAGE_RULES.dataVersion },
       counts: { live: 201, movie: 800, series: 200 },
     });
     expect(header.categories).toEqual([
@@ -145,9 +149,23 @@ describe('an index file', () => {
     const path = join(folder, 'long.rows');
     expect(await maker.write(path, BUILT_AT, many)).toEqual({
       builtAt: BUILT_AT,
+      rules: RULES,
       counts: { live: 1, movie: 0, series: 0 },
     });
     expect((await opened(path)).header.categories).toHaveLength(3_000);
+  });
+
+  it('F8 a file that says no rules, or odd ones, is a whole index all the same', async () => {
+    const path = await write(titles(600));
+    const { rules, ...header } = (await opened(path)).header;
+    expect(rules).toEqual(RULES);
+    withoutRules(path);
+    expect(await readIndexHeader(path)).toEqual({ ok: true, value: header });
+    for (const odd of [null, 7, 'old', { titles: '3' }]) {
+      rewrite(path, partsOf(path), { rules: odd });
+      expect((await opened(path)).header).toEqual({ ...header, rules: odd });
+      expect(await (await opened(path)).itemsAt([599])).toMatchObject({ ok: true });
+    }
   });
 
   it('F2 an engine opened from a file finds what one made from the same rows finds', async () => {

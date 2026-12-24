@@ -1,4 +1,5 @@
 // What the tests of the search share (CMP-03b): finished indexes of a few invented titles.
+import { readFileSync, writeFileSync } from 'node:fs';
 import {
   itemTitleOf,
   type CatalogueKind,
@@ -41,6 +42,18 @@ export async function putIndex(
   const maker = createIndexFileMaker();
   for (const one of items) maker.add(one.kind as CatalogueKind, one);
   await files.keep(indexId, await maker.write(files.begin(indexId), builtAt, categories));
+}
+
+/** The file as a release before rules were written in it left it, staging's own: whole otherwise. */
+export function withoutRules(path: string): void {
+  const bytes = readFileSync(path);
+  const end = bytes.indexOf('\n');
+  const { rules, ...header } = JSON.parse(bytes.toString('utf8', 0, end)) as Record<
+    string,
+    unknown
+  >;
+  if (rules === undefined) throw new Error('withoutRules: it says none');
+  writeFileSync(path, Buffer.concat([Buffer.from(JSON.stringify(header)), bytes.subarray(end)]));
 }
 
 /** A search in every kind that hides nothing. */

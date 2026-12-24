@@ -8,17 +8,30 @@
 // No credential is in it: the source drops an image address that holds one, and build.ts leaves out
 // a title that does. No host either: `hostHider`.
 import {
+  CONTENT_LANGUAGE_RULES,
   splitSourceKey,
+  TITLE_RULES,
   type CatalogueKind,
   type Category,
   type ItemSummary,
   type SourceKey,
 } from '@salon/core/domain';
 import { SOURCE_HOST } from '@salon/core/search';
-import type { IndexFile } from './types.ts';
+import type { IndexFile, RuleVersions } from './types.ts';
 
-/** Raise it when the layout changes: a file of another format is removed, and built again. */
+/**
+ * Raise it when the layout changes, or the way a name is cut into words: a file of another format is
+ * removed, and built again.
+ */
 export const FILE_FORMAT = 1;
+/**
+ * Today's rules, written in each file. One made by others still answers, with its titles as they
+ * were, and counts as out of date when a device asks for a build (rules.ts).
+ */
+export const RULES: RuleVersions = {
+  titles: TITLE_RULES.dataVersion,
+  languages: CONTENT_LANGUAGE_RULES.dataVersion,
+};
 /** Also a device's page of a category (`CMP-05`): one or two blocks where its titles stand together. */
 export const ITEMS_PER_BLOCK = 500;
 

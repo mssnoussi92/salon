@@ -6,6 +6,7 @@ import { appError, type AppError, type IndexId } from '@salon/core/domain';
 import type { LogFields } from '@salon/core/ports';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CLEAN_EVERY_MS, createIndexBuilds } from './builds.ts';
+import { RULES } from './rows.ts';
 import { REST_MS, REUSE_MS } from './rules.ts';
 import type {
   BuildEnd,
@@ -26,7 +27,10 @@ const request = (more: Partial<BuildRequest['secrets']> = {}): BuildRequest => (
   config: { baseUrl: 'http://provider.example:8080' },
   secrets: { username: 'USERNAME-ONE', password: 'PASSWORD-ONE', ...more },
 });
-const good = (): BuildEnd => ({ ok: true, builtAt: Date.now(), counts: COUNTS, skipped: 4 });
+const good = (): BuildEnd => ({
+  ...{ ok: true, builtAt: Date.now(), rules: RULES, counts: COUNTS },
+  skipped: 4,
+});
 const bad = (code: AppError['code'], more: Partial<AppError> = {}): BuildEnd => ({
   ok: false,
   error: { ...appError(code, 'load-category'), ...more },
@@ -57,9 +61,9 @@ async function setup({ parts = [] as IndexId[], isDiskGood = true } = {}) {
   const files: IndexFiles = {
     get: (id) => kept.get(id),
     begin: (id) => `${id}.part`,
-    keep(id, { builtAt, counts }) {
+    keep(id, { builtAt, rules, counts }) {
       if (!isDiskGood) return Promise.reject(new Error('EIO: a path'));
-      kept.set(id, { builtAt, counts });
+      kept.set(id, { builtAt, rules, counts });
       return Promise.resolve(123);
     },
     used: (id) => void used.push(id),
