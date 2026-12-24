@@ -7,7 +7,7 @@
 import type { AccountDraft, AccountView, HandoffService } from '@salon/core/app';
 import type { FieldError, Result } from '@salon/core/domain';
 import type { ReadableStore } from '@salon/core/ports';
-import type { CleanServer, LoginFields } from '../onboarding/types.ts';
+import type { CleanServer, LoginFields, PasteReader } from '../onboarding/types.ts';
 
 /**
  * Whether this device can send to a TV (ADR-0012 §11): a companion that offers the handoff answered
@@ -26,8 +26,8 @@ export interface SendForm {
    * the refused fields (`baseUrl`, `username`, `password`). Sends nothing.
    */
   draft(fields: LoginFields): Result<AccountDraft, readonly FieldError[]>;
-  /** Smart paste (CORE-04a), as the account form's: the fields found, or null. */
-  parsePaste(text: string): Partial<LoginFields> | null;
+  /** Smart paste's reader (CORE-04a), as the account form's: a lazy chunk, asked for on opening. */
+  pasteReader(): Promise<PasteReader>;
   /** The server field's clean-up, as the account form's. */
   cleanServer(text: string): CleanServer;
   /** US-04 AC1's nickname: the host partly hidden and today's date; never a user name. */

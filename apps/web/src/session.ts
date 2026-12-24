@@ -68,7 +68,6 @@ import {
 import {
   normaliseServerUrl,
   parseXtreamConfig,
-  parseXtreamPaste,
   splitXtreamAccount,
   xtreamSourceKey,
   type XtreamConfig,
@@ -167,21 +166,13 @@ function outcome(
   return { kind: 'checked', status: checked, account: toSave(checked) };
 }
 
-type Found = { -readonly [K in keyof LoginFields]?: string };
-
-/** Smart paste and the server clean-up, the same for both sessions. */
-function loginTools(redactor: Redactor): Pick<AccountSession, 'parsePaste' | 'cleanServer'> {
+/** Smart paste (its parser is a lazy chunk) and the server clean-up, the same for both sessions. */
+function loginTools(redactor: Redactor): Pick<AccountSession, 'pasteReader' | 'cleanServer'> {
   return {
-    parsePaste(text) {
-      const found = parseXtreamPaste(text);
-      if (found === null) return null;
-      const fields: Found = {};
-      if (found.config?.baseUrl !== undefined) fields.server = found.config.baseUrl;
-      if (found.secrets?.username !== undefined) fields.username = found.secrets.username;
-      if (found.secrets?.password !== undefined) fields.password = found.secrets.password;
-      redactor.typed(fields.username ?? '', fields.password ?? '');
-      return Object.keys(fields).length === 0 ? null : fields;
-    },
+    pasteReader: () =>
+      import('./paste-reader.ts').then((m) =>
+        m.pasteReaderOver((...values) => redactor.typed(...values)),
+      ),
 
     cleanServer(text): CleanServer {
       const clean = normaliseServerUrl(text);

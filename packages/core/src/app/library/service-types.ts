@@ -95,6 +95,12 @@ export interface LibraryService {
   /** The O(1) badge index; a new value only when a badge changed (not at every position saved). */
   readonly badges: ReadableStore<BadgeIndex>;
   /**
+   * Every film and episode with a record, watched ones too, newest first, without those the
+   * visibility rule hides: what the two rows below are taken from, and what the cards across the
+   * accounts read by title (CORE-20).
+   */
+  readonly progress: ReadableStore<readonly Progress[]>;
+  /**
    * Continue watching (US-40 AC4, US-16 AC2): films and episodes in progress, newest first, at most
    * {@link CONTINUE_WATCHING_LIMIT}, without those the visibility rule hides (US-16 AC5).
    */

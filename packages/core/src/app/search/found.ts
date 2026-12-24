@@ -4,12 +4,11 @@ import {
   itemKeyOf,
   splitSourceKey,
   type AccountId,
-  type ItemSummary,
   type LibraryKey,
   type SourceKey,
 } from '../../domain/index.ts';
 import type { SearchHit } from '../../ports/index.ts';
-import { SOURCE_HOST } from '../../search/source-host.ts';
+import { withOwnHost } from '../../search/source-host.ts';
 import type { AccountItem } from '../sources/types.ts';
 
 /** The account that answered. */
@@ -24,19 +23,6 @@ export interface AnsweringAccount {
 export interface FoundItem {
   readonly source: AccountItem;
   readonly rank: number;
-}
-
-/** The hit with the account's own host where the companion hid it. */
-function withOwnHost(item: ItemSummary, host: string): ItemSummary {
-  const back = (text: string): string => text.split(SOURCE_HOST).join(host);
-  const { name, title, image, epgChannelId } = item;
-  return {
-    ...item,
-    name: back(name),
-    title: back(title),
-    ...(image === undefined ? {} : { image: back(image) }),
-    ...(epgChannelId === undefined ? {} : { epgChannelId: back(epgChannelId) }),
-  };
 }
 
 export function foundItemOf(account: AnsweringAccount, hit: SearchHit): FoundItem {

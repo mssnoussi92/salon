@@ -165,6 +165,7 @@ import {
   type AddressBar,
   type CreateFocusEngine,
   type FocusEngine,
+  type SettingsData,
   type Shell,
   type UiModeControl,
 } from '@salon/ui';
@@ -175,8 +176,7 @@ import {
   type StartedAccounts,
 } from './accounts.ts';
 import { createBackupSlot } from './backup.ts';
-import { afterFirstPaint, WEB_COMPANION_BASE_URL } from './companion.ts';
-import { createDataPrivacy } from './data-privacy.ts';
+import { afterFirstPaint, indexPlaceOf, WEB_COMPANION_BASE_URL } from './companion.ts';
 import { homeReadyKeeper, watchImages } from './diagnostics.ts';
 import { handoffParts, opensSend } from './handoff.ts';
 import { createAutoplaySetting, createLastChannelSetting } from './stored-setting.ts';
@@ -350,7 +350,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   bindDocumentLanguage(i18n, doc.documentElement);
 
   // 3. The data worker. Its failure can come before the shell exists: shown once it does.
-  const mounted: { shell?: Shell } = {};
+  const mounted: { shell?: Shell; accounts?: StartedAccounts } = {};
   let workerFailed = false;
   const reportFailure = (): void => {
     workerFailed = true;
@@ -361,6 +361,8 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   const data = connectDataWorker(parts.worker(), {
     limits: profile.limits,
     log,
+    // The saved accounts come with step 7, before any category is opened.
+    indexOf: (id) => indexPlaceOf(mounted.accounts?.services.account(id)),
     onFailed: reportFailure,
   });
 
@@ -533,6 +535,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
             : { createAccountServices: parts.createAccountServices }),
         });
   if (accounts !== undefined) {
+    mounted.accounts = accounts;
     const saved = accounts.services.session;
     late.check = (id) => saved.refreshStatus(id, 'play-refused');
   }
@@ -639,6 +642,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       library,
       records: stored.library,
       lastChannel: lastChannel.value,
+      playback: playback.state,
       clock,
       log,
     });
@@ -664,23 +668,29 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
           clock,
           log,
         });
-  // Settings → Data and privacy (US-53): each action stops playback first.
-  const dataPrivacy = createDataPrivacy({
-    playback,
-    session,
-    data,
-    library,
-    lastChannel,
-    libraryOpened: stored !== undefined,
-    deleteDatabase: (name) => storage.deleteDatabase?.(name) ?? Promise.resolve(),
-    boot,
-    clock,
-    log,
-    reload: () => browser.location.reload(),
-    welcome: WELCOME_PATH,
-    ...(accounts === undefined ? {} : { accounts: accounts.services.accounts }),
-    ...(stored === undefined ? {} : { canary: stored.canary }),
-  });
+  // Settings → Data and privacy (US-53): each action stops playback first. A part of its own, asked
+  // for with Settings' chunk (CHORE-SIZE-17).
+  const dataPrivacy = async (): Promise<SettingsData> => {
+    const { createDataPrivacy } = await import('./data-privacy.ts');
+    const actions = createDataPrivacy({
+      playback,
+      session,
+      data,
+      library,
+      lastChannel,
+      libraryOpened: stored !== undefined,
+      deleteDatabase: (name) => storage.deleteDatabase?.(name) ?? Promise.resolve(),
+      boot,
+      clock,
+      log,
+      reload: () => browser.location.reload(),
+      welcome: WELCOME_PATH,
+      ...(accounts === undefined ? {} : { accounts: accounts.services.accounts }),
+      ...(stored === undefined ? {} : { canary: stored.canary }),
+    });
+    // Export and Import library (US-41): where there is a file picker, as for a subtitle file.
+    return filePicker && backup !== null ? { ...actions, backup } : actions;
+  };
 
   // 8. The focus engine. The DOM focus moved by itself (a click, the Tab key): it follows (05 §5.7).
   const engine = (parts.createFocusEngine ?? createFocusEngine)({
@@ -767,6 +777,9 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     home: HOME_PATH,
     welcome: WELCOME_PATH,
   };
+  // The account in use's expiry banner at the top of Home (US-09): Replace, Switch account, ✕; under
+  // All accounts up to two, each naming its account (US-69). It comes with Home's chunk.
+  const expiry = expiryBanner(accountsDeps);
   // Every poster and logo loads through one queue, at the size its use needs on this screen.
   const imageScreen = watchImageScreen(browser.window, ui.mode);
   // The screens' lists and their first images, timed for the perf log (CORE-14).
@@ -821,6 +834,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
         ...(several === undefined
           ? {}
           : { accounts: { takingPart: several.view.takingPart, zap } }),
+        banner: expiry,
       }),
       liveFeature({
         session,
@@ -884,8 +898,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
             hosts: () => session.hosts(),
           }),
         },
-        // Export and Import library (US-41): where there is a file picker, as for a subtitle file.
-        data: filePicker && backup !== null ? { ...dataPrivacy, backup } : dataPrivacy,
+        data: dataPrivacy,
       }),
     ],
     root: session.active.get() === null ? WELCOME_PATH : HOME_PATH,
@@ -893,9 +906,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
     // check card's Switch account. With two or more saved accounts it names the view (US-69).
     header: { account: { ...session.header, several: headerAccountsView(accountsDeps) } },
     switcher: accountSwitcher(accountsDeps),
-    // The account in use's expiry banner at the top of Home (US-09): Replace, Switch account, ✕;
-    // under All accounts up to two, each naming its account (US-69).
-    banner: expiryBanner(accountsDeps),
+    banner: expiry.banner,
     // A route may name another saved account (`?acc=`, US-69; ADR-0020 §12).
     ...(several === undefined ? {} : { accounts: several.pages }),
     // An error about the account in use offers its replace form (US-08) and its Status (US-50).

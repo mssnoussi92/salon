@@ -23,11 +23,23 @@ import { defineScreen } from '../../shell/screen.ts';
 import { settle, warmUp } from '../../shell/test-support.tsx';
 import type { FeatureModule, ScreenModule } from '../../shell/types.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
-import type { LoginFields } from '../onboarding/types.ts';
+import type { LoginFields, PasteReader } from '../onboarding/types.ts';
 import { sendToTvFeature } from './index.ts';
 import type { HandoffAvailability, HandoffSender, SendForm, SendToTvDeps } from './send-types.ts';
 
 export { settle };
+
+/** A promise the test settles. */
+export function deferred<T>(): {
+  readonly promise: Promise<T>;
+  readonly resolve: (value: T) => void;
+} {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((yes) => {
+    resolve = yes;
+  });
+  return { promise, resolve };
+}
 
 // The screen's chunk, before the tests (CHORE-FLAKE-9).
 warmUp(() => import('./send-screen.tsx'));
@@ -80,7 +92,9 @@ export interface FakeSendDeps extends SendToTvDeps {
   readonly handoff: FakeSender;
   readonly form: {
     readonly draft: Mock<SendForm['draft']>;
-    readonly parsePaste: Mock<SendForm['parsePaste']>;
+    /** The reader `pasteReader` gives, at once unless a test says so. */
+    readonly parsePaste: Mock<PasteReader>;
+    readonly pasteReader: Mock<SendForm['pasteReader']>;
     readonly cleanServer: Mock<SendForm['cleanServer']>;
     readonly nickname: Mock<SendForm['nickname']>;
   };
@@ -99,6 +113,7 @@ export function fakeSendDeps(
       Promise.resolve({ send: { kind: 'sent' as const, count: 1 }, saveError: null }),
     ),
   };
+  const parsePaste = vi.fn<PasteReader>(() => null);
   return {
     available: writable(available),
     accounts: writable(views),
@@ -110,7 +125,8 @@ export function fakeSendDeps(
           ? { ok: true as const, value: DRAFT }
           : { ok: false as const, error: [{ field: 'baseUrl', code: 'invalid' as const }] },
       ),
-      parsePaste: vi.fn<SendForm['parsePaste']>(() => null),
+      parsePaste,
+      pasteReader: vi.fn<SendForm['pasteReader']>(() => Promise.resolve(parsePaste)),
       cleanServer: vi.fn<SendForm['cleanServer']>((text: string) => ({
         ok: true,
         server: text.trim(),

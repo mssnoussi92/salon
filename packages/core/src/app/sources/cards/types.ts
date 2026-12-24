@@ -1,7 +1,7 @@
 // One card per film and per series across the accounts (CORE-20; DESIGN.md; ADR-0020 §13; OD-24):
-// the shapes. L3's own (core/app, not contracts). The pure rules and `createTitleCards` are beside this
-// file with their tests; what the library adds is DESIGN.md §12's pull requests, and cards.spec.test.ts
-// says what they must do.
+// the shapes. L3's own (core/app, not contracts). The pure rules are beside this file with their tests,
+// and so are `TitleCards`, `CardLibrary` and `CardMemory`; the rest is DESIGN.md §12's pull requests,
+// and cards.spec.test.ts says what it must do.
 //
 // Privacy: nothing here holds a host, a nickname, a login or a stream URL. Logs carry counts, codes
 // and times only.
@@ -226,8 +226,8 @@ export type TitleRecords<T extends LibrarySnapshot> = readonly [OnAccount<T>, ..
 /**
  * The household's libraries by title (DESIGN.md §8; OD-25 item 3), over `AccountsLibrary`, whose
  * records stay what they are. The rows are those of the accounts that take part. What is asked of one
- * card (`begun`, `opened`, `star`, `remove`) also reads the libraries of the accounts that are saved
- * and take no part any more (`recordsOfTitle`): a trial that ended.
+ * card (`begun`, `opened`, `star`, `remove`) also reads, by the title and the year, the library of
+ * every saved account (`recordsOfTitle`): a trial that ended, one that didn't answer.
  *
  * Three cases (DESIGN.md §11). `AccountsView.together` is false in the first two, so it doesn't tell
  * them apart; the view and the number of saved accounts do:
@@ -254,14 +254,17 @@ export interface CardLibrary {
    * `CopyChoice.begun` takes, and the card's bar and tick.
    * No copy when the newest record is an ended account's: the card opens as if none had been begun,
    * at that record's minute.
+   * It answers from the libraries read so far, and the first question starts the reading: ask again
+   * once `opened` has resolved, and when `AccountsLibrary.badges` changes.
    */
   begun(card: TitleCard): { readonly copy: AccountItem | null; readonly record: Progress } | null;
   /**
    * The card was opened, or one of its copies plays: what is known of its title and isn't in a library
    * of its copies goes there (`copiesToWrite`): an ended account's star and minute, and the star that
    * another copy has. So an account added later finds them, whenever it came. At each call, and only
-   * what is missing: nothing for a library that has it on another copy of the title. Never rejects,
-   * never delays the page: a library that couldn't be written is logged.
+   * what is missing, an older minute included: nothing for a library that has it on another copy of
+   * the title. A series' minute is DESIGN.md §12's PR 5. Never rejects, never delays the page: a
+   * library that couldn't be written is logged.
    */
   opened(card: TitleCard): Promise<void>;
   /** Favourite films and series, in the order their first star was added. */
@@ -270,7 +273,8 @@ export interface CardLibrary {
   >;
   /**
    * The star of a card. On: `copy` gets it, and one copy in each other library (`copiesToWrite`).
-   * Off: every copy that has it loses it, an ended account's too, or `opened` would bring it back.
+   * Off: every copy that has it loses it, in every saved account's library, or `opened` would bring
+   * it back.
    * Rejects when a write failed, and every copy is as before.
    */
   star(card: TitleCard, copy: AccountItem, on: boolean): Promise<void>;
@@ -279,10 +283,14 @@ export interface CardLibrary {
    * record as it stands goes to the other libraries that have the title, then again to its own, so
    * that its own stays the newest. Going to another copy of the card isn't leaving: only the one that
    * played last is told here, or the copy it was left for would no longer be the one begun last. An
-   * episode's says its season, its number and its series' year there too: the two are one entry. Never
-   * rejects, never delays Back: a library that couldn't be written is logged.
+   * episode's says its season, its number and its series' year there too: the two are one entry; it
+   * goes nowhere before DESIGN.md §12's PR 5. Never rejects, never delays Back: a library that
+   * couldn't be written is logged.
    */
   left(itemKey: ItemKey): Promise<void>;
-  /** "Remove from Continue watching": every record of the title, an ended account's too. */
+  /**
+   * "Remove from Continue watching": every record of the title, in every saved account's library.
+   * Rejects when one couldn't be removed; the one that the row shows is then still there.
+   */
   remove(records: TitleRecords<Progress>): Promise<void>;
 }

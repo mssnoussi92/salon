@@ -360,6 +360,8 @@ export interface SettingsOptions {
   readonly pages?: SettingsPages;
   /** Data and privacy's actions (US-53); absent: no such section. */
   readonly data?: SettingsData;
+  /** How the root's part with them loads (CHORE-SIZE-17). Default: at once, with `data`. */
+  readonly loadData?: () => Promise<SettingsData>;
   /** Where the app starts; Settings opens on top of it. Default `/home`. */
   readonly open?: string;
   /** The app services (the Content languages row's summary reads two, US-63b). Default none. */
@@ -411,6 +413,7 @@ export function stopSettings(): void {
 /** The shell with Settings, the root's way, open on `/settings` above Home. */
 export async function startSettings(options: SettingsOptions = {}): Promise<SettingsHarness> {
   if (options.width !== undefined) setWindowWidth(options.width);
+  const { data, loadData = data && (() => Promise.resolve(data)) } = options;
   const i18n = await createI18n({ deviceLanguage: options.locale ?? 'en-GB' });
   const engine = createFocusEngine({ dir: writable('ltr'), defer: (fn) => fn() });
   const ui = createUiMode({
@@ -443,7 +446,7 @@ export async function startSettings(options: SettingsOptions = {}): Promise<Sett
         ...(options.liveTogether === undefined ? {} : { liveTogether: options.liveTogether }),
         ...(options.licences === undefined ? {} : { licences: options.licences }),
         ...(options.pages === undefined ? {} : { pages: options.pages }),
-        ...(options.data === undefined ? {} : { data: options.data }),
+        ...(loadData === undefined ? {} : { data: loadData }),
       }),
     ],
     root: '/home',

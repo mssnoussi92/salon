@@ -9,19 +9,9 @@
 //   file has almost none of those (they are capital accented letters and rare signs in 1252).
 // - Refused: a file over SUBTITLE_FILE_MAX_BYTES (2 MB: a feature film's subtitles are 50 to 150 kB),
 //   and a file with no cue in it (an empty file, a picture, a format other than SubRip or WebVTT).
-import { MB } from '../../ports/index.ts';
-import { parseSubtitles } from './subtitles.ts';
-import type { OutsideSubtitles } from './types.ts';
-
-/** The largest file read (PLY-07a: "refuse files over 2 MB"). */
-export const SUBTITLE_FILE_MAX_BYTES = 2 * MB;
-
-/** Why a file gave no subtitles: the words the player shows for each are its own. */
-export type SubtitleFileProblem = 'too-large' | 'no-cues';
-
-export type SubtitleFileResult =
-  | { readonly ok: true; readonly subtitles: OutsideSubtitles }
-  | { readonly ok: false; readonly problem: SubtitleFileProblem };
+// A chunk of its own, with ./subtitles.ts (CHORE-SIZE-17): only ./subtitle-reader.ts imports it.
+import { parseSubtitles, toWebVtt } from './subtitles.ts';
+import { SUBTITLE_FILE_MAX_BYTES, type SubtitleFileResult } from './types.ts';
 
 /**
  * Arabic letters and vowel marks in Windows-1256, leaving out the bytes it shares with Windows-1252's
@@ -87,5 +77,8 @@ export function readSubtitleFile(name: string, bytes: Uint8Array): SubtitleFileR
   if (bytes.byteLength > SUBTITLE_FILE_MAX_BYTES) return { ok: false, problem: 'too-large' };
   const cues = parseSubtitles(decodeSubtitleBytes(bytes));
   if (cues.length === 0) return { ok: false, problem: 'no-cues' };
-  return { ok: true, subtitles: { source: 'file', label: labelOf(name), cues } };
+  return {
+    ok: true,
+    subtitles: { source: 'file', label: labelOf(name), vtt: (offset) => toWebVtt(cues, offset) },
+  };
 }

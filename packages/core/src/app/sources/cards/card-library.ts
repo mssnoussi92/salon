@@ -1,0 +1,315 @@
+// The household's libraries by title (CORE-20; DESIGN.md §8, §11; OD-25 item 3; PRD US-71 AC7 to AC9):
+// Continue watching, Up next and the favourites once for each title, and a star or a minute in each
+// library that has the title, so an account that goes away takes nothing with it. Main thread.
+//
+// - Records stay one per copy, in its own server's library: no store is added, nothing is migrated,
+//   and joining changes nothing. The rules are ./records.ts's; the records and the writes are
+//   AccountsLibrary's and the app's LibraryService's, one writer as before.
+// - The rows go by `AccountsView.together`. What is asked of one card goes by `goesByTitle`: with one
+//   account left, the libraries of those that ended are read all the same.
+// - A library is written only through a copy on the card that says the same title and the same year
+//   (`copiesToWrite`), and whose account is still there and shown.
+// - One thing at a time: a star taken off waits for the one that `opened` is writing, or it would come
+//   back.
+// - Logs carry codes only, never a title, a card's key, an account or a host.
+import {
+  toAppError,
+  type ItemKey,
+  type LibraryKey,
+  type LibrarySnapshot,
+  type Progress,
+  type ProgressInput,
+} from '../../../domain/index.ts';
+import { derived, type Clock, type Logger, type ReadableStore } from '../../../ports/index.ts';
+import type { AccountsLibrary, OnAccount } from '../../library/accounts-library.ts';
+import { CONTINUE_WATCHING_LIMIT, sameItems, stateOf } from '../../library/library-service.ts';
+import type { LibraryService } from '../../library/service-types.ts';
+import { librarySnapshotOf } from '../../library/snapshot.ts';
+import type { AccountItem, AccountsView, TitleKind } from '../types.ts';
+import {
+  copiesToWrite,
+  joinLastEpisodes,
+  joinRecords,
+  lastEpisodeOf,
+  newestOf,
+  recordsLike,
+  recordsOfTitle,
+} from './records.ts';
+import type { CardLibrary, CardMemory, TitleCard, TitleRecords } from './types.ts';
+
+export interface CardLibraryDeps {
+  readonly library: Omit<AccountsLibrary, 'dispose'>;
+  /** The app's LibraryService: it writes every position, whatever its library. */
+  readonly positions: Pick<LibraryService, 'recordProgress' | 'flush'>;
+  readonly memory: Pick<CardMemory, 'of'>;
+  readonly view: Pick<AccountsView, 'together' | 'playsFrom'>;
+  /** {@link goesByTitle} of the app's view and accounts. */
+  readonly byTitle: () => boolean;
+  readonly clock: Pick<Clock, 'after'>;
+  readonly log: Logger;
+}
+
+/**
+ * Whether stars and minutes go by title (DESIGN.md §11): All accounts, and two or more saved, an ended
+ * one included. `together` is false when one alone is left, as it is with one chosen.
+ */
+export const goesByTitle =
+  (
+    view: Pick<AccountsView, 'view'>,
+    accounts: ReadableStore<readonly unknown[]>,
+  ): (() => boolean) =>
+  () =>
+    view.view.get() === 'all' && accounts.get().length >= 2;
+
+/** A film's own record is written this long after the others': its date is the newest on any clock. */
+const LATER_MS = 10;
+
+/** A store made at its first use: a row that no screen asks for reads no library. */
+function lazily<T>(make: () => ReadableStore<T>): ReadableStore<T> {
+  let made: ReadableStore<T> | undefined;
+  const store = (): ReadableStore<T> => (made ??= make());
+  return { get: () => store().get(), subscribe: (listener) => store().subscribe(listener) };
+}
+
+const alone = <T extends LibrarySnapshot>(record: OnAccount<T>): TitleRecords<T> => [record];
+
+/** The same titles with the same records: a row that didn't change is the same array. */
+const sameTitles = (
+  a: readonly (readonly unknown[])[],
+  b: readonly (readonly unknown[])[],
+): boolean => a.length === b.length && a.every((title, i) => sameItems(title, b[i] ?? []));
+
+/** What a library keeps of a copy, as its pages write it: with its category's tags when it has any. */
+const recordOf = (
+  { libraryKey, item, langHint }: AccountItem,
+  durationSec?: number,
+): LibrarySnapshot =>
+  librarySnapshotOf(libraryKey, item, {
+    ...(langHint.length === 0 ? {} : { langTags: langHint }),
+    ...(durationSec === undefined ? {} : { durationSec }),
+  });
+
+/** A film's record as another copy's: the same point, of the length that it was saved with. */
+function minuteOn(copy: AccountItem, { positionSec, durationSec, snapshot }: Progress) {
+  const length = durationSec ?? snapshot.durationSec;
+  const minute: ProgressInput = { ...recordOf(copy, length), kind: 'movie', positionSec };
+  return length === undefined ? minute : { ...minute, durationSec: length };
+}
+
+export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
+  const { library, positions, memory, view, byTitle, clock, log } = deps;
+  const { saved } = library;
+
+  // --- The rows ---------------------------------------------------------------------------------
+
+  /** What may say the year of a series that an older episode doesn't. */
+  const known = lazily(() =>
+    derived([library.progress, library.favourites.series], ([episodes, series]) => [
+      ...episodes,
+      ...series,
+    ]),
+  );
+
+  const continueWatching = lazily(() =>
+    derived(
+      [view.together, library.continueWatching, library.progress, known],
+      ([together, own, all, series]): readonly TitleRecords<Progress>[] =>
+        together
+          ? // The newest record decides, a watched one too, so the 20 are counted once joined.
+            joinRecords(all, { known: series })
+              .filter(([newest]) => stateOf(newest) === 'inProgress')
+              .slice(0, CONTINUE_WATCHING_LIMIT)
+          : own.map(alone),
+      sameTitles,
+    ),
+  );
+
+  const lastEpisodes = lazily(() =>
+    derived(
+      [view.together, library.lastEpisodes, known, continueWatching],
+      ([together, own, series, going]): readonly TitleRecords<Progress>[] => {
+        if (!together) return own.map(alone);
+        const shown = new Set(going.flat().map(({ itemKey }) => itemKey));
+        return joinLastEpisodes(own, { known: series }).filter(
+          ([newest]) => !shown.has(newest.itemKey),
+        );
+      },
+      sameTitles,
+    ),
+  );
+
+  const favouritesOf = (kind: TitleKind): CardLibrary['favourites'][TitleKind] =>
+    lazily(() =>
+      derived(
+        [view.together, library.favourites[kind]],
+        ([together, own]) => (together ? joinRecords(own) : own.map(alone)),
+        sameTitles,
+      ),
+    );
+
+  // --- One card ---------------------------------------------------------------------------------
+
+  const progressBy = lazily(() => derived([saved.progress], ([all]) => recordsOfTitle(all)));
+  const lastBy = lazily(() => derived([saved.progress], ([all]) => lastEpisodeOf(all)));
+  const ownLastBy = lazily(() => derived([library.lastEpisodes], ([own]) => lastEpisodeOf(own)));
+  const starsBy = {
+    movie: lazily(() => derived([saved.favourites.movie], ([all]) => recordsOfTitle(all))),
+    series: lazily(() => derived([saved.favourites.series], ([all]) => recordsOfTitle(all))),
+  };
+  const kindOf = ({ sources: [first] }: TitleCard): TitleKind =>
+    first.item.kind === 'series' ? 'series' : 'movie';
+
+  /** Its account is saved, on that server, and shown: not one removed since the card was noted. */
+  const isShown = ({ libraryKey }: AccountItem): boolean => view.playsFrom(libraryKey) !== null;
+
+  function begun(card: TitleCard): ReturnType<CardLibrary['begun']> {
+    const all = byTitle();
+    const lastOf = kindOf(card) === 'series' ? (all ? lastBy : ownLastBy).get() : undefined;
+    const ended = all ? progressBy.get()(card) : [];
+    const found = newestOf(card, lastOf ?? library.progressOf, ended);
+    if (found === null || found.copy === null || !all || isShown(found.copy)) return found;
+    return { copy: null, record: found.record };
+  }
+
+  /** The stars of a card's title: its copies' own, and those found by the title and the year. */
+  function starsOf(card: TitleCard): ReadonlyMap<ItemKey, LibrarySnapshot> {
+    const own = card.sources.filter(({ libraryKey, itemKey }) =>
+      library.of(libraryKey).isFavourite(itemKey),
+    );
+    return new Map(
+      [...own.map((copy) => recordOf(copy)), ...starsBy[kindOf(card)].get()(card)].map((star) => [
+        star.itemKey,
+        star,
+      ]),
+    );
+  }
+
+  /** The copies to star: none in a library that has the star on another copy of the title. */
+  function withoutStar(
+    copies: readonly AccountItem[],
+    stars: ReadonlyMap<ItemKey, LibrarySnapshot>,
+  ): readonly AccountItem[] {
+    const starred = new Set([...stars.values()].map(({ libraryKey }) => libraryKey));
+    return copies.filter((copy) => isShown(copy) && !starred.has(copy.libraryKey));
+  }
+
+  // --- The writes -------------------------------------------------------------------------------
+
+  let turn: Promise<unknown> = Promise.resolve();
+  /** Runs `write` after those before it, with every saved library read. */
+  function inTurn(write: () => Promise<void>): Promise<void> {
+    const mine = turn.then(() => saved.ready()).then(write);
+    turn = mine.catch(() => undefined);
+    return mine;
+  }
+
+  /** What nobody waits for: a failure is logged, and the other libraries are written. */
+  const quietly = (write: Promise<void>): Promise<void> =>
+    write.catch((caught: unknown) => {
+      log.warn('cards: a library was not written', {
+        code: toAppError(caught, 'save-library').code,
+      });
+    });
+
+  const setStar = (star: LibrarySnapshot, on: boolean): Promise<void> =>
+    library.of(star.libraryKey).setFavourite(star, on);
+
+  /**
+   * A film's minute goes to `copies`, each for its library, unless that one has the title at the same
+   * minute already. Then its own record is written again, so that it stays the newest.
+   */
+  async function share(card: TitleCard, record: Progress, copies: readonly AccountItem[]) {
+    if (stateOf(record) === 'none') return;
+    const newest = new Map<LibraryKey, Progress>();
+    const own = card.sources.flatMap(({ itemKey }) => library.progressOf(itemKey) ?? []);
+    for (const one of [...own, ...progressBy.get()(card)]) {
+      const before = newest.get(one.libraryKey);
+      if (before === undefined || one.updatedAt > before.updatedAt) newest.set(one.libraryKey, one);
+    }
+    const to = copies.filter(
+      (copy) => isShown(copy) && newest.get(copy.libraryKey)?.positionSec !== record.positionSec,
+    );
+    if (to.length === 0) return;
+    for (const copy of to) positions.recordProgress(minuteOn(copy, record));
+    await positions.flush();
+    await new Promise<void>((resolve) => void clock.after(LATER_MS, resolve));
+    // As it is now: it may be playing again, or have been removed meanwhile.
+    const now = library.progressOf(record.itemKey);
+    if (now !== undefined) positions.recordProgress(now);
+    await positions.flush();
+  }
+
+  return {
+    continueWatching,
+    lastEpisodes,
+    favourites: { movie: favouritesOf('movie'), series: favouritesOf('series') },
+    begun,
+
+    async opened(card) {
+      if (!byTitle()) return;
+      const write = async (): Promise<void> => {
+        const copies = copiesToWrite(card, null);
+        const stars = starsOf(card);
+        if (stars.size > 0) {
+          for (const copy of withoutStar(copies, stars))
+            await quietly(setStar(recordOf(copy), true));
+        }
+        const record = kindOf(card) === 'movie' ? begun(card)?.record : undefined;
+        if (record !== undefined) await share(card, record, copies);
+      };
+      await quietly(inTurn(write));
+    },
+
+    star(card, copy, on) {
+      if (!byTitle()) return setStar(recordOf(copy), on);
+      return inTurn(async () => {
+        const stars = starsOf(card);
+        const others = withoutStar(copiesToWrite(card, copy), stars);
+        const own = stars.has(copy.itemKey) ? [] : [copy];
+        const changes = on ? [...own, ...others].map((one) => recordOf(one)) : [...stars.values()];
+        const done: LibrarySnapshot[] = [];
+        try {
+          for (const star of changes) {
+            await setStar(star, on);
+            done.push(star);
+          }
+        } catch (caught) {
+          // The one that failed is as it was: its LibraryService saw to it, and logged it.
+          for (const star of done) await setStar(star, !on).catch(() => undefined);
+          throw caught;
+        }
+      });
+    },
+
+    async left(itemKey) {
+      const card = byTitle() ? memory.of(itemKey) : undefined;
+      const copy = card?.sources.find((one) => one.itemKey === itemKey);
+      if (card === undefined || copy === undefined) return;
+      const write = async (): Promise<void> => {
+        await positions.flush();
+        await library.of(copy.libraryKey).ready();
+        const record = library.progressOf(itemKey);
+        // Not the newest: nothing was saved this time, and another copy's minute is the title's.
+        if (record === undefined || record.updatedAt < (begun(card)?.record.updatedAt ?? 0)) return;
+        await share(card, record, copiesToWrite(card, copy));
+      };
+      await quietly(inTurn(write));
+    },
+
+    remove(records) {
+      const removeAll = async (all: readonly Progress[]): Promise<void> => {
+        // The one that the row shows goes last: a failure before it leaves the title where it was.
+        for (const { libraryKey, itemKey } of [...all].reverse()) {
+          await library.of(libraryKey).removeProgress(itemKey);
+        }
+      };
+      if (!byTitle()) return removeAll(records);
+      return inTurn(() => {
+        const others = recordsLike(saved.progress.get(), records).filter(
+          ({ itemKey }) => !records.some((record) => record.itemKey === itemKey),
+        );
+        return removeAll([...records, ...others]);
+      });
+    },
+  };
+}

@@ -15,6 +15,7 @@ export {
   type BackupSourcePrefs,
 } from './backup.ts';
 export {
+  CategoryPageQuerySchema,
   HANDOFF_MAX_ACCOUNTS,
   HandoffEnvelopeSchema,
   IndexBuildRequestSchema,

@@ -12,7 +12,8 @@
 //     the Latin font                                                                   ≤ 400 KB
 //   - About's licence list (tools/licences.ts, US-54), loaded when it opens            ≤ 5 KB
 // KB = 1,000 bytes, the stricter reading. Playback engines (hls.js) are only kept out of the first
-// download (PRD §5.1, US-43 AC2); their lazy chunks have no size limit.
+// download (PRD §5.1, US-43 AC2); their lazy chunks have no size limit. The parts of LAZY_PARTS are
+// kept out of it too (CHORE-SIZE-17): each loads with the screens that use it.
 // CHORE-BUDGET-1 split the CSS line: the entry CSS blocks the first paint, so it keeps a tight
 // limit; a lazy screen's CSS loads only when the screen opens, and each new file pays gzip's
 // restart (all the CSS as one file is about two thirds of the per-file sum), so the total has room.
@@ -38,6 +39,26 @@ export const BUDGETS = {
 
 /** Playback engine sources: never in the first download, no limit when lazy. */
 const ENGINE_SOURCES: readonly RegExp[] = [/(^|\/)hls\.js\//];
+/**
+ * Modules that load with the screens that use them, never with the first download (CHORE-SIZE-17).
+ * One import too many brings a module back whole, and the manifest names no module inside a chunk;
+ * so each is known by a text of its own, which the minifier keeps, looked for in every file of the
+ * first download, the data worker's included.
+ */
+export const LAZY_PARTS: readonly { readonly source: string; readonly text: string }[] = [
+  // The reader of pasted logins: one of its label words.
+  { source: 'packages/core/src/sources/xtream/paste.ts', text: 'بورتال' },
+  // The reader of a subtitle file: an entity it knows.
+  { source: 'packages/core/src/app/playback/subtitles.ts', text: 'nbsp' },
+  // The expiry banner, in Home's chunk: a message of its own.
+  {
+    source: 'packages/ui/src/features/accounts/expiry-banner.tsx',
+    text: 'accounts.banner.expired.unknown',
+  },
+  // Two of Settings': Data and privacy's actions, and About's version. Words of their errors.
+  { source: 'apps/web/src/data-privacy.ts', text: 'the app was reset' },
+  { source: 'packages/ui/src/features/settings/version.ts', text: 'about: version.json' },
+];
 const FONT = /\.(woff2?|ttf|otf)$/i;
 const LATIN_FONT = /(^|\/)salon-latin[-.][^/]*$/;
 const ARABIC_FONT = /(^|\/)salon-arabic[-.][^/]*$/;
@@ -103,6 +124,13 @@ export function measureBudgets(dir: string, manifest: Manifest): BudgetReport {
   for (const key of first) {
     if (isEngine(manifest[key])) {
       problems.push(`${key}: a playback engine is in the first download (PRD §5.1, US-43 AC2)`);
+    }
+  }
+
+  const firstText = firstJs.map((file) => readFileSync(join(dir, file), 'utf8')).join('\n');
+  for (const { source, text } of LAZY_PARTS) {
+    if (firstText.includes(text)) {
+      problems.push(`${source} is in the first download: it loads with the screens that use it`);
     }
   }
 

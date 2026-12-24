@@ -42,6 +42,7 @@ import type {
   AccountSession,
   AccountToSave,
   CheckResult,
+  PasteReader,
   ReplaceTarget,
   SaveResult,
   SignedInAccount,
@@ -102,7 +103,9 @@ export interface FakeSession extends AccountSession {
   readonly check: Mock<AccountSession['check']>;
   /** The save of every account the stand-in gives: the nickname, and whether it was unchecked. */
   readonly save: Mock<(nickname: string, unchecked: boolean) => Promise<SaveResult>>;
-  readonly parsePaste: Mock<AccountSession['parsePaste']>;
+  /** Smart paste's reader once it is there; `pasteReader` gives it, at once unless a test says so. */
+  readonly parsePaste: Mock<PasteReader>;
+  readonly pasteReader: Mock<AccountSession['pasteReader']>;
   readonly cleanServer: Mock<AccountSession['cleanServer']>;
   readonly target: Mock<AccountSession['target']>;
   /** Every Replace the stand-in gives (US-08): the saved account it went into. */
@@ -145,6 +148,7 @@ export function fakeSession(
   const replaced = vi.fn<(id: AccountId) => Promise<SaveResult>>(() =>
     Promise.resolve<SaveResult>({ kind: 'saved' }),
   );
+  const parsePaste = vi.fn<PasteReader>(() => null);
   return {
     active,
     keeping,
@@ -172,7 +176,8 @@ export function fakeSession(
       ...(more.status === undefined ? {} : { status: more.status }),
       ...(more.unchecked === true ? { unchecked: toSave(true) } : {}),
     }),
-    parsePaste: vi.fn<AccountSession['parsePaste']>(() => null),
+    parsePaste,
+    pasteReader: vi.fn<AccountSession['pasteReader']>(() => Promise.resolve(parsePaste)),
     cleanServer: vi.fn<AccountSession['cleanServer']>((text) => ({
       ok: true,
       server: text.trim(),

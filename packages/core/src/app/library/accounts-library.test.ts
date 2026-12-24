@@ -832,6 +832,48 @@ it('`ready` ends whatever a library’s read does', async () => {
   expect(cards(t, t.all.continueWatching.get())).toEqual(['1:11']);
 });
 
+describe('every record, and every saved account (CORE-20; sources/cards/DESIGN.md §8)', () => {
+  const RECORDS = seeded([
+    [2, ['film', '21', 98]],
+    [1, ['film', '11', 10]],
+    [3, ['film', '31', 40]],
+    [3, ['star', 'movie', '39']],
+    [1, ['star', 'movie', '19']],
+  ]);
+
+  it('`progress` has the watched ones too, of the libraries shown, newest first', async () => {
+    const t = await setup({ statuses: { 3: EXPIRED }, seed: RECORDS });
+    await rows(t);
+    expect(cards(t, t.all.progress.get())).toEqual(['1:11', '2:21']);
+    expect(t.reads()).toMatchObject({ 3: 0 });
+  });
+
+  it('`saved` has an ended account’s too, read when it is asked for; no row shows them', async () => {
+    const t = await setup({ statuses: { 3: EXPIRED }, seed: RECORDS });
+    const before = await rows(t);
+    await t.all.saved.ready();
+    expect(cards(t, t.all.saved.progress.get())).toEqual(['3:31', '1:11', '2:21']);
+    expect(cards(t, t.all.saved.favourites.movie.get())).toEqual(['3:39', '1:19']);
+    expect(t.all.saved.favourites.series.get()).toEqual([]);
+    expect(await rows(t)).toEqual(before);
+    expect(t.reads()).toEqual({ 1: 2, 2: 2, 3: 2 });
+    // Changed there, by the app's own service.
+    await t.app.setFavourite(star(t.key(3), 'movie', '39'), false);
+    await flush();
+    expect(cards(t, t.all.saved.favourites.movie.get())).toEqual(['1:19']);
+  });
+
+  it('with one left, or one chosen, `saved` still has the others’; a removed account’s is gone', async () => {
+    const t = await setup({ statuses: { 2: EXPIRED, 3: EXPIRED }, seed: RECORDS });
+    await t.all.saved.ready();
+    expect(t.view.together.get()).toBe(false);
+    expect(cards(t, t.all.saved.progress.get())).toEqual(['3:31', '1:11', '2:21']);
+    expect(cards(t, t.all.progress.get())).toEqual(['1:11']);
+    t.views.update((views) => views.filter(({ id }) => id !== t.id(3)));
+    expect(cards(t, t.all.saved.progress.get())).toEqual(['1:11', '2:21']);
+  });
+});
+
 describe('one account: exactly as before (ADR-0020 §9.7, §10.7; US-69 AC8)', () => {
   it.each<{
     readonly of: string;
