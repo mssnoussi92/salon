@@ -93,7 +93,8 @@ function seriesTitleOf(last: Progress, detail: SeriesDetail): string {
 
 /**
  * The series as the player's episode needs it (`episodeItem`): the record's category facts first,
- * as its Continue watching card has them (the visibility rule and the chips), then the details'.
+ * as its Continue watching card has them (the visibility rule and the chips), then the details'. The
+ * year too: the record's is that of the list its series was opened from.
  */
 function seriesItemOf(series: UpNextSeries, detail: SeriesDetail, title: string): ItemSummary {
   const { snapshot } = series.last;
@@ -107,6 +108,8 @@ function seriesItemOf(series: UpNextSeries, detail: SeriesDetail, title: string)
   };
   const image = snapshot.image ?? summary?.image;
   if (image !== undefined) item.image = image;
+  const year = snapshot.year ?? summary?.year;
+  if (year !== undefined) item.year = year;
   if (snapshot.adult === true || summary?.adult === true) item.adult = true;
   return item;
 }

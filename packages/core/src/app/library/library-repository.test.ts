@@ -273,6 +273,20 @@ describe('progress', () => {
     expect((await stored())?.snapshot).toEqual({ title: 'Example 1' });
   });
 
+  it('a position that doesn’t say its episode’s place keeps the record’s; not a removed one’s (CORE-20)', async () => {
+    const { repo } = await openTestLibrary();
+    const { season, episode, ...unplaced } = episodeAt('4', 120);
+    await repo.saveProgress(episodeAt('4', 60));
+    await repo.saveProgress(unplaced);
+    expect(await repo.progress(LIBRARY)).toMatchObject([{ positionSec: 120, season, episode }]);
+    // The provider numbers it anew: the new place wins.
+    await repo.saveProgress({ ...unplaced, season: 2, episode: 1 });
+    expect(await repo.progress(LIBRARY)).toMatchObject([{ season: 2, episode: 1 }]);
+    await repo.removeProgress(unplaced.itemKey);
+    await repo.saveProgress(unplaced);
+    expect((await repo.progress(LIBRARY))[0]).not.toHaveProperty('season');
+  });
+
   it('marks watched at 95 % (LIB-02) and lists in progress only after 60 s (US-40 AC2)', async () => {
     const { repo, clock } = await openTestLibrary();
     await repo.saveProgress(episodeAt('1', 60));

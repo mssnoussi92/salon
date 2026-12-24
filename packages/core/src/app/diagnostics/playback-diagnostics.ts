@@ -102,7 +102,7 @@ export function joinObservers(...observers: readonly PlaybackObserver[]): Playba
     if (thrown.length > 0) throw thrown[0];
   };
   return {
-    started: (info, route, marks) => each((o) => o.started?.(info, route, marks)),
+    started: (info, route, marks, ctx) => each((o) => o.started?.(info, route, marks, ctx)),
     releasing: (info, reason, at) => each((o) => o.releasing?.(info, reason, at)),
     position: (ctx, at, moment) => each((o) => o.position?.(ctx, at, moment)),
   };

@@ -92,7 +92,7 @@ export interface ContinueFacts {
   readonly share?: number;
   /** What is left to watch, in ms, when the duration is known: "32 min left". */
   readonly leftMs?: number;
-  /** An episode's place: "S02E04". */
+  /** An episode's place, "S02E04", when its title doesn't end in it: the player's does. */
   readonly episode?: { readonly season: number; readonly episode: number };
 }
 
@@ -105,7 +105,8 @@ export function continueFacts(record: Progress): ContinueFacts {
     facts.leftMs = Math.max(0, duration - record.positionSec) * 1000;
   }
   if (record.kind === 'episode' && record.season !== undefined && record.episode !== undefined) {
-    facts.episode = { season: record.season, episode: record.episode };
+    const place = { season: record.season, episode: record.episode };
+    if (!record.snapshot.title.endsWith(episodeCode(place))) facts.episode = place;
   }
   return facts;
 }

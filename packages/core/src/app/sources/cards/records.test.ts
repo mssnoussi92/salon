@@ -218,6 +218,22 @@ describe('joinRecords', () => {
     expect(joinLastEpisodes(records)).toHaveLength(1);
   });
 
+  it('R6 the older way of writing a place is read, and no other text is', () => {
+    const recent = episode(2, 'Larkhollow', [2, 4], { year: 2021 });
+    const older = episode(1, 'Larkhollow', [2, 4], { older: true });
+    const written = (text: string): OnAccount<Progress> => ({
+      ...older,
+      snapshot: { ...older.snapshot, title: `Larkhollow · ${text}` },
+    });
+    expect(joinRecords([written('S02E04'), recent])).toHaveLength(1);
+    // Three digits, as every screen wrote them.
+    const long = episode(2, 'Larkhollow', [12, 105], { year: 2021 });
+    expect(joinRecords([written('S12E105'), long])).toHaveLength(1);
+    for (const other of ['S2E4', 'S2 E4', 'S2 É4', 's02e04', 'S02E04 VF', 'S02E05', 'Part 4']) {
+      expect(joinRecords([written(other), recent]), other).toHaveLength(2);
+    }
+  });
+
   it('cleans the title of a film saved before titles were clean', () => {
     const name = 'Larkhollow [FR] (2021)';
     const old = { ...recordOf(copy(1, name)), snapshot: { title: name, categoryIds: ['7'] } };
