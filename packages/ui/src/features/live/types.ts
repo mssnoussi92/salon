@@ -83,6 +83,4 @@ export interface LiveShared extends LiveDeps {
   visit: LiveVisit | null;
   /** What `LiveAccounts.lists` gave the route's load: null with one saved account. */
   lists: GroupedLists | null;
-  /** The TV's half of the screen (UI-21), a chunk that only a TV asks for. */
-  tv?: typeof import('./tv-live.tsx') | null;
 }

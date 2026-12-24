@@ -136,6 +136,4 @@ export interface BrowseShared extends BrowseDeps {
   readonly sort: (clock: Pick<Clock, 'now'>) => SortMemory;
   /** Per kind: where the user was (a tab switch drops the screen's focus memory, UI-07). */
   readonly visits: Partial<Record<BrowseKind, Visit>>;
-  /** The TV's half of the screen (UI-21), a chunk that only a TV asks for. */
-  tv?: typeof import('./tv-browse.tsx') | null;
 }

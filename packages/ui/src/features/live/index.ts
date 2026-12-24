@@ -27,8 +27,7 @@ export function liveFeature(deps: LiveDeps): FeatureModule {
         : null,
     ]).then(([m, lists, tv]) => {
       shared.lists = lists ?? null;
-      shared.tv ??= tv;
-      return m.liveScreen(shared);
+      return m.liveScreen(shared, tv);
     });
   /** Loaded without the lists: a second account was saved since, or their chunk didn't load. */
   const stale = (): boolean => shared.lists === null && accounts?.several() === true;

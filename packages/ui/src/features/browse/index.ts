@@ -43,10 +43,7 @@ export function browseFeature(section: BrowseSection, deps: BrowseDeps): Feature
       deps.tvStage === true && app.ui.mode.get() === 'tv'
         ? import('./tv-browse.tsx').catch(() => null)
         : null,
-    ]).then(([m, tv]) => {
-      shared.tv ??= tv;
-      return m.browseScreen(shared, section);
-    }),
+    ]).then(([m, tv]) => m.browseScreen(shared, section, tv)),
   );
   /** The accounts' view changed (US-69): the section opens as on a first visit. */
   const forget = (): void => {

@@ -1055,10 +1055,14 @@ function BrowseView({
   return <BrowseBody key={key} model={browse} from={from} tv={tv} />;
 }
 
-/** S11 for one section of one feature instance. */
-export function browseScreen(shared: BrowseShared, section: BrowseSection): ScreenModule {
+/** S11 for one section of one feature instance. `tv`: the TV's half (UI-21), when it was asked for. */
+export function browseScreen(
+  shared: BrowseShared,
+  section: BrowseSection,
+  tv: TvBrowse | null = null,
+): ScreenModule {
   return defineScreen({
     createModel: (ctx, params) => createBrowseHost(ctx, shared, section, params),
-    View: (props) => <BrowseView {...props} tv={shared.tv ?? null} />,
+    View: (props) => <BrowseView {...props} tv={tv} />,
   });
 }

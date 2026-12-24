@@ -1257,10 +1257,10 @@ function LiveView({ model: host, tv }: ScreenProps<LiveHost> & { readonly tv: Tv
   );
 }
 
-/** S10 for one feature instance. */
-export function liveScreen(shared: LiveShared): ScreenModule {
+/** S10 for one feature instance. `tv`: the TV's half (UI-21), when it was asked for. */
+export function liveScreen(shared: LiveShared, tv: TvLive | null = null): ScreenModule {
   return defineScreen({
     createModel: (ctx, params) => createLiveHost(ctx, shared, params),
-    View: (props) => <LiveView {...props} tv={shared.tv ?? null} />,
+    View: (props) => <LiveView {...props} tv={tv} />,
   });
 }
