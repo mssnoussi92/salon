@@ -124,6 +124,8 @@ function HeaderFrame(props: {
   const mode = useUiMode();
   const layout = useHeaderLayout(mode, frame);
   const touch = mode === 'touch';
+  // The TV's screens on the stage (UI-21): the header is the wall's top line (05 §3.2).
+  const staged = useStore(stage.now).tableTop !== 134 && mode === 'tv';
   // A screen on touch waited for the stage's chunk; a device switched to touch asks for it now.
   useEffect(() => {
     if (touch) loadTouchStage().catch(() => undefined);
@@ -151,7 +153,7 @@ function HeaderFrame(props: {
     >
       {around !== null && <around.LightLayer stage={stage} word={word} />}
       {!touch ? (
-        <Header model={header} layout={layout} />
+        <Header model={header} layout={layout} staged={staged} />
       ) : (
         shown && around !== null && <around.TitleLine model={header} stage={stage} word={word} />
       )}

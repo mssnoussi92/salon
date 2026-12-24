@@ -4,7 +4,7 @@
 // row 9). The screen is a lazy chunk (04 B7): this entry stays in the first download, so it holds
 // the route table and what one visit hands the next. With two or more saved accounts the route's
 // load also waits for the lists across the accounts, the root's lazy chunk.
-import type { FeatureModule } from '../../shell/types.ts';
+import type { AppContext, FeatureModule } from '../../shell/types.ts';
 import type { LiveDeps, LiveShared } from './types.ts';
 
 export type { GroupedLists, LiveAccount, LiveAccounts, LiveDeps, LiveSession } from './types.ts';
@@ -17,9 +17,17 @@ export { channelProgrammes } from './banner-programme.ts';
 export function liveFeature(deps: LiveDeps): FeatureModule {
   const shared: LiveShared = { ...deps, visit: null, lists: null };
   const { accounts } = deps;
-  const load = () =>
-    Promise.all([import('./live-screen.tsx'), accounts?.lists()]).then(([m, lists]) => {
+  const load = (app: AppContext) =>
+    Promise.all([
+      import('./live-screen.tsx'),
+      accounts?.lists(),
+      // Without its half, or once switched to TV, the screen draws its list as the others do.
+      deps.tvStage === true && app.ui.mode.get() === 'tv'
+        ? import('./tv-live.tsx').catch(() => null)
+        : null,
+    ]).then(([m, lists, tv]) => {
       shared.lists = lists ?? null;
+      shared.tv ??= tv;
       return m.liveScreen(shared);
     });
   /** Loaded without the lists: a second account was saved since, or their chunk didn't load. */

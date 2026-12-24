@@ -268,6 +268,14 @@ function asksForPseudoLocale(search: string): boolean {
 }
 
 /**
+ * The TV's Live TV, Movies and Series on their stage (UI-21), or as they were with `?stage=off`: what the
+ * measure on the household's TV compares. Goes when it has decided.
+ */
+function asksForTvStage(search: string): boolean {
+  return new URLSearchParams(search).get('stage') !== 'off';
+}
+
+/**
  * The address bar, written but read only where `opens` says: every load starts at Home (a saved
  * account opened) or at the login, but for Send to TV from the TV's QR code (US-05b: `#/send?code=`
  * above it). The player takes what the screen before it chose, so a reload can't reopen it; the
@@ -731,6 +739,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   // film page and the player share the first-use link warning before Copy stream link (US-45a).
   const links = createLinkWarning(stored === undefined ? undefined : stored.db);
   const filePicker = subtitleFilesFor(profile.id, device);
+  const tvStage = asksForTvStage(browser.location.search);
   const player = playerFeature({
     get uiMode() {
       return ui.mode.get();
@@ -853,11 +862,13 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       liveFeature({
         session,
         player,
+        tvStage,
         ...(groupedLive === undefined ? {} : { accounts: groupedLive.live }),
       }),
       moviesFeature({
         session,
         player,
+        tvStage,
         details: movieDetail,
         ...(stored === undefined ? {} : { prefs: stored.library }),
         ...(several === undefined
@@ -869,6 +880,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       seriesFeature({
         session,
         player,
+        tvStage,
         details: seriesDetail,
         ...(stored === undefined ? {} : { prefs: stored.library }),
         ...(several === undefined

@@ -43,6 +43,7 @@ export const browseFr = {
   'browse.source.title': 'Afficher cette catégorie depuis',
 
   'browse.rating': (value: string) => `★ ${value}`,
+  'browse.wall.rating': (value: string) => `note ${value}`,
   'browse.left': (duration: string) => `Il reste ${duration}`,
   'browse.position': (position: string, total: string) => `${position} sur ${total}`,
 

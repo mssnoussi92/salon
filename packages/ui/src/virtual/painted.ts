@@ -28,18 +28,20 @@ export interface PaintedTile<T> {
   readonly second?: HTMLElement;
   /** Writes an item. `passing`: a held key races past, so the words alone (DESIGN.md §17). */
   show(item: T, index: number, passing: boolean): void;
+  /** The focus is on it, on its control or the second one, or has left it (null): its words' colours. */
+  light?(on: 'control' | 'second' | null): void;
   /** No item any more: what it was loading stops. */
   clear(): void;
 }
 
-/** What stands on the focused tile. One for the whole list; it moves with the focus. */
+/** What stands on the focused tile, on layers of its own. One for the whole list; it moves with the focus. */
 export interface PaintedFocus<T> {
-  /** Over the tiles, hidden from screen readers; its corner is put on the tile's. */
-  readonly over: HTMLElement;
-  /** Under the tiles: a picture's halo. */
+  /** Under the tiles: a row's linen, a picture's halo. Its corner is put on the tile's. */
   readonly under?: HTMLElement;
+  /** Over the tiles: a picture's frame. */
+  readonly over?: HTMLElement;
   /** In the key's own frame: as little as the focus needs. `second`: the second control has it. */
-  show(item: T, index: number, second: boolean): void;
+  show?(item: T, index: number, second: boolean): void;
 }
 
 export interface Painter<T> {
@@ -111,10 +113,12 @@ class TileBoard<T> implements Board {
   /** By slot. */
   private readonly cells: Cell<T>[] = [];
   private readonly light: PaintedFocus<T>;
+  /** Its layers, the ones there are. */
+  private readonly layers: readonly HTMLElement[];
   /** What the focus layer shows now. */
   private lit: { index: number; item: T; second: boolean } | undefined;
-  /** The focused cell, larger than the rest. */
-  private grown: Cell<T> | undefined;
+  /** The focused cell: larger than the rest, its words in the focus's colours. */
+  private chosen: Cell<T> | undefined;
   private unhold: Unsubscribe | undefined;
   private resting: Unsubscribe | undefined;
   private readonly unfollow: Unsubscribe;
@@ -125,8 +129,8 @@ class TileBoard<T> implements Board {
     this.list = list;
     this.painter = painter;
     this.light = painter.focus();
-    for (const node of [this.light.under, this.light.over]) {
-      if (node === undefined) continue;
+    this.layers = [this.light.under, this.light.over].filter((node) => node !== undefined);
+    for (const node of this.layers) {
       node.classList.add(styles.focus ?? '');
       node.setAttribute('aria-hidden', 'true');
       node.style.visibility = 'hidden';
@@ -145,7 +149,7 @@ class TileBoard<T> implements Board {
       this.empty();
       return;
     }
-    if (this.light.over.parentNode !== track) this.enter(track);
+    if (cells.length === 0) this.enter(track);
     const order = list.arrange(items.length, g);
     for (let slot = 0; slot < Math.max(order.length, cells.length); slot += 1) {
       const index = order[slot];
@@ -166,8 +170,8 @@ class TileBoard<T> implements Board {
 
   private enter(track: HTMLElement): void {
     const { over, under } = this.light;
-    if (under !== undefined) track.insertBefore(under, track.firstChild);
-    track.appendChild(over);
+    if (under !== undefined) track.appendChild(under);
+    if (over !== undefined) track.appendChild(over);
     this.mirror?.observe(track, {
       subtree: true,
       attributes: true,
@@ -177,7 +181,7 @@ class TileBoard<T> implements Board {
 
   /** The list has no item: its tiles go, and with them every picture. */
   private empty(): void {
-    const { list, cells, light } = this;
+    const { list, cells } = this;
     cells.forEach((cell, slot) => {
       cell.tile.clear();
       cell.li.remove();
@@ -185,10 +189,12 @@ class TileBoard<T> implements Board {
       list.seconds.delete(slot);
     });
     cells.length = 0;
-    this.grown = undefined;
+    this.chosen = undefined;
     this.lit = undefined;
-    light.under?.remove();
-    light.over.remove();
+    for (const node of this.layers) {
+      node.style.visibility = 'hidden';
+      node.remove();
+    }
     this.mirror?.disconnect();
   }
 
@@ -215,7 +221,7 @@ class TileBoard<T> implements Board {
       place: '',
     };
     this.cells[slot] = cell;
-    track.insertBefore(li, light.over);
+    track.insertBefore(li, light.over ?? null);
     return cell;
   }
 
@@ -271,28 +277,36 @@ class TileBoard<T> implements Board {
     if (g === null || index === undefined || item === undefined) {
       if (before === undefined) return;
       this.lit = undefined;
-      light.over.style.visibility = 'hidden';
-      if (light.under !== undefined) light.under.style.visibility = 'hidden';
+      for (const node of this.layers) node.style.visibility = 'hidden';
     } else {
       const second = list.secondId !== undefined && list.engine.focused.get()?.id === list.secondId;
       const moved = before?.index !== index;
       if (moved && before !== undefined) this.pause();
       this.lit = { index, item, second };
       const { x, y } = tilePosition(index, g, list.dir);
-      at(light.over, x, y);
-      if (light.under !== undefined) at(light.under, x, y);
-      if (moved || before.item !== item || before.second !== second)
-        light.show(item, index, second);
-      if (before === undefined) {
-        light.over.style.visibility = '';
-        if (light.under !== undefined) light.under.style.visibility = '';
+      for (const node of this.layers) {
+        at(node, x, y);
+        if (before === undefined) node.style.visibility = '';
+      }
+      if (moved || before.item !== item || before.second !== second) {
+        light.show?.(item, index, second);
       }
     }
-    if (this.painter.scale === undefined || g === null) return;
-    const now = this.lit === undefined ? undefined : cells.find((c) => c.index === this.lit?.index);
-    if (this.grown !== undefined && this.grown !== now) this.place(this.grown, g);
-    this.grown = now;
-    if (now !== undefined) this.place(now, g);
+    this.choose(g);
+  }
+
+  /** The tile under the focus takes its colours and its size; the one before gives them back. */
+  private choose(g: Geometry | null): void {
+    const { lit, chosen } = this;
+    const now = lit === undefined ? undefined : this.cells.find((cell) => cell.index === lit.index);
+    if (chosen !== undefined && chosen !== now) {
+      chosen.tile.light?.(null);
+      if (g !== null) this.place(chosen, g);
+    }
+    this.chosen = now;
+    if (now === undefined || g === null) return;
+    now.tile.light?.(lit?.second === true ? 'second' : 'control');
+    this.place(now, g);
   }
 
   /** No new picture while keys come; the focus rests, and they may (05 §2.9). */
@@ -312,21 +326,23 @@ class TileBoard<T> implements Board {
       if (index !== undefined) tile.show(item as T, index, passing);
     }
     const { lit } = this;
-    if (lit !== undefined) this.light.show(lit.item, lit.index, lit.second);
+    if (lit !== undefined) this.light.show?.(lit.item, lit.index, lit.second);
   }
 
   /** An arrow at an edge, OK held down: written on the control, shown by the layer on it. */
   private reflect(): void {
-    const { list, light, lit, cells } = this;
+    const { list, lit, cells } = this;
     const cell = lit === undefined ? undefined : cells.find((c) => c.index === lit.index);
     const control = lit?.second === true ? cell?.tile.second : cell?.tile.control;
     if (list.track === null) return;
     for (const name of MIRRORED) {
       const value = control?.getAttribute(name) ?? null;
-      // The layer is in the track that is watched: the same value again would call this without end.
-      if (light.over.getAttribute(name) === value) continue;
-      if (value === null) light.over.removeAttribute(name);
-      else light.over.setAttribute(name, value);
+      for (const node of this.layers) {
+        // The layers are in the track that is watched: the same value again would call this without end.
+        if (node.getAttribute(name) === value) continue;
+        if (value === null) node.removeAttribute(name);
+        else node.setAttribute(name, value);
+      }
     }
   }
 }
