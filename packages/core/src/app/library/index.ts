@@ -52,6 +52,7 @@ export {
   createAccountsLibrary,
   type AccountsLibrary,
   type AccountsLibraryDeps,
+  type AccountsRecords,
   type OnAccount,
   type OneLibrary,
 } from './accounts-library.ts';

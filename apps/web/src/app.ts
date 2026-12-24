@@ -639,6 +639,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       library,
       records: stored.library,
       lastChannel: lastChannel.value,
+      playback: playback.state,
       clock,
       log,
     });

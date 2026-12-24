@@ -1,6 +1,8 @@
-// One card per film and per series across the accounts (CORE-20; OD-24). DESIGN PR: the shapes, the
-// numbers and the pure rules; `createTitleCards` comes with DESIGN.md §12's pull requests.
+// One card per film and per series across the accounts (CORE-20; OD-24): the shapes, the numbers, the
+// pure rules and the libraries by title; the rest comes with DESIGN.md §12's pull requests.
 export { copiesInOrder, nextCopies } from './best.ts';
+export { createCardLibrary, goesByTitle, type CardLibraryDeps } from './card-library.ts';
+export { createCardMemory, followLeft, type CardMemoryDeps, type LeftDeps } from './card-memory.ts';
 export { createCardJoin, keyCopies, type CardJoin, type KeyedCopy } from './join.ts';
 export { cardLanguages } from './languages.ts';
 export { CARD_LIMITS, maxCopiesOf } from './limits.ts';

@@ -21,6 +21,8 @@
 //   ones kept here through the repository's `onStored`.
 // - The account a record opens or plays from is AccountsView's rule (`playsFrom`, §10.4). A library
 //   with no taking-part account gives no card.
+// - What a card across the accounts is asked (CORE-20; ../sources/cards) reads the libraries of the
+//   accounts that take no part any more too (`saved`): a trial that ended. No row shows them.
 // - Library reads only: no catalogue request (US-16 AC4). Logs are the LibraryService's: codes only.
 import {
   splitItemKey,
@@ -67,13 +69,23 @@ export type OneLibrary = Omit<
   'recordProgress' | 'flush' | 'clearProgress' | 'dispose'
 >;
 
+/** Records of several libraries together, each with its account. */
+export interface AccountsRecords {
+  /** Films and episodes with a record, watched or not, newest first. */
+  readonly progress: ReadableStore<readonly OnAccount<Progress>[]>;
+  /** Favourite films and series, in the order they were added, not merged. */
+  readonly favourites: Readonly<
+    Record<Exclude<CatalogueKind, 'live'>, ReadableStore<readonly OnAccount<Favourite>[]>>
+  >;
+}
+
 /**
  * The library across the accounts (ADR-0020 §10). Its rows, `badges`, `progressOf` and `state` have
  * the LibraryService's names and shapes, so what draws one account's Home draws every account's.
  * The first use of a row, of `badges`, of `state` or of `ready` starts reading the libraries shown;
  * from then on one that joins (an account added, or back) is read at once.
  */
-export interface AccountsLibrary {
+export interface AccountsLibrary extends AccountsRecords {
   /** Loaded once every library shown is read, another one's choices included. */
   readonly state: ReadableStore<{ readonly loaded: boolean }>;
   /** Resolves once `state` is loaded; never rejects: a library that can't be read gives nothing. */
@@ -82,10 +94,14 @@ export interface AccountsLibrary {
   readonly continueWatching: ReadableStore<readonly OnAccount<Progress>[]>;
   /** Up next's records (US-34): per series of each library, the episode updated last, newest first. */
   readonly lastEpisodes: ReadableStore<readonly OnAccount<Progress>[]>;
-  /** Favourite films and series of every library shown, in the order they were added, not merged. */
-  readonly favourites: Readonly<
-    Record<Exclude<CatalogueKind, 'live'>, ReadableStore<readonly OnAccount<Favourite>[]>>
-  >;
+  /**
+   * The records of every saved account's library, one that takes no part any more included. They are
+   * on that account when no other one of its server takes part. Read at the first use.
+   */
+  readonly saved: AccountsRecords & {
+    /** Resolves once they are read; never rejects. */
+    ready(): Promise<void>;
+  };
   /**
    * The channel watched last (CORE-11e), when its server is shown and that server's own choices show
    * it; null otherwise.
@@ -163,6 +179,21 @@ export function createAccountsLibrary(deps: AccountsLibraryDeps): AccountsLibrar
     sameShown,
   );
 
+  /** Every saved account's library, shown or not. */
+  const saved = derived(
+    [accounts, shown],
+    ([views]): readonly Shown[] => {
+      const found = new Map<LibraryKey, Shown>();
+      for (const { id } of views) {
+        const libraryKey = deps.account(id)?.libraryKey;
+        if (libraryKey === undefined || found.has(libraryKey)) continue;
+        found.set(libraryKey, { libraryKey, accountId: view.playsFrom(libraryKey) ?? id });
+      }
+      return [...found.values()];
+    },
+    sameShown,
+  );
+
   /** The repository as another library's service uses it: it reads there, the app's one writes. */
   const store: Required<LibraryServiceDeps>['library'] = {
     favourites: (key) => records.favourites(key),
@@ -185,11 +216,11 @@ export function createAccountsLibrary(deps: AccountsLibraryDeps): AccountsLibrar
       log,
     });
     own.set(libraryKey, service);
-    const { state, continueWatching, lastEpisodes, favourites, lastChannel } = service;
+    const { state, progress, favourites, lastChannel } = service;
     const rows: readonly ReadableStore<unknown>[] = [
       state,
-      continueWatching,
-      lastEpisodes,
+      // Continue watching and Up next's records are taken from it.
+      progress,
       favourites.movie,
       favourites.series,
       lastChannel,
@@ -225,27 +256,29 @@ export function createAccountsLibrary(deps: AccountsLibraryDeps): AccountsLibrar
     moved();
   }
 
-  // Nothing is read for a screen that asks for nothing; then what is shown is kept read, an account
-  // that joins and the library the app's service has just left (a switch) included.
-  let asked = false;
+  // Nothing is read for a screen that asks for nothing; then what is asked for is kept read, an
+  // account that joins and the library the app's service has just left (a switch) included.
+  const asked = new Set<typeof shown>();
   const keepRead = (): void => {
-    if (asked) for (const { libraryKey } of shown.get()) void read(libraryKey);
+    for (const libraries of asked) {
+      for (const { libraryKey } of libraries.get()) void read(libraryKey);
+    }
   };
-  const ask = (): void => {
-    if (asked) return;
-    asked = true;
+  const ask = (libraries: typeof shown): void => {
+    if (asked.has(libraries)) return;
+    asked.add(libraries);
     keepRead();
   };
-  stops.push(shown.subscribe(keepRead), library.state.subscribe(keepRead));
+  stops.push(...[shown, saved, library.state].map((store) => store.subscribe(keepRead)));
 
   /** `store`, whose first use is the first need of what it shows. */
-  const asking = <T>(store: ReadableStore<T>): ReadableStore<T> => ({
+  const asking = <T>(store: ReadableStore<T>, libraries = shown): ReadableStore<T> => ({
     get() {
-      ask();
+      ask(libraries);
       return store.get();
     },
     subscribe(listener) {
-      ask();
+      ask(libraries);
       return store.subscribe(listener);
     },
   });
@@ -253,7 +286,7 @@ export function createAccountsLibrary(deps: AccountsLibraryDeps): AccountsLibrar
   function rowOf<T extends Favourite | Progress>(
     pick: (one: OneLibrary) => ReadableStore<readonly T[]>,
     order: (a: T, b: T) => number,
-    limit = Infinity,
+    { limit = Infinity, from = shown } = {},
   ): ReadableStore<readonly OnAccount<T>[]> {
     /** The same card as long as its record and its account are: an unchanged row keeps its array. */
     const cards = new WeakMap<T, OnAccount<T>>();
@@ -265,7 +298,7 @@ export function createAccountsLibrary(deps: AccountsLibraryDeps): AccountsLibrar
       return card;
     };
     const row = derived(
-      [shown, library.state, pick(library), rowMoves],
+      [from, library.state, pick(library), rowMoves],
       ([libraries]): readonly OnAccount<T>[] => {
         const found: OnAccount<T>[] = [];
         for (const { libraryKey, accountId } of libraries) {
@@ -277,8 +310,16 @@ export function createAccountsLibrary(deps: AccountsLibraryDeps): AccountsLibrar
       },
       sameItems,
     );
-    return asking(row);
+    return asking(row, from);
   }
+
+  const recordsFrom = (from: typeof shown): AccountsRecords => ({
+    progress: rowOf((one) => one.progress, newest, { from }),
+    favourites: {
+      movie: rowOf((one) => one.favourites.movie, byAdded, { from }),
+      series: rowOf((one) => one.favourites.series, byAdded, { from }),
+    },
+  });
 
   const lastChannel = derived(
     [shown, library.state, library.lastChannel, rowMoves],
@@ -324,10 +365,18 @@ export function createAccountsLibrary(deps: AccountsLibraryDeps): AccountsLibrar
   );
 
   return {
+    ...recordsFrom(shown),
+    saved: {
+      ...recordsFrom(saved),
+      async ready() {
+        ask(saved);
+        await Promise.all(saved.get().map(({ libraryKey }) => read(libraryKey)));
+      },
+    },
     state: asking(state),
 
     async ready() {
-      ask();
+      ask(shown);
       // Again only when a switch, or an account that joined, moved something during the wait.
       for (;;) {
         const libraries = shown.get();
@@ -341,12 +390,10 @@ export function createAccountsLibrary(deps: AccountsLibraryDeps): AccountsLibrar
       }
     },
 
-    continueWatching: rowOf((one) => one.continueWatching, newest, CONTINUE_WATCHING_LIMIT),
+    continueWatching: rowOf((one) => one.continueWatching, newest, {
+      limit: CONTINUE_WATCHING_LIMIT,
+    }),
     lastEpisodes: rowOf((one) => one.lastEpisodes, newest),
-    favourites: {
-      movie: rowOf((one) => one.favourites.movie, byAdded),
-      series: rowOf((one) => one.favourites.series, byAdded),
-    },
     lastChannel: asking(lastChannel),
     badges: asking(badges),
 

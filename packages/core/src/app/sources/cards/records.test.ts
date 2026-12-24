@@ -17,6 +17,7 @@ import {
   joinRecords,
   lastEpisodeOf,
   newestOf,
+  recordsLike,
   recordsOfTitle,
   resumeAcross,
 } from './records.ts';
@@ -422,6 +423,31 @@ describe('recordsOfTitle', () => {
   });
 });
 
+describe('recordsLike', () => {
+  it('finds a title’s other records by its year, an episode’s by its place too', () => {
+    const own = recordOf(copy(1, 'Larkhollow (2021)'));
+    const same = recordOf(copy(3, 'FR - LARKHOLLOW [4K] 2021'));
+    const s2e4 = episode(2, 'Larkhollow', [2, 4], { year: 2021 });
+    const all: OnAccount<LibrarySnapshot>[] = [
+      own,
+      same,
+      s2e4,
+      episode(3, 'Larkhollow', [2, 5], { year: 2021 }),
+      episode(3, 'Larkhollow', [2, 4], { year: 1984 }),
+      recordOf(copy(2, 'Larkhollow (1984)')),
+      recordOf(copy(2, 'Larkhollow')),
+    ];
+    expect(recordsLike(all, [own])).toEqual([own, same]);
+    expect(recordsLike(all, [episode(1, 'Larkhollow', [2, 4], { year: 2021 })])).toEqual([s2e4]);
+  });
+
+  it('finds none for one that says no year: a title alone may be another film', () => {
+    const all = [recordOf(copy(1, 'Larkhollow')), recordOf(copy(2, 'Larkhollow (2021)'))];
+    expect(recordsLike(all, [recordOf(copy(3, 'Larkhollow'))])).toEqual([]);
+    expect(recordsLike(all, [episode(3, 'Larkhollow', [2, 4], { older: true })])).toEqual([]);
+  });
+});
+
 describe('copiesToWrite', () => {
   it('is one copy of each other library', () => {
     const third = copy(3, 'Larkhollow (2021)');
@@ -439,6 +465,17 @@ describe('copiesToWrite', () => {
     expect(copiesToWrite(card, undated)).toEqual([]);
     expect(copiesToWrite(card, null)).toEqual([]);
     expect(copiesToWrite(cardOf(mine), mine)).toEqual([]);
+  });
+
+  it('leaves out one that says no year beside others that do', () => {
+    // Accounts 1 and 2 are on one server and name one stream differently: they join by its key, and
+    // account 3's copy joins the one of them that says no year.
+    const dated = copy(1, 'Larkhollow (2021)', { id: '70', server: 1 });
+    const undated = copy(2, 'Larkhollow', { id: '70', server: 1 });
+    const card = cardOf(dated, undated, copy(3, 'Larkhollow'), theirs);
+    expect(copiesToWrite(card, dated)).toEqual([theirs]);
+    expect(copiesToWrite(card, null)).toEqual([dated, theirs]);
+    expect(copiesToWrite(card, undated)).toEqual([]);
   });
 });
 

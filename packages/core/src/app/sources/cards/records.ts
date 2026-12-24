@@ -2,15 +2,19 @@
 // are, one per copy in its own server's library: no store is added and nothing is migrated. They are
 // joined as they are read, by the same rule as the grids, and what a person does to a card is written
 // to each library that has the title, so an account that goes away takes nothing with it.
+//
+// A name is read once and kept with what it is the name of, a record or a copy (§3: 0.25 ms each on a
+// slow TV): the rows are joined again at each change of a library, every 10 s while a film plays.
 import {
   cardMatchOf,
   itemKeyOf,
   itemTitleOf,
   type CardMatch,
   type ItemKey,
+  type ItemSnapshot,
+  type ItemSummary,
   type LibraryKey,
   type LibrarySnapshot,
-  type MatchingRules,
   type Progress,
 } from '../../../domain/index.ts';
 import type { OnAccount } from '../../library/accounts-library.ts';
@@ -21,6 +25,35 @@ import type { TitleCard, TitleRecords } from './types.ts';
 
 /** A record as it is joined: an episode's says its place (`Progress`). */
 type Joinable = LibrarySnapshot & Pick<Partial<Progress>, 'season' | 'episode' | 'seriesId'>;
+
+/** The names read: a record's by its snapshot, the same object until the record is saved again. */
+type Names = WeakMap<ItemSnapshot | ItemSummary, CardMatch | null>;
+const names: Names = new WeakMap();
+/** The same for a series as an episode's record names it: by its title alone. */
+const seriesNames: Names = new WeakMap();
+
+function readOnce(
+  known: Names,
+  of: ItemSnapshot | ItemSummary,
+  read: () => CardMatch | null,
+): CardMatch | null {
+  let match = known.get(of);
+  if (match === undefined) {
+    match = read();
+    known.set(of, match);
+  }
+  return match;
+}
+
+/** What a copy on a card may be joined by. */
+const matchOf = ({ item, langHint }: AccountItem): CardMatch | null =>
+  readOnce(names, item, () => cardMatchOf(item, langHint));
+
+/** The key of a copy whose year is known; null for another one. */
+function datedKeyOf(copy: AccountItem): string | null {
+  const match = matchOf(copy);
+  return match?.dated === true ? match.key : null;
+}
 
 /** What stands between a series' title and the episode's own place in a saved title. */
 const EPISODE_SEPARATOR = ' · ';
@@ -63,20 +96,18 @@ function seriesKeyOf({ libraryKey, seriesId, snapshot }: Joinable): ItemKey | nu
   return id === '' ? null : itemKeyOf(libraryKey, 'series', id);
 }
 
-const seriesMatchOf = (
-  { snapshot }: Joinable,
-  title: string,
-  rules: MatchingRules | undefined,
-): CardMatch | null =>
-  cardMatchOf(
-    {
-      kind: 'series',
-      name: title,
-      title,
-      ...(snapshot.year === undefined ? {} : { year: snapshot.year }),
-    },
-    snapshot.langTags ?? [],
-    rules,
+/** A series, as its own record or an episode's names it. */
+const seriesMatchOf = ({ snapshot }: Joinable, title: string): CardMatch | null =>
+  readOnce(seriesNames, snapshot, () =>
+    cardMatchOf(
+      {
+        kind: 'series',
+        name: title,
+        title,
+        ...(snapshot.year === undefined ? {} : { year: snapshot.year }),
+      },
+      snapshot.langTags ?? [],
+    ),
   );
 
 /** The series that the libraries know, for the records that don't say its year. */
@@ -87,10 +118,7 @@ type KnownSeries = (record: Joinable, title: string) => CardMatch | null;
  * a year too, else the only one known by that title with its year. Null when two are known (1984 and
  * 2021), or none.
  */
-function knownSeriesOf(
-  records: readonly Joinable[],
-  rules: MatchingRules | undefined,
-): KnownSeries {
+function knownSeriesOf(records: readonly Joinable[]): KnownSeries {
   const byKey = new Map<ItemKey, CardMatch>();
   const byTitle = new Map<string, CardMatch | null>();
   for (const record of records) {
@@ -98,7 +126,7 @@ function knownSeriesOf(
     if (kind !== 'episode' && kind !== 'series') continue;
     const said = kind === 'series' ? null : episodeSaidBy(record);
     const title = kind === 'series' ? snapshot.title : said?.series;
-    const match = title === undefined ? null : seriesMatchOf(record, title, rules);
+    const match = title === undefined ? null : seriesMatchOf(record, title);
     // An older episode without a year says nothing of its series: not that it has none.
     if (match === null || (!match.dated && said?.older === true)) continue;
     const key = kind === 'series' ? itemKey : seriesKeyOf(record);
@@ -111,7 +139,7 @@ function knownSeriesOf(
     const key = seriesKeyOf(record);
     const own = key === null ? undefined : byKey.get(key);
     if (own !== undefined) return own;
-    const match = seriesMatchOf(record, title, rules);
+    const match = seriesMatchOf(record, title);
     return match === null ? null : (byTitle.get(match.title) ?? null);
   };
 }
@@ -122,17 +150,16 @@ interface Reading {
   readonly seriesOnly: boolean;
   /** Absent: a record that doesn't say its series' year joins nothing. */
   readonly known?: KnownSeries;
-  readonly rules: MatchingRules | undefined;
 }
 
 /**
  * What an episode's record may be joined by: its series, as `cardMatchOf` reads one, from the title
  * and the year its snapshot keeps; and its place, unless the series alone is asked for.
  */
-function episodeMatchOf(record: Joinable, { seriesOnly, known, rules }: Reading): CardMatch | null {
+function episodeMatchOf(record: Joinable, { seriesOnly, known }: Reading): CardMatch | null {
   const said = episodeSaidBy(record);
   if (said === null || (said.place === null && !seriesOnly)) return null;
-  let series = seriesMatchOf(record, said.series, rules);
+  let series = seriesMatchOf(record, said.series);
   if (series?.dated === false && said.older) series = known?.(record, said.series) ?? null;
   if (series === null || seriesOnly) return series;
   return { ...series, key: `${series.key}|${String(said.place)}` };
@@ -144,14 +171,15 @@ function keyedOf(record: OnAccount<Joinable>, reading: Reading): KeyedCopy | nul
   if (item === null) return null;
   const { accountId, libraryKey, itemKey, kind, snapshot } = record;
   const langHint = snapshot.langTags ?? [];
-  if (kind === 'episode') {
-    const match = episodeMatchOf(record, reading);
-    return { copy: { accountId, libraryKey, itemKey, langHint, item }, match };
-  }
-  // Saved before titles were cleaned, a record holds the raw name only: cleaned here, as Home does.
-  const known = item.name === item.title ? { ...item, ...itemTitleOf(item.name, item.year) } : item;
-  const match = cardMatchOf(known, langHint, reading.rules);
-  return { copy: { accountId, libraryKey, itemKey, langHint, item: known }, match };
+  const match =
+    kind === 'episode'
+      ? episodeMatchOf(record, reading)
+      : readOnce(names, snapshot, () => {
+          // Saved before titles were cleaned, it holds the raw name only: cleaned here, as Home does.
+          const clean = item.name === item.title ? itemTitleOf(item.name, item.year) : {};
+          return cardMatchOf({ ...item, ...clean }, langHint);
+        });
+  return { copy: { accountId, libraryKey, itemKey, langHint, item }, match };
 }
 
 /** The records of one title together, in the order given, by `keyedOf`'s match. */
@@ -194,7 +222,6 @@ export interface RecordsOptions {
    * favourite series of the libraries. Those joined, when absent.
    */
   readonly known?: readonly LibrarySnapshot[];
-  readonly rules?: MatchingRules;
 }
 
 /**
@@ -208,9 +235,8 @@ export interface RecordsOptions {
  */
 export const joinRecords = <T extends Joinable>(
   records: readonly OnAccount<T>[],
-  { known = records, rules }: RecordsOptions = {},
-): TitleRecords<T>[] =>
-  joinBy(records, { seriesOnly: false, known: knownSeriesOf(known, rules), rules });
+  { known = records }: RecordsOptions = {},
+): TitleRecords<T>[] => joinBy(records, { seriesOnly: false, known: knownSeriesOf(known) });
 
 /**
  * Up next's records (`AccountsLibrary.lastEpisodes`, the newest first) by series: a series once, with
@@ -219,36 +245,50 @@ export const joinRecords = <T extends Joinable>(
  */
 export const joinLastEpisodes = <T extends Joinable>(
   records: readonly OnAccount<T>[],
-  { known = records, rules }: RecordsOptions = {},
-): TitleRecords<T>[] =>
-  joinBy(records, { seriesOnly: true, known: knownSeriesOf(known, rules), rules });
+  { known = records }: RecordsOptions = {},
+): TitleRecords<T>[] => joinBy(records, { seriesOnly: true, known: knownSeriesOf(known) });
 
 /**
- * A card's records in the libraries whose accounts are saved but take no part any more (a trial that
- * ended): no copy on the card has their key, so they are found by the title and the year, an episode
- * by its series'. In the order given.
- *
- * What is found is written to the copies on the card (`copiesToWrite`), so a record has to say its
- * year itself: none for a title without one, and none for an older episode.
+ * The records by the title and the year that they say themselves: none that says no year, and none of
+ * an older episode. What is found so is written or removed, and a title alone may be another film.
  */
-export function recordsOfTitle<T extends Joinable>(
+function byDatedKey<T extends Joinable>(
   records: readonly OnAccount<T>[],
-  rules?: MatchingRules,
-): (card: TitleCard) => readonly OnAccount<T>[] {
+  reading: Reading,
+): Map<string, OnAccount<T>[]> {
   const byKey = new Map<string, OnAccount<T>[]>();
   for (const record of records) {
-    const match = keyedOf(record, { seriesOnly: true, rules })?.match;
+    const match = keyedOf(record, reading)?.match;
     if (match?.dated !== true) continue;
     const same = byKey.get(match.key);
     if (same === undefined) byKey.set(match.key, [record]);
     else same.push(record);
   }
+  return byKey;
+}
+
+/**
+ * What the libraries say of a card by its title and its year, a series by its episodes: records whose
+ * key no copy on the card has, too. So those of an account that has ended, of one that didn't answer,
+ * and of a copy in another category. In the order given, for each of the card's names.
+ */
+export function recordsOfTitle<T extends Joinable>(
+  records: readonly OnAccount<T>[],
+): (card: TitleCard) => readonly OnAccount<T>[] {
+  const byKey = byDatedKey(records, { seriesOnly: true });
   return ({ sources }) => {
-    const keys = new Set(
-      sources.flatMap(({ item, langHint }) => cardMatchOf(item, langHint, rules)?.key ?? []),
-    );
-    return [...keys].flatMap((key) => byKey.get(key) ?? []);
+    const keys = new Set(sources.map(datedKeyOf));
+    return [...keys].flatMap((key) => (key === null ? [] : (byKey.get(key) ?? [])));
   };
+}
+
+/** The records of the title of `some`, theirs included: an episode's by its season and number too. */
+export function recordsLike<T extends Joinable>(
+  records: readonly OnAccount<T>[],
+  some: readonly OnAccount<T>[],
+): readonly OnAccount<T>[] {
+  const byKey = byDatedKey(records, { seriesOnly: false });
+  return [...byDatedKey(some, { seriesOnly: false }).keys()].flatMap((key) => byKey.get(key) ?? []);
 }
 
 /**
@@ -290,22 +330,23 @@ export function newestOf<T extends Pick<Progress, 'updatedAt'>>(
 
 /**
  * The other copies that get what a person does to `copy` (its star, the minute it was left at): the
- * card's first one in each other library. With no copy, one in each library: what an account that has
- * ended says of the title. None when the year isn't known: a title alone may be another film, and a
- * wrong star or a wrong minute would be written into another account's library.
+ * card's first one in each other library. With no copy, one in each library: what is known of the
+ * title, whoever says it. Only copies that say the same title and the same year themselves, or none:
+ * a title alone may be another film, and a wrong star or a wrong minute would be written into another
+ * account's library. A card can hold one that says no year beside one that does, when two accounts of
+ * one server name the same stream differently.
  */
 export function copiesToWrite(
   { sources }: TitleCard,
   copy: AccountItem | null,
-  rules?: MatchingRules,
 ): readonly AccountItem[] {
-  const isDated = ({ item, langHint }: AccountItem): boolean =>
-    cardMatchOf(item, langHint, rules)?.dated === true;
-  if (!(copy === null ? sources.some(isDated) : isDated(copy))) return [];
+  const key =
+    copy === null ? sources.map(datedKeyOf).find((one) => one !== null) : datedKeyOf(copy);
+  if (key == null) return [];
   const written = new Set(copy === null ? [] : [copy.libraryKey]);
-  return sources.filter(({ libraryKey }) => {
-    if (written.has(libraryKey)) return false;
-    written.add(libraryKey);
+  return sources.filter((one) => {
+    if (written.has(one.libraryKey) || datedKeyOf(one) !== key) return false;
+    written.add(one.libraryKey);
     return true;
   });
 }
