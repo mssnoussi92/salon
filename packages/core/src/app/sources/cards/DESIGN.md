@@ -289,7 +289,7 @@ About 7 agent-days for the core. Each pull request turns its part of `cards.spec
 
 0, 1, 2 and 3 can run side by side after this is merged. None needs `CMP-05` or `CMP-03b`.
 
-**Weight:** the rules are 3 KB (minified, gzip), in the chunk of several accounts, beside `cleanTitle` (6.2 KB with its words), which the grids, the pages and Home load already and share, and which PR 4 brings to the chunk of the other sources. The first download gets nothing. The player's screen has 0.8 KB left of its 60 (59.2 KB today): PR 4's rows go in the chunk of the other sources (11.5 KB) and its move to the copy chosen has to fit in the rest, and PR 5's offer has to find its room or bring its own chunk.
+**Weight:** the rules are 3 KB (minified, gzip), in the chunk of several accounts, beside `cleanTitle` (6.2 KB with its words), which the grids, the pages and Home load already and share, and which PR 4 brings to the chunk of the other sources. The first download gets nothing. The player's screen has 0.3 KB left of its 60 (59.7 KB since #110). So PR 4's rows, and its words for a next copy, go in the chunk of the other sources (11.5 KB), and its move to the copy chosen (about 20 lines) may not fit: PR 4 then moves a part of that screen to a chunk of its own first. PR 5's offer has the same choice.
 
 ## 13. What `UI-15` and `UI-16` leave room for
 
