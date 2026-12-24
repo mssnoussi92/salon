@@ -103,7 +103,9 @@ export interface LibraryStore extends LibraryRepository {
   /**
    * The one transaction of an import (US-41): any store, all or nothing, op `import`. `fn` awaits
    * DbTx calls only, and starts from zero each time: past the quota it runs once more. What it
-   * says it stored is told to `onStored` as `imported`, then its result is given back.
+   * says it stored is told to `onStored` as `imported`, then its result is given back. By then
+   * all is stored, so a listener that throws is logged, and changes nothing for the others or for
+   * the result: a rejection always means that nothing was stored.
    */
   runImport<R>(
     fn: (t: DbTx) => Promise<{ readonly result: R; readonly stored: readonly ImportedRecords[] }>,
@@ -451,7 +453,15 @@ export function createLibraryRepository(deps: LibraryRepositoryDeps): LibrarySto
     async runImport(fn) {
       const { result, stored } = await write('import', Object.values(S), fn);
       for (const records of stored) {
-        for (const listener of listeners) listener({ ...records, imported: true });
+        for (const listener of listeners) {
+          try {
+            listener({ ...records, imported: true });
+          } catch (caught) {
+            log.warn('salon-library: a listener failed after an import', {
+              code: toAppError(caught, 'import').code,
+            });
+          }
+        }
       }
       return result;
     },

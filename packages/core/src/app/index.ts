@@ -30,11 +30,11 @@ export * from './errors/index.ts';
 export * from './languages/index.ts';
 // App updates: `/version.json` read on returning to Home, the reload offered (CORE-13).
 export * from './update/index.ts';
-// The CompanionClient, lite: `/api/v1/capabilities` once per start, a 404 = none (CORE-12).
+// The CompanionClient, lite: `/api/v1/capabilities`, a 404 = none (CORE-12).
 export * from './companion/index.ts';
 // Phone-to-TV login: the HandoffService, the TV's side and the phone's (CORE-17, ADR-0012).
 export * from './handoff/index.ts';
-// Search in every account: the shapes, before the service (CORE-16, ADR-0011 §2, §5).
+// Search in every account: the accounts' indexes, and the shapes of the rest (CORE-16, ADR-0011).
 export * from './search/index.ts';
 // The PlaybackController's module (L7, PLT; PLY-01a): `createPlaybackController`, the lease, the
 // stand-in route selector, the construction types, seams, timings and the US-47 machine as data.

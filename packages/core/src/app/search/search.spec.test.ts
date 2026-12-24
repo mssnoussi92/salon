@@ -2,8 +2,8 @@
 // ADR-0011 §2, §5). What the types promise is checked now; each `it.todo` becomes a test of the same
 // name in the pull request its section names (DESIGN.md §12). The rules have theirs already:
 // builds.test.ts, cards.test.ts, coverage.test.ts, request.test.ts. PR 1's (R1 to R3) are in
-// core/search/engine.test.ts, and PR 2's in core/data/search-cached.test.ts, but F12, which is in
-// core/worker/worker.test.ts.
+// core/search/engine.test.ts, PR 2's in core/data/search-cached.test.ts, but F12, which is in
+// core/worker/worker.test.ts, and PR 3's (I1 to I21) in account-indexes.test.ts.
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { Account } from '../../domain/index.ts';
 import type { CatalogueRepository } from '../../data/index.ts';
@@ -67,36 +67,6 @@ it('answers within a second of the last key (US-37 AC2), merging included', () =
   /** Five accounts merged on Chromium 79 slowed 6 times, the three kinds (DESIGN.md §10). */
   const mergeMs = 280;
   expect(SEARCH_LIMITS.pauseMs + SEARCH_LIMITS.togetherMs + mergeMs).toBeLessThanOrEqual(1_000);
-});
-
-describe('PR 3, the indexes: createAccountIndexes (DESIGN.md §4)', () => {
-  it.todo('I1 asks nothing before Search opens: not at start, not when an account changes');
-  it.todo('I2 asks for the account in use first, for the next one when that build has ended');
-  it.todo('I3 sends one login at a time, reads it for that call and keeps it nowhere');
-  it.todo('I4 asks for no build without `features.searchIndex`');
-  it.todo('I5 asks nothing while something plays here, and goes on when it has stopped');
-  it.todo('I6 a start sends `cancel` for the build it asked for, and the start waits for nothing');
-  it.todo('I7 the same after Search has closed, for 5 minutes; not for a build it never asked for');
-  it.todo('I8 `leave` asks for no other account, and lets the running build go on');
-  it.todo('I9 `follow` again joins that build: `ensure`, not a second one beside it');
-  it.todo('I10 writes `indexRef` when an answer has `builtAt`, and once for the same answer');
-  it.todo('I11 forgets an index that is gone, and asks for it once more');
-  it.todo('I12 an account removed in the middle: nothing is written, nothing more is asked');
-  it.todo('I13 replacing the login drops `indexRef` when the host or the user name changes');
-  it.todo('I14 an account whose login is lost (STORAGE_LOST) gives up, and the next one is asked');
-  it.todo('I15 a status whose `error` this app doesn’t know reads as UNKNOWN, not as stopped');
-  it.todo('I16 logs counts, codes and times: no index ID, no host, no login');
-  it.todo(
-    'I17 something starts while `ensure` is in the air: its answer sends `cancel` at once, and nothing is followed',
-  );
-  it.todo(
-    'I18 no answer to `ensure` in 10 s, and something plays: `cancel` for the ID of `indexRef`, or nothing without one; `ensure` is not sent again',
-  );
-  it.todo('I19 looks at the playback once more after the login is read, right before `ensure`');
-  it.todo(
-    'I20 `/capabilities` is asked when Search opens while it is null, then 30 s after each answer; never while Search is closed, never two at once',
-  );
-  it.todo('I21 a companion that comes while Search is open: `available`, then the first build');
 });
 
 describe('PR 4, the service: createSearchService (DESIGN.md §2, §3, §5 to §8)', () => {

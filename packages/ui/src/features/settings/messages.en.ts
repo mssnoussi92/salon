@@ -125,8 +125,8 @@ export const settingsEn = {
   'settings.import.added': (items: string) => `Added ${items}.`,
   /** Every position of the file took the place of an older one. */
   'settings.import.updated': (items: string) => `Updated ${items}.`,
-  /** After "Added …", when some of them did. */
-  'settings.import.newer': (n: number) =>
+  /** After "Added …", when some of them did; `marks`: only Watched marks came in (for French). */
+  'settings.import.newer': ({ n }: { readonly n: number; readonly marks: boolean }) =>
     plural('en', n, {
       one: '# of them is more recent than the one this device had.',
       other: '# of them are more recent than the ones this device had.',
