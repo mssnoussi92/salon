@@ -52,6 +52,7 @@ import type {
 } from '../../shell/types.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
+import type { ExpiryBannerSlot } from '../accounts/index.ts';
 import { manualClock, type ManualClock } from '../player/test-support.tsx';
 import styles from './home.module.css';
 import { homeFeature } from './index.ts';
@@ -367,6 +368,8 @@ export interface HomeOptions extends LibraryContent {
   readonly seriesDetails?: readonly SeriesDetail[];
   /** Several saved accounts (US-69b), the first in use; its library and catalogue are the app's. */
   readonly household?: HouseholdParts;
+  /** The expiry banner's place above Home (US-09), as the root hands it to both. */
+  readonly banner?: ExpiryBannerSlot;
   /** The viewport every rail measures, in CSS px. */
   readonly viewport?: { readonly inline: number; readonly block: number };
 }
@@ -449,8 +452,10 @@ export async function startHome(options: HomeOptions = {}): Promise<HomeHarness>
         account,
         player,
         ...(household === undefined ? {} : { accounts: household.home }),
+        ...(options.banner === undefined ? {} : { banner: options.banner }),
       }),
     ],
+    ...(options.banner === undefined ? {} : { banner: options.banner.banner }),
     ...(household === undefined ? {} : { accounts: household.pages }),
     root: '/home',
     header: {

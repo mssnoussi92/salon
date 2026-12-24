@@ -18,7 +18,7 @@ import {
   createPlaybackController,
   createRouteSelector,
   createStreamLease,
-  type OutsideSubtitles,
+  loadSubtitleReader,
   type PlaybackControllerDeps,
   type PlaybackControllerHandle,
 } from '@salon/core/app';
@@ -714,14 +714,12 @@ describe('film recovery (US-46; DESIGN.md §7.1, §7.3): a line that stalls, a p
 
 describe('subtitles from outside the stream (PLY-07a; DESIGN.md §10.2)', () => {
   /** Written for the test: no real film's words. */
-  const FILE: OutsideSubtitles = {
-    source: 'file',
-    label: 'Film.fr.srt',
-    cues: [
-      { start: 1, end: 2.5, text: 'Une première ligne' },
-      { start: 5, end: 7, text: 'Une seconde ligne' },
-    ],
-  };
+  const FILE = [
+    ['00:00:01,000 --> 00:00:02,500', 'Une première ligne', ''],
+    ['00:00:05,000 --> 00:00:07,000', 'Une seconde ligne', ''],
+  ]
+    .flat()
+    .join('\n');
 
   /** The one `<track>` on the element. */
   function outside(): HTMLTrackElement | undefined {
@@ -756,7 +754,9 @@ describe('subtitles from outside the stream (PLY-07a; DESIGN.md §10.2)', () => 
     const ctx = film();
     await pc.play(ctx);
     await paused();
-    expect(pc.addSubtitles(FILE)).toBe(true);
+    const read = await loadSubtitleReader();
+    const file = read('Film.fr.srt', new TextEncoder().encode(FILE));
+    expect(file.ok && pc.addSubtitles(file.subtitles)).toBe(true);
     expect(outside()?.track.mode).toBe('showing');
     await shows(1.5, ['Une première ligne']);
     await shows(4, []);

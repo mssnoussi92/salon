@@ -148,7 +148,15 @@ export interface SettingsDeps {
    */
   readonly licences?: () => Promise<unknown>;
   readonly pages?: SettingsPages;
-  /** Data and privacy's actions (US-53). Absent: the section is hidden (05 P6). */
+  /**
+   * Data and privacy's actions (US-53), a lazy part of the root's: Settings asks for them with its
+   * own chunk and shows once both are there (CHORE-SIZE-17). Absent: the section is hidden (05 P6).
+   */
+  readonly data?: () => Promise<SettingsData>;
+}
+
+/** The deps as Settings' screens read them: Data and privacy's actions are there. */
+export interface SettingsParts extends Omit<SettingsDeps, 'data'> {
   readonly data?: SettingsData;
 }
 
@@ -224,8 +232,9 @@ export type LicencesState =
   | { readonly s: 'unavailable'; readonly retrying: boolean };
 
 /** Shared by the screens of one feature instance. */
-export interface SettingsShared extends SettingsDeps {
-  readonly version: () => Promise<unknown>;
+export interface SettingsShared extends Omit<SettingsParts, 'data'> {
+  /** Set as Settings opens (`SettingsDeps.data`). */
+  data?: SettingsData;
   /** `/version.json` once read, so the About pane doesn't ask again each time it shows. */
   known: VersionInfo | null;
   /** The licence list once read: the build's, so it never changes while the page lives. */

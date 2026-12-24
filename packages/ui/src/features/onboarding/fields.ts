@@ -16,6 +16,12 @@ export interface LoginFields {
 export type LoginField = keyof LoginFields;
 
 /**
+ * Reads a pasted login (US-03, CORE-04a's parser): the fields it holds, or null when it recognises
+ * nothing. A lazy chunk of the root's (`AccountSession.pasteReader`).
+ */
+export type PasteReader = (text: string) => Partial<LoginFields> | null;
+
+/**
  * What the server's clean-up changed, in this order (CORE-04a `ServerUrlChange`, the same words):
  * the hint under the field says it (05 §4.2: "Added http:// and removed the trailing /").
  */

@@ -727,7 +727,7 @@ describe('the form’s model', () => {
     }
   });
 
-  it('an empty paste clears the note; a pasted address is cleaned', () => {
+  it('an empty paste clears the note; a pasted address is cleaned', async () => {
     const session = fakeSession(null);
     session.parsePaste.mockReturnValue({ server: ` ${SERVER} ` });
     const model = createAccountFormModel(
@@ -735,6 +735,7 @@ describe('the form’s model', () => {
       session,
       nothingKept(),
     );
+    await settle();
     model.paste('anything');
     expect(model.state.get().fields.server).toBe(SERVER);
     expect(model.state.get().hint).toEqual({ changes: ['trimmed'], https: false, filled: [] });

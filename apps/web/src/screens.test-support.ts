@@ -10,12 +10,16 @@
 // modules).
 import { beforeAll } from 'vitest';
 
-/** What @salon/ui loads lazily: screens, the switcher, the header’s stand-in, the catalogues. */
+/**
+ * What @salon/ui loads lazily: screens, the switcher, the header’s stand-in, the catalogues; and
+ * the root's own part that Settings waits for (CHORE-SIZE-17).
+ */
 const CHUNKS = import.meta.glob([
   '../../../packages/ui/src/features/*/*-screen.tsx',
   '../../../packages/ui/src/features/accounts/switcher.tsx',
   '../../../packages/ui/src/shell/header/coming-soon.tsx',
   '../../../packages/ui/src/i18n/{en,fr}.ts',
+  './data-privacy.ts',
 ]);
 
 /**

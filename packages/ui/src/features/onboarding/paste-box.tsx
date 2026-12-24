@@ -9,11 +9,16 @@
 // typed text when the box is left.
 import { useRef } from 'preact/hooks';
 import type { InputEvent } from '@salon/core/ports';
+import type { FocusEngine } from '@salon/focus';
+import { Button } from '../../components/button.tsx';
 import { cx } from '../../components/control.ts';
+import { Notice } from '../../components/feedback.tsx';
+import { useTranslator } from '../../i18n/use-translator.ts';
 import { useFocusEngine, useFocusItem } from '../../shell/focus/index.ts';
 import { FOCUS_RING_CLASSES } from '../../styles/index.ts';
 import type { PasteHow } from './account-form-model.ts';
 import styles from './account-form.module.css';
+import type { PasteWait } from './paste-reading.ts';
 
 /**
  * At least this many characters arriving in one input event are taken as a paste. A phone
@@ -34,6 +39,9 @@ export function pasteHow(event: Event, before: string, after: string): PasteHow 
   if (event instanceof globalThis.InputEvent && PASTED.includes(event.inputType)) return 'paste';
   return after.length - before.length >= PASTE_CHUNK ? 'insert' : null;
 }
+
+/** The box is its column's first control: its Try again, which joins later, comes right after it. */
+const PASTE_ORDER = -3;
 
 export interface PasteBoxProps {
   readonly id: string;
@@ -65,7 +73,10 @@ function caretKeeps(area: HTMLTextAreaElement | null, event: InputEvent): 'nativ
 
 export function PasteBox(props: PasteBoxProps) {
   const area = useRef<HTMLTextAreaElement | null>(null);
-  const ref = useFocusItem(props.id, { onAction: (event) => caretKeeps(area.current, event) });
+  const ref = useFocusItem(props.id, {
+    order: PASTE_ORDER,
+    onAction: (event) => caretKeeps(area.current, event),
+  });
   const setArea = useRef((element: HTMLTextAreaElement | null) => {
     area.current = element;
     ref(element);
@@ -93,13 +104,68 @@ export function PasteBox(props: PasteBoxProps) {
         spellcheck={false}
         onInput={(event) => {
           const text = event.currentTarget.value;
-          const how = pasteHow(event, before.current, text);
+          const was = before.current;
+          const how = pasteHow(event, was, text);
           before.current = text;
-          if (how === null) props.onType(text);
-          else props.onPaste(text, how);
+          if (how !== null) props.onPaste(text, how);
+          // Several lines at once send an event for each (Chromium), all after the first with the
+          // same text: nothing was typed, and the text goes on waiting for its reader.
+          else if (text !== was) props.onType(text);
         }}
         onBlur={() => props.onLeave()}
       />
+    </div>
+  );
+}
+
+/** `PasteWaitNote`'s Try again. */
+export const PASTE_AGAIN = 'paste-again';
+
+/**
+ * Whether the focus is still where a paste was made, or on its Try again. Only then does a paste
+ * that waited for its reader move it on (US-03 AC2): anywhere else, the person has gone on and stays
+ * there. Asked while rendering, before Try again leaves the page and the focus with it.
+ */
+export function stillAtPaste(
+  engine: Pick<FocusEngine, 'focused'>,
+  scoped: (id: string) => string,
+): boolean {
+  const at = engine.focused.get()?.id;
+  return at === undefined || ['paste', PASTE_AGAIN, 'server'].some((id) => at === scoped(id));
+}
+
+/**
+ * A pasted text whose reader isn't there yet, or didn't load (CHORE-SIZE-17; 05 §4.2): what is going
+ * on, then Try again, which stays while the reader is asked for again.
+ */
+export function PasteWaitNote({
+  wait,
+  order = PASTE_ORDER + 1,
+  onAgain,
+}: {
+  readonly wait: PasteWait;
+  /** Try again's place in the column: after the box, or after the field the text is in. */
+  readonly order?: number;
+  readonly onAgain: () => void;
+}) {
+  const { t } = useTranslator();
+  const loading = wait.s === 'reading';
+  return (
+    <div>
+      <Notice
+        live
+        text={t(loading ? 'onboarding.form.paste.reading' : 'onboarding.form.paste.unread')}
+      />
+      {(!loading || wait.again) && (
+        <Button
+          id={PASTE_AGAIN}
+          label={t('onboarding.form.paste.again')}
+          loading={loading}
+          focus={{ order }}
+          class={styles.again}
+          onPress={onAgain}
+        />
+      )}
     </div>
   );
 }
