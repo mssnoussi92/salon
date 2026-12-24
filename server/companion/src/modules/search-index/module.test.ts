@@ -829,7 +829,7 @@ describe('GET /index/:indexId/categories/:kind/:categoryId/items', () => {
       film(3, 'Harbour Lanterns', { category_id: '3', category_ids: [3, 1, 2] }),
     ] as readonly { readonly category_ids: readonly number[] }[];
     const { url } = await panelOf({
-      get_vod_categories: LONG.get_vod_categories,
+      ...LONG,
       // As a panel does: the whole list for a build, one category's for a device.
       get_vod_streams: (res) => {
         const asked = new URL(res.req.url ?? '', 'http://panel.example').searchParams;
