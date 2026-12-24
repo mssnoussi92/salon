@@ -882,9 +882,9 @@ describe('a row of Home, and the counts of a filter', () => {
     const stop = new AbortController();
     const older = t.service.count(TOP.filter, stop.signal);
     stop.abort();
-    const refusal = expect(older).rejects.toMatchObject({ error: { code: 'UNKNOWN' } });
+    const refusal = older.catch((caught: unknown) => caught);
     await t.run(SOON);
-    await refusal;
+    await expect(refusal).resolves.toMatchObject({ error: { code: 'UNKNOWN' } });
   });
 });
 

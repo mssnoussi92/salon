@@ -125,7 +125,7 @@ export function createSmartList(
   let round = new AbortController();
   /** `togetherMs` is over since the accounts were asked together. */
   let isLate = true;
-  /** When they were; undefined once the log has said how long it took. */
+  /** When a first page was asked; undefined once the log has said how long they took. */
   let askedAt: number | undefined;
   /** The accounts that didn't answer, logged once until they do. */
   const leftOut = new Set<AccountId>();
@@ -247,7 +247,10 @@ export function createSmartList(
     if (part.isAsking) return;
     const { signal } = round;
     const { id } = part.account;
-    if (part.at === 0) part.ref = titles.refOf(id);
+    if (part.at === 0) {
+      part.ref = titles.refOf(id);
+      askedAt ??= clock.monotonic();
+    }
     part.isAsking = true;
     part.isCut = false;
     part.error = undefined;
@@ -355,7 +358,7 @@ export function createSmartList(
     held = onlyWith(shown.slice(0, held), isLeft).length;
     shown = onlyWith(shown, isLeft);
 
-    askedAt = clock.monotonic();
+    askedAt = undefined;
     isLate = false;
     const mine = round;
     const stopTogether = clock.after(pages.togetherMs, () => {
@@ -393,7 +396,10 @@ export function createSmartList(
   function followBuilds(): void {
     if (!titles.isThere()) return;
     const ids = parts.map(({ account }) => account.id);
-    indexes.follow(ids, { by: 'smart', without: new Set(ids.filter(titles.lacksFilters)) });
+    indexes.follow(ids, {
+      by: 'smart',
+      without: new Set(ids.filter((id) => titles.lacksFilters(id))),
+    });
   }
 
   // --- The visit --------------------------------------------------------------------------------
