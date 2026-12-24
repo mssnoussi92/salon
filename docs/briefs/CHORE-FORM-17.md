@@ -8,7 +8,7 @@
 | Reviewer | A different agent |
 | Design PR first? | no |
 | Brief written by, date | FE-1 for the orchestrator, 2026-12-24 |
-| Status | In review (PR #NNN) |
+| Status | In review (PR #121) |
 
 ## 1. Goal
 A tap on **Check account** did nothing when the server was the last field edited and its clean-up had something to say. The press takes the focus from the field, the line comes under it, and the button moves (48 px on the phone, 28 on the desktop, 39 on the TV) before the release: no click. A second press worked.
