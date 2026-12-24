@@ -34,14 +34,15 @@ let loading: Promise<void> | undefined;
 /** The chunk's views once they are there. */
 export const touchStage: ReadableStore<TouchStage | null> = loaded;
 
+const fetched = async (): Promise<void> => loaded.set(await import('./touch-stage.tsx'));
+
 /** Loads the chunk once; one that didn't come is asked for again the next time. */
 export function loadTouchStage(): Promise<void> {
-  loading ??= import('./touch-stage.tsx').then(
-    (chunk) => loaded.set(chunk),
-    (error: unknown) => {
-      loading = undefined;
-      throw error;
-    },
-  );
+  // Caught here and not on the import itself, as the player's sheets are (features/player/sheets.ts):
+  // a stylesheet that fails goes past a handler there, and no screen would open again.
+  loading ??= fetched().catch((error: unknown) => {
+    loading = undefined;
+    throw error;
+  });
   return loading;
 }

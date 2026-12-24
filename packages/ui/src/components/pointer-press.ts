@@ -10,10 +10,12 @@ import { useRef } from 'preact/hooks';
 import { useStore } from '../shell/use-store.ts';
 
 /**
- * What ends a press: its release; or, without one, selected text dragged away and the keys taking
- * over (so a release that never came can't hold the page for good).
+ * What ends a press: its release; or, without one, the menu that Ctrl+click opens on a Mac (the main
+ * button's `mousedown`, then neither `mouseup` nor click), selected text dragged away and the keys
+ * taking over (so a release that never came can't hold the page for good). The `contextmenu` of a
+ * finger's long press comes before any `mousedown`: it finds no press to end.
  */
-const PRESS_ENDS = ['mouseup', 'pointercancel', 'keydown'] as const;
+const PRESS_ENDS = ['mouseup', 'contextmenu', 'pointercancel', 'keydown'] as const;
 
 const pressed = writable(false);
 let readers = 0;
