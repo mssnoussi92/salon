@@ -171,8 +171,9 @@ describe('what a build is given', () => {
   it('is the account, the rule for addresses and a part of its own', async () => {
     const { builds, start } = await setup();
     const { input } = start();
-    const { indexId } = builds.ask(request()) ?? {};
-    expect(input).toEqual({ ...request(), ...rule, partFile: `${String(indexId)}.part` });
+    const { indexId = '' } = builds.ask(request()) ?? {};
+    const index = indexId.slice(0, 8);
+    expect(input).toEqual({ ...request(), ...rule, index, partFile: `${indexId}.part` });
   });
 
   it('M19 the counts of the last file, unless that is 7 days old or more', async () => {

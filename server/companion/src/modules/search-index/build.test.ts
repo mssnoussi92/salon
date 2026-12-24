@@ -93,7 +93,7 @@ async function build(
     room,
   });
   const end = await buildIndex(
-    { type: 'xtream', config: { baseUrl }, secrets: LOGIN, partFile, ...order },
+    { type: 'xtream', config: { baseUrl }, secrets: LOGIN, partFile, index: INDEX, ...order },
     {
       transport:
         maxBytes === undefined
@@ -117,6 +117,7 @@ async function build(
   };
 }
 const READ = 'index titles read';
+const INDEX = '3f2a9c01';
 
 async function panelOf(lists: Lists): Promise<Panel & { readonly url: string }> {
   const panel = await startLists(lists);
@@ -272,12 +273,12 @@ describe('what a smart category asks of the titles (US-64)', () => {
     const { told } = await build(url);
     expect(told.map(({ level, fields }) => ({ level, ...fields }))).toEqual([
       {
-        ...{ level: 'info', kind: 'movie', titles: 4 },
+        ...{ level: 'info', index: INDEX, kind: 'movie', titles: 4 },
         ...{ rating: 3, ratingNotBelieved: 1, rating7: 2, rating8: 1 },
         ...{ year: 2, genre: 1, genreUnknown: 1 },
       },
       {
-        ...{ level: 'info', kind: 'series', titles: 1 },
+        ...{ level: 'info', index: INDEX, kind: 'series', titles: 1 },
         ...{ rating: 0, ratingNotBelieved: 0, rating7: 0, rating8: 0 },
         ...{ year: 0, genre: 1, genreUnknown: 0 },
       },
@@ -287,8 +288,15 @@ describe('what a smart category asks of the titles (US-64)', () => {
   });
 
   it('N8 says nothing of a kind without a title, nor of a list that failed', async () => {
-    const films = await panelOf(FILMS);
-    expect((await build(films.url)).told.map(({ fields }) => fields['kind'])).toEqual(['movie']);
+    // The series have a category, so their list is read: it is empty.
+    const films = await panelOf({
+      ...FILMS,
+      get_series_categories: [{ category_id: '1', category_name: 'Moths' }],
+      get_series: [],
+    });
+    const read = await build(films.url);
+    expect(read.steps).toContain('series');
+    expect(read.told.map(({ fields }) => fields['kind'])).toEqual(['movie']);
     const { url } = await panelOf({ ...LISTS, get_series: (res) => res.writeHead(401).end() });
     const { end, told } = await build(url);
     expect(end.ok).toBe(false);
