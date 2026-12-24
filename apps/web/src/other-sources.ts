@@ -55,8 +55,9 @@ export function createSourcesSlot(
       if (disposed || given === null || given.accounts.get().length < 2) {
         return Promise.resolve(null);
       }
-      making ??= load().then(
-        (chunk) => {
+      // The household's libraries with them (CORE-20): they say what is hidden, and know the cards.
+      making ??= Promise.all([load(), given.household?.load()]).then(
+        ([chunk]) => {
           if (disposed) return null;
           parts = chunk.createSourcesParts(given);
           return parts.player;

@@ -553,7 +553,12 @@ export async function startPlayer(options: PlayerOptions = {}): Promise<Player> 
     focus: engineFocusKeeper(engine, document),
     services: { ...options.services, playback },
     video: { element: video },
-    ...(options.accounts === undefined ? {} : { accounts: options.accounts.pages }),
+    ...(options.accounts === undefined
+      ? {}
+      : {
+          accounts: options.accounts.pages,
+          replaceActive: writable(options.accounts.pages.replace(options.accounts.inUse.id)),
+        }),
     // The shell's mode is the player's, as the root makes them: the kit and the panel read it.
     ui: createUiMode({ detected: options.uiMode ?? 'desktop' }),
   });

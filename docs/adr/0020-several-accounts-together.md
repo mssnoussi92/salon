@@ -66,8 +66,10 @@ Pure functions in `core/domain/matching/` (L3), built on CORE-18a: `foldWords` (
    Automatic switching takes `exact` only. The manual list shows all three, labelled. Ties (`Channel A HD` and `Channel A FHD` in one account) keep the provider's order; none is dropped.
 4. **The bounded lookup** (`SourceFinder`, `core/app/sources`, L3). To find an origin item in another account it reads, one at a time:
    1. that account's category list of the item's kind (cached 6 h);
-   2. its categories whose key equals the key of one of the origin item's categories, **at most 2** (`maxCategoriesPerAccount`), one at a time, through the byte guard;
+   2. its categories whose key equals the key of one of the origin item's categories, **at most 2** (`maxCategoriesPerAccount`), one at a time, through the byte guard; never one that its library hides (US-63, US-49; since `CORE-20`);
    3. for an episode, the matched series' detail (cached 24 h), then the episode by season and number, never by its title.
+
+   Since `CORE-20` a film or a series is read twice, by its raw name (item 2), then by the title that the lists show, as a card reads it (§13): `[FR]` in the middle of a name hides no copy.
 
    No matching category means "not found in ‹nickname›": the finder never scans other categories and never calls `listAllItems` (non-negotiable 5). A category over the device's limit gives "too big for this device" for that account. Lookups run in the `user` lane while the person waits (a failure, the list), and a zap, Back or a newer play aborts them. Automatic mode looks at accounts one after another and stops at the first exact candidate; the list looks at up to 2 accounts at a time.
 5. **What is cached:**

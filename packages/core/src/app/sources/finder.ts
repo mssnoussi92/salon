@@ -11,6 +11,11 @@
 //   categories' keys, one at a time, through the byte guard; for an episode, then the best matched
 //   series' detail and the episode at the same season and number, never by its title. No matching
 //   category: not found, with no category read. Never another category, never `listAllItems`.
+// - What the account's library hides (US-63; its adult switch, US-49) is no source: a category it
+//   hides isn't read, whatever the view (CORE-20).
+// - A film or a series that its raw name doesn't match is read as the cards read it, by the title
+//   the lists show: `Larkhollow [FR] (2021)` is `Larkhollow (2021)` (CORE-20). What the raw name
+//   matches keeps its level.
 // - The origin's side: its account's category list of the kind (and for an episode its series'
 //   detail), cached by the screen it came from, under a `lookup` hold too; read once per run, and
 //   only when an account needs a lookup.
@@ -19,8 +24,8 @@
 //   a time, and every account gets its row.
 // - The memory (§2.5): found, not found and too large, per account and origin, in memory only (never
 //   IndexedDB): at most `maxResults`, the oldest dropped first, for `resultTtlMs`, unless a
-//   `changed` revalidation of that account's lists of the kind comes first; `forget` drops an
-//   account's. Category keys are memoised per account, kind and `fetchedAt`.
+//   `changed` revalidation of that account's lists of the kind comes first, or its library's choices
+//   change; `forget` drops an account's. Category keys are memoised per account, kind and `fetchedAt`.
 // - The signal (a zap, Back, a newer play) aborts every request of the run and nothing is asked
 //   after it; the rows still looking go back to `waiting`; `done` never rejects.
 // - Logs carry kinds, modes, counts and codes: never an AccountId, a nickname, a host or a name.
@@ -32,6 +37,7 @@ import {
   MATCH_LEVELS,
   MATCHING_RULES,
   rankCandidates,
+  titleFactsOf,
   toAppError,
   type AccountId,
   type CatalogueKind,
@@ -43,11 +49,14 @@ import {
   type LangTag,
   type LibraryKey,
   type MatchLevel,
+  type RankedCandidate,
 } from '../../domain/index.ts';
 import type { Cached, LoadOpts, Revalidated } from '../../data/index.ts';
 import { writable, type RequestPriority, type Unsubscribe } from '../../ports/index.ts';
 import { failAs } from '../accounts/rules.ts';
+import type { ContentLanguageState } from '../languages/types.ts';
 import { FINDER_LIMITS } from './limits.ts';
+import { categoriesShown, itemsShown } from './shown.ts';
 import { outOf } from './taking-part.ts';
 import type {
   AccountSearch,
@@ -72,6 +81,8 @@ interface Remembered {
   /** The lists it read (an episode's: the series lists). */
   readonly kind: CatalogueKind;
   readonly answer: Answer;
+  /** The choices it was looked in with: other ones, and it is looked in again. */
+  readonly choices: ContentLanguageState | null;
   /** Monotonic ms. */
   readonly at: number;
 }
@@ -82,6 +93,8 @@ interface OriginFacts {
   readonly keys: ReadonlySet<CategoryMatchKey>;
   /** A channel's or a film's facts, an episode's series' facts; null: no title word. */
   readonly facts: ItemMatchFacts | null;
+  /** The same of a film or a series as a card reads it; null for a channel. */
+  readonly title: ItemMatchFacts | null;
 }
 
 /** A matched item of one account, before it becomes a candidate. */
@@ -170,10 +183,17 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
   /** Accounts whose missing secrets were logged in this page. */
   const noSecretsLogged = new Set<AccountId>();
 
+  /** What the account's library shows. */
+  const choicesOf = (id: AccountId): ReturnType<NonNullable<typeof deps.choices>> => {
+    const libraryKey = deps.account(id)?.libraryKey;
+    return libraryKey === undefined ? null : (deps.choices?.(libraryKey) ?? null);
+  };
+
   function recall(key: string): Remembered | undefined {
     const entry = memory.get(key);
     if (entry === undefined) return undefined;
-    if (clock.monotonic() - entry.at < limits.resultTtlMs) return entry;
+    const isFresh = clock.monotonic() - entry.at < limits.resultTtlMs;
+    if (isFresh && entry.choices === (choicesOf(entry.target)?.state.get() ?? null)) return entry;
     memory.delete(key);
     return undefined;
   }
@@ -256,7 +276,7 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
       let item: ItemSummary | undefined = origin.item;
       if (origin.episode !== undefined) {
         item = (await catalogue.seriesDetail(origin.episode.seriesId, load)).data.summary;
-        if (item === undefined) return { keys: new Set(), facts: null };
+        if (item === undefined) return { keys: new Set(), facts: null, title: null };
         if (item.categoryIds.length === 0) item = { ...item, categoryIds: origin.item.categoryIds };
       }
       const list = await catalogue.categories(kind, load);
@@ -271,10 +291,40 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
         const key = keys.get(category.id);
         if (key !== undefined && key !== null) originKeys.add(key);
       }
-      return { keys: originKeys, facts: itemFactsOf(item, own[0]?.langTags ?? [], rules) };
+      const tags = own[0]?.langTags ?? [];
+      return {
+        keys: originKeys,
+        facts: itemFactsOf(item, tags, rules),
+        title: kind === 'live' ? null : titleFactsOf(item, tags, rules),
+      };
     } finally {
       hold.release();
     }
+  }
+
+  /** A category's items that are the origin's, by their raw names, then as a card reads the others. */
+  function ranked(
+    { facts, title }: OriginFacts,
+    items: readonly ItemSummary[],
+    tags: readonly LangTag[],
+  ): readonly RankedCandidate<ItemSummary>[] {
+    if (facts === null) return [];
+    // The second reading costs as much again: for the names that hold the title's first word.
+    const word = title?.key.split(' ')[0];
+    const others: ItemSummary[] = [];
+    const byName = rankCandidates(facts, items, (item) => {
+      const raw = itemFactsOf(item, tags, rules);
+      if (raw !== null && raw.key !== facts.key && word !== undefined && raw.key.includes(word)) {
+        others.push(item);
+      }
+      return raw;
+    });
+    if (title === null || others.length === 0) return byName;
+    const byTitle = rankCandidates(title, others, (item) => titleFactsOf(item, tags, rules));
+    // In the provider's order again, as `search` sorts them by their level alone.
+    return [...byName, ...byTitle].sort(
+      (a, b) => items.indexOf(a.candidate) - items.indexOf(b.candidate),
+    );
   }
 
   function find(origin: FindOrigin, o: FindOpts): FindRun {
@@ -304,18 +354,20 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
     /** The account's lists, under the bound; throws an account's failure. */
     async function search(
       id: AccountId,
-      facts: ItemMatchFacts,
-      keys: ReadonlySet<CategoryMatchKey>,
+      wanted: OriginFacts,
+      choices: ContentLanguageState | null,
       within: AbortSignal,
     ): Promise<Answer> {
       const catalogue = data.catalogue(id);
       const opts: LoadOpts = { priority, signal: within };
       const list = await catalogue.categories(kind, opts);
       const keyOf = keysOf(id, kind, list);
+      const isShown = choices === null ? null : categoriesShown(choices, kind, list.data);
       const matching = list.data
         .filter((category) => {
           const key = keyOf.get(category.id);
-          return key !== undefined && key !== null && keys.has(key);
+          if (key === undefined || key === null || !wanted.keys.has(key)) return false;
+          return isShown === null || isShown(category);
         })
         .slice(0, limits.maxCategoriesPerAccount);
       if (matching.length === 0) return { state: 'not-found', accountId: id };
@@ -335,10 +387,8 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
           if (found.length === 0) return { state: 'too-large', accountId: id };
           break;
         }
-        const ranked = rankCandidates(facts, items.data, (item) =>
-          itemFactsOf(item, category.langTags, rules),
-        );
-        for (const { candidate, level } of ranked) {
+        const shown = choices === null ? items.data : itemsShown(choices, category, items.data);
+        for (const { candidate, level } of ranked(wanted, shown, category.langTags)) {
           if (found.some((match) => match.item.id === candidate.id)) continue;
           found.push({ item: candidate, level, langHint: category.langTags });
         }
@@ -389,8 +439,8 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
     /** One account, under its own `lookup` hold; a session dropped under it is held again once. */
     async function lookIn(
       id: AccountId,
-      facts: ItemMatchFacts,
-      keys: ReadonlySet<CategoryMatchKey>,
+      wanted: OriginFacts,
+      choices: ContentLanguageState | null,
     ): Promise<Answer | NoSecrets> {
       for (let tries = 0; ; tries += 1) {
         let hold: SessionHold;
@@ -409,7 +459,7 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
         try {
           if (aborted()) throw fail('UNKNOWN', 'load-categories');
           watch(id);
-          return await search(id, facts, keys, within.signal);
+          return await search(id, wanted, choices, within.signal);
         } catch (caught) {
           if (aborted() || !hold.ended.aborted || tries > 0) throw caught;
           // Removed or replaced under the lookup: its results go; a removed one then fails UNKNOWN.
@@ -432,10 +482,15 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
       show({ state: 'looking', accountId: id });
       try {
         originRead ??= readOrigin(origin, kind, load);
-        const { facts, keys } = await originRead;
+        const wanted = await originRead;
         // Nothing to look for: the origin has no keyed category or no title word.
-        if (facts === null || keys.size === 0) return show({ state: 'not-found', accountId: id });
-        const answer = await lookIn(id, facts, keys);
+        if (wanted.facts === null || wanted.keys.size === 0) {
+          return show({ state: 'not-found', accountId: id });
+        }
+        const library = choicesOf(id);
+        if (library !== null) await library.ready();
+        const choices = library?.state.get() ?? null;
+        const answer = await lookIn(id, wanted, choices);
         if (aborted()) return show(waiting(id));
         if (answer.state !== 'skipped') {
           remember(key, {
@@ -443,6 +498,7 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
             origin: origin.accountId,
             kind,
             answer,
+            choices,
             at: clock.monotonic(),
           });
         }

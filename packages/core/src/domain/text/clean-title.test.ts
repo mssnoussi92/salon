@@ -260,6 +260,14 @@ describe('where a tag may go', () => {
     }
   });
 
+  it('takes Ultra HD in its three spellings alike', () => {
+    for (const tag of ['Ultra HD', 'Ultra-HD', 'UltraHD']) {
+      for (const raw of [`${FILM} ${tag}`, `${FILM} [${tag}]`, `${FILM} - ${tag}`]) {
+        expect(cleanTitle(raw)).toStrictEqual({ title: FILM, tags: [tag], langTags: [] });
+      }
+    }
+  });
+
   it('keeps a tag after a word that wants one after it, or joined by & or +', () => {
     for (const kept of ['Filming in 4K', 'Le Multi', 'The HD', `${FILM} & HD`, `${FILM} + 4K`]) {
       expect(titleOf(kept)).toBe(kept);
@@ -443,10 +451,10 @@ describe('the languages and the tags', () => {
 });
 
 describe('the rules are data', () => {
-  it('is typed, and is dataVersion 3', () => {
+  it('is typed, and is dataVersion 4', () => {
     expectTypeOf(TITLE_RULES).toEqualTypeOf<TitleRules>();
     expectTypeOf(cleanTitle).returns.toEqualTypeOf<CleanTitle>();
-    expect(TITLE_RULES.dataVersion).toBe(3);
+    expect(TITLE_RULES.dataVersion).toBe(4);
   });
 
   it('takes a new word where the rules let it, and only there', () => {

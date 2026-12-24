@@ -6,6 +6,7 @@ export {
   cardMatchOf,
   copyLanguagesOf,
   nameLanguagesOf,
+  titleFactsOf,
   type CardItem,
   type CardMatch,
 } from './card.ts';

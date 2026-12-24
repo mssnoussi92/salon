@@ -55,7 +55,7 @@ import { accountScreen } from '../../shell/account-page.tsx';
 import type { PageAccount, ScreenModule, ScreenProps } from '../../shell/types.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
-import { AppErrorPanel } from '../errors/index.ts';
+import { AboutAccount, AppErrorPanel } from '../errors/index.ts';
 import { codeOf } from '../series-detail/episodes.ts';
 import { appKindOf } from '../stream-link/kinds.ts';
 import type { LinkWarning } from '../stream-link/link-warning.ts';
@@ -424,25 +424,28 @@ function FailurePanel(props: {
     ? { retry: () => model.retry(), ...nextChannel, back: leave }
     : { back: leave };
   return (
-    <AppErrorPanel
-      id="panel"
-      compact
-      error={view.error}
-      context={{
-        live: model.live,
-        afterPlay: view.afterPlay === true,
-        ...(container === undefined ? {} : { container }),
-      }}
-      on={
-        external === undefined
-          ? on
-          : {
-              ...on,
-              'open-external': () => sheets.open((part) => part.openExternal(model, app, external)),
-            }
-      }
-      labels={{ 'open-external': t(external === 'copy-link' ? 'link.copy' : 'link.app') }}
-    />
+    <AboutAccount id={model.elsewhere()}>
+      <AppErrorPanel
+        id="panel"
+        compact
+        error={view.error}
+        context={{
+          live: model.live,
+          afterPlay: view.afterPlay === true,
+          ...(container === undefined ? {} : { container }),
+        }}
+        on={
+          external === undefined
+            ? on
+            : {
+                ...on,
+                'open-external': () =>
+                  sheets.open((part) => part.openExternal(model, app, external)),
+              }
+        }
+        labels={{ 'open-external': t(external === 'copy-link' ? 'link.copy' : 'link.app') }}
+      />
+    </AboutAccount>
   );
 }
 

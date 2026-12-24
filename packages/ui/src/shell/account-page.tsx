@@ -14,6 +14,7 @@
 //   player's previous and next film come from its category list.
 // With two or more saved accounts, `useAccountName()` gives the page its account's nickname for the
 // end of its meta line, the account in use's too; null with one. In the lazy chunks only.
+import type { AccountId } from '@salon/core/domain';
 import { derived, writable, type ReadableStore } from '@salon/core/ports';
 import { createContext, type ComponentType } from 'preact';
 import { useContext } from 'preact/hooks';
@@ -87,6 +88,22 @@ function contextOf(
     statusActive: writable(accounts.status(id)),
   };
 }
+
+/**
+ * The catalogue and the library that the item of `account` is read from, on a page of `page` (`ctx`
+ * is its own): the player on a copy that the person chose (CORE-20). Never the page's under another
+ * account's name: one that is no longer saved has a catalogue that answers nothing, and no library.
+ */
+export const servicesOf =
+  (ctx: AppContext, page: AccountId) =>
+  (account: AccountId): Pick<AppServices, 'catalogue' | 'library'> => {
+    const { accounts } = ctx;
+    if (accounts === undefined || account === page) return ctx.services;
+    const its = accounts.find(account);
+    return its === null
+      ? { catalogue: accounts.catalogue(account) }
+      : contextOf(ctx, accounts, its, accounts.find(page)).services;
+  };
 
 function pageOf(ctx: AppContext, params: RouteParams, inUse: Active): Page {
   const { accounts } = ctx;
