@@ -2,6 +2,7 @@
 // pure rules, the entry that is open and the libraries by title. A card's copies come with DESIGN.md
 // §12's pull requests.
 export { copiesInOrder, nextCopies } from './best.ts';
+export { cardKeyOf, createCardCopies, type CardCopiesDeps } from './card-copies.ts';
 export { createCardLibrary, goesByTitle, type CardLibraryDeps } from './card-library.ts';
 export { createCardMemory, followLeft, type CardMemoryDeps, type LeftDeps } from './card-memory.ts';
 export { createCardJoin, keyCopies, type CardJoin, type KeyedCopy } from './join.ts';

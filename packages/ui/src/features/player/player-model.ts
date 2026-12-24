@@ -70,6 +70,7 @@
 // leaves them at once. The source line names the account in use.
 import {
   chooseTrack as pickTrack,
+  chosenOf,
   DEFAULT_SETTLE_MS,
   outsideSubtitlesOf,
   type BusyRefusal,
@@ -96,6 +97,7 @@ import {
   type Unsubscribe,
 } from '@salon/core/ports';
 import type { MessageKey } from '../../i18n/types.ts';
+import { servicesOf } from '../../shell/account-page.tsx';
 import { ACCOUNT_PARAM, accountPath } from '../../shell/account-routes.ts';
 import type { AppContext, RouteParams, ScreenModel } from '../../shell/types.ts';
 import { moviePath } from '../movie-detail/path.ts';
@@ -239,6 +241,8 @@ export interface PlayerModel extends ScreenModel {
   readonly busyRetry: ReadableStore<boolean>;
   /** The container of the film or episode on screen (`mkv`), for a failure's words; none for live. */
   readonly container: ReadableStore<string | undefined>;
+  /** The account a failure is about, when the copy on screen was chosen in another one; else null. */
+  elsewhere(): AccountId | null;
   /** The controls (or live's overlay) are shown. */
   readonly controls: ReadableStore<boolean>;
   readonly time: ReadableStore<PlayerTime>;
@@ -566,6 +570,7 @@ function unplayable(uiMode: UiMode, leave: () => void, links: LinkWarning): Play
     view: writable<PlayerView>({ s: 'failed', error: appError('UNKNOWN', 'play') }),
     busyRetry: writable(false),
     container: writable<string | undefined>(undefined),
+    elsewhere: () => null,
     controls: writable(false),
     time: writable<PlayerTime>({ position: 0, duration: 0, buffered: 0, seeking: false }),
     tracks: writable(NO_TRACKS),
@@ -690,6 +695,21 @@ export function createPlayerModel(
   // as it was (`kept`), without the run's offers, until something starts here: Try again, a zap,
   // another film or episode.
   let kept: PlayerView | null = null;
+  // A copy of the card chosen here (CORE-20) plays as what the person chose, with no origin: it is
+  // this screen's too, though the film on screen stays the one before it until it plays.
+  let picked: ItemKey | null = null;
+  /** The key of what this screen plays: a channel tuned now, a film's own, a copy chosen here. */
+  const mineIn = (
+    state: PlaybackState,
+    banner: ChannelBanner | null,
+    film: PlayContext,
+  ): ItemKey => {
+    if (live) return zapping.mine(banner);
+    const on = contextOf(state);
+    return picked === null || (on !== null && chosenOf(on).itemKey !== picked)
+      ? film.itemKey
+      : picked;
+  };
   // The item that failed here: Copy stream link resolves its link, again on the dialog's Try again.
   let failedOn: PlayContext | null = null;
   // Play/Pause on a film asks for a state the controller's may not show yet (CHORE-UI-9): while the
@@ -703,7 +723,7 @@ export function createPlayerModel(
   const view = derived(
     [playback.state, settled, playback.banner, onScreen, asking, ownedRun],
     ([state, done, banner, film, , run]) => {
-      const mine = live ? zapping.mine(banner) : film.itemKey;
+      const mine = mineIn(state, banner, film);
       if (kept !== null) {
         shown = kept;
         return shown;
@@ -734,7 +754,9 @@ export function createPlayerModel(
     asked = null;
   };
   // Previous and next film (US-70): a film's list, its own category's once it plays.
-  const { catalogue, languages, library } = ctx.services;
+  const { catalogue, languages } = ctx.services;
+  /** What an item is read from: the page's own, another account's for a copy chosen there. */
+  const servicesAt = servicesOf(ctx, item.accountId);
   const films =
     item.item.kind === 'movie'
       ? createFilms({
@@ -742,10 +764,15 @@ export function createPlayerModel(
           film: onScreen,
           catalogue,
           languages,
-          library,
+          libraryOf: (film) => servicesAt(film.accountId).library,
+          listWith: sources?.listWith,
         })
       : null;
   const stepped = writable(false);
+  const elsewhere = (): AccountId | null => {
+    const { accountId } = onScreen.get();
+    return accountId === item.accountId ? null : accountId;
+  };
   /** Another film than the one handed over is on screen: Back opens its page (AC10). */
   const movedTo = (): PlayContext | null => {
     const film = onScreen.get();
@@ -758,8 +785,9 @@ export function createPlayerModel(
   const openFilmPage = (): boolean => {
     const film = movedTo();
     if (film === null || handoff.onPage === true) return false;
-    // The page of the same account (US-69): the route named it unless it was the account in use.
-    return ctx.navigation.navigate(accountPath(moviePath(film.item.id), account, ''), {
+    // The page of its account (US-69): the route named this screen's unless it was the one in use.
+    const its = elsewhere() ?? account;
+    return ctx.navigation.navigate(accountPath(moviePath(film.item.id), its, ''), {
       replace: true,
     });
   };
@@ -781,7 +809,7 @@ export function createPlayerModel(
         if (refusal !== null && state.s === 'releasing') waiting = refusal.itemKey;
       }
       if (!retryingAfterRefusal(state)) waiting = null;
-      return waiting !== null && waiting === (live ? zapping.mine(banner) : film.itemKey);
+      return waiting === mineIn(state, banner, film);
     },
   );
   const controls = writable(true);
@@ -816,7 +844,7 @@ export function createPlayerModel(
   /** An episode's next one (US-36): with a catalogue to read the series' details from. */
   const episodes =
     item.item.kind === 'episode' && catalogue !== undefined
-      ? createEpisodeNext({ catalogue, library: ctx.services.library })
+      ? createEpisodeNext({ account: item.accountId, catalogue }, servicesAt)
       : null;
   episodes?.follow(item);
   const stopFollowing = onScreen.subscribe((film) => episodes?.follow(film));
@@ -994,6 +1022,12 @@ export function createPlayerModel(
     zapping.follow(now.s);
     if (now.s === 'playing') {
       keepPosition(playback.position.get());
+      // The copy of the card chosen plays: it is the film on screen from now on, as after Next film.
+      // Not one that keeps its origin (on one server it has the same key), nor a channel.
+      const on = playback.state.get();
+      if (!live && on.s === 'playing' && on.ctx.origin === undefined && on.ctx.itemKey === picked) {
+        onScreen.set(on.ctx);
+      }
       // A film with no list plays: its own category is read now (US-70 AC2), never before.
       films?.read();
     }
@@ -1017,6 +1051,7 @@ export function createPlayerModel(
   /** A start of this screen's item: `play` asks the controller, or the policy (US-65). */
   const begin = (play: () => Promise<void>): void => {
     kept = null;
+    picked = null;
     forgetAsk();
     settled.set(false);
     dropHead();
@@ -1046,6 +1081,7 @@ export function createPlayerModel(
   /** The screen moves to another episode: its title at once, "Starting…" until it plays. */
   const moveTo = (film: PlayContext): void => {
     kept = null;
+    picked = null;
     settled.set(false);
     shown = STARTING;
     lastPosition = { current: 0 };
@@ -1267,7 +1303,7 @@ export function createPlayerModel(
   const sourceId = derived(
     [playback.state, playback.banner, onScreen, ownedRun],
     ([state, banner, film, run]) => {
-      const mine = live ? zapping.mine(banner) : film.itemKey;
+      const mine = mineIn(state, banner, film);
       const tunedNow = contextOf(state);
       if (run !== null) sourceNow = run.failure.ctx.accountId;
       else if (tunedNow !== null && isOurs(tunedNow, mine)) sourceNow = tunedNow.accountId;
@@ -1295,7 +1331,11 @@ export function createPlayerModel(
           listable: () => kept === null,
           list: (signal) => (left ? null : sources.list(signal)),
           choose(candidate) {
-            if (!left) begin(() => sources.choose(candidate));
+            if (left) return;
+            begin(() => {
+              picked = candidate.itemKey;
+              return sources.choose(candidate);
+            });
           },
           retry() {
             if (!left) begin(() => sources.retryOrigin());
@@ -1320,6 +1360,7 @@ export function createPlayerModel(
     view,
     busyRetry,
     container,
+    elsewhere,
     controls,
     time,
     tracks: playback.tracks,
