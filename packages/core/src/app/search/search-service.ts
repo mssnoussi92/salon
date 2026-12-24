@@ -125,11 +125,13 @@ function openVisit(
     const now = clock.now();
     const said = scopeLineOf(
       searched.map(({ account: { id: accountId } }) => {
+        const planned = plan.find((one) => one.accountId === accountId);
         const facts = {
           available: indexes.available.get(),
           unanswered: index.isUnanswered(accountId),
           ref: indexes.refOf(accountId),
-          phase: plan.find((one) => one.accountId === accountId)?.phase,
+          phase: planned?.phase,
+          restsUntil: planned?.restsUntil,
         };
         return { accountId, coverage: coverageOf(facts, now, limits) };
       }),

@@ -389,9 +389,81 @@ describe('a film or a channel starts here (AGENTS.md rule 4, OD-23 item 2)', () 
     t.playback.set(IDLE);
     t.indexes.follow([id(1)]);
     await t.time.run(4 * MINUTE);
-    expect(t.companion.asked).toEqual(['ensure 1', 'cancel 1']);
+    // Asked for once, in case it was over when the film started: it wasn't, and nobody insists.
+    expect(t.companion.asked).toEqual(['ensure 1', 'cancel 1', 'ensure 1']);
+    expect([t.phases(), t.companion.started]).toEqual([['waiting'], [1]]);
     await t.time.run(15 * SECOND);
-    expect(t.phases()).toEqual(['running']);
+    expect([t.phases(), t.companion.started]).toEqual([['running'], [1, 1]]);
+  });
+
+  describe('I22 a build that was over when the film started, unseen, is there after the film', () => {
+    it('with Search closed since', async () => {
+      const t = setupIndexes({ accounts: [1] });
+      t.indexes.follow([id(1)]);
+      await t.time.run(20 * SECOND);
+      t.indexes.leave();
+      await t.time.run(2 * MINUTE);
+      t.playback.set(PLAYING);
+      await t.time.run(MINUTE);
+      t.playback.set(IDLE);
+      expect(t.companion.asked).toEqual(['ensure 1', 'cancel 1']);
+      t.indexes.follow([id(1)]);
+      expect(t.indexes.refOf(id(1))).toBeNull();
+      await t.time.run(SECOND);
+      // Not five minutes later: it can be searched now, and no second build was needed.
+      const builtAt = t.companion.files.get(indexOf(1));
+      expect(t.indexes.refOf(id(1))).toEqual({ indexId: indexOf(1), builtAt });
+      expect([t.phases(), t.companion.started]).toEqual([['rest'], [1]]);
+    });
+
+    it('with Search open, between two questions', async () => {
+      const t = setupIndexes({ accounts: [1] });
+      t.companion.buildMs = 10 * SECOND;
+      t.indexes.follow([id(1)]);
+      await t.time.run(10 * SECOND + 500);
+      expect(t.phases()).toEqual(['running']);
+      t.playback.set(PLAYING);
+      await t.time.run(MINUTE);
+      expect(t.companion.asked).toEqual(['ensure 1', 'cancel 1']);
+      t.playback.set(IDLE);
+      await t.time.run(SECOND);
+      expect([t.phases(), t.companion.started]).toEqual([['rest'], [1]]);
+      expect(t.indexes.refOf(id(1))).not.toBeNull();
+    });
+
+    it('and one that `cancel` didn’t reach is followed again, and stopped by the next film', async () => {
+      const t = setupIndexes({ accounts: [1] });
+      t.companion.buildMs = 3 * MINUTE;
+      t.indexes.follow([id(1)]);
+      await t.time.run(10 * SECOND);
+      t.companion.isAway = true;
+      t.playback.set(PLAYING);
+      await t.time.run(15 * SECOND);
+      t.companion.isAway = false;
+      t.playback.set(IDLE);
+      await t.time.run(5 * SECOND);
+      expect([t.phases(), t.companion.started]).toEqual([['running'], [1]]);
+      t.playback.set(PLAYING);
+      await t.time.run(SECOND);
+      expect(t.companion.running).toBeUndefined();
+      expect(t.companion.asked).toEqual(['ensure 1', 'cancel 1', 'ensure 1', 'cancel 1']);
+    });
+
+    it('one whose worker was still ending is no other screen’s stop: it rests, and is built', async () => {
+      const t = setupIndexes({ accounts: [1] });
+      t.companion.stopMs = 3 * SECOND;
+      t.indexes.follow([id(1)]);
+      await t.time.run(10 * SECOND);
+      t.playback.set(PLAYING);
+      await t.time.run(SECOND);
+      t.playback.set(IDLE);
+      await t.time.run(SECOND);
+      expect(t.phases()).toEqual(['running']);
+      await t.time.run(5 * SECOND);
+      expect([t.phases(), t.companion.running]).toEqual([['waiting'], undefined]);
+      await t.time.run(5 * MINUTE + 5 * SECOND);
+      expect([t.phases(), t.companion.started]).toEqual([['running'], [1, 1]]);
+    });
   });
 
   it('I7 the same after Search has closed, for 5 minutes; not for a build it never asked for', async () => {
@@ -482,11 +554,11 @@ describe('something starts while `ensure` is in the air (DESIGN.md §4)', () => 
     expect(t.companion.running).toBeUndefined();
     expect(seen).toEqual(['waiting']);
     expect(t.companion.calls).toHaveLength(2);
-    // It rests like any build that this device stopped.
+    // Asked for once more, it rests like any build that this device stopped.
     t.playback.set(IDLE);
-    await t.time.run(SECOND / 2);
+    await t.time.run(2 * SECOND + SECOND / 2);
     expect(t.indexes.plan.get()[0]?.phase).toMatchObject({ at: 'waiting' });
-    expect(t.companion.asked).toEqual(['ensure 1', 'cancel 1', 'ensure 2']);
+    expect(t.companion.asked).toEqual(['ensure 1', 'cancel 1', 'ensure 1', 'ensure 2']);
   });
 
   it('the same when Search has closed too', async () => {

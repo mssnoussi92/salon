@@ -7,6 +7,8 @@ const MINUTE = 60 * SECOND;
 export const SEARCH_LIMITS: SearchLimits = {
   pauseMs: 300,
   togetherMs: 400,
+  // These two are what the companion takes: `perKind` and `letters` of core/schemas' SEARCH_LIMITS.
+  // Read from there, they would bring Valibot into the search's chunk; request.test.ts compares them.
   perKind: 50,
   maxQueryLength: 100,
   accountsAtOnce: 4,

@@ -138,15 +138,16 @@ export function readRating(fields: Fields): number | undefined {
  * the item's own `category_id` and `category_ids` (XUI), as strings without repeats.
  */
 function readCategoryIds(fields: Fields, categoryId: string | undefined): string[] {
-  const ids = categoryId === undefined ? [] : [categoryId];
+  // A set keeps the order, and one title may be in a great many categories.
+  const ids = new Set(categoryId === undefined ? [] : [categoryId]);
   const add = (value: unknown): void => {
     const id = readId(value);
-    if (id !== undefined && !ids.includes(id)) ids.push(id);
+    if (id !== undefined) ids.add(id);
   };
   add(fields['category_id']);
   const more = fields['category_ids'];
   if (Array.isArray(more)) more.forEach(add);
-  return ids;
+  return [...ids];
 }
 
 function addLiveFields(item: MutableItem, fields: Fields): void {

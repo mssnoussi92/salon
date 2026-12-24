@@ -6,7 +6,13 @@ import { setFlagsFromString } from 'node:v8';
 import { Worker } from 'node:worker_threads';
 import { appError } from '@salon/core/domain';
 import type { Clock, Logger } from '@salon/core/ports';
-import { HEAP_MB, type BuildEnd, type StartBuild, type WorkerMessage } from './types.ts';
+import {
+  HEAP_MB,
+  type BuildEnd,
+  type BuildStep,
+  type StartBuild,
+  type WorkerMessage,
+} from './types.ts';
 
 /** 03 §7.2: the whole build, whatever the provider does. */
 export const BUILD_TIMEOUT_MS = 5 * 60_000;
@@ -46,28 +52,32 @@ export function createStartBuild({ clock, log }: RunBuildDeps): StartBuild {
     worker.stderr.resume();
 
     let isStopped = false;
-    // What it is until the worker says how it ended: it crashed, and its message may hold anything.
-    let end: BuildEnd = { ok: false, error: appError('UNKNOWN', 'load-category') };
-    const failed = (code: 'UNKNOWN' | 'PROVIDER_UNREACHABLE', details: string): void => {
-      end = { ok: false, error: appError(code, 'load-category', { details }) };
+    /** The last one heard: a worker that ends without a word was still in it. */
+    let step: BuildStep = 'categories';
+    const failure = (code: 'UNKNOWN' | 'PROVIDER_UNREACHABLE', details?: string): BuildEnd => {
+      const op = step === 'categories' ? 'load-categories' : 'load-category';
+      return { ok: false, error: appError(code, op, details === undefined ? {} : { details }) };
     };
+    /** undefined until the worker says how it ended, or something ends it. */
+    let end: BuildEnd | undefined;
     const cancelLimit = clock.after(BUILD_TIMEOUT_MS, () => {
-      failed('PROVIDER_UNREACHABLE', 'timeout');
+      end = failure('PROVIDER_UNREACHABLE', 'timeout');
       void worker.terminate();
     });
     worker.on('message', (message: WorkerMessage) => {
-      if (message.type === 'step') onStep(message.step);
+      if (message.type === 'step') onStep((step = message.step));
       else if (message.type === 'log') log[message.level](message.message, message.fields);
       else end = message.end;
     });
     // A worker can throw anything, `null` too.
     worker.on('error', (error: NodeJS.ErrnoException | null) => {
-      if (error?.code === 'ERR_WORKER_OUT_OF_MEMORY') failed('UNKNOWN', 'out-of-memory');
+      if (error?.code === 'ERR_WORKER_OUT_OF_MEMORY') end = failure('UNKNOWN', 'out-of-memory');
     });
     const ended = new Promise<BuildEnd | 'stopped'>((resolve) => {
       worker.once('exit', () => {
         cancelLimit();
-        const result = isStopped ? 'stopped' : end;
+        // Without a word it crashed, and its message, which may hold anything, isn't repeated.
+        const result = isStopped ? 'stopped' : (end ?? failure('UNKNOWN'));
         if (result !== 'stopped' && result.ok) resolve(result);
         else
           void rm(partFile, { force: true })

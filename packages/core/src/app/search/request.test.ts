@@ -1,9 +1,11 @@
 // What goes into a request and what comes out of an answer (CORE-16; DESIGN.md §7, §8; US-37 AC6,
 // AC7; US-49 AC1).
 import { describe, expect, it } from 'vitest';
+import { SEARCH_LIMITS as COMPANION } from '../../schemas/index.ts';
 import { accountOf } from '../sources/sources.test-support.ts';
 import { exclusionsOf } from './exclusions.ts';
 import { foundItemOf } from './found.ts';
+import { SEARCH_LIMITS } from './limits.ts';
 import { answering, category, hit } from './search.test-support.ts';
 
 describe('what a household doesn’t want to see (US-37 AC6)', () => {
@@ -29,6 +31,11 @@ describe('what a household doesn’t want to see (US-37 AC6)', () => {
     const request = exclusionsOf({ movie: many }, () => false);
     expect(JSON.stringify(request).length).toBeLessThan(4_000);
   });
+});
+
+it('asks for as much as the companion takes, and no more: it refuses the rest with a 400', () => {
+  const { maxQueryLength: letters, perKind } = SEARCH_LIMITS;
+  expect({ letters, perKind }).toEqual({ letters: COMPANION.letters, perKind: COMPANION.perKind });
 });
 
 describe('a title found is the one a list shows (US-37 AC7)', () => {

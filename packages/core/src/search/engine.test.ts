@@ -1,8 +1,8 @@
 // The matcher (US-38; PRD US-38 AC1–AC9; ADR-0011 §3): what is found, in which order, and what is
 // left out. Every name is invented (ADR-0001).
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { CatalogueKind, ItemSummary } from '../domain/index.ts';
-import { foldWords, itemTitleOf } from '../domain/index.ts';
+import { cleanTitle, foldWords, itemTitleOf } from '../domain/index.ts';
 import { NAME_CASES } from '../domain/text/clean-title.names.ts';
 import type { SearchRequest } from '../ports/index.ts';
 import {
@@ -16,6 +16,32 @@ import {
   type SearchRow,
 } from './index.ts';
 import { SEARCH_CASES } from './search.names.ts';
+
+/** What this test reads of the synthetic catalogue (packages/test-fixtures/generate-catalogue). */
+interface Generator {
+  readonly FULL_SPEC: unknown;
+  createCatalogue(spec: unknown): {
+    liveStreams(): Iterable<{ readonly name: string }>;
+    vodStreams(): Iterable<Titled>;
+    series(): Iterable<Titled>;
+  };
+}
+
+interface Titled {
+  readonly name: string;
+  readonly year: string;
+}
+
+function titled(kind: CatalogueKind, { name, year }: Titled): ItemSummary {
+  return item(kind, { name, year: Number(year) });
+}
+
+/** The first `count` of a list that is made as it is read. */
+function first<T>(count: number, all: Iterable<T>): T[] {
+  const taken: T[] = [];
+  for (const one of all) if (taken.push(one) >= count) break;
+  return taken;
+}
 
 type Given = Partial<Omit<ItemSummary, 'kind'>> & { readonly name: string };
 
@@ -618,6 +644,43 @@ describe('a prepared row', () => {
       const request = { ...EVERYTHING, q, includeAdultItems: q.length % 2 === 0 };
       expect(fromKept(request), q).toEqual(fromRows(request));
     }
+  });
+
+  it('is made of a name of any length in a time that grows with it, no faster', () => {
+    // Every word of the title was looked up in a list: 80,000 letters took a second or two, and this
+    // name, which a provider can send, a minute.
+    const film = item('movie', { name: `FR ${'a '.repeat(200_000)}`, title: 'a '.repeat(199_999) });
+    expect(searchRowOf('movie', film)).toMatchObject({ otherWords: 'fr a' });
+  });
+
+  it('is what it was before that, for the titles of the synthetic catalogue', async () => {
+    const lookedUp = (raw: readonly string[], clean: readonly string[]): string => {
+      const left = raw.slice();
+      for (const word of clean) {
+        const at = left.indexOf(word);
+        if (at >= 0) left.splice(at, 1);
+      }
+      return left.join(' ');
+    };
+    const generator = await vi.importActual<Generator>(
+      '../../../test-fixtures/generate-catalogue/index.ts',
+    );
+    const catalogue = generator.createCatalogue(generator.FULL_SPEC);
+    const items = [
+      ...first(1_000, catalogue.liveStreams()).map(({ name }) => item('live', name)),
+      ...first(1_000, catalogue.vodStreams()).map((one) => titled('movie', one)),
+      ...first(1_000, catalogue.series()).map((one) => titled('series', one)),
+      ...[...SEARCH_CASES, ...NAME_CASES].map(({ raw }) => item('movie', raw)),
+    ];
+    const others = items.filter((one) => {
+      const title = one.kind === 'live' ? cleanTitle(one.name).title : one.title;
+      const raw = foldWords(one.name);
+      if (one.year !== undefined && !raw.includes(String(one.year))) raw.push(String(one.year));
+      const { otherWords } = searchRowOf(one.kind as CatalogueKind, one);
+      return otherWords !== lookedUp(raw, foldWords(title));
+    });
+    expect(others).toEqual([]);
+    expect(items.length).toBeGreaterThan(3_000);
   });
 
   it('is not needed any more once the engine is made', () => {

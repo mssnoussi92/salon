@@ -1,5 +1,5 @@
-// A build in its own worker, started and stopped from here (CMP-03a; DESIGN.md §6; B10 to B14 and
-// B16): the limits of its heap and its time, and nothing left of it, however it ends. What it reads
+// A build in its own worker, started and stopped from here (CMP-03a; DESIGN.md §6; B10 to B14, B16
+// and B17): the limits of its heap and its time, and nothing left of it, however it ends. What it reads
 // and writes is in build.test.ts. Invented names only.
 import { execFile } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -116,6 +116,11 @@ async function run(source: string) {
   return { end: await ended, lines };
 }
 
+/** What a program says as the real build does. */
+const say = (step: BuildStep): string =>
+  `parentPort.postMessage(${JSON.stringify({ type: 'step', step } satisfies WorkerMessage)});`;
+const TAKES_ALL = 'const all = []; for (;;) all.push({ title: [all.length] });';
+
 const hang = (): void => undefined;
 const inFolder = (): string[] => readdirSync(folder);
 
@@ -173,7 +178,7 @@ describe('its memory', () => {
   it('B10 a worker that runs out of memory all the same is a failed build, and no more', async () => {
     // Titles that are light in the list and heavy in the build are found by no weight: a program
     // that only takes more, and more, stands for them.
-    const { end } = await run('const all = []; for (;;) all.push({ title: [all.length] });');
+    const { end } = await run(`${say('movie')}${TAKES_ALL}`);
     expect(end).toEqual({
       ok: false,
       error: { code: 'UNKNOWN', op: 'load-category', details: 'out-of-memory' },
@@ -181,6 +186,25 @@ describe('its memory', () => {
     program.file = undefined;
     expect(await start(await panelOf(FILMS)).ended).toMatchObject({ ok: true });
     // Seconds, most of it V8's last tries to find room.
+  }, 120_000);
+
+  it('B17 the failure names what the worker was reading when it ran out, or crashed', async () => {
+    const outOfMemory = { code: 'UNKNOWN', details: 'out-of-memory' };
+    const errorAfter = async (source: string) => {
+      const { end } = await run(source);
+      return end === 'stopped' || end.ok ? undefined : end.error;
+    };
+    expect(await errorAfter(`${say('categories')}${TAKES_ALL}`)).toEqual({
+      ...outOfMemory,
+      op: 'load-categories',
+    });
+    for (const [step, op] of [
+      ['categories', 'load-categories'],
+      ['series', 'load-category'],
+      ['saving', 'load-category'],
+    ] as const) {
+      expect(await errorAfter(`${say(step)}throw null;`), step).toEqual({ code: 'UNKNOWN', op });
+    }
   }, 120_000);
 
   it('B11 refuses to start when its heap could grow past its limit', async () => {
@@ -290,6 +314,11 @@ describe('its end', () => {
     expect(inFolder()).toEqual([]);
     await expect.poll(() => panel.connections().open, SOON).toBe(0);
 
+    const early = start(await panelOf({ get_live_categories: hang }), clock);
+    await expect.poll(() => early.steps, SOON).toEqual(['categories']);
+    limits.at(-1)?.reach();
+    expect(await early.ended).toMatchObject({ error: { op: 'load-categories' } });
+
     // One that ended has no limit left to reach.
     cancelled = 0;
     await start(await panelOf(FILMS), clock).ended;
@@ -330,7 +359,8 @@ describe('what the worker has, and what it leaves', () => {
         source === undefined
           ? { end: await start({ port: 9 }).ended, lines: [] }
           : await run(source);
-      expect(end).toEqual({ ok: false, error: { code: 'UNKNOWN', op: 'load-category' } });
+      // It had said no step: the categories are the first.
+      expect(end).toEqual({ ok: false, error: { code: 'UNKNOWN', op: 'load-categories' } });
       expect(lines).toEqual([]);
     },
   );

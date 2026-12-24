@@ -1,5 +1,5 @@
 // The index over HTTP, on the real worker, folder and guard (CMP-03a: DESIGN.md §2, §3, §10, §11; M1
-// to M4, M6 to M12, M15, M17, M18; CMP-03b: §12, S8 to S16; CMP-05: P3 to P8). `dev`, whose guard lets it ask this
+// to M4, M6 to M12, M15, M17, M18, M21; CMP-03b: §12, S8 to S16; CMP-05: P3 to P8). `dev`, whose guard lets it ask this
 // machine: the panels are here. The rules that need days or a refusal are in builds.test.ts.
 // Invented names only.
 import {
@@ -45,7 +45,7 @@ import {
   textOfFile,
   type Lists,
 } from './build.test-support.ts';
-import { searchFor } from './index.test-support.ts';
+import { searchFor, withoutRules } from './index.test-support.ts';
 import { indexFileOf, openIndexFile, partFileOf } from './index-file.ts';
 import {
   BUILD_BODY_LIMIT,
@@ -464,6 +464,36 @@ describe('from one start to the next', () => {
     expect(await statusOf(second, ready.indexId)).toEqual(ready);
     expect((await get(second, old)).statusCode).toBe(404);
     expect(readdirSync(folder).sort()).toEqual([`${ready.indexId}.rows`, 'notes.txt'].sort());
+  });
+
+  it('M21 an index of before files said their rules answers, and is out of date at once', async () => {
+    const panel = await panelOf(FILMS);
+    const first = await companion();
+    const ready = await built(first, panel.url);
+    const { indexId } = ready;
+    await first.app.close();
+    withoutRules(indexFileOf(folder, indexId));
+
+    // The next release: it is known and searched, and no build starts by itself.
+    const second = await companion();
+    const asked = panel.asked.length;
+    expect(await statusOf(second, indexId)).toEqual(ready);
+    expect(await namesIn(second, indexId)).toEqual(['Le Phare Gris']);
+    expect((await pageOf(second, `${indexId}/categories/movie/1`)).statusCode).toBe(200);
+    expect(panel.asked).toHaveLength(asked);
+    expect(await healthOf(second)).toMatchObject({ indexes: 1, indexBuilds: 0 });
+
+    // A device asks: long before the 6 h, one build, during which the old one still answers.
+    const { builtAt, counts } = ready;
+    const refresh = await build(second, panel.url);
+    expect(refresh.statusCode).toBe(202);
+    expect(refresh.json()).toMatchObject({ state: 'building', builtAt, counts });
+    expect(await namesIn(second, indexId)).toEqual(['Le Phare Gris']);
+    await expect.poll(async () => (await statusOf(second, indexId)).state, SOON).toBe('ready');
+    // The new one says its rules, in memory and to the start after.
+    expect((await build(second, panel.url)).statusCode).toBe(200);
+    await second.app.close();
+    expect((await build(await companion(), panel.url)).statusCode).toBe(200);
   });
 
   it('a build that ended the whole companion rests after the next start', async () => {
