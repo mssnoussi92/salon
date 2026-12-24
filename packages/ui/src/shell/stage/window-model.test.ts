@@ -247,7 +247,7 @@ describe('a long hold (05 §2.14: 1 s from the moment the words stop naming the 
     expect(now()).toEqual({ under: null, on: ornamentOf('f20'), coming: null });
   });
 
-  it('it goes on: one ornament a second, then the picture once the key is let go', () => {
+  it('goes on: one ornament a second, then the picture once the key is let go', () => {
     const { say, now, clock, hold, model } = standing();
     const stood = new Set<WindowPicture | null>();
     hold(true);
@@ -324,10 +324,14 @@ describe('whatever one does', () => {
     { kind: 'mark', lit: true },
   ];
 
-  function walk(seed: number): void {
-    const at = `walk ${seed}`;
+  /** The rules that one walk of eighty presses broke. */
+  function walk(seed: number): string[] {
     const roll = dice(seed);
     const { clock, wall, model, say, hold, now } = setup();
+    const broken: string[] = [];
+    const rule = (name: string, holds: boolean): void => {
+      if (!holds) broken.push(`walk ${seed}: ${name}`);
+    };
     let held = false;
     let said: WindowPicture | undefined;
     let unnamedFor = 0;
@@ -335,14 +339,16 @@ describe('whatever one does', () => {
       const move = roll(9);
       if (move < 4) say((said = PICTURES[roll(PICTURES.length)]));
       else if (move === 4) say((said = undefined));
-      else if (move === 5) wall.set((said = undefined) ?? null);
-      else if (move === 6) hold((held = !held));
+      else if (move === 5) {
+        said = undefined;
+        wall.set(null);
+      } else if (move === 6) hold((held = !held));
       else {
         const { coming } = now();
         if (coming !== null) model[move === 7 ? 'arrived' : 'failed'](pictureKey(coming));
       }
     };
-    /** What the words name, or what stands in for it. */
+    /** What stands is what the words name, or its stand-in. */
     const isNamed = (): boolean => {
       const { on } = now();
       if (on === null || said === undefined) return on === null && said === undefined;
@@ -355,13 +361,16 @@ describe('whatever one does', () => {
       press();
       const { under, on, coming } = now();
       const keys = [under, on, coming].flatMap((each) => (each === null ? [] : [pictureKey(each)]));
-      expect(keys.length, at).toBeLessThanOrEqual(2);
-      expect(new Set(keys).size, at).toBe(keys.length);
-      if (held && coming !== null) expect(before, at).toEqual(coming);
+      rule(
+        'two pictures at most, each once',
+        keys.length <= 2 && new Set(keys).size === keys.length,
+      );
       if (isNamed()) unnamedFor = 0;
       clock.advance(STEP_MS);
+      const later = now().coming;
+      rule('none asked for while a key repeats', !held || later === null || later === before);
       unnamedFor = isNamed() ? 0 : unnamedFor + STEP_MS;
-      expect(unnamedFor, at).toBeLessThanOrEqual(WINDOW_PATIENCE_MS);
+      rule('none stands unnamed for more than 1 s', unnamedFor <= WINDOW_PATIENCE_MS);
     }
     // Let go, rested, and every picture arrives: what the words name stands, and nothing waits.
     hold(false);
@@ -369,12 +378,14 @@ describe('whatever one does', () => {
     const { coming } = now();
     if (coming !== null) model.arrived(pictureKey(coming));
     clock.advance(WINDOW_PATIENCE_MS);
-    expect(isNamed(), at).toBe(true);
-    expect([now().under, now().coming, clock.pending()], at).toEqual([null, null, 0]);
+    rule('at rest, what the words name stands', isNamed());
+    rule('at rest, nothing waits', now().under === null && now().coming === null);
+    rule('at rest, no timer is left', clock.pending() === 0);
+    return broken;
   }
 
-  it('two pictures at most, each once; none asked for while a key repeats; none unnamed for over 1 s', () => {
-    for (let seed = 1; seed <= 200; seed++) walk(seed);
+  it('200 walks break none of the rules', () => {
+    expect(Array.from({ length: 200 }, (_, i) => walk(i + 1)).flat()).toEqual([]);
   });
 });
 

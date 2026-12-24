@@ -474,6 +474,12 @@
   -webkit-line-clamp: 3;
 }
 
+/* Under a film's facts, over its keys: 560 of the laptop's 1440, here at the TV's. */
+.thread {
+  inline-size: 35rem;
+  margin-block-start: 1.75rem;
+}
+
 .keys {
   display: flex;
   margin-block-start: 1.25rem;

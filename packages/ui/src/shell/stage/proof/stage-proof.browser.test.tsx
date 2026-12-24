@@ -152,6 +152,7 @@ const PLACES: Readonly<
   Record<keyof typeof SCENES, readonly [number, readonly [number, number, number, number] | null]>
 > = {
   home: [678, [960, 48, 864, 632]],
+  homeLaptop: [678, [960, 48, 864, 632]],
   live: [376, [1404, 48, 420, 330]],
   film: [768, [960, 48, 864, 722]],
   filmArabic: [768, [960, 48, 864, 722]],
@@ -171,6 +172,9 @@ const PLACES: Readonly<
   filmOrnament: [768, [960, 48, 864, 722]],
 };
 
+/** The wall's own keys. */
+const KEYS = `[data-focus-id="${screenScope(SCREEN)}/wall/keys"] button`;
+
 const NAMES = Object.keys(SCENES) as (keyof typeof SCENES)[];
 
 describe('every wall, from the types alone', () => {
@@ -181,12 +185,8 @@ describe('every wall, from the types alone', () => {
     expect(box(part('table')).y).toBeCloseTo(tableTop, 0);
     await settled();
 
-    const words = ['title', 'code', 'sentence', 'facts', 'chips', 'plot'].flatMap(parts);
-    const keys = Array.from(
-      document.querySelectorAll<HTMLElement>(
-        `[data-focus-id="${screenScope(SCREEN)}/wall/keys"] button`,
-      ),
-    );
+    const words = ['title', 'code', 'sentence', 'facts', 'chips', 'plot', 'thread'].flatMap(parts);
+    const keys = Array.from(document.querySelectorAll<HTMLElement>(KEYS));
     const end = place === null ? WIDTH - 96 : place[0];
     for (const el of [...words, ...keys]) {
       const at = box(el);
@@ -218,6 +218,14 @@ describe('every wall, from the types alone', () => {
     expect(
       frames.map((frame) => [frame.left, frame.top, frame.width, frame.height].map(Math.round)),
     ).toEqual(place === null ? [] : [place.map(Math.round)]);
+  });
+
+  it('the laptop’s Home has its thread over its keys', async () => {
+    open(SCENES.homeLaptop);
+    await settled();
+    const [thread, key] = [box(part('thread')), box(document.querySelector(KEYS) as Element)];
+    expect(thread.right - thread.x).toBeGreaterThan(400);
+    expect(thread.bottom).toBeLessThanOrEqual(key.y);
   });
 
   it.runIf(shots).each(NAMES)('%s, for the eye', async (name) => {
@@ -355,6 +363,15 @@ describe('the wall in the path of the keys (docs/briefs/UI-13b.md §3)', () => {
     expect(focusedId()).toBe('header/tab.live');
     press('down');
     expect(focusedId()).toBe(inScreen('card-1'));
+  });
+
+  it('on the laptop, Home’s own keys stand between the sections and its first row', () => {
+    open(SCENES.homeLaptop);
+    void act(() => engine.focus(inScreen('card-1')));
+    press('up');
+    expect(focusedId()).toBe(inScreen('wall/resume'));
+    press('up');
+    expect(focusedId()).toBe('header/tab.home');
   });
 
   it('on the laptop, a poster grid’s keys stand between the sections and the grid', () => {

@@ -100,6 +100,24 @@ export function Home(props: { readonly account?: string }) {
   return <Cards />;
 }
 
+/** The laptop's Home, at the TV's sizes: the latest film, its thread, two keys of its own (05 §4.5). */
+function HomeLaptop() {
+  useWall({
+    title: isolate('Le Phare de Brumeval'),
+    size: 1,
+    facts: '2019, 1 h 48, fin à 22:06',
+    progress: 0.52,
+    keys: (
+      <>
+        <Key id="resume" label={WORDS.resume} icon="play" />
+        <Key id="more" label={WORDS.more} icon="more" />
+      </>
+    ),
+    window: LIGHTHOUSE,
+  });
+  return <Cards />;
+}
+
 function LiveTv() {
   useWall({
     title: isolate('Le grand match du samedi soir'),
@@ -338,6 +356,7 @@ const PLAYER: StageSpec = { tableTop: 744, light: 'off' };
 
 export const SCENES = {
   home: scene('home', { tableTop: 678 }, 'home', 'home', () => <Home />),
+  homeLaptop: scene('home-laptop', { tableTop: 678 }, 'home', 'home', () => <HomeLaptop />),
   live: scene('live', { tableTop: 376 }, 'live', 'live', () => <LiveTv />),
   film: scene('film', FILM_PAGE, null, null, () => <Film />),
   filmArabic: scene('film-arabic', FILM_PAGE, null, null, () => <Film words={ARABIC} />),

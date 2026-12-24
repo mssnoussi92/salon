@@ -10,6 +10,7 @@ import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import { cx, useControl } from '../../../components/control.ts';
 import { Ornament } from '../../../components/ornament.tsx';
 import { InitialsTile } from '../../../components/plate.tsx';
+import { Thread } from '../../../components/thread.tsx';
 import { lineDir } from '../../../i18n/bidi.ts';
 import { Icon } from '../../../icons/index.ts';
 import { AppContextProvider, useImagePipeline } from '../../context.ts';
@@ -26,6 +27,9 @@ import {
   type WindowPictures,
 } from '../window-model.ts';
 import styles from './proof.module.css';
+
+/** The wall's words name it. */
+const UNLABELLED = 'none';
 
 /** Between the notice (-0.5) and the screen (0) in the engine's root column (DESIGN.md §5). */
 const WALL_ORDER = -0.25;
@@ -91,7 +95,7 @@ function PictureContent({
     case 'plate':
       return <InitialsTile name={picture.name} />;
     case 'ornament':
-      return <Ornament title={picture.seed} label="none" />;
+      return <Ornament title={picture.seed} label={UNLABELLED} />;
     case 'mark':
       return (
         <div class={styles.mark}>
@@ -266,6 +270,11 @@ function Words(props: {
         ))}
         {!first && chips}
         {says.plot !== undefined && <Plot plot={says.plot} />}
+        {says.progress !== undefined && (
+          <div class={styles.thread} data-part="thread">
+            <Thread at={says.progress} size="player" />
+          </div>
+        )}
         {says.keys !== undefined && (
           <FocusZone id="keys" layout="row" order={1} class={styles.keys}>
             {says.keys}
