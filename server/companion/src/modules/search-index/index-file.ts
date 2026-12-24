@@ -352,6 +352,10 @@ async function packedOf(
   const rowEnds = await listIn(3, titles);
   const placeOf = await listIn(4, titles);
   const positions = await listIn(5, titles);
+  check(
+    positions.every((at) => at < titles),
+    'a row has no title',
+  );
   const cells = await listIn(6, rowEnds[titles - 1] ?? 0);
   const lists = { bareAt, titleEnds, rowEnds, placeOf, positions, cells };
   const bytes = jsonBytes * PARSED_SIZE + sum(Object.values(lists).map(lengthOf));
@@ -428,6 +432,11 @@ export interface OpenIndex {
   readonly search: SearchEngine;
   /** The positions of a category's titles, in the provider's order (CMP-05). */
   readonly positionsIn: (kind: CatalogueKind, categoryId: string) => Uint32Array;
+  /**
+   * Rejects for a position that no title has. Those that `search` and `positionsIn` give were
+   * compared with the counts when the file was opened, so this one is the caller's own mistake: it
+   * fails that request, and not a file that is good, which `broken` would remove.
+   */
   readonly itemsAt: (
     positions: readonly number[],
   ) => Promise<Result<readonly ItemSummary[], FileProblem>>;
@@ -444,14 +453,20 @@ export function openIndexFile(path: string): Promise<Result<OpenIndex, FileProbl
   return fromFile(path, async (file) => {
     const { header, end } = await headerIn(file);
     const { live, movie, series } = header.counts;
+    const titles = live + movie + series;
     const matcher = await membersAt(file, end, header.matcher);
-    const { packed, bytes } = await packedOf(matcher, live + movie + series);
+    const { packed, bytes } = await packedOf(matcher, titles);
     const blocks = await membersAt(file, end + sum(header.matcher), header.items);
     return {
       header,
       search: searchEngineOf(packed),
       positionsIn: (kind, categoryId) => positionsIn(packed, kind, categoryId),
-      itemsAt: (positions) => tried(() => itemsIn(blocks, positions)),
+      async itemsAt(positions) {
+        const wrong = positions.find((at) => !(isSize(at) && at < titles));
+        // Before `tried`, which takes any failure for the file's.
+        if (wrong !== undefined) throw new RangeError(`itemsAt: no title at ${wrong}`);
+        return tried(() => itemsIn(blocks, positions));
+      },
       bytes: end * PARSED_SIZE + bytes + sum(header.items),
     };
   });

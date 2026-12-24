@@ -1,4 +1,4 @@
-// The indexes that stay in memory (CMP-03b, R1 to R11; DESIGN.md §12; ADR-0011 §6), on real files.
+// The indexes that stay in memory (CMP-03b, R1 to R12; DESIGN.md §12; ADR-0011 §6), on real files.
 // Invented names only.
 import { once } from 'node:events';
 import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -223,6 +223,16 @@ describe('an index that is not there', () => {
     };
     expect(await residents.use(A, failing)).toBeUndefined();
     expect(await residents.use(A, names)).toEqual(['Phare Deux']);
+  });
+
+  it('R12 a title asked for by mistake fails that request, and the good file stays', async () => {
+    await put(A, 'Phare');
+    const { residents, lines, opened } = residentsOf();
+    await expect(residents.use(A, ({ itemsAt }) => itemsAt([1]))).rejects.toThrow(RangeError);
+    expect(lines.map(([message]) => message)).toEqual(['index opened']);
+    expect([readdirSync(dir), files.count()]).toEqual([[`${A}.rows`], 1]);
+    expect(await residents.use(A, names)).toEqual(['Phare']);
+    expect(opened()).toBe('a');
   });
 
   it('R10 what fails unexpectedly fails alone: the next request has its turn', async () => {

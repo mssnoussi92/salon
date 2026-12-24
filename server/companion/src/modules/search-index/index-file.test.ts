@@ -1,4 +1,4 @@
-// The index file (CMP-03a, F1 to F6 and F8; CMP-05, P1 and P2; DESIGN.md §5): what is written is found again, and nothing a
+// The index file (CMP-03a, F1 to F6, F8 and F9; CMP-05, P1 and P2; DESIGN.md §5): what is written is found again, and nothing a
 // disk can hold makes the companion crash. F7 is in index-format.test.ts. Invented names only.
 import { execFileSync } from 'node:child_process';
 import {
@@ -205,7 +205,7 @@ describe('an index file', () => {
     const request = { q: 'moth', kinds: ['live'], excludeCategoryIds: {} } as const;
     expect(search({ ...request, includeAdultItems: true, limitPerKind: 9 })).toEqual({ live: [] });
     expect(await itemsAt([])).toEqual({ ok: true, value: [] });
-    expect(await itemsAt([0])).toEqual({ ok: false, error: 'broken' });
+    await expect(itemsAt([0])).rejects.toThrow('no title at 0');
   });
 
   it('F3 a title is read from its own block, and no other block is opened', async () => {
@@ -465,11 +465,22 @@ describe('F5 a file that is not a whole index of this format', () => {
     for (const at of [3, 4, 5, 6, 7, 499]) expect(await itemsAt([at]), `${at}`).toEqual(BROKEN);
   });
 
-  it('gives no title for a position it does not have', async () => {
+  it('is refused when a row of the matcher has no title: found as it opens, not in a search', async () => {
+    const { header, matcher, items } = partsOf(path);
+    const positions = numbersOf(gunzipSync(matcher[5] as Buffer));
+    for (const bad of [600, 0xffffffff]) {
+      const list = gzipSync(bytesOf(positions.with(300, bad)));
+      rewrite(path, { header, matcher: matcher.with(5, list), items });
+      expect(await openIndexFile(path), `${bad}`).toEqual(BROKEN);
+    }
+  });
+
+  it('F9 is not what a wrong position says: that is a mistake of ours, and the file is good', async () => {
     const { itemsAt } = await opened(path);
     for (const at of [600, 1_000, -1, 0.5, Number.NaN]) {
-      expect(await itemsAt([0, at]), `${at}`).toEqual(BROKEN);
+      await expect(itemsAt([0, at]), `${at}`).rejects.toThrow(`itemsAt: no title at ${at}`);
     }
+    expect(await itemsAt([0, 599])).toMatchObject({ ok: true });
   });
 
   // Each of these files is good but for its size: without the limit it would open.
