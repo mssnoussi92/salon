@@ -1,12 +1,12 @@
 # AND-00: what the TV answered (2026-12-24)
 
-The measure of [`AND-00`](../briefs/AND-00.md) on the household's Android TV, in three parts. What was decided from it: [ADR-0021](../adr/0021-android-app.md) §1.5 and [ADR-0023](../adr/0023-tv-screens-in-compose.md). Major versions and memory only: the full tables stay outside the repository.
+The measure of [`AND-00`](../briefs/AND-00.md) on the household's Android TV, in three parts. What was decided from it: [ADR-0021](../adr/0021-android-app.md) §1.5 and [ADR-0023](../adr/0023-tv-screens-in-compose.md). No maker, no model, no exact version: the full tables stay outside the repository.
 
 **In short**
 - **Today's page is too slow on this TV,** and too heavy. With every effect taken off, it still fails.
 - **A bare web page is fast enough,** nearly as fast as Compose. So the WebView isn't the obstacle.
-- **Compose has the fastest focus and by far the least memory,** and held for two hours. On the wall of films it loses half of the arrows when one is held.
-- **Nobody passes every row.** The bare page misses two: a held arrow stops too late over the video, and its memory is above Google's figure for a 1 GB TV.
+- **Compose has the fastest focus and by far the least memory,** and held for two hours. It fails two rows: when an arrow is held on the wall of films it loses a third of the presses, about half over the video; and it loses frames at the screen.
+- **Nobody passes every row.** Of those it was measured on, the bare page misses one, the stop after a held arrow over the video; and its memory is above Google's figure for a TV of 1 GB.
 
 ## What was compared
 
@@ -44,6 +44,8 @@ Part 3 measured the wall again for two of them: Salon's page 239 / 311 and 353 /
 
 In Salon's slow frames the scripts take 9 to 31 ms, and style to paint 1 to 6, by the browser's own clock. Most of the wait is elsewhere, between the focus and the picture; the measure doesn't say in what.
 
+**What the effects cost:** of what separates Salon's page from the bare one (P50), taking them off, with the smaller pictures, wins back about half on the list of channels (57 of 113 ms, 91 of 168 over the video) and little on the wall of films (29 of 195, 85 of 305).
+
 ## 2. An arrow held
 100 repeats at 50 ms. **Limit: 100 rows each time, and the focus stops within 100 ms of the last repeat.** Each cell: rows moved 100 ms after the last repeat, then the time until the last move is shown (median).
 
@@ -59,14 +61,16 @@ In Salon's slow frames the scripts take 9 to 31 ms, and style to paint 1 to 6, b
 The page keeps every press and goes on moving after the key is let go; Compose's wall drops presses.
 
 ## 3. Memory, over the video
-All processes of the app, highest reading. Google's limit is 280 MB for a TV of **1 GB**; this one has more.
+All processes of the app, in MB. Google's limit is 280 for a TV of **1 GB**; this one has more, so the figures are recorded, not judged. The limit for this TV is in ADR-0021 §1.5.
 
 | | Highest | |
 |---|---|---|
-| Salon's page | **419 MB** | 5 minutes; 220 of it for graphics |
-| Lighter | **347 MB** | 5 minutes, with held arrows |
-| Bare page | **306 MB** | 5 minutes, with held arrows; readings from 201 to 306 |
-| Compose | 151 MB; **158 MB over 2 hours** | One process, no web page |
+| Salon's page | 419 | 5 minutes, no held arrow: 273, 280, 305, 392, 419. 220 of the last for graphics |
+| Lighter | 347 | 5 minutes, with held arrows: 252, 264, 347, 310 |
+| Bare page | 306 | 5 minutes, with held arrows: 201, 236, 201, 296, 306. 140 of the last for graphics |
+| Compose | 151; 158 over 2 hours | One process, no web page. Two hours: from 112 to 158, going up and down |
+
+**For Salon's page and the bare one the highest reading is the last one:** nobody saw them level off. So 419 and 306 are at least what they need, not at most.
 
 ## 4. The video
 
@@ -78,7 +82,7 @@ All processes of the app, highest reading. Google's limit is 280 MB for a TV of 
 | Bare page | 7 of 15,005 | not measured |
 | Compose | 1 of 15,004 | 111, so **23 more** |
 
-- The limit was 1 per 1,000 more at the screen. Nobody measured there passes it, and the video alone loses 88: that way of counting must be looked at again before it judges anyone.
+- The limit was 1 per 1,000 more at the screen. **Salon's page and Compose both fail it,** and the video alone loses 88: that count isn't understood. Since then the decoder's count is the one that judges (ADR-0021 §1.5).
 - The video stays in a layer of its own (`DEVICE`, 10 readings of 10): passes.
 - **Two hours, Compose:** 120 minutes, no frame dropped, no failure of the player, 99.9 % of the film played, no heat reported. **A page's two hours have not been measured.**
 - 20 zaps of 20 show a picture, P50 442 ms, P90 479, without the network. 3 trips Home, back on the same screen each time. Nothing was killed while in front.
@@ -92,7 +96,9 @@ All processes of the app, highest reading. Google's limit is 280 MB for a TV of 
 | A message from the page to the app | 1.3 ms |
 | Sound the TV says it decodes itself | AC-3 and E-AC-3 yes, DTS no |
 | Video in hardware | H.264, HEVC, VP9, MPEG-2, MPEG-4; no AV1, no VC-1 |
-| The remote | Channel + and − arrive as the arrows Up and Down; Rewind as Back; Forward as Play; Info as Menu. For Play/Pause and Menu nothing arrived |
+| The remote's keys | **UNVERIFIED,** see below |
+
+**The remote.** The keys that the test noted don't count: they were probably read one question late, and the owner confirmed in chat that the questions for P+ and P− were answered with the arrows by mistake. The key test of `US-52b`, in Diagnostics, will settle what each key sends. The remote has, from the owner's photo: the digits, INFO, EPG, menu, back, P+ and P−, teletext, USB, audio I/II, SUBT, play, pause, stop, rewind, previous, next, forward and the four colours.
 
 ## What the owner said
 - **Which answers better?** Compose, against today's page. The bare page wasn't shown. With the real remote: page 268 / 433 ms, Compose 39 / 57.
@@ -102,6 +108,7 @@ All processes of the app, highest reading. Google's limit is 280 MB for a TV of 
 - One film only. HEVC, 4K and interlaced channels: not measured. Zaps open files of the app: the network comes on top.
 - **The bare page is a floor, not a design:** flat colours, no data to read, no second language, no rules. A real page has more to do.
 - Compose had none of Salon's work behind it either.
+- Memory was read once a minute. Salon's page and Compose moved without a held arrow during their five minutes, the other two with some.
 - "Lighter" and "bare" differ in much more than how the rows are drawn. That the drawing of the lists is the main cost is the likely reading, not a proof: the prototype (`UI-21`) tells.
 - The panel's own delay is left out, for all. AC-3 and E-AC-3 are what the TV says of itself: nobody has heard them.
 - Salon's page held the arrow three times in part 3, not five.

@@ -1,7 +1,7 @@
 # ADR-0021: Salon as an Android app, for the TV and for the phone
 
-- **Status:** **Accepted by the owner** (2026-12-22, in chat: §12), after two independent reviews. `AND-00` has measured the TV (2026-12-24, §1.5): today's page is too slow there, a bare page isn't. So the TV's lists are rebuilt on the web first (`UI-21`), and Compose is plan B ([ADR-0023](0023-tv-screens-in-compose.md)).
-- **Related:** OD-22 (the TV is the target, and Salon becomes an Android app; `UI-12`, #79); OD-21, OD-20, OD-14, OD-10, OD-08; PRD `DIST-01`, `DIST-04`, `DIST-07`, `PLY-02`, `ACC-15`, `MOV-13`, `SET-06`, M1, M3, M5, M10, US-47; ADR-0001, 0002, 0005, 0006, 0008, 0009, 0013, 0018; 03 §7; 06 §5.3
+- **Status:** **Accepted by the owner** (2026-12-22, in chat: §12), after two independent reviews. `AND-00` has measured the TV (2026-12-24, §1.5): today's page is too slow there, a bare page isn't. So the TV's lists are rebuilt on the web first (`UI-21`, OD-28), and Compose is plan B ([ADR-0023](0023-tv-screens-in-compose.md)).
+- **Related:** OD-28 (the TV's lists rebuilt on the web first); OD-22 (the TV is the target, and Salon becomes an Android app; `UI-12`, #79); OD-21, OD-20, OD-14, OD-10, OD-08; PRD `DIST-01`, `DIST-04`, `DIST-07`, `PLY-02`, `ACC-15`, `MOV-13`, `SET-06`, M1, M3, M5, M10, US-47; ADR-0001, 0002, 0005, 0006, 0008, 0009, 0013, 0018; 03 §7; 06 §5.3
 - `[n]` points to §13. **UNVERIFIED** means that nobody can tell without the device.
 
 ## Context
@@ -33,28 +33,32 @@ Nobody has published a fair WebView and Compose comparison on a cheap TV: `AND-0
 4. **Two names that can never change,** because storage, updates and Google's registration hang on them:
    - the application id: **`household.salon.app`** (`household` isn't an internet domain, so it borrows nobody's name; `.salon` is one), with `household.salon.app.staging` beside it;
    - the page's address (§2).
-5. **`AND-00` decides.** Its limits, measured on the CHiQ:
+5. **`AND-00` decided first, `UI-21` decides next.** The limits, measured on the CHiQ. **They are written here only** (amended 2026-12-24, AM-44):
 
 | Measured | Limit | If it fails |
 |---|---|---|
-| Key to the frame that shows the focus, pictures loading: Salon's list of 2,000 channels and its wall of films, idle and over a 1080p video | P50 ≤ 100 ms, P90 ≤ 150 ms (M5) | Lighter look, measure again. Still failing **and the same screens in Compose pass:** the TV alone goes to Compose, on the same player. Compose fails too: only a lighter look helps |
-| An arrow held: 100 repeats at 50 ms | The focus stops within 100 ms (05 §5.3, rule 5) | As above |
-| Frames lost in 5 min of video with the overlay moving, against the same run with the WebView hidden | At most 1 in 1,000 more (proposed) | The player becomes its own full-screen activity on that device (`native-fullscreen`, already in the port) |
+| Key to the frame that shows the focus, pictures loading: Salon's list of 2,000 channels and its wall of films, idle and over a 1080p video | P50 ≤ 100 ms, P90 ≤ 150 ms (M5) | **`UI-21`:** the TV's lists and walls rebuilt on the web, with the real look, and measured again. Too slow with the look: its effects go in the order of 05 §3.7. Still failing: the TV alone goes to Compose, on the same player (plan B, ADR-0023), once the owner has said so (OD-28) |
+| An arrow held: 100 repeats at 50 ms | The focus stops within 100 ms (05 §5.3, rule 5), and all 100 rows have moved | As above |
+| Frames dropped **by the decoder** in 5 min of video with the overlay moving, against the same run without the page. The count at the screen is recorded only | At most 1 in 1,000 more (**set by us,** below) | The player becomes its own full-screen activity on that device (`native-fullscreen`, already in the port) |
 | The video's layer in `dumpsys SurfaceFlinger` | `DEVICE` | As above |
-| Memory on a 1 GB TV over the video, **the page's and the Compose screens'** | ≤ 280 MB, Google's limit [11] | Smaller buffers and lists; then Compose, if it passes |
+| Memory of all the app's processes over the video, page or Compose: the highest reading **of the two hours** | **≤ 350 MB on this TV** (**set by us,** below). On a TV of 1 GB: ≤ 280, Google's limit [11] | Smaller buffers and lists; then Compose, if it passes |
 | 2 hours, 20 zaps, 3 trips Home | No kill while the app is in front; over the 2 hours, 98 % of the film played (proposed) and no player error | As above |
 | WebView version | ≥ 83 | Update it; if the TV can't, the TV goes to Compose |
 | The worker runs from the APK and reads 12 MB with its headers from `/native/` (§3) | Yes | No worker: the data runtime runs in the page (03, GA-1). No `/native/`: the page makes the calls, by the bridge, in pieces |
 | A redirect to the app's own host is refused, its files still load (§2) | Yes | The page lives at `https` from the first version (§2, way out) |
 | Cold start | M1: P50 ≤ 2.5 s, P90 ≤ 4 s | Recorded; it doesn't decide alone |
 
-**The outcome (2026-12-24; [every figure](../qa/and-00-results.md)).** By the letter of this table, nobody passes:
-- **Salon's page fails** the focus (P50 151 to 354 ms), the held arrow, the frames and the memory (419 MB). Without its effects it still fails (94 to 269 ms).
-- **Compose passes the focus** (26 to 39 ms), the memory and the two hours, but its wall loses half of the presses of a held arrow.
-- **A bare web page, which this table didn't foresee, passes the focus too** (38 to 49 ms) and keeps every press; over the video it stops 174 to 287 ms after the key, and it takes 306 MB.
-- The rest is fine: the video's layer, the zaps, the trips Home, the WebView, the worker, `/native/`, the redirect. The cold start misses its P50 by 40 ms.
+**Two limits are ours, set on 2026-12-24.**
+- **350 MB.** Google's 280 is for a TV of 1 GB, and it gives no figure for one of this size, 1,349 MB. The same share would be about 370; we stay under it, because Android calls this TV low-RAM and Google wants little graphics memory (30 to 40 MB on 1 GB, where the bare page below had 140). It is judged on the two hours, because after five minutes Salon's page and the bare one were still going up. That Android leaves the app alone at 350 is UNVERIFIED: the two hours tell.
+- **The decoder's count.** `AND-00` counted at the screen, with the same limit. There the video alone loses 88 frames per 1,000 while its decoder drops none, so that count isn't understood, and neither the page nor Compose passes it.
 
-**So the way out in the first row changes:** before Compose, the TV's lists and walls are rebuilt on the web with the bare page's technique and the real look, and measured again (`UI-21`). What it must show, the memory limit for a TV of this size and plan B are in [ADR-0023](0023-tv-screens-in-compose.md). The page's own two hours are still to be measured.
+**`AND-00`'s outcome (2026-12-24; [every figure](../qa/and-00-results.md)).** Against the limits as they stood that day, nobody passes every row:
+- **Salon's page fails** the focus (P50 151 to 354 ms), the held arrow and the frames (41 more per 1,000 at the screen, and its decoder dropped 131), and takes 419 MB. Without its effects it is faster but still fails: P50 94 and P90 164 ms on the list of channels, P50 126 to 269 elsewhere.
+- **Compose passes** the focus (P50 25 to 39 ms) and the two hours (158 MB at most). **It fails two rows:** an arrow held on the wall of films, where it moves 62 to 69 rows of 100, 42 to 51 over the video, and stops 102 to 211 ms after the key; and the frames, 23 more per 1,000 at the screen (its decoder dropped one).
+- **A bare web page, which nobody had planned, passes** the focus (P50 38 to 49 ms) and moves every row. **It fails** the stop after a held arrow over the video (174 and 287 ms). It had reached 306 MB after five minutes. Its frames at the screen and its two hours weren't measured.
+- The rest passes: the video's layer, the zaps, the trips Home, the WebView, the worker, `/native/`, the redirect. The cold start misses its P50 by 40 ms.
+
+**No page has run for two hours yet:** `UI-21`'s does. What else its measure must include is in [ADR-0023](0023-tv-screens-in-compose.md) §3.
 
 **Compose can't call our TypeScript core:** it would need a JavaScript engine in the app, or a port. The measure leaves that out, so it shows native at its best.
 
@@ -209,6 +213,8 @@ Sizes as in 07 §4.0. docs/07 points here for them.
 | | AND-13 | "On this phone" | L | AND-12, `UI-16` | FE |
 | | AND-14 | Next episodes kept, watched ones deleted | M | AND-13 | FE, PLT |
 
+**Before `UI-21`'s result** (OD-28), only `AND-01` and `INF-4a` may start. `INF-4b` waits for the owner's answer about the copies (§12); `AND-02` and what follows wait for the result.
+
 **Device order** (§12): the TV is the target (OD-22), so the CHiQ moves ahead of the companion's next items and of the iPhone. The Fold stays the first test device: it is in the owner's hands. The LG stays last.
 
 ## 12. What the owner was asked, and what is still open
@@ -276,4 +282,4 @@ Read on 2026-12-22. The date is the page's own; "dev" is developer.android.com.
 | 2026-12-22 | `POST`, `/native/`'s answer, the library's copy, forward after a rollback, the Keystore earlier, the device order (proposal); `AND-00` compares like with like | Second look |
 | 2026-12-22 | **Accepted by the owner;** §12 says what was asked and what is still open; Android TV 11 | The owner, in chat |
 | 2026-12-23 | §1.5: the 2 hours also ask for 98 % of the film: a picture that stops loses no frame and would have looked perfect | `AND-00`'s dry runs and the code's review |
-| 2026-12-24 | §1.5: `AND-00`'s outcome. The TV's lists are rebuilt on the web before anyone goes to Compose; the TV's memory and WebView are known | [Results](../qa/and-00-results.md), [ADR-0023](0023-tv-screens-in-compose.md) |
+| 2026-12-24 | §1.5: `AND-00`'s outcome; the way out is `UI-21`, then Compose; memory 350 MB on this TV, on the two hours; frames by the decoder's count. What may start before `UI-21`'s result | OD-28, [results](../qa/and-00-results.md), AM-44 |

@@ -1,7 +1,7 @@
 # ADR-0023: The TV's screens: web lists rebuilt first, Compose as plan B
 
-- **Status:** **Proposed** (2026-12-24). The order of §2 is the orchestrator's decision, told to the owner, who said go. The prototype's result (`UI-21`) closes this ADR one way or the other.
-- **Related:** [AND-00's results](../qa/and-00-results.md); [ADR-0021](0021-android-app.md) §1.5; OD-22; ADR-0003, 0005, 0006, 0014; [05](../05-ux-design.md) §3.7, §5; 07 §6.1; `UI-13b` (#84)
+- **Status:** **Proposed** (2026-12-24). The order of §2 is the owner's decision (OD-28); the technique and the limits are the orchestrator's part. The prototype's result (`UI-21`) closes this ADR one way or the other.
+- **Related:** [AND-00's results](../qa/and-00-results.md); [ADR-0021](0021-android-app.md) §1.5 (the limits); OD-28, OD-22; ADR-0003, 0005, 0006, 0014; [05](../05-ux-design.md) §3.7, §5; 07 §6.1; `UI-13b` (#84)
 - `[n]` points to §6. **UNVERIFIED** means that nobody has measured it. MB are 1,024 KB.
 
 ## Context
@@ -12,19 +12,20 @@ The first version of this ADR (2026-12-24) recommended Compose. Then the last me
 | Focus on 5,000 films, P50 / P90 | 100 / 150 ms | 354 / 440 | 269 / 400 | **49 / 70** | 31 / 49 |
 | Focus on 2,000 channels | 100 / 150 ms | 217 / 323 | 126 / 224 | **49 / 63** | 39 / 47 |
 | Arrow held on the films: rows; stops after | 100 of 100; 100 ms | 32 to 34; 11.7 s | 32 to 36; 10.9 s | **100**; 174 ms | 42 to 51; 149 ms |
-| Memory at most | 280 MB on a 1 GB TV [1] | 419 | 347 | 306 | 151; 158 in 2 hours |
+| Frames lost at the screen, more than the video alone | 1 per 1,000 | 41 | not measured | not measured | **23** |
+| Memory after 5 minutes | 280 MB on a 1 GB TV [1] | 419 and rising | 347 | 306 and rising | 151; 158 in 2 hours |
 
 - **The WebView isn't the obstacle:** a page passes every limit of the focus on this TV.
-- **The effects aren't the main one:** without them, Salon's page still fails.
-- **What is left is how Salon's lists and walls are drawn.** In the page without effects the focus has changed after 10 to 19 ms, but the picture is ready only after 70 to 217; in the bare page after 15 to 22. This is the likely reading, not a proof: the bare page has nothing else of Salon either.
-- **Neither is without fault.** Over the video the bare page stops 174 and 287 ms after a held arrow, not 100. Compose's wall loses half of the presses.
+- **The effects count, and more on the list than on the wall.** Without them about half of the distance to the bare page goes away on the channels, 15 to 28 % on the films. Salon's page still fails: on the idle list by its P90 (164 ms) and the held arrow only.
+- **The rest is how Salon's lists and walls are drawn.** In the page without effects the focus has changed after 10 to 19 ms, but the picture is ready only after 70 to 217; in the bare page after 15 to 22. Scripts take 9 to 31 ms of it and style to paint 1 to 6, so most of the wait has no name yet on the TV. This is the likely reading, not a proof: the bare page has nothing else of Salon either. `UI-21` starts with a trace that names it.
+- **Neither is without fault.** Over the video the bare page stops 174 and 287 ms after a held arrow, not 100. Compose fails two rows: its wall loses a third of the presses, about half over the video, and it loses frames at the screen.
 
 ## 1. The options, compared again
 
 | | **(a) The web lists rebuilt** | (b) Compose over our core | (c) Compose, core ported to Kotlin |
 |---|---|---|---|
 | Focus | Shown possible, in flat colours and with nothing behind. With the real look **UNVERIFIED** | Shown, in Salon's paint, with nothing behind | As (b) |
-| Memory | 306 for the bare page; the real one UNVERIFIED | 252 to 281, **calculated** (§4) | About 160 |
+| Memory | At least 306 for the bare page; the real one UNVERIFIED | 252 to 288, **calculated** (§4) | About 160 |
 | Interfaces | **One, for every device** | Two: the TV's views again, and every later screen twice | Two, and 41,000 lines of core, 17,000 of view models and 66,000 of tests kept twice |
 | First cost | One prototype (L); the other screens then use the same lists | Contract, headless core and base (M + L + L) before the first screen | Several L before the first screen |
 | If it fails | We lose the prototype, unless its lists still help the LG | We keep two interfaces for nothing | The same, worse |
@@ -32,30 +33,26 @@ The first version of this ADR (2026-12-24) recommended Compose. Then the last me
 **Not chosen:** a page without any framework (the technique is in the rows, and Preact can stay around them, UNVERIFIED); React Native for TV [2] (the views again, and a large framework); the core on the home server (the TV would no longer open without it, ADR-0003). **(c)** only if no engine can run the core on the TV.
 
 ## 2. Decision
-1. **First (a):** `UI-21` rebuilds the TV's list and wall in `packages/ui` with the bare page's technique and the real look "Le salon", and is measured on the same TV with the same limits.
+1. **First (a):** `UI-21` rebuilds the TV's list and wall in `packages/ui` with the bare page's technique and the real look "Le salon", and is measured on the same TV, with the limits of ADR-0021 §1.5.
 2. **It passes: one interface for every device,** and Compose is dropped.
-3. **It fails: plan B, (b),** starting with `AND-00c` (§4). Nobody works on it before.
+3. **It fails: plan B, (b),** if the owner still accepts its price, every new TV screen made twice (OD-28). It starts with `AND-00c` (§4). Nobody works on it before.
 
 **The technique** (`tools/android-measure/page/bare.js`, on `AND-00`'s branch):
 - rows are recycled, and each is a layer of its own, painted once when it is filled;
 - the focus is one frame above the rows: a move shifts two layers and repaints nothing;
-- what isn't the focus (the next row, the words about the item) waits for the frame after;
+- what isn't the focus (the next row, the pictures) waits for the frame after. **The words that name the item don't wait:** they change in the same frame as the focus (05 §2.14), unlike in the bare page;
 - no picture is asked for while an arrow is held.
 
 ## 3. What the prototype must show
-The limits of ADR-0021 §1.5, **with the real look, on Salon's own data and view models**, on the list of channels and the wall of films, idle and over the video.
+**The limits are in ADR-0021 §1.5, and only there:** focus, held arrow, frames, video layer, memory, two hours, zaps, trips Home. This section says what is measured with them.
 
-| | Limit |
-|---|---|
-| Focus | P50 ≤ 100 ms, P90 ≤ 150 ms |
-| Arrow held 100 times | 100 rows, and the focus stops within 100 ms. The bare page misses the second half over the video: find out why. If only that is left, it comes back to the orchestrator; nobody lowers it alone |
-| Frames | The decoder drops 1 in 1,000 at most. The count at the screen is recorded only, until it is understood: the video alone loses 88 there (proposed) |
-| Memory, all processes | **≤ 350 MB** (proposed, below) |
-| **Two hours over the video,** lists moving: **still to be measured for any page** | Nothing killed while in front, 98 % of the film, no error of the player; memory in the last half hour no more than 10 % above the first |
-| Look | `UI-13a`'s paint, halo and 1.08 included. If it is too slow, effects go in the order of 05 §3.7, and it is measured again |
-| The rest | The rules of the focus (05 §5, ADR-0006), French and Arabic titles, the engine floor and the CSP stay |
+1. **The real look, whole.** `UI-13a`'s paint with halo and 1.08, **and the lamp's light and the arch's window** as [docs/design](../design/README.md) has them. `UI-13a` has neither, and they are the first and the last effect in 05 §3.7's order. They may be drawn as a still stage; the window's picture may come later than its words, as 05 §2.14 has it. A result without them doesn't close this ADR.
+2. **If the look is too slow,** its effects go in the order of 05 §3.7, each with its price, and it is measured again.
+3. **Salon's own data and view models,** on the list of channels and the wall of films, idle and over the video.
+4. **The rules stay:** the focus (05 §5, ADR-0006), French and Arabic titles, the engine floor, the CSP.
+5. **The bare page's own miss,** the stop after a held arrow over the video, needs an answer. A clue: on the films it had 22 slow frames, with 33 ms from style to paint. If only that row is left, it comes back to the orchestrator; nobody lowers it alone.
 
-**Why 350 MB.** Google's 280 is for a TV of 1 GB [1], and it gives no figure for this size. The same share of 1,349 MB is about 370; we stay under it, because Android still calls this TV low-RAM. At 280, no page of ours could pass: the bare one needs 306. At 350, today's page (419) is refused. **It is a proposal, not a safe figure:** only the two hours show whether Android leaves the app alone. It holds for this TV; one of 1 GB would keep 280.
+**On memory, care:** the bare page had reached 306 MB after five minutes and was still going up, on the wall of films, so 350 leaves less room than it seems. That no page of ours could stay under 280 is a guess from that one page. The size and the number of pictures kept are the first things to cut.
 
 ## 4. Plan B, ready: Compose over the TypeScript core
 **What the core asks of its host.** It has no DOM, `fetch`, `Intl` or `setTimeout`. Through ports: a clock (`ports/clock.ts`), the network (`ports/http.ts`), three databases (`ports/storage.ts`), secrets (`ports/secrets.ts`). Directly: `AbortController`, `URL`, `TextDecoder` and Unicode's `normalize`. `Intl` is only in `packages/ui`.
@@ -67,7 +64,7 @@ The limits of ADR-0021 §1.5, **with the real look, on Salon's own data and view
 | Added to the APK | Nothing | Nothing | 0.7 to 2.6 MB | About 26 MB |
 | To write for the host | Nothing of the above | All of it, the database on SQLite (L). Before WebView 143, and this TV has 142, the core can't speak first [8] | The same | The same |
 
-**The hidden page first:** `AND-02` and `AND-03` build it anyway, and the screens not redrawn yet open in it. An interpreter would need one to two minutes for 10,000 films with clean titles (calculated, UNVERIFIED). Compose owns focus and scrolling and never waits for JavaScript; one Kotlin interface, `CoreHost`, hides the engine; if the renderer dies, the film goes on [9] and the core starts again. **Risks:** memory, 252 to 281 MB before real pictures (Compose 130 to 151, renderer 75 to 83, the WebView's share of the app about 47); timers slowed in a hidden page [10].
+**The hidden page first:** `AND-02` and `AND-03` build it anyway, and the screens not redrawn yet open in it. An interpreter would need one to two minutes for 10,000 films with clean titles (calculated, UNVERIFIED). Compose owns focus and scrolling and never waits for JavaScript; one Kotlin interface, `CoreHost`, hides the engine; if the renderer dies, the film goes on [9] and the core starts again. **Risks:** memory, 252 to 288 MB before real pictures (Compose 130 to 158, renderer 75 to 83, the WebView's share of the app about 47); timers slowed in a hidden page [10].
 
 **Shared and twice.** Shared: the core (41,400 lines), the view models (17,100), the messages (3,600), the player; colours, sizes and icons are generated. Twice: the TV's part of the views and styles (23,200 + 13,300 lines for every device), focus, lists, pictures. Against drift: a Kotlin view decides nothing; one contract of snapshots and commands, whose sample messages both sides test; one script of keys per screen; each screen beside its picture in [docs/design](../design/README.md).
 
@@ -78,8 +75,8 @@ Can the real core run behind a Compose screen on this TV? On `AND-00`'s branch a
 
 | Measured | Limit (proposed) |
 |---|---|
-| Memory, all processes, after 10 minutes and after the web screen | §3's limit; 280 wanted |
-| Focus, also while the list is being read; arrow held | §3's limits. Compose alone fails the held arrow today |
+| Memory, all processes, after 10 minutes and after the web screen | ADR-0021's limit; 280 wanted |
+| Focus, also while the list is being read; arrow held | ADR-0021's limits. Compose alone fails the held arrow today |
 | First rows of 5,000 films | 3 s the first time, 1 s from the cache (US-26 AC4) |
 | Timers of 1 s and 4 minutes, hidden for 15 minutes | Late by less than 1 s |
 | The renderer killed by hand | The film goes on; the core answers within 3 s |
@@ -90,7 +87,7 @@ Can the real core run behind a Compose screen on this TV? On `AND-00`'s branch a
 - **The real look costs what the bare page saved.** Then effects go first, then plan B.
 - **The page passes five minutes and not two hours.** Memory decides as much as speed.
 - **The technique doesn't fit the shared lists:** if the TV needs components that no other device uses, part of (a)'s advantage is gone. Say so in `UI-21`'s design.
-- **For the owner, only if plan B comes:** each new screen drawn twice, so features reach the TV later or cost more; and a first version where Movies, Series, Search and Settings stay in the slower web screens. For `UI-21`: the TV again, for the same measure and an evening of two hours.
+- **For the owner, only if `UI-21` fails:** plan B or not. Each new screen of the TV is then made twice, so features reach the TV later or cost more; and a first version where Movies, Series, Search and Settings stay in the slower web screens. For `UI-21`: the TV again, for the same measure and an evening of two hours.
 
 ## 6. Sources
 Read on 2026-12-24. The date is the page's own; "dev" is developer.android.com. The measures: [the results](../qa/and-00-results.md). Line counts: `main` at `311d79e`, without tests unless said.
