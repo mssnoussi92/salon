@@ -1,0 +1,480 @@
+// The smart category that is open (US-64; DESIGN.md §5, §6): each account's pages, asked for as far as
+// the grid needs, as one list of cards that keeps still, and kept for a Back. ./merge.ts has the order,
+// ./account-titles.ts asks one account, the search's AccountIndexes asks for builds. Main thread.
+//
+// - One request at a time for an account. What the person leaves is aborted, and an answer that comes
+//   all the same is dropped: its signal has aborted.
+// - An account that gives nothing keeps what it gave, is named in the line, and stops nobody.
+// - Logs carry counts, codes and times: no filter, no entry, no title, no account (rule 12).
+import {
+  toAppError,
+  type Account,
+  type AccountId,
+  type AppError,
+  type ItemKey,
+} from '../../domain/index.ts';
+import { writable, type Unsubscribe } from '../../ports/index.ts';
+import { onlyWith } from '../search/cards.ts';
+import { coverageOf, scopeLineOf } from '../search/coverage.ts';
+import { SEARCH_LIMITS } from '../search/limits.ts';
+import type { IndexRef, ScopeLine } from '../search/types.ts';
+import { keyCopies, type KeyedCopy } from '../sources/cards/join.ts';
+import type { TitleCard } from '../sources/cards/types.ts';
+import type { AccountItem } from '../sources/types.ts';
+import {
+  isSameIndex,
+  type AccountPage,
+  type AccountTitles,
+  type AskedAccount,
+} from './account-titles.ts';
+import { askedAccounts } from './household.ts';
+import { mergePages } from './merge.ts';
+import type { SmartRails } from './rails.ts';
+import type { SmartCards, SmartEntry, SmartPages, SmartTitlesDeps, SmartVisit } from './types.ts';
+
+export interface SmartListDeps {
+  readonly deps: SmartTitlesDeps;
+  readonly pages: SmartPages;
+  readonly titles: AccountTitles;
+  /** The rails hear the totals of the first pages. */
+  readonly answered: SmartRails['answered'];
+}
+
+export interface SmartList {
+  /** Opens it, or opens it again as it was left. The visit before does nothing any more. */
+  open(): SmartVisit;
+  /** Lets everything go. */
+  drop(): void;
+}
+
+/** What one account gives. */
+interface Part {
+  readonly account: Account;
+  readonly asked: AskedAccount;
+  /** Newest first; after a change those of before, until its new first page is there. */
+  copies: readonly KeyedCopy[];
+  /** Those it had before its first page was asked again: one that didn't change stays the same object. */
+  before: ReadonlyMap<ItemKey, KeyedCopy>;
+  /** Where its next page starts: the titles it gave, the hidden ones too. */
+  at: number;
+  /** For the filter; undefined until its first page is there. */
+  total: number | undefined;
+  /** The index that gave the first page; null: it has none that answers. */
+  ref: IndexRef | null;
+  isAsking: boolean;
+  /** It was being asked when the list was closed. */
+  isCut: boolean;
+  /** It hasn't answered for `SmartPages.answerMs`. */
+  isSlow: boolean;
+  error: AppError | undefined;
+}
+
+type Ready = Extract<SmartCards, { s: 'ready' }>;
+
+const LOADING: SmartCards = { s: 'loading' };
+const PREPARING: SmartCards = { s: 'preparing' };
+const noop = (): void => undefined;
+
+const sameList = (a: readonly unknown[], b: readonly unknown[]): boolean =>
+  a.length === b.length && a.every((one, at) => one === b[at]);
+const sameLine = (a: ScopeLine | null, b: ScopeLine | null): boolean =>
+  JSON.stringify(a) === JSON.stringify(b);
+function sameState(a: SmartCards, b: SmartCards): boolean {
+  if (a.s === 'ready' && b.s === 'ready') {
+    return a.waiting === b.waiting && a.end === b.end && sameList(a.cards, b.cards);
+  }
+  return a.s === 'failed' && b.s === 'failed' ? a.error === b.error : a.s === b.s;
+}
+
+/** Its first page is on its way. */
+const isBeginning = ({ isAsking, at }: Part): boolean => isAsking && at === 0;
+/** Its index has others for the filter, and it can be asked. */
+const hasLeft = ({ error, ref, at, total = 0 }: Part): boolean =>
+  error === undefined && ref !== null && at < total;
+
+export function createSmartList(
+  { deps, pages, titles, answered }: SmartListDeps,
+  entry: SmartEntry,
+): SmartList {
+  const { view, accounts, indexes, clock, log } = deps;
+  const inOrder = askedAccounts(deps);
+  const state = writable(LOADING, sameState);
+  const line = writable<ScopeLine | null>(null, sameLine);
+
+  let parts: readonly Part[] = [];
+  /** Which accounts they are, and whether their copies are one card. */
+  let partsKey = '';
+  let together = false;
+  /** What a library shows has changed since they were asked. */
+  let isOld = true;
+
+  let shown: readonly TitleCard[] = [];
+  let waiting = 0;
+  let end: Ready['end'] = 'more';
+  let held = 0;
+  /** The most cards that the grid has shown: scrolling back takes none away. */
+  let needed = 0;
+
+  /** The visit that is open. */
+  let current: object | null = null;
+  let stops: readonly Unsubscribe[] = [];
+  let stopLine: Unsubscribe = noop;
+  /** It has stayed on screen: builds are asked for, and the line can say when. */
+  let hasStayed = false;
+  /** The questions that are open. */
+  let round = new AbortController();
+  /** `togetherMs` is over since the accounts were asked together. */
+  let isLate = true;
+  /** When they were; undefined once the log has said how long it took. */
+  let askedAt: number | undefined;
+  /** The accounts that didn't answer, logged once until they do. */
+  const leftOut = new Set<AccountId>();
+
+  // --- What the grid draws ----------------------------------------------------------------------
+
+  function show(): void {
+    const now = clock.now();
+    const plan = indexes.plan.get();
+    const covered = parts.map(({ account: { id: accountId }, error, isSlow }) => {
+      const planned = plan.find((one) => one.accountId === accountId);
+      const facts = {
+        available: titles.isThere(),
+        unanswered: error !== undefined || isSlow,
+        ref: titles.refOf(accountId),
+        phase: planned?.phase,
+        restsUntil: planned?.restsUntil,
+      };
+      return { accountId, coverage: coverageOf(facts, now, SEARCH_LIMITS) };
+    });
+    const said = hasStayed ? scopeLineOf(covered) : null;
+    line.set(said);
+    stopLine();
+    // "In about a minute" is the one that time alone makes untrue.
+    stopLine = said?.say === 'soon' ? clock.after(SEARCH_LIMITS.pollMs, show) : noop;
+
+    const isAsking = parts.some((one) => one.isAsking);
+    const error = parts.find((one) => one.error !== undefined)?.error;
+    const hasAnswer = parts.some(({ total }) => total !== undefined);
+    // Before the list has stayed, nobody has asked for the index of an account that has none.
+    const isUnsaid = !hasStayed && parts.some((one) => one.ref === null && one.error === undefined);
+    if (shown.length > 0 || (hasAnswer && !isAsking)) {
+      state.set({ s: 'ready', cards: shown, waiting, end });
+    } else if (parts.length === 0 || isAsking || isUnsaid) {
+      state.set(LOADING);
+    } else if (covered.some(({ coverage }) => coverage.at === 'soon')) {
+      state.set(PREPARING);
+    } else {
+      state.set({ s: 'failed', ...(error === undefined ? {} : { error }) });
+    }
+  }
+
+  /** Cards that may be shown: `ahead` at a time, so a grid that scrolls isn't merged at every row. */
+  const wantedNow = (): number =>
+    Math.min(pages.maxCards, pages.ahead * (1 + Math.ceil(needed / pages.ahead)));
+
+  /** A card that has the same copies as before is the same object: the grid draws nothing again. */
+  function sameCards(cards: readonly TitleCard[]): readonly TitleCard[] {
+    const before = new Map(shown.map((card) => [card.key, card]));
+    return cards.map((card) => {
+      const was = before.get(card.key);
+      return was !== undefined && sameList(was.sources, card.sources) ? was : card;
+    });
+  }
+
+  /** The accounts' pages as one list, and the pages it still needs asked for. */
+  function update(): void {
+    // At first the accounts are shown together (DESIGN.md §6).
+    if (!isLate && parts.some(isBeginning)) {
+      show();
+      return;
+    }
+    const giving = parts.filter(({ copies, total }) => copies.length > 0 || total !== undefined);
+    const wanted = wantedNow();
+    // One card more than is shown says whether there are others. Not at the end: it isn't worth a page.
+    const isEnd = wanted === pages.maxCards && giving.some(hasLeft);
+    const merged = mergePages(
+      giving.map((part) => ({
+        accountId: part.account.id,
+        copies: part.copies,
+        hasMore: part.isAsking || (hasLeft(part) && part.at < pages.maxTitles),
+      })),
+      {
+        together,
+        wanted: isEnd ? wanted : wanted + 1,
+        maxCards: pages.maxCards,
+        held: shown.slice(0, held),
+      },
+    );
+    const { awaited } = merged;
+    for (const part of parts) if (awaited.includes(part.account.id)) ask(part);
+    const isComing = awaited.length > 0 || parts.some(isBeginning);
+    const cards = merged.cards.slice(0, wanted);
+    // A shorter list would take cards away, and give them back with the page that is awaited.
+    if (awaited.length === 0 || cards.length >= shown.length) {
+      shown = sameCards(cards);
+      waiting = merged.waiting;
+    }
+    if (isComing) end = 'more';
+    else if (merged.cards.length > wanted) end = wanted < pages.maxCards ? 'more' : 'cut';
+    else end = giving.some(hasLeft) ? 'cut' : 'whole';
+    show();
+  }
+
+  // --- Asking -----------------------------------------------------------------------------------
+
+  function took(part: Part, { copies, given, total }: AccountPage): void {
+    const isFirst = part.at === 0;
+    if (isFirst) part.before = new Map(part.copies.map((one) => [one.copy.itemKey, one]));
+    const keyed = copies.map((copy): KeyedCopy => {
+      const was = part.before.get(copy.itemKey);
+      const isSame = was !== undefined && JSON.stringify(was.copy) === JSON.stringify(copy);
+      return isSame ? was : (keyCopies([copy])[0] as KeyedCopy);
+    });
+    part.copies = isFirst ? keyed : [...part.copies, ...keyed];
+    part.at += given;
+    // An empty page is the last one, whatever the total says.
+    part.total = given === 0 ? part.at : total;
+    leftOut.delete(part.account.id);
+    if (!isFirst) return;
+    const totals = parts.flatMap((one) =>
+      one.total === undefined ? [] : [{ accountId: one.account.id, total: one.total }],
+    );
+    answered(entry, totals);
+  }
+
+  /** Its next page, or its first one again. */
+  function ask(part: Part): void {
+    if (part.isAsking) return;
+    const { signal } = round;
+    const { id } = part.account;
+    if (part.at === 0) part.ref = titles.refOf(id);
+    part.isAsking = true;
+    part.isCut = false;
+    part.error = undefined;
+    const stopWaiting = clock.after(pages.answerMs, () => {
+      part.isSlow = true;
+      show();
+    });
+    const ended = (): void => {
+      stopWaiting();
+      signal.removeEventListener('abort', ended);
+      part.isAsking = false;
+      part.isSlow = false;
+    };
+    signal.addEventListener('abort', ended);
+    part.asked.page(part.at, pages.titles, signal).then(
+      (page) => {
+        if (signal.aborted) return;
+        ended();
+        if (page === null) lost(part);
+        else took(part, page);
+        endOfAsking();
+      },
+      (caught: unknown) => {
+        if (signal.aborted) return;
+        ended();
+        part.error = toAppError(caught, 'search');
+        const { code, httpStatus: status } = part.error;
+        if (!leftOut.has(id)) log.warn('smart: an account was left out', { code, status });
+        leftOut.add(id);
+        endOfAsking();
+      },
+    );
+  }
+
+  function endOfAsking(): void {
+    update();
+    if (askedAt === undefined || parts.some(isBeginning)) return;
+    log.info('smart: the accounts have answered', {
+      ms: Math.round(clock.monotonic() - askedAt),
+      accounts: parts.length,
+      failed: parts.filter(({ error }) => error !== undefined).length,
+      cards: shown.length,
+    });
+    askedAt = undefined;
+  }
+
+  /** It has no index that answers a filter, or not any more: it is read from the start once it has. */
+  function lost(part: Part): void {
+    part.ref = null;
+    part.at = 0;
+    if (hasStayed) followBuilds();
+    askIndexed();
+  }
+
+  /** The accounts that had no index and have one now. */
+  function askIndexed(): void {
+    for (const part of parts) {
+      const isWanting = part.ref === null && part.error === undefined;
+      if (isWanting && titles.refOf(part.account.id) !== null) ask(part);
+    }
+  }
+
+  function endRound(): void {
+    for (const part of parts) part.isCut ||= part.isAsking;
+    round.abort();
+    round = new AbortController();
+  }
+
+  // --- Whose titles, and what their libraries show ----------------------------------------------
+
+  function accountsNow(): readonly Account[] {
+    return inOrder.get().flatMap((id) => deps.account(id) ?? []);
+  }
+  const keyOf = (list: readonly Account[]): string =>
+    JSON.stringify([
+      view.together.get(),
+      list.map(({ id, sourceKey, libraryKey }) => [id, sourceKey, libraryKey]),
+    ]);
+
+  /** Asks every account from its first page. The cards stay, without what no library shows any more. */
+  function startOver(): void {
+    endRound();
+    const now = accountsNow();
+    partsKey = keyOf(now);
+    together = view.together.get();
+    isOld = false;
+    const known = [
+      ...shown.flatMap(({ sources }) => sources),
+      ...parts.flatMap(({ copies }) => copies.map(({ copy }) => copy)),
+    ];
+    const left = new Set<AccountItem>();
+    const before = new Map(parts.map((part) => [part.account.id, part.copies]));
+    parts = now.map((account): Part => {
+      const { id, libraryKey } = account;
+      const asked = titles.of(account, entry.filter);
+      const own = known.filter((one) => one.accountId === id && one.libraryKey === libraryKey);
+      for (const copy of asked.stillShown(own)) left.add(copy);
+      return {
+        ...{ account, asked, before: new Map(), at: 0, total: undefined, ref: null },
+        ...{ isAsking: false, isCut: false, isSlow: false, error: undefined },
+        copies: (before.get(id) ?? []).filter(({ copy }) => left.has(copy)),
+      };
+    });
+    const isLeft = (copy: AccountItem): boolean => left.has(copy);
+    held = onlyWith(shown.slice(0, held), isLeft).length;
+    shown = onlyWith(shown, isLeft);
+
+    askedAt = clock.monotonic();
+    isLate = false;
+    const mine = round;
+    const stopTogether = clock.after(pages.togetherMs, () => {
+      isLate = true;
+      if (parts.some(isBeginning)) update();
+    });
+    mine.signal.addEventListener('abort', stopTogether);
+    askIndexed();
+    show();
+  }
+
+  /** As it was left: only what was on its way, or had failed, is asked again. */
+  function goOn(): void {
+    isLate = true;
+    for (const part of parts) if (part.isCut || part.error !== undefined) ask(part);
+    askIndexed();
+    show();
+  }
+
+  function followAccounts(): void {
+    const now = accountsNow();
+    // A switch leaves nobody in use for a moment: the next one is on its way.
+    if ((now.length === 0 && parts.length > 0) || keyOf(now) === partsKey) return;
+    startOver();
+    if (hasStayed) followBuilds();
+  }
+
+  const unfollow = deps.languages.onChanged(() => {
+    isOld = true;
+    if (current !== null) startOver();
+  });
+
+  // --- The builds -------------------------------------------------------------------------------
+
+  function followBuilds(): void {
+    if (!titles.isThere()) return;
+    const ids = parts.map(({ account }) => account.id);
+    indexes.follow(ids, { by: 'smart', without: new Set(ids.filter(titles.lacksFilters)) });
+  }
+
+  // --- The visit --------------------------------------------------------------------------------
+
+  function begin(): void {
+    const stopStay = clock.after(pages.stayMs, () => {
+      hasStayed = true;
+      followBuilds();
+      show();
+    });
+    stops = [
+      stopStay,
+      accounts.subscribe(followAccounts),
+      view.together.subscribe(followAccounts),
+      indexes.plan.subscribe(() => {
+        askIndexed();
+        show();
+      }),
+    ];
+    const isRebuilt = ({ account, ref }: Part): boolean => {
+      const now = titles.refOf(account.id);
+      return ref !== null && now !== null && !isSameIndex(ref, now);
+    };
+    if (isOld || keyOf(accountsNow()) !== partsKey || parts.some(isRebuilt)) startOver();
+    else goOn();
+  }
+
+  function close(): void {
+    current = null;
+    held = 0;
+    for (const stop of [...stops, stopLine]) stop();
+    stops = [];
+    endRound();
+    if (hasStayed) indexes.leave('smart');
+    hasStayed = false;
+  }
+
+  return {
+    open() {
+      const visit = {};
+      const isClosed = current === null;
+      current = visit;
+      if (isClosed) begin();
+      /** Does nothing once it was opened again, or let go. */
+      const whileOpen =
+        <A extends readonly unknown[]>(act: (...args: A) => void) =>
+        (...args: A): void => {
+          if (current === visit) act(...args);
+        };
+      const need = (count: number): void => {
+        const before = wantedNow();
+        needed = Math.max(needed, count);
+        if (wantedNow() > before) update();
+      };
+      return {
+        state: { get: () => state.get(), subscribe: (listener) => state.subscribe(listener) },
+        line: { get: () => line.get(), subscribe: (listener) => line.subscribe(listener) },
+        need: whileOpen(need),
+        hold: whileOpen((count: number) => {
+          held = Math.min(count, shown.length);
+          need(held);
+        }),
+        settle: whileOpen(() => {
+          held = 0;
+          update();
+        }),
+        retry: whileOpen(() => {
+          for (const part of parts) if (part.error !== undefined) ask(part);
+          show();
+        }),
+        close: whileOpen(close),
+      };
+    },
+
+    drop() {
+      if (current !== null) close();
+      unfollow();
+      parts = [];
+      shown = [];
+      state.set(LOADING);
+      line.set(null);
+    },
+  };
+}

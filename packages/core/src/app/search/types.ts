@@ -225,10 +225,26 @@ export interface PlannedBuild {
 /** Whose index is asked for, in this order, one at a time: the account in use first. */
 export type BuildPlan = readonly PlannedBuild[];
 
+/** The screens that ask for builds (OD-23 item 2, OD-27): Search, and a smart category (US-64). */
+export type IndexScreen = 'search' | 'smart';
+
+export interface FollowOptions {
+  /** Default: Search. */
+  readonly by?: IndexScreen;
+  /**
+   * Those whose index can't answer what this screen asks, a filter for example (a file of format 1):
+   * a build is asked for as if there were none. Nothing is forgotten: the search goes on with it.
+   */
+  readonly without?: ReadonlySet<AccountId>;
+}
+
 /**
  * The saved accounts' indexes: which there are, and the one place that asks the companion to build,
  * follow and stop one. Made once, at the first visit, and kept for the app's life: a build asked for
  * by a visit that is over still has to be stopped when a film starts.
+ *
+ * Two screens ask, by the same rules: Search as soon as it opens, and a smart category whose list has
+ * stayed on screen (US-64). Below, "Search is open" is said of either.
  */
 export interface AccountIndexes {
   /**
@@ -245,10 +261,14 @@ export interface AccountIndexes {
    * Search opens: asks for what is missing or old among these accounts, one after another. Never
    * while something plays here. Again before `leave`: the accounts searched have changed. What is
    * known of those that stay is kept, so a build that was refused isn't asked for a second time.
+   * One screen at a time: when the other one follows, that is a new opening.
    */
-  follow(ids: readonly AccountId[]): void;
-  /** Search closes: asks for nothing more. The build that runs goes on. */
-  leave(): void;
+  follow(ids: readonly AccountId[], options?: FollowOptions): void;
+  /**
+   * Search closes: asks for nothing more. The build that runs goes on. Nothing happens when the
+   * other screen has followed since: a screen may open before the one it replaces has closed.
+   */
+  leave(by?: IndexScreen): void;
   /** A search answered 404: that index is gone. Forgets it, and asks for a build if one is followed. */
   gone(id: AccountId, indexId: IndexId): void;
   dispose(): void;

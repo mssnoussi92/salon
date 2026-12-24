@@ -2,7 +2,8 @@
 // 2): the one place that asks for a build, follows it and stops it. builds.ts says whose turn it is
 // and what an answer changes; this makes the calls, waits, and keeps what it learns.
 //
-// - Only while Search is open (`follow` to `leave`), one call at a time, never beside a stream.
+// - Only while Search is open, or a smart category (US-64, OD-27): from `follow` to `leave`, one call
+//   at a time, never beside a stream. "Search is open" is said of either below.
 // - A build is this device's from the moment `ensure` is sent. One that may still run is stopped when
 //   something starts here, Search open or closed; nothing waits for that, the start least of all.
 // - A login is read for one `ensure` and goes with it: it is in no field here.
@@ -40,6 +41,7 @@ import type {
   BuildPhase,
   BuildPlan,
   IndexRef,
+  IndexScreen,
   SearchLimits,
 } from './types.ts';
 
@@ -66,6 +68,8 @@ export function createAccountIndexes(deps: AccountIndexesDeps): AccountIndexes {
   const loginAt = new Map<AccountId, number>();
   /** What the accounts' queue hasn't written yet. */
   const unwritten = new Map<AccountId, { readonly ref: IndexRef | null }>();
+  /** Whose accounts these are. */
+  let screen: IndexScreen | undefined;
   let isOpen = false;
   let isCalling = false;
   let isAskingWhether = false;
@@ -266,14 +270,16 @@ export function createAccountIndexes(deps: AccountIndexesDeps): AccountIndexes {
     available,
     plan: { get: () => plan.get(), subscribe: (listener) => plan.subscribe(listener) },
     refOf,
-    follow(ids) {
+    follow(ids, { by = 'search', without } = {}) {
+      if (isOpen && screen !== by) leave();
       const isOpening = !isOpen;
       isOpen = true;
+      screen = by;
       const facts = ids.map((accountId): IndexFacts => {
         const stopped = stoppedAt.get(accountId);
         return {
           accountId,
-          ref: refOf(accountId),
+          ref: without?.has(accountId) === true ? null : refOf(accountId),
           mayBuild: mayBuild(accountId),
           ...(stopped === undefined ? {} : { stoppedAt: stopped }),
         };
@@ -282,7 +288,9 @@ export function createAccountIndexes(deps: AccountIndexesDeps): AccountIndexes {
       if (isOpening) askWhether();
       next();
     },
-    leave,
+    leave(by = 'search') {
+      if (screen === by) leave();
+    },
     gone(id, indexId) {
       if (refOf(id)?.indexId !== indexId) return;
       remember(id, null);

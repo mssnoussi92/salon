@@ -1,6 +1,6 @@
-// A device of the household without a screen (CORE-16): Search with the app's own services, composed
-// as the app's root will compose them (US-37), for ./search.test.ts in Node and ./search-page.ts in a
-// browser. Nothing here is in a build. What differs between the two comes in: the data worker, the
+// A device of the household without a screen (CORE-16): Search and the smart categories (US-64) with
+// the app's own services, composed as the app's root composes them (US-37), or will, for
+// ./search.test.ts in Node and ./search-page.ts in a browser. Nothing here is in a build. What differs between the two comes in: the data worker, the
 // library's storage, the transport to the companion and the clock.
 import {
   adultCategoryRule,
@@ -19,11 +19,16 @@ import {
   createLibrarySecretStore,
   createLogger,
   createSearchService,
+  createSmartSetting,
+  createSmartTitles,
   openLibraryDb,
   type AccountIndexes,
   type SearchLimits,
   type SearchService,
   type SearchView,
+  type SmartPages,
+  type SmartTitles,
+  type TitleCard,
 } from '@salon/core/app';
 import type { AccountId } from '@salon/core/domain';
 import {
@@ -53,11 +58,13 @@ export interface DeviceParts {
     readonly password: string;
   }[];
   readonly limits?: Partial<SearchLimits>;
+  readonly pages?: Partial<SmartPages>;
 }
 
 export interface SearchDevice {
   readonly ids: readonly AccountId[];
   readonly search: SearchService;
+  readonly smart: SmartTitles;
   readonly indexes: AccountIndexes;
   readonly playback: WritableStore<PlaybackState>;
   /** The films of account `n` whose category names hold `words`, as when somebody opens it. */
@@ -68,7 +75,7 @@ export interface SearchDevice {
 }
 
 export async function startDevice(parts: DeviceParts): Promise<SearchDevice> {
-  const { clock, baseUrl, limits = {} } = parts;
+  const { clock, baseUrl, limits = {}, pages = {} } = parts;
   const log = createLogger({ thread: 'main', clock });
   const http: HttpTransport = {
     kind: 'fetch',
@@ -131,17 +138,26 @@ export async function startDevice(parts: DeviceParts): Promise<SearchDevice> {
     playback,
     limits,
   });
+  const turns = createAccountTurns(saved);
   const search = createSearchService({
     ...shared,
-    ...{ view, live, languages, catalogues, indexes, index, pool, data },
-    turns: createAccountTurns(saved),
+    ...{ view, live, languages, catalogues, indexes, index, pool, data, turns },
     limits,
+  });
+  const smart = createSmartTitles({
+    ...shared,
+    ...{ view, languages, catalogues, indexes, turns, pages },
+    setting: createSmartSetting({ db, clock, log }),
+    household: writable({ audio: ['fr', 'ar', 'en'], shown: ['fr', 'ar', 'en'] }),
+    capabilities: client.capabilities,
+    titles: index.titles,
   });
   const ids = saved.get().map(({ id }) => id);
 
   return {
     ids,
     search,
+    smart,
     indexes,
     playback,
     async openFilms(n, words) {
@@ -152,6 +168,7 @@ export async function startDevice(parts: DeviceParts): Promise<SearchDevice> {
     },
     log: () => log.entries(),
     stop() {
+      smart.dispose();
       search.dispose();
       indexes.dispose();
       languages.dispose();
@@ -166,9 +183,9 @@ export async function startDevice(parts: DeviceParts): Promise<SearchDevice> {
 /** The cards as `Example Info 1 2 3`: a title, then the accounts that have it. */
 export const cardsIn = (
   { ids }: Pick<SearchDevice, 'ids'>,
-  { cards }: Pick<SearchView, 'cards'>,
+  { cards }: { readonly cards: SearchView['cards'] | readonly TitleCard[] },
 ): string[] =>
-  [...cards.live, ...cards.movie, ...cards.series].map(({ sources }) =>
+  ('live' in cards ? [...cards.live, ...cards.movie, ...cards.series] : cards).map(({ sources }) =>
     [
       sources[0].item.title,
       ...sources.map(({ accountId }) => String(ids.indexOf(accountId) + 1)),
