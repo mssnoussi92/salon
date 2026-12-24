@@ -37,6 +37,7 @@ const BODY = {
   features: {
     handoff: true,
     searchIndex: true,
+    titles: false,
     relay: false,
     sync: false,
     catalogueCache: false,
@@ -419,14 +420,14 @@ describe('the port’s other parts', () => {
     expect(Object.keys(client).sort()).toEqual(['capabilities', 'dispose', 'start']);
   });
 
-  it('makes the port with them, but for the one index call that no route answers yet', () => {
+  it('makes the port with them, but for `items`, the data worker’s, and `titles`, which no route answers yet', () => {
     type Index = CompanionClient['index'];
     expectTypeOf<
       CompanionClientLite & {
         readonly handoff: HandoffCalls;
-        readonly index: IndexCalls & Pick<Index, 'items'>;
+        readonly index: IndexCalls & Pick<Index, 'items' | 'titles'>;
       }
     >().toExtend<CompanionClient>();
-    expectTypeOf<Exclude<keyof Index, keyof IndexCalls>>().toEqualTypeOf<'items'>();
+    expectTypeOf<Exclude<keyof Index, keyof IndexCalls>>().toEqualTypeOf<'items' | 'titles'>();
   });
 });

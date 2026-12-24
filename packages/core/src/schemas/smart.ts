@@ -29,10 +29,20 @@ const LANGUAGES = LANG_TAGS.filter((tag): tag is SmartLanguage => tag !== 'other
 const wholeBetween = (least: number, most: number) =>
   v.pipe(v.number(), v.integer(), v.minValue(least), v.maxValue(most));
 const year = wholeBetween(1900, 2100);
+const ratingMin = wholeBetween(1, 9);
 
-/** An empty list would be a condition that no title meets: nobody means it. */
+/**
+ * An empty list would be a condition that no title meets: nobody means it. One check for all of it: a
+ * request from outside can hold 10,000 wrong ones.
+ */
 const oneOrMore = <T extends string>(all: readonly T[]) =>
-  v.pipe(v.array(v.picklist(all)), v.minLength(1), v.maxLength(all.length));
+  v.custom<T[]>(
+    (list) =>
+      Array.isArray(list) &&
+      list.length > 0 &&
+      list.length <= all.length &&
+      list.every((one) => all.includes(one as T)),
+  );
 
 const YearsSchema = v.union([
   v.strictObject({ last: wholeBetween(0, 50) }),
@@ -49,7 +59,7 @@ const YearsSchema = v.union([
 export const SmartFilterSchema = v.strictObject({
   v: v.literal(1),
   kind: v.picklist(['movie', 'series']),
-  ratingMin: v.exactOptional(wholeBetween(1, 9)),
+  ratingMin: v.exactOptional(ratingMin),
   years: v.exactOptional(YearsSchema),
   languages: v.exactOptional(oneOrMore(LANGUAGES)),
   genres: v.exactOptional(oneOrMore(GENRE_IDS)),
@@ -59,6 +69,15 @@ export const SmartFilterSchema = v.strictObject({
       v.maxLength(SMART_LIMITS.leaveOut),
     ),
   ),
+});
+
+/** What one index is asked: the `where` of `TitlesRequestSchema` (./companion.ts). */
+export const SmartWhereSchema = v.strictObject({
+  ratingMin: v.exactOptional(ratingMin),
+  yearFrom: v.exactOptional(year),
+  yearTo: v.exactOptional(year),
+  languages: v.exactOptional(oneOrMore(LANGUAGES)),
+  genres: v.exactOptional(oneOrMore(GENRE_IDS)),
 });
 
 const SmartCategorySchema = v.object({
