@@ -23,7 +23,13 @@ import type {
   Programme,
   SeriesDetail,
 } from '../domain/index.ts';
-import type { LogEntry, PlaybackSource, SourceCapabilities } from '../ports/index.ts';
+import type {
+  LogEntry,
+  PlaybackSource,
+  SearchRequest,
+  SearchResults,
+  SourceCapabilities,
+} from '../ports/index.ts';
 import { connectDataClient, serveDataClient } from './data-client.ts';
 import type { DataClientServer, RemoteDataClient } from './data-client.ts';
 import { createInProcessChannel } from './in-process.ts';
@@ -78,6 +84,17 @@ const SERIES: SeriesDetail = {
   fetchedAt: 3,
 };
 const PROGRAMME: Programme = { channelId: 'ch42', title: 'News', start: 1, end: 2 };
+const SEARCH: SearchRequest = {
+  q: 'channel',
+  kinds: ['live'],
+  excludeCategoryIds: { live: ['8'] },
+  includeAdultItems: false,
+  limitPerKind: 50,
+};
+const FOUND: SearchResults = {
+  scope: 'cached-only',
+  groups: { live: [{ ...ITEM, langTags: ['fr'], rank: 1 }] },
+};
 const SOURCE: PlaybackSource = { url: STREAM_URL, mode: 'live', container: 'm3u8' };
 
 const cached = <T>(data: T): Cached<T> => ({ data, fetchedAt: 2, stale: false, origin: 'cache' });
@@ -132,6 +149,10 @@ function fakeData() {
     nowNext(channels, o) {
       seen('nowNext', [accountId, channels, o], o?.signal);
       return Promise.resolve(new Map([[ITEM.id, [PROGRAMME]]]));
+    },
+    searchCached(request, o) {
+      seen('searchCached', [accountId, request, o], o?.signal);
+      return Promise.resolve(FOUND);
     },
     onRevalidated(listener) {
       const set = listeners.get(accountId) ?? new Set();
@@ -331,6 +352,7 @@ describe.each(TRANSPORTS)('the DataClient over %s', (_name, open) => {
     const nowNext = await repo.nowNext([ITEM]);
     expect(nowNext).toBeInstanceOf(Map);
     expect([...nowNext]).toEqual([[ITEM.id, [PROGRAMME]]]);
+    await expect(repo.searchCached?.(SEARCH)).resolves.toEqual(FOUND);
     await expect(repo.clear('all')).resolves.toBeUndefined();
     await expect(
       remote.resolvePlayback(A, { kind: 'live', id: '42' }, { liveFormat: 'm3u8' }),
@@ -347,6 +369,7 @@ describe.each(TRANSPORTS)('the DataClient over %s', (_name, open) => {
       { method: 'movieDetail', args: [A, '5', { forceRefresh: true, signal }] },
       { method: 'seriesDetail', args: [A, '9', { maxAgeMs: 6, signal }] },
       { method: 'nowNext', args: [A, [ITEM], { signal }] },
+      { method: 'searchCached', args: [A, SEARCH, { signal }] },
       { method: 'clear', args: [A, 'all'] },
       { method: 'resolvePlayback', args: [A, { kind: 'live', id: '42' }, { liveFormat: 'm3u8' }] },
       { method: 'closeSession', args: [A] },
@@ -392,6 +415,8 @@ describe.each(TRANSPORTS)('the DataClient over %s', (_name, open) => {
       code: 'UNKNOWN',
       op: 'load-epg',
     });
+    const search = repo.searchCached?.(SEARCH, { signal: controller.signal });
+    expect(await failureOf(Promise.resolve(search))).toEqual({ code: 'UNKNOWN', op: 'search' });
     expect(await failureOf(remote.checkAccount(A, controller.signal))).toEqual({
       code: 'UNKNOWN',
       op: 'check-account',
@@ -590,9 +615,17 @@ describe.each(TRANSPORTS)('an openSession still in flight over %s (CORE-07c)', (
 });
 
 describe('the DataClient proxy', () => {
-  it('has no searchCached yet (v0.2, US-37 AC5)', () => {
-    const { remote } = connect(inProcess);
-    expect('searchCached' in remote.catalogue(A)).toBe(false);
+  it('rejects a search the worker’s repository doesn’t have (`searchCached` is optional)', async () => {
+    const { remote } = connect(inProcess, undefined, (data) => ({
+      ...data,
+      catalogue(accountId) {
+        const repository = { ...data.catalogue(accountId) };
+        delete repository.searchCached;
+        return repository;
+      },
+    }));
+    const search = remote.catalogue(A).searchCached?.(SEARCH);
+    expect(await failureOf(Promise.resolve(search))).toEqual({ code: 'UNKNOWN', op: 'search' });
   });
 
   it('drops an event on its channels that isn’t one, and keeps listening', async () => {

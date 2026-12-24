@@ -7,12 +7,17 @@
 // were posted. The browser test (apps/web) runs the real worker.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createLogger, type AppLogger } from '../app/index.ts';
-import { testClock } from '../data/catalogue.test-support.ts';
+import { films, testClock, type TestClock } from '../data/catalogue.test-support.ts';
 import type { IndexPlace } from '../data/index.ts';
-import { films } from '../data/catalogue.test-support.ts';
 import { AppFailure, fail } from '../domain/index.ts';
 import type { AccountId, AppError, IndexId } from '../domain/index.ts';
-import { MB, type HttpRequest, type HttpResponse, type LogEntry } from '../ports/index.ts';
+import {
+  MB,
+  type HttpRequest,
+  type HttpResponse,
+  type LogEntry,
+  type SearchRequest,
+} from '../ports/index.ts';
 import type { RemoteDataClient, RpcMessageEvent, RpcPort } from '../rpc/index.ts';
 import { bootMessage, FALLBACK_LIMITS, readBoot } from './boot.ts';
 import { connectDataWorker } from './connect.ts';
@@ -107,6 +112,8 @@ interface Started {
   readonly scope: ErrorPort;
   readonly transport: PanelTransport;
   readonly storage: GatedStorage;
+  /** The worker's. */
+  readonly clock: TestClock;
   readonly mainLog: AppLogger;
   readonly onFailed: () => void;
 }
@@ -116,13 +123,14 @@ function start(pair: Pair, limits = { maxCategoryBytes: 4_000_000 }): Started {
   opened.push(pair);
   const transport = new PanelTransport();
   const storage = gatedStorage();
+  const clock = testClock();
   const scope = withErrors(pair.port2);
-  serveDataWorker(scope, { transport, clock: testClock(), storage, random: () => 0 });
+  serveDataWorker(scope, { transport, clock, storage, random: () => 0 });
   const worker = withErrors(pair.port1);
   const mainLog = createLogger({ thread: 'main', clock: { now: () => 7 } });
   const onFailed = vi.fn();
   const client = connectDataWorker(worker, { limits, log: mainLog, onFailed });
-  return { client, worker, scope, transport, storage, mainLog, onFailed };
+  return { client, worker, scope, transport, storage, clock, mainLog, onFailed };
 }
 
 /** The rejection of `promise`, which must be an AppFailure. */
@@ -168,6 +176,66 @@ describe('the data worker', () => {
       op: 'check-account',
     });
     expect(transport.actions()).toEqual(['get_vod_categories', 'get_vod_streams']);
+  });
+
+  // F12 of CORE-16's design; F1 to F11 and F13 are in data/search-cached.test.ts.
+  it('F12 searches what is cached: a rejection is an AppFailure with the op `search`', async () => {
+    const { client, transport, clock } = start(channel());
+    const request: SearchRequest = {
+      q: 'film',
+      kinds: ['movie'],
+      excludeCategoryIds: {},
+      includeAdultItems: true,
+      limitPerKind: 50,
+    };
+    const search = (accountId = A, signal?: AbortSignal) => {
+      const o = signal === undefined ? {} : { signal };
+      return (
+        client.catalogue(accountId).searchCached?.(request, o) ??
+        Promise.reject(new Error('no search'))
+      );
+    };
+    const failed = { code: 'UNKNOWN', op: 'search' };
+    /** The search takes a turn each time the clock moves. */
+    const settled = async <T>(promise: Promise<T>): Promise<T> => {
+      let isOver = false;
+      const settle = (): boolean => (isOver = true);
+      promise.then(settle, settle);
+      await vi.waitFor(
+        () => {
+          clock.advance(0);
+          expect(isOver).toBe(true);
+        },
+        { interval: 1 },
+      );
+      return promise;
+    };
+
+    expect(await failureOf(search())).toEqual(failed);
+    await client.openSession(sessionRequest(A));
+    await client.openSession(sessionRequest(B));
+    await client.catalogue(A).items('movie', '1');
+    const asked = transport.requests.length;
+    await expect(settled(search())).resolves.toEqual({
+      scope: 'cached-only',
+      groups: { movie: [expect.objectContaining({ id: '101', langTags: [], rank: 2 })] },
+    });
+    // The other account has opened nothing.
+    await expect(settled(search(B))).resolves.toEqual({
+      scope: 'cached-only',
+      groups: { movie: [] },
+    });
+    expect(transport.requests).toHaveLength(asked);
+
+    const controller = new AbortController();
+    const aborted = search(A, controller.signal);
+    controller.abort();
+    expect(await failureOf(aborted)).toEqual(failed);
+    // Its account closes while it waits for its turn.
+    const closed = search();
+    await client.closeSession(A);
+    expect(await failureOf(settled(closed))).toEqual(failed);
+    expect(await failureOf(search())).toEqual(failed);
   });
 
   it('forwards the worker’s entries, redacted with the open session’s secrets', async () => {

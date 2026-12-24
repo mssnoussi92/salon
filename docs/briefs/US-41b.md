@@ -8,7 +8,7 @@
 | Reviewer | A different agent; also for L5's root (`app.ts`, one line) |
 | Design PR first? | No: 05 §4.12 gives the rows and the words, US-41 §11 what else there is to say |
 | Brief written by, date | FE-3 for the TL, 2026-12-23 |
-| Status | In review (PR #111) |
+| Status | Done (PR #111) |
 
 ## 1. Goal
 The household takes its favourites, resume points and choices from one device to another without a server: **Export library** and **Import library** in Settings → Data and privacy, over the service US-41a made. `UI-19` redraws Settings later, so this uses today's rows and tokens and adds as little style as it can.

@@ -9,7 +9,7 @@ import {
   type XtreamConfig,
   type XtreamSecrets,
 } from './config.ts';
-import { xtreamFactory } from './factory.ts';
+import { xtreamDataFactory, xtreamFactory } from './factory.ts';
 import { parseXtreamPaste } from './paste.ts';
 import { createXtreamProvider } from './provider.ts';
 import { MAX_SERVER_INPUT_LENGTH } from './server-url.ts';
@@ -185,6 +185,12 @@ describe('xtreamFactory', () => {
       sourceKey: xtreamSourceKey,
       create: createXtreamProvider,
     });
+  });
+
+  it('is the same in the data worker, but for the pasted text it never reads (CORE-16)', () => {
+    expectTypeOf(xtreamDataFactory).toEqualTypeOf<SourceFactory<XtreamConfig>>();
+    expect(xtreamDataFactory).not.toHaveProperty('parsePaste');
+    expect({ ...xtreamDataFactory, parsePaste: parseXtreamPaste }).toStrictEqual(xtreamFactory);
   });
 
   it('chains: paste → config → key, with the secrets apart', () => {

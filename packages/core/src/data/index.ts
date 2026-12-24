@@ -40,5 +40,6 @@ export { REQUEST_POLICIES, requestPolicy } from './request-policy.ts';
 export type { RequestPolicy } from './request-policy.ts';
 export { createRequestScheduler, MAX_CONCURRENT_REQUESTS } from './request-scheduler.ts';
 export type { RequestSchedulerDeps } from './request-scheduler.ts';
+export { createCachedSearch } from './search-cached.ts';
 export { upgradeInSteps } from './upgrade.ts';
 export type { UpgradeStep } from './upgrade.ts';
