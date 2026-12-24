@@ -82,11 +82,13 @@ export async function lastEpisode(
 ) {
   const { title = TITLE, nickname = 'Attic', uiMode = 'tv' } = options;
   const asked: Asked[] = [];
-  const catalogueWith = (id: string, numbers: readonly number[]) => {
+  const detailsOf = (id: string, numbers: readonly number[]) => {
     const episodes = numbers.map((number) => episode(id, number));
     const detail = { id, seasons: [{ number: 2 }], episodes, fetchedAt: 1 };
-    return Object.assign(fakeCatalogue(), { seriesDetail: () => Promise.resolve(cached(detail)) });
+    return { seriesDetail: () => Promise.resolve(cached(detail)) };
   };
+  const catalogueWith = (id: string, numbers: readonly number[]) =>
+    Object.assign(fakeCatalogue(), detailsOf(id, numbers));
   const here = catalogueWith(HERE, [3, 4]);
   const libraryWith = (at?: number): LibraryService =>
     ({ resumeAt: () => at, progressOf: () => undefined }) as unknown as LibraryService;
@@ -149,7 +151,13 @@ export async function lastEpisode(
     await settle();
     return ctx;
   };
-  return { p, asked, watch };
+  /** The series was read again here, behind its saved details: it has S02E05 too by now. */
+  const oneMoreHere = async (): Promise<void> => {
+    Object.assign(here, detailsOf(HERE, [3, 4, 5]));
+    here.revalidate({ ref: { store: 'series-detail', id: HERE }, changed: true });
+    await settle();
+  };
+  return { p, asked, watch, oneMoreHere };
 }
 
 export function plays(p: Player): void {

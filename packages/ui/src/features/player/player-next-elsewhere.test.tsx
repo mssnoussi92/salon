@@ -116,6 +116,36 @@ describe('the last episode of the account that plays, and another has the next',
     expect(p.playback.last()).toMatchObject({ itemKey: keyThere(5) });
   });
 
+  it('the account that plays has a next one after all: its own takes the offer’s place, and the focus', async () => {
+    const { p, asked, watch, oneMoreHere } = await lastEpisode({ autoplay: writable(false) });
+    await watch(4);
+    await ends(p);
+    await asked[0]?.answer(foundThere());
+    expect(p.focused()).toBe('next');
+    p.press('right');
+    await oneMoreHere();
+    expect(p.text()).not.toContain(OFFER);
+    expect(p.text()).toContain(playerEn['player.next.title']('S02E05', ''));
+    expect(keys(p)).toEqual(['Next episode', 'Play again', 'Back']);
+    expect(p.focused()).toBe('next');
+    p.press('right');
+    expect(p.focused()).toBe('again');
+    p.press('left');
+    p.press('ok');
+    await settle();
+    expect(p.playback.last()).toMatchObject({ item: { id: '705' }, seriesId: '70' });
+  });
+
+  it('so it does with Autoplay on: its card has the focus then', async () => {
+    const { p, asked, watch, oneMoreHere } = await lastEpisode({ autoplay: writable(true) });
+    await watch(4);
+    await ends(p);
+    await asked[0]?.answer(foundThere());
+    await oneMoreHere();
+    expect(p.text()).not.toContain(OFFER);
+    expect(p.focused()).toMatch(/^card-/);
+  });
+
   it('Back leaves the player, and Play again plays this one: the question goes with the end', async () => {
     const { p, asked, watch } = await lastEpisode();
     const ctx = await watch(4);

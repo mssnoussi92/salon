@@ -375,9 +375,13 @@ function StoppedPanel(props: { readonly model: PlayerModel; readonly ended: bool
   const next = useStore(model.next);
   const there = useStore(model.sources?.next ?? NOT_ELSEWHERE);
   const soon = next === null && there?.soon === true;
-  // The panel is a new one then, entered on its first action, as the screen enters every panel.
+  const wasSoon = useRef(false);
+  // The panel is a new one then, and again when that offer goes (the account has its own next one
+  // after all): what had the focus went with the old one. It is entered on its first action, as the
+  // screen enters every panel.
   useLayoutEffect(() => {
-    if (soon && !dialogOpen.get()) engine.focus(scoped('panel'));
+    if ((soon || wasSoon.current) && !dialogOpen.get()) engine.focus(scoped('panel'));
+    wasSoon.current = soon;
   }, [soon, dialogOpen, engine, scoped]);
   const back = { id: 'back', label: t('player.back'), onPress: () => model.leave() };
   const again = { id: 'again', label: t('player.again'), onPress: () => model.retry() };
