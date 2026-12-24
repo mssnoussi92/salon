@@ -228,7 +228,7 @@ export type BuildPlan = readonly PlannedBuild[];
 /** The screens that ask for builds (OD-23 item 2, OD-27): Search, and a smart category (US-64). */
 export type IndexScreen = 'search' | 'smart';
 
-export interface FollowOptions {
+interface FollowOptions {
   /** Default: Search. */
   readonly by?: IndexScreen;
   /**
