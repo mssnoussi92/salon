@@ -319,8 +319,12 @@ export function createSourceFinder(deps: SourceFinderDeps): SourceFinder {
       }
       return raw;
     });
-    if (title === null) return byName;
-    return [...byName, ...rankCandidates(title, others, (item) => titleFactsOf(item, tags, rules))];
+    if (title === null || others.length === 0) return byName;
+    const byTitle = rankCandidates(title, others, (item) => titleFactsOf(item, tags, rules));
+    // In the provider's order again, as `search` sorts them by their level alone.
+    return [...byName, ...byTitle].sort(
+      (a, b) => items.indexOf(a.candidate) - items.indexOf(b.candidate),
+    );
   }
 
   function find(origin: FindOrigin, o: FindOpts): FindRun {

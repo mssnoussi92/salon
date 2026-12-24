@@ -43,9 +43,10 @@ export function createCardCopies(
   open: PlayOrigin,
   choice: CopyChoice,
 ): CardCopies {
-  const mine = titleFactsOf(open.item, open.langHint ?? []);
   const isOpen = ({ accountId, itemKey }: AccountItem): boolean =>
     accountId === open.accountId && itemKey === open.itemKey;
+  // A film opened from Home says no language: its list, on the card, does.
+  const mine = titleFactsOf(open.item, card.sources.find(isOpen)?.langHint ?? open.langHint ?? []);
   const candidateOf = ({ accountId, item, itemKey, langHint }: AccountItem): SourceCandidate => {
     const theirs = titleFactsOf(item, langHint);
     // One stream may have two names, on two accounts of one server.

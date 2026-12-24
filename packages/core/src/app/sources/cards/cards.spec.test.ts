@@ -2,7 +2,9 @@
 // §13). What the types promise is checked now; each `it.todo` becomes a test of the same name, beside
 // its code, in the pull request its section names (DESIGN.md §12). The rules have theirs already:
 // join, place, best, languages, records, series and limits. PR 1's (S1 to S5) are in
-// core/app/search/cards.test.ts, PR 3's (L1 to L29) in card-library.test.ts and card-memory.test.ts.
+// core/app/search/cards.test.ts, PR 3's (L1 to L29) in card-library.test.ts and card-memory.test.ts, PR
+// 4's first half (C1 to C16) in card-copies.test.ts, core/app/playback/other-sources.test.ts and
+// ui/features/player.
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { TrackPreferences } from '../../../domain/index.ts';
 import { zapEntriesOfRows } from '../grouping.ts';
@@ -79,33 +81,6 @@ describe('PR 2, the entry that is open: createTitleCards (DESIGN.md §3, §4)', 
   );
   it.todo('T18 no log line holds a title, a category, an account or a host');
   it.todo('T19 left while accounts were coming and opened again, they go on joining');
-});
-
-describe('PR 4, one list of copies: createCardCopies (DESIGN.md §7)', () => {
-  it.todo('C1 the card’s copies are there with the page, without a request');
-  it.todo('C2 an account with a copy on the card isn’t looked in');
-  it.todo('C3 one without is looked in when the list opens, and says so meanwhile');
-  it.todo('C4 a copy both know is one row');
-  it.todo('C5 a copy of a category its library hides is no source, here and in the finder');
-  it.todo('C6 the player’s list of a film opened from a card has the same rows, in the same order');
-  it.todo('C7 one that joined the entry with another card is too: "Year unknown" is still listed');
-  it.todo('C8 the finder reads a title as the cards do: `Larkhollow [FR] (2021)` is found');
-  it.todo(
-    'C9 a copy chosen in Sources and left is the one the card opens next, from the page and from the player',
-  );
-  it.todo(
-    'C10 the same for an episode: the series opens in that account next, and goes on with its next episode',
-  );
-  it.todo('C11 so is one chosen among the offers after a failure');
-  it.todo(
-    'C12 a copy of another account that Switch automatically plays is recorded for the one that failed',
-  );
-  it.todo('C13 so is one that isn’t on the card, and any with one account chosen, as today');
-  it.todo(
-    'C14 a copy chosen that shows no picture writes nothing: the other offers come back, and Try again plays the source from before it',
-  );
-  it.todo('C15 once it plays, Try again, Play again, the star and Back are the chosen copy’s');
-  it.todo('C16 Next film then goes on in the same list, each film from its own account');
 });
 
 describe('PR 4, the 4K copy is a try: the account’s next copy follows (DESIGN.md §7; OD-26)', () => {
