@@ -18,7 +18,7 @@ import {
 } from '../../domain/index.ts';
 import { writable, type Unsubscribe } from '../../ports/index.ts';
 import { createAccountSearch, type AccountAnswer, type Searched } from './account-search.ts';
-import { cardsOf, placed } from './cards.ts';
+import { cardsOf, onlyWith, placed } from './cards.ts';
 import { coverageOf, scopeLineOf } from './coverage.ts';
 import { createIndexSearch, type IndexSearch } from './index-search.ts';
 import { SEARCH_LIMITS } from './limits.ts';
@@ -38,6 +38,12 @@ const noop = (): void => undefined;
 const NOTHING: SearchView = { query: '', cards: { live: [], movie: [], series: [] }, busy: false };
 const NONE_HELD: Readonly<OfKinds<number>> = { live: 0, movie: 0, series: 0 };
 
+const ofKinds = <T>(give: (kind: CatalogueKind) => T): OfKinds<T> => ({
+  live: give('live'),
+  movie: give('movie'),
+  series: give('series'),
+});
+
 /** One search of all the accounts. */
 interface Asked {
   readonly text: string;
@@ -49,7 +55,7 @@ interface Asked {
   readonly errors: Map<AccountId, AppError>;
   /** Who hasn't answered yet. */
   readonly waiting: Set<AccountId>;
-  /** `togetherMs` is over: what is there shows. */
+  /** `togetherMs` is over since they were asked together: what is there shows. */
   isLate: boolean;
   /** Something has come that the cards don't have. */
   hasNews: boolean;
@@ -69,8 +75,7 @@ function openVisit(
   again: SearchView | undefined,
 ): SearchVisit {
   const { view, live, indexes, clock, log } = deps;
-  const { query = '', cards = NOTHING.cards } = again ?? {};
-  const shown = writable<SearchView>(query === '' ? NOTHING : { query, cards, busy: false });
+  const shown = writable<SearchView>(NOTHING);
   const line = writable<ScopeLine | null>(null, sameLine);
   const over = new AbortController();
   const accounts = createAccountSearch(deps, limits, index, over.signal);
@@ -79,15 +84,11 @@ function openVisit(
   let searched: readonly Searched[] = [];
   let searchedKey = '';
   /** The field's text as it is asked; '' without a word. */
-  let field = query;
+  let field = '';
   let asked: Asked | undefined;
   /** The accounts that couldn't answer, logged once until they do. */
   const leftOut = new Set<AccountId>();
-  let held: Readonly<OfKinds<number>> = {
-    live: cards.live.length,
-    movie: cards.movie.length,
-    series: cards.series.length,
-  };
+  let held = NONE_HELD;
   /** The opened categories being made ready, until a text is asked. */
   let preparing = new AbortController();
   let stopPause: Unsubscribe = noop;
@@ -168,19 +169,31 @@ function openVisit(
 
   /** An account that had no index has one now: it is asked again, whole (DESIGN.md §2). */
   function askTheIndexed(): void {
-    if (!isRunning(asked)) return;
-    for (const who of searched) {
-      const { id } = who.account;
-      if (asked.waiting.has(id) || !accounts.wantsIndex(id) || !index.has(id)) continue;
-      setBusy();
-      askOne(asked, who);
-    }
+    const mine = asked;
+    if (!isRunning(mine)) return;
+    const again = searched.filter(
+      ({ account: { id } }) => !mine.waiting.has(id) && accounts.wantsIndex(id) && index.has(id),
+    );
+    if (again.length === 0) return;
+    // After an answer that was whole, they are waited for together, as the first time.
+    if (!shown.get().busy) waitTogether(mine);
+    setBusy();
+    for (const who of again) askOne(mine, who);
+  }
+
+  /** What is there shows once all have answered, or after `togetherMs` (DESIGN.md §5). */
+  function waitTogether(mine: Asked): void {
+    stopTogether();
+    mine.isLate = false;
+    stopTogether = clock.after(limits.togetherMs, () => {
+      mine.isLate = true;
+      settle(mine);
+    });
   }
 
   /** Asks every account. `before`: the last search, whose answers stay if its text is the same. */
   function ask(text: string, before?: Asked): void {
     stopPause();
-    stopTogether();
     preparing.abort();
     asked?.stop.abort();
     if (shown.get().query !== text) held = NONE_HELD;
@@ -198,10 +211,7 @@ function openVisit(
     asked = mine;
     setBusy();
     for (const who of searched) askOne(mine, who);
-    stopTogether = clock.after(limits.togetherMs, () => {
-      mine.isLate = true;
-      settle(mine);
-    });
+    waitTogether(mine);
     settle(mine);
   }
 
@@ -221,12 +231,25 @@ function openVisit(
 
   // --- Showing ----------------------------------------------------------------------------------
 
+  /**
+   * Cards found before, without the copies that aren't searched any more or that their library hides
+   * now (US-37 AC6, US-69 AC5): those of `again` may be of other accounts and other choices.
+   */
+  function stillShown(kind: CatalogueKind, cards: readonly SearchCard[]): readonly SearchCard[] {
+    const found = cards.flatMap(({ sources }) => sources);
+    const left = new Set(searched.flatMap((who) => accounts.stillShown(who, kind, found)));
+    return onlyWith(cards, (source) => left.has(source));
+  }
+
   /** An account has answered or failed, or the others have waited long enough for it. */
   function settle(mine: Asked): void {
     const isDone = mine.waiting.size === 0;
     if (!isRunning(mine) || mine.isMerging || !(isDone || mine.isLate)) return;
     if (mine.hasNews) void merge(mine);
-    else if (isDone) done(mine, shown.get());
+    else if (isDone) {
+      const { query, cards } = shown.get();
+      done(mine, { query, cards: ofKinds((kind) => stillShown(kind, cards[kind])) });
+    }
   }
 
   /** Everybody has answered, or failed: the cards before stay when all have, and the view says so. */
@@ -263,8 +286,10 @@ function openVisit(
     mine.isMerging = false;
     const now = shown.get();
     if (now.query === mine.text) {
+      const staying = ofKinds((kind) => stillShown(kind, now.cards[kind].slice(0, held[kind])));
+      held = ofKinds((kind) => staying[kind].length);
       for (const kind of CATALOGUE_KINDS) {
-        best[kind] = placed(now.cards[kind], best[kind], held[kind], limits.perKind);
+        best[kind] = placed(staying[kind], best[kind], held[kind], limits.perKind);
       }
     }
     const next = { query: mine.text, cards: best };
@@ -298,8 +323,15 @@ function openVisit(
   }
 
   readAccounts();
-  if (field === '') prepare();
-  else ask(field);
+  if (again === undefined || again.query === '') prepare();
+  else {
+    // The focus comes back on one of its cards: they are there at once, and all of them stay.
+    const cards = ofKinds((kind) => stillShown(kind, again.cards[kind]));
+    held = ofKinds((kind) => cards[kind].length);
+    field = again.query;
+    shown.set({ query: field, cards, busy: false });
+    ask(field);
+  }
   const stops = [
     deps.accounts.subscribe(followAccounts),
     view.together.subscribe(followAccounts),

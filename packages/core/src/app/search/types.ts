@@ -151,14 +151,14 @@ export interface SearchService {
    * visit at a time: another `open` closes the one before. `again` is the view of the visit that
    * Back returns to: it is there at once, and its text is asked again. The focus comes back on one of
    * its cards, so all of them are held from the first moment, until `hold` says how many or another
-   * text is typed.
+   * text is typed. What is no longer searched, or shown by its library, isn't among them.
    */
   open(again?: SearchView): SearchVisit;
   /** The root's stop, tests. */
   dispose(): void;
 }
 
-/** What the service is made of. All of it exists today but `indexes` and the search's own calls. */
+/** What the service is made of. */
 export interface SearchServiceDeps {
   /** SessionService.accounts: the account in use, the saved order. */
   readonly accounts: ReadableStore<readonly AccountView[]>;

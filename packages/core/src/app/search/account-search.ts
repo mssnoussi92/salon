@@ -17,7 +17,7 @@ import type { SearchRequest, SearchResults } from '../../ports/index.ts';
 import type { ContentLanguageState } from '../languages/types.ts';
 import { adultCategoryRule } from '../library/snapshot.ts';
 import { lookUp } from '../sources/lookup.ts';
-import type { LibraryChoices, Turns } from '../sources/types.ts';
+import type { AccountItem, LibraryChoices, Turns } from '../sources/types.ts';
 import { exclusionsOf, type CategoryLists } from './exclusions.ts';
 import { foundItemOf, type FoundItem } from './found.ts';
 import type { IndexSearch } from './index-search.ts';
@@ -34,6 +34,15 @@ export type AccountAnswer = Readonly<Record<CatalogueKind, readonly FoundItem[]>
 export interface AccountSearch {
   /** Rejects with the AppFailure of what couldn't be read; with UNKNOWN when aborted. */
   ask(who: Searched, q: string, signal: AbortSignal): Promise<AccountAnswer>;
+  /**
+   * Of titles found before, maybe in another visit, those it would still give: its own, of a kind it
+   * is asked for, that its library shows. Before its lists are read, its library says what it can.
+   */
+  stillShown(
+    who: Searched,
+    kind: CatalogueKind,
+    found: readonly AccountItem[],
+  ): readonly AccountItem[];
   /** It had no index the last time it was asked: worth asking again once it has one. */
   wantsIndex(id: AccountId): boolean;
   /** Reads its lists, and prepares its opened categories if they are what will answer (§9). */
@@ -71,6 +80,13 @@ interface Reading {
   /** When to read them again (`Clock.monotonic`): never, unless one of them failed. */
   again: number;
 }
+
+/** The rule of every list, on a title found (US-37 AC6). */
+const isShown = (
+  choices: LibraryChoices,
+  kind: CatalogueKind,
+  { item, langHint }: AccountItem,
+): boolean => choices.isItemVisible(kind, { ...item, langTags: langHint });
 
 /** What `work` gives in the account's turn. */
 async function inTurn<T>(
@@ -187,9 +203,7 @@ export function createAccountSearch(
       const from = { accountId, libraryKey, sourceKey, adultCategoryIds: read.adult[kind] };
       return (groups[kind] ?? [])
         .map((hit) => foundItemOf(from, hit))
-        .filter(({ source: { item, langHint } }) =>
-          choices.isItemVisible(kind, { ...item, langTags: langHint }),
-        );
+        .filter(({ source }) => isShown(choices, kind, source));
     };
     return { live: ofKind('live'), movie: ofKind('movie'), series: ofKind('series') };
   }
@@ -209,6 +223,17 @@ export function createAccountSearch(
       else wanting.delete(id);
       const results = typeof answer === 'string' ? await searchDevice(id, request, signal) : answer;
       return foundIn(account, read, results);
+    },
+
+    stillShown({ account, kinds }, kind, found) {
+      const { id, libraryKey } = account;
+      if (!kinds.includes(kind)) return [];
+      // An account replaced by one of another server keeps its ID, and none of its titles.
+      const own = found.filter((one) => one.accountId === id && one.libraryKey === libraryKey);
+      if (own.length === 0) return own;
+      const read = judged.get(id)?.lists;
+      const choices = read === undefined ? languages.of(libraryKey) : choicesFor(account, read);
+      return own.filter((one) => isShown(choices, kind, one));
     },
 
     wantsIndex: (id) => wanting.has(id),

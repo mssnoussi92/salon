@@ -134,14 +134,14 @@ async function check(slower: number): Promise<boolean> {
     await tell(refused, 'refused-login', { route: 'api' });
     await call('open');
     await call('builds', 'rest', 'running', 'waiting');
-    await ask('French, one index of three', FRENCH, [`${FILM} 1 2`, `${FILM} 3`]);
+    await ask('French, one index of three', FRENCH, [`${FILM} 1 2 3`]);
     await call('builds', 'rest', 'rest', 'gave-up');
     await ask('Arabic, two indexes and one refused', ARABIC, [`${CHANNEL} 1 2`]);
-    await ask('French, the same', FRENCH, [`${FILM} 1 2`, `${FILM} 3`]);
+    await ask('French, the same', FRENCH, [`${FILM} 1 2 3`]);
     await stopCompanion();
     // Nobody has opened an Arabic category on this device.
     await ask('Arabic, the companion just gone', ARABIC, []);
-    await ask('French, without it', FRENCH, ['EXAMPLE LE FILM ETRANGE 2018 2', `${FILM} 3`]);
+    await ask('French, without it', FRENCH, ['EXAMPLE LE FILM ETRANGE 2018 2 3']);
     if (broken.length > 0) process.stdout.write(`the page: ${broken.join(', ')}\n`);
     return isRight && broken.length === 0;
   } finally {

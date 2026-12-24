@@ -2,7 +2,7 @@
 // its specification. S21 is in ../companion/index-calls.test.ts. The real companion, provider and data
 // worker's search: server/companion/dev/search.test.ts.
 import { describe, expect, it } from 'vitest';
-import { fail, type ErrorCode } from '../../domain/index.ts';
+import { fail, type Account, type ErrorCode, type LibraryKey } from '../../domain/index.ts';
 import { EXPIRED, logged } from '../sources/accounts-view.test-support.ts';
 import {
   categoryOf,
@@ -65,7 +65,7 @@ describe('the text', () => {
     expect(t.asked()).toEqual(['index 1 quill']);
   });
 
-  it('S1 asks nothing for the same words: a space after them, or a letter typed and taken away', async () => {
+  it('S1 asks nothing for the same words, with a space after them', async () => {
     const t = opened({ accounts: [{ n: 1 }] });
     await t.search('quill');
     t.asked();
@@ -142,6 +142,23 @@ describe('the text', () => {
     expect(seen).not.toContain('quill');
   });
 
+  it('S5 a field emptied while its cards are being made stays empty', async () => {
+    // The answer comes 20 ms after the pause, and its kinds are merged in three tasks.
+    for (const tasks of [0, 1, 2, 3]) {
+      const t = opened({ accounts: [{ n: 1 }] });
+      const { clock } = t.time;
+      t.visit.type('quill');
+      await t.run(PAUSE + 19);
+      const empty = (left: number): void => {
+        if (left === 0) t.visit.type('');
+        else clock.after(0, () => empty(left - 1));
+      };
+      clock.after(1, () => empty(tasks));
+      await t.run(ANSWERED);
+      expect(t.visit.view.get()).toMatchObject({ query: '', cards: { movie: [] }, busy: false });
+    }
+  });
+
   it('S6 the same text asked again: a slow account keeps its cards until it answers', async () => {
     const t = opened({ accounts: [{ n: 1 }, { n: 2 }] });
     await t.search('quill');
@@ -210,6 +227,41 @@ describe('several accounts, one list', () => {
     await t.search('part');
     await t.search('quill');
     expect(seen).toEqual([['Quill 1 2 3', 'Quill part 1 1', 'Quill part 2 2', 'Quill part 3 3']]);
+  });
+
+  it('S8 accounts asked again are waited for together too, and 400 ms at most', async () => {
+    const t = opened({ accounts: [{ n: 1 }, { n: 2 }], isAvailable: false });
+    for (const n of [1, 2]) {
+      t.at(n).titles.push(title('movie', '3', `Quill whole ${String(n)}`, { categoryIds: ['8'] }));
+    }
+    const opened1 = ['Quill 1 2', 'Quill part 1 1', 'Quill part 2 2'];
+    // This one was late: the next wait starts anew all the same.
+    t.at(2).ms.device = 900;
+    await t.search('quill');
+    expect(t.films()).toEqual(opened1);
+    let changes = 0;
+    let last = t.visit.view.get().cards;
+    t.visit.view.subscribe(({ cards }) => {
+      if (cards !== last) changes += 1;
+      last = cards;
+    });
+    // The companion comes, and both have an index.
+    t.at(2).ms.index = 2_900;
+    t.available.set(true);
+    await t.run(399);
+    expect(changes).toBe(0);
+    await t.run(1);
+    expect(t.films()).toEqual([...opened1.slice(0, 2), 'Quill whole 1 1', 'Quill part 2 2']);
+    expect(t.visit.view.get().busy).toBe(true);
+    await t.run(2_500);
+    expect(t.films()).toEqual([
+      ...opened1.slice(0, 2),
+      'Quill whole 1 1',
+      'Quill part 2 2',
+      'Quill whole 2 2',
+    ]);
+    expect(t.visit.view.get().busy).toBe(false);
+    expect(changes).toBe(2);
   });
 
   it('S9 each kind is merged in a task of its own', async () => {
@@ -685,6 +737,154 @@ describe('the line and the visit', () => {
     visit.type('quil');
     await t.run(PAUSE + ANSWERED);
     expect(shown(visit.view.get().cards.movie)[0]).toBe('Quill 1');
+  });
+
+  /** Search closed on `quill` in accounts 1 and 2; `meanwhile`; then Back. */
+  async function comeBack(meanwhile: (t: ReturnType<typeof opened>) => unknown) {
+    const t = opened({ accounts: [{ n: 1 }, { n: 2 }] });
+    for (const n of [1, 2]) {
+      const own = String(n);
+      t.at(n).categories.push(categoryOf('movie', '9', 'Films XXX'), categoryOf('movie', '8'));
+      t.at(n).titles.push(
+        title('live', '1', 'Quill TV'),
+        title('movie', '3', `Quill three ${own}`, { categoryIds: ['8'] }),
+        title('movie', '4', `Quill four ${own}`, { categoryIds: ['9'] }),
+      );
+    }
+    await t.choices(1).setShowAdult(true);
+    t.visit.close();
+    const visit = t.service.open();
+    visit.type('quill');
+    await t.run(PAUSE + ANSWERED);
+    const before = visit.view.get();
+    expect(shown(before.cards.movie)).toEqual([
+      ...['Quill 1 2', 'Quill part 1 1', 'Quill three 1 1', 'Quill four 1 1'],
+      ...['Quill part 2 2', 'Quill three 2 2'],
+    ]);
+    expect(shown(before.cards.live)).toEqual(['Quill TV 1 2']);
+    visit.close();
+    await meanwhile(t);
+    const next = t.service.open(before);
+    const now = () => {
+      const { movie, live } = next.view.get().cards;
+      return { movie: shown(movie), live: shown(live) };
+    };
+    return { ...t, visit: next, now };
+  }
+  const ALL_OF_1 = ['Quill 1', 'Quill part 1 1', 'Quill three 1 1', 'Quill four 1 1'];
+
+  it.each<[string, (t: ReturnType<typeof opened>) => unknown]>([
+    ['has expired', (t) => t.status(2, EXPIRED)],
+    ['isn’t in the view chosen', (t) => t.isAll.set(false)],
+    [
+      'is on another server',
+      (t) => {
+        const account = t.session.records.get(id(2)) as Account;
+        const libraryKey = `${account.libraryKey}-new` as LibraryKey;
+        t.session.records.set(id(2), { ...account, libraryKey });
+        t.at(2).titles = [];
+      },
+    ],
+  ])('S24 no card, and no copy, of an account that %s', async (_, meanwhile) => {
+    const t = await comeBack(meanwhile);
+    // At once, and when everybody has answered.
+    expect(t.now()).toEqual({ movie: ALL_OF_1, live: ['Quill TV 1'] });
+    await t.run(2 * SECOND);
+    expect(t.now()).toEqual({ movie: ALL_OF_1, live: ['Quill TV 1'] });
+    expect(t.visit.view.get().busy).toBe(false);
+  });
+
+  it('S24 a card whose first copy has gone is the next one’s, and keeps its place', async () => {
+    const t = await comeBack(async (all) => {
+      all.isAll.set(false);
+      await all.session.activate(id(2));
+    });
+    const of2 = ['Quill 2', 'Quill part 2 2', 'Quill three 2 2'];
+    expect(t.now()).toEqual({ movie: of2, live: ['Quill TV 2'] });
+    const keys = t.visit.view.get().cards.movie.map(({ key }) => key);
+    expect(keys[0]).toBe(`${id(2)}|1`);
+    await t.run(2 * SECOND);
+    expect(t.now().movie).toEqual(of2);
+    expect(t.visit.view.get().cards.movie.map(({ key }) => key)).toEqual(keys);
+  });
+
+  it('S24 no channel of the others once Live TV doesn’t show them', async () => {
+    const t = await comeBack((all) => all.isGrouped.set(false));
+    expect(t.now().live).toEqual(['Quill TV 1']);
+    await t.run(2 * SECOND);
+    expect(t.now().live).toEqual(['Quill TV 1']);
+    expect(t.now().movie[0]).toBe('Quill 1 2');
+  });
+
+  it('S24 nothing that a choice hides now: adult categories, a category', async () => {
+    const t = await comeBack(async (all) => {
+      await all.choices(1).setShowAdult(false);
+      await all.choices(2).setShown('movie', categoryOf('movie', '8'), false);
+    });
+    const left = ['Quill 1 2', 'Quill part 1 1', 'Quill three 1 1', 'Quill part 2 2'];
+    expect(t.now().movie).toEqual(left);
+    await t.run(2 * SECOND);
+    expect(t.now().movie).toEqual(left);
+  });
+
+  it('S24 judged again by the lists of this visit; what is left keeps its place, and no more', async () => {
+    const t = setupSearch();
+    t.at(1).categories.push(categoryOf('movie', '8'));
+    t.at(1).titles = [title('movie', '1', 'Quill one', { categoryIds: ['8'] })];
+    t.at(2).titles = [title('movie', '1', 'Quill two')];
+    const first = t.service.open();
+    first.type('quill');
+    await t.run(PAUSE + ANSWERED);
+    // Renamed by the provider since. The second account has a new title, the third a better one.
+    t.at(1).categories = [categoryOf('movie', '8', 'Films XXX')];
+    t.at(2).titles.push(title('movie', '2', 'The quill'));
+    t.at(3).titles = [title('movie', '1', 'Quill')];
+    t.at(3).ms.index = 900;
+    const { view } = t.service.open(first.view.get());
+    const films = (): string[] => shown(view.get().cards.movie);
+    expect(films()).toEqual(['Quill one 1', 'Quill two 2']);
+    await t.run(500);
+    expect(films()).toEqual(['Quill two 2', 'The quill 2']);
+    await t.run(500);
+    expect(films()).toEqual(['Quill two 2', 'Quill 3', 'The quill 2']);
+  });
+
+  it('S24 two accounts on one server: each one’s titles by its own state and its own list', async () => {
+    const t = setupSearch({ accounts: [{ n: 1 }, { n: 2, host: 1 }, { n: 3 }] });
+    for (const n of [1, 2]) t.at(n).titles = [title('movie', String(n), `Quill ${String(n)}`)];
+    const first = t.service.open();
+    first.type('quill');
+    await t.run(PAUSE + ANSWERED);
+    const before = first.view.get();
+    expect(shown(before.cards.movie)).toEqual(['Quill 1 1', 'Quill 2 2']);
+    t.status(2, EXPIRED);
+    expect(shown(t.service.open(before).view.get().cards.movie)).toEqual(['Quill 1 1']);
+    t.status(2, { state: 'active', checkedAt: 0 });
+    t.at(1).categories = [categoryOf('movie', '7', 'Films XXX')];
+    const { view } = t.service.open(before);
+    await t.run(ANSWERED);
+    expect(shown(view.get().cards.movie)).toEqual(['Quill 2 2']);
+  });
+
+  it('S24 judged by them too when the account then can’t answer', async () => {
+    const t = await comeBack((all) => {
+      // The provider has renamed the category since.
+      for (const n of [1, 2]) {
+        const { categories } = all.at(n);
+        const others = categories.filter(({ kind, id: one }) => kind !== 'movie' || one !== '8');
+        all.at(n).categories = [...others, categoryOf('movie', '8', 'Films XXX 2')];
+      }
+      all.at(2).ms.lists = 600;
+      all.at(2).failures.index = refused(500);
+      all.at(2).failures.device = fail('PROVIDER_DOWN', 'search');
+    });
+    expect(t.now().movie).toHaveLength(6);
+    await t.run(500);
+    // The first account shows adult categories; the second doesn't, and is still reading its lists.
+    expect(t.now().movie).toEqual([...ALL_OF_1, 'Quill part 2 2', 'Quill three 2 2']);
+    await t.run(2 * SECOND);
+    expect(t.now().movie).toEqual([...ALL_OF_1, 'Quill part 2 2']);
+    expect(t.visit.view.get().busy).toBe(false);
   });
 
   it('an account that comes, goes or is replaced meanwhile: the text is asked again, of who is there', async () => {

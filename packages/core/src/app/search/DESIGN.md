@@ -64,7 +64,7 @@ The line takes them together (`scopeLineOf`); the words, English and French, are
 - **"Later":** 503 and 429 come with `Retry-After`; every account of the plan waits that long, since the reason is the house's one build and not the account.
 - **While it runs:** `status` every 3 s. A build of a minute costs 20 answers of 200 bytes. A question without an answer is asked again; after 5 minutes, the companion's own limit, the device stops asking.
 - **A 404 of `status`:** the companion has started again in the middle, or the build failed more than 5 minutes ago while this device slept (`CORE-01e`). `ensure` is asked once more in the same visit, and no third time.
-- **Refused or failed:** not again while Search is open, also when the accounts searched change meanwhile. The provider has just said no.
+- **Refused or failed:** not again while Search is open and searches that account, also when the others change meanwhile. The provider has just said no. An account that leaves the search and comes back (All accounts, one account, All accounts) is asked for again: for 5 minutes the companion answers with the same refusal, then it asks the provider.
 
 **A film or a channel starts here** (AGENTS.md rule 4). Whatever the state of Search, `AccountIndexes` sees the playback leave `idle`, sends `cancel` for the build it had asked for, and doesn't wait for the answer: the film is never delayed. Nothing is asked for until the playback is `idle` or `failed` again. A `cancel` that got no answer goes again with the next start. The companion won't start a stopped build for 5 minutes, counted from the end of its worker, which `cancel` waits for. The device counts from its own `cancel`, so it waits 10 s more: asked before, the companion would answer as if another screen had stopped the build, and the account would be left out until Search opens again. The line says "in a few minutes" then.
 
@@ -82,7 +82,7 @@ The line takes them together (`scopeLineOf`); the words, English and French, are
 
 **All accounts at once,** at most four requests, the account in use first. One after another would make the last account wait for the others.
 
-**Shown together, or after 400 ms.** The list waits for every account, 400 ms at most, then shows what is there. Later answers join. Shown one by one from the start, the list would be drawn again two or three times in the first half second, which costs a slow TV more than the wait. 300 ms of pause, 400 at most of waiting and 280 of merging (§10) stay under US-37 AC2's second.
+**Shown together, or after 400 ms.** The list waits for every account, 400 ms at most, then shows what is there. Later answers join. Shown one by one from the start, the list would be drawn again two or three times in the first half second, which costs a slow TV more than the wait. 300 ms of pause, 400 at most of waiting and 280 of merging (§10) stay under US-37 AC2's second. Accounts asked again once a list was whole (§2, step 6) are waited for in the same way: together, and 400 ms at most.
 
 **The order** is US-38 AC4's across the accounts: the rank, then the most recently added, then the accounts' order. For that an answer must say each hit's rank. **This is the one contract change** (`SearchHit.rank`). What else was looked at:
 - *Taking one of each account in turn:* a near match of one account would stand before the exact title of another.
@@ -119,7 +119,7 @@ The visibility rule stays where it is (`LibraryChoices.isVisible`: adult, the pe
 - **The host:** the companion writes `source.invalid` in place of the provider's host in names and addresses (`CMP-03a`). The device puts the host of the account's own `sourceKey` back, in the four fields that can have it. Pictures then come from the provider directly, as everywhere (AGENTS.md).
 - **The routes are today's:** `#/movie/:id`, `#/show/:id` and `#/play/live/:id`, with `?acc=` when the account isn't the one in use (ADR-0020 §12). The page loads its details from that account, as when browsing.
 - **CH+ and CH−** after a channel walk the cards of the search (US-20 AC1: the list one started from): `zapEntriesOfRows` takes them as they are. **Next film** follows the film's own category (US-70 AC2).
-- **Back** brings the list as it was: the navigation stack keeps the `SearchView`, `open(view)` shows it at once and asks its text again. The focus comes back on a card, so **all the cards of that view are held from the first moment** (§5), until the screen's own `hold` or another text.
+- **Back** brings the list as it was: the navigation stack keeps the `SearchView`, `open(view)` shows it at once and asks its text again. The focus comes back on a card, so **all the cards of that view are held from the first moment** (§5), until the screen's own `hold` or another text. **But for what this search wouldn't find:** the copies of an account that isn't searched any more (expired, deleted, another view chosen, channels that Live TV no longer groups) and those their library hides now go before the list shows, and are looked at again once the visit has read its category lists. A card without a copy left goes; one that loses its first is the next one's.
 
 ## 9. The accounts without an index: the data worker
 
@@ -175,17 +175,17 @@ The visibility rule stays where it is (`LibraryChoices.isVisible`: adult, the pe
 - **In one task,** the largest category measured (6,676 films) would take over a second to prepare: hence the parts of 500.
 - **UNVERIFIED on the owner's TV.** The factor 6 is an assumption, and a slowed laptop doesn't have the TV's memory.
 
-**From the last key to the cards** (`pnpm companion:search`): the test build's worker and CSP in today's Chromium, the real companion, the mock provider's three small accounts, one of them slow and one refused. The 300 ms of the pause are in every figure. The lowest and the highest of the runs, two to four a figure, on a build server that others use too.
+**From the last key to the cards** (`pnpm companion:search`): the test build's worker and CSP in today's Chromium, the real companion, the mock provider's three small accounts, one of them slow and one refused. The 300 ms of the pause are in every figure. The lowest and the highest of the runs, three to five a figure, on a build server that others use too.
 
 | | Not slowed | The page slowed 6 times |
 |---|---|---|
-| Cold: one account by its index, two by their opened categories | 376 to 498 ms | 350 to 663 ms |
+| Cold: one account by its index, two by their opened categories | 376 to 498 ms | 350 to 701 ms |
 | Warm: two by their index, the refused one by its opened categories | 307 to 495 ms | 315 to 576 ms |
 | Without the companion, the first text after it went included | 305 to 330 ms | 323 to 420 ms |
 
 The catalogues are tiny, so this is the way there and back, not the matching: that is above, and in ADR-0011 §6 for the companion. Only the page is slowed, not its worker.
 
-**Weight** (minified, gzip): these rules 2.3 KB beside what the app already has. With the service, the indexes and the calls, Search's code is 6.3 KB before the screen, of the 60 KB a lazy chunk may have. **The first download:** the worker's file is a part of it, and the fallback weighs 3.5 KB there, of which 1.7 is the matcher. The same pull request takes 3.1 KB out of that file, the reading of a pasted login, which only the form on the main thread does: 0.4 KB more in all, 148.6 of the 150 with #111. The root loads the rest the first time Search opens.
+**Weight** (minified, gzip): these rules 3.0 KB beside what the app already has, 0.7 of them the grids' rule, which the chunk of several accounts will have too; that rule also needs `cleanTitle` (6.2 KB), which the grids, the pages and Home load and share. With the service, the indexes and the calls, Search's code is 6.8 KB before the screen, of the 60 KB a lazy chunk may have. **The first download:** the worker's file is a part of it, and the fallback weighs 3.5 KB there, of which 1.7 is the matcher. The same pull request takes 3.1 KB out of that file, the reading of a pasted login, which only the form on the main thread does: 0.4 KB more in all, 148.6 of the 150 with #111. The root loads the rest the first time Search opens.
 
 ## 11. What the others provide
 

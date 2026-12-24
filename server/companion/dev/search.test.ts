@@ -105,8 +105,8 @@ it('three accounts, one slow and one refused, in French and in Arabic, then with
       .poll(() => [visit.view.get().query, visit.view.get().busy], SOON)
       .toEqual([query, false]);
   await answered(FRENCH);
-  // "France …" is a country and no language: every list keeps that copy apart (ADR-0020 §2.3).
-  expect(cards()).toEqual(['Example Le Film Étrange 1 2', 'Example Le Film Étrange 3']);
+  // One film for one year, as in Movies, though "France …" says no language (ADR-0020 §13.1).
+  expect(cards()).toEqual(['Example Le Film Étrange 1 2 3']);
   expect(visit.line.get()).toEqual({ say: 'soon-for', count: 2 });
 
   // The second's comes, and the third's never does: its provider said no.
@@ -124,7 +124,7 @@ it('three accounts, one slow and one refused, in French and in Arabic, then with
   await dev.close();
   visit.type(FRENCH);
   await answered(FRENCH);
-  expect(cards()).toEqual(['EXAMPLE LE FILM ETRANGE 2018 2', 'Example Le Film Étrange 3']);
+  expect(cards()).toEqual(['EXAMPLE LE FILM ETRANGE 2018 2 3']);
   expect(visit.line.get()).toEqual({ say: 'limited' });
   visit.close();
 

@@ -110,3 +110,18 @@ export function placed(
   const rest = best.filter(({ sources }) => !sources.some((one) => taken.has(idOf(one))));
   return [...kept, ...rest].slice(0, limit);
 }
+
+/**
+ * The cards with only the copies that `isLeft` keeps. A card without any goes; one that loses its
+ * first copy is the next one's from now on.
+ */
+export function onlyWith(
+  cards: readonly SearchCard[],
+  isLeft: (source: AccountItem) => boolean,
+): readonly SearchCard[] {
+  return cards.flatMap((card): SearchCard[] => {
+    if (card.sources.every(isLeft)) return [card];
+    const [first, ...others] = card.sources.filter(isLeft);
+    return first === undefined ? [] : [{ key: idOf(first), sources: [first, ...others] }];
+  });
+}
