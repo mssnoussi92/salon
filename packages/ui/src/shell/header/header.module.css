@@ -278,27 +278,6 @@
   margin-block-start: 0.5rem;
 }
 
-/* ---- TV, over the stage (UI-21; 05 §3.2): one line on the wall itself, 48 → 112. It lies on the stage's
-   still layer, so it paints no wall of its own and hides nothing. ---- */
-.header.staged {
-  background-color: transparent;
-  background-image: none;
-}
-
-:root[data-ui='tv'] .staged::after {
-  content: none;
-}
-
-:root[data-ui='tv'] .staged .bar {
-  flex-wrap: nowrap;
-  block-size: 7rem;
-  padding-block-start: 3rem;
-}
-
-:root[data-ui='tv'] .staged .nav {
-  margin-block-start: 0;
-}
-
 /* ---- Two or more saved accounts (US-69; 05 §4.4): the chip names the view in a narrow window too, so
    the strip holds its words and the expiry chip on one line from 360 px, in French as in English. The
    nickname gives way first, cut to an ellipsis; then the wordmark, which keeps 3.5 rem ("Salon"); the
@@ -358,6 +337,43 @@
   .several.small .chip:not(.chipIcon) > svg:first-child {
     display: none;
   }
+}
+
+/* ---- TV, over the stage (UI-21; 05 §3.2): one line on the wall itself, 48 → 112. It lies on the stage's
+   still layer, so it paints no wall of its own and hides nothing. ---- */
+.header.staged {
+  background-color: transparent;
+  background-image: none;
+}
+
+:root[data-ui='tv'] .staged::after {
+  content: none;
+}
+
+:root[data-ui='tv'] .staged .bar {
+  flex-wrap: nowrap;
+  block-size: 7rem;
+  padding-block-start: 3rem;
+}
+
+:root[data-ui='tv'] .staged .nav {
+  flex: none;
+  margin-block-start: 0;
+}
+
+/* The accounts after the sections, the clock alone at the far end. */
+:root[data-ui='tv'] .staged .apart {
+  margin-inline-start: var(--space-2);
+}
+
+:root[data-ui='tv'] .staged .status {
+  flex: 1 1 auto;
+}
+
+:root[data-ui='tv'] .staged .clock {
+  order: 1;
+  margin-inline-start: auto;
+  margin-inline-end: 0;
 }
 
 /* ---- A tab no feature has taken yet (05 §4.15.2) ---- */

@@ -15,11 +15,11 @@ import { useTranslator } from '../../i18n/use-translator.ts';
 import { Icon } from '../../icons/index.ts';
 import { useApp } from '../../shell/context.ts';
 import { useFocusEngine } from '../../shell/focus/index.ts';
-import { made, part, TilePicture, write } from '../../shell/tv/draw.tsx';
+import { made, part, TilePicture, TV_WINDOW, write } from '../../shell/tv/draw.tsx';
 import { TvStage, tvStyles, WallBoard, type WallWords } from '../../shell/tv/stage.tsx';
 import { UTILITY_CLASSES } from '../../styles/index.ts';
 import type { ListLayout } from '../../virtual/index.ts';
-import { paintedTiles, type PaintedTiles } from '../../virtual/painted.ts';
+import { paintedTiles, type PaintedTile, type PaintedTiles } from '../../virtual/painted.ts';
 import { isFavourites } from './lists.ts';
 import { starIdOf } from './live-model.ts';
 import type { LiveEntry, LiveTv } from './live-view.ts';
@@ -63,128 +63,140 @@ export interface RowTools {
   readonly also: (sources: readonly ChannelSource[]) => string;
 }
 
+/** One row's nodes and how to write them. */
+interface Row<R> extends PaintedTile<R> {
+  readonly logo: TilePicture;
+  /** Everything but the logo. */
+  write(row: R): void;
+}
+
+const PARTS = ['letters', 'number', 'name', 'programme', 'ends', 'also'] as const;
+
 /** The rows of a channel list (05 §3.2): plate, number, name, what is on, star, "ends at 22:00". */
 export function channelRows<E extends LiveEntry, R>(
   model: LiveTv<E, R>,
   { images, translator, also }: RowTools,
 ): PaintedTiles<R> {
   const { t, format } = translator;
-  return paintedTiles<R>({
-    tile(starred) {
-      let row: R | undefined;
-      const nodes = made(
-        <>
-          <button type="button" class={styles.channel} data-part="row">
-            <span class={styles.plate} aria-hidden="true">
-              <span class={styles.letters} data-part="letters" />
-              <img
-                class={styles.logo}
-                data-part="logo"
-                width={108}
-                height={66}
-                alt=""
-                decoding="async"
-              />
+  const draw = (starred: boolean): Row<R> => {
+    let row: R | undefined;
+    const nodes = made(
+      <>
+        <button type="button" class={styles.channel} data-part="row">
+          <span class={styles.plate} aria-hidden="true">
+            <span class={styles.letters} data-part="letters" />
+            <img
+              class={styles.logo}
+              data-part="logo"
+              width={92}
+              height={50}
+              alt=""
+              decoding="async"
+            />
+          </span>
+          <span class={cx(styles.number, tabularNums)} data-part="number" />
+          <bdi dir="auto" class={cx(styles.name, truncate)} data-part="name" />
+          <bdi dir="auto" class={cx(styles.programme, truncate)} data-part="programme" />
+          <span class={cx(styles.ends, tabularNums)} data-part="ends" />
+          <span class={visuallyHidden} data-part="also" />
+        </button>
+        {starred && (
+          <button
+            type="button"
+            class={styles.star}
+            data-part="star"
+            aria-label={t('components.favourite')}
+          >
+            <span class={styles.starOff}>
+              <Icon name="star" />
             </span>
-            <span class={cx(styles.number, tabularNums)} data-part="number" />
-            <bdi dir="auto" class={cx(styles.name, truncate)} data-part="name" />
-            <bdi dir="auto" class={cx(styles.programme, truncate)} data-part="programme" />
-            <span class={cx(styles.ends, tabularNums)} data-part="ends" />
-            <span class={visuallyHidden} data-part="also" />
-            <span class={styles.chevron}>
-              <Icon name="chevron-end" />
+            <span class={styles.starOn}>
+              <Icon name="star-filled" />
             </span>
           </button>
-          {starred && (
-            <button
-              type="button"
-              class={styles.star}
-              data-part="star"
-              aria-label={t('components.favourite')}
-            >
-              <span class={styles.starOff}>
-                <Icon name="star" />
-              </span>
-              <span class={styles.starOn}>
-                <Icon name="star-filled" />
-              </span>
-            </button>
-          )}
-        </>,
-      );
-      const control = part(nodes, 'row');
-      const second = starred ? part(nodes, 'star') : undefined;
-      const [letters, number, name, programme, ends, others] = [
-        'letters',
-        'number',
-        'name',
-        'programme',
-        'ends',
-        'also',
-      ].map((id) => part(nodes, id)) as [
-        HTMLElement,
-        HTMLElement,
-        HTMLElement,
-        HTMLElement,
-        HTMLElement,
-        HTMLElement,
-      ];
-      const logo = new TilePicture(part(nodes, 'logo'), images, 'logo', (missing) => {
-        letters.hidden = !missing;
-      });
-      control.addEventListener('click', () => {
-        if (row !== undefined) model.play(row);
-      });
-      second?.addEventListener('click', () => {
-        if (row !== undefined) model.toggleFavourite(row);
-      });
-      return {
-        nodes,
-        control,
-        ...(second === undefined ? {} : { second }),
-        show(next) {
-          row = next;
-          const item = model.itemOf(next);
-          const { now: on } = nowNextAt(
-            model.programmes.get().get(model.epgKeyOf(next)),
-            model.now.get(),
-          );
-          write(letters, initialsOf(item.title));
-          write(number, item.num === undefined ? '' : String(item.num));
-          write(name, item.title);
-          write(programme, on?.title ?? '');
-          write(ends, on === undefined ? '' : t('live.ends', format.time(on.end)));
-          write(others, model.across === undefined ? '' : also(model.across.sourcesOf(next)));
-          second?.setAttribute('aria-pressed', model.starred.get()(next) ? 'true' : 'false');
-          logo.show(item.image);
-        },
-        light(on) {
-          control.classList.toggle(styles.inked ?? '', on === 'control');
-          second?.classList.toggle(styles.inked ?? '', on === 'second');
-        },
-        clear() {
-          row = undefined;
-          logo.clear();
-        },
-      };
+        )}
+      </>,
+    );
+    const control = part(nodes, 'row');
+    const second = starred ? part(nodes, 'star') : undefined;
+    const [letters, number, name, programme, ends, others] = PARTS.map((id) => part(nodes, id)) as [
+      HTMLElement,
+      HTMLElement,
+      HTMLElement,
+      HTMLElement,
+      HTMLElement,
+      HTMLElement,
+    ];
+    const logo = new TilePicture(part(nodes, 'logo'), images, 'logo', (missing) => {
+      letters.hidden = !missing;
+    });
+    control.addEventListener('click', () => {
+      if (row !== undefined) model.play(row);
+    });
+    second?.addEventListener('click', () => {
+      if (row !== undefined) model.toggleFavourite(row);
+    });
+    const put = (next: R): void => {
+      row = next;
+      const item = model.itemOf(next);
+      const guide = model.programmes.get().get(model.epgKeyOf(next));
+      const { now: on } = nowNextAt(guide, model.now.get());
+      write(letters, initialsOf(item.title));
+      write(number, item.num === undefined ? '' : String(item.num));
+      write(name, item.title);
+      write(programme, on?.title ?? '');
+      write(ends, on === undefined ? '' : t('live.ends', format.time(on.end)));
+      write(others, model.across === undefined ? '' : also(model.across.sourcesOf(next)));
+      const pressed = model.starred.get()(next) ? 'true' : 'false';
+      if (second !== undefined && second.getAttribute('aria-pressed') !== pressed)
+        second.setAttribute('aria-pressed', pressed);
+    };
+    return {
+      nodes,
+      control,
+      ...(second === undefined ? {} : { second }),
+      logo,
+      write: put,
+      show(next) {
+        put(next);
+        logo.show(model.itemOf(next).image);
+      },
+      clear() {
+        row = undefined;
+        logo.clear();
+      },
+    };
+  };
+  return paintedTiles<R, Row<R>>(
+    {
+      tile: draw,
+      focus(starred) {
+        // The row again, in ink on its linen, with the chevron that says "Right gives more".
+        const [over] = made(
+          <div class={styles.linen}>
+            <div class={styles.linenRow}>
+              <Icon name="chevron-end" />
+            </div>
+            <div class={styles.linenStar} />
+          </div>,
+        );
+        if (over === undefined) throw new Error('no linen');
+        const twin = draw(starred);
+        over.append(...twin.nodes);
+        return {
+          over,
+          show(item, _index, second, tile) {
+            over.classList.toggle(styles.onStar ?? '', second);
+            twin.write(item);
+            twin.logo.follow(tile?.logo);
+          },
+          clear: () => twin.logo.follow(undefined),
+        };
+      },
+      watch: (changed) => together([model.programmes, model.now, model.starred], changed),
     },
-    focus() {
-      const [under] = made(
-        <div class={styles.linen}>
-          <div class={styles.linenRow} />
-          <div class={styles.linenStar} />
-        </div>,
-      );
-      if (under === undefined) throw new Error('no linen');
-      return {
-        under,
-        show: (_item, _index, second) => {
-          under.classList.toggle(styles.onStar ?? '', second);
-        },
-      };
-    },
-    watch: (changed) => together([model.programmes, model.now, model.starred], changed),
-  });
+    TV_WINDOW,
+  );
 }
 
 /** One call a frame, however many of the stores changed. */

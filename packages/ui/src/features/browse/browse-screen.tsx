@@ -493,10 +493,10 @@ const NO_SLIDE = (): void => undefined;
 function usePaintedWall(model: BrowseModel, tv: TvBrowse | null) {
   const app = useApp();
   const images = useImagePipeline();
-  const { t } = useTranslator();
+  const translator = useTranslator();
   return useMemo(
-    () => tv?.posters(model, { app, images, inProgress: t('components.inprogress') }),
-    [model, tv, app, images, t],
+    () => tv?.posters(model, { app, images, translator }),
+    [model, tv, app, images, translator],
   );
 }
 

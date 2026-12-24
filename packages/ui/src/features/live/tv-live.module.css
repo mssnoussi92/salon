@@ -1,6 +1,6 @@
-/* A channel's row on the TV, painted (UI-21; UX §3.2, §4.6). The row is a layer of 1,394 × 84 TV px with
-   its plate and its words; the linen under the focused one is another, which moves. Under it the words
-   turn to ink: the only thing drawn again when the focus moves. TV px, 16 to a rem. */
+/* A channel's row on the TV, painted (UI-21; UX §3.2, §4.6): a layer of 1,394 × 84 TV px with its plate and
+   its words. The focused one stands over it, drawn again on its linen, a layer that moves. TV px, 16 to a
+   rem. */
 .channel {
   display: flex;
   align-items: center;
@@ -18,8 +18,7 @@
   text-align: start;
 }
 
-.channel:focus,
-.star:focus {
+.channel:focus {
   outline: none;
 }
 
@@ -106,12 +105,6 @@
   font-size: 1.625rem;
 }
 
-.chevron {
-  flex: none;
-  margin-inline-start: 1rem;
-  visibility: hidden;
-}
-
 /* The star: a mark when it is a favourite; its own stop, so it shows there in any case. */
 .star {
   position: absolute;
@@ -136,61 +129,45 @@
   left: auto;
 }
 
+.star:focus {
+  outline: none;
+}
+
 .starOn,
-.starOff,
-.star[aria-pressed='true'] .starOff {
+.starOff {
   display: none;
 }
 
-.star[aria-pressed='true'] .starOn,
-.star.inked:not([aria-pressed='true']) .starOff {
+.star[aria-pressed='true'] .starOn {
   display: flex;
 }
 
-/* ---- On the linen: ink (UX §2.8). The marks take it from the tokens. ---- */
-.inked {
-  --color-accent: var(--color-text-inverse);
-  --color-accent-2: var(--color-text-inverse-soft);
-
-  color: var(--color-text-inverse-soft);
-}
-
-.inked .programme {
-  color: var(--color-text-inverse);
-}
-
-.inked .chevron {
-  color: var(--color-text-inverse);
-  visibility: visible;
-}
-
-.inked + .star {
-  --color-accent: var(--color-text-inverse);
-  --color-accent-2: var(--color-text-inverse-soft);
-}
-
-/* ---- The linen, one layer: it moves, and is never drawn again but between the row and its star ---- */
+/* ---- The focused row, drawn again on its linen (UX §2.8): one layer, the only thing drawn when the focus
+   moves. The dark gap, then the ring in the lamp's colour. The marks take their ink from the tokens. ---- */
 .linen {
-  box-sizing: border-box;
-  inline-size: var(--tile-inline);
-  block-size: var(--tile-block);
+  --color-accent: var(--color-text-inverse);
+  --color-accent-2: var(--color-text-inverse-soft);
 }
 
 .linenRow,
 .linenStar {
   position: absolute;
   background-color: var(--color-focus);
-
-  /* The dark gap, then the ring in the lamp's colour. */
   box-shadow:
     0 0 0 var(--focus-ring-gap) var(--focus-gap-color),
     0 0 0 calc(var(--focus-ring-gap) + var(--focus-ring-width)) var(--focus-ring-color);
 }
 
 .linenRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  box-sizing: border-box;
   inline-size: 100%;
   block-size: 100%;
+  padding-inline-end: 2.25rem;
   border-radius: var(--radius-md);
+  color: var(--color-text-inverse);
 }
 
 .linenStar {
@@ -202,7 +179,18 @@
   visibility: hidden;
 }
 
-.onStar .linenRow {
+.linen .channel {
+  position: relative;
+  color: var(--color-text-inverse-soft);
+}
+
+.linen .programme {
+  color: var(--color-text-inverse);
+}
+
+/* On the star: the row under it is as it was. */
+.onStar .linenRow,
+.onStar .channel {
   visibility: hidden;
 }
 
@@ -210,8 +198,15 @@
   visibility: visible;
 }
 
-/* An arrow at an edge, and OK held down (UX §2.8, §2.9). */
-.linen[data-pressed] .linenRow,
-.linen[data-pressed] .linenStar {
+.onStar .star .starOff {
+  display: flex;
+}
+
+.onStar .star[aria-pressed='true'] .starOff {
+  display: none;
+}
+
+/* OK held down (UX §2.9). */
+.linen[data-pressed] > * {
   transform: scale(var(--pressed-scale));
 }

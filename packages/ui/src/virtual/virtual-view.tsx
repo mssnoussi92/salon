@@ -65,6 +65,7 @@ import {
   wheelLines,
   windowIndexes,
   windowLines,
+  type WindowOptions,
   type IndexRange,
   type Placed,
 } from './window.ts';
@@ -110,6 +111,15 @@ const LINE_TOOLS: LineTools = {
   overscan: (g) => screenLines(OVERSCAN_SCREENS, g),
   repeating: KEY_REPEAT_ATTRIBUTE,
 };
+
+/** The race's, for a list that keeps fewer lines around its own (painted tiles, §18). */
+const toolsOf = (window: WindowOptions | undefined): LineTools =>
+  window === undefined
+    ? LINE_TOOLS
+    : {
+        ...LINE_TOOLS,
+        overscan: (g) => screenLines(window.overscan ?? OVERSCAN_SCREENS, g),
+      };
 
 type RaceCode = typeof import('./race-list.ts');
 
@@ -334,7 +344,10 @@ class Core<T> implements PaintedList<T> {
 
   /** The lines to render now. */
   window(count: number, g: Geometry): IndexRange {
-    return this.race?.window(count, g) ?? windowLines(this.lines, this.offset, count, g);
+    return (
+      this.race?.window(count, g) ??
+      windowLines(this.lines, this.offset, count, g, this.board?.window)
+    );
   }
 
   /** In the frame after the next, which shows the move: the window one line on. */
@@ -349,7 +362,7 @@ class Core<T> implements PaintedList<T> {
         const target = this.window(count, g);
         if (target === lines) return;
         // One line, or the whole shift where one isn't enough: keys faster than these frames.
-        this.lines = windowLines(lineOn(lines, target), this.offset, count, g);
+        this.lines = windowLines(lineOn(lines, target), this.offset, count, g, this.board?.window);
         this.render();
       });
     });
@@ -542,7 +555,7 @@ class Core<T> implements PaintedList<T> {
   enter(): void {
     const here = (code: RaceCode): void => {
       if (this.viewport !== null && !this.native())
-        this.race ??= new code.ListRace(this, LINE_TOOLS);
+        this.race ??= new code.ListRace(this, toolsOf(this.board?.window));
     };
     if (raceCode === undefined) loadRace().then(here, () => undefined);
     else here(raceCode);

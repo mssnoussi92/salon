@@ -597,15 +597,22 @@ export function viewport(host: ParentNode): HTMLElement {
   return element;
 }
 
-/** The translation in an element's inline `transform`, `translate(xpx, ypx)`. */
+/**
+ * The translation in an element's inline `transform`, `translate(xpx, ypx)`: a painted tile's with that of
+ * the line it is in (UI-21).
+ */
 export function shift(element: HTMLElement): { readonly x: number; readonly y: number } {
   const match = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(element.style.transform);
-  return match === null ? { x: 0, y: 0 } : { x: Number(match[1]), y: Number(match[2]) };
+  const own = match === null ? { x: 0, y: 0 } : { x: Number(match[1]), y: Number(match[2]) };
+  const line = element.parentElement;
+  if (line?.getAttribute('role') !== 'none') return own;
+  const { x, y } = shift(line);
+  return { x: own.x + x, y: own.y + y };
 }
 
 /** The tile wrappers of the pool, in DOM order. */
 export function tiles(host: ParentNode): HTMLElement[] {
-  return Array.from(track(host).querySelectorAll<HTMLElement>(':scope > li[aria-posinset]'));
+  return Array.from(track(host).querySelectorAll<HTMLElement>('li[aria-posinset]'));
 }
 
 /** The indexes rendered, ascending. */

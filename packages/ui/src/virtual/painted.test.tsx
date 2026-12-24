@@ -12,6 +12,7 @@ import {
   mount,
   Screen,
   NameTile,
+  shift,
   sync,
   tileAt,
   tiles,
@@ -39,7 +40,7 @@ const images = {
   },
 } as unknown as ImagePipeline;
 
-const paint = (scale?: number, under = false): PaintedTiles<Film> =>
+const paint = (under = false): PaintedTiles<Film> =>
   paintedTiles<Film>({
     tile(second) {
       const control = document.createElement('button');
@@ -61,11 +62,12 @@ const paint = (scale?: number, under = false): PaintedTiles<Film> =>
       return {
         over,
         ...(under ? { under: document.createElement('div') } : {}),
-        show: (item, index, second) =>
-          void asked.push(`focus ${index} ${item.name}${second ? ' star' : ''}`),
+        show: (item, index, second, tile) =>
+          void asked.push(
+            `focus ${index} ${item.name}${second ? ' star' : ''}${tile === undefined ? ' alone' : ''}`,
+          ),
       };
     },
-    ...(scale === undefined ? {} : { scale }),
     watch(tell) {
       changed = tell;
       watching += 1;
@@ -76,7 +78,7 @@ const paint = (scale?: number, under = false): PaintedTiles<Film> =>
   });
 
 const list = paint();
-const wall = paint(1.08, true);
+const wall = paint(true);
 
 function show(h: Harness, items: readonly Film[], what: 'list' | 'wall' = 'list'): HTMLElement {
   const props = {
@@ -103,8 +105,13 @@ const over = (host: HTMLElement): HTMLElement => {
   if (element === null) throw new Error('no focus layer');
   return element;
 };
-const place = (host: HTMLElement, index: number): string =>
-  tileAt(host, index)?.style.transform ?? '';
+/** Where the tile of `index` stands on the track. */
+const place = (host: HTMLElement, index: number): string => {
+  const li = tileAt(host, index);
+  if (li === undefined) throw new Error(`index ${index} is not rendered`);
+  const { x, y } = shift(li);
+  return `translate(${x}px, ${y}px)`;
+};
 
 let dom: Dom;
 beforeEach(() => {
@@ -118,6 +125,44 @@ afterEach(() => {
 });
 
 describe('painted tiles', () => {
+  it('a painter that asks for fewer lines around the screen has them, in a race too', () => {
+    const h = harness();
+    const few = paintedTiles<Film>(
+      {
+        tile: () => {
+          const control = document.createElement('button');
+          return { nodes: [control], control, show: () => undefined, clear: () => undefined };
+        },
+        focus: () => ({ over: document.createElement('div'), show: () => undefined }),
+      },
+      { overscan: 0.25, margin: 0.1 },
+    );
+    const props = {
+      id: 'list',
+      items: films(2000),
+      itemKey: (film: Film) => film.id,
+      Tile: NameTile,
+      label: 'Films',
+      layout: POSTER_GRID.tv,
+    };
+    const host = mount(
+      <Screen h={h} app={{ images }}>
+        <VirtualGrid {...props} painted={few} />
+      </Screen>,
+    );
+    sync(() => h.engine.focus('s/list', { index: 600 }));
+    dom.afterMove();
+    const lines = new Set(tiles(host).map((li) => li.parentElement));
+    expect(tiles(host).length).toBe(lines.size * 6);
+    expect(lines.size).toBeLessThanOrEqual(6);
+    for (let step = 0; step < 5; step += 1) {
+      h.press('down');
+      dom.afterMove();
+      expect(tileAt(host, 600 + 6 * (step + 2))).toBeDefined();
+      expect(tiles(host).length).toBeLessThanOrEqual(36);
+    }
+  });
+
   it('the list goes: nothing is held, watched or waiting', () => {
     const h = harness();
     show(h, films(200));
@@ -128,7 +173,7 @@ describe('painted tiles', () => {
     expect([holds, watching, h.clock.pending(), dom.queuedFrames()]).toEqual([0, 0, 0, 0]);
   });
 
-  it('a key writes the focus layer only: no tile, and no node comes, goes or changes place', () => {
+  it('a key writes the focused tile’s copy only: no tile, and no node comes, goes or changes place', () => {
     const h = harness();
     const host = show(h, films(2000));
     sync(() => h.engine.focus('s/list', { index: 0 }));
@@ -164,14 +209,23 @@ describe('painted tiles', () => {
     expect(lines).toBeGreaterThan(5);
   });
 
-  it('the focused poster grows by its own transform, the frame over it and the halo under', () => {
+  it('a line of posters is one layer; the focused one stands over it, its halo under all', () => {
     const h = harness();
     const host = show(h, films(200), 'wall');
     sync(() => h.engine.focus('s/list', { index: 1 }));
-    expect(place(host, 1)).toBe(`${over(host).style.transform} scale(1.08)`);
+    expect(over(host).style.transform).toBe(place(host, 1));
+    const line = tileAt(host, 1)?.parentElement;
+    expect(line).toBe(tileAt(host, 5)?.parentElement);
+    expect(line).not.toBe(tileAt(host, 6)?.parentElement);
+    expect(line?.getAttribute('role')).toBe('none');
+    const before = line?.innerHTML;
     h.press('right');
-    expect(place(host, 1)).not.toContain('scale');
-    expect(place(host, 2)).toContain('scale(1.08)');
+    expect(over(host).style.transform).toBe(place(host, 2));
+    // What the focus itself writes on the two controls, and no more.
+    expect(line?.querySelectorAll('.is-focused')).toHaveLength(1);
+    expect(line?.innerHTML.replace(/ class="[^"]*"/g, '')).toBe(
+      before?.replace(/ class="[^"]*"/g, ''),
+    );
     const [first] = track(host).children;
     expect(first?.getAttribute('aria-hidden')).toBe('true');
     expect((first as HTMLElement).style.transform).toBe(over(host).style.transform);
