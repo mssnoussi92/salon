@@ -2,8 +2,8 @@
 // the titles in a file were cut by the code that built it: when the two differ, a search misses
 // titles and nothing says so. So the words, the tags and the layout that a format stands for are
 // written down here. The title and language rules have versions of their own in the header (RULES,
-// CHORE-SEARCH-17): they move a word from the title to the words beside it, or change a tag, and no
-// search misses a title for that. Invented names only.
+// CHORE-SEARCH-17): they move a word from the title to the words beside it, or change a tag, and a
+// search misses a title for that in one corner only (DESIGN.md §5). Invented names only.
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
