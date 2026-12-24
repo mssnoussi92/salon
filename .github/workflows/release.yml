@@ -43,7 +43,7 @@ jobs:
       - name: Install Playwright Chromium (browser-mode tests only)
         if: hashFiles('packages/platform-web/src/**/*.test.ts') != ''
         timeout-minutes: 5
-        uses: ./.github/actions/playwright-chromium
+        run: tools/playwright-chromium.sh
 
       - name: pnpm verify
         run: pnpm verify

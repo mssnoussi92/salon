@@ -1,5 +1,5 @@
-// Tests of .github/actions/playwright-chromium/install.sh (CHORE-CI-17): the limit on a try, the
-// second try and the start. A stub in front of PATH stands in for pnpm; `timeout` is the real one.
+// Tests of tools/playwright-chromium.sh (CHORE-CI-17): the limit on a try, the second try and the
+// start. A stub in front of PATH stands in for pnpm; `timeout` is the real one.
 import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -7,9 +7,7 @@ import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-const SCRIPT = fileURLToPath(
-  new URL('../.github/actions/playwright-chromium/install.sh', import.meta.url),
-);
+const SCRIPT = fileURLToPath(new URL('./playwright-chromium.sh', import.meta.url));
 
 /** FAKE_TRIES has a word for each download: ok, fail or slow. FAKE_START=1: the browser starts. */
 const PNPM = `#!/usr/bin/env bash
@@ -61,7 +59,7 @@ function run(tries: string, starts = true) {
   return { status: done.status, out: done.stdout, calls };
 }
 
-describe('install.sh', () => {
+describe('playwright-chromium.sh', () => {
   it('downloads the browser once, with no system package, and starts it', () => {
     expect(run('ok')).toEqual({ status: 0, out: '', calls: [DOWNLOAD, 'start'] });
   });

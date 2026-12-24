@@ -38,6 +38,7 @@ Planned paths (04 §7.1) are listed with the item that creates them.
 |---|---|---|---|
 | `tools/*.ts` gates (`sec08-scan`, `check-budgets`, `check-web-build`, `precompress`, `check-pr-title`, `targets`, `build-id`, `version-json`, `strict-build`, `retry-styles`; later `check-licences`) | L1 OPS | | Coverage floor 80 % lines, 70 % branches (04 §6.7). No `build-icons` (the icons are self-drawn, `UI-02a`) and no `i18n-pseudo` (the pseudo-locale is `packages/ui/src/i18n/pseudo.ts`, `UI-03`) |
 | `tools/eslint-rules/`, `tools/git-hooks/` | L1 OPS | | The four `salon/*` rules; the pre-push hook |
+| `tools/playwright-chromium.sh` | L1 OPS | | Puts the tests' browser on CI's runner (`CHORE-CI-17`) |
 | `tools/smoke-*` | L1 OPS | | GT-1 and GT-4, nightly (`GZ-04`); the Chromium 79 self-test (`QA-05`) |
 | `tools/make-test-media` | L2 BE-1 | | Synthetic media for the mock provider (04 §6.4) |
 | `tools/{record-fixtures,anonymise-fixtures,gate0-probe,provider-probe}` | Nobody: not run or built (OD-08) | | No agent or tool reads the QA account file any more. `provider-probe/` and `gate0-probe/` stay in the repository, unused; `record-fixtures` and `anonymise-fixtures` are not written. A change needs the orchestrator |
