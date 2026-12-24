@@ -5,7 +5,7 @@
 // rows, each registered only when the root hands that page in (`SettingsDeps.pages`). The screens
 // are lazy chunks (04 B7): this entry stays in the first download, so it holds the route table.
 import type { FeatureModule, RouteDef } from '../../shell/types.ts';
-import { ABOUT_PATH, LICENCES_PATH, PAGE_PATHS, SETTINGS_PATH } from './sections.ts';
+import { ABOUT_PATH, LICENCES_PATH, PAGE_PATHS, SETTINGS_PATH } from './paths.ts';
 import type { SettingsDeps, SettingsPages, SettingsShared } from './types.ts';
 import { fetchVersionJson } from './version.ts';
 

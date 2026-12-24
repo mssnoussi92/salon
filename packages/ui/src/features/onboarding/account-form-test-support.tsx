@@ -35,7 +35,7 @@ import type {
   UiModeChoice,
 } from '../../shell/types.ts';
 import { createUiMode } from '../../shell/ui-mode.ts';
-import { ABOUT_PATH } from '../settings/sections.ts';
+import { ABOUT_PATH } from '../settings/paths.ts';
 import { accountForm, onboardingFeature } from './index.ts';
 import type {
   AccountKeeping,

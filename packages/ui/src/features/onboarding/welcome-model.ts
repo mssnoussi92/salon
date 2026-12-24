@@ -5,7 +5,7 @@
 // what was typed; it does nothing until it is used. No I/O of its own.
 import { writable, type ReadableStore } from '@salon/core/ports';
 import type { AppContext, RouteParams, ScreenModel, ScreenModule } from '../../shell/types.ts';
-import { ABOUT_PATH } from '../settings/sections.ts';
+import { ABOUT_PATH } from '../settings/paths.ts';
 import type { FormSlotModel, OnboardingDeps, WelcomeProblem } from './types.ts';
 
 export interface WelcomeModel extends ScreenModel {

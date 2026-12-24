@@ -441,6 +441,20 @@ async function expectLightAt([cx, cy, rx, ry]: Place, level: number, heart: stri
   expect(seen).toBeGreaterThanOrEqual(2);
 }
 
+/** The words that name a place, on what kind of route, and the colours of the light there. */
+const KINDS: readonly (readonly [TouchLight, Partial<RouteDef>, string])[] = [
+  ['home', { section: 'home', topLevel: true }, 'home'],
+  ['section', { section: 'live', topLevel: true }, 'live'],
+  ['section', { section: 'movies', topLevel: true }, 'films'],
+  ['section', { section: 'series', topLevel: true }, 'series'],
+  ['section', { section: 'settings', topLevel: true }, 'home'],
+  ['films', {}, 'films'],
+  ['series', {}, 'series'],
+];
+
+// One test for each thing read from the screen, here and below: a screenshot is slow, and Vitest
+// gives a test's last one what is left of its 15 s, so several in one test ran out of them on a busy
+// machine ("waiting for element to be stable"; CHORE-FORM-16).
 describe('the lamp’s light (05 §2.2, §2.12)', () => {
   for (const [i, [width, height]] of SCREENS.entries()) {
     const at = `${String(width)} × ${String(height)}`;
@@ -453,33 +467,23 @@ describe('the lamp’s light (05 §2.2, §2.12)', () => {
       }
     });
 
-    it(`${at}: at the place of each word, in its colours, and gone again on a route without one`, async () => {
+    it(`${at}: each word its colours, and gone again on a route without one`, async () => {
       await page.viewport(width, height);
       const said = writable<Said>({});
-      const kinds: readonly (readonly [TouchLight, Partial<RouteDef>, string])[] = [
-        ['home', { section: 'home', topLevel: true }, 'home'],
-        ['section', { section: 'live', topLevel: true }, 'live'],
-        ['section', { section: 'movies', topLevel: true }, 'films'],
-        ['section', { section: 'series', topLevel: true }, 'series'],
-        ['section', { section: 'settings', topLevel: true }, 'home'],
-        ['films', {}, 'films'],
-        ['series', {}, 'series'],
-      ];
-      const hearts = new Set<string>();
       const t = await start([
-        ...kinds.map(([touchLight, more], n) =>
+        ...KINDS.map(([touchLight, more], n) =>
           route(n === 0 ? '/home' : `/k${String(n)}`, said, { ...more, touchLight }),
         ),
         route('/plain', said),
       ]);
-      for (const [n, [kind, , colours]] of kinds.entries()) {
+      const hearts = new Set<string>();
+      for (const [n, [, , colours]] of KINDS.entries()) {
         if (n > 0) t.go(`/k${String(n)}`);
         await settle();
         await frames();
+        expect(light()).not.toBeNull();
         expect(document.documentElement.dataset['light']).toBe(colours);
-        const heart = token('--wall-light-heart');
-        hearts.add(heart);
-        await expectLightAt(PLACES[kind][i] ?? SIDEWAYS, 1, heart);
+        hearts.add(token('--wall-light-heart'));
       }
       expect(hearts.size).toBe(4);
       t.go('/plain');
@@ -487,6 +491,14 @@ describe('the lamp’s light (05 §2.2, §2.12)', () => {
       await frames();
       expect(light()).toBeNull();
     });
+
+    for (const [kind, more, colours] of KINDS) {
+      it(`${at}: at the place of ${kind}, in the colours of ${colours}`, async () => {
+        await page.viewport(width, height);
+        await start([route('/home', writable({}), { ...more, touchLight: kind })]);
+        await expectLightAt(PLACES[kind][i] ?? SIDEWAYS, 1, token('--wall-light-heart'));
+      });
+    }
 
     it(`${at}: the player has none while something plays, then low and faint at its own place`, async () => {
       await page.viewport(width, height);
@@ -509,32 +521,19 @@ describe('the lamp’s light (05 §2.2, §2.12)', () => {
       expect(light()).toBeNull();
     });
 
-    it(`${at}: the words keep 4.5:1 on it, the icons 3:1; the line has no edge of its own`, async () => {
-      await page.viewport(width, height);
-      const primary = (): Rgb => parse(getComputedStyle(document.body).color).color;
-      const secondary = (): Rgb => parse(token('--color-text-secondary')).color;
-      for (const [kind, section] of [
-        ['home', 'home'],
-        ['section', 'live'],
-        ['section', 'movies'],
-        ['section', 'series'],
-        ['section', 'settings'],
-        ['films', undefined],
-        ['series', undefined],
-      ] as const) {
-        const name = `${kind} ${section ?? ''}`;
+    for (const [kind, more] of KINDS) {
+      const name = `${kind} ${more.section ?? ''}`.trim();
+      it(`${at}, ${name}: the words keep 4.5:1 on it, the icons 3:1; the line has no edge of its own`, async () => {
+        await page.viewport(width, height);
+        const primary = (): Rgb => parse(getComputedStyle(document.body).color).color;
+        const secondary = (): Rgb => parse(token('--color-text-secondary')).color;
         // Home's title is its greeting; every other can be longer than any line.
         const words =
           kind === 'home'
             ? 'Bonsoir'
             : 'Le plus long des titres de film que l’on puisse imaginer ici';
         const said = writable<Said>({ title: { title: words } });
-        const t = await start([
-          route('/home', said, {
-            touchLight: kind,
-            ...(section === undefined ? {} : { section, topLevel: true }),
-          }),
-        ]);
+        const t = await start([route('/home', said, { ...more, touchLight: kind })]);
         /** The table's room where it stands on its side. */
         const beside = height < 500 && table() !== null ? 72 : 0;
         const title = t.title();
@@ -582,8 +581,8 @@ describe('the lamp’s light (05 §2.2, §2.12)', () => {
             ).toBeLessThanOrEqual(1);
           }
         }
-      }
-    });
+      });
+    }
   }
 });
 
@@ -667,9 +666,9 @@ describe('the arch window on touch (05 §2.14)', () => {
     [412, 915],
     [884, 1104],
   ] as const) {
-    it(`${String(width)} px: two lines of title and the line under it keep 4.5:1 over a white picture`, async () => {
-      await page.viewport(width, height);
-      for (const [name, picture, white = false] of PICTURES) {
+    for (const [name, picture, white = false] of PICTURES) {
+      it(`${String(width)} px: two lines of title and the line under it keep 4.5:1 over ${name}${white ? ', all white' : ''}`, async () => {
+        await page.viewport(width, height);
         const found = await show({
           picture,
           size: 'home',
@@ -708,7 +707,7 @@ describe('the arch window on touch (05 §2.14)', () => {
             4.5,
           );
         }
-      }
-    });
+      });
+    }
   }
 });

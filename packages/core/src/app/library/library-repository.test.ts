@@ -755,6 +755,24 @@ describe('runImport: one transaction over every store (US-41)', () => {
     ]);
   });
 
+  it('a listener that throws is logged by its code: the others are told, the result stands', async () => {
+    const { repo, log } = await openTestLibrary();
+    const heard: LibraryKey[] = [];
+    repo.onStored(({ libraryKey }) => {
+      throw new Error(`no ${libraryKey}`);
+    });
+    repo.onStored(({ libraryKey }) => heard.push(libraryKey));
+    const result = await repo.runImport(async (t) => {
+      await t.put(LIBRARY_STORES.sourcePrefs, sourcePrefs());
+      return { result: 1, stored: [{ ...ticked, libraryKey: LIBRARY }, ticked] };
+    });
+    expect(result).toBe(1);
+    expect(heard).toEqual([LIBRARY, OTHER_LIBRARY]);
+    expect(await repo.sourcePrefs(LIBRARY)).toBeDefined();
+    const line = expect.objectContaining({ level: 'warn', fields: { code: 'UNKNOWN' } }) as unknown;
+    expect(log.find('a listener failed')).toEqual([line, line]);
+  });
+
   it('past the quota it runs once more from the start, and is told once', async () => {
     const evictCache = vi.fn(() => {
       storage.quotaBytes = undefined;

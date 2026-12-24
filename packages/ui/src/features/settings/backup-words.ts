@@ -85,7 +85,9 @@ export function importWords(
   const changed = [
     ...(fresh === '' ? [] : [t('settings.import.added', fresh)]),
     ...(replaced ? [t('settings.import.updated', listOf(translator, positions))] : []),
-    ...(updated > 0 && added > 0 ? [t('settings.import.newer', updated)] : []),
+    ...(updated > 0 && added > 0
+      ? [t('settings.import.newer', { n: updated, marks: watched === added + updated })]
+      : []),
     ...(choices > 0 ? [t('settings.import.choices', choices)] : []),
   ];
   return [

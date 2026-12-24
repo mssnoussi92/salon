@@ -421,7 +421,10 @@ describe('the whole app', () => {
     const given = new DataTransfer();
     given.items.add(new File([file], name, { type: file.type }));
     input.files = given.files;
+    expect(input.value).toContain(name);
     input.dispatchEvent(new Event('change', { bubbles: true }));
+    // Emptied, or the browser would not say `change` for the same file again.
+    expect(input.value).toBe('');
   }
 
   it('Settings: a file comes in while a film’s position is being written: the newest stays, after a reload too', async () => {
@@ -483,12 +486,13 @@ describe('the whole app', () => {
       await vi.waitFor(() => expect(page()).toContain('is ready, with 1 favourite.'), WAIT);
       button('Include accounts').click();
       await vi.waitFor(() => expect(page()).toContain('can read your passwords'), WAIT);
+      expect(page()).not.toContain('is ready');
       button('Export library').click();
       await vi.waitFor(() => expect(page()).toContain('with 1 favourite and 1 account.'), WAIT);
       const [without, along] = await Promise.all(files.map((file) => file.text));
       expect(files.map((file) => file.name.replace(/\d/g, '0'))).toEqual([
         'salon-backup-0000-00-00.json',
-        'salon-backup-0000-00-00.json',
+        'salon-backup-with-passwords-0000-00-00.json',
       ]);
       expect(without).toContain('Example Film 1');
       expect(without).not.toMatch(/USER|PASS|Trial Monday/);
