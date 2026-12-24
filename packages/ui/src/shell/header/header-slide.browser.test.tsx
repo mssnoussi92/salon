@@ -5,7 +5,7 @@
 // once on each key. happy-dom lays nothing out: this file counts how often the header comes and
 // goes, with each key and while the focus is still. Placeholders only: made-up names, no provider.
 import { writable, type InputAction, type InputEvent } from '@salon/core/ports';
-import { createFocusEngine } from '@salon/focus';
+import { createFocusEngine, type FocusEngine } from '@salon/focus';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { MOVIES, SERIES } from '../../features/browse/index.ts';
@@ -225,12 +225,14 @@ for (const [width, height] of [
       });
     }
 
-    it('a grid of two rows, and a held key', async () => {
+    it('a grid of two rows', async () => {
       await tv(width, height);
-      const two = await posters('movie', 9, 'category');
-      expect(await walk(two.at, [DOWN, UP, DOWN])).toEqual([true, false, true]);
-      browse.stopBrowses();
+      const { at } = await posters('movie', 9, 'category');
+      expect(await walk(at, [DOWN, UP, DOWN])).toEqual([true, false, true]);
+    });
 
+    it('a held key in a grid', async () => {
+      await tv(width, height);
       // A row for each repeat: a longer grid has a rhythm of its own (US-14b).
       const { b, at } = await posters('movie', 100, 'category');
       at.slides();
@@ -283,6 +285,7 @@ describe('the header and a held key’s race (US-14b): gone with its first step,
   /** What is raced through: the grid, or the channels. */
   interface Raced {
     readonly clock: Pick<ManualClock, 'advance'>;
+    readonly engine: FocusEngine;
     index(): number | undefined;
   }
   /** A frame, in the list's own time: a step every 125 ms at most (RACE). */
@@ -323,23 +326,43 @@ describe('the header and a held key’s race (US-14b): gone with its first step,
     return { slides, steps };
   }
 
-  it('Movies, 30 rows down and up', async () => {
+  /** The focus at once on `index`, far down: the header is away. */
+  async function jump(list: Raced, at: Watched, index: number): Promise<void> {
+    sync(() => list.engine.focus(list.engine.focused.get()?.id ?? '', { index }));
+    await frames(SLIDE);
+    expect([list.index(), at.away()]).toEqual([index, true]);
+  }
+
+  // Down and up apart: together they ran out of their 15 s on a slow machine.
+  it('Movies, 30 rows down', async () => {
     await tv(1280, 720);
     const { b, at } = await posters('movie', 180, 'category');
     const down = await race(b, at, DOWN, 174);
     // By rows, then by screens (after 2 s).
     expect(down.steps).toBeLessThan(25);
     expect([down.slides, at.away()]).toEqual([[6], true]);
+  });
+
+  it('Movies, 30 rows up', async () => {
+    await tv(1280, 720);
+    const { b, at } = await posters('movie', 180, 'category');
+    await jump(b, at, 174);
     const up = await race(b, at, UP, 0);
     expect([up.slides, at.away()]).toEqual([[0], false]);
   });
 
-  it('Live TV, 120 channels down and up', async () => {
+  it('Live TV, 120 channels down', async () => {
     await tv(1280, 720);
     const { l, at } = await channels(120, 'category');
     const down = await race(l, at, DOWN, 119);
     expect(down.steps).toBeLessThan(30);
     expect([down.slides, at.away()]).toEqual([[3], true]);
+  });
+
+  it('Live TV, 120 channels up', async () => {
+    await tv(1280, 720);
+    const { l, at } = await channels(120, 'category');
+    await jump(l, at, 119);
     const up = await race(l, at, UP, 0);
     expect([up.slides, at.away()]).toEqual([[0], false]);
   });
