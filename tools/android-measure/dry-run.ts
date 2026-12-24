@@ -1,7 +1,8 @@
 // AND-00 (never merged): the whole session on an emulator, with a robot in the person's place. Its
 // figures mean nothing; it shows that every step runs, and that the awkward cases are harmless:
 // the person stops in the middle, the screen goes dark, the network drops, the app is already
-// there, the TV is started again and part 2 comes a day later, everything is removed at the end.
+// there, the TV is started again and part 2 comes a day later, part 3 brings another build of the
+// app, everything is removed at the end.
 //   node tools/android-measure/dry-run.ts --apk <file> --out <folder> [--port 5554] [--full]
 // It talks to an emulator only, and reaches it as measure.ts reaches the TV: by address.
 import { spawn } from 'node:child_process';
@@ -296,12 +297,59 @@ await until('part 2 ends', values.full ? 9_000 : 600, () =>
 check(adb.part('2') === 'done', 'part 2 is complete');
 log(`part 2 took ${String(Math.round((Date.now() - partTwo) / 60_000))} min`);
 
+log('== Part 3: another build of the app is there, or none; stopped with Back, then whole');
+const former = steps() + steps('2');
+adb.run(['uninstall', PACKAGE]);
+const third = await measure('--part', '3', '--apk', apk);
+check(
+  third.code === 0 && third.text.includes('Application installée'),
+  'the app is installed again',
+);
+await until('the bare page is measured', 240, () => /idle-bare-\d+ running/.test(current()));
+await sleep(4_000);
+key(KEYS.back);
+await until('Back stops part 3', 30, () => adb.part('3') === 'stopped');
+const fourth = await measure('--part', '3', '--apk', apk);
+check(
+  fourth.code === 0 && !fourth.text.includes('Application installée'),
+  'the app that is there is kept',
+);
+const partThree = Date.now();
+let step = { name: '', since: 0, shot: false };
+await until('part 3 ends', 2_100, () => {
+  const name = /^3-(\S+)-\d+ running/.exec(current())?.[1];
+  if (name !== undefined && name !== step.name) {
+    step = { name, since: Date.now(), shot: false };
+    screen(`part3-${name}`);
+    log(name);
+  } else if (name !== undefined && !step.shot && Date.now() - step.since > 25_000) {
+    step.shot = true;
+    screen(`part3-${name}-later`);
+  }
+  return ['done', 'partial', 'stopped', 'cut'].includes(adb.part('3'));
+});
+log(`part 3 took ${String(Math.round((Date.now() - partThree) / 60_000))} min`);
+check(adb.part('3') === 'done', 'part 3 is complete');
+const nine = ['signin', 'film-page', 'idle-page', 'film-native', 'idle-native'].concat([
+  'idle-bare',
+  'film-bare',
+  'idle-light',
+  'film-light',
+]);
+check(
+  steps('3').split('\n').sort().join() === nine.sort().join(),
+  'each of its nine steps is done, once',
+);
+check(steps() + steps('2') === former, 'parts 1 and 2 are still complete');
+
 log('== The end');
 // An installation that was cut leaves the app's file behind.
 adb.shell(`touch ${PUSHED}`);
 check((await measure('--remove')).code === 0, 'the table, then the app is removed');
 const table = readFileSync(join(out, 'public/resultat.txt'), 'utf8');
 const full = readFileSync(join(out, 'resultat-complet.txt'), 'utf8');
+const floor = table.split('Part 3: ')[1] ?? '';
+check(floor !== '' && !floor.includes('not measured'), 'the table of part 3 has all its figures');
 check(!full.includes(address) && !table.includes(address), 'no address in the tables');
 check(/\d+\.\d+\.\d+\.\d+/.test(full), 'the full table has the exact WebView version');
 check(!/\d+\.\d+\.\d+\.\d+/.test(table), 'the public one has not');

@@ -8,6 +8,10 @@ Everything it shows is made up: test patterns, plain shapes, a fixture catalogue
   nothing else than Node 26.
 - `prepare.ts`, `media.sh` and `page/` make the app's content. The workflow `android-measure.yml`
   builds the app and tries the whole session on an emulator (`dry-run.ts`).
+- **Part 3** (`measure.ts --part 3 --apk <file>`, 30 minutes at most, nobody needed): how fast can a
+  page be on this TV? `light` is Salon's page under one more style sheet (`page/measure-light.css`),
+  `bare` a page without any of Salon's code (`page/bare.*`); the page as it is and Compose come back
+  on the wall. It replaces the app by the given one and keeps the results of parts 1 and 2.
 - `measure.test.ts` plays the command against a fake TV (`fake-adb.sh`).
 - Never written anywhere: the TV's address. The full table, with the exact versions, stays on the
   owner's computer; `public/resultat.txt` has major versions only.
