@@ -123,39 +123,53 @@ The visibility rule stays where it is (`LibraryChoices.isVisible`: adult, the pe
 
 ## 9. The accounts without an index: the data worker
 
-`searchCached(request)` answers from the item lists cached on the device, with the same matcher, so an account's results don't change when its index comes; there are only more.
+`searchCached(request, { signal })` answers from the item lists cached on the device, with the same matcher, so an account's results don't change when its index comes; there are only more. Built in PR 2: `core/data/search-cached.ts`, one for all the sessions of the data runtime.
 
-- **Prepared once, in parts.** A row is made for each item of a cached category (`searchRowOf`), 500 at a time, and packed. Between two parts the worker answers its other calls: a list or a play never waits for the search. On Chromium 79 slowed 6 times a part takes 150 ms.
+- **Prepared once, in parts.** A row is made for each item of a cached category (`searchRowOf`), 500 at a time, and packed. A category of more than 500 is read in a turn of its own.
+- **In turns.** All the calls share one queue. Before each turn the worker answers what else has arrived, and finishes the reads it has begun: a list from the cache takes several steps of IndexedDB, and would wait for a part at each of them. So a list or a play waits for one part at most (§10). A search among many parts ends its turn after 100 ms.
 - **When:** at the first `searchCached` of an account. The service sends one with an empty `q` when Search opens: it prepares and finds nothing. Typing with a remote takes longer than that.
-- **How much:** the most recently opened categories first, at most 20,000 items for all the accounts together, about 10 MB. Beyond, the oldest ones aren't searched.
-- **How long:** a category that is loaded again is prepared again. Everything is let go 60 s after the last call.
-- **An item of several categories** is found once, with its best rank.
+- **How much:** the most recently opened categories first, at most 20,000 items for all the accounts together, about 12 MB. Beyond, the oldest ones aren't searched. A category refused as too big for the device isn't either. To search a category doesn't count as opening it.
+- **How long:** a category whose list has changed is prepared again (its content hash says so). An account that is closed, or whose cache is cleared, is let go at once, and everything 60 s after the last call.
+- **An item of several categories** is found once, with its best rank. Between two of one rank, the most recently added comes first, then the one of the category opened last.
 - **16 words at most:** those after are left out, counted by `foldWords`, as the companion's `SearchRequestSchema` does (#104). A rank compares only between answers to the same words.
-- **Protocol:** one row more in the RPC table, `catalogue.searchCached`, op `search`, under a `lookup` hold like the grouped lists' reads, in the turns they share. The request and the answer are the contract's. Nothing runs on the main thread, and no category is downloaded for a search (US-37 AC8).
-- **Cancelling:** `searchCached` gets a signal, as the other reads have: `searchCached?(request: SearchRequest, o?: { readonly signal?: AbortSignal }): Promise<SearchResults>`. **Accepted by the orchestrator (2026-12-23) as a part of PR 2,** with "Contract change" in its description: nobody calls it yet. The caller's promise rejects at once, and the worker stops between two parts. The parts already made stay for the next text, which goes on from there.
+- **Protocol:** one row more in the RPC table, `catalogue.searchCached`, op `search`. The caller asks under a `lookup` hold like the grouped lists' reads, in the turns they share (PR 4). The request and the answer are the contract's. Nothing runs on the main thread, and no category is downloaded for a search (US-37 AC8).
+- **Cancelling:** by the signal the other reads have. The caller's promise rejects at once, and the worker stops before its next turn. The parts already made stay for the next text, which goes on from there.
 
 ## 10. Weight and time
 
-**Measured** on Chromium 79 (the snapshot of `pnpm smoke:old-chromium`), headless on the laptop, main thread, CPU slowed 6 times as elsewhere for the TV. Synthetic films of `QA-04`, each word ended in one of 100 ways and two tags a title, which makes more distinct words than a real list.
+**Measured** on Chromium 79 (the snapshot of `pnpm smoke:old-chromium`), headless on the laptop. Synthetic films of `QA-04`, each word ended in one of 100 ways and two tags a title, which makes more distinct words than a real list.
+
+**The fallback, from the built data worker** (PR 2), its lists in IndexedDB and asked through the RPC. Slowed 6 times: its process shares one core with another that takes five sixths of it (a fixed piece of work in the worker took 6.1 to 6.4 times as long).
 
 | | Not slowed | Slowed 6 times |
 |---|---|---|
-| Rows made for 5,000 items; 20,000 | 0.15 s; 0.46 s | 1.1 s; 3.1 s |
-| The longest part of 500 | 22 ms | 151 ms |
-| The same lists read from IndexedDB | 0.03 s; 0.14 s | 0.15 s; 0.7 s |
-| One search in 20,000 items: usual; longest | 5–18 ms; 58 ms | 37–124 ms; 299 ms |
+| All prepared, reads included: 5,000 items; 20,000 | 0.2 s; 0.7 s | 1.2 s; 3.5 s |
+| A part of 500: half of them; 95 in 100; the longest | 9; 21; 40 ms | 51; 138; 210 ms (252 in one run) |
+| One search in 5,000 items: half; 95 in 100 | 10; 25 ms | 48; 154 ms |
+| One search in 20,000 items: half; 95 in 100; the longest | 20; 46; 76 ms | 108; 286; 519 ms |
+| **Asked for while it prepares.** A play: half; 95 in 100; the longest | 7; 21; 21 ms | 31; 131; 134 ms (189 in one run) |
+| A cached list of 200: the same | 12; 29; 29 ms | 52; 224; 290 ms (alone: 22; 35 ms) |
+
+- **Neither waits for more than one part.** Without the pause for the reads already begun, that list took 275 ms half of the time and 584 ms at worst, slowed.
+- **20,000 items take 12 MB** of the worker's memory, not the 10 estimated.
+- **100 small categories in place of 4 large ones** cost about the same, slowed: 3.8 s to prepare, the longest part 76 ms, half of the searches under 137 ms.
+
+**The rules on the main thread** (the design), the CPU slowed 6 times by the browser:
+
+| | Not slowed | Slowed 6 times |
+|---|---|---|
 | Three kinds merged into cards: 1, 2 and 5 accounts of 150 hits | 10, 16, 16 ms | 84, 128, 233 ms (first time 279) |
 
 - **Merging five accounts is over the 200 ms a task may take on the TV.** So each kind is merged in a task of its own, channels first: under 100 ms each.
-- **In one task,** the largest category measured (6,676 films) would take 2 s to prepare: hence the parts of 500.
+- **In one task,** the largest category measured (6,676 films) would take over a second to prepare: hence the parts of 500.
 - **UNVERIFIED on the owner's TV.** The factor 6 is an assumption, and a slowed laptop doesn't have the TV's memory.
 
-**Weight** (minified, gzip): these rules 2.3 KB beside what the app already has. The service and the calls bring Search's chunk to an estimated 7 KB before the screen, of the 60 KB a lazy chunk may have. The matcher adds 2.0 KB to the worker's file and nothing elsewhere. **The first download gets nothing:** the root loads all of it the first time Search opens.
+**Weight** (minified, gzip): these rules 2.3 KB beside what the app already has. The service and the calls bring Search's chunk to an estimated 7 KB before the screen, of the 60 KB a lazy chunk may have. **The first download:** the worker's file is a part of it, and the fallback weighs 3.5 KB there, of which 1.7 is the matcher. The same pull request takes 3.1 KB out of that file, the reading of a pasted login, which only the form on the main thread does: 0.4 KB more in all, 148.6 of the 150 with #111. The root loads the rest the first time Search opens.
 
 ## 11. What the others provide
 
 **`CMP-03b` (the search's route):**
-1. `rank` and `langTags` on each hit. The matcher says the rank (#106), and the route puts it on the hits (#104).
+1. `rank` and `langTags` on each hit: done (#104).
 2. **Room for several indexes.** Five accounts search at once, and ADR-0011 §6 kept one index in memory: each search would load the others again, 17 to 112 ms each. #104 has 100 MB **for all of them**, the least recently searched out first (AM-36).
 3. A body with room for §7's lists, and a rate limit of its own: five accounts and a text every 300 ms is more than the 300 requests a minute a device has in all. #104 has 64 KB and 600 searches a minute.
 
@@ -170,8 +184,8 @@ About 5 agent-days. Each pull request turns its part of `search.spec.test.ts` in
 | PR | In this order | Size |
 |---|---|---|
 | **1. The matcher says the rank** (L3). **Done** (#106) | `core/search/engine.ts`: `SearchMatches` gives `{ at, rank }` in place of positions, and its callers with it. What was left of it goes with `CMP-03b` (#104): `rows.ts` takes `SOURCE_HOST` from `core/search`, where the device has it now | S |
-| **2. The fallback** (L2, BE-1) | `core/data/search-cached.ts`; `catalogue-repository.ts`; the row of `core/rpc/data-client.ts`; its cache read by last use. **Contract change:** `searchCached`'s signal in `core/data/api.ts` (§9). On the synthetic catalogue; the figures of §10 again, from the real code in a worker | M |
-| **3. The indexes** (L3). **Done** (#113) | `AccountServices.keepIndexRef` in the accounts' own queue; `replace` drops the reference when the user name changes; the schema's `UNKNOWN`; **`/capabilities` asked again** (§4): `CompanionClientLite` of `core/app/companion` can be asked more than once, never two at a time; `createAccountIndexes` on `builds.ts`. Proved on the real companion with the mock provider's accounts: `server/companion/dev/account-indexes.test.ts`. Nothing makes it yet: that is PR 5 | M |
+| **2. The fallback** (L2, BE-1). **Done** (#112) | `core/data/search-cached.ts`; `catalogue-repository.ts`; the row of `core/rpc/data-client.ts`; its cache read by last use. **Contract change:** `searchCached`'s signal in `core/data/api.ts` (§9). On the synthetic catalogue; the figures of §10 again, from the real code in a worker | M |
+| **3. The indexes** (L3). **Done** (#117) | `AccountServices.keepIndexRef` in the accounts' own queue; `replace` drops the reference when the user name changes; the schema's `UNKNOWN`; **`/capabilities` asked again** (§4): `CompanionClientLite` of `core/app/companion` can be asked more than once, never two at a time; `createAccountIndexes` on `builds.ts`. Proved on the real companion with the mock provider's accounts: `server/companion/dev/account-indexes.test.ts`. Nothing makes it yet: that is PR 5 | M |
 | **4. The service** (L3) | `index.search` in `core/app/companion/index-calls.ts`; `createSearchService`. After 2, 3 and `CMP-03b`, against the real route | M |
 | **5. The root** (L5, with `US-37`) | `apps/web/src/search.ts`, a lazy chunk like `handoff.ts`: makes both, gives them the playback's state, keeps `AccountIndexes` for the app's life. No screen: that is `US-37` | S |
 

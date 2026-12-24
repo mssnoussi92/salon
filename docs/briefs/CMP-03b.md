@@ -8,7 +8,7 @@
 | Reviewer | The TL (07 DL-5; the amendment AM-36); BE-2 for `core/schemas` |
 | Design PR first? | no: the design is `CMP-03a`'s [`DESIGN.md`](../../server/companion/src/modules/search-index/DESIGN.md), which gains §12 |
 | Brief written by, date | BE-1 for the orchestrator, 2026-12-23, from 07 §5 row 11, ADR-0011, 03 §4.4 and US-37; review: TL |
-| Status | In review (PR #104) |
+| Status | Done (PR #104) |
 
 ## 1. Goal
 A device asks the companion for the titles that a few letters find in an account's whole catalogue, and gets at most 50 channels, films and series in a few milliseconds. The indexes of all the household's accounts stay in memory together, so that `CORE-16` and the Search screen can search every account at once. `features.searchIndex` turns true. No screen changes yet.

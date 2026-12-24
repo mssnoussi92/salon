@@ -2,7 +2,8 @@
 // ADR-0011 §2, §5). What the types promise is checked now; each `it.todo` becomes a test of the same
 // name in the pull request its section names (DESIGN.md §12). The rules have theirs already:
 // builds.test.ts, cards.test.ts, coverage.test.ts, request.test.ts. PR 1's (R1 to R3) are in
-// core/search/engine.test.ts, PR 3's (I1 to I21) in account-indexes.test.ts.
+// core/search/engine.test.ts, PR 2's in core/data/search-cached.test.ts, but F12, which is in
+// core/worker/worker.test.ts, and PR 3's (I1 to I21) in account-indexes.test.ts.
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { Account } from '../../domain/index.ts';
 import type { CatalogueRepository } from '../../data/index.ts';
@@ -53,10 +54,12 @@ describe('the types (DESIGN.md §1, §4, §8)', () => {
     >();
   });
 
-  it('leave the fallback as the Data API froze it: its signal comes with PR 2 (F10)', () => {
-    expectTypeOf<Parameters<NonNullable<CatalogueRepository['searchCached']>>>().toEqualTypeOf<
-      [request: SearchRequest]
-    >();
+  it('give the fallback the signal of the other reads (PR 2, F10)', () => {
+    type SearchCached = NonNullable<CatalogueRepository['searchCached']>;
+    expectTypeOf<SearchCached>().parameter(0).toEqualTypeOf<SearchRequest>();
+    expectTypeOf<SearchCached>()
+      .parameter(1)
+      .toEqualTypeOf<{ readonly signal?: AbortSignal } | undefined>();
   });
 });
 
@@ -64,22 +67,6 @@ it('answers within a second of the last key (US-37 AC2), merging included', () =
   /** Five accounts merged on Chromium 79 slowed 6 times, the three kinds (DESIGN.md §10). */
   const mergeMs = 280;
   expect(SEARCH_LIMITS.pauseMs + SEARCH_LIMITS.togetherMs + mergeMs).toBeLessThanOrEqual(1_000);
-});
-
-describe('PR 2, the fallback: core/data/search-cached.ts, in the worker (DESIGN.md §9)', () => {
-  it.todo('F1 finds what the companion finds, for the categories that are cached (US-38 AC9)');
-  it.todo('F2 says `cached-only`, the tags of the categories, and each hit’s rank');
-  it.todo('F3 downloads nothing, whatever is cached or not (US-37 AC8)');
-  it.todo('F4 leaves out the categories and the adult items the request says');
-  it.todo('F5 gives an item of two cached categories once, with its best rank');
-  it.todo('F6 prepares 500 items at a time, and answers other calls between two parts');
-  it.todo('F7 an empty text prepares the rows and finds nothing');
-  it.todo('F8 the last opened categories first, 20,000 items at most for all the accounts');
-  it.todo('F9 a category loaded again is prepared again; an account that is removed is let go');
-  it.todo('F10 its signal ends a search between two parts; the next one goes on from there');
-  it.todo('F11 lets go of everything 60 s after the last call');
-  it.todo('F12 through the RPC: a rejection is an AppFailure with the op `search`');
-  it.todo('F13 leaves out the words after the 16th, as the companion does: the ranks compare');
 });
 
 describe('PR 4, the service: createSearchService (DESIGN.md §2, §3, §5 to §8)', () => {
