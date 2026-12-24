@@ -776,23 +776,22 @@ describe('GET /index/:indexId/categories/:kind/:categoryId/items', () => {
     expect(one.json<CategoryItemsPage>().items.map(({ name }) => name)).toEqual(['Phare 700']);
   });
 
-  it('P4 a device reads the provider’s own list from it, title by title', async () => {
-    const mock = await startMockProvider({ catalogue: 'a' });
-    undo.push(() => mock.close());
+  /** Every category's list as a device has it: from the provider itself, and from the index. */
+  async function bothLists(url: string, secrets: typeof LOGIN) {
     const test = await companion();
-    const { indexId } = await built(test, mock.url, mock.credentials);
+    const { indexId } = await built(test, url, secrets);
     const log = { debug: hang, info: hang, warn: hang, error: hang };
     const clock = { now: Date.now, monotonic: Date.now, after: () => hang };
     const http: HttpTransport = {
       kind: 'fetch',
       canSetRestrictedHeaders: false,
-      async send({ url }) {
-        const answer = await fetch(url);
-        return { status: answer.status, finalUrl: url, text: () => answer.text() };
+      async send({ url: asked }) {
+        const answer = await fetch(asked);
+        return { status: answer.status, finalUrl: asked, text: () => answer.text() };
       },
     };
     const provider = createXtreamProvider(
-      { config: { baseUrl: mock.url }, secrets: mock.credentials },
+      { config: { baseUrl: url }, secrets },
       { http, log, clock, role: 'device', maxCategoryBytes: 32_000_000 },
     );
     const listRefused = createIndexPages({
@@ -802,19 +801,52 @@ describe('GET /index/:indexId/categories/:kind/:categoryId/items', () => {
       maxCategoryBytes: 32_000_000,
       log,
     });
-    // The provider's reader puts the category asked for first; nothing depends on that order.
-    const alike = (items: readonly ItemSummary[] = []) =>
-      items.map((one) => ({ ...one, categoryIds: [...one.categoryIds].sort() }));
-    let compared = 0;
+    const own: Record<string, ItemSummary[]> = {};
+    const indexed: typeof own = {};
     for (const kind of CATALOGUE_KINDS) {
       for (const { id } of await provider.listCategories(kind)) {
         const items: ItemSummary[] = [];
         for await (const page of provider.listItems(kind, id)) items.push(...page);
-        expect(alike(await listRefused(kind, id, {})), `${kind} ${id}`).toEqual(alike(items));
-        compared += items.length;
+        own[`${kind} ${id}`] = items;
+        indexed[`${kind} ${id}`] = (await listRefused(kind, id, {})) ?? [];
       }
     }
-    expect(compared).toBeGreaterThan(10);
+    return { own, indexed };
+  }
+
+  it('P4 a device reads the provider’s own list from it, title by title', async () => {
+    const mock = await startMockProvider({ catalogue: 'a' });
+    undo.push(() => mock.close());
+    const { own, indexed } = await bothLists(mock.url, mock.credentials);
+    expect(indexed).toEqual(own);
+    expect(Object.values(own).flat().length).toBeGreaterThan(10);
+  });
+
+  it('P4 a film in two categories has first the one it is read from, as the provider’s list has', async () => {
+    const films = [
+      film(1, 'Le Phare Gris', { category_ids: [1] }),
+      film(2, 'Paper Bridge', { category_ids: [1, 2] }),
+      film(3, 'Harbour Lanterns', { category_id: '3', category_ids: [3, 1, 2] }),
+    ] as readonly { readonly category_ids: readonly number[] }[];
+    const { url } = await panelOf({
+      get_vod_categories: LONG.get_vod_categories,
+      // As a panel does: the whole list for a build, one category's for a device.
+      get_vod_streams: (res) => {
+        const asked = new URL(res.req.url ?? '', 'http://panel.example').searchParams;
+        const id = asked.get('category_id');
+        const list = films.filter((one) => id === null || one.category_ids.includes(Number(id)));
+        res.end(JSON.stringify(list));
+      },
+    });
+    const { own, indexed } = await bothLists(url, LOGIN);
+    const idsIn = (category: string) => indexed[category]?.map((one) => one.categoryIds);
+    expect(idsIn('movie 1')).toEqual([['1'], ['1', '2'], ['1', '3', '2']]);
+    expect(idsIn('movie 2')).toEqual([
+      ['2', '1'],
+      ['2', '3', '1'],
+    ]);
+    expect(idsIn('movie 3')).toEqual([['3', '1', '2']]);
+    expect(indexed).toEqual(own);
   });
 
   it('P5 a category without titles, or that the index doesn’t know, has none', async () => {

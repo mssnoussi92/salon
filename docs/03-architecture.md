@@ -1523,7 +1523,7 @@ sequenceDiagram
 - **Exclusions are computed on the device** by the visibility function (content languages, overrides, adult categories; ADR-0019 §2) and sent as `excludeCategoryIds`. The server never stores household preferences.
 - **One request searches one index** (`CMP-03b`): with several accounts the device sends a request for each, all at once. A query is 100 characters at most, and its words after the 16th are left out. An index is searched whenever its `builtAt` is there, whatever its state; 404 means there is none, and the device asks for a build. An answer that would pass 50 KB loses the last titles of each kind.
 - **Memory:** one build at a time, in a `worker_threads` worker, within the ADR-0011 budget table.
-- **Huge categories:** a category that a device's byte guard refused is read from `GET /api/v1/index/<indexId>/categories/<kind>/<categoryId>/items?offset=&limit=` (at most 500 items per page, in the provider's order; ADR-0011 §7; the device's side is in §3.4.2). The index records each category's item count, so the client can show the size before opening.
+- **Huge categories:** a category that a device's byte guard refused is read from `GET /api/v1/index/<indexId>/categories/<kind>/<categoryId>/items?offset=&limit=` (at most 500 items per page, in the provider's order, each with this category first in `categoryIds`; ADR-0011 §7; the device's side is in §3.4.2). The index records each category's item count, so the client can show the size before opening.
 - **v0.1 has no Search screen** (OD-03). The fallback search over cached categories arrives with search in v0.2.
 
 ### 4.5 Playback: URL resolution, recovery and zapping (PLY-03, PLY-14, PLY-27, LIVE-07, LIVE-08)

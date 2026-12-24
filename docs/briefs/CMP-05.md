@@ -50,8 +50,8 @@ CompanionClient['index']['items'](indexId, kind, categoryId, page: { offset; lim
 ## 7. Test plan
 - **The page** (`index-file.test.ts`): the provider's order while the matcher has the newest first; a title in two categories; every page once, the last one short.
 - **The route** (`module.test.ts`): real builds through `inject()`: 200, 400, 404, 429, the 30 days, the log, an index whose build runs.
-- **The device** (`index-pages.test.ts`, `catalogue-repository.test.ts`, `runtime.test.ts`, `worker.test.ts`): no index, no request; the bound; the host put back; a page that fails; leaving the screen; the marker neither renewed nor lost.
-- **Both together:** the list that the index gives of a category is the provider's own, title by title.
+- **The device** (`index-pages.test.ts`, `catalogue-repository.test.ts`, `worker.test.ts`): no index, no request; the bound; the host put back; a page that fails; leaving the screen; the marker neither renewed nor lost.
+- **Both together:** the list that the index gives of a category is the provider's own, title by title; a film in two categories, read from its second, has that one first in `categoryIds`, because the title's language and "next film" are read from the first.
 - **By hand** (done, laptop, the test build with the companion and the mock, a TV's user agent): without an index, the message of today, and no second download on the next visit. With one, "34,661 films" from 70 pages, sorted A–Z, no list asked of the provider. A category of 37,551 films is above the bound: one page, then the message. No CSP violation.
 
 ## 8. Budgets

@@ -237,6 +237,7 @@ Eight characters of the ID, enough to follow one index and not enough to ask for
 **A category, page by page** (`pages.ts`, `CMP-05`; ADR-0011 §7). A device whose byte guard refuses a category asks for its titles here, 500 at a time, all pages at once: the first tells how many there are, then four at a time ([the brief](../../../../../docs/briefs/CMP-05.md) §4 says why).
 
 - **The order is the provider's,** as in the file. The matcher's rows have the newest first, so a page takes the rows of the category's places and puts their positions in order: under 10 ms for 71,234 films, each time. Nothing is kept from one page to the next.
+- **The category asked for comes first in each title's `categoryIds`,** as in the provider's own list of it. The device takes a title's language, and the films that Previous and Next walk, from the first. The file has the title's own order.
 - **No second order in the file.** How many blocks a page opens depends on how the provider's list lies. *Measured* on `QA-04`'s titles (build container, 351 categories, 456 pages), with the list as it is and put in two other orders:
 
 | The provider's list | Blocks of a page, P50 / P95 / most | A page, P50 / P95 / longest |
