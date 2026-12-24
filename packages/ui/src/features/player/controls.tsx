@@ -75,7 +75,6 @@ import {
 } from '../../shell/focus/index.ts';
 import { useStore } from '../../shell/use-store.ts';
 import { FOCUS_RING_CLASSES, INTERACTION_CLASSES, UTILITY_CLASSES } from '../../styles/index.ts';
-import { openActionMenu } from '../movie-detail/more-menu.tsx';
 import {
   hasMenu,
   TrackSelect,
@@ -83,13 +82,13 @@ import {
   type FileRows,
   type TrackKind,
 } from '../tracks/track-menu.tsx';
-import { openExternal } from './external.ts';
 import { FilmSteps, useFilmsBeside, useWordsFit } from './film-steps.tsx';
 import { handleKey, type KeyHost } from './keys.ts';
 import { panelUp, type PlayerModel, type PlayerView } from './player-model.ts';
 import styles from './player.module.css';
 import { SKIP_SEC } from './seek.ts';
-import { openSourcesSheet, SOURCES_LAST, SourceLine, useSourceName } from './sources.tsx';
+import { useSheets } from './sheets.ts';
+import { SOURCES_LAST, SourceLine, useSourceName } from './sources.tsx';
 import { clockOf } from './time.ts';
 
 interface PlayerButtonProps {
@@ -359,6 +358,7 @@ function LiveRow(props: {
 }) {
   const { model, fullscreen, under, stopped } = props;
   const { engine, scoped } = useFocusEngine();
+  const sheets = useSheets();
   const actions = hasRowActions(model, useStore(model.tracks));
   const last = useStore(model.lastWatched) !== null;
   const zap = hasZapButtons(model, last);
@@ -378,7 +378,9 @@ function LiveRow(props: {
         onAction={(event) => (panelUp(model.view.get()) ? stayOnDown(event) : undefined)}
         onBack={() => {
           // Back to the picture; to the panel while there is one (US-51c).
-          engine.focus(scoped(panelUp(model.view.get()) ? 'panel' : 'picture'));
+          if (!sheets.cancel()) {
+            engine.focus(scoped(panelUp(model.view.get()) ? 'panel' : 'picture'));
+          }
           return true;
         }}
       >
@@ -443,6 +445,7 @@ function FailedFilmRow(props: {
 }) {
   const { model, fullscreen } = props;
   const { engine, scoped } = useFocusEngine();
+  const sheets = useSheets();
   const full = fullscreenBelow(model, fullscreen);
   if (!useRowBelow(model, fullscreen, false)) return null;
   return (
@@ -454,7 +457,7 @@ function FailedFilmRow(props: {
         order={ORDER.bottom}
         onAction={stayOnDown}
         onBack={() => {
-          engine.focus(scoped('panel'));
+          if (!sheets.cancel()) engine.focus(scoped('panel'));
           return true;
         }}
       >
@@ -570,19 +573,21 @@ interface TrackMenusProps {
  */
 function TrackMenus(props: TrackMenusProps & { readonly ordered?: boolean }) {
   const { model, files, ordered = false } = props;
+  const app = useApp();
+  const sheets = useSheets();
   return (
     <>
       {MENUS.map((kind) => {
         const id = kind === 'text' ? 'subtitles' : 'audio';
+        const rows = kind === 'text' ? files : undefined;
         return (
           <TrackSelect
             key={kind}
             id={id}
             kind={kind}
             tracks={model.tracks}
-            onChoose={(track) => model.chooseTrack(track)}
-            place="popover"
-            files={files}
+            files={rows}
+            onOpen={() => sheets.open((part) => part.openTracks(app, model, kind, rows))}
             {...(ordered ? { focus: { order: TRANSPORT_ORDER[id] } } : {})}
           />
         );
@@ -594,20 +599,17 @@ function TrackMenus(props: TrackMenusProps & { readonly ordered?: boolean }) {
 /** A menu's trigger in the phone's top bar: an icon named with what is on now (05 §4.11.4). */
 function TrackButton({ model, kind, files }: TrackMenusProps & { readonly kind: TrackKind }) {
   const { t } = useTranslator();
-  const menu = useTrackMenu({
-    kind,
-    tracks: model.tracks,
-    onChoose: (track) => model.chooseTrack(track),
-    place: 'sheet',
-    files,
-  });
+  const app = useApp();
+  const sheets = useSheets();
+  const rows = kind === 'text' ? files : undefined;
+  const menu = useTrackMenu({ kind, tracks: model.tracks, files: rows });
   if (!menu.shown) return null;
   return (
     <PlayerButton
       id={kind === 'text' ? 'subtitles' : 'audio'}
       icon={kind === 'text' ? 'subtitles' : 'audio'}
       label={t(kind === 'text' ? 'tracks.subtitles.now' : 'tracks.audio.now', menu.value.text)}
-      onPress={() => menu.open()}
+      onPress={() => sheets.open((part) => part.openTracks(app, model, kind, rows))}
     />
   );
 }
@@ -732,14 +734,6 @@ function FilmControls(props: FilmControlsProps) {
   );
 }
 
-/** One entry of ⋯ More: it acts once the menu has gone. */
-interface MoreAction {
-  readonly key: string;
-  readonly label: string;
-  readonly icon: IconName;
-  readonly onPress: () => void;
-}
-
 /**
  * ⋯ More (US-45d; 05 §4.11.1 "⋯ More (Open in another app, Copy link, where offered; Other sources
  * with two or more saved accounts)", §4.11.4 "Audio ⋯"): what this device offers for the item
@@ -761,6 +755,7 @@ function MoreButton({
 }) {
   const { t } = useTranslator();
   const app = useApp();
+  const sheets = useSheets();
   const kinds = useStore(model.external);
   const several = useStore(model.sources?.several ?? NOT_SEVERAL);
   const [expanded, setExpanded] = useState(false);
@@ -772,39 +767,15 @@ function MoreButton({
     act?.();
   }, [expanded]);
   if (kinds.length === 0 && !several) return null;
-  const open = (): void => {
-    const actions = kinds.map((kind): MoreAction => {
-      const link = kind === 'copy-link';
-      return {
-        key: link ? 'link' : 'app',
-        label: t(link ? 'link.copy' : 'link.app'),
-        icon: link ? 'copy' : 'external-app',
-        onPress: () => {
-          after.current = () => openExternal(model, app, kind);
+  const open = (): void =>
+    sheets.open((part) =>
+      part.openMore(app, model, {
+        shown: setExpanded,
+        chosen(act) {
+          after.current = act;
         },
-      };
-    });
-    if (several && model.sources?.listable() === true) {
-      actions.push({
-        key: 'sources',
-        label: t('player.sources.title'),
-        icon: 'server',
-        onPress: () => {
-          after.current = () => openSourcesSheet(app.overlays, model);
-        },
-      });
-    }
-    // Never an empty menu.
-    if (actions.length === 0) return;
-    setExpanded(true);
-    openActionMenu(app.overlays, {
-      id: 'player-more',
-      title: model.channel.get()?.title ?? model.heading.get(),
-      sheet: model.uiMode === 'touch',
-      onClose: () => setExpanded(false),
-      actions,
-    });
-  };
+      }),
+    );
   return (
     <PlayerButton
       id="more"

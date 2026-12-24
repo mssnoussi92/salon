@@ -73,6 +73,27 @@ export const LAZY_PARTS: readonly LazyPart[] = [
     text: 'guide-rail-panel',
     partOf: 'player-screen',
   },
+  // What a press opens over the picture: ⋯ More's menu, the sources, sound and subtitles, the link.
+  {
+    source: 'packages/ui/src/features/player/sheets-part.tsx',
+    text: 'player-more',
+    partOf: 'player-screen',
+  },
+  {
+    source: 'packages/ui/src/features/player/sources-sheet.tsx',
+    text: 'player.sources.word.notfound',
+    partOf: 'player-screen',
+  },
+  {
+    source: 'packages/ui/src/features/tracks/track-panel.tsx',
+    text: 'tracks.timing.hint',
+    partOf: 'player-screen',
+  },
+  {
+    source: 'packages/ui/src/features/stream-link/stream-link.tsx',
+    text: 'link.warning.sentence',
+    partOf: 'player-screen',
+  },
 ];
 /** The languages' words, a chunk each (packages/ui/src/i18n). */
 const WORDS = /(^|\/)i18n\/[a-z]{2}\.ts$/;

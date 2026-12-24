@@ -52,6 +52,7 @@ import type { AccountPages, AppServices, FeatureModule, PageAccount } from '../.
 import { loadRace } from '../../virtual/virtual-view.tsx';
 import { playerFeature, type PlayerFeature, type PlayerSources } from './index.ts';
 import styles from './player.module.css';
+import { sheetsPart } from './sheets.ts';
 
 export { settle };
 
@@ -59,6 +60,7 @@ export { settle };
 warmUp(
   () => import('./player-screen.tsx'),
   () => import('./guide-part.ts'),
+  () => sheetsPart.load(),
   loadRace,
 );
 
