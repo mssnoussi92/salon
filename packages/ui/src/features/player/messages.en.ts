@@ -15,7 +15,10 @@ export const playerEn = {
   'player.sound.tv': 'Press OK for sound',
   'player.sound.desktop': 'Press Enter or click for sound',
   'player.sound.touch': 'Tap for sound',
-  /** A menu or a sheet pressed before its part has loaded (CHORE-SIZE-18): the chip, the toast. */
+  /**
+   * A menu or a sheet pressed before its part has loaded (CHORE-SIZE-18): the chip, the toast. The
+   * toast is also that of a category's choices on touch (shell/touch/title-line.tsx).
+   */
   'player.sheets.loading': 'Loading…',
   'player.sheets.unloaded':
     'Part of Salon didn’t load. Check this device’s connection to the home server, then try again.',
