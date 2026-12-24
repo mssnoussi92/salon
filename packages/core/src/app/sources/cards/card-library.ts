@@ -15,6 +15,7 @@
 //   of any copy on the card, and a row judges a record by every record of its title.
 // - Logs carry codes only, never a title, a card's key, an account or a host.
 import {
+  AppFailure,
   toAppError,
   type Favourite,
   type ItemKey,
@@ -394,6 +395,23 @@ export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
           ({ itemKey }) => !records.some((record) => record.itemKey === itemKey),
         );
         return removeAll([...records, ...others]);
+      });
+    },
+
+    clearProgress() {
+      const clearAll = async (): Promise<void> => {
+        const failed: unknown[] = [];
+        for (const { libraryKey } of library.whole.get()) {
+          const cleared = library.of(libraryKey).clearProgress();
+          await cleared.catch((caught: unknown) => failed.push(caught));
+        }
+        if (failed.length > 0) throw new AppFailure(toAppError(failed[0], 'clear-progress'));
+      };
+      if (!byTitle.get()) return clearAll();
+      return inTurn(async () => {
+        // A minute that still waits to be saved in another library would come back after it.
+        await positions.flush();
+        await clearAll();
       });
     },
   };

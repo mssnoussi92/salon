@@ -97,11 +97,15 @@ async function setup(o: Partial<GroupedSetup> = {}) {
   const real = { ...repo };
   const unlessFull = (key: string | undefined, write: () => Promise<void>): Promise<void> =>
     key === full ? Promise.reject(fail('STORAGE_FULL', 'save-library')) : write();
-  const guarded: Pick<typeof repo, 'saveProgress' | 'setFavourite' | 'removeProgress'> = {
+  const guarded: Pick<
+    typeof repo,
+    'saveProgress' | 'setFavourite' | 'removeProgress' | 'clearProgress'
+  > = {
     saveProgress: (input) => unlessFull(input.libraryKey, () => real.saveProgress(input)),
     setFavourite: (item, on) => unlessFull(item.libraryKey, () => real.setFavourite(item, on)),
     removeProgress: (itemKey) =>
       unlessFull(splitItemKey(itemKey)?.libraryKey, () => real.removeProgress(itemKey)),
+    clearProgress: (key) => unlessFull(key, () => real.clearProgress(key)),
   };
   Object.assign(repo, guarded);
   return {
@@ -700,6 +704,94 @@ describe('Remove from Continue watching', () => {
     if (film === undefined) throw new Error('one title');
     await t.cards.remove(film);
     expect([await t.minutes(1), await t.minutes(3)]).toEqual([{}, { 35: 20 }]);
+  });
+});
+
+describe('Clear watch progress (US-53)', () => {
+  /** A film in three accounts, the third one ended; another film in each; a star that stays. */
+  async function watched() {
+    const t = await setup({ statuses: { 3: EXPIRED } });
+    const { hd, second, third, card } = larkhollow(t);
+    await t.starred(hd);
+    for (const one of [third, second, hd]) await t.at(one, 40);
+    for (const n of [1, 2, 3]) await t.at(t.copy(n, `Example ${String(n)} (2020)`), 10);
+    return { t, hd, second, card };
+  }
+  const minutesOf = async (t: Test) => [await t.minutes(1), await t.minutes(2), await t.minutes(3)];
+
+  it('L36 under All accounts, every saved account’s: an ended one gives nothing back', async () => {
+    const { t, card } = await watched();
+    await t.cards.clearProgress();
+    expect(await minutesOf(t)).toEqual([{}, {}, {}]);
+    expect(t.cards.continueWatching.get()).toEqual([]);
+    expect(t.cards.begun(card)).toBeNull();
+    await t.cards.opened(card);
+    expect(await minutesOf(t)).toEqual([{}, {}, {}]);
+    // The favourites are kept.
+    expect(await t.stars(1)).toEqual(['11']);
+  });
+
+  it('L36 so with one account left, and the others ended', async () => {
+    const { t } = await watched();
+    t.mark(2, EXPIRED);
+    await t.cards.clearProgress();
+    expect(await minutesOf(t)).toEqual([{}, {}, {}]);
+  });
+
+  it('L36 with one account chosen, its own alone, and no other library is read', async () => {
+    const { t, card } = await watched();
+    await t.view.setView('one');
+    const read = vi.spyOn(t.library.repo, 'progress');
+    await t.cards.clearProgress();
+    expect(read).not.toHaveBeenCalled();
+    const [own, ...others] = await minutesOf(t);
+    expect(own).toEqual({});
+    expect(others.map((kept) => Object.values(kept).sort())).toEqual([
+      [10, 40],
+      [10, 40],
+    ]);
+    // What is said in DESIGN.md §8: under All accounts, the title brings its minute back.
+    await t.view.setView('all');
+    await t.cards.opened(card);
+    expect(await t.minutes(1)).toEqual({ 11: 40 });
+  });
+
+  it('a minute that still waits to be saved in another library doesn’t come back', async () => {
+    const { t, second } = await watched();
+    await t.at(second, 50);
+    // Under the 5 s of the pace: the app's service holds it.
+    t.app.recordProgress(filmAt(second, 51));
+    await t.cards.clearProgress();
+    await t.app.flush();
+    expect(await minutesOf(t)).toEqual([{}, {}, {}]);
+  });
+
+  it('nor one that is being passed on: it is one thing at a time', async () => {
+    const { t, second, card } = await watched();
+    t.memory.note(card);
+    // Two stars to write first, then the minutes.
+    const opened = t.cards.opened(card);
+    const cleared = t.cards.clearProgress();
+    await Promise.all([opened, cleared]);
+    expect(await minutesOf(t)).toEqual([{}, {}, {}]);
+    await t.at(second, 50);
+    const left = t.cards.left(second.itemKey);
+    await t.cards.clearProgress();
+    await left;
+    expect(await minutesOf(t)).toEqual([{}, {}, {}]);
+  });
+
+  it('a library that can’t be cleared: said, and the others are cleared', async () => {
+    const { t } = await watched();
+    t.refuses(2);
+    expect((await failureOf(t.cards.clearProgress())).code).toBe('STORAGE_FULL');
+    const [first, second, third] = await minutesOf(t);
+    expect([first, third]).toEqual([{}, {}]);
+    expect(Object.values(second ?? {}).sort()).toEqual([10, 40]);
+    expect(t.cards.continueWatching.get()).toHaveLength(2);
+    t.refuses(null);
+    await t.cards.clearProgress();
+    expect(await minutesOf(t)).toEqual([{}, {}, {}]);
   });
 });
 

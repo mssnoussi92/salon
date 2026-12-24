@@ -255,10 +255,12 @@ Taking a star off, or "Remove", also reaches the ended accounts' records, or the
 
 What is left: a record without the mark, when no saved account's library has another one of that title with it. Nobody can tell then.
 
+**"Clear watch progress"** (US-53) goes by title too (`CardLibrary.clearProgress`): under All accounts it clears the library of every saved account, an ended one's included, because one that kept its minutes would give them back at the next opening. With one account chosen it clears that account's, as today. Settings still calls the app's `LibraryService`: its confirmation names one account and says that the progress on other servers is kept, which wouldn't be true, so `US-71` b changes the call and the words together (§12).
+
 **What is still lost:**
 - the account that ended was **removed** before its title was opened again with another account (its library stays on the device, US-06 AC3, but no saved account leads to it);
 - a title without a year, and an episode saved before PR 0 whose account has ended: only a record that says its year is written elsewhere;
-- a star taken off, or a film removed, while one account is chosen: that one's library only, as today. Under All accounts, another one's star or minute is still there, and `opened` brings it back. The same for Settings' "Clear watch progress", which clears one server's;
+- a star taken off, or a film removed, while one account is chosen: that one's library only, as today. Under All accounts, another one's star or minute is still there, and `opened` brings it back. The same for "Clear watch progress" with one account chosen: a title opened later under All accounts may bring its minute back from another account;
 - the same for an account that is removed, and saved again after the star was taken off elsewhere;
 - on Home, until the title is opened again: a row shows what the accounts that take part have, and nothing is looked for in their catalogues.
 
@@ -331,6 +333,9 @@ About 7 agent-days for the core. Each pull request turns its part of `cards.spec
 | **`US-71` c. The next episode elsewhere** | After 5 | L6 | S |
 
 0, 1, 2 and 3 can run side by side after this is merged. None needs `CMP-05` or `CMP-03b`.
+
+**What `US-71` b does besides** (`CHORE-CARDS-17`):
+- **"Clear watch progress" goes by title** when `goesByTitle` says so (§8): `apps/web/src/data-privacy.ts` gets `CardLibrary` as its `library`, after the playback stop as today. In `features/settings`, under All accounts: the scope says every saved account, the row works without an account in use as long as one is saved, "lost" names no account, and "kept" says the favourites alone (`settings.data.progress.scope`, `hint`, `lost`, `kept`, `none`, in both languages; 05 §4.12).
 
 **Weight:** the rules are 3 KB (minified, gzip), in the chunk of several accounts, beside `cleanTitle` (6.2 KB with its words), which the grids, the pages and Home load already and share, and which PR 4 brings to the chunk of the other sources. The first download gets nothing. The player's screen has 0.3 KB left of its 60 (59.7 KB since #110). So PR 4's rows, and its words for a next copy, go in the chunk of the other sources (11.5 KB), and its move to the copy chosen (about 20 lines) may not fit: PR 4 then moves a part of that screen to a chunk of its own first. PR 5's offer has the same choice.
 

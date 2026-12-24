@@ -787,6 +787,34 @@ describe('badges and writes stay per library (ADR-0020 §10.5)', () => {
     expect((await rows(t)).films).toEqual(['3:39', '1:19', '2:29']);
   });
 
+  it('“Clear watch progress” of another account’s library: that one’s records, and no star', async () => {
+    const t = await setup({
+      seed: seeded([
+        [1, ['film', '11', 10]],
+        [2, ['film', '21', 20]],
+        [2, ['film', '22', 30]],
+        [2, ['star', 'movie', '21']],
+      ]),
+    });
+    await t.all.ready();
+    await t.all.of(t.key(2)).clearProgress();
+    await flush();
+    expect(t.all.continueWatching.get().map(({ itemKey }) => itemKey)).toEqual([
+      t.keyOf(1, 'movie', '11'),
+    ]);
+    expect(await t.library.repo.progress(t.key(2))).toEqual([]);
+    expect(t.all.favourites.movie.get()).toHaveLength(1);
+    // Refused by the storage: they are still there, and the caller is told.
+    t.app.recordProgress(film(t.key(2), '23', 40));
+    await t.app.flush();
+    await flush();
+    vi.spyOn(t.library.repo, 'clearProgress').mockRejectedValue(
+      fail('STORAGE_FULL', 'clear-progress'),
+    );
+    expect((await failureOf(t.all.of(t.key(2)).clearProgress())).code).toBe('STORAGE_FULL');
+    expect(t.all.continueWatching.get()).toHaveLength(2);
+  });
+
   it('a channel starred in grouped Live TV has its star here', async () => {
     const t = await setup({ seed: EACH });
     const second = t.all.of(t.key(2));

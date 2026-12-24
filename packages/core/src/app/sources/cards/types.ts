@@ -302,4 +302,12 @@ export interface CardLibrary {
    * Rejects when one couldn't be removed; the one that the row shows is then still there.
    */
   remove(records: TitleRecords<Progress>): Promise<void>;
+  /**
+   * Settings' "Clear watch progress" (US-53). Under "All accounts", the minutes of every saved
+   * account's library go, those of one that has ended too: a library that kept its own would give them
+   * back at the next opening. With one account chosen, or one saved, that one's alone, as
+   * `LibraryService.clearProgress`. The player is stopped first (US-53).
+   * Rejects when a library couldn't be cleared: that one is as it was, and the others are cleared.
+   */
+  clearProgress(): Promise<void>;
 }
