@@ -197,7 +197,7 @@ Each ends green and changes nothing that shows until PR 5.
 | 1 | The four lists in the file, format 2; the genre from the lists; the counts in the log (N1 to N8) | L4, L2 for the source | M | 0, `CHORE-SEARCH-17` |
 | 2 | The route, its limits, the benchmark with pages (P1 to P8) | L4 | S | 1 |
 | 3 | The device's call and `SmartTitles`: pages, merge, states (D, E, O); its `entries` and `opened` are `rails.ts`'s, which it tells the first totals (`answered`) | L3 | M | 0; the owner's answer (§6); testable against the port's fake before 2 |
-| 4 | The setting, the presets by household, the backup (T1 to T6). **In review** (PR #PRNUM) | L3 | S | 0 |
+| 4 | The setting, the presets by household, the backup (T1 to T6). **In review** (PR #135) | L3 | S | 0 |
 | 5 | The rails of Movies and Series, and the root's wiring: the setting and the household read first, `opened` at each opening, `SmartSetting.load` after an import (`apps/web/src/backup-service.ts`) | L6, L5 for the root | M | 2, 3, 4, `UI-15` |
 | 6 | The row of Home (H1, H2) | L6 | S | 5, `UI-14` |
 | 7 | Make your own (W1, W2) | L6 | M | 5 |
