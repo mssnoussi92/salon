@@ -18,7 +18,8 @@
 // Smart paste (US-03; 05 §4.2): the fields a paste filled are lit for a moment and named under the
 // paste box (or under the server field, for a link pasted there), and the focus goes to the first
 // field still empty (AC2), or to Check account: nothing is checked before it is pressed (AC1).
-// Unrecognised text changes nothing, and the formats the box reads are listed (AC4).
+// Unrecognised text changes nothing, and the formats the box reads are listed (AC4). A text whose
+// reader is still loading, or didn't load, says so in the same place (PasteWaitNote).
 // Replace in place (US-08; 05 §4.2 replace mode) at `/accounts/:id/replace`: the same page, titled
 // "Replace details for “‹nickname›”", with the saved account's server filled in, so the focus
 // starts on Username (05 §5.4); a short line while the account is read, and a message with ‹ Back
@@ -48,13 +49,14 @@ import styles from './account-form.module.css';
 import {
   createAccountFormModel,
   missingFields,
+  noteFrom,
   type AccountFormModel,
   type FormMode,
   type PasteNote,
   type ServerHint,
 } from './account-form-model.ts';
 import { CheckCard } from './check-card.tsx';
-import { PasteBox, pasteHow } from './paste-box.tsx';
+import { PASTE_AGAIN, PasteBox, pasteHow, PasteWaitNote, stillAtPaste } from './paste-box.tsx';
 import type {
   AccountFormDeps,
   AccountKeeping,
@@ -135,9 +137,21 @@ function Slot({ lit, onInput, children }: SlotProps) {
   );
 }
 
+/** The server field's place: after the paste box, with its own paste's Try again before Username. */
+const SERVER_ORDER = -1;
+
+interface PasteNoteProps {
+  readonly note: PasteNote;
+  readonly onAgain: () => void;
+}
+
 /** What the last paste did, in words: the fields filled and still empty, or the formats read. */
-function PasteNoteText({ note }: { readonly note: PasteNote }) {
+function PasteNoteText({ note, onAgain }: PasteNoteProps) {
   const { t } = useTranslator();
+  if (note.s === 'reading' || note.s === 'unread') {
+    const place = note.from === 'server' ? { order: SERVER_ORDER + 0.5 } : {};
+    return <PasteWaitNote wait={note} onAgain={onAgain} {...place} />;
+  }
   if (note.s === 'filled') {
     return <Notice live text={t('onboarding.form.paste.filled', note.filled, note.missing)} />;
   }
@@ -169,6 +183,8 @@ function FormBody({ model, keeping }: BodyProps) {
   serverBefore.current = fields.server;
   // The paste last acted on: a note already there when the form is drawn again moves nothing.
   const placed = useRef(pasteNote);
+  const atPaste = stillAtPaste(engine, scoped);
+  const atAgain = engine.focused.get()?.id === scoped(PASTE_AGAIN);
 
   /** The field focused and edited: its keyboard opens (TV: UNVERIFIED, G0-1, G0-2; 05 UV-5). */
   const editField = (field: LoginField): void => {
@@ -189,7 +205,9 @@ function FormBody({ model, keeping }: BodyProps) {
   useEffect(() => {
     if (pasteNote === placed.current) return;
     placed.current = pasteNote;
-    if (pasteNote?.s !== 'filled') return;
+    // Read after Try again, and not recognised: back to the text, to fix it (AC4).
+    if (pasteNote?.s === 'unknown' && atAgain) engine.focus(scoped('paste'));
+    if (pasteNote?.s !== 'filled' || (pasteNote.late && !atPaste)) return;
     const [first] = pasteNote.missing;
     if (first === undefined) engine.focus(scoped('submit'));
     else editField(first);
@@ -225,8 +243,10 @@ function FormBody({ model, keeping }: BodyProps) {
     serverBefore.current = target.value;
     if (how !== null) model.pasteServer(target.value);
   };
-  const serverNote = pasteNote?.s === 'filled' && pasteNote.from === 'server' ? pasteNote : null;
-  const boxNote = serverNote === null ? pasteNote : null;
+  const from = noteFrom(pasteNote);
+  const noteText = pasteNote !== null && (
+    <PasteNoteText note={pasteNote} onAgain={() => model.pasteAgain()} />
+  );
   return (
     <div ref={root}>
       <FocusZone id="form" layout="column" order={1} defaultChild={entry} class={styles.fields}>
@@ -241,13 +261,14 @@ function FormBody({ model, keeping }: BodyProps) {
               onType={(text) => model.typePaste(text)}
               onLeave={() => model.leavePaste()}
             />
-            {boxNote !== null && <PasteNoteText note={boxNote} />}
+            {from === 'box' && noteText}
             <p class={styles.or}>{t('onboarding.form.or')}</p>
           </div>
         )}
         <Slot lit={lit('server')} onInput={onServerInput}>
           <TextField
             id="server"
+            focus={{ order: SERVER_ORDER }}
             type="url"
             label={t('onboarding.form.server')}
             placeholder={EXAMPLE_SERVER}
@@ -259,7 +280,7 @@ function FormBody({ model, keeping }: BodyProps) {
             {...withText('error', errorOf('server'))}
           />
         </Slot>
-        {serverNote !== null && <PasteNoteText note={serverNote} />}
+        {from === 'server' && noteText}
         <Slot lit={lit('username')}>
           <TextField
             id="username"

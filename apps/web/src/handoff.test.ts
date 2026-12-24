@@ -54,7 +54,7 @@ function fakeAccounts(problem: WelcomeProblem | null, saved: number) {
     ok: true as const,
     value: { sourceType: 'xtream', config: {}, secrets: { username: 'USER', password: 'PASS' } },
   }));
-  const parsePaste = vi.fn(() => null);
+  const pasteReader = vi.fn(() => Promise.resolve(() => null));
   const cleanServer = vi.fn((text: string) => ({
     ok: true as const,
     server: text,
@@ -76,11 +76,11 @@ function fakeAccounts(problem: WelcomeProblem | null, saved: number) {
     session: {
       problem: writable(problem),
       saved: { removeAll } as unknown as HandoffAccounts['session']['saved'],
-      parsePaste,
+      pasteReader,
       cleanServer,
     },
   };
-  return { accounts, keepAll, removeAll, list, draft, parsePaste, cleanServer };
+  return { accounts, keepAll, removeAll, list, draft, pasteReader, cleanServer };
 }
 
 function partsWith(capabilities: ServerCapabilities | null, accounts?: HandoffAccounts) {
@@ -188,7 +188,7 @@ describe('when Send to TV shows (US-05b; ADR-0012 §11)', () => {
   });
 
   it('a new account: the account service’s draft, the login’s paste and clean-up, the login’s nickname', () => {
-    const { accounts, draft, parsePaste, cleanServer } = fakeAccounts(null, 0);
+    const { accounts, draft, pasteReader, cleanServer } = fakeAccounts(null, 0);
     const { form } = sendOf(partsWith(CAPABILITIES, accounts).parts).deps;
     const fields = { server: 'http://provider.example:8080', username: 'USER', password: 'PASS' };
     expect(form.draft(fields).ok).toBe(true);
@@ -197,8 +197,8 @@ describe('when Send to TV shows (US-05b; ADR-0012 §11)', () => {
       username: 'USER',
       password: 'PASS',
     });
-    form.parsePaste('text');
-    expect(parsePaste).toHaveBeenCalledWith('text');
+    void form.pasteReader();
+    expect(pasteReader).toHaveBeenCalledOnce();
     form.cleanServer('provider.example:8080');
     expect(cleanServer).toHaveBeenCalledWith('provider.example:8080');
     // The host partly hidden and the date: never a user name.

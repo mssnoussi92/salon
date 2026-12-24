@@ -90,7 +90,7 @@ describe('the saved session (WSK-02)', () => {
 
   it('storage inspection: the credentials are in the SecretStore and nowhere else', async () => {
     const { on, started, session } = await saved();
-    session.parsePaste(`${SERVER}/get.php?username=USER&password=PASS`);
+    (await session.pasteReader())(`${SERVER}/get.php?username=USER&password=PASS`);
     await signIn(session, FIELDS, signal());
     const { secrets, ...library } = libraryRows(on.memory);
     expect(JSON.stringify(library)).not.toMatch(CREDENTIALS);
@@ -296,7 +296,7 @@ describe('the saved session (WSK-02)', () => {
   it('every credential the login reads goes to the redactor with the saved ones', async () => {
     const { started, session } = await saved();
     await signIn(session, FIELDS, signal());
-    session.parsePaste(`${SERVER}/get.php?username=OTHERUSER&password=OTHERPASS`);
+    (await session.pasteReader())(`${SERVER}/get.php?username=OTHERUSER&password=OTHERPASS`);
     session.cleanServer(`${SERVER}/get.php?username=THIRDUSER&password=THIRDPASS`);
     expect(started.secrets[started.secrets.length - 1]).toEqual([
       'USER',
@@ -1072,12 +1072,11 @@ describe('the page session (no storage, 03 §6.4; WSK-01’s)', () => {
     expect(session.cleanServer('')).toEqual({ ok: false, error: 'required' });
   });
 
-  it('smart paste: a provider link fills all three fields, and its credentials go to the redactor', () => {
+  it('smart paste: a provider link fills all three fields, and its credentials go to the redactor', async () => {
     const { session, setSecrets } = setup();
-    expect(session.parsePaste(`${SERVER}/get.php?username=USER&password=PASS&type=m3u`)).toEqual(
-      FIELDS,
-    );
+    const read = await session.pasteReader();
+    expect(read(`${SERVER}/get.php?username=USER&password=PASS&type=m3u`)).toEqual(FIELDS);
     expect(setSecrets).toHaveBeenCalledWith(['USER', 'PASS']);
-    expect(session.parsePaste('nothing to see')).toBeNull();
+    expect(read('nothing to see')).toBeNull();
   });
 });

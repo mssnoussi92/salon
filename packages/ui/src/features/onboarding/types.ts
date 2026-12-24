@@ -24,9 +24,9 @@ import type {
 import type { ReadableStore } from '@salon/core/ports';
 import type { ScreenModel, ScreenModule } from '../../shell/types.ts';
 import type { ReceiveEntry } from '../handoff/receive-types.ts';
-import type { LoginFields, ServerChange } from './fields.ts';
+import type { LoginFields, PasteReader, ServerChange } from './fields.ts';
 
-export type { LoginField, LoginFields, ServerChange } from './fields.ts';
+export type { LoginField, LoginFields, PasteReader, ServerChange } from './fields.ts';
 
 /** The account form (S02) as the welcome uses it. */
 export interface AccountForm {
@@ -181,8 +181,12 @@ export interface AccountSession {
   readonly keeping: AccountKeeping;
   /** Said above the form in the welcome until an account is signed in or out. */
   readonly problem: ReadableStore<WelcomeProblem | null>;
-  /** Smart paste (CORE-04a `parseXtreamPaste`): the fields found, or null when nothing is. */
-  parsePaste(text: string): Partial<LoginFields> | null;
+  /**
+   * Smart paste's reader (CORE-04a `parseXtreamPaste`), a lazy chunk (CHORE-SIZE-17): the form asks
+   * for it as it opens and doesn't wait for it. Rejects when it didn't load; the next call asks
+   * again.
+   */
+  pasteReader(): Promise<PasteReader>;
   cleanServer(text: string): CleanServer;
   /**
    * The account check (10 s, never retried; US-04): nothing is saved until the card's Save account

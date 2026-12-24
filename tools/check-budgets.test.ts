@@ -1,9 +1,9 @@
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BUDGETS, main, measureBudgets, type Manifest } from './check-budgets.ts';
+import { BUDGETS, LAZY_PARTS, main, measureBudgets, type Manifest } from './check-budgets.ts';
 
 let dir: string;
 beforeEach(() => {
@@ -222,6 +222,42 @@ describe('measureBudgets', () => {
     expect(measureBudgets(dir, eager).problems).toEqual([
       '_vendor.js: a playback engine is in the first download (PRD §5.1, US-43 AC2)',
     ]);
+  });
+});
+
+describe('the parts that load with their screens (CHORE-SIZE-17)', () => {
+  const root = new URL('../', import.meta.url);
+
+  it.each(LAZY_PARTS)('$source is refused in the first download only', ({ source, text }) => {
+    writeBuild();
+    write({ 'assets/settings.js': `const part = "${text}";` });
+    expect(measureBudgets(dir, MANIFEST).problems).toEqual([]);
+    // In the entry, in a chunk it imports, in the data worker.
+    for (const file of ['assets/index.js', 'assets/vendor.js', 'assets/data-worker.js']) {
+      writeBuild();
+      write({ [file]: `const part = "${text}";` });
+      expect(measureBudgets(dir, MANIFEST).problems).toEqual([
+        `${source} is in the first download: it loads with the screens that use it`,
+      ]);
+    }
+  });
+
+  it.each(LAZY_PARTS)('$source has the text it is known by, and no other source', (part) => {
+    const holders = [
+      'packages/core/src',
+      'packages/ui/src',
+      'packages/platform-web/src',
+      'apps/web/src',
+    ]
+      .flatMap((folder) =>
+        readdirSync(new URL(`${folder}/`, root), { recursive: true, encoding: 'utf8' }).map(
+          (file) => `${folder}/${file}`,
+        ),
+      )
+      // The catalogues are lazy, and name what they translate.
+      .filter((file) => /\.tsx?$/.test(file) && !/\.test|test-support|messages\./.test(file))
+      .filter((file) => readFileSync(new URL(file, root), 'utf8').includes(part.text));
+    expect(holders).toEqual([part.source]);
   });
 });
 

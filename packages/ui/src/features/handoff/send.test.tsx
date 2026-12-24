@@ -5,8 +5,10 @@
 import { appError } from '@salon/core/domain';
 import { afterEach, describe, expect, it } from 'vitest';
 import { spokenText } from '../../components/test-support.tsx';
+import type { PasteReader } from '../onboarding/types.ts';
 import {
   DAY,
+  deferred,
   DRAFT,
   fakeSendDeps,
   idOf,
@@ -421,6 +423,107 @@ describe('a new account (05 §4.3.2 "Send a new account instead")', () => {
     expect(s.field('Server address').value).toBe('http://provider.example:8080');
     expect(s.field('Username').value).toBe('USER');
     expect(s.focused()).toBe('password');
+  });
+
+  describe('a paste whose reader, a lazy chunk, isn’t there (CHORE-SIZE-17)', () => {
+    const SERVER = 'http://provider.example:8080';
+
+    /** The new account's form open on `deps`, the code typed, `text` pasted in the box. */
+    async function pasted(deps: FakeSendDeps, text = 'a provider’s message') {
+      const s = await startSend(deps);
+      s.typeCode(CODE);
+      sync(() => s.button('Send a new account instead').click());
+      const box = s.host.querySelector('textarea');
+      if (box === null) throw new Error('no paste box');
+      box.focus();
+      sync(() => {
+        box.value = text;
+        box.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste' }));
+      });
+      return { s, box };
+    }
+
+    it('the text waits, says so, and fills the form as the reader comes', async () => {
+      const deps = two();
+      deps.form.parsePaste.mockReturnValue({ server: SERVER, username: 'USER' });
+      const reader = deferred<PasteReader>();
+      deps.form.pasteReader.mockReturnValueOnce(reader.promise);
+      const { s, box } = await pasted(deps);
+      expect(s.host.textContent).toContain('Reading the text…');
+      sync(() => box.dispatchEvent(new Event('blur')));
+      reader.resolve(deps.form.parsePaste);
+      await settle();
+      expect(deps.form.pasteReader).toHaveBeenCalledOnce();
+      expect(deps.form.parsePaste).toHaveBeenCalledOnce();
+      expect(s.field('Username').value).toBe('USER');
+      expect(box.value).toBe('');
+      expect(s.focused()).toBe('password');
+    });
+
+    it('a code corrected meanwhile keeps the focus; an edited text isn’t read as it was', async () => {
+      const deps = two();
+      deps.form.parsePaste.mockReturnValue({ server: SERVER, username: 'USER' });
+      const reader = deferred<PasteReader>();
+      deps.form.pasteReader.mockReturnValue(reader.promise);
+      const { s } = await pasted(deps);
+      const { id } = s.engine.focused.get() ?? { id: '' };
+      sync(() => s.engine.focus(id.replace(/paste$/, 'code')));
+      reader.resolve(deps.form.parsePaste);
+      await settle();
+      expect(s.field('Username').value).toBe('USER');
+      expect(s.focused()).toBe('code');
+
+      const other = two();
+      const late = deferred<PasteReader>();
+      other.form.pasteReader.mockReturnValue(late.promise);
+      const edited = await pasted(other);
+      sync(() => {
+        edited.box.value = 'a provider’s messages';
+        edited.box.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      });
+      expect(edited.s.host.textContent).not.toContain('Reading the text…');
+      late.resolve(other.form.parsePaste);
+      await settle();
+      expect(other.form.parsePaste).not.toHaveBeenCalled();
+    });
+
+    it('not loaded: the words and Try again, which reads the text once it is there', async () => {
+      const deps = two();
+      deps.form.pasteReader.mockRejectedValueOnce(new TypeError('no chunk'));
+      deps.form.pasteReader.mockRejectedValueOnce(new TypeError('no chunk'));
+      const { s, box } = await pasted(deps);
+      await settle();
+      expect(s.host.textContent).toContain('This text couldn’t be read');
+      // Left as it is: the text stays, and leaving the box doesn't ask again by itself.
+      sync(() => box.dispatchEvent(new Event('blur')));
+      await settle();
+      expect(deps.form.pasteReader).toHaveBeenCalledTimes(2);
+
+      sync(() => s.button('Try again').focus());
+      sync(() => s.button('Try again').click());
+      await settle();
+      expect(deps.form.parsePaste).toHaveBeenCalledWith('a provider’s message');
+      expect(s.host.textContent).toContain('This text wasn’t recognised');
+      expect(s.focused()).toBe('paste');
+    });
+
+    it('what is sent is what the fields held when Send was pressed', async () => {
+      const deps = two();
+      deps.form.parsePaste.mockReturnValue({ server: SERVER, username: 'USER', password: 'PASS' });
+      const reader = deferred<PasteReader>();
+      deps.form.pasteReader.mockReturnValue(reader.promise);
+      const { s } = await pasted(deps);
+      s.type('Server address', 'http://other.example');
+      s.type('Username', 'OTHER');
+      s.type('Password', 'OTHERPASS');
+      const answer = deferred<never>();
+      deps.handoff.sendNew.mockReturnValue(answer.promise);
+      sync(() => s.sendButton().click());
+      reader.resolve(deps.form.parsePaste);
+      await settle();
+      expect(deps.form.parsePaste).not.toHaveBeenCalled();
+      expect(s.field('Username').value).toBe('OTHER');
+    });
   });
 
   it('a check that failed shows the error table’s words; the next press sends the same draft', async () => {
