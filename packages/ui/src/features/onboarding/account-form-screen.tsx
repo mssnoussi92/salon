@@ -30,11 +30,12 @@
 import { parseAccountId, type FieldErrorCode } from '@salon/core/domain';
 import { writable, type ReadableStore, type WritableStore } from '@salon/core/ports';
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Button } from '../../components/button.tsx';
 import { cx } from '../../components/control.ts';
 import { EmptyState, Notice } from '../../components/feedback.tsx';
 import { PasswordField, TextField } from '../../components/field.tsx';
+import { pointerPress, useStill } from '../../components/pointer-press.ts';
 import { LoadingLine } from '../../components/spinner.tsx';
 import { isolate } from '../../i18n/bidi.ts';
 import type { MessageKey, Translator } from '../../i18n/types.ts';
@@ -243,9 +244,11 @@ function FormBody({ model, keeping }: BodyProps) {
     serverBefore.current = target.value;
     if (how !== null) model.pasteServer(target.value);
   };
-  const from = noteFrom(pasteNote);
-  const noteText = pasteNote !== null && (
-    <PasteNoteText note={pasteNote} onAgain={() => model.pasteAgain()} />
+  // Leaving the paste box for a button reads what was typed in it: its note waits for the click.
+  const note = useStill(pasteNote);
+  const from = noteFrom(note);
+  const noteText = note !== null && (
+    <PasteNoteText note={note} onAgain={() => model.pasteAgain()} />
   );
   return (
     <div ref={root}>
@@ -355,85 +358,47 @@ function withText<K extends string>(
 }
 
 /**
- * What ends a press: its release; or, without one, selected text dragged away and the keys taking
- * over (so a release that never came can't hold the form for good).
- */
-const PRESS_ENDS = ['mouseup', 'pointercancel', 'keydown'] as const;
-
-/**
  * TV: while a field is edited, the form shifts up so the field sits in the top third of the screen,
  * above the system keyboard (05 §4.2). One layout read when editing starts, none on a key press;
  * the outer box never moves, so the field's place is read without the shift. UNVERIFIED (G0-1,
  * G0-2): how much of the screen each TV's keyboard covers.
  *
- * The form never moves under a press (CHORE-FORM-16; 05 §5.6). The mouse's or the LG pointer's
- * `mousedown` takes the focus from the field: were the form to come down then, the release would
- * land beside the button and there would be no click. So a shift that comes with the button down
- * waits for its release. A finger's tap sends the same `mousedown` and `mouseup`.
+ * The form never moves under a press (CHORE-FORM-16; `pointerPress`): it takes its new place after
+ * the click, read once the lines that waited for it too are on the page (CHORE-FORM-17).
  */
 function useTvLift(tv: boolean) {
   const [lift, setLift] = useState(0);
+  /** The box of the field being edited. */
+  const [edited, setEdited] = useState<HTMLElement | null>(null);
+  const pressing = useStore(pointerPress);
   const outer = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
-  /** The press under way, with the last shift asked for during it. */
-  const press = useRef<{ shift?: number } | null>(null);
-  const shiftTo = (shift: number): void => {
-    if (press.current === null) setLift(shift);
-    else press.current.shift = shift;
-  };
-  useEffect(() => {
-    if (!tv) return undefined;
-    let frame = 0;
-    const down = (event: MouseEvent): void => {
-      // Another button's press has no click, and may end in a menu, without a `mouseup`.
-      if (event.button !== 0) return;
-      cancelAnimationFrame(frame);
-      press.current ??= {};
-    };
-    // The click comes in the task of its `mouseup`, if there is one: the next frame is after it.
-    const up = (): void => {
-      if (press.current === null) return;
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const shift = press.current?.shift;
-        press.current = null;
-        if (shift !== undefined) setLift(shift);
-      });
-    };
-    document.addEventListener('mousedown', down, true);
-    for (const end of PRESS_ENDS) document.addEventListener(end, up, true);
-    window.addEventListener('blur', up);
-    return () => {
-      cancelAnimationFrame(frame);
-      press.current = null;
-      document.removeEventListener('mousedown', down, true);
-      for (const end of PRESS_ENDS) document.removeEventListener(end, up, true);
-      window.removeEventListener('blur', up);
-    };
-  }, [tv]);
+  useLayoutEffect(() => {
+    if (pressing) return;
+    const view = edited?.ownerDocument.defaultView ?? null;
+    const [from, moved] = [outer.current, inner.current];
+    if (edited === null || view === null || from === null || moved === null) {
+      setLift(0);
+      return;
+    }
+    // Where the field's bottom would be without the shift: the inner box's own offset.
+    const bottom =
+      from.getBoundingClientRect().top +
+      edited.getBoundingClientRect().bottom -
+      moved.getBoundingClientRect().top;
+    setLift(Math.max(0, Math.ceil(bottom - view.innerHeight / 3)));
+  }, [edited, pressing]);
   return {
     outer,
     inner,
     lift: tv ? lift : 0,
     onFocusIn: (event: FocusEvent): void => {
       const target = event.target;
-      const box = target instanceof HTMLInputElement ? target.parentElement : null;
-      const view = box === null ? null : box.ownerDocument.defaultView;
-      const [from, moved] = [outer.current, inner.current];
-      if (!tv || box === null || view === null || from === null || moved === null) {
-        shiftTo(0);
-        return;
-      }
-      // Where the field's bottom would be without the shift: the inner box's own offset.
-      const bottom =
-        from.getBoundingClientRect().top +
-        box.getBoundingClientRect().bottom -
-        moved.getBoundingClientRect().top;
-      shiftTo(Math.max(0, Math.ceil(bottom - view.innerHeight / 3)));
+      setEdited(tv && target instanceof HTMLInputElement ? target.parentElement : null);
     },
     onFocusOut: (event: FocusEvent): void => {
       const next = event.relatedTarget;
-      if (!(next instanceof Node) || outer.current?.contains(next) !== true) shiftTo(0);
+      if (!(next instanceof Node) || outer.current?.contains(next) !== true) setEdited(null);
     },
   };
 }

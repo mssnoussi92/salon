@@ -173,11 +173,14 @@ interface HappyDomWindow {
 }
 
 const DEFAULT_WIDTH = 1024;
+/** A test gave the window a width of its own. */
+let resized = false;
 
 function setWindowWidth(width: number): void {
   const { happyDOM } = window as unknown as HappyDomWindow;
   if (happyDOM === undefined) throw new Error('setWindowWidth: happy-dom only');
   happyDOM.setViewport({ width });
+  resized = width !== DEFAULT_WIDTH;
 }
 
 /** A page with a heading: Home, Welcome, Accounts. */
@@ -259,7 +262,7 @@ export function stopSend(): void {
   for (const harness of running.splice(0)) harness.stop();
   document.body.replaceChildren();
   document.documentElement.removeAttribute('data-ui');
-  setWindowWidth(DEFAULT_WIDTH);
+  if (resized) setWindowWidth(DEFAULT_WIDTH);
 }
 
 /** The shell with Send to TV, the root's way, open on `path` (default `/send`). */
