@@ -84,7 +84,7 @@ export type ShownProblem =
   | { readonly s: 'unsure' }
   /** Ticked accounts whose saved details can't be read: unticked; nothing was sent. */
   | { readonly s: 'accounts'; readonly count: number }
-  /** More than 20 (the button stops it first). */
+  /** More than 40 (the button stops it first). */
   | { readonly s: 'too-many' }
   /** The new account's check (ONB-06): the error table's words. */
   | { readonly s: 'check'; readonly error: AppError; readonly status?: AccountStatus };
