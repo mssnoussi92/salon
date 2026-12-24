@@ -181,8 +181,10 @@ export function createAccountService(deps: AccountServicesDeps, core: SessionCor
       status: made.status,
       updatedAt: clock.now(),
     };
-    // The companion's index was built for the old server (v0.2).
-    if (!sameHost) delete next.indexRef;
+    // The companion's index is of one user name on one server (ADR-0011 §1): a new trial on the same
+    // server would search the old one's list.
+    const sameIndex = sameHost && old?.username === draft.secrets.username;
+    if (!sameIndex) delete next.indexRef;
     try {
       await records.put(next);
     } catch (caught) {
@@ -190,6 +192,7 @@ export function createAccountService(deps: AccountServicesDeps, core: SessionCor
       throw failAs(caught, op);
     }
     state.keep(next);
+    if (!sameIndex) state.noteReplaced(id);
     state.noteSaved(id, draft.secrets);
     // The new credentials count from the check just made.
     pacer.seed(id, made);

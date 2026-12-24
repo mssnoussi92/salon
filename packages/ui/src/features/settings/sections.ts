@@ -93,19 +93,3 @@ export function rowsIn(section: Section, mode: UiMode): readonly RowId[] {
   const hidden: readonly RowId[] = mode === 'tv' ? BACKUP_ROWS : [];
   return section.rows.filter((row) => !hidden.includes(row));
 }
-
-/** The routes of the pages other items build (03 §3.6). */
-export const PAGE_PATHS = {
-  tracks: '/settings/audio',
-  languages: '/settings/languages',
-  diagnostics: '/diagnostics',
-} as const;
-
-/** About (S19, 05 §4.12): its own screen on the phone, and from Welcome (US-54). */
-export const ABOUT_PATH = '/about';
-
-/** About → Open-source licences (US-54; 04 §8 "About → Licences"): the build's packages. */
-export const LICENCES_PATH = '/about/licences';
-
-/** Settings itself: the header's tab (UI-07) and Home's tile (US-16) open it. */
-export const SETTINGS_PATH = '/settings';

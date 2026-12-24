@@ -100,9 +100,10 @@ const isIndexStep = (value: unknown): value is IndexStep =>
   typeof value === 'string' && Object.keys(INDEX_STEPS).includes(value);
 
 /**
- * An index's status (CORE-01e; ADR-0011 §1). Unknown keys are dropped, and so is a `step` or an
- * `error` this build doesn't know: they only explain the state, and a newer server may have more
- * of them. A dropped `error` leaves `failed` without a reason. Another `state` is refused.
+ * An index's status (CORE-01e; ADR-0011 §1). Unknown keys are dropped, and so is a `step` this build
+ * doesn't know: it only explains the state, and a newer server may have more of them. An `error` it
+ * doesn't know reads as `UNKNOWN`: `failed` without one would say that a device stopped the build.
+ * Another `state` is refused.
  */
 export const IndexStatusSchema = v.pipe(
   v.object({
@@ -116,7 +117,7 @@ export const IndexStatusSchema = v.pipe(
   v.transform(({ step, error, ...status }) => ({
     ...status,
     ...(isIndexStep(step) ? { step } : {}),
-    ...(isErrorCode(error) ? { error } : {}),
+    ...(error === undefined ? {} : { error: isErrorCode(error) ? error : ('UNKNOWN' as const) }),
   })),
 );
 

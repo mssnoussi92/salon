@@ -49,6 +49,10 @@ export interface AccountState {
   noteSaved(id: AccountId, secrets: SourceSecrets | undefined): void;
   /** Credentials typed in this page (drafts): masked in every log line until the page closes. */
   noteTyped(secrets: SourceSecrets): void;
+  /** The account is another one now, with the same ID: its host or its user name was replaced. */
+  noteReplaced(id: AccountId): void;
+  /** Whether that has happened since this moment (`Clock.monotonic`). */
+  replacedSince(id: AccountId, at: number): boolean;
   dispose(): void;
 }
 
@@ -102,6 +106,7 @@ export function createAccountState(deps: AccountStateDeps): AccountState {
   let queue: Promise<unknown> = Promise.resolve();
   const saved = new Map<AccountId, readonly string[]>();
   const typed = new Set<string>();
+  const replacedAt = new Map<AccountId, number>();
 
   function serverNow(account: Account): number {
     return pacer.serverNow(account.id) ?? clock.now() + (account.status.clockOffsetMs ?? 0);
@@ -209,6 +214,10 @@ export function createAccountState(deps: AccountStateDeps): AccountState {
       for (const value of valuesOf(secrets)) typed.add(value);
       if (typed.size !== before) pushSecrets();
     },
+    noteReplaced(id) {
+      replacedAt.set(id, clock.monotonic());
+    },
+    replacedSince: (id, at) => (replacedAt.get(id) ?? -1) >= at,
     dispose() {
       disposed = true;
       tick?.();
