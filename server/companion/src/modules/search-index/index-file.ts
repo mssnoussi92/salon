@@ -462,9 +462,11 @@ export function openIndexFile(path: string): Promise<Result<OpenIndex, FileProbl
       search: searchEngineOf(packed),
       positionsIn: (kind, categoryId) => positionsIn(packed, kind, categoryId),
       async itemsAt(positions) {
-        const wrong = positions.find((at) => !(isSize(at) && at < titles));
+        // Where it stands, not what it is: a wrong position can be `undefined`, as one read past the
+        // end of a list is.
+        const wrong = positions.findIndex((at) => !(isSize(at) && at < titles));
         // Before `tried`, which takes any failure for the file's.
-        if (wrong !== undefined) throw new RangeError(`itemsAt: no title at ${wrong}`);
+        if (wrong >= 0) throw new RangeError(`itemsAt: no title at ${positions[wrong]}`);
         return tried(() => itemsIn(blocks, positions));
       },
       bytes: end * PARSED_SIZE + bytes + sum(header.items),

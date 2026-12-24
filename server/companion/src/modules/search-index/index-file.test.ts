@@ -477,7 +477,8 @@ describe('F5 a file that is not a whole index of this format', () => {
 
   it('F9 is not what a wrong position says: that is a mistake of ours, and the file is good', async () => {
     const { itemsAt } = await opened(path);
-    for (const at of [600, 1_000, -1, 0.5, Number.NaN]) {
+    // The last one is what `list[row] as number` gives past the end of a list.
+    for (const at of [600, 1_000, -1, 0.5, Number.NaN, undefined as unknown as number]) {
       await expect(itemsAt([0, at]), `${at}`).rejects.toThrow(`itemsAt: no title at ${at}`);
     }
     expect(await itemsAt([0, 599])).toMatchObject({ ok: true });

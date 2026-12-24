@@ -228,7 +228,9 @@ describe('an index that is not there', () => {
   it('R12 a title asked for by mistake fails that request, and the good file stays', async () => {
     await put(A, 'Phare');
     const { residents, lines, opened } = residentsOf();
-    await expect(residents.use(A, ({ itemsAt }) => itemsAt([1]))).rejects.toThrow(RangeError);
+    for (const at of [1, undefined as unknown as number]) {
+      await expect(residents.use(A, ({ itemsAt }) => itemsAt([at]))).rejects.toThrow(RangeError);
+    }
     expect(lines.map(([message]) => message)).toEqual(['index opened']);
     expect([readdirSync(dir), files.count()]).toEqual([[`${A}.rows`], 1]);
     expect(await residents.use(A, names)).toEqual(['Phare']);
