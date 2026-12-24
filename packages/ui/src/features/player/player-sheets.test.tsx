@@ -1,15 +1,18 @@
 // The sheets over the player are a part of its own (CHORE-SIZE-18; ./sheets.ts), in the real shell:
 // asked for once the picture has played for 2 s and at once under a panel; a press before it is
-// there says "Loading…", runs once when it comes, the last one pressed; Back takes it back, another
-// channel or a panel drops it; one that doesn't come is a toast, the film plays on, and the next
-// press asks again. The part's one load for the page is tested apart.
+// there says "Loading…", runs once when it comes, the last one pressed; Back takes it back, the
+// channel list, another channel, a panel or another dialog drops it; one that doesn't come is a
+// toast, the film plays on, and the next press asks again. The part's one load for the page is
+// tested apart.
 import { appError } from '@salon/core/domain';
 import type { PlaybackTracks } from '@salon/core/ports';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installDom, type Dom } from '../../virtual/test-support.tsx';
+import { fakeCatalogue } from '../live/test-support.tsx';
 import { streamLinkEn } from '../stream-link/messages.en.ts';
 import { playerEn } from './messages.en.ts';
 import { playerFr } from './messages.fr.ts';
+import { CONTROLS_HIDE_MS } from './seek.ts';
 import { sheetsPart, SHEETS_AFTER_MS } from './sheets.ts';
 import {
   CHANNEL,
@@ -212,6 +215,85 @@ describe('a press before the part is there', () => {
     expect(p.focused()).toBe('picture');
     await part.give();
     expect(dialogs()).toHaveLength(0);
+  });
+
+  it('from the picture too, once the controls have gone: the film plays on', async () => {
+    const p = await film();
+    goTo(p, 'subtitles');
+    p.press('ok');
+    p.act(() => p.clock.advance(CONTROLS_HIDE_MS));
+    expect(p.shown()).toBe(false);
+    expect(p.focused()).toBe('picture');
+    p.press('back');
+    expect(p.text()).not.toContain(playerEn['player.sheets.loading']);
+    expect(p.playback.stop).not.toHaveBeenCalled();
+    await part.give();
+    expect(dialogs()).toHaveLength(0);
+    // The next Back leaves, as ever.
+    p.press('back');
+    expect(p.playback.stop).toHaveBeenCalledExactlyOnceWith('back');
+  });
+
+  it('under a failure too: Back takes the press back, the next one goes to the panel', async () => {
+    const p = await film();
+    p.act(() =>
+      p.playback.state.set({
+        s: 'failed',
+        ctx: p.playback.last(),
+        error: appError('STREAM_FAILED', 'play'),
+        external: [],
+      }),
+    );
+    p.press('down');
+    expect(p.focused()).toBe('more');
+    p.press('ok');
+    expect(p.text()).toContain(playerEn['player.sheets.loading']);
+    p.press('back');
+    expect(p.text()).not.toContain(playerEn['player.sheets.loading']);
+    expect(p.focused()).toBe('more');
+    p.press('back');
+    expect(p.focused()).toBe('retry');
+    await part.give();
+    expect(dialogs()).toHaveLength(0);
+  });
+
+  it('the channel list opened after it drops it: no menu over the list, nor once it has closed', async () => {
+    const p = await startPlayer({ uiMode: 'tv', services: { catalogue: fakeCatalogue() } });
+    await p.openContext(zapContextOf(liveChannels(3), 0));
+    p.act(() => {
+      p.playback.playing();
+      p.playback.tracks.set(TRACKS);
+    });
+    p.press('right');
+    expect(p.focused()).toBe('subtitles');
+    p.press('ok');
+    expect(p.text()).toContain(playerEn['player.sheets.loading']);
+    for (let i = 0; i < 4 && p.focused() !== 'guide-open'; i += 1) p.press('left');
+    expect(p.focused()).toBe('guide-open');
+    p.press('ok');
+    expect(p.host.querySelector('[data-guide]')).not.toBeNull();
+    expect(p.text()).not.toContain(playerEn['player.sheets.loading']);
+    p.press('back');
+    expect(p.host.querySelector('[data-guide]')).toBeNull();
+    await part.give();
+    expect(dialogs()).toHaveLength(0);
+  });
+
+  it('another dialog drops it: "Still watching?" stays alone on screen', async () => {
+    const p = await startPlayer({ uiMode: 'tv' });
+    await p.open(CHANNEL);
+    p.act(() => {
+      p.playback.playing();
+      p.playback.tracks.set(TRACKS);
+    });
+    p.press('right');
+    p.press('ok');
+    p.act(() => p.playback.stillWatching.set({ deadline: p.clock.monotonic() + 60_000 }));
+    await settled();
+    expect(dialogs()).toHaveLength(1);
+    await part.give();
+    expect(dialogs()).toHaveLength(1);
+    expect(p.focused()).toBe('still-watching.continue');
   });
 
   it('another channel drops it', async () => {

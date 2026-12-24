@@ -52,18 +52,23 @@ export function playerFeature(deps: PlayerDeps): PlayerFeature {
   const volume: VolumeMemory = { level: null };
   /** The screen was loaded without other sources. */
   let alone = false;
-  const live = (): boolean => handoff.ctx?.item.kind === 'live';
   const parts: PlayerParts = {};
-  /** The parts this device and the item handed over need beside the screen (./parts.ts). */
-  const loadParts = () =>
-    Promise.all([
-      deps.uiMode === 'touch' &&
-        parts.touch === undefined &&
-        import('./touch.ts').then((part) => (parts.touch = part)),
-      live() &&
-        parts.guide === undefined &&
-        import('./guide-part.ts').then((part) => (parts.guide = part)),
-    ]);
+  /**
+   * The loads of the parts that the device and the item handed over need beside the screen and that
+   * aren't there (./parts.ts). Read at each opening: the interface mode may be another one since the
+   * last film (US-15 AC2), and a channel may come after it.
+   */
+  const missing = (): (() => Promise<unknown>)[] => {
+    const loads: (() => Promise<unknown>)[] = [];
+    if (deps.uiMode === 'touch' && parts.touch === undefined) {
+      loads.push(() => import('./touch.ts').then((part) => (parts.touch = part)));
+    }
+    if (handoff.ctx?.item.kind === 'live' && parts.guide === undefined) {
+      loads.push(() => import('./guide-part.ts').then((part) => (parts.guide = part)));
+    }
+    return loads;
+  };
+  const loadParts = () => Promise.all(missing().map((load) => load()));
   const screen = acrossAccounts(() =>
     Promise.all([
       import('./player-screen.tsx'),
@@ -87,9 +92,7 @@ export function playerFeature(deps: PlayerDeps): PlayerFeature {
           return loaded;
         },
         stale: (ctx) =>
-          screen.stale(ctx) ||
-          (alone && deps.several?.() === true) ||
-          (live() && parts.guide === undefined),
+          screen.stale(ctx) || (alone && deps.several?.() === true) || missing().length > 0,
       },
     ],
     // `nav`, not `navigation`: that name is the browser's Navigation API to the compat lint.

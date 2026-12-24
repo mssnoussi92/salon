@@ -3,9 +3,10 @@
 // picture has played for 2 s, when the first buffering is over, and at once under a failure's or a
 // stop's panel, whose keys open some of it. From then on a press opens its sheet at once.
 // A press that comes before the part is kept: the chip says "Loading…", and the sheet opens when the
-// part is there, once, the last one pressed. Back takes the press back; another channel or film, a
-// panel that comes or goes and another dialog drop it. A part that doesn't come is a toast in plain
-// words, never a stop: the picture plays on, and the next press asks again.
+// part is there, once, the last one pressed. Back takes the press back; the channel list opened after
+// it, another channel or film, a panel that comes or goes and another dialog drop it. A part that
+// doesn't come is a toast in plain words, never a stop: the picture plays on, and the next press asks
+// again.
 import { writable, type ReadableStore, type Unsubscribe } from '@salon/core/ports';
 import { createContext } from 'preact';
 import { useContext, useLayoutEffect, useMemo } from 'preact/hooks';
@@ -42,8 +43,8 @@ export const sheetsPart = {
   },
 };
 
-/** What the opener follows: the picture, and the item on screen. */
-type SheetsModel = Pick<PlayerModel, 'view' | 'channel' | 'heading'>;
+/** What the opener follows: the picture, the item on screen, and the channel list over it. */
+type SheetsModel = Pick<PlayerModel, 'view' | 'channel' | 'heading' | 'guide'>;
 
 export interface Sheets {
   /** A press waits for the part. */
@@ -57,7 +58,7 @@ export interface Sheets {
 
 export function createSheets(
   { clock, overlays, i18n }: Pick<AppContext, 'clock' | 'i18n' | 'overlays'>,
-  { view, channel, heading }: SheetsModel,
+  { view, channel, heading, guide }: SheetsModel,
 ): Sheets {
   const waiting = writable(false);
   /** The press that waits, a new object each time: an older one's answer finds it replaced. */
@@ -88,6 +89,10 @@ export function createSheets(
   };
   const unfollow = view.subscribe(follow);
   follow();
+  // List was pressed after it: the list has the focus, and no sheet opens over it.
+  const unlisted = guide?.panel.subscribe((panel) => {
+    if (panel !== 'closed') drop();
+  });
   /** What a press is on: the item, with a panel up or not. */
   const place = (): string =>
     `${String(panelUp(view.get()))} ${channel.get()?.itemKey ?? heading.get()}`;
@@ -129,6 +134,7 @@ export function createSheets(
       drop();
       stopTimer();
       unfollow();
+      unlisted?.();
     },
   };
 }
