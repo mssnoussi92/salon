@@ -2257,6 +2257,7 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
 | Playing | Video; controls on demand | Seek bar (VOD) or none (live) |
 | Paused (VOD) | Controls stay visible, no auto-hide | Seek bar |
 | Reconnecting | Small "Reconnecting… (2 of 3)" chip at the top end; video frame frozen | Unchanged; zap or Back cancels (US-24 AC3) |
+| A panel pressed before its part of the app is there (`CHORE-SIZE-18`: the first seconds, on a slow network) | Small "Loading…" chip at the top end; the picture plays on. The panel opens by itself, once; the last press wins. A part that doesn't come: "Part of Salon didn't load. Check this device's connection to the home server, then try again." for 8 s, and the next press asks again | Unchanged; Back takes the press back |
 | Failed | What happened, where the picture was; the player's keys stay (§4.14; OD-14 item 3, US-51c) | **Choose the source** when other accounts are asked (§4.14); else **Try again**, or the condition's own first action (§4.14.2) |
 | Ended | An episode: the next episode's card, then it starts. A film: the wall says it has ended and names the next one, which waits; the keys are on the table (§4.11.2) | **Play now** · **Play next film** |
 | Looking (failed, "Ask me", two or more saved accounts) | The table's first line: "Looking in your other accounts…", then where copies are, or "Not in your other accounts" (§4.11.7) | Unchanged |
