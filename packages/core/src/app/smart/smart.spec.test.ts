@@ -100,6 +100,9 @@ describe('PR 3, an account that can’t answer (DESIGN.md §6)', () => {
   );
   it.todo('E2c a list shorter than the one shown isn’t shown while a page is awaited');
   it.todo('E2d `settle` puts everything in order, also when nothing was said to wait');
+  it.todo(
+    'E2e a film shown below the screen stays in the list when a later account has a newer copy of it',
+  );
   it.todo('E3 one whose provider refuses an index is named, and nothing is asked again');
   it.todo(
     'E4 the others are shown after 400 ms, and one that comes later joins; after 3 s it is named',
@@ -119,6 +122,7 @@ describe('PR 3, the entry that is open', () => {
     'O3 a library’s choices that change ask again, from the first page; what they hide goes at once, held or not',
   );
   it.todo('O4 no filter, no name and no index ID in a log line');
+  it.todo('O5 a card that didn’t change is the same object: the grid draws nothing again');
 });
 
 describe('PR 4, the setting and the presets (DESIGN.md §7, §8)', () => {

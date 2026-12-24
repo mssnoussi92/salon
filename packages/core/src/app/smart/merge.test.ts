@@ -221,6 +221,62 @@ describe('an account that comes late (DESIGN.md §6; AC5, US-71 AC3)', () => {
     }
   });
 
+  /** The films numbered `from` to `from + count - 1`, the same in each account, one a day. */
+  const shared = (n: number, from: number, count: number, newest: number): AccountItem[] =>
+    Array.from({ length: count }, (_, at) =>
+      film(n, `Film ${String(from + at)} (2020)`, newest - at),
+    );
+
+  it.each([
+    ['the same 60 films, dated by one later import', 0, 60],
+    ['20 of them, on screen and below it', 5, 20],
+    ['20 of them, all below the screen', 30, 20],
+  ])('takes no card away from below the screen when it has %s', (_, from, count) => {
+    const own = pages(A, shared(1, 0, 60, 100));
+    const shown = merge([own], { wanted: 500 }).cards;
+    const late = shared(2, from, count, 1_000);
+    const both = [own, pages(B, [film(2, 'Its own (2021)', 2_000), ...late])];
+    const { cards, waiting, awaited } = merge(both, { wanted: 500, held: shown.slice(0, 12) });
+    // Each where it was, with the picture it had; the newer copy is behind it.
+    expect(cards.map(({ key }) => key)).toEqual(shown.map(({ key }) => key));
+    expect(cards.map(({ sources }) => sources)).toEqual(
+      shown.map(({ sources }, at) => {
+        const newer = late[at - from];
+        return newer === undefined ? sources : [...sources, newer];
+      }),
+    );
+    // Only the film that the grid didn't have waits.
+    expect(waiting).toBe(1);
+    expect(awaited).toEqual([]);
+
+    const settled = merge(both, { wanted: 500 }).cards;
+    expect(settled).toHaveLength(61);
+    expect(settled.slice(0, count + 1).every((card) => card.sources[0].accountId === B)).toBe(true);
+  });
+
+  it('leaves the next card the next one when both have the same 2,000 films, and reads no more', () => {
+    const lists = [shared(1, 0, 2_000, 3_000), shared(2, 0, 2_000, 9_000)] as const;
+    const read = [100, 0];
+    const now = (held: MergedCards['cards']) =>
+      merge(
+        [A, B].map((id, at) => pages(id, (lists[at] ?? []).slice(0, read[at]), true)),
+        { wanted: 52, held },
+      );
+    const held = merge([pages(A, lists[0].slice(0, 100), true)]).cards.slice(0, 12);
+    let merged = now(held);
+    while (merged.awaited.length > 0) {
+      for (const id of merged.awaited) (read[id === A ? 0 : 1] as number) += 100;
+      expect(read[1]).toBeLessThanOrEqual(500);
+      merged = now(held);
+    }
+    expect(read).toEqual([100, 500]);
+    expect(merged.cards.map(({ sources }) => sources[0])).toEqual(lists[0].slice(0, 52));
+    // The 400 that A hasn't given yet. Its next page places a hundred of them.
+    expect(merged.waiting).toBe(400);
+    read[0] = 200;
+    expect(now(held).waiting).toBe(300);
+  });
+
   /** Reads B, a page at a time, as long as it is asked for; how much was read. */
   function readLate(list: readonly AccountItem[], options: Partial<MergeOptions>) {
     const own = pages(A, films(1, 60, 100));

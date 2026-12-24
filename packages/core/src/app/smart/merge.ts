@@ -40,8 +40,10 @@ export interface MergedCards {
    */
   readonly cards: readonly TitleCard[];
   /**
-   * Newer than the last held card, and not shown: they take their place once nothing is held. A held
-   * card may go up then too, with a newer copy, and it isn't counted: put them in order at 0 as well.
+   * Films whose copies are all newer than the last held card, and not shown: they take their place
+   * once nothing is held. A film with a copy at or below that card is shown there, and never waits
+   * for its newer one. It may go up then too, held or not, and it isn't counted: put them in order at
+   * 0 as well.
    */
   readonly waiting: number;
   /** Whose next page is needed; empty: there are enough cards, or there are no others. */
@@ -102,15 +104,21 @@ function copiesOf(
  * Copies without a year stay apart, two accounts' too: they join only when an account has a single
  * one by that title, and nobody has seen the whole of its list (`endAccount` is never said).
  *
- * **What is held** goes into the join first, so a held card keeps its place, its key and the copy it
- * shows, gets the others behind it, and stays when no page has it any more (the search's `placed`).
+ * **While cards are held**, the copies go into the join in three parts, and the first copy of a film
+ * says where its card is and what it shows:
+ * 1. the held cards' own: a held card keeps its place, its key and the copy it shows, gets the others
+ *    behind it, and stays when no page has it any more (the search's `placed`);
+ * 2. those at or below the last held card, newest first: a film that has one stands there, so the
+ *    cards just under the screen don't go when another account has a newer copy of them;
+ * 3. those above it: behind the cards of 1 and 2, or on cards of their own, which wait.
+ *
  * `placeCards` isn't for this list: there an account that comes later never changes a card's first
  * copy, and here the newest copy leads.
  *
  * **An account that comes late** is one whose pages all stand above the last held card. Until they
  * reach it, or `maxCards` titles are read, its next page is asked for, whatever the others gave; and
  * the others' cards don't wait for it. After that it is an account like the others, or, when all it
- * gave is newer, it waits as a whole.
+ * gave is newer, it adds no card: copies behind those that are there, and the rest waits.
  *
  * An account that is left out, because it didn't answer, isn't in `accounts`.
  */
@@ -130,7 +138,11 @@ export function mergePages(
   );
 
   const join = createCardJoin();
-  const all = [...copiesOf(held, accounts), ...copies];
+  const all = [
+    ...copiesOf(held, accounts),
+    ...copies.filter(({ copy }) => !isAbove(copy.item)),
+    ...copies.filter(({ copy }) => isAbove(copy.item)),
+  ];
   // Without a key a copy joins nothing: a title that two pages have is still there once.
   join.add(together ? all : all.map(({ copy }) => ({ copy, match: null })));
   const cards = join.cards();

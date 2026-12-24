@@ -43,8 +43,8 @@ export type SmartCards =
       /** Newest added first. A card that didn't change is the same object. */
       readonly cards: readonly TitleCard[];
       /**
-       * Found, and to be placed above what the person looks at: `SmartVisit.settle`. 500 at most
-       * (`MergedCards.waiting`).
+       * Films found that aren't in `cards`, to be placed above what the person looks at:
+       * `SmartVisit.settle`. 500 at most (`MergedCards.waiting`).
        */
       readonly waiting: number;
       /**
@@ -71,7 +71,7 @@ export interface SmartVisit {
    * (`TitleCardsVisit.hold`): those up to the last one on screen.
    */
   hold(count: number): void;
-  /** Nothing is held any more: every card takes its place, a held one with a newer copy too. */
+  /** Nothing is held any more: every card takes its place, a shown one with a newer copy too. */
   settle(): void;
   /** Asks the accounts that didn't answer again. */
   retry(): void;
