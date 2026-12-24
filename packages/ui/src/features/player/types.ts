@@ -12,7 +12,7 @@ import type { PlayContext, ReadableStore, UiMode } from '@salon/core/ports';
 import type { Navigation, PageAccount } from '../../shell/types.ts';
 import type { GroupedZapLists } from '../live/zap-rows.ts';
 import type { LinkWarning } from '../stream-link/link-warning.ts';
-import type { SettingsStore } from './hint-count.ts';
+import type { SettingsStore } from './hint-read.ts';
 
 /** What `playerFeature` takes from the composition root. */
 export interface PlayerDeps {

@@ -1613,6 +1613,7 @@ flowchart TB
 - OK on a Continue watching card **resumes playback directly** (US-40). OK on an Up next card plays the episode from the series' main-button rule (US-34). OK on a favourite film or series opens its detail page.
 - **TV:** one row at a time stands on the table; the focus stays in the row's first visible slot while the row scrolls (anchored scrolling, §5.3).
 - Removing an item from Continue watching (US-40 AC4): the card's ⋯ on touch and on the desktop, with the long press as the shortcut on touch; on the TV the item's detail page (**More**).
+- **A row of a smart category** (`US-64`, a proposal of its design, not built; `UI-14` leaves it the place): at the foot, after the favourites, one by default (recent films in the household's first language), two at most. It is asked of the home server once Home can be used, never waited for, and isn't there without an answer: nothing moves under the focus, and the first start keeps its tiles. Its name says the kind: "Top-rated films" (« Films les mieux notés »), "Top-rated series" (« Séries les mieux notées »), "Films dubbed into Arabic" (« Films doublés en arabe »), "Series dubbed into Arabic" (« Séries doublées en arabe »).
 
 **Under All accounts** (two or more saved accounts, two or more taking part; US-69, [ADR-0020](adr/0020-several-accounts-together.md) §10)
 - **The same rows, from every taking-part library:** Continue (one list by date, 20 cards at most in all), the favourite channels' evening, Favourite films, Favourite series. Two accounts on one server share one library, so their records show once. **With `US-71`** (OD-24, §4.7) a film, a series and an episode show once whichever accounts have them, from the newest record (the next episode is the one after the episode played last, in its account), and the two points below about them (a second card, removing from one server's library only) end: the star and the removal are the title's.
@@ -1658,6 +1659,19 @@ flowchart TB
 ```
 
 **The categories:** Favourites first when not empty, then the provider's order minus the categories that aren't shown (US-63) and adult ones (US-49).
+
+**Smart categories** (`US-64`, a proposal of its design, not built; `UI-15` leaves them the place): between Favourites and the provider's categories, those that are there without a setting first, then the household's own. A small sign stands before the name ("Smart category" in the accessible name); the row, the grid and the focus are a category's. The very first opening still lands on the provider's first category. The wall says the filter in words; there is no Sort and no From, the title added last comes first. ⋯ has **Hide**, **Show on Home**, and off the TV **Change** and **Delete**. "New smart category" ends the list on the phone, the tablet and the laptop, never on the TV. At the foot of the grid, one line names an account that can't answer yet (§4.10's sentences). Without the companion there are none. Reasons: [`smart/DESIGN.md`](../packages/core/src/app/smart/DESIGN.md) §6, §7, §9.
+
+| Name | English | Français |
+|---|---|---|
+| Films, 8 and more | Top rated | Les mieux notés |
+| Films in the household's first language, 7 and more, last 3 years | Recent films in French / in Arabic / in English | Films récents en français / en arabe / en anglais |
+| Films dubbed into Arabic | Dubbed into Arabic | Doublés en arabe |
+| Series, 8 and more | Top rated | Les mieux notées |
+| Series dubbed into Arabic | Dubbed into Arabic | Doublées en arabe |
+| The filter in words | In French, 7 and more, since 2023 | En français, 7 et plus, depuis 2023 |
+| The accessible name | ‹name›, smart category | ‹name›, catégorie intelligente |
+| The last entry (not on the TV) | New smart category | Nouvelle catégorie intelligente |
 
 **Rules**
 - **The focus starts in the channel list**, on the remembered channel or the first channel of the selected category. People come here to watch, not to pick a category.
@@ -1725,7 +1739,7 @@ flowchart TB
 **Rules**
 - **The focus starts in the grid,** at the place it was left, in the category opened last, kept after Salon was closed (J10, §5.5). The very first time it is the first category's grid. It starts on the rail only when that grid has nothing to focus (empty, failed).
 - The rail selects on focus after a 350 ms pause. Right or OK moves into the grid.
-- **Toolbar** (the laptop only; its keys are the second group of the accounts' side sheet on the TV, and the rows of ⋯ on touch): "Action · 1,240 films" · **Sort ▾** (Provider order, Recently added, A–Z, Rating; remembered per device, US-26 AC3) · **⋯ Category options** (Hide this category). Later adds **Filter ▾** between the two (`MOV-03`); the toolbar keeps room for it.
+- **Toolbar** (the laptop only; its keys are the second group of the accounts' side sheet on the TV, and the rows of ⋯ on touch): "Action · 1,240 films" · **Sort ▾** (Provider order, Recently added, A–Z, Rating; remembered per device, US-26 AC3) · **⋯ Category options** (Hide this category). No **Filter ▾** (`MOV-03`): filters are the smart categories above.
 - **The wall is the focus info line (TV):** the focused poster's full clean title, year, rating, **all its language chips** and badge, so long and right-to-left titles are always readable in full somewhere (US-26 AC2). On the TV there is no title and no year under the posters; everywhere else both are (§2.16).
 - Card overlays: **language chips at the top-start corner** (at most two; chips the whole category shares are left off, §4.18), watched tick or thread at the bottom, playability badge at the top end ("MKV" with "Plays in VLC" on the iPhone, US-28). Nothing else on the art.
 - **Back from deep in the grid** jumps to the first row; a second Back leaves (US-12 AC5, v0.1).
@@ -2257,6 +2271,7 @@ One player is reused for every play (US-42 AC6). Overlays live inside the safe a
 | Playing | Video; controls on demand | Seek bar (VOD) or none (live) |
 | Paused (VOD) | Controls stay visible, no auto-hide | Seek bar |
 | Reconnecting | Small "Reconnecting… (2 of 3)" chip at the top end; video frame frozen | Unchanged; zap or Back cancels (US-24 AC3) |
+| A panel pressed before its part of the app is there (`CHORE-SIZE-18`: the first seconds, on a slow network) | Small "Loading…" chip at the top end; the picture plays on. The panel opens by itself, once; the last press wins. A part that doesn't come: "Part of Salon didn't load. Check this device's connection to the home server, then try again." for 8 s, and the next press asks again | Unchanged; Back takes the press back |
 | Failed | What happened, where the picture was; the player's keys stay (§4.14; OD-14 item 3, US-51c) | **Choose the source** when other accounts are asked (§4.14); else **Try again**, or the condition's own first action (§4.14.2) |
 | Ended | An episode: the next episode's card, then it starts. A film: the wall says it has ended and names the next one, which waits; the keys are on the table (§4.11.2) | **Play now** · **Play next film** |
 | Looking (failed, "Ask me", two or more saved accounts) | The table's first line: "Looking in your other accounts…", then where copies are, or "Not in your other accounts" (§4.11.7) | Unchanged |
@@ -3932,7 +3947,7 @@ Components are named as the design system names them in code. Each lists its sta
 | `VirtualList` | Channels, episodes, categories, accounts | Anchored third slot; only visible rows + one screen rendered (US-56) |
 | `CategoryRail` | Live, Movies, Series: a list on the table (TV, desktop, Fold's Live TV); chips in the slot and a `Sheet` with a filter field on the phone | Select-on-focus with 350 ms pause; Favourites first |
 | `AboutSheet` (new) | The film's and the series' page | §4.8: the whole plot, the people, languages and version tags, the provider's own name, the account |
-| `Toolbar` | Above grids on the laptop | Title + count, `SourceSwitch` (Movies and Series under All accounts), `Select` (Sort), ⋯ Options; Later adds Filter |
+| `Toolbar` | Above grids on the laptop | Title + count, `SourceSwitch` (Movies and Series under All accounts), `Select` (Sort), ⋯ Options; no Filter: smart categories (§4.7) |
 | `SourceSwitch` | Movies and Series toolbar, under All accounts | "From: ‹nickname› ▾" from two sources on; plain text for the one source of another account; popover or `Sheet` (§4.7) |
 | `Button` family | Everywhere | §2.16's key: 88 TV px / 60 px tall; the main one on touch has the accent's three stops with ink |
 | `Select` / `OptionsMenu` | Sort, audio, subtitles, ⋯ menus | `SideSheet` on TV, popover on desktop (six lines at most), `Sheet` on phone; current value shown in the trigger |

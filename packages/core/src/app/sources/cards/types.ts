@@ -239,8 +239,17 @@ export type TitleRecords<T extends LibrarySnapshot> = readonly [OnAccount<T>, ..
  *   with its one record. What is asked of one card still reads the ended ones' libraries, for the card
  *   of one copy that the page makes;
  * - All accounts, two or more take part: all of it.
+ *
+ * An adult title stays hidden wherever its record goes (ADR-0020 §10.3; DESIGN.md §8): what is written
+ * has the mark when any copy on the card has it, or the record passed on; and in the last two cases a
+ * row shows a record as if it had the mark that any record of its title has.
  */
 export interface CardLibrary {
+  /**
+   * Loaded once the rows are whole. They are empty before: an account that has ended may say that a
+   * title is adult, so its library is read too, and an adult title isn't shown meanwhile.
+   */
+  readonly state: ReadableStore<{ readonly loaded: boolean }>;
   /** Films and episodes in progress, newest first, at most 20 titles. */
   readonly continueWatching: ReadableStore<readonly TitleRecords<Progress>[]>;
   /**
@@ -296,4 +305,12 @@ export interface CardLibrary {
    * Rejects when one couldn't be removed; the one that the row shows is then still there.
    */
   remove(records: TitleRecords<Progress>): Promise<void>;
+  /**
+   * Settings' "Clear watch progress" (US-53). Under "All accounts", the minutes of every saved
+   * account's library go, those of one that has ended too: a library that kept its own would give them
+   * back at the next opening. With one account chosen, or one saved, that one's alone, as
+   * `LibraryService.clearProgress`. The player is stopped first (US-53).
+   * Rejects when a library couldn't be cleared: that one is as it was, and the others are cleared.
+   */
+  clearProgress(): Promise<void>;
 }

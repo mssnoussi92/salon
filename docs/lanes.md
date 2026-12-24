@@ -36,7 +36,7 @@ Planned paths (04 §7.1) are listed with the item that creates them.
 ### Tools
 | Path | Writes | Contributes by PR or approves | Notes |
 |---|---|---|---|
-| `tools/*.ts` gates (`sec08-scan`, `check-budgets`, `check-web-build`, `precompress`, `check-pr-title`, `targets`, `build-id`, `version-json`, `strict-build`; later `check-licences`) | L1 OPS | | Coverage floor 80 % lines, 70 % branches (04 §6.7). No `build-icons` (the icons are self-drawn, `UI-02a`) and no `i18n-pseudo` (the pseudo-locale is `packages/ui/src/i18n/pseudo.ts`, `UI-03`) |
+| `tools/*.ts` gates (`sec08-scan`, `check-budgets`, `check-web-build`, `precompress`, `check-pr-title`, `targets`, `build-id`, `version-json`, `strict-build`, `retry-styles`; later `check-licences`) | L1 OPS | | Coverage floor 80 % lines, 70 % branches (04 §6.7). No `build-icons` (the icons are self-drawn, `UI-02a`) and no `i18n-pseudo` (the pseudo-locale is `packages/ui/src/i18n/pseudo.ts`, `UI-03`) |
 | `tools/eslint-rules/`, `tools/git-hooks/` | L1 OPS | | The four `salon/*` rules; the pre-push hook |
 | `tools/smoke-*` | L1 OPS | | GT-1 and GT-4, nightly (`GZ-04`); the Chromium 79 self-test (`QA-05`) |
 | `tools/make-test-media` | L2 BE-1 | | Synthetic media for the mock provider (04 §6.4) |

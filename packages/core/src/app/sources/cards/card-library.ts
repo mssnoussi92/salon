@@ -11,9 +11,13 @@
 //   (`copiesToWrite`), and whose account is still there and shown.
 // - One thing at a time: a star taken off waits for the one that `opened` is writing, or it would come
 //   back.
+// - An adult title stays hidden wherever its record goes (ADR-0020 §10.3): what is written has the mark
+//   of any copy on the card, and a row judges a record by every record of its title.
 // - Logs carry codes only, never a title, a card's key, an account or a host.
 import {
+  AppFailure,
   toAppError,
+  type Favourite,
   type ItemKey,
   type LibraryKey,
   type LibrarySnapshot,
@@ -21,13 +25,15 @@ import {
   type ProgressInput,
 } from '../../../domain/index.ts';
 import { derived, type Clock, type Logger, type ReadableStore } from '../../../ports/index.ts';
-import type { AccountsLibrary, OnAccount } from '../../library/accounts-library.ts';
+import type { AccountsLibrary, OnAccount, WholeLibrary } from '../../library/accounts-library.ts';
 import { CONTINUE_WATCHING_LIMIT, sameItems, stateOf } from '../../library/library-service.ts';
 import type { LibraryService } from '../../library/service-types.ts';
 import { librarySnapshotOf } from '../../library/snapshot.ts';
 import type { AccountItem, AccountsView, TitleKind } from '../types.ts';
 import {
+  adultTitlesIn,
   copiesToWrite,
+  isMarkedAdult,
   joinLastEpisodes,
   joinRecords,
   lastEpisodeOf,
@@ -44,7 +50,7 @@ export interface CardLibraryDeps {
   readonly memory: Pick<CardMemory, 'of'>;
   readonly view: Pick<AccountsView, 'together' | 'playsFrom'>;
   /** {@link goesByTitle} of the app's view and accounts. */
-  readonly byTitle: () => boolean;
+  readonly byTitle: ReadableStore<boolean>;
   readonly clock: Pick<Clock, 'after'>;
   readonly log: Logger;
 }
@@ -53,13 +59,11 @@ export interface CardLibraryDeps {
  * Whether stars and minutes go by title (DESIGN.md §11): All accounts, and two or more saved, an ended
  * one included. `together` is false when one alone is left, as it is with one chosen.
  */
-export const goesByTitle =
-  (
-    view: Pick<AccountsView, 'view'>,
-    accounts: ReadableStore<readonly unknown[]>,
-  ): (() => boolean) =>
-  () =>
-    view.view.get() === 'all' && accounts.get().length >= 2;
+export const goesByTitle = (
+  { view }: Pick<AccountsView, 'view'>,
+  accounts: ReadableStore<readonly unknown[]>,
+): ReadableStore<boolean> =>
+  derived([view, accounts], ([chosen, saved]) => chosen === 'all' && saved.length >= 2);
 
 /** A film's own record is written this long after the others': its date is the newest on any clock. */
 const LATER_MS = 10;
@@ -71,6 +75,15 @@ function lazily<T>(make: () => ReadableStore<T>): ReadableStore<T> {
   return { get: () => store().get(), subscribe: (listener) => store().subscribe(listener) };
 }
 
+/** What the libraries hold, whether their choices show it or not. */
+const everyRecordOf = (libraries: readonly WholeLibrary[]): OnAccount<Progress | Favourite>[] =>
+  libraries.flatMap(({ accountId, records }) =>
+    records.map((record) => ({ ...record, accountId })),
+  );
+
+const isMinute = (record: OnAccount<Progress | Favourite>): record is OnAccount<Progress> =>
+  'positionSec' in record;
+
 const alone = <T extends LibrarySnapshot>(record: OnAccount<T>): TitleRecords<T> => [record];
 
 /** The same titles with the same records: a row that didn't change is the same array. */
@@ -79,20 +92,38 @@ const sameTitles = (
   b: readonly (readonly unknown[])[],
 ): boolean => a.length === b.length && a.every((title, i) => sameItems(title, b[i] ?? []));
 
-/** What a library keeps of a copy, as its pages write it: with its category's tags when it has any. */
+/**
+ * What a library keeps of a copy, as its pages write it: with its category's tags when it has any, and
+ * the adult mark of its title, whichever account says it.
+ */
 const recordOf = (
   { libraryKey, item, langHint }: AccountItem,
+  adult: boolean,
   durationSec?: number,
 ): LibrarySnapshot =>
   librarySnapshotOf(libraryKey, item, {
+    adult,
     ...(langHint.length === 0 ? {} : { langTags: langHint }),
     ...(durationSec === undefined ? {} : { durationSec }),
   });
 
+/** Any copy on the card is adult, or one of the records that are passed on. */
+const isAdult = ({ sources }: TitleCard, passedOn: readonly LibrarySnapshot[]): boolean =>
+  sources.some(({ item }) => item.adult === true) || passedOn.some(isMarkedAdult);
+
+const markedAdult = <T extends LibrarySnapshot>(record: T): T => ({
+  ...record,
+  snapshot: { ...record.snapshot, adult: true },
+});
+
 /** A film's record as another copy's: the same point, of the length that it was saved with. */
-function minuteOn(copy: AccountItem, { positionSec, durationSec, snapshot }: Progress) {
+function minuteOn(
+  copy: AccountItem,
+  { positionSec, durationSec, snapshot }: Progress,
+  adult: boolean,
+) {
   const length = durationSec ?? snapshot.durationSec;
-  const minute: ProgressInput = { ...recordOf(copy, length), kind: 'movie', positionSec };
+  const minute: ProgressInput = { ...recordOf(copy, adult, length), kind: 'movie', positionSec };
   return length === undefined ? minute : { ...minute, durationSec: length };
 }
 
@@ -110,24 +141,45 @@ export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
     ]),
   );
 
+  /**
+   * What a row may show of a record. An adult title is judged by all its copies: each of its records as
+   * if it had the mark, under its own library's switch. So nothing is shown before every library that
+   * may have the mark is read, an ended account's too.
+   */
+  const shows = lazily(() =>
+    derived([byTitle, library.whole], ([on, libraries]): ((record: LibrarySnapshot) => boolean) => {
+      if (!on) return () => true;
+      if (libraries.some(({ loaded }) => !loaded)) return () => false;
+      const hiding = new Set(
+        libraries.filter(({ showAdult }) => !showAdult).map(({ libraryKey }) => libraryKey),
+      );
+      // Most households: no name is read.
+      const any = libraries.some(({ records }) => records.some(isMarkedAdult));
+      if (hiding.size === 0 || !any) return () => true;
+      const isAdultTitle = adultTitlesIn(everyRecordOf(libraries));
+      return (record) => !hiding.has(record.libraryKey) || !isAdultTitle(record);
+    }),
+  );
+
   const continueWatching = lazily(() =>
     derived(
-      [view.together, library.continueWatching, library.progress, known],
-      ([together, own, all, series]): readonly TitleRecords<Progress>[] =>
-        together
-          ? // The newest record decides, a watched one too, so the 20 are counted once joined.
-            joinRecords(all, { known: series })
-              .filter(([newest]) => stateOf(newest) === 'inProgress')
-              .slice(0, CONTINUE_WATCHING_LIMIT)
-          : own.map(alone),
+      [view.together, library.progress, known, shows],
+      ([together, all, series, mayShow]): readonly TitleRecords<Progress>[] => {
+        const own = all.filter(mayShow);
+        // The newest record decides, a watched one too, so the 20 are counted once joined.
+        return (together ? joinRecords(own, { known: series }) : own.map(alone))
+          .filter(([newest]) => stateOf(newest) === 'inProgress')
+          .slice(0, CONTINUE_WATCHING_LIMIT);
+      },
       sameTitles,
     ),
   );
 
   const lastEpisodes = lazily(() =>
     derived(
-      [view.together, library.lastEpisodes, known, continueWatching],
-      ([together, own, series, going]): readonly TitleRecords<Progress>[] => {
+      [view.together, library.lastEpisodes, known, continueWatching, shows],
+      ([together, all, series, going, mayShow]): readonly TitleRecords<Progress>[] => {
+        const own = all.filter(mayShow);
         if (!together) return own.map(alone);
         const shown = new Set(going.flat().map(({ itemKey }) => itemKey));
         return joinLastEpisodes(own, { known: series }).filter(
@@ -141,11 +193,24 @@ export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
   const favouritesOf = (kind: TitleKind): CardLibrary['favourites'][TitleKind] =>
     lazily(() =>
       derived(
-        [view.together, library.favourites[kind]],
-        ([together, own]) => (together ? joinRecords(own) : own.map(alone)),
+        [view.together, library.favourites[kind], shows],
+        ([together, all, mayShow]) => {
+          const own = all.filter(mayShow);
+          return together ? joinRecords(own) : own.map(alone);
+        },
         sameTitles,
       ),
     );
+
+  const state = lazily(() =>
+    derived(
+      [library.state, byTitle, library.whole],
+      ([own, on, libraries]) => ({
+        loaded: own.loaded && (!on || libraries.every(({ loaded }) => loaded)),
+      }),
+      (a, b) => a.loaded === b.loaded,
+    ),
+  );
 
   // --- One card ---------------------------------------------------------------------------------
 
@@ -163,7 +228,7 @@ export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
   const isShown = ({ libraryKey }: AccountItem): boolean => view.playsFrom(libraryKey) !== null;
 
   function begun(card: TitleCard): ReturnType<CardLibrary['begun']> {
-    const all = byTitle();
+    const all = byTitle.get();
     const lastOf = kindOf(card) === 'series' ? (all ? lastBy : ownLastBy).get() : undefined;
     const ended = all ? progressBy.get()(card) : [];
     const found = newestOf(card, lastOf ?? library.progressOf, ended);
@@ -171,13 +236,17 @@ export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
     return { copy: null, record: found.record };
   }
 
-  /** The stars of a card's title: its copies' own, and those found by the title and the year. */
-  function starsOf(card: TitleCard): ReadonlyMap<ItemKey, LibrarySnapshot> {
+  /** The stars of a card's title: its copies' own, and those that `find` has by the title and the year. */
+  function starsOf(
+    card: TitleCard,
+    find: (card: TitleCard) => readonly LibrarySnapshot[] = starsBy[kindOf(card)].get(),
+  ): ReadonlyMap<ItemKey, LibrarySnapshot> {
     const own = card.sources.filter(({ libraryKey, itemKey }) =>
       library.of(libraryKey).isFavourite(itemKey),
     );
+    const adult = isAdult(card, []);
     return new Map(
-      [...own.map((copy) => recordOf(copy)), ...starsBy[kindOf(card)].get()(card)].map((star) => [
+      [...own.map((copy) => recordOf(copy, adult)), ...find(card)].map((star) => [
         star.itemKey,
         star,
       ]),
@@ -191,6 +260,21 @@ export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
   ): readonly AccountItem[] {
     const starred = new Set([...stars.values()].map(({ libraryKey }) => libraryKey));
     return copies.filter((copy) => isShown(copy) && !starred.has(copy.libraryKey));
+  }
+
+  /** `copy`'s, and one in each other library that has none. */
+  function starsToAdd(card: TitleCard, copy: AccountItem): readonly LibrarySnapshot[] {
+    const stars = starsOf(card);
+    const own = stars.has(copy.itemKey) ? [] : [copy];
+    const others = withoutStar(copiesToWrite(card, copy), stars);
+    const adult = isAdult(card, [...stars.values()]);
+    return [...own, ...others].map((one) => recordOf(one, adult));
+  }
+
+  /** Those that a library's choices hide too: shown again, one would come back in every library. */
+  function starsToTakeOff(card: TitleCard): readonly LibrarySnapshot[] {
+    const every = everyRecordOf(library.whole.get()).filter((record) => !isMinute(record));
+    return [...starsOf(card, recordsOfTitle(every)).values()];
   }
 
   // --- The writes -------------------------------------------------------------------------------
@@ -220,6 +304,7 @@ export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
    */
   async function share(card: TitleCard, record: Progress, copies: readonly AccountItem[]) {
     if (stateOf(record) === 'none') return;
+    const adult = isAdult(card, [record]);
     const newest = new Map<LibraryKey, Progress>();
     const own = card.sources.flatMap(({ itemKey }) => library.progressOf(itemKey) ?? []);
     for (const one of [...own, ...progressBy.get()(card)]) {
@@ -229,30 +314,32 @@ export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
     const to = copies.filter(
       (copy) => isShown(copy) && newest.get(copy.libraryKey)?.positionSec !== record.positionSec,
     );
-    if (to.length === 0) return;
-    for (const copy of to) positions.recordProgress(minuteOn(copy, record));
+    if (to.length === 0 && isMarkedAdult(record) === adult) return;
+    for (const copy of to) positions.recordProgress(minuteOn(copy, record, adult));
     await positions.flush();
     await new Promise<void>((resolve) => void clock.after(LATER_MS, resolve));
     // As it is now: it may be playing again, or have been removed meanwhile.
     const now = library.progressOf(record.itemKey);
-    if (now !== undefined) positions.recordProgress(now);
+    if (now !== undefined) positions.recordProgress(adult ? markedAdult(now) : now);
     await positions.flush();
   }
 
   return {
+    state,
     continueWatching,
     lastEpisodes,
     favourites: { movie: favouritesOf('movie'), series: favouritesOf('series') },
     begun,
 
     async opened(card) {
-      if (!byTitle()) return;
+      if (!byTitle.get()) return;
       const write = async (): Promise<void> => {
         const copies = copiesToWrite(card, null);
         const stars = starsOf(card);
         if (stars.size > 0) {
+          const adult = isAdult(card, [...stars.values()]);
           for (const copy of withoutStar(copies, stars))
-            await quietly(setStar(recordOf(copy), true));
+            await quietly(setStar(recordOf(copy, adult), true));
         }
         const record = kindOf(card) === 'movie' ? begun(card)?.record : undefined;
         if (record !== undefined) await share(card, record, copies);
@@ -261,12 +348,9 @@ export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
     },
 
     star(card, copy, on) {
-      if (!byTitle()) return setStar(recordOf(copy), on);
+      if (!byTitle.get()) return setStar(recordOf(copy, isAdult(card, [])), on);
       return inTurn(async () => {
-        const stars = starsOf(card);
-        const others = withoutStar(copiesToWrite(card, copy), stars);
-        const own = stars.has(copy.itemKey) ? [] : [copy];
-        const changes = on ? [...own, ...others].map((one) => recordOf(one)) : [...stars.values()];
+        const changes = on ? starsToAdd(card, copy) : starsToTakeOff(card);
         const done: LibrarySnapshot[] = [];
         try {
           for (const star of changes) {
@@ -282,7 +366,7 @@ export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
     },
 
     async left(itemKey) {
-      const card = byTitle() ? memory.of(itemKey) : undefined;
+      const card = byTitle.get() ? memory.of(itemKey) : undefined;
       const copy = card?.sources.find((one) => one.itemKey === itemKey);
       if (card === undefined || copy === undefined) return;
       const write = async (): Promise<void> => {
@@ -303,12 +387,31 @@ export function createCardLibrary(deps: CardLibraryDeps): CardLibrary {
           await library.of(libraryKey).removeProgress(itemKey);
         }
       };
-      if (!byTitle()) return removeAll(records);
+      if (!byTitle.get()) return removeAll(records);
       return inTurn(() => {
-        const others = recordsLike(saved.progress.get(), records).filter(
+        // The hidden ones too, as for a star.
+        const every = everyRecordOf(library.whole.get()).filter(isMinute);
+        const others = recordsLike(every, records).filter(
           ({ itemKey }) => !records.some((record) => record.itemKey === itemKey),
         );
         return removeAll([...records, ...others]);
+      });
+    },
+
+    clearProgress() {
+      const clearAll = async (): Promise<void> => {
+        const failed: unknown[] = [];
+        for (const { libraryKey } of library.whole.get()) {
+          const cleared = library.of(libraryKey).clearProgress();
+          await cleared.catch((caught: unknown) => failed.push(caught));
+        }
+        if (failed.length > 0) throw new AppFailure(toAppError(failed[0], 'clear-progress'));
+      };
+      if (!byTitle.get()) return clearAll();
+      return inTurn(async () => {
+        // A minute that still waits to be saved in another library would come back after it.
+        await positions.flush();
+        await clearAll();
       });
     },
   };

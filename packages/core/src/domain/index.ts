@@ -2,7 +2,7 @@
 // outside core/domain (03 §3.1 rule 1). The pure rules are exported from here too: the
 // content-language classifier and the text normaliser (CORE-18a); progress, the next episode, TMDB
 // image sizes and the adult keywords (CORE-09a); matching across saved accounts (CORE-19b); clean
-// titles (US-29b).
+// titles (US-29b); smart categories (US-64).
 export * from './account.ts';
 export * from './adult/index.ts';
 export * from './catalogue.ts';
@@ -15,4 +15,5 @@ export * from './library.ts';
 export * from './matching/index.ts';
 export * from './progress/index.ts';
 export * from './result.ts';
+export * from './smart/index.ts';
 export * from './text/index.ts';

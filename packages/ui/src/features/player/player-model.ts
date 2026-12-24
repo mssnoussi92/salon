@@ -112,10 +112,11 @@ import {
 import { createAutoplay, type Autoplay } from './autoplay.ts';
 import { createFilms, type Films } from './films.ts';
 import type { GestureOffers } from './gestures.ts';
-import { createChannelGuide, groupedGuide, type ChannelGuide } from './guide-model.ts';
+import type { ChannelGuide } from './guide-model.ts';
 import { createKeyHintCount, type KeyHintCount } from './hint-count.ts';
 import { createEpisodeNext } from './next-episode.ts';
-import { clampTo, CONTROLS_HIDE_MS, SEEK_COMMIT_MS, stepFor } from './seek.ts';
+import type { PlayerParts } from './parts.ts';
+import { clampTo, CONTROLS_HIDE_MS, SEEK_COMMIT_MS, SKIP_SEC, stepFor } from './seek.ts';
 import { bufferedEnd } from './time.ts';
 import {
   contextOf,
@@ -126,7 +127,7 @@ import {
   type PlayerSourcesModel,
   type SourcesRun,
 } from './sources-model.ts';
-import { createPlayerTouch, type PlayerTouch } from './touch.ts';
+import type { PlayerTouch } from './touch.ts';
 import type { Handoff, PlayerDeps, PlayerSources } from './types.ts';
 import { settableVolume, type VolumeMemory } from './volume.ts';
 import { createZapping } from './zapping.ts';
@@ -627,6 +628,8 @@ export function createPlayerModel(
   sources: PlayerSources | null = null,
   /** Autoplay next episode (US-35); grouped Live TV's lists for the list over the video (US-67b). */
   more: Pick<PlayerDeps, 'autoplay' | 'grouped'> = {},
+  /** The parts that came with the screen (CHORE-SIZE-18). */
+  parts: PlayerParts = {},
 ): PlayerModel {
   const playback = playbackOf(ctx);
   const { clock } = ctx;
@@ -848,14 +851,18 @@ export function createPlayerModel(
       : null;
   episodes?.follow(item);
   const stopFollowing = onScreen.subscribe((film) => episodes?.follow(film));
-  /** The channel list over the video (US-21): live, with a catalogue to read the categories from. */
+  /**
+   * The channel list over the video (US-21): live, with a catalogue to read the categories from. Its
+   * part is there before a channel's screen is (./index.ts).
+   */
+  const list = parts.guide;
   const guide =
-    live && catalogue !== undefined
-      ? createChannelGuide({
+    live && catalogue !== undefined && list !== undefined
+      ? list.createChannelGuide({
           ctx,
           catalogue,
           item,
-          ...groupedGuide(more.grouped),
+          ...list.groupedGuide(more.grouped),
           channel: zapping.channel,
           // A channel chosen there is a zap's target: the banner names it, the controls stay hidden.
           tune(next) {
@@ -1274,12 +1281,12 @@ export function createPlayerModel(
     };
   };
   const touch =
-    uiMode === 'touch'
-      ? createPlayerTouch({
+    uiMode === 'touch' && parts.touch !== undefined
+      ? parts.touch.createPlayerTouch({
           clock,
           offers,
           tap,
-          nudge: (deltaSec) => moveHead(deltaSec, false),
+          nudge: (direction) => moveHead(direction * SKIP_SEC, false),
           setVolume(level, done) {
             if (sound === null || left) return;
             sound.volume = level;

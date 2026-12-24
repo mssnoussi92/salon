@@ -3,12 +3,8 @@
 // and no more after the 10th; without the library, or when it refuses, the count lives in memory.
 import { LIBRARY_STORES } from '@salon/core/app';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  createKeyHintCount,
-  KEY_HINT_SETTING,
-  KEY_HINT_ZAPS,
-  type SettingsStore,
-} from './hint-count.ts';
+import { createKeyHintCount, KEY_HINT_ZAPS } from './hint-count.ts';
+import { KEY_HINT_SETTING, readKeyHint, type SettingsStore } from './hint-read.ts';
 
 /** A settings store holding `stored` (undefined: no record), answering when the test says. */
 function fakeSettings(stored: unknown) {
@@ -66,6 +62,16 @@ describe('the key hint’s count (US-23a)', () => {
         { key: KEY_HINT_SETTING, value, updatedAt: 1_000 },
       ]),
     );
+  });
+
+  it('goes on from the record asked for as the app started, not asked for again (CHORE-SIZE-18)', async () => {
+    const store = fakeSettings(9);
+    const stored = readKeyHint(store.settings);
+    await store.answer();
+    const count = createKeyHintCount(store.settings, stored);
+    await Promise.resolve();
+    expect(store.get).toHaveBeenCalledOnce();
+    expect(zapAll(count)).toBe(1);
   });
 
   it('a device that used its 10 zaps: no hint from the start, nothing written', async () => {

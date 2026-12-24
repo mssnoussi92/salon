@@ -34,6 +34,12 @@ type Items = readonly ItemSummary[];
 /** Why a list isn't among the cards. */
 type Why = Omit<MemberApart, 'member'>;
 
+/** A list's films as the provider orders them, and with their keys as they are joined. */
+interface List {
+  readonly items: Items;
+  readonly keyed: readonly KeyedCopy[];
+}
+
 /** One category of one account. With neither `list` nor `apart` it is still to come. */
 interface Part {
   readonly member: CategoryGroupMember;
@@ -41,8 +47,10 @@ interface Part {
   todo: boolean;
   /** Being read: asked for, and not among the cards yet. */
   asked: boolean;
-  /** Its films as the provider orders them, and with their keys as they were joined. */
-  list: { readonly items: Items; readonly keyed: readonly KeyedCopy[] } | null;
+  /** The one that was joined: what is shown is put in order by it. */
+  list: List | null;
+  /** The one read since: it takes the place of `list` once all are joined again. */
+  newer: List | null;
   apart: MemberApart | null;
 }
 
@@ -54,7 +62,7 @@ interface Reading {
   wake: () => void;
 }
 
-const TO_READ = { todo: true, asked: false, list: null, apart: null };
+const TO_READ = { todo: true, asked: false, list: null, newer: null, apart: null };
 const LOADING: EntryCards = { s: 'loading' };
 /** Names read between two looks at the clock. */
 const AT_ONCE = 10;
@@ -79,7 +87,7 @@ export function createEntry(
   let sorted = false;
   /** The first list, while its names are read: its cards are shown before it is among `joined`. */
   let growing: Part | null = null;
-  /** A list was read again since it was joined. */
+  /** A list was read again since it was joined: a part has a `newer` one. */
   let outdated = false;
 
   let shown: readonly TitleCard[] = [];
@@ -95,7 +103,8 @@ export function createEntry(
   let current: object | null = null;
   let reading: Reading | null = null;
 
-  const copies = (): number => joined.reduce((sum, { list }) => sum + (list?.items.length ?? 0), 0);
+  const sizeOf = ({ list, newer }: Part): number => (newer ?? list)?.items.length ?? 0;
+  const copies = (): number => joined.reduce((sum, part) => sum + sizeOf(part), 0);
   /** Lets the page draw, and answer a key or a finger. */
   const pause = (): Promise<void> => new Promise((resolve) => clock.after(0, resolve));
 
@@ -126,10 +135,11 @@ export function createEntry(
   /**
    * The cards that may be shown: those of an account that has more to come wait for its last list.
    * While a list left half read is read again, the join has none, and those shown are all there is.
+   * Once it is in and has no film any more, there is none.
    */
   function ended(): readonly TitleCard[] {
     const found = join.cards();
-    if (found.length === 0) return shown;
+    if (found.length === 0 && growing !== null) return shown;
     return unended === null ? found : found.slice(0, shown.length + waiting);
   }
 
@@ -226,14 +236,14 @@ export function createEntry(
   /** A list that came goes among the cards, or takes the place of the one read before it. */
   async function putIn(part: Part, items: Items, signal: AbortSignal): Promise<void> {
     if (signal.aborted) return;
-    const others = copies() - (part.list?.items.length ?? 0);
+    const others = copies() - sizeOf(part);
     if (others > 0 && others + items.length > limits.maxCopies) {
       return setApart(part, { why: 'too-many' }, signal);
     }
     if (part.list !== null) {
       const keyed = await namesOf(part, items, signal);
       if (keyed === null) return;
-      part.list = { items, keyed };
+      part.newer = { items, keyed };
       part.asked = false;
       outdated = true;
       return;
@@ -280,13 +290,17 @@ export function createEntry(
   /** Joins every list again, some having been read again: in the order they came the first time. */
   async function joinAgain(signal: AbortSignal): Promise<void> {
     const again = createCardJoin();
-    for (const [at, { member, list }] of joined.entries()) {
-      again.add(list?.keyed ?? []);
+    for (const [at, { member, list, newer }] of joined.entries()) {
+      again.add((newer ?? list)?.keyed ?? []);
       if (joined[at + 1]?.member.accountId !== member.accountId) again.endAccount();
       await pause();
       if (signal.aborted) return;
     }
     join = again;
+    for (const part of joined) {
+      part.list = part.newer ?? part.list;
+      part.newer = null;
+    }
     outdated = false;
     untidy = true;
     place(join.cards());
@@ -450,7 +464,7 @@ export function createEntry(
       join = createCardJoin();
       joined = [];
       shown = [];
-      for (const part of parts) part.list = null;
+      for (const part of parts) part.list = part.newer = null;
       state.set(LOADING);
     },
   };

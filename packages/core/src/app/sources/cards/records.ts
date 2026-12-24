@@ -182,6 +182,22 @@ function keyedOf(record: OnAccount<Joinable>, reading: Reading): KeyedCopy | nul
   return { copy: { accountId, libraryKey, itemKey, langHint, item }, match };
 }
 
+/** The cards of several libraries' copies, each library whole, as the grids join the accounts' lists. */
+function cardsOf(keyed: readonly KeyedCopy[]): readonly TitleCard[] {
+  const libraries = new Map<LibraryKey, KeyedCopy[]>();
+  for (const one of keyed) {
+    const copies = libraries.get(one.copy.libraryKey);
+    if (copies === undefined) libraries.set(one.copy.libraryKey, [one]);
+    else copies.push(one);
+  }
+  const join = createCardJoin();
+  for (const copies of libraries.values()) {
+    join.add(copies);
+    join.endAccount();
+  }
+  return join.cards();
+}
+
 /** The records of one title together, in the order given, by `keyedOf`'s match. */
 function joinBy<T extends Joinable>(
   records: readonly OnAccount<T>[],
@@ -189,7 +205,7 @@ function joinBy<T extends Joinable>(
 ): TitleRecords<T>[] {
   const of = new Map<ItemKey, OnAccount<T>>();
   const groups: TitleRecords<T>[] = [];
-  const libraries = new Map<LibraryKey, KeyedCopy[]>();
+  const copies: KeyedCopy[] = [];
   for (const record of records) {
     const keyed = keyedOf(record, reading);
     if (keyed === null) {
@@ -197,23 +213,48 @@ function joinBy<T extends Joinable>(
       continue;
     }
     of.set(record.itemKey, record);
-    const copies = libraries.get(record.libraryKey);
-    if (copies === undefined) libraries.set(record.libraryKey, [keyed]);
-    else copies.push(keyed);
+    copies.push(keyed);
   }
   const at = new Map(records.map((record, index) => [record, index]));
   const placeOf = (record: OnAccount<T>): number => at.get(record) ?? 0;
-  const join = createCardJoin();
-  for (const copies of libraries.values()) {
-    join.add(copies);
-    join.endAccount();
-  }
-  for (const { sources } of join.cards()) {
+  for (const { sources } of cardsOf(copies)) {
     const together = sources.flatMap(({ itemKey }) => of.get(itemKey) ?? []);
     together.sort((a, b) => placeOf(a) - placeOf(b));
     groups.push(together as [OnAccount<T>, ...OnAccount<T>[]]);
   }
   return groups.sort(([a], [b]) => placeOf(a) - placeOf(b));
+}
+
+/** In an adult category, or adult itself, as its own account says. */
+export const isMarkedAdult = ({ snapshot }: Pick<LibrarySnapshot, 'snapshot'>): boolean =>
+  snapshot.adult === true;
+
+/** What a record is of: its film or its series, by the key of that one in its own library. */
+const titleKeyOf = (record: Joinable): ItemKey =>
+  (record.kind === 'episode' ? seriesKeyOf(record) : null) ?? record.itemKey;
+
+/**
+ * Whether a record's title is adult: one of the `records` of that title says so, whichever account's
+ * and whatever it is of it, a star, a minute, another episode (ADR-0020 §10.3). `records` are all there
+ * are, hidden ones too: the one with the mark is hidden, and the others would show the title.
+ */
+export function adultTitlesIn(
+  records: readonly OnAccount<Joinable>[],
+): (record: Joinable) => boolean {
+  const adult = new Set(records.filter(isMarkedAdult).map(titleKeyOf));
+  const reading: Reading = { seriesOnly: true, known: knownSeriesOf(records) };
+  const copies = records.flatMap((record) => {
+    const keyed = record.kind === 'live' ? null : keyedOf(record, reading);
+    if (keyed === null) return [];
+    return [{ ...keyed, copy: { ...keyed.copy, itemKey: titleKeyOf(record) } }];
+  });
+  // Of a title's records in one library, the first one's name counts: one that says the year.
+  copies.sort((a, b) => Number(b.match?.dated === true) - Number(a.match?.dated === true));
+  for (const { sources } of cardsOf(copies)) {
+    if (!sources.some(({ itemKey }) => adult.has(itemKey))) continue;
+    for (const { itemKey } of sources) adult.add(itemKey);
+  }
+  return (record) => adult.has(titleKeyOf(record));
 }
 
 export interface RecordsOptions {
