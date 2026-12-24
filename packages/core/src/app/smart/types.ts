@@ -117,9 +117,9 @@ export interface SmartSetting {
   /**
    * Applies at once, then stores it. Rejects, op `save-settings`, when it couldn't be stored, and the
    * value is as before; also when it holds a smart category that couldn't be read back
-   * (`SMART_LIMITS`), and then nothing has changed. Once a `load` has failed it reads first: when more
-   * is stored than the change was made from, it rejects, nothing is written, and the value is what is
-   * stored. The household sees it then, and can make its change again.
+   * (`SMART_LIMITS`), and then nothing has changed. Once a `load` has failed it reads first: when
+   * something else is stored than the change was made from, it rejects, nothing is written, and the
+   * value is what is stored. The household sees it then, and can make its change again.
    */
   save(value: SmartCategories): Promise<void>;
   /**

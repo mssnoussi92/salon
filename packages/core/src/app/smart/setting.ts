@@ -52,7 +52,7 @@ export function createSmartSetting({ db, clock, log }: SmartSettingDeps): SmartS
   let saving: Promise<void> = Promise.resolve();
   /** A read has failed: more may be stored than `kept` says, so a change is compared with it first. */
   let isUnsure = false;
-  /** The changes up to this one were made from less than what is stored: none of them is written. */
+  /** The changes up to this one were made from something else than what is stored: not written. */
   let outdated = 0;
 
   const stored = async (): Promise<SmartCategories | undefined> => {
