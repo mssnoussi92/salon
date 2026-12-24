@@ -8,7 +8,7 @@ A smart category is a saved filter over whole catalogues: "films in French, 7 an
 |---|---|---|
 | The filter, the ratings, the genres, the presets | `core/domain/smart` | The rules, with their tests |
 | The setting and what a file may say | `core/schemas/smart.ts` | The schemas, with their tests |
-| The numbers beside the index's rows, and the pass over them | `server/companion/src/modules/search-index/{facts,pick-titles}.ts` | The rules, with their tests; not in the file yet |
+| The numbers beside the index's rows, and the pass over them | `server/companion/src/modules/search-index/{facts,pick-titles}.ts` | The rules, with their tests; in the file since PR 1 |
 | Several accounts, one list of cards that keeps still | `core/app/smart/merge.ts` | The rule, with its tests |
 | The service, its setting, the states | `core/app/smart/types.ts` | The types; `smart.spec.test.ts` says what they must do |
 
@@ -34,8 +34,8 @@ The rule 5 of AGENTS.md is the shape of it: the catalogue stays on the server, a
 - **`leaveOut` is names, not IDs.** An ID means something in one account only, and a household changes accounts often. On each account the names become its own IDs (`categoriesLeftOut`), by the key that already groups categories across accounts (ADR-0020 §2.1): `FR | Concerts` leaves out another account's `French Concerts`, and the next account's. They join the hidden categories of the request, so the companion has one rule and not two: a title that is in another, shown category too stays in.
 - **A small versioned value.** `v: 1` goes up when an old condition changes its meaning. A new condition doesn't raise it: the schema is strict, so an older Salon refuses the whole filter instead of showing "7 and more" for "7 and more, in 4K".
 
-## 3. What the index lacks
-Today (`rows.ts`, `index-file.ts`) the year and the rating of a title are in its JSON line, inside compressed blocks of 500: to filter on them, all 172 blocks would have to be opened and 86,000 lines parsed, 0.14 to 0.2 s of the companion's one thread for each page (measured), where the pass below takes less than 1 ms. The language tags of a title are worked out for each hit, and nowhere kept. The genre is in no row: the source reads it only with a title's details.
+## 3. What the index lacked
+Before PR 1 (`rows.ts`, `index-file.ts`) the year and the rating of a title were only in its JSON line, inside compressed blocks of 500: to filter on them, all 172 blocks would have had to be opened and 86,000 lines parsed, 0.14 to 0.2 s of the companion's one thread for each page (measured), where the pass below takes less than 1 ms. The language tags of a title were worked out for each hit, and nowhere kept. The genre was in no row: the source read it only with a title's details.
 
 **Four lists of numbers beside the matcher's rows** (`facts.ts`), in the same order:
 
@@ -43,31 +43,34 @@ Today (`rows.ts`, `index-file.ts`) the year and the rating of a title are in its
 |---|---|---|
 | `ratings` | 1 | Tenths, 0 for none to believe (§4) |
 | `years` | 1 | Years since 1899, 0 for none |
-| `languages` | 1 | A bit for each of the six `LANG_TAGS` |
+| `languages` | 1 | A bit for each of the six `LANG_TAGS`: the tags of a hit of the search, by the same function (`lang-tags.ts`) |
 | `genres` | 2 | A bit for each of 16 genres |
 
 **No date.** The matcher's rows stand newest first in each kind already, and that is the only order (§5).
 
-**What it costs,** measured in the build container, on `QA-04`'s catalogue and on one of the largest account's size (CMP-03's benchmark, words made various):
+**What it costs,** measured in the build container on PR 1's code, on `QA-04`'s catalogue and on one of the largest account's size (CMP-03's benchmark, words made various):
 
 | | `QA-04`, 85,807 titles | The largest, 81,262 |
 |---|---|---|
-| Memory of an open index | 5.2 MB, and 0.41 more (8 %) | 8.9 MB, and 0.39 more (4 %) |
-| Bytes a title | 63, then 68 | 115, then 120 |
-| The file | 3.8 MB, and 0.16 more | 4.4 MB, and 0.14 more |
-| Making them, in a build | 0.45 s | 0.25 s |
+| Memory of an open index | 5.1 MB, and 0.41 more (8 %) | 8.9 MB, and 0.39 more (4 %) |
+| Bytes a title | 62, then 67 | 115, then 120 |
+| The file | 3.8 MB, and 0.13 more | 4.4 MB, and 0.18 more |
 
-(MB of 1,048,576 bytes, as `RESIDENT_BYTES`.) The open indexes share 48 of them. Five of the largest take 44.5 MB today and 46.4 with the lists: the household's five accounts still fit, with little room left. The 100 MB of ADR-0011 §6 aren't touched. `QA-04`'s films have no genre, so that list compresses better there than a real one would.
+(MB of 1,048,576 bytes, as `RESIDENT_BYTES`.) The open indexes share 48 of them. Five of the largest take 44.7 MB without the lists and 46.7 with them: the household's five accounts still fit, with little room left. Of `QA-04`'s size 8 are kept, not 9. The process stays within ADR-0011 §6's limits, with no more than its runs differ by: the build peaks and the resident indexes, before and after, are in the companion's [`DESIGN.md`](../../../../../server/companion/src/modules/search-index/DESIGN.md) §12. `QA-04`'s films have no genre, so that list compresses better there than a real one would; the films of the largest have one since PR 1.
 
-**Genres** (`genre-rules.ts`): 16, as data, with the words of the public databases in English, French and Arabic, because panels copy those. A word that nobody knows gives no genre. Adventure is with action, mystery with thriller, children's with family: fewer rows in a form, and each has films in it. In a series list the field is usual, in a film list it is optional and may be empty in all of them (UNVERIFIED). Reading a genre from a category's name comes later (07 §6.2 row 10) and would fill the same bits.
+**Genres** (`genre-rules.ts`): 16, as data, with the words of the public databases in English, French and Arabic, because panels copy those. A word that nobody knows gives no genre. Adventure is with action, mystery with thriller, children's with family: fewer rows in a form, and each has films in it. In a series list the field is usual, in a film list it is optional and may be empty in all of them (UNVERIFIED). Reading a genre from a category's name comes later (07 §6.2 row 10) and would fill the same bits. A list's text is read to its 500th letter: a panel writes a few words there, and one of a million commas would be split into a million.
 
-**The format becomes 2, once.** A file of format 1 has no lists: it is removed when it is opened, as any other format, and built again when an index is next asked for: a minute per account, once, and until then the search says that it is limited. Languages, years and ratings alone could have done without the genre; it goes in now so that the files are built again once and not twice.
-- **Why not let a file of format 1 go on answering the search,** as one made by older rules does with `CHORE-SEARCH-17`? The index would then be there for the search and not for a smart category, one state more for the route, the device and the line of §6 to tell apart, to save each account one minute, once. As it is, `/titles` never meets an index without its lists: it has the four, or it is a 404. Only staging has files of format 1: production has no companion yet. If it has one before PR 1, look at this again.
-- **The lists have names in the header** (`facts: { ratings: <size>, … }`), each a gzip member of its own, after the matcher's. A file without one of these four is broken. A name that a build doesn't know is passed over, and a list added later is read as "not known" where a file doesn't have it. So the next list needs no format 3 (§10).
-- **The order of `LANG_TAGS` and of `GENRE_IDS` is layout:** a bit each. Moving one would make files that still answer say something else, so it takes a new format, and test F7, which holds the words and the tags today, holds the four lists too.
-- **`CHORE-SEARCH-17` writes the rules' versions in the header** (titles, languages). `GENRE_RULES.dataVersion` joins them: new words make an index old, and the next build that is asked for reads the lists again.
+**The format became 2, once,** and **a file of format 1 goes on answering the search and the pages** until its account's next build. (This design first had it removed when it was opened. PR 1 changed that.) It is the same file without the lists: the same words, cut the same way, and the same layout, which test F7 holds with the number that format 1 had.
+- **It is out of date from the start:** its header names no version for the genres (below), so the first device that asks for a build gets one, even within the 6 h. That is the one rebuild that each account needs, a minute. Languages, years and ratings alone could have done without the genre; it went in at once so that this happens once and not twice.
+- **Why not remove it.** Nothing else is there to answer until a build has ended well, and a build may be days away or fail: only a person who opens Search starts one, never beside a film, and the provider may be down. The household would lose its search for that long, for a change that no screen shows. Keeping it costs a second number in the header's check, and no state more on the device: for a smart category it **is no index**, so `/titles` answers 404 (§5), and the search and the pages answer from it all the while, through restarts and failed builds (test N1).
+- **For these two formats alone.** When the words or the layout change, the older ones can't be read as they are: they are removed, format 1 with them (`FORMAT_WITHOUT_FACTS`; F7 says so when it fails).
+- **After a return to the release before,** that one takes format 2 for another format: it removes the files and the accounts are built again, once.
+- **The lists have names in the header** (`facts: { ratings: <size>, … }`), each a gzip member of its own, after the matcher's. A file of format 2 without one of these four, or with one that isn't as long as its titles, is broken. A name that a build doesn't know is passed over, and a list added later is read as "not known" where a file doesn't have it. So the next list needs no format 3 (§10).
+- **The order of `LANG_TAGS` and of `GENRE_IDS` is layout:** a bit each. Moving one would make files that still answer say something else, so it takes a new format, and test F7, which holds the words and the tags, holds the four lists too.
+- **The rules' versions are in the header** since `CHORE-SEARCH-17` (titles, languages), and `GENRE_RULES.dataVersion` with them: new words make an index old, and the next build that is asked for reads the lists again.
+- **The genre's text is nowhere in the file,** its bits are. So a genre isn't looked at for the login, as the other texts of a title are: "Aventure" can be a user name, and every film of adventure would be left out.
 
-**Counts in the build's log** (PR 1): how many films and series have a rating, one above 9.5, a year, a genre. Numbers only. No tool may read a provider (OD-08), so this is how staging says what the lists are worth.
+**Counts in the build's log:** one line for the films and one for the series, `index titles read`. How many there are, how many have a rating, one above 9.5 (§4), 7 and more, 8 and more, a year, one of the 16 genres, and words that name none of them. Numbers only. No tool may read a provider (OD-08), so this is how staging says what the lists are worth, and whether the presets' 7 and 8 (§7) are the right numbers. On `QA-04`, whose films have no genre: `kind=movie titles=71234 rating=71234 ratingNotBelieved=0 rating7=21548 rating8=13212 year=71234 genre=0 genreUnknown=0`.
 
 ## 4. Which ratings
 The provider's own: `rating`, else `rating_5based` twice (`readRating`). Nobody has measured them (UNVERIFIED), and a list never says how many people voted. Three rules, in the order of what they do:
@@ -83,6 +86,7 @@ Not taken: leaving out whole ratings (7.0, 8.0), which would empty the panels th
 ## 5. The route, the order, several accounts
 **`POST /api/v1/index/<indexId>/titles`** with `TitlesRequest`: the kind, the filter, the categories left out, whether adult titles are wanted, `offset`, `limit` (100 at most). The answer, `TitlesPage`: titles as a hit of the search has them, the total, and when the index was built. Under 50 KB, as the search: 100 titles took 21 to 25 KB. When a page would pass it, its last titles go, and the device asks for the next page from the number it got.
 - **One index a request,** as the search. An answer for several indexes would be simpler for the device, and would tell the companion which accounts belong to one household (OD-23, ADR-0011).
+- **404: no index, or one of format 1** (§3), which has nothing to filter on. The device forgets it, as after a search's 404 (`AccountIndexes.gone`), and the next build that is asked for starts at once. Its first answer has the old file's `builtAt`, so the search goes on with that one. **For PR 3:** a smart category must then not ask it again before `builtAt` is another one. The second 404 would be a second `gone`, and that gives the account's build up (`afterGone`).
 - **No state.** Each page is a pass over the kind's rows from the start: 0.4 to 0.7 ms for the films, less than 0.1 for the series. Then the titles are read from their blocks: 1 to 13 ms for a page, up to 32 the first time. A cursor kept on the server would save nothing.
 - **Not the search's own route with an empty text.** `SearchRequest` answers at most 50 of a kind, by rank, and has no pages; a query with a filter is a good idea for later (both are passes over the same rows), and would be the search's.
 
@@ -182,15 +186,15 @@ Done by PR 0, in these four points.
 3. **`ItemSummary.genre?: string`** (`core/domain/catalogue.ts`): the list's own text. The Xtream source gives it only with `role: 'server'`: a device never keeps it, so its lists and caches don't grow. OD-09 item 6 asks to keep such facts where the contracts allow it.
 4. **The schemas** (`core/schemas/companion.ts`): `TitlesRequestSchema`, strict like the filter, and `TitlesPageSchema`. The answers' schemas, the search's too, don't name the genre: if a companion sent one, the device would drop it.
 
-**ADR-0011** has an amendment for the contract (AM-41), and gets one with PR 1 (the lists, the format) and one with PR 2 (the route: decision 2's sibling). **03** §4.4 and §5.4 (the file) with the same.
+**ADR-0011** has an amendment for the contract (AM-41) and one for PR 1 (AM-42: the lists, the format), and gets one with PR 2 (the route: decision 2's sibling). **03** §4.4 and §5.5 (the file) with the same.
 
 ## 12. The pull requests
 Each ends green and changes nothing that shows until PR 5.
 
 | PR | What | Lane | Size | After |
 |---|---|---|---|---|
-| 0 | The contract of §11, its schemas, stubs. **In review** (PR #132) | TL | S | this one |
-| 1 | The four lists in the file, format 2; the genre from the lists; the counts in the log (N1 to N8) | L4, L2 for the source | M | 0, `CHORE-SEARCH-17` |
+| 0 | The contract of §11, its schemas, stubs. **Done** (PR #132) | TL | S | this one |
+| 1 | The four lists in the file, format 2; the genre from the lists; the counts in the log (N1 to N8). **In review** (PR #NNN) | L4, L2 for the source | M | 0, `CHORE-SEARCH-17` |
 | 2 | The route, its limits, the benchmark with pages (P1 to P8) | L4 | S | 1 |
 | 3 | The device's call and `SmartTitles`: pages, merge, states (D, E, O) | L3 | M | 0; the owner's answer (§6); testable against the port's fake before 2 |
 | 4 | The setting, the presets by household, the backup (T1 to T6) | L3 | S | 0 |
@@ -205,4 +209,4 @@ The device's part weighs 2.2 KB gzip (the merge, the schemas, the presets), in t
 ## 13. Not known
 - **UNVERIFIED on any provider:** the share of titles with a rating, a year, a genre; what the ratings are worth; whether `added` is a date of arrival or of an import of the whole list, where everything has one day. The account imported last would then fill the 500 cards alone.
 - **UNVERIFIED on the owner's devices:** the 400 ms, the 40 cards, a held key in a grid that comes in pages.
-- **The five largest accounts** leave 1.6 MB of the 48 for the open indexes. A sixth of that size makes the longest unused one go, and come back in 40 to 50 ms: as today.
+- **The five largest accounts** leave 1.3 MB of the 48 for the open indexes. A sixth of that size makes the longest unused one go, and come back in 50 to 60 ms: as before the lists.

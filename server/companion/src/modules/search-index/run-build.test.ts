@@ -132,7 +132,10 @@ describe('a build in its worker', () => {
     const end = await ended;
     expect(end).toMatchObject({ ok: true, counts: { live: 0, movie: 2, series: 0 }, skipped: 2 });
     expect(steps).toEqual(['categories', 'movie', 'saving']);
-    expect(lines.map(({ message }) => message)).toEqual(['skipped broken provider entries']);
+    expect(lines.map(({ message }) => message)).toEqual([
+      'skipped broken provider entries',
+      'index titles read',
+    ]);
     expect(inFolder()).toEqual([basename(partFile)]);
     expect(foundIn(textOfFile(partFile), WORDS)).toEqual([]);
     expect(foundIn(JSON.stringify([end, steps, lines]), WORDS)).toEqual([]);

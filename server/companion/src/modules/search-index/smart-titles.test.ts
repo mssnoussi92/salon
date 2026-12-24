@@ -1,6 +1,7 @@
-// The server's half of the smart categories (US-64's DESIGN pull request; core/app/smart/DESIGN.md
-// §3 to §5): the numbers beside the matcher's rows, and the pass over them, have their tests here.
-// What PR 1 and PR 2 of DESIGN.md §12 add to the file, the build and the routes is `it.todo`.
+// The server's half of the smart categories (US-64; core/app/smart/DESIGN.md §3 to §5): the numbers
+// beside the matcher's rows, and the pass over them, have their tests here. How a file holds them, and
+// what a build says of them (N1 to N8), is in index-file, index-format, module, rules and build. What
+// PR 2 of DESIGN.md §12 adds to the routes is `it.todo`.
 import {
   cleanTitle,
   GENRE_IDS,
@@ -9,12 +10,13 @@ import {
   LANG_TAGS,
   type CatalogueKind,
   type ItemSummary,
-  type LangTag,
   type SmartWhere,
 } from '@salon/core/domain';
 import { packRows, searchRowOf } from '@salon/core/search';
 import { describe, expect, it } from 'vitest';
-import { bitsOf, factOf, packFacts, yearByte } from './facts.ts';
+import { bitsOf, countFact, factOf, noFactCounts, packFacts, yearByte } from './facts.ts';
+import { category } from './index.test-support.ts';
+import { langTagsAmong } from './lang-tags.ts';
 import { pickTitles } from './pick-titles.ts';
 
 let lastId = 0;
@@ -32,19 +34,17 @@ function title(name: string, o: Partial<Listed> = {}): Listed {
   };
 }
 
-const CATEGORY_TAGS: Readonly<Record<string, readonly LangTag[]>> = {
-  1: ['fr'],
-  2: ['ar', 'dub-ar'],
-  3: [],
-};
-const tagsOf = (id: string): readonly LangTag[] => CATEGORY_TAGS[id] ?? [];
+const langTagsOf = langTagsAmong([
+  category('movie', '1', ['fr']),
+  category('movie', '2', ['ar', 'dub-ar']),
+  category('movie', '3'),
+  category('series', '1', ['en']),
+]);
+const factFor = (item: Listed) => factOf(item, langTagsOf(item.kind, item));
 
 function indexOf(titles: readonly Listed[]) {
   const packed = packRows(titles.map((item) => searchRowOf(item.kind, item)));
-  const facts = packFacts(
-    titles.map((item) => factOf(item, tagsOf)),
-    packed.positions,
-  );
+  const facts = packFacts(titles.map(factFor), packed.positions);
   /** The names on a page, with the total. */
   const pick = (
     where: SmartWhere,
@@ -68,14 +68,20 @@ describe('factOf: 5 bytes a title', () => {
   it('has the languages of a hit of the search: the categories’, and the name’s own', () => {
     const name = 'Larkhollow (2025) VOSTFR';
     expect(cleanTitle(name).langTags).toEqual(['sub']);
-    const { languages } = factOf(title(name, { categoryIds: ['1', '2'] }), tagsOf);
+    const { languages } = factFor(title(name, { categoryIds: ['1', '2'] }));
     expect(languages).toBe(bitsOf(LANG_TAGS, ['fr', 'ar', 'sub', 'dub-ar']));
+    // An ID is a category's of its kind alone.
+    const { languages: ofSeries } = factFor(title('Moths', { kind: 'series' }));
+    expect(ofSeries).toBe(bitsOf(LANG_TAGS, ['en']));
   });
 
   it('has the genres that the list gives, and none for a list that gives none', () => {
     const genre = 'Comedy, Family';
-    expect(factOf(title('One', { genre }), tagsOf).genres).toBe(bitsOf(GENRE_IDS, genresOf(genre)));
-    expect(factOf(title('One'), tagsOf).genres).toBe(0);
+    expect(factFor(title('One', { genre })).genres).toBe(bitsOf(GENRE_IDS, genresOf(genre)));
+    expect(factFor(title('One')).genres).toBe(0);
+    // A text that no list of genres has is read from its start, and not as a million of them.
+    const long = `Comedy${','.repeat(1_000_000)}Drama`;
+    expect(factFor(title('One', { genre: long })).genres).toBe(bitsOf(GENRE_IDS, ['comedy']));
   });
 
   it('stands in the matcher’s order, whatever order the titles came in', () => {
@@ -85,6 +91,30 @@ describe('factOf: 5 bytes a title', () => {
       title('New', { addedAt: 5, year: 2025 }),
     ]);
     expect([...facts.years]).toEqual([0, yearByte(2025), yearByte(2001)]);
+  });
+});
+
+describe('N8 countFact: what a kind’s titles say of themselves, in numbers', () => {
+  it('counts a title for each thing it says, and nothing twice', () => {
+    const counts = noFactCounts();
+    for (const more of [
+      {},
+      { rating: 10 },
+      { rating: 9.6, year: 2020 },
+      { rating: 9.5, year: 1899 + 1 },
+      { rating: 8, genre: 'Comedy, Drama' },
+      { rating: 7.9, genre: 'Talk' },
+      { rating: 7, genre: 'Talk, Western' },
+      { rating: 6.9 },
+    ]) {
+      const one = title('One', more);
+      countFact(counts, one, factFor(one));
+    }
+    expect(counts).toEqual({
+      titles: 8,
+      ...{ rating: 7, ratingNotBelieved: 2, rating7: 4, rating8: 2 },
+      ...{ year: 2, genre: 2, genreUnknown: 1 },
+    });
   });
 });
 
@@ -154,7 +184,7 @@ describe('pickTitles: one pass, newest first', () => {
     const expected = many
       .filter(({ rating = 0, year = 0, categoryIds: [id = ''] }) => {
         const isRated = rating >= 6 && rating <= 9.5;
-        return isRated && year >= 1990 && year <= 2010 && tagsOf(id).includes('fr');
+        return isRated && year >= 1990 && year <= 2010 && id === '1';
       })
       .sort((a, b) => (b.addedAt ?? 0) - (a.addedAt ?? 0))
       .map(({ name }) => name);
@@ -170,29 +200,13 @@ describe('pickTitles: one pass, newest first', () => {
   });
 });
 
-describe('PR 1, the facts in the file, format 2 (DESIGN.md §3)', () => {
-  it.todo('N1 a file of format 1 is removed and asks for a build, as any other format');
-  it.todo('N2 the four lists come back as they were written, each as long as the titles');
-  it.todo('N3 one of the four that the header doesn’t name, or with another length: a broken file');
-  it.todo(
-    'N4 a list that this build doesn’t know is passed over: HOME-03 adds one without a format 3',
-  );
-  it.todo('N5 the bytes of an open index count them: residents keep to 48 MB');
-  it.todo('N6 a genre reaches the build from the film and series lists, and no device keeps one');
-  it.todo('N7 the genre rules’ version is among the file’s rules: another one makes it old');
-  it.todo('N7b F7 holds the four lists: another order of the tags or the genres takes a format');
-  it.todo(
-    'N8 a build says how many titles have a rating, one above 9.5, a year, a genre: counts only',
-  );
-});
-
 describe('PR 2, POST /api/v1/index/<indexId>/titles (DESIGN.md §5)', () => {
   it.todo('P1 answers a page with its total and builtAt, language tags as a hit of the search has');
   it.todo('P2 stays under 50 KB: the last titles go, and the next page starts with them');
   it.todo('P3 the same category hidden gives the same titles as a search and a list (US-63)');
   it.todo('P4 adult titles only when asked for');
   it.todo(
-    'P5 404 when there is no index, 400 for another shape, a filter’s name or value included',
+    'P5 404 when there is no index or one without the facts (format 1), 400 for another shape, a filter’s name or value included',
   );
   it.todo('P6 the account’s host is `source.invalid` in what it answers');
   it.todo('P7 no filter, no title and no index ID in a log line');

@@ -933,6 +933,20 @@ describe('listAllItems: server only (ADR-0004 §5; AGENTS.md rule 5)', () => {
     },
   );
 
+  it.each([
+    ['movie', { stream_id: 1 }],
+    ['series', { series_id: 1 }],
+  ] as const)('N6 the genre of the %s list is for the server alone (US-64)', async (kind, id) => {
+    const list = [{ ...id, name: 'Le Phare Gris', genre: ' Comedy, Drama ' }];
+    const server = setupWith({ role: 'server' }, json(list)).provider;
+    const [[given] = []] = await collect(listAll(server, kind));
+    expect(given?.genre).toBe('Comedy, Drama');
+    const device = setupWith({ role: 'device' }, json(list)).provider;
+    const [[kept] = []] = await collect(device.listItems(kind, '1'));
+    expect(kept?.name).toBe('Le Phare Gris');
+    expect(kept).not.toHaveProperty('genre');
+  });
+
   it('on the server: the unfiltered list, in pages, each item in its own categories', async () => {
     const all = films(XTREAM_PAGE_SIZE + 2).map((film, i) => ({
       ...(film as object),

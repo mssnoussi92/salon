@@ -37,7 +37,8 @@ const isWithin = (span: number, at: number, now: number): boolean => Math.abs(no
 const isFresh = ({ builtAt, rules }: IndexFile, now: number): boolean =>
   isWithin(REUSE_MS, builtAt, now) &&
   rules?.titles === RULES.titles &&
-  rules.languages === RULES.languages;
+  rules.languages === RULES.languages &&
+  rules.genres === RULES.genres;
 
 /** The answer for an index; undefined when nothing is known of it (404). */
 export function answerOf(

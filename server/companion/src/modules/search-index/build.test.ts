@@ -1,5 +1,5 @@
 // A build on the mock provider and on small panels, through the real guard (CMP-03a; DESIGN.md §5,
-// §9; B1 to B9 and B15). Its worker is in run-build.test.ts. Invented names only.
+// §9; B1 to B9 and B15; N6 and N8 of US-64). Its worker is in run-build.test.ts. Invented names only.
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import type { ServerResponse } from 'node:http';
 import { BlockList } from 'node:net';
@@ -32,10 +32,10 @@ import { BUILD_STEPS, type BuildNews, type BuildStep } from './types.ts';
 const disk = vi.hoisted((): { error: NodeJS.ErrnoException | undefined } => ({ error: undefined }));
 vi.mock(import('./index-file.ts'), async (original) => {
   const real: typeof IndexFileModule = await original();
-  const createIndexFileMaker: typeof real.createIndexFileMaker = (room) => {
-    const maker = real.createIndexFileMaker(room);
-    const write: typeof maker.write = (...given) =>
-      disk.error === undefined ? maker.write(...given) : Promise.reject(disk.error);
+  const createIndexFileMaker: typeof real.createIndexFileMaker = (...given) => {
+    const maker = real.createIndexFileMaker(...given);
+    const write: typeof maker.write = (...to) =>
+      disk.error === undefined ? maker.write(...to) : Promise.reject(disk.error);
     return { ...maker, write };
   };
   return { ...real, createIndexFileMaker };
@@ -111,9 +111,12 @@ async function build(
     end,
     news,
     steps: steps(),
-    lines: news.flatMap((one) => (one.type === 'log' ? [one] : [])),
+    lines: news.flatMap((one) => (one.type === 'log' && one.message !== READ ? [one] : [])),
+    /** What the build says of the titles of a kind (N8). */
+    told: news.flatMap((one) => (one.type === 'log' && one.message === READ ? [one] : [])),
   };
 }
+const READ = 'index titles read';
 
 async function panelOf(lists: Lists): Promise<Panel & { readonly url: string }> {
   const panel = await startLists(lists);
@@ -164,8 +167,8 @@ describe('a build on the mock provider', () => {
     const provider = await mock();
     const written: boolean[] = [];
     const secrets = { ...provider.credentials };
-    const { steps } = await build(provider.url, { secrets }, () => {
-      written.push(existsSync(partFile));
+    const { steps } = await build(provider.url, { secrets }, ({ type }) => {
+      if (type === 'step') written.push(existsSync(partFile));
     });
     expect(steps).toEqual(BUILD_STEPS);
     expect(written).toEqual(BUILD_STEPS.map(() => false));
@@ -217,6 +220,79 @@ describe('the lists', () => {
       ['warn', 'DATA_PARTIAL', 1],
       ['warn', 'DATA_PARTIAL', 3],
     ]);
+  });
+});
+
+describe('what a smart category asks of the titles (US-64)', () => {
+  const GENRES = 'Comedy, Drama';
+  const LISTS: Lists = {
+    get_live_categories: [{ category_id: '1', category_name: 'Lanterns' }],
+    get_live_streams: [film(9, 'Lantern', { genre: GENRES })],
+    get_vod_categories: [{ category_id: '1', category_name: 'FR | Phares' }],
+    get_vod_streams: [
+      film(1, 'Le Phare Gris (2019)', { genre: GENRES, rating: '8.1' }),
+      film(2, 'Paper Bridge', { genre: 'Quillish', rating: '10', year: '1998' }),
+      film(3, 'Moth', { genre: '', rating: '', rating_5based: 3.5 }),
+      film(4, 'Bone'),
+    ],
+    get_series_categories: [{ category_id: '1', category_name: 'Moths' }],
+    get_series: [{ series_id: 5, name: 'Moth Season', category_id: '1', genre: 'Western' }],
+  };
+
+  it('N6 a genre goes from the film and series lists into the facts, and no text of it into the file', async () => {
+    const { url } = await panelOf(LISTS);
+    await build(url);
+    const { facts, itemsAt } = await opened();
+    // No date: the provider's order, kind by kind.
+    expect(facts).toEqual({
+      ratings: Uint8Array.of(0, 81, 0, 70, 0, 0),
+      years: Uint8Array.of(0, 2019 - 1899, 1998 - 1899, 0, 0, 0),
+      languages: Uint8Array.of(0, 1, 1, 1, 1, 0),
+      genres: Uint16Array.of(0, 0b100100, 0, 0, 0, 2 ** 15),
+    });
+    const items = await itemsAt([0, 1, 2, 3, 4, 5]);
+    expect(items.ok && items.value.filter((one) => 'genre' in one)).toEqual([]);
+    expect(foundIn(textOfFile(partFile), ['Comedy', 'Quillish', 'Western'])).toEqual([]);
+  });
+
+  it('N6 a genre that is the user name is no reason to leave a title out', async () => {
+    const { url } = await panelOf({
+      ...FILMS,
+      get_vod_streams: [film(1, 'Le Phare Gris', { genre: 'Aventure' }), film(2, 'Une Aventure')],
+    });
+    const secrets = { username: 'Aventure', password: LOGIN.password };
+    const { end, news } = await build(url, { secrets });
+    expect(end).toMatchObject({ counts: { movie: 1 }, skipped: 1 });
+    expect((await opened()).facts?.genres).toEqual(Uint16Array.of(1));
+    expect(foundIn(textOfFile(partFile) + JSON.stringify(news), ['Aventure'])).toEqual([]);
+  });
+
+  it('N8 the log says how many titles of each kind say something: numbers, and nothing else', async () => {
+    const { url } = await panelOf(LISTS);
+    const { told } = await build(url);
+    expect(told.map(({ level, fields }) => ({ level, ...fields }))).toEqual([
+      {
+        ...{ level: 'info', kind: 'movie', titles: 4 },
+        ...{ rating: 3, ratingNotBelieved: 1, rating7: 2, rating8: 1 },
+        ...{ year: 2, genre: 1, genreUnknown: 1 },
+      },
+      {
+        ...{ level: 'info', kind: 'series', titles: 1 },
+        ...{ rating: 0, ratingNotBelieved: 0, rating7: 0, rating8: 0 },
+        ...{ year: 0, genre: 1, genreUnknown: 0 },
+      },
+    ]);
+    const words = [HOST, 'Phare', 'Moth', 'Quill', 'Comedy', 'Western', 'FR |', LOGIN.username];
+    expect(foundIn(JSON.stringify(told), words)).toEqual([]);
+  });
+
+  it('N8 says nothing of a kind without a title, nor of a list that failed', async () => {
+    const films = await panelOf(FILMS);
+    expect((await build(films.url)).told.map(({ fields }) => fields['kind'])).toEqual(['movie']);
+    const { url } = await panelOf({ ...LISTS, get_series: (res) => res.writeHead(401).end() });
+    const { end, told } = await build(url);
+    expect(end.ok).toBe(false);
+    expect(told.map(({ fields }) => fields['kind'])).toEqual(['movie']);
   });
 });
 

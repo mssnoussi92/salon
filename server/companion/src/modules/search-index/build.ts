@@ -22,6 +22,7 @@ import {
 } from '@salon/core/domain';
 import type { Clock, HttpTransport, Logger } from '@salon/core/ports';
 import { createXtreamProvider, holdsSecret } from '@salon/core/sources/xtream';
+import { countFact, noFactCounts } from './facts.ts';
 import { checkCategories, createIndexFileMaker } from './index-file.ts';
 import { hostHider, withoutHost } from './rows.ts';
 import type { BuildEnd, BuildInput, BuildNews, BuildStep } from './types.ts';
@@ -138,16 +139,18 @@ export async function buildIndex(
     /** The item as a file may hold it: undefined when it names the login. */
     const cleaned = (item: ItemSummary): ItemSummary | undefined => {
       const { image = '', ...others } = item;
-      if (textsOf(others).some(holdsLogin)) return undefined;
+      // Its genre isn't looked at: the file has no text of it, and "Aventure" can be a user name.
+      if (textsOf({ ...others, genre: '' }).some(holdsLogin)) return undefined;
       return withoutHost(holdsLogin(image) ? others : item, hide);
     };
 
     op = 'load-category';
-    const maker = createIndexFileMaker(room);
+    const maker = createIndexFileMaker(categories, room);
     let titles = 0;
     for (const kind of kinds) {
       step(kind);
       let found = 0;
+      const counts = noFactCounts();
       for await (const page of source.listAllItems?.(kind) ?? []) {
         for (const given of page) {
           const item = cleaned(given);
@@ -155,17 +158,19 @@ export async function buildIndex(
             skipped += 1;
             continue;
           }
-          maker.add(kind, item);
+          countFact(counts, item, maker.add(kind, item));
           found += 1;
         }
       }
       checkIsThere(kind, found);
       titles += found;
+      // What the lists are worth (US-64): only staging's log can say it, and only in numbers.
+      if (kind !== 'live' && found > 0) log.info('index titles read', { kind, ...counts });
     }
     if (titles === 0) throw fail('UNKNOWN', op, { details: 'no-title' });
 
     step('saving');
-    return { ok: true, ...(await maker.write(partFile, clock.now(), categories)), skipped };
+    return { ok: true, ...(await maker.write(partFile, clock.now())), skipped };
   } catch (caught) {
     return { ok: false, error: errorOf(caught, op) };
   }

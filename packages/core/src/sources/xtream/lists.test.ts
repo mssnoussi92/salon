@@ -408,6 +408,31 @@ describe('readItem: series', () => {
   });
 });
 
+describe('readItem: the genre, for the home server’s index (US-64)', () => {
+  it.each([
+    ['Comedy, Drama', 'Comedy, Drama'],
+    ['  كوميديا ', 'كوميديا'],
+    ['', undefined],
+    [null, undefined],
+    [['Drama'], undefined],
+  ])('%j → %j', (genre, expected) => {
+    const film = { name: 'A', stream_id: 1, genre };
+    const series = { name: 'A', series_id: 1, genre };
+    expect(readItem('movie', film, undefined, SECRETS, 'server')?.genre).toBe(expected);
+    expect(readItem('series', series, undefined, SECRETS, 'server')?.genre).toBe(expected);
+    // A channel has none, and no device keeps one.
+    for (const [kind, role] of [
+      ['live', 'server'],
+      ['movie', 'device'],
+      ['movie', undefined],
+    ] as const) {
+      const item = readItem(kind, film, '1', SECRETS, role);
+      expect(item?.name, `${kind}, ${String(role)}`).toBe('A');
+      expect(item).not.toHaveProperty('genre');
+    }
+  });
+});
+
 describe('readItem: broken entries are skipped', () => {
   it.each([
     [null],

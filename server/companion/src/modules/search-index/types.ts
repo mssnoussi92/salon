@@ -98,6 +98,8 @@ export interface RuleVersions {
   readonly titles: number;
   /** The categories' language tags (CONTENT_LANGUAGE_RULES). */
   readonly languages: number;
+  /** The words of the genres (GENRE_RULES). A file of format 1 has no such list, and doesn't say it. */
+  readonly genres: number;
 }
 
 /** What is known of a finished file without reading its titles: from its first line. */
