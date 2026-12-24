@@ -42,7 +42,6 @@ public final class MainActivity extends Activity {
     /** A server that is off doesn't answer at all: Chromium alone would wait for minutes. */
     private static final long PATIENCE_MS = 20_000;
     /** How long the page may take to put its history entry back after a step back. */
-    private static final long STEP_MS = 3_000;
     /** Renderers that die this close to one another are counted together. */
     private static final long DEATHS_MS = 120_000;
     private static final int DEATHS = 3;
@@ -59,9 +58,6 @@ public final class MainActivity extends Activity {
 
     private boolean backIsDown;
     /** A step back was asked for, and the page hasn't put its entry back yet. */
-    private boolean stepping;
-    private long steppedAt;
-    private final Runnable backAgain = this::back;
 
     private int deaths;
     private long lastDeath;
@@ -95,7 +91,6 @@ public final class MainActivity extends Activity {
     private void open() {
         close();
         shown = false;
-        stepping = false;
         WebView page = new WebView(this);
         web = page;
         page.setBackgroundColor(getColor(R.color.night));
@@ -131,7 +126,6 @@ public final class MainActivity extends Activity {
     }
 
     private void close() {
-        root.removeCallbacks(backAgain);
         if (web == null) return;
         WebView old = web;
         web = null;
@@ -198,9 +192,7 @@ public final class MainActivity extends Activity {
         @Override
         public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
             if (view != web) return;
-            if (view.canGoBackOrForward(-1)) {
-                stepping = false;
-            } else if (left(view)) {
+            if (left(view)) {
                 root.postDelayed(() -> {
                     if (view == web && left(view)) finish();
                 }, 400);
@@ -208,7 +200,7 @@ public final class MainActivity extends Activity {
         }
 
         private boolean left(WebView view) {
-            return !stepping && !view.canGoBackOrForward(-1) && view.canGoBackOrForward(1);
+            return !view.canGoBackOrForward(-1) && view.canGoBackOrForward(1);
         }
 
         /** Little memory: Android may end the page's process. Salon starts again, but not for ever. */
@@ -261,23 +253,19 @@ public final class MainActivity extends Activity {
     }
 
     /**
-     * One step back in the page's history, which Salon reads as Back (ADR-0006). Salon puts its
-     * entry back after each one: two quick Backs on a slow TV must not close the app. By steps, not
-     * canGoBack(): that one skips an entry when no key came since the last Back.
+     * Back, given to the page as Escape, which Salon reads as Back in this app (CHORE-BACK-19). A
+     * step back in the page's history was lost in the player on the real TV, and the next one closed
+     * the app. The app closes when Salon itself lets go (left(), after "Leave Salon?"), or when its
+     * own words are on screen.
      */
     private void back() {
-        root.removeCallbacks(backAgain);
-        if (web == null) {
+        if (web == null || !shown) {
             finish();
-        } else if (web.canGoBackOrForward(-1)) {
-            stepping = true;
-            steppedAt = SystemClock.elapsedRealtime();
-            web.goBackOrForward(-1);
-        } else if (stepping && SystemClock.elapsedRealtime() - steppedAt < STEP_MS) {
-            root.postDelayed(backAgain, 50);
-        } else {
-            finish();
+            return;
         }
+        web.requestFocus();
+        web.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ESCAPE));
+        web.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ESCAPE));
     }
 
     // ---- In front, or not ----
