@@ -193,7 +193,7 @@ const input = createInputSource({
   keys: (key) => actionForKey(keyMap, key),                // focus imports ports only (03 §3.1)
   clock,                                                   // monotonic() for at and heldMs; after() for timers
   mode: INITIAL_INPUT_MODE[uiMode],                        // tv: keys, touch: touch, desktop: pointer
-  keyLog: (entry) => keyLog.push(entry),                   // the root's ring; CORE-14 persists it
+  keyLog: (entry) => keyTest?.(entry),                     // Diagnostics' key test, while it is open (US-52b)
 });
 ```
 
@@ -208,7 +208,7 @@ const input = createInputSource({
 | Blur | The window's `blur` ends each held key with an `up` (a seek commits on release; the `data-key-repeat` tail starts). |
 | Mode | `mode` (ReadableStore) and `data-input` on `<html>`: `keys` on a keydown (not a bare modifier, a shortcut or typing); `pointer` on a mouse press, a real mouse move (Chromium sends a `pointermove` when content scrolls under a still pointer: same position, no change) or a wheel; `touch` on a touch or a pen. focus-ring.css hides the ring for `data-input='touch'` in any UI mode and for the mouse on the desktop (05 §2.8); the LG pointer keeps it. |
 | Repeat cue | `data-key-repeat` on `<html>` from an arrow's first `repeat`, set before the subscribers see it, until 100 ms after its `up`; tokens.css makes motion instant meanwhile (05 §2.9). With no repeat and no `up` for 1 s it goes anyway (a lost key-up). Only arrows. |
-| Key log | Each key received, mapped or not: every `down` and `up` and the first `repeat` of a press, with its action and whether it was consumed (`KeyLogEntry`). Nothing pressed in a text field unless it is an action, nor the repeats and key-up of a key pressed there, wherever they land; no orphan key-up in a field; not the `up` a blur makes. The root keeps the last 100 (`App.keyLog`, CORE-03's ring); CORE-14 persists it, US-52a shows it. |
+| Key log | Each key received, mapped or not: every `down` and `up` and the first `repeat` of a press, with its action and whether it was consumed (`KeyLogEntry`). Nothing pressed in a text field unless it is an action, nor the repeats and key-up of a key pressed there, wherever they land; no orphan key-up in a field; not the `up` a blur makes. The root hands it to Diagnostics' key test and to nothing else: no key is recorded while the test isn't open (US-52 AC5, US-52b); CORE-14 keeps the test's last 50. |
 | Not here | The launcher's `salonhost` Back (US-18d; it joins §14's pairing), media keys' meaning in the player (US-14a), pointer hover focus (US-13). |
 
 ## 14. The history trap (US-12, `src/input/history-trap.ts`)

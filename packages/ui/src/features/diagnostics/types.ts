@@ -1,13 +1,15 @@
-// What the Diagnostics page takes from the composition root (US-52a; 05 §4.13). In its own file so
-// the feature's entry (index.ts, in the first download) and its lazy screen share it without an
-// import cycle.
+// What the Diagnostics page takes from the composition root (US-52a, US-52b; 05 §4.13). In its own
+// file so the feature's entry (index.ts, in the first download) and its lazy screen share it without
+// an import cycle.
 import type {
   DiagnosticsService,
   DiagnosticsSnapshot,
   ErrorRecord,
   KeyEvent,
+  KeyInput,
   PerfEvent,
 } from '@salon/core/app';
+import type { FormatLine } from '@salon/core/capabilities';
 import type { DeviceInfo, LogEntry } from '@salon/core/ports';
 
 /** The data versions the root knows (07 §8.2: each bumped with its evidence). */
@@ -18,12 +20,26 @@ export interface DiagnosticsRules {
   readonly keys: number;
 }
 
+/** What this browser answers when it is asked (US-52b): the root reads it as the page opens. */
+export interface DeviceReport {
+  /** The formats it says it plays, beside the capability table where the two differ. */
+  readonly formats: readonly FormatLine[];
+  /** Absent: this browser doesn't say. */
+  readonly touch?: boolean;
+}
+
 /** What `diagnosticsPage` takes: CORE-14's service and the facts only the root has. */
 export interface DiagnosticsPageDeps {
   /** CORE-14: the perf log, the M8 counters, the key log, the last errors and the logger's ring. */
-  readonly diagnostics: Pick<DiagnosticsService, 'snapshot' | 'onChange' | 'ready'>;
-  /** The browser identification and the screen, as the root detected them at start. */
-  readonly device: Pick<DeviceInfo, 'userAgent' | 'screen'>;
+  readonly diagnostics: Pick<DiagnosticsService, 'snapshot' | 'onChange' | 'ready' | 'recordKey'>;
+  /** The browser, its engine and the screen, as the root detected them at start. */
+  readonly device: Pick<DeviceInfo, 'userAgent' | 'screen' | 'engine'>;
+  readonly report: () => Promise<DeviceReport>;
+  /**
+   * Every key the page receives goes to this listener, and nowhere else: without one, no key is
+   * kept (US-52 AC5). Only the key test sets it, and null when it ends.
+   */
+  readonly listenToKeys: (listener: ((key: KeyInput) => void) | null) => void;
   /** The capability profile's ID: `desktop-chromium`, `lg-webos-browser`… */
   readonly profile: string;
   /** The window's size now, in CSS px: it changes with a resize or a rotation. */
@@ -39,6 +55,16 @@ export interface DiagnosticsPageDeps {
    * wherever one would show, on top of every URL, `host:port` and IP address (scrub.ts).
    */
   readonly hosts?: () => readonly string[];
+}
+
+/** One line of a list: the facts, the formats (US-52b), the tested keys. */
+export interface Fact {
+  readonly id: string;
+  readonly label: string;
+  /** Null while it loads: a text bar shows (05 §4.15.1). */
+  readonly value: string | null;
+  /** A technical value (the build ID, the user agent): left to right, in tabular digits. */
+  readonly ltr?: true;
 }
 
 /** The three logs the page lists (US-52a), in the order of their tabs. */

@@ -11,7 +11,8 @@
 import type { AccountId, AccountState, AppError, ErrorCode } from '../../domain/index.ts';
 import { appError, toAppError } from '../../domain/index.ts';
 import type { EngineError, ReadableStore } from '../../ports/index.ts';
-import type { ClassifiedFailure, FailureClassifier, StartFailure } from './types.ts';
+import { NO_PICTURE } from '../errors/no-picture.ts';
+import type { ClassifiedFailure, FailureClassifier, SoundAlone, StartFailure } from './types.ts';
 
 /** 03 §6.3's thresholds and outcomes, as data. */
 export interface FailureRules {
@@ -134,7 +135,9 @@ function lastBranches(
 ): ClassifiedFailure {
   const kind = failure.engine?.kind;
   if (kind !== undefined && rules.formatKinds.includes(kind)) {
-    return coded('FORMAT_UNSUPPORTED', failure);
+    const error = coded('FORMAT_UNSUPPORTED', failure);
+    const { soundAlone } = failure.engine as Partial<SoundAlone>;
+    return soundAlone === true ? { ...error, details: NO_PICTURE } : error;
   }
   if (checked && refusedNow(failure, rules)) return coded(rules.refused, failure);
   const failed = coded('STREAM_FAILED', failure);

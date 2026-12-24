@@ -2,7 +2,7 @@
 // Placeholders and invented names only.
 import { describe, expect, it } from 'vitest';
 import { flush } from '../../data/catalogue.test-support.ts';
-import type { SmartKind } from '../../domain/index.ts';
+import type { Category, SmartKind } from '../../domain/index.ts';
 import { failingWrites } from '../accounts/accounts.test-support.ts';
 import { EXPIRED } from '../sources/accounts-view.test-support.ts';
 import { openPresetHousehold } from './household.ts';
@@ -200,6 +200,19 @@ describe('a preset without a title (DESIGN.md §6)', () => {
     await adult.choices(2).setShowAdult(true);
     await flush();
     expect(offers(adult, DUB)).toBe(true);
+  });
+
+  it('T2c also when a category goes from hidden to shown, and nothing else changes', async () => {
+    const t = await setup();
+    const category = { kind: 'movie', id: '7', name: 'Concerts', order: 0, adult: false } as const;
+    const concerts: Category = { ...category, langTags: ['ar'] };
+    await t.choices(3).setOverride('movie', concerts, 'hide');
+    await flush();
+    answer(t, DUB, { 1: 0, 2: 0, 3: 0 });
+    expect(offers(t, DUB)).toBe(false);
+    await t.choices(3).setOverride('movie', concerts, 'show');
+    await flush();
+    expect(offers(t, DUB)).toBe(true);
   });
 
   it('T2c not for a switch that only puts the ticks of a library in another order', async () => {

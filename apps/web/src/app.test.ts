@@ -1749,7 +1749,7 @@ describe('Diagnostics (CORE-14)', () => {
     stores: readonly string[],
   ): string => JSON.stringify(stores.map((store) => memory.rows('salon-diag', store)));
 
-  it('keeps keys, plays and the log in salon-diag, without secrets; a reload reads them and times the start to Home', async () => {
+  it('keeps plays and the log in salon-diag, without secrets; a reload reads them and times the start to Home', async () => {
     const memory = createMemoryStorage();
     let deps: Parameters<CreatePlaybackController>[0] | undefined;
     const controller: CreatePlaybackController = (given) => {
@@ -1765,14 +1765,6 @@ describe('Diagnostics (CORE-14)', () => {
     await logIn();
     const active = started.session.active.get();
     if (active === null || deps?.observer?.started === undefined) throw new Error('not wired');
-    document.body.dispatchEvent(
-      new KeyboardEvent('keydown', {
-        key: 'ArrowDown',
-        keyCode: 40,
-        bubbles: true,
-        cancelable: true,
-      }),
-    );
     // A film's first frame, as the controller hands it over: one perf event, one play started.
     deps.observer.started(
       { accountId: active.id, itemKey: itemKeyOf(active.libraryKey, 'movie', '1'), kind: 'movie' },
@@ -1786,7 +1778,6 @@ describe('Diagnostics (CORE-14)', () => {
     // Stopping writes what waits (as the page going hidden does).
     await app?.stop();
     document.body.replaceChildren();
-    expect(diag(memory, ['keys'])).toContain('ArrowDown');
     expect(diag(memory, ['perf', 'keys', 'counters'])).not.toMatch(/provider\.example|USER|PASS/);
     expect(diag(memory, ['logs'])).not.toMatch(/USER|PASS/);
     expect(memory.rows('salon-diag', 'logs').length).toBeGreaterThan(0);
@@ -1802,9 +1793,52 @@ describe('Diagnostics (CORE-14)', () => {
       ]),
     );
     const snapshot = reloaded.diagnostics.snapshot();
-    expect(snapshot.keys.map((event) => event.key)).toContain('ArrowDown');
     expect(snapshot.counters.started).toBe(1);
     expect(snapshot.storage.state).toBe('open');
+  });
+
+  it('no key is kept but those of Diagnostics’ key test, while it is open (US-52b; US-52 AC5)', async () => {
+    const memory = createMemoryStorage();
+    const started = await start(browser(''), {
+      worker: () => fakeWorker(SESSION_ANSWERS),
+      storage: memory,
+    });
+    await logIn();
+    const press = (key: string, keyCode: number): void => {
+      for (const type of ['keydown', 'keyup']) {
+        document.body.dispatchEvent(
+          new KeyboardEvent(type, { key, code: key, keyCode, bubbles: true, cancelable: true }),
+        );
+      }
+    };
+    const kept = (): string[] => started.diagnostics.snapshot().keys.map((event) => event.key);
+    for (const digit of '1234') press(digit, digit.charCodeAt(0));
+    press('ArrowDown', 40);
+    expect(kept()).toEqual([]);
+
+    started.shell.context.navigation.navigate('/diagnostics');
+    await vi.waitFor(() => button('Test the keys').click(), FIRST_CHUNK);
+    await vi.waitFor(() => {
+      press('ArrowLeft', 37);
+      expect(kept()).toContain('ArrowLeft');
+    });
+    // Each with what the device's key map makes of it; a key it doesn't know has no action.
+    press('F7', 118);
+    const actions = started.diagnostics.snapshot().keys.map(({ key, action }) => [key, action]);
+    expect(actions).toContainEqual(['ArrowLeft', 'left']);
+    expect(actions.slice(-1)).toEqual([['F7', undefined]]);
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+    // Back leaves the test and is its last key; what comes after isn't kept.
+    press('Escape', 27);
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
+    expect(kept().slice(-1)).toEqual(['Escape']);
+    press('9', 57);
+    press('ArrowUp', 38);
+    expect(kept().slice(-1)).toEqual(['Escape']);
+    await app?.stop();
+    document.body.replaceChildren();
+    expect(diag(memory, ['keys'])).toContain('ArrowLeft');
+    expect(diag(memory, ['keys'])).not.toMatch(/"key":"\d"|ArrowDown|ArrowUp/);
   });
 
   it('stays in memory without IndexedDB', async () => {
@@ -2032,10 +2066,10 @@ describe('the build order (03 §3.4.10; core/app/playback/DESIGN.md §15)', () =
 });
 
 describe('the input source (US-11b; 03 §3.4.10 root attributes)', () => {
-  const keyDown = (key: string, keyCode = 0): void => {
-    document.body.dispatchEvent(
-      new KeyboardEvent('keydown', { key, keyCode, bubbles: true, cancelable: true }),
-    );
+  const keyDown = (key: string, keyCode = 0): KeyboardEvent => {
+    const event = new KeyboardEvent('keydown', { key, keyCode, bubbles: true, cancelable: true });
+    document.body.dispatchEvent(event);
+    return event;
   };
 
   it('starts data-input from the UI mode: the mouse on the desktop, keys on TV; a key makes it keys', async () => {
@@ -2051,19 +2085,11 @@ describe('the input source (US-11b; 03 §3.4.10 root attributes)', () => {
     expect(html.getAttribute('data-input')).toBe('keys');
   });
 
-  it('maps keys with the device’s key map and keeps the last ones in the key log', async () => {
-    const started = await start(browser(''));
+  it('maps keys with the device’s key map: a key it knows is Salon’s, another the browser’s', async () => {
+    await start(browser(''));
     await vi.waitFor(() => expect(heading()).toBe(LOGIN));
-    keyDown('ArrowDown', 40);
-    keyDown('F7', 118);
-    expect(
-      started.diagnostics
-        .snapshot()
-        .keys.map(({ key, action, consumed }) => ({ key, action, consumed })),
-    ).toEqual([
-      { key: 'ArrowDown', action: 'down', consumed: true },
-      { key: 'F7', action: undefined, consumed: false },
-    ]);
+    expect(keyDown('ArrowDown', 40).defaultPrevented).toBe(true);
+    expect(keyDown('F7', 118).defaultPrevented).toBe(false);
   });
 });
 

@@ -19,6 +19,8 @@ import {
 import {
   derived,
   writable,
+  type Clock,
+  type Logger,
   type SearchHit,
   type SearchRequest,
   type SearchResults,
@@ -79,6 +81,40 @@ export const id = (n: number): AccountId => fakeSession().id(n);
 const indexOf = (n: number): IndexRef['indexId'] =>
   parseIndexId(String(n).padStart(32, '0')) as IndexRef['indexId'];
 
+/** Each library's choices, read by the real rule: nothing is stored. */
+export function openLibraryChoices({
+  clock,
+  log,
+}: {
+  readonly clock: Clock;
+  readonly log: Logger;
+}) {
+  const choices = new Map<LibraryKey, ContentLanguageService>();
+  const changed = new Set<() => void>();
+  return {
+    of(libraryKey: LibraryKey): ContentLanguageService {
+      const made = choices.get(libraryKey);
+      if (made !== undefined) return made;
+      const service = createContentLanguageService({
+        active: writable({ libraryKey }),
+        catalogue: { categories: () => Promise.reject(fail('UNKNOWN', 'load-categories')) },
+        clock,
+        log,
+        isAdult: adultCategoryRule(),
+      });
+      service.state.subscribe(() => {
+        for (const run of changed) run();
+      });
+      choices.set(libraryKey, service);
+      return service;
+    },
+    onChanged(listener: () => void) {
+      changed.add(listener);
+      return () => void changed.delete(listener);
+    },
+  };
+}
+
 interface Options {
   /** In the saved order; the first is in use. Default: 1, 2 and 3. */
   readonly accounts?: readonly Saved[];
@@ -109,31 +145,7 @@ export function setupSearch(o: Options = {}) {
   const together = derived([isAll, takingPart], ([all, ids]) => all && ids.length > 1);
   const live = { enabled: derived([together, isGrouped], ([a, b]) => a && b) };
 
-  // --- What each library shows ---
-  const choices = new Map<LibraryKey, ContentLanguageService>();
-  const changed = new Set<() => void>();
-  const languages = {
-    of(libraryKey: LibraryKey): ContentLanguageService {
-      const made = choices.get(libraryKey);
-      if (made !== undefined) return made;
-      const service = createContentLanguageService({
-        active: writable({ libraryKey }),
-        catalogue: { categories: () => Promise.reject(fail('UNKNOWN', 'load-categories')) },
-        clock,
-        log,
-        isAdult: adultCategoryRule(),
-      });
-      service.state.subscribe(() => {
-        for (const run of changed) run();
-      });
-      choices.set(libraryKey, service);
-      return service;
-    },
-    onChanged(listener: () => void) {
-      changed.add(listener);
-      return () => void changed.delete(listener);
-    },
-  };
+  const languages = openLibraryChoices({ clock, log });
 
   // --- The companion's indexes, as `AccountIndexes` tells them ---
   const available = writable(o.isAvailable ?? true);

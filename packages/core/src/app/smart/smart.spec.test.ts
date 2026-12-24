@@ -2,7 +2,8 @@
 // DESIGN.md). What the types promise is checked now; each `it.todo` becomes a test of the same name,
 // beside its code, in the pull request its section names (DESIGN.md §12). The rules have theirs:
 // core/domain/smart, core/schemas/smart.test.ts, merge.test.ts here, and the server's
-// smart-titles.test.ts; the contract has its own in core/ports and core/schemas/companion.test.ts.
+// smart-titles.test.ts; the service has smart-titles.test.ts and rails.test.ts here; the contract has
+// its own in core/ports and core/schemas/companion.test.ts.
 import { describe, expectTypeOf, it } from 'vitest';
 import type { SmartCategories, SmartKind, SmartWhere } from '../../domain/index.ts';
 import type { CompanionClient, TitlesRequest } from '../../ports/index.ts';
@@ -39,70 +40,15 @@ describe('the types', () => {
     expectTypeOf<SmartEntry['name']>().toEqualTypeOf<string | null>();
   });
 
-  it('ask for builds through the search’s own object, never one of their own', () => {
+  it('ask for builds through the search’s own object, never one of their own, and take no index from it', () => {
     expectTypeOf<SmartTitlesDeps['indexes']>().toHaveProperty('follow');
+    expectTypeOf<SmartTitlesDeps['indexes']>().not.toHaveProperty('gone');
     expectTypeOf<SmartTitles>().not.toHaveProperty('build');
   });
 
   it('fit the backup as they are: a setting that its owner reads', () => {
     expectTypeOf<SmartCategories>().toExtend<ReturnType<PortableSetting['read']>>();
   });
-});
-
-describe('PR 3, what an index is asked and what the accounts answer (DESIGN.md §5, §6, §8)', () => {
-  it.todo('D1 nothing is offered or asked without a companion that says `titles`');
-  it.todo('D2 one request per account, each naming one index; the first pages go together');
-  it.todo('D3 the names left out are the account’s own category IDs, with its hidden ones');
-  it.todo(
-    'D4 an account whose category list can’t be read isn’t asked: nobody knows what it hides',
-  );
-  it.todo('D5 what an answer has and the library hides isn’t shown, adult titles first');
-  it.todo('D6 the host comes back in the pictures, as in a hit of the search');
-  it.todo(
-    'D7 the next pages are asked of the accounts that the next cards wait for, and of no other',
-  );
-  it.todo('D8 40 cards stay ready below the last one on screen; 500 cards are the end');
-  it.todo('D9 the last three years are the home server’s, whatever the TV’s clock says');
-  it.todo(
-    'D10 `together` is AccountsView’s: one account chosen, or one alone that takes part, has nothing joined, HD and 4K are two cards',
-  );
-});
-
-describe('PR 3, an account that can’t answer (DESIGN.md §6)', () => {
-  it.todo(
-    'E1 one without an index is left out and named; a build is asked for by the rule of DESIGN.md §6',
-  );
-  it.todo(
-    'E2 its cards join once it is built: a card on screen keeps its place, its key and its picture',
-  );
-  it.todo(
-    'E2b it is read until its pages reach the last card held, 500 titles at most: five requests',
-  );
-  it.todo('E2c a list shorter than the one shown isn’t shown while a page is awaited');
-  it.todo('E2d `settle` puts everything in order, also when nothing was said to wait');
-  it.todo(
-    'E2e a film shown below the screen stays in the list when a later account has a newer copy of it',
-  );
-  it.todo('E3 one whose provider refuses an index is named, and nothing is asked again');
-  it.todo(
-    'E4 the others are shown after 400 ms, and one that comes later joins; after 3 s it is named',
-  );
-  it.todo('E4b one whose next page fails keeps what it gave, and is named');
-  it.todo('E5 a 404 forgets the index, as the search does: the account is then one without');
-  it.todo('E6 none has an index: `preparing`, with the line that says when');
-  it.todo('E7 the companion is gone: `failed`, and Try again asks each account again');
-  it.todo('E8 an index built again between two pages: no title twice, and the list goes on');
-  it.todo('E9 nothing is built while something plays here (AGENTS.md rule 4)');
-});
-
-describe('PR 3, the entry that is open', () => {
-  it.todo('O1 Back from a film finds the cards as they were left, without a request');
-  it.todo('O2 another entry closes the one before: its answers go nowhere');
-  it.todo(
-    'O3 a library’s choices that change ask again, from the first page; what they hide goes at once, held or not',
-  );
-  it.todo('O4 no filter, no name and no index ID in a log line');
-  it.todo('O5 a card that didn’t change is the same object: the grid draws nothing again');
 });
 
 describe('PR 6, a row of Home (DESIGN.md §9)', () => {
