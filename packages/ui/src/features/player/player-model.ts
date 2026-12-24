@@ -1022,9 +1022,12 @@ export function createPlayerModel(
     zapping.follow(now.s);
     if (now.s === 'playing') {
       keepPosition(playback.position.get());
-      // The copy chosen plays: it is the film on screen from now on, as after Next film.
+      // The copy of the card chosen plays: it is the film on screen from now on, as after Next film.
+      // Not one that keeps its origin (on one server it has the same key), nor a channel.
       const on = playback.state.get();
-      if (on.s === 'playing' && chosenOf(on.ctx).itemKey === picked) onScreen.set(on.ctx);
+      if (!live && on.s === 'playing' && on.ctx.origin === undefined && on.ctx.itemKey === picked) {
+        onScreen.set(on.ctx);
+      }
       // A film with no list plays: its own category is read now (US-70 AC2), never before.
       films?.read();
     }
