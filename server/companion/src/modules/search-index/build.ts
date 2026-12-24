@@ -80,7 +80,7 @@ function errorOf(caught: unknown, op: OperationId): AppError {
 
 /** Never rejects. On a failure the part file may be there: run-build.ts removes it. */
 export async function buildIndex(
-  { config, secrets, partFile, last }: BuildOrder,
+  { config, secrets, partFile, index, last }: BuildOrder,
   { transport, clock, say, room }: BuildDeps,
 ): Promise<BuildEnd> {
   let op: OperationId = 'load-categories';
@@ -165,7 +165,7 @@ export async function buildIndex(
       checkIsThere(kind, found);
       titles += found;
       // What the lists are worth (US-64): only staging's log can say it, and only in numbers.
-      if (kind !== 'live' && found > 0) log.info('index titles read', { kind, ...counts });
+      if (kind !== 'live' && found > 0) log.info('index titles read', { index, kind, ...counts });
     }
     if (titles === 0) throw fail('UNKNOWN', op, { details: 'no-title' });
 
