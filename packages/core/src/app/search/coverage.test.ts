@@ -54,6 +54,16 @@ describe('how far a search goes in one account', () => {
       soon('minutes'),
     ],
     [
+      'the same, and nobody has asked the companion yet: the line says it from the start',
+      { ...none, phase: { at: 'waiting', from: NOW }, restsUntil: NOW + LIMITS.stoppedRestMs },
+      soon('minutes'),
+    ],
+    [
+      'a film stopped it, and it has rested',
+      { ...none, phase: { at: 'waiting', from: NOW }, restsUntil: NOW - 1 },
+      soon('a-minute'),
+    ],
+    [
       'its first build runs',
       { ...none, phase: running(NOW - LIMITS.promiseMs) },
       { at: 'soon', wait: 'a-minute', step: 'movie' },

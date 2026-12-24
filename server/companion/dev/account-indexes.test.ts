@@ -260,6 +260,23 @@ describe('the accounts’ indexes on the real companion', () => {
     expect(phases()).toEqual(['waiting', 'waiting', 'waiting']);
   });
 
+  it('a build that ended while Search was closed is there after a film, and no other is made', async () => {
+    slowFilms(0, 500);
+    const { indexes, ids, phases, playback } = await device();
+    indexes.follow(ids.slice(0, 1));
+    await readsFilms(indexes);
+    indexes.leave();
+    await expect.poll(builds, SOON).toEqual(['started', 'ready']);
+    expect(indexes.refOf(ids[0] as AccountId)).toBeNull();
+    // Nobody has told this device that it is over: `cancel` goes, and changes nothing.
+    playback.set(PLAYING);
+    playback.set({ s: 'idle' });
+    indexes.follow(ids.slice(0, 1));
+    await expect.poll(phases, SOON).toEqual(['rest']);
+    expect(indexes.refOf(ids[0] as AccountId)).not.toBeNull();
+    expect(builds()).toEqual(['started', 'ready']);
+  });
+
   it('the companion is gone in the middle, then back: it is asked once more', async () => {
     slowFilms(0, 60_000);
     const { indexes, ids, phases } = await device();

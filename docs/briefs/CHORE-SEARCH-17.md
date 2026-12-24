@@ -23,13 +23,13 @@ Each in a commit of its own, with its test.
 6. A worker that runs out of memory while it reads the categories says so.
 
 ## 3. Contracts and types
-None changed. The header of the index file gains an optional `rules`; the format stays 1. `BuildPhase` (L3's own type) gains `look`.
+None changed. The header of the index file gains an optional `rules`; the format stays 1. `PlannedBuild` (L3's own type) gains an optional `restsUntil`.
 
 ## 4. Doc sections that apply
 `server/companion/src/modules/search-index/DESIGN.md` §3, §5, §6; `core/app/search/DESIGN.md` §2, §4, §10; ADR-0011 §1; 03 §5.5; PRD US-37 AC3, AC4.
 
 ## 5. Files and lane
-- **Writes:** `core/search/words.ts`, `core/sources/xtream/lists.ts`, `server/companion/src/modules/search-index/`, `core/app/search/{builds,account-indexes,types}.ts`, their tests and design files.
+- **Writes:** `core/search/words.ts`, `core/sources/xtream/lists.ts`, `server/companion/src/modules/search-index/`, `core/app/search/{builds,coverage,limits,search-service,types}.ts`, their tests and design files.
 - **Must not touch:** the frozen contracts; the files of `CORE-20` (#123) and `CHORE-SIZE-17` (#122).
 
 ## 6. Dependencies
@@ -44,7 +44,7 @@ None changed. The header of the index file gains an optional `rules`; the format
 The companion's memory stays within ADR-0011 §6. First-download JS: a few bytes (`words.ts` and `lists.ts` are in the data worker).
 
 ## 9. Privacy and safety notes
-Rules 4, 12, 13. The one new request, `status` after a build was stopped, goes to the companion only, while Search is open and nothing plays.
+Rules 4, 12, 13. No new kind of request. After a build was stopped, `ensure` goes once more to the companion, with the login as always, only while Search is open and nothing plays; the provider is asked nothing for it.
 
 ## 10. Out of scope
 The screen and the root (`US-37`), the first index on a real account (`CMP-04`).
