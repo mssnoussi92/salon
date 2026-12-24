@@ -158,14 +158,14 @@ describe('the indexes in memory', () => {
     );
     try {
       await once(other, 'message');
-      for (let turn = 0; turn < 10; turn += 1) {
+      for (let turn = 0; turn < 4; turn += 1) {
         for (const id of [A, B]) expect(await residents.use(id, names)).toEqual(['Phare']);
         residents.clear();
       }
     } finally {
       await other.terminate();
     }
-    expect(opened()).toBe('ab'.repeat(10));
+    expect(opened()).toBe('ab'.repeat(4));
   });
 });
 

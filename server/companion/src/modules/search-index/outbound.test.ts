@@ -128,7 +128,7 @@ const redirectTo =
     res.writeHead(status, { Location: location }).end();
   };
 /** Real sockets, and 100 MB of text, on a machine that may be busy with every other test. */
-vi.setConfig({ testTimeout: 30_000 });
+vi.setConfig({ testTimeout: 60_000 });
 const SOON = { timeout: 10_000 };
 const pause = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -407,9 +407,12 @@ describe('G5 follows 3 redirects at most, each checked like the first URL, its p
   });
 });
 
+// One long string, which is weighed fastest: with coverage on, 100 MB of spaces take 10 s.
 describe('G6 gives up at 100 MB of text, however small it was on the wire', () => {
   it('counts what the gzip answer grows to', async () => {
-    const small = gzipSync(Buffer.alloc(MAX_TEXT_BYTES + 1, ' '));
+    const long = Buffer.alloc(MAX_TEXT_BYTES + 1, 'a');
+    long.write('"');
+    const small = gzipSync(long);
     expect(small.length).toBeLessThan(200_000);
     const { port, connections } = await panel((_req, res) => {
       res.setHeader('Content-Encoding', 'gzip').end(small);
@@ -422,9 +425,10 @@ describe('G6 gives up at 100 MB of text, however small it was on the wire', () =
   });
 
   it('stops in the middle of an answer that has no end, and keeps a smaller limit', async () => {
-    const megabyte = Buffer.alloc(1_000_000, ' ');
+    const megabyte = Buffer.alloc(1_000_000, 'a');
     let sent = 0;
     const { port, connections } = await panel((_req, res) => {
+      res.write('"');
       const more = (): void => {
         while (!res.destroyed) {
           sent += 1;
