@@ -48,7 +48,7 @@ US-41a (#107) and US-41b (#111): merged.
 - **Device check** (owner): the two names in the Fold's downloads.
 
 ## 8. Budgets
-First download 150 KB (148.1 on main); all CSS 45 KB (no style added); Settings' chunk 60 KB.
+First download 150 KB: 148.2 before, 147.8 after (0.4 less). All CSS 45 KB: 41.4, no style added. Settings' chunk 60 KB: 21.0 before, 21.3 after.
 
 ## 9. Privacy and safety notes
 The name says that a file holds passwords, never whose. Nothing new is logged but a code.
