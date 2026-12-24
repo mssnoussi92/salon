@@ -8,7 +8,7 @@
 | Reviewer | A different agent (BE-2 knows `core/search`) |
 | Design PR first? | no |
 | Brief written by, date | BE-1 for the orchestrator, 2026-12-24, from the reviews of #104, #108, #116, #117 and #118 |
-| Status | In review |
+| Status | In review (PR #128) |
 
 ## 1. Goal
 The search is built and nothing uses it yet. Its reviews left six small faults, none of which blocked. They go before the first index of a real account: one could keep a device busy for minutes, one could make a household download a whole catalogue again for a mistake of ours.
