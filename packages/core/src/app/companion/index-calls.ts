@@ -34,8 +34,8 @@ export interface IndexCallsDeps {
   readonly baseUrl: string;
 }
 
-/** `CompanionClient.index` (core/ports) but `items`. */
-export type IndexCalls = Omit<CompanionClient['index'], 'items'>;
+/** `CompanionClient.index` (core/ports) but `items`, and `titles` until US-64's PR 3. */
+export type IndexCalls = Omit<CompanionClient['index'], 'items' | 'titles'>;
 
 type Request = Pick<HttpRequest, 'url' | 'method' | 'headers' | 'body' | 'endpoint' | 'signal'>;
 

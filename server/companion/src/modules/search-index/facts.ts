@@ -36,9 +36,6 @@ export interface TitleFacts {
 /** The same of one title, while an index is built. */
 export type TitleFact = Readonly<Record<keyof TitleFacts, number>>;
 
-/** `ItemSummary.genre`, before the contract has it (DESIGN.md §11): as the provider's list writes it. */
-export type ListedTitle = ItemSummary & { readonly genre?: string };
-
 /** `readYear` (core/sources/xtream) gives 1900 to 2100: one byte has room to 2154. */
 const YEAR_BEFORE = 1899;
 export const yearByte = (year: number | undefined): number =>
@@ -50,7 +47,7 @@ export const bitsOf = <T>(all: readonly T[], some: readonly T[]): number =>
 
 /** The languages are a hit's (search.ts): its categories' tags, and those its name says. */
 export function factOf(
-  item: ListedTitle,
+  item: ItemSummary,
   tagsOf: (categoryId: string) => readonly LangTag[],
 ): TitleFact {
   const { name, title, year, rating, genre, categoryIds } = item;

@@ -56,6 +56,11 @@ export interface ItemSummary {
   readonly epgChannelId?: string;
   /** Live only. */
   readonly archiveDays?: number;
+  /**
+   * Films and series, as the provider's list writes it (US-64). Only a source of the home server
+   * gives it (`role: 'server'`): no device gets one with a list, and none keeps it.
+   */
+  readonly genre?: string;
 }
 
 /**

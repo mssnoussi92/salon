@@ -9,6 +9,8 @@ import type {
   ItemKey,
   ItemSummary,
   LangTag,
+  SmartKind,
+  SmartWhere,
   SourceSecrets,
   SourceType,
 } from '../domain/index.ts';
@@ -23,6 +25,7 @@ import {
   type BackDeliveries,
   type BackDelivery,
   type CapabilityProfile,
+  type CategoryItemsPage,
   type Clock,
   type CompanionClient,
   type DataRuntime,
@@ -56,11 +59,15 @@ import {
   type RequestScheduler,
   type SalonHost,
   type SearchHit,
+  type SearchRequest,
   type SearchResults,
   type SecretStore,
+  type ServerCapabilities,
   type SourceCallOpts,
   type SourceProvider,
   type StreamLease,
+  type TitlesPage,
+  type TitlesRequest,
   type Unsubscribe,
   type UpgradeFn,
   type ZapEntry,
@@ -379,7 +386,7 @@ describe('an index build: its step, its error and a stop (ADR-0011 §1; CORE-01e
   it('adds `cancel` to the calls: an index ID, and nothing to read', () => {
     type Calls = CompanionClient['index'];
     expectTypeOf<keyof Calls>().toEqualTypeOf<
-      'ensure' | 'status' | 'cancel' | 'search' | 'items'
+      'ensure' | 'status' | 'cancel' | 'search' | 'titles' | 'items'
     >();
     expectTypeOf<Calls['cancel']>().toEqualTypeOf<(indexId: IndexId) => Promise<void>>();
   });
@@ -396,6 +403,45 @@ describe('a title found (ADR-0011 §2; CORE-16)', () => {
       readonly scope: 'full' | 'cached-only';
       readonly groups: Readonly<Partial<Record<CatalogueKind, readonly SearchHit[]>>>;
     }>();
+  });
+});
+
+describe('the titles that meet a filter (ADR-0011 §2; US-64)', () => {
+  it('asks one index, with no place for an account or a second index', () => {
+    expectTypeOf<CompanionClient['index']['titles']>().toEqualTypeOf<
+      (indexId: IndexId, request: TitlesRequest, signal?: AbortSignal) => Promise<TitlesPage>
+    >();
+    expectTypeOf<TitlesRequest>().toEqualTypeOf<{
+      readonly kind: SmartKind;
+      readonly where: SmartWhere;
+      readonly excludeCategoryIds: readonly string[];
+      readonly includeAdultItems: SearchRequest['includeAdultItems'];
+      readonly offset: number;
+      readonly limit: number;
+    }>();
+  });
+
+  it('answers with titles as a hit of the search is, without its rank', () => {
+    expectTypeOf<Omit<SearchHit, 'rank'>>().toExtend<TitlesPage['items'][number]>();
+    expectTypeOf<TitlesPage['items'][number]>().toExtend<Omit<SearchHit, 'rank'>>();
+    expectTypeOf<Omit<TitlesPage, 'builtAt'>>().toExtend<CategoryItemsPage>();
+    expectTypeOf<TitlesPage['builtAt']>().toEqualTypeOf<number>();
+  });
+
+  it('is a feature of its own: a companion that searches may not have it', () => {
+    expectTypeOf<ServerCapabilities['features']>().toEqualTypeOf<
+      Readonly<
+        Record<
+          'handoff' | 'searchIndex' | 'titles' | 'relay' | 'sync' | 'catalogueCache' | 'qaSink',
+          boolean
+        >
+      >
+    >();
+  });
+
+  it('has a genre that an item needn’t say: only a source of the server gives it', () => {
+    expectTypeOf<ItemSummary['genre']>().toEqualTypeOf<string | undefined>();
+    expectTypeOf<Omit<ItemSummary, 'genre'>>().toExtend<ItemSummary>();
   });
 });
 

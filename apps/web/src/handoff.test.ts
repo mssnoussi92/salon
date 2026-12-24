@@ -25,6 +25,7 @@ const CAPABILITIES: ServerCapabilities = {
   features: {
     handoff: true,
     searchIndex: false,
+    titles: false,
     relay: false,
     sync: false,
     catalogueCache: false,

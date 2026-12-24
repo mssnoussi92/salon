@@ -5,7 +5,7 @@
 // A filter is said twice. `SmartFilter` is what the household keeps: it is stored, it travels in the
 // backup, and it says "the last 3 years". `SmartWhere` is what one index is asked: absolute, so the
 // companion needs no calendar and keeps nothing.
-import type { CatalogueKind, ItemSummary, LangTag } from '../catalogue.ts';
+import type { CatalogueKind, LangTag } from '../catalogue.ts';
 
 /** Films or series, never both: they have rails, IDs and lists of their own. No channels. */
 export type SmartKind = Exclude<CatalogueKind, 'live'>;
@@ -98,37 +98,14 @@ export interface SmartCategories {
   readonly home?: readonly string[];
 }
 
-/** What one index is asked: the filter, once the years are fixed and the categories are its own. */
+/**
+ * What one index is asked (`TitlesRequest`, core/ports): the filter, once the years are fixed and the
+ * categories are its own.
+ */
 export interface SmartWhere {
   readonly ratingMin?: number;
   readonly yearFrom?: number;
   readonly yearTo?: number;
   readonly languages?: readonly SmartLanguage[];
   readonly genres?: readonly GenreId[];
-}
-
-/**
- * PROPOSED for core/ports/companion.ts, by the contract pull request (DESIGN.md §11), and here until
- * then: `POST /api/v1/index/<indexId>/titles`. One index per request, as a search: the companion
- * never learns which accounts belong together.
- */
-export interface TitlesRequest {
-  readonly kind: SmartKind;
-  readonly where: SmartWhere;
-  /** Of `kind`: the hidden categories and the filter's own, as a search says them (ADR-0011 §2). */
-  readonly excludeCategoryIds: readonly string[];
-  readonly includeAdultItems: boolean;
-  readonly offset: number;
-  /** At most 100. */
-  readonly limit: number;
-}
-
-/** PROPOSED, as {@link TitlesRequest}: the answer, the newest added first, under 50 KB. */
-export interface TitlesPage {
-  /** The language tags as a hit of the search has them: the categories' and the name's own. */
-  readonly items: readonly (ItemSummary & { readonly langTags: readonly LangTag[] })[];
-  /** All that this index has for the request, whatever the page. */
-  readonly total: number;
-  /** Another one than the page before had: the index was built again in between. */
-  readonly builtAt: number;
 }
