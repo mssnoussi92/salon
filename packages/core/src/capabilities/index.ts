@@ -8,6 +8,17 @@ export { CAPABILITY_TABLE } from './capability-table.ts';
 // The container → MIME type `canPlayType` is asked about (US-43: the RouteSelector and the html5
 // engine's error mapping read the same row).
 export { mimeOf } from './container-types.ts';
+// The formats Diagnostics asks the browser about, beside what the table believes (US-52b).
+export {
+  FORMAT_CHECKS,
+  FORMAT_IDS,
+  formatLines,
+  type FormatAnswer,
+  type FormatCheck,
+  type FormatId,
+  type FormatLine,
+  type FormatVerdict,
+} from './format-checks.ts';
 export { KEY_MAP_TABLE } from './key-maps.ts';
 export {
   actionForKey,
