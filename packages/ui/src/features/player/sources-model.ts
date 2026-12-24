@@ -163,7 +163,10 @@ export type SheetRow =
       readonly playing: boolean;
     };
 
-/** The sheet's rows: the first source, then every other account in the saved order, as found. */
+/**
+ * The sheet's rows: the first source, its own account's other versions right under it (CORE-20), then
+ * every other account in the saved order, as found.
+ */
 export function sheetRows(
   list: Pick<OtherSourcesList, 'origin' | 'playing'>,
   rows: readonly SourceAccountRow[],
@@ -180,13 +183,15 @@ export function sheetRows(
     },
   ];
   rows.forEach((row, a) => {
-    out.push({
-      kind: 'account',
-      key: `account-${String(a)}`,
-      accountId: row.accountId,
-      word: row.word,
-      busy: row.busy,
-    });
+    if (row.accountId !== origin.accountId) {
+      out.push({
+        kind: 'account',
+        key: `account-${String(a)}`,
+        accountId: row.accountId,
+        word: row.word,
+        busy: row.busy,
+      });
+    }
     row.copies.forEach((candidate, c) => {
       out.push({
         kind: 'copy',

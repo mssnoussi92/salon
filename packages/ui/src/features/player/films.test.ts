@@ -39,7 +39,8 @@ function setUp(
       return durationSec === undefined ? undefined : { durationSec };
     },
   } as unknown as LibraryService;
-  const films = createFilms({ clock, film, catalogue, languages: options.languages, library });
+  const { languages } = options;
+  const films = createFilms({ clock, film, catalogue, languages, libraryOf: () => library });
   const beside = (): (string | undefined)[] => {
     const { previous, next } = films.beside.get();
     return [previous?.item.id, next?.item.id];
@@ -215,7 +216,7 @@ describe('where a film starts (AC4), and what the library knows of it', () => {
       film: writable(start),
       catalogue: undefined,
       languages: undefined,
-      library: undefined,
+      libraryOf: () => undefined,
     });
     expect(films.resumed(start)).not.toHaveProperty('startAtSec');
     const read = vi.fn(() => films.read());
