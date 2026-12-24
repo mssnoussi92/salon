@@ -27,6 +27,7 @@ import { Button } from '../../components/button.tsx';
 import { cx, useControl } from '../../components/control.ts';
 import { EmptyState, Notice } from '../../components/feedback.tsx';
 import { PasswordField, TextField } from '../../components/field.tsx';
+import { useStill } from '../../components/pointer-press.ts';
 import { LoadingLine } from '../../components/spinner.tsx';
 import { ProviderText } from '../../i18n/provider-text.tsx';
 import type { MessageKey, Translator } from '../../i18n/types.ts';
@@ -260,7 +261,9 @@ function NewAccountForm({ model, phone }: { readonly model: SendModel; readonly 
   const tv = useUiMode() === 'tv';
   const { engine, scoped } = useFocusEngine();
   const typed = useStore(model.newAccount);
-  const { fields, errors, hint, note } = typed;
+  const { fields, errors, hint } = typed;
+  // What leaving the paste box for a button says waits for the click (05 §4.2).
+  const note = useStill(typed.note);
   const titleId = `${scoped(FORM_ID)}-title`;
   const words = (field: LoginField): { error?: string } => {
     const code = errors[field];
@@ -470,7 +473,8 @@ function SendForm({ model }: { readonly model: SendModel }) {
   const count = useStore(model.count);
   const hasSaved = useStore(model.hasSaved);
   const phase = useStore(model.phase);
-  const problem = useStore(model.problem);
+  // Text read as the paste box is left takes the last problem away: after the click too (05 §4.2).
+  const problem = useStill(useStore(model.problem));
   const block = useStore(model.block);
   const sending = phase.s === 'sending';
   let label: string;

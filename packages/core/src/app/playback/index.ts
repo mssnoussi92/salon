@@ -20,6 +20,7 @@ export {
   type FailureRules,
 } from './classify.ts';
 export { createPlaybackController } from './controller.ts';
+export { episodePlaceIn } from './episode-place.ts';
 export { createStreamLease } from './lease.ts';
 export {
   NEXT_EPISODE_MAX_AGE_MS,

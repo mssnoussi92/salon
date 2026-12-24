@@ -49,15 +49,6 @@ describe('the types', () => {
   });
 });
 
-describe('PR 0, what an episode’s record says: (DESIGN.md §8, §12)', () => {
-  it.todo('R1 the page, the player’s next episode and Up next give an episode its series’ year');
-  it.todo('R2 so does the finder, for a copy in another account');
-  it.todo('R3 a position saved says the season and the number, those of the episode chosen');
-  it.todo('R4 while the place isn’t read, or can’t be, the position is saved without it');
-  it.todo('R5 an older record is whole once its episode plays again');
-  it.todo('R6 the older way of writing a place is read, and no other text is');
-});
-
 describe('PR 3, the libraries by title: createCardLibrary (DESIGN.md §8)', () => {
   it.todo('L1 Continue watching shows a film once, at the newest minute, 20 titles at most');
   it.todo('L2 a favourite shows once, where its first star was added');

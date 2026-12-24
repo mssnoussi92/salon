@@ -16,6 +16,7 @@ import {
   createOtherSources,
   createPlayHolds,
   createSourceFinder,
+  episodePlaceIn,
   lineOf,
   type AccountCatalogues,
   type AccountServices,
@@ -27,8 +28,7 @@ import {
   type RefuseStart,
 } from '@salon/core/app';
 import type { DataClient } from '@salon/core/data';
-import type { EpisodePlace } from '@salon/core/domain';
-import type { Clock, Db, Logger, PlayOrigin, ReadableStore } from '@salon/core/ports';
+import type { Clock, Db, Logger, ReadableStore } from '@salon/core/ports';
 import type { PlayerSources } from '@salon/ui';
 
 export interface SourcesPartsDeps {
@@ -37,7 +37,7 @@ export interface SourcesPartsDeps {
   readonly services: Pick<AccountServices, 'pool' | 'activeId' | 'account'>;
   /** SessionService.accounts: the saved accounts in the user's order, as screens show them. */
   readonly accounts: ReadableStore<readonly AccountView[]>;
-  /** Any saved account's catalogue (an episode's place, `episodePlace`). */
+  /** Any saved account's catalogue (an episode's place, `episodePlaceIn`). */
   readonly catalogues: Pick<AccountCatalogues, 'of'>;
   /** Settings → Playback → When a stream fails (US-66): the choice the policy follows. */
   readonly mode: ReadableStore<OtherSourcesMode>;
@@ -81,23 +81,13 @@ export function createSourcesParts(deps: SourcesPartsDeps): SourcesParts {
     }
     hosts = now;
   });
-  const episodePlace = async (
-    origin: PlayOrigin,
-    signal: AbortSignal,
-  ): Promise<EpisodePlace | null> => {
-    const { seriesId } = origin;
-    if (seriesId === undefined) return null;
-    const catalogue = catalogues.of(origin.accountId);
-    const { data: series } = await catalogue.seriesDetail(seriesId, { signal, priority: 'user' });
-    const episode = series.episodes.find((one) => one.id === origin.item.id);
-    return episode === undefined ? null : { season: episode.season, number: episode.number };
-  };
   const policy = createOtherSources({
     playback,
     intents: playback.intents,
     finder,
     accounts,
-    episodePlace,
+    episodePlace: (origin, signal) =>
+      episodePlaceIn(catalogues.of(origin.accountId), origin, { signal, priority: 'user' }),
     ...(deps.sourcesOf === undefined ? {} : { sourcesOf: deps.sourcesOf }),
     db,
     clock,

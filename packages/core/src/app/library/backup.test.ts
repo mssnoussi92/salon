@@ -5,8 +5,16 @@
 import { describe, expect, it } from 'vitest';
 import { flush as settle } from '../../data/catalogue.test-support.ts';
 import { BACKUP_MAX_BYTES } from '../../schemas/index.ts';
-import { fail, itemKeyOf, type Favourite, type Progress } from '../../domain/index.ts';
+import {
+  fail,
+  itemKeyOf,
+  type Favourite,
+  type ItemSummary,
+  type Progress,
+} from '../../domain/index.ts';
 import type { Db } from '../../ports/index.ts';
+import { progressInputOf } from '../playback/resume.ts';
+import { joinRecords } from '../sources/cards/index.ts';
 import {
   NOW,
   OTHER_SERVER,
@@ -30,7 +38,8 @@ import {
 import { utf8Length } from './backup-export.ts';
 import { createLibraryRepository, type StoredRecords } from './library-repository.ts';
 import { createLibraryService } from './library-service.ts';
-import { LIBRARY, OTHER_LIBRARY, episodeAt, snapshotOf } from './library.test-support.ts';
+import { ACCOUNT, LIBRARY, OTHER_LIBRARY, episodeAt, snapshotOf } from './library.test-support.ts';
+import { itemOfRecord } from './snapshot.ts';
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -662,5 +671,96 @@ describe('the accounts of a file (brief §3)', () => {
     expect(report.favourites).toBe(3);
     expect(report.waiting).toEqual({ servers: 1, favourites: 2, progress: 2 });
     expect(library(t).favourites).toHaveLength(3);
+  });
+});
+
+describe('an episode’s place and its series’ year (CORE-20)', () => {
+  /** A file written by Salon as it was before CORE-20 (commit ea51390), one episode in it. */
+  const OLD = {
+    format: 'salon-export',
+    schemaVersion: 1,
+    exportedAt: new Date(NOW - DAY).toISOString(),
+    app: { buildId: '20261223-1200-abcdef0' },
+    settings: {},
+    sourcePrefs: [],
+    categoryPrefs: [],
+    itemPrefs: [],
+    favourites: [],
+    progress: [
+      {
+        itemKey: 'xtream:http://provider.example:8080|episode|624',
+        kind: 'episode',
+        positionSec: 600,
+        watched: false,
+        updatedAt: NOW - DAY,
+        snapshot: {
+          title: 'Larkhollow · S02E04',
+          seriesId: '60',
+          durationSec: 2400,
+          container: 'mkv',
+          categoryIds: ['7'],
+          langTags: ['fr'],
+        },
+        durationSec: 2400,
+        seriesId: '60',
+      },
+    ],
+  };
+  const itemKey = itemKeyOf(LIBRARY, 'episode', '624');
+  const progressOf = (device: BackupDevice): Progress => {
+    const [record] = device.rows().progress ?? [];
+    if (record === undefined) throw new Error('no record');
+    return record as Progress;
+  };
+  /** The episode of the file saved at `current` from Continue watching, as Home plays it. */
+  async function replays(device: BackupDevice, current: number): Promise<void> {
+    const item: ItemSummary | null = itemOfRecord(progressOf(device));
+    if (item === null) throw new Error('no item');
+    const input = progressInputOf(
+      { accountId: ACCOUNT, itemKey, item, seriesId: '60', langHint: ['fr'] },
+      { current, duration: 2400 },
+      { season: 2, number: 4, year: 2021 },
+    );
+    if (input === null) throw new Error('no input');
+    await device.repo.saveProgress(input);
+  }
+
+  it('a file made before is taken as it is; its episode is whole once it plays again', async () => {
+    const t = await openDevice();
+    const report = reportOf(await t.backup.importFile(fileOf(OLD)));
+    expect(report.progress).toEqual({ added: 1, updated: 0, watched: 0 });
+    const older = progressOf(t);
+    expect(older).toEqual({ ...OLD.progress[0], libraryKey: LIBRARY });
+    // As it is, it already joins what another account wrote with the place and the year.
+    const other: Progress = {
+      ...older,
+      itemKey: itemKeyOf(OTHER_LIBRARY, 'episode', '91'),
+      libraryKey: OTHER_LIBRARY,
+      season: 2,
+      episode: 4,
+      snapshot: { ...older.snapshot, year: 2021 },
+    };
+    const own = [older, other].map((record) => ({ ...record, accountId: ACCOUNT }));
+    expect(joinRecords(own)).toHaveLength(1);
+
+    await replays(t, 900);
+    const whole = { positionSec: 900, season: 2, episode: 4, snapshot: { year: 2021 } };
+    expect(progressOf(t)).toMatchObject(whole);
+    // The older file again takes nothing back.
+    await t.backup.importFile(fileOf(OLD));
+    expect(progressOf(t)).toMatchObject(whole);
+  });
+
+  it('the file takes both and gives them back', async () => {
+    const from = await openDevice();
+    await from.backup.importFile(fileOf(OLD));
+    await replays(from, 900);
+    const { text } = await from.backup.exportFile({ accounts: false });
+    expect(parse(text).progress).toMatchObject([
+      { season: 2, episode: 4, seriesId: '60', snapshot: { year: 2021 } },
+    ]);
+    const to = await openDevice();
+    await to.backup.importFile(fileOf(text));
+    expect(progressOf(to)).toEqual(progressOf(from));
   });
 });

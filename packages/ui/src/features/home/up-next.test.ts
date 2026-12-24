@@ -2,7 +2,7 @@
 // repeating Continue watching; the series details read in the background and kept by the feature;
 // what OK plays, the same episode from the same place as the series page's main button; and Home
 // waiting for Up next before it draws its rows. A manual Clock and stand-ins; placeholders only.
-import { itemKeyOf, type Progress } from '@salon/core/domain';
+import { itemKeyOf, type ItemSnapshot, type Progress } from '@salon/core/domain';
 import { writable } from '@salon/core/ports';
 import { describe, expect, it, vi } from 'vitest';
 import type { AppContext } from '../../shell/types.ts';
@@ -194,6 +194,22 @@ describe('the series details (background reads, the feature’s memory)', () => 
     ]);
     expect([...s.memory.details.keys()]).toEqual([seriesKey('41'), seriesKey('40')]);
     s.model.dispose();
+  });
+
+  it('R1 its episode has its series’ year: the record’s, else the details’ (CORE-20)', () => {
+    const yearOf = (record: ItemSnapshot['year'], details: ItemSnapshot['year']) => {
+      const [of] = upNextSeries(
+        [played(episode('40', 1, 1), WATCHED, 1, record === undefined ? {} : { year: record })],
+        [],
+      );
+      const detail = seriesDetail('40');
+      if (of === undefined || detail.summary === undefined) throw new Error('no series');
+      const summary = details === undefined ? detail.summary : { ...detail.summary, year: details };
+      return upNextCardOf(of, { ...detail, summary }, new Set(), () => undefined)?.item;
+    };
+    expect(yearOf(2021, 2020)?.year).toBe(2021);
+    expect(yearOf(undefined, 2020)?.year).toBe(2020);
+    expect(yearOf(undefined, undefined)).not.toHaveProperty('year');
   });
 
   it('Home again: the row is there at once, read again only after 10 minutes', async () => {

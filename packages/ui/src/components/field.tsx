@@ -7,6 +7,8 @@
 //   Enter/Done ends editing and calls `onCommit` (the form moves on); Back ends editing first.
 // Touch and desktop focus the <input> directly, by a tap, a click or the Tab key. "Editing" is
 // read from the DOM focus each time, so no state can drift from what the browser does.
+// The line under a field (its hint or its error) comes, changes and goes after the click when a
+// press brought the change: leaving the field for a button must not move the button (05 §4.2).
 import type { InputEvent } from '@salon/core/ports';
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
@@ -18,6 +20,7 @@ import { FOCUS_RING_CLASSES } from '../styles/index.ts';
 import { ToggleButton } from './button.tsx';
 import { cx, useControl, type FocusableProps } from './control.ts';
 import styles from './field.module.css';
+import { useStill } from './pointer-press.ts';
 
 /** "Show password shows it for 30 s or until the screen is left" (05 §4.2, US-10 AC2). */
 export const SHOW_PASSWORD_MS = 30_000;
@@ -53,7 +56,8 @@ export interface TextFieldProps extends FocusableProps {
 
 export function TextField(props: TextFieldProps) {
   const { t } = useTranslator();
-  const { id, type = 'text', disabled = false, error, hint } = props;
+  const { id, type = 'text', disabled = false } = props;
+  const { error, hint } = useStill({ error: props.error, hint: props.hint });
   const box = useRef<HTMLElement | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const editing = (): boolean => {

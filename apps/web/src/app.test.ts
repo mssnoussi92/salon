@@ -1590,6 +1590,68 @@ describe('the failure classifier and resume saving (PLY-01b)', () => {
   });
 });
 
+describe('what an episode’s record says (CORE-20)', () => {
+  it('its place is read once it plays, from the catalogue of the account it was chosen in', async () => {
+    let deps: Parameters<CreatePlaybackController>[0] | undefined;
+    const controller: CreatePlaybackController = (given) => {
+      deps = given;
+      return createPlaybackController(given);
+    };
+    const episode = { id: '31', seriesId: '3', season: 2, number: 4, container: 'mkv' };
+    const worker = fakeWorker({
+      ...SESSION_ANSWERS,
+      'catalogue.seriesDetail': {
+        data: { id: '3', seasons: [], episodes: [episode], fetchedAt: 0 },
+        fetchedAt: 0,
+        stale: false,
+        origin: 'network',
+      },
+    });
+    const memory = createMemoryStorage();
+    const started = await start(twoAccountsBrowser(), {
+      worker: () => worker,
+      storage: memory,
+      createPlaybackController: controller,
+    });
+    await logIn();
+    const { library } = started.shell.context.services;
+    const first = started.session.active.get();
+    const observer = deps?.observer;
+    if (library === undefined || first === null || !observer) throw new Error('not wired');
+    await library.ready();
+    const ctx: PlayContext = {
+      accountId: first.id,
+      itemKey: itemKeyOf(first.libraryKey, 'episode', '31'),
+      item: { ...FILM_ITEM, kind: 'episode', id: '31', title: 'Example Series · S02E04' },
+      seriesId: '3',
+    };
+    /** The accounts asked for series 3's details, in order. */
+    const asked = (): string[] =>
+      worker.posted
+        .filter((message) => (message as { method?: unknown }).method === 'catalogue.seriesDetail')
+        .map((message) => (JSON.stringify(message).includes(first.id) ? 'first' : 'other'));
+
+    // Another account came into use since: the episode is still the first one's.
+    document.querySelector<HTMLButtonElement>('#app header [aria-haspopup="dialog"]')?.click();
+    await vi.waitFor(() => button('Add account').click(), FIRST_CHUNK);
+    await logIn('http://second.example:8080', 'Add an account');
+    expect(started.session.active.get()?.id).not.toBe(first.id);
+    observer.started?.(
+      { accountId: first.id, itemKey: ctx.itemKey, kind: 'episode' },
+      { via: 'direct', engine: 'html5', confidence: 'expected' },
+      { input: 10, request: 60, firstFrame: 1_060 },
+      ctx,
+    );
+    await vi.waitFor(() => {
+      observer.position?.(ctx, { current: 300, duration: 1000 }, 'back');
+      expect(memory.rows('salon-library', 'progress')).toMatchObject([
+        { itemKey: ctx.itemKey, positionSec: 300, season: 2, episode: 4, seriesId: '3' },
+      ]);
+    });
+    expect(asked()).toEqual(['first']);
+  });
+});
+
 describe('the live banner’s now/next (US-23b)', () => {
   it('the controller’s lookup asks the catalogue of the account the channel plays from (ADR-0020 §4.8)', async () => {
     let deps: Parameters<CreatePlaybackController>[0] | undefined;
@@ -1683,6 +1745,7 @@ describe('Diagnostics (CORE-14)', () => {
       { accountId: active.id, itemKey: itemKeyOf(active.libraryKey, 'movie', '1'), kind: 'movie' },
       { via: 'direct', engine: 'html5', confidence: 'expected' },
       { input: 10, request: 60, firstFrame: 1_060 },
+      FILM,
     );
     expect(started.diagnostics.snapshot().perf).toMatchObject([
       { type: 'play-vod', kind: 'movie', id: '1', appMs: 50, networkMs: 1_000, engine: 'html5' },

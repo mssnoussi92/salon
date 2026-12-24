@@ -319,6 +319,15 @@ describe('SourceFinder (ADR-0020 §2.4, §2.5; CORE-19c)', () => {
     expect(t.transport.requests).toEqual([]);
   });
 
+  it('R2 so does the finder, for a copy in another account: its series’ year (CORE-20)', async () => {
+    const t = await setup();
+    const rows = await t.finder.find(episodeOf(t, '617001', 2, 3), { mode: 'all' }).done;
+    const items = rows.map((row) => (row.state === 'found' ? row.candidates[0]?.item : undefined));
+    // b's list says 2020; c's says no year, and neither does its episode.
+    expect(items).toMatchObject([{ id: '627001203', year: 2020 }, { id: '637001203' }]);
+    expect(items[1]).not.toHaveProperty('year');
+  });
+
   it('F6: CATEGORY_TOO_LARGE from the byte guard: that account is `too-large`, its next category is not tried, and the oversize marker stops the next lookup at once', async () => {
     const t = await setup({ catalogues: { 2: withLive(catalogue('b'), ...NEWS_AGAIN) } });
     t.transport.tooLarge.add('2:6210');

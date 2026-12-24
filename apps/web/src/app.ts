@@ -86,6 +86,7 @@ import {
   type LibraryService,
   type NowNextLookup,
   type PlaybackControllerHandle,
+  type ResumeSaverDeps,
   type UpdateService,
   type UpdateServiceDeps,
 } from '@salon/core/app';
@@ -433,15 +434,17 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   // 6. The controller, before the focus engine (see the header). The classifier's account check,
   // resume saving and the banner's now/next reach services step 7 makes: the session's paced
   // check once it exists (03 §6.3: `play-refused` bypasses the 30 s pacing once), else the data
-  // runtime's; the library; the CatalogueService (US-23b).
+  // runtime's; the library; an account's catalogue (US-23b, and an episode's place, CORE-20).
   const playDiagnostics = createPlaybackDiagnostics(diagnostics);
   const late: {
     check: AccountCheck;
     library: LibraryService | null;
+    catalogueOf: ResumeSaverDeps['catalogueOf'];
     nowNext: NowNextLookup | null;
   } = {
     check: (id, signal) => data.checkAccount(id, signal),
     library: null,
+    catalogueOf: () => null,
     nowNext: null,
   };
   // The engines and the RouteSelector (US-43) over them; its learned failures are read while the
@@ -503,7 +506,10 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
       }),
     ),
     observer: joinObservers(
-      createResumeSaver({ library: () => late.library }),
+      createResumeSaver({
+        library: () => late.library,
+        catalogueOf: (id) => late.catalogueOf(id),
+      }),
       playDiagnostics.observer,
     ),
     nowNext: (channel, signal, accountId) =>
@@ -548,6 +554,7 @@ export async function startApp(browser: Browser, parts: AppParts): Promise<App |
   // The view (US-69: All accounts, or the account in use alone), read before the shell mounts, and
   // any saved account's catalogue, for the banner and a route that names one (./several-accounts.ts).
   let several: SeveralAccounts | undefined;
+  late.catalogueOf = (id) => several?.catalogues.of(id) ?? catalogue;
   // The banner asks for the channel of each press once it has stayed 300 ms (US-23 AC4), from the
   // account it plays from: a row of grouped Live TV and a copy have their own provider's channel
   // ID, which is another channel in the account in use (ADR-0020 §4.8). The page session has the
